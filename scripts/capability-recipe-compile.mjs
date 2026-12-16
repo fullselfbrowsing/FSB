@@ -28,6 +28,11 @@ const bootstrapFixtures = new Map([
   ['https://hub.docker.com/auth/profile', { username: 'fixture-user', token: 'fixture-token' }],
   ['https://www.figma.com/api/session/state', { meta: { users: [{ id: 'fixture-user' }], teams: [] } }]
 ]);
+const posthogContextFixtures = new Map([
+  ['posthog-project', '7416293'],
+  ['posthog-organization', '876cfe32-8a80-4f42-9580-2073cb4443f7'],
+  ['posthog-account-organization', '876cfe32-8a80-4f42-9580-2073cb4443f7']
+]);
 class UnsupportedRead extends Error {}
 
 runInThisContext(readFileSync(new URL('extension/lib/cfworker-json-schema.min.js', root), 'utf8'));
@@ -64,7 +69,7 @@ function sampleParam(name, property, variant, slot) {
   return reject('unsupported-parameter');
 }
 
-export function sampleReadArguments(params, { npmPackageName, circleciProjectSlug, emptyAsMissing,
+export function sampleReadArguments(params, { npmPackageName, circleciProjectSlug, redditPath, emptyAsMissing,
   sampleStringArrays, sampleBooleanCombinations, repeatQuery } = {}) {
   const names = Object.keys(params.properties);
   const sample = variant => Object.fromEntries(names.map((name, slot) => {
@@ -88,10 +93,12 @@ export function sampleReadArguments(params, { npmPackageName, circleciProjectSlu
   const mixedBooleans = sampleBooleanCombinations ? names.filter(name => params.properties[name].type === 'boolean')
     .map(name => ({ ...variants[0], [name]: false })) : [];
   const repeated = (repeatQuery || []).map(name => ({ ...variants[0], [name]: [...variants[0][name], '', 'fixture &é/'] }));
-  return [...variants, requiredOnly, escaped, ...empty, ...mixedBooleans, ...repeated];
+  const prefixed = redditPath ? [{ ...variants[0],
+    [redditPath]: '/' + (redditPath === 'subreddit' ? 'R' : 'U') + '/' + variants[0][redditPath] + '  ' }] : [];
+  return [...variants, requiredOnly, escaped, ...empty, ...mixedBooleans, ...repeated, ...prefixed];
 }
 
-async function probeRequest(handler, args, origin) {
+async function probeRequest(handler, args, origin, sessionContext) {
   const requests = [];
   await handler.handle(args, {
     origin,
@@ -99,6 +106,11 @@ async function probeRequest(handler, args, origin) {
     url: origin + '/',
     executeBoundSpec: async spec => {
       requests.push(spec);
+      if (sessionContext && sessionContext !== 'posthog-account-organization' && requests.length === 1) {
+        const auth = { current_team: { id: Number(posthogContextFixtures.get('posthog-project')) },
+          current_project: { organization_id: posthogContextFixtures.get('posthog-organization') } };
+        return { success: true, status: 200, text: '<script>' + JSON.stringify(auth) + '</script>' };
+      }
       // A successful bootstrap can reveal another request that an empty object hides.
       const data = structuredClone(bootstrapFixtures.get(spec?.url) ?? {});
       return { success: true, status: 200, data, text: JSON.stringify(data) };
@@ -108,12 +120,22 @@ async function probeRequest(handler, args, origin) {
       return { success: true, data: {} };
     }
   });
+  if (sessionContext && sessionContext !== 'posthog-account-organization') {
+    const [bootstrap, api] = requests;
+    if (requests.length !== 2 || bootstrap?.url !== origin + '/' || bootstrap.origin !== origin
+        || bootstrap.method !== 'GET' || bootstrap.authStrategy !== 'same-origin-cookie' || bootstrap.body != null
+        || bootstrap.followRedirects || bootstrap.csrfSource || bootstrap.authSource || bootstrap._authNeed
+        || !isDeepStrictEqual(bootstrap.headers, { Accept: 'text/html,application/json' })) {
+      reject('posthog-context-request-parity');
+    }
+    return api;
+  }
   if (requests.length !== 1) reject('requires-one-request');
   return requests[0];
 }
 
-async function capture(handler, args, origin, { csrfSource, publicAppView, repeatQuery }) {
-  const spec = await probeRequest(handler, args, origin);
+async function capture(handler, args, origin, { csrfSource, publicAppView, repeatQuery, sessionContext }) {
+  const spec = await probeRequest(handler, args, origin, sessionContext);
   if (!spec || spec.method !== 'GET' || spec.body != null || spec.followRedirects || !isDeepStrictEqual(spec.csrfSource, csrfSource)
       || spec.authSource || spec._authNeed || !['none', 'same-origin-cookie'].includes(spec.authStrategy)
       || spec.credentials && spec.credentials !== (spec.authStrategy === 'none' ? 'omit' : 'include')
@@ -122,6 +144,13 @@ async function capture(handler, args, origin, { csrfSource, publicAppView, repea
   const targetOrigin = publicAppView && origin === 'https://bsky.app' ? 'https://api.bsky.app' : origin;
   if (url.origin !== targetOrigin || url.protocol !== 'https:' || url.username || url.password || url.hash
       || spec.query && Object.keys(spec.query).length) reject('unsupported-target');
+  // PostHog's middleware rewrites the legacy environment prefix to this API path.
+  if (sessionContext === 'posthog-project') {
+    url.pathname = url.pathname.replace(/^\/api\/environments\//, '/api/projects/');
+  } else if (sessionContext === 'posthog-account-organization') {
+    if (url.pathname !== '/api/organizations/@current/' || url.search) reject('posthog-current-route-parity');
+    url.pathname = '/api/organizations/' + posthogContextFixtures.get(sessionContext) + '/';
+  }
   const headers = {};
   for (const [name, value] of Object.entries(spec.headers || {})) {
     const allowedName = supportedHeaderNames.get(name.toLowerCase());
@@ -164,7 +193,12 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (handler.sideEffectClass !== 'read') reject('operation-is-not-a-read');
     if (handler.executionAvailable === false) reject('handler-unavailable');
     const { origin = handler.origin, tenantFamily, expectedShape, responseShape, extract = '@', pagination,
-      emptyAsMissing, npmPackageName, circleciProjectSlug, omitEmptyQuery, csrf, publicAppView, repeatQuery } = options;
+      emptyAsMissing, npmPackageName, circleciProjectSlug, redditPath, omitEmptyQuery, csrf, publicAppView, repeatQuery, sessionContext } = options;
+    const sessionContextId = posthogContextFixtures.get(sessionContext);
+    if (sessionContext && (handler.sessionContext !== sessionContext || !sessionContextId
+        || origin !== 'https://us.posthog.com' || !slug.startsWith('posthog.'))) {
+      reject('unsupported-session-context');
+    }
     const params = structuredClone(handler.params || { type: 'object', properties: {} });
     if (params.type !== 'object' || !params.properties) reject('unsupported-parameter-schema');
     params.additionalProperties = false;
@@ -176,7 +210,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     const samples = sampleReadArguments(params, options);
     const args = samples.slice(0, 2);
     const csrfSource = csrfSources[csrf];
-    const transport = { csrfSource, publicAppView, repeatQuery };
+    const transport = { csrfSource, publicAppView, repeatQuery, sessionContext };
     const requests = await Promise.all(samples.map(input => capture(handler, input, origin, transport)));
     const [first, second, omitted] = requests;
 
@@ -185,6 +219,9 @@ export async function compileReadCandidate(slug, handler, options = {}) {
     if (paths.some(path => path.length !== paths[0].length)) reject('varying-path');
     const endpoint = paths[0].map((part, i) => {
       const values = [part, paths[1][i]];
+      if (sessionContext && i === 3 && [...values, paths[2][i]].every(value => value === sessionContextId)) {
+        return '{{context_id}}';
+      }
       let name = matchInput(values.map(decodeURIComponent), names, ...args);
       let prefix = '';
       let suffix = '';
@@ -198,7 +235,14 @@ export async function compileReadCandidate(slug, handler, options = {}) {
         name = matchInput(values.map(value => decodeURIComponent(value.slice(0, -suffix.length))), names, ...args);
       }
       if (name) {
-        if (!required.has(name)) reject('optional-path-parameter');
+        if (!required.has(name)) {
+          const defaultPath = paths[2][i];
+          if (!Array.isArray(params.properties[name].enum) || defaultPath.length < prefix.length + suffix.length
+              || !defaultPath.startsWith(prefix) || !defaultPath.endsWith(suffix)) reject('optional-path-parameter');
+          const defaultValue = decodeURIComponent(defaultPath.slice(prefix.length, defaultPath.length - suffix.length));
+          if (!params.properties[name].enum.includes(defaultValue)) reject('optional-path-parameter');
+          addDefault(params, name, defaultValue);
+        }
         used.add(name);
         return prefix + '{{' + name + '}}' + suffix;
       }
@@ -241,8 +285,10 @@ export async function compileReadCandidate(slug, handler, options = {}) {
       extract
     };
     if (tenantFamily) recipe.tenantFamily = tenantFamily;
+    if (sessionContext) recipe.sessionContext = sessionContext;
     if (csrf) recipe.request.csrf = csrf;
     if (npmPackageName) recipe.request.npmPackageName = npmPackageName;
+    if (redditPath) recipe.request.redditPath = redditPath;
     if (circleciProjectSlug) recipe.request.circleciProjectSlug = circleciProjectSlug;
     if (publicAppView) recipe.request.publicAppView = publicAppView;
     if (repeatQuery) recipe.request.repeatQuery = repeatQuery;
@@ -265,7 +311,7 @@ export async function compileReadCandidate(slug, handler, options = {}) {
       reject('varying-transport');
     }
     for (const [i, sample] of samples.entries()) {
-      const bound = interpretRecipe(recipe, sample, { trustedProvenance: 'bundled', tabOrigin: origin });
+      const bound = interpretRecipe(recipe, sample, { trustedProvenance: 'bundled', tabOrigin: origin, sessionContextId });
       if (!bound.success) reject('invalid-recipe');
       const captured = requests[i].url;
       const expectedUrl = publicAppView ? 'https://public.api.bsky.app' + captured.pathname + captured.search : captured.href;

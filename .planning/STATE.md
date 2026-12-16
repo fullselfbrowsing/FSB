@@ -30,9 +30,9 @@ progress:
 Phase: 79 of 79 — Handler retirement and final coverage audit
 Plan: 79-01
 Status: Offline migration and coverage audit in progress. Browser tests deferred by request.
-Last activity: 2026-12-15. Raised the migration target to all 1,166 baseline reads and added 108 reviewed recipes.
+Last activity: 2026-12-15. Added 28 reviewed PostHog and Reddit recipes toward the full baseline.
 
-The migration audit reports 465 fixture-parity routes among 1,166 baseline reads, with 701 more needed for full coverage. It identifies 59 request candidates needing contract review, 596 reads needing a different binding, and 46 unavailable reads. Final live evidence and retirement remain open.
+The migration audit reports 493 fixture-parity routes among 1,166 baseline reads, with 673 more needed for full coverage. It identifies 54 request candidates needing contract review, 573 reads needing a different binding, and 46 unavailable reads. Final live evidence and retirement remain open.
 
 ## Milestone Continuity
 
@@ -423,7 +423,7 @@ v2 deferred (see REQUIREMENTS.md v0.9.91 v2 section): CHAT-FUTURE-01/02 (chat-mo
 ## Session Continuity
 
 Last session: 2026-12-15
-Stopped at: Phase 79 audit with 465 reads migrated toward full coverage and the final browser pass deferred
+Stopped at: Phase 79 audit with 493 reads migrated toward full coverage and the final browser pass deferred
 Resume file: None
 
 ## Next Actions

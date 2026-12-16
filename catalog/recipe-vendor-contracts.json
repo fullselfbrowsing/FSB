@@ -230,6 +230,13 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/hackernews.js",
       "note": "The vendored Hacker News readers use the public website document routes and parse the visible story, comment and profile markup. The fixtures replay the reviewed routes and selectors."
+    },
+    "posthog-public-api": {
+      "kind": "openapi",
+      "url": "https://app.posthog.com/api/schema/?format=json",
+      "sha256": "23d26f7a85cf69cf11da34aac836c1582c63bf837aeb154d95d58c9ceeb318aa",
+      "reviewedSnapshot": "PostHog Cloud OpenAPI snapshot, 2026-12-15",
+      "note": "The browser uses its existing same-origin session to select the current project or organization. Vendor routing documents the environment alias and canonical project path at https://github.com/PostHog/posthog/blob/91bf421c3992a75773e7b2a5194978f76b57fa22/posthog/middleware.py."
     }
   },
   "contracts": {
@@ -4650,12 +4657,372 @@
         "q"
       ]
     },
+    "posthog.get_action": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/projects/{{context_id}}/actions/{{action_id}}/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/projects/{project_id}/actions/{id}/"
+      ],
+      "queryKeys": [],
+      "sessionContext": "posthog-project"
+    },
+    "posthog.get_cohort": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/projects/{{context_id}}/cohorts/{{cohort_id}}/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/projects/{project_id}/cohorts/{id}/"
+      ],
+      "queryKeys": [],
+      "sessionContext": "posthog-project"
+    },
     "posthog.get_current_user": {
       "origin": "https://us.posthog.com",
       "method": "GET",
       "endpoint": "/api/users/@me/",
       "source": "posthog-session",
       "queryKeys": []
+    },
+    "posthog.get_dashboard": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/projects/{{context_id}}/dashboards/{{dashboard_id}}/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/projects/{project_id}/dashboards/{id}/"
+      ],
+      "queryKeys": [],
+      "sessionContext": "posthog-project"
+    },
+    "posthog.get_experiment": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/projects/{{context_id}}/experiments/{{experiment_id}}/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/projects/{project_id}/experiments/{id}/"
+      ],
+      "queryKeys": [],
+      "sessionContext": "posthog-project"
+    },
+    "posthog.get_feature_flag": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/projects/{{context_id}}/feature_flags/{{flag_id}}/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/projects/{project_id}/feature_flags/{id}/"
+      ],
+      "queryKeys": [],
+      "sessionContext": "posthog-project"
+    },
+    "posthog.get_insight": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/projects/{{context_id}}/insights/{{insight_id}}/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/projects/{project_id}/insights/{id}/"
+      ],
+      "queryKeys": [],
+      "sessionContext": "posthog-project"
+    },
+    "posthog.get_organization": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/organizations/{{context_id}}/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/organizations/{id}/"
+      ],
+      "queryKeys": [],
+      "sessionContext": "posthog-account-organization"
+    },
+    "posthog.get_person": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/projects/{{context_id}}/persons/{{person_id}}/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/projects/{project_id}/persons/{id}/"
+      ],
+      "queryKeys": [],
+      "sessionContext": "posthog-project"
+    },
+    "posthog.get_project": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/organizations/{{context_id}}/projects/{{project_id}}/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/organizations/{organization_id}/projects/{id}/"
+      ],
+      "queryKeys": [],
+      "sessionContext": "posthog-organization"
+    },
+    "posthog.get_survey": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/projects/{{context_id}}/surveys/{{survey_id}}/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/projects/{project_id}/surveys/{id}/"
+      ],
+      "queryKeys": [],
+      "sessionContext": "posthog-project"
+    },
+    "posthog.list_actions": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/projects/{{context_id}}/actions/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/projects/{project_id}/actions/"
+      ],
+      "queryKeys": [
+        "limit",
+        "offset"
+      ],
+      "sessionContext": "posthog-project"
+    },
+    "posthog.list_annotations": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/projects/{{context_id}}/annotations/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/projects/{project_id}/annotations/"
+      ],
+      "queryKeys": [
+        "limit",
+        "offset",
+        "search"
+      ],
+      "sessionContext": "posthog-project"
+    },
+    "posthog.list_cohorts": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/projects/{{context_id}}/cohorts/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/projects/{project_id}/cohorts/"
+      ],
+      "queryKeys": [
+        "limit",
+        "offset"
+      ],
+      "sessionContext": "posthog-project"
+    },
+    "posthog.list_dashboards": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/projects/{{context_id}}/dashboards/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/projects/{project_id}/dashboards/"
+      ],
+      "queryKeys": [
+        "limit",
+        "offset"
+      ],
+      "sessionContext": "posthog-project"
+    },
+    "posthog.list_event_definitions": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/projects/{{context_id}}/event_definitions/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/projects/{project_id}/event_definitions/"
+      ],
+      "queryKeys": [
+        "limit",
+        "offset",
+        "search"
+      ],
+      "sessionContext": "posthog-project"
+    },
+    "posthog.list_events": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/projects/{{context_id}}/events/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/projects/{project_id}/events/"
+      ],
+      "queryKeys": [
+        "after",
+        "before",
+        "event",
+        "limit",
+        "person_id"
+      ],
+      "sessionContext": "posthog-project",
+      "queryExceptions": {
+        "orderBy": "The vendor view accepts this fixed timestamp order. https://github.com/PostHog/posthog/blob/91bf421c3992a75773e7b2a5194978f76b57fa22/posthog/api/event.py#L314-L317"
+      },
+      "fixedQuery": {
+        "orderBy": "[\"-timestamp\"]"
+      }
+    },
+    "posthog.list_experiments": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/projects/{{context_id}}/experiments/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/projects/{project_id}/experiments/"
+      ],
+      "queryKeys": [
+        "limit",
+        "offset"
+      ],
+      "sessionContext": "posthog-project"
+    },
+    "posthog.list_feature_flags": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/projects/{{context_id}}/feature_flags/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/projects/{project_id}/feature_flags/"
+      ],
+      "queryKeys": [
+        "active",
+        "limit",
+        "offset",
+        "search"
+      ],
+      "sessionContext": "posthog-project"
+    },
+    "posthog.list_insights": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/projects/{{context_id}}/insights/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/projects/{project_id}/insights/"
+      ],
+      "queryKeys": [
+        "limit",
+        "offset",
+        "saved",
+        "short_id"
+      ],
+      "sessionContext": "posthog-project"
+    },
+    "posthog.list_persons": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/projects/{{context_id}}/persons/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/projects/{project_id}/persons/"
+      ],
+      "queryKeys": [
+        "distinct_id",
+        "limit",
+        "offset",
+        "search"
+      ],
+      "sessionContext": "posthog-project"
+    },
+    "posthog.list_projects": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/organizations/{{context_id}}/projects/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/organizations/{organization_id}/projects/"
+      ],
+      "queryKeys": [
+        "limit",
+        "offset"
+      ],
+      "sessionContext": "posthog-organization"
+    },
+    "posthog.list_property_definitions": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/projects/{{context_id}}/property_definitions/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/projects/{project_id}/property_definitions/"
+      ],
+      "queryKeys": [
+        "limit",
+        "offset",
+        "search",
+        "type"
+      ],
+      "sessionContext": "posthog-project"
+    },
+    "posthog.list_surveys": {
+      "origin": "https://us.posthog.com",
+      "method": "GET",
+      "endpoint": "/api/projects/{{context_id}}/surveys/",
+      "source": "posthog-public-api",
+      "specPaths": [
+        "/api/projects/{project_id}/surveys/"
+      ],
+      "queryKeys": [
+        "archived",
+        "limit",
+        "offset"
+      ],
+      "sessionContext": "posthog-project"
+    },
+    "reddit.get_me": {
+      "origin": "https://www.reddit.com",
+      "method": "GET",
+      "endpoint": "/user/me/about.json",
+      "source": "reddit-session",
+      "queryKeys": []
+    },
+    "reddit.get_subreddit": {
+      "origin": "https://www.reddit.com",
+      "method": "GET",
+      "endpoint": "/r/{{subreddit}}/about.json",
+      "source": "reddit-session",
+      "queryKeys": [],
+      "redditPath": "subreddit"
+    },
+    "reddit.get_user": {
+      "origin": "https://www.reddit.com",
+      "method": "GET",
+      "endpoint": "/user/{{username}}/about.json",
+      "source": "reddit-session",
+      "queryKeys": [],
+      "redditPath": "username"
+    },
+    "reddit.list_flairs": {
+      "origin": "https://www.reddit.com",
+      "method": "GET",
+      "endpoint": "/r/{{subreddit}}/api/link_flair_v2.json",
+      "source": "reddit-session",
+      "queryKeys": [],
+      "redditPath": "subreddit"
+    },
+    "reddit.list_popular_subreddits": {
+      "origin": "https://www.reddit.com",
+      "method": "GET",
+      "endpoint": "/subreddits/{{category}}.json",
+      "source": "reddit-session",
+      "queryKeys": [
+        "after",
+        "limit"
+      ],
+      "pathEnums": {
+        "category": [
+          "popular",
+          "new",
+          "default"
+        ]
+      }
     },
     "reddit.list_subscriptions": {
       "origin": "https://www.reddit.com",

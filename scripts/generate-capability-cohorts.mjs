@@ -224,6 +224,26 @@ const redditSubreddit = {
   subscribers: numberField, active_user_count: numberField, created_utc: numberField,
   over18: redditBoolean, url: redditText, subreddit_type: redditText
 };
+const redditUser = {
+  name: redditText, id: redditText, total_karma: numberField, link_karma: numberField, comment_karma: numberField,
+  created_utc: numberField, is_gold: redditBoolean, is_mod: redditBoolean,
+  description: [redditText, 'subreddit.public_description']
+};
+
+function redditThing(key, fields, identifyingFields, payloads, redditPath) {
+  const identifying = identifyingFields.map(field => redditText('data.' + field) + " != ''").join(' || ');
+  return {
+    responseShape: redditObject + " && type(data) == 'object' && (" + identifying + ')',
+    extract: '{' + key + ': ' + fieldMap(fields, 'data.') + '}',
+    payloads: payloads.map(data => ({ data })),
+    redditPath
+  };
+}
+
+const redditProfileRows = [
+  { id: 'fixture-id', name: 'fixture-user', total_karma: '25', subreddit: { public_description: 'Fixture profile' } },
+  { name: 'fixture-user', is_mod: true }, { id: 'fixture-id' }
+];
 
 function redditPage(key, fields, row) {
   return {
@@ -547,6 +567,18 @@ const groups = {
     get_current_user: { predicate: posthogObject, payloads: [{ id: 20, first_name: 'Fixture' }] }
   },
   reddit: {
+    get_me: redditThing('me', redditUser, ['name', 'id'], redditProfileRows),
+    get_subreddit: redditThing('subreddit', redditSubreddit, ['display_name'], [
+      { display_name: 'fixture', title: 'Fixture community', subscribers: '555', over18: false }
+    ], 'subreddit'),
+    get_user: redditThing('user', redditUser, ['name', 'id'], redditProfileRows, 'username'),
+    list_flairs: {
+      responseShape: array,
+      extract: '{flairs: ' + mapRows('@', { id: redditText, text: redditText, text_editable: redditBoolean }) + '}',
+      payloads: [[{ id: 'fixture', text: 'Fixture flair', text_editable: true }, {}, null], []],
+      redditPath: 'subreddit'
+    },
+    list_popular_subreddits: redditSubscriptions,
     list_subscriptions: redditSubscriptions,
     read_inbox: redditPage('messages', {
       id: redditText, name: redditText, author: redditText, subject: redditText, body: redditText, dest: redditText,
@@ -696,6 +728,7 @@ export function cohortCases() {
           responseShape: contract.responseShape,
           emptyAsMissing: app === 'bsky' && handlers[slug].params.properties.cursor ? ['cursor'] : contract.emptyAsMissing,
           npmPackageName: contract.npmPackageName,
+          redditPath: contract.redditPath,
           circleciProjectSlug: contract.circleciProjectSlug,
           publicAppView: app === 'bsky' ? true : undefined,
           repeatQuery: contract.repeatQuery,
@@ -785,6 +818,33 @@ export function htmlReadCohortCases() {
   return Object.entries(require('../catalog/handlers/hackernews.js')).map(([slug, handler]) => ({ slug, handler }));
 }
 
+export function posthogSessionCohortCases() {
+  const handlers = require('../catalog/handlers/posthog.js');
+  const reads = {
+    item: ['get_action', 'get_cohort', 'get_dashboard', 'get_experiment', 'get_feature_flag', 'get_insight',
+      'get_organization', 'get_person', 'get_project', 'get_survey'],
+    page: ['list_actions', 'list_annotations', 'list_cohorts', 'list_dashboards', 'list_event_definitions',
+      'list_events', 'list_experiments', 'list_feature_flags', 'list_insights', 'list_persons', 'list_projects',
+      'list_property_definitions', 'list_surveys']
+  };
+  return Object.entries(reads).flatMap(([kind, operations]) => operations.map(action => {
+    const slug = 'posthog.' + action;
+    const handler = handlers[slug];
+    const emptyAsMissing = Object.entries(handler.params.properties).filter(([name, property]) =>
+      property.type === 'string' && !property.enum && !(handler.params.required || []).includes(name)).map(([name]) => name);
+    const page = kind === 'page';
+    return {
+      slug, handler,
+      payloads: page ? [{ results: arrayFixture, next: 'fixture-next' }, { results: [] }, {}] : [objectFixture],
+      options: {
+        sessionContext: handler.sessionContext,
+        responseShape: posthogObject + (page ? " && (!contains(keys(@), 'results') || type(results) == 'array')" : ''),
+        ...(emptyAsMissing.length ? { emptyAsMissing } : {})
+      }
+    };
+  }));
+}
+
 export function pageReadCohortCases() {
   const apps = {
     airbnb: ['get_listing_from_page', 'get_search_results'],
@@ -816,7 +876,7 @@ function writeOrCheck(slug, recipe, write) {
 
 async function main(write) {
   if (write) mkdirSync(output, { recursive: true });
-  const requests = cohortCases();
+  const requests = [...cohortCases(), ...posthogSessionCohortCases()];
   const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases()];
   const htmlReads = htmlReadCohortCases();
   const pageReads = pageReadCohortCases();

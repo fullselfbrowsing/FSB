@@ -199,6 +199,7 @@
       },
       method: { enum: ['GET', 'POST'] },
       authStrategy: { enum: ['none', 'same-origin-cookie'] },
+      sessionContext: { enum: ['posthog-project', 'posthog-organization', 'posthog-account-organization'] },
       pageRead: {
         type: 'object',
         required: ['namespace', 'action'],
@@ -232,6 +233,7 @@
           },
           omitEmptyQuery: { type: 'array', items: parameterName, uniqueItems: true, minItems: 1, maxItems: 32 },
           npmPackageName: { const: 'name' },
+          redditPath: { enum: ['subreddit', 'username'] },
           circleciProjectSlug: { const: true },
           publicAppView: { const: true },
           repeatQuery: { type: 'array', items: { enum: ['actors', 'uris'] }, uniqueItems: true, minItems: 1, maxItems: 2 },
@@ -293,7 +295,7 @@
         if: { required: ['pageRead'] },
         then: {
           properties: { method: { const: 'GET' }, endpoint: { const: '/' }, authStrategy: { const: 'none' } },
-          not: { anyOf: ['request', 'tenantFamily', 'emptyAsMissing', 'pagination', 'extract', 'responseShape', 'expectedShape', 'maxBytes', 'timeoutMs']
+          not: { anyOf: ['request', 'tenantFamily', 'sessionContext', 'emptyAsMissing', 'pagination', 'extract', 'responseShape', 'expectedShape', 'maxBytes', 'timeoutMs']
             .map(function (key) { return { required: [key] }; }) }
         }
       }

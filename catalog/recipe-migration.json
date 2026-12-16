@@ -495,13 +495,41 @@
       "id": "posthog-reads",
       "enabled": true,
       "operations": [
-        "posthog.get_current_user"
+        "posthog.get_action",
+        "posthog.get_cohort",
+        "posthog.get_current_user",
+        "posthog.get_dashboard",
+        "posthog.get_experiment",
+        "posthog.get_feature_flag",
+        "posthog.get_insight",
+        "posthog.get_organization",
+        "posthog.get_person",
+        "posthog.get_project",
+        "posthog.get_survey",
+        "posthog.list_actions",
+        "posthog.list_annotations",
+        "posthog.list_cohorts",
+        "posthog.list_dashboards",
+        "posthog.list_event_definitions",
+        "posthog.list_events",
+        "posthog.list_experiments",
+        "posthog.list_feature_flags",
+        "posthog.list_insights",
+        "posthog.list_persons",
+        "posthog.list_projects",
+        "posthog.list_property_definitions",
+        "posthog.list_surveys"
       ]
     },
     {
       "id": "reddit-reads",
       "enabled": true,
       "operations": [
+        "reddit.get_me",
+        "reddit.get_subreddit",
+        "reddit.get_user",
+        "reddit.list_flairs",
+        "reddit.list_popular_subreddits",
         "reddit.list_subscriptions",
         "reddit.read_inbox",
         "reddit.search_subreddits"

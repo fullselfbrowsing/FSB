@@ -363,6 +363,24 @@
       var bindings = { properties: properties, args: args, optional: new Set() };
       var request = recipe.request || {};
       var targetOrigin = origin;
+      var contextId = opts.sessionContextId;
+      if (recipe.sessionContext) {
+        var posthog = global.FsbHandlerPosthog;
+        var reviewed = posthog && owns(posthog, recipe.id) && posthog[recipe.id];
+        var project = recipe.sessionContext === 'posthog-project';
+        var scopePath = project ? '/api/projects/{{context_id}}/' : '/api/organizations/{{context_id}}/';
+        if (!reviewed || reviewed.sessionContext !== recipe.sessionContext || origin !== 'https://us.posthog.com'
+            || opts.tabOrigin !== origin || recipe.tenantFamily || recipe.method !== 'GET'
+            || recipe.authStrategy !== 'same-origin-cookie' || recipe.responseDecoder
+            || owns(properties, 'context_id') || !recipe.endpoint.startsWith(scopePath)
+            || recipe.endpoint.split('{{context_id}}').length !== 2 || !recipe.responseShape) {
+          throw new Error('invalid-posthog-context-request');
+        }
+        var validId = project ? /^[0-9]{1,20}$/ : /^[A-Za-z0-9_-]{1,128}$/;
+        if (contextId !== undefined && (typeof contextId !== 'string' || !validId.test(contextId))) {
+          throw new Error('invalid-posthog-context-id');
+        }
+      }
       if (recipe.responseDecoder === 'hackernews-html') {
         var handlers = global.FsbHandlerHackernews;
         var handler = handlers && owns(handlers, recipe.id) && handlers[recipe.id];
@@ -392,6 +410,11 @@
           throw new Error('invalid-npm-package-endpoint');
         }
       }
+      if (request.redditPath && (origin !== 'https://www.reddit.com' || !recipe.id.startsWith('reddit.')
+          || recipe.method !== 'GET' || (request.redditPath === 'subreddit'
+            ? !recipe.endpoint.startsWith('/r/{{subreddit}}/') : !recipe.endpoint.startsWith('/user/{{username}}/')))) {
+        throw new Error('invalid-reddit-path');
+      }
       if (request.circleciProjectSlug && (origin !== 'https://app.circleci.com' || !recipe.id.startsWith('circleci.')
           || recipe.method !== 'GET' || !/^\/api\/v2\/(?:project|insights)\/\{\{project_slug\}\}(?:\/|$)/.test(recipe.endpoint))) {
         throw new Error('invalid-circleci-project-endpoint');
@@ -399,6 +422,7 @@
       var budget = v3Budget();
       var pathLength = recipe.endpoint.length;
       var path = recipe.endpoint.replace(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g, function(match, name) {
+        if (recipe.sessionContext && name === 'context_id') { return contextId || '0'; }
         if (!owns(args, name) || (typeof args[name] !== 'string' && typeof args[name] !== 'number')) {
           throw new Error('invalid-endpoint-param');
         }
@@ -410,6 +434,11 @@
         } else if (name === 'project_slug' && request.circleciProjectSlug) {
           if (!/^[^/]+(?:\/[^/]+\/[^/]+)?$/.test(value)) { throw new Error('invalid-circleci-project-slug'); }
           bound = value.split('/').map(encodeURIComponent).join('/');
+        } else if (name === request.redditPath) {
+          var prefix = name === 'subreddit' ? /^\/?r\//i : /^\/?u\//i;
+          var redditName = value.replace(prefix, '').trim();
+          if (!redditName) { throw new Error('empty-reddit-name'); }
+          bound = encodeURIComponent(redditName);
         }
         pathLength += bound.length - match.length;
         if (pathLength > 16384) { throw new Error('request-url-size'); }
@@ -523,6 +552,9 @@
       }
 
       var shaped = authMod.bindAuthStrategy(recipe.authStrategy, spec, recipe);
+      if (recipe.sessionContext && contextId === undefined) {
+        return { success: true, sessionLookup: recipe.sessionContext };
+      }
       return shaped && shaped.success === false ? shaped : { success: true, spec: shaped };
     } catch (err) {
       return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: err.message });

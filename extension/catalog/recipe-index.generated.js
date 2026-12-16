@@ -11039,6 +11039,70 @@
     },
     {
       "schemaVersion": 3,
+      "id": "posthog.get_action",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/projects/{{context_id}}/actions/{{action_id}}/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "action_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Action ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "action_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-project",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.get_cohort",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/projects/{{context_id}}/cohorts/{{cohort_id}}/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "cohort_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Cohort ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "cohort_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-project",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string'"
+    },
+    {
+      "schemaVersion": 3,
       "id": "posthog.get_current_user",
       "origin": "https://us.posthog.com",
       "endpoint": "/api/users/@me/",
@@ -11057,6 +11121,1016 @@
       },
       "extract": "@",
       "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.get_dashboard",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/projects/{{context_id}}/dashboards/{{dashboard_id}}/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "dashboard_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Dashboard ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "dashboard_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-project",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.get_experiment",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/projects/{{context_id}}/experiments/{{experiment_id}}/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "experiment_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Experiment ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "experiment_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-project",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.get_feature_flag",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/projects/{{context_id}}/feature_flags/{{flag_id}}/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "flag_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Feature flag ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "flag_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-project",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.get_insight",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/projects/{{context_id}}/insights/{{insight_id}}/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "insight_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Insight ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "insight_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-project",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.get_organization",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/organizations/{{context_id}}/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-account-organization",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.get_person",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/projects/{{context_id}}/persons/{{person_id}}/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "person_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Person internal ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "person_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-project",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.get_project",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/organizations/{{context_id}}/projects/{{project_id}}/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Project ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-organization",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.get_survey",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/projects/{{context_id}}/surveys/{{survey_id}}/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "survey_id": {
+            "type": "string",
+            "description": "Survey UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "survey_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-project",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.list_actions",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/projects/{{context_id}}/actions/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Pagination offset"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "offset": "{{offset?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-project",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && (!contains(keys(@), 'results') || type(results) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.list_annotations",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/projects/{{context_id}}/annotations/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Pagination offset"
+          },
+          "search": {
+            "type": "string",
+            "description": "Search annotations by content"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "offset": "{{offset?}}",
+          "search": "{{search?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-project",
+      "emptyAsMissing": [
+        "search"
+      ],
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && (!contains(keys(@), 'results') || type(results) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.list_cohorts",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/projects/{{context_id}}/cohorts/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Pagination offset"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "offset": "{{offset?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-project",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && (!contains(keys(@), 'results') || type(results) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.list_dashboards",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/projects/{{context_id}}/dashboards/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Pagination offset"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "offset": "{{offset?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-project",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && (!contains(keys(@), 'results') || type(results) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.list_event_definitions",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/projects/{{context_id}}/event_definitions/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Pagination offset"
+          },
+          "search": {
+            "type": "string",
+            "description": "Search annotations by content"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "offset": "{{offset?}}",
+          "search": "{{search?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-project",
+      "emptyAsMissing": [
+        "search"
+      ],
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && (!contains(keys(@), 'results') || type(results) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.list_events",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/projects/{{context_id}}/events/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string",
+            "description": "Filter by event name"
+          },
+          "person_id": {
+            "type": "string",
+            "description": "Filter by person distinct ID"
+          },
+          "after": {
+            "type": "string",
+            "description": "Only return events after this timestamp"
+          },
+          "before": {
+            "type": "string",
+            "description": "Only return events before this timestamp"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum events to return",
+            "default": 20
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "orderBy": "[\"-timestamp\"]",
+          "limit": "{{limit}}",
+          "event": "{{event?}}",
+          "person_id": "{{person_id?}}",
+          "after": "{{after?}}",
+          "before": "{{before?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-project",
+      "emptyAsMissing": [
+        "event",
+        "person_id",
+        "after",
+        "before"
+      ],
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && (!contains(keys(@), 'results') || type(results) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.list_experiments",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/projects/{{context_id}}/experiments/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Pagination offset"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "offset": "{{offset?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-project",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && (!contains(keys(@), 'results') || type(results) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.list_feature_flags",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/projects/{{context_id}}/feature_flags/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Pagination offset"
+          },
+          "active": {
+            "type": "string",
+            "description": "Filter by active status"
+          },
+          "search": {
+            "type": "string",
+            "description": "Search by flag key or name"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "offset": "{{offset?}}",
+          "active": "{{active?}}",
+          "search": "{{search?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-project",
+      "emptyAsMissing": [
+        "active",
+        "search"
+      ],
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && (!contains(keys(@), 'results') || type(results) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.list_insights",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/projects/{{context_id}}/insights/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Pagination offset"
+          },
+          "short_id": {
+            "type": "string",
+            "description": "Filter by short ID"
+          },
+          "saved": {
+            "type": "boolean",
+            "description": "Filter by saved status"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "offset": "{{offset?}}",
+          "short_id": "{{short_id?}}",
+          "saved": "{{saved?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-project",
+      "emptyAsMissing": [
+        "short_id"
+      ],
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && (!contains(keys(@), 'results') || type(results) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.list_persons",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/projects/{{context_id}}/persons/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Pagination offset"
+          },
+          "search": {
+            "type": "string",
+            "description": "Search by name, email, or distinct ID"
+          },
+          "distinct_id": {
+            "type": "string",
+            "description": "Filter by exact distinct ID"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "offset": "{{offset?}}",
+          "search": "{{search?}}",
+          "distinct_id": "{{distinct_id?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-project",
+      "emptyAsMissing": [
+        "search",
+        "distinct_id"
+      ],
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && (!contains(keys(@), 'results') || type(results) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.list_projects",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/organizations/{{context_id}}/projects/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Pagination offset"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "offset": "{{offset?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-organization",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && (!contains(keys(@), 'results') || type(results) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.list_property_definitions",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/projects/{{context_id}}/property_definitions/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Pagination offset"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "event",
+              "person",
+              "group"
+            ],
+            "description": "Property type filter",
+            "default": "event"
+          },
+          "search": {
+            "type": "string",
+            "description": "Search property names by substring"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "offset": "{{offset?}}",
+          "type": "{{type}}",
+          "search": "{{search?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-project",
+      "emptyAsMissing": [
+        "search"
+      ],
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && (!contains(keys(@), 'results') || type(results) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "posthog.list_surveys",
+      "origin": "https://us.posthog.com",
+      "endpoint": "/api/projects/{{context_id}}/surveys/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Pagination offset"
+          },
+          "archived": {
+            "type": "boolean",
+            "description": "Filter by archived status"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit?}}",
+          "offset": "{{offset?}}",
+          "archived": "{{archived?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "sessionContext": "posthog-project",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && (!contains(keys(@), 'results') || type(results) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "reddit.get_me",
+      "origin": "https://www.reddit.com",
+      "endpoint": "/user/me/about.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{me: {name: to_string(not_null(((data.name == `0` || data.name == `false` || data.name == '' || data.name == `null`) && [''] || [data.name]) | [0], '')), id: to_string(not_null(((data.id == `0` || data.id == `false` || data.id == '' || data.id == `null`) && [''] || [data.id]) | [0], '')), total_karma: (data.total_karma == `true` && `1` || (to_number(data.total_karma) >= `-1.7976931348623157e308` && to_number(data.total_karma) <= `1.7976931348623157e308` && to_number(data.total_karma)) || `0`), link_karma: (data.link_karma == `true` && `1` || (to_number(data.link_karma) >= `-1.7976931348623157e308` && to_number(data.link_karma) <= `1.7976931348623157e308` && to_number(data.link_karma)) || `0`), comment_karma: (data.comment_karma == `true` && `1` || (to_number(data.comment_karma) >= `-1.7976931348623157e308` && to_number(data.comment_karma) <= `1.7976931348623157e308` && to_number(data.comment_karma)) || `0`), created_utc: (data.created_utc == `true` && `1` || (to_number(data.created_utc) >= `-1.7976931348623157e308` && to_number(data.created_utc) <= `1.7976931348623157e308` && to_number(data.created_utc)) || `0`), is_gold: !contains(`[null, false, 0, \"\"]`, data.is_gold), is_mod: !contains(`[null, false, 0, \"\"]`, data.is_mod), description: to_string(not_null(((data.subreddit.public_description == `0` || data.subreddit.public_description == `false` || data.subreddit.public_description == '' || data.subreddit.public_description == `null`) && [''] || [data.subreddit.public_description]) | [0], ''))}}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(data) == 'object' && (to_string(not_null(((data.name == `0` || data.name == `false` || data.name == '' || data.name == `null`) && [''] || [data.name]) | [0], '')) != '' || to_string(not_null(((data.id == `0` || data.id == `false` || data.id == '' || data.id == `null`) && [''] || [data.id]) | [0], '')) != '')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "reddit.get_subreddit",
+      "origin": "https://www.reddit.com",
+      "endpoint": "/r/{{subreddit}}/about.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "subreddit": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Subreddit name without r/ prefix"
+          }
+        },
+        "required": [
+          "subreddit"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "redditPath": "subreddit"
+      },
+      "extract": "{subreddit: {display_name: to_string(not_null(((data.display_name == `0` || data.display_name == `false` || data.display_name == '' || data.display_name == `null`) && [''] || [data.display_name]) | [0], '')), title: to_string(not_null(((data.title == `0` || data.title == `false` || data.title == '' || data.title == `null`) && [''] || [data.title]) | [0], '')), public_description: to_string(not_null(((data.public_description == `0` || data.public_description == `false` || data.public_description == '' || data.public_description == `null`) && [''] || [data.public_description]) | [0], '')), description: to_string(not_null(((data.description == `0` || data.description == `false` || data.description == '' || data.description == `null`) && [''] || [data.description]) | [0], '')), subscribers: (data.subscribers == `true` && `1` || (to_number(data.subscribers) >= `-1.7976931348623157e308` && to_number(data.subscribers) <= `1.7976931348623157e308` && to_number(data.subscribers)) || `0`), active_user_count: (data.active_user_count == `true` && `1` || (to_number(data.active_user_count) >= `-1.7976931348623157e308` && to_number(data.active_user_count) <= `1.7976931348623157e308` && to_number(data.active_user_count)) || `0`), created_utc: (data.created_utc == `true` && `1` || (to_number(data.created_utc) >= `-1.7976931348623157e308` && to_number(data.created_utc) <= `1.7976931348623157e308` && to_number(data.created_utc)) || `0`), over18: !contains(`[null, false, 0, \"\"]`, data.over18), url: to_string(not_null(((data.url == `0` || data.url == `false` || data.url == '' || data.url == `null`) && [''] || [data.url]) | [0], '')), subreddit_type: to_string(not_null(((data.subreddit_type == `0` || data.subreddit_type == `false` || data.subreddit_type == '' || data.subreddit_type == `null`) && [''] || [data.subreddit_type]) | [0], ''))}}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(data) == 'object' && (to_string(not_null(((data.display_name == `0` || data.display_name == `false` || data.display_name == '' || data.display_name == `null`) && [''] || [data.display_name]) | [0], '')) != '')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "reddit.get_user",
+      "origin": "https://www.reddit.com",
+      "endpoint": "/user/{{username}}/about.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Reddit username without u/ prefix"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "redditPath": "username"
+      },
+      "extract": "{user: {name: to_string(not_null(((data.name == `0` || data.name == `false` || data.name == '' || data.name == `null`) && [''] || [data.name]) | [0], '')), id: to_string(not_null(((data.id == `0` || data.id == `false` || data.id == '' || data.id == `null`) && [''] || [data.id]) | [0], '')), total_karma: (data.total_karma == `true` && `1` || (to_number(data.total_karma) >= `-1.7976931348623157e308` && to_number(data.total_karma) <= `1.7976931348623157e308` && to_number(data.total_karma)) || `0`), link_karma: (data.link_karma == `true` && `1` || (to_number(data.link_karma) >= `-1.7976931348623157e308` && to_number(data.link_karma) <= `1.7976931348623157e308` && to_number(data.link_karma)) || `0`), comment_karma: (data.comment_karma == `true` && `1` || (to_number(data.comment_karma) >= `-1.7976931348623157e308` && to_number(data.comment_karma) <= `1.7976931348623157e308` && to_number(data.comment_karma)) || `0`), created_utc: (data.created_utc == `true` && `1` || (to_number(data.created_utc) >= `-1.7976931348623157e308` && to_number(data.created_utc) <= `1.7976931348623157e308` && to_number(data.created_utc)) || `0`), is_gold: !contains(`[null, false, 0, \"\"]`, data.is_gold), is_mod: !contains(`[null, false, 0, \"\"]`, data.is_mod), description: to_string(not_null(((data.subreddit.public_description == `0` || data.subreddit.public_description == `false` || data.subreddit.public_description == '' || data.subreddit.public_description == `null`) && [''] || [data.subreddit.public_description]) | [0], ''))}}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(data) == 'object' && (to_string(not_null(((data.name == `0` || data.name == `false` || data.name == '' || data.name == `null`) && [''] || [data.name]) | [0], '')) != '' || to_string(not_null(((data.id == `0` || data.id == `false` || data.id == '' || data.id == `null`) && [''] || [data.id]) | [0], '')) != '')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "reddit.list_flairs",
+      "origin": "https://www.reddit.com",
+      "endpoint": "/r/{{subreddit}}/api/link_flair_v2.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "subreddit": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Subreddit name without r/ prefix"
+          }
+        },
+        "required": [
+          "subreddit"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "redditPath": "subreddit"
+      },
+      "extract": "{flairs: map(&(not_null(@, `{}`) | {id: to_string(not_null(((id == `0` || id == `false` || id == '' || id == `null`) && [''] || [id]) | [0], '')), text: to_string(not_null(((text == `0` || text == `false` || text == '' || text == `null`) && [''] || [text]) | [0], '')), text_editable: !contains(`[null, false, 0, \"\"]`, text_editable)}), @)}",
+      "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "reddit.list_popular_subreddits",
+      "origin": "https://www.reddit.com",
+      "endpoint": "/subreddits/{{category}}.json",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "popular",
+              "new",
+              "default"
+            ],
+            "description": "Subreddit category",
+            "default": "popular"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Number of results",
+            "default": 25
+          },
+          "after": {
+            "type": "string",
+            "description": "Pagination cursor",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "limit": "{{limit}}",
+          "after": "{{after?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{subreddits: map(&(data | {display_name: to_string(not_null(((display_name == `0` || display_name == `false` || display_name == '' || display_name == `null`) && [''] || [display_name]) | [0], '')), title: to_string(not_null(((title == `0` || title == `false` || title == '' || title == `null`) && [''] || [title]) | [0], '')), public_description: to_string(not_null(((public_description == `0` || public_description == `false` || public_description == '' || public_description == `null`) && [''] || [public_description]) | [0], '')), description: to_string(not_null(((description == `0` || description == `false` || description == '' || description == `null`) && [''] || [description]) | [0], '')), subscribers: (subscribers == `true` && `1` || (to_number(subscribers) >= `-1.7976931348623157e308` && to_number(subscribers) <= `1.7976931348623157e308` && to_number(subscribers)) || `0`), active_user_count: (active_user_count == `true` && `1` || (to_number(active_user_count) >= `-1.7976931348623157e308` && to_number(active_user_count) <= `1.7976931348623157e308` && to_number(active_user_count)) || `0`), created_utc: (created_utc == `true` && `1` || (to_number(created_utc) >= `-1.7976931348623157e308` && to_number(created_utc) <= `1.7976931348623157e308` && to_number(created_utc)) || `0`), over18: !contains(`[null, false, 0, \"\"]`, over18), url: to_string(not_null(((url == `0` || url == `false` || url == '' || url == `null`) && [''] || [url]) | [0], '')), subreddit_type: to_string(not_null(((subreddit_type == `0` || subreddit_type == `false` || subreddit_type == '' || subreddit_type == `null`) && [''] || [subreddit_type]) | [0], ''))}), data.children[?!contains(`[null, false, 0, \"\"]`, data)]), after: data.after}",
+      "emptyAsMissing": [
+        "after"
+      ],
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(data.children) == 'array'",
+      "pagination": {
+        "param": "after",
+        "next": "data.after"
+      }
     },
     {
       "schemaVersion": 3,
@@ -120429,13 +121503,41 @@
         "id": "posthog-reads",
         "enabled": true,
         "operations": [
-          "posthog.get_current_user"
+          "posthog.get_action",
+          "posthog.get_cohort",
+          "posthog.get_current_user",
+          "posthog.get_dashboard",
+          "posthog.get_experiment",
+          "posthog.get_feature_flag",
+          "posthog.get_insight",
+          "posthog.get_organization",
+          "posthog.get_person",
+          "posthog.get_project",
+          "posthog.get_survey",
+          "posthog.list_actions",
+          "posthog.list_annotations",
+          "posthog.list_cohorts",
+          "posthog.list_dashboards",
+          "posthog.list_event_definitions",
+          "posthog.list_events",
+          "posthog.list_experiments",
+          "posthog.list_feature_flags",
+          "posthog.list_insights",
+          "posthog.list_persons",
+          "posthog.list_projects",
+          "posthog.list_property_definitions",
+          "posthog.list_surveys"
         ]
       },
       {
         "id": "reddit-reads",
         "enabled": true,
         "operations": [
+          "reddit.get_me",
+          "reddit.get_subreddit",
+          "reddit.get_user",
+          "reddit.list_flairs",
+          "reddit.list_popular_subreddits",
           "reddit.list_subscriptions",
           "reddit.read_inbox",
           "reddit.search_subreddits"

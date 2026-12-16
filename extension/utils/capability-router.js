@@ -665,6 +665,21 @@
       return interpreted;   // already a typed RECIPE_* dual-field object
     }
 
+    var detector = _rotDetector();
+    if (interpreted.sessionLookup) {
+      if (typeof primitive.resolvePosthogContext !== 'function') {
+        return _err('RECIPE_DOM_FALLBACK_PENDING', { slug: slug, reason: 'session-context-unavailable', fellBackToDom: true });
+      }
+      var context = await primitive.resolvePosthogContext(interpreted.sessionLookup, ctx && ctx.tabId);
+      if (context.success !== true) {
+        var failure = detector && typeof detector.classifyTransportFailure === 'function' && detector.classifyTransportFailure(context);
+        if (failure) { return _reportFailure(slug, failure, tierLabel, ctx, false); }
+        return _err(context.code || 'RECIPE_NETWORK_ERROR', { slug: slug, reason: context.reason, fellBackToDom: context.fellBackToDom });
+      }
+      interpreted = await interp.interpretRecipe(recipe, args || {}, Object.assign({}, interpretOpts, { sessionContextId: context.id }));
+      if (interpreted.success !== true) { return interpreted; }
+    }
+
     // The credentialed execution primitive re-asserts the ACTIVE-TAB origin-pin
     // BEFORE any side effect (the second pin point). The router passes the resolved
     // tabId through unchanged -- it never re-targets.
@@ -686,7 +701,6 @@
       return _err('RECIPE_RESPONSE_SHAPE_INVALID', { slug: slug });
     }
 
-    var detector = _rotDetector();
     if (detector && typeof detector.classifyRecipeBroken === 'function') {
       var verdict = detector.classifyRecipeBroken(out, recipe);
       if (verdict && verdict.code) { return _reportFailure(slug, verdict, tierLabel, ctx, true); }
@@ -779,9 +793,10 @@
     // gate is the SINGLE chokepoint both front doors share (D-01/INV-02) and must
     // run on every invoke, even one that will ultimately miss the catalog.
     var entry = (catalog && typeof catalog.resolve === 'function') ? catalog.resolve(slug, c.origin) : null;
-    if (entry && entry.legacyHandler && Object.values(args || {}).some(function(value) { return value === ''; })) {
-      // The legacy GET builders omit empty strings. Select that route before
-      // consent and execution so the compatibility path issues only one request.
+    if (entry && entry.legacyHandler && Object.entries(args || {}).some(function(pair) {
+      return pair[1] === '' && !entry.recipe?.emptyAsMissing?.includes(pair[0]);
+    })) {
+      // Preserve the legacy omission for parameters the recipe doesn't normalize.
       entry = entry.legacyHandler;
     }
     var method = _deriveMethod(entry);

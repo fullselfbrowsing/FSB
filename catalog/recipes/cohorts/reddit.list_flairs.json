@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 3,
+  "id": "reddit.list_flairs",
+  "origin": "https://www.reddit.com",
+  "endpoint": "/r/{{subreddit}}/api/link_flair_v2.json",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "subreddit": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Subreddit name without r/ prefix"
+      }
+    },
+    "required": [
+      "subreddit"
+    ],
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    },
+    "redditPath": "subreddit"
+  },
+  "extract": "{flairs: map(&(not_null(@, `{}`) | {id: to_string(not_null(((id == `0` || id == `false` || id == '' || id == `null`) && [''] || [id]) | [0], '')), text: to_string(not_null(((text == `0` || text == `false` || text == '' || text == `null`) && [''] || [text]) | [0], '')), text_editable: !contains(`[null, false, 0, \"\"]`, text_editable)}), @)}",
+  "responseShape": "type(@) == 'array'"
+}

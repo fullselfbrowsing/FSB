@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "id": "reddit.get_me",
+  "origin": "https://www.reddit.com",
+  "endpoint": "/user/me/about.json",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "{me: {name: to_string(not_null(((data.name == `0` || data.name == `false` || data.name == '' || data.name == `null`) && [''] || [data.name]) | [0], '')), id: to_string(not_null(((data.id == `0` || data.id == `false` || data.id == '' || data.id == `null`) && [''] || [data.id]) | [0], '')), total_karma: (data.total_karma == `true` && `1` || (to_number(data.total_karma) >= `-1.7976931348623157e308` && to_number(data.total_karma) <= `1.7976931348623157e308` && to_number(data.total_karma)) || `0`), link_karma: (data.link_karma == `true` && `1` || (to_number(data.link_karma) >= `-1.7976931348623157e308` && to_number(data.link_karma) <= `1.7976931348623157e308` && to_number(data.link_karma)) || `0`), comment_karma: (data.comment_karma == `true` && `1` || (to_number(data.comment_karma) >= `-1.7976931348623157e308` && to_number(data.comment_karma) <= `1.7976931348623157e308` && to_number(data.comment_karma)) || `0`), created_utc: (data.created_utc == `true` && `1` || (to_number(data.created_utc) >= `-1.7976931348623157e308` && to_number(data.created_utc) <= `1.7976931348623157e308` && to_number(data.created_utc)) || `0`), is_gold: !contains(`[null, false, 0, \"\"]`, data.is_gold), is_mod: !contains(`[null, false, 0, \"\"]`, data.is_mod), description: to_string(not_null(((data.subreddit.public_description == `0` || data.subreddit.public_description == `false` || data.subreddit.public_description == '' || data.subreddit.public_description == `null`) && [''] || [data.subreddit.public_description]) | [0], ''))}}",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(data) == 'object' && (to_string(not_null(((data.name == `0` || data.name == `false` || data.name == '' || data.name == `null`) && [''] || [data.name]) | [0], '')) != '' || to_string(not_null(((data.id == `0` || data.id == `false` || data.id == '' || data.id == `null`) && [''] || [data.id]) | [0], '')) != '')"
+}

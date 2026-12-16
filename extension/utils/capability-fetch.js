@@ -5966,6 +5966,50 @@
     return out;
   }
 
+  async function resolvePosthogContext(kind, tabId) {
+    var context = global.FsbPosthogContext;
+    var account = kind === 'posthog-account-organization';
+    if (!context || (!account && kind !== 'posthog-project' && kind !== 'posthog-organization')) {
+      return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-session-context' });
+    }
+    var origin = 'https://us.posthog.com';
+    var spec = { schemaVersion: 3, origin: origin, method: 'GET', authStrategy: 'same-origin-cookie' };
+    if (account) {
+      spec.url = origin + '/api/users/@me/';
+      spec.headers = { Accept: 'application/json' };
+      spec.responseShape = "type(organization.id) == 'string' && type(detail) != 'string' && type(error) != 'string'"
+        + " && type(message) != 'string' && type(errors) != 'array' && success != `false`";
+      spec.extract = 'organization.id';
+    } else {
+      var url;
+      try {
+        var tab = await _getChrome().tabs.get(tabId);
+        url = new URL(tab.url);
+      } catch (_err) {
+        return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'session-context-tab' });
+      }
+      if (url.origin !== origin || url.username || url.password) {
+        return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'session-context-tab' });
+      }
+      url.hash = '';
+      spec.url = url.href;
+      spec.headers = { Accept: 'text/html,application/json' };
+    }
+    var result = await executeBoundSpec(spec, tabId);
+    if (result.responseShapeMismatch && !result.truncated && !result.bodyLimitExceeded) {
+      return _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'session-context-missing', fellBackToDom: true });
+    }
+    if (result.success !== true || result.redirected || result.status >= 400 || result.truncated) {
+      return {
+        success: false, status: result.status, redirected: result.redirected, headers: result.headers,
+        bodyLimitExceeded: result.truncated === true, failureKind: result.failureKind, code: result.code
+      };
+    }
+    var id = account ? result.data : context.fromResult(result, kind);
+    return id ? { success: true, id: id }
+      : _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'session-context-missing', fellBackToDom: true });
+  }
+
   async function executeBoundPageRead(request, tabId) {
     var c = _getChrome();
     var tab = null;
@@ -6067,6 +6111,7 @@
     capabilityFetchInPage: capabilityFetchInPage,
     capabilityPageReadInPage: capabilityPageReadInPage,
     executeBoundSpec: executeBoundSpec,
+    resolvePosthogContext: resolvePosthogContext,
     executeBoundPageRead: executeBoundPageRead,
     classifyOnWake: classifyOnWake
   };

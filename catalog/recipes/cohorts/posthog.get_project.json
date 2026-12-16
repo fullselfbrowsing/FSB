@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "posthog.get_project",
+  "origin": "https://us.posthog.com",
+  "endpoint": "/api/organizations/{{context_id}}/projects/{{project_id}}/",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Project ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "project_id"
+    ]
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json"
+    }
+  },
+  "extract": "@",
+  "sessionContext": "posthog-organization",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string'"
+}

@@ -56,9 +56,15 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       && (!reviewedException || recipe.method !== 'GET' || recipe.request?.header?.Accept !== 'text/html'))) {
       failures.push(slug + ': document read differs from the reviewed decoder');
     }
+    if (recipe.sessionContext !== contract.sessionContext || (recipe.sessionContext
+      && (!pinnedSpec || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'
+        || recipe.origin !== 'https://us.posthog.com' || !recipe.endpoint.includes('/{{context_id}}/')))) {
+      failures.push(slug + ': session lookup differs from the reviewed contract');
+    }
     const request = recipe.request || {};
     if (request.header?.['x-spiferack'] !== contract.spiferack
       || request.npmPackageName !== contract.npmPackageName
+      || request.redditPath !== contract.redditPath
       || request.circleciProjectSlug !== contract.circleciProjectSlug
       || request.publicAppView !== contract.publicAppView
       || !isDeepStrictEqual(request.repeatQuery, contract.repeatQuery)

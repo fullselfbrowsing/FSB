@@ -22,9 +22,18 @@ const jiraOrigin = 'https://sample-team.atlassian.net';
 const jiraArgs = { jql: 'project = DEMO AND text ~ "a & b"' };
 const jiraFirstPage = { issues: [{ key: 'DEMO-101' }], nextPageToken: 'page+2/=' };
 const jiraSecondPage = { issues: [{ key: 'DEMO-102' }], isLast: true };
+const posthogProject = 42;
+const posthogOrganization = 'a07e230e-86c3-43ca-8f11-06334ce819c1';
+const posthogContextHtml = '<script>' + JSON.stringify({
+  current_team: { id: posthogProject },
+  current_project: { organization_id: posthogOrganization },
+  other_account_metadata: 'internal fixture data'
+}) + '</script>';
 
 async function replayPair(recipe, handler, args, payload, origin = recipe.origin, http = {}) {
   const tabId = 7;
+  const tabUrl = origin + '/current-tab';
+  const accountLookup = recipe.sessionContext === 'posthog-account-organization';
   const requests = [];
   const worlds = [];
   const original = { fetch: globalThis.fetch, chrome: globalThis.chrome, location: globalThis.location, document: globalThis.document };
@@ -35,17 +44,24 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     const { method, headers, credentials, body, redirect, mode } = init;
     const normalized = Object.fromEntries(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]));
     requests.push({ url, method, headers: normalized, credentials, body, redirect, mode });
-    const response = new Response(http.body ?? JSON.stringify(payload), {
-      status: http.status,
-      headers: { 'Content-Type': 'application/json', ...http.headers }
-    });
+    const response = accountLookup && url === origin + '/api/users/@me/'
+      ? new Response(JSON.stringify({ organization: { id: posthogOrganization }, sensitive_field: 'unreturned' }), {
+        headers: { 'Content-Type': 'application/json' }
+      })
+      : recipe.sessionContext && url === tabUrl
+      ? new Response(http.bootstrapBody ?? posthogContextHtml, {
+        status: http.bootstrapStatus, headers: { 'Content-Type': 'text/html', ...http.bootstrapHeaders }
+      })
+      : new Response(http.body ?? JSON.stringify(payload), {
+        status: http.status, headers: { 'Content-Type': 'application/json', ...http.headers }
+      });
     Object.defineProperty(response, 'url', { value: url });
     return response;
   };
   globalThis.chrome = {
     tabs: { get: async id => {
       assert.equal(id, tabId);
-      return { id, url: origin + '/current-tab' };
+      return { id, url: tabUrl };
     } },
     scripting: { executeScript: async ({ world, target, func, args: scriptArgs }) => {
       assert.equal(target.tabId, tabId);
@@ -54,16 +70,43 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     } }
   };
   try {
-    const legacy = await handler.handle(args, { origin, tabId, url: origin + '/current-tab', executeBoundSpec });
+    const legacy = await handler.handle(args, { origin, tabId, url: tabUrl, executeBoundSpec });
     const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
     assert.equal(bound.success, true, JSON.stringify(bound));
     const migrated = http.invoke
-      ? await http.invoke(recipe.id, args, { origin, tabId, url: origin + '/current-tab' })
+      ? await http.invoke(recipe.id, args, { origin, tabId, url: tabUrl })
       : await executeBoundSpec(bound.spec, tabId);
 
+    if (accountLookup) {
+      assert.equal(bound.sessionLookup, recipe.sessionContext);
+      assert.equal(bound.spec, undefined);
+      assert.equal(requests.length, 3);
+      assert.equal(requests[1].url, origin + '/api/users/@me/');
+      assert.equal(requests[1].mode, 'same-origin');
+      assert.deepEqual(worlds, ['MAIN', 'ISOLATED', 'ISOLATED']);
+      requests.splice(1, 1);
+    } else if (recipe.sessionContext) {
+      assert.equal(bound.sessionLookup, recipe.sessionContext);
+      assert.equal(bound.spec, undefined);
+      const newLookup = requests.length === 2 ? requests[1] : requests[2];
+      assert.deepEqual(newLookup, { ...requests[0], mode: 'same-origin' });
+      assert.equal(newLookup.url, tabUrl);
+      assert.equal(newLookup.headers.accept, 'text/html,application/json');
+      if (requests.length === 2) {
+        assert.deepEqual(worlds, ['MAIN', 'ISOLATED']);
+        assert.equal(legacy.success, false);
+        assert.equal(migrated.success, false);
+        return { legacy, migrated };
+      }
+      assert.equal(requests.length, 4);
+      assert.deepEqual(worlds, ['MAIN', 'MAIN', 'ISOLATED', 'ISOLATED']);
+      requests.splice(2, 1);
+      requests.shift();
+    } else {
+      assert.deepEqual(worlds, ['MAIN', 'ISOLATED']);
+    }
     // The v3 transport additionally pins the origin. The data sent to the
     // vendor and the existing cookie policy must otherwise match exactly.
-    assert.deepEqual(worlds, ['MAIN', 'ISOLATED']);
     assert.equal(requests.length, 2);
     const [previous, current] = requests;
     const targetOrigin = recipe.request.publicAppView ? 'https://public.api.bsky.app' : origin;
@@ -83,7 +126,9 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     if (recipe.request.csrf === 'retool-cookie') assert.equal(current.headers['x-xsrf-token'], 'fixture-csrf');
     const oldUrl = new URL(previous.url);
     if (recipe.request.publicAppView) assert.equal(oldUrl.origin, 'https://api.bsky.app');
-    const expectedUrl = recipe.request.publicAppView ? targetOrigin + oldUrl.pathname + oldUrl.search : previous.url;
+    if (recipe.sessionContext === 'posthog-project') oldUrl.pathname = oldUrl.pathname.replace(/^\/api\/environments\//, '/api/projects/');
+    if (accountLookup) oldUrl.pathname = '/api/organizations/' + posthogOrganization + '/';
+    const expectedUrl = targetOrigin + oldUrl.pathname + oldUrl.search;
     assert.deepEqual(current, {
       ...previous, url: expectedUrl, mode,
       body: recipe.request.graphql && recipe.responseShape ? current.body : previous.body
@@ -409,6 +454,56 @@ test('the packaged Medium read sends one named query through the capability rout
   }
 });
 
+test('PostHog recipes bind the current session to reviewed GETs and preserve fallback outcomes', async () => {
+  const { compileReadCandidate, sampleReadArguments } = await compiler;
+  const { posthogSessionCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const before = globalThis.FsbRecipeIndex;
+  try {
+    catalog.seedHeadHandlers();
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    const origin = 'https://us.posthog.com';
+    for (const { slug, handler, options, payloads } of posthogSessionCohortCases()) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.ok(entry.legacyHandler, slug);
+      assert.deepEqual((await compileReadCandidate(slug, handler, options)).recipe, entry.recipe, slug);
+      const id = options.sessionContext === 'posthog-project' ? String(posthogProject) : posthogOrganization;
+      for (const args of sampleReadArguments(handler.params, options)) {
+        for (const payload of payloads) {
+          const { migrated, request } = await replayPair(entry.recipe, handler, args, payload, origin, { invoke });
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(new URL(request.url).pathname.split('/')[3], id, slug);
+          assert.equal(migrated.text, undefined);
+        }
+      }
+    }
+    const sample = catalog.resolve('posthog.list_dashboards', origin);
+    const args = { limit: 1, offset: 1 };
+    const replay = options => replayPair(sample.recipe, sample.legacyHandler.handler, args, { results: [] }, origin, { invoke, ...options });
+    const next = await replay({});
+    assert.equal(new URL(next.request.url).search, '?limit=1&offset=1');
+    const unavailable = await replay({ bootstrapBody: '<html>Fixture context unavailable</html>' });
+    assert.equal(unavailable.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+    assert.equal(unavailable.migrated.data, undefined);
+    const rateLimited = await replay({ bootstrapStatus: 429, bootstrapHeaders: { 'Retry-After': '3' } });
+    assert.equal(rateLimited.migrated.code, 'RECIPE_RATE_LIMITED');
+    assert.equal(rateLimited.migrated.retryAfterMs, 3000);
+    const options = { trustedProvenance: 'bundled', tabOrigin: origin };
+    assert.equal(interpretRecipe(sample.recipe, { ...args, context_id: '43' }, options).success, false);
+    assert.equal(interpretRecipe(sample.recipe, args, { ...options, sessionContextId: '../43' }).success, false);
+    assert.equal(interpretRecipe(sample.recipe, args, { ...options, tabOrigin: 'https://eu.posthog.com' }).success, false);
+    const invalid = await replayPair(sample.recipe, sample.legacyHandler.handler, args,
+      { results: [], detail: 'Fixture error' }, origin, { invoke });
+    assert.equal(invalid.migrated.code, 'RECIPE_RESPONSE_SHAPE_INVALID');
+    assert.equal(invalid.migrated.data, undefined);
+  } finally {
+    if (before === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = before;
+  }
+});
+
 test('Hacker News recipes parse the same documents and preserve page and username bindings', async () => {
   const { compileHtmlReadCandidate, sampleHtmlReadArguments } = await compiler;
   const { htmlReadCohortCases } = await cohortGuide;
@@ -522,6 +617,42 @@ test('Reddit subscription pagination preserves opaque cursors and treats a blank
   });
   assert.equal(new URL(second.request.url).searchParams.get('after'), 't5_fixture+2/=');
   assert.equal(second.migrated.nextCursor, null);
+});
+
+test('Reddit resolves prefixed names and defaults to the popular listing on the packaged route', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const before = globalThis.FsbRecipeIndex;
+  try {
+    catalog.seedHeadHandlers();
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    const origin = 'https://www.reddit.com';
+    const profile = catalog.resolve('reddit.get_user', origin);
+    const read = await replayPair(profile.recipe, profile.legacyHandler.handler, { username: '/U/fixture  ' }, {
+      data: { name: 'fixture', id: 'fixture-id', modhash: 'fixture-unreturned' }
+    }, origin, { invoke });
+    assert.equal(read.request.url, origin + '/user/fixture/about.json');
+    assert.equal(read.migrated.tier, 'T1b');
+    assert.equal(read.migrated.data.user.modhash, undefined);
+    assert.equal(read.migrated.text, undefined);
+
+    const listing = catalog.resolve('reddit.list_popular_subreddits', origin);
+    const first = await replayPair(listing.recipe, listing.legacyHandler.handler, { after: '' }, {
+      data: { children: [{ data: { display_name: 'fixture-one' } }], after: 'fixture-next/+=2' }
+    }, origin, { invoke });
+    assert.equal(first.request.url, origin + '/subreddits/popular.json?limit=25');
+    assert.equal(first.migrated.tier, 'T1b');
+    const second = await replayPair(listing.recipe, listing.legacyHandler.handler,
+      { after: first.migrated.nextCursor }, { data: { children: [], after: null } }, origin, { invoke });
+    assert.equal(new URL(second.request.url).searchParams.get('after'), 'fixture-next/+=2');
+    const defaults = await replayPair(listing.recipe, listing.legacyHandler.handler,
+      { category: 'default' }, { data: { children: [], after: null } }, origin, { invoke });
+    assert.equal(new URL(defaults.request.url).pathname, '/subreddits/default.json');
+  } finally {
+    if (before === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = before;
+  }
 });
 
 test('Asana project listing binds a first-page cursor on the next request', async () => {
