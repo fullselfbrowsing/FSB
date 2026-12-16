@@ -427,8 +427,14 @@ class UsageMeter(
 
         fun formatCost(usd: Double): String = "$" + String.format(Locale.US, "%.4f", usd)
 
-        /** "100.0%" before the first request. */
-        fun formatRate(ok: Long, requests: Long): String =
-            if (requests <= 0L) "100.0%" else String.format(Locale.US, "%.1f%%", ok * 100.0 / requests)
+        /**
+         * "100.0%" before the first request. Otherwise floored to one decimal, unlike FSB's rounding, so one failed
+         * request in 2,000 or more reads 99.9%, never 100.0% (review IN-02).
+         */
+        fun formatRate(ok: Long, requests: Long): String {
+            if (requests <= 0L) return "100.0%"
+            val tenths = ok.coerceIn(0L, requests) * 1000L / requests
+            return "${tenths / 10}.${tenths % 10}%"
+        }
     }
 }

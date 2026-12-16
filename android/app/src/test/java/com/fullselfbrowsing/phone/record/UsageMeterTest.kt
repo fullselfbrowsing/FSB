@@ -376,7 +376,20 @@ class UsageMeterTest {
         assertEquals("$0.0000", UsageMeter.formatCost(0.0))
         assertEquals("$1.2346", UsageMeter.formatCost(1.23456))
         assertEquals("100.0%", UsageMeter.formatRate(0, 0))
-        assertEquals("66.7%", UsageMeter.formatRate(2, 3))
+        // Floored to one decimal, not rounded (review IN-02).
+        assertEquals("66.6%", UsageMeter.formatRate(2, 3))
+        assertEquals("100.0%", UsageMeter.formatRate(5, 5))
+        assertEquals("0.0%", UsageMeter.formatRate(0, 7))
+        assertEquals("50.0%", UsageMeter.formatRate(1, 2))
+        assertEquals("99.5%", UsageMeter.formatRate(199, 200))
+        // One failure in 2,000 or more, or in a million, still reads under 100.
+        assertEquals("99.9%", UsageMeter.formatRate(1_999, 2_000))
+        assertEquals("99.9%", UsageMeter.formatRate(19_999, 20_000))
+        assertEquals("99.9%", UsageMeter.formatRate(999_999, 1_000_000))
+        for (requests in listOf(1L, 2L, 3L, 7L, 1_000L, 2_000L, 123_457L, 10_000_000L)) {
+            assertTrue(requests.toString(), UsageMeter.formatRate(requests - 1, requests) != "100.0%")
+            assertEquals("100.0%", UsageMeter.formatRate(requests, requests))
+        }
         assertEquals("100.0%", meter().totals(UsageRange.Month).let { UsageMeter.formatRate(it.ok, it.requests) })
     }
 
