@@ -378,6 +378,16 @@ class MCPBridgeClient {
             cancelP.catch(() => { /* best-effort */ });
           }
         }
+        // Agents that registered over an earlier connection now talk over
+        // this one. Re-stamp them so that this connection's close stages
+        // their release; agents are stamped only when they register. The
+        // registry's lock runs this after the cancel above.
+        if (reg && typeof reg.restampStaleConnections === 'function') {
+          const restampP = reg.restampStaleConnections(this._connectionId);
+          if (restampP && typeof restampP.catch === 'function') {
+            restampP.catch(() => { /* best-effort */ });
+          }
+        }
       } catch (_e) { /* best-effort */ }
       this._lastKnownConnectionId = this._connectionId;
       // v0.9.69 telemetry follow-up: reset the dispatcher's connection-scoped
@@ -2551,7 +2561,8 @@ class MCPBridgeClient {
 
     const resolved = await (typeof globalThis !== 'undefined' && typeof globalThis.resolveAgentTabOrError === 'function'
       ? globalThis.resolveAgentTabOrError(agentId, params, this, {
-          allowUnownedClaim: toolName === 'navigate'
+          allowUnownedClaim: toolName === 'navigate',
+          allowOrphanTarget: toolName === 'close_tab'
         })
       : { success: false, code: 'AGENT_REGISTRY_UNAVAILABLE', agentId });
     if (resolved.success === false) {

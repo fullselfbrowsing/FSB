@@ -247,7 +247,11 @@ async function testBridgeSwitchTabBypassesResolver() {
 async function testBridgeCloseTabUsesDispatcherSyntheticChangeReport() {
   console.log('\n--- bridge close_tab resolves target but skips DOM change wrapper ---');
   const h = loadBridgeHarness();
-  h.context.resolveAgentTabOrError = async () => ({ tabId: 42, ownershipToken: 'tok-agent_a-42', skipGate: false });
+  const resolverOptions = [];
+  h.context.resolveAgentTabOrError = async (_agentId, _params, _client, options) => {
+    resolverOptions.push(options);
+    return { tabId: 42, ownershipToken: 'tok-agent_a-42', skipGate: false };
+  };
   const result = await h.client._handleExecuteAction({
     tool: 'close_tab',
     params: { tab_id: 42 },
@@ -259,6 +263,9 @@ async function testBridgeCloseTabUsesDispatcherSyntheticChangeReport() {
   check(h.dispatches[0].tool === 'close_tab', 'dispatched tool close_tab');
   check(h.dispatches[0].params.tabId === 42, 'close_tab routeParams include resolved camelCase tabId');
   check(h.wrappedChangeReports.length === 0, 'close_tab leaves change_report to dispatcher synthetic path');
+  check(resolverOptions.length === 1 && resolverOptions[0].allowOrphanTarget === true
+    && resolverOptions[0].allowUnownedClaim === false,
+    'close_tab may resolve an orphan but never claims an unowned tab');
 }
 
 async function testDispatcherNavigateCreatesBackgroundTabWhenZeroOwned() {
@@ -565,6 +572,103 @@ async function testDispatcherCloseTabAllowActiveClosesActiveTab() {
   }
 }
 
+// Orphans: tabs an agent opened and then left. Driven through the real
+// registry and dispatcher: another agent sees them in list_tabs, may close
+// them or take them over, and still cannot close the user's own tab.
+async function testOrphanTabsCanBeListedClosedAndTakenOver() {
+  console.log('\n--- orphan tabs: listed, closed and taken over; user tabs stay closed ---');
+  const registryPath = require.resolve('../extension/utils/agent-registry.js');
+  delete require.cache[registryPath];
+  const { AgentRegistry } = require(registryPath);
+  delete require.cache[require.resolve('../extension/ws/mcp-tool-dispatcher.js')];
+  const dispatcher = require('../extension/ws/mcp-tool-dispatcher.js');
+  const chromeMock = installChromeForDispatcher({
+    activeTab: { id: 50, url: 'https://mail.example.com/', title: 'User mail', windowId: 1, active: true },
+    nextTabId: 600
+  });
+  const registry = new AgentRegistry();
+  globalThis.fsbAgentRegistryInstance = registry;
+  const ownerReleased = [];
+  globalThis.FsbTriggerLifecycle = { handleTriggerOwnerReleased: async (agentId) => { ownerReleased.push(agentId); } };
+  const openTab = async (agentId, url) => dispatcher.dispatchMcpToolRoute({ tool: 'open_tab', params: { url, agentId } });
+  const listTabs = async (agentId) => dispatcher.dispatchMcpToolRoute({ tool: 'list_tabs', params: { agentId } });
+  try {
+    const A = (await registry.registerAgent()).agentId;
+    const first = await openTab(A, 'https://example.com/one');
+    const second = await openTab(A, 'https://example.com/two');
+    check(first.success === true && second.success === true && first.tabId === 600 && second.tabId === 601,
+      'agent A opens tabs 600 and 601');
+    const released = await dispatcher.dispatchMcpMessageRoute({ type: 'agent:release', payload: { agentId: A } });
+    check(released.success === true && released.released === true, 'agent:release releases A');
+    check(ownerReleased.length === 1 && ownerReleased[0] === A, 'agent:release stops the agent\'s triggers');
+
+    const B = (await registry.registerAgent()).agentId;
+    const own = await openTab(B, 'https://example.com/mine');
+    check(own.success === true && own.tabId === 602, 'agent B opens its own tab 602');
+    let listed = await listTabs(B);
+    check(listed.success === true && JSON.stringify(listed.tabs.map((tab) => tab.id)) === '[602]'
+      && listed.totalTabs === 1, 'list_tabs still counts only B\'s own tabs');
+    check(Array.isArray(listed.orphanTabs) && JSON.stringify(listed.orphanTabs.map((tab) => tab.id)) === '[600,601]',
+      'list_tabs lists A\'s tabs as orphanTabs');
+
+    const closed = await dispatcher.dispatchMcpToolRoute({ tool: 'close_tab', params: { tabId: 600, agentId: B } });
+    check(closed.success === true && chromeMock.removeCalls.includes(600), 'B closes orphan 600');
+    check(registry.isOrphanTab(600) === false && registry._orphanCloseClaims.size === 0,
+      'the closed orphan is forgotten and its reservation dropped');
+
+    const userClose = await dispatcher.dispatchMcpToolRoute({
+      tool: 'close_tab',
+      params: { tabId: 50, agentId: B, allow_active: true }
+    });
+    check(userClose.success === false && userClose.code === 'TAB_NOT_OWNED' && !chromeMock.removeCalls.includes(50),
+      'B still cannot close the user\'s tab');
+
+    const taken = await dispatcher.dispatchMcpToolRoute({ tool: 'switch_tab', params: { tabId: 601, agentId: B } });
+    check(taken.success === true && registry.getOwner(601) === B, 'B takes over orphan 601 with switch_tab');
+    listed = await listTabs(B);
+    check(JSON.stringify(listed.tabs.map((tab) => tab.id).sort()) === '[601,602]' && listed.orphanTabs === undefined,
+      'list_tabs shows the taken-over tab as B\'s and no orphans');
+
+    // An orphan in another window cannot be taken over: every later call on
+    // it would fail the gate's cross-window check.
+    const C = (await registry.registerAgent()).agentId;
+    const far = await openTab(C, 'https://example.com/far');
+    await chrome.tabs.update(far.tabId, { windowId: 2 });
+    await registry.releaseAgent(C);
+    const farSwitch = await dispatcher.dispatchMcpToolRoute({ tool: 'switch_tab', params: { tabId: far.tabId, agentId: B } });
+    check(farSwitch.success === false && farSwitch.code === 'TAB_OUT_OF_SCOPE' && registry.isOrphanTab(far.tabId),
+      'switch_tab refuses an orphan outside B\'s window and leaves it an orphan');
+    const farNavigate = await dispatcher.dispatchMcpToolRoute({
+      tool: 'navigate',
+      params: { tabId: far.tabId, url: 'https://example.com/elsewhere', agentId: B }
+    });
+    check(farNavigate.success === false && farNavigate.code === 'TAB_OUT_OF_SCOPE',
+      'navigate refuses the same orphan');
+
+    // navigate binds an orphan before it navigates.
+    const E = (await registry.registerAgent()).agentId;
+    const near = await openTab(E, 'https://example.com/near');
+    await registry.releaseAgent(E);
+    let ownerAtUpdate = 'unset';
+    const update = chrome.tabs.update;
+    chrome.tabs.update = async (tabId, updates) => {
+      if (tabId === near.tabId && updates && updates.url) ownerAtUpdate = registry.getOwner(tabId);
+      return update(tabId, updates);
+    };
+    const navigated = await dispatcher.dispatchMcpToolRoute({
+      tool: 'navigate',
+      params: { tabId: near.tabId, url: 'https://example.com/next', agentId: B }
+    });
+    chrome.tabs.update = update;
+    check(navigated.success === true && ownerAtUpdate === B && registry.getOwner(near.tabId) === B,
+      'navigate takes the orphan over before the navigation starts');
+  } finally {
+    delete globalThis.fsbAgentRegistryInstance;
+    delete globalThis.FsbTriggerLifecycle;
+    delete global.chrome;
+  }
+}
+
 async function run() {
   await testBridgeOpenTabBypassesResolver();
   await testBridgeNavigateZeroOwnedFallback();
@@ -580,6 +684,7 @@ async function run() {
   await testDispatcherCloseTabClosesBackgroundOwnedTab();
   await testDispatcherCloseTabRejectsActiveByDefault();
   await testDispatcherCloseTabAllowActiveClosesActiveTab();
+  await testOrphanTabsCanBeListedClosedAndTakenOver();
 
   console.log('\n=== Results: ' + passed + ' passed, ' + failed + ' failed ===');
   process.exit(failed > 0 ? 1 : 0);

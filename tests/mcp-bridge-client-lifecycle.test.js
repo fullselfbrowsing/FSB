@@ -2171,6 +2171,53 @@ async function runReconnectAlarmBackstopCase() {
   assertEqual(alarm.periodInMinutes, 1, 'the alarm repeats so one onopen clear cannot end the eviction backstop');
 }
 
+// Agents are stamped with the bridge connection only when they register. A
+// reconnect, or a worker restart, re-stamps them onto the new connection, so
+// that connection's close still stages their release.
+async function runConnectionRestampCase() {
+  console.log('\n--- reconnect re-stamps registered agents ---');
+
+  const registryPath = require.resolve('../extension/utils/agent-registry.js');
+  delete require.cache[registryPath];
+  const { AgentRegistry } = require(registryPath);
+  const registry = new AgentRegistry();
+  const settleRegistry = () => new Promise((resolve) => setTimeout(resolve, 20));
+  const openFresh = async (harness) => {
+    harness.exports.mcpBridgeClient.connect();
+    await flushMicrotasks();
+    harness.sockets[harness.sockets.length - 1].open();
+    await settleRegistry();
+    return harness.exports.mcpBridgeClient._connectionId;
+  };
+  const stampOf = (agentId) => registry.listAgents().find((row) => row.agentId === agentId).connectionId;
+
+  const harness = buildClientHarness({ globals: { fsbAgentRegistryInstance: registry } });
+  const first = await openFresh(harness);
+  const agentId = (await registry.registerAgent()).agentId;
+  registry.stampConnectionId(agentId, first);
+
+  harness.sockets[harness.sockets.length - 1].finishClose();
+  await settleRegistry();
+  assert(registry._stagedReleases.has(first), 'the first close stages the agent');
+
+  const second = await openFresh(harness);
+  assert(second && second !== first, 'the reconnect mints a new connection id');
+  assertEqual(registry._stagedReleases.has(first), false, 'the reconnect cancels the staged release');
+  assertEqual(stampOf(agentId), second, 'the reconnect re-stamps the agent onto the new connection');
+
+  harness.sockets[harness.sockets.length - 1].finishClose();
+  await settleRegistry();
+  const staged = registry._stagedReleases.get(second);
+  assert(!!staged && staged.agentIds.includes(agentId), 'the second close stages the agent again');
+  await registry.cancelStagedRelease(second);
+
+  // A restarted worker has no record of the previous connection id.
+  const restarted = buildClientHarness({ globals: { fsbAgentRegistryInstance: registry } });
+  const third = await openFresh(restarted);
+  assertEqual(stampOf(agentId), third, 'a restarted worker re-stamps the agent too');
+  await registry.releaseAgent(agentId);
+}
+
 // One MCP hub can hold several browsers, and a call that names none goes to the
 // one used last. Each extension says when a window of its browser last had
 // focus, in the state frame it already sends on connect and on every keepalive.
@@ -2290,6 +2337,7 @@ async function run() {
   await runStalledKeepaliveCloseCase();
   await runReconnectAlarmBackstopCase();
   await runBrowserFocusReportCase();
+  await runConnectionRestampCase();
 
   console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);
   process.exit(failed > 0 ? 1 : 0);

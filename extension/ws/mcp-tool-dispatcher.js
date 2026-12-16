@@ -318,7 +318,9 @@ function checkClaimableTargetBeforeSideEffect({ tool, tabId, agentId, ownershipT
   return null;
 }
 
-async function bindClaimedTabOrError({ tool, tabId, agentId }) {
+// origin 'opened' marks a tab the agent created itself; when the agent
+// leaves, the tab becomes an orphan other agents may close or take over.
+async function bindClaimedTabOrError({ tool, tabId, agentId, origin }) {
   if (!agentId || !Number.isFinite(tabId)
       || typeof globalThis === 'undefined'
       || !globalThis.fsbAgentRegistryInstance
@@ -326,7 +328,9 @@ async function bindClaimedTabOrError({ tool, tabId, agentId }) {
     return null;
   }
   try {
-    const bindResult = await globalThis.fsbAgentRegistryInstance.bindTab(agentId, tabId);
+    const bindResult = origin
+      ? await globalThis.fsbAgentRegistryInstance.bindTab(agentId, tabId, { origin })
+      : await globalThis.fsbAgentRegistryInstance.bindTab(agentId, tabId);
     if (!bindResult) {
       const ownerAgentId = getRegistryOwner(globalThis.fsbAgentRegistryInstance, tabId);
       return createMcpOwnershipError('TAB_NOT_OWNED', {
@@ -344,6 +348,22 @@ async function bindClaimedTabOrError({ tool, tabId, agentId }) {
       error: error.message || String(error)
     });
   }
+}
+
+// Taking over an orphan (a tab an agent opened and then left): the tab must
+// sit in the agent's pinned window, as every tab it holds does, or each later
+// call on it would fail the gate's cross_window check. The refusal, or null.
+async function orphanAdoptionRefusal({ tabId, agentId }) {
+  const reg = (typeof globalThis !== 'undefined') ? globalThis.fsbAgentRegistryInstance : null;
+  if (!reg || typeof reg.isOrphanTab !== 'function' || !reg.isOrphanTab(tabId)) return null;
+  const pinnedWindowId = typeof reg.getAgentWindowId === 'function' ? reg.getAgentWindowId(agentId) : null;
+  if (!Number.isFinite(pinnedWindowId)) return null;
+  let tab = null;
+  try { tab = await chrome.tabs.get(tabId); } catch (_error) { return null; }
+  if (tab && Number.isFinite(tab.windowId) && tab.windowId !== pinnedWindowId) {
+    return createMcpOwnershipError('TAB_OUT_OF_SCOPE', { tabId, reason: 'cross_window' });
+  }
+  return null;
 }
 
 // Sync reads the gate consumes via the `reg` alias (= globalThis.fsbAgentRegistryInstance):
@@ -373,6 +393,11 @@ function checkOwnershipGate({ tool, params, payload }) {
       // Phase 247: recovery tools may claim unowned tabs. Other-agent tabs
       // still reject above; same-agent token mismatches still reject because
       // ownerAgentId is non-null.
+    } else if (!ownerAgentId && tool === 'close_tab'
+        && typeof reg.isOrphanTab === 'function' && reg.isOrphanTab(tabId)) {
+      // An orphan, a tab an agent opened and then left: any agent may close
+      // it. handleCloseTabRoute reserves it before closing. The user's own
+      // tabs are never orphans, so close_tab still refuses them.
     } else {
       return createMcpOwnershipError('TAB_NOT_OWNED', { ownerAgentId, requestedTabId: tabId, requestingAgentId: agentId });
     }
@@ -1611,6 +1636,19 @@ async function handleNavigateRoute({ params, client, tab }) {
     });
     if (ownershipPrecheck) return ownershipPrecheck;
 
+    // Taking over an orphan binds it before the navigation, so the commit is
+    // the agent's own (not a user navigation that would hand the tab to the
+    // user) and no close_tab can remove the tab mid-navigation.
+    const navigationRegistry = globalThis.fsbAgentRegistryInstance;
+    if (navigationRegistry
+        && typeof navigationRegistry.isOrphanTab === 'function'
+        && navigationRegistry.isOrphanTab(targetTabId)) {
+      const outOfScope = await orphanAdoptionRefusal({ tabId: targetTabId, agentId });
+      if (outOfScope) return outOfScope;
+      const adopted = await bindClaimedTabOrError({ tool: 'navigate', tabId: targetTabId, agentId });
+      if (adopted && adopted.success === false) return adopted;
+    }
+
     // Phase 243 plan 02 (BG-04): stamp lastAgentNavigationAt BEFORE the
     // chrome.tabs.update so the webNavigation.onCommitted listener suppresses
     // its agent-tab-user-navigation emission within the 500ms window for
@@ -2236,7 +2274,7 @@ async function handleBackRoute({ payload = {}, client = null }) {
 async function createMcpControlledTab({ tool, url = 'about:blank', active = false, agentId }) {
   const sessions = globalThis.FsbDebuggerSessions;
   const tab = await chrome.tabs.create({ url: sessions ? 'about:blank' : url, active });
-  const bindResult = await bindClaimedTabOrError({ tool, tabId: tab?.id, agentId });
+  const bindResult = await bindClaimedTabOrError({ tool, tabId: tab?.id, agentId, origin: 'opened' });
   if (bindResult?.success === false) {
     if (Number.isFinite(tab?.id)) await chrome.tabs.remove(tab.id).catch(() => {});
     return { tab, bindResult };
@@ -2348,6 +2386,8 @@ async function handleSwitchTabRoute({ params }) {
     if (tab && (isMcpExtensionPageTarget(tab.url) || isMcpExtensionPageTarget(tab.pendingUrl))) {
       return refuseMcpExtensionPage('switch_tab', tab.url || tab.pendingUrl);
     }
+    const outOfScope = await orphanAdoptionRefusal({ tabId: params.tabId, agentId });
+    if (outOfScope) return outOfScope;
     const bindResult = await bindClaimedTabOrError({ tool: 'switch_tab', tabId: params.tabId, agentId });
     if (bindResult && bindResult.success === false) return bindResult;
 
@@ -2396,6 +2436,28 @@ async function handleCloseTabRoute({ params }) {
     return createMcpInvalidParamsError('close_tab', 'close_tab requires numeric tabId');
   }
 
+  // A tab the caller does not hold may be closed only when it is an orphan,
+  // and only once reserved: the reservation stops another agent from taking
+  // the tab over while it closes, and fails for a tab the user has since
+  // brought forward or navigated.
+  const reg = (typeof globalThis !== 'undefined') ? globalThis.fsbAgentRegistryInstance : null;
+  const agentId = params && typeof params.agentId === 'string' ? params.agentId : null;
+  let orphanClaimed = false;
+  if (agentId && reg
+      && typeof reg.isOrphanTab === 'function'
+      && typeof reg.claimOrphanForClose === 'function'
+      && getRegistryOwner(reg, tabId) !== agentId) {
+    try { orphanClaimed = (await reg.claimOrphanForClose(tabId, agentId)) === true; }
+    catch (_error) { orphanClaimed = false; }
+    if (!orphanClaimed) {
+      return createMcpOwnershipError('TAB_NOT_OWNED', {
+        ownerAgentId: getRegistryOwner(reg, tabId),
+        requestedTabId: tabId,
+        requestingAgentId: agentId
+      });
+    }
+  }
+
   try {
     getChromeTabsApi();
     const tab = await chrome.tabs.get(tabId);
@@ -2423,6 +2485,10 @@ async function handleCloseTabRoute({ params }) {
       error: error.message || String(error),
       tabId
     });
+  } finally {
+    if (orphanClaimed && typeof reg.releaseOrphanCloseClaim === 'function') {
+      try { reg.releaseOrphanCloseClaim(tabId, agentId); } catch (_error) { /* memory only */ }
+    }
   }
 }
 
@@ -2475,12 +2541,30 @@ async function handleListTabsRoute({ params }) {
       : (params?.currentWindowOnly === true ? [] : ownedTabs);
     const sanitizedTabs = visibleTabs.map(sanitizeTab);
     const visibleIds = new Set(sanitizedTabs.map((tab) => tab.id));
+
+    // Orphans: tabs an agent opened and then left. They are listed apart, so
+    // tabs, totalTabs and activeTabId still describe only the caller's own
+    // tabs. Any agent may close an orphan, or take it over with switch_tab or
+    // navigate. The field is present only when there is one.
+    let orphanTabs = [];
+    if (typeof reg.listOrphanTabs === 'function') {
+      const orphanIds = reg.listOrphanTabs().map((row) => row && row.tabId).filter(Number.isFinite);
+      const resolvedOrphans = (await Promise.all(orphanIds.map(async (tabId) => {
+        try { return await chrome.tabs.get(tabId); }
+        catch (_error) { return null; }
+      }))).filter((tab) => tab && tab.incognito !== true);
+      const visibleOrphans = params?.currentWindowOnly === true
+        ? (activeTab ? resolvedOrphans.filter((tab) => tab.windowId === activeTab.windowId) : [])
+        : resolvedOrphans;
+      orphanTabs = visibleOrphans.map(sanitizeTab);
+    }
     return {
       success: true,
       tool: 'list_tabs',
       tabs: sanitizedTabs,
       activeTabId: activeTab && visibleIds.has(activeTab.id) ? activeTab.id : null,
-      totalTabs: sanitizedTabs.length
+      totalTabs: sanitizedTabs.length,
+      ...(orphanTabs.length > 0 ? { orphanTabs } : {})
     };
   } catch (error) {
     return createMcpRouteError('list_tabs', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error) });
@@ -3134,6 +3218,16 @@ async function handleAgentReleaseRoute({ payload } = {}) {
   // The Phase 237 registry returns a plain boolean today; future evolution may
   // return { released, releasedTabIds }. Accept either shape defensively.
   const released = (result === true) || !!(result && result.released);
+  // A released agent's triggers stop with it, as they do when its connection's
+  // grace runs out (agent-registry.js _fireStagedRelease).
+  if (released
+      && globalThis.FsbTriggerLifecycle
+      && typeof globalThis.FsbTriggerLifecycle.handleTriggerOwnerReleased === 'function') {
+    try {
+      const cleanup = globalThis.FsbTriggerLifecycle.handleTriggerOwnerReleased(agentId);
+      if (cleanup && typeof cleanup.catch === 'function') cleanup.catch(() => {});
+    } catch (_error) { /* best-effort */ }
+  }
   return { success: true, released };
 }
 

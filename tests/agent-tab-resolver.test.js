@@ -94,6 +94,9 @@ function buildRegistryMock(opts) {
     },
     getSelectedTabId(agentId) {
       return selectedTabIds.get(agentId) || null;
+    },
+    isOrphanTab(tabId) {
+      return (opts.orphanTabIds || []).indexOf(tabId) !== -1 && !tabOwners.has(tabId);
     }
   };
 }
@@ -336,6 +339,31 @@ async function test7d_claimRequiresOwnerAuthority() {
   }
 }
 
+// Test 7e: close_tab may target an orphan (a tab an agent opened and then
+// left), never the user's own unowned tab nor another agent's tab.
+async function test7e_orphanTargetForCloseTab() {
+  console.log('--- Test 7e: allowOrphanTarget resolves orphans only ---');
+  installRegistry(buildRegistryMock({
+    knownAgents: ['agent_a', 'agent_b'],
+    tabOwners: [[42, 'agent_a'], [8, 'agent_b']],
+    orphanTabIds: [7]
+  }));
+  try {
+    const denied = await resolveAgentTabOrError('agent_a', { tab_id: 7 }, null);
+    check(denied && denied.code === 'TAB_NOT_OWNED', 'an orphan is refused without the opt-in');
+    const resolved = await resolveAgentTabOrError('agent_a', { tab_id: 7 }, null, { allowOrphanTarget: true });
+    check(resolved && resolved.tabId === 7 && resolved.skipGate === false,
+      'an orphan resolves with allowOrphanTarget and still passes the gate');
+    const userTab = await resolveAgentTabOrError('agent_a', { tab_id: 9 }, null, { allowOrphanTarget: true });
+    check(userTab && userTab.code === 'TAB_NOT_OWNED', 'the user\'s unowned tab is still refused');
+    const foreign = await resolveAgentTabOrError('agent_a', { tab_id: 8 }, null, { allowOrphanTarget: true });
+    check(foreign && foreign.code === 'TAB_NOT_OWNED' && foreign.ownerAgentId === 'agent_b',
+      'another agent\'s tab is still refused');
+  } finally {
+    uninstallRegistry();
+  }
+}
+
 // =========================================================================
 // Test 8 (registry unavailable)
 // =========================================================================
@@ -404,6 +432,7 @@ async function run() {
   await test7b_explicitUnownedClaim();
   await test7c_explicitForeignClaimRejects();
   await test7d_claimRequiresOwnerAuthority();
+  await test7e_orphanTargetForCloseTab();
   await test8_registryUnavailable();
   await test9_peekMatchesResolver();
 

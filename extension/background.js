@@ -5392,11 +5392,40 @@ chrome.tabs.onCreated.addListener((tab) => {
     if (!reg || typeof reg.findAgentByTabId !== 'function') return;
     if (reg.findAgentByTabId(tab.openerTabId) !== intent.agentId) return;
     if (typeof reg.bindTab === 'function') {
-      reg.bindTab(intent.agentId, tab.id, { forced: true });
+      // 'spawned': the agent's action opened this tab, so it turns into an
+      // orphan other agents may close if the agent leaves it behind.
+      reg.bindTab(intent.agentId, tab.id, { forced: true, origin: 'spawned' });
     }
   } catch (_err) {
     // Defensive: never let registry errors stop other onCreated listeners.
   }
+});
+
+// An orphan (a tab an agent opened and then left) becomes the user's once the
+// user brings it forward or navigates it, and agents may no longer close it.
+// A redirect the page makes by itself does not count. Tabs an agent holds are
+// left alone: their commits are the agent's own navigations.
+function fsbForgetOrphanTabOnUserTouch(tabId) {
+  var reg = globalThis.fsbAgentRegistryInstance;
+  if (!reg || typeof reg.forgetOrphanTab !== 'function' || typeof tabId !== 'number') return;
+  if (typeof reg.isOrphanTab === 'function' && !reg.isOrphanTab(tabId)) return;
+  var forgotten = reg.forgetOrphanTab(tabId);
+  if (forgotten && typeof forgotten.catch === 'function') forgotten.catch(function () {});
+}
+
+chrome.tabs.onActivated.addListener(function (activeInfo) {
+  try {
+    fsbForgetOrphanTabOnUserTouch(activeInfo && activeInfo.tabId);
+  } catch (_err) { /* never block other onActivated listeners */ }
+});
+
+chrome.webNavigation.onCommitted.addListener(function (details) {
+  try {
+    if (!details || details.frameId !== 0) return;
+    var qualifiers = Array.isArray(details.transitionQualifiers) ? details.transitionQualifiers : [];
+    if (qualifiers.indexOf('client_redirect') !== -1 || qualifiers.indexOf('server_redirect') !== -1) return;
+    fsbForgetOrphanTabOnUserTouch(details.tabId);
+  } catch (_err) { /* never block other onCommitted listeners */ }
 });
 
 // Send periodic heartbeats to keep port connections validated
