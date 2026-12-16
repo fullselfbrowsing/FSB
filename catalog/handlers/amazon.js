@@ -553,6 +553,21 @@
     };
   }
 
+  function bindProductPage(args) {
+    var id = cleanAsin(args.product_id);
+    return id ? htmlSpec('/dp/' + encodeURIComponent(id), []) : null;
+  }
+
+  function decodeProductPage(payload, args) {
+    var slug = 'amazon.get_product';
+    payload = guardedPageText(payload, slug);
+    if (!payload || payload.success === false) { return payload; }
+    var id = cleanAsin(args.product_id);
+    var product = productFromJsonLd(firstProductJsonLd(payload), id) || productFromHtml(payload, id);
+    if (!product || !product.title) { return fallback(slug, 'amazon-product-shape-mismatch'); }
+    return { success: true, data: { product: product } };
+  }
+
   var handlers = {
     'amazon.search_products': readHandler(
       SEARCH_PARAMS,
@@ -576,14 +591,9 @@
     'amazon.get_product': readHandler(
       PRODUCT_PARAMS,
       async function (args, ctx) {
-        var id = cleanAsin(args.product_id);
-        if (!id) { return fallback('amazon.get_product', 'amazon-invalid-product-id'); }
-        var payload = await readPage('amazon.get_product', htmlSpec('/dp/' + encodeURIComponent(id), []), ctx);
-        payload = guardedPageText(payload, 'amazon.get_product');
-        if (!payload || payload.success === false) { return payload; }
-        var product = productFromJsonLd(firstProductJsonLd(payload), id) || productFromHtml(payload, id);
-        if (!product || !product.title) { return fallback('amazon.get_product', 'amazon-product-shape-mismatch'); }
-        return { success: true, data: { product: product } };
+        var spec = bindProductPage(args);
+        if (!spec) { return fallback('amazon.get_product', 'amazon-invalid-product-id'); }
+        return decodeProductPage(await readPage('amazon.get_product', spec, ctx), args);
       }
     ),
     'amazon.list_orders': readHandler(
@@ -625,6 +635,17 @@
     ),
     'amazon.place_order': guardedHandler('write', PLACE_ORDER_PARAMS, 'amazon-place-order-live-uat-required'),
     'amazon.cancel_order': guardedHandler('destructive', CANCEL_ORDER_PARAMS, 'amazon-cancel-order-live-uat-required')
+  };
+
+  handlers['amazon.get_product'].storefrontRead = {
+    endpoint: '/dp/{{product_id}}',
+    headers: { Accept: 'text/html' },
+    query: {},
+    maxBytes: 4194304,
+    bind: bindProductPage,
+    decode: function (result, args) {
+      return decodeProductPage(responseText(result, 'amazon.get_product'), args);
+    }
   };
 
   handlers['amazon.place_order'].slug = 'amazon.place_order';

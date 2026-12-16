@@ -724,6 +724,11 @@ export function sampleStorefrontReadArguments(params, emptyAsMissing) {
       samples.push({ ...samples[2], [name]: '  fixture_1  ' }, { ...samples[2], [name]: '   ' });
     }
   }
+  if (params.properties.product_id) {
+    for (const product_id of ['B0FIXTURE1', '  b0fix123  ', 'B0FIXTURE1234567', 'B0FIX%2F01', '../cart']) {
+      samples.push({ ...samples[2], product_id });
+    }
+  }
   return samples;
 }
 

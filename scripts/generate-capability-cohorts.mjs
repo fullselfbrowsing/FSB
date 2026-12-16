@@ -1263,7 +1263,7 @@ export function todoistCohortCases() {
 }
 
 export function storefrontReadCohortCases() {
-  return ['ebay', 'fiverr', 'instacart'].flatMap(app => Object.entries(require('../catalog/handlers/' + app + '.js'))
+  return ['ebay', 'fiverr', 'instacart', 'amazon'].flatMap(app => Object.entries(require('../catalog/handlers/' + app + '.js'))
     .filter(([, handler]) => handler.storefrontRead)
     .map(([slug, handler]) => ({ slug, handler })));
 }

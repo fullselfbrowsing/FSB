@@ -2100,6 +2100,124 @@ test('Snowflake page reads project session data and replay fixed entity reads on
   }
 });
 
+test('Amazon product detail replays the legacy GET and projection through the packaged router', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const saved = {
+    FsbRecipeIndex: globalThis.FsbRecipeIndex,
+    FsbConsentPolicyStore: globalThis.FsbConsentPolicyStore,
+    chrome: globalThis.chrome
+  };
+  const slug = 'amazon.get_product';
+  const origin = 'https://www.amazon.com';
+  const args = { product_id: '  b0fixture1  ' };
+  const productHtml = '<script type="application/ld+json">' + JSON.stringify({
+    '@type': 'Product',
+    name: 'Fixture headphones',
+    offers: { price: 39.99, priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
+    description: 'Fixture description',
+    aggregateRating: { ratingValue: 4.2, reviewCount: 17 },
+    image: 'https://images.example.test/fixture.jpg',
+    extra: 'unreturned field'
+  }) + '</script>';
+  const plainHtml = '<span id="productTitle">Fixture headphones</span>'
+    + '<div id="feature-bullets"><li><span>Fixture feature</span></li></div>'
+    + '<div id="availability"><span>In Stock</span></div>'
+    + '<span class="a-price"><span class="a-offscreen">$39.99</span></span>'
+    + '<img id="landingImage" src="https://images.example.test/fixture.jpg">';
+  const html = body => ({ body, headers: { 'Content-Type': 'text/html' }, invoke });
+
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    require('../extension/catalog/handlers/amazon.js');
+    catalog.seedHeadHandlers();
+    const entry = catalog.resolve(slug, origin);
+    assert.equal(entry.tier, 'T1b');
+    assert.equal(entry.legacyHandler.tier, 'T1a');
+    const { recipe, legacyHandler: { handler } } = entry;
+    const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+    assert.equal(consent.method, 'GET');
+    assert.equal(consent.sideEffectClass, 'read');
+
+    const run = (body, http = {}) => replayPair(recipe, handler, args, null, origin, { ...html(body), ...http });
+    const { request, migrated } = await run(productHtml);
+    const url = origin + '/dp/B0FIXTURE1';
+    assert.equal(request.url, url);
+    assert.equal(request.redirect, 'manual');
+    assert.deepEqual(request.headers, { accept: 'text/html' });
+    assert.equal(request.method, 'GET');
+    assert.equal(request.body, undefined);
+    assert.equal(migrated.tier, 'T1b');
+    assert.deepEqual(migrated.data, { product: {
+      product_id: 'B0FIXTURE1', asin: 'B0FIXTURE1', title: 'Fixture headphones', price: 'USD 39.99',
+      availability: 'InStock', description: 'Fixture description', rating: 4.2, review_count: 17,
+      image_url: 'https://images.example.test/fixture.jpg', url
+    } });
+    assert.equal(migrated.text, undefined);
+    const plain = (await run(plainHtml)).migrated.data.product;
+    assert.equal(plain.availability, 'In Stock');
+    assert.deepEqual(plain.bullet_descriptions, ['Fixture feature']);
+    for (const [body, reason] of [
+      ['<div>Robot Check</div>', 'amazon-robot-check'],
+      ['<main id="signin-container">Sign in to view</main>', 'amazon-auth-required'],
+      ['<article>Unknown document</article>', 'amazon-product-shape-mismatch']
+    ]) {
+      const failed = (await run(body)).migrated;
+      assert.equal(failed.reason, reason);
+      assert.equal(failed.data, undefined);
+    }
+    const forbidden = (await run(productHtml, { status: 403 })).migrated;
+    assert.equal(forbidden.success, false);
+    assert.equal(forbidden.data, undefined);
+
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+    for (const product_id of ['', ' ', '../cart', 'B0FIX%2F01', 'B0FIX/0001', 'https://www.amazon.com/dp/B0FIXTURE1']) {
+      assert.equal(interpretRecipe(recipe, { product_id }, opts).success, false, product_id);
+    }
+    assert.equal(interpretRecipe(recipe, args, { ...opts, tabOrigin: 'https://sellercentral.amazon.com' }).success, false);
+    assert.equal(interpretRecipe({ ...recipe, endpoint: '/gp/cart/view.html' }, args, opts).success, false);
+    assert.equal(interpretRecipe({ ...recipe, id: 'amazon.list_orders' }, args, opts).success, false);
+
+    const ctx = { origin, tabId: 7 };
+    globalThis.FsbConsentPolicyStore = { readPolicies: async () => ({}), getConsentForOrigin: () => ({ mode: 'off' }) };
+    globalThis.chrome = { scripting: { executeScript: async () => assert.fail('denied product read injected') } };
+    const denied = await invoke(slug, args, ctx);
+    assert.equal(denied.code, 'RECIPE_CONSENT_REQUIRED');
+    if (saved.FsbConsentPolicyStore === undefined) delete globalThis.FsbConsentPolicyStore;
+    else globalThis.FsbConsentPolicyStore = saved.FsbConsentPolicyStore;
+
+    const bound = interpretRecipe(recipe, args, opts);
+    assert.equal(bound.success, true);
+    globalThis.chrome.tabs = { get: async id => ({ id, url: 'https://www.amazon.co.uk/' }) };
+    assert.equal((await executeBoundSpec(bound.spec, ctx.tabId)).code, 'RECIPE_ORIGIN_MISMATCH');
+    globalThis.chrome.tabs = { get: async id => ({ id, url: origin + '/' }) };
+    assert.equal((await executeBoundSpec({ ...bound.spec, url: origin + '/gp/cart/view.html' }, ctx.tabId)).code,
+      'RECIPE_SCHEMA_INVALID');
+
+    migration.cohorts.find(cohort => cohort.id === 'amazon-product-read').enabled = false;
+    assert.equal(catalog.resolve(slug, origin).tier, 'T1a');
+    globalThis.chrome.scripting.executeScript = async ({ target, world, args: [spec] }) => {
+      assert.equal(target.tabId, ctx.tabId);
+      assert.equal(world, 'MAIN');
+      assert.equal(spec.url, url);
+      return [{ result: { status: 200, finalUrl: url, text: productHtml } }];
+    };
+    const rolledBack = await invoke(slug, args, ctx);
+    assert.equal(rolledBack.tier, 'T1a');
+    assert.deepEqual(rolledBack.data, migrated.data);
+    assert.equal(catalog.resolve('amazon.list_orders', origin).tier, 'T1a');
+    assert.equal(catalog.resolve('amazon.search_products', origin).tier, 'T1a');
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});
+
 test('packaged Todoist reads preserve browser requests and mapped task data through the router', async () => {
   const { todoistCohortCases } = await cohortGuide;
   const { sampleReadArguments } = await compiler;

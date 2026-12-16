@@ -2,6 +2,13 @@
   "schemaVersion": 1,
   "cohorts": [
     {
+      "id": "amazon-product-read",
+      "enabled": true,
+      "operations": [
+        "amazon.get_product"
+      ]
+    },
+    {
       "id": "amplitude-reads",
       "enabled": true,
       "operations": [

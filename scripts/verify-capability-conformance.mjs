@@ -69,7 +69,9 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const storefrontRead = reviewedException && recipe.responseDecoder === 'storefront-get'
       && ((slug.startsWith('ebay.') && recipe.origin === 'https://www.ebay.com' && evidence.path === 'catalog/handlers/ebay.js')
         || (slug.startsWith('fiverr.') && recipe.origin === 'https://www.fiverr.com' && evidence.path === 'catalog/handlers/fiverr.js')
-        || instacartRead)
+        || instacartRead
+        || (slug === 'amazon.get_product' && recipe.origin === 'https://www.amazon.com'
+          && recipe.endpoint === '/dp/{{product_id}}' && evidence.path === 'catalog/handlers/amazon.js'))
       && recipe.authStrategy === 'same-origin-cookie'
       && ['text/html', 'application/json'].includes(contract.accept)
       && recipe.maxBytes === contract.maxBytes

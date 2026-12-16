@@ -405,7 +405,8 @@
     if (typeof id !== 'string') { return null; }
     var candidates = origin === 'https://www.ebay.com' && id.startsWith('ebay.') ? global.FsbHandlerEbay
       : origin === 'https://www.fiverr.com' && id.startsWith('fiverr.') ? global.FsbHandlerFiverr
-      : origin === 'https://www.instacart.com' && id.startsWith('instacart.') ? global.FsbHandlerInstacart : null;
+      : origin === 'https://www.instacart.com' && id.startsWith('instacart.') ? global.FsbHandlerInstacart
+      : origin === 'https://www.amazon.com' && id === 'amazon.get_product' ? global.FsbHandlerAmazon : null;
     var handler = candidates && owns(candidates, id) && candidates[id];
     return handler && handler.sideEffectClass === 'read' && handler.origin === origin
       ? handler : null;
@@ -425,9 +426,11 @@
     if (slot) {
       // Only reviewed path prefixes may accept a caller-controlled segment.
       var segment = url.pathname.slice(slot[1].length);
-      if (origin !== 'https://www.ebay.com' || slot[1] !== '/usr/' || slot[2] !== 'seller_id'
-          || !url.pathname.startsWith(slot[1]) || !/^[a-zA-Z0-9._-]{1,128}$/.test(segment)
-          || segment === '.' || segment === '..') { return null; }
+      var ebaySeller = origin === 'https://www.ebay.com' && slot[1] === '/usr/' && slot[2] === 'seller_id'
+        && /^[a-zA-Z0-9._-]{1,128}$/.test(segment) && segment !== '.' && segment !== '..';
+      var amazonProduct = origin === 'https://www.amazon.com' && slot[1] === '/dp/' && slot[2] === 'product_id'
+        && /^[A-Z0-9]{8,16}$/.test(segment);
+      if (!url.pathname.startsWith(slot[1]) || (!ebaySeller && !amazonProduct)) { return null; }
     } else if (url.pathname !== endpoint) {
       return null;
     }

@@ -1,6 +1,13 @@
 {
   "schemaVersion": 1,
   "sources": {
+    "amazon-product-page": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/amazon.js",
+      "url": "https://affiliate-program.amazon.com/creatorsapi/docs/en-us/api-reference/operations/search-items",
+      "reviewedSnapshot": "2026-12-16",
+      "note": "The example detailPageURL proves the first-party /dp/{ASIN} product route. The Seller Central listing reference at https://sellercentral.amazon.com/help/hub/reference/external/201911450 documents the detail fields. The shipped handler pins the exact browser GET, JSON-LD and HTML projections. The OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9 product metadata describes a different /v1/products/:id route and uses an inert helper."
+    },
     "amplitude-web": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/amplitude.js",
@@ -346,6 +353,17 @@
     }
   },
   "contracts": {
+    "amazon.get_product": {
+      "source": "amazon-product-page",
+      "origin": "https://www.amazon.com",
+      "method": "GET",
+      "endpoint": "/dp/{{product_id}}",
+      "queryKeys": [],
+      "authStrategy": "same-origin-cookie",
+      "responseDecoder": "storefront-get",
+      "accept": "text/html",
+      "maxBytes": 4194304
+    },
     "instacart.get_cart": {
       "source": "instacart-web",
       "origin": "https://www.instacart.com",
