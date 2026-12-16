@@ -1,0 +1,176 @@
+/**
+ * The offscreen half of pi: the provider calls of the autopilot's pi engine.
+ *
+ * The service worker runs pi's agent loop (dist/pi/agent.js). Each model call
+ * comes here over a chrome.runtime port named "fsb-pi" and runs through
+ * @earendil-works/pi-ai. The events go back over the same port, each delta
+ * without its `partial` message and the final message whole. Closing the port
+ * aborts the call. This is the pattern of pi-agent-core's proxy.ts, with a
+ * port in place of HTTP.
+ *
+ * Only three of pi-ai's wire formats are bundled: OpenAI chat completions,
+ * Anthropic messages and Google generative AI. Model facts (context window,
+ * output limit, prices) come from pi-ai's tables for xAI, OpenAI, Anthropic,
+ * Google and OpenRouter. xAI and OpenAI models are sent in the chat
+ * completions format, as FSB has always sent them. LM Studio, custom
+ * endpoints and models the tables do not list are described here as chat
+ * completions models.
+ *
+ * esbuild.config.js bundles this file into extension/dist/offscreen/pi-host.js,
+ * which offscreen/lattice-host.html loads. One global: FsbPiHost.
+ */
+import { streamSimple as streamOpenAICompletions } from '@earendil-works/pi-ai/api/openai-completions';
+import { streamSimple as streamAnthropicMessages } from '@earendil-works/pi-ai/api/anthropic-messages';
+import { streamSimple as streamGoogleGenerativeAI } from '@earendil-works/pi-ai/api/google-generative-ai';
+import { XAI_MODELS } from '@earendil-works/pi-ai/providers/xai.models';
+import { OPENAI_MODELS } from '@earendil-works/pi-ai/providers/openai.models';
+import { ANTHROPIC_MODELS } from '@earendil-works/pi-ai/providers/anthropic.models';
+import { GOOGLE_MODELS } from '@earendil-works/pi-ai/providers/google.models';
+import { OPENROUTER_MODELS } from '@earendil-works/pi-ai/providers/openrouter.models';
+
+const PORT_NAME = 'fsb-pi';
+const TAG = '[FSB pi-host]';
+
+const STREAMS = {
+  'openai-completions': streamOpenAICompletions,
+  'anthropic-messages': streamAnthropicMessages,
+  'google-generative-ai': streamGoogleGenerativeAI
+};
+
+// FSB's provider keys and what each means to pi-ai.
+const PROVIDERS = {
+  xai: { provider: 'xai', api: 'openai-completions', baseUrl: 'https://api.x.ai/v1', table: XAI_MODELS },
+  openai: { provider: 'openai', api: 'openai-completions', baseUrl: 'https://api.openai.com/v1', table: OPENAI_MODELS },
+  anthropic: { provider: 'anthropic', api: 'anthropic-messages', baseUrl: 'https://api.anthropic.com', table: ANTHROPIC_MODELS },
+  gemini: { provider: 'google', api: 'google-generative-ai', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', table: GOOGLE_MODELS },
+  openrouter: { provider: 'openrouter', api: 'openai-completions', baseUrl: 'https://openrouter.ai/api/v1', table: OPENROUTER_MODELS },
+  lmstudio: { provider: 'lmstudio', api: 'openai-completions', baseUrl: 'http://localhost:1234/v1', table: null },
+  custom: { provider: 'custom', api: 'openai-completions', baseUrl: '', table: null }
+};
+
+const FREE = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+
+/**
+ * The pi model for an FSB provider and model id.
+ * @param {{provider: string, id: string, baseUrl?: string, contextWindow?: number, maxTokens?: number}} request
+ *   contextWindow and maxTokens describe a model the tables do not list.
+ */
+function resolveModel(request) {
+  const want = request || {};
+  const entry = PROVIDERS[want.provider];
+  if (!entry) throw new Error('Unknown provider: ' + want.provider);
+  const id = String(want.id || '').trim();
+  if (!id) throw new Error('No model is selected for ' + want.provider + '.');
+  const baseUrl = String(want.baseUrl || entry.baseUrl || '').replace(/\/+$/, '').replace(/\/chat\/completions$/, '');
+  if (!baseUrl) throw new Error('No endpoint is set for ' + want.provider + '.');
+  const listed = entry.table ? entry.table[id] : null;
+  if (listed && listed.api === entry.api) return Object.assign({}, listed);
+  if (listed && STREAMS[listed.api] && entry.provider === 'openrouter') return Object.assign({}, listed);
+  if (listed) {
+    // Listed for another format (xAI and OpenAI list the Responses API): keep
+    // the facts, send it as chat completions, and drop the format's settings.
+    return {
+      id, name: listed.name || id, api: entry.api, provider: entry.provider, baseUrl: listed.baseUrl || baseUrl,
+      reasoning: false, input: listed.input || ['text'], cost: listed.cost || FREE,
+      contextWindow: listed.contextWindow, maxTokens: listed.maxTokens,
+      inputLimits: listed.inputLimits
+    };
+  }
+  return {
+    id, name: id, api: entry.api, provider: entry.provider, baseUrl,
+    reasoning: false, input: want.input || ['text', 'image'], cost: FREE,
+    contextWindow: want.contextWindow > 0 ? want.contextWindow : 128000,
+    maxTokens: want.maxTokens > 0 ? want.maxTokens : 16384
+  };
+}
+
+// An event as it goes over the port: deltas without the partial message,
+// the final message whole.
+function wireEvent(event) {
+  const out = { type: event.type };
+  if (typeof event.contentIndex === 'number') out.contentIndex = event.contentIndex;
+  switch (event.type) {
+    case 'text_delta': case 'thinking_delta': case 'toolcall_delta': out.delta = event.delta; break;
+    case 'text_end': case 'thinking_end': out.content = event.content; break;
+    case 'toolcall_start': {
+      const block = event.partial && event.partial.content ? event.partial.content[event.contentIndex] : null;
+      out.id = block && block.id ? block.id : '';
+      out.toolName = block && block.name ? block.name : '';
+      break;
+    }
+    case 'toolcall_end': out.toolCall = event.toolCall; break;
+    case 'done': out.reason = event.reason; out.message = event.message; break;
+    case 'error': out.reason = event.reason; out.error = event.error; break;
+    default: break;
+  }
+  return out;
+}
+
+function failure(model, reason, text) {
+  return {
+    type: 'error', reason,
+    error: {
+      role: 'assistant', content: [], api: model && model.api, provider: model && model.provider, model: model && model.id,
+      usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+      stopReason: reason, errorMessage: text, timestamp: Date.now()
+    }
+  };
+}
+
+async function stream(port, request, controller) {
+  const model = request.model || {};
+  const send = (event) => { try { port.postMessage({ type: 'event', event }); } catch (_error) { controller.abort(); } };
+  const run = STREAMS[model.api];
+  if (typeof run !== 'function') { send(failure(model, 'error', 'This build cannot send the "' + model.api + '" format.')); return; }
+  const options = Object.assign({}, request.options || {}, { signal: controller.signal });
+  // LM Studio, and some custom endpoints, take no key; the SDK insists on one.
+  if (!options.apiKey && (model.provider === 'lmstudio' || model.provider === 'custom')) options.apiKey = 'not-needed';
+  try {
+    const events = run(model, request.context || { messages: [] }, options);
+    for await (const event of events) {
+      if (controller.signal.aborted) return;
+      send(wireEvent(event));
+      if (event.type === 'done' || event.type === 'error') return;
+    }
+  } catch (error) {
+    // pi-ai encodes failures as events; this is a failure of the host itself.
+    if (!controller.signal.aborted) send(failure(model, 'error', (error && error.message) || String(error)));
+  }
+}
+
+/** Answers one port: a model call ("stream") or a question ("model"). */
+function serve(port) {
+  const controller = new AbortController();
+  let started = false;
+  port.onDisconnect.addListener(() => controller.abort());
+  port.onMessage.addListener((message) => {
+    if (started || !message || typeof message !== 'object') return;
+    started = true;
+    // The worker closes the port once it has the final event.
+    if (message.type === 'stream') { stream(port, message, controller); return; }
+    let answer;
+    try {
+      if (message.type === 'model') answer = { type: 'answer', value: resolveModel(message.request) };
+      else answer = { type: 'answer', error: 'Unknown request: ' + message.type };
+    } catch (error) {
+      answer = { type: 'answer', error: (error && error.message) || String(error) };
+    }
+    try { port.postMessage(answer); } catch (_error) { /* the asker left */ }
+  });
+}
+
+function install(runtime) {
+  runtime.onConnect.addListener((port) => {
+    if (!port || port.name !== PORT_NAME) return;
+    // Only this extension's own worker may ask.
+    if (!port.sender || port.sender.id !== runtime.id) { try { port.disconnect(); } catch (_error) { /* closed */ } return; }
+    serve(port);
+  });
+}
+
+globalThis.FsbPiHost = Object.freeze({ PORT_NAME, PROVIDERS, resolveModel, wireEvent, serve, install });
+
+if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onConnect && chrome.runtime.id) {
+  install(chrome.runtime);
+  console.log(TAG, 'pi provider host ready');
+}

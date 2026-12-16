@@ -186,6 +186,51 @@ const ENTRIES = [
     allowOverwrite: true,
   },
   {
+    // The autopilot's pi engine, worker half: pi-agent-core's Agent and the
+    // port stream client (pi/port-stream.js). A classic script for
+    // importScripts in the service worker; one global, FsbPi. No provider
+    // code is in it.
+    name: 'pi-agent',
+    entryPoints: [path.join(SRC_ROOT, 'pi', 'worker-entry.js')],
+    outfile: path.join(OUT_ROOT, 'pi', 'agent.js'),
+    format: 'iife',
+    sourcemap: false, // committed output, like the recording player
+    platform: 'browser',
+    target: ['chrome116'], // the manifest's minimum_chrome_version
+    bundle: true,
+    legalComments: 'none',
+    allowOverwrite: true,
+  },
+  {
+    // The autopilot's pi engine, offscreen half: pi-ai's provider calls
+    // (offscreen/pi-host.js), loaded by offscreen/lattice-host.html. One
+    // global, FsbPiHost. pi-ai reaches for node:fs, node:os and node:path
+    // only behind a check for Node or Bun; the stub keeps every such
+    // specifier out of the bundle anyway.
+    name: 'offscreen-pi-host',
+    entryPoints: [path.join(SRC_ROOT, 'offscreen', 'pi-host.js')],
+    outfile: path.join(OUT_ROOT, 'offscreen', 'pi-host.js'),
+    format: 'iife',
+    sourcemap: false,
+    platform: 'browser',
+    target: ['chrome116'],
+    bundle: true,
+    legalComments: 'none',
+    allowOverwrite: true,
+    plugins: [
+      {
+        name: 'stub-node-builtins-pi',
+        setup(build) {
+          build.onResolve({ filter: /^node:/ }, () => ({ path: 'node-stub', namespace: 'pi-node-stub-ns' }));
+          build.onLoad({ filter: /.*/, namespace: 'pi-node-stub-ns' }, () => ({
+            contents: 'export default {}; export const readFileSync = () => ""; export const existsSync = () => false; export const homedir = () => ""; export const join = (...p) => p.filter(Boolean).join("/");',
+            loader: 'js',
+          }));
+        },
+      },
+    ],
+  },
+  {
     // Recording player page: the PhantomStream player for ui/recording-player.html.
     name: 'ui-recording-player',
     plugins: [require('./scripts/recording-player-build.cjs')],
