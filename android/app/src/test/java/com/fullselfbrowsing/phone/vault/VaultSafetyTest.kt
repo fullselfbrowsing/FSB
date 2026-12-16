@@ -423,6 +423,30 @@ class VaultSafetyTest {
         assertEquals("Sal paid", short.redactVault("Sal paid"))
     }
 
+    @Test
+    fun theMoveStartsEachPromptOnlyAfterTheLastOneHasClosed() {
+        // The system prompt still has the focus: wait, up to the longest wait.
+        assertFalse(PromptGap.ready(hasFocus = false, sinceSuccessMs = 0))
+        assertFalse(PromptGap.ready(hasFocus = false, sinceSuccessMs = PromptGap.MAX_MS - 1))
+        assertTrue(PromptGap.ready(hasFocus = false, sinceSuccessMs = PromptGap.MAX_MS))
+        // The focus is back: the prompt has gone, once the shortest gap has passed too.
+        assertFalse(PromptGap.ready(hasFocus = true, sinceSuccessMs = 0))
+        assertFalse(PromptGap.ready(hasFocus = true, sinceSuccessMs = PromptGap.MIN_MS - 1))
+        assertTrue(PromptGap.ready(hasFocus = true, sinceSuccessMs = PromptGap.MIN_MS))
+        assertTrue(PromptGap.POLL_MS in 1 until PromptGap.MIN_MS && PromptGap.MIN_MS < PromptGap.MAX_MS)
+
+        val screen = mainSource("shell/VaultActivity.kt")
+        val move = screen.substringAfter("private fun moveLegacy(").substringBefore("\n    }\n")
+        // The success callback never starts the next prompt on the next looper turn.
+        assertFalse(move.contains("main.post { next("))
+        assertTrue(move.contains("afterPromptCloses { next(index + 1) }"))
+        val wait = screen.substringAfter("private fun afterPromptCloses(").substringBefore("\n    }\n")
+        assertTrue(wait.contains("PromptGap.ready(hasWindowFocus(), since)"))
+        // A closing screen stops the move rather than waiting on it.
+        assertTrue(wait.contains("isFinishing || isDestroyed"))
+        assertTrue(move.contains("return done(\"The screen closed, so nothing was moved.\")"))
+    }
+
     private fun mainSource(name: String): String =
         java.io.File(System.getProperty("fsb.repo.root"), "android/app/src/main/java/com/fullselfbrowsing/phone/$name").readText()
 

@@ -32,3 +32,17 @@ internal fun authenticateVault(
         },
     )
 }
+
+/**
+ * When the next of a chain of prompts may start after one succeeded. A new BiometricPrompt shown while the last
+ * one is still closing can fail at once on some devices, so the next waits until the screen has its window focus
+ * back from the system prompt and MIN_MS have passed, or MAX_MS whatever the focus, polled every POLL_MS.
+ */
+internal object PromptGap {
+    const val POLL_MS = 50L
+    const val MIN_MS = 400L
+    const val MAX_MS = 2_000L
+
+    fun ready(hasFocus: Boolean, sinceSuccessMs: Long): Boolean =
+        sinceSuccessMs >= MAX_MS || (hasFocus && sinceSuccessMs >= MIN_MS)
+}

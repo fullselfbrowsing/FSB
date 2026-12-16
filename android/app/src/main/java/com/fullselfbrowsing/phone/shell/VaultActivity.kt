@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -41,6 +42,7 @@ import com.fullselfbrowsing.phone.vault.LegacyRecord
 import com.fullselfbrowsing.phone.vault.OpResult
 import com.fullselfbrowsing.phone.vault.Outcome
 import com.fullselfbrowsing.phone.vault.PhoneVault
+import com.fullselfbrowsing.phone.vault.PromptGap
 import com.fullselfbrowsing.phone.vault.VaultEntryRules
 import com.fullselfbrowsing.phone.vault.VaultFailure
 import com.fullselfbrowsing.phone.vault.VaultKind
@@ -399,8 +401,8 @@ class VaultActivity : ComponentActivity() {
                             true
                         }
                     }
-                    // The next prompt waits for this one to close.
-                    main.post { next(index + 1) }
+                    // The next prompt, or the write's, starts only once this one has closed.
+                    afterPromptCloses { next(index + 1) }
                 }
             } catch (_: Exception) {
                 saving = null
@@ -410,6 +412,24 @@ class VaultActivity : ComponentActivity() {
         }
 
         next(0)
+    }
+
+    /**
+     * Runs next once the prompt that just succeeded has closed. The system prompt is its own window, so this screen
+     * has its window focus back only when the prompt is gone; next runs once it has, and at least
+     * PromptGap.MIN_MS after the success, or after PromptGap.MAX_MS whatever the focus. A screen that is finishing
+     * or gone runs next at once, which stops the move there and drops what it read.
+     */
+    private fun afterPromptCloses(next: () -> Unit) {
+        val succeeded = SystemClock.uptimeMillis()
+        val check = object : Runnable {
+            override fun run() {
+                val since = SystemClock.uptimeMillis() - succeeded
+                if (isFinishing || isDestroyed || PromptGap.ready(hasWindowFocus(), since)) next()
+                else main.postDelayed(this, PromptGap.POLL_MS)
+            }
+        }
+        main.postDelayed(check, PromptGap.POLL_MS)
     }
 
     private fun appLabel(pkg: String): String? = runCatching {
