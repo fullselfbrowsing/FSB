@@ -532,6 +532,33 @@
   "panel_36e0497429": {
     "message": "OpenRouter API 키"
   },
+  "panel_ec220070fa": {
+    "message": "OpenRouter로 로그인"
+  },
+  "panel_48f0d3d397": {
+    "message": "로그아웃"
+  },
+  "copy_64f0e2834b": {
+    "message": "OpenRouter로 로그인했습니다."
+  },
+  "copy_1ce41aa128": {
+    "message": "OpenRouter를 기다리는 중입니다. 열린 창에서 로그인을 마치세요."
+  },
+  "copy_8cc9370548": {
+    "message": "로그인이 취소되었습니다."
+  },
+  "copy_38f98eca86": {
+    "message": "FSB가 OpenRouter에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요."
+  },
+  "copy_c250295f0f": {
+    "message": "OpenRouter 로그인이 완료되지 않았습니다. 다시 시도하거나 키를 붙여 넣으세요."
+  },
+  "copy_7820a73e8f": {
+    "message": "로그아웃했습니다. 키를 폐기하려면 OpenRouter 계정에서 삭제하세요."
+  },
+  "copy_14080bdb5b": {
+    "message": "OpenRouter로 로그인했습니다. 키는 브라우저에 로컬로 저장됩니다."
+  },
   "panel_84de34181d": {
     "message": ". 키 하나로 200개 이상의 모델을 사용합니다."
   },

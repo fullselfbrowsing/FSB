@@ -532,6 +532,33 @@
   "panel_36e0497429": {
     "message": "OpenRouter API Key"
   },
+  "panel_ec220070fa": {
+    "message": "Sign in with OpenRouter"
+  },
+  "panel_48f0d3d397": {
+    "message": "Sign out"
+  },
+  "copy_64f0e2834b": {
+    "message": "Signed in with OpenRouter."
+  },
+  "copy_1ce41aa128": {
+    "message": "Waiting for OpenRouter. Finish signing in in the window it opened."
+  },
+  "copy_8cc9370548": {
+    "message": "Sign-in was cancelled."
+  },
+  "copy_38f98eca86": {
+    "message": "FSB could not reach OpenRouter. Check your connection and try again."
+  },
+  "copy_c250295f0f": {
+    "message": "OpenRouter did not finish the sign-in. Try again, or paste a key."
+  },
+  "copy_7820a73e8f": {
+    "message": "Signed out. To revoke the key, delete it in your OpenRouter account."
+  },
+  "copy_14080bdb5b": {
+    "message": "Signed in with OpenRouter. The key is stored locally in your browser."
+  },
   "panel_84de34181d": {
     "message": ". Access 200+ models with a single key."
   },

@@ -22,6 +22,9 @@
     "nativeMessaging",
     "system.memory"
   ],
+  "optional_permissions": [
+    "identity"
+  ],
   "host_permissions": [
     "<all_urls>"
   ],

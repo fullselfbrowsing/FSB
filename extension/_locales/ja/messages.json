@@ -532,6 +532,33 @@
   "panel_36e0497429": {
     "message": "OpenRouter API キー"
   },
+  "panel_ec220070fa": {
+    "message": "OpenRouter でサインイン"
+  },
+  "panel_48f0d3d397": {
+    "message": "サインアウト"
+  },
+  "copy_64f0e2834b": {
+    "message": "OpenRouter でサインインしました。"
+  },
+  "copy_1ce41aa128": {
+    "message": "OpenRouter を待っています。開いたウィンドウでサインインを完了してください。"
+  },
+  "copy_8cc9370548": {
+    "message": "サインインはキャンセルされました。"
+  },
+  "copy_38f98eca86": {
+    "message": "FSB は OpenRouter に接続できませんでした。接続を確認して、もう一度お試しください。"
+  },
+  "copy_c250295f0f": {
+    "message": "OpenRouter でのサインインが完了しませんでした。もう一度試すか、キーを貼り付けてください。"
+  },
+  "copy_7820a73e8f": {
+    "message": "サインアウトしました。キーを無効にするには、OpenRouter アカウントで削除してください。"
+  },
+  "copy_14080bdb5b": {
+    "message": "OpenRouter でサインインしました。キーはこのブラウザにローカル保存されます。"
+  },
   "panel_84de34181d": {
     "message": "。1 つの鍵で 200 以上のモデルを使えます。"
   },

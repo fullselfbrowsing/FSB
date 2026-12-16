@@ -1381,6 +1381,7 @@ function setupEventListeners() {
   if (toggleOpenrouterApiKey) {
     toggleOpenrouterApiKey.addEventListener('click', () => togglePasswordVisibility('openrouterApiKey'));
   }
+  initOpenRouterSignIn();
 
   // Discovery for this input is wired through FSBDiscoveryUI above. Keep the
   // settings dirty-state behavior separate from that cancellable async path.
@@ -2043,6 +2044,100 @@ function stageLatentApiModel(modelName) {
   elements.modelName.value = modelName;
 }
 
+// ---- Sign in with OpenRouter (utils/openrouter-sign-in.js) -------------------
+// The key OpenRouter issues is saved like a pasted one. openrouterSignIn keeps
+// a fingerprint of it, never the key, so the group says "signed in" only while
+// the field holds the key OpenRouter issued. The group stays hidden where the
+// built-in autopilot is off or chrome.identity is missing (Safari). identity
+// is an optional permission, asked for on the click.
+const openRouterSignIn = { busy: false, fingerprint: '' };
+
+function initOpenRouterSignIn() {
+  const box = document.getElementById('openrouterSignIn');
+  const SignIn = globalThis.FsbOpenRouterSignIn;
+  if (!box || !SignIn || !SignIn.available(globalThis)) return;
+  box.hidden = false;
+  document.getElementById('openrouterSignInBtn')?.addEventListener('click', () => { void signInWithOpenRouter(); });
+  document.getElementById('openrouterSignOutBtn')?.addEventListener('click', () => { void signOutOfOpenRouter(); });
+  document.getElementById('openrouterApiKey')?.addEventListener('input', () => { void renderOpenRouterSignIn(); });
+  chrome.storage.local.get(['openrouterSignIn'], (stored) => {
+    const record = stored && stored.openrouterSignIn;
+    openRouterSignIn.fingerprint = record && typeof record.fingerprint === 'string' ? record.fingerprint : '';
+    void renderOpenRouterSignIn();
+  });
+}
+
+// Sign in or Sign out, by the key in the field; the status shows `line`, or
+// the signed-in line.
+async function renderOpenRouterSignIn(line) {
+  const box = document.getElementById('openrouterSignIn');
+  if (!box || box.hidden || !globalThis.FsbOpenRouterSignIn) return;
+  const key = (document.getElementById('openrouterApiKey')?.value || '').trim();
+  const signedIn = !!openRouterSignIn.fingerprint && !!key
+    && (await FsbOpenRouterSignIn.fingerprint(key, crypto)) === openRouterSignIn.fingerprint;
+  const signInBtn = document.getElementById('openrouterSignInBtn');
+  const signOutBtn = document.getElementById('openrouterSignOutBtn');
+  if (signInBtn) {
+    signInBtn.hidden = signedIn;
+    signInBtn.disabled = openRouterSignIn.busy;
+    signInBtn.setAttribute('aria-busy', openRouterSignIn.busy ? 'true' : 'false');
+  }
+  if (signOutBtn) signOutBtn.hidden = !signedIn;
+  const status = document.getElementById('openrouterSignInStatus');
+  if (status) fsbUiSet(status, line || (signedIn ? 'Signed in with OpenRouter.' : ''));
+}
+
+async function signInWithOpenRouter() {
+  if (openRouterSignIn.busy) return;
+  openRouterSignIn.busy = true;
+  // Asked for first, while the click still counts as the user's: identity is
+  // an optional permission, granted without a prompt.
+  const asking = FsbOpenRouterSignIn.identityReady(globalThis)
+    ? Promise.resolve(true)
+    : chrome.permissions.request({ permissions: ['identity'] }).catch(() => false);
+  await renderOpenRouterSignIn('Waiting for OpenRouter. Finish signing in in the window it opened.');
+  try {
+    if (!(await asking) || !FsbOpenRouterSignIn.identityReady(globalThis)) {
+      throw Object.assign(new Error('the identity permission was not granted'), { reason: FsbOpenRouterSignIn.REASONS.failed });
+    }
+    const key = await FsbOpenRouterSignIn.signIn({ identity: chrome.identity, cryptoApi: crypto, fetchFn: (url, init) => fetch(url, init) });
+    const record = { fingerprint: await FsbOpenRouterSignIn.fingerprint(key, crypto), at: Date.now() };
+    const field = document.getElementById('openrouterApiKey');
+    if (field) field.value = key;
+    if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.noteSelfWrite({ openrouterApiKey: key });
+    await chrome.storage.local.set({ openrouterApiKey: key, openrouterSignIn: record });
+    openRouterSignIn.fingerprint = record.fingerprint;
+    openRouterSignIn.busy = false;
+    await renderOpenRouterSignIn();
+    document.getElementById('openrouterSignOutBtn')?.focus();
+    showToast('Signed in with OpenRouter. The key is stored locally in your browser.', 'success');
+    addLog('info', 'Signed in with OpenRouter');
+  } catch (error) {
+    openRouterSignIn.busy = false;
+    const reason = error && error.reason;
+    await renderOpenRouterSignIn(reason === 'cancelled' ? 'Sign-in was cancelled.'
+      : reason === 'unreachable' ? 'FSB could not reach OpenRouter. Check your connection and try again.'
+        : 'OpenRouter did not finish the sign-in. Try again, or paste a key.');
+    // The reason only: no code, verifier or key reaches the log.
+    const detail = String((error && error.message) || error);
+    if (reason === 'cancelled') addLog('info', 'OpenRouter sign-in was cancelled: ' + detail);
+    else addLog('error', 'OpenRouter sign-in did not finish: ' + detail);
+  }
+}
+
+async function signOutOfOpenRouter() {
+  const field = document.getElementById('openrouterApiKey');
+  if (field) field.value = '';
+  const record = { fingerprint: '', at: Date.now() };
+  if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.noteSelfWrite({ openrouterApiKey: '' });
+  await chrome.storage.local.set({ openrouterApiKey: '', openrouterSignIn: record });
+  openRouterSignIn.fingerprint = '';
+  await renderOpenRouterSignIn('Signed out. To revoke the key, delete it in your OpenRouter account.');
+  document.getElementById('openrouterSignInBtn')?.focus();
+  addLog('info', 'Signed out of OpenRouter');
+}
+// ---- end of Sign in with OpenRouter --------------------------------------------
+
 function loadSettings() {
   cancelPendingProviderSettingsModelLoad();
   const loadGeneration = providerSettingsLoadGeneration;
@@ -2091,6 +2186,7 @@ function loadSettings() {
     if (customEndpoint) customEndpoint.value = settings.customEndpoint || '';
     const openrouterApiKey = document.getElementById('openrouterApiKey');
     if (openrouterApiKey) openrouterApiKey.value = settings.openrouterApiKey || '';
+    void renderOpenRouterSignIn();
     const lmstudioBaseUrl = document.getElementById('lmstudioBaseUrl');
     if (lmstudioBaseUrl) lmstudioBaseUrl.value = settings.lmstudioBaseUrl || 'http://localhost:1234';
 

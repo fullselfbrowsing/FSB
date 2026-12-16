@@ -532,6 +532,33 @@
   "panel_36e0497429": {
     "message": "OpenRouter API 密钥"
   },
+  "panel_ec220070fa": {
+    "message": "使用 OpenRouter 登录"
+  },
+  "panel_48f0d3d397": {
+    "message": "退出登录"
+  },
+  "copy_64f0e2834b": {
+    "message": "已使用 OpenRouter 登录。"
+  },
+  "copy_1ce41aa128": {
+    "message": "正在等待 OpenRouter。请在它打开的窗口中完成登录。"
+  },
+  "copy_8cc9370548": {
+    "message": "登录已取消。"
+  },
+  "copy_38f98eca86": {
+    "message": "FSB 无法连接 OpenRouter。请检查网络连接，然后重试。"
+  },
+  "copy_c250295f0f": {
+    "message": "OpenRouter 未完成登录。请重试，或粘贴一个密钥。"
+  },
+  "copy_7820a73e8f": {
+    "message": "已退出登录。要撤销该密钥，请在你的 OpenRouter 账户中删除它。"
+  },
+  "copy_14080bdb5b": {
+    "message": "已使用 OpenRouter 登录。密钥保存在此浏览器本地。"
+  },
   "panel_84de34181d": {
     "message": "。一把密钥即可使用 200 多种模型。"
   },

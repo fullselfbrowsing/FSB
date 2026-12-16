@@ -532,6 +532,33 @@
   "panel_36e0497429": {
     "message": "Clave de API de OpenRouter"
   },
+  "panel_ec220070fa": {
+    "message": "Iniciar sesión con OpenRouter"
+  },
+  "panel_48f0d3d397": {
+    "message": "Cerrar sesión"
+  },
+  "copy_64f0e2834b": {
+    "message": "Sesión iniciada con OpenRouter."
+  },
+  "copy_1ce41aa128": {
+    "message": "Esperando a OpenRouter. Termina de iniciar sesión en la ventana que abrió."
+  },
+  "copy_8cc9370548": {
+    "message": "Se canceló el inicio de sesión."
+  },
+  "copy_38f98eca86": {
+    "message": "FSB no pudo conectar con OpenRouter. Revisa tu conexión e inténtalo de nuevo."
+  },
+  "copy_c250295f0f": {
+    "message": "OpenRouter no completó el inicio de sesión. Inténtalo de nuevo o pega una clave."
+  },
+  "copy_7820a73e8f": {
+    "message": "Sesión cerrada. Para revocar la clave, elimínala en tu cuenta de OpenRouter."
+  },
+  "copy_14080bdb5b": {
+    "message": "Sesión iniciada con OpenRouter. Tu clave se guarda localmente en el navegador."
+  },
   "panel_84de34181d": {
     "message": ". Accede a más de 200 modelos con una sola clave."
   },

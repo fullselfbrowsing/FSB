@@ -532,6 +532,33 @@
   "panel_36e0497429": {
     "message": "Chave de API do OpenRouter"
   },
+  "panel_ec220070fa": {
+    "message": "Entrar com OpenRouter"
+  },
+  "panel_48f0d3d397": {
+    "message": "Sair"
+  },
+  "copy_64f0e2834b": {
+    "message": "Conectado com OpenRouter."
+  },
+  "copy_1ce41aa128": {
+    "message": "Aguardando o OpenRouter. Conclua o login na janela que ele abriu."
+  },
+  "copy_8cc9370548": {
+    "message": "O login foi cancelado."
+  },
+  "copy_38f98eca86": {
+    "message": "O FSB não conseguiu acessar o OpenRouter. Verifique sua conexão e tente novamente."
+  },
+  "copy_c250295f0f": {
+    "message": "O OpenRouter não concluiu o login. Tente novamente ou cole uma chave."
+  },
+  "copy_7820a73e8f": {
+    "message": "Você saiu. Para revogar a chave, exclua-a na sua conta do OpenRouter."
+  },
+  "copy_14080bdb5b": {
+    "message": "Conectado com OpenRouter. A chave é armazenada localmente no seu navegador."
+  },
   "panel_84de34181d": {
     "message": ". Acesse mais de 200 modelos com uma só chave."
   },

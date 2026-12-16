@@ -532,6 +532,33 @@
   "panel_36e0497429": {
     "message": "OpenRouter API 金鑰"
   },
+  "panel_ec220070fa": {
+    "message": "使用 OpenRouter 登入"
+  },
+  "panel_48f0d3d397": {
+    "message": "登出"
+  },
+  "copy_64f0e2834b": {
+    "message": "已使用 OpenRouter 登入。"
+  },
+  "copy_1ce41aa128": {
+    "message": "正在等待 OpenRouter。請在它開啟的視窗中完成登入。"
+  },
+  "copy_8cc9370548": {
+    "message": "登入已取消。"
+  },
+  "copy_38f98eca86": {
+    "message": "FSB 無法連線到 OpenRouter。請檢查網路連線，然後重試。"
+  },
+  "copy_c250295f0f": {
+    "message": "OpenRouter 未完成登入。請重試，或貼上金鑰。"
+  },
+  "copy_7820a73e8f": {
+    "message": "已登出。若要撤銷金鑰，請在你的 OpenRouter 帳戶中刪除它。"
+  },
+  "copy_14080bdb5b": {
+    "message": "已使用 OpenRouter 登入。金鑰儲存在此瀏覽器本機。"
+  },
   "panel_84de34181d": {
     "message": "。一把金鑰即可使用 200 多種模型。"
   },

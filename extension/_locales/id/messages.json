@@ -532,6 +532,33 @@
   "panel_36e0497429": {
     "message": "Kunci API OpenRouter"
   },
+  "panel_ec220070fa": {
+    "message": "Masuk dengan OpenRouter"
+  },
+  "panel_48f0d3d397": {
+    "message": "Keluar"
+  },
+  "copy_64f0e2834b": {
+    "message": "Sudah masuk dengan OpenRouter."
+  },
+  "copy_1ce41aa128": {
+    "message": "Menunggu OpenRouter. Selesaikan proses masuk di jendela yang dibukanya."
+  },
+  "copy_8cc9370548": {
+    "message": "Proses masuk dibatalkan."
+  },
+  "copy_38f98eca86": {
+    "message": "FSB tidak dapat menghubungi OpenRouter. Periksa koneksi Anda, lalu coba lagi."
+  },
+  "copy_c250295f0f": {
+    "message": "OpenRouter tidak menyelesaikan proses masuk. Coba lagi, atau tempel kunci."
+  },
+  "copy_7820a73e8f": {
+    "message": "Sudah keluar. Untuk mencabut kunci, hapus kunci itu di akun OpenRouter Anda."
+  },
+  "copy_14080bdb5b": {
+    "message": "Sudah masuk dengan OpenRouter. Kunci Anda disimpan secara lokal di browser."
+  },
   "panel_84de34181d": {
     "message": ". Akses 200+ model dengan satu kunci."
   },

@@ -261,6 +261,16 @@
                     <i class="fas fa-eye"></i>
                   </button>
                 </div>
+                <!-- Sign in with OpenRouter (utils/openrouter-sign-in.js): shown by options.js initOpenRouterSignIn where chrome.identity works. -->
+                <div class="openrouter-sign-in" id="openrouterSignIn" hidden>
+                  <button type="button" class="form-secondary-btn openrouter-sign-in__btn" id="openrouterSignInBtn">
+                    <i class="fas fa-right-to-bracket" aria-hidden="true"></i> <span data-i18n="panel_ec220070fa">Sign in with OpenRouter</span>
+                  </button>
+                  <button type="button" class="form-secondary-btn openrouter-sign-in__btn" id="openrouterSignOutBtn" hidden>
+                    <i class="fas fa-right-from-bracket" aria-hidden="true"></i> <span data-i18n="panel_48f0d3d397">Sign out</span>
+                  </button>
+                  <p class="openrouter-sign-in__status" id="openrouterSignInStatus" role="status" aria-live="polite"></p>
+                </div>
                 <div class="form-help">
                   <span data-i18n="panel_a3fb46f4c6">Get your API key from</span> <a href="https://openrouter.ai/keys" target="_blank">OpenRouter</a><span data-i18n="panel_84de34181d">. Access 200+ models with a single key.</span>
                 </div>
@@ -2118,6 +2128,7 @@
   <script src="../utils/page-recording-store.js"></script>
   <script src="recording-player-lib.js"></script>
   <script src="recording-preview.js"></script>
+  <script src="../utils/openrouter-sign-in.js"></script>
   <script src="options.js"></script>
   <script src="ui-locale-page.js"></script>
   <!--

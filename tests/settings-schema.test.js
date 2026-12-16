@@ -1584,6 +1584,7 @@ const WRITER_EXCLUSIONS = {
   fsbSessionLogs: 'session history and its index',
   fsbSessionIndex: 'session history and its index',
   fsbDOMSnapshots: 'page snapshots kept with session history',
+  openrouterSignIn: 'a one-way fingerprint of the key Sign in with OpenRouter issued, never the key; only that button writes it',
 };
 
 // Every storage write in the given { rel -> source } files.
@@ -1698,8 +1699,9 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   const report = coverageReport(scan);
   const writerFiles = new Set(scan.sites.map((site) => site.where.split(':')[0]));
   // The panel and live pill share an immediate writer in utils/pill-position.js.
-  check(scan.sites.length === 33 && writerFiles.size === 13,
-    `the panel's scripts hold 33 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
+  // Sign in with OpenRouter added two writes in options.js (sign in, sign out).
+  check(scan.sites.length === 35 && writerFiles.size === 13,
+    `the panel's scripts hold 35 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
   check(report.unresolved.length === 0, `every write has resolvable keys (unresolved: ${report.unresolved.join(' | ') || 'none'})`);
   check(scan.strays.length === 0, `every other .storage token is a read, listener, guard or alias (strays: ${scan.strays.join(' | ') || 'none'})`);
   check(report.unclassified.length === 0, `every written key is a schema key or an exclusion (unclassified: ${report.unclassified.join(', ') || 'none'})`);

@@ -741,7 +741,14 @@ async function run() {
     'nativeMessaging permission appears exactly once',
   );
   assert(!manifest.permissions.includes('downloads'), 'downloads permission remains absent');
-  for (const manifestKey of ['optional_permissions', 'optional_host_permissions', 'externally_connectable']) {
+  // The one optional permission is identity, which the control panel asks for
+  // when someone clicks Sign in with OpenRouter (utils/openrouter-sign-in.js).
+  // It carries no warning, and the required roster above stays as it was.
+  assert(
+    JSON.stringify(manifest.optional_permissions) === JSON.stringify(['identity']),
+    'the only optional permission is identity, for Sign in with OpenRouter',
+  );
+  for (const manifestKey of ['optional_host_permissions', 'externally_connectable']) {
     assert(!Object.prototype.hasOwnProperty.call(manifest, manifestKey), `${manifestKey} authority remains absent`);
   }
 

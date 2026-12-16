@@ -532,6 +532,33 @@
   "panel_36e0497429": {
     "message": "OpenRouter-API-Schlüssel"
   },
+  "panel_ec220070fa": {
+    "message": "Mit OpenRouter anmelden"
+  },
+  "panel_48f0d3d397": {
+    "message": "Abmelden"
+  },
+  "copy_64f0e2834b": {
+    "message": "Mit OpenRouter angemeldet."
+  },
+  "copy_1ce41aa128": {
+    "message": "Warte auf OpenRouter. Schließe die Anmeldung im geöffneten Fenster ab."
+  },
+  "copy_8cc9370548": {
+    "message": "Die Anmeldung wurde abgebrochen."
+  },
+  "copy_38f98eca86": {
+    "message": "FSB konnte OpenRouter nicht erreichen. Prüfe deine Verbindung und versuche es erneut."
+  },
+  "copy_c250295f0f": {
+    "message": "OpenRouter hat die Anmeldung nicht abgeschlossen. Versuche es erneut oder füge einen Schlüssel ein."
+  },
+  "copy_7820a73e8f": {
+    "message": "Abgemeldet. Um den Schlüssel zu widerrufen, lösche ihn in deinem OpenRouter-Konto."
+  },
+  "copy_14080bdb5b": {
+    "message": "Mit OpenRouter angemeldet. Dein Schlüssel wird lokal im Browser gespeichert."
+  },
   "panel_84de34181d": {
     "message": ". Mit einem Schlüssel auf über 200 Modelle zugreifen."
   },

@@ -646,6 +646,52 @@ textarea.form-input {
   color: var(--text-muted);
 }
 
+/* Sign in with OpenRouter (control_panel.html #openrouterSignIn). */
+.openrouter-sign-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+
+.openrouter-sign-in[hidden],
+.openrouter-sign-in [hidden] {
+  display: none;
+}
+
+.openrouter-sign-in__btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--space-sm) var(--space-md);
+}
+
+.openrouter-sign-in__btn:focus-visible {
+  outline: none;
+  box-shadow: var(--fsb-focus-ring);
+}
+
+.openrouter-sign-in__btn:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.openrouter-sign-in__status {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .openrouter-sign-in__btn {
+    transition: none;
+  }
+
+  .openrouter-sign-in__btn:active {
+    transform: none;
+  }
+}
+
 .form-help {
   margin-top: var(--space-sm);
   font-size: 0.875rem;
