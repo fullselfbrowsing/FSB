@@ -141,6 +141,11 @@ class SettingsWiringTest {
         val reconnect = service.substringAfter("internal fun reconnectNow() {").substringBefore("\n    }\n")
         assertTrue(reconnect.contains("bridge.reconnectNow()"))
         assertFalse(reconnect.contains("PhoneSettings"))
+        // Review A-IN-04: a refused dial leaves a live dial's wait alone, and waits again only with a binding it can
+        // dial, never because the header still says reconnecting.
+        val refused = reconnect.substringAfter("if (!bridge.reconnectNow()) {")
+        assertTrue(refused.contains("if (bridge.dropped) HandsetState.waiting.value = HandsetState.bound.value && bridge.reconnectAuth().ok"))
+        assertFalse(reconnect.contains("HandsetState.reconnecting.value"))
 
         val actions = repoFile("$main/shell/SettingsActions.kt").readText()
         val unpair = actions.substringAfter("fun unpair(context: Context) {").substringBefore("\n    }\n")

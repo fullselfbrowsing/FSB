@@ -979,7 +979,9 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     /**
      * The Overview's Reconnect button, with Reconnect automatically off: dials the stored binding once, off the main
-     * thread. When no dial starts, the phone waits again. It never pairs and never changes a setting.
+     * thread. It never pairs and never changes a setting. When no dial starts, a dial already under way, as after a
+     * second tap, leaves the wait alone; otherwise the phone waits again only while it has a binding it can dial, so
+     * an expired or forgotten one does not keep offering a button that cannot work (review A-IN-04).
      */
     internal fun reconnectNow() {
         if (!::observationHandler.isInitialized) return
@@ -987,7 +989,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         refreshNotification()
         observationHandler.post {
             if (!bridge.reconnectNow()) {
-                HandsetState.waiting.value = HandsetState.reconnecting.value
+                if (bridge.dropped) HandsetState.waiting.value = HandsetState.bound.value && bridge.reconnectAuth().ok
                 refreshNotification()
             }
         }
