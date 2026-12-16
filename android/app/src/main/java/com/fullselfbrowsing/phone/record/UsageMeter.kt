@@ -448,6 +448,9 @@ class UsageMeter(
          * Saves the "Price as" model from Settings: null or blank is each agent's default. It applies to calls from
          * now on. With a meter installed it goes through [setPriceAs]; before that it is written to the store, which
          * the meter reads when it is installed. An unchanged value writes nothing.
+         *
+         * Call it off the main thread, as [install]: with no meter installed it reads the `phone-usage` prefs, and
+         * it waits on the companion's lock, which [install] holds while it reads the pricing asset and the store.
          */
         @Synchronized
         fun savePriceAs(context: Context, model: String?) {
