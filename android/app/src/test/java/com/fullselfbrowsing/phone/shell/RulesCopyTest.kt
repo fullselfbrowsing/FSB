@@ -95,7 +95,8 @@ class RulesCopyTest {
         val sentences = listOf(RulesCopy.DEFAULT_BODY, RulesCopy.DEFAULT_HINT, RulesCopy.PENDING_BODY,
             RulesCopy.PENDING_EMPTY, RulesCopy.APPS_BODY, RulesCopy.BLOCKED_HINT, RulesCopy.AUDIT_BODY,
             RulesCopy.AUDIT_EMPTY, RulesCopy.CLEAR_BODY)
-        assertEquals("Default for new apps", RulesCopy.DEFAULT_TITLE)
+        // Review IN-08: the default covers every app with no mode of its own, not only new ones.
+        assertEquals("Default for apps you have not set", RulesCopy.DEFAULT_TITLE)
         for (text in titles + sentences + RulesCopy.lockedRows) {
             assertTrue(text, text.isNotBlank())
             assertFalse(text, text.codePoints().anyMatch { it in 0x1F000..0x1FAFF || it in 0x2600..0x27BF })

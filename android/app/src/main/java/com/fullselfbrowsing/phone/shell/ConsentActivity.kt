@@ -174,7 +174,7 @@ class ConsentActivity : ComponentActivity() {
                 if (pairFailed && !(reconnecting && unreachable)) Text(ConsentCopy.pairFailed)
                 if (pairFailed || (reconnecting && unreachable)) Primary("Scan a fresh code", onClick = scan)
                 Facts("Kill switch" to "Press volume down three times fast, or tap Stop in the notification.",
-                    "Never opened by the agent" to blockedSummary)
+                    "Kept from the agent" to blockedSummary)
                 Secondary("Control panel") { panel = true }
                 Secondary("Phone vault", onClick = vault)
                 StopButton(stop)

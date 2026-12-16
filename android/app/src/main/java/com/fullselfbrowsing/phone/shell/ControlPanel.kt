@@ -217,8 +217,9 @@ private fun Sessions(watch: (String) -> Unit) {
 }
 
 /**
- * The owner's rules: the kept facts, the default for new apps, the pending Ask requests, each launcher app's mode,
- * and the audit log. Labels and icons are read from the package manager off the main thread and never stored.
+ * The owner's rules: the kept facts, the default for apps the owner has not set, the pending Ask requests, each
+ * launcher app's mode, and the audit log. Labels and icons are read from the package manager off the main thread and
+ * never stored.
  * The agent cannot act while this screen shows, so Grant and Deny here need no guard.
  */
 @Composable

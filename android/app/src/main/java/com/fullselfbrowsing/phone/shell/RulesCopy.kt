@@ -13,7 +13,7 @@ import java.time.ZoneOffset
 internal object RulesCopy {
     data class AppRow(val pkg: String, val label: String)
 
-    const val DEFAULT_TITLE = "Default for new apps"
+    const val DEFAULT_TITLE = "Default for apps you have not set"
     const val DEFAULT_BODY = "How the agent treats an app you have not set. Auto lets it use the app. Off keeps it out " +
         "until you change that. Ask holds each request until you grant it."
     const val DEFAULT_HINT = "Sensitive apps, such as banking, email and password managers, start Off whatever this " +

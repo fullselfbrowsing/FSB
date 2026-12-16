@@ -124,6 +124,17 @@ class ConsentShellTest {
         assertTrue(scan.contains("if (needsSettings) openCameraSettings() else requestCamera()"))
     }
 
+    @Test
+    fun theBlockedSummarysLabelPromisesOnlyWhatTheRulesDo() {
+        // Review IN-08: the summary names apps the owner can switch under Rules, which a launcher icon can still open.
+        val consent = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/ConsentActivity.kt").readText()
+        assertTrue(consent.contains("\"Kept from the agent\" to blockedSummary"))
+        assertFalse(consent.contains("Never opened by the agent"))
+        val readme = repoFile("README.md").readText()
+        assertFalse(readme.contains("new apps follow a default"))
+        assertTrue(readme.contains("an app you have not set follows a default you choose"))
+    }
+
     private fun repoFile(relative: String): File {
         val root = System.getProperty("fsb.repo.root")
             ?: error("fsb.repo.root is not set")
