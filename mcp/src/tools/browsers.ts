@@ -27,6 +27,8 @@ export const LIST_BROWSERS_DESCRIPTION =
   + 'present when FSB can read them from the browser\'s own files on this machine, for Chrome, Edge, Brave and Chromium; its extension version; '
   + 'its regular window and tab counts and the front tab when it is outside Incognito. These details are null when the extension cannot confirm Incognito was excluded. '
   + '`otherProfiles` lists profiles that have FSB installed but are not connected, and why. '
+  + '`sleeping`, when present, lists a Safari whose FSB is asleep or closed, since Safari ends an idle extension\'s worker: '
+  + 'a call for it waits up to about a minute for it to wake. '
   + 'Call it before your first open_tab when the user names a browser or profile, or when the work belongs somewhere other than where you are. '
   + 'Then pass that `browser` value to open_tab, list_tabs or run_task: your later calls stay in that browser, and each agent chooses for itself, '
   + 'so several agents can work in different browsers and profiles at once. Read-only: it opens nothing and does not move you. '

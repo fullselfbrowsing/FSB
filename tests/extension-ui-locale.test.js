@@ -202,8 +202,12 @@ check(
 // Rolled again in 0.9.99 when the drag, client and task-outcome descriptions
 // dropped CAPTCHA and retired visual-session wording; that moved the registry hash.
 // The reserved site guide lookup now documents its empty response.
+// Rolled after the Safari 1.0.0 device run: execute_js leads with reading and
+// says what a strict CSP does in Chrome and Safari, click says which text
+// match it takes, and list_tabs, switch_tab, close_tab and trigger describe
+// orphanTabs and tab_id resolution. That moved the registry hash too.
 check(
-  sha256('extension/ai/tool-definitions.js') === '0e78714125d4fef52babbc8b02088d0d0fcf2e5b9c29ffdc68f1bb8893408fd8',
+  sha256('extension/ai/tool-definitions.js') === 'a4a9d5f8299641679b5f2094e106e8a37819570f6aaa2a6d02a64caf54abece4',
   'extension/ai/tool-definitions.js is byte-stable'
 );
 

@@ -62,7 +62,7 @@ Submit from the organization that should own the listing long term: the first or
 - **Name matches a known brand** (possible hold): "Full Self Browsing" can read as close to "Full Self-Driving". It is the product's own name, used by the Chrome Web Store listing, the website and the npm package.
 - **Windows executables in the npm package:** the tarball includes small Windows helper executables built from the bundled C sources. They are used only by an explicit `install --native-host` command on Windows, never by the stdio server the plugin starts.
 - **`invoke_capability`** runs site capabilities, including writes, through one tool; it is annotated as destructive so hosts can ask first.
-- **`execute_js` description** calls itself the primary interaction tool; the plugin skill tells Claude to prefer the manual tools.
+- **`execute_js`** runs JavaScript in the user's page. Its description leads with reading and sends actions to the manual tools, as the plugin skill does. On pages whose Content Security Policy forbids eval, Chrome runs it through FSB's existing debugger session on a tab the agent owns; Safari refuses it.
 
 If a version stays held without a clear finding, use **Get help / Contact Anthropic** on the plugin's page in the portal, or email `directory@anthropic.com`.
 

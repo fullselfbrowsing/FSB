@@ -113,7 +113,7 @@ Send booleans as JSON booleans.
 |---|---|---|
 | Open a URL | `navigate` | Not `location.href` in `execute_js` |
 | Click a labelled button or link | `click` with `text` | Case-insensitive substring; it picks the last visible match, so use text unique on the page |
-| Click anything else | `click` with a CSS `selector` | Snapshot refs such as `e12` are not selectors |
+| Click anything else | `click` with a CSS `selector`, or a ref such as `e12` from `get_page_snapshot` | A ref names one node: after the page changes, take a new snapshot |
 | Type into a field | `type_text` (`selector`, `text`) | Direct assignment to .value can leave the framework unaware of the edit |
 | Submit a form | `click` its submit button | With no button, focus the field and use `press_key` with Enter. `press_enter` sends synthetic events and can leave submission unconfirmed |
 | Choose in a native select | `select_option` with the option's `value` | Visible text that is not a value selects nothing yet reports success |
@@ -151,20 +151,18 @@ user's login.
 - For actions prefer `navigate`, `click` and `type_text`. If a target is obscured,
   inspect the overlay or scroll the control into view before trying it again.
 - Never call `alert`, `confirm` or `prompt`: a dialog freezes the tab.
-- Sites with a strict Content Security Policy (github.com, x.com and others) refuse it; the
-  error mentions "unsafe-eval" or "TrustedScript". Use the typed tools there.
+- Sites with a strict Content Security Policy (github.com, x.com and others) forbid page
+  code. Chrome still runs it, through FSB's debugger, on a tab you own outside Incognito. In
+  Safari, and on other tabs, the call fails with EXECUTE_JS_BLOCKED_BY_CSP and none of the
+  code runs: use the typed tools there.
 
 ## Tool descriptions that are out of date
 
 Where a tool's own description disagrees with this guide, follow this guide:
 
-- `click` with `text` takes the last visible match, not the first.
-- Element refs from `get_page_snapshot` or `get_dom_snapshot` do not work in `click` or
-  `type_text`.
 - `press_enter` has no submit-button fallback.
 - `read_page` ignores `full`; use `get_text` for the whole page.
 - `select_option` needs the option's `value`, not its visible text.
-- `execute_js` is the first choice for reading, not for actions.
 - Leave out `session_token` on `complete_task`.
 
 ## When a call fails
@@ -179,8 +177,8 @@ Why for the detail.
   `navigate` or `close_tab` first. Never repeat a submit, payment, post or delete until you
   have confirmed it did not happen.
 - "Page state" is the catch-all, so read Why. "not found" or "stale": the page changed;
-  re-read and use a fresh selector or `text`. "unsafe-eval" or "TrustedScript": the site
-  blocks `execute_js`.
+  re-read and use a fresh selector or `text`. "unsafe-eval", "TrustedScript" or
+  EXECUTE_JS_BLOCKED_BY_CSP: the site blocks `execute_js`; use the typed tools.
 - "Page navigation": the URL did not load, the history step has no page to go to, or no tab
   is active. `ERR_ABORTED` from `navigate`: the browser may have handed the URL to its download
   manager. Check for the expected file in Downloads before retrying or claiming success.
@@ -194,7 +192,8 @@ Why for the detail.
 - "Tab visibility": the element was not drawn because its tab is hidden. Call `switch_tab`
   with `active: true`, then retry; reading the page again will not change it.
 - "Tab ownership": the tab is not yours (or is incognito, or in another window); use
-  `open_tab`.
+  `open_tab`. A tab under orphanTabs in `list_tabs` was left by an agent whose session
+  ended: `switch_tab` takes it over and `close_tab` closes it.
 - "Visual session contract": fix `client` or `visual_reason`. If an FSB automation holds the
   tab, wait or call `stop_task`.
 - "Page responsiveness": the tab is busy or hung, often a background tab or an open alert.
@@ -205,6 +204,9 @@ Why for the detail.
   https page; serve local files over `http://localhost`.
 - "Tool routing" with "No current window": the browser has no normal window open. Ask the
   user to open one.
+- "Extension attachment" or "Browser choice" saying FSB in Safari is asleep or closed: Safari
+  ends an idle extension's worker, and the call already waited for it to wake. Ask the user to
+  click FSB in Safari's toolbar or load any page in Safari, then retry.
 - Two failures on one target: change approach (another selector, `text`, the keyboard,
   coordinates or a capability). After three approaches, stop and tell the user what blocks you.
 

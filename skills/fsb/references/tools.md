@@ -7,8 +7,9 @@ tools have their own schemas. Use an explicit `tab_id` where supported when you 
 several tabs. The switch operation spells it `tabId`.
 
 For a manual action, inspect its `change_report` when available. A partial, empty or
-truncated report calls for a fresh read. Snapshot refs are supported by DOM drag-and-drop
-and element screenshot mode. For ordinary clicks and typing use CSS selectors.
+truncated report calls for a fresh read. A ref such as `e12` from `get_page_snapshot` works
+as the `selector` of clicks, typing and the other element actions, in DOM drag-and-drop and
+in element screenshot mode. A ref names one node, so take a new snapshot after the page changes.
 
 Rows marked Native input send real keyboard or mouse events. They, and screenshots, need a
 tab that renders: one that `open_tab` or `switch_tab` reported with `rendersInBackground: true`,
@@ -24,16 +25,16 @@ the tab. Any other call that reaches the page fails at once with Page dialog.
 
 | Tool | Key parameters | When to use it |
 |---|---|---|
-| `list_browsers` | None | Find a connected browser/profile before choosing it. |
+| `list_browsers` | None | Find a connected browser/profile before choosing it. A Safari whose FSB is asleep or closed is listed under sleeping. |
 | `open_tab` | `url`, `active`, `browser` | Open and claim a tab. Pass a URL. Background by default. Returns tabId, `status: "loading"` while the page is still loading, and rendersInBackground when FSB keeps the page drawing in the background. |
-| `list_tabs` | `browser` | Returns owned tabs as id, title and domain. Choosing a browser sets the route for later calls. |
-| `switch_tab` | `tabId`, `active` | Select an owned tab by tabId. Set active to true to focus the tab and its window. |
+| `list_tabs` | `browser` | Returns owned tabs as id, title and domain. Choosing a browser sets the route for later calls. Tabs an agent opened and left when its session ended are listed under orphanTabs. |
+| `switch_tab` | `tabId`, `active` | Select an owned tab by tabId, or take over one listed under orphanTabs. Set active to true to focus the tab and its window. |
 | `navigate` | `url`, `tab_id` | Load a URL. For download links check Downloads after ERR_ABORTED. |
 | `search` | `query`, `tab_id` | Search the site or web. Inspect the resulting page. |
 | `go_back` | `tab_id` | Go back in history and verify the destination. |
 | `go_forward` | `tab_id` | Move forward in history. |
 | `refresh` | `tab_id` | Reload the tab and re-read. |
-| `close_tab` | `tab_id`, `allow_active` | Close a task tab after recording the outcome. An active tab needs explicit opt-in. |
+| `close_tab` | `tab_id`, `allow_active` | Close a task tab after recording the outcome. An active tab needs explicit opt-in. Also closes a tab listed under orphanTabs, but no other tab you do not own. |
 
 ## Read and inspect
 
@@ -44,7 +45,7 @@ the tab. Any other call that reaches the page fails at once with Page dialog.
 | `get_attribute` | `selector`, `attribute`, `tab_id` | Read an HTML attribute, such as href. |
 | `get_page_snapshot` | `tab_id` | Read a Markdown overview with interactive elements. |
 | `get_dom_snapshot` | `maxElements`, `tab_id` | Get visible elements with selectors and position. Later snapshots may be deltas. The element limit is not forwarded. |
-| `execute_js` | `code`, `tab_id` | Run synchronous page code. Return a bounded result. CSP or Trusted Types can block evaluation. |
+| `execute_js` | `code`, `tab_id` | Run synchronous page code. Return a bounded result. Where CSP or Trusted Types forbid it, Chrome runs it through FSB's debugger on a tab you own outside Incognito; Safari and other tabs return EXECUTE_JS_BLOCKED_BY_CSP. |
 | `capture_screenshot` | `mode`, `coordinate_space`, `x`, `y`, `width`, `height`, `selector`, `device_mode`, `viewport_width`, `viewport_height`, `device_scale_factor`, `orientation`, `wait_ms`, `include_fsb_overlays`, `tab_id` | Needs a tab that renders. Capture the viewport, page, an in-bounds region or an element. Element mode accepts CSS or a snapshot ref. |
 | `get_site_guide` | `domain` | Reserved lookup. Returns a null guide for every domain. |
 
@@ -52,8 +53,8 @@ the tab. Any other call that reaches the page fails at once with Page dialog.
 
 | Tool | Key parameters | When to use it |
 |---|---|---|
-| `click` | `selector`, `text`, `tab_id` | Use a CSS selector or unique text. Text takes the last visible case-insensitive substring match. |
-| `type_text` | `selector`, `text`, `clear_first`, `tab_id` | Type using a live CSS selector. Docs and code editors take native input. |
+| `click` | `selector`, `text`, `tab_id` | Use a CSS selector, a snapshot ref or unique text. Text takes the innermost visible case-insensitive substring match, and the last one on the page when several match. |
+| `type_text` | `selector`, `text`, `clear_first`, `tab_id` | Type using a live CSS selector or a snapshot ref. Docs and code editors take native input. |
 | `focus` | `selector`, `tab_id` | Give a field focus before a keyboard action. |
 | `clear_input` | `selector`, `tab_id` | Clear an editable field and verify its live value. |
 | `press_enter` | `selector`, `tab_id` | Send Enter to the target. There is no submit-button fallback. |

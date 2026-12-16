@@ -38,8 +38,10 @@
   field and use `press_key` with key c to open a draft.
 - When the page scrolls but the list stays put, target the list's scroll pane.
   Send `scroll_at` inside its viewport rectangle, then get a fresh snapshot.
-- For an open shadow root use a selector such as `host-element >>> button` on tools
-  supporting shadow traversal. An outer document cannot read a cross-origin iframe's
+- Plain selectors, `text` and snapshots reach into open shadow roots; a selector such as
+  `host-element >>> button` names one path exactly. Closed shadow roots stay out of reach of
+  selectors and `text`; in Chrome, `click_at` at the element's position still lands there.
+  An outer document cannot read a cross-origin iframe's
   DOM. Inspect the visible frame and use native coordinate input for an authorized action.
 - For a real file, target the file input with `upload_file` and an absolute path on
   the browser's machine. For a dropzone accepting generated content use `drop_file`.

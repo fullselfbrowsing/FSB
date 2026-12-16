@@ -88,7 +88,10 @@ const NEVER_IN_CHAT = 'Never ask for a password, PIN, one-time code or card numb
 // capability-autopilot-parity, capability-mcp-surface and recipe-schema-lock.
 // Rolled in 0.9.99: the drag, drag_variable_speed, client and task-outcome descriptions dropped CAPTCHA and retired visual-session wording.
 // The site guide and memory descriptions now reflect the empty lookup.
-const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '5a568167503d9c1ec86c5448f71799ad40240103ae18375d6c2a25e588ae94d1';
+// Rolled again after the Safari 1.0.0 device run: execute_js now leads with reading and says what a
+// strict CSP does in Chrome and Safari, click says which text match it takes, and list_tabs, switch_tab,
+// close_tab and trigger describe orphanTabs and tab_id resolution.
+const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '1bbd7a0dc53d145d5de3346f7ba12b0079d036fa3b2d613769f409f1f40db429';
 const TRIGGER_TOOL_NAMES = ['trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'];
 
 // A secret counts only where it stands on its own: random hex ids (request
