@@ -89,7 +89,52 @@ class AppAccessTest {
         store.setDefault(AppAccess.Mode.Off)
         store.setLaunchable(listOf("com.example.mail"))
         assertEquals(AppAccess.APP_OFF, store.answerTarget("com.example.newapp"))
-        assertNull(store.answer("com.example.newapp"))
+        // Review CR-02: on screen as well, so the two checks agree.
+        assertEquals(AppAccess.APP_OFF, store.answer("com.example.newapp"))
+    }
+
+    @Test
+    fun aPackageMissingFromTheLauncherSetIsCheckedOnceForALauncherActivityUntilTheNextRefresh() {
+        // Review CR-02: a launcher app installed since the last refresh fails closed; a package with no launcher
+        // activity, such as a service's overlay, stays out of the default.
+        val launchers = setOf("com.example.newapp")
+        val checked = mutableListOf<String>()
+        val checking = AppAccessStore(MemoryPrefs(), launcher = { pkg -> checked += pkg; pkg in launchers }) { now }
+        checking.setDefault(AppAccess.Mode.Off)
+        checking.setLaunchable(AppAccess.Launchers(setOf("com.example.mail"), setOf("com.example.home")))
+        for (pkg in listOf("com.example.newapp", "com.example.service")) {
+            assertEquals(pkg, checking.answer(pkg), checking.answerTarget(pkg))
+        }
+        assertEquals(AppAccess.APP_OFF, checking.answer("com.example.newapp"))
+        assertNull(checking.answer("com.example.service"))
+        assertEquals(AppAccess.APP_OFF, checking.answer("com.example.mail"))
+        // The launcher set, the home app, the keyboards and System UI are never asked about.
+        assertNull(checking.answer("com.example.home"))
+        assertNull(checking.answer("com.android.systemui"))
+        assertEquals(listOf("com.example.newapp", "com.example.service"), checked)
+        // Asked once per package, and again after the set is fed again.
+        checking.setLaunchable(AppAccess.Launchers(setOf("com.example.mail"), setOf("com.example.home")))
+        checking.answer("com.example.newapp")
+        assertEquals(listOf("com.example.newapp", "com.example.service", "com.example.newapp"), checked)
+        // A lookup that fails counts as a launcher app.
+        val failing = AppAccessStore(MemoryPrefs(), launcher = { error("no package manager") }) { now }
+        failing.setDefault(AppAccess.Mode.Off)
+        failing.setLaunchable(listOf("com.example.mail"))
+        assertEquals(AppAccess.APP_OFF, failing.answer("com.example.newapp"))
+    }
+
+    @Test
+    fun theServiceRefreshesTheLauncherSetWhenAnAppIsInstalledOrUpdated() {
+        val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
+        val service = java.io.File(root, "android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt").readText()
+        val receiver = service.substringAfter("private val packageChanges = object : BroadcastReceiver() {").substringBefore("\n    }\n")
+        assertTrue(receiver.contains("catalog.refresh(packageManager, SystemClock.elapsedRealtime())"))
+        assertTrue(receiver.contains("feedLaunchable()"))
+        assertTrue(service.contains("addAction(Intent.ACTION_PACKAGE_ADDED)"))
+        assertTrue(service.contains("addAction(Intent.ACTION_PACKAGE_REPLACED)"))
+        assertTrue(service.contains("unregisterReceiver(packageChanges)"))
+        val install = java.io.File(root, "android/app/src/main/java/com/fullselfbrowsing/phone/safety/AppAccess.kt").readText()
+        assertTrue(install.contains("packages.getLaunchIntentForPackage(pkg) != null"))
     }
 
     @Test
@@ -101,13 +146,14 @@ class AppAccessTest {
         )
         assertEquals(setOf("com.example.mail"), launchers)
         store.setDefault(AppAccess.Mode.Off)
+        // Review CR-02: fed without them, home and the keyboard are packages missing from the set, which fail closed.
         store.setLaunchable(launchers)
-        assertNull(store.answer("com.example.launcher"))
-        assertNull(store.answer("com.example.keyboard"))
+        assertEquals(AppAccess.APP_OFF, store.answer("com.example.launcher"))
         assertEquals(AppAccess.APP_OFF, store.answer("com.example.mail"))
 
-        // Fed as one value, the way the service feeds it, a target check also leaves home and the keyboard alone.
+        // Fed as one value, the way the service feeds it, home and the keyboard stay out of the default.
         store.setLaunchable(AppAccess.Launchers(launchers, setOf("com.example.launcher", "com.example.keyboard")))
+        assertNull(store.answer("com.example.keyboard"))
         assertNull(store.answer("com.example.launcher"))
         assertNull(store.answerTarget("com.example.launcher"))
         assertNull(store.answerTarget("com.example.keyboard"))

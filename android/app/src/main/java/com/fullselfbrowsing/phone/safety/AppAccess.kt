@@ -12,6 +12,7 @@ import com.fullselfbrowsing.phone.project.WindowFilter
 import com.fullselfbrowsing.phone.record.PackageMemory
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Quick task 261216-600: the owner sets each app to Off, Ask or Auto, the way FSB's consent policy sets each
@@ -63,6 +64,13 @@ object AppAccess {
 
     /** Tools that leave the app in front. Without a ref they pass an Off or Ask app in front; their target is checked. */
     val LEAVE_TOOLS = setOf("open_tab", "navigate", "switch_tab", "close_tab", "back", "go_back")
+
+    /**
+     * System UI and the share sheet (the framework's before Android 13, its own package after). The default never
+     * covers them, even before the launcher set is first read (binding answer 1). The home app and the keyboards
+     * are kept out by [launchableFrom].
+     */
+    val NEVER_DEFAULT = setOf("com.android.systemui", "android", "com.android.intentresolver")
 
     fun locked(pkg: String): Boolean = NoGoList.locked(pkg)
 
@@ -149,7 +157,12 @@ object AppAccess {
     fun install(context: Context): AppAccessStore {
         current?.let { return it }
         val app = context.applicationContext ?: context
-        val store = AppAccessStore(app.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
+        val packages = app.packageManager
+        val store = AppAccessStore(
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE),
+            // Seen through the MAIN/LAUNCHER entry in <queries>. A lookup that fails counts as a launcher app.
+            launcher = { pkg -> runCatching { packages.getLaunchIntentForPackage(pkg) != null }.getOrDefault(true) },
+        )
         store.onAsked = { pkg ->
             Handler(Looper.getMainLooper()).post {
                 // A request answered before this ran posts nothing.
@@ -229,6 +242,11 @@ object AppAccess {
  */
 class AppAccessStore(
     private val prefs: SharedPreferences,
+    /**
+     * Whether a package missing from the last launcher set has a launcher activity: one installed or updated since,
+     * for one (review CR-02). Asked once per package until the set is fed again. True, failing closed, in a test.
+     */
+    private val launcher: (String) -> Boolean = { true },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     /** A package was newly queued. */
@@ -240,7 +258,10 @@ class AppAccessStore(
     @Volatile var policy: AppAccess.Policy = readPolicy()
         private set
 
-    private class Scope(val launchable: Set<String>, val excluded: Set<String>)
+    /** Each new launcher set starts its own cache of [launcher] answers, so a refresh drops every cached answer. */
+    private class Scope(val launchable: Set<String>, val excluded: Set<String>) {
+        val checked = ConcurrentHashMap<String, Boolean>()
+    }
 
     @Volatile private var scope = Scope(emptySet(), emptySet())
 
@@ -255,14 +276,24 @@ class AppAccessStore(
 
     fun setLaunchable(launchers: AppAccess.Launchers) = setLaunchable(launchers.apps, launchers.excluded)
 
-    /** An app on screen. An unloaded launcher set counts every package as a launcher app, which fails closed. */
-    fun answer(pkg: String): String? {
-        val launchable = scope.launchable
-        return AppAccess.refusal(pkg, policy, launchable.isEmpty() || pkg in launchable)
-    }
+    /** An app on screen. The same answer as [answerTarget]: see [covered]. */
+    fun answer(pkg: String): String? = AppAccess.refusal(pkg, policy, covered(pkg))
 
-    /** An app the agent asks to open: a launcher app, even one installed since the last refresh, unless home or a keyboard. */
-    fun answerTarget(pkg: String): String? = AppAccess.refusal(pkg, policy, pkg !in scope.excluded)
+    /** An app the agent asks to open. The same answer as [answer], so a check on screen and a check on open agree. */
+    fun answerTarget(pkg: String): String? = AppAccess.refusal(pkg, policy, covered(pkg))
+
+    /**
+     * Whether the default covers [pkg]. A package in the launcher set is covered. The home app, the keyboards and
+     * [AppAccess.NEVER_DEFAULT] never are. Before the set is first read every other package is, which fails closed.
+     * A package missing from the set, installed since it was read for one, is covered when it has a launcher activity.
+     */
+    private fun covered(pkg: String): Boolean {
+        val s = scope
+        if (pkg in s.launchable) return true
+        if (pkg in s.excluded || pkg in AppAccess.NEVER_DEFAULT) return false
+        if (s.launchable.isEmpty()) return true
+        return s.checked.getOrPut(pkg) { runCatching { launcher(pkg) }.getOrDefault(true) }
+    }
 
     /** The effective mode of a launcher row. */
     fun mode(pkg: String): AppAccess.Mode = AppAccess.modeOf(pkg, policy, true)

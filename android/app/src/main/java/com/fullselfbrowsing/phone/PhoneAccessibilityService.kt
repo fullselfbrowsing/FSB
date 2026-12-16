@@ -3,7 +3,10 @@ package com.fullselfbrowsing.phone
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.session.MediaSession
 import android.os.Build
@@ -140,6 +143,17 @@ class PhoneAccessibilityService : AccessibilityService() {
     private lateinit var observationHandler: Handler
 
     private val catalog = AppCatalog(emptyList())
+
+    /**
+     * An app installed or updated while the service runs joins the launcher set at once, so the default covers it
+     * before the agent reads it (review CR-02). Runs on the observation thread, not the main one.
+     */
+    private val packageChanges = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            catalog.refresh(packageManager, SystemClock.elapsedRealtime())
+            feedLaunchable()
+        }
+    }
     private val recentApps = RecentApps()
     /** Each agent's recording run. A new run from the same agent ends the open session. */
     private val runs = RunFollower()
@@ -319,6 +333,16 @@ class PhoneAccessibilityService : AccessibilityService() {
         HandsetState.paused.value = false
         if (!observationThread.isAlive) observationThread.start()
         observationHandler = Handler(observationThread.looper)
+        runCatching {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_PACKAGE_ADDED)
+                addAction(Intent.ACTION_PACKAGE_REPLACED)
+                addDataScheme("package")
+            }
+            androidx.core.content.ContextCompat.registerReceiver(
+                this, packageChanges, filter, null, observationHandler, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             val info = serviceInfo
             if (info != null) {
@@ -584,6 +608,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
+        if (::observationHandler.isInitialized) runCatching { unregisterReceiver(packageChanges) }
         if (::observationHandler.isInitialized) observationHandler.removeCallbacksAndMessages(null)
         observationThread.quitSafely()
         // Halting first makes the last recording write at once, so it is done before the thread stops.
