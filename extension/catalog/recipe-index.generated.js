@@ -14804,6 +14804,49 @@
     },
     {
       "schemaVersion": 3,
+      "id": "starbucks.get_favorite_products",
+      "origin": "https://www.starbucks.com",
+      "endpoint": "/apiproxy/v1/orchestra/get-favorite-products",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "store_number": {
+            "type": "string",
+            "description": "Starbucks store number"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of favorites to return",
+            "default": 10
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "store_number"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "orchestra": {
+          "operationId": "get-favorite-products",
+          "variables": {
+            "storeNumber": "{{store_number}}",
+            "locale": "en-US",
+            "limit": "{{limit}}"
+          }
+        }
+      },
+      "responseDecoder": "starbucks-orchestra"
+    },
+    {
+      "schemaVersion": 3,
       "id": "starbucks.get_feed",
       "origin": "https://www.starbucks.com",
       "endpoint": "/apiproxy/v1/stream-items",
@@ -14839,6 +14882,49 @@
         }
       },
       "responseDecoder": "starbucks-json"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "starbucks.get_previous_orders",
+      "origin": "https://www.starbucks.com",
+      "endpoint": "/apiproxy/v1/orchestra/get-previous-orders",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "store_number": {
+            "type": "string",
+            "description": "Starbucks store number"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of orders to return",
+            "default": 10
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "orchestra": {
+          "operationId": "get-previous-orders",
+          "variables": {
+            "storeNumber": "{{store_number?}}",
+            "locale": "en-US",
+            "limit": "{{limit}}"
+          }
+        }
+      },
+      "responseDecoder": "starbucks-orchestra",
+      "emptyAsMissing": [
+        "store_number"
+      ]
     },
     {
       "schemaVersion": 3,
@@ -14936,6 +15022,40 @@
         ]
       },
       "responseDecoder": "starbucks-json"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "starbucks.get_store_time_slots",
+      "origin": "https://www.starbucks.com",
+      "endpoint": "/apiproxy/v1/orchestra/get-store-time-slots",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "store_number": {
+            "type": "string",
+            "description": "Starbucks store number"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "store_number"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "orchestra": {
+          "operationId": "get-store-time-slots",
+          "variables": {
+            "storeNumber": "{{store_number}}"
+          }
+        }
+      },
+      "responseDecoder": "starbucks-orchestra"
     },
     {
       "schemaVersion": 3,
@@ -124546,10 +124666,13 @@
           "starbucks.get_cart",
           "starbucks.get_current_user",
           "starbucks.get_earn_rates",
+          "starbucks.get_favorite_products",
           "starbucks.get_feed",
+          "starbucks.get_previous_orders",
           "starbucks.get_product",
           "starbucks.get_rewards",
-          "starbucks.get_store_menu"
+          "starbucks.get_store_menu",
+          "starbucks.get_store_time_slots"
         ]
       },
       {

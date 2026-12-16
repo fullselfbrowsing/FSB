@@ -526,6 +526,35 @@ export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
   }
 }
 
+export async function compileStarbucksOrchestraCandidate(slug, handler) {
+  try {
+    const contract = handler.responseContract;
+    if (handler.sideEffectClass !== 'read' || contract?.kind !== 'starbucks-orchestra') reject('unsupported-orchestra-read');
+    const { origin } = handler;
+    const params = structuredClone(handler.params);
+    if (params.properties.limit) params.properties.limit.default = 10;
+    const emptyAsMissing = slug === 'starbucks.get_previous_orders' ? ['store_number'] : undefined;
+    const header = { Accept: 'application/json', 'Content-Type': 'application/json' };
+    const recipe = {
+      schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'POST', authStrategy: 'same-origin-cookie', params,
+      request: { header, orchestra: structuredClone(contract.orchestra) }, responseDecoder: contract.kind,
+      ...(emptyAsMissing ? { emptyAsMissing } : {})
+    };
+    for (const args of sampleReadArguments(handler.params, { emptyAsMissing })) {
+      const captured = await probeRequest(handler, args, origin);
+      const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+      if (!bound.success || captured.url !== bound.spec.url || captured.origin !== origin || captured.method !== 'POST'
+          || captured.authStrategy !== recipe.authStrategy || captured.followRedirects || captured.csrfSource
+          || captured.authSource || captured._authNeed || Object.keys(captured.query || {}).length
+          || !isDeepStrictEqual(captured.headers, header)
+          || !isDeepStrictEqual(JSON.parse(captured.body), JSON.parse(bound.spec.body))) reject('orchestra-request-parity');
+    }
+    return { slug, status: 'candidate', recipe };
+  } catch (error) {
+    return { slug, status: 'unsupported', reason: error instanceof UnsupportedRead ? error.message : 'handler-probe-failed' };
+  }
+}
+
 export function sampleHtmlReadArguments(params) {
   const samples = sampleReadArguments(params);
   if (params.properties.username) samples.push({ username: '  fixture &é  ' });

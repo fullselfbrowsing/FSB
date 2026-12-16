@@ -3,7 +3,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { compileGraphqlReadCandidate, compileHtmlReadCandidate, compilePageReadCandidate, compileReadCandidate } from './capability-recipe-compile.mjs';
+import {
+  compileGraphqlReadCandidate, compileHtmlReadCandidate, compilePageReadCandidate, compileReadCandidate, compileStarbucksOrchestraCandidate
+} from './capability-recipe-compile.mjs';
 
 const require = createRequire(import.meta.url);
 const output = new URL('../catalog/recipes/cohorts/', import.meta.url);
@@ -814,6 +816,17 @@ export function mediumCohortCases() {
   });
 }
 
+export function starbucksOrchestraCohortCases() {
+  const handlers = require('../catalog/handlers/starbucks.js');
+  return [
+    ['get_favorite_products', { favoriteProducts: [{ id: 'fixture-favorite', name: 'Fixture drink' }] }, { favoriteProducts: [] }],
+    ['get_previous_orders', { previousOrders: [{ orderId: 'fixture-order', basket: { items: [{ name: 'Fixture drink' }] } }] },
+      { previousOrders: [] }],
+    ['get_store_time_slots', { storeByNumber: { scheduledOrdering: { slots: [{ time: 'fixture-time', available: true }] } } },
+      { storeByNumber: { scheduledOrdering: { slots: [] } } }]
+  ].map(([action, ...payloads]) => ({ slug: 'starbucks.' + action, handler: handlers['starbucks.' + action], payloads }));
+}
+
 export function htmlReadCohortCases() {
   return Object.entries(require('../catalog/handlers/hackernews.js')).map(([slug, handler]) => ({ slug, handler }));
 }
@@ -1051,6 +1064,7 @@ async function main(write) {
     ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases()
   ];
   const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases()];
+  const orchestra = starbucksOrchestraCohortCases();
   const atlasProfile = 'mongodb.get_current_user';
   const htmlReads = [...htmlReadCohortCases(), { slug: atlasProfile, handler: require('../catalog/handlers/mongodb.js')[atlasProfile] }];
   const pageReads = pageReadCohortCases();
@@ -1064,6 +1078,11 @@ async function main(write) {
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
+  for (const item of orchestra) {
+    const { slug, status, recipe, reason } = await compileStarbucksOrchestraCandidate(item.slug, item.handler);
+    if (status !== 'candidate') throw new Error(slug + ': ' + reason);
+    writeOrCheck(slug, recipe, write);
+  }
   for (const item of htmlReads) {
     const { slug, status, recipe, reason } = await compileHtmlReadCandidate(item.slug, item.handler);
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
@@ -1074,7 +1093,7 @@ async function main(write) {
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }
-  console.log('Checked ' + (requests.length + graphql.length + htmlReads.length + pageReads.length) + ' reviewed read recipes.');
+  console.log('Checked ' + (requests.length + graphql.length + orchestra.length + htmlReads.length + pageReads.length) + ' reviewed read recipes.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -276,6 +276,11 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/lucid.js",
       "note": "The exact three first-party browser GET bases and per-read routes are pinned in the OpenTabs Lucid snapshot at https://github.com/opentabs-dev/opentabs/tree/4b17021637d2cac12b8d84d21c40e765aa7b85e9/plugins/lucid. The public REST API at https://developer.lucid.co/docs/welcome uses OAuth and a different base and contract."
+    },
+    "starbucks-order-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/starbucks.js",
+      "note": "The pinned vendor snapshot under vendor/opentabs-snapshot/plugins/starbucks/src/tools records the fixed read operations for saved products, previous orders, and pickup availability. The three frozen operation and variable templates preserve those requests and the legacy response projections. Starbucks documents scheduled ordering at https://about.starbucks.com/press/2026/making-it-easier-to-plan-your-starbucks-visit/."
     }
   },
   "contracts": {
@@ -5990,6 +5995,22 @@
       "queryKeys": [],
       "responseDecoder": "starbucks-html"
     },
+    "starbucks.get_favorite_products": {
+      "origin": "https://www.starbucks.com",
+      "method": "POST",
+      "endpoint": "/apiproxy/v1/orchestra/get-favorite-products",
+      "source": "starbucks-order-reads",
+      "queryKeys": [],
+      "responseDecoder": "starbucks-orchestra",
+      "orchestra": {
+        "operationId": "get-favorite-products",
+        "variables": {
+          "storeNumber": "{{store_number}}",
+          "locale": "en-US",
+          "limit": "{{limit}}"
+        }
+      }
+    },
     "starbucks.get_feed": {
       "origin": "https://www.starbucks.com",
       "method": "GET",
@@ -6000,6 +6021,22 @@
         "offset"
       ],
       "responseDecoder": "starbucks-json"
+    },
+    "starbucks.get_previous_orders": {
+      "origin": "https://www.starbucks.com",
+      "method": "POST",
+      "endpoint": "/apiproxy/v1/orchestra/get-previous-orders",
+      "source": "starbucks-order-reads",
+      "queryKeys": [],
+      "responseDecoder": "starbucks-orchestra",
+      "orchestra": {
+        "operationId": "get-previous-orders",
+        "variables": {
+          "storeNumber": "{{store_number?}}",
+          "locale": "en-US",
+          "limit": "{{limit}}"
+        }
+      }
     },
     "starbucks.get_product": {
       "origin": "https://www.starbucks.com",
@@ -6034,6 +6071,20 @@
       "omitEmptyQuery": [
         "storeNumber"
       ]
+    },
+    "starbucks.get_store_time_slots": {
+      "origin": "https://www.starbucks.com",
+      "method": "POST",
+      "endpoint": "/apiproxy/v1/orchestra/get-store-time-slots",
+      "source": "starbucks-order-reads",
+      "queryKeys": [],
+      "responseDecoder": "starbucks-orchestra",
+      "orchestra": {
+        "operationId": "get-store-time-slots",
+        "variables": {
+          "storeNumber": "{{store_number}}"
+        }
+      }
     },
     "steam.get_current_user": {
       "origin": "https://store.steampowered.com",

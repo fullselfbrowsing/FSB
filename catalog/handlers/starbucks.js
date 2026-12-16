@@ -620,14 +620,32 @@
     };
   }
 
+  var ORCHESTRA_READS = Object.freeze({
+    'starbucks.get_favorite_products': Object.freeze({
+      operationId: 'get-favorite-products',
+      variables: Object.freeze({ storeNumber: '{{store_number}}', locale: 'en-US', limit: '{{limit}}' })
+    }),
+    'starbucks.get_previous_orders': Object.freeze({
+      operationId: 'get-previous-orders',
+      variables: Object.freeze({ storeNumber: '{{store_number?}}', locale: 'en-US', limit: '{{limit}}' })
+    }),
+    'starbucks.get_store_time_slots': Object.freeze({
+      operationId: 'get-store-time-slots',
+      variables: Object.freeze({ storeNumber: '{{store_number}}' })
+    })
+  });
+
   function apiRead(slug, params, specBuilder, resultReader, endpoint) {
     function decode(result) { return resultReader(result, slug); }
+    var orchestra = ORCHESTRA_READS[slug];
     return {
       tier: 'T1a',
       origin: STARBUCKS_ORIGIN,
       sideEffectClass: 'read',
       params: params,
-      responseContract: endpoint ? Object.freeze({ kind: 'starbucks-json', endpoint: endpoint, decode: decode }) : undefined,
+      responseContract: orchestra ? Object.freeze({
+        kind: 'starbucks-orchestra', endpoint: '/apiproxy/v1/orchestra/' + orchestra.operationId, orchestra: orchestra, decode: decode
+      }) : endpoint ? Object.freeze({ kind: 'starbucks-json', endpoint: endpoint, decode: decode }) : undefined,
       async handle(args, ctx) {
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'starbucks-execute-bound-spec-unavailable');
@@ -857,6 +875,18 @@
   }
 
   global.FsbHandlerStarbucks = handlers;
+  global.FsbStarbucksOrchestra = Object.freeze({ matches: function(recipe) {
+    var contract = recipe && Object.prototype.hasOwnProperty.call(ORCHESTRA_READS, recipe.id) && ORCHESTRA_READS[recipe.id];
+    var request = recipe && recipe.request;
+    var orchestra = request && request.orchestra;
+    return !!(contract && orchestra && recipe.schemaVersion === 3 && recipe.origin === STARBUCKS_ORIGIN
+      && recipe.method === 'POST' && recipe.authStrategy === 'same-origin-cookie' && !recipe.tenantFamily
+      && !recipe.sessionContext && !recipe.dashboardRead && !recipe.pageRead
+      && recipe.endpoint === '/apiproxy/v1/orchestra/' + contract.operationId && recipe.responseDecoder === 'starbucks-orchestra'
+      && Object.keys(request).length === 2 && request.header && Object.keys(request.header).length === 2
+      && request.header.Accept === 'application/json' && request.header['Content-Type'] === 'application/json'
+      && orchestra.operationId === contract.operationId && JSON.stringify(orchestra.variables) === JSON.stringify(contract.variables));
+  } });
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = handlers;
   }

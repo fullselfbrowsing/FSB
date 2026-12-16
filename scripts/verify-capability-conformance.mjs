@@ -63,8 +63,11 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
         ? 'text/html,application/json,text/plain,*/*'
       : recipe.responseDecoder === 'hackernews-html' ? 'text/html'
       : recipe.responseDecoder === 'starbucks-html' ? 'text/html,application/json' : 'application/json';
+    const orchestraRead = reviewedException && recipe.responseDecoder === 'starbucks-orchestra'
+      && slug.startsWith('starbucks.') && recipe.origin === 'https://www.starbucks.com'
+      && recipe.method === 'POST' && recipe.endpoint === '/apiproxy/v1/orchestra/' + contract.orchestra?.operationId;
     if (recipe.responseDecoder !== contract.responseDecoder || (recipe.responseDecoder
-      && (!reviewedException || recipe.method !== 'GET'
+      && (!reviewedException || (recipe.method !== 'GET' && !orchestraRead)
         || recipe.request?.header?.Accept !== decoderAccept))) {
       failures.push(slug + ': read differs from the reviewed decoder');
     }
@@ -117,8 +120,9 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       failures.push(slug + ': dynamic endpoint values differ from the reviewed vendor paths');
     }
     if (Object.hasOwn(request, 'body') || (recipe.method === 'POST'
-      ? !contract.graphql || !isDeepStrictEqual(request.graphql, contract.graphql)
-      : recipe.method !== 'GET' || Object.hasOwn(request, 'graphql'))) {
+      ? orchestraRead ? !isDeepStrictEqual(request.orchestra, contract.orchestra) || Object.hasOwn(request, 'graphql')
+        : !contract.graphql || !isDeepStrictEqual(request.graphql, contract.graphql) || Object.hasOwn(request, 'orchestra')
+      : recipe.method !== 'GET' || Object.hasOwn(request, 'graphql') || Object.hasOwn(request, 'orchestra'))) {
       failures.push(slug + ': the request body is outside the reviewed read contract');
     }
   }

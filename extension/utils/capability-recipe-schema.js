@@ -255,6 +255,13 @@
             }
           },
           body: payloadObject,
+          orchestra: {
+            type: 'object', additionalProperties: false, required: ['operationId', 'variables'],
+            properties: {
+              operationId: { enum: ['get-favorite-products', 'get-previous-orders', 'get-store-time-slots'] },
+              variables: payloadObject
+            }
+          },
           graphql: {
             type: 'object',
             additionalProperties: false,
@@ -270,7 +277,9 @@
         not: { required: ['body', 'graphql'] }
       },
       extract: projection,
-      responseDecoder: { enum: ['hackernews-html', 'lucid-role', 'mongodb-current-user', 'redfin-stingray', 'starbucks-html', 'starbucks-json'] },
+      responseDecoder: { enum: [
+        'hackernews-html', 'lucid-role', 'mongodb-current-user', 'redfin-stingray', 'starbucks-html', 'starbucks-json', 'starbucks-orchestra'
+      ] },
       responseShape: projection,
       expectedShape: projection,
       pagination: {
@@ -294,7 +303,7 @@
       },
       {
         if: { properties: { method: { const: 'GET' } } },
-        then: { properties: { request: { not: { anyOf: [{ required: ['body'] }, { required: ['graphql'] }] } } } }
+        then: { properties: { request: { not: { anyOf: [{ required: ['body'] }, { required: ['graphql'] }, { required: ['orchestra'] }] } } } }
       },
       {
         if: { required: ['dashboardRead'] },

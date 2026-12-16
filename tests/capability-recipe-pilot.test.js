@@ -142,6 +142,8 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
       const { operationName, ...payload } = JSON.parse(current.body);
       assert.equal(operationName, recipe.request.graphql.operationName);
       assert.deepEqual(payload, JSON.parse(previous.body));
+    } else if (recipe.request.orchestra) {
+      assert.deepEqual(JSON.parse(current.body), JSON.parse(previous.body));
     }
     if (recipe.request.csrf === 'leetcode-cookie') assert.equal(current.headers['x-csrftoken'], 'fixture-csrf');
     if (recipe.request.csrf === 'redfin-cookie') assert.equal(current.headers['x-rf-secure'], 'fixture-csrf');
@@ -153,7 +155,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     const expectedUrl = targetOrigin + oldUrl.pathname + oldUrl.search;
     assert.deepEqual(current, {
       ...previous, url: expectedUrl, mode,
-      body: recipe.request.graphql && recipe.responseShape ? current.body : previous.body
+      body: (recipe.request.graphql && recipe.responseShape) || recipe.request.orchestra ? current.body : previous.body
     });
 
     const verdict = classifyRecipeBroken(migrated, recipe);
@@ -869,6 +871,53 @@ test('Lucid uses its three first-party read hosts and keeps browser-derived IDs 
   } finally {
     if (prior === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = prior;
+  }
+});
+
+test('Starbucks permits only the three pinned ordering reads through POST consent', async () => {
+  const { compileStarbucksOrchestraCandidate, sampleReadArguments } = await compiler;
+  const { starbucksOrchestraCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const before = globalThis.FsbRecipeIndex;
+  try {
+    catalog.seedHeadHandlers();
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    const origin = 'https://www.starbucks.com';
+    for (const { slug, handler, payloads } of starbucksOrchestraCohortCases()) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.ok(entry.legacyHandler, slug);
+      assert.equal(entry.postRead, true, slug);
+      assert.deepEqual((await compileStarbucksOrchestraCandidate(slug, handler)).recipe, entry.recipe);
+      const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+      assert.equal(consent.sideEffectClass, 'read', slug);
+      assert.equal(consent.method, 'POST', slug);
+      for (const args of sampleReadArguments(handler.params, { emptyAsMissing: entry.recipe.emptyAsMissing })) {
+        for (const data of payloads) {
+          const { migrated, request } = await replayPair(entry.recipe, handler, args, { data }, origin, { invoke });
+          const payload = JSON.parse(request.body);
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(migrated.text, undefined);
+          assert.equal(payload.operationId, entry.recipe.request.orchestra.operationId);
+          if (slug === 'starbucks.get_previous_orders' && !args.store_number) assert.equal(payload.variables.storeNumber, null);
+        }
+      }
+      const malformed = await replayPair(entry.recipe, handler, sampleReadArguments(handler.params)[0], { errors: [] }, origin, { invoke });
+      assert.equal(malformed.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING', slug);
+      const changed = structuredClone(entry.recipe);
+      changed.request.orchestra.operationId = 'price-order';
+      assert.equal(catalog.isReviewedPostRead(changed), false);
+      changed.request.orchestra.operationId = entry.recipe.request.orchestra.operationId;
+      changed.request.orchestra.variables.order = 'fixture-write';
+      assert.equal(catalog.isReviewedPostRead(changed), false);
+      assert.equal(interpretRecipe(changed, sampleReadArguments(handler.params)[0], {
+        trustedProvenance: 'bundled', tabOrigin: origin
+      }).success, false);
+    }
+  } finally {
+    if (before === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = before;
   }
 });
 

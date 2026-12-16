@@ -6137,11 +6137,13 @@
         return contextReadFailure(r);
       }
       var decoder = spec.reviewedDecoder;
+      var starbucksOrchestra = decoder.kind === 'starbucks-orchestra';
       var candidates = decoder.kind === 'redfin-stingray' ? global.FsbHandlerRedfin
-        : (decoder.kind === 'starbucks-json' || decoder.kind === 'starbucks-html') ? global.FsbHandlerStarbucks : null;
+        : (starbucksOrchestra || decoder.kind === 'starbucks-json' || decoder.kind === 'starbucks-html') ? global.FsbHandlerStarbucks : null;
       var candidate = candidates && Object.prototype.hasOwnProperty.call(candidates, decoder.id) && candidates[decoder.id];
       var decoderContract = candidate && candidate.responseContract;
-      if (!decoderContract || decoderContract.kind !== decoder.kind || spec.origin !== candidate.origin || spec.method !== 'GET') {
+      if (!decoderContract || decoderContract.kind !== decoder.kind || spec.origin !== candidate.origin
+          || spec.method !== (starbucksOrchestra ? 'POST' : 'GET')) {
         return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-response-decoder' });
       }
       try {

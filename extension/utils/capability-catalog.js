@@ -112,6 +112,9 @@
       return false;
     }
     var request = recipe.request;
+    if (request && request.orchestra) {
+      return !!(global.FsbStarbucksOrchestra && global.FsbStarbucksOrchestra.matches(recipe));
+    }
     var graphql = request && request.graphql;
     if (!graphql || request.body || request.query) { return false; }
     var leetCode = recipe.origin === 'https://leetcode.com' && recipe.id.startsWith('leetcode.')

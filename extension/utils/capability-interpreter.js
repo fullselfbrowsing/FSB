@@ -432,7 +432,11 @@
           throw new Error('invalid-hackernews-document-request');
         }
       }
-      var reviewedDecoder = ['redfin-stingray', 'starbucks-html', 'starbucks-json'].includes(recipe.responseDecoder);
+      var starbucksOrchestra = recipe.responseDecoder === 'starbucks-orchestra';
+      if ((request.orchestra || starbucksOrchestra) && (!global.FsbStarbucksOrchestra || !global.FsbStarbucksOrchestra.matches(recipe))) {
+        throw new Error('invalid-starbucks-orchestra-read');
+      }
+      var reviewedDecoder = starbucksOrchestra || ['redfin-stingray', 'starbucks-html', 'starbucks-json'].includes(recipe.responseDecoder);
       if (reviewedDecoder) {
         var redfin = recipe.responseDecoder === 'redfin-stingray';
         var starbucksHtml = recipe.responseDecoder === 'starbucks-html';
@@ -442,13 +446,13 @@
         if (!reviewedContract || reviewedHandler.origin !== origin || reviewedHandler.sideEffectClass !== 'read'
             || reviewedContract.kind !== recipe.responseDecoder || recipe.endpoint !== reviewedContract.endpoint
             || (redfin ? request.csrf !== 'redfin-cookie' : request.csrf !== undefined)
-            || opts.tabOrigin !== origin || recipe.tenantFamily || recipe.method !== 'GET'
+            || opts.tabOrigin !== origin || recipe.tenantFamily || recipe.method !== (starbucksOrchestra ? 'POST' : 'GET')
             || recipe.authStrategy !== 'same-origin-cookie' || !request.header
-            || Object.keys(request.header).length !== 1
+            || Object.keys(request.header).length !== (starbucksOrchestra ? 2 : 1)
             || request.header.Accept !== (starbucksHtml ? 'text/html,application/json' : 'application/json')
             || (starbucksHtml && (Object.keys(properties).length || Object.keys(request.query || {}).length))
             || Object.keys(request).some(function(key) {
-              return !['query', 'header', 'csrf', 'omitEmptyQuery'].includes(key);
+              return !['query', 'header', 'csrf', 'omitEmptyQuery', 'orchestra'].includes(key);
             })) {
           throw new Error('invalid-reviewed-response-decoder');
         }
@@ -568,7 +572,14 @@
 
       var payload = null;
       var headers = Object.assign({}, request.header);
-      if (request.graphql) {
+      if (starbucksOrchestra) {
+        var orchestra = request.orchestra;
+        var variables = bindV3Json(orchestra.variables, budget, bindings, 0);
+        if (orchestra.operationId === 'get-previous-orders' && !owns(variables, 'storeNumber')) {
+          variables.storeNumber = null;
+        }
+        payload = { operationId: orchestra.operationId, variables: variables };
+      } else if (request.graphql) {
         var graphql = request.graphql;
         // The named query is fixed by the recipe. Only its variables accept
         // caller input, and the request always selects that named operation.

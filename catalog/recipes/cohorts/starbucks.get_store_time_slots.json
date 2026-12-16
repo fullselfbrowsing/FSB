@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 3,
+  "id": "starbucks.get_store_time_slots",
+  "origin": "https://www.starbucks.com",
+  "endpoint": "/apiproxy/v1/orchestra/get-store-time-slots",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "store_number": {
+        "type": "string",
+        "description": "Starbucks store number"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "store_number"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "orchestra": {
+      "operationId": "get-store-time-slots",
+      "variables": {
+        "storeNumber": "{{store_number}}"
+      }
+    }
+  },
+  "responseDecoder": "starbucks-orchestra"
+}
