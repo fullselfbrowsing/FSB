@@ -192,16 +192,28 @@ class BrandFoldTest {
         assertEquals(2500L, BrandFold.endsAt(reduced = true, fadeFromMs = 2600))
     }
 
+    @Test fun onlyAPressIsATap() {
+        assertEquals(500L, BrandFold.onPointer(press = true, bound = true, elapsedMs = 500, fadeFromMs = null))
+        assertNull(BrandFold.onPointer(press = false, bound = true, elapsedMs = 500, fadeFromMs = null))
+        assertNull(BrandFold.onPointer(press = true, bound = false, elapsedMs = 500, fadeFromMs = null))
+        assertEquals(300L, BrandFold.onPointer(press = true, bound = true, elapsedMs = 500, fadeFromMs = 300))
+        assertEquals(300L, BrandFold.onPointer(press = false, bound = false, elapsedMs = 500, fadeFromMs = 300))
+    }
+
+    @Test fun animationsOffIsReducedMotion() {
+        assertTrue(BrandFold.reducedMotion(animatorsEnabled = false))
+        assertFalse(BrandFold.reducedMotion(animatorsEnabled = true))
+    }
+
     @Test fun underReducedMotionABoundTapEndsTheSplashAtOnce() {
         assertEquals(400L, BrandFold.endsAt(reduced = true, fadeFromMs = 400))
         assertEquals(1f, BrandFold.layerAlpha(399, reduced = true, fadeFromMs = 400), 0f)
         assertEquals(0f, BrandFold.layerAlpha(400, reduced = true, fadeFromMs = 400), 0f)
     }
 
-    @Test fun atRestTheNameIsItsLettersSideBySideAndTheSpaceTakesItsWidth() {
+    @Test fun atRestTheNameIsItsLettersSideBySide() {
         val rest = BrandFold.layout(metrics, BrandFold.frame(0, reduced = false))
         val natural = metrics.tails.map { it.sum() }
-        assertTrue(metrics.tails[0][3] > 0f)
         assertEquals(metrics.nameWidth, rest.width, eps)
         assertEquals(-rest.width / 2f, rest.capLeft[0], eps)
         for (i in 0 until 3) {
@@ -262,6 +274,17 @@ class BrandFoldTest {
         assertEquals(-.25f, wide[1], eps)
         assertEquals(1.75f, wide[2], eps)
         assertEquals(1.25f, wide[3], eps)
+        // The same formula at the CSS keyword angles: to right, then to bottom.
+        val right = BrandFold.gradientLine(2f, 1f, 90f)
+        assertEquals(0f, right[0], eps)
+        assertEquals(.5f, right[1], eps)
+        assertEquals(2f, right[2], eps)
+        assertEquals(.5f, right[3], eps)
+        val down = BrandFold.gradientLine(2f, 1f, 180f)
+        assertEquals(1f, down[0], eps)
+        assertEquals(0f, down[1], eps)
+        assertEquals(1f, down[2], eps)
+        assertEquals(1f, down[3], eps)
     }
 
     @Test fun theTypeFitsTheWidthUnderACapAndAQuarterOfTheHeight() {

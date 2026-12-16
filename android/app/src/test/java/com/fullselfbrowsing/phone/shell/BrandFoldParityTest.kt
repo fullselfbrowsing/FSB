@@ -1,6 +1,5 @@
 package com.fullselfbrowsing.phone.shell
 
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -150,8 +149,8 @@ class BrandFoldParityTest {
     @Test fun theScanLineKeepsTheSitesKeyframes() {
         val fade = Regex("@keyframes fsbx-scan-o \\{(.*?)\\n\\}", RegexOption.DOT_MATCHES_ALL).find(css)!!.groupValues[1]
         val stops = Regex("(\\d+)% \\{ opacity: ([\\d.]+); \\}").findAll(fade).toList()
-        assertArrayEquals(BrandFold.SCAN_OFFSETS, stops.map { it.groupValues[1].toFloat() / 100f }.toFloatArray(), eps)
-        assertArrayEquals(BrandFold.SCAN_VALUES, stops.map { it.groupValues[2].toFloat() }.toFloatArray(), eps)
+        assertEquals(BrandFold.SCAN_OFFSETS, stops.map { it.groupValues[1].toFloat() / 100f })
+        assertEquals(BrandFold.SCAN_VALUES, stops.map { it.groupValues[2].toFloat() })
         val down = Regex("@keyframes fsbx-scan-down \\{(.*?)\\n\\}", RegexOption.DOT_MATCHES_ALL).find(css)!!.groupValues[1]
         assertTrue(down.contains("from { transform: translateY(0); }"))
         assertTrue(down.contains("to { transform: translateY(1em); }"))
@@ -218,6 +217,18 @@ class BrandFoldParityTest {
         assertEquals(normalise(BrandFold.B_PATH), normalise(data))
     }
 
+    @Test fun theGlowAndTheGradientAreTheProductTokens() {
+        val tokens = repoFile("design/fsb/tokens/product-surface.css").readText()
+        assertEquals("#${FsbTokens.productAccent}", Regex("--fsb-primary: (#[0-9a-f]{6});").find(tokens)!!.groupValues[1])
+        val glow = Regex("--fsb-primary-glow-strong: rgba\\((\\d+), (\\d+), (\\d+), ([\\d.]+)\\);").find(tokens)!!.groupValues
+        assertEquals(FsbTokens.productAccent, "%02x%02x%02x".format(glow[1].toInt(), glow[2].toInt(), glow[3].toInt()))
+        assertEquals(BrandFold.GLOW_FAR_ALPHA, glow[4].toFloat(), eps)
+        val gradient = Regex("--primary-gradient: linear-gradient\\((\\d+)deg, #([0-9a-f]{6}), #([0-9a-f]{6})\\);").find(tokens)!!.groupValues
+        assertEquals(BrandFold.GRADIENT_DEG, gradient[1].toFloat(), eps)
+        assertEquals(FsbTokens.productAccent, gradient[2])
+        assertEquals(FsbTokens.productTint, gradient[3])
+    }
+
     @Test fun theLaunchColoursAreTheProductBackgrounds() {
         val day = repoFile("android/app/src/main/res/values/colors.xml").readText()
         val night = repoFile("android/app/src/main/res/values-night/colors.xml").readText()
@@ -236,18 +247,47 @@ class BrandFoldParityTest {
         assertTrue(consent!!.value.contains("android:theme=\"@style/Theme.Fsb.Launch\""))
     }
 
+    /** The items of style [name] in [xml], by attribute. */
+    private fun style(xml: String, name: String): Map<String, String> {
+        val body = Regex("<style name=\"${Regex.escape(name)}\"[^>]*>(.*?)</style>", RegexOption.DOT_MATCHES_ALL).find(xml)
+        assertNotNull(name, body)
+        return Regex("<item name=\"([^\"]+)\">([^<]*)</item>").findAll(body!!.groupValues[1])
+            .associate { it.groupValues[1] to it.groupValues[2] }
+    }
+
     @Test fun androidTwelveShowsABlankSplashInEachLaunchTheme() {
         val themes = repoFile("android/app/src/main/res/values-v31/themes.xml").readText()
-        for (name in listOf("Theme.Fsb.Launch", "Theme.Fsb.Launch.Light", "Theme.Fsb.Launch.Dark")) {
-            val style = Regex("<style name=\"${Regex.escape(name)}\"[^>]*>(.*?)</style>", RegexOption.DOT_MATCHES_ALL).find(themes)
-            assertNotNull(name, style)
-            assertTrue(name, style!!.groupValues[1].contains("android:windowSplashScreenBackground"))
-            assertTrue(name, style.groupValues[1].contains("<item name=\"android:windowSplashScreenAnimatedIcon\">@android:color/transparent</item>"))
+        val colours = mapOf(
+            "Theme.Fsb.Launch" to "@color/fsb_launch_background",
+            "Theme.Fsb.Launch.Light" to "@color/fsb_launch_light",
+            "Theme.Fsb.Launch.Dark" to "@color/fsb_launch_dark",
+        )
+        for ((name, colour) in colours) {
+            val items = style(themes, name)
+            assertEquals(name, colour, items["android:windowSplashScreenBackground"])
+            assertEquals(name, "@android:color/transparent", items["android:windowSplashScreenAnimatedIcon"])
+            assertTrue(name, Regex("<style name=\"${Regex.escape(name)}\" parent=\"Base.${Regex.escape(name)}\">").containsMatchIn(themes))
         }
         val base = repoFile("android/app/src/main/res/values/themes.xml").readText()
-        for (name in listOf("Theme.Fsb.Launch", "Theme.Fsb.Launch.Light", "Theme.Fsb.Launch.Dark")) {
-            assertTrue(name, base.contains("<style name=\"$name\" parent=\"Base.$name\" />"))
-        }
+        for (name in colours.keys) assertTrue(name, base.contains("<style name=\"$name\" parent=\"Base.$name\" />"))
+    }
+
+    @Test fun theLaunchWindowPaintsTheProductBackgroundUnderClearBars() {
+        val themes = repoFile("android/app/src/main/res/values/themes.xml").readText()
+        val base = style(themes, "Base.Theme.Fsb.Launch")
+        assertEquals("@color/fsb_launch_background", base["android:windowBackground"])
+        // DeviceDefault's own bar colour is dark: left in place it is a band under dark icons on Android 11 to 14.
+        assertEquals("@android:color/transparent", base["android:statusBarColor"])
+        assertEquals("@android:color/transparent", base["android:navigationBarColor"])
+        assertEquals("true", base["android:windowDrawsSystemBarBackgrounds"])
+        assertEquals("@bool/fsb_launch_light_bars", base["android:windowLightStatusBar"])
+        assertEquals("@bool/fsb_launch_light_bars", base["android:windowLightNavigationBar"])
+        assertEquals("@color/fsb_launch_light", style(themes, "Base.Theme.Fsb.Launch.Light")["android:windowBackground"])
+        assertEquals("@color/fsb_launch_dark", style(themes, "Base.Theme.Fsb.Launch.Dark")["android:windowBackground"])
+        val day = repoFile("android/app/src/main/res/values/bools.xml").readText()
+        val night = repoFile("android/app/src/main/res/values-night/bools.xml").readText()
+        assertTrue(day.contains("<bool name=\"fsb_launch_light_bars\">true</bool>"))
+        assertTrue(night.contains("<bool name=\"fsb_launch_light_bars\">false</bool>"))
     }
 
     @Test fun theSplashUsesTheProductPaletteAndNeverTheOverlaysAccent() {
@@ -261,16 +301,37 @@ class BrandFoldParityTest {
         assertTrue(painter.contains("FsbTokens.productTint"))
     }
 
-    @Test fun theSplashHonoursReducedMotionAndOnlyAFreshLaunchPlaysIt() {
+    /**
+     * The splash's decisions are BrandFold's pure functions, tested in BrandFoldTest. These pin the wiring that hands
+     * them the right inputs, as whole expressions, so an inverted or dropped input fails here.
+     */
+    @Test fun theSplashWiresReducedMotionTheTapAndItsEnd() {
         val splash = repoFile("$shell/BrandFoldSplash.kt").readText()
-        assertTrue(splash.contains("ValueAnimator.areAnimatorsEnabled()"))
-        assertTrue(splash.contains("BrandFold.tap("))
+        for (expression in listOf(
+            "val reduced = remember { BrandFold.reducedMotion(ValueAnimator.areAnimatorsEnabled()) }",
+            "val agentBound by rememberUpdatedState(bound)",
+            "fadeFrom = BrandFold.onPointer(event.type == PointerEventType.Press, agentBound, elapsed, fadeFrom)",
+            "if (elapsed >= BrandFold.endsAt(reduced = false, fadeFromMs = fadeFrom)) break",
+            "LifecycleEventEffect(Lifecycle.Event.ON_STOP) { done() }",
+            ".clearAndSetSemantics { contentDescription = BrandFold.NAME }",
+        )) assertTrue(expression, splash.contains(expression))
         assertFalse(splash.contains("clickable"))
+    }
+
+    @Test fun onlyAFreshLaunchPlaysTheSplashAndTheScreenUnderItStaysShut() {
         val consent = repoFile("$shell/ConsentActivity.kt").readText()
-        assertTrue(consent.contains("BrandFold.playsSplash(intent?.action, intent?.categories, savedInstanceState != null"))
-        assertTrue(consent.contains("isTouchExplorationEnabled"))
-        assertTrue(consent.contains("var splashing by remember { mutableStateOf(splash) }"))
-        assertTrue(consent.contains("setOnExitAnimationListener { it.remove() }"))
+        for (expression in listOf(
+            "BrandFold.playsSplash(intent?.action, intent?.categories, savedInstanceState != null,",
+            "getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true)",
+            "var splashing by remember { mutableStateOf(splash) }",
+            "Box(if (splashing) Modifier.underSplash() else Modifier) { Shell() }",
+            "if (splashing) BrandFoldSplash(bound) { splashing = false }",
+            "clearAndSetSemantics { }.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()",
+            "setOnExitAnimationListener { it.remove() }",
+        )) assertTrue(expression, consent.contains(expression))
+        // The splash's own flag never touches the one PhoneAccessibilityService reads: only onStart and onStop set it.
+        assertEquals(listOf("true", "false"),
+            Regex("(?m)^\\s+showing = (true|false)$").findAll(consent).map { it.groupValues[1] }.toList())
     }
 
     /** SVG path data with commas read as spaces and runs of spaces as one. */
