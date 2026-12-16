@@ -316,7 +316,9 @@ class VaultActivity : ComponentActivity() {
                 { db -> VaultMigration.migrate(db, batch) { labels[it] } }) { _, stop ->
                 if (stop != null) return@operate done(stop)
                 val left = PhoneVault(this).entries().size
-                done(if (left == 0) "Every saved entry is in the new vault." else "$left saved ${entriesWord(left)} could not be moved and stay where they were.")
+                // An entry that could not be read, or one whose old copy was kept because the index did not
+                // commit, is still in the earlier vault, and a later move finishes it.
+                done(if (left == 0) "Every saved entry is in the new vault." else "$left saved ${entriesWord(left)} stayed in the earlier vault and can be moved again.")
             }
         }
 

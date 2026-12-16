@@ -35,6 +35,7 @@ class VaultSequenceTest {
         var unwrapFails = false
         var writeFails = false
         var indexCommits = true
+        var indexThrows = false
         private var wrapped: ByteArray? = null
         private val random = SecureRandom()
 
@@ -93,6 +94,7 @@ class VaultSequenceTest {
 
         override fun commitIndex(index: VaultIndex): Boolean {
             calls += "commitIndex"
+            if (indexThrows) throw IllegalStateException("prefs")
             if (!indexCommits) return false
             this.index = index
             return true
@@ -331,14 +333,43 @@ class VaultSequenceTest {
         VaultFile.open(ports.file.readBytes(), checkNotNull(ports.storedKey), KeyCopies())
     }
 
-    @Test fun nothingIsRemovedWhenTheIndexCommitFails() {
+    @Test fun aMoveWhoseIndexDoesNotCommitIsDoneButKeepsItsLegacyEntries() {
+        val ports = ports()
+        seeded(ports)
+        val indexBefore = ports.index
+        ports.indexCommits = false
+        val ids = listOf(UUID.randomUUID().toString())
+        val outcome = VaultSequence.run(ports, wrapping = false, migration(records(*ids.toTypedArray())))
+        // The file holds the moved entry, so the move happened; the stale index only keeps the legacy keys.
+        assertEquals(Outcome.Done(1), outcome)
+        assertTrue(ports.removed.isEmpty())
+        assertFalse("removeLegacy" in ports.calls)
+        assertEquals(indexBefore, ports.index)
+        val opened = VaultFile.open(ports.file.readBytes(), checkNotNull(ports.storedKey), KeyCopies())
+        assertEquals(2, VaultFile.views(opened).size)
+        // The next run sees the index is from another file and rebuilds it.
+        ports.indexCommits = true
+        ports.calls.clear()
+        VaultSequence.run(ports, wrapping = false, op = { db -> OpResult(VaultFile.views(db).size) })
+        assertEquals(1, ports.calls.count { it == "commitIndex" })
+        assertEquals(VaultFile.digest(ports.file.readBytes()), ports.index.digest)
+        assertEquals(2, ports.index.entries.size)
+    }
+
+    @Test fun anAddWhoseIndexDoesNotCommitIsStillSavedOnce() {
         val ports = ports()
         seeded(ports)
         ports.indexCommits = false
-        val outcome = VaultSequence.run(ports, wrapping = false, migration(records(UUID.randomUUID().toString())))
-        assertEquals(Outcome.Failed(VaultFailure.OpError), outcome)
-        assertTrue(ports.removed.isEmpty())
-        assertFalse("removeLegacy" in ports.calls)
+        // An owner told "nothing was saved" would add it again; the file already holds it.
+        val id = (VaultSequence.run(ports, wrapping = false, login(username = "bob")) as Outcome.Done).value
+        val opened = VaultFile.open(ports.file.readBytes(), checkNotNull(ports.storedKey), KeyCopies())
+        assertEquals(1, VaultFile.views(opened).count { it.id == id })
+        assertFalse(ports.index.entries.any { it.id == id })
+        // An index commit that throws is the same.
+        ports.indexThrows = true
+        val again = VaultSequence.run(ports, wrapping = false, login(username = "cy"))
+        assertTrue(again is Outcome.Done)
+        assertEquals(3, VaultFile.views(VaultFile.open(ports.file.readBytes(), checkNotNull(ports.storedKey), KeyCopies())).size)
     }
 
     @Test fun nothingIsRemovedOnAKeyRace() {

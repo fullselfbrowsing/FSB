@@ -120,13 +120,18 @@ internal object VaultSequence {
             var indexed = true
             val changed = answer.changed
             if (changed != null) {
-                try {
-                    val written = ports.writeFile(changed, unlocked, copies)
-                    if (!ports.commitIndex(VaultIndex.build(VaultFile.views(changed), written))) {
-                        return Outcome.Failed(VaultFailure.OpError)
-                    }
+                val written = try {
+                    ports.writeFile(changed, unlocked, copies)
                 } catch (_: Exception) {
                     return Outcome.Failed(VaultFailure.OpError)
+                }
+                // The file is the truth, and it now holds the change: the operation happened. An index that did
+                // not commit is stale, and the next run rebuilds it from the file's digest. Saying nothing was
+                // saved would only invite the owner to add the same entry twice.
+                indexed = try {
+                    ports.commitIndex(VaultIndex.build(VaultFile.views(changed), written))
+                } catch (_: Exception) {
+                    false
                 }
             } else if (stale) {
                 indexed = try {
@@ -136,7 +141,8 @@ internal object VaultSequence {
                 }
             }
 
-            // Last, and only when every step before it held: the entries are in the file and in the index.
+            // Last, and only when every step before it held: the entries are in the file and in the index. A stale
+            // index keeps the legacy keys, as a failed rebuild does; a later move finds the entries in the file.
             if (answer.legacyIds.isNotEmpty() && indexed) {
                 try {
                     ports.removeLegacy(answer.legacyIds)
