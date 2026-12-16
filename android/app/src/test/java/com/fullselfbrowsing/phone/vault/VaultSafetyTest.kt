@@ -352,8 +352,48 @@ class VaultSafetyTest {
         assertEquals(VaultField.CardHolder, fieldKind(CardField.Holder))
         assertEquals(VaultField.BillingPostalCode, fieldKind(CardField.BillingPostalCode))
         assertEquals(CardField.entries.size, CardField.entries.map(::fieldKind).toSet().size)
-        assertEquals("Visa 4242", cardApprovalDetails("Visa 4242", emptySet()))
-        assertEquals("Visa 4242, with expiry, cvv", cardApprovalDetails("Visa 4242", setOf(CardField.Cvv, CardField.Expiry)))
+    }
+
+    private fun indexed(title: String?, number: String?, extra: Map<String, String> = emptyMap()): IndexEntry {
+        val fields = buildMap {
+            title?.let { put("Title", it) }
+            put("URL", "androidapp://$shop")
+            number?.let { put("CardNumber", it) }
+            putAll(extra)
+        }
+        return VaultIndex.build(listOf(view(cardId, fields, mapOf("KPEX_LayoutType" to "CreditCard"))), "d").entries.single()
+    }
+
+    @Test
+    fun theSheetAndThePromptNameTheCardAsFsbsApprovalDoes() {
+        // A title of the owner's own, as KeePassXC or Bitwarden would import it, keeps the brand and last four.
+        val work = indexed("Work card", "4242 4242 4242 4242")
+        assertEquals("Work card, Visa 4242", cardName(work))
+        assertEquals("Work card, Visa 4242", cardApprovalDetails(work, emptySet()))
+        assertEquals("Work card, Visa 4242. Also fills expiry, cvv.", cardApprovalDetails(work, setOf(CardField.Cvv, CardField.Expiry)))
+        assertEquals("$shop  Work card, Visa 4242", fillPromptDetail(work, shop))
+        // FSB's default title is the brand and last four already, and is said once.
+        assertEquals("Visa 4242", cardName(indexed(null, "4242424242424242")))
+        assertEquals("Visa 4242", cardName(indexed("Visa 4242", "4242424242424242")))
+        assertEquals("Amex Gold, American Express 0005", cardName(indexed("Amex Gold", "378282246310005")))
+        // A brand the number does not tell, and a card with no number.
+        assertEquals("Store card, Card", cardName(indexed("Store card", null)))
+        // A title that holds the number is replaced by the guard, and no digit past the last four shows.
+        val leaky = indexed("Main 4242 4242 4242 4242", "4242424242424242", mapOf("CardHolderName" to "Ivy 4242424242424242"))
+        for (text in listOf(cardName(leaky), cardApprovalDetails(leaky, setOf(CardField.Holder, CardField.Cvv)), fillPromptDetail(leaky, shop))) {
+            assertEquals(text, "4242", Regex("\\d+").findAll(text).map { it.value }.toList().single())
+        }
+        // A login's prompt keeps its title.
+        val login = VaultIndex.build(listOf(loginView()), "d").entries.single()
+        assertEquals("$mail  Mail", fillPromptDetail(login, mail))
+    }
+
+    @Test
+    fun theControllerNamesTheCardWithTheseHelpers() {
+        val source = mainSource("vault/VaultController.kt")
+        assertTrue(source.contains("cardApprovalDetails(fill.entry, fill.input.fields.keys)"))
+        assertTrue(source.contains("fillPromptDetail(fill.entry, fill.target.app)"))
+        assertFalse(source.contains("fill.entry.title"))
     }
 
     @Test

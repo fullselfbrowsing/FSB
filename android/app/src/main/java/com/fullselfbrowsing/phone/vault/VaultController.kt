@@ -97,9 +97,9 @@ internal class VaultController(
         main.postDelayed({ finish(fill, "vault_timed_out") }, (fill.deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0))
         if (fill.entry.kind == VaultKind.Card) {
             fill.waitingForApproval = true
-            // The card's title carries its brand and last four, after FSB's card-number guard, then the other
-            // fields this fill types.
-            val details = cardApprovalDetails(fill.entry.title, fill.input.fields.keys)
+            // The card as FSB's approval names it, its title with its brand and last four, then the other fields
+            // this fill types.
+            val details = cardApprovalDetails(fill.entry, fill.input.fields.keys)
             gate.open("use_payment_method", fill.target.app, fill.input.ref, details)
             try {
                 showGate()
@@ -148,7 +148,7 @@ internal class VaultController(
                 close()
                 return finish(fill, "vault_unreadable")
             }
-            authenticateVault(activity, title, "${fill.target.app}  ${fill.entry.title}", step.cipher, fill.cancel) { authenticated ->
+            authenticateVault(activity, title, fillPromptDetail(fill.entry, fill.target.app), step.cipher, fill.cancel) { authenticated ->
                 if (pending !== fill) {
                     close()
                     return@authenticateVault

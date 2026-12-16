@@ -82,11 +82,27 @@ internal fun fieldKind(field: CardField): VaultField = when (field) {
     CardField.BillingCountry -> VaultField.BillingCountry
 }
 
-/** What the approval sheet says about a card fill: the card's title, then the other fields it fills, if any. */
-internal fun cardApprovalDetails(title: String, fields: Collection<CardField>): String {
-    val named = CardField.entries.filter { it in fields }
-    return if (named.isEmpty()) title else "$title, with ${named.joinToString(", ") { it.wire }}"
+/**
+ * A card as FSB's approval names it: its title, then its brand and last four, for example "Work card, Visa 4242".
+ * Both come from the index, whose title already passed FSB's card-number guard, so no digit of the number past
+ * the last four is ever shown. A title that is the brand and last four already is not said twice.
+ */
+internal fun cardName(entry: IndexEntry): String {
+    val tag = VaultModel.defaultCardTitle(entry.cardBrand, entry.last4)
+    val title = VaultModel.jsTrim(entry.title)
+    return if (title.isEmpty() || title.equals(tag, ignoreCase = true)) tag else "$title, $tag"
 }
+
+/** What the approval sheet says about a card fill: the card's name, then the other fields it fills, if any. */
+internal fun cardApprovalDetails(entry: IndexEntry, fields: Collection<CardField>): String {
+    val card = cardName(entry)
+    val named = CardField.entries.filter { it in fields }
+    return if (named.isEmpty()) card else "$card. Also fills ${named.joinToString(", ") { it.wire }}."
+}
+
+/** The fingerprint prompt's subtitle for a fill: the app, then the login's title or the card's name. */
+internal fun fillPromptDetail(entry: IndexEntry, app: String): String =
+    "$app  " + if (entry.kind == VaultKind.Card) cardName(entry) else entry.title
 
 /** The shortest holder or billing value hidden wherever it appears in a text. A shorter one is not remembered. */
 internal const val MIN_SUBSTRING_SECRET = 6
