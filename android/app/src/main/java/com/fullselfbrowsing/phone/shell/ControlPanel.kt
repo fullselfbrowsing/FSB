@@ -20,23 +20,28 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.act.AppCatalog
 import com.fullselfbrowsing.phone.bridge.TokenStore
 import com.fullselfbrowsing.phone.record.RecordedSessionSummary
 import com.fullselfbrowsing.phone.record.RecordingStats
+import com.fullselfbrowsing.phone.record.UsageMeter
+import com.fullselfbrowsing.phone.record.UsageRange
 import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.AppAccessStore
 import com.fullselfbrowsing.phone.safety.AuditLog
@@ -45,16 +50,21 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
+import java.time.ZoneId
 import java.util.Date
+import java.util.Locale
 import java.util.WeakHashMap
 
 internal const val blockedSummary = "The permission screen and the package installer, always. Banking, payments, authenticators, SMS, " +
     "email, password managers, health and children’s apps, until you change them under Rules."
 
 @Composable
-internal fun StopButton(stop: () -> Unit) {
-    Button(stop, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = shape,
-        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626), contentColor = Color.White)) { Text("Stop agent") }
+internal fun KillSwitchButton(stop: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Button(stop, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = shape,
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626), contentColor = Color.White)) { Text(OverviewCopy.KILL_SWITCH) }
+        Text(OverviewCopy.KILL_SWITCH_CAPTION, fontSize = 13.sp, color = colors.onSurfaceVariant)
+    }
 }
 
 /**
@@ -65,17 +75,20 @@ internal fun StopButton(stop: () -> Unit) {
 private val handledRulesRequests = WeakHashMap<Any, Int>()
 
 /**
- * [rulesRequest] counts the times the activity was asked to open Rules (a request notification, or a Grant the
- * service turned away). Only a request this panel has not handled switches to the Rules tab, so a later opening of
- * the panel starts on Overview as usual.
+ * The app's home screen while the phone is bound, and open without a pairing too. [rulesRequest] counts the times
+ * the activity was asked to open Rules (a request notification, or a Grant the service turned away). Only a request
+ * this panel has not handled switches to the Rules tab, so a later opening of the panel starts on Overview as usual.
  */
 @Composable
-internal fun ControlPanel(paused: Boolean, scan: () -> Unit, vault: () -> Unit, stop: () -> Unit, rulesRequest: Int = 0,
-    back: () -> Unit) {
+internal fun ControlPanel(scan: () -> Unit, vault: () -> Unit, stop: () -> Unit, rulesRequest: Int = 0) {
     var tab by rememberSaveable { mutableStateOf("Overview") }
     val context = LocalContext.current
-    val expiry = remember { TokenStore(context.filesDir).readExpiresAt() }
-    val daysLeft = expiry?.let { ((it - System.currentTimeMillis()).coerceAtLeast(0) + 86_399_999) / 86_400_000 }
+    val bound by HandsetState.bound.collectAsState()
+    val paused by HandsetState.paused.collectAsState()
+    val reconnecting by HandsetState.reconnecting.collectAsState()
+    val pairFailed by HandsetState.pairFailed.collectAsState()
+    val unreachable by HandsetState.unreachable.collectAsState()
+    val agent by HandsetState.agent.collectAsState()
     val saved = appearance()
     var draft by remember(saved) { mutableStateOf(saved) }
     var watching by rememberSaveable { mutableStateOf<String?>(null) }
@@ -100,31 +113,10 @@ internal fun ControlPanel(paused: Boolean, scan: () -> Unit, vault: () -> Unit, 
         Column(Modifier.safeDrawingPadding()) {
             Column(Modifier.weight(1f).verticalScroll(scroll).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Header(if (paused) "Paused" else "Bound")
+                Header(overviewStatus(bound, reconnecting, paused))
                 Hero("Control ", "panel")
                 when (tab) {
-                    "Overview" -> {
-                        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(orange, Color(0xFFFF8C42))), shape)
-                            .padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            CompositionLocalProvider(LocalContentColor provides Color(0xFF141110)) {
-                                Text(if (paused) "PAUSED" else "BOUND", fontFamily = mono)
-                                Text(HandsetState.agent.collectAsState().value, style = MaterialTheme.typography.headlineSmall)
-                                Text(if (paused) "The agent waits for you to resume." else "The agent can drive other apps on this phone.")
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf((daysLeft?.let { "$it d" } ?: "Active") to "Binding", "Per app" to "App access", "Vol − ×3" to "Kill switch").forEach { (value, label) ->
-                                        Column(Modifier.weight(1f).background(Color.Black.copy(alpha = .08f), shape).padding(8.dp)) {
-                                            Text(value, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                            Text(label, fontSize = 11.sp)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        Secondary("Agent controls", onClick = back)
-                        Secondary("Pair a new terminal", onClick = scan)
-                        Secondary("Phone vault", onClick = vault)
-                        StopButton(stop)
-                    }
+                    "Overview" -> Overview(bound, paused, reconnecting, pairFailed, unreachable, agent, scan, vault, stop)
                     "Sessions" -> Sessions { watching = it }
                     "Rules" -> Rules()
                     else -> {
@@ -145,7 +137,9 @@ internal fun ControlPanel(paused: Boolean, scan: () -> Unit, vault: () -> Unit, 
                                     .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
                             }
                         }
-                        Text("▽ " + remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }, fontFamily = mono)
+                        Text("▽" + remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() },
+                            Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = mono, letterSpacing = 0.4.em,
+                            fontSize = 12.sp, color = colors.onSurfaceVariant)
                     }
                 }
             }
@@ -161,6 +155,105 @@ internal fun ControlPanel(paused: Boolean, scan: () -> Unit, vault: () -> Unit, 
                 }
             }
         }
+    }
+}
+
+/**
+ * The Overview tab: the binding's state with Pause and Resume, the usage card, how its numbers are estimated, the
+ * pairing button, the saved logins, the Kill Switch while the accessibility service runs, and what the agent is kept
+ * from. Pause, Resume and the fresh-code prompt show only while the phone is bound; unpaired, Scan pairing QR does.
+ */
+@Composable
+private fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pairFailed: Boolean, unreachable: Boolean,
+    agent: String, scan: () -> Unit, vault: () -> Unit, stop: () -> Unit) {
+    val context = LocalContext.current
+    Panel {
+        if (bound) {
+            Text(agent, fontSize = 22.sp)
+            Text(if (reconnecting) ConsentCopy.reconnectingText(unreachable)
+                else if (paused) OverviewCopy.PAUSED
+                else OverviewCopy.BOUND)
+            if (paused) Primary("Resume agent") { PhoneAccessibilityService.active?.pauseLatch?.clearFromResumeControl() }
+            else Secondary("Pause agent") {
+                PhoneAccessibilityService.active?.apply {
+                    gestureSink.cancelInFlight()
+                    pauseLatch.trip()
+                }
+            }
+        } else Text(OverviewCopy.NOT_PAIRED)
+    }
+    if (bound && pairFailed && !(reconnecting && unreachable)) Text(ConsentCopy.pairFailed)
+    if (bound && (pairFailed || (reconnecting && unreachable))) Primary("Scan a fresh code", onClick = scan)
+    var rangeName by rememberSaveable { mutableStateOf(OverviewCopy.defaultRange.name) }
+    val range = UsageRange.entries.firstOrNull { it.name == rangeName } ?: OverviewCopy.defaultRange
+    Choice(OverviewCopy.ranges.map { it.first }, OverviewCopy.ranges.first { it.second == range }.first) { label ->
+        OverviewCopy.ranges.firstOrNull { it.first == label }?.let { rangeName = it.second.name }
+    }
+    // The meter reads its prefs and prunes when it installs, so that happens off the main thread.
+    val meter = produceState(UsageMeter.current) { value = withContext(Dispatchers.IO) { UsageMeter.install(context) } }.value
+    // The secret is read only to learn whether one exists. It is never shown or logged.
+    val binding by produceState<Pair<Long?, Boolean>?>(null, bound) {
+        value = withContext(Dispatchers.IO) { TokenStore(context.filesDir).let { it.readExpiresAt() to (it.readSecret() != null) } }
+    }
+    if (meter == null) Text("Loading usage.", color = colors.onSurfaceVariant)
+    else AnalyticsCard(meter, range, binding)
+    if (bound) Secondary("Pair a new terminal", onClick = scan) else Primary("Scan pairing QR", onClick = scan)
+    Secondary(OverviewCopy.SAVED_LOGINS, onClick = vault)
+    // PhoneAccessibilityService.active is not Compose state: read it again on each return to the app.
+    var serviceOn by remember { mutableStateOf(PhoneAccessibilityService.active != null) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { serviceOn = PhoneAccessibilityService.active != null }
+    if (serviceOn) KillSwitchButton(stop)
+    Facts("Kept from the agent" to blockedSummary)
+}
+
+/**
+ * The usage card, FSB's analytics hero: a 135 degree gradient in light (flat brand orange in dark), white ink, the
+ * range's tokens and cost, requests, success rate, the binding's time left, and the To agent, From agent and
+ * Screenshots breakdown. The footnote under it says how the numbers are estimated and priced.
+ */
+@Composable
+private fun AnalyticsCard(meter: UsageMeter, range: UsageRange, binding: Pair<Long?, Boolean>?) {
+    val changes by meter.version.collectAsState()
+    val totals = remember(changes, range) { meter.totals(range) }
+    // The in-app theme can differ from the system's, so dark is read from the theme's background.
+    val dark = colors.background.luminance() < .5f
+    val brush = remember { cssAngleBrush(135f, listOf(FsbTokens.color(FsbTokens.productAccent), FsbTokens.color(FsbTokens.productTint))) }
+    val card = RoundedCornerShape(FsbTokens.radiusLg.dp)
+    Column(Modifier.fillMaxWidth().then(if (dark) Modifier.background(orange, card) else Modifier.background(brush, card)).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        CompositionLocalProvider(LocalContentColor provides Color.White) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Metric(OverviewCopy.tokensLabel(range), UsageMeter.formatTokens(totals.tokens), Modifier.weight(1f))
+                Metric(OverviewCopy.costLabel(range), UsageMeter.formatCost(totals.costUsd), Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Metric("Requests", UsageMeter.formatTokens(totals.requests), Modifier.weight(1f))
+                Metric("Success rate", UsageMeter.formatRate(totals.ok, totals.requests), Modifier.weight(1f))
+            }
+            val now = System.currentTimeMillis()
+            val expiresAt = binding?.first
+            val hasSecret = binding?.second == true
+            Metric("Binding", OverviewCopy.bindingValue(expiresAt, hasSecret, now), Modifier.fillMaxWidth(),
+                OverviewCopy.bindingCaption(expiresAt, hasSecret, now, ZoneId.systemDefault()))
+            HorizontalDivider(color = Color.White.copy(alpha = .2f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Metric("To agent", UsageMeter.formatTokens(totals.textIn), Modifier.weight(1f), small = true)
+                Metric("From agent", UsageMeter.formatTokens(totals.textOut), Modifier.weight(1f), small = true)
+                Metric("Screenshots", UsageMeter.formatTokens(totals.imageTokens), Modifier.weight(1f),
+                    OverviewCopy.images(totals.screenshots), small = true)
+            }
+        }
+    }
+    Text(OverviewCopy.footnote(totals.models, meter.pricing), fontSize = 12.sp, color = colors.onSurfaceVariant)
+}
+
+/** One figure on the usage card: an uppercase label, the value, and an optional caption under it. */
+@Composable
+private fun Metric(label: String, value: String, modifier: Modifier, caption: String = "", small: Boolean = false) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label.uppercase(Locale.US), Modifier.alpha(.9f), fontSize = 12.sp, letterSpacing = 0.5.sp)
+        Text(value, fontSize = if (small) 16.sp else 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (caption.isNotEmpty()) Text(caption, Modifier.alpha(.9f), fontSize = 12.sp)
     }
 }
 

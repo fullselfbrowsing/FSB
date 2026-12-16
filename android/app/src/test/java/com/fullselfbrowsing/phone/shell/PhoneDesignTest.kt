@@ -38,4 +38,14 @@ class PhoneDesignTest {
         assertTrue(file.length() <= 1024 * 1024)
         for (x in listOf(0, 511)) for (y in listOf(0, 511)) assertEquals(0xFF000000.toInt(), image.getRGB(x, y))
     }
+
+    @Test fun theVersionIsCentredWithNoSpaceAfterTheGlyph() {
+        // D-05: as FSB's options page writes it, the glyph then the version, centred, monospace, 0.4 em apart.
+        val panel = File(System.getProperty("fsb.repo.root"),
+            "android/app/src/main/java/com/fullselfbrowsing/phone/shell/ControlPanel.kt").readText()
+        assertTrue(panel.contains("Text(\"\u25BD\" + remember {"))
+        assertTrue(panel.contains("textAlign = TextAlign.Center"))
+        assertTrue(panel.contains("letterSpacing = 0.4.em"))
+        assertFalse(panel.contains("\"\u25BD "))
+    }
 }

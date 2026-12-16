@@ -1,0 +1,107 @@
+package com.fullselfbrowsing.phone.shell
+
+import com.fullselfbrowsing.phone.record.Pricing
+import com.fullselfbrowsing.phone.record.UsageMeter
+import com.fullselfbrowsing.phone.record.UsageRange
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** The control panel Overview's words: the status sentences, the usage labels, the binding and the Kill Switch. */
+internal object OverviewCopy {
+    /** The owner's own name for the control (item 7), so it keeps its capitals. */
+    const val KILL_SWITCH = "Kill Switch"
+
+    const val KILL_SWITCH_CAPTION =
+        "Stops the agent, ends the pairing and turns FSB off in Accessibility. Volume down ×3 does the same."
+
+    /** Opens the vault's settings screen until the Vault tab replaces it. */
+    const val SAVED_LOGINS = "Saved logins and cards"
+
+    const val NOT_PAIRED = "Not paired. Scan the pairing QR your terminal prints to bind this phone."
+
+    const val PAUSED = "The agent is paused. Resume when you’re ready for it to act again."
+
+    const val BOUND = "Bound. The agent can drive other apps. A touch on the screen pauses it."
+
+    /** The range chips, in order, with what each one counts. */
+    val ranges: List<Pair<String, UsageRange>> =
+        listOf("Today" to UsageRange.Today, "7 days" to UsageRange.Week, "30 days" to UsageRange.Month)
+
+    val defaultRange = UsageRange.Month
+
+    fun tokensLabel(range: UsageRange): String = "Tokens" + rangeSuffix(range)
+
+    fun costLabel(range: UsageRange): String = "Cost" + rangeSuffix(range)
+
+    private fun rangeSuffix(range: UsageRange): String = when (range) {
+        UsageRange.Today -> " today"
+        UsageRange.Week -> " (7 days)"
+        UsageRange.Month -> " (30 days)"
+    }
+
+    private const val HOUR_MS = 3_600_000L
+    private const val DAY_MS = 24 * HOUR_MS
+
+    /**
+     * The binding's time left: whole days, rounded down, so a fresh 60-day binding reads "59 d". Under a day it
+     * reads whole hours, and never "0 h". A kill removes the secret and keeps the expiry, so no secret reads as none.
+     */
+    fun bindingValue(expiresAt: Long?, hasSecret: Boolean, now: Long): String = when {
+        !hasSecret || expiresAt == null -> "—"
+        expiresAt <= now -> "Expired"
+        expiresAt - now >= DAY_MS -> "${(expiresAt - now) / DAY_MS} d"
+        else -> "${maxOf(1L, (expiresAt - now) / HOUR_MS)} h"
+    }
+
+    /** "until 14 Feb" for a binding with time left, otherwise nothing. */
+    fun bindingCaption(expiresAt: Long?, hasSecret: Boolean, now: Long, zone: ZoneId): String =
+        if (!hasSecret || expiresAt == null || expiresAt <= now) ""
+        else "until " + DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH).format(Instant.ofEpochMilli(expiresAt).atZone(zone))
+
+    fun images(n: Long): String = if (n == 1L) "1 image" else UsageMeter.formatTokens(n) + " images"
+
+    private val DATE_SUFFIX = Regex("^\\d{8}$")
+    private val NUMBER = Regex("^\\d+$")
+
+    /**
+     * A model id as people write it. Claude ids join their version numbers with dots and drop a date suffix, so
+     * claude-haiku-4-5-20251001 is Claude Haiku 4.5. GPT ids keep their dashes after "GPT-". Others capitalise
+     * each word and keep their numbers, so gemini-3.1-pro is Gemini 3.1 Pro.
+     */
+    fun modelName(id: String): String {
+        if (id.startsWith("claude-")) {
+            val parts = id.removePrefix("claude-").split("-").filter { it.isNotEmpty() && !DATE_SUFFIX.matches(it) }
+            val words = parts.filterNot { NUMBER.matches(it) }.map(::capitalised)
+            val version = parts.filter { NUMBER.matches(it) }.joinToString(".")
+            return (listOf("Claude") + words + listOfNotNull(version.takeIf { it.isNotEmpty() })).joinToString(" ")
+        }
+        if (id.startsWith("gpt-")) return "GPT-" + id.removePrefix("gpt-")
+        return id.split("-").filter { it.isNotEmpty() }
+            .joinToString(" ") { if (it.first().isLetter()) capitalised(it) else it }
+    }
+
+    private fun capitalised(word: String): String = word.replaceFirstChar { it.titlecase(Locale.ENGLISH) }
+
+    /** "2026-05-14" as "14 May 2026". A date that does not parse is shown as it is. */
+    fun priceDate(iso: String): String =
+        runCatching { DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH).format(LocalDate.parse(iso)) }.getOrElse { iso }
+
+    private const val ESTIMATED = "Estimated on this phone: 4 characters per token for text; screenshots by 28 px patches. "
+
+    /**
+     * How the numbers are estimated and priced. One priced model in the range is named. Otherwise the line says
+     * each agent's default model, as of the oldest price date among the models counted, or the table's own date.
+     */
+    fun footnote(models: Set<String>, pricing: Pricing): String {
+        val only = models.singleOrNull()
+        val rate = only?.let(pricing::rate)
+        if (only != null && rate != null) return ESTIMATED + "Priced at ${modelName(only)} list price" + asOf(rate.sourceDate)
+        val date = models.mapNotNull { pricing.rate(it)?.sourceDate }.minOrNull() ?: pricing.sourceDate
+        return ESTIMATED + "Priced at each agent’s default model list price" + asOf(date)
+    }
+
+    private fun asOf(iso: String): String = if (iso.isBlank()) "." else " as of ${priceDate(iso)}."
+}

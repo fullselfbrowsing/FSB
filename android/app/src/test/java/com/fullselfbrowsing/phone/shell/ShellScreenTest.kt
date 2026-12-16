@@ -1,0 +1,122 @@
+package com.fullselfbrowsing.phone.shell
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/** Quick task 261216-9nc, D-01: the app opens on the control panel when bound, and the panel opens unpaired. */
+class ShellScreenTest {
+    private val shell = "android/app/src/main/java/com/fullselfbrowsing/phone/shell"
+
+    @Test
+    fun everyStateRoutesToItsScreen() {
+        // stopped, QR under review, bound, panel requested -> screen
+        val rows = listOf(
+            listOf(false, false, false, false) to ShellScreen.Pairing,
+            listOf(false, false, false, true) to ShellScreen.Panel,
+            listOf(false, false, true, false) to ShellScreen.Panel,
+            listOf(false, false, true, true) to ShellScreen.Panel,
+            listOf(false, true, false, false) to ShellScreen.Review,
+            listOf(false, true, false, true) to ShellScreen.Review,
+            listOf(false, true, true, false) to ShellScreen.Review,
+            listOf(false, true, true, true) to ShellScreen.Review,
+            listOf(true, false, false, false) to ShellScreen.Stopped,
+            listOf(true, false, false, true) to ShellScreen.Stopped,
+            listOf(true, false, true, false) to ShellScreen.Stopped,
+            listOf(true, false, true, true) to ShellScreen.Stopped,
+            listOf(true, true, false, false) to ShellScreen.Review,
+            listOf(true, true, false, true) to ShellScreen.Review,
+            listOf(true, true, true, false) to ShellScreen.Review,
+            listOf(true, true, true, true) to ShellScreen.Review,
+        )
+        assertEquals(16, rows.map { it.first }.toSet().size)
+        for ((state, screen) in rows) {
+            val (stopped, qr, bound, panel) = state
+            assertEquals(state.toString(), screen, shellScreen(stopped, qr, bound, panel))
+        }
+    }
+
+    @Test
+    fun theRulesTabIsReachableWithoutAPairing() {
+        // 600's deferred IN-01: a Rules request opens the panel even when the phone is not bound.
+        assertEquals(ShellScreen.Panel, shellScreen(stopped = false, qrUnderReview = false, bound = false, panelRequested = true))
+    }
+
+    @Test
+    fun backReturnsToPairingOnlyWhileUnbound() {
+        // QR under review, panel requested, bound -> Back stays in the app
+        val rows = listOf(
+            Triple(false, false, false) to false,
+            Triple(false, false, true) to false,
+            Triple(false, true, false) to true,
+            Triple(false, true, true) to false,
+            Triple(true, false, false) to true,
+            Triple(true, false, true) to true,
+            Triple(true, true, false) to true,
+            Triple(true, true, true) to true,
+        )
+        for ((state, stays) in rows) assertEquals(state.toString(), stays, backReturns(state.first, state.second, state.third))
+    }
+
+    @Test
+    fun theHeaderNamesTheBindingsState() {
+        for (reconnecting in listOf(false, true)) for (paused in listOf(false, true)) {
+            assertEquals("Not paired", overviewStatus(bound = false, reconnecting = reconnecting, paused = paused))
+        }
+        assertEquals("Reconnecting", overviewStatus(bound = true, reconnecting = true, paused = false))
+        assertEquals("Reconnecting", overviewStatus(bound = true, reconnecting = true, paused = true))
+        assertEquals("Paused", overviewStatus(bound = true, reconnecting = false, paused = true))
+        assertEquals("Bound", overviewStatus(bound = true, reconnecting = false, paused = false))
+    }
+
+    @Test
+    fun theShellRoutesThroughShellScreenAndKeepsTheRulesRequest() {
+        val consent = repoFile("$shell/ConsentActivity.kt")
+        for (expression in listOf(
+            "when (shellScreen(stopped.isNotEmpty(), qr != null, bound, panel))",
+            "BackHandler(backReturns(qr != null, panel, bound))",
+            "LaunchedEffect(rulesRequest) { if (rulesRequest > 0) panel = true }",
+            "ShellScreen.Panel -> ControlPanel(scan, vault, stop, rulesRequest)",
+            "ShellScreen.Review -> PairingPage(qr, pairFailed, scan) { panel = true }",
+            "ShellScreen.Pairing ->",
+            "Secondary(\"Control panel\", Modifier.weight(1f), openPanel)",
+            "val stop = { PhoneAccessibilityService.active?.stopAgent(); Unit }",
+            "AppAccess.EXTRA_OPEN_RULES",
+        )) assertTrue(expression, consent.contains(expression))
+        assertFalse(consent.contains("\"Phone vault\""))
+        assertFalse(consent.contains("StopButton"))
+        // The Bound page is gone: nothing but the panel shows a bound phone.
+        assertFalse(consent.contains("Secondary(\"Control panel\") { panel = true }"))
+        assertFalse(consent.contains("\"Kill switch\" to"))
+    }
+
+    @Test
+    fun theOverviewKeepsTheKillSwitchTheMeterOffTheMainThreadAndTheSavedLogins() {
+        val panel = repoFile("$shell/ControlPanel.kt")
+        assertTrue(panel.contains("fun KillSwitchButton("))
+        val button = panel.substringAfter("fun KillSwitchButton(").substringBefore("\n}\n")
+        assertTrue(button.contains("Button(stop,"))
+        assertTrue(button.contains("OverviewCopy.KILL_SWITCH"))
+        assertTrue(button.contains("OverviewCopy.KILL_SWITCH_CAPTION"))
+        for (expression in listOf(
+            "LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { serviceOn = PhoneAccessibilityService.active != null }",
+            "if (serviceOn) KillSwitchButton(stop)",
+            "produceState(UsageMeter.current) { value = withContext(Dispatchers.IO) { UsageMeter.install(context) } }",
+            "Header(overviewStatus(bound, reconnecting, paused))",
+            "OverviewCopy.SAVED_LOGINS",
+            "\"Kept from the agent\" to blockedSummary",
+            ".totals(range)",
+        )) assertTrue(expression, panel.contains(expression))
+        assertFalse(panel.contains("remember { UsageMeter.install("))
+        for (gone in listOf("\"Agent controls\"", "\"Phone vault\"", "\"App access\"", "\"Vol − ×3\"", "StopButton")) {
+            assertFalse(gone, panel.contains(gone))
+        }
+    }
+
+    private fun repoFile(relative: String): String {
+        val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
+        return File(root, relative).readText()
+    }
+}

@@ -13,12 +13,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
@@ -26,7 +24,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.core.graphics.drawable.toDrawable
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.bridge.PairingPayload
@@ -116,20 +113,17 @@ class ConsentActivity : ComponentActivity() {
     @Composable
     private fun Shell() {
         val bound by HandsetState.bound.collectAsState()
-        val paused by HandsetState.paused.collectAsState()
-        val reconnecting by HandsetState.reconnecting.collectAsState()
         val stopped by HandsetState.stopped.collectAsState()
         val pairFailed by HandsetState.pairFailed.collectAsState()
-        val unreachable by HandsetState.unreachable.collectAsState()
         var panel by rememberSaveable { mutableStateOf(false) }
         val qr = scanned
         val scan = { openScanner.launch(Intent(this, PairScanActivity::class.java)) }
         val vault = { startActivity(Intent(this, VaultActivity::class.java)) }
         val stop = { PhoneAccessibilityService.active?.stopAgent(); Unit }
-        BackHandler(qr != null || panel) { if (qr != null) scanned = null else panel = false }
+        BackHandler(backReturns(qr != null, panel, bound)) { if (qr != null) scanned = null else panel = false }
         LaunchedEffect(rulesRequest) { if (rulesRequest > 0) panel = true }
-        if (stopped.isNotEmpty() && qr == null) {
-            Page {
+        when (shellScreen(stopped.isNotEmpty(), qr != null, bound, panel)) {
+            ShellScreen.Stopped -> Page {
                 Header("Stopped")
                 Panel(border = Color(0x73EF4444)) {
                     Text("■", color = Color(0xFFEF4444))
@@ -145,41 +139,16 @@ class ConsentActivity : ComponentActivity() {
                 Primary("Pair again") { HandsetState.dismiss(this@ConsentActivity); panel = false; scan() }
                 Secondary("Done") { HandsetState.dismiss(this@ConsentActivity); finish() }
             }
-        } else if (panel && qr == null && bound) {
-            ControlPanel(paused, scan, vault, stop, rulesRequest) { panel = false }
-        } else if (bound && qr == null) {
-            Page {
-                Header(if (reconnecting) "Reconnecting" else if (paused) "Paused" else "Bound")
-                Panel {
-                    Row(Modifier.fillMaxWidth().background(colors.background, shape).padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Agent", fontFamily = mono)
-                        Text("→", color = colors.primary)
-                        Wordmark()
-                        Text("→", color = colors.primary)
-                        Text("Phone", fontFamily = mono)
-                    }
-                    Text(HandsetState.agent.collectAsState().value, fontSize = 22.sp)
-                    Text(if (reconnecting) ConsentCopy.reconnectingText(unreachable)
-                        else if (paused) "The agent is paused. Resume when you’re ready for it to act again."
-                        else "Bound. The agent can drive other apps. A touch on the screen pauses it.")
-                    if (paused) Primary("Resume agent") { PhoneAccessibilityService.active?.pauseLatch?.clearFromResumeControl() }
-                    else Secondary("Pause agent") {
-                        PhoneAccessibilityService.active?.apply {
-                            gestureSink.cancelInFlight()
-                            pauseLatch.trip()
-                        }
-                    }
-                }
-                if (pairFailed && !(reconnecting && unreachable)) Text(ConsentCopy.pairFailed)
-                if (pairFailed || (reconnecting && unreachable)) Primary("Scan a fresh code", onClick = scan)
-                Facts("Kill switch" to "Press volume down three times fast, or tap Stop in the notification.",
-                    "Kept from the agent" to blockedSummary)
-                Secondary("Control panel") { panel = true }
-                Secondary("Phone vault", onClick = vault)
-                StopButton(stop)
-            }
-        } else Page {
+            ShellScreen.Panel -> ControlPanel(scan, vault, stop, rulesRequest)
+            ShellScreen.Review -> PairingPage(qr, pairFailed, scan) { panel = true }
+            ShellScreen.Pairing -> PairingPage(null, pairFailed, scan) { panel = true }
+        }
+    }
+
+    /** The pairing page, and the review of a scanned code. Unpaired, its second row opens the control panel. */
+    @Composable
+    private fun PairingPage(qr: ParsedQr?, pairFailed: Boolean, scan: () -> Unit, openPanel: () -> Unit) {
+        Page {
             val label = ConsentCopy.agentLabel
             Header(if (qr == null) "Not paired" else "Review pairing")
             Badge(if (qr == null) label else "Code scanned")
@@ -202,7 +171,7 @@ class ConsentActivity : ComponentActivity() {
                 Primary("Scan pairing QR", onClick = scan)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Secondary("Accessibility settings", Modifier.weight(1f)) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    Secondary("Phone vault", Modifier.weight(1f), vault)
+                    Secondary("Control panel", Modifier.weight(1f), openPanel)
                 }
             } else {
                 if (remaining == 0L) {

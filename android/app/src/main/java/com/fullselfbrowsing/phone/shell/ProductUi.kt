@@ -8,6 +8,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
@@ -15,11 +18,29 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
 import androidx.core.view.WindowCompat
 import com.fullselfbrowsing.phone.R
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 internal val orange = FsbTokens.color(FsbTokens.productAccent)
 internal val shape = RoundedCornerShape(12.dp)
 internal val mono = FontFamily.Monospace
 internal val colors @Composable get() = MaterialTheme.colorScheme
+
+/**
+ * CSS `linear-gradient(<degrees>, ...)`: 0deg points up and the angle turns clockwise. The gradient line runs through
+ * the centre and spans |w sin| + |h cos|, so a wide card keeps the angle a square would.
+ */
+internal fun cssAngleBrush(degrees: Float, colors: List<Color>): Brush = object : ShaderBrush() {
+    override fun createShader(size: Size): Shader {
+        val rad = Math.toRadians(degrees.toDouble())
+        val dx = sin(rad).toFloat()
+        val dy = -cos(rad).toFloat()
+        val half = (abs(size.width * dx) + abs(size.height * dy)) / 2f
+        val c = size.center
+        return LinearGradientShader(Offset(c.x - dx * half, c.y - dy * half), Offset(c.x + dx * half, c.y + dy * half), colors)
+    }
+}
 
 @Composable
 fun FsbProductTheme(content: @Composable () -> Unit) {
@@ -80,6 +101,7 @@ internal fun Header(status: String) {
             val dot = when (status) {
                 "Bound" -> Color(0xFF22C55E)
                 "Paused" -> Color(0xFFEAB308)
+                "Reconnecting" -> warningHue()
                 "Stopped" -> Color(0xFFEF4444)
                 else -> colors.onSurfaceVariant
             }
