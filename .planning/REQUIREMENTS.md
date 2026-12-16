@@ -167,6 +167,7 @@ Added 2026-12-11 with Phase 10. The owner chose to move the vendored server to u
 - [x] **TOOL-A08**: scroll_to_element uses ACTION_SHOW_ON_SCREEN, else scrolls until the locator resolves.
 - [x] **TOOL-A09**: navigate fires an ACTION_VIEW intent, deep link, or app shortcut. It is not a browser navigation.
 - [x] **TOOL-A10**: list_tabs returns getWindows() plus launchable apps.
+  - 2026-12-16 note (quick 261216-11l): still windows plus launchable apps. `launchableApps` is now one wrapped block, one `Label  app://package` line per app, and the list is read again when it is a minute old. A new `recentApps` names the apps brought to the front while an agent was connected, newest first, with no tab ids; it is kept in memory only and cleared when the agent is stopped.
 - [x] **TOOL-A11**: open_tab launches an app by package or deep link and still honors the no-go list.
 - [x] **TOOL-A12**: switch_tab brings an app forward.
 - [x] **TOOL-A13**: close_tab sends GLOBAL_ACTION_HOME and does not claim a force-stop.
@@ -183,6 +184,7 @@ Added 2026-12-11 with Phase 10. The owner chose to move the vendored server to u
 - [x] **TOOL-A21**: get_trigger_status reports a trigger.
 - [x] **TOOL-A22**: list_triggers lists live-observe triggers.
 - [x] **TOOL-A23**: list_credentials returns ids and masked metadata only.
+  - 2026-12-16 note (quick 261216-11l): with nothing saved for the app, list_credentials and list_payment_methods answer an empty list with the status "none saved for this app", as upstream's list does, rather than the error vault_empty. A fill with nothing saved still fails with vault_empty, and a locked vault still answers "not unlocked".
 - [x] **TOOL-A24**: fill_credential unlocks the Keystore with biometrics and fills on the phone. The secret never crosses the socket.
 - [x] **TOOL-A25**: list_payment_methods returns ids and masked metadata only.
 - [x] **TOOL-A26**: use_payment_method requires the on-phone confirmation gate and fills on the phone.

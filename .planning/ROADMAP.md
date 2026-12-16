@@ -204,6 +204,7 @@ TS-CONSENT stays mapped to Phase 3. This phase names the remote agent on that sa
   1. A test asserts the socket payload for a fill has ids and masked metadata only, and fill_credential has no password or otp field.
   2. If the node is sensitivity-hidden and the action is denied, the phone stops and hands over to the human; it does not OCR and it does not add isAccessibilityTool.
   3. An absent vault is an honest "not unlocked / none saved," not a success with empty secrets.
+     - 2026-12-16 note (quick 261216-11l): a list with nothing saved is now an empty list with the status "none saved for this app". No secret, and no fill, is ever faked: a fill with nothing saved still fails with vault_empty.
   4. refresh-poll is not implemented and not advertised, and memory is keyed by package; the web catalog is not copied in as phone capabilities.
   5. Phase 3 masking, datamark, and confirmation freeze still pass; this phase does not weaken them.
 
