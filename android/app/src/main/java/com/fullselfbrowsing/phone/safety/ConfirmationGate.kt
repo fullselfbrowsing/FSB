@@ -166,7 +166,11 @@ class ConfirmationGate(
         const val TIMEOUT_MS = 20_000L
         /** The fixed window of a card payment's or a capability's prompt, which their own shorter timers close first. */
         const val OWN_DEADLINE_MS = 40_000L
-        private val OWN_DEADLINE_TOOLS = setOf("use_payment_method", "invoke_capability")
+        /**
+         * The prompts that keep [OWN_DEADLINE_MS]. Only their controllers open them: SafetySupervisor refuses an
+         * execute-action frame that names one, which no controller times (review A-IN-07).
+         */
+        internal val OWN_DEADLINE_TOOLS = setOf("use_payment_method", "invoke_capability")
         const val APPROVED = "approved"
         const val DECLINED = "declined"
         const val TIMEOUT = "timeout"

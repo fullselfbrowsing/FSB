@@ -6,6 +6,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SafetySupervisorTest {
+    @Test fun anExecuteActionFrameNamingAnOwnDeadlineToolOpensNoPrompt() {
+        // Review A-IN-07: the gate's 40 s window is for the card and capability controllers, which time their own
+        // prompts. The same name as an execute-action verb is refused before any prompt opens.
+        for (tool in listOf("use_payment_method", "invoke_capability")) {
+            val supervisor = SafetySupervisor(access = { null }, onRefusal = { _, _, _, _ -> })
+            val refused = supervisor.decide(PhoneAction(tool = tool, frameType = "mcp:execute-action", nodeLabel = "Pay now"))
+            assertEquals(tool, "not-ready", refused.code)
+            assertFalse(tool, supervisor.gate.isPending)
+            assertFalse(tool, supervisor.selfDisabled)
+        }
+        // The capability controller's own action, which carries no frame type, still opens its long prompt.
+        val supervisor = SafetySupervisor(gate = ConfirmationGate { 1_000L }, access = { null }, onRefusal = { _, _, _, _ -> })
+        supervisor.gate.timeoutMs = { 10_000L }
+        val asked = supervisor.decide(PhoneAction(tool = "invoke_capability", packageName = "com.example.mail", effect = Effect.Send))
+        assertEquals("confirmation_pending", asked.code)
+        assertEquals(ConfirmationGate.OWN_DEADLINE_MS, supervisor.gate.remainingMs())
+        // An ordinary verb in an execute-action frame keeps the owner's window.
+        supervisor.gate.cancel()
+        supervisor.decide(PhoneAction(tool = "click", frameType = "mcp:execute-action", packageName = "com.example.mail", nodeLabel = "Send"))
+        assertEquals(10_000L, supervisor.gate.remainingMs())
+    }
+
     @Test fun dismissedSheetCannotApproveTheNextRequest() {
         val gate = ConfirmationGate()
         gate.open("click")

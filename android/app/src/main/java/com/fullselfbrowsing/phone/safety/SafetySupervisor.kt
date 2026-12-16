@@ -29,6 +29,13 @@ class SafetySupervisor(
             // A model-set confirmed field is not an approval.
         }
         if (action.tool in ABSENT_TOOLS) return Decision.refuse("tool_absent")
+        // The two tools whose prompts keep the gate's own 40 s window come as frames of their own, and their
+        // controllers time those prompts. As an execute-action verb, which the server waits only 30 s for, one would
+        // get that window with no timer to close it first. The phone runs no such verb, so it is refused before any
+        // prompt opens, as the executor would refuse it after one (review A-IN-07).
+        if (action.frameType == "mcp:execute-action" && action.tool in ConfirmationGate.OWN_DEADLINE_TOOLS) {
+            return Decision.refuse("not-ready")
+        }
         if (selfDisabled) return Decision.refuse("self_disabled")
         val phrase = listOfNotNull(action.nodeLabel, action.params["text"] as? String).joinToString(" ")
         if (blockInjection(InjectionHook.classify(phrase))) return Decision.refuse("screen_injection")
