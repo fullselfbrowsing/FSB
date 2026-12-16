@@ -169,6 +169,14 @@ object ResultWords {
             "This app is on the phone's blocked list, so the agent may not open, read or act in it.",
             "Choose a different app. If later calls are refused, the blocked app stopped the agent: tell the user to turn FSB on again in the phone's Accessibility settings and pair again with pair_phone.",
         ),
+        "app_off" to Words(
+            "The phone's owner set this app to Off in FSB on the phone, so the agent may not open, read or act in it.",
+            "Choose a different app with open_tab, or ask the user whether to set this app to Ask or Auto in FSB on the phone. Do not retry in a loop.",
+        ),
+        "app_ask" to Words(
+            "The phone's owner set this app to Ask in FSB on the phone, so the agent may use it only after the owner grants it. The request is waiting on the phone.",
+            "Ask the user to open FSB on the phone and tap Grant for this app under Rules, then retry the call once. Do not retry in a loop before they do.",
+        ),
         "otp_refused" to Words(
             "That field takes a one-time code, and the agent may not fill one-time codes.",
             "Ask the owner to type the code on the phone, then call get_page_snapshot and go on. Never ask for the code in chat.",

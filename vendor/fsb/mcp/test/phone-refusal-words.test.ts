@@ -87,6 +87,26 @@ describe('phone refusal words through the real formatter', () => {
     assert.ok(text.includes(`Next action: ${general.next}`));
   });
 
+  test('an app the owner set to Off or Ask reads as the owner\'s choice, and Ask points at Grant in the app', () => {
+    // Quick task 261216-600: the agent is never pointed at the notification, whose Grant it could reach.
+    for (const code of ['app_off', 'app_ask']) {
+      const entry = entries.find((candidate) => candidate.code === code);
+      assert.ok(entry, `${code} is not in the table`);
+      const text = textOf({ success: false, errorCode: code, error: entry.why, recoveryHint: entry.next });
+      assert.ok(text.includes(`Why: ${entry.why}`), text);
+      assert.ok(text.includes(`Next action: ${entry.next}`), text);
+      assert.ok(!text.includes(GENERIC), text);
+    }
+    const ask = entries.find((candidate) => candidate.code === 'app_ask');
+    assert.ok(ask);
+    const text = textOf({ success: false, errorCode: 'app_ask', error: ask.why, recoveryHint: ask.next });
+    const at = text.indexOf('Next action: ');
+    assert.ok(at >= 0, text);
+    const next = text.slice(at);
+    assert.ok(next.includes('Grant'), next);
+    assert.ok(!next.includes('notification'), next);
+  });
+
   test('a vault code keeps the phone\'s step in its reason, since the server prints its own next step', () => {
     const entry = entries.find((candidate) => candidate.code === 'vault_entry_unavailable');
     assert.ok(entry);

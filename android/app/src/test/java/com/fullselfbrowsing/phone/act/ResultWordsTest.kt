@@ -40,7 +40,7 @@ class ResultWordsTest {
         val watch = StuckWatch()
         val verdicts = (1..5).map { watch.note("same screen") }.toSet() - "continue"
         assertEquals(setOf("stuck", "force-stop"), verdicts)
-        val indirect = verdicts + setOf("self_disabled", "screen_injection", "confirmation_required", ResultWords.GESTURE_UNCONFIRMED)
+        val indirect = verdicts + setOf("self_disabled", "screen_injection", "confirmation_required", ResultWords.GESTURE_UNCONFIRMED, "app_off", "app_ask")
         indirect.forEach { assertTrue("$it has no words", it in ResultWords.codes) }
     }
 
@@ -56,6 +56,18 @@ class ResultWordsTest {
             val lower = sentence.lowercase()
             REMAPPED.forEach { phrase -> assertFalse("\"$phrase\" in: $sentence", lower.contains(phrase)) }
         }
+    }
+
+    @Test
+    fun offAndAskTellTheAgentWhatTheOwnerCanDo() {
+        // Quick task 261216-600: the agent is never pointed at a Grant button it could reach itself.
+        val ask = ResultWords.fields("app_ask")
+        val off = ResultWords.fields("app_off")
+        assertTrue((ask["recoveryHint"] as String).contains("Grant"))
+        assertFalse((ask["recoveryHint"] as String).contains("notification"))
+        assertTrue((off["recoveryHint"] as String).contains("open_tab"))
+        assertFalse((ask["error"] as String).contains("stopped"))
+        assertFalse((off["error"] as String).contains("stopped"))
     }
 
     @Test
