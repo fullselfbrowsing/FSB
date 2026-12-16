@@ -432,7 +432,7 @@ Contracts this plan creates, by task (later tasks restate the ones they use):
   - `HeaderInfo.compressed`, `StreamGuard`, `VaultFile.decodeGuarded`, `readCapped`;
   - `ImportRunner`, `ImportStage`, `KdfSample`, `estimateMs`, `KDF_BUDGET_MS`;
   - `Preview`, `GroupCount`, `ImportMerge`, `ImportStats`, `suggestApps`;
-  - `VaultOps.merge/replace`, `VaultStore.applyImportChoices`.
+  - `VaultOps.merge/replace` taking `ImportChoices`, `ImportChoices`, `deniedAfter`, `usableAfter`.
 </interfaces>
 </context>
 
@@ -919,7 +919,7 @@ Read first:
      Each returns `internal sealed interface FormCheck<out T> { data class Ok<T>(val value: T); data class Refused(val message: String) }`.
    - Keep `appAllowed`, `MAX_PASSWORD_LENGTH` and the private `writes` check, which maps to FSB's notSaved copy.
    - Login, from `saveLoginModal` (`vault-page.js` 1837 to 1912):
-     - App, the phone difference of amendment 12: a new login whose app is blank or not allowed gives "Choose an app". An edit keeps the draft's apps, since the picker cannot clear one. An imported login with no app can be saved without one, and keeps its "No app" chip.
+     - App, the phone difference of amendment 12: a new login whose app is blank or not allowed gives "Choose an app". An edit keeps the draft's apps, since the picker cannot clear one; an app picked on edit is added to them (`withApp` appends), so one entry can be offered in several apps. An imported login with no app can be saved without one, and keeps its "No app" chip.
      - Content: a new login with a blank password and a blank trimmed username gives FSB's enterSomething, "Enter a password or another field". One-time codes and more fields are deferred. A username alone is enough, as in FSB.
      - Whitespace: the username is trimmed and the password is not.
      - New login: the password is set only if non-empty, the title only if non-blank, otherwise the app label as before, and the notes only if non-empty.
@@ -947,6 +947,8 @@ Read first:
    - refuses more than MAX_DENIED; the UI shows FSB's tooManyGroupsOff;
    - writes a JSON array under `VaultIndex.DENIED` with `commit()`;
    - posts done to main.
+
+Checkpoint (plan-check round 2, W-N3): once steps 1 to 5 compile and their tests pass, commit them (`feat(quick-261216-cvu): ...`). Commit again after step 9. Then, if the executor's context resets, the next run starts from the last commit and SUMMARY's notes.
 
 6. `shell/AppIcons.kt`.
    - Move `loadIcons`, `APP_ROWS` and `AppIcon` out of ControlPanel.kt as top-level `internal` declarations, unchanged otherwise:
@@ -1170,12 +1172,13 @@ Read first:
      - `existing`, the number of file entry ids already in the own index;
      - `vaultEmpty`;
      - `groups: List<GroupCount>`, the file's group tree, bin excluded, root first. Each `GroupCount(group: IndexGroup, logins: Int, cards: Int)` counts the agent-visible logins and cards directly in it, and `group.entries` counts all entries directly in it;
-     - `rootId` and `ownRootEntries`: the own vault's root entries not in the file, which in a merge the file's root row also covers (FSB's topLevelMerge);
+     - `fileRootId` (the source file's root group uuid) and `ownRootId` (the own vault's root group uuid; equal when re-importing the phone's own export);
+     - `ownRootEntries`: the own vault's root entries not in the file, which in a merge the file's root row also covers (FSB's topLevelMerge);
      - `ownUsable: Usable(logins, cards, rootLogins, rootCards)`, a port of `usableHeld` over the own index and denied set, root counted apart;
-     - `ownDenied` for the shown ids, from `VaultStore.denied`, mapping the file root to the own root in a merge;
+     - `ownDenied` for the shown ids, from `VaultStore.denied`, reading the file root's row from the own root id in every mode (Merge, Replace and an empty vault), as FSB's rename does (`vault-service.js:2240`);
      - `turnsOnPossible`: which switches are off now;
      - `suggestions`.
-   - `fun usableAfter(preview, on: Map<String, Boolean>): Usable` counts the logins and cards agents could use after the import, given the ticks (through `GroupTicks.allowed`): the own held entries, the own root entries when the root is ticked, and the file's allowed groups. The UI shows it and derives FSB's turnsOn line from it.
+   - `fun usableAfter(preview, mode: ImportMode, on: Map<String, Boolean>): Usable` counts the logins and cards agents could use after the import, given the ticks (through `GroupTicks.allowed`). In Merge it counts the own held entries, the own root entries when the root is ticked, and the file's allowed groups. In Replace it counts the file's allowed groups only, because Replace deletes the own entries (plan-check round 2, W-N2). The UI shows it as "After this import, agents can use $LOGINS logins and $CARDS cards." and derives FSB's turnsOn line from it, so a switch is never turned on for entries Replace deletes.
    - Limits: more than 200,000 entries or groups (`MAX_PREVIEW_IDS`, `vault-service.js:255`) fails with `tooManyItems`.
    - `suggestApps(entries, launchables: List<Launchable>)`: for each login or card without an app, a launcher app whose label equals the title case-insensitively, or one whose package contains the URL host's registrable label. Only apps `VaultEntryRules.appAllowed` accepts. Every suggestion starts unticked.
 
@@ -1195,8 +1198,11 @@ Read first:
      - both apply the ticked app mappings after merging, through `VaultModel.writeLogin(entry, LoginInput(app = pkg))` or `writeCard`;
      - Replace first empties the opened own database's content: a fresh root with the same uuid and name, no entries, no groups, empty binaries and deletedObjects, and the own meta kept. It then merges the source into it, so the own header and key stay;
      - Replace leaves legacy entries alone.
-   - `fun deniedAfter(mode, current: Set<String>, shown: Set<String>, unticked: Set<String>): Set<String>`, pure: Merge gives `(current - shown) + unticked`; Replace gives exactly `unticked`.
-   - `VaultStore.applyImportChoices(context, denied: Set<String>, turnOn: VaultSwitches?, done)`, on the vault thread: writes the denied set (refusing more than MAX_DENIED with `tooManyGroupsOff`) and turns on the switches the preview said it would.
+   - `fun deniedAfter(mode, current: Set<String>, shown: Set<String>, unticked: Set<String>, fileRootId: String, ownRootId: String): Set<String>`, pure. It first renames `fileRootId` to `ownRootId` in `shown` and `unticked`, in every mode, as FSB does on write (`vault-service.js:2240`, `rename = (id) => (!adopt && id === importRootId ? rootId : id)`): neither Merge nor Replace keeps the file's root id, so a choice saved under it would never apply (plan-check round 2, B-N1). Then Merge gives `(current - shown') + unticked'`, and Replace gives exactly `unticked'`.
+   - `data class ImportChoices(val denied: Set<String>, val turnOn: VaultSwitches?)`. `VaultOps.merge` and `VaultOps.replace` take it as a parameter (`merge(source, appMap, choices)`, `replace(source, appMap, choices)`).
+     - Before the op starts, the caller checks `choices.denied.size <= MAX_DENIED`. Over the limit, it refuses with `tooManyGroupsOff` and runs nothing (FSB checks its group choices before merging, `groupChoicesOf`, `vault-service.js:2224`).
+     - The denied set and the switches are written on the vault thread immediately after the file commit, inside the same `VaultStore.run`, before `done` posts. There is no second step after the import, so a refusal or a process death cannot leave an unticked group open to agents (plan-check round 2, W-N1). If the file commit fails, the choices are not written.
+     - There is no separate `applyImportChoices` call.
 
 6. Tests.
    - `KdbxHeaderCheckTest`: `compressed` is true for the KeePassXC fixtures and an own file, and false for a header written with no compression.
@@ -1218,10 +1224,12 @@ Read first:
        - the newer copy wins in both directions, with the older in history;
        - a moved entry follows `locationChanged`.
      - Replace keeps the own header (AES-KDF, 1 round), saves through `VaultFile.save` under the own key, and the previous entries are gone.
-     - `deniedAfter` for both modes.
+     - `deniedAfter` for both modes, including the root rename: unticking the root row in a Merge and in a Replace denies `ownRootId`, never `fileRootId`; re-ticking it in a Merge clears an existing own-root denial; with equal ids (re-importing the phone's own export) nothing changes.
+     - `usableAfter` in Replace leaves out the own held and own root entries.
+     - A merge whose `choices.denied` exceeds MAX_DENIED runs nothing and refuses with `tooManyGroupsOff`; a successful merge writes the denied set in the same run, before `done`.
      - `suggestApps` matches a label, matches a host label, and finds nothing.
      - `Preview` and `ImportStats` `toString` hold counts only.
-   - `VaultSafetyTest` lines 255 to 282:
+   - `VaultSafetyTest`, the test `theVaultFileIsDecodedOnlyAfterItsHeaderIsChecked`. Find it by name, because Task 1 shifts this file's lines:
      - still exactly one `KeePassDatabase.decode(` in VaultFile.kt, and none in any other main file;
      - the exact text pin changes to the new guarded call;
      - still exactly one declared method `kotpassDecode` (or `kotpassDecode$...`), private, named in no other file.
@@ -1230,7 +1238,7 @@ Read first:
 7. Commit in one or two commits, for example `feat(quick-261216-cvu): guard kdbx imports and merge them into the vault`. No trailer.
    - Append a `## Task 3a` section to SUMMARY.md and leave it uncommitted.
    - It includes commits, files, test counts and deviations.
-   - It lists the committed names, with signatures, that Task 3b will use: `ImportRunner` (open, proceed, cancel, stage, failure, holder), `ImportStage`, `Preview`, `GroupCount`, `Usable`, `usableAfter`, `readCapped`, `VaultOps.merge/replace`, `deniedAfter`, `applyImportChoices`, `ImportStats` and `suggestApps`.
+   - It lists the committed names, with signatures, that Task 3b will use: `ImportRunner` (open, proceed, cancel, stage, failure, holder), `ImportStage`, `Preview`, `GroupCount`, `Usable`, `usableAfter`, `readCapped`, `VaultOps.merge/replace` (taking `ImportChoices`), `ImportChoices`, `deniedAfter` (with `fileRootId` and `ownRootId`), `ImportStats` and `suggestApps`.
    - It records the measured KDF samples on the build machine.
    - It records these owner questions: app suggestions start unticked; Replace leaves legacy entries alone; device KDF timings are unmeasured; the import password passes through a String.
   </action>
@@ -1286,9 +1294,9 @@ Relies on Tasks 1, 2 and 3a. Confirm each name and signature with grep before us
 - From Task 3a:
   - `readCapped(stream, max)`;
   - `ImportRunner` (open, proceed, cancel, stage, failure, holder) and `ImportStage`;
-  - `Preview`, `GroupCount`, `Usable`, `usableAfter`, `ImportStats`;
-  - `VaultOps.merge(source, appMap)` and `VaultOps.replace(source, appMap)`;
-  - `deniedAfter(...)` and `VaultStore.applyImportChoices(...)`.
+  - `Preview` (with `fileRootId` and `ownRootId`), `GroupCount`, `Usable`, `usableAfter(preview, mode, on)`, `ImportStats`;
+  - `ImportChoices(denied, turnOn)`, `VaultOps.merge(source, appMap, choices)` and `VaultOps.replace(source, appMap, choices)`;
+  - `deniedAfter(mode, current, shown, unticked, fileRootId, ownRootId)`.
   Use the names recorded in SUMMARY's Task 3a section where they differ.
 
 Read first:
@@ -1339,12 +1347,12 @@ Read first:
        - the root row reads topLevel, or topLevelMerge when the vault is not empty, with its count plus `ownRootEntries` in a merge;
        - each row shows its count, with "Entries: N" as its content description;
        - ticks and disabled states come from `GroupTicks`, with the root exception;
-     - a live line from `usableAfter`, the new phone copy "From this import, agents can use $LOGINS logins and $CARDS cards." (checker W5), plus FSB's turnsOn line with the phone switch names;
+     - a live line from `usableAfter(preview, mode, ticks)`, the new phone copy "After this import, agents can use $LOGINS logins and $CARDS cards." (checker W5 and round-2 W-N2), plus FSB's turnsOn line with the phone switch names. It updates when the owner switches between Merge and Replace;
      - app suggestions, each with an unticked box.
    - Merge or Replace:
      - Replace's confirm (checker W3) reads like deleteVaultBody: "Replace your vault? Entries that will be deleted from this phone: $COUNT. Saved entries from the earlier vault stay, ready to move." `$COUNT` is the status `total`. This is new phone copy;
      - Import runs `ops.operate(..., write = true, op = VaultOps.merge(...)` or `VaultOps.replace(...))`;
-     - on Done it calls `VaultStore.applyImportChoices` with `deniedAfter(...)` and arms the nudge;
+     - it builds `ImportChoices(deniedAfter(mode, current, shown, unticked, preview.fileRootId, preview.ownRootId), turnOn)` before starting, refuses with `tooManyGroupsOff` without running anything if the set is over MAX_DENIED, and passes the choices into the op, which writes them with the commit. On Done it arms the nudge;
      - it ends with importDone and the stats, or with FSB's refusal copy (RESEARCH lines 544 to 556, mapping every `VaultUnreadable` reason, `tooManyItems` and `tooManyGroupsOff`).
 
 4. `shell/VaultTransfer.kt`, the export screen: `@Composable internal fun ExportPanel(...)`.
@@ -1368,8 +1376,8 @@ Read first:
    - Zero the bytes in every branch, and clear the password and PIN state on close.
 
 5. VaultTab wiring.
-   - `SetupState` gains FSB's "Import a KeePass database" heading and "Import .kdbx". It validates the PIN rows as Set Up Vault does, calls `VaultLock.setUp`, arms the nudge, then opens `ImportPanel`. Set Up Vault also arms the nudge.
-   - `UnlockedState` gains "Import .kdbx" and "Export .kdbx". Export and the nudge render only when `recovery != VaultRecovery.Step.OfferNewVault`.
+   - `SetupState` gains FSB's "Import a KeePass database" heading and "Import .kdbx". It validates the PIN rows as Set Up Vault does, calls `VaultLock.setUp`, arms the nudge, then opens `ImportPanel`. Set Up Vault also arms the nudge. The "open ImportPanel" flag lives in `VaultTab` above the lock-state branch, because `SetupState` is replaced by `UnlockedState` the moment setup unlocks.
+   - `UnlockedState` gains "Import .kdbx" and "Export .kdbx". Import, Export and the nudge all render only when `recovery != VaultRecovery.Step.OfferNewVault`, since a merge into an unreadable vault would fail after the key derivation.
    - `BackupLine` keeps the line from `BACKUP_AT`. When `needsBackup(nudge, backupAt, backupChanges, total, now)` is true, it adds the nudge panel: "Save a backup now", its body and "Export .kdbx".
    - `VaultStatus` gains `backupChanges`.
    - `VaultCopy.Recovery`'s panel text gains "then import a .kdbx file you exported earlier" (binding answer 6), for example "Start a new vault, then import a .kdbx file you exported earlier, if you have one." It never says to export now.
@@ -1397,7 +1405,7 @@ Read first:
    - `VaultTabSourceTest`, on VaultTransfer.kt:
      - `OpenDocument()` and `arrayOf("*/*")`;
      - `CreateDocument("application/octet-stream")`;
-     - every `.launch(` is preceded, within its block, by `VaultLock.holdForPicker(`;
+     - each of the three picker launchers (the import file, the key file and the export document) is launched only after `VaultLock.holdForPicker(` in the same block. Name the three launchers in the check, so a coroutine `scope.launch(` does not match;
      - `DocumentsContract.deleteDocument(` and `openOutputStream(uri, "wt")`;
      - `addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)` and `clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)` inside a `DisposableEffect(`;
      - the passphrase is shown with `mono`;
