@@ -1277,7 +1277,7 @@ export async function compileDocumentReadCandidate(slug, handler, { samples } = 
   }
 }
 
-export async function compilePageReadCandidate(slug, handler, sampleArgs) {
+export async function compilePageReadCandidate(slug, handler, sampleArgs, tabOrigin = handler.origin) {
   try {
     if (handler.sideEffectClass !== 'read' || handler.executionAvailable === false) reject('operation-is-not-a-read');
     const [namespace, action, extra] = slug.split('.');
@@ -1294,12 +1294,12 @@ export async function compilePageReadCandidate(slug, handler, sampleArgs) {
     const samples = sampleArgs ?? sampleReadArguments(params);
     if (!Array.isArray(samples) || samples.length === 0) reject('missing-page-read-samples');
     for (const args of samples) {
-      const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+      const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin });
       if (!bound.success || !bound.pageRead) reject('invalid-page-recipe');
       for (const fixture of [{ success: true, data: { fixture: true } }, { success: false, code: 'RECIPE_LOGGED_OUT' }]) {
         let calls = 0;
         const result = await handler.handle(args, {
-          origin, tabId: 1, url: origin + '/',
+          origin: tabOrigin, tabId: 1, url: tabOrigin + '/',
           executeBoundSpec: async () => reject('mixed-page-read-transport'),
           executeBoundPageRead: async (request, tabId) => {
             calls++;

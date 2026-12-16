@@ -2796,8 +2796,9 @@ const REVIEWED_SAME_ORIGIN_RELATIVE_HEADS = {
     origin: 'https://grafana.com',
     base: '/api',
     required: [
-      /var\s+API_BASE\s*=\s*ORIGIN\s*\+\s*['"]\/api['"]/,
-      /url\s*:\s*API_BASE\s*\+\s*path/,
+      /url\s*:\s*origin\s*\+\s*['"]\/api['"]\s*\+\s*path/,
+      /isCloudStackOrigin/,
+      /executeBoundPageRead/,
       /executeBoundSpec/,
       /authStrategy\s*:\s*['"]same-origin-cookie['"]/,
       /global\.FsbHandlerGrafana\s*=\s*handlers/

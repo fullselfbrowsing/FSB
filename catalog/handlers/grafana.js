@@ -4,14 +4,12 @@
   /**
    * Grafana same-origin READ head.
    *
-   * The vendored Grafana slice exposes only dashboard and metric read operations
-   * against grafana.com. This handler keeps those rows GET-only and same-origin;
-   * dashboard mutations stay absent because there is no live mutation-body evidence.
+   * The dashboard reads use the signed-in session of the selected Grafana Cloud
+   * stack. The grafana.com origin identifies the bundled app in the catalog.
    */
 
   var ORIGIN = 'https://grafana.com';
   var SERVICE = 'grafana.com';
-  var API_BASE = ORIGIN + '/api';
   var INT_LIMIT = 9007199254740991;
 
   var STRING = { type: 'string' };
@@ -88,15 +86,15 @@
     return parts.length ? '?' + parts.join('&') : '';
   }
 
-  function getSpec(path, pairs) {
+  function getSpec(origin, path, pairs) {
     return {
-      url: API_BASE + path + buildQuery(pairs || []),
+      url: origin + '/api' + path + buildQuery(pairs || []),
       method: 'GET',
       headers: { 'Accept': 'application/json' },
       body: null,
       query: {},
       authStrategy: 'same-origin-cookie',
-      origin: ORIGIN,
+      origin: origin,
       extract: '@'
     };
   }
@@ -128,19 +126,6 @@
     return result;
   }
 
-  function acceptsDashboardList(data) {
-    return Array.isArray(data) ||
-      (isObject(data) && (
-        Array.isArray(data.dashboards) ||
-        Array.isArray(data.results) ||
-        Array.isArray(data.hits)
-      ));
-  }
-
-  function acceptsDashboardDetail(data) {
-    return isObject(data) && isObject(data.dashboard);
-  }
-
   function acceptsMetricsResult(data) {
     return isObject(data) && (
       Array.isArray(data.series) ||
@@ -160,33 +145,136 @@
     return true;
   }
 
-  function readHandler(slug, params, buildSpec, accepts) {
+  function isCloudStackOrigin(origin) {
+    return typeof origin === 'string' && /^https:\/\/[a-z][a-z0-9]{0,62}\.grafana\.net$/.test(origin);
+  }
+
+  function isUid(value) {
+    return typeof value === 'string' && /^[a-z0-9_-]{1,40}$/i.test(value);
+  }
+
+  function isSearchHit(hit, type) {
+    return isObject(hit) && hit.type === type && isUid(hit.uid) && typeof hit.title === 'string' && !!hit.title;
+  }
+
+  async function readStackJson(ctx, path, query) {
+    var spec = getSpec(ctx.origin, path, query);
+    spec.schemaVersion = 3;
+    spec.timeoutMs = 12000;
+    var result = await ctx.executeBoundSpec(spec, ctx.tabId);
+    if (result?.success === false) { return result; }
+    if (!result) { return fallback(ctx.slug, 'grafana-response-unavailable'); }
+    if (result.redirected || result.status >= 400 || result.truncated || result.bodyLimitExceeded) {
+      return { success: false, status: result.status, redirected: result.redirected,
+        bodyLimitExceeded: result.truncated === true || result.bodyLimitExceeded === true, headers: result.headers };
+    }
+    if (result.finalUrl !== spec.url || !Number.isInteger(result.status) || result.status < 200 || result.status >= 300
+        || (!isObject(result.data) && !Array.isArray(result.data)) || looksLikeError(result.data) || result.data.success === false) {
+      return fallback(ctx.slug, 'grafana-api-shape-mismatch');
+    }
+    return { success: true, status: result.status, finalUrl: result.finalUrl, data: result.data };
+  }
+
+  async function getDashboard(args, ctx) {
+    if (!isUid(args.uid)) { return typedRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-grafana-dashboard-uid' }); }
+    var result = await readStackJson(ctx, '/dashboards/uid/' + encodeSegment(args.uid));
+    if (result.success !== true) { return result; }
+    var dashboard = result.data.dashboard;
+    var uid = dashboard?.uid;
+    if (dashboard?.kind === 'Dashboard' && typeof dashboard.apiVersion === 'string'
+        && dashboard.apiVersion.startsWith('dashboard.grafana.app/') && isObject(dashboard.spec)) {
+      uid = dashboard.metadata?.name;
+    }
+    if (!isObject(dashboard) || uid !== args.uid) {
+      return fallback(ctx.slug, 'grafana-dashboard-uid-mismatch');
+    }
+    result.data = isObject(result.data.meta) ? { dashboard: dashboard, meta: result.data.meta } : { dashboard: dashboard };
+    return result;
+  }
+
+  async function listDashboards(args, ctx) {
+    var folder = typeof args.folder === 'string' ? args.folder.trim() : '';
+    var folderId = /^\d+$/.test(folder) ? Number(folder) : undefined;
+    if ((args.folder !== undefined && typeof args.folder !== 'string') || folder.length > 1024
+        || (folderId !== undefined && !Number.isSafeInteger(folderId))
+        || (args.tag !== undefined && (typeof args.tag !== 'string' || args.tag.length > 1024))
+        || (args.limit !== undefined && (!Number.isSafeInteger(args.limit) || args.limit < 1 || args.limit > 100))) {
+      return typedRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-grafana-dashboard-filter' });
+    }
+
+    var folderUid;
+    if (folder && folderId === undefined) {
+      var folderLimit = 1000;
+      var found = await readStackJson(ctx, '/search', [['type', 'dash-folder'], ['query', folder], ['limit', folderLimit]]);
+      if (found.success !== true) { return found; }
+      if (!Array.isArray(found.data) || found.data.length >= folderLimit
+          || !found.data.every(function(hit) { return isSearchHit(hit, 'dash-folder'); })) {
+        return fallback(ctx.slug, 'grafana-folder-search-inconclusive');
+      }
+      var matches = found.data.filter(function(hit) { return hit.title.toLowerCase() === folder.toLowerCase(); });
+      if (!matches.length) {
+        return { success: true, status: found.status, finalUrl: found.finalUrl, data: { dashboards: [] } };
+      }
+      if (matches.length > 1) { return fallback(ctx.slug, 'grafana-folder-title-ambiguous'); }
+      folderUid = matches[0].uid;
+    }
+
+    var result = await readStackJson(ctx, '/search', [
+      ['type', 'dash-db'], ['folderIds', folderId], ['folderUIDs', folderUid], ['tag', args.tag], ['limit', args.limit]
+    ]);
+    if (result.success !== true) { return result; }
+    if (!Array.isArray(result.data) || (args.limit !== undefined && result.data.length > args.limit)
+        || !result.data.every(function(hit) {
+          return isSearchHit(hit, 'dash-db') && (folderUid === undefined || hit.folderUid === folderUid)
+            && (folderId === undefined || hit.folderId === folderId || (folderId === 0 && hit.folderId == null && !hit.folderUid));
+        })) {
+      return fallback(ctx.slug, 'grafana-dashboard-search-scope-mismatch');
+    }
+    result.data = { dashboards: result.data.map(function(hit) {
+      var dashboard = { uid: hit.uid, title: hit.title, type: hit.type };
+      ['url', 'uri', 'folderUid', 'folderTitle', 'folderUrl'].forEach(function(key) {
+        if (typeof hit[key] === 'string') { dashboard[key] = hit[key]; }
+      });
+      ['id', 'folderId'].forEach(function(key) {
+        if (Number.isSafeInteger(hit[key])) { dashboard[key] = hit[key]; }
+      });
+      if (typeof hit.isStarred === 'boolean') { dashboard.isStarred = hit.isStarred; }
+      if (Array.isArray(hit.tags)) { dashboard.tags = hit.tags.filter(function(tag) { return typeof tag === 'string'; }); }
+      return dashboard;
+    }) };
+    return result;
+  }
+
+  function cloudDashboardHandler(action, params, run) {
+    var slug = 'grafana.' + action;
     return {
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
       params: params,
-      async handle(args, ctx) {
-        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-          return fallback(slug, 'grafana-execute-bound-spec-unavailable');
+      cloudDashboardRead: {
+        matchesOrigin: isCloudStackOrigin,
+        execute(args, ctx) {
+          return run(args, Object.assign({ slug: slug }, ctx));
         }
-        var res = await ctx.executeBoundSpec(buildSpec(args || {}), ctx.tabId);
-        return guardResult(res, slug, accepts);
+      },
+      async handle(args, ctx) {
+        if (!isCloudStackOrigin(ctx?.origin)) {
+          return typedRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'grafana-cloud-stack-required' });
+        }
+        if (typeof ctx.executeBoundPageRead !== 'function') {
+          return fallback(slug, 'grafana-page-read-primitive-unavailable');
+        }
+        return ctx.executeBoundPageRead({
+          origin: ctx.origin, namespace: 'grafana', action: action, args: args || {}
+        }, ctx.tabId);
       }
     };
   }
 
   var handlers = {
-    'grafana.list_dashboards': readHandler('grafana.list_dashboards', LIST_DASHBOARDS_PARAMS, function(a) {
-      return getSpec('/search', [
-        ['folder', a.folder],
-        ['tag', a.tag],
-        ['limit', a.limit]
-      ]);
-    }, acceptsDashboardList),
-    'grafana.get_dashboard': readHandler('grafana.get_dashboard', GET_DASHBOARD_PARAMS, function(a) {
-      return getSpec('/dashboards/uid/' + encodeSegment(a.uid), []);
-    }, acceptsDashboardDetail),
+    'grafana.list_dashboards': cloudDashboardHandler('list_dashboards', LIST_DASHBOARDS_PARAMS, listDashboards),
+    'grafana.get_dashboard': cloudDashboardHandler('get_dashboard', GET_DASHBOARD_PARAMS, getDashboard),
     'grafana.query_metrics': {
       tier: 'T1a',
       origin: ORIGIN,
@@ -200,7 +288,7 @@
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback('grafana.query_metrics', 'grafana-execute-bound-spec-unavailable');
         }
-        var res = await ctx.executeBoundSpec(getSpec('/ds/query', [
+        var res = await ctx.executeBoundSpec(getSpec(ORIGIN, '/ds/query', [
           ['datasource', a.datasource],
           ['query', a.query],
           ['from', a.from],

@@ -2915,28 +2915,6 @@ function defaultNewrelicData(spec) {
 }
 
 function defaultGrafanaData(url) {
-  if (url.indexOf('/api/search') !== -1) {
-    return {
-      dashboards: [{
-        uid: 'dash-test',
-        title: 'Service Health',
-        uri: 'db/service-health',
-        type: 'dash-db',
-        tags: ['platform']
-      }]
-    };
-  }
-  if (url.indexOf('/api/dashboards/uid/') !== -1) {
-    return {
-      dashboard: {
-        uid: 'dash-test',
-        title: 'Service Health',
-        panels: [{ id: 1, title: 'Latency' }],
-        templating: { list: [] }
-      },
-      meta: { canSave: false, folderTitle: 'Observability' }
-    };
-  }
   if (url.indexOf('/api/ds/query') !== -1) {
     return {
       series: [{
@@ -12749,29 +12727,25 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/console\.\w+\([^)]*\b(token|secret|cookie|csrf|authorization|bearer|apiKey)\b/i.test(grSrc),
       'grafana.js does NOT console-log secret-bearing values');
 
-    const grList = makeCtx('https://grafana.com', 182);
-    const grListOut = await gr['grafana.list_dashboards'].handle({
-      folder: 'Observability',
-      tag: 'platform',
-      limit: 10
-    }, grList.ctx);
-    check(grList.calls.length === 1
-      && grList.calls[0].spec.method === 'GET'
-      && grList.calls[0].spec.url === 'https://grafana.com/api/search?folder=Observability&tag=platform&limit=10'
-      && grList.calls[0].spec.origin === 'https://grafana.com'
-      && grList.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && grList.calls[0].spec.extract === '@'
-      && grListOut && grListOut.success === true
-      && grListOut.data.dashboards[0].uid === 'dash-test',
-      'grafana.list_dashboards builds one same-origin /api/search GET spec');
-
-    const grGet = makeCtx('https://grafana.com', 183);
-    const grGetOut = await gr['grafana.get_dashboard'].handle({ uid: 'dash/test' }, grGet.ctx);
-    check(grGet.calls.length === 1
-      && grGet.calls[0].spec.url === 'https://grafana.com/api/dashboards/uid/dash%2Ftest'
-      && grGetOut && grGetOut.success === true
-      && grGetOut.data.dashboard.panels.length === 1,
-      'grafana.get_dashboard path-encodes dashboard UID and accepts dashboard envelopes');
+    const stack = 'https://fixturestack.grafana.net';
+    for (const [action, args] of [
+      ['list_dashboards', { folder: 'Observability', tag: 'platform', limit: 10 }],
+      ['get_dashboard', { uid: 'dash-test' }]
+    ]) {
+      const bound = [];
+      const handler = gr['grafana.' + action];
+      const result = await handler.handle(args, { origin: stack, tabId: 182, async executeBoundPageRead(request, tabId) {
+        bound.push({ request: request, tabId: tabId });
+        return { success: true, data: { fixture: true } };
+      } });
+      check(result?.data?.fixture === true && bound.length === 1 && bound[0].tabId === 182
+        && bound[0].request.origin === stack && bound[0].request.namespace === 'grafana'
+        && bound[0].request.action === action && bound[0].request.args === args,
+        'Grafana ' + action + ' delegates its reviewed read to the selected Cloud stack');
+      const portal = await handler.handle(args, { origin: 'https://grafana.com', tabId: 182 });
+      check(portal.code === 'RECIPE_ORIGIN_MISMATCH',
+        'Grafana ' + action + ' requires a Cloud stack tab');
+    }
 
     const grMetrics = makeCtx('https://grafana.com', 184);
     const grMetricsOut = await gr['grafana.query_metrics'].handle({
@@ -12797,14 +12771,6 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && grUnsafeOut.reason === 'grafana-read-only-query-required',
       'grafana.query_metrics rejects mutation-shaped queries before any execution primitive call');
 
-    const grBadShape = makeCtx('https://grafana.com', 186, { grafanaData: { ok: true } });
-    const grBadShapeOut = await gr['grafana.get_dashboard'].handle({ uid: 'dash-test' }, grBadShape.ctx);
-    check(grBadShapeOut && grBadShapeOut.success === false
-      && grBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && grBadShapeOut.errorCode === grBadShapeOut.code
-      && grBadShapeOut.error === grBadShapeOut.code
-      && grBadShapeOut.reason === 'grafana-api-shape-mismatch',
-      'grafana.get_dashboard rejects missing dashboard envelopes');
   }
 
   // =========================================================================

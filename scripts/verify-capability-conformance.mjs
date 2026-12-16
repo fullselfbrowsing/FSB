@@ -54,6 +54,13 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
         || recipe.method !== 'GET' || recipe.authStrategy !== 'none' || recipe.request))) {
       failures.push(slug + ': page read differs from the reviewed action');
     }
+    if (recipe.pageRead?.namespace === 'grafana') {
+      const handler = evidence.path === 'catalog/handlers/grafana.js' && require('../' + evidence.path)[slug];
+      if (!handler?.cloudDashboardRead || recipe.origin !== handler.origin || recipe.endpoint !== '/'
+          || !isDeepStrictEqual(recipe.params, handler.params)) {
+        failures.push(slug + ': Grafana read differs from the reviewed stack binding');
+      }
+    }
     const atlasProfile = recipe.responseDecoder === 'mongodb-current-user'
       && slug === 'mongodb.get_current_user' && recipe.origin === 'https://cloud.mongodb.com';
     const tiktokDecoder = recipe.responseDecoder === 'tiktok-profile-html';

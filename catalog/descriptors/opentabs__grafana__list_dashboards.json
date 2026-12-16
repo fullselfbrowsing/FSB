@@ -8,7 +8,7 @@
     "see all my dashboards in grafana",
     "list dashboards on grafana in grafana"
   ],
-  "description": "List the Grafana dashboards in your organization. Optionally filter by folder or tag.",
+  "description": "List dashboards in the selected Grafana Cloud stack. Filter by numeric folder ID, exact folder title, or dashboard tag.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

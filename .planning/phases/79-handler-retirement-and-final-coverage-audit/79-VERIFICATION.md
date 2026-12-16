@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 867 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 299 replacements across 67 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 869 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 297 replacements across 67 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,8 +15,8 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 867 |
-| Candidate needs response and vendor contract review | 14 |
+| Recipe active with fixture parity | 869 |
+| Candidate needs response and vendor contract review | 12 |
 | Existing read needs a different recipe binding | 239 |
 | Unavailable under current policy or transport support | 46 |
 
@@ -135,6 +135,10 @@ The 865-contract build passed extension validation, archive integrity, and 139 f
 Stack Overflow question details and answer pages use anonymous GETs from the selected Stack Overflow tab. The response URL and document identify the requested question, and the answer read verifies the requested sort and page after a canonical redirect. Stack Overflow controls page size. Both tiers share the same transport and parser. Fixtures cover page two, zero answers, mismatched destinations and document IDs, and the 4 MiB response bound. [Canonical question URLs](https://meta.stackoverflow.com/questions/336781/why-does-stack-overflow-redirects-from-incomplete-question-urls-to-complete) · [Answer sort parameters](https://meta.stackexchange.com/questions/8211/what-are-the-hidden-features-of-stack-exchange/92504)
 
 The 867-contract build passed extension validation, archive integrity, and 139 focused Node 20.20.2 checks.
+
+Grafana dashboard details and lists bind their GETs to the selected Grafana Cloud stack in both tiers. Detail results must identify the requested dashboard UID. Search returns dashboard metadata and supports tag and limit filters. Numeric folder IDs bind directly, and a title must resolve to exactly one visible folder before the dashboard request. Fixtures cover a stack change between requests, denied access, ambiguous titles, response scope, and both dashboard schemas. [Grafana Cloud stack hosts](https://grafana.com/docs/grafana-cloud/platform/security-and-account-management/account-management/cloud-stacks/create-update-stacks/) · [Folder and dashboard search](https://grafana.com/docs/grafana/latest/developer-resources/api-reference/http-api/api-legacy/folder_dashboard_search/)
+
+The 869-contract build passed a fresh descriptor import, extension validation, archive integrity, and 140 focused Node 20.20.2 checks.
 
 ## Final browser verification
 

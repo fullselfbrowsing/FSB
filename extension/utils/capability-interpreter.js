@@ -1608,6 +1608,18 @@
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-snowflake-page-read' });
       }
       var pageOrigin = recipe.origin;
+      if (pageRead.namespace === 'grafana') {
+        var grafanaHandlers = global.FsbHandlerGrafana;
+        var grafanaRead = grafanaHandlers && owns(grafanaHandlers, recipe.id) && grafanaHandlers[recipe.id];
+        if (!grafanaRead?.cloudDashboardRead || recipe.origin !== grafanaRead.origin || recipe.endpoint !== '/'
+            || JSON.stringify(recipe.params) !== JSON.stringify(grafanaRead.params)) {
+          return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-grafana-dashboard-read' });
+        }
+        if (!grafanaRead.cloudDashboardRead.matchesOrigin(opts.tabOrigin)) {
+          return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'grafana-cloud-stack-required' });
+        }
+        pageOrigin = opts.tabOrigin;
+      }
       if (pageRead.namespace === 'temporal') {
         if (recipe.origin !== 'https://cloud.temporal.io' || recipe.endpoint !== '/'
             || !['count_workflows', 'get_schedule', 'get_settings', 'get_task_queue', 'get_workflow',

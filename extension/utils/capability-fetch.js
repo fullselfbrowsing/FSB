@@ -8028,6 +8028,17 @@
       });
     }
 
+    if (request.namespace === 'grafana') {
+      var grafana = global.FsbHandlerGrafana?.['grafana.' + request.action]?.cloudDashboardRead;
+      if (!grafana) {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-grafana-dashboard-read' });
+      }
+      if (!grafana.matchesOrigin(tabOrigin)) {
+        return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'grafana-cloud-stack-required' });
+      }
+      return grafana.execute(request.args || {}, { origin: tabOrigin, tabId: tabId, executeBoundSpec: executeBoundSpec });
+    }
+
     var world = ['bitbucket', 'dockerhub', 'figma', 'gemini', 'temporal'].includes(request.namespace) ? 'ISOLATED' : 'MAIN';
     var pageReader = capabilityPageReadInPage;
     if (request.namespace === 'dockerhub') { pageReader = capabilityDockerhubReadInPage; }

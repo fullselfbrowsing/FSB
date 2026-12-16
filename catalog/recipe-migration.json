@@ -437,6 +437,14 @@
       ]
     },
     {
+      "id": "grafana-cloud-dashboards",
+      "enabled": true,
+      "operations": [
+        "grafana.get_dashboard",
+        "grafana.list_dashboards"
+      ]
+    },
+    {
       "id": "supabase-page-reads",
       "enabled": true,
       "operations": [

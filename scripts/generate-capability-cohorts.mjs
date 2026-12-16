@@ -1343,6 +1343,7 @@ export function pageReadCohortCases() {
     gcloud: null,
     glama: null,
     gmaps: ['get_current_view', 'get_directions_info'],
+    grafana: ['get_dashboard', 'list_dashboards'],
     minimax: ['get_current_user'],
     snowflake: ['diagnose', 'get_session', 'list_worksheets', 'list_folders', 'list_dashboards'],
     steam: ['get_current_user'],
@@ -1354,7 +1355,10 @@ export function pageReadCohortCases() {
   };
   return Object.entries(apps).flatMap(([app, actions]) => Object.entries(require('../catalog/handlers/' + app + '.js'))
     .filter(([slug, handler]) => handler.sideEffectClass === 'read' && (!actions || actions.includes(slug.slice(app.length + 1))))
-    .map(([slug, handler]) => ({ slug, handler, sampleArgs: analyticsPageSamples[slug] })));
+    .map(([slug, handler]) => ({
+      slug, handler, sampleArgs: analyticsPageSamples[slug],
+      ...(app === 'grafana' ? { tabOrigin: 'https://fixturestack.grafana.net' } : {})
+    })));
 }
 
 export function consumerReadCohortCases() {
@@ -1871,7 +1875,7 @@ async function main(write) {
     writeOrCheck(slug, recipe, write);
   }
   for (const item of pageReads) {
-    const { slug, status, recipe, reason } = await compilePageReadCandidate(item.slug, item.handler, item.sampleArgs);
+    const { slug, status, recipe, reason } = await compilePageReadCandidate(item.slug, item.handler, item.sampleArgs, item.tabOrigin);
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }

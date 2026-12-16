@@ -3201,15 +3201,175 @@ test('Asana project listing binds a first-page cursor on the next request', asyn
   assert.equal(second.migrated.nextCursor, null);
 });
 
+test('Grafana dashboard recipes resolve folders and pin both tiers to the selected Cloud stack', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const { executeBoundPageRead } = require('../extension/utils/capability-fetch.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  require('../extension/catalog/handlers/grafana.js');
+  const migration = structuredClone(bundle.migration);
+  const cohort = migration.cohorts.find(row => row.id === 'grafana-cloud-dashboards');
+  const origin = 'https://fixturestack.grafana.net';
+  const otherStack = 'https://otherstack.grafana.net';
+  const tabId = 7;
+  const dashboardSlug = 'grafana.get_dashboard';
+  const listSlug = 'grafana.list_dashboards';
+  const listPath = '/api/search';
+  const dashboardPath = '/api/dashboards/uid/service_health';
+  const folderTitle = 'Platform & Équipe';
+  const folder = { id: 23, uid: 'platform-folder', type: 'dash-folder', title: folderTitle };
+  const folderSearch = listPath + '?type=dash-folder&query=Platform%20%26%20%C3%89quipe&limit=1000';
+  const namedList = listPath + '?type=dash-db&folderUIDs=platform-folder&tag=infra&limit=3';
+  const numericList = listPath + '?type=dash-db&folderIds=23';
+  const summary = { id: 12, uid: 'service_health', type: 'dash-db', title: 'Service Health',
+    folderId: 23, folderUid: folder.uid, folderTitle, url: '/d/service_health/service-health', tags: ['infra'] };
+  const detail = {
+    dashboard: { uid: 'service_health', title: 'Service Health', panels: [{ id: 1, title: 'Latency' }],
+      templating: { list: [{ name: 'region' }] } },
+    meta: { folderUid: folder.uid, canSave: false }
+  };
+  const globals = ['chrome', 'fetch', 'location', 'FsbRecipeIndex', 'FsbConsentPolicyStore'];
+  const previous = Object.fromEntries(globals.map(name => [name, globalThis[name]]));
+
+  async function run(slug, args, replies, {
+    selectedOrigin = origin, tabOrigin = selectedOrigin, pageOrigin = selectedOrigin, changeStack = false, mode = 'auto'
+  } = {}) {
+    const calls = [];
+    const worlds = [];
+    globalThis.location = new URL(pageOrigin + '/dashboards');
+    globalThis.FsbConsentPolicyStore = {
+      readPolicies: async () => ({}), getConsentForOrigin: () => ({ mode })
+    };
+    globalThis.chrome = {
+      tabs: { get: async id => {
+        assert.equal(id, tabId);
+        return { id, url: tabOrigin + '/dashboards' };
+      } },
+      scripting: { executeScript: async ({ world, target, func, args: scriptArgs }) => {
+        assert.deepEqual(target, { tabId });
+        worlds.push(world);
+        return [{ result: await func(...structuredClone(scriptArgs)) }];
+      } }
+    };
+    globalThis.fetch = async (url, init) => {
+      const { method, credentials, mode, redirect, headers, body } = init;
+      calls.push({ url, method, credentials, mode, redirect, headers, body });
+      const reply = replies.get(url.slice(selectedOrigin.length));
+      assert.ok(url.startsWith(selectedOrigin + '/api/') && reply, url);
+      if (changeStack) tabOrigin = otherStack;
+      const response = new Response(reply.body ?? JSON.stringify(reply.data), {
+        status: reply.status ?? 200, headers: { 'Content-Type': 'application/json', ...reply.headers }
+      });
+      Object.defineProperty(response, 'url', { value: reply.url ?? url });
+      return response;
+    };
+
+    const result = await invoke(slug, args, { origin: selectedOrigin, tabId, url: selectedOrigin + '/dashboards' });
+    for (const request of calls) {
+      assert.deepEqual(request, {
+        url: request.url, method: 'GET', credentials: 'include', mode: 'same-origin', redirect: 'manual',
+        headers: { Accept: 'application/json' }, body: undefined
+      });
+    }
+    assert.ok(worlds.every(world => world === 'ISOLATED'));
+    return { result, urls: calls.map(request => request.url) };
+  }
+
+  try {
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const enabled of [true, false]) {
+      cohort.enabled = enabled;
+      const tier = enabled ? 'T1b' : 'T1a';
+      const read = await run(dashboardSlug, { uid: summary.uid }, new Map([[dashboardPath, {
+        data: { ...detail, other: 'fixture-private-envelope' }
+      }]]), { selectedOrigin: otherStack });
+      assert.equal(read.result.tier, tier, JSON.stringify(read.result));
+      assert.deepEqual(read.result.data, detail);
+      assert.equal(read.result.text, undefined);
+      assert.deepEqual(read.urls, [otherStack + dashboardPath]);
+
+      const named = await run(listSlug, { folder: folderTitle, tag: 'infra', limit: 3 }, new Map([
+        [folderSearch, { data: [{ ...folder, uid: 'other-folder', title: folderTitle + ' Archive' }, folder] }],
+        [namedList, { data: [{ ...summary, other: 'fixture-private-field' }] }]
+      ]));
+      assert.equal(named.result.tier, tier, JSON.stringify(named.result));
+      assert.deepEqual(named.result.data, { dashboards: [summary] });
+      assert.equal(named.result.text, undefined);
+      assert.deepEqual(named.urls, [origin + folderSearch, origin + namedList]);
+
+      const numeric = await run(listSlug, { folder: '23' }, new Map([[numericList, { data: [summary] }]]));
+      assert.equal(numeric.result.tier, tier);
+      assert.deepEqual(numeric.result.data, { dashboards: [summary] });
+      assert.deepEqual(numeric.urls, [origin + numericList]);
+    }
+
+    cohort.enabled = true;
+    const newSchema = { kind: 'Dashboard', apiVersion: 'dashboard.grafana.app/v2',
+      metadata: { name: summary.uid }, spec: { elements: {}, layout: {} } };
+    const modern = await run(dashboardSlug, { uid: summary.uid }, new Map([[dashboardPath, { data: { dashboard: newSchema } }]]));
+    assert.deepEqual(modern.result.data, { dashboard: newSchema });
+    const empty = await run(listSlug, {}, new Map([[listPath + '?type=dash-db', { data: [] }]]));
+    assert.deepEqual(empty.result.data, { dashboards: [] });
+    const absentFolder = await run(listSlug, { folder: folderTitle }, new Map([[folderSearch, { data: [] }]]));
+    assert.deepEqual(absentFolder.result.data, { dashboards: [] });
+    assert.equal(absentFolder.urls.length, 1);
+
+    const duplicate = await run(listSlug, { folder: folderTitle }, new Map([
+      [folderSearch, { data: [folder, { ...folder, uid: 'other-folder' }] }]
+    ]));
+    assert.equal(duplicate.result.reason, 'grafana-folder-title-ambiguous');
+    assert.equal(duplicate.urls.length, 1);
+    const misplaced = await run(listSlug, { folder: '23' }, new Map([[numericList, { data: [{ ...summary, folderId: 99 }] }]]));
+    assert.equal(misplaced.result.reason, 'grafana-dashboard-search-scope-mismatch');
+    assert.equal(misplaced.result.data, undefined);
+    const switched = await run(listSlug, { folder: folderTitle }, new Map([[folderSearch, { data: [folder] }]]), { changeStack: true });
+    assert.equal(switched.result.code, 'RECIPE_ORIGIN_MISMATCH');
+    assert.deepEqual(switched.urls, [origin + folderSearch]);
+
+    for (const reply of [
+      { data: { dashboard: { uid: 'different-dashboard' } } },
+      { data: detail, url: otherStack + dashboardPath },
+      { data: detail, status: 302, headers: { Location: '/login' } },
+      { data: { message: 'denied' }, status: 403 },
+      { body: '<html>Sign in</html>', headers: { 'Content-Type': 'text/html' } },
+      { data: { dashboard: { uid: summary.uid, content: 'x'.repeat(4 * 1024 * 1024) } } }
+    ]) {
+      const denied = await run(dashboardSlug, { uid: summary.uid }, new Map([[dashboardPath, reply]]));
+      assert.equal(denied.result.success, false);
+      assert.equal(denied.result.data, undefined);
+      assert.equal(denied.result.text, undefined);
+    }
+    for (const options of [{ selectedOrigin: 'https://grafana.com' }, { tabOrigin: otherStack },
+      { selectedOrigin: 'https://fixturestack.grafana.net.example.test' }, { pageOrigin: otherStack }, { mode: 'off' }]) {
+      const denied = await run(dashboardSlug, { uid: summary.uid }, new Map(), options);
+      assert.equal(denied.result.success, false);
+      assert.deepEqual(denied.urls, []);
+    }
+    const invalidUid = await run(dashboardSlug, { uid: '' }, new Map());
+    assert.equal(invalidUid.result.code, 'RECIPE_SCHEMA_INVALID');
+    assert.deepEqual(invalidUid.urls, []);
+    assert.equal((await executeBoundPageRead({ origin, namespace: 'grafana', action: 'query_metrics', args: {} }, tabId)).code,
+      'RECIPE_SCHEMA_INVALID');
+    assert.equal(catalog.resolve('grafana.query_metrics', origin).tier, 'T1a');
+  } finally {
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});
+
 test('each page-read recipe preserves its existing bound action and result', async () => {
   const { compilePageReadCandidate } = await compiler;
   const { pageReadCohortCases } = await cohortGuide;
   const migration = require('../catalog/recipe-migration.json');
   const operations = new Set(migration.cohorts.flatMap(cohort => cohort.operations));
-  for (const { slug, handler, sampleArgs } of pageReadCohortCases()) {
+  for (const { slug, handler, sampleArgs, tabOrigin } of pageReadCohortCases()) {
     assert.ok(operations.has(slug));
     const recipe = require('../catalog/recipes/cohorts/' + slug + '.json');
-    const result = await compilePageReadCandidate(slug, handler, sampleArgs);
+    const result = await compilePageReadCandidate(slug, handler, sampleArgs, tabOrigin);
     assert.equal(result.status, 'candidate', slug + ': ' + result.reason);
     assert.deepEqual(result.recipe, recipe);
   }

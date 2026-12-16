@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "grafana.get_dashboard",
+  "origin": "https://grafana.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "uid": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The dashboard UID to fetch"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "uid"
+    ]
+  },
+  "pageRead": {
+    "namespace": "grafana",
+    "action": "get_dashboard"
+  }
+}

@@ -11782,6 +11782,64 @@
     },
     {
       "schemaVersion": 3,
+      "id": "grafana.get_dashboard",
+      "origin": "https://grafana.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "uid": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The dashboard UID to fetch"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "uid"
+        ]
+      },
+      "pageRead": {
+        "namespace": "grafana",
+        "action": "get_dashboard"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "grafana.list_dashboards",
+      "origin": "https://grafana.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "Folder ID or title to filter by"
+          },
+          "tag": {
+            "type": "string",
+            "description": "Dashboard tag to filter by"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of dashboards to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "grafana",
+        "action": "list_dashboards"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "hack2hire.get_comment",
       "origin": "https://www.hack2hire.com",
       "endpoint": "/algro/v1/comment/{{commentId}}",
@@ -68259,7 +68317,7 @@
         "get dashboard in grafana",
         "look up a single grafana dashboard in grafana"
       ],
-      "description": "Get the full definition (panels, variables, and layout) of a single Grafana dashboard by its UID.",
+      "description": "Get a dashboard by UID from the selected Grafana Cloud stack. Returns its definition, including panels, variables, and layout.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -68299,7 +68357,7 @@
         "see all my dashboards in grafana",
         "list dashboards on grafana in grafana"
       ],
-      "description": "List the Grafana dashboards in your organization. Optionally filter by folder or tag.",
+      "description": "List dashboards in the selected Grafana Cloud stack. Filter by numeric folder ID, exact folder title, or dashboard tag.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -134855,6 +134913,14 @@
           "glama.list_servers_by_category",
           "glama.search_servers",
           "glama.search_tools"
+        ]
+      },
+      {
+        "id": "grafana-cloud-dashboards",
+        "enabled": true,
+        "operations": [
+          "grafana.get_dashboard",
+          "grafana.list_dashboards"
         ]
       },
       {

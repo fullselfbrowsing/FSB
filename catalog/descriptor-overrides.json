@@ -116,6 +116,20 @@
         }
       }
     },
+    "grafana.get_dashboard": {
+      "reason": "The dashboard read uses the selected Grafana Cloud stack session.",
+      "changes": {
+        "backing": "handler",
+        "description": "Get a dashboard by UID from the selected Grafana Cloud stack. Returns its definition, including panels, variables, and layout."
+      }
+    },
+    "grafana.list_dashboards": {
+      "reason": "Dashboard searches run on the selected Grafana Cloud stack and filter by numeric folder ID or exact title.",
+      "changes": {
+        "backing": "handler",
+        "description": "List dashboards in the selected Grafana Cloud stack. Filter by numeric folder ID, exact folder title, or dashboard tag."
+      }
+    },
     "grubhub.get_restaurant": {
       "reason": "The registered operation was authored in FSB. The direct read transport has no confirmed vendor contract.",
       "changes": {
