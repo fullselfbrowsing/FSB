@@ -247,23 +247,38 @@ class LiveTree(
         return found
     }
 
+    /**
+     * The live node a ref names. The window is read once into a tree, the ref table finds the node in that
+     * tree the same way the snapshot named it, and the live tree is then walked down the same child
+     * indexes. A node that no longer matches on the way down is not returned.
+     */
     private fun find(
-        node: AccessibilityNodeInfo,
+        root: AccessibilityNodeInfo,
         windowId: Int,
         windowType: Int,
         key: String,
     ): AccessibilityNodeInfo? {
-        if (refs.primaryKey(WindowMapper.identity(node, windowId, windowType)) == key) return node
-        for (index in 0 until node.childCount) {
-            val child = node.getChild(index) ?: continue
-            val found = find(child, windowId, windowType, key)
-            if (found != null) {
-                if (found !== child) child.recycle()
-                return found
-            }
-            child.recycle()
+        if (!key.startsWith("uid:") && !key.startsWith("$windowId|")) return null
+        val tree = try {
+            WindowMapper.tree(root, windowId, windowType)
+        } catch (_: WindowMapper.CaptureLimit) {
+            return null
         }
-        return null
+        val path = refs.pathTo(tree, key) ?: return null
+        var expected = tree
+        var current = root
+        for (index in path) {
+            expected = expected.children.first { it.index == index }
+            val child = current.getChild(index)
+            if (current !== root) current.recycle()
+            current = child ?: return null
+        }
+        val live = WindowMapper.identity(current, windowId, windowType)
+        if (live.className != expected.className || live.resourceId != expected.resourceId || live.text != expected.text) {
+            if (current !== root) current.recycle()
+            return null
+        }
+        return current
     }
 
     private fun withRoots(visit: (AccessibilityNodeInfo, Int, Int) -> Boolean): Boolean {

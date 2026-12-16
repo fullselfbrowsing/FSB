@@ -18,7 +18,7 @@ object WindowMapper {
             val root = window.root ?: continue
             try {
                 if (!budget.includeRoot(root.packageName?.toString().orEmpty(), window.type)) continue
-                mapped.add(copy(root, window, budget, 0))
+                mapped.add(copy(root, window.id, window.type, budget, 0, 0))
             } finally {
                 root.recycle()
             }
@@ -26,9 +26,17 @@ object WindowMapper {
         return mapped
     }
 
+    /** One window's tree, for walking a ref back to its live node. Throws [CaptureLimit] past the budget. */
+    fun tree(root: AccessibilityNodeInfo, windowId: Int, windowType: Int): UiNode {
+        val budget = CaptureBudget()
+        budget.visit(0)
+        return copy(root, windowId, windowType, budget, 0, 0)
+    }
+
     fun identity(node: AccessibilityNodeInfo, windowId: Int, windowType: Int): UiNode {
         val bounds = android.graphics.Rect()
         node.getBoundsInScreen(bounds)
+        val actions = node.actionList
         return UiNode(
             windowId = windowId,
             className = node.className?.toString().orEmpty(),
@@ -50,8 +58,27 @@ object WindowMapper {
             visible = node.isVisibleToUser,
             packageName = node.packageName?.toString().orEmpty(),
             windowType = windowType,
+            longClickable = node.isLongClickable,
+            focusable = node.isFocusable,
+            heading = node.isHeading,
+            stateDescription = node.stateDescription?.toString().orEmpty(),
+            range = node.rangeInfo?.let { RangeValue(it.type, it.min, it.max, it.current) },
+            canScrollForward = actions.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD },
+            canScrollBackward = actions.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD },
+            webRole = webRole(node),
         )
     }
+
+    /** Chromium puts a web node's role in its extras; other frameworks leave it out. */
+    private fun webRole(node: AccessibilityNodeInfo): String {
+        return try {
+            node.extras?.getCharSequence(CHROME_ROLE)?.toString().orEmpty()
+        } catch (_: RuntimeException) {
+            ""
+        }
+    }
+
+    private const val CHROME_ROLE = "AccessibilityNodeInfo.chromeRole"
 
     internal class CaptureLimit : RuntimeException()
     internal class CaptureBudget {
@@ -69,17 +96,24 @@ object WindowMapper {
         }
     }
 
-    private fun copy(node: AccessibilityNodeInfo, window: AccessibilityWindowInfo, budget: CaptureBudget, depth: Int): UiNode {
+    private fun copy(
+        node: AccessibilityNodeInfo,
+        windowId: Int,
+        windowType: Int,
+        budget: CaptureBudget,
+        depth: Int,
+        position: Int,
+    ): UiNode {
         val children = ArrayList<UiNode>()
         for (index in 0 until node.childCount) {
             budget.visit(depth + 1)
             val child = node.getChild(index) ?: continue
             try {
-                children.add(copy(child, window, budget, depth + 1))
+                children.add(copy(child, windowId, windowType, budget, depth + 1, index))
             } finally {
                 child.recycle()
             }
         }
-        return identity(node, window.id, window.type).copy(children = children)
+        return identity(node, windowId, windowType).copy(children = children, index = position)
     }
 }

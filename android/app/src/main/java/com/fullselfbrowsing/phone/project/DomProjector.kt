@@ -1,26 +1,25 @@
 package com.fullselfbrowsing.phone.project
 
 import com.fullselfbrowsing.phone.safety.DataMark
-import com.fullselfbrowsing.phone.safety.MaskNode
-import com.fullselfbrowsing.phone.safety.PasswordMask
 import com.fullselfbrowsing.phone.safety.TypedSecrets
 
+/** get_dom_snapshot: the same elements the snapshot lists, in the extension's element shape. */
 object DomProjector {
     fun project(nodes: List<UiNode>, cap: Int, secrets: TypedSecrets = TypedSecrets()): String {
-        val flat = ArrayList<UiNode>()
-        fun walk(node: UiNode) {
-            if (!WindowFilter.keep(node)) return
-            flat.add(node)
-            node.children.forEach { walk(it) }
-        }
-        nodes.forEach { walk(it) }
-        val limited = flat.take(cap)
-        val otpContext = flat.any { node ->
-            PasswordMask.matchesOtp(MaskNode(node.text, node.hint, node.contentDescription))
-        }
-        val body = limited.joinToString(",") { node ->
-            val masked = PasswordMask.maskNode(node, secrets, otpContext || PasswordMask.looksLikeCode(node.text) && otpContext)
-            """{"elementId":"${json(secrets.redactVault(node.resourceId))}","type":"node","text":"${json(masked.text)}","position":"0,0","interactionState":"enabled","accessibilityName":"${json(masked.contentDescription)}","implicitRole":"text","selectors":[]}"""
+        val fixture = Fixture(nodes = nodes, packageName = "", appLabel = "", activity = "")
+        return render(Projector(secrets = secrets).collect(fixture, cap).elements)
+    }
+
+    /** Names and values arrive already masked by [Projector.collect]. */
+    fun render(elements: List<Element>): String {
+        val body = elements.joinToString(",") { element ->
+            val state = when {
+                !element.enabled -> "disabled"
+                element.checked -> "checked"
+                else -> "enabled"
+            }
+            val position = "${element.bounds.left},${element.bounds.top}"
+            """{"elementId":"${json(element.ref)}","type":"${json(element.role)}","text":"${json(element.value ?: element.name)}","position":"$position","interactionState":"$state","accessibilityName":"${json(element.name)}","implicitRole":"${json(element.role)}","selectors":[]}"""
         }
         return DataMark.wrap("[$body]")
     }

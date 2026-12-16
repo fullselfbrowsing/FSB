@@ -9,10 +9,13 @@ import android.media.session.MediaSession
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.os.SystemClock
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
+import com.fullselfbrowsing.phone.act.StaleRef
 import com.fullselfbrowsing.phone.act.ActionEnvironment
 import com.fullselfbrowsing.phone.act.ActionExecutor
 import com.fullselfbrowsing.phone.act.ActionResult
@@ -494,7 +497,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun projectSnapshot(): HandleResult {
-        val info = foregroundInfo()
+        val info = settledForeground()
         if (NoGoList.refuses(info.packageName)) {
             return HandleResult(success = false, errorCode = "no_go")
         }
@@ -507,6 +510,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 packageName = info.packageName,
                 appLabel = info.label,
                 activity = info.activity,
+                viewport = viewport(),
                 windowId = info.windowId,
             ),
         )
@@ -528,7 +532,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun currentFixture(): Fixture {
-        val info = foregroundInfo()
+        val info = settledForeground()
         val nodes = readWindows()
         refs.publish(nodes)
         return Fixture(
@@ -536,8 +540,35 @@ class PhoneAccessibilityService : AccessibilityService() {
             packageName = info.packageName,
             appLabel = info.label,
             activity = info.activity,
+            viewport = viewport(),
             windowId = info.windowId,
         )
+    }
+
+    /** The screen in real pixels, the space click_at and scroll_at coordinates use. */
+    private fun viewport(): String {
+        return try {
+            val bounds = getSystemService(WindowManager::class.java).currentWindowMetrics.bounds
+            "${bounds.width()}x${bounds.height()}"
+        } catch (_: RuntimeException) {
+            ""
+        }
+    }
+
+    /**
+     * The app in front, waiting briefly when its window has no tree yet. Right after a launch, Back or
+     * Recents, the window in front can exist before its content does, and a read then would see only the
+     * system bars.
+     */
+    private fun settledForeground(): Foreground {
+        var info = foregroundInfo()
+        var tries = 0
+        while (info.rootless && tries < ROOTLESS_RETRIES && Looper.myLooper() != Looper.getMainLooper()) {
+            SystemClock.sleep(ROOTLESS_WAIT_MS)
+            info = foregroundInfo()
+            tries += 1
+        }
+        return info
     }
 
     private fun dispatchAction(raw: String, generation: Long): HandleResult {
@@ -769,7 +800,11 @@ class PhoneAccessibilityService : AccessibilityService() {
         val windows = getWindows() ?: return Foreground(packageName, "Phone", ".Service", 0)
         try {
             val candidates = windows.filter { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }
-            val active = candidates.firstOrNull { it.isActive } ?: candidates.firstOrNull()
+            // With no active window, the first window listed is usually the status bar; prefer an app's.
+            val active = candidates.firstOrNull { it.isActive }
+                ?: candidates.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && hasRoot(it) }
+                ?: candidates.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+                ?: candidates.firstOrNull()
             val root = active?.root
             val pkg = root?.packageName?.toString()?.takeIf { it.isNotEmpty() } ?: packageName
             val activity = root?.className?.toString()?.substringAfterLast('.')?.let { ".$it" } ?: ".Unknown"
@@ -778,8 +813,9 @@ class PhoneAccessibilityService : AccessibilityService() {
             } catch (_: PackageManager.NameNotFoundException) {
                 pkg
             }
+            val rootless = active != null && root == null
             root?.recycle()
-            return Foreground(pkg, label, activity, active?.id ?: 0)
+            return Foreground(pkg, label, activity, active?.id ?: 0, rootless)
         } finally {
             windows.forEach { window -> window.recycle() }
         }
@@ -868,7 +904,19 @@ private class Foreground(
     val label: String,
     val activity: String,
     val windowId: Int,
+    val rootless: Boolean = false,
 )
+
+private fun hasRoot(window: AccessibilityWindowInfo): Boolean {
+    val root = window.root ?: return false
+    root.recycle()
+    return true
+}
+
+private const val ROOTLESS_RETRIES = 3
+private const val ROOTLESS_WAIT_MS = 100L
+
+
 
 private fun ActionResult.toHandle(): HandleResult {
     return HandleResult(
@@ -880,7 +928,7 @@ private fun ActionResult.toHandle(): HandleResult {
             "hadEffect" to hadEffect,
             "errorCode" to errorCode,
             "change_report" to changeReport,
-        ),
+        ) + StaleRef.fields(errorCode),
     )
 }
 
@@ -894,6 +942,6 @@ private fun PerceptionResult.toHandle(): HandleResult {
             "image" to image,
             "mimeType" to mimeType,
             "elementCount" to elementCount,
-        ),
+        ) + StaleRef.fields(errorCode),
     )
 }

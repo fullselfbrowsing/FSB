@@ -1,11 +1,11 @@
 package com.fullselfbrowsing.phone.act
 
+import android.view.accessibility.AccessibilityWindowInfo
 import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
 import com.fullselfbrowsing.phone.project.DomProjector
 import com.fullselfbrowsing.phone.project.Fixture
 import com.fullselfbrowsing.phone.project.Projector
 import com.fullselfbrowsing.phone.project.RefTable
-import com.fullselfbrowsing.phone.project.UiNode
 import com.fullselfbrowsing.phone.project.WindowFilter
 import com.fullselfbrowsing.phone.safety.DataMark
 import com.fullselfbrowsing.phone.record.SessionRecorder
@@ -57,8 +57,8 @@ class Perception(
         if (tool == "getText" || tool == "getAttribute") return readNode(current, raw, tool)
         if (type == "mcp:get-dom") {
             val cap = DomProjector.cap(raw)
-            val text = DomProjector.project(current.nodes, cap, secrets)
-            return PerceptionResult(success = true, text = text, elementCount = minOf(current.nodes.size, cap), cap = cap)
+            val elements = projector.collect(current, cap).elements
+            return PerceptionResult(success = true, text = DomProjector.render(elements), elementCount = elements.size, cap = cap)
         }
         if (type == "mcp:capture-screenshot" || tool == "capture_screenshot") {
             return capture(raw)
@@ -72,18 +72,10 @@ class Perception(
         val table = refs
         val key = reference?.let { table?.keyFor(it) }
         if (key == null || table == null) return PerceptionResult(false, "", errorCode = "refStale")
-        fun visible(nodes: List<UiNode>): Sequence<UiNode> = sequence {
-            for (node in nodes) {
-                if (WindowFilter.keep(node) && node.visible && node.packageName == fixture.packageName &&
-                    node.windowId == fixture.windowId
-                ) {
-                    yield(node)
-                    yieldAll(visible(node.children))
-                }
-            }
-        }
-        val node = visible(fixture.nodes).filter { table.primaryKey(it) == key }.take(2).toList().singleOrNull()
-            ?: return PerceptionResult(false, "", errorCode = "refStale")
+        val node = table.locate(fixture.nodes, key)?.takeIf { found ->
+            WindowFilter.keep(found) && found.visible &&
+                (found.windowType == AccessibilityWindowInfo.TYPE_APPLICATION || found.windowId == fixture.windowId)
+        } ?: return PerceptionResult(false, "", errorCode = "refStale")
         val masked = PasswordMask.maskNode(node, secrets, otpContext = true)
         val value = if (tool == "getText") masked.text.ifBlank { masked.contentDescription } else {
             when (EnvelopeCodec.field(raw, "attribute")) {

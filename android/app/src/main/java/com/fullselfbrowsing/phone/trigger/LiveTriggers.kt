@@ -32,7 +32,8 @@ internal class LiveTriggers(
         val candidates = nodesFor(pkg, nodes)
         val target = if (refPattern.matches(selector)) {
             val key = refs.keyFor(selector) ?: return failure("refStale")
-            candidates.singleOrNull { refs.primaryKey(it) == key }
+            val located = refs.locate(nodes, key)
+            candidates.firstOrNull { it === located }
         } else {
             candidates.singleOrNull { it.resourceId == selector && selector.isNotBlank() }
         } ?: return failure("locator_unavailable")
