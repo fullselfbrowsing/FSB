@@ -1,6 +1,12 @@
 {
   "schemaVersion": 1,
   "sources": {
+    "ticketmaster-web": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/ticketmaster.js",
+      "reviewedSnapshot": "dac6fe0b7ef484dbbae91d7a8f8db1ee6d203426",
+      "note": "The checked-in handler pins the HTML argument bindings and result projection. Ticketmaster publishes web search at https://www.ticketmaster.com/search?q=event and event URL examples at https://developer.ticketmaster.com/products-and-docs/apis/dc-dataFeeds/. The separate key-based Discovery API at https://developer.ticketmaster.com/products-and-docs/apis/discovery-api/v2/ uses a different host and JSON result."
+    },
     "amplitude-web": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/amplitude.js",
@@ -8141,6 +8147,29 @@
         "search[name]"
       ],
       "contentType": "application/vnd.api+json"
+    },
+    "ticketmaster.get_event": {
+      "origin": "https://www.ticketmaster.com",
+      "method": "GET",
+      "endpoint": "/event/{{event_id}}",
+      "source": "ticketmaster-web",
+      "queryKeys": [],
+      "accept": "text/html,application/json",
+      "responseDecoder": "reviewed-document"
+    },
+    "ticketmaster.search_events": {
+      "origin": "https://www.ticketmaster.com",
+      "method": "GET",
+      "endpoint": "/search",
+      "source": "ticketmaster-web",
+      "queryKeys": [
+        "q",
+        "city",
+        "startDateTime",
+        "endDateTime"
+      ],
+      "accept": "text/html,application/json",
+      "responseDecoder": "reviewed-document"
     },
     "todoist.get_comment": {
       "origin": "https://app.todoist.com",

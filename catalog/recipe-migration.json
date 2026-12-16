@@ -994,6 +994,14 @@
       ]
     },
     {
+      "id": "ticketmaster-documents",
+      "enabled": true,
+      "operations": [
+        "ticketmaster.get_event",
+        "ticketmaster.search_events"
+      ]
+    },
+    {
       "id": "todoist-reads",
       "enabled": true,
       "operations": [

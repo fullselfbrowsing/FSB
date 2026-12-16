@@ -11,6 +11,7 @@
 
   var TICKETMASTER_ORIGIN = 'https://www.ticketmaster.com';
   var TICKETMASTER_SERVICE = 'www.ticketmaster.com';
+  var DOCUMENT_ACCEPT = 'text/html,application/json';
   var INT_LIMIT = 9007199254740991;
   var FALLBACK_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
 
@@ -98,7 +99,7 @@
     return {
       url: TICKETMASTER_ORIGIN + path,
       method: 'GET',
-      headers: { 'Accept': 'text/html,application/json' },
+      headers: { 'Accept': DOCUMENT_ACCEPT },
       body: null,
       query: {},
       authStrategy: 'same-origin-cookie',
@@ -202,23 +203,12 @@
     return out;
   }
 
-  async function readTicketmaster(slug, path, ctx) {
+  async function readTicketmaster(slug, path, ctx, args, decode) {
     if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return { error: fallback(slug, 'ticketmaster-execute-bound-spec-unavailable') };
+      return fallback(slug, 'ticketmaster-execute-bound-spec-unavailable');
     }
     var spec = htmlSpec(path);
-    var result = await ctx.executeBoundSpec(spec, ctx.tabId);
-    if (!result || result.success !== true) {
-      return { error: fallback(slug, 'ticketmaster-request-failed') };
-    }
-    if (result.redirected || (typeof result.status === 'number' && result.status >= 400)) {
-      return { error: fallback(slug, 'ticketmaster-http-error') };
-    }
-    var text = resultText(result);
-    if (!text || !looksLikeTicketmaster(text)) {
-      return { error: fallback(slug, 'ticketmaster-response-shape-mismatch') };
-    }
-    return { result: result, text: text, url: spec.url };
+    return decode(await ctx.executeBoundSpec(spec, ctx.tabId), args, spec.url);
   }
 
   function searchPath(args) {
@@ -230,13 +220,35 @@
     ]);
   }
 
-  function readHandler(slug, params, handle) {
+  function eventPath(args) {
+    return '/event/' + encPath(args.event_id);
+  }
+
+  function readHandler(slug, params, endpoint, buildPath, project) {
+    function decode(result, args, url) {
+      if (!result || result.success !== true) {
+        return fallback(slug, 'ticketmaster-request-failed');
+      }
+      if (result.redirected || (typeof result.status === 'number' && result.status >= 400)) {
+        return fallback(slug, 'ticketmaster-http-error');
+      }
+      var text = resultText(result);
+      if (!text || !looksLikeTicketmaster(text)) {
+        return fallback(slug, 'ticketmaster-response-shape-mismatch');
+      }
+      return project({ result: result, text: text, url: url }, args);
+    }
+
     return {
       tier: 'T1a',
       origin: TICKETMASTER_ORIGIN,
       sideEffectClass: 'read',
       params: params,
-      handle: handle
+      htmlContract: Object.freeze({ endpoint: endpoint, accept: DOCUMENT_ACCEPT, buildPath: buildPath, decode: decode }),
+      handle: function(args, ctx) {
+        args = args || {};
+        return readTicketmaster(slug, buildPath(args), ctx, args, decode);
+      }
     };
   }
 
@@ -253,9 +265,7 @@
   }
 
   var handlers = {
-    'ticketmaster.search_events': readHandler('ticketmaster.search_events', SEARCH_PARAMS, async function(args, ctx) {
-      var read = await readTicketmaster('ticketmaster.search_events', searchPath(args || {}), ctx);
-      if (read.error) { return read.error; }
+    'ticketmaster.search_events': readHandler('ticketmaster.search_events', SEARCH_PARAMS, '/search', searchPath, function(read) {
       var events = extractEventHints(read.text);
       if (events.length === 0) {
         return fallback('ticketmaster.search_events', 'ticketmaster-events-not-available-in-response');
@@ -270,18 +280,15 @@
         }
       };
     }),
-    'ticketmaster.get_event': readHandler('ticketmaster.get_event', EVENT_PARAMS, async function(args, ctx) {
-      var eventId = encPath((args || {}).event_id);
-      var read = await readTicketmaster('ticketmaster.get_event', '/event/' + eventId, ctx);
-      if (read.error) { return read.error; }
+    'ticketmaster.get_event': readHandler('ticketmaster.get_event', EVENT_PARAMS, '/event/{{event_id}}', eventPath, function(read, args) {
       var title = cleanTicketmasterTitle(titleFromHtml(read.text));
       return {
         success: true,
         status: read.result.status,
         data: {
           event: {
-            id: String((args || {}).event_id || ''),
-            name: title || String((args || {}).event_id || ''),
+            id: String(args.event_id || ''),
+            name: title || String(args.event_id || ''),
             event_url: read.url
           }
         }

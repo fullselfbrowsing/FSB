@@ -2262,3 +2262,103 @@ test('Todoist storage transport stays on the selected browser origin and require
     }
   }
 });
+
+test('packaged Ticketmaster document reads preserve the legacy requests and projections', async () => {
+  const { compileHtmlReadCandidate } = await compiler;
+  const handlers = require('../extension/catalog/handlers/ticketmaster.js');
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const origin = 'https://www.ticketmaster.com';
+  const headers = { 'Content-Type': 'text/html' };
+  const searchDocument = '<script id="__NEXT_DATA__">' + JSON.stringify({
+    props: {
+      pageProps: {
+        events: [
+          { eventId: 'fixture-id', title: 'Fixture Event', private_field: 'unreturned' },
+          { id: 'fixture-id', name: 'Duplicate' }
+        ],
+        initialState: { events: [{ event_id: 'other-id', title: 'Second Fixture' }] }
+      }
+    }
+  }) + '</script>';
+  const detailDocument = '<title>Fixture &amp; Friend Tickets | Ticketmaster</title>';
+  const index = require('../extension/catalog/recipe-index.generated.js');
+  const previousIndex = globalThis.FsbRecipeIndex;
+  const previousChrome = globalThis.chrome;
+  globalThis.FsbRecipeIndex = index;
+  catalog.seedHeadHandlers();
+
+  try {
+    const rows = [
+      ['ticketmaster.get_event', { event_id: 'fixture / event' }, detailDocument, '/event/fixture%20%2F%20event',
+        url => ({ event: { id: 'fixture / event', name: 'Fixture & Friend', event_url: url } })],
+      ['ticketmaster.search_events', { keyword: 'Fixture & friends', city: 'New York', start_date: '2027-01-02', end_date: '2027-02-02' },
+        searchDocument, '/search?q=Fixture%20%26%20friends&city=New%20York&startDateTime=2027-01-02&endDateTime=2027-02-02',
+        url => ({ search_url: url, events: [{ id: 'fixture-id', name: 'Fixture Event' }, { id: 'other-id', name: 'Second Fixture' }], navigated: false })]
+    ];
+    for (const [slug, args, body, path, expected] of rows) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b');
+      assert.equal(entry.migrationCohort, 'ticketmaster-documents');
+      assert.equal(entry.legacyHandler.tier, 'T1a');
+      assert.deepEqual((await compileHtmlReadCandidate(slug, handlers[slug])).recipe, entry.recipe);
+      const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+      const bound = interpretRecipe(entry.recipe, args, opts);
+      assert.equal(bound.spec.url, origin + path);
+      assert.equal(interpretRecipe(entry.recipe, args, { ...opts, tabOrigin: 'https://example.test' }).success, false);
+      assert.equal(interpretRecipe(entry.recipe, args, { ...opts, trustedProvenance: 'learned' }).success, false);
+      assert.equal(interpretRecipe({ ...entry.recipe, endpoint: '/my-tickets' }, args, opts).success, false);
+      assert.equal(interpretRecipe({ ...entry.recipe, request: { ...entry.recipe.request, query: { status: 'upcoming' } } }, args, opts).success, false);
+
+      globalThis.chrome = {
+        tabs: { get: async () => ({ url: 'https://example.test/' }) },
+        scripting: { executeScript: () => assert.fail('Wrong tab origin reached the transport') }
+      };
+      assert.equal((await executeBoundSpec(bound.spec, 7)).code, 'RECIPE_ORIGIN_MISMATCH');
+
+      const { migrated, request } = await replayPair(entry.recipe, handlers[slug], args, null, origin, { invoke, body, headers });
+      assert.equal(migrated.tier, 'T1b');
+      assert.deepEqual(migrated.data, expected(origin + path));
+      assert.equal(migrated.text, undefined);
+      assert.equal(request.redirect, 'manual');
+      const badBody = await replayPair(entry.recipe, handlers[slug], args, null, origin, { body: '<html>Sign in</html>', headers });
+      assert.equal(badBody.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+      const throttled = await replayPair(entry.recipe, handlers[slug], args, null, origin, { invoke, status: 429, headers: { 'Retry-After': '2' } });
+      assert.equal(throttled.migrated.code, 'RECIPE_RATE_LIMITED');
+      assert.equal(throttled.migrated.retryAfterMs, 2000);
+    }
+
+    const search = catalog.resolve('ticketmaster.search_events', origin);
+    const defaultArgs = { keyword: 'fixture' };
+    const defaultResult = await replayPair(search.recipe, handlers[search.recipe.id], defaultArgs, null, origin, {
+      invoke, body: searchDocument, headers
+    });
+    assert.equal(defaultResult.request.url, origin + '/search?q=fixture');
+    const blankFilters = await replayPair(search.recipe, handlers[search.recipe.id], {
+      ...defaultArgs, city: '', start_date: '', end_date: ''
+    }, null, origin, { body: searchDocument, headers });
+    assert.equal(blankFilters.request.url, defaultResult.request.url);
+
+    const oversized = await replayPair(search.recipe, handlers[search.recipe.id], defaultArgs, null, origin, {
+      body: ' '.repeat(256 * 1024) + searchDocument, headers
+    });
+    assert.equal(classifyRecipeBroken(oversized.migrated, search.recipe).code, 'RECIPE_RESPONSE_TOO_LARGE');
+    const redirected = await replayPair(search.recipe, handlers[search.recipe.id], defaultArgs, null, origin, {
+      body: '<html>Redirect</html>', status: 302, headers: { ...headers, Location: '/signin' }
+    });
+    assert.equal(redirected.migrated.redirected, true);
+
+    globalThis.FsbRecipeIndex = { ...index, migration: {
+      ...index.migration, cohorts: index.migration.cohorts.map(cohort =>
+        cohort.id === 'ticketmaster-documents' ? { ...cohort, enabled: false } : cohort)
+    } };
+    const rollback = catalog.resolve(search.recipe.id, origin);
+    assert.equal(rollback.tier, 'T1a');
+    assert.equal(rollback.handler, search.legacyHandler.handler);
+  } finally {
+    if (previousIndex === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previousIndex;
+    if (previousChrome === undefined) delete globalThis.chrome;
+    else globalThis.chrome = previousChrome;
+  }
+});
