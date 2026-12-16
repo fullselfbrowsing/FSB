@@ -475,6 +475,14 @@ class VaultTabSourceTest {
         assertEquals(2, Regex("FLAG_KEEP_SCREEN_ON").findAll(transfer).count())
     }
 
+    /** Only an import that changed the vault arms the backup nudge; one that changed nothing leaves it as it was. */
+    @Test fun anImportArmsTheBackupNudgeOnlyWhenItChangedTheVault() {
+        val transfer = source("shell/VaultTransfer.kt")
+        val done = transfer.substringAfter("ImportRunner.finish()").substringBefore("say(VaultCopy.importDone(")
+        assertTrue(done.contains("if (stats.changedVault) BackupNudge.armed = true"))
+        assertEquals(1, Regex("BackupNudge\\.armed = true").findAll(transfer).count())
+    }
+
     /**
      * The sentence that the phone finishes the work in the background shows only while the key derivation runs, not at
      * the consent question, where Cancel drops a job that never started; a job queued behind a dropped one says so.

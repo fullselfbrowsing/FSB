@@ -428,7 +428,9 @@ internal object VaultOps {
 
     /**
      * own is the vault as it was, target what the import merges into (own, or Replace's emptied copy). The agent
-     * switches to turn on come from the file written, never from the preview (TurnOnOnce.of).
+     * switches to turn on come from the file written, never from the preview (TurnOnOnce.of). An import that leaves
+     * the vault exactly as it was changes nothing: the file is not written and no change is counted, while the
+     * choices are still stored by the run.
      */
     private fun imported(
         own: KeePassDatabase,
@@ -441,7 +443,12 @@ internal object VaultOps {
         val (merged, stats) = ImportMerge.merge(target, source, appMap)
         val denied = ImportMerge.rootRenamed(choices.denied, source, merged)
         val turnOn = TurnOnOnce.of(own, merged, denied)
-        return OpResult(stats, merged, choices = choices.copy(denied = denied, turnOn = turnOn))
+        val same = ImportMerge.unchanged(own, merged)
+        return OpResult(
+            stats.copy(changedVault = !same),
+            if (same) null else merged,
+            choices = choices.copy(denied = denied, turnOn = turnOn),
+        )
     }
 }
 

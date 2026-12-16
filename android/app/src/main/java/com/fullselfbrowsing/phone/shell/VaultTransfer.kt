@@ -438,7 +438,8 @@ private fun ImportPreview(
                 return@operate
             }
             ImportRunner.finish()
-            BackupNudge.armed = true
+            // Only an import that changed the vault leaves something a backup lacks.
+            if (stats.changedVault) BackupNudge.armed = true
             say(VaultCopy.importDone(stats.added, stats.updated, stats.unchanged))
             reload()
             close()

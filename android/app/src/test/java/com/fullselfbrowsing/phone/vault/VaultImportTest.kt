@@ -942,6 +942,51 @@ class VaultImportTest {
         assertTrue(TurnOnOnce.LOGINS_MARK != TurnOnOnce.CARDS_MARK)
     }
 
+    @Test fun anImportThatChangesNothingWritesNothingAndArmsNoNudge() {
+        val ports = ChoicePorts(temp.newFolder())
+        val first = VaultSequence.run(ports, wrapping = false, VaultOps.merge(keepass(), emptyMap(), ImportChoices(emptySet())))
+        assertTrue((first as Outcome.Done).value.changedVault)
+        val written = ports.file.readBytes()
+        ports.calls.clear()
+
+        // The same file again: every entry is unchanged, so the run writes nothing and counts no change, while the
+        // group choices are still stored.
+        val again = VaultSequence.run(ports, wrapping = false, VaultOps.merge(keepass(), emptyMap(), ImportChoices(setOf(WEB))))
+        val stats = (again as Outcome.Done).value
+        assertFalse(stats.changedVault)
+        assertEquals(11, stats.unchanged)
+        assertFalse(ports.calls.contains("writeFile"))
+        assertArrayEquals(written, ports.file.readBytes())
+        assertEquals(setOf(WEB), ports.denied)
+
+        // The phone's own fresh export, imported back, changes nothing either, in Merge and in Replace.
+        val own = VaultFile.open(ports.file.readBytes(), ports.key.copyOf(), KeyCopies())
+        val passphrase = "an export passphrase for the round trip"
+        val export = VaultExport.write(own, passphrase, ExportKdf.MIN_ITERATIONS)
+        val source = VaultFile.decode(export.bytes, Credentials.from(EncryptedValue.fromString(passphrase)), own = false)
+        val merged = VaultOps.merge(source, emptyMap(), ImportChoices(emptySet()))(own)
+        assertNull(merged.changed)
+        assertFalse(merged.value.changedVault)
+        val replaced = VaultOps.replace(source, emptyMap(), ImportChoices(emptySet()))(own)
+        assertNull(replaced.changed)
+        assertFalse(replaced.value.changedVault)
+
+        // Anything new is a change: an entry, a newer copy, a ticked app, or an entry Replace drops.
+        val added = source.mapEntries { if (it.uuid == EXAMPLE) it.copy(uuid = UUID.randomUUID()) else it }
+        assertNotNull(VaultOps.merge(added, emptyMap(), ImportChoices(emptySet()))(own).changed)
+        val newer = source.withEntry(EXAMPLE) { it.copy(times = it.times?.copy(lastModificationTime = Instant.now().plusSeconds(60))) }
+        assertNotNull(VaultOps.merge(newer, emptyMap(), ImportChoices(emptySet()))(own).changed)
+        val fewer = source.mapEntries { it }.let { db ->
+            db.modifyContent { copy(group = group.copy(groups = group.groups.drop(1))) }
+        }
+        assertNotNull(VaultOps.replace(fewer, emptyMap(), ImportChoices(emptySet()))(own).changed)
+        // The unchanged test reads values, not masks: one protected value with another text is a change.
+        val retyped = source.withEntry(EXAMPLE) {
+            it.copy(fields = it.fields + ("Password" to EntryValue.Encrypted(EncryptedValue.fromString("another"))))
+        }
+        assertFalse(ImportMerge.unchanged(own, ImportMerge.merge(ImportMerge.emptied(own), retyped).first))
+    }
+
     @Test fun theFilesRootIsStoredAsTheRootTheImportWrote() {
         val ports = ChoicePorts(temp.newFolder())
         val source = keepass()

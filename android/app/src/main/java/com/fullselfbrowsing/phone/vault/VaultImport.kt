@@ -1244,7 +1244,9 @@ private fun hostOf(url: String): String? {
 
 /**
  * What a merge did, in FSB's mergeInto shape, plus mapped: entries given the app the owner ticked. total counts the
- * file's entries outside its Recycle Bin; skippedRecycleBin those inside it. toString holds counts only.
+ * file's entries outside its Recycle Bin; skippedRecycleBin those inside it. changedVault is false when the import
+ * left the vault exactly as it was, so its run wrote nothing, counted no change and arms no backup nudge. toString
+ * holds counts only.
  */
 internal data class ImportStats(
     val added: Int,
@@ -1256,6 +1258,7 @@ internal data class ImportStats(
     val groupsAdded: Int = 0,
     val total: Int = 0,
     val mapped: Int = 0,
+    val changedVault: Boolean = true,
 )
 
 /**
@@ -1290,14 +1293,52 @@ internal object ImportMerge {
     private fun locationTime(entry: Entry): Long = seconds(entry.times?.locationChanged)
 
     /**
-     * The vault's own database with its content emptied for Replace: a fresh root with the same UUID and name, no
-     * entries, groups, attachments or deletion records, and its meta, header and key as they were.
+     * The vault's own database with its content emptied for Replace: its root with the root's own data kept (UUID,
+     * name, times and the rest) and no entries or groups, no attachments or deletion records, and its meta, header
+     * and key as they were. Keeping the root's data means Replace with what the vault already holds changes nothing.
      */
     fun emptied(own: KeePassDatabase): KeePassDatabase {
         val root = own.content.group
         return own.modifyContent {
-            copy(group = Group(uuid = root.uuid, name = root.name), deletedObjects = emptyList())
+            copy(group = bare(root), deletedObjects = emptyList())
         }.modifyBinaries { emptyMap() }
+    }
+
+    /**
+     * Whether merged, an import's result, holds exactly what the vault own holds: the same meta, deletion records
+     * and attachments (a pool keyed by content hash), and the same tree, group for group and entry for entry in
+     * order. A field is compared by its kind (protected or not) and its text, since a protected value read from
+     * another file carries its own mask; everything else about an entry, its history included, must be equal. A
+     * merge keeps the vault's own objects where nothing changed, so that case is cheap.
+     */
+    fun unchanged(own: KeePassDatabase, merged: KeePassDatabase): Boolean {
+        if (merged.binaries.keys != own.binaries.keys) return false
+        val a = own.content
+        val b = merged.content
+        if (a.meta != b.meta || a.deletedObjects != b.deletedObjects) return false
+        val stack = ArrayDeque(listOf(a.group to b.group))
+        while (stack.isNotEmpty()) {
+            val (x, y) = stack.removeLast()
+            if (x === y) continue
+            if (bare(x) != bare(y) || x.entries.size != y.entries.size || x.groups.size != y.groups.size) return false
+            for (i in x.entries.indices) if (!sameEntry(x.entries[i], y.entries[i])) return false
+            for (i in x.groups.indices) stack.addLast(x.groups[i] to y.groups[i])
+        }
+        return true
+    }
+
+    /** One entry against another, as unchanged compares them. A history copy holds no history, so this is shallow. */
+    private fun sameEntry(x: Entry, y: Entry): Boolean {
+        if (x === y) return true
+        if (x.copy(fields = y.fields, history = y.history) != y || x.history.size != y.history.size) return false
+        if (x.fields != y.fields) {
+            if (x.fields.keys != y.fields.keys) return false
+            for ((key, value) in x.fields) {
+                val other = y.fields[key] ?: return false
+                if (value.javaClass != other.javaClass || value.content != other.content) return false
+            }
+        }
+        return x.history.indices.all { sameEntry(x.history[it], y.history[it]) }
     }
 
     /**
