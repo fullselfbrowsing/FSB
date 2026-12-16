@@ -6,80 +6,12 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 
 /**
- * The arithmetic behind the viewport glow and the action highlight, ported from the extension's
- * `ViewportGlow` and `ActionGlowOverlay` (`content/visual-feedback.js`). No Android types, so it is
- * tested on the JVM.
+ * The arithmetic behind the viewport glow's ambient shadow and the action highlight, ported from the
+ * extension's `ViewportGlow` and `ActionGlowOverlay` (`content/visual-feedback.js`). The glow's edge
+ * bead is not here: the extension keeps it at opacity 0, so it is not drawn. No Android types, so it
+ * is tested on the JVM.
  */
 internal object GlowMath {
-    /** The bead is 12% of the perimeter, with a 2% fade outside each end (`_updateBars`). */
-    const val BEAD = .12f
-    const val BEAD_FADE = .02f
-
-    /** The four edge bars. The bottom and left run against their gradient, so the bead keeps its direction. */
-    enum class Bar(val horizontal: Boolean, val reversed: Boolean) {
-        TOP(true, false), RIGHT(false, false), BOTTOM(true, true), LEFT(false, true),
-    }
-
-    /**
-     * One bar's gradient, as fractions along the bar left to right or top to bottom: transparent up
-     * to [fadeStart], the first colour at [start], the second at [end], transparent from [fadeEnd].
-     */
-    data class Span(val fadeStart: Float, val start: Float, val end: Float, val fadeEnd: Float)
-
-    /** Where each edge ends, as a share of the perimeter: top to s1, right to s2, bottom to s3, left to 1. */
-    fun segments(w: Float, h: Float): FloatArray {
-        val perimeter = 2f * (w + h)
-        return floatArrayOf(w / perimeter, (w + h) / perimeter, (2f * w + h) / perimeter)
-    }
-
-    /** `_beadOverlap`: the part of a segment the bead covers, as fractions of the segment, wrapping at 0 and 1. */
-    fun overlap(beadStart: Float, beadEnd: Float, segStart: Float, segEnd: Float): Pair<Float, Float>? {
-        val segLen = segEnd - segStart
-        if (segLen <= 0f) return null
-        val ranges = ArrayList<Pair<Float, Float>>(3)
-        ranges.add(beadStart to beadEnd)
-        if (beadEnd > 1f) ranges.add(beadStart - 1f to beadEnd - 1f)
-        if (beadStart < 0f) ranges.add(beadStart + 1f to beadEnd + 1f)
-        for ((s, e) in ranges) {
-            val from = maxOf(s, segStart)
-            val to = minOf(e, segEnd)
-            if (to > from) return (from - segStart) / segLen to (to - segStart) / segLen
-        }
-        return null
-    }
-
-    /** `_renderBar`: the gradient one bar shows with the bead at [progress], or null when the bead is elsewhere. */
-    fun span(bar: Bar, progress: Float, w: Float, h: Float): Span? {
-        val (s1, s2, s3) = segments(w, h).let { Triple(it[0], it[1], it[2]) }
-        val (segStart, segEnd) = when (bar) {
-            Bar.TOP -> 0f to s1
-            Bar.RIGHT -> s1 to s2
-            Bar.BOTTOM -> s2 to s3
-            Bar.LEFT -> s3 to 1f
-        }
-        val (overlapStart, overlapEnd) = overlap(progress, progress + BEAD, segStart, segEnd) ?: return null
-        var start = overlapStart
-        var end = overlapEnd
-        if (bar.reversed) {
-            start = 1f - overlapEnd
-            end = 1f - overlapStart
-        }
-        val segLen = segEnd - segStart
-        val fadeFrac = if (segLen > 0f) BEAD_FADE / segLen else 0f
-        val fade = minOf(fadeFrac, (end - start) / 2f)
-        return Span(maxOf(0f, start - fade), start, end, minOf(1f, end + fade))
-    }
-
-    /** The bead's place in its lap, 0 to 1, [now] after a lap that began at [startAt]. */
-    fun lap(startAt: Long, now: Long, lapMs: Long): Float {
-        val into = Math.floorMod(now - startAt, lapMs)
-        return into.toFloat() / lapMs
-    }
-
-    /** A new lap start that keeps the bead where it is when the lap length changes (`setState`). */
-    fun keepPlace(startAt: Long, now: Long, oldLapMs: Long, newLapMs: Long): Long =
-        now - (lap(startAt, now, oldLapMs) * newLapMs).toLong()
-
     /** The standard normal distribution function. */
     fun phi(x: Double): Double = .5 * (1 + erf(x / sqrt(2.0)))
 

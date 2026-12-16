@@ -92,12 +92,6 @@ internal object CssMotion {
         val a = kotlin.math.round((color ushr 24) * f.coerceIn(0f, 1f)).toInt()
         return (a shl 24) or (color and 0xffffff)
     }
-
-    /** CSS `brightness(b)` on an sRGB colour: each channel times b, clamped. */
-    fun brighten(color: Int, b: Float): Int {
-        fun channel(shift: Int) = kotlin.math.round((((color shr shift) and 0xff) * b).coerceIn(0f, 255f)).toInt()
-        return (color and 0xff000000.toInt()) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
-    }
 }
 
 /**

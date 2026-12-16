@@ -3,11 +3,9 @@ package com.fullselfbrowsing.phone.indicator
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Shader
 import kotlin.math.roundToInt
 
 /**
@@ -17,34 +15,22 @@ import kotlin.math.roundToInt
  * over time is passed in: the caller owns the clock.
  */
 internal class FeedbackPainter {
-    /**
-     * The viewport glow at one instant: the two ambient inset shadows, the bead's colours and
-     * brightness, where the bead is in its lap, and the glow's own opacity.
-     */
-    data class Edge(
-        val inner: Int,
-        val outer: Int,
-        val color1: Int,
-        val color2: Int,
-        val brightness: Float,
-        val progress: Float,
-        val opacity: Float = 1f,
-    ) {
+    /** The viewport glow at one instant: the two ambient inset shadows' colours and the glow's own opacity. */
+    data class Edge(val inner: Int, val outer: Int, val opacity: Float = 1f) {
         companion object {
             /** The glow resting in one state, as session playback draws it. */
-            fun steady(acting: Boolean, progress: Float): Edge {
+            fun steady(acting: Boolean): Edge {
                 val state = if (acting) ACTING_STATE else THINKING_STATE
-                return Edge(state.inner, state.outer, state.color1, state.color2, state.brightness, progress)
+                return Edge(state.inner, state.outer)
             }
         }
     }
 
-    /** One state's look, from `.viewport-glow-root.state-*`. */
-    data class State(val inner: Int, val outer: Int, val color1: Int, val color2: Int, val brightness: Float, val lapMs: Long)
+    /** One state's ambient colours, from `.viewport-glow-root.state-*`'s `--ambient-inner` and `--ambient-outer`. */
+    data class State(val inner: Int, val outer: Int)
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val masks = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val bar = Paint(Paint.ANTI_ALIAS_FLAG)
     private val layer = Paint(Paint.ANTI_ALIAS_FLAG)
     private val clip = Path()
     private val dst = RectF()
@@ -55,7 +41,9 @@ internal class FeedbackPainter {
 
     /**
      * The viewport glow over a [width] by [height] pixel screen: the ambient inset glow
-     * (`inset 0 0 83px` over `inset 0 0 166px`) and the bead running the four edges.
+     * (`inset 0 0 83px` over `inset 0 0 166px`), and nothing else. The extension also runs a bead
+     * along the four edges, but its `.bar`s stay at opacity 0, so Chrome never shows it and the
+     * phone does not draw it (owner, 2026-12-16).
      */
     fun edge(canvas: Canvas, width: Int, height: Int, density: Float, edge: Edge) {
         if (width <= 0 || height <= 0 || edge.opacity <= 0f) return
@@ -66,43 +54,6 @@ internal class FeedbackPainter {
         outerMask?.let { canvas.drawBitmap(it, null, dst, masks) }
         masks.color = CssMotion.fade(edge.inner, edge.opacity)
         innerMask?.let { canvas.drawBitmap(it, null, dst, masks) }
-        bead(canvas, width.toFloat(), height.toFloat(), density, edge)
-    }
-
-    /**
-     * The bead: four 6.5 px bars at the edges, each showing its share of a bead 12% of the
-     * perimeter long, blurred 2 px and brightened as `.bar`'s filter does. The extension keeps
-     * these bars at opacity 0; the phone shows them, by the owner's choice (2026-12-16).
-     */
-    private fun bead(canvas: Canvas, w: Float, h: Float, density: Float, edge: Edge) {
-        val thick = BAR_DP * density
-        val c1 = CssMotion.brighten(edge.color1, edge.brightness)
-        val c2 = CssMotion.brighten(edge.color2, edge.brightness)
-        bar.maskFilter = blur(CssMotion.skiaRadius(BAR_BLUR_DP * density))
-        for (side in GlowMath.Bar.entries) {
-            val span = GlowMath.span(side, edge.progress, w, h) ?: continue
-            val rect = when (side) {
-                GlowMath.Bar.TOP -> RectF(0f, 0f, w, thick)
-                GlowMath.Bar.RIGHT -> RectF(w - thick, 0f, w, h)
-                GlowMath.Bar.BOTTOM -> RectF(0f, h - thick, w, h)
-                GlowMath.Bar.LEFT -> RectF(0f, 0f, thick, h)
-            }
-            val length = if (side.horizontal) w else h
-            // Transparent stops take each end's own colour at zero alpha, so the ramp fades the way
-            // CSS's premultiplied interpolation fades it, without passing through black.
-            val colors = intArrayOf(
-                CssMotion.fade(c1, 0f), CssMotion.fade(c1, 0f), CssMotion.fade(c1, edge.opacity),
-                CssMotion.fade(c2, edge.opacity), CssMotion.fade(c2, 0f), CssMotion.fade(c2, 0f),
-            )
-            val stops = floatArrayOf(0f, span.fadeStart, span.start, span.end, span.fadeEnd, 1f)
-            bar.shader = if (side.horizontal) {
-                LinearGradient(0f, 0f, length, 0f, colors, stops, Shader.TileMode.CLAMP)
-            } else {
-                LinearGradient(0f, 0f, 0f, length, colors, stops, Shader.TileMode.CLAMP)
-            }
-            canvas.drawRect(rect, bar)
-        }
-        bar.shader = null
     }
 
     /**
@@ -237,10 +188,8 @@ internal class FeedbackPainter {
         /** The glow fades in over 0.6 s (`vgIn`) and out over 0.5 s (VIEWPORT_GLOW_FADE_OUT_MS). */
         const val GLOW_IN_MS = 600L
         const val GLOW_OUT_MS = 500L
-        /** The ambient colours and the bead's brightness ease over 0.5 s when the state changes. */
+        /** The ambient colours ease over 0.5 s when the state changes (`.viewport-ambient`'s transition). */
         const val GLOW_EASE_MS = 500L
-        const val BAR_DP = 6.5f
-        const val BAR_BLUR_DP = 2f
         const val BORDER_DP = 2.5f
         const val INNER_BLUR_DP = 83f
         const val OUTER_BLUR_DP = 166f
@@ -251,9 +200,9 @@ internal class FeedbackPainter {
         private const val ACTING = 0xffff6600.toInt()
         private const val ACCENT = 0xffff8c00.toInt()
 
-        /** `state-thinking`: 6 s lap, `#ff8c00` to `#f59e0b`, brightness 1.625. */
-        val THINKING_STATE = State(0x57ff8c00, 0x2bf59e0b, 0xffff8c00.toInt(), 0xfff59e0b.toInt(), 1.625f, 6000L)
-        /** `state-acting`: 4 s lap, `#ff6600` to `#ff8c00`, brightness 1.95. */
-        val ACTING_STATE = State(0x82ff8c00.toInt(), 0x42ff6600, 0xffff6600.toInt(), 0xffff8c00.toInt(), 1.95f, 4000L)
+        /** `state-thinking`: rgba(255, 140, 0, 0.34) over rgba(245, 158, 11, 0.17). */
+        val THINKING_STATE = State(0x57ff8c00, 0x2bf59e0b)
+        /** `state-acting`: rgba(255, 140, 0, 0.51) over rgba(255, 102, 0, 0.26). */
+        val ACTING_STATE = State(0x82ff8c00.toInt(), 0x42ff6600)
     }
 }

@@ -249,7 +249,7 @@ private fun ColumnScope.Stage(
                         // As live: the edge glow is part of the action highlights and follows that setting.
                         if (look.highlights) {
                             painter.edge(this, source.width.toInt(), source.height.toInt(), record.density,
-                                FeedbackPainter.Edge.steady(state.acting, state.beadPhase))
+                                FeedbackPainter.Edge.steady(state.acting))
                         }
                         val action = record.actions.getOrNull(state.action)
                         if (action != null && action.marked && state.markAgeMs >= 0) {

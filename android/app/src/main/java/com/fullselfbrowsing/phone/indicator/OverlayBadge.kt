@@ -394,7 +394,7 @@ private class HandleView(context: Context, private val pill: PillView) : View(co
  */
 private class FeedbackView(context: Context) : View(context) {
     var settings = PhoneAppearance.read(context)
-    /** Set for one screen capture so no glow or bead is frozen into a recorded still. */
+    /** Set for one screen capture so no glow is frozen into a recorded still. */
     var quiet = false
     private val painter = FeedbackPainter()
     private val density = resources.displayMetrics.density
@@ -403,16 +403,14 @@ private class FeedbackView(context: Context) : View(context) {
     /** The look the overlay is drawn in, or null when nothing is left to draw: no glow, highlight or ripple. */
     private var drawn: VisualSession.Glow? = null
 
-    // ViewportGlow: its state, the lap, `vgIn`, and the root's 0.5 s opacity transition.
+    // ViewportGlow: its state, `vgIn`, the root's 0.5 s opacity transition, and the ambient colours' 0.5 s ease.
     private var glowState: VisualSession.Glow? = null
     private var glowAt = 0L
-    private var lapFrom = 0L
     private var still = false
     private var fadeEndsAt = NONE
     private val opacity = FloatTransition(1f)
     private val inner = ColorTransition(0)
     private val outer = ColorTransition(0)
-    private val brightness = FloatTransition(1f)
 
     // ActionGlowOverlay: the box, `fsbActionGlow` from its creation, `.active` from the next frame.
     private var box: GlowMath.Box? = null
@@ -437,13 +435,11 @@ private class FeedbackView(context: Context) : View(context) {
         if (glowState == null) {
             glowState = state
             glowAt = now
-            lapFrom = now
             still = reduced()
             opacity.snap(1f)
             val look = look(state)
             inner.snap(look.inner)
             outer.snap(look.outer)
-            brightness.snap(look.brightness)
             live(state)
             return
         }
@@ -510,11 +506,8 @@ private class FeedbackView(context: Context) : View(context) {
         if (fadeEndsAt != NONE && now >= fadeEndsAt) endGlow()
         if (boxEndsAt != NONE && now >= boxEndsAt) box = null
         if (rippleAt != NONE && now - rippleAt >= FeedbackPainter.MARK_MS) rippleAt = NONE
-        if (glowState != null && still != reduced()) {
-            // The motion setting changed under a running glow: the bead starts its lap again, or holds.
-            still = reduced()
-            lapFrom = now
-        }
+        // The motion setting changed under a running glow: `vgIn` stops, or stays stopped.
+        if (glowState != null && still != reduced()) still = reduced()
         if (!quiet) {
             drawGlow(canvas, now)
             getLocationOnScreen(origin)
@@ -541,29 +534,21 @@ private class FeedbackView(context: Context) : View(context) {
     }
 
     private fun drawGlow(canvas: Canvas, now: Long) {
-        val state = glowState ?: return
-        if (!settings.highlights) return
+        if (glowState == null || !settings.highlights) return
         val alpha = glowOpacity(now)
         if (alpha <= 0f) return
-        val look = look(state)
-        val progress = if (still) 0f else GlowMath.lap(lapFrom, now, look.lapMs)
-        painter.edge(canvas, width, height, density, FeedbackPainter.Edge(
-            inner.value(now), outer.value(now), look.color1, look.color2, brightness.value(now), progress, alpha,
-        ))
+        painter.edge(canvas, width, height, density, FeedbackPainter.Edge(inner.value(now), outer.value(now), alpha))
     }
 
-    /** `setState`: a glow on its way out stays on its way out, and the bead keeps its place in the lap. */
+    /** `setState`: a glow on its way out stays on its way out; otherwise its ambient shadow eases to the new state over 0.5 s. */
     private fun setState(state: VisualSession.Glow, now: Long) {
         val current = glowState ?: return
         if (fadeEndsAt != NONE || current == state) return
         val look = look(state)
-        if (!still) lapFrom = GlowMath.keepPlace(lapFrom, now, look(current).lapMs, look.lapMs)
         glowState = state
         drawn = state
-        // The ambient shadow and the bead's brightness ease over 0.5 s; the bead's colours change at once.
         inner.set(look.inner, now, FeedbackPainter.GLOW_EASE_MS, 0L, CssMotion.EASE)
         outer.set(look.outer, now, FeedbackPainter.GLOW_EASE_MS, 0L, CssMotion.EASE)
-        brightness.set(look.brightness, now, FeedbackPainter.GLOW_EASE_MS, 0L, CssMotion.EASE)
         invalidate()
     }
 
@@ -611,9 +596,10 @@ private class FeedbackView(context: Context) : View(context) {
             if (next == NONE || time < next) next = time
         }
         if (glowState != null) {
-            val easing = opacity.running(now) || inner.running(now) || outer.running(now) || brightness.running(now)
+            // The ambient glow holds still between changes: it asks for frames only while it fades or eases.
+            val easing = opacity.running(now) || inner.running(now) || outer.running(now)
             val entering = !still && now - glowAt < FeedbackPainter.GLOW_IN_MS
-            if (settings.highlights && (!still || easing || entering)) return NOW
+            if (settings.highlights && (easing || entering)) return NOW
             at(if (fadeEndsAt != NONE) fadeEndsAt else HELD)
         }
         if (box != null) {

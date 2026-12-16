@@ -13,7 +13,6 @@ internal data class StoryState(
     val action: Int,
     val markAgeMs: Long,
     val acting: Boolean,
-    val beadPhase: Float,
 )
 
 /**
@@ -56,11 +55,10 @@ internal class Storyboard(timeline: RecordingTimeline) {
     /** With [animate] false, as when the system's animations are off, stills cut and the highlight holds still. */
     fun stateAt(t: Long, animate: Boolean = true): StoryState {
         val time = t.coerceIn(0, durationMs)
-        val bead = if (animate) (time % LAP_MS) / LAP_MS.toFloat() else 0f
-        if (actions.isEmpty()) return StoryState(lastFrame, -1, 0f, -1, -1, false, bead)
-        if (time < LEAD_MS) return StoryState(before[0], -1, 0f, -1, -1, false, bead)
+        if (actions.isEmpty()) return StoryState(lastFrame, -1, 0f, -1, -1, false)
+        if (time < LEAD_MS) return StoryState(before[0], -1, 0f, -1, -1, false)
         val index = ((time - LEAD_MS) / BEAT_MS).toInt()
-        if (index >= actions.size) return StoryState(after[actions.size - 1], -1, 0f, actions.size - 1, -1, false, bead)
+        if (index >= actions.size) return StoryState(after[actions.size - 1], -1, 0f, actions.size - 1, -1, false)
         val beat = time - LEAD_MS - index * BEAT_MS
         val shown = if (index == 0) before[0] else after[index - 1]
         val from = before[index]
@@ -69,16 +67,16 @@ internal class Storyboard(timeline: RecordingTimeline) {
         val marked = actions[index].marked && frames.getOrNull(from)?.still != null
         return when {
             beat < SETTLE_MS ->
-                if (shown != from) cross(shown, from, beat, index, animate, bead)
-                else StoryState(from, -1, 0f, index, -1, false, bead)
+                if (shown != from) cross(shown, from, beat, index, animate)
+                else StoryState(from, -1, 0f, index, -1, false)
             beat < MARK_END_MS -> {
                 val age = if (!marked) -1 else if (animate) beat - SETTLE_MS else 0
-                StoryState(from, -1, 0f, index, age, true, bead)
+                StoryState(from, -1, 0f, index, age, true)
             }
             beat < FADE_END_MS ->
-                if (to != from) cross(from, to, beat - MARK_END_MS, index, animate, bead)
-                else StoryState(from, -1, 0f, index, -1, false, bead)
-            else -> StoryState(to, -1, 0f, index, -1, false, bead)
+                if (to != from) cross(from, to, beat - MARK_END_MS, index, animate)
+                else StoryState(from, -1, 0f, index, -1, false)
+            else -> StoryState(to, -1, 0f, index, -1, false)
         }
     }
 
@@ -103,10 +101,10 @@ internal class Storyboard(timeline: RecordingTimeline) {
     /** When the action happened in the real session, as m:ss. */
     fun elapsedLabel(index: Int): String = clock(actions[index].at)
 
-    private fun cross(from: Int, to: Int, elapsed: Long, index: Int, animate: Boolean, bead: Float): StoryState {
+    private fun cross(from: Int, to: Int, elapsed: Long, index: Int, animate: Boolean): StoryState {
         val linear = elapsed / FADE_MS.toFloat()
         val fade = if (animate) linear * linear * (3 - 2 * linear) else if (elapsed < FADE_MS / 2) 0f else 1f
-        return StoryState(from, to, fade, index, -1, false, bead)
+        return StoryState(from, to, fade, index, -1, false)
     }
 
     companion object {
@@ -119,8 +117,6 @@ internal class Storyboard(timeline: RecordingTimeline) {
         /** The highlight lasts as long as it does live. */
         private const val MARK_END_MS = SETTLE_MS + 850L
         private const val FADE_END_MS = MARK_END_MS + FADE_MS
-        /** One lap of the bead while the agent is acting, as live. */
-        const val LAP_MS = 4000L
         private const val BACK_MS = 300L
 
         fun clock(ms: Long): String = String.format(Locale.ROOT, "%d:%02d", ms / 60_000, ms / 1_000 % 60)
