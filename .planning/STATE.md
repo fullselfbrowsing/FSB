@@ -6,8 +6,8 @@ current_phase: 10
 current_phase_name: One server
 status: verifying
 stopped_at: Phase 10 verification human_needed, awaiting the owner; vendored server on upstream PR 212 (1.0.0) since quick task 261215-udk; qrcode bundled for the Chrome helper by quick task 261215-uvm; remote phone and phone task runner dropped by quick task 261215-v1r; pairing scanner fixed for the Wi-Fi QR by quick task 261215-vs5 and paired on the owner's phone; overlay made to follow the extension's visual session by quick task 261215-wu5 and checked on the owner's phone; screenshots allowed on every app screen but the vault by quick task 261216-0bo, not yet checked on a phone; overlay motion copied 1:1 from the extension and the pill made draggable by quick task 261216-10h, spun on the owner's phone, then its edge bead dropped and two spin fixes made, not yet on the phone
-last_updated: "2026-12-16T09:15:00.000Z"
-last_activity: 2026-12-16 -- Quick task 261216-10h dropped the edge bead to match Chrome, and fixed the spawn pop and the sweep's fill that the spin showed
+last_updated: "2026-12-16T09:35:58.000Z"
+last_activity: 2026-12-16 -- Quick task 261216-302 made the app play the showcase's brand fold as a 2.5 s launch splash, screen-recorded once on the S24 Ultra
 progress:
   total_phases: 10
   completed_phases: 9
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 Phase: 10 (One server) — VERIFYING
 Plan: 7 of 7
 Status: Phases 1 to 9 are complete. Phase 10's seven plans are executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md). Eight by-hand checks are in 10-HUMAN-UAT.md. The phase is not marked complete until the owner approves. Phase 9 and Phase 10 were built at the same time in two workspaces and merged by quick task 261212-li5. The milestone stays open on the audit gaps.
-Last activity: 2026-12-16 - Quick task 261216-10h, round 3: the phone's edge glow is Chrome's ambient glow alone, with no bead; the spin on the owner's phone showed a hidden spawn pop and a dim sweep fill, both fixed; device check of round 3 pending
+Last activity: 2026-12-16 - Quick task 261216-302: the app plays the showcase's brand fold, "Full Self-Browsing" folding into the FSB mark, as a 2.5 s launch splash; one launch screen-recorded on the S24 Ultra, where the launch transition hid the fade-in's first 75 ms
 Progress: [█████████░] 90%
 
 **Current Phase:** 10
@@ -160,6 +160,7 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 ### Quick Tasks Completed
 
 | # | Description | Date | Commit | Directory |
+| 261216-302 | Play the showcase brand fold, "Full Self-Browsing" folding into the FSB mark, as a 2.5 s launch splash; one launch screen-recorded on the S24 Ultra | 2026-12-16 | 1bb9dab, aab98da, 111d09a, 8431d0c, 017f5bf, fa5162e, c675726 | [261216-302-play-the-showcase-brand-fold-as-a-2-5-s-](./quick/261216-302-play-the-showcase-brand-fold-as-a-2-5-s-/) |
 |---|-------------|------|--------|-----------|
 | 261211-huo | Fix three review findings: camera settings stop, onDestroy recording order, pill bounce | 2026-12-11 | 5874939, c4330ce, fc4b8df | [261211-huo-fix-three-review-findings-camera-setting](./quick/261211-huo-fix-three-review-findings-camera-setting/) |
 | 261212-li5 | Merge Phase 10 (one server) into this branch; name the replay tools in a phone's refusal | 2026-12-12 | cbc9bbe, 5e4b307, 1f25ed8 | [261212-li5-merge-phase-10-one-server-into-this-bran](./quick/261212-li5-merge-phase-10-one-server-into-this-bran/) |

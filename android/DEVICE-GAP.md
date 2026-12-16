@@ -125,3 +125,33 @@ On 2026-12-16, quick task 261216-0bo let the phone's owner take screenshots and 
 4. With a session running, call `capture_screenshot` while the consent screen is open. It is refused with `capture_refused`, as before.
 
 `ScreenCaptureTest` checks the source: the vault is the only screen with `FLAG_SECURE`, every other screen blanks its recent apps card, and the agent's capture still refuses each screen.
+
+On 2026-12-16, quick task 261216-302 made the app play the showcase's brand fold as a 2.5 s splash when it opens from the launcher: "Full Self-Browsing" fades in, folds into the FSB mark on the site's own timings, and fades out over the control panel. It was screen-recorded once on the owner's Galaxy S24 Ultra (Android 17, system dark mode, every animation scale at 0.5), started over adb with the launcher's intent while another app was in front, a warm start. The system splash was plain black with no icon, the fold matched the site frame by frame, and the control panel showed at 2.5 s on real time. The launch transition hid the first 75 ms of the 250 ms fade-in, so the name first showed at about half its opacity.
+
+Not checked:
+
+- A Pixel, or any phone but the S24 Ultra.
+- A tap on the launcher icon, and a cold start. The recorded launch was a warm start from adb, over another app.
+- Light mode on a phone. The S24 Ultra was in dark mode.
+- A light-mode cold start on Android 12 to 14 (API 31 to 34). The launch theme draws the product background under clear system bars, so the system splash should be one plain cream screen with dark bar icons (code review WR-01). `theLaunchWindowPaintsTheProductBackgroundUnderClearBars` checks the theme, not the screen.
+- Android 11 (API 30), which has no system splash. Its starting window follows the system's day or night. With the in-app appearance set against the system's, one frame of the other background can show before the splash draws.
+- The first launch after this update with the in-app appearance set against the system's. The system has no stored splash theme yet, so that launch's system splash follows the system's day or night. The recorded launch was the first after the update, with both dark.
+- The in-app Light or Dark setting carried to the next launch's system splash through `setSplashScreenTheme`.
+- Reduced motion. With Remove animations on (animator scale 0), the name shows until 1.2 s and the mark until 2.5 s, with no fades and no frames in between.
+- TalkBack. With touch exploration on, the splash does not play.
+- A rotation or a fold mid-splash. The activity is recreated with saved state, so the splash ends and the control panel shows.
+- Leaving mid-splash. The splash ends when the app stops, and coming back shows the control panel.
+- A launcher tap on a live task that was opened from the notification. Android stacks a second control panel on top here, as it did before this task, and the gate's `isTaskRoot` keeps the splash off it (verifier finding).
+- The bound tap. While an agent is bound, the first tap fades the splash out over 250 ms; with no agent bound, taps do nothing. No tap was injected on the owner's phone.
+
+The check to make by hand, after installing a debug APK built from this source:
+
+1. On an Android 12 to 14 emulator in light mode, open the app from the launcher. The system splash is cream from edge to edge, with no icon and no dark status bar, and the name fades in on the same cream.
+2. Set the app's appearance to Dark with the system in light mode, swipe the app away, and open it again. The system splash and the splash are black. On Android 11 a frame of cream may show first.
+3. Turn on Remove animations and open the app. The name shows, then the mark, then the control panel, with nothing in between.
+4. Turn on TalkBack and open the app. The control panel shows at once.
+5. Open the app, and rotate the phone before 2.5 s. The control panel shows.
+6. With an agent bound, open the app and tap once before 2 s. The splash fades out at once and the agent is not paused. With no agent bound, a tap does nothing.
+7. Swipe the app away. With an agent bound, open the app from the notification's "Open controls", press Home, then tap the launcher icon. The control panel shows with no splash.
+
+`BrandFoldTest` checks the timeline, the taps, reduced motion, the geometry and the launch gate. `BrandFoldParityTest` checks every fold track, the B's path and the colours against the vendored showcase files, and the launch themes, the manifest and the wiring in the source.
