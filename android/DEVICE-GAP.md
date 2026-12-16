@@ -276,3 +276,24 @@ The checks to make by hand, after installing a debug APK built from this source,
 2. Open an app that shows landscape, such as a video player, and have the agent start an action that asks for approval. The approval sheet shows over it, and the app behind stays in landscape. Approve or deny, and the app is still in landscape with its layout unchanged.
 
 `ScreenOrientationTest` checks that every screen in the manifest but the approval sheet declares portrait, that the approval sheet declares none and stays translucent, that a screen added later without portrait fails, and that no activity declares `configChanges` and no source sets `requestedOrientation`.
+
+On 2026-12-16, quick task 261216-cvu gave the vault its own tab in the control panel, fourth of five, under Font Awesome's vault glyph. The owner's vault screens moved there from VaultActivity, which now only shows the agent's biometric prompt. A 6 or 8 digit PIN locks the tab: a PBKDF2 verifier in its own prefs, kept out of backup and transfer, with FSB's throttle. The tab locks when the app's screen stops for anything but a configuration change, when the screen goes off, and on Lock Vault; it stays unlocked only across a vault file picker the tab opens, for up to 5 minutes. The PIN never protects a key: every value still needs one biometric. While the tab shows, its window is blocked from capture and the agent is refused, as it is while a vault file picker is open. Forgot PIN and Delete vault delete the vault file, its key and index, and the earlier vault's entries, then forget the PIN. No phone or emulator was used, and `adb` was not run. The JVM tests cover the PIN store and its throttle, the picker hold, the surface the service reads, the reset order, and the sources' wiring.
+
+Not checked:
+
+- Any phone. The S24 Ultra, a Pixel and a Samsung were not used.
+- Whether a biometric prompt started from the tab stops the control panel's activity on One UI (RESEARCH assumption A7). If it does, the tab locks behind every prompt.
+- The PBKDF2 calibration on a phone. It targets about 250 ms and never goes below 100,000 iterations.
+
+The checks to make by hand, after installing a debug APK built from this source:
+
+1. The Vault tab and every dialog it opens are black in a screenshot and in a screen recording. Overview, Sessions, Rules and Settings are not.
+2. Leaving the app, with Home or Recents, locks the tab. Coming back shows Locked.
+3. Turning the screen off locks the tab, including while a vault file picker the tab opened is in front.
+4. A biometric prompt started from the tab, for a delete or a move, does not stop the control panel, so the tab is still unlocked when the prompt closes (RESEARCH assumption A7).
+5. Pressing Lock Vault, or turning the screen off, while a prompt or a legacy move is in progress cancels it, and no further prompt appears.
+6. The vault icon's size and tint beside the other four tab icons, and in the status card's orange box.
+7. TalkBack reads each row of digit boxes as one PIN field named by its label, and each box as "Digit N of M".
+8. Forgot PIN and Delete vault leave a Not set up tab, with no entries and no row for the earlier vault's entries.
+9. Moving the earlier vault's entries still works from the tab, one prompt per entry and one to save.
+10. After a new fingerprint enrollment, the tab shows the new-vault panel, and Start a new vault works from it.
