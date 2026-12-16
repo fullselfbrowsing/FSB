@@ -67,6 +67,7 @@
   },
   "bundleDependencies": [
     "@modelcontextprotocol/sdk",
+    "qrcode",
     "smol-toml",
     "strip-json-comments",
     "ws",
