@@ -14,6 +14,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -256,12 +257,20 @@ private fun AnalyticsCard(meter: UsageMeter, range: UsageRange, binding: Pair<Lo
     Text(OverviewCopy.footnote(totals.models, meter.pricing), fontSize = 12.sp, color = colors.onSurfaceVariant)
 }
 
-/** One figure on the usage card: an uppercase label, the value, and an optional caption under it. */
+/** The smallest a figure on the usage card shrinks to. Only a figure too long even at this size is cut short. */
+private val metricMinSize = 10.sp
+
+/**
+ * One figure on the usage card: an uppercase label, the value, and an optional caption under it. The value is the
+ * content, so a long one shrinks to fit its tile, from 24 sp (16 sp in the breakdown row), rather than end in an
+ * ellipsis at ordinary sizes and font scales (review WR-07).
+ */
 @Composable
 private fun Metric(label: String, value: String, modifier: Modifier, caption: String = "", small: Boolean = false) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label.uppercase(Locale.US), Modifier.alpha(.9f), fontSize = 12.sp, letterSpacing = 0.5.sp)
-        Text(value, fontSize = if (small) 16.sp else 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = metricMinSize, maxFontSize = if (small) 16.sp else 24.sp))
         if (caption.isNotEmpty()) Text(caption, Modifier.alpha(.9f), fontSize = 12.sp)
     }
 }

@@ -164,6 +164,17 @@ class ShellScreenTest {
         assertTrue(off < sessions.indexOf("No recorded sessions yet."))
     }
 
+    @Test
+    fun theUsageFiguresShrinkToFitRatherThanEndInAnEllipsis() {
+        // Review WR-07: the figure is the content. It shrinks from 24 sp, or 16 sp in the breakdown row, to 10 sp.
+        val panel = repoFile("$shell/ControlPanel.kt")
+        val metric = panel.substringAfter("private fun Metric(").substringBefore("\n}\n")
+        assertTrue(metric.contains("autoSize = TextAutoSize.StepBased(minFontSize = metricMinSize, maxFontSize = if (small) 16.sp else 24.sp)"))
+        assertTrue(panel.contains("private val metricMinSize = 10.sp"))
+        // With autoSize the size comes from it alone; a fixed fontSize on the value would be ignored.
+        assertFalse(metric.contains("Text(value, fontSize"))
+    }
+
     private fun repoFile(relative: String): String {
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
         return File(root, relative).readText()
