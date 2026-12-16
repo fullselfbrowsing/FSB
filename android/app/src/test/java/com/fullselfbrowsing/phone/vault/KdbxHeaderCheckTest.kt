@@ -55,6 +55,17 @@ class KdbxHeaderCheckTest {
         assertRefused("ChaCha20 at 1 round is FSB's too", null, check(header(cipher = CHACHA20, kdf = aesKdf(1)), own = true))
     }
 
+    @Test fun compressedIsTheHeadersGzipFlag() {
+        for (path in listOf("/kdbx/keepassxc/keepassxc-password.kdbx", "/kdbx/keepassxc/keepassxc-keyfile.kdbx")) {
+            val info = (KdbxHeaderCheck.check(resource(path), own = false, maxArgon2Bytes = big) as KdbxHeaderCheck.Verdict.Ok).info
+            assertTrue(path, info.compressed)
+        }
+        val own = VaultFile.encode(VaultFile.create(ByteArray(32) { 1 }, KeyCopies()))
+        assertTrue((KdbxHeaderCheck.check(own, own = true) as KdbxHeaderCheck.Verdict.Ok).info.compressed)
+        assertTrue((check(header(compression = 1)) as KdbxHeaderCheck.Verdict.Ok).info.compressed)
+        assertFalse((check(header(compression = 0)) as KdbxHeaderCheck.Verdict.Ok).info.compressed)
+    }
+
     // ---- Crafted headers --------------------------------------------------------
 
     @Test fun signaturesAndVersionsAreRefusedAsKdbxwebRefusesThem() {
