@@ -499,7 +499,8 @@
   function reviewedDocumentHandler(id) {
     var app = typeof id === 'string' ? id.split('.')[0] : '';
     var handlers = app === 'booking' ? global.FsbHandlerBooking
-        : app === 'gmaps' ? global.FsbHandlerGmaps : null;
+        : app === 'gmaps' ? global.FsbHandlerGmaps
+        : id === 'gitlab.get_job_log' ? global.FsbHandlerGitlab : null;
     var handler = handlers && owns(handlers, id) && handlers[id];
     return handler && handler.sideEffectClass === 'read' && handler.documentRead ? handler : null;
   }

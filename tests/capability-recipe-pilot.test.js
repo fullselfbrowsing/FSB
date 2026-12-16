@@ -1073,6 +1073,75 @@ test('CircleCI pipeline recipes preserve project scope, mine and the next page',
   }
 });
 
+test('CircleCI job recipes use the project slug and job number through the packaged router', async () => {
+  const { cohortCases } = await cohortGuide;
+  require('../catalog/handlers/circleci.js');
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  catalog.seedHeadHandlers();
+  const origin = 'https://app.circleci.com';
+  const paths = {
+    'circleci.get_job': '/job/42',
+    'circleci.get_job_artifacts': '/42/artifacts',
+    'circleci.get_job_tests': '/42/tests'
+  };
+  const args = { project_slug: 'circleci/fixture-org/fixture-project', job_number: 42 };
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const previousChrome = globalThis.chrome;
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    for (const { slug, payloads } of cohortCases().filter(({ slug }) => Object.hasOwn(paths, slug))) {
+      const { recipe, legacyHandler, tier } = catalog.resolve(slug, origin);
+      assert.equal(tier, 'T1b', slug);
+      assert.equal(legacyHandler.tier, 'T1a', slug);
+      const replay = (payload, http) => replayPair(recipe, legacyHandler.handler, args, payload, origin, { invoke, ...http });
+      const url = origin + '/api/v2/project/' + args.project_slug + paths[slug];
+      for (const payload of payloads) {
+        const { request, migrated } = await replay(payload);
+        assert.equal(request.url, url, slug);
+        assert.equal(request.method, 'GET', slug);
+        assert.deepEqual(migrated.data, payload, slug);
+      }
+      const malformed = await replay({ number: 42 }, {
+        invoke: async (...input) => {
+          try {
+            return await invoke(...input);
+          } finally {
+            catalog.clearBundledQuarantine(slug);
+          }
+        }
+      });
+      assert.equal(malformed.migrated.code, 'RECIPE_RESPONSE_SHAPE_INVALID', slug);
+      const forbidden = await replay({ message: 'Fixture permission denied' }, { status: 403 });
+      assert.equal(forbidden.migrated.code, 'RECIPE_FORBIDDEN', slug);
+      assert.equal(forbidden.migrated.data, undefined, slug);
+      const options = { trustedProvenance: 'bundled', tabOrigin: origin };
+      assert.equal(interpretRecipe(recipe, { ...args, project_slug: 'gh/../me' }, options).success, false);
+      const { spec } = interpretRecipe(recipe, args, options);
+      globalThis.chrome = {
+        tabs: { get: async id => ({ id, url: 'https://circleci.com/' }) },
+        scripting: { executeScript: async () => assert.fail('disallowed read reached the selected tab') }
+      };
+      assert.equal((await executeBoundSpec(spec, 7)).code, 'RECIPE_ORIGIN_MISMATCH');
+      globalThis.chrome = previousChrome;
+    }
+    const slug = 'circleci.get_job';
+    const { recipe, legacyHandler } = catalog.resolve(slug, origin);
+    migration.cohorts.find(({ id }) => id === 'circleci-reads').enabled = false;
+    const job = { number: 42, project: { slug: args.project_slug } };
+    const { migrated } = await replayPair(recipe, legacyHandler.handler, args, job, origin, { invoke, rollback: true });
+    assert.equal(migrated.tier, 'T1a');
+    assert.deepEqual(migrated.data, job);
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+    if (previousChrome === undefined) delete globalThis.chrome;
+    else globalThis.chrome = previousChrome;
+  }
+});
+
 test('Bluesky batches public profile reads without carrying session credentials', async () => {
   const recipe = require('../catalog/recipes/cohorts/bsky.get_user_profiles.json');
   const handler = require('../catalog/handlers/bsky.js')[recipe.id];
@@ -6773,19 +6842,16 @@ test('GitLab recipes and the legacy rollback fail closed on error envelopes, den
   }
 });
 
-test('GitLab profile recipes preserve both routes and leave raw job logs on the legacy handler', async () => {
-  const { compileReadCandidate } = await compiler;
+test('GitLab profile recipes preserve both routes', async () => {
+  await compiler;
   const catalog = require('../extension/utils/capability-catalog.js');
   const { invoke } = require('../extension/utils/capability-router.js');
-  const handlers = require('../catalog/handlers/gitlab.js');
+  require('../catalog/handlers/gitlab.js');
   const bundle = require('../extension/catalog/recipe-index.generated.js');
   const previous = globalThis.FsbRecipeIndex;
   try {
     globalThis.FsbRecipeIndex = bundle;
     catalog.seedHeadHandlers();
-    const log = 'gitlab.get_job_log';
-    assert.equal((await compileReadCandidate(log, handlers[log])).reason, 'requires-non-json-response-adapter');
-    assert.equal(catalog.resolve(log, gitlabOrigin).tier, 'T1a');
     const slug = 'gitlab.get_user_profile';
     const entry = catalog.resolve(slug, gitlabOrigin);
     assert.equal(entry.tier, 'T1b');
@@ -6805,6 +6871,101 @@ test('GitLab profile recipes preserve both routes and leave raw job logs on the 
   } finally {
     if (previous === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('GitLab job traces preserve a bounded plain-text result through the packaged router', async () => {
+  const { compileDocumentReadCandidate } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const slug = 'gitlab.get_job_log';
+  const handler = require('../catalog/handlers/gitlab.js')[slug];
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const saved = {
+    FsbRecipeIndex: globalThis.FsbRecipeIndex, location: globalThis.location, chrome: globalThis.chrome, fetch: globalThis.fetch
+  };
+  const args = { project: 'fixture/project', job_id: 42 };
+  const url = gitlabOrigin + '/api/v4/projects/fixture%2Fproject/jobs/42/trace';
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const { recipe, legacyHandler, tier } = catalog.resolve(slug, gitlabOrigin);
+    assert.equal(tier, 'T1b');
+    assert.equal(legacyHandler.tier, 'T1a');
+    assert.deepEqual((await compileDocumentReadCandidate(slug, handler)).recipe, recipe);
+
+    const page = gitlabOrigin + '/fixture/project/-/jobs/42';
+    const requests = [];
+    let fixture;
+    globalThis.location = { origin: gitlabOrigin, href: page };
+    globalThis.chrome = {
+      tabs: { get: async id => ({ id, url: page }) },
+      scripting: { executeScript: async ({ func, args: inputs }) => [{ result: await func(...inputs) }] }
+    };
+    globalThis.fetch = async (target, init) => {
+      requests.push({ target, init });
+      const { body, status = 200, type = 'text/plain; charset=utf-8', finalUrl = url } = fixture;
+      const response = new Response(body, { status, headers: { 'Content-Type': type } });
+      Object.defineProperty(response, 'url', { value: finalUrl });
+      return response;
+    };
+    const read = async response => {
+      fixture = response;
+      const result = await invoke(slug, args, { origin: gitlabOrigin, tabId: 7, url: page });
+      assert.equal(requests.length, 1);
+      const { target, init } = requests.pop();
+      assert.equal(target, url);
+      assert.equal(init.method, 'GET');
+      assert.equal(init.headers.Accept, 'text/plain,*/*');
+      assert.equal(init.redirect, 'manual');
+      assert.equal(init.credentials, 'include');
+      return result;
+    };
+    const prefix = 'é'.repeat(256 * 1024);
+    for (const [body, text, truncated] of [
+      ['Building fixture\nDone\n', 'Building fixture\nDone\n', false],
+      ['{"stage":"compile"}', '{"stage":"compile"}', false],
+      [prefix + '\ncontinued', prefix, true]
+    ]) {
+      const result = await read({ body });
+      assert.equal(result.tier, 'T1b');
+      assert.equal(result.success, true);
+      assert.equal(result.text, text);
+      assert.equal(result.truncated, truncated);
+      assert.equal(result.finalUrl, url);
+    }
+    for (const [response, code] of [
+      [{ body: '<html>Sign in</html>', type: 'text/html' }, 'RECIPE_DOM_FALLBACK_PENDING'],
+      [{ body: '', status: 200 }, 'RECIPE_DOM_FALLBACK_PENDING'],
+      [{ body: 'Forbidden', status: 403 }, 'RECIPE_FORBIDDEN'],
+      [{ body: 'Missing', status: 404 }, 'RECIPE_HTTP_NOT_FOUND'],
+      [{ body: null, status: 302, finalUrl: gitlabOrigin + '/users/sign_in' }, 'RECIPE_LOGGED_OUT'],
+      [{ body: 'x'.repeat(4 * 1024 * 1024 + 1) }, 'RECIPE_RESPONSE_TOO_LARGE']
+    ]) {
+      const result = await read(response);
+      assert.equal(result.success, false);
+      assert.equal(result.code, code);
+      assert.equal(result.text, undefined);
+      assert.equal(result.data, undefined);
+    }
+    const trusted = { trustedProvenance: 'bundled', tabOrigin: gitlabOrigin };
+    assert.equal(interpretRecipe(recipe, args, { ...trusted, tabOrigin: 'https://elsewhere.example' }).success, false);
+    assert.equal(interpretRecipe(recipe, { project: '..', job_id: 42 }, trusted).success, false);
+    const { spec } = interpretRecipe(recipe, args, trusted);
+    assert.equal((await executeBoundSpec({ ...spec, url: url.replace('/trace', '') }, 7)).code, 'RECIPE_SCHEMA_INVALID');
+    assert.equal(requests.length, 0);
+
+    migration.cohorts.find(cohort => cohort.operations.includes(slug)).enabled = false;
+    const rollback = await read({ body: prefix + '\ncontinued' });
+    assert.equal(rollback.tier, 'T1a');
+    assert.equal(rollback.text, prefix);
+    assert.equal(rollback.truncated, true);
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
   }
 });
 

@@ -62,6 +62,7 @@
 
   var GITLAB_ORIGIN = 'https://gitlab.com';
   var GITLAB_API_BASE = GITLAB_ORIGIN + '/api/v4';
+  var JOB_LOG_ACCEPT = 'text/plain,*/*';
   var FALLBACK_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
 
   function schema(properties, required) {
@@ -352,7 +353,7 @@
       // read path on the gitlab.com origin (NOT a separate public api-host subdomain).
       url: url,
       method: 'GET',
-      headers: raw ? { 'Accept': 'text/plain,*/*' } : { 'Accept': 'application/json' },
+      headers: { 'Accept': raw ? JOB_LOG_ACCEPT : 'application/json' },
       body: null,
       query: {},
       authStrategy: 'same-origin-cookie',
@@ -447,6 +448,19 @@
     }
     return (text.length > 0) ? result : fallback(slug, 'gitlab-logged-out-or-rot');
   }
+
+  var JOB_LOG_READ = {
+    endpoint: '/api/v4/projects/{{project}}/jobs/{{job_id}}/trace',
+    pathPattern: /^\/api\/v4\/projects\/[^/]+\/jobs\/[1-9]\d*\/trace$/,
+    accept: JOB_LOG_ACCEPT,
+    queryKeys: [],
+    plainText: true,
+    bind: function(args) {
+      return GITLAB_API_BASE + '/projects/' + encodeSegment(args.project)
+        + '/jobs/' + encodeSegment(args.job_id) + '/trace';
+    },
+    decode: function(result) { return guardRaw(result, 'gitlab.get_job_log'); }
+  };
 
   function guarded(slug, params, reason) {
     return {
@@ -556,12 +570,10 @@
       origin: GITLAB_ORIGIN,
       sideEffectClass: 'read',
       params: GET_JOB_LOG_PARAMS,
+      documentRead: JOB_LOG_READ,
       async handle(args, ctx) {
-        var a = args || {};
-        var url = GITLAB_API_BASE + '/projects/' + encodeSegment(a.project)
-          + '/jobs/' + encodeSegment(a.job_id) + '/trace';
-        var res = await ctx.executeBoundSpec(buildGetSpec(url, true), ctx.tabId);
-        return guardRaw(res, 'gitlab.get_job_log');
+        var res = await ctx.executeBoundSpec(buildGetSpec(JOB_LOG_READ.bind(args || {}), true), ctx.tabId);
+        return JOB_LOG_READ.decode(res);
       }
     },
 

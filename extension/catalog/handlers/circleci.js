@@ -255,7 +255,9 @@
       && !looksLikeCircleciError(data)
       && (Object.prototype.hasOwnProperty.call(data, 'id')
         || Object.prototype.hasOwnProperty.call(data, 'login')
-        || Object.prototype.hasOwnProperty.call(data, 'slug'));
+        || Object.prototype.hasOwnProperty.call(data, 'slug')
+        || (slug === 'circleci.get_job' && typeof data.number === 'number'
+          && data.project && typeof data.project.slug === 'string'));
     if (!ok) {
       return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
         slug: slug,

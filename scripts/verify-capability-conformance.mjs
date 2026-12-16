@@ -93,7 +93,8 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const documentPath = `catalog/handlers/${app}.js`;
     const reviewedDocument = recipe.responseDecoder === 'reviewed-document';
     const documentHandler = reviewedDocument && reviewedException && evidence.path === documentPath
-      && ['booking', 'gmaps', 'stackoverflow', 'ticketmaster'].includes(app) && require('../' + documentPath)[slug];
+      && (['booking', 'gmaps', 'stackoverflow', 'ticketmaster'].includes(app) || slug === 'gitlab.get_job_log')
+      && require('../' + documentPath)[slug];
     const htmlContract = documentHandler?.htmlContract;
     const documentRead = documentHandler?.documentRead || htmlContract;
     if (reviewedDocument && (!documentRead || documentHandler.sideEffectClass !== 'read'

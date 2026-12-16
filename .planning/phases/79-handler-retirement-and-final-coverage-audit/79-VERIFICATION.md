@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 836 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 330 replacements across 77 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 840 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 326 replacements across 75 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,9 +15,9 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 836 |
+| Recipe active with fixture parity | 840 |
 | Candidate needs response and vendor contract review | 19 |
-| Existing read needs a different recipe binding | 265 |
+| Existing read needs a different recipe binding | 261 |
 | Unavailable under current policy or transport support | 46 |
 
 The report includes the compiler reason for each unmigrated operation. Keep the pinned denominator and review GET candidates for response parity before widening account-backed bindings.
@@ -44,7 +44,7 @@ Five Reddit reads migrated in the same batch. The profile and flair recipes pres
 
 The audit records a source disposition for each of the 46 unavailable reads. Eleven ClickUp reads lack supported session authentication and five previously used endpoints are retired. The remaining 30 need a confirmed transport or response parser. Each still counts toward the 100% target.
 
-Terraform plan downloads need a verified redirect path, and the documented state-version listing uses workspace and organization names. Three legacy CircleCI job endpoints use project slugs and job numbers where the current Cloud reference uses a job ID. Medium's three viewer-scoped operations require a preceding viewer request. [Terraform plans](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/plans#retrieve-the-json-execution-plan) · [Terraform state versions](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/state-versions#list-state-versions-for-a-workspace) · [CircleCI API v2](https://circleci.com/docs/api/v2/)
+Terraform plan downloads need a verified redirect path, and the documented state-version listing uses workspace and organization names. Medium's three viewer-scoped operations require a preceding viewer request. [Terraform plans](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/plans#retrieve-the-json-execution-plan) · [Terraform state versions](https://developer.hashicorp.com/terraform/cloud-docs/api-docs/state-versions#list-state-versions-for-a-workspace)
 
 ## Selected app batch
 
@@ -87,6 +87,12 @@ The full repository suite passed on the integrated batch and GitLab build at `e1
 The next offline pass migrated `datadog.list_metrics`. The recipe sends only the effective `from` timestamp through the existing Datadog dashboard session. The bundled decoder applies the same case-sensitive prefix filter. Fixtures cover an omitted timestamp, an explicit timestamp, zero, wildcard and case handling, and HTTP 403. [Datadog active metrics API](https://docs.datadoghq.com/api/latest/metrics/get-active-metrics-list/)
 
 The Asana follow-up migrated `asana.list_users_for_workspace` on its documented workspace route. Fixture replay verifies the default and explicit result caps, forwarding a returned offset, and an error response. Cursor issuance by the initial live request remains open. [Asana workspace users](https://developers.asana.com/reference/getusersforworkspace)
+
+CircleCI’s three job reads use the v2 project-slug and job-number routes documented in the Cloud guides. Job details accept a numeric `number` and a `project.slug`. Artifact and test reads return the existing first-page envelope, including any next-page token. Fixtures exercise the packaged router and cohort rollback. [CircleCI job details and artifacts](https://circleci.com/docs/guides/toolkit/api-developers-guide/#get-job-details) · [CircleCI test metadata](https://circleci.com/docs/guides/test/collect-test-data/#api)
+
+GitLab’s job trace uses the same-origin project and job route. The recipe accepts plain-text traces up to the 4 MiB transport limit and returns at most 262,144 UTF-16 code units with a truncation flag. Fixtures cover JSON-shaped log lines, HTML and redirect rejection, permission and missing-job responses, and legacy rollback. [GitLab job traces](https://docs.gitlab.com/api/jobs/#retrieve-a-log-file-for-a-job)
+
+All 116 focused checks passed under Node 20.20.2, and the full repository suite passed under Node 24.14.1. Extension validation and archive integrity passed for the 840-contract build.
 
 ## Final browser verification
 

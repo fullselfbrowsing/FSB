@@ -142,6 +142,7 @@
       var storefrontGet = spec && spec.schemaVersion === 3 && spec.storefrontGet === true;
       var dominosRead = spec && spec.schemaVersion === 3 && spec.dominosRead === true;
       var documentRead = spec && spec.schemaVersion === 3 && spec.documentRead === true;
+      var plainTextDocument = documentRead && spec.plainTextDocument === true;
       var airbnbRead = spec && spec.schemaVersion === 3 && spec.airbnbRead === true;
       var pinnedRead = documentRead || airbnbRead;
 
@@ -842,6 +843,10 @@
 
         var CAP = 256 * 1024;
         var PARSE_LIMIT = 4 * 1024 * 1024;
+        if (plainTextDocument && resp.ok && !/^text\/plain(?:\s*;|$)/i.test(resp.headers.get('content-type') || '')) {
+          if (resp.body) { resp.body.cancel().catch(function () {}); }
+          return { status: status, finalUrl: finalUrl, json: null, text: null };
+        }
         var maxBytes = spec && Number.isInteger(spec.maxBytes)
           ? Math.min(PARSE_LIMIT, Math.max(1024, spec.maxBytes))
           : PARSE_LIMIT;
@@ -856,6 +861,12 @@
         }
         var text = payload.text;
         var bodyLimitExceeded = payload.exceeded;
+        if (plainTextDocument) {
+          return {
+            ok: resp.ok, status: status, finalUrl: finalUrl, redirected: redirected,
+            json: null, text: text.slice(0, CAP), truncated: text.length > CAP, bodyLimitExceeded: bodyLimitExceeded
+          };
+        }
         var protectedAuth = dashboardAuth || ((pinterestRead || retoolPage || bitbucketCodeSearch) && token ? { carriers: [token] } : null)
           || (airbnbRead ? { carriers: [headers['X-Airbnb-API-Key']] } : null);
         var rejectedResponse = dashboardRead ? 'dashboard-response-rejected'
@@ -6737,7 +6748,8 @@
       fetchSpec = {
         schemaVersion: 3, documentRead: true,
         url: spec.url, origin: spec.origin, method: 'GET', credentials: 'include',
-        headers: { Accept: documentHandler.documentRead.accept }
+        headers: { Accept: documentHandler.documentRead.accept },
+        plainTextDocument: documentHandler.documentRead.plainText === true
       };
     }
     if (airbnbSpec) {
@@ -6793,15 +6805,22 @@
 
     if (documentHandler) {
       var documentRedirect = r.redirected === true || r.finalUrl !== new URL(spec.url).href;
+      var plainTextDocument = documentHandler.documentRead.plainText === true;
       if (documentRedirect || !Number.isInteger(r.status) || r.status < 200 || r.status >= 300
-          || r.truncated || r.bodyLimitExceeded) {
+          || (!plainTextDocument && r.truncated) || r.bodyLimitExceeded) {
         return { success: false, status: r.status, redirected: documentRedirect,
-          bodyLimitExceeded: r.truncated === true || r.bodyLimitExceeded === true };
+          bodyLimitExceeded: r.bodyLimitExceeded === true || (!plainTextDocument && r.truncated === true) };
       }
       try {
-        return documentHandler.documentRead.decode({
+        var documentResult = {
           success: true, status: r.status, text: r.text, data: r.json
-        }, reviewedDocument.args, spec.url);
+        };
+        if (plainTextDocument) {
+          documentResult.finalUrl = r.finalUrl;
+          documentResult.redirected = false;
+          documentResult.truncated = r.truncated === true;
+        }
+        return documentHandler.documentRead.decode(documentResult, reviewedDocument.args, spec.url);
       } catch (_err) {
         return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-reviewed-document' });
       }

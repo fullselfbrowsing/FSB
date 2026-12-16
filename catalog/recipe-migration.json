@@ -109,6 +109,7 @@
       "operations": [
         "gitlab.get_file_content",
         "gitlab.get_issue",
+        "gitlab.get_job_log",
         "gitlab.get_merge_request",
         "gitlab.get_merge_request_diff",
         "gitlab.get_project",
@@ -188,6 +189,9 @@
         "circleci.get_context",
         "circleci.get_current_user",
         "circleci.get_flaky_tests",
+        "circleci.get_job",
+        "circleci.get_job_artifacts",
+        "circleci.get_job_tests",
         "circleci.get_pipeline",
         "circleci.get_pipeline_config",
         "circleci.get_pipeline_workflows",

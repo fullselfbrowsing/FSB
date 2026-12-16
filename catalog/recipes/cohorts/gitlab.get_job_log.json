@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "gitlab.get_job_log",
+  "origin": "https://gitlab.com",
+  "endpoint": "/api/v4/projects/{{project}}/jobs/{{job_id}}/trace",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "project": {
+        "type": "string",
+        "minLength": 1
+      },
+      "job_id": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "project",
+      "job_id"
+    ]
+  },
+  "request": {
+    "header": {
+      "Accept": "text/plain,*/*"
+    }
+  },
+  "responseDecoder": "reviewed-document"
+}

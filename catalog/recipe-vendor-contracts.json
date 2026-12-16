@@ -39,6 +39,11 @@
       "path": "catalog/handlers/gitlab.js",
       "note": "GitLab documents GET /user for the signed-in user and GET /users?username= for exact username lookup at https://docs.gitlab.com/api/users/. Both match the existing same-origin handler."
     },
+    "gitlab-job-trace": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/gitlab.js",
+      "note": "GitLab documents the exact project and job trace route at https://docs.gitlab.com/api/jobs/#retrieve-a-log-file-for-a-job and browser session authentication at https://docs.gitlab.com/api/rest/authentication/#session-cookie. Both the current job API implementation and the pinned source at https://gitlab.com/gitlab-org/gitlab/-/blob/e9cb55e0fa1deef307adcb72fab3452189f5b48a/lib/api/ci/jobs.rb serve authorized traces as text/plain. The recipe preserves the existing text prefix and transport size limits."
+    },
     "gitlab-v3": {
       "kind": "openapi",
       "url": "https://gitlab.com/gitlab-org/gitlab/-/raw/master/doc/api/openapi/openapi_v3.yaml",
@@ -113,6 +118,11 @@
       "sha256": "591681768b46180bec7c2480519a08b8e2969729f599ab6609eaf3df6392d0cf",
       "reviewedSnapshot": "Fetched 2026-12-16",
       "note": "Both project pipeline GET routes document the project slug and page-token contract. The existing CircleCI handler applies branch filtering locally to the mine route. Same-origin cookie transport is pinned to OpenTabs commit 4b17021637d2cac12b8d84d21c40e765aa7b85e9, plugins/circleci/src/circleci-api.ts."
+    },
+    "circleci-job-number": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/circleci.js",
+      "note": "CircleCI's Cloud guides document job details and artifact listing by project slug and job number at https://circleci.com/docs/guides/toolkit/api-developers-guide/#get-job-details and https://circleci.com/docs/guides/toolkit/api-developers-guide/#download-artifacts. The test results guide confirms the v2 test metadata lookup at https://circleci.com/docs/guides/test/collect-test-data/#api. The same-origin cookie transport and all three relative routes are pinned in OpenTabs commit 4b17021637d2cac12b8d84d21c40e765aa7b85e9, plugins/circleci/src/circleci-api.ts and src/tools/get-job*.ts."
     },
     "confluence-v2": {
       "kind": "openapi",
@@ -2216,6 +2226,30 @@
       "specPaths": [
         "/insights/{project-slug}/flaky-tests"
       ],
+      "queryKeys": [],
+      "circleciProjectSlug": true
+    },
+    "circleci.get_job": {
+      "origin": "https://app.circleci.com",
+      "method": "GET",
+      "endpoint": "/api/v2/project/{{project_slug}}/job/{{job_number}}",
+      "source": "circleci-job-number",
+      "queryKeys": [],
+      "circleciProjectSlug": true
+    },
+    "circleci.get_job_artifacts": {
+      "origin": "https://app.circleci.com",
+      "method": "GET",
+      "endpoint": "/api/v2/project/{{project_slug}}/{{job_number}}/artifacts",
+      "source": "circleci-job-number",
+      "queryKeys": [],
+      "circleciProjectSlug": true
+    },
+    "circleci.get_job_tests": {
+      "origin": "https://app.circleci.com",
+      "method": "GET",
+      "endpoint": "/api/v2/project/{{project_slug}}/{{job_number}}/tests",
+      "source": "circleci-job-number",
       "queryKeys": [],
       "circleciProjectSlug": true
     },
@@ -4654,6 +4688,14 @@
         "/api/v4/projects/{id}/issues/{issue_iid}"
       ],
       "queryKeys": []
+    },
+    "gitlab.get_job_log": {
+      "origin": "https://gitlab.com",
+      "method": "GET",
+      "endpoint": "/api/v4/projects/{{project}}/jobs/{{job_id}}/trace",
+      "source": "gitlab-job-trace",
+      "queryKeys": [],
+      "responseDecoder": "reviewed-document"
     },
     "gitlab.get_merge_request": {
       "origin": "https://gitlab.com",

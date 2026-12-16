@@ -4027,6 +4027,105 @@
     },
     {
       "schemaVersion": 3,
+      "id": "circleci.get_job_artifacts",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/project/{{project_slug}}/{{job_number}}/artifacts",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_slug": {
+            "type": "string"
+          },
+          "job_number": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_slug",
+          "job_number"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "circleciProjectSlug": true
+      },
+      "extract": "@",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "circleci.get_job_tests",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/project/{{project_slug}}/{{job_number}}/tests",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_slug": {
+            "type": "string"
+          },
+          "job_number": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_slug",
+          "job_number"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "circleciProjectSlug": true
+      },
+      "extract": "@",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(items) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "circleci.get_job",
+      "origin": "https://app.circleci.com",
+      "endpoint": "/api/v2/project/{{project_slug}}/job/{{job_number}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_slug": {
+            "type": "string"
+          },
+          "job_number": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_slug",
+          "job_number"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        },
+        "circleciProjectSlug": true
+      },
+      "extract": "@",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && ((contains(keys(@), 'id') || contains(keys(@), 'login') || contains(keys(@), 'slug')) || (type(number) == 'number' && type(project.slug) == 'string'))"
+    },
+    {
+      "schemaVersion": 3,
       "id": "circleci.get_pipeline_config",
       "origin": "https://app.circleci.com",
       "endpoint": "/api/v2/pipeline/{{pipeline_id}}/config",
@@ -10058,6 +10157,39 @@
       },
       "extract": "@",
       "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && (contains(keys(@), 'id') || contains(keys(@), 'iid'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gitlab.get_job_log",
+      "origin": "https://gitlab.com",
+      "endpoint": "/api/v4/projects/{{project}}/jobs/{{job_id}}/trace",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "job_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project",
+          "job_id"
+        ]
+      },
+      "request": {
+        "header": {
+          "Accept": "text/plain,*/*"
+        }
+      },
+      "responseDecoder": "reviewed-document"
     },
     {
       "schemaVersion": 3,
@@ -133435,6 +133567,7 @@
         "operations": [
           "gitlab.get_file_content",
           "gitlab.get_issue",
+          "gitlab.get_job_log",
           "gitlab.get_merge_request",
           "gitlab.get_merge_request_diff",
           "gitlab.get_project",
@@ -133514,6 +133647,9 @@
           "circleci.get_context",
           "circleci.get_current_user",
           "circleci.get_flaky_tests",
+          "circleci.get_job",
+          "circleci.get_job_artifacts",
+          "circleci.get_job_tests",
           "circleci.get_pipeline",
           "circleci.get_pipeline_config",
           "circleci.get_pipeline_workflows",

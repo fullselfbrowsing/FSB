@@ -627,6 +627,24 @@ const groups = {
     get_context: circleItem,
     get_current_user: circleItem,
     get_flaky_tests: { ...item, circleciProjectSlug: true },
+    get_job: {
+      responseShape: object + " && (" + knownKeys(['id', 'login', 'slug'])
+        + " || (type(number) == 'number' && type(project.slug) == 'string'))",
+      payloads: [objectFixture, { number: 42, project: { slug: 'gh/fixture/project' }, status: 'success' }],
+      circleciProjectSlug: true
+    },
+    get_job_artifacts: {
+      responseShape: circleItems.predicate,
+      payloads: [{ items: [{ path: 'reports/fixture.txt', node_index: 0, url: 'https://artifacts.example/fixture.txt' }],
+        next_page_token: 'fixture-next' }, { items: [], next_page_token: null }],
+      circleciProjectSlug: true
+    },
+    get_job_tests: {
+      responseShape: circleItems.predicate,
+      payloads: [{ items: [{ name: 'fixture-test', result: 'failure', message: 'Fixture test failed', run_time: 0.25 }],
+        next_page_token: 'fixture-next' }, { items: [], next_page_token: null }],
+      circleciProjectSlug: true
+    },
     get_pipeline: circleItem,
     get_pipeline_config: item,
     get_pipeline_workflows: circleItems,
@@ -1535,7 +1553,7 @@ export function pandaExpressCohortCases() {
 }
 
 export function reviewedDocumentCohortCases() {
-  return ['booking', 'gmaps'].flatMap(app => Object.entries(require('../catalog/handlers/' + app + '.js'))
+  return ['booking', 'gitlab', 'gmaps'].flatMap(app => Object.entries(require('../catalog/handlers/' + app + '.js'))
     .filter(([, handler]) => handler.documentRead)
     .map(([slug, handler]) => ({ slug, handler })));
 }
