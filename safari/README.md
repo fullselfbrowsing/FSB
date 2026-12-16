@@ -380,8 +380,12 @@ node scripts/release-safari.mjs --export=app-store
 - **Build numbers.** The build number comes from the manifest version
   (`Config/Version.xcconfig`), and the export tells Xcode not to change it
   (`manageAppVersionAndBuildNumber: false`). App Store Connect refuses a build
-  number it already has for that version, so a second binary for the same
-  version needs a version bump in `extension/manifest.json` first.
+  number it already has, so a second binary for the same version needs a
+  higher one. Either bump the version in `extension/manifest.json`, or record a
+  revision in `Config/build-revision.json` (`{ "version": "1.0.0", "revision": 1 }`
+  makes 1.0.0's build `1000000.1`), commit it, and archive that commit. A
+  revision counts only for the version it names, so the next version starts
+  again at the bare number.
 - **Category.** `LSApplicationCategoryType` is
   `public.app-category.developer-tools`. App Store Connect refuses a Mac upload
   without one.

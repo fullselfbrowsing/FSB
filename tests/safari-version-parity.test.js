@@ -26,14 +26,14 @@ const ROOT = path.join(__dirname, '..');
 
 (async function run() {
   const mod = await import('../scripts/sync-safari-version.mjs');
-  const { deriveVersions, renderXcconfig } = mod;
+  const { deriveVersions, renderXcconfig, readBuildRevision } = mod;
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension', 'manifest.json'), 'utf8'));
 
   console.log('\n=== 1. xcconfig matches the manifest ===');
   const xcconfigPath = path.join(ROOT, 'safari', 'Config', 'Version.xcconfig');
   passAssert(fs.existsSync(xcconfigPath), 'Version.xcconfig exists');
   const actual = fs.readFileSync(xcconfigPath, 'utf8');
-  passAssertEqual(actual, renderXcconfig(deriveVersions(manifest.version)),
+  passAssertEqual(actual, renderXcconfig(deriveVersions(manifest.version, readBuildRevision(manifest.version))),
     'file is byte-identical to what the generator produces (run build:safari if stale)');
   passAssert(actual.includes(`MARKETING_VERSION = ${manifest.version}`),
     `MARKETING_VERSION tracks the manifest (${manifest.version})`);
@@ -75,6 +75,54 @@ const ROOT = path.join(__dirname, '..');
   threw = false;
   try { deriveVersions('1.1000.0'); } catch (_e) { threw = true; }
   passAssert(threw, 'a minor above the radix throws rather than silently wrapping');
+
+  console.log('\n=== 5. A second upload of one version gets a higher build number ===');
+  // App Store Connect compares build numbers one dot-separated integer at a
+  // time; a missing part counts as 0.
+  const compareBuilds = (a, b) => {
+    const pa = String(a).split('.').map(Number);
+    const pb = String(b).split('.').map(Number);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      const d = (pa[i] || 0) - (pb[i] || 0);
+      if (d !== 0) return d;
+    }
+    return 0;
+  };
+  passAssertEqual(deriveVersions('1.0.0').bundleVersion, '1000000', 'no revision keeps the bare number');
+  passAssertEqual(deriveVersions('1.0.0', 1).bundleVersion, '1000000.1', 'revision 1 of 1.0.0 is 1000000.1');
+  passAssertEqual(deriveVersions('1.0.0', 1).marketingVersion, '1.0.0', 'and the version stays 1.0.0');
+  passAssertEqual(deriveVersions('1.0.0', 1).currentProjectVersion, 1000000, 'the derived base is unchanged');
+  const builds = [deriveVersions('1.0.0').bundleVersion, deriveVersions('1.0.0', 1).bundleVersion,
+    deriveVersions('1.0.0', 2).bundleVersion, deriveVersions('1.0.1').bundleVersion];
+  passAssert(builds.every((b, i) => i === 0 || compareBuilds(builds[i - 1], b) < 0),
+    'every step of ' + builds.join(' < ') + ' strictly increases');
+  passAssert(renderXcconfig(deriveVersions('1.0.0', 1)).includes('CURRENT_PROJECT_VERSION = 1000000.1\n'),
+    'the xcconfig carries the revision');
+  for (const bad of [-1, 1.5, '2', 1000]) {
+    threw = false;
+    try { deriveVersions('1.0.0', bad); } catch (_e) { threw = true; }
+    passAssert(threw, `revision ${JSON.stringify(bad)} throws`);
+  }
+
+  const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'fsb-build-revision-'));
+  const record = (body) => {
+    const file = path.join(tmp, `r${Math.random().toString(36).slice(2)}.json`);
+    fs.writeFileSync(file, typeof body === 'string' ? body : JSON.stringify(body));
+    return file;
+  };
+  try {
+    passAssertEqual(readBuildRevision('1.0.0', path.join(tmp, 'missing.json')), 0, 'no record means no revision');
+    passAssertEqual(readBuildRevision('1.0.0', record({ version: '1.0.0', revision: 2 })), 2, 'a record for this version applies');
+    passAssertEqual(readBuildRevision('1.0.1', record({ version: '1.0.0', revision: 2 })), 0,
+      'a record for another version is ignored, so a version bump starts at the bare number');
+    for (const body of ['{', { version: '1.0.0' }, { version: '1.0.0', revision: 0 }, { version: '1.0.0', revision: '1' }, { revision: 1 }]) {
+      threw = false;
+      try { readBuildRevision('1.0.0', record(body)); } catch (_e) { threw = true; }
+      passAssert(threw, `a malformed record ${JSON.stringify(body)} throws instead of picking a number`);
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 
   console.log('\n---');
   console.log('passed:', passed, 'failed:', failed);
