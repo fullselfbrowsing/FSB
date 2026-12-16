@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 844 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 322 replacements across 74 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 847 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 319 replacements across 73 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,9 +15,9 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 844 |
+| Recipe active with fixture parity | 847 |
 | Candidate needs response and vendor contract review | 19 |
-| Existing read needs a different recipe binding | 257 |
+| Existing read needs a different recipe binding | 254 |
 | Unavailable under current policy or transport support | 46 |
 
 The report includes the compiler reason for each unmigrated operation. Keep the pinned denominator and review GET candidates for response parity before widening account-backed bindings.
@@ -101,6 +101,10 @@ Instacart’s order lookup uses the pinned `OrderDelivery` GET. Both paths bind 
 Temporal’s settings read uses the selected namespace’s `/api/v1/settings` path and returns the version and action flags. It accepts an optional matching namespace. Fixtures cover both supported tab origins, rejection of a different namespace before session access, and legacy rollback. [Temporal Cloud namespace access](https://docs.temporal.io/cloud/namespaces) · [Temporal UI route definitions](https://github.com/temporalio/ui/blob/main/src/lib/utilities/route-for-api.ts)
 
 The 844-contract build passed 127 focused Node 20.20.2 checks, extension validation, and archive integrity.
+
+Temporal workflow counts, listings, and event history now use the selected namespace on both recipe and fallback paths. Count and list forward the Visibility filter as a query parameter. History accepts the same workflow ID forms as the detail read and preserves the wait-for-new-events option with a 25-second browser deadline. Fixtures replay pagination for workflows and history, check namespace scope, and prove that an expired history request cancels. [Temporal Visibility](https://docs.temporal.io/visibility) · [Workflow Service routes](https://github.com/temporalio/api/blob/master/temporal/api/workflowservice/v1/service.proto)
+
+The 847-contract build passed 127 focused Node 20.20.2 checks, extension validation, and archive integrity.
 
 ## Final browser verification
 

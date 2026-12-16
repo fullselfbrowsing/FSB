@@ -718,29 +718,25 @@ async function runPageReadWrapperCases(F) {
     };
     globalThis.fetch = async function (url, init) {
       temporalFetchCalls.push({ url, init });
-      return {
-        ok: true,
-        status: 200,
-        type: 'basic',
-        async json() {
-          return {
-            executions: [{
-              execution: { workflowId: 'wf-test', runId: 'run-test' },
-              type: { name: 'DemoWorkflow' },
-              status: 'WORKFLOW_EXECUTION_STATUS_RUNNING',
-              taskQueue: 'default',
-              startTime: '2026-07-01T00:00:00Z',
-              memo: { fields: { note: { data: 'aGVsbG8=' } } }
-            }],
-            nextPageToken: 'next-token'
-          };
-        }
-      };
+      const response = new Response(JSON.stringify({
+        executions: [{
+          execution: { workflowId: 'wf-test', runId: 'run-test' },
+          type: { name: 'DemoWorkflow' },
+          status: 'WORKFLOW_EXECUTION_STATUS_RUNNING',
+          taskQueue: 'default',
+          startTime: '2026-07-01T00:00:00Z',
+          memo: { fields: { note: { data: 'aGVsbG8=' } } }
+        }],
+        nextPageToken: 'next-token'
+      }), { headers: { 'Content-Type': 'application/json' } });
+      Object.defineProperty(response, 'url', { value: url });
+      return response;
     };
     const temporalOut = await pageFn({
       origin: 'https://cloud.temporal.io',
       namespace: 'temporal',
       action: 'list_workflows',
+      tabUrl: globalThis.location.href,
       args: {
         query: 'ExecutionStatus="Running"',
         page_size: 25
@@ -757,6 +753,8 @@ async function runPageReadWrapperCases(F) {
       && temporalFetchCalls[0].url.indexOf('maximumPageSize=25') !== -1
       && temporalFetchCalls[0].init.method === 'GET'
       && temporalFetchCalls[0].init.credentials === 'include'
+      && temporalFetchCalls[0].init.mode === 'cors'
+      && temporalFetchCalls[0].init.redirect === 'manual'
       && temporalFetchCalls[0].init.headers.Authorization === 'Bearer temporal-token-TEST-SYNTHETIC',
       'PAGE-READ: Temporal API read uses the page Auth0 bearer inside the origin-pinned page function');
   } finally {

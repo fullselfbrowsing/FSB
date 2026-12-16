@@ -462,6 +462,11 @@
       "path": "catalog/handlers/temporal.js",
       "note": "The fixed GET paths, Auth0 session audience and namespace host come from OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/temporal-cloud/src/temporal-api.ts and src/tools/{get-schedule,get-settings,get-task-queue,get-workflow,list-schedules}.ts. https://docs.temporal.io/cloud/namespaces documents the Cloud UI namespace path. Temporal UI source defines the /api/v1/settings path at https://github.com/temporalio/ui/blob/main/src/lib/utilities/route-for-api.ts. Settings use that path on the selected namespace's host. The credential stays in the browser. Fixtures replay the exact requests and the bundled projection."
     },
+    "temporal-workflow-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/temporal.js",
+      "note": "Temporal's Workflow Service contract at https://github.com/temporalio/api/blob/master/temporal/api/workflowservice/v1/service.proto publishes the namespace-scoped workflow-count, workflows, and workflow history GET routes. The pinned OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9 records the Web UI transport and query names in temporal-api.ts and src/tools/{count-workflows,list-workflows,get-workflow-history}.ts. Each invocation makes one request using the namespace derived from the selected tab. Visibility is rate-limited by Temporal Cloud: https://docs.temporal.io/evaluate/cloud/limits#visibility-api-rate-limit. History preserves waitNewEvent and has a 25-second browser deadline. The upstream open-source default is 20 seconds: https://github.com/temporalio/temporal/blob/v1.32.0/common/dynamicconfig/constants.go."
+    },
     "dominos-web-bff": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/dominos.js",
@@ -10220,6 +10225,17 @@
         "action": "search_messages"
       }
     },
+    "temporal.count_workflows": {
+      "origin": "https://cloud.temporal.io",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "temporal-workflow-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "count_workflows"
+      }
+    },
     "temporal.get_schedule": {
       "origin": "https://cloud.temporal.io",
       "method": "GET",
@@ -10264,6 +10280,17 @@
         "action": "get_workflow"
       }
     },
+    "temporal.get_workflow_history": {
+      "origin": "https://cloud.temporal.io",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "temporal-workflow-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "get_workflow_history"
+      }
+    },
     "temporal.list_schedules": {
       "origin": "https://cloud.temporal.io",
       "method": "GET",
@@ -10273,6 +10300,17 @@
       "pageRead": {
         "namespace": "temporal",
         "action": "list_schedules"
+      }
+    },
+    "temporal.list_workflows": {
+      "origin": "https://cloud.temporal.io",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "temporal-workflow-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "list_workflows"
       }
     },
     "terraform.get_apply": {

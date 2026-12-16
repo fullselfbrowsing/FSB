@@ -32,7 +32,7 @@ Plan: 79-01
 Status: Offline migration and coverage audit in progress. Browser tests deferred by request.
 Last activity: 2026-12-16. Migrated the Asana workspace user list with its local cap and optional offset forwarding.
 
-The migration audit reports 844 fixture-parity routes among 1,166 baseline reads. The remaining 322 reads span 74 apps. It identifies 19 candidates needing contract review, 257 reads needing a different binding, and 46 unavailable reads. Final live evidence and retirement remain open.
+The migration audit reports 847 fixture-parity routes among 1,166 baseline reads. The remaining 319 reads span 73 apps. It identifies 19 candidates needing contract review, 254 reads needing a different binding, and 46 unavailable reads. Final live evidence and retirement remain open.
 
 ## Milestone Continuity
 
@@ -423,7 +423,7 @@ v2 deferred (see REQUIREMENTS.md v0.9.91 v2 section): CHAT-FUTURE-01/02 (chat-mo
 ## Session Continuity
 
 Last session: 2026-12-16
-Stopped at: Phase 79 audit with 844 reads migrated toward full coverage and the final browser pass deferred
+Stopped at: Phase 79 audit with 847 reads migrated toward full coverage and the final browser pass deferred
 Resume file: None
 
 ## Next Actions

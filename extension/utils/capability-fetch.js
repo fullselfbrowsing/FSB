@@ -4124,14 +4124,14 @@
           return null;
         }
       }
-      function temporalAuth(scoped) {
+      function temporalAuth() {
         try {
           if (typeof localStorage === 'undefined' || !localStorage) { return null; }
           var prefix = '@@auth0spajs@@::' + TEMPORAL_AUTH0_CLIENT_ID + '::';
           for (var i = 0; i < localStorage.length; i++) {
             var key = localStorage.key(i);
-            if (!key || key.indexOf(prefix) !== 0 || key.indexOf(TEMPORAL_AUTH0_AUDIENCE) === -1) { continue; }
-            if (scoped && !key.slice(prefix.length).split('::').includes(TEMPORAL_AUTH0_AUDIENCE)) { continue; }
+            if (!key || !key.startsWith(prefix)
+                || !key.slice(prefix.length).split('::').includes(TEMPORAL_AUTH0_AUDIENCE)) { continue; }
             var entry = temporalJson(temporalLocalStorageGet(key));
             var token = entry && entry.body && entry.body.access_token;
             var expiresAt = temporalNum(entry && entry.expiresAt);
@@ -4155,19 +4155,6 @@
       function temporalCurrentUrl() {
         try { return String(globalThis.location && globalThis.location.href || ''); } catch (_urlErr) { return ''; }
       }
-      function temporalValidNamespace(value) {
-        var ns = temporalStr(value);
-        return /^[a-z0-9][a-z0-9.-]{0,252}$/i.test(ns) && ns.indexOf('..') === -1 ? ns : '';
-      }
-      function temporalResolveNamespace(args) {
-        var explicit = temporalValidNamespace(args && args.namespace);
-        if (explicit) { return explicit; }
-        var url = temporalCurrentUrl();
-        var match = url.match(/\/namespaces\/([^/]+)/);
-        if (match && match[1]) { return temporalValidNamespace(decodeURIComponent(match[1])); }
-        var hostMatch = url.match(/^https?:\/\/([^.]+)\.web\.tmprl\.cloud/i);
-        return hostMatch && hostMatch[1] ? temporalValidNamespace(hostMatch[1]) : '';
-      }
       function temporalAppendQuery(parts, key, value) {
         if (value === undefined || value === null || value === '') { return; }
         parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
@@ -4178,28 +4165,6 @@
           temporalAppendQuery(parts, pairs[i][0], pairs[i][1]);
         }
         return parts.length ? '?' + parts.join('&') : '';
-      }
-      async function temporalApi(namespace, path, pairs) {
-        var auth = temporalAuth();
-        if (!auth) { return fallback('temporal-auth-unavailable'); }
-        try {
-          var response = await fetch('https://' + namespace + '.web.tmprl.cloud/api/v1' + path + temporalBuildQuery(pairs), {
-            method: 'GET',
-            headers: {
-              'Accept': 'application/json',
-              'Authorization': 'Bearer ' + auth.accessToken
-            },
-            credentials: 'include',
-            redirect: 'manual'
-          });
-          if (response.type === 'opaqueredirect' || response.status === 401 || response.status === 403) {
-            return fallback('temporal-auth-failed');
-          }
-          if (!response.ok) { return fallback('temporal-http-status-' + response.status); }
-          return { success: true, status: response.status, data: response.status === 204 ? {} : await response.json() };
-        } catch (_fetchErr) {
-          return fallback('temporal-network-error');
-        }
       }
       function temporalNamespaceOnPage(href, origin) {
         try {
@@ -4232,12 +4197,14 @@
         if (target.origin !== origin || target.pathname !== pathname || target.href.length > 16384) {
           return typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-temporal-request-target' });
         }
-        var auth = temporalAuth(true);
+        var auth = temporalAuth();
         if (!auth) { return fallback('temporal-auth-unavailable'); }
         if (decodeURIComponent(target.href).includes(auth.accessToken)) { return fallback('temporal-auth-echo'); }
         var reader;
         var controller = new AbortController();
-        var timer = setTimeout(function () { controller.abort(); }, 30000);
+        // Leave time for the extension to return a history timeout through the MCP bridge.
+        var timeoutMs = /^\/workflows\/[^/]+\/history$/.test(path) ? 25000 : 30000;
+        var timer = setTimeout(function () { controller.abort(); }, timeoutMs);
         try {
           var response = await fetch(target.href, {
             method: 'GET',
@@ -4444,37 +4411,35 @@
       async function temporalRead(requestOrigin, action, args, tabUrl) {
         args = args || {};
         if (!temporalAllowedOrigin(requestOrigin)) { return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-temporal-origin' }); }
-        var scoped = ['get_schedule', 'get_settings', 'get_task_queue', 'get_workflow', 'list_schedules'].includes(action);
-        var ns = scoped ? temporalNamespaceOnPage(temporalCurrentUrl(), requestOrigin) : temporalResolveNamespace(args);
+        var ns = temporalNamespaceOnPage(temporalCurrentUrl(), requestOrigin);
         if (!ns) { return fallback('temporal-namespace-unavailable'); }
-        if (scoped && (ns !== temporalNamespaceOnPage(tabUrl, requestOrigin) || (args.namespace && args.namespace !== ns))) {
+        if (ns !== temporalNamespaceOnPage(tabUrl, requestOrigin) || (args.namespace && args.namespace !== ns)) {
           return typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'temporal-namespace-mismatch' });
         }
         var resource = action === 'get_schedule' ? 'schedule_id'
-          : action === 'get_workflow' ? 'workflow_id' : action === 'get_task_queue' ? 'task_queue' : null;
+          : ['get_workflow', 'get_workflow_history'].includes(action) ? 'workflow_id'
+          : action === 'get_task_queue' ? 'task_queue' : null;
         if (resource && !temporalSafeResource(args[resource])) {
           return typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-temporal-resource-id' });
         }
-        var encodedNs = encodeURIComponent(ns);
-        var data;
         if (action === 'count_workflows') {
-          data = await temporalApi(ns, '/namespaces/' + encodedNs + '/workflow-count', [
+          return temporalScopedApi(ns, '/workflow-count', [
             ['query', args.query]
-          ]);
-          if (!data || data.success !== true) { return data; }
-          return { success: true, status: data.status, data: { count: temporalStr(data.data && data.data.count || '0') } };
+          ], function (data) {
+            return { count: temporalStr(data.count || '0') };
+          });
         }
         if (action === 'list_workflows') {
-          data = await temporalApi(ns, '/namespaces/' + encodedNs + '/workflows', [
+          return temporalScopedApi(ns, '/workflows', [
             ['query', args.query],
             ['maximumPageSize', args.page_size || 100],
             ['nextPageToken', args.next_page_token]
-          ]);
-          if (!data || data.success !== true) { return data; }
-          return { success: true, status: data.status, data: {
-            workflows: (Array.isArray(data.data && data.data.executions) ? data.data.executions : []).map(temporalMapWorkflowExecution),
-            next_page_token: temporalStr(data.data && data.data.nextPageToken)
-          } };
+          ], function (data) {
+            return {
+              workflows: (Array.isArray(data.executions) ? data.executions : []).map(temporalMapWorkflowExecution),
+              next_page_token: temporalStr(data.nextPageToken)
+            };
+          });
         }
         if (action === 'get_workflow') {
           return temporalScopedApi(ns, '/workflows/' + encodeURIComponent(temporalStr(args.workflow_id)), [
@@ -4482,17 +4447,17 @@
           ], temporalMapWorkflowDetail);
         }
         if (action === 'get_workflow_history') {
-          data = await temporalApi(ns, '/namespaces/' + encodedNs + '/workflows/' + encodeURIComponent(temporalStr(args.workflow_id)) + '/history', [
+          return temporalScopedApi(ns, '/workflows/' + encodeURIComponent(args.workflow_id) + '/history', [
             ['execution.runId', args.run_id],
             ['maximumPageSize', args.page_size || 100],
             ['nextPageToken', args.next_page_token],
             ['waitNewEvent', args.wait_new_event]
-          ]);
-          if (!data || data.success !== true) { return data; }
-          return { success: true, status: data.status, data: {
-            events: (Array.isArray(data.data && data.data.history && data.data.history.events) ? data.data.history.events : []).map(temporalMapHistoryEvent),
-            next_page_token: temporalStr(data.data && data.data.nextPageToken)
-          } };
+          ], function (data) {
+            return {
+              events: (Array.isArray(data.history && data.history.events) ? data.history.events : []).map(temporalMapHistoryEvent),
+              next_page_token: temporalStr(data.nextPageToken)
+            };
+          });
         }
         if (action === 'list_schedules') {
           return temporalScopedApi(ns, '/schedules', [
@@ -7537,8 +7502,7 @@
     }
 
     var world = ['gemini', 'dockerhub'].includes(request.namespace) ? 'ISOLATED' : 'MAIN';
-    if (request.namespace === 'temporal'
-        && ['get_schedule', 'get_settings', 'get_task_queue', 'get_workflow', 'list_schedules'].includes(request.action)) {
+    if (request.namespace === 'temporal') {
       request = Object.assign({}, request, { tabUrl: tabOrigin + new URL(tab.url).pathname });
       world = 'ISOLATED';
     }

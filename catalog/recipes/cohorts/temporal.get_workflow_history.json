@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 3,
+  "id": "temporal.get_workflow_history",
+  "origin": "https://cloud.temporal.io",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "namespace": {
+        "type": "string",
+        "description": "Temporal namespace (e.g., \"prod-us-west-2.abc123\")"
+      },
+      "workflow_id": {
+        "type": "string",
+        "description": "Workflow ID"
+      },
+      "run_id": {
+        "type": "string",
+        "description": "Run ID"
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000,
+        "description": "Max events per page"
+      },
+      "next_page_token": {
+        "type": "string",
+        "description": "Pagination token from a previous response"
+      },
+      "wait_new_event": {
+        "type": "boolean",
+        "description": "Long-poll for new events"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "workflow_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "temporal",
+    "action": "get_workflow_history"
+  }
+}

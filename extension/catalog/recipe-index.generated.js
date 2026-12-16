@@ -24661,6 +24661,32 @@
     },
     {
       "schemaVersion": 3,
+      "id": "temporal.count_workflows",
+      "origin": "https://cloud.temporal.io",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "Temporal namespace (e.g., \"prod-us-west-2.abc123\")"
+          },
+          "query": {
+            "type": "string",
+            "description": "Temporal visibility query filter"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "count_workflows"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "temporal.get_schedule",
       "origin": "https://cloud.temporal.io",
       "endpoint": "/",
@@ -24741,6 +24767,53 @@
     },
     {
       "schemaVersion": 3,
+      "id": "temporal.get_workflow_history",
+      "origin": "https://cloud.temporal.io",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "Temporal namespace (e.g., \"prod-us-west-2.abc123\")"
+          },
+          "workflow_id": {
+            "type": "string",
+            "description": "Workflow ID"
+          },
+          "run_id": {
+            "type": "string",
+            "description": "Run ID"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Max events per page"
+          },
+          "next_page_token": {
+            "type": "string",
+            "description": "Pagination token from a previous response"
+          },
+          "wait_new_event": {
+            "type": "boolean",
+            "description": "Long-poll for new events"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workflow_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "get_workflow_history"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "temporal.get_workflow",
       "origin": "https://cloud.temporal.io",
       "endpoint": "/",
@@ -24802,6 +24875,42 @@
       "pageRead": {
         "namespace": "temporal",
         "action": "list_schedules"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "temporal.list_workflows",
+      "origin": "https://cloud.temporal.io",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "Temporal namespace (e.g., \"prod-us-west-2.abc123\")"
+          },
+          "query": {
+            "type": "string",
+            "description": "Temporal visibility query filter"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Results per page"
+          },
+          "next_page_token": {
+            "type": "string",
+            "description": "Pagination token from a previous response"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "list_workflows"
       }
     },
     {
@@ -134442,11 +134551,14 @@
         "id": "temporal-page-reads",
         "enabled": true,
         "operations": [
+          "temporal.count_workflows",
           "temporal.get_schedule",
           "temporal.get_settings",
           "temporal.get_task_queue",
           "temporal.get_workflow",
-          "temporal.list_schedules"
+          "temporal.get_workflow_history",
+          "temporal.list_schedules",
+          "temporal.list_workflows"
         ]
       },
       {

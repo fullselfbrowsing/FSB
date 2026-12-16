@@ -855,11 +855,14 @@
       "id": "temporal-page-reads",
       "enabled": true,
       "operations": [
+        "temporal.count_workflows",
         "temporal.get_schedule",
         "temporal.get_settings",
         "temporal.get_task_queue",
         "temporal.get_workflow",
-        "temporal.list_schedules"
+        "temporal.get_workflow_history",
+        "temporal.list_schedules",
+        "temporal.list_workflows"
       ]
     },
     {

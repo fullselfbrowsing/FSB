@@ -3651,7 +3651,7 @@ test('Analytics page recipes replay fixed reads on the selected property and kee
   }
 });
 
-test('Temporal page reads preserve the selected namespace, projection, and schedule cursor', async () => {
+test('Temporal page reads preserve namespace scope, projections, cursors and the history deadline', async (t) => {
   await compiler;
   const { executeBoundPageRead } = require('../extension/utils/capability-fetch.js');
   const catalog = require('../extension/utils/capability-catalog.js');
@@ -3674,6 +3674,7 @@ test('Temporal page reads preserve the selected namespace, projection, and sched
   let http = 200;
   let payload;
   let finalUrl;
+  let startHistoryWait;
   let tabUrl = context.url;
   try {
     globalThis.FsbRecipeIndex = { ...bundle, migration };
@@ -3707,6 +3708,12 @@ test('Temporal page reads preserve the selected namespace, projection, and sched
       assert.equal(init.headers.Authorization === 'Bearer ' + carrier, true);
       assert.ok(init.signal instanceof AbortSignal);
       requests.push({ url, method: init.method, credentials: init.credentials, redirect: init.redirect, mode: init.mode });
+      if (startHistoryWait) {
+        return new Promise((_resolve, reject) => {
+          init.signal.addEventListener('abort', () => reject(new Error('Fixture history deadline')), { once: true });
+          startHistoryWait(init.signal);
+        });
+      }
       const response = new Response(JSON.stringify(payload), { status: http, headers: { 'content-type': 'application/json' } });
       Object.defineProperty(response, 'url', { value: finalUrl ?? url });
       return response;
@@ -3754,16 +3761,47 @@ test('Temporal page reads preserve the selected namespace, projection, and sched
       rate_limit_per_second: 12, rate_limit_source: 'FIXTURE'
     }, '/task-queues/fixture%20queue');
     const workflowArgs = { workflow_id: 'fixture-flow', run_id: 'fixture+run' };
-    await replay('get_workflow', workflowArgs, {
-      workflowExecutionInfo: { execution: { workflowId: workflowArgs.workflow_id, runId: workflowArgs.run_id },
-        memo: { fields: { note: { data: 'aGVsbG8=' } } } }
-    }, {
+    const execution = {
+      execution: { workflowId: workflowArgs.workflow_id, runId: workflowArgs.run_id },
+      memo: { fields: { note: { data: 'aGVsbG8=' } } }
+    };
+    const expectedExecution = {
       workflow_id: workflowArgs.workflow_id, run_id: workflowArgs.run_id, type: '', status: '', task_queue: '',
       start_time: '', execution_time: '', close_time: '', history_length: '0', memo: { note: 'hello' },
-      parent_workflow_id: '', parent_run_id: '', root_workflow_id: '', root_run_id: '', history_size_bytes: '0',
+      parent_workflow_id: '', parent_run_id: '', root_workflow_id: '', root_run_id: ''
+    };
+    await replay('get_workflow', workflowArgs, { workflowExecutionInfo: execution }, {
+      ...expectedExecution, history_size_bytes: '0',
       state_transition_count: '0', first_run_id: '', execution_timeout: '0s', run_timeout: '0s', task_timeout: '10s',
       search_attributes: {}
     }, '/workflows/fixture-flow?execution.runId=fixture%2Brun');
+
+    const query = 'WorkflowType="Fixture & É" AND ExecutionStatus="Running"';
+    const filter = 'query=' + encodeURIComponent(query);
+    await replay('count_workflows', {}, {}, { count: '0' }, '/workflow-count');
+    await replay('count_workflows', { query }, { count: '9007199254740993' },
+      { count: '9007199254740993' }, '/workflow-count?' + filter);
+
+    const workflowList = await replay('list_workflows', { query }, { executions: [execution], nextPageToken: cursor },
+      { workflows: [expectedExecution], next_page_token: cursor }, '/workflows?' + filter + '&maximumPageSize=100');
+    await replay('list_workflows', { query, page_size: 200, next_page_token: workflowList.next_page_token },
+      { executions: [] }, { workflows: [], next_page_token: '' },
+      '/workflows?' + filter + '&maximumPageSize=200&nextPageToken=fixture%2Bpage%2F%3D');
+
+    const event = {
+      eventId: '1', eventType: 'EVENT_TYPE_WORKFLOW_EXECUTION_STARTED', eventTime: '2026-12-16T12:00:00Z',
+      workflowExecutionStartedEventAttributes: { taskQueue: { name: 'fixture-queue' } }
+    };
+    const historyPath = '/workflows/fixture-flow/history';
+    const history = await replay('get_workflow_history', { workflow_id: workflowArgs.workflow_id },
+      { history: { events: [event] }, nextPageToken: cursor }, {
+        events: [{ event_id: event.eventId, event_type: event.eventType, event_time: event.eventTime,
+          attributes: event.workflowExecutionStartedEventAttributes }],
+        next_page_token: cursor
+      }, historyPath + '?maximumPageSize=100');
+    await replay('get_workflow_history', { ...workflowArgs, next_page_token: history.next_page_token,
+      page_size: 1000, wait_new_event: false }, { history: { events: [] } }, { events: [], next_page_token: '' },
+      historyPath + '?execution.runId=fixture%2Brun&maximumPageSize=1000&nextPageToken=fixture%2Bpage%2F%3D&waitNewEvent=false');
 
     const settings = { Version: 'fixture-version', DisableWriteActions: true, WorkflowPauseDisabled: true,
       Codec: { Endpoint: 'https://unreturned.example/' } };
@@ -3778,16 +3816,21 @@ test('Temporal page reads preserve the selected namespace, projection, and sched
 
     const slug = 'temporal.list_schedules';
     const settingsSlug = 'temporal.get_settings';
+    const historySlug = 'temporal.get_workflow_history';
     const recipe = catalog.resolve(slug, origin).recipe;
-    for (const action of ['count_workflows', 'get_workflow_history', 'list_workflows']) {
-      assert.equal(catalog.resolve('temporal.' + action, origin).tier, 'T1a');
-      assert.equal(interpretRecipe({ ...recipe, id: 'temporal.' + action, pageRead: { namespace: 'temporal', action } },
-        {}, { trustedProvenance: 'bundled', tabOrigin: origin }).code, 'RECIPE_SCHEMA_INVALID');
-    }
+    const unreviewed = { ...recipe, id: 'temporal.start_workflow', pageRead: { namespace: 'temporal', action: 'start_workflow' } };
+    assert.equal(interpretRecipe(unreviewed, {}, { trustedProvenance: 'bundled', tabOrigin: origin }).code, 'RECIPE_SCHEMA_INVALID');
     assert.equal(interpretRecipe(recipe, {}).code, 'RECIPE_SIGNATURE_INVALID');
     const priorReads = authReads;
     assert.equal((await invoke(slug, { namespace: 'other.acct2' }, context)).code, 'RECIPE_ORIGIN_MISMATCH');
     assert.equal((await invoke(settingsSlug, { namespace: 'other.acct2' }, context)).code, 'RECIPE_ORIGIN_MISMATCH');
+    for (const action of ['count_workflows', 'list_workflows', 'get_workflow_history']) {
+      const args = action === 'get_workflow_history' ? workflowArgs : {};
+      assert.equal((await invoke('temporal.' + action, { ...args, namespace: 'other.acct2' }, context)).code, 'RECIPE_ORIGIN_MISMATCH');
+    }
+    assert.equal((await invoke(historySlug, { workflow_id: '..' }, context)).code, 'RECIPE_SCHEMA_INVALID');
+    assert.equal((await invoke(historySlug, { ...workflowArgs, page_size: 1001 }, context)).code, 'RECIPE_SCHEMA_INVALID');
+    assert.equal((await invoke('temporal.count_workflows', { query: 'x'.repeat(16384) }, context)).code, 'RECIPE_SCHEMA_INVALID');
     for (const schedule_id of ['.', '..', 'wrong/segment', 'wrong\\segment', 'wrong%2Fsegment', 'wrong:verb', 'wrong;param']) {
       assert.equal((await invoke('temporal.get_schedule', { schedule_id }, context)).code, 'RECIPE_SCHEMA_INVALID');
     }
@@ -3828,6 +3871,22 @@ test('Temporal page reads preserve the selected namespace, projection, and sched
     assert.equal((await invoke('temporal.get_workflow', workflowArgs, context)).reason, 'temporal-auth-echo');
     assert.equal(requests.splice(0).length, 7);
 
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const requestStarted = new Promise(resolve => { startHistoryWait = resolve; });
+      const pending = invoke(historySlug, { ...workflowArgs, wait_new_event: true }, context);
+      const signal = await Promise.race([requestStarted, pending.then(result => assert.fail(JSON.stringify(result)))]);
+      t.mock.timers.tick(24999);
+      assert.equal(signal.aborted, false);
+      t.mock.timers.tick(1);
+      assert.equal((await pending).code, 'RECIPE_TIMEOUT');
+      assert.equal(requests.splice(0)[0].url,
+        api + historyPath + '?execution.runId=fixture%2Brun&maximumPageSize=100&waitNewEvent=true');
+    } finally {
+      startHistoryWait = undefined;
+      t.mock.timers.reset();
+    }
+
     tabUrl = namespaceOrigin + '/workflows';
     globalThis.location = new URL(tabUrl);
     payload = { schedules: [] };
@@ -3847,6 +3906,9 @@ test('Temporal page reads preserve the selected namespace, projection, and sched
     }]);
     migration.cohorts.find(cohort => cohort.id === 'temporal-page-reads').enabled = false;
     assert.deepEqual(await invoke(settingsSlug, {}, namespaceContext), { ...settingsResult, tier: 'T1a' });
+    payload = { history: { events: [] } };
+    const historyRollback = await invoke(historySlug, workflowArgs, namespaceContext);
+    assert.deepEqual(historyRollback, { success: true, status: 200, data: { events: [], next_page_token: '' }, tier: 'T1a' });
     payload = { schedules: [] };
     const rollback = await invoke(slug, {}, namespaceContext);
     assert.deepEqual(rollback, { ...result, tier: 'T1a' });
