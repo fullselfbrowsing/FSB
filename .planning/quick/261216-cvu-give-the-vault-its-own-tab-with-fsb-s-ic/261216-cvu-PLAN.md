@@ -158,7 +158,7 @@ must_haves:
 
 # Quick task 261216-cvu: give the vault its own tab with FSB's icon, PIN lock, forms, groups, import and export
 
-Executed one task per executor run: Task 1, then Task 2, then Task 3a, then Task 3b, each in a fresh context.
+Executed one task per executor run: Task 1, then Task 2, then Task 2b, then Task 3a, then Task 3b, each in a fresh context.
 
 <objective>
 Unit 4 of the plan the owner approved on 2026-12-16 (owner item 6, plus groups and the card's CVV, expiry and billing fields brought in after the first draft).
@@ -203,7 +203,7 @@ Restate these to yourself before each task. They come from CONTEXT.md (decisions
 @.planning/quick/261216-cvu-give-the-vault-its-own-tab-with-fsb-s-ic/261216-cvu-RESEARCH.md
 @CLAUDE.md
 
-Executed one task per executor run, each in a fresh context and in order: Task 1, Task 2, Task 3a, Task 3b (amendment 11). An executor reads `<hard_rules>`, this `<context>` (the interfaces block included) and its own task only, then the files and line ranges its task names under "Read first". No task relies on another task's text. Each task restates the signatures it relies on from earlier tasks; confirm them with grep before use.
+Executed one task per executor run, each in a fresh context and in order: Task 1, Task 2, Task 2b, Task 3a, Task 3b (amendments 11, 17 and 18). An executor reads `<hard_rules>`, this `<context>` (the interfaces block included) and its own task only, then the files and line ranges its task names under "Read first". No task relies on another task's text. Each task restates the signatures it relies on from earlier tasks; confirm them with grep before use.
 
 Decided by the orchestrator (CONTEXT binding answers 1 to 10 and amendments 11 to 16):
 - Replace builds a fresh own database merged from the source.
@@ -1084,6 +1084,132 @@ Checkpoint (plan-check round 2, W-N3): once steps 1 to 5 compile and their tests
 - **Index:** it carries groups with counts and modification times while staying at v1, and is rebuilt once when it lacks them.
 - **Tests:** VaultEditTest, VaultEntryRulesTest, VaultGroupsTest and the extended index, sequence and source tests pass, along with the full Android suite and the debug build. The tsc check and every gate pass.
 - **Summary:** SUMMARY.md has its Task 2 section, uncommitted.
+  </done>
+</task>
+
+<task type="auto">
+  <name>Task 2b: Six-digit PIN only, and optional fingerprint unlock of the tab (amendments 17 and 18)</name>
+  <files>
+    android/app/src/main/java/com/fullselfbrowsing/phone/vault/VaultLock.kt
+    android/app/src/main/java/com/fullselfbrowsing/phone/vault/VaultTabKey.kt (new)
+    android/app/src/main/java/com/fullselfbrowsing/phone/vault/VaultBiometric.kt
+    android/app/src/main/java/com/fullselfbrowsing/phone/vault/VaultRecovery.kt
+    android/app/src/main/java/com/fullselfbrowsing/phone/vault/VaultStore.kt (only if the reset path lives there)
+    android/app/src/main/java/com/fullselfbrowsing/phone/shell/VaultTab.kt
+    android/app/src/main/java/com/fullselfbrowsing/phone/shell/VaultCopy.kt
+    android/app/src/main/java/com/fullselfbrowsing/phone/shell/PinBoxes.kt
+    android/app/src/test/java/com/fullselfbrowsing/phone/vault/VaultLockTest.kt
+    android/app/src/test/java/com/fullselfbrowsing/phone/vault/VaultTabKeyTest.kt (new)
+    android/app/src/test/java/com/fullselfbrowsing/phone/shell/VaultTabSourceTest.kt
+    README.md, android/DEVICE-GAP.md
+  </files>
+  <action>
+Read first:
+- `<hard_rules>` and `<context>` above.
+- CONTEXT.md amendments 17 and 18. They are binding and override every "6 or 8" in this plan.
+- The uncommitted SUMMARY.md: the "Public names as committed" sections of Task 1 and Task 2, and both "For Task ..." notes.
+- Current files:
+  - `vault/VaultLock.kt` (the whole file);
+  - `vault/VaultBiometric.kt`;
+  - `vault/VaultKeyWrap.kt` lines 20 to 110, as the pattern for a Keystore key;
+  - `vault/VaultRecovery.kt`;
+  - `shell/VaultTab.kt` (SetupState, LockedState, UnlockedState, and the forget, reset and delete paths);
+  - `shell/VaultCopy.kt`;
+  - `shell/PinBoxes.kt`;
+  - `shell/VaultScreenOps.kt`, for how prompts are started from the tab and how `PromptGap` is used.
+
+1. Six digits only (amendment 17).
+   - `VaultLock`: replace `LENGTHS = listOf(6, 8)` with `const val LENGTH = 6`.
+   - `set`, `setUp` and `change` refuse any other length as `BadLength`, before any derivation and without counting it.
+   - `verify` keeps refusing a length other than the stored one. A stored length other than 6 cannot exist in a shipped build, so no migration is needed.
+   - SetupState loses the length choice: `CHOOSE_LENGTH`, `SIX_DIGITS` and `EIGHT_DIGITS` go, along with their UI. Every PinBoxes call passes `VaultLock.LENGTH`.
+   - Any copy that says "6 or 8" now says "6 digits".
+   - PinBoxes keeps its shrink-to-fit only as a guard. Six boxes at 44 x 52 dp fit a 360 dp phone.
+
+2. `vault/VaultTabKey.kt` (new; amendment 18, "The proof"):
+   - It is `internal object VaultTabKey` with:
+     - `ALIAS = "fsb.phone.vault.tab"`;
+     - `fun available(context): Boolean`, which is `BiometricManager.canAuthenticate(BIOMETRIC_STRONG) == BIOMETRIC_SUCCESS`;
+     - `fun create()`;
+     - `fun delete()`;
+     - `fun cipher(): Cipher?`, an ENCRYPT_MODE AES/GCM cipher initialised on the key. On `KeyPermanentlyInvalidatedException` it returns null, and so it does when the key is missing;
+     - `fun invalidated(): Boolean`;
+     - `fun proved(cipher: Cipher): Boolean`, which runs `doFinal` on a fixed 16-byte token and returns true on success.
+   - The key spec:
+     - AES, 256 bits, PURPOSE_ENCRYPT, GCM, no padding;
+     - `setUserAuthenticationRequired(true)` and `setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)`;
+     - `setInvalidatedByBiometricEnrollment(true)`.
+   - The key protects nothing, and no output is stored.
+   - Follow VaultKeyWrap's keystore handling. Keep every keystore call off the main thread where VaultKeyWrap does.
+
+3. VaultLock (amendment 18):
+   - Add a prefs key `BIOMETRIC = "biometric"` (Boolean, default false) in `PREFS`.
+   - Add `fun biometricOn(context): Boolean`, which reads prefs off main as the other reads do.
+   - Add `fun setBiometric(context, on: Boolean, done)`.
+   - Add `fun unlockByBiometric(startedGeneration: Int)`. It unlocks exactly as an Ok PIN does, and clears FAILURES and LOCKED_UNTIL, but only when `generation == startedGeneration` and the state is Locked.
+   - `forget` (Forgot PIN, Delete vault and Start a new vault all reach it) also clears BIOMETRIC.
+   - `VaultLock.kt` must still name no key, keystore or vault-store class. Calls to VaultTabKey happen in the tab or in a small helper outside VaultLock.kt, and the existing source ban on VaultLock.kt still passes.
+
+4. `authenticateVault` gains a `negative: String = "Cancel"` parameter for the negative button's text. Existing callers are unchanged.
+
+5. The tab:
+   - **UnlockedState.** Add a switch, `VaultCopy.BIOMETRIC_SWITCH` = "Unlock with fingerprint or face". Place it near Change PIN, shown only while a PIN is set.
+     - Disabled, with `BIOMETRIC_UNAVAILABLE` = "Set up a fingerprint in Android settings to use this.", when `VaultTabKey.available` is false.
+     - Turning it on: create the key, then one prompt (`authenticateVault` over `VaultTabKey.cipher()`, with the title `BIOMETRIC_ENABLE_TITLE`). Only when `proved(cipher)` returns true does `setBiometric(true)` run. On failure or cancel, delete the key and leave the switch off.
+     - Turning it off: `setBiometric(false)` and delete the key.
+   - **LockedState**, when `biometricOn` is true:
+     - Open the prompt automatically once each time the state becomes Locked while the tab is visible. Remember a cancel until the next lock, and do not auto-open after one.
+     - Show an "Unlock with fingerprint" button (`BIOMETRIC_UNLOCK`).
+     - The prompt's negative button reads "Use PIN" (`USE_PIN`). The PIN boxes stay usable the whole time.
+     - Record `VaultLock.generation` before the prompt opens. On success, call `VaultLock.unlockByBiometric(thatGeneration)`.
+     - If the cipher comes back null because the key was invalidated, call `setBiometric(false)`, delete the key, and show `BIOMETRIC_CHANGED` = "Your fingerprints changed. Enter your PIN, then turn on fingerprint unlock again." No prompt opens.
+     - Respect `PromptGap` before any prompt that follows another, as the ops do.
+   - **The PIN throttle** does not block a biometric unlock.
+   - **Forgot PIN, Delete vault and Start a new vault** delete the tab key as well as running `forget`.
+
+6. Tests.
+   - **VaultLockTest:**
+     - 6 digits is set and verified;
+     - 5, 7 and 8 digits are BadLength, not counted, and never derived (the derive hook fails the test if called);
+     - `unlockByBiometric` unlocks only from Locked and only with the same generation, and clears the failure count and the wait;
+     - `forget` clears BIOMETRIC;
+     - the BIOMETRIC default is false.
+   - **VaultTabKeyTest** (source pins, since the keystore is not available on the JVM):
+     - the alias;
+     - `setInvalidatedByBiometricEnrollment(true)`;
+     - `AUTH_BIOMETRIC_STRONG`;
+     - `setUserAuthenticationRequired(true)`;
+     - `KeyPermanentlyInvalidatedException` handled in `cipher()`;
+     - no `SharedPreferences`, `putString` or `Base64` in the file (it stores nothing).
+   - **VaultTabSourceTest:**
+     - no `EIGHT_DIGITS`, `CHOOSE_LENGTH` or "6 or 8" in any `shell/Vault*.kt`;
+     - LockedState passes `USE_PIN` as the negative text;
+     - the biometric success path calls `unlockByBiometric(`;
+     - the switch's on path calls `proved(` before `setBiometric(`.
+   - Keep every existing suite green, including `ScreenOrientationTest`, `BackupRulesTest` (the lock prefs are already excluded) and the VaultLock key-name ban.
+
+7. Docs.
+   - README: one line in the vault section, about the 6-digit PIN and the optional fingerprint unlock.
+   - `android/DEVICE-GAP.md`, appended to the cvu section. These checks stay unrun:
+     - turning the switch on with a fingerprint;
+     - the auto prompt on lock;
+     - Use PIN;
+     - a cancel not re-prompting until the next lock;
+     - adding a fingerprint in Android settings turning the switch off, with the changed copy;
+     - a phone with no fingerprint enrolled showing the disabled switch;
+     - Samsung face unlock (Class 2) not being offered.
+
+Commit as `feat(quick-261216-cvu): ...` and `docs(quick-261216-cvu): ...`, adding files by path, with no trailers. Append a "## Task 2b" section to SUMMARY.md and leave it uncommitted.
+  </action>
+  <verify>
+    <automated>cd /private/tmp/fsb-261216-cvu/android && ./gradlew :app:testDebugUnitTest --rerun --tests 'com.fullselfbrowsing.phone.vault.VaultLockTest' --tests 'com.fullselfbrowsing.phone.vault.VaultTabKeyTest' --tests 'com.fullselfbrowsing.phone.shell.VaultTabSourceTest' && ./gradlew :app:testDebugUnitTest :app:assembleDebug --rerun-tasks && cd /private/tmp/fsb-261216-cvu && (cd vendor/fsb/mcp && npx tsc --noEmit -p .) && grep -q 'const val LENGTH = 6' android/app/src/main/java/com/fullselfbrowsing/phone/vault/VaultLock.kt && ! grep -q 'listOf(6, 8)' android/app/src/main/java/com/fullselfbrowsing/phone/vault/VaultLock.kt && ! grep -nE 'EIGHT_DIGITS|CHOOSE_LENGTH|6 or 8' android/app/src/main/java/com/fullselfbrowsing/phone/shell/Vault*.kt && grep -q 'setInvalidatedByBiometricEnrollment(true)' android/app/src/main/java/com/fullselfbrowsing/phone/vault/VaultTabKey.kt && grep -q 'fun unlockByBiometric(' android/app/src/main/java/com/fullselfbrowsing/phone/vault/VaultLock.kt && ! grep -nE 'KeyStore|KeyGenParameterSpec|VaultKeyWrap|VaultTabKey|VaultStore' android/app/src/main/java/com/fullselfbrowsing/phone/vault/VaultLock.kt && grep -q '^## Task 2b' .planning/quick/261216-cvu-give-the-vault-its-own-tab-with-fsb-s-ic/261216-cvu-SUMMARY.md && ! git ls-files --error-unmatch .planning/quick/261216-cvu-give-the-vault-its-own-tab-with-fsb-s-ic/261216-cvu-SUMMARY.md >/dev/null 2>&1 && git diff --quiet 27f507e -- android/app/src/main/java/com/fullselfbrowsing/phone/indicator/OverlayBadge.kt && test "$(git diff 27f507e -- . ':!.planning' | grep -c "data""Sync")" = 0 && test "$(git diff 27f507e -- . ':!.planning' | grep -c "QUERY_""ALL_""PACKAGES")" = 0 && git diff 27f507e -- . ':!.planning' | grep '^+' | perl -CSD -ne 'BEGIN{$h=0} $h=1 if /[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}]/; END{exit $h}' && ! git log 27f507e..HEAD --format=%B | grep -qiE '^[a-z-]+-by: ' && ! git log --no-merges 27f507e..HEAD --format=%s | grep -vE '^(feat|fix|test|docs)\(quick-261216-(cvu|fhw)\): '</automated>
+  </verify>
+  <done>
+- The PIN is 6 digits only, and setup has no length choice.
+- The tab can optionally unlock with a Class 3 fingerprint, checked through a Keystore key that a new enrollment invalidates. The PIN stays the fallback and stays required for Change PIN and Export.
+- Every reset path deletes the tab key.
+- VaultLock.kt still names no key class.
+- The full suite and build pass, and every gate holds.
   </done>
 </task>
 

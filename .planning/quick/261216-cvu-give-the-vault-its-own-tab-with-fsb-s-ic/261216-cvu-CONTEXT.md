@@ -169,3 +169,33 @@ These are binding. They override answer 10 where the two differ.
     - An empty vault shows no nudge.
 15. **Leaving the phone locks the tab, whatever the hold.** A screen-off locks the tab even while a file picker is open.
 16. **A long import keeps the screen on** while the database is opening, so that answer 2's Continue is not defeated by the screen timeout.
+
+17. **The PIN is 6 digits only** (owner, 2026-12-16: "keep 6 digits only"). This overrides FSB's 6 or 8 and every "6 or 8" in this CONTEXT and in the plan.
+    - Setup has no length choice.
+    - The lock accepts exactly 6 digits. Any other length is `BadLength`: refused before any derivation, and not counted.
+    - The digit boxes are always six, at 44 x 52 dp, and keep the shrink-to-fit only as a guard.
+    - Copy that said "6 or 8 digits" now says "6 digits".
+18. **Optional biometric unlock of the tab** (owner, 2026-12-16: "optional biometric lock and unlock support alongside pin").
+    - **The setting.** In the Unlocked state there is a switch, "Unlock with fingerprint or face". It is off by default.
+      - It is shown only once a PIN exists. The PIN stays required, as the fallback and for Change PIN and Export.
+      - Turning it on runs one prompt, and the switch turns on only if that prompt succeeds.
+      - Turning it off deletes the key and the setting.
+      - When `BiometricManager.canAuthenticate(BIOMETRIC_STRONG)` is not `BIOMETRIC_SUCCESS`, the switch is disabled with "Set up a fingerprint in Android settings to use this."
+    - **The proof.** Unlocking uses the framework `android.hardware.biometrics.BiometricPrompt` through the existing `vault/VaultBiometric.kt`, with a `CryptoObject` over a dedicated Keystore key, `fsb.phone.vault.tab`. The key is:
+      - AES/GCM, encrypt only;
+      - `setUserAuthenticationRequired(true)`, with `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG)`;
+      - `setInvalidatedByBiometricEnrollment(true)`.
+
+      A successful encrypt of a fixed token is the proof. The key protects nothing, and the PIN still never derives or protects a key. The key code lives in a new `vault/VaultTabKey.kt`. `VaultLock.kt` still names no key, keystore or vault-store class.
+    - **Locked state.** While the switch is on:
+      - The prompt opens on its own once each time the tab becomes Locked and visible, but not again after the owner cancels it.
+      - An "Unlock with fingerprint" button opens it again.
+      - The prompt's negative button reads "Use PIN".
+      - The PIN boxes stay usable throughout.
+    - **On success.** The tab unlocks exactly as a correct PIN does, and the count of wrong PINs is cleared. A success that arrives after the tab locked again, or after the app was left (the lock generation changed), does not unlock. A PIN throttle wait does not block a biometric unlock.
+    - **New enrollment.** If the key was invalidated, by a new fingerprint or by removing every fingerprint:
+      - `KeyPermanentlyInvalidatedException` is caught, then the setting is turned off and the key deleted;
+      - the Locked state reads "Your fingerprints changed. Enter your PIN, then turn on fingerprint unlock again."
+    - **Resets.** Forgot PIN, Delete vault and Start a new vault delete the tab key and the setting.
+    - **Storage.** The setting lives in the lock prefs file (`fsb-phone-vault-lock`), which is already excluded from backup and device transfer.
+    - **Strong only.** Only `BIOMETRIC_STRONG` (Class 3) counts, as for every vault prompt. On the owner's Galaxy S24 Ultra that means fingerprint: Samsung's face unlock is Class 2.
