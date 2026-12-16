@@ -1,5 +1,6 @@
 import { FSB_EXTENSION_BRIDGE_URL } from './version.js';
 import { PHONE_ONLY_HINT, onlyPhonesConnected } from './browser-routing.js';
+import { protectedSessionTail } from './phone/interruption.js';
 
 export const FSB_ERROR_MESSAGES: Record<string, string> = {
   'extension_not_connected':
@@ -876,6 +877,8 @@ export function mapFSBError(
     `Next action: ${detail.nextAction}`,
   ].join('\n');
   text = appendRawError(text, errorMsg, errorKey);
+  const sessionTail = protectedSessionTail(fsbResult);
+  if (sessionTail !== null) text = `${text}\n\n${sessionTail}`;
   if (vaultCode) {
     const tail: Record<string, unknown> = { errorCode: errorKey };
     if (typeof fsbResult?.reason === 'string') tail.reason = fsbResult.reason;

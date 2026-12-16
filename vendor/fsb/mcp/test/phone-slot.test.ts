@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import type { Server } from 'node:http';
 import { syncBuiltinESMExports } from 'node:module';
 import type { Socket } from 'node:net';
-import { describe, test } from 'node:test';
+import { afterEach, beforeEach, describe, test } from 'node:test';
 import WebSocket, { WebSocketServer } from 'ws';
 import { FSB_EXT_PROTOCOL, readBridgeAuthState, resetBridgePairing } from '../src/bridge-auth.js';
 import { sendAgentScopedBridgeMessage } from '../src/agent-bridge.js';
@@ -20,6 +20,7 @@ import { BROWSER_KEY_PATTERN, browserKeyCandidates } from '../src/browser-routin
 import { LanListener } from '../src/lan-listener.js';
 import { isPhoneBrowser, phoneWirePayload } from '../src/phone/adapt.js';
 import { hubPortPhoneLine, resetHubPortPhoneNotice } from '../src/phone/hub-port-notice.js';
+import { hasInterruption, resetInterruptions } from '../src/phone/interruption.js';
 import { claimedAgentIds, resetAgentClaims, setAgentCap } from '../src/phone/ownership-cap.js';
 import { consumePairingToken, issuePairingToken } from '../src/phone/pair-qr.js';
 import type { PhoneTool } from '../src/phone/parity-tools.js';
@@ -2500,5 +2501,178 @@ describe('sends to a phone', { concurrency: false }, () => {
     assert.equal(isPhoneBrowser('android'), false);
     assert.equal(isPhoneBrowser(null), false);
     assert.equal(isPhoneBrowser(42), false);
+  });
+});
+
+// Quick task 261216-j18. A phone whose protected session was interrupted with
+// no call in flight sends its one frame of its own, device:interruption. The
+// hub keeps it for the agent it names, from the socket the phone's slot holds
+// only, and answers that agent's next call with it once (src/phone/interruption.ts).
+describe('a phone interruption', { concurrency: false }, () => {
+  beforeEach(() => resetInterruptions());
+  afterEach(() => resetInterruptions());
+
+  function keyOf(hub: Hub, record: DeviceRecord): string {
+    const entry = hub.phones().find((candidate) => candidate.installInstanceId === record.deviceId);
+    assert.ok(entry, 'the phone is in the roster');
+    return entry.key;
+  }
+
+  /** The payload the phone sends: the fixed keys, the time and the agent. */
+  function interruption(agent: string, overrides: Record<string, unknown> = {}): Frame {
+    return {
+      status: 'interrupted',
+      reason: 'unexpected_touch',
+      device_locked: true,
+      resume_required: true,
+      at: Date.now(),
+      agent,
+      ...overrides,
+    };
+  }
+
+  async function register(hub: Hub, key: string): Promise<string> {
+    const agentId = mintAgentId();
+    await hub.bridge.sendAndWait({ type: 'agent:register', payload: { agentId }, browser: key }, { timeout: 2_000 });
+    return agentId;
+  }
+
+  /** A get-tabs call the phone answers with an empty list, resolved with what the caller read. */
+  async function answeredTabs(hub: Hub, phone: Peer, key: string, agentId: string, windowId: number): Promise<Record<string, unknown>> {
+    const call = hub.bridge.sendAndWait(
+      { type: 'mcp:get-tabs', payload: { agentId, windowId }, browser: key },
+      { timeout: 2_000 },
+    );
+    call.catch(() => {});
+    const frame = await phone.take((candidate) =>
+      candidate.type === 'mcp:get-tabs' && (candidate.payload as { windowId?: number }).windowId === windowId);
+    phone.send({ id: frame.id, type: 'mcp:result', payload: { success: true, tabs: [] } });
+    return call;
+  }
+
+  test('a phone\'s interruption answers its agent\'s next call once and the call after reaches the phone', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const key = keyOf(hub, record);
+      const agentId = await register(hub, key);
+
+      const sent = interruption(agentId);
+      phone.send({ id: 'interruption-1', type: 'device:interruption', payload: sent });
+      assert.equal(await until(() => hasInterruption(record.deviceId, agentId)), true);
+
+      const first = await hub.bridge.sendAndWait(
+        { type: 'mcp:get-tabs', payload: { agentId, windowId: 1 }, browser: key },
+        { timeout: 2_000 },
+      );
+      assert.equal(first.success, false);
+      assert.equal(first.errorCode, 'unexpected_touch');
+      assert.equal(first.status, 'interrupted');
+      assert.equal(first.reason, 'unexpected_touch');
+      assert.equal(first.device_locked, true);
+      assert.equal(first.resume_required, true);
+      assert.equal(typeof first.error, 'string');
+      assert.equal(typeof first.recoveryHint, 'string');
+      // Neither the agent's id nor the time goes back to the agent.
+      assert.equal(Object.prototype.hasOwnProperty.call(first, 'agent'), false);
+      assert.equal(Object.prototype.hasOwnProperty.call(first, 'at'), false);
+      await phone.settle();
+      assert.equal(phone.frames.some((frame) => frame.type === 'mcp:get-tabs'), false);
+      assert.equal(hasInterruption(record.deviceId, agentId), false);
+
+      // Given once: the next call goes to the phone.
+      assert.deepEqual(await answeredTabs(hub, phone, key, agentId, 2), { success: true, tabs: [] });
+      // The phone sends the same alert again after a re-auth. It was given already, so it is not kept again.
+      phone.send({ id: 'interruption-1', type: 'device:interruption', payload: sent });
+      await phone.settle();
+      assert.equal(hasInterruption(record.deviceId, agentId), false);
+      assert.deepEqual(await answeredTabs(hub, phone, key, agentId, 3), { success: true, tabs: [] });
+    });
+  });
+
+  test('another agent\'s calls and diagnostics never take it', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const key = keyOf(hub, record);
+      const agentId = await register(hub, key);
+      const other = await register(hub, key);
+
+      phone.send({ id: 'interruption-2', type: 'device:interruption', payload: interruption(agentId, { reason: 'connection_lost' }) });
+      assert.equal(await until(() => hasInterruption(record.deviceId, agentId)), true);
+
+      // Another agent's call reaches the phone as usual.
+      assert.deepEqual(await answeredTabs(hub, phone, key, other, 3), { success: true, tabs: [] });
+      assert.equal(hasInterruption(record.deviceId, agentId), true);
+
+      // The phone question list_browsers asks reaches the phone too, even named for the agent.
+      const diagnostics = hub.bridge.sendAndWait(
+        { type: 'mcp:get-diagnostics', payload: { agentId }, browser: key },
+        { timeout: 2_000 },
+      );
+      diagnostics.catch(() => {});
+      const asked = await phone.take((candidate) => candidate.type === 'mcp:get-diagnostics');
+      phone.send({ id: asked.id, type: 'mcp:result', payload: { success: true } });
+      assert.deepEqual(await diagnostics, { success: true });
+      assert.equal(hasInterruption(record.deviceId, agentId), true);
+
+      // The agent's own call takes it.
+      const owed = await hub.bridge.sendAndWait(
+        { type: 'mcp:get-tabs', payload: { agentId, windowId: 4 }, browser: key },
+        { timeout: 2_000 },
+      );
+      assert.equal(owed.errorCode, 'connection_lost');
+      assert.equal(hasInterruption(record.deviceId, agentId), false);
+    });
+  });
+
+  test('a locked status or a malformed frame is kept by nobody, and the frame\'s id settles no pending call', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const key = keyOf(hub, record);
+      const agentId = await register(hub, key);
+
+      let settled = false;
+      const call = hub.bridge.sendAndWait(
+        { type: 'mcp:get-tabs', payload: { agentId, windowId: 5 }, browser: key },
+        { timeout: 2_000 },
+      );
+      call.then(() => { settled = true; }, () => { settled = true; });
+      const frame = await phone.take((candidate) => candidate.type === 'mcp:get-tabs');
+
+      // Each is sent under the pending call's own id: an interruption is never an answer.
+      const locked = interruption(agentId, { status: 'locked', reason: 'authentication_timeout', resume_required: false });
+      for (const payload of [
+        locked,
+        { ...interruption(agentId), touch: { x: 10, y: 20 } },
+        interruption(agentId, { agent: 'not an agent' }),
+        interruption(agentId, { resume_required: false }),
+        'interrupted',
+        null,
+      ]) {
+        phone.send({ id: frame.id, type: 'device:interruption', payload });
+      }
+      phone.send({ id: frame.id, type: 'device:interruption' });
+      await phone.settle();
+      await delay(20);
+      assert.equal(settled, false);
+      assert.equal(hasInterruption(record.deviceId, agentId), false);
+      assert.equal(phone.socket.readyState, WebSocket.OPEN);
+
+      phone.send({ id: frame.id, type: 'mcp:result', payload: { success: true, tabs: [] } });
+      assert.deepEqual(await call, { success: true, tabs: [] });
+
+      // A socket that never authenticated is not a phone's slot: its frame is kept by nobody.
+      const stranger = hub.dial(record.deviceId);
+      assert.equal(await stranger.opened, true);
+      stranger.send({ id: 'interruption-3', type: 'device:interruption', payload: interruption(agentId) });
+      await stranger.whenClosed().catch(() => undefined);
+      await phone.settle();
+      assert.equal(hasInterruption(record.deviceId, agentId), false);
+    });
   });
 });

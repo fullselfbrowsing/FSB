@@ -47,6 +47,7 @@ import {
 import { phoneClientLabel, phoneFrameRefusal, phoneWirePayload, stampPhoneClient } from './phone/adapt.js';
 import { compareSecret, parseDeviceOrigin, stampDevice } from './phone/device-session.js';
 import { noteHubPortPhone } from './phone/hub-port-notice.js';
+import { INTERRUPTION_FRAME, noteInterruption, takeInterruption } from './phone/interruption.js';
 import { AGENT_IDLE_RELEASE_MS, claimAgent, releaseAgent, type ClaimResult } from './phone/ownership-cap.js';
 import { consumePairingToken } from './phone/pair-qr.js';
 import { findDevice, lookupDevice, updatePhoneAuthState, type DeviceRecord } from './phone/phone-auth.js';
@@ -2571,13 +2572,14 @@ export class WebSocketBridge {
   private _handlePhoneMessage(ws: WsWebSocket, raw: string): void {
     let type: unknown;
     let id: unknown;
+    let payload: unknown;
     let heartbeat = false;
     try {
       const parsed = JSON.parse(raw) as Record<string, unknown> | null;
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
       type = parsed.type;
       id = parsed.id;
-      const payload = parsed.payload;
+      payload = parsed.payload;
       heartbeat = type === 'mcp:ping'
         && typeof parsed.id === 'string'
         && payload !== null && typeof payload === 'object' && !Array.isArray(payload);
@@ -2600,6 +2602,12 @@ export class WebSocketBridge {
       return;
     }
 
+    // A protected session's alert (quick task 261216-j18), taken only from the socket the phone's slot holds.
+    if (type === INTERRUPTION_FRAME) {
+      const from = this._slotOf(ws);
+      if (from?.kind === 'android' && from.deviceId) noteInterruption(from.deviceId, payload);
+      return;
+    }
     if (type !== 'mcp:result' && type !== 'mcp:error' && type !== 'mcp:progress') return;
     // Only an answer to something this phone was asked goes on. As a hub the
     // handler below holds every browser to that through the route each
@@ -2695,6 +2703,8 @@ export class WebSocketBridge {
     if (refusal !== null) return { outcome: 'refused', refusal };
 
     const carried = this._payloadAgentId(frame.payload);
+    const owed = carried === null ? null : takeInterruption(deviceId, carried, frame.type);
+    if (owed !== null) return { outcome: 'refused', refusal: owed };
     let client: string | null = null;
     if (carried !== null) {
       const place = slot.agentIds?.get(carried);
