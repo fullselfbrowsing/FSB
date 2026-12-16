@@ -1504,6 +1504,45 @@
     },
     {
       "schemaVersion": 3,
+      "id": "asana.list_users_for_workspace",
+      "origin": "https://app.asana.com",
+      "endpoint": "/api/1.0/workspaces/{{workspace_gid}}/users",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_gid": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_gid"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "opt_fields": "name,email",
+          "offset": "{{offset?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "asana-workspace-users"
+    },
+    {
+      "schemaVersion": 3,
       "id": "asana.list_workspaces",
       "origin": "https://app.asana.com",
       "endpoint": "/api/1.0/workspaces",
@@ -133385,6 +133424,7 @@
           "asana.list_sections",
           "asana.list_tags",
           "asana.list_teams",
+          "asana.list_users_for_workspace",
           "asana.list_workspaces",
           "asana.search_tasks"
         ]

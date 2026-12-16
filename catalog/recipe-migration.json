@@ -98,6 +98,7 @@
         "asana.list_sections",
         "asana.list_tags",
         "asana.list_teams",
+        "asana.list_users_for_workspace",
         "asana.list_workspaces",
         "asana.search_tasks"
       ]

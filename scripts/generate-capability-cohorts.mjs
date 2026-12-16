@@ -515,6 +515,7 @@ const groups = {
     list_sections: asanaList,
     list_tags: asanaList,
     list_teams: asanaList,
+    list_users_for_workspace: { responseDecoder: 'asana-workspace-users', payloads: [{ data: [] }, { data: [{ gid: 'fixture-user', name: 'Fixture' }] }] },
     list_workspaces: asanaList,
     search_tasks: asanaList
   },

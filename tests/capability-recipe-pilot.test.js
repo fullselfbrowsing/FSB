@@ -7689,3 +7689,46 @@ test('Datadog metric inventory keeps the legacy time window and local prefix fil
     else globalThis.FsbRecipeIndex = originalIndex;
   }
 });
+
+test('Asana workspace users clip results locally and replay a returned offset', async () => {
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const slug = 'asana.list_users_for_workspace';
+  const origin = 'https://app.asana.com';
+  const prior = globalThis.FsbRecipeIndex;
+  try {
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    catalog.seedHeadHandlers();
+    const entry = catalog.resolve(slug, origin);
+    assert.equal(entry.tier, 'T1b');
+    assert.ok(entry.legacyHandler);
+    const handler = entry.legacyHandler.handler;
+    const args = { workspace_gid: 'fixture/workspace' };
+    const users = Array.from({ length: 22 }, (_, gid) => ({ gid: String(gid), name: 'Fixture ' + gid }));
+    const cursor = 'fixture+/=';
+    const payload = { data: users, next_page: { offset: cursor } };
+    for (const [input, count] of [[args, 20], [{ ...args, limit: 1 }, 1]]) {
+      const first = await replayPair(entry.recipe, handler, input, payload, origin, { invoke });
+      const url = new URL(first.request.url);
+      assert.equal(url.pathname, '/api/1.0/workspaces/fixture%2Fworkspace/users');
+      assert.deepEqual([...url.searchParams], [['opt_fields', 'name,email']]);
+      assert.deepEqual(first.migrated.data, { ...payload, data: users.slice(0, count) });
+      const second = await replayPair(entry.recipe, handler, { ...input, offset: first.migrated.data.next_page.offset },
+        { data: [users[21]], next_page: null }, origin, { invoke });
+      assert.equal(new URL(second.request.url).searchParams.get('offset'), cursor);
+      assert.deepEqual(second.migrated.data, { data: [users[21]], next_page: null });
+    }
+    const forbidden = await replayPair(entry.recipe, handler, args, { errors: [{ message: 'fixture' }] },
+      origin, { invoke, status: 403 });
+    assert.equal(forbidden.migrated.code, 'RECIPE_FORBIDDEN');
+    const invalid = await replayPair(entry.recipe, handler, args, { data: users, errors: [{ message: 'fixture' }] }, origin, { invoke });
+    assert.equal(invalid.migrated.success, false);
+    assert.equal(invalid.migrated.data, undefined);
+    assert.equal(interpretRecipe(entry.recipe, args, {
+      trustedProvenance: 'bundled', tabOrigin: 'https://example.test'
+    }).success, false);
+  } finally {
+    if (prior === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = prior;
+  }
+});

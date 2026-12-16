@@ -906,7 +906,8 @@
       var pandaOlo = recipe.responseDecoder === 'pandaexpress-olo';
       var mastodonStatus = recipe.responseDecoder === 'mastodon-status';
       var tiktokProfile = recipe.responseDecoder === 'tiktok-profile-html';
-      var reviewedDecoder = tiktokProfile || mastodonStatus || starbucksOrchestra || yelpRead || pandaOlo
+      var workspaceUsers = recipe.responseDecoder === 'asana-workspace-users';
+      var reviewedDecoder = workspaceUsers || tiktokProfile || mastodonStatus || starbucksOrchestra || yelpRead || pandaOlo
         || ['redfin-stingray', 'starbucks-html', 'starbucks-json', 'steam-store', 'webflow-dashboard', 'datadog-web']
           .includes(recipe.responseDecoder);
       if (reviewedDecoder) {
@@ -914,6 +915,7 @@
         var starbucksHtml = recipe.responseDecoder === 'starbucks-html';
         var steamStore = recipe.responseDecoder === 'steam-store';
         var reviewedHandlers = mastodonStatus ? global.FsbHandlerMastodon
+          : workspaceUsers ? global.FsbHandlerAsana
           : tiktokProfile ? global.FsbHandlerTiktok
           : redfin ? global.FsbHandlerRedfin
           : yelpRead ? global.FsbHandlerYelp
@@ -940,6 +942,11 @@
               return !['query', 'header', 'csrf', 'omitEmptyQuery', 'orchestra'].includes(key);
             })) {
           throw new Error('invalid-reviewed-response-decoder');
+        }
+        if (workspaceUsers && (recipe.id !== 'asana.list_users_for_workspace' || recipe.sessionContext
+            || recipe.dashboardRead || Object.keys(request).length !== 2 || Object.keys(request.query || {}).length !== 2
+            || request.query.opt_fields !== 'name,email' || request.query.offset !== '{{offset?}}')) {
+          throw new Error('invalid-asana-workspace-users-request');
         }
         if (yelpRead && (recipe.sessionContext || recipe.dashboardRead || recipe.emptyAsMissing
             || Object.keys(request).length !== 2

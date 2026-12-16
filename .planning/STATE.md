@@ -30,9 +30,9 @@ progress:
 Phase: 79 of 79 — Handler retirement and final coverage audit
 Plan: 79-01
 Status: Offline migration and coverage audit in progress. Browser tests deferred by request.
-Last activity: 2026-12-16. Migrated the Datadog active metrics list with its existing time window and local prefix filter.
+Last activity: 2026-12-16. Migrated the Asana workspace user list with its local cap and optional offset forwarding.
 
-The migration audit reports 835 fixture-parity routes among 1,166 baseline reads. The remaining 331 reads span 78 apps. It identifies 19 candidates needing contract review, 266 reads needing a different binding, and 46 unavailable reads. Final live evidence and retirement remain open.
+The migration audit reports 836 fixture-parity routes among 1,166 baseline reads. The remaining 330 reads span 77 apps. It identifies 19 candidates needing contract review, 265 reads needing a different binding, and 46 unavailable reads. Final live evidence and retirement remain open.
 
 ## Milestone Continuity
 
@@ -423,7 +423,7 @@ v2 deferred (see REQUIREMENTS.md v0.9.91 v2 section): CHAT-FUTURE-01/02 (chat-mo
 ## Session Continuity
 
 Last session: 2026-12-16
-Stopped at: Phase 79 audit with 835 reads migrated toward full coverage and the final browser pass deferred
+Stopped at: Phase 79 audit with 836 reads migrated toward full coverage and the final browser pass deferred
 Resume file: None
 
 ## Next Actions

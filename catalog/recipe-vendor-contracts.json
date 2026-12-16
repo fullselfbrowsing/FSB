@@ -23,6 +23,11 @@
       "path": "catalog/handlers/instacart.js",
       "note": "OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/instacart/src/instacart-api.ts and tools/get-cart.ts, tools/get-current-user.ts, tools/list-active-carts.ts, tools/list-addresses.ts, tools/list-orders.ts, tools/schemas.ts. The fixed browser fallback hashes use the persisted-query GET path with first-party session cookies. CartData and PersonalActiveCarts fetch cart data; UpdateCartItemsMutation and DeleteCart are distinct POST operations. Do not substitute the partner OAuth API at https://docs.instacart.com/connect/api/."
     },
+    "asana-workspace-users": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/asana.js",
+      "note": "Asana documents the alphabetical workspace users route, opt_fields and offset at https://developers.asana.com/reference/getusersforworkspace. The existing handler caps results locally and forwards a returned offset when supplied. Browser cursor issuance remains unverified."
+    },
     "asana": {
       "kind": "openapi",
       "url": "https://raw.githubusercontent.com/Asana/openapi/6289dbf7ddfb99f1eb1fe21013c0824021200168/defs/asana_oas.yaml",
@@ -1298,6 +1303,15 @@
         "opt_fields",
         "opt_pretty"
       ]
+    },
+    "asana.list_users_for_workspace": {
+      "origin": "https://app.asana.com",
+      "method": "GET",
+      "endpoint": "/api/1.0/workspaces/{{workspace_gid}}/users",
+      "source": "asana-workspace-users",
+      "queryKeys": ["opt_fields", "offset"],
+      "fixedQuery": { "opt_fields": "name,email", "offset": "{{offset?}}" },
+      "responseDecoder": "asana-workspace-users"
     },
     "asana.list_workspaces": {
       "origin": "https://app.asana.com",

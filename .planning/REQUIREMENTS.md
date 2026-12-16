@@ -82,7 +82,7 @@
 | APP-02 | Phase 77 | Fallback and provenance repairs implemented, remaining contracts under review |
 | CI-01 | Phase 78 | Workflow implemented and opt-in, live execution deferred |
 | CI-02 | Phase 78 | Complete |
-| DONE-01 | Phase 79 | 835 of 1,166 reads migrated, 1,166 required |
+| DONE-01 | Phase 79 | 836 of 1,166 reads migrated, 1,166 required |
 | DONE-02 | Phase 79 | Audit implemented, live and repeated evidence deferred |
 
 **Coverage** 21 mapped, 0 unmapped.

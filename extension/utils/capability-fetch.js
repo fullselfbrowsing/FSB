@@ -6933,6 +6933,7 @@
         : decoder.kind === 'pandaexpress-olo' ? global.FsbHandlerPandaexpress
         : decoder.kind === 'steam-store' ? global.FsbHandlerSteam
         : decoder.kind === 'webflow-dashboard' ? global.FsbHandlerWebflow
+        : decoder.kind === 'asana-workspace-users' ? global.FsbHandlerAsana
         : decoder.kind === 'datadog-web' ? global.FsbHandlerDatadog
         : decoder.kind === 'tiktok-profile-html' ? global.FsbHandlerTiktok
         : (starbucksOrchestra || decoder.kind === 'starbucks-json' || decoder.kind === 'starbucks-html') ? global.FsbHandlerStarbucks : null;
@@ -6950,7 +6951,8 @@
       try {
         var response = { success: true, status: r.status, data: r.json, text: r.text };
         // Webflow and Datadog decoders return the final URL beside their projection, as their handlers do.
-        if (decoder.kind === 'webflow-dashboard' || decoder.kind === 'datadog-web') { response.finalUrl = r.finalUrl; }
+        if (decoder.kind === 'webflow-dashboard' || decoder.kind === 'datadog-web'
+            || decoder.kind === 'asana-workspace-users') { response.finalUrl = r.finalUrl; }
         if (retool) {
           response.finalUrl = r.finalUrl;
           response.redirected = false;

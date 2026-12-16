@@ -110,6 +110,18 @@
     };
   }
 
+  var WORKSPACE_USERS_SLUG = 'asana.list_users_for_workspace';
+  var WORKSPACE_USERS_PATH = '/api/1.0/workspaces/{{workspace_gid}}/users';
+
+  function decodeWorkspaceUsers(result, args) {
+    var out = guardData(result, WORKSPACE_USERS_SLUG, 'array');
+    if (!out || out.success !== true) { return out; }
+    var limit = args.limit === undefined ? 20 : args.limit;
+    return Object.assign({}, out, {
+      data: Object.assign({}, out.data, { data: out.data.data.slice(0, limit) })
+    });
+  }
+
   var handlers = {
     'asana.get_current_user': {
       tier: 'T1a',
@@ -221,6 +233,12 @@
       origin: ASANA_ORIGIN,
       sideEffectClass: 'read',
       params: withProps(Object.assign({ workspace_gid: GID }, PAGING), ['workspace_gid']),
+      responseContract: Object.freeze({
+        kind: 'asana-workspace-users',
+        endpoint: WORKSPACE_USERS_PATH,
+        responseParams: Object.freeze(['limit']),
+        decode: decodeWorkspaceUsers
+      }),
       async handle(args, ctx) {
         var a = args || {};
         // This endpoint documents no limit param (it returns up to 2000 users
@@ -229,12 +247,7 @@
           ['opt_fields', 'name,email'],
           ['offset', a.offset]
         ]), ctx.tabId);
-        var out = guardData(res, 'asana.list_users_for_workspace', 'array');
-        if (!out || out.success !== true) { return out; }
-        var limit = a.limit === undefined ? 20 : a.limit;
-        return Object.assign({}, out, {
-          data: Object.assign({}, out.data, { data: out.data.data.slice(0, limit) })
-        });
+        return decodeWorkspaceUsers(res, a);
       }
     },
 
