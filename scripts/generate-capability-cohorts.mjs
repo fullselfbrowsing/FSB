@@ -299,6 +299,13 @@ function wikiList(key) {
   };
 }
 
+// Carta's Django API reports a failure with a REST framework `detail` message.
+const cartaObject = envelope + " && type(detail) != 'string'";
+// Carta profile fields keep an explicit null and read a missing value as ''.
+const cartaNullableText = field => "(contains(keys(@), '" + field + "') && " + field + ' == `null` && `[null]` || ['
+  + textField(field) + ']) | [0]';
+const cartaError = { detail: 'Fixture not found.' };
+
 const groups = {
   bsky: {
     get_author_feed: arrayField(bskyObject, 'feed'),
@@ -377,6 +384,52 @@ const groups = {
     list_variable_sets: terraformList,
     list_workspace_variables: terraformList,
     list_workspaces: terraformList
+  },
+  carta: {
+    check_favourite: {
+      responseShape: cartaObject + " && contains(keys(@), 'isFavourite')",
+      extract: '{is_favourite: ' + booleanField('isFavourite') + '}',
+      payloads: [{ favouriteId: 'fixture-favourite', isFavourite: true, userId: 7 }, { isFavourite: false }, { isFavourite: null }],
+      invalidPayload: cartaError
+    },
+    get_company_profile: {
+      responseShape: cartaObject,
+      extract: '{profile: ' + fieldMap({
+        legal_name: textField, date_of_incorporation: cartaNullableText, address: cartaNullableText,
+        ceo: cartaNullableText, website: cartaNullableText, description: cartaNullableText
+      }) + '}',
+      payloads: [
+        { legal_name: 'Fixture Labs, Inc.', date_of_incorporation: '2020-01-02', address: '100 Fixture St, Example City',
+          ceo: 'Fixture Person', website: 'https://example.test', description: 'Fixture company', tax_id: 'fixture-unreturned' },
+        { legal_name: null, date_of_incorporation: null, address: null, ceo: null, website: null, description: null },
+        {}
+      ],
+      invalidPayload: cartaError
+    },
+    get_inbox_count: {
+      responseShape: cartaObject + " && contains(keys(@), 'value')",
+      extract: '{unread_count: ' + numberField('value') + '}',
+      payloads: [{ value: 3 }, { value: '4' }, { value: 0 }, { value: null }],
+      invalidPayload: cartaError
+    },
+    get_tasks: {
+      responseShape: arrayField(cartaObject, 'tasks').predicate,
+      extract: '{result: {count: ' + numberField('count') + ', tasks: tasks}}',
+      payloads: [{ count: 3, tasks: [{ id: 'fixture-task', type: 'sign_document', title: 'Fixture task' }, {}] },
+        { count: '1', tasks: [{ id: 'fixture-task-2' }] }, { tasks: [] }],
+      invalidPayload: cartaError
+    },
+    list_accounts: {
+      responseShape: arrayField(cartaObject, 'accounts').predicate,
+      extract: '{accounts: ' + mapRows('accounts', {
+        name: textField, id: textField, account_type: [textField, 'accountType'], is_favorite: [booleanField, 'isFavorite']
+      }) + '}',
+      payloads: [{ accounts: [
+        { name: 'Fixture portfolio', id: 123, accountType: 'individual_portfolio', isFavorite: true, url: '/fixture-unreturned' },
+        { name: 'Fixture company', id: 'fixture-org', accountType: 'organization', isFavorite: 'true' }, {}, null
+      ] }, { accounts: [] }],
+      invalidPayload: cartaError
+    }
   },
   claude: {
     list_organizations: {
@@ -467,14 +520,24 @@ const groups = {
   },
   gitlab: {
     get_file_content: objectWith(object, ['file_path', 'content'], { file_path: 'docs/README.md', content: 'Zml4dHVyZQ==' }),
+    get_issue: { predicate: object + ' && (contains(keys(@), \'id\') || contains(keys(@), \'iid\'))', payloads: [objectFixture] },
     get_merge_request: { predicate: object + ' && (contains(keys(@), \'id\') || contains(keys(@), \'iid\'))', payloads: [objectFixture] },
+    get_merge_request_diff: {
+      predicate: object + ' && ' + knownKeys(['changes']),
+      payloads: [
+        { iid: 7, changes: [{ old_path: 'docs/a.md', new_path: 'docs/b.md', diff: '@@ -1 +1 @@', renamed_file: true }], overflow: false },
+        { changes: [] }
+      ]
+    },
     get_project: { predicate: object + ' && (contains(keys(@), \'id\') || contains(keys(@), \'iid\'))', payloads: [objectFixture] },
     list_branches: list,
     list_commits: list,
     list_issues: list,
+    list_merge_requests: list,
     list_notes: list,
     list_pipeline_jobs: list,
     list_pipelines: list,
+    list_projects: { ...list, alternateBooleans: true },
     search_projects: list
   },
   jira: {
@@ -587,6 +650,7 @@ const groups = {
     get_org_config: ddEither,
     get_permissions: ddData,
     get_service_definition: ddData,
+    get_service_dependencies: ddEither,
     get_slo: ddData,
     get_slo_history: ddData,
     get_synthetics_results: ddOptional('results'),
@@ -598,7 +662,9 @@ const groups = {
     list_host_tags: ddOptional('tags'),
     list_hosts: ddOptional('host_list'),
     list_incidents: ddData,
+    list_metric_tags: ddOptional('tags'),
     list_monitor_downtimes: ddEither,
+    list_monitor_tags: ddOptional('tags'),
     list_monitors: list,
     list_notebooks: ddData,
     list_services: ddData,
@@ -615,6 +681,7 @@ const groups = {
   posthog: {
     get_current_user: { predicate: posthogObject, payloads: [{ id: 20, first_name: 'Fixture' }] }
   },
+  priceline: pricelineReads(),
   reddit: {
     get_me: redditThing('me', redditUser, ['name', 'id'], redditProfileRows),
     get_subreddit: redditThing('subreddit', redditSubreddit, ['display_name'], [
@@ -796,6 +863,7 @@ export function cohortCases() {
           publicAppView: app === 'bsky' ? true : undefined,
           repeatQuery: contract.repeatQuery,
           sampleStringArrays: !!contract.repeatQuery,
+          alternateBooleans: contract.alternateBooleans,
           omitEmptyQuery: contract.omitEmptyQuery,
           extract: contract.extract,
           pagination: contract.pagination,
@@ -1454,6 +1522,158 @@ export function calendlyCohortCases() {
   });
 }
 
+// Priceline's site autosuggest routes answer with { searchItems: [...] }. The
+// projection matches the handler: String(value || '') for text, with the first
+// truthy key winning, and a finite Number(value) or 0 for coordinates. JMESPath
+// cannot reproduce JavaScript's conversion of arrays and objects, so a row that
+// holds one in a projected field fails the shape check instead of changing value.
+function pricelineReads() {
+  const coordinates = new Set(['latitude', 'longitude']);
+  const read = (key, fields, rows, extra = {}) => {
+    const keys = [...new Set(Object.values(fields).flat())];
+    const projection = Object.fromEntries(Object.entries(fields).map(([name, sources]) => [name, () => (coordinates.has(name)
+      ? numberField(sources[0])
+      : textField(sources.reduceRight((fallback, source) => defaultValue(source, fallback), "''")))]));
+    return {
+      responseShape: envelope + " && resultCode != `500` && type(searchItems) == 'array'"
+        + " && length(searchItems[?type(@) == 'object' && ("
+        + keys.map(source => 'contains(`["array", "object"]`, type(' + source + '))').join(' || ') + ')]) == `0`',
+      extract: '{' + key + ': ' + mapRows('searchItems', projection) + '}',
+      payloads: [{ resultCode: 200, resultMessage: 'Fixture', searchItems: [...rows, {}, null, 'fixture-row'] }, { searchItems: [] }],
+      ...extra
+    };
+  };
+  const place = {
+    id: ['id'], name: ['itemName', 'name'], type: ['type'], city_name: ['cityName'], state_code: ['stateCode'],
+    country_code: ['countryCode'], country_name: ['countryName'], latitude: ['lat'], longitude: ['lon'],
+    display_line_1: ['displayLine1'], display_line_2: ['displayLine2']
+  };
+  const places = [
+    { id: 4321, itemName: '', name: 'Fixture City', type: 'CITY', cityName: 'Fixture City', stateCode: 'NY', countryCode: 'US',
+      countryName: false, lat: '40.71', lon: -74.01, displayLine1: 'Fixture City, NY', displayLine2: null, unprojected: 'fixture-unreturned' },
+    { id: 'fixture-poi', itemName: 'Fixture Landmark', name: 'Unused', type: 0, lat: true, lon: 'not-a-number', displayLine2: 1e21 }
+  ];
+  return {
+    search_airports: read('airports', {
+      id: ['id'], type: ['subType', 'type'], display_name: ['displayName'], city_name: ['cityName'], state_code: ['stateCode'],
+      country_code: ['countryCode'], latitude: ['lat'], longitude: ['lon'], timezone: ['timeZoneName']
+    }, [
+      { id: 'JFK', subType: 'AIRPORT', type: 'Unused', displayName: 'Fixture City - Fixture Intl (JFK)', cityName: 'Fixture City',
+        stateCode: 'NY', countryCode: 'US', lat: 40.64, lon: '-73.78', timeZoneName: 'America/New_York', unprojected: 'fixture-unreturned' },
+      { id: 'NYC', subType: '', type: 'GDS_CITY', lat: 0, lon: null, timeZoneName: '' }
+    ]),
+    search_locations: read('locations', place, places),
+    search_points_of_interest: read('points_of_interest', place, places, { emptyAsMissing: ['city_id', 'city_name'] })
+  };
+}
+
+export function steamCohortCases() {
+  const handlers = require('../catalog/handlers/steam.js');
+  const price = { currency: 'USD', initial: 1999, final: 999, discount_percent: 50, final_formatted: '$9.99' };
+  const game = {
+    id: 620, name: 'Fixture Game', discount_percent: 50, original_price: 1999, final_price: 999, currency: 'USD',
+    windows_available: true, mac_available: false, linux_available: 1, header_image: 'https://example.test/header.jpg',
+    controller_support: 'full'
+  };
+  const category = items => ({ id: 'cat_fixture', name: 'Fixture category', items });
+  const app = {
+    steam_appid: 620, name: 'Fixture Game', type: 'game', short_description: 'Fixture summary',
+    detailed_description: '<p>Fixture</p>', header_image: 'https://example.test/header.jpg', website: null,
+    price_overview: price, is_free: false, platforms: { windows: true, mac: false, linux: true },
+    genres: [{ id: '1', description: 'Action' }], categories: [{ id: 2, description: 'Single-player' }, null],
+    release_date: { coming_soon: false, date: '1 Jan, 2026' }, metacritic: { score: 90, url: 'https://example.test/review' },
+    pc_requirements: { minimum: 'fixture-unreturned' }
+  };
+  // Store responses are keyed by the requested app ID.
+  const keyed = data => args => ({ [args.appid]: { success: true, data } });
+  const payloads = {
+    get_app_details: [keyed(app), keyed({ name: 'Fixture minimal app' })],
+    get_app_user_details: [
+      keyed({ is_owned: true, added_to_wishlist: false, sessionid: 'fixture-unreturned', friendsown: [
+        { steamid: 'fixture-friend', persona_name: 'Fixture Friend', playtime_total: 120, playtime_twoweeks: 5 },
+        { steamid: 'fixture-other', persona: 'Fixture Persona' }, null
+      ] }),
+      keyed({})
+    ],
+    get_featured: [{ large_capsules: [game], featured_win: [game, null], featured_mac: [], featured_linux: [], status: 1 }, {}],
+    get_featured_categories: [{
+      0: category([]), specials: category([game]), top_sellers: category([]), new_releases: category([game]),
+      coming_soon: { name: 'Fixture upcoming' }, status: 1
+    }, {}],
+    get_popular_tags: [[{ tagid: 492, name: 'Indie' }, { tagid: '19', name: 'Action' }, null], []],
+    get_user_data: [
+      { rgWishlist: [620], rgOwnedApps: [400, '10'], rgOwnedPackages: [1], rgFollowedApps: [620], rgIgnoredApps: { 730: 0 },
+        rgRecommendedTags: [{ tagid: 19, name: 'Action' }], nCartLineItemCount: 2, webapi_token: 'fixture-unreturned' },
+      { rgWishlist: [], rgOwnedApps: [], rgOwnedPackages: [], rgFollowedApps: [], rgIgnoredApps: [], rgRecommendedTags: [],
+        nCartLineItemCount: 0 },
+      {}
+    ],
+    search_store: [
+      { total: 2, items: [
+        { id: 620, name: 'Fixture Game', type: 'app', price, tiny_image: 'https://example.test/tiny.jpg', metascore: '95' },
+        { id: '621', name: 'Fixture DLC', type: 'dlc', metascore: '' }, null
+      ] },
+      { total: 0, items: [] },
+      {}
+    ]
+  };
+  return Object.entries(payloads).map(([action, values]) => ({
+    slug: 'steam.' + action, handler: handlers['steam.' + action], options: { responseDecoder: 'steam-store' }, payloads: values
+  }));
+}
+
+export function webflowDashboardCohortCases() {
+  const handlers = require('../catalog/handlers/webflow.js');
+  const unreturned = { paymentMethod: { last4: 'fixture-unreturned' }, billingAddress: 'fixture-unreturned', taxId: 'fixture-unreturned' };
+  const payloads = {
+    // Free-tier workspaces can answer with a null body, decoded as the free plan.
+    get_workspace_billing: [
+      { name: 'Fixture CMS', slug: 'fixture-cms', price: 2300, billingPeriod: 'yearly', isFree: false, ...unreturned },
+      { name: '', slug: 0, price: '12', billingPeriod: null, isFree: null }, { price: true, isFree: 'true' }, {}, null
+    ],
+    // Entitlements are keyed by feature; the key fills in a missing feature ID or name.
+    get_workspace_entitlements: [
+      {
+        maxSites: { feature: { id: 'fixture-max-sites', displayName: 'Fixture sites' }, hasAccess: true, entitlementLimit: 10,
+          currentUsage: 3, internal: 'fixture-unreturned' },
+        logicFlows: { hasAccess: 1, entitlementLimit: '5', currentUsage: null },
+        emptyFeature: { feature: { id: '', displayName: '' }, hasAccess: false },
+        nullFeature: { feature: null },
+        blankRow: {},
+        nullRow: null
+      },
+      {}
+    ]
+  };
+  return Object.entries(payloads).map(([action, values]) => ({
+    slug: 'webflow.' + action, handler: handlers['webflow.' + action], options: { responseDecoder: 'webflow-dashboard' }, payloads: values
+  }));
+}
+
+export function datadogWebCohortCases() {
+  const handlers = require('../catalog/handlers/datadog.js');
+  const definition = (id, schema) => ({ id, type: 'service-definition', attributes: { schema } });
+  // Each sampled query matches several definitions in a different case, so the
+  // name filter and the page_size cut are both exercised.
+  const services = args => ({
+    data: [
+      definition('fixture-1', { 'schema-version': 'v2.2', 'dd-service': 'web-' + args.query }),
+      definition('fixture-2', { 'schema-version': 'v2.1', 'dd-service': 'fixture-billing' }),
+      definition('fixture-3', { 'schema-version': 'v2', 'dd-service': args.query.toUpperCase() + '-api' }),
+      definition('fixture-4', { 'schema-version': 'v1', info: { 'dd-service': 'legacy-' + args.query.toLowerCase() } }),
+      definition('fixture-5', { 'schema-version': 'v2.2' }),
+      null,
+      { id: 'fixture-7', attributes: null },
+      ...Array.from({ length: 6 }, (_, i) => definition('fixture-' + (8 + i), { 'dd-service': args.query + '-' + i }))
+    ],
+    meta: { fixture: true }
+  });
+  return [{
+    slug: 'datadog.search_services', handler: handlers['datadog.search_services'], options: { responseDecoder: 'datadog-web' },
+    payloads: [services, { data: [] }, {}, { data: { id: 'fixture-object' } }]
+  }];
+}
+
 function writeOrCheck(slug, recipe, write) {
   const file = new URL(slug + '.json', output);
   const source = JSON.stringify(recipe, null, 2) + '\n';
@@ -1467,7 +1687,8 @@ async function main(write) {
     ...cohortCases(), ...airtableReadCohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(),
     ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases(), ...hack2hireCohortCases(), ...todoistCohortCases(), ...calendlyCohortCases(),
     craigslistReadCohortCase(),
-    ...pandaExpressCohortCases()
+    ...pandaExpressCohortCases(),
+    ...steamCohortCases(), ...webflowDashboardCohortCases(), ...datadogWebCohortCases()
   ];
   const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases(), ...dominosGraphqlReadCohortCases()];
   const orchestra = starbucksOrchestraCohortCases();

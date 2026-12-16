@@ -5870,3 +5870,1268 @@ test('packaged Ticketmaster document reads preserve the legacy requests and proj
     else globalThis.chrome = previousChrome;
   }
 });
+
+test('packaged Datadog reads keep the legacy requests, results and failures', async () => {
+  await compiler;
+  require('../extension/catalog/handlers/datadog.js');
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const origin = 'https://app.datadoghq.com';
+  const cases = {
+    'datadog.get_service_dependencies': {
+      requests: [
+        [{ service_name: 'fixture-web' }, '/api/v1/service_dependencies/fixture-web?env=production'],
+        [{ service_name: 'fixture web/a&é%', env: 'fixture staging&é' },
+          '/api/v1/service_dependencies/fixture%20web%2Fa%26%C3%A9%25?env=fixture%20staging%26%C3%A9']
+      ],
+      payloads: [{ name: 'fixture-web', calls: ['fixture-db'], called_by: ['fixture-edge'] },
+        { calls: [], called_by: [] }, {}, []],
+      invalid: [{ calls: ['fixture-db'], errors: ['Fixture forbidden'] }, { name: 'fixture-web', error: 'Fixture error' }, 'fixture'],
+      blank: [{ service_name: '' }, { service_name: 'fixture-web', env: '' }]
+    },
+    'datadog.list_metric_tags': {
+      requests: [
+        [{ metric_name: 'system.cpu.user' }, '/api/ui/metrics/all-tags/system.cpu.user'],
+        [{ metric_name: 'fixture metric/a&é%' }, '/api/ui/metrics/all-tags/fixture%20metric%2Fa%26%C3%A9%25']
+      ],
+      payloads: [{ tags: ['host:fixture-a', 'env:fixture'] }, { tags: [] }, {}],
+      invalid: [{ tags: ['host:fixture-a'], errors: ['Fixture forbidden'] }, { tags: [], error: 'Fixture error' },
+        { tags: 'host:fixture-a' }, { tags: null }, ['host:fixture-a']],
+      blank: [{ metric_name: '' }]
+    },
+    'datadog.list_monitor_tags': {
+      requests: [[{}, '/api/v1/monitor/tags']],
+      payloads: [{ tags: ['env:fixture', 'team:fixture'] }, { tags: [] }, {}],
+      invalid: [{ tags: ['env:fixture'], errors: ['Fixture forbidden'] }, { tags: {} }, ['env:fixture']],
+      blank: []
+    }
+  };
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const [slug, { requests, payloads, invalid, blank }] of Object.entries(cases)) {
+      const entry = catalog.resolve(slug, origin);
+      const handler = entry.legacyHandler.handler;
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.recipe.origin, origin);
+      assert.equal(entry.recipe.tenantFamily, undefined);
+      assert.equal(handler.sideEffectClass, 'read');
+      const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+      assert.equal(consent.sideEffectClass, 'read');
+      assert.equal(consent.method, 'GET');
+      for (const [args, path] of requests) {
+        for (const payload of payloads) {
+          const { legacy, migrated, request } = await replayPair(entry.recipe, handler, args, payload, origin, { invoke });
+          assert.equal(legacy.success, true, slug);
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(request.url, origin + path);
+          assert.equal(request.method, 'GET');
+          assert.equal(request.credentials, 'include');
+          assert.equal(request.redirect, 'manual');
+          assert.deepEqual(request.headers, { accept: 'application/json' });
+          assert.deepEqual(migrated.data, payload);
+        }
+      }
+      // A broken read quarantines the bundled route for the session; clear it before the next replay.
+      const routed = async (...input) => {
+        try {
+          return await invoke(...input);
+        } finally {
+          catalog.clearBundledQuarantine(slug);
+        }
+      };
+      for (const [args] of requests) {
+        for (const payload of invalid) {
+          const failed = await replayPair(entry.recipe, handler, args, payload, origin, { invoke: routed });
+          assert.equal(failed.legacy.success, false, slug + ' ' + JSON.stringify(payload));
+          assert.equal(failed.migrated.success, false, slug + ' ' + JSON.stringify(payload));
+          assert.equal(failed.migrated.code, 'RECIPE_RESPONSE_SHAPE_INVALID', slug + ' ' + JSON.stringify(payload));
+          assert.equal(failed.migrated.data, undefined);
+          assert.equal(failed.migrated.text, undefined);
+        }
+        for (const [status, code] of [[401, 'RECIPE_LOGGED_OUT'], [403, 'RECIPE_FORBIDDEN'], [429, 'RECIPE_RATE_LIMITED']]) {
+          const denied = await replayPair(entry.recipe, handler, args, { errors: ['Fixture denied'] }, origin, {
+            invoke: routed, status, headers: status === 429 ? { 'Retry-After': '2' } : {}
+          });
+          assert.equal(denied.legacy.success, false);
+          assert.equal(denied.migrated.success, false);
+          assert.equal(denied.migrated.code, code, slug + ' ' + status);
+          assert.equal(denied.migrated.data, undefined);
+          assert.equal(denied.migrated.text, undefined);
+        }
+        const moved = await replayPair(entry.recipe, handler, args, payloads[0], origin, {
+          invoke: routed, status: 302, headers: { Location: 'https://elsewhere.example.test/' }
+        });
+        assert.equal(moved.legacy.success, false);
+        assert.equal(moved.migrated.success, false);
+        assert.equal(moved.migrated.data, undefined);
+        assert.equal(moved.migrated.text, undefined);
+      }
+      for (const args of blank) {
+        assert.equal(interpretRecipe(entry.recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin }).success, false);
+        let calls = 0;
+        const saved = globalThis.fetch;
+        globalThis.fetch = async () => { calls++; throw new Error('blank input must not reach the vendor'); };
+        try {
+          const out = await invoke(slug, args, { origin, tabId: 7, url: origin + '/apm/home' });
+          assert.equal(out.code, 'RECIPE_SCHEMA_INVALID', slug + ' ' + JSON.stringify(args));
+          assert.equal(calls, 0);
+        } finally {
+          globalThis.fetch = saved;
+        }
+      }
+      const bound = interpretRecipe(entry.recipe, requests[0][0], { trustedProvenance: 'bundled', tabOrigin: origin });
+      assert.equal(bound.success, true);
+      for (const tabUrl of ['https://us3.datadoghq.com/apm/home', 'https://app.datadoghq.eu/apm/home',
+        'https://app.datadoghq.com.example.test/apm/home', 'http://app.datadoghq.com/apm/home']) {
+        const saved = { chrome: globalThis.chrome, fetch: globalThis.fetch };
+        let calls = 0;
+        globalThis.fetch = async () => { calls++; throw new Error('another site must not be read'); };
+        globalThis.chrome = { tabs: { get: async id => ({ id, url: tabUrl }) }, scripting: { executeScript: async () => {
+          calls++;
+          return [{ result: null }];
+        } } };
+        try {
+          assert.equal((await executeBoundSpec(bound.spec, 7)).code, 'RECIPE_ORIGIN_MISMATCH', tabUrl);
+          assert.equal(calls, 0);
+        } finally {
+          globalThis.chrome = saved.chrome;
+          globalThis.fetch = saved.fetch;
+        }
+      }
+    }
+    for (const [slug, args] of [['datadog.get_service_dependencies', { service_name: '..' }],
+      ['datadog.list_metric_tags', { metric_name: '..' }]]) {
+      const recipe = catalog.resolve(slug, origin).recipe;
+      const dotted = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+      assert.equal(dotted.code, 'RECIPE_ORIGIN_MISMATCH', slug);
+    }
+    migration.cohorts.find(cohort => cohort.id === 'datadog-reads').enabled = false;
+    for (const slug of Object.keys(cases)) assert.equal(catalog.resolve(slug, origin).tier, 'T1a', slug);
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+const pricelineOrigin = 'https://www.priceline.com';
+
+async function pricelineRecipeRun(recipe, args, { tabUrl = pricelineOrigin + '/', body = '{}', status = 200, headers = {} } = {}) {
+  const tab = new URL(tabUrl);
+  const requests = [];
+  const original = { fetch: globalThis.fetch, chrome: globalThis.chrome, location: globalThis.location };
+  globalThis.location = { origin: tab.origin, href: tab.href };
+  globalThis.fetch = async (url, init) => {
+    requests.push({ url, init });
+    const response = new Response(body, { status, headers: { 'Content-Type': 'application/json', ...headers } });
+    Object.defineProperty(response, 'url', { value: new URL(url).href });
+    return response;
+  };
+  globalThis.chrome = {
+    tabs: { get: async id => ({ id, url: tab.href }) },
+    scripting: { executeScript: async ({ func, args: scriptArgs }) => [{ result: await func(...scriptArgs) }] }
+  };
+  try {
+    const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: tab.origin });
+    return { bound, requests, result: bound.success ? await executeBoundSpec(bound.spec, 7) : bound };
+  } finally {
+    for (const [name, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+}
+
+async function pricelineLegacyRequest(handler, args) {
+  const specs = [];
+  await handler.handle(args, {
+    origin: pricelineOrigin, tabId: 7,
+    executeBoundSpec: async spec => {
+      specs.push(spec);
+      return { success: true, status: 200, data: { searchItems: [] } };
+    }
+  });
+  assert.equal(specs.length, 1);
+  return specs[0];
+}
+
+test('packaged Priceline autosuggest reads keep handler requests and projections through the router', async () => {
+  const { cohortCases } = await cohortGuide;
+  const { sampleReadArguments } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const cases = cohortCases().filter(({ slug }) => slug.startsWith('priceline.'));
+    assert.deepEqual(cases.map(({ slug }) => slug),
+      ['priceline.search_airports', 'priceline.search_locations', 'priceline.search_points_of_interest']);
+    for (const { slug, handler, options, payloads } of cases) {
+      const entry = catalog.resolve(slug, pricelineOrigin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.legacyHandler.handler, handler);
+      for (const args of sampleReadArguments(handler.params, options)) {
+        for (const payload of payloads) {
+          const { request, migrated, legacy } = await replayPair(entry.recipe, handler, args, payload, pricelineOrigin, { invoke });
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(request.method, 'GET');
+          assert.equal(request.mode, 'same-origin');
+          assert.equal(request.credentials, 'include');
+          assert.equal(request.redirect, 'manual');
+          assert.deepEqual(request.headers, { accept: 'application/json' });
+          assert.equal(migrated.text, undefined);
+          assert.equal(JSON.stringify(migrated).includes('fixture-unreturned'), false);
+          assert.deepEqual(Object.keys(migrated.data), Object.keys(legacy.data));
+        }
+      }
+      const consent = await FsbConsentGate.evaluate({ slug, origin: pricelineOrigin, entry });
+      assert.equal(consent.sideEffectClass, 'read');
+      assert.equal(consent.method, 'GET');
+    }
+    const [first, , third] = cases;
+    const located = await replayPair(catalog.resolve(first.slug, pricelineOrigin).recipe, first.handler, { keyword: 'Fixture' },
+      first.payloads[0], pricelineOrigin, { invoke });
+    assert.deepEqual(located.migrated.data.airports.slice(0, 2), [
+      { id: 'JFK', type: 'AIRPORT', display_name: 'Fixture City - Fixture Intl (JFK)', city_name: 'Fixture City',
+        state_code: 'NY', country_code: 'US', latitude: 40.64, longitude: -73.78, timezone: 'America/New_York' },
+      { id: 'NYC', type: 'GDS_CITY', display_name: '', city_name: '', state_code: '', country_code: '',
+        latitude: 0, longitude: 0, timezone: '' }
+    ]);
+    const places = await replayPair(catalog.resolve(third.slug, pricelineOrigin).recipe, third.handler, {},
+      third.payloads[0], pricelineOrigin, { invoke });
+    assert.deepEqual(places.migrated.data.points_of_interest.slice(0, 2), [
+      { id: '4321', name: 'Fixture City', type: 'CITY', city_name: 'Fixture City', state_code: 'NY', country_code: 'US',
+        country_name: '', latitude: 40.71, longitude: -74.01, display_line_1: 'Fixture City, NY', display_line_2: '' },
+      { id: 'fixture-poi', name: 'Fixture Landmark', type: '', city_name: '', state_code: '', country_code: '',
+        country_name: '', latitude: 1, longitude: 0, display_line_1: '', display_line_2: '1e+21' }
+    ]);
+    const empty = await replayPair(catalog.resolve(third.slug, pricelineOrigin).recipe, third.handler, {},
+      { searchItems: [] }, pricelineOrigin, { invoke });
+    assert.deepEqual(empty.migrated.data, { points_of_interest: [] });
+    migration.cohorts.find(cohort => cohort.id === 'priceline-reads').enabled = false;
+    for (const { slug } of cases) assert.equal(catalog.resolve(slug, pricelineOrigin).tier, 'T1a', slug);
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Priceline airport keywords stay inside one flight autocomplete path segment', async () => {
+  await compiler;
+  const recipe = require('../catalog/recipes/cohorts/priceline.search_airports.json');
+  const handler = require('../catalog/handlers/priceline.js')[recipe.id];
+  const payload = { searchItems: [{ id: 'SDF', subType: 'AIRPORT' }] };
+  const keywords = ['new york', 'JFK', ' ', 'a/b', 'a/../../pws', '100%', '%2e%2e', 'what?x=1', 'c#d', 'a&b=c', 'São Paulo',
+    '東京', 'x\\y', '...', '.a'];
+  for (const keyword of keywords) {
+    const { request } = await replayPair(recipe, handler, { keyword }, payload);
+    const segments = new URL(request.url).pathname.split('/');
+    assert.equal(request.url, pricelineOrigin + '/svcs/ac/index/flights/' + encodeURIComponent(keyword) + '/0/9/0/0', keyword);
+    assert.equal(new URL(request.url).search, '', keyword);
+    assert.deepEqual(segments.slice(0, 5), ['', 'svcs', 'ac', 'index', 'flights'], keyword);
+    assert.deepEqual(segments.slice(6), ['0', '9', '0', '0'], keyword);
+    assert.equal(decodeURIComponent(segments[5]), keyword);
+  }
+  // A dot segment would move the handler's request to another route, so the
+  // recipe refuses it before any request is made.
+  for (const [keyword, escapedPath] of [['.', '/svcs/ac/index/flights/0/9/0/0'], ['..', '/svcs/ac/index/0/9/0/0']]) {
+    assert.equal(new URL((await pricelineLegacyRequest(handler, { keyword })).url).pathname, escapedPath);
+    const { bound, requests } = await pricelineRecipeRun(recipe, { keyword });
+    assert.equal(bound.code, 'RECIPE_ORIGIN_MISMATCH', keyword);
+    assert.equal(bound.reason, 'request-target', keyword);
+    assert.equal(requests.length, 0);
+  }
+  for (const keyword of ['', 7, null]) {
+    const { bound, requests } = await pricelineRecipeRun(recipe, { keyword });
+    assert.equal(bound.code, 'RECIPE_SCHEMA_INVALID', String(keyword));
+    assert.equal(requests.length, 0);
+  }
+  assert.deepEqual(recipe.params, { ...handler.params, properties: { ...handler.params.properties } });
+});
+
+test('Priceline points of interest keep the handler limit default and send each city key it sends', async () => {
+  await compiler;
+  const recipe = require('../catalog/recipes/cohorts/priceline.search_points_of_interest.json');
+  const handler = require('../catalog/handlers/priceline.js')[recipe.id];
+  const payload = { searchItems: [{ id: 'fixture-poi', itemName: 'Fixture Landmark', type: 'POI' }] };
+  const cases = [
+    [{}, '?numGenAiPOIs=10'],
+    [{ limit: 1 }, '?numGenAiPOIs=1'],
+    [{ limit: 20 }, '?numGenAiPOIs=20'],
+    [{ city_id: '3000016152' }, '?numGenAiPOIs=10&cityId=3000016152'],
+    [{ city_name: 'New York' }, '?numGenAiPOIs=10&cityName=New%20York'],
+    [{ city_id: '3000016152', city_name: 'New York', limit: 3 }, '?numGenAiPOIs=3&cityId=3000016152&cityName=New%20York'],
+    [{ city_id: '', city_name: 'Fixture & Co/é' }, '?numGenAiPOIs=10&cityName=Fixture%20%26%20Co%2F%C3%A9'],
+    [{ city_id: 'fixture-city', city_name: '' }, '?numGenAiPOIs=10&cityId=fixture-city'],
+    [{ city_id: '', city_name: '' }, '?numGenAiPOIs=10'],
+    [{ city_id: ' ' }, '?numGenAiPOIs=10&cityId=%20']
+  ];
+  for (const [args, search] of cases) {
+    const { request, legacy } = await replayPair(recipe, handler, args, payload);
+    assert.equal(request.url, pricelineOrigin + '/pws/v0/index/relax/search/topPOIByCityIdOrCityName' + search, JSON.stringify(args));
+    assert.equal((await pricelineLegacyRequest(handler, args)).url, request.url);
+    assert.equal(legacy.data.points_of_interest[0].name, 'Fixture Landmark');
+  }
+  for (const args of [{ limit: 0 }, { limit: 21 }, { limit: 2.5 }, { limit: '10' }, { limit: null }, { city_id: 7 }, { city: 'x' }]) {
+    const { bound, requests } = await pricelineRecipeRun(recipe, args);
+    assert.equal(bound.code, 'RECIPE_SCHEMA_INVALID', JSON.stringify(args));
+    assert.equal(requests.length, 0);
+  }
+  const locations = require('../catalog/recipes/cohorts/priceline.search_locations.json');
+  const locationHandler = require('../catalog/handlers/priceline.js')[locations.id];
+  for (const keyword of ['New York', 'a&b=c/d?#', '100%', 'Zürich']) {
+    const { request } = await replayPair(locations, locationHandler, { keyword }, payload);
+    assert.equal(request.url, pricelineOrigin + '/pws/v0/index/relax/search/autoSuggest?keyword=' + encodeURIComponent(keyword));
+  }
+});
+
+test('Priceline reads fail closed on vendor errors, denied scope, redirects and other origins', async () => {
+  await compiler;
+  const handlers = require('../catalog/handlers/priceline.js');
+  const row = { id: 'fixture-poi', itemName: 'Fixture Landmark' };
+  for (const slug of ['priceline.search_airports', 'priceline.search_locations', 'priceline.search_points_of_interest']) {
+    const recipe = require('../catalog/recipes/cohorts/' + slug + '.json');
+    const handler = handlers[slug];
+    const args = slug === 'priceline.search_points_of_interest' ? { city_name: 'Fixture' } : { keyword: 'Fixture' };
+    const invalid = [
+      { searchItems: [row], resultCode: 500 },
+      { searchItems: [row], message: 'Fixture failure' },
+      { searchItems: [row], error: 'Fixture failure' },
+      { searchItems: [row], errors: [] },
+      { resultCode: 200 },
+      { searchItems: { 0: row } },
+      { searchItems: null },
+      [row],
+      'fixture',
+      null
+    ];
+    for (const payload of invalid) {
+      const { legacy, migrated } = await replayPair(recipe, handler, args, payload);
+      assert.equal(legacy.success, false, slug + ' ' + JSON.stringify(payload));
+      assert.equal(migrated.success, false, slug + ' ' + JSON.stringify(payload));
+      assert.equal(migrated.data, undefined);
+      assert.equal(migrated.text, undefined);
+    }
+    const valid = { searchItems: [row] };
+    for (const http of [{ status: 401 }, { status: 403 }, { status: 404 }, { status: 500 },
+      { status: 302, headers: { Location: 'https://elsewhere.example/login' } },
+      { body: '<html>Sign in</html>', headers: { 'Content-Type': 'text/html' } }]) {
+      const { legacy, migrated } = await replayPair(recipe, handler, args, valid, pricelineOrigin, http);
+      const verdict = classifyRecipeBroken(migrated, recipe);
+      assert.equal(legacy.success, false, slug + ' ' + JSON.stringify(http));
+      if (http.status === 302) {
+        assert.equal(verdict.code, 'RECIPE_LOGGED_OUT', slug);
+      } else if (http.status) {
+        assert.match(verdict.code, /^RECIPE_/, slug + ' ' + http.status);
+        assert.equal(verdict.status, http.status);
+      } else {
+        assert.equal(verdict.code, 'RECIPE_RESPONSE_SHAPE_INVALID', slug);
+      }
+      assert.equal(migrated.data, undefined);
+      assert.equal(migrated.text, undefined);
+      assert.equal(JSON.stringify(migrated).includes('elsewhere.example'), false);
+    }
+    for (const tabUrl of ['https://priceline.com/', 'https://www.priceline.com.example.test/', 'http://www.priceline.com/',
+      'https://fixture.priceline.com/']) {
+      const { result, requests } = await pricelineRecipeRun(recipe, args, { tabUrl, body: JSON.stringify(valid) });
+      assert.equal(result.code, 'RECIPE_ORIGIN_MISMATCH', slug + ' ' + tabUrl);
+      assert.equal(requests.length, 0);
+    }
+    const { bound } = await pricelineRecipeRun(recipe, args);
+    for (const override of [{ url: bound.spec.url.replace('www.priceline.com', 'fixture.priceline.com') },
+      { origin: 'https://fixture.priceline.com' }]) {
+      const original = { fetch: globalThis.fetch, location: globalThis.location };
+      globalThis.location = { origin: pricelineOrigin, href: pricelineOrigin + '/' };
+      let calls = 0;
+      globalThis.fetch = async () => { calls++; throw new Error('unexpected request'); };
+      try {
+        assert.equal((await capabilityFetchInPage({ ...bound.spec, ...override })).failureKind, 'origin');
+        assert.equal(calls, 0);
+      } finally {
+        for (const [name, value] of Object.entries(original)) {
+          if (value === undefined) delete globalThis[name];
+          else globalThis[name] = value;
+        }
+      }
+    }
+  }
+});
+
+test('Priceline rows holding arrays or objects in projected fields fail closed instead of changing values', async () => {
+  await compiler;
+  const handlers = require('../catalog/handlers/priceline.js');
+  const rows = [{ id: ['JFK'] }, { lat: [40.6] }, { displayLine1: { text: 'Fixture' } }, { name: [] }, { subType: ['AIRPORT'] }];
+  for (const slug of ['priceline.search_airports', 'priceline.search_locations', 'priceline.search_points_of_interest']) {
+    const recipe = require('../catalog/recipes/cohorts/' + slug + '.json');
+    const args = slug === 'priceline.search_points_of_interest' ? {} : { keyword: 'Fixture' };
+    for (const row of rows) {
+      const key = Object.keys(row)[0];
+      const read = slug === 'priceline.search_airports'
+        ? ['id', 'subType', 'lat'].includes(key) : ['id', 'name', 'lat', 'displayLine1'].includes(key);
+      const payload = { searchItems: [{ id: 'fixture-row' }, row] };
+      const legacy = await handlers[slug].handle(args, {
+        origin: pricelineOrigin, tabId: 7, executeBoundSpec: async () => ({ success: true, status: 200, data: payload })
+      });
+      assert.equal(legacy.success, true);
+      const { result } = await pricelineRecipeRun(recipe, args, { body: JSON.stringify(payload) });
+      assert.equal(result.success, !read, slug + ' ' + key);
+      if (read) {
+        assert.equal(result.responseShapeMismatch, true);
+        assert.equal(result.data, undefined);
+      } else {
+        assert.deepEqual(result.data, legacy.data);
+      }
+    }
+  }
+});
+
+test('packaged Carta reads keep the dashboard request, handler projection and rollback through the router', async () => {
+  const { cohortCases } = await cohortGuide;
+  const { compileReadCandidate, sampleReadArguments } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const origin = 'https://app.carta.com';
+  const previous = globalThis.FsbRecipeIndex;
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const cases = cohortCases().filter(item => item.app === 'carta');
+    assert.deepEqual(cases.map(item => item.slug), ['carta.check_favourite', 'carta.get_company_profile',
+      'carta.get_inbox_count', 'carta.get_tasks', 'carta.list_accounts']);
+    for (const { slug, handler, options, payloads } of cases) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.legacyHandler.handler.sideEffectClass, 'read');
+      assert.deepEqual((await compileReadCandidate(slug, handler, options)).recipe, entry.recipe, slug);
+      assert.equal(entry.recipe.pagination, undefined, slug);
+      const samples = sampleReadArguments(handler.params, options);
+      for (const args of samples) {
+        for (const payload of payloads) {
+          const { migrated, request } = await replayPair(entry.recipe, entry.legacyHandler.handler, args, payload, origin, { invoke });
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(request.method, 'GET');
+          assert.equal(request.credentials, 'include');
+          assert.equal(request.redirect, 'manual');
+          assert.equal(request.mode, 'same-origin');
+          assert.equal(request.body, undefined);
+          assert.deepEqual(request.headers, { accept: 'application/json', 'x-requested-with': 'XMLHttpRequest' });
+          assert.equal(new URL(request.url).search, '');
+          assert.doesNotMatch(JSON.stringify(migrated.data), /fixture-unreturned|fixture-favourite|userId|tax_id/);
+          if (slug === 'carta.get_tasks') assert.deepEqual(migrated.data.result.tasks, payload.tasks);
+        }
+      }
+      for (const error of [{ detail: 'Fixture not found.' }, { error: 'Fixture error' }, { errors: ['Fixture error'] },
+        { message: 'Fixture error' }]) {
+        const failed = await replayPair(entry.recipe, entry.legacyHandler.handler, samples[0], { ...payloads[0], ...error }, origin);
+        assert.equal(failed.legacy.success, false, slug);
+        assert.equal(failed.migrated.responseShapeMismatch, true, slug);
+        assert.equal(failed.migrated.data, undefined, slug);
+      }
+      const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+      assert.equal(consent.sideEffectClass, 'read');
+      assert.equal(consent.method, 'GET');
+    }
+
+    const profile = catalog.resolve('carta.get_company_profile', origin);
+    const largest = { corporation_id: Number.MAX_SAFE_INTEGER };
+    const valid = await replayPair(profile.recipe, profile.legacyHandler.handler, largest, {
+      legal_name: 'Fixture Labs, Inc.', date_of_incorporation: null, ceo: 'Fixture Person', ein: 'fixture-unreturned'
+    }, origin, { invoke });
+    assert.equal(new URL(valid.request.url).pathname, '/api/portfolio/v1/issuers/9007199254740991/profile/');
+    assert.deepEqual(valid.migrated.data, { profile: {
+      legal_name: 'Fixture Labs, Inc.', date_of_incorporation: null, address: '', ceo: 'Fixture Person', website: '', description: ''
+    } });
+    const options = { trustedProvenance: 'bundled', tabOrigin: origin };
+    for (const args of [{}, { corporation_id: 0 }, { corporation_id: 1.5 }, { corporation_id: '42/../7' },
+      { corporation_id: Number.MAX_SAFE_INTEGER + 2 }, { corporation_id: 42, portfolio_id: 7 }]) {
+      assert.equal(interpretRecipe(profile.recipe, args, options).success, false, JSON.stringify(args));
+    }
+    for (const [status, code, headers] of [[401, 'RECIPE_LOGGED_OUT', {}], [403, 'RECIPE_FORBIDDEN', {}],
+      [302, 'RECIPE_LOGGED_OUT', { Location: 'https://login.example.test/' }]]) {
+      const denied = await replayPair(profile.recipe, profile.legacyHandler.handler, { corporation_id: 42 }, {
+        legal_name: 'Fixture Labs, Inc.'
+      }, origin, { invoke, status, headers });
+      assert.equal(denied.legacy.success, false, String(status));
+      assert.equal(denied.migrated.success, false, String(status));
+      assert.equal(denied.migrated.code, code, String(status));
+      assert.equal(denied.migrated.data, undefined, String(status));
+    }
+
+    const accounts = catalog.resolve('carta.list_accounts', origin);
+    const bound = interpretRecipe(accounts.recipe, {}, options);
+    const original = { chrome: globalThis.chrome, fetch: globalThis.fetch };
+    let requests = 0;
+    let tabUrl;
+    globalThis.fetch = async () => { requests++; throw new Error('Unexpected request'); };
+    globalThis.chrome = {
+      tabs: { get: async id => ({ id, url: tabUrl }) },
+      scripting: { executeScript: async () => assert.fail('Unexpected page injection') }
+    };
+    try {
+      // The recipe origin is fixed; the selected tab must be on that exact origin.
+      for (const tabOrigin of ['https://carta.com', 'http://app.carta.com', 'https://fixture.app.carta.com',
+        'https://app.carta.com.example.test', 'https://example.test']) {
+        tabUrl = tabOrigin + '/investors/individual/1/portfolio/';
+        assert.equal((await executeBoundSpec(bound.spec, 7)).code, 'RECIPE_ORIGIN_MISMATCH', tabOrigin);
+        for (const claimed of [tabOrigin, origin]) {
+          const reply = await invoke('carta.get_company_profile', { corporation_id: 42 }, { origin: claimed, tabId: 7, url: tabUrl });
+          assert.equal(reply.code, 'RECIPE_ORIGIN_MISMATCH', tabOrigin);
+        }
+      }
+      assert.equal(requests, 0);
+    } finally {
+      for (const [name, value] of Object.entries(original)) {
+        if (value === undefined) delete globalThis[name];
+        else globalThis[name] = value;
+      }
+    }
+
+    migration.cohorts.find(cohort => cohort.id === 'carta-reads').enabled = false;
+    const rolledBack = catalog.resolve('carta.list_accounts', origin);
+    assert.equal(rolledBack.tier, 'T1a');
+    assert.equal(rolledBack.handler, accounts.legacyHandler.handler);
+    assert.equal(catalog.resolve('carta.list_companies', origin).tier, 'T1a');
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+const gitlabOrigin = 'https://gitlab.com';
+const gitlabProjects = gitlabOrigin + '/api/v4/projects';
+const gitlabIssue = { id: 101, iid: 42, title: 'Fixture issue', description: null, labels: [] };
+const gitlabDiff = {
+  id: 501, iid: 7, overflow: false,
+  changes: [{ old_path: 'docs/a.md', new_path: 'docs/b.md', diff: '@@ -1 +1 @@\n-a\n+b', renamed_file: true }, { new_path: 'docs/c.md' }]
+};
+const gitlabMergeRequests = [{ id: 501, iid: 7, title: 'Fixture merge request', assignee: null }, { id: 502, iid: 8 }];
+const gitlabProjectList = [{ id: 11, path_with_namespace: 'group/sub/project', description: null }];
+
+async function withGitlabTab(response, run, tabOrigin = gitlabOrigin) {
+  const tabUrl = tabOrigin + '/group/sub/project';
+  const requests = [];
+  const saved = { fetch: globalThis.fetch, chrome: globalThis.chrome, location: globalThis.location };
+  globalThis.location = { origin: tabOrigin, href: tabUrl };
+  globalThis.fetch = async (url, init) => {
+    requests.push({ url, method: init.method, headers: init.headers, credentials: init.credentials, redirect: init.redirect });
+    const reply = new Response(response.body ?? JSON.stringify(response.payload), {
+      status: response.status, headers: { 'Content-Type': 'application/json', ...response.headers }
+    });
+    Object.defineProperty(reply, 'url', { value: new URL(url).href });
+    return reply;
+  };
+  globalThis.chrome = {
+    tabs: { get: async id => ({ id, url: tabUrl }) },
+    scripting: { executeScript: async ({ func, args }) => [{ result: await func(...args) }] }
+  };
+  try {
+    return { out: await run({ origin: tabOrigin, tabId: 7, url: tabUrl }), requests };
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+}
+
+test('packaged GitLab reads keep encoded project paths, string IDs, filters and page numbers', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  require('../catalog/handlers/gitlab.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const mergeRequestFilters = {
+    project: 'group/project', state: 'merged', labels: 'bug,ui', author_username: 'fixture-user', assignee_id: 'None',
+    source_branch: 'feature/a&b', target_branch: 'main', search: 'a & b', order_by: 'updated_at', sort: 'asc',
+    per_page: 20, page: 2
+  };
+  const cases = [
+    ['gitlab.get_issue', { project: 'group/sub/project', issue_iid: 42 },
+      '/group%2Fsub%2Fproject/issues/42', [gitlabIssue, { iid: 42 }]],
+    ['gitlab.get_issue', { project: '12345', issue_iid: '42' }, '/12345/issues/42', [gitlabIssue]],
+    ['gitlab.get_issue', { project: 'fixture &é% group/project', issue_iid: 'a/b c' },
+      '/fixture%20%26%C3%A9%25%20group%2Fproject/issues/a%2Fb%20c', [gitlabIssue]],
+    ['gitlab.get_merge_request_diff', { project: 'group/sub/project', merge_request_iid: 7 },
+      '/group%2Fsub%2Fproject/merge_requests/7/changes', [gitlabDiff, { changes: [] }]],
+    ['gitlab.get_merge_request_diff', { project: '12345', merge_request_iid: 9007199254740991 },
+      '/12345/merge_requests/9007199254740991/changes', [gitlabDiff]],
+    ['gitlab.list_merge_requests', { project: 'group/sub/project' },
+      '/group%2Fsub%2Fproject/merge_requests', [gitlabMergeRequests, []]],
+    ['gitlab.list_merge_requests', mergeRequestFilters, '/group%2Fproject/merge_requests?state=merged&labels=bug%2Cui'
+      + '&author_username=fixture-user&assignee_id=None&source_branch=feature%2Fa%26b&target_branch=main'
+      + '&search=a%20%26%20b&order_by=updated_at&sort=asc&per_page=20&page=2', [gitlabMergeRequests, []]],
+    ['gitlab.list_merge_requests', { project: '12345', assignee_id: 99, page: 3 },
+      '/12345/merge_requests?assignee_id=99&page=3', [[]]],
+    ['gitlab.list_projects', {}, '', [gitlabProjectList, []]],
+    ['gitlab.list_projects', { membership: true, owned: true, search: 'fixture &é%', visibility: 'private',
+      order_by: 'last_activity_at', sort: 'desc', per_page: 50, page: 2 }, '?membership=true&owned=true'
+      + '&search=fixture%20%26%C3%A9%25&visibility=private&order_by=last_activity_at&sort=desc&per_page=50&page=2',
+    [gitlabProjectList, []]],
+    ['gitlab.list_projects', { membership: false, owned: false, page: 2 }, '?membership=false&owned=false&page=2', [[]]],
+    ['gitlab.list_projects', { owned: true, per_page: 100 }, '?owned=true&per_page=100', [gitlabProjectList]]
+  ];
+  try {
+    globalThis.FsbRecipeIndex = { ...bundle, migration: structuredClone(bundle.migration) };
+    catalog.seedHeadHandlers();
+    for (const [slug, args, suffix, payloads] of cases) {
+      const entry = catalog.resolve(slug, gitlabOrigin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.legacyHandler.handler.sideEffectClass, 'read');
+      for (const payload of payloads) {
+        // The page-number headers are not part of either result; callers pass the next page.
+        const { request, legacy, migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler, args, payload,
+          gitlabOrigin, { invoke, headers: { 'X-Next-Page': '3', Link: '<' + gitlabProjects + '?page=3>; rel="next"' } });
+        assert.equal(request.url, gitlabProjects + suffix, slug);
+        assert.equal(request.method, 'GET');
+        assert.equal(request.credentials, 'include');
+        assert.equal(request.redirect, 'manual');
+        assert.equal(request.headers.accept, 'application/json');
+        assert.equal(migrated.tier, 'T1b', slug);
+        assert.equal(migrated.headers, undefined);
+        assert.deepEqual(migrated.data, payload);
+        assert.deepEqual(migrated.data, legacy.data);
+      }
+    }
+    const consent = await FsbConsentGate.evaluate({ slug: 'gitlab.list_projects', origin: gitlabOrigin,
+      entry: catalog.resolve('gitlab.list_projects', gitlabOrigin) });
+    assert.equal(consent.sideEffectClass, 'read');
+    assert.equal(consent.method, 'GET');
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('GitLab recipes match the handler for blank filters and reorder only the query keys of unordered input', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const handlers = require('../catalog/handlers/gitlab.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const blank = [
+    ['gitlab.list_merge_requests', { project: 'group/project', labels: '', search: '' }, gitlabMergeRequests],
+    ['gitlab.list_projects', { membership: true, search: '' }, gitlabProjectList]
+  ];
+  try {
+    globalThis.FsbRecipeIndex = bundle;
+    catalog.seedHeadHandlers();
+    for (const [slug, args, payload] of blank) {
+      const recipe = require('../catalog/recipes/cohorts/' + slug + '.json');
+      const { request, migrated } = await replayPair(recipe, handlers[slug], args, payload);
+      assert.match(request.url, /search=$/);
+      assert.deepEqual(migrated.data, payload);
+      // The router keeps the legacy request for blank input the recipe does not normalize.
+      const routed = await withGitlabTab({ payload }, ctx => invoke(slug, args, ctx));
+      assert.equal(routed.out.tier, 'T1a');
+      assert.deepEqual(routed.out.data, payload);
+      assert.equal(routed.requests[0].url, request.url);
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+  const recipe = require('../catalog/recipes/cohorts/gitlab.list_merge_requests.json');
+  const args = { page: 2, project: 'group/project', state: 'opened' };
+  const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: gitlabOrigin });
+  let legacyUrl;
+  await handlers[recipe.id].handle(args, { executeBoundSpec: async spec => {
+    legacyUrl = spec.url;
+    return { success: true, data: [] };
+  } });
+  const pairs = url => [...new URL(url).searchParams].map(pair => pair.join('=')).sort();
+  assert.equal(new URL(bound.spec.url).pathname, new URL(legacyUrl).pathname);
+  assert.deepEqual(pairs(bound.spec.url), pairs(legacyUrl));
+  assert.equal(new URL(bound.spec.url).search, '?state=opened&page=2');
+});
+
+test('GitLab recipes and the legacy rollback fail closed on error envelopes, denied scope and other origins', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const handlers = require('../catalog/handlers/gitlab.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const reads = [
+    ['gitlab.get_issue', { project: 'group/sub/project', issue_iid: 42 }, gitlabIssue],
+    ['gitlab.get_merge_request_diff', { project: 'group/sub/project', merge_request_iid: 7 }, gitlabDiff],
+    ['gitlab.list_merge_requests', { project: 'group/sub/project', page: 2 }, gitlabMergeRequests],
+    ['gitlab.list_projects', { membership: true, page: 2 }, gitlabProjectList]
+  ];
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const [slug, args, valid] of reads) {
+      const recipe = require('../catalog/recipes/cohorts/' + slug + '.json');
+      const envelopes = Array.isArray(valid)
+        ? [{ message: '401 Unauthorized' }, { error: 'invalid_token' }, { ...valid }]
+        : [{ ...valid, message: '404 Not found' }, { ...valid, error: 'invalid_token' }, valid.changes ? { iid: 7 } : { title: 'no id' },
+          [valid]];
+      for (const payload of envelopes) {
+        const { legacy, migrated } = await replayPair(recipe, handlers[slug], args, payload);
+        assert.equal(legacy.success, false, slug + ' ' + JSON.stringify(payload));
+        assert.equal(classifyRecipeBroken(migrated, recipe).code, 'RECIPE_RESPONSE_SHAPE_INVALID', slug);
+      }
+      const html = await replayPair(recipe, handlers[slug], args, null, gitlabOrigin, { body: '<!DOCTYPE html><html>Sign in</html>' });
+      assert.equal(html.legacy.success, false, slug);
+      assert.equal(classifyRecipeBroken(html.migrated, recipe).code, 'RECIPE_RESPONSE_SHAPE_INVALID', slug);
+
+      const denied = [
+        [{ status: 401, payload: { message: '401 Unauthorized' } }, 'RECIPE_LOGGED_OUT'],
+        [{ status: 403, payload: { message: '403 Forbidden' } }, 'RECIPE_FORBIDDEN'],
+        [{ status: 302, body: '', headers: { Location: 'https://elsewhere.example/users/sign_in' } }, 'RECIPE_LOGGED_OUT']
+      ];
+      for (const [response, code] of denied) {
+        migration.cohorts.find(cohort => cohort.id === 'gitlab-reads').enabled = true;
+        assert.equal(catalog.resolve(slug, gitlabOrigin).tier, 'T1b');
+        const current = await withGitlabTab(response, ctx => invoke(slug, args, ctx));
+        migration.cohorts.find(cohort => cohort.id === 'gitlab-reads').enabled = false;
+        assert.equal(catalog.resolve(slug, gitlabOrigin).tier, 'T1a');
+        const rollback = await withGitlabTab(response, ctx => invoke(slug, args, ctx));
+        assert.equal(current.out.code, code, slug);
+        assert.equal(rollback.out.code, code, slug);
+        assert.equal(current.out.data, undefined);
+        assert.equal(current.requests.length, 1);
+        assert.equal(rollback.requests.length, 1);
+        assert.equal(current.requests[0].url, rollback.requests[0].url);
+        assert.equal(current.requests[0].redirect, 'manual');
+        assert.doesNotMatch(JSON.stringify(current.out), /elsewhere\.example/);
+      }
+      migration.cohorts.find(cohort => cohort.id === 'gitlab-reads').enabled = false;
+      assert.equal(catalog.resolve(slug, gitlabOrigin).tier, 'T1a');
+      const rolledBack = await withGitlabTab({ payload: valid }, ctx => invoke(slug, args, ctx));
+      assert.equal(rolledBack.out.tier, 'T1a');
+      assert.deepEqual(rolledBack.out.data, valid);
+      migration.cohorts.find(cohort => cohort.id === 'gitlab-reads').enabled = true;
+
+      const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: gitlabOrigin });
+      const other = await withGitlabTab({ payload: valid }, ctx => executeBoundSpec(bound.spec, ctx.tabId),
+        'https://gitlab.example.test');
+      assert.equal(other.out.code, 'RECIPE_ORIGIN_MISMATCH');
+      assert.equal(other.requests.length, 0);
+    }
+    const recipe = require('../catalog/recipes/cohorts/gitlab.get_issue.json');
+    for (const args of [{ project: '..', issue_iid: 1 }, { project: 'group', issue_iid: '..' }, { project: 'group', issue_iid: true },
+      { project: 'group', issue_iid: 1, extra: 'x' }, { project: '', issue_iid: 1 }]) {
+      assert.equal(interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: gitlabOrigin }).success, false,
+        JSON.stringify(args));
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('GitLab reads that switch routes or return plain text stay on the legacy handler', async () => {
+  const { compileReadCandidate } = await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const handlers = require('../catalog/handlers/gitlab.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  try {
+    globalThis.FsbRecipeIndex = bundle;
+    catalog.seedHeadHandlers();
+    const reasons = { 'gitlab.get_user_profile': 'transformed-path', 'gitlab.get_job_log': 'requires-non-json-response-adapter' };
+    for (const [slug, reason] of Object.entries(reasons)) {
+      assert.equal((await compileReadCandidate(slug, handlers[slug])).reason, reason);
+      assert.equal(bundle.recipes.some(recipe => recipe.id === slug), false);
+      assert.equal(catalog.resolve(slug, gitlabOrigin).tier, 'T1a');
+    }
+    const urls = [];
+    for (const args of [{ username: 'fixture-user' }, {}, { username: '' }]) {
+      await handlers['gitlab.get_user_profile'].handle(args, { executeBoundSpec: async spec => {
+        urls.push(spec.url);
+        return { success: true, data: {} };
+      } });
+    }
+    assert.deepEqual(urls, [gitlabOrigin + '/api/v4/users?username=fixture-user', gitlabOrigin + '/api/v4/user',
+      gitlabOrigin + '/api/v4/user']);
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Steam store reads keep fixed first-party GETs and the handler projections through the packaged router', async () => {
+  const { compileReadCandidate, sampleReadArguments } = await compiler;
+  const { steamCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const origin = 'https://store.steampowered.com';
+  const accept = 'application/json, text/plain, */*';
+  const trusted = { trustedProvenance: 'bundled', tabOrigin: origin };
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const { slug, handler, options, payloads } of steamCohortCases()) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.legacyHandler.handler.sideEffectClass, 'read', slug);
+      assert.deepEqual((await compileReadCandidate(slug, handler, options)).recipe, entry.recipe, slug);
+      const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+      assert.equal(consent.sideEffectClass, 'read', slug);
+      assert.equal(consent.method, 'GET', slug);
+      const samples = sampleReadArguments(handler.params, options);
+      for (const args of samples) {
+        for (const fixture of payloads) {
+          const payload = typeof fixture === 'function' ? fixture(args) : fixture;
+          const { legacy, migrated, request } = await replayPair(entry.recipe, entry.legacyHandler.handler, args, payload,
+            origin, { invoke });
+          assert.equal(legacy.success, true, slug);
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(request.method, 'GET', slug);
+          assert.equal(request.body, undefined, slug);
+          assert.equal(request.credentials, 'include', slug);
+          assert.equal(request.redirect, 'manual', slug);
+          assert.deepEqual(request.headers, { accept }, slug);
+          assert.equal(migrated.text, undefined, slug);
+          assert.equal(migrated.headers, undefined, slug);
+          assert.equal(JSON.stringify(migrated).includes('unreturned'), false, slug);
+        }
+        // Signed-out redirects, denied scope and non-JSON bodies fail closed on both routes.
+        for (const http of [
+          { status: 401 }, { status: 403 }, { status: 302, headers: { Location: origin + '/login/' } },
+          { body: 'null' }, { body: '<html>Sign in</html>', headers: { 'Content-Type': 'text/html' } }
+        ]) {
+          const failed = await replayPair(entry.recipe, entry.legacyHandler.handler, args, null, origin, { invoke, ...http });
+          assert.equal(failed.legacy.success, false, slug);
+          assert.equal(failed.migrated.success, false, slug);
+          assert.equal(failed.migrated.data, undefined, slug);
+        }
+      }
+      const args = samples[0];
+      assert.equal(interpretRecipe(entry.recipe, args, trusted).success, true, slug);
+      for (const tabOrigin of ['https://steamcommunity.com', 'https://store.steampowered.com.example.test']) {
+        assert.equal(interpretRecipe(entry.recipe, args, { ...trusted, tabOrigin }).success, false, slug);
+      }
+      for (const altered of [
+        { ...entry.recipe, endpoint: '/api/unreviewed/' },
+        { ...entry.recipe, id: 'steam.get_app_reviews' },
+        { ...entry.recipe, id: 'redfin.get_favorites' },
+        { ...entry.recipe, responseDecoder: 'starbucks-json' },
+        { ...entry.recipe, authStrategy: 'none' },
+        { ...entry.recipe, request: { ...entry.recipe.request, header: { Accept: 'application/json' } } }
+      ]) {
+        assert.equal(interpretRecipe(altered, args, trusted).success, false, slug);
+      }
+    }
+
+    // App-keyed envelopes return the requested entry only.
+    for (const slug of ['steam.get_app_details', 'steam.get_app_user_details']) {
+      const entry = catalog.resolve(slug, origin);
+      for (const payload of [
+        { 620: { success: false } }, { 620: { success: true } }, { 621: { success: true, data: { name: 'Other app' } } }, {}, []
+      ]) {
+        const out = await replayPair(entry.recipe, entry.legacyHandler.handler, { appid: 620 }, payload, origin, { invoke });
+        assert.equal(out.legacy.success, false, slug);
+        assert.equal(out.migrated.success, false, slug);
+        assert.equal(out.migrated.data, undefined, slug);
+      }
+      const both = await replayPair(entry.recipe, entry.legacyHandler.handler, { appid: 620 }, {
+        621: { success: true, data: { name: 'Other app', is_owned: true } },
+        620: { success: true, data: { name: 'Fixture Game', steam_appid: 620 } }
+      }, origin, { invoke });
+      assert.equal(JSON.stringify(both.migrated.data).includes('Other app'), false, slug);
+    }
+
+    // The search count limits returned items without changing the request.
+    const search = catalog.resolve('steam.search_store', origin);
+    const items = Array.from({ length: 30 }, (_, i) => ({ id: 1000 + i, name: 'Fixture ' + i, type: 'app' }));
+    for (const [count, expected] of [[undefined, 10], [1, 1], [25, 25]]) {
+      const args = { term: 'fixture & co/op é+', ...(count === undefined ? {} : { count }) };
+      const { request, migrated } = await replayPair(search.recipe, search.legacyHandler.handler, args,
+        { total: 30, items }, origin, { invoke });
+      const url = new URL(request.url);
+      assert.equal(url.pathname, '/api/storesearch/');
+      assert.deepEqual([...url.searchParams], [['term', args.term], ['l', 'english'], ['cc', 'US']]);
+      assert.equal(migrated.data.total, 30);
+      assert.deepEqual(migrated.data.items.map(item => item.id), items.slice(0, expected).map(item => item.id));
+    }
+    const fetchBefore = globalThis.fetch;
+    globalThis.fetch = async () => assert.fail('A blank search term must not reach Steam');
+    try {
+      const blank = await invoke('steam.search_store', { term: '' }, { origin, tabId: 7, url: origin + '/' });
+      assert.equal(blank.success, false);
+    } finally {
+      globalThis.fetch = fetchBefore;
+    }
+
+    migration.cohorts.find(cohort => cohort.id === 'steam-store-reads').enabled = false;
+    const rolledBack = catalog.resolve('steam.get_featured', origin);
+    assert.equal(rolledBack.tier, 'T1a');
+    assert.equal(typeof rolledBack.handler.handle, 'function');
+    assert.equal(catalog.resolve('steam.get_app_reviews', origin).tier, 'T1a');
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+// Runs the legacy handler and the packaged router against one raw response,
+// without asserting parity, so deliberate fail-closed differences can be checked.
+async function decodedRawPair(slug, handler, args, origin, invoke, respond) {
+  const tabUrl = origin + '/current-tab';
+  const requests = [];
+  const original = { fetch: globalThis.fetch, chrome: globalThis.chrome, location: globalThis.location };
+  globalThis.location = { origin, href: tabUrl };
+  globalThis.fetch = async (url, init) => {
+    requests.push({ url, method: init.method, credentials: init.credentials, redirect: init.redirect });
+    const response = respond();
+    Object.defineProperty(response, 'url', { value: new URL(url).href });
+    return response;
+  };
+  globalThis.chrome = {
+    tabs: { get: async id => ({ id, url: tabUrl }) },
+    scripting: { executeScript: async ({ func, args: scriptArgs }) => [{ result: await func(...scriptArgs) }] }
+  };
+  try {
+    const legacy = await handler.handle(args, { origin, tabId: 7, url: tabUrl, executeBoundSpec });
+    const migrated = await invoke(slug, args, { origin, tabId: 7, url: tabUrl });
+    assert.equal(requests.length, 2, slug);
+    assert.equal(requests[1].url, requests[0].url, slug);
+    return { legacy, migrated };
+  } finally {
+    for (const [name, value] of Object.entries(original)) {
+      if (value === undefined) { delete globalThis[name]; }
+      else { globalThis[name] = value; }
+    }
+  }
+}
+
+test('Webflow billing and entitlement reads decode with the handler mappers through the packaged router', async () => {
+  const { compileReadCandidate, sampleReadArguments } = await compiler;
+  const { webflowDashboardCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const origin = 'https://webflow.com';
+  const trusted = { trustedProvenance: 'bundled', tabOrigin: origin };
+  const paths = {
+    'webflow.get_workspace_billing': slug => '/api/billing/plans/workspace/' + slug,
+    'webflow.get_workspace_entitlements': slug => '/api/workspaces/' + slug + '/entitlements'
+  };
+  const routed = slug => async (...input) => {
+    try {
+      return await invoke(...input);
+    } finally {
+      catalog.clearBundledQuarantine(slug);
+    }
+  };
+  const json = body => () => new Response(body, { headers: { 'Content-Type': 'application/json' } });
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const { slug, handler, options, payloads } of webflowDashboardCohortCases()) {
+      const entry = catalog.resolve(slug, origin);
+      const legacyHandler = entry.legacyHandler.handler;
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(legacyHandler.responseContract.kind, 'webflow-dashboard', slug);
+      assert.equal(legacyHandler.responseContract.endpoint, entry.recipe.endpoint, slug);
+      assert.equal(legacyHandler.sideEffectClass, 'read', slug);
+      assert.deepEqual((await compileReadCandidate(slug, handler, options)).recipe, entry.recipe, slug);
+      assert.deepEqual(entry.recipe.request, { query: {}, header: { Accept: 'application/json' } }, slug);
+      const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+      assert.equal(consent.sideEffectClass, 'read', slug);
+      assert.equal(consent.method, 'GET', slug);
+      const samples = sampleReadArguments(handler.params, options);
+      for (const args of samples) {
+        for (const payload of payloads) {
+          const { legacy, migrated, request } = await replayPair(entry.recipe, legacyHandler, args, payload, origin, { invoke });
+          assert.equal(legacy.success, true, slug);
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(request.url, origin + paths[slug](encodeURIComponent(args.workspace_slug)), slug);
+          assert.equal(request.method, 'GET', slug);
+          assert.equal(request.body, undefined, slug);
+          assert.equal(request.credentials, 'include', slug);
+          assert.equal(request.redirect, 'manual', slug);
+          assert.deepEqual(request.headers, { accept: 'application/json' }, slug);
+          assert.equal(migrated.text, undefined, slug);
+          assert.equal(migrated.headers, undefined, slug);
+          assert.equal(JSON.stringify(migrated).includes('unreturned'), false, slug);
+        }
+        // Vendor error envelopes beside valid data, signed-out redirects and denied scope fail closed on both routes.
+        const valid = payloads[0];
+        for (const [payload, http] of [
+          [{ ...valid, success: false }], [{ ...valid, error: 'Fixture error' }], [{ ...valid, message: 'Fixture message' }],
+          [{ ...valid, errors: ['Fixture error'] }], [[valid]], ['fixture'], [7],
+          [valid, { status: 401 }], [valid, { status: 403 }], [valid, { status: 302, headers: { Location: origin + '/login' } }],
+          [valid, { status: 302, headers: { Location: 'https://elsewhere.example.test/' } }]
+        ]) {
+          const failed = await replayPair(entry.recipe, legacyHandler, args, payload, origin, { invoke: routed(slug), ...http });
+          assert.equal(failed.legacy.success, false, slug + ' ' + JSON.stringify([payload, http]));
+          assert.equal(failed.migrated.success, false, slug + ' ' + JSON.stringify([payload, http]));
+          assert.equal(failed.migrated.data, undefined, slug);
+          assert.equal(failed.migrated.text, undefined, slug);
+        }
+      }
+      // The deliberate difference: a 2xx {err, msg} body is data to the handler but fails the decoded read.
+      const args = { workspace_slug: 'fixture-workspace' };
+      for (const body of [{ err: 'NotFound', msg: 'Fixture workspace not found' }, { msg: 'Fixture message' },
+        { ...payloads[0], err: 'Fixture error' }]) {
+        const { legacy, migrated } = await decodedRawPair(slug, legacyHandler, args, origin, routed(slug), json(JSON.stringify(body)));
+        assert.equal(legacy.success, true, slug + ' keeps its legacy behaviour for ' + JSON.stringify(body));
+        assert.equal(migrated.success, false, slug + ' ' + JSON.stringify(body));
+        assert.equal(migrated.reason, 'webflow-api-error-envelope', slug);
+        assert.equal(migrated.data, undefined, slug);
+      }
+      assert.equal(interpretRecipe(entry.recipe, args, trusted).success, true, slug);
+      for (const tabOrigin of ['https://preview.webflow.com', 'https://webflow.com.example.test', 'http://webflow.com']) {
+        assert.equal(interpretRecipe(entry.recipe, args, { ...trusted, tabOrigin }).success, false, slug + ' ' + tabOrigin);
+      }
+      for (const workspace of ['..', '.']) {
+        assert.equal(interpretRecipe(entry.recipe, { workspace_slug: workspace }, trusted).code, 'RECIPE_ORIGIN_MISMATCH', slug);
+      }
+      for (const altered of [
+        { ...entry.recipe, endpoint: '/api/workspaces/{{workspace_slug}}' },
+        { ...entry.recipe, id: 'webflow.get_workspace' },
+        { ...entry.recipe, id: 'datadog.search_services' },
+        { ...entry.recipe, responseDecoder: 'datadog-web' },
+        { ...entry.recipe, responseDecoder: 'steam-store' },
+        { ...entry.recipe, authStrategy: 'none' },
+        { ...entry.recipe, request: { ...entry.recipe.request, header: { Accept: 'text/html' } } }
+      ]) {
+        assert.equal(interpretRecipe(altered, args, trusted).success, false, slug);
+      }
+      // A blank workspace keeps the legacy route, which the router selects for blank strings.
+      const blank = await decodedRawPair(slug, legacyHandler, { workspace_slug: '' }, origin, invoke, json('{}'));
+      assert.equal(blank.migrated.tier, 'T1a', slug);
+    }
+
+    // Entitlement rows keep the feature key fallback for a missing feature, a null row and empty IDs.
+    const entitlements = catalog.resolve('webflow.get_workspace_entitlements', origin);
+    const rows = await replayPair(entitlements.recipe, entitlements.legacyHandler.handler, { workspace_slug: 'fixture' }, {
+      fixtureMissing: { hasAccess: true, entitlementLimit: 3 },
+      fixtureNull: null,
+      fixtureEmpty: { feature: { id: '', displayName: '' }, currentUsage: '2' },
+      fixtureBlank: {},
+      fixtureNamed: { feature: { id: 'fixture-id', displayName: 'Fixture name' }, hasAccess: 'true' }
+    }, origin, { invoke });
+    assert.deepEqual(rows.migrated.data, { entitlements: [
+      { feature_id: 'fixtureMissing', display_name: 'fixtureMissing', has_access: true, limit: 3, current_usage: 0 },
+      { feature_id: 'fixtureNull', display_name: 'fixtureNull', has_access: false, limit: 0, current_usage: 0 },
+      { feature_id: 'fixtureEmpty', display_name: 'fixtureEmpty', has_access: false, limit: 0, current_usage: 2 },
+      { feature_id: 'fixtureBlank', display_name: 'fixtureBlank', has_access: false, limit: 0, current_usage: 0 },
+      { feature_id: 'fixture-id', display_name: 'Fixture name', has_access: false, limit: 0, current_usage: 0 }
+    ] });
+    const none = await replayPair(entitlements.recipe, entitlements.legacyHandler.handler, { workspace_slug: 'fixture' }, {},
+      origin, { invoke });
+    assert.deepEqual(none.migrated.data, { entitlements: [] });
+    for (const [body, http] of [['null'], [''], ['<html>Sign in</html>', { headers: { 'Content-Type': 'text/html' } }]]) {
+      const failed = await replayPair(entitlements.recipe, entitlements.legacyHandler.handler, { workspace_slug: 'fixture' }, null,
+        origin, { invoke: routed(entitlements.recipe.id), body, ...http });
+      assert.equal(failed.legacy.success, false);
+      assert.equal(failed.migrated.success, false);
+    }
+
+    // Billing maps an empty or null JSON body to the free plan and exposes only the five plan fields.
+    const billing = catalog.resolve('webflow.get_workspace_billing', origin);
+    const freePlan = { plan: { name: 'free', slug: 'free', price: 0, billing_period: '', is_free: true } };
+    for (const body of ['', ' \n', 'null', ' null\n', '{}']) {
+      const { legacy, migrated } = await replayPair(billing.recipe, billing.legacyHandler.handler, { workspace_slug: 'fixture' },
+        null, origin, { invoke, body });
+      assert.deepEqual(legacy.data, freePlan, JSON.stringify(body));
+      assert.deepEqual(migrated.data, freePlan, JSON.stringify(body));
+      assert.equal(migrated.text, undefined);
+    }
+    const noContent = await decodedRawPair('webflow.get_workspace_billing', billing.legacyHandler.handler,
+      { workspace_slug: 'fixture' }, origin, invoke, () => new Response(null, { status: 204 }));
+    assert.deepEqual(noContent.legacy.data, freePlan);
+    assert.deepEqual(noContent.migrated.data, freePlan);
+    assert.equal(noContent.migrated.status, 204);
+    const paid = await replayPair(billing.recipe, billing.legacyHandler.handler, { workspace_slug: 'fixture' }, {
+      name: 'Fixture CMS', slug: 'fixture-cms', price: 2300, billingPeriod: 'yearly', isFree: false,
+      paymentMethod: { brand: 'fixture-card', last4: '0000' }, billingAddress: { line1: 'fixture street' }, taxId: 'fixture-tax'
+    }, origin, { invoke });
+    assert.deepEqual(paid.migrated.data, {
+      plan: { name: 'Fixture CMS', slug: 'fixture-cms', price: 2300, billing_period: 'yearly', is_free: false }
+    });
+    assert.deepEqual(Object.keys(paid.migrated.data.plan), ['name', 'slug', 'price', 'billing_period', 'is_free']);
+    // The deliberate difference: a 2xx page that is not JSON reads as a free plan to the handler but fails the decoded read.
+    for (const body of ['<html>Sign in</html>', 'fixture text', '{"truncated"', ' ']) {
+      const { legacy, migrated } = await decodedRawPair('webflow.get_workspace_billing', billing.legacyHandler.handler,
+        { workspace_slug: 'fixture' }, origin, routed('webflow.get_workspace_billing'),
+        () => new Response(body, { headers: { 'Content-Type': 'text/html' } }));
+      assert.deepEqual(legacy.data, freePlan, 'the legacy handler keeps its free-plan result for ' + JSON.stringify(body));
+      assert.equal(migrated.success, false, JSON.stringify(body));
+      assert.equal(migrated.reason, 'webflow-non-json-response');
+      assert.equal(migrated.data, undefined);
+      assert.equal(migrated.text, undefined);
+    }
+
+    migration.cohorts.find(cohort => cohort.id === 'webflow-reads').enabled = false;
+    for (const slug of Object.keys(paths)) {
+      const rolledBack = catalog.resolve(slug, origin);
+      assert.equal(rolledBack.tier, 'T1a', slug);
+      assert.equal(typeof rolledBack.handler.handle, 'function', slug);
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Datadog service search sends the fixed handler page and filters with the handler code', async () => {
+  const { compileReadCandidate, sampleReadArguments } = await compiler;
+  const { datadogWebCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const contracts = require('../catalog/recipe-vendor-contracts.json');
+  const previous = globalThis.FsbRecipeIndex;
+  const origin = 'https://app.datadoghq.com';
+  const slug = 'datadog.search_services';
+  const fixedUrl = origin + '/api/v2/services/definitions?page%5Bsize%5D=100';
+  const trusted = { trustedProvenance: 'bundled', tabOrigin: origin };
+  const routed = async (...input) => {
+    try {
+      return await invoke(...input);
+    } finally {
+      catalog.clearBundledQuarantine(slug);
+    }
+  };
+  const definition = (id, name, legacy) => ({ id, type: 'service-definition',
+    attributes: { schema: legacy ? { 'schema-version': 'v1', info: { 'dd-service': name } } : { 'schema-version': 'v2.2', 'dd-service': name } } });
+  const definitions = [
+    definition('s1', 'web-store'), definition('s2', 'billing'), definition('s3', 'Payments-WEB'),
+    definition('s4', 'legacy-webhooks', true), { id: 's5', attributes: { schema: { 'schema-version': 'v2.2' } } },
+    definition('s6', 'webapp'), null, { id: 's8', attributes: null }, definition('s9', 'wEb-Mixed')
+  ];
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const [{ handler, options, payloads }] = datadogWebCohortCases();
+    const entry = catalog.resolve(slug, origin);
+    const legacyHandler = entry.legacyHandler.handler;
+    assert.equal(entry.tier, 'T1b');
+    assert.equal(legacyHandler.responseContract.kind, 'datadog-web');
+    assert.equal(legacyHandler.responseContract.endpoint, entry.recipe.endpoint);
+    assert.deepEqual((await compileReadCandidate(slug, handler, options)).recipe, entry.recipe);
+    // query and page_size shape only the result; they are never sent upstream.
+    assert.deepEqual(entry.recipe.request, { query: { 'page[size]': '100' }, header: { Accept: 'application/json' } });
+    assert.deepEqual(handler.responseContract.responseParams, ['query', 'page_size']);
+    assert.deepEqual(contracts.contracts[slug].fixedQuery, { 'page[size]': '100' });
+    assert.equal(contracts.contracts[slug].queryKeys.some(key => /query|filter/.test(key) || key === 'page_size'), false);
+    const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+    assert.equal(consent.sideEffectClass, 'read');
+    assert.equal(consent.method, 'GET');
+
+    for (const args of sampleReadArguments(handler.params, options)) {
+      for (const fixture of payloads) {
+        const payload = typeof fixture === 'function' ? fixture(args) : fixture;
+        const { legacy, migrated, request } = await replayPair(entry.recipe, legacyHandler, args, payload, origin, { invoke });
+        assert.equal(legacy.success, true);
+        assert.equal(migrated.tier, 'T1b');
+        assert.equal(request.url, fixedUrl, JSON.stringify(args));
+        assert.equal(request.method, 'GET');
+        assert.equal(request.credentials, 'include');
+        assert.equal(request.redirect, 'manual');
+        assert.deepEqual(request.headers, { accept: 'application/json' });
+        assert.equal(migrated.text, undefined);
+        assert.equal(migrated.headers, undefined);
+        if (typeof fixture === 'function') {
+          // Matches in any case, in order, cut to page_size (default 25).
+          assert.deepEqual(migrated.data.data.map(row => row.id),
+            ['fixture-1', 'fixture-3', 'fixture-4', 'fixture-8', 'fixture-9', 'fixture-10', 'fixture-11', 'fixture-12', 'fixture-13']
+              .slice(0, args.page_size || 25), JSON.stringify(args));
+          assert.deepEqual(migrated.data.meta, { fixture: true });
+        }
+      }
+    }
+    const replay = (args, payload, http = {}) => replayPair(entry.recipe, legacyHandler, args, payload, origin, { invoke, ...http });
+    const ids = out => out.migrated.data.data.map(row => row.id);
+    assert.deepEqual(ids(await replay({ query: 'Web' }, { data: definitions })), ['s1', 's3', 's4', 's6', 's9']);
+    assert.deepEqual(ids(await replay({ query: 'WEB' }, { data: definitions })), ['s1', 's3', 's4', 's6', 's9']);
+    assert.deepEqual(ids(await replay({ query: 'web-m' }, { data: definitions })), ['s9']);
+    assert.deepEqual(ids(await replay({ query: 'fixture-absent' }, { data: definitions })), []);
+    assert.deepEqual(ids(await replay({ query: 'web', page_size: 2 }, { data: definitions })), ['s1', 's3']);
+    assert.deepEqual(ids(await replay({ query: 'web', page_size: 100 }, { data: definitions })), ['s1', 's3', 's4', 's6', 's9']);
+    const many = Array.from({ length: 30 }, (_, i) => definition('m' + i, 'fixture-web-' + i));
+    assert.equal(ids(await replay({ query: 'web' }, { data: many })).length, 25);
+    assert.equal(ids(await replay({ query: 'web', page_size: 30 }, { data: many })).length, 30);
+    assert.deepEqual((await replay({ query: 'web' }, { data: [] })).migrated.data, { data: [] });
+    assert.deepEqual((await replay({ query: 'web' }, {})).migrated.data, {});
+    assert.deepEqual((await replay({ query: 'web' }, { data: { id: 'fixture' }, links: {} })).migrated.data,
+      { data: { id: 'fixture' }, links: {} });
+
+    // Without a query the schema stops both routes; the decoder itself still applies the handler filter.
+    const decoded = [];
+    const direct = await legacyHandler.handle({}, { tabId: 7, executeBoundSpec: async () => ({
+      success: true, status: 200, finalUrl: fixedUrl, data: { data: definitions } }) });
+    decoded.push(handler.responseContract.decode({ success: true, status: 200, finalUrl: fixedUrl, data: { data: definitions } }, {}));
+    decoded.push(handler.responseContract.decode({ success: true, status: 200, finalUrl: fixedUrl, data: { data: definitions } }));
+    for (const out of decoded) {
+      assert.deepEqual(out, { success: true, status: 200, finalUrl: fixedUrl, data: direct.data });
+    }
+    assert.deepEqual(direct.data.data.map(row => row.id), ['s1', 's2', 's3', 's4', 's6', 's9']);
+    for (const args of [{}, { query: '' }, { page_size: 2 }]) {
+      let calls = 0;
+      const saved = globalThis.fetch;
+      globalThis.fetch = async () => { calls++; throw new Error('invalid input must not reach Datadog'); };
+      try {
+        const out = await invoke(slug, args, { origin, tabId: 7, url: origin + '/apm/home' });
+        assert.equal(out.success, false, JSON.stringify(args));
+        assert.equal(calls, 0);
+      } finally {
+        globalThis.fetch = saved;
+      }
+    }
+
+    // Error envelopes, non-object bodies, denied scope and redirects fail closed on both routes.
+    for (const [payload, http] of [
+      [{ data: definitions, errors: ['Fixture forbidden'] }], [{ data: definitions, error: 'Fixture error' }], [{ errors: [] }],
+      [{ data: 'fixture' }], [[]], [definitions], ['fixture'], [null], [null, { body: '' }],
+      [null, { body: '<html>Sign in</html>', headers: { 'Content-Type': 'text/html' } }],
+      [{ data: definitions }, { status: 401 }], [{ data: definitions }, { status: 403 }],
+      [{ data: definitions }, { status: 429, headers: { 'Retry-After': '2' } }],
+      [{ data: definitions }, { status: 302, headers: { Location: 'https://elsewhere.example.test/' } }]
+    ]) {
+      const failed = await replayPair(entry.recipe, legacyHandler, { query: 'web' }, payload, origin, { invoke: routed, ...http });
+      assert.equal(failed.legacy.success, false, JSON.stringify([payload, http]));
+      assert.equal(failed.migrated.success, false, JSON.stringify([payload, http]));
+      assert.equal(failed.migrated.data, undefined);
+      assert.equal(failed.migrated.text, undefined);
+    }
+
+    const args = { query: 'web' };
+    assert.equal(interpretRecipe(entry.recipe, args, trusted).success, true);
+    for (const tabOrigin of ['https://us3.datadoghq.com', 'https://app.datadoghq.eu', 'https://app.datadoghq.com.example.test',
+      'http://app.datadoghq.com']) {
+      assert.equal(interpretRecipe(entry.recipe, args, { ...trusted, tabOrigin }).success, false, tabOrigin);
+    }
+    for (const altered of [
+      { ...entry.recipe, endpoint: '/api/v2/services' },
+      { ...entry.recipe, id: 'datadog.list_services' },
+      { ...entry.recipe, id: 'webflow.get_workspace_billing' },
+      { ...entry.recipe, responseDecoder: 'webflow-dashboard' },
+      { ...entry.recipe, responseDecoder: 'redfin-stingray' },
+      { ...entry.recipe, authStrategy: 'none' },
+      { ...entry.recipe, request: { ...entry.recipe.request, header: { Accept: 'application/json, text/plain, */*' } } }
+    ]) {
+      assert.equal(interpretRecipe(altered, args, trusted).success, false);
+    }
+
+    migration.cohorts.find(cohort => cohort.id === 'datadog-reads').enabled = false;
+    const rolledBack = catalog.resolve(slug, origin);
+    assert.equal(rolledBack.tier, 'T1a');
+    assert.equal(typeof rolledBack.handler.handle, 'function');
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});

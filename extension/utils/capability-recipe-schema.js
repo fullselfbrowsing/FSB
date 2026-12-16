@@ -303,9 +303,10 @@
       },
       extract: projection,
       responseDecoder: { enum: [
-        'airbnb-persisted', 'airtable-json', 'bitbucket-code-search', 'dominos-graphql', 'facebook-marketplace-html', 'hackernews-html', 'lucid-role', 'mastodon-status',
-        'mongodb-current-user', 'pandaexpress-olo', 'pinterest-resource', 'redfin-stingray', 'reddit-json', 'retool-page', 'reviewed-document',
-        'starbucks-html', 'starbucks-json', 'starbucks-orchestra', 'storefront-get', 'yelp-read'
+        'airbnb-persisted', 'airtable-json', 'bitbucket-code-search', 'datadog-web', 'dominos-graphql', 'facebook-marketplace-html',
+        'hackernews-html', 'lucid-role', 'mastodon-status', 'mongodb-current-user', 'pandaexpress-olo', 'pinterest-resource', 'reddit-json',
+        'redfin-stingray', 'retool-page', 'reviewed-document', 'starbucks-html', 'starbucks-json', 'starbucks-orchestra', 'steam-store',
+        'storefront-get', 'webflow-dashboard', 'yelp-read'
       ] },
       responseShape: projection,
       expectedShape: projection,

@@ -134,6 +134,11 @@ function reject(reason) {
 
 function sampleParam(name, property, variant, slot) {
   if (typeof property !== 'object' || property === null) reject('unsupported-parameter');
+  // An ID accepted as an integer or a string is sent as its string form either way.
+  if (Array.isArray(property.type) && !property.enum
+      && isDeepStrictEqual([...property.type].sort(), ['integer', 'string'])) {
+    return sampleParam(name, { ...property, type: 'integer' }, variant, slot);
+  }
   if (property.enum) {
     if (property.enum.length < 2) reject('unsupported-parameter');
     const sample = property.enum[variant];
@@ -158,7 +163,7 @@ function sampleParam(name, property, variant, slot) {
 }
 
 export function sampleReadArguments(params, { npmPackageName, circleciProjectSlug, redditPath, emptyAsMissing, dashboardRead,
-  sampleStringArrays, sampleBooleanCombinations, repeatQuery, requiredEither, storageRead, responseDecoder, wikipediaRest } = {}) {
+  sampleStringArrays, sampleBooleanCombinations, alternateBooleans, repeatQuery, requiredEither, storageRead, responseDecoder, wikipediaRest } = {}) {
   const names = Object.keys(params.properties);
   const sample = variant => Object.fromEntries(names.map((name, slot) => {
     const property = params.properties[name];
@@ -169,6 +174,8 @@ export function sampleReadArguments(params, { npmPackageName, circleciProjectSlu
     const index = variant === 2 && (property.type !== 'string' || property.enum) ? 0 : variant;
     if (wikipediaRest && name === 'date') return [name, ['2024/02/29', '2026/12/15', '2026/01/01'][index]];
     let value = sampleParam(name, property, index, slot);
+    // Booleans in odd slots take the opposite probe, so two adjacent flags bind to distinct query keys.
+    if (alternateBooleans && property.type === 'boolean' && slot % 2) value = !value;
     if (responseDecoder === 'retool-page' && name === 'page_uuid' && variant === 2) {
       value = 'p &é% page';
     } else if (responseDecoder === 'mastodon-status' && name === 'status_id') {

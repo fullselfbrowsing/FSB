@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "id": "carta.get_tasks",
+  "origin": "https://app.carta.com",
+  "endpoint": "/api/tasks/",
+  "method": "GET",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "request": {
+    "query": {},
+    "header": {
+      "Accept": "application/json",
+      "X-Requested-With": "XMLHttpRequest"
+    }
+  },
+  "extract": "{result: {count: (count == `true` && `1` || (to_number(count) >= `-1.7976931348623157e308` && to_number(count) <= `1.7976931348623157e308` && to_number(count)) || `0`), tasks: tasks}}",
+  "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && type(tasks) == 'array'"
+}

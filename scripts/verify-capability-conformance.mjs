@@ -117,6 +117,12 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
         ? 'text/html,application/json,text/plain,*/*'
       : ['facebook-marketplace-html', 'hackernews-html'].includes(recipe.responseDecoder)
         || (yelpRead && slug !== 'yelp.autocomplete') ? 'text/html'
+      : recipe.responseDecoder === 'steam-store' && slug.startsWith('steam.')
+        && recipe.origin === 'https://store.steampowered.com' ? 'application/json, text/plain, */*'
+      : recipe.responseDecoder === 'webflow-dashboard'
+        ? slug.startsWith('webflow.') && recipe.origin === 'https://webflow.com' ? 'application/json' : null
+      : recipe.responseDecoder === 'datadog-web'
+        ? slug.startsWith('datadog.') && recipe.origin === 'https://app.datadoghq.com' ? 'application/json' : null
       : recipe.responseDecoder === 'starbucks-html' ? 'text/html,application/json' : 'application/json';
     const orchestraRead = reviewedException && recipe.responseDecoder === 'starbucks-orchestra'
       && slug.startsWith('starbucks.') && recipe.origin === 'https://www.starbucks.com'

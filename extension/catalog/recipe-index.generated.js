@@ -3780,6 +3780,136 @@
     },
     {
       "schemaVersion": 3,
+      "id": "carta.check_favourite",
+      "origin": "https://app.carta.com",
+      "endpoint": "/api/favourites/PORTFOLIO_COMPANIES/is-favourite/{{corporation_id}}/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "corporation_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Corporation ID from list_companies"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "corporation_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "{is_favourite: isFavourite == `true`}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && contains(keys(@), 'isFavourite')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "carta.get_company_profile",
+      "origin": "https://app.carta.com",
+      "endpoint": "/api/portfolio/v1/issuers/{{corporation_id}}/profile/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "corporation_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Corporation ID from list_companies"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "corporation_id"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "{profile: {legal_name: to_string(not_null(legal_name, '')), date_of_incorporation: (contains(keys(@), 'date_of_incorporation') && date_of_incorporation == `null` && `[null]` || [to_string(not_null(date_of_incorporation, ''))]) | [0], address: (contains(keys(@), 'address') && address == `null` && `[null]` || [to_string(not_null(address, ''))]) | [0], ceo: (contains(keys(@), 'ceo') && ceo == `null` && `[null]` || [to_string(not_null(ceo, ''))]) | [0], website: (contains(keys(@), 'website') && website == `null` && `[null]` || [to_string(not_null(website, ''))]) | [0], description: (contains(keys(@), 'description') && description == `null` && `[null]` || [to_string(not_null(description, ''))]) | [0]}}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "carta.get_inbox_count",
+      "origin": "https://app.carta.com",
+      "endpoint": "/communication-center/v2/count/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "{unread_count: (value == `true` && `1` || (to_number(value) >= `-1.7976931348623157e308` && to_number(value) <= `1.7976931348623157e308` && to_number(value)) || `0`)}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && contains(keys(@), 'value')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "carta.get_tasks",
+      "origin": "https://app.carta.com",
+      "endpoint": "/api/tasks/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "{result: {count: (count == `true` && `1` || (to_number(count) >= `-1.7976931348623157e308` && to_number(count) <= `1.7976931348623157e308` && to_number(count)) || `0`), tasks: tasks}}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && type(tasks) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "carta.list_accounts",
+      "origin": "https://app.carta.com",
+      "endpoint": "/api/fe-platform/account-switcher/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      },
+      "extract": "{accounts: map(&(not_null(@, `{}`) | {name: to_string(not_null(name, '')), id: to_string(not_null(id, '')), account_type: to_string(not_null(accountType, '')), is_favorite: isFavorite == `true`}), accounts)}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && type(accounts) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
       "id": "circleci.get_context",
       "origin": "https://app.circleci.com",
       "endpoint": "/api/v2/context/{{context_id}}",
@@ -6245,6 +6375,44 @@
     },
     {
       "schemaVersion": 3,
+      "id": "datadog.get_service_dependencies",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/service_dependencies/{{service_name}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "service_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Service name"
+          },
+          "env": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Environment",
+            "default": "production"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "service_name"
+        ]
+      },
+      "request": {
+        "query": {
+          "env": "{{env}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "((type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' || type(@) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
       "id": "datadog.get_slo_history",
       "origin": "https://app.datadoghq.com",
       "endpoint": "/api/v1/slo/{{slo_id}}/history",
@@ -6632,6 +6800,36 @@
     },
     {
       "schemaVersion": 3,
+      "id": "datadog.list_metric_tags",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/ui/metrics/all-tags/{{metric_name}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "metric_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Metric name"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "metric_name"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'tags')) || type(tags) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
       "id": "datadog.list_monitor_downtimes",
       "origin": "https://app.datadoghq.com",
       "endpoint": "/api/v1/monitor/{{monitor_id}}",
@@ -6662,6 +6860,27 @@
       },
       "extract": "@",
       "expectedShape": "((type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' || type(@) == 'array')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.list_monitor_tags",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/monitor/tags",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'tags')) || type(tags) == 'array')) || `null`"
     },
     {
       "schemaVersion": 3,
@@ -7142,6 +7361,43 @@
       },
       "extract": "@",
       "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(errors) != 'array' && (!(contains(keys(@), 'data')) || type(data) == 'array' || type(data) == 'object')) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.search_services",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v2/services/definitions",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Service search query"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "query": {
+          "page[size]": "100"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "datadog-web"
     },
     {
       "schemaVersion": 3,
@@ -9314,6 +9570,77 @@
     },
     {
       "schemaVersion": 3,
+      "id": "gitlab.get_issue",
+      "origin": "https://gitlab.com",
+      "endpoint": "/api/v4/projects/{{project}}/issues/{{issue_iid}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "issue_iid": {
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "project",
+          "issue_iid"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && (contains(keys(@), 'id') || contains(keys(@), 'iid'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gitlab.get_merge_request_diff",
+      "origin": "https://gitlab.com",
+      "endpoint": "/api/v4/projects/{{project}}/merge_requests/{{merge_request_iid}}/changes",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "merge_request_iid": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project",
+          "merge_request_iid"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && (contains(keys(@), 'changes'))) || `null`"
+    },
+    {
+      "schemaVersion": 3,
       "id": "gitlab.get_merge_request",
       "origin": "https://gitlab.com",
       "endpoint": "/api/v4/projects/{{project}}/merge_requests/{{merge_request_iid}}",
@@ -9560,6 +9887,97 @@
     },
     {
       "schemaVersion": 3,
+      "id": "gitlab.list_merge_requests",
+      "origin": "https://gitlab.com",
+      "endpoint": "/api/v4/projects/{{project}}/merge_requests",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "opened",
+              "closed",
+              "locked",
+              "merged",
+              "all"
+            ]
+          },
+          "labels": {
+            "type": "string"
+          },
+          "author_username": {
+            "type": "string"
+          },
+          "assignee_id": {
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "source_branch": {
+            "type": "string"
+          },
+          "target_branch": {
+            "type": "string"
+          },
+          "search": {
+            "type": "string"
+          },
+          "order_by": {
+            "type": "string"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "state": "{{state?}}",
+          "labels": "{{labels?}}",
+          "author_username": "{{author_username?}}",
+          "assignee_id": "{{assignee_id?}}",
+          "source_branch": "{{source_branch?}}",
+          "target_branch": "{{target_branch?}}",
+          "search": "{{search?}}",
+          "order_by": "{{order_by?}}",
+          "sort": "{{sort?}}",
+          "per_page": "{{per_page?}}",
+          "page": "{{page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
       "id": "gitlab.list_notes",
       "origin": "https://gitlab.com",
       "endpoint": "/api/v4/projects/{{project}}/{{noteable_type}}/{{noteable_iid}}/notes",
@@ -9749,6 +10167,81 @@
           "status": "{{status?}}",
           "ref": "{{ref?}}",
           "source": "{{source?}}",
+          "order_by": "{{order_by?}}",
+          "sort": "{{sort?}}",
+          "per_page": "{{per_page?}}",
+          "page": "{{page?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "@",
+      "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gitlab.list_projects",
+      "origin": "https://gitlab.com",
+      "endpoint": "/api/v4/projects",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "membership": {
+            "type": "boolean"
+          },
+          "owned": {
+            "type": "boolean"
+          },
+          "search": {
+            "type": "string"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "internal",
+              "private"
+            ]
+          },
+          "order_by": {
+            "type": "string",
+            "enum": [
+              "id",
+              "name",
+              "path",
+              "created_at",
+              "updated_at",
+              "last_activity_at"
+            ]
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "membership": "{{membership?}}",
+          "owned": "{{owned?}}",
+          "search": "{{search?}}",
+          "visibility": "{{visibility?}}",
           "order_by": "{{order_by?}}",
           "sort": "{{sort?}}",
           "per_page": "{{per_page?}}",
@@ -18474,6 +18967,113 @@
     },
     {
       "schemaVersion": 3,
+      "id": "priceline.search_airports",
+      "origin": "https://www.priceline.com",
+      "endpoint": "/svcs/ac/index/flights/{{keyword}}/0/9/0/0",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search keyword"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "keyword"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{airports: map(&(not_null(@, `{}`) | {id: to_string(not_null(((id == `0` || id == `false` || id == '' || id == `null`) && [''] || [id]) | [0], '')), type: to_string(not_null(((subType == `0` || subType == `false` || subType == '' || subType == `null`) && [((type == `0` || type == `false` || type == '' || type == `null`) && [''] || [type]) | [0]] || [subType]) | [0], '')), display_name: to_string(not_null(((displayName == `0` || displayName == `false` || displayName == '' || displayName == `null`) && [''] || [displayName]) | [0], '')), city_name: to_string(not_null(((cityName == `0` || cityName == `false` || cityName == '' || cityName == `null`) && [''] || [cityName]) | [0], '')), state_code: to_string(not_null(((stateCode == `0` || stateCode == `false` || stateCode == '' || stateCode == `null`) && [''] || [stateCode]) | [0], '')), country_code: to_string(not_null(((countryCode == `0` || countryCode == `false` || countryCode == '' || countryCode == `null`) && [''] || [countryCode]) | [0], '')), latitude: (lat == `true` && `1` || (to_number(lat) >= `-1.7976931348623157e308` && to_number(lat) <= `1.7976931348623157e308` && to_number(lat)) || `0`), longitude: (lon == `true` && `1` || (to_number(lon) >= `-1.7976931348623157e308` && to_number(lon) <= `1.7976931348623157e308` && to_number(lon)) || `0`), timezone: to_string(not_null(((timeZoneName == `0` || timeZoneName == `false` || timeZoneName == '' || timeZoneName == `null`) && [''] || [timeZoneName]) | [0], ''))}), searchItems)}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && resultCode != `500` && type(searchItems) == 'array' && length(searchItems[?type(@) == 'object' && (contains(`[\"array\", \"object\"]`, type(id)) || contains(`[\"array\", \"object\"]`, type(subType)) || contains(`[\"array\", \"object\"]`, type(type)) || contains(`[\"array\", \"object\"]`, type(displayName)) || contains(`[\"array\", \"object\"]`, type(cityName)) || contains(`[\"array\", \"object\"]`, type(stateCode)) || contains(`[\"array\", \"object\"]`, type(countryCode)) || contains(`[\"array\", \"object\"]`, type(lat)) || contains(`[\"array\", \"object\"]`, type(lon)) || contains(`[\"array\", \"object\"]`, type(timeZoneName)))]) == `0`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "priceline.search_locations",
+      "origin": "https://www.priceline.com",
+      "endpoint": "/pws/v0/index/relax/search/autoSuggest",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search keyword"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "keyword"
+        ]
+      },
+      "request": {
+        "query": {
+          "keyword": "{{keyword}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{locations: map(&(not_null(@, `{}`) | {id: to_string(not_null(((id == `0` || id == `false` || id == '' || id == `null`) && [''] || [id]) | [0], '')), name: to_string(not_null(((itemName == `0` || itemName == `false` || itemName == '' || itemName == `null`) && [((name == `0` || name == `false` || name == '' || name == `null`) && [''] || [name]) | [0]] || [itemName]) | [0], '')), type: to_string(not_null(((type == `0` || type == `false` || type == '' || type == `null`) && [''] || [type]) | [0], '')), city_name: to_string(not_null(((cityName == `0` || cityName == `false` || cityName == '' || cityName == `null`) && [''] || [cityName]) | [0], '')), state_code: to_string(not_null(((stateCode == `0` || stateCode == `false` || stateCode == '' || stateCode == `null`) && [''] || [stateCode]) | [0], '')), country_code: to_string(not_null(((countryCode == `0` || countryCode == `false` || countryCode == '' || countryCode == `null`) && [''] || [countryCode]) | [0], '')), country_name: to_string(not_null(((countryName == `0` || countryName == `false` || countryName == '' || countryName == `null`) && [''] || [countryName]) | [0], '')), latitude: (lat == `true` && `1` || (to_number(lat) >= `-1.7976931348623157e308` && to_number(lat) <= `1.7976931348623157e308` && to_number(lat)) || `0`), longitude: (lon == `true` && `1` || (to_number(lon) >= `-1.7976931348623157e308` && to_number(lon) <= `1.7976931348623157e308` && to_number(lon)) || `0`), display_line_1: to_string(not_null(((displayLine1 == `0` || displayLine1 == `false` || displayLine1 == '' || displayLine1 == `null`) && [''] || [displayLine1]) | [0], '')), display_line_2: to_string(not_null(((displayLine2 == `0` || displayLine2 == `false` || displayLine2 == '' || displayLine2 == `null`) && [''] || [displayLine2]) | [0], ''))}), searchItems)}",
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && resultCode != `500` && type(searchItems) == 'array' && length(searchItems[?type(@) == 'object' && (contains(`[\"array\", \"object\"]`, type(id)) || contains(`[\"array\", \"object\"]`, type(itemName)) || contains(`[\"array\", \"object\"]`, type(name)) || contains(`[\"array\", \"object\"]`, type(type)) || contains(`[\"array\", \"object\"]`, type(cityName)) || contains(`[\"array\", \"object\"]`, type(stateCode)) || contains(`[\"array\", \"object\"]`, type(countryCode)) || contains(`[\"array\", \"object\"]`, type(countryName)) || contains(`[\"array\", \"object\"]`, type(lat)) || contains(`[\"array\", \"object\"]`, type(lon)) || contains(`[\"array\", \"object\"]`, type(displayLine1)) || contains(`[\"array\", \"object\"]`, type(displayLine2)))]) == `0`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "priceline.search_points_of_interest",
+      "origin": "https://www.priceline.com",
+      "endpoint": "/pws/v0/index/relax/search/topPOIByCityIdOrCityName",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "city_id": {
+            "type": "string",
+            "description": "Priceline city ID to search within"
+          },
+          "city_name": {
+            "type": "string",
+            "description": "City name to search by"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Maximum number of results",
+            "default": 10
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {
+          "numGenAiPOIs": "{{limit}}",
+          "cityId": "{{city_id?}}",
+          "cityName": "{{city_name?}}"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "extract": "{points_of_interest: map(&(not_null(@, `{}`) | {id: to_string(not_null(((id == `0` || id == `false` || id == '' || id == `null`) && [''] || [id]) | [0], '')), name: to_string(not_null(((itemName == `0` || itemName == `false` || itemName == '' || itemName == `null`) && [((name == `0` || name == `false` || name == '' || name == `null`) && [''] || [name]) | [0]] || [itemName]) | [0], '')), type: to_string(not_null(((type == `0` || type == `false` || type == '' || type == `null`) && [''] || [type]) | [0], '')), city_name: to_string(not_null(((cityName == `0` || cityName == `false` || cityName == '' || cityName == `null`) && [''] || [cityName]) | [0], '')), state_code: to_string(not_null(((stateCode == `0` || stateCode == `false` || stateCode == '' || stateCode == `null`) && [''] || [stateCode]) | [0], '')), country_code: to_string(not_null(((countryCode == `0` || countryCode == `false` || countryCode == '' || countryCode == `null`) && [''] || [countryCode]) | [0], '')), country_name: to_string(not_null(((countryName == `0` || countryName == `false` || countryName == '' || countryName == `null`) && [''] || [countryName]) | [0], '')), latitude: (lat == `true` && `1` || (to_number(lat) >= `-1.7976931348623157e308` && to_number(lat) <= `1.7976931348623157e308` && to_number(lat)) || `0`), longitude: (lon == `true` && `1` || (to_number(lon) >= `-1.7976931348623157e308` && to_number(lon) <= `1.7976931348623157e308` && to_number(lon)) || `0`), display_line_1: to_string(not_null(((displayLine1 == `0` || displayLine1 == `false` || displayLine1 == '' || displayLine1 == `null`) && [''] || [displayLine1]) | [0], '')), display_line_2: to_string(not_null(((displayLine2 == `0` || displayLine2 == `false` || displayLine2 == '' || displayLine2 == `null`) && [''] || [displayLine2]) | [0], ''))}), searchItems)}",
+      "emptyAsMissing": [
+        "city_id",
+        "city_name"
+      ],
+      "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && resultCode != `500` && type(searchItems) == 'array' && length(searchItems[?type(@) == 'object' && (contains(`[\"array\", \"object\"]`, type(id)) || contains(`[\"array\", \"object\"]`, type(itemName)) || contains(`[\"array\", \"object\"]`, type(name)) || contains(`[\"array\", \"object\"]`, type(type)) || contains(`[\"array\", \"object\"]`, type(cityName)) || contains(`[\"array\", \"object\"]`, type(stateCode)) || contains(`[\"array\", \"object\"]`, type(countryCode)) || contains(`[\"array\", \"object\"]`, type(countryName)) || contains(`[\"array\", \"object\"]`, type(lat)) || contains(`[\"array\", \"object\"]`, type(lon)) || contains(`[\"array\", \"object\"]`, type(displayLine1)) || contains(`[\"array\", \"object\"]`, type(displayLine2)))]) == `0`"
+    },
+    {
+      "schemaVersion": 3,
       "id": "reddit.get_comment_thread",
       "origin": "https://www.reddit.com",
       "endpoint": "/r/{{subreddit}}/comments/{{post_id}}.json",
@@ -21124,6 +21724,70 @@
     },
     {
       "schemaVersion": 3,
+      "id": "steam.get_app_details",
+      "origin": "https://store.steampowered.com",
+      "endpoint": "/api/appdetails",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "appid": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Steam app ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "appid"
+        ]
+      },
+      "request": {
+        "query": {
+          "appids": "{{appid}}"
+        },
+        "header": {
+          "Accept": "application/json, text/plain, */*"
+        }
+      },
+      "responseDecoder": "steam-store"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "steam.get_app_user_details",
+      "origin": "https://store.steampowered.com",
+      "endpoint": "/api/appuserdetails/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "appid": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Steam app ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "appid"
+        ]
+      },
+      "request": {
+        "query": {
+          "appids": "{{appid}}"
+        },
+        "header": {
+          "Accept": "application/json, text/plain, */*"
+        }
+      },
+      "responseDecoder": "steam-store"
+    },
+    {
+      "schemaVersion": 3,
       "id": "steam.get_current_user",
       "origin": "https://store.steampowered.com",
       "endpoint": "/",
@@ -21138,6 +21802,125 @@
         "namespace": "steam",
         "action": "get_current_user"
       }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "steam.get_featured_categories",
+      "origin": "https://store.steampowered.com",
+      "endpoint": "/api/featuredcategories/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json, text/plain, */*"
+        }
+      },
+      "responseDecoder": "steam-store"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "steam.get_featured",
+      "origin": "https://store.steampowered.com",
+      "endpoint": "/api/featured/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json, text/plain, */*"
+        }
+      },
+      "responseDecoder": "steam-store"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "steam.get_popular_tags",
+      "origin": "https://store.steampowered.com",
+      "endpoint": "/tagdata/populartags/english",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json, text/plain, */*"
+        }
+      },
+      "responseDecoder": "steam-store"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "steam.get_user_data",
+      "origin": "https://store.steampowered.com",
+      "endpoint": "/dynamicstore/userdata/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json, text/plain, */*"
+        }
+      },
+      "responseDecoder": "steam-store"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "steam.search_store",
+      "origin": "https://store.steampowered.com",
+      "endpoint": "/api/storesearch/",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "term": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "description": "Maximum number of results to return"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "term"
+        ]
+      },
+      "request": {
+        "query": {
+          "term": "{{term}}",
+          "l": "english",
+          "cc": "US"
+        },
+        "header": {
+          "Accept": "application/json, text/plain, */*"
+        }
+      },
+      "responseDecoder": "steam-store"
     },
     {
       "schemaVersion": 3,
@@ -25520,6 +26303,62 @@
       },
       "extract": "{site: {id: to_string(not_null(site._id, '')), name: to_string(not_null(site.name, '')), short_name: to_string(not_null(site.shortName, '')), archived: site.archived == `true`, created_on: to_string(not_null(site.createdOn, '')), last_updated: to_string(not_null(site.lastUpdated, '')), last_published: to_string(not_null(site.lastPublished, '')), preview_url: to_string(not_null(site.previewUrl, '')), workspace_id: to_string(not_null(site.workspace, '')), timezone: to_string(not_null(site.timezone, '')), ssl_hosting: site.sslHosting == `true`, form_submissions: (site.formSubmissions == `true` && `1` || (to_number(site.formSubmissions) >= `-1.7976931348623157e308` && to_number(site.formSubmissions) <= `1.7976931348623157e308` && to_number(site.formSubmissions)) || `0`), style_count: (site.styleCount == `true` && `1` || (to_number(site.styleCount) >= `-1.7976931348623157e308` && to_number(site.styleCount) <= `1.7976931348623157e308` && to_number(site.styleCount)) || `0`), asset_size: (site.assetSize == `true` && `1` || (to_number(site.assetSize) >= `-1.7976931348623157e308` && to_number(site.assetSize) <= `1.7976931348623157e308` && to_number(site.assetSize)) || `0`)}}",
       "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false` && type(site) == 'object'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "webflow.get_workspace_billing",
+      "origin": "https://webflow.com",
+      "endpoint": "/api/billing/plans/workspace/{{workspace_slug}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_slug": {
+            "type": "string",
+            "description": "Workspace URL slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace_slug"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "webflow-dashboard"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "webflow.get_workspace_entitlements",
+      "origin": "https://webflow.com",
+      "endpoint": "/api/workspaces/{{workspace_slug}}/entitlements",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_slug": {
+            "type": "string",
+            "description": "Workspace URL slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace_slug"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "webflow-dashboard"
     },
     {
       "schemaVersion": 3,
@@ -131660,14 +132499,18 @@
         "enabled": true,
         "operations": [
           "gitlab.get_file_content",
+          "gitlab.get_issue",
           "gitlab.get_merge_request",
+          "gitlab.get_merge_request_diff",
           "gitlab.get_project",
           "gitlab.list_branches",
           "gitlab.list_commits",
           "gitlab.list_issues",
+          "gitlab.list_merge_requests",
           "gitlab.list_notes",
           "gitlab.list_pipeline_jobs",
           "gitlab.list_pipelines",
+          "gitlab.list_projects",
           "gitlab.search_projects"
         ]
       },
@@ -131787,6 +132630,7 @@
           "datadog.get_org_config",
           "datadog.get_permissions",
           "datadog.get_service_definition",
+          "datadog.get_service_dependencies",
           "datadog.get_slo",
           "datadog.get_slo_history",
           "datadog.get_synthetics_results",
@@ -131798,7 +132642,9 @@
           "datadog.list_host_tags",
           "datadog.list_hosts",
           "datadog.list_incidents",
+          "datadog.list_metric_tags",
           "datadog.list_monitor_downtimes",
+          "datadog.list_monitor_tags",
           "datadog.list_monitors",
           "datadog.list_notebooks",
           "datadog.list_services",
@@ -131810,6 +132656,7 @@
           "datadog.query_metrics",
           "datadog.search_monitors",
           "datadog.search_notebooks",
+          "datadog.search_services",
           "datadog.search_slos"
         ]
       },
@@ -132082,6 +132929,8 @@
           "webflow.get_site_pages",
           "webflow.get_site_permissions",
           "webflow.get_workspace",
+          "webflow.get_workspace_billing",
+          "webflow.get_workspace_entitlements",
           "webflow.get_workspace_permissions",
           "webflow.list_folders",
           "webflow.list_site_forms",
@@ -132795,6 +133644,39 @@
           "calendly.list_calendar_accounts",
           "calendly.list_event_types",
           "calendly.list_scheduled_events"
+        ]
+      },
+      {
+        "id": "priceline-reads",
+        "enabled": true,
+        "operations": [
+          "priceline.search_airports",
+          "priceline.search_locations",
+          "priceline.search_points_of_interest"
+        ]
+      },
+      {
+        "id": "carta-reads",
+        "enabled": true,
+        "operations": [
+          "carta.check_favourite",
+          "carta.get_company_profile",
+          "carta.get_inbox_count",
+          "carta.get_tasks",
+          "carta.list_accounts"
+        ]
+      },
+      {
+        "id": "steam-store-reads",
+        "enabled": true,
+        "operations": [
+          "steam.get_app_details",
+          "steam.get_app_user_details",
+          "steam.get_featured",
+          "steam.get_featured_categories",
+          "steam.get_popular_tags",
+          "steam.get_user_data",
+          "steam.search_store"
         ]
       }
     ]

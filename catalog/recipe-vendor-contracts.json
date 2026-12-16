@@ -477,137 +477,206 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/calendly.js",
       "note": "The existing browser contract is pinned to OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9 at vendor/opentabs-snapshot/plugins/calendly/src/calendly-api.ts and src/tools/. The selected Calendly origin authorizes the fixed GET routes with its first-party cookies and CSRF meta header. The public API uses OAuth or a personal access token. https://developer.calendly.com/docs/authentication/overview"
+    },
+    "datadog-docs-v1": {
+      "kind": "openapi",
+      "url": "https://raw.githubusercontent.com/DataDog/documentation/7ca2996ae645a8803d2cd82dd7bccc0f08f4577a/hugo/data/api/v1/full_spec.yaml",
+      "sha256": "30ad62a3dbd239202c4ad24869dacdd9665ba025db760fffe1c56c5d7c5de17f",
+      "reviewedSnapshot": "commit 7ca2996ae645, 2026-12-15; the published API reference spec, which also lists public-beta routes"
+    },
+    "datadog-service-definitions": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/datadog.js",
+      "note": "GET /api/v2/services/definitions is ListServiceDefinitions in the pinned datadog-v2 OpenAPI (https://raw.githubusercontent.com/DataDog/datadog-api-client-typescript/600fdb27515d2bb29def979da8bc9a461cdd6277/.generator/schemas/v2/openapi.yaml, sha256 dd2e963ac44e0b166cc7546b929f20cd1b5a3521fda55e6fe509a764fe4b25b7). It accepts only page[size] (at most 100), page[number] and schema_version, and has no name filter. The recipe sends the handler's fixed page[size]=100 and never sends query or page_size. The shipped handler's filterServiceDefinitions decodes the response with those two arguments: a case-insensitive substring match on dd-service that drops unnamed definitions, cut to page_size (default 25). As in the handler, only the first 100 definitions are searched. Browser validation is deferred."
+    },
+    "datadog-web": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/datadog.js",
+      "note": "The monitor tag list and the metric tag list use same-origin browser routes on app.datadoghq.com that the published v1 and v2 specs do not describe. The routes, empty query and tags array match the pinned OpenTabs snapshot at 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/datadog/src/tools/list-monitor-tags.ts and list-metric-tags.ts. The public metric tag read in the datadog-v2 source, ListTagsByMetricName at /api/v2/metrics/{metric_name}/all-tags, returns a different JSON:API response. Fixture replay pins the existing request and tags guard."
+    },
+    "steam-store": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/steam.js",
+      "note": "Valve does not document these store.steampowered.com JSON routes. The same-origin cookie GET paths, fixed query selectors and Accept header match the vendored OpenTabs Steam tools at 4b17021637d2cac12b8d84d21c40e765aa7b85e9 (vendor/opentabs-snapshot/plugins/steam/src/steam-api.ts and src/tools/). The shipped handler projection decodes each recipe response, including the app-ID keyed envelopes and the result-only search count. Browser validation is deferred."
+    },
+    "webflow-dashboard-decoder": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/webflow.js",
+      "note": "Webflow does not document these webflow.com dashboard routes, and the public Data API on api.webflow.com (https://developers.webflow.com/data/reference/rest-introduction) uses OAuth tokens and does not cover them. The same-origin cookie GET paths match the vendored OpenTabs Webflow tools at 4b17021637d2cac12b8d84d21c40e765aa7b85e9 (vendor/opentabs-snapshot/plugins/webflow/src/tools/get-workspace-billing.ts and get-workspace-entitlements.ts). The shipped handler's mappers decode each recipe response, including the feature key fallback for entitlements and the free-plan defaults for an empty or null billing body. The decoder fails closed where the handler does not: on an {err, msg} body, and for billing on a 2xx body that is not JSON, such as a sign-in page, which the handler reports as a free plan. Browser validation is deferred."
+    },
+    "priceline-autosuggest": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/priceline.js",
+      "note": "Priceline publishes no API for these site autosuggest routes. The same-origin GET paths, the fixed /0/9/0/0 flight autocomplete suffix, the query names and the searchItems envelope match pinned OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9 (vendor/opentabs-snapshot/plugins/priceline/src/priceline-api.ts and src/tools/) and are replayed against the existing handler with synthetic data. The handler defines the projection, sends both city keys when both are given, and rejects a response without a searchItems array. Browser validation is deferred."
+    },
+    "carta-dashboard": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/carta.js",
+      "note": "Carta publishes no contract for these app.carta.com dashboard routes. Pinned OpenTabs 4b17021637d2 (vendor/opentabs-snapshot/plugins/carta/src/carta-api.ts and src/tools/) issues the same session-cookie GETs without a CSRF header, on fixed paths with an integer corporation_id segment, and returns the fields the handler projects. The handler adds the Accept and X-Requested-With headers. The public Carta API Platform uses OAuth 2.0 app tokens and its own reference, and does not describe these browser routes (https://docs.carta.com/api-platform/guides/guides/authorization/). Browser validation is deferred."
     }
   },
   "contracts": {
-    "amazon.get_product": {
-      "source": "amazon-product-page",
-      "origin": "https://www.amazon.com",
+    "airbnb.get_current_user": {
+      "origin": "https://www.airbnb.com",
       "method": "GET",
-      "endpoint": "/dp/{{product_id}}",
+      "endpoint": "/api/v3/Header/bb590cf8c21b62e4b5122e1cd19969f1f1df72832040a335fd45af52597440e4",
+      "source": "airbnb-persisted-read",
+      "queryKeys": [
+        "operationName",
+        "locale",
+        "currency",
+        "variables",
+        "extensions"
+      ],
+      "responseDecoder": "airbnb-persisted"
+    },
+    "airbnb.get_header_info": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/api/v3/Header/bb590cf8c21b62e4b5122e1cd19969f1f1df72832040a335fd45af52597440e4",
+      "source": "airbnb-persisted-read",
+      "queryKeys": [
+        "operationName",
+        "locale",
+        "currency",
+        "variables",
+        "extensions"
+      ],
+      "responseDecoder": "airbnb-persisted"
+    },
+    "airbnb.get_inbox_filters": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/api/v3/FetchInboxFiltersConfig/5c1689bbbba34a5d01635a50d4a57827d840985612adcd7be7a3dbb6e7ede536",
+      "source": "airbnb-persisted-read",
+      "queryKeys": [
+        "operationName",
+        "locale",
+        "currency",
+        "variables",
+        "extensions"
+      ],
+      "responseDecoder": "airbnb-persisted"
+    },
+    "airbnb.get_listing_from_page": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "airbnb-page-read",
       "queryKeys": [],
-      "authStrategy": "same-origin-cookie",
-      "responseDecoder": "storefront-get",
-      "accept": "text/html",
-      "maxBytes": 4194304
-    },
-    "instacart.get_cart": {
-      "source": "instacart-web",
-      "origin": "https://www.instacart.com",
-      "endpoint": "/graphql",
-      "method": "GET",
-      "responseDecoder": "storefront-get",
-      "accept": "application/json",
-      "contentType": "application/json",
-      "queryKeys": [
-        "operationName",
-        "variables",
-        "extensions"
-      ],
-      "requiredQuery": [
-        "operationName",
-        "variables",
-        "extensions"
-      ],
-      "fixedQuery": {
-        "operationName": "CartData",
-        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"febb10bfcc2ba31eec79ad3f2bd7ef1e1a7d2d893b4f212ff438188bb5c1d359\"}}"
+      "pageRead": {
+        "namespace": "airbnb",
+        "action": "get_listing_from_page"
       }
     },
-    "instacart.get_current_user": {
-      "source": "instacart-web",
-      "origin": "https://www.instacart.com",
-      "endpoint": "/graphql",
+    "airbnb.get_map_viewport_info": {
+      "origin": "https://www.airbnb.com",
       "method": "GET",
-      "responseDecoder": "storefront-get",
-      "accept": "application/json",
-      "contentType": "application/json",
+      "endpoint": "/api/v3/MapViewportInfoQuery/aae2b4447f90adfd800a006f1afc80e2df9f98ddc8cd932628da179ebae10c79",
+      "source": "airbnb-persisted-read",
       "queryKeys": [
         "operationName",
+        "locale",
+        "currency",
         "variables",
         "extensions"
       ],
-      "requiredQuery": [
+      "responseDecoder": "airbnb-persisted"
+    },
+    "airbnb.get_message_thread": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/api/v3/ViaductGetThreadAndDataQuery/dcb6744db9acb399e8da07cc518b8004d618a5bd96371e40820b034a40dae35f",
+      "source": "airbnb-persisted-read",
+      "queryKeys": [
         "operationName",
+        "locale",
+        "currency",
         "variables",
         "extensions"
       ],
-      "fixedQuery": {
-        "operationName": "CurrentUser",
-        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"4dadd77c2be35e01a3e199e04f3ece27c9beedadb6495b87c7c814c5c176e05c\"}}"
+      "responseDecoder": "airbnb-persisted"
+    },
+    "airbnb.get_search_results": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "airbnb-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "airbnb",
+        "action": "get_search_results"
       }
     },
-    "instacart.list_active_carts": {
-      "source": "instacart-web",
-      "origin": "https://www.instacart.com",
-      "endpoint": "/graphql",
+    "airbnb.get_user_thumbnail": {
+      "origin": "https://www.airbnb.com",
       "method": "GET",
-      "responseDecoder": "storefront-get",
-      "accept": "application/json",
-      "contentType": "application/json",
+      "endpoint": "/api/v3/GetThumbnailPicQuery/c580fd640ccff52e5410e321af202495da29d3438f16fb78ca4ca129119563e7",
+      "source": "airbnb-persisted-read",
       "queryKeys": [
         "operationName",
+        "locale",
+        "currency",
         "variables",
         "extensions"
       ],
-      "requiredQuery": [
-        "operationName",
-        "variables",
-        "extensions"
-      ],
-      "fixedQuery": {
-        "operationName": "PersonalActiveCarts",
-        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"eac9d17bd45b099fbbdabca2e111acaf2a4fa486f2ce5bc4e8acbab2f31fd8c0\"}}"
-      }
+      "responseDecoder": "airbnb-persisted"
     },
-    "instacart.list_addresses": {
-      "source": "instacart-web",
-      "origin": "https://www.instacart.com",
-      "endpoint": "/graphql",
+    "airbnb.get_wishlist_items": {
+      "origin": "https://www.airbnb.com",
       "method": "GET",
-      "responseDecoder": "storefront-get",
-      "accept": "application/json",
-      "contentType": "application/json",
+      "endpoint": "/api/v3/WishlistItemsAsyncQuery/c0f9d9474bb20eb7af2f94f8e022750a5ed9b7437613e1d9aa91aadea87e4467",
+      "source": "airbnb-persisted-read",
       "queryKeys": [
         "operationName",
+        "locale",
+        "currency",
         "variables",
         "extensions"
       ],
-      "requiredQuery": [
-        "operationName",
-        "variables",
-        "extensions"
-      ],
-      "fixedQuery": {
-        "operationName": "UserAddresses",
-        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"22e6dfa5cb0c9e731bfb696f34f573c1c2e31b8191e96c2b14329c33400a0ddc\"}}"
-      }
+      "responseDecoder": "airbnb-persisted"
     },
-    "instacart.list_orders": {
-      "source": "instacart-web",
-      "origin": "https://www.instacart.com",
-      "endpoint": "/graphql",
+    "airbnb.is_host": {
+      "origin": "https://www.airbnb.com",
       "method": "GET",
-      "responseDecoder": "storefront-get",
-      "accept": "application/json",
-      "contentType": "application/json",
+      "endpoint": "/api/v3/IsHostQuery/9c7b90a451bf2e27619bd48bdc0ef878f34121a07358db917978368dd4e162a7",
+      "source": "airbnb-persisted-read",
       "queryKeys": [
         "operationName",
+        "locale",
+        "currency",
         "variables",
         "extensions"
       ],
-      "requiredQuery": [
+      "responseDecoder": "airbnb-persisted"
+    },
+    "airbnb.list_wishlists": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/api/v3/WishlistIndexPageQuery/b8b421d802c399b55fb6ac1111014807a454184ad38f198365beb7836c018c18",
+      "source": "airbnb-persisted-read",
+      "queryKeys": [
         "operationName",
+        "locale",
+        "currency",
         "variables",
         "extensions"
       ],
-      "fixedQuery": {
-        "operationName": "OrderDeliveriesConnection",
-        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"3a607c6dd2f24ed259549a32fb83378178ad88625db1a25b8377e7ab14fdfcd1\"}}"
-      },
-      "emptyAsMissing": [
-        "after"
-      ]
+      "responseDecoder": "airbnb-persisted"
+    },
+    "airbnb.search_suggestions": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/api/v3/AutoSuggestionsQuery/840ae28ff24af2a4729bd74fb5b98eadcd3412e3a28fea5c9ae18e5a216e6aca",
+      "source": "airbnb-persisted-read",
+      "queryKeys": [
+        "operationName",
+        "locale",
+        "currency",
+        "variables",
+        "extensions"
+      ],
+      "responseDecoder": "airbnb-persisted"
     },
     "airtable.get_base_schema": {
       "origin": "https://airtable.com",
@@ -664,27 +733,16 @@
       ],
       "responseDecoder": "airtable-json"
     },
-    "airbnb.get_listing_from_page": {
-      "origin": "https://www.airbnb.com",
+    "amazon.get_product": {
+      "source": "amazon-product-page",
+      "origin": "https://www.amazon.com",
       "method": "GET",
-      "endpoint": "/",
-      "source": "airbnb-page-read",
+      "endpoint": "/dp/{{product_id}}",
       "queryKeys": [],
-      "pageRead": {
-        "namespace": "airbnb",
-        "action": "get_listing_from_page"
-      }
-    },
-    "airbnb.get_search_results": {
-      "origin": "https://www.airbnb.com",
-      "method": "GET",
-      "endpoint": "/",
-      "source": "airbnb-page-read",
-      "queryKeys": [],
-      "pageRead": {
-        "namespace": "airbnb",
-        "action": "get_search_results"
-      }
+      "authStrategy": "same-origin-cookie",
+      "responseDecoder": "storefront-get",
+      "accept": "text/html",
+      "maxBytes": 4194304
     },
     "amplitude.get_color_palettes": {
       "origin": "https://app.amplitude.com",
@@ -1726,13 +1784,63 @@
       "contentType": "application/json",
       "queryKeys": []
     },
-    "mastodon.get_status": {
-      "origin": "https://mastodon.social",
+    "booking.get_property": {
+      "origin": "https://www.booking.com",
       "method": "GET",
-      "endpoint": "/api/v1/statuses/{{status_id}}",
-      "source": "mastodon-web",
-      "queryKeys": [],
-      "responseDecoder": "mastodon-status"
+      "endpoint": "/searchresults.html",
+      "source": "booking-search-document",
+      "queryKeys": [
+        "ss",
+        "checkin",
+        "checkout",
+        "group_adults",
+        "group_children",
+        "no_rooms"
+      ],
+      "responseDecoder": "reviewed-document"
+    },
+    "booking.get_property_reviews": {
+      "origin": "https://www.booking.com",
+      "method": "GET",
+      "endpoint": "/searchresults.html",
+      "source": "booking-search-document",
+      "queryKeys": [
+        "ss",
+        "checkin",
+        "checkout",
+        "group_adults",
+        "group_children",
+        "no_rooms"
+      ],
+      "responseDecoder": "reviewed-document"
+    },
+    "booking.search_destinations": {
+      "origin": "https://www.booking.com",
+      "method": "GET",
+      "endpoint": "/searchresults.html",
+      "source": "booking-search-document",
+      "queryKeys": [
+        "ss",
+        "group_adults",
+        "no_rooms"
+      ],
+      "responseDecoder": "reviewed-document"
+    },
+    "booking.search_properties": {
+      "origin": "https://www.booking.com",
+      "method": "GET",
+      "endpoint": "/searchresults.html",
+      "source": "booking-search-document",
+      "queryKeys": [
+        "ss",
+        "checkin",
+        "checkout",
+        "group_adults",
+        "group_children",
+        "no_rooms",
+        "offset"
+      ],
+      "responseDecoder": "reviewed-document"
     },
     "bsky.get_author_feed": {
       "origin": "https://bsky.app",
@@ -1898,6 +2006,142 @@
         "term"
       ],
       "publicAppView": true
+    },
+    "calendly.get_current_user": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/user",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-current-user.ts",
+      "queryKeys": []
+    },
+    "calendly.get_event_type": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/users/me/event_types/{{event_type_id}}",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-event-type.ts",
+      "queryKeys": []
+    },
+    "calendly.get_organization": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/organization",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-organization.ts",
+      "queryKeys": []
+    },
+    "calendly.get_organization_statistics": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/organization/statistics",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-organization-statistics.ts",
+      "queryKeys": []
+    },
+    "calendly.get_user_busy_times": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/user_busy_times",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-user-busy-times.ts",
+      "queryKeys": [
+        "start_time",
+        "end_time"
+      ],
+      "omitEmptyQuery": [
+        "start_time",
+        "end_time"
+      ],
+      "requiredQuery": [
+        "start_time",
+        "end_time"
+      ]
+    },
+    "calendly.get_user_permissions": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/policy",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-user-permissions.ts",
+      "queryKeys": []
+    },
+    "calendly.list_calendar_accounts": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/calendar_accounts",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/list-calendar-accounts.ts",
+      "queryKeys": []
+    },
+    "calendly.list_event_types": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/users/me/event_types",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/list-event-types.ts",
+      "queryKeys": [
+        "scope",
+        "page"
+      ],
+      "fixedQuery": {
+        "scope": "my_calendly"
+      }
+    },
+    "calendly.list_scheduled_events": {
+      "origin": "https://calendly.com",
+      "method": "GET",
+      "endpoint": "/api/scheduled_events/events",
+      "source": "calendly-web",
+      "dashboardRead": "calendly",
+      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/list-scheduled-events.ts",
+      "queryKeys": [
+        "status",
+        "page"
+      ]
+    },
+    "carta.check_favourite": {
+      "origin": "https://app.carta.com",
+      "method": "GET",
+      "endpoint": "/api/favourites/PORTFOLIO_COMPANIES/is-favourite/{{corporation_id}}/",
+      "source": "carta-dashboard",
+      "queryKeys": []
+    },
+    "carta.get_company_profile": {
+      "origin": "https://app.carta.com",
+      "method": "GET",
+      "endpoint": "/api/portfolio/v1/issuers/{{corporation_id}}/profile/",
+      "source": "carta-dashboard",
+      "queryKeys": []
+    },
+    "carta.get_inbox_count": {
+      "origin": "https://app.carta.com",
+      "method": "GET",
+      "endpoint": "/communication-center/v2/count/",
+      "source": "carta-dashboard",
+      "queryKeys": []
+    },
+    "carta.get_tasks": {
+      "origin": "https://app.carta.com",
+      "method": "GET",
+      "endpoint": "/api/tasks/",
+      "source": "carta-dashboard",
+      "queryKeys": []
+    },
+    "carta.list_accounts": {
+      "origin": "https://app.carta.com",
+      "method": "GET",
+      "endpoint": "/api/fe-platform/account-switcher/",
+      "source": "carta-dashboard",
+      "queryKeys": []
     },
     "circleci.get_context": {
       "origin": "https://app.circleci.com",
@@ -2771,6 +3015,13 @@
       ],
       "tenantFamily": "atlassian.net"
     },
+    "craigslist.get_saved_search_counts": {
+      "origin": "https://accounts.craigslist.org",
+      "method": "GET",
+      "endpoint": "/savesearch/counts",
+      "source": "craigslist-accounts",
+      "queryKeys": []
+    },
     "datadog.get_current_user": {
       "origin": "https://app.datadoghq.com",
       "method": "GET",
@@ -2933,6 +3184,24 @@
       ],
       "queryKeys": [
         "schema_version"
+      ]
+    },
+    "datadog.get_service_dependencies": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/service_dependencies/{{service_name}}",
+      "source": "datadog-docs-v1",
+      "specPaths": [
+        "/api/v1/service_dependencies/{service}"
+      ],
+      "queryKeys": [
+        "end",
+        "env",
+        "primary_tag",
+        "start"
+      ],
+      "requiredQuery": [
+        "env"
       ]
     },
     "datadog.get_slo": {
@@ -3100,6 +3369,13 @@
         "page[size]"
       ]
     },
+    "datadog.list_metric_tags": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/ui/metrics/all-tags/{{metric_name}}",
+      "source": "datadog-web",
+      "queryKeys": []
+    },
     "datadog.list_monitor_downtimes": {
       "origin": "https://app.datadoghq.com",
       "method": "GET",
@@ -3116,6 +3392,13 @@
       "fixedQuery": {
         "with_downtimes": "true"
       }
+    },
+    "datadog.list_monitor_tags": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/monitor/tags",
+      "source": "datadog-web",
+      "queryKeys": []
     },
     "datadog.list_monitors": {
       "origin": "https://app.datadoghq.com",
@@ -3309,6 +3592,24 @@
         "sort_dir": "desc"
       }
     },
+    "datadog.search_services": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v2/services/definitions",
+      "source": "datadog-service-definitions",
+      "queryKeys": [
+        "page[number]",
+        "page[size]",
+        "schema_version"
+      ],
+      "requiredQuery": [
+        "page[size]"
+      ],
+      "fixedQuery": {
+        "page[size]": "100"
+      },
+      "responseDecoder": "datadog-web"
+    },
     "datadog.search_slos": {
       "origin": "https://app.datadoghq.com",
       "method": "GET",
@@ -3326,6 +3627,191 @@
         "query",
         "tags_query"
       ]
+    },
+    "dockerhub.get_current_user": {
+      "origin": "https://hub.docker.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "dockerhub-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "get_current_user"
+      }
+    },
+    "dockerhub.get_repository": {
+      "origin": "https://hub.docker.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "dockerhub-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "get_repository"
+      }
+    },
+    "dockerhub.get_tag": {
+      "origin": "https://hub.docker.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "dockerhub-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "get_tag"
+      }
+    },
+    "dockerhub.get_user_profile": {
+      "origin": "https://hub.docker.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "dockerhub-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "get_user_profile"
+      }
+    },
+    "dockerhub.list_organizations": {
+      "origin": "https://hub.docker.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "dockerhub-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "list_organizations"
+      }
+    },
+    "dockerhub.list_repositories": {
+      "origin": "https://hub.docker.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "dockerhub-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "list_repositories"
+      }
+    },
+    "dockerhub.list_tags": {
+      "origin": "https://hub.docker.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "dockerhub-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "list_tags"
+      }
+    },
+    "dockerhub.search_catalog": {
+      "origin": "https://hub.docker.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "dockerhub-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "search_catalog"
+      }
+    },
+    "dockerhub.search_repositories": {
+      "origin": "https://hub.docker.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "dockerhub-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "dockerhub",
+        "action": "search_repositories"
+      }
+    },
+    "dominos.find_stores_by_address": {
+      "origin": "https://www.dominos.com",
+      "method": "POST",
+      "endpoint": "/api/web-bff/graphql",
+      "source": "dominos-web-bff",
+      "queryKeys": [],
+      "responseDecoder": "dominos-graphql",
+      "contentType": "application/json",
+      "graphql": {
+        "operationName": "StoresByPlaceId",
+        "query": "query StoresByPlaceId($placeId: String, $serviceMethod: ServiceMethod) { storesByPlaceId(placeId: $placeId, serviceMethod: $serviceMethod) { customerLocation { streetAddress zipCode city state } stores { id storeName etaMinutes latitude longitude estimatedWaitMinutes address postalCode region street city distance isOpen openLabel allowCarsideDelivery allowDeliveryOrders phone } } }",
+        "variables": {
+          "placeId": "{{place_id}}",
+          "serviceMethod": "{{service_method?}}"
+        }
+      }
+    },
+    "dominos.get_category_products": {
+      "origin": "https://www.dominos.com",
+      "method": "POST",
+      "endpoint": "/api/web-bff/graphql",
+      "source": "dominos-web-bff",
+      "queryKeys": [],
+      "responseDecoder": "dominos-graphql",
+      "contentType": "application/json",
+      "graphql": {
+        "operationName": "Products",
+        "query": "query Products($categoryId: String!, $storeId: String) { category(categoryId: $categoryId, storeId: $storeId) { name products { description productType code price size id image isPopular name maxQuantity isBuildYourOwn } } }",
+        "variables": {
+          "categoryId": "{{category_id}}",
+          "storeId": "{{store_id?}}"
+        }
+      }
+    },
+    "dominos.get_menu_categories": {
+      "origin": "https://www.dominos.com",
+      "method": "POST",
+      "endpoint": "/api/web-bff/graphql",
+      "source": "dominos-web-bff",
+      "queryKeys": [],
+      "responseDecoder": "dominos-graphql",
+      "contentType": "application/json",
+      "graphql": {
+        "operationName": "CategoryV2",
+        "query": "query CategoryV2($storeId: String) { categoriesV2(storeId: $storeId) { id image isNew name } }",
+        "variables": {
+          "storeId": "{{store_id?}}"
+        }
+      }
+    },
+    "dominos.get_product": {
+      "origin": "https://www.dominos.com",
+      "method": "POST",
+      "endpoint": "/api/web-bff/graphql",
+      "source": "dominos-web-bff",
+      "queryKeys": [],
+      "responseDecoder": "dominos-graphql",
+      "contentType": "application/json",
+      "graphql": {
+        "operationName": "Product",
+        "query": "query Product($input: ProductBuilderInput!) { product(input: $input) { description name productType minQuantity maxQuantity selectedSize sizeLabel } }",
+        "variables": {
+          "input": {
+            "productCode": "{{product_code}}",
+            "storeId": "{{store_id}}"
+          }
+        }
+      }
+    },
+    "dominos.search_address": {
+      "origin": "https://www.dominos.com",
+      "method": "POST",
+      "endpoint": "/api/web-bff/graphql",
+      "source": "dominos-web-bff",
+      "queryKeys": [],
+      "responseDecoder": "dominos-graphql",
+      "contentType": "application/json",
+      "graphql": {
+        "operationName": "PlaceIdByAddress",
+        "query": "query PlaceIdByAddress($address: String!, $serviceMethod: ServiceMethod!) { getPlaceIdByAddress(address: $address, serviceMethod: $serviceMethod) { suggestions { placeId mainText secondaryText } } }",
+        "variables": {
+          "address": "{{address}}",
+          "serviceMethod": "{{service_method}}"
+        }
+      }
     },
     "ebay.get_deals": {
       "origin": "https://www.ebay.com",
@@ -3436,6 +3922,31 @@
       "source": "figma-web",
       "queryKeys": []
     },
+    "fiverr.list_conversations": {
+      "origin": "https://www.fiverr.com",
+      "method": "GET",
+      "endpoint": "/inbox/contacts",
+      "source": "fiverr-web",
+      "queryKeys": [],
+      "accept": "application/json",
+      "responseDecoder": "storefront-get"
+    },
+    "fiverr.search_gigs": {
+      "origin": "https://www.fiverr.com",
+      "method": "GET",
+      "endpoint": "/search/gigs",
+      "source": "fiverr-web",
+      "queryKeys": [
+        "query",
+        "page"
+      ],
+      "requiredQuery": [
+        "query",
+        "page"
+      ],
+      "accept": "text/html",
+      "responseDecoder": "storefront-get"
+    },
     "ganalytics.check_compatibility": {
       "origin": "https://analytics.google.com",
       "method": "GET",
@@ -3501,31 +4012,6 @@
         "namespace": "ganalytics",
         "action": "run_batch_report"
       }
-    },
-    "fiverr.list_conversations": {
-      "origin": "https://www.fiverr.com",
-      "method": "GET",
-      "endpoint": "/inbox/contacts",
-      "source": "fiverr-web",
-      "queryKeys": [],
-      "accept": "application/json",
-      "responseDecoder": "storefront-get"
-    },
-    "fiverr.search_gigs": {
-      "origin": "https://www.fiverr.com",
-      "method": "GET",
-      "endpoint": "/search/gigs",
-      "source": "fiverr-web",
-      "queryKeys": [
-        "query",
-        "page"
-      ],
-      "requiredQuery": [
-        "query",
-        "page"
-      ],
-      "accept": "text/html",
-      "responseDecoder": "storefront-get"
     },
     "gcal.get_calendar": {
       "origin": "https://calendar.google.com",
@@ -3905,6 +4391,16 @@
         "ref"
       ]
     },
+    "gitlab.get_issue": {
+      "origin": "https://gitlab.com",
+      "method": "GET",
+      "endpoint": "/api/v4/projects/{{project}}/issues/{{issue_iid}}",
+      "source": "gitlab-v3",
+      "specPaths": [
+        "/api/v4/projects/{id}/issues/{issue_iid}"
+      ],
+      "queryKeys": []
+    },
     "gitlab.get_merge_request": {
       "origin": "https://gitlab.com",
       "method": "GET",
@@ -3918,6 +4414,19 @@
         "include_rebase_in_progress",
         "render_html"
       ]
+    },
+    "gitlab.get_merge_request_diff": {
+      "origin": "https://gitlab.com",
+      "method": "GET",
+      "endpoint": "/api/v4/projects/{{project}}/merge_requests/{{merge_request_iid}}/changes",
+      "source": "gitlab-v3",
+      "specPaths": [
+        "/api/v4/projects/{id}/merge_requests/{merge_request_iid}/changes"
+      ],
+      "queryKeys": [
+        "unidiff"
+      ],
+      "note": "GitLab deprecated this route in 15.7 and schedules its removal for API v5. The pinned specification and the merge requests API reference still document it with the changes array the handler checks. The /diffs replacement returns a paginated array with a different contract. https://docs.gitlab.com/api/merge_requests/#retrieve-merge-request-changes"
     },
     "gitlab.get_project": {
       "origin": "https://gitlab.com",
@@ -4032,6 +4541,67 @@
         "with_labels_details"
       ]
     },
+    "gitlab.list_merge_requests": {
+      "origin": "https://gitlab.com",
+      "method": "GET",
+      "endpoint": "/api/v4/projects/{{project}}/merge_requests",
+      "source": "gitlab-v3",
+      "specPaths": [
+        "/api/v4/projects/{id}/merge_requests"
+      ],
+      "queryKeys": [
+        "approved_by_ids",
+        "approved_by_usernames",
+        "approver_ids",
+        "assignee_id",
+        "assignee_username",
+        "author_id",
+        "author_username",
+        "created_after",
+        "created_before",
+        "deployed_after",
+        "deployed_before",
+        "draft",
+        "environment",
+        "iids",
+        "in",
+        "labels",
+        "merge_user_id",
+        "merge_user_username",
+        "merged_after",
+        "merged_before",
+        "milestone",
+        "my_reaction_emoji",
+        "not",
+        "not[assignee_id]",
+        "not[assignee_username]",
+        "not[author_id]",
+        "not[author_username]",
+        "not[labels]",
+        "not[milestone]",
+        "not[my_reaction_emoji]",
+        "not[reviewer_id]",
+        "not[reviewer_username]",
+        "order_by",
+        "page",
+        "per_page",
+        "reviewer_id",
+        "reviewer_username",
+        "scope",
+        "search",
+        "sort",
+        "source_branch",
+        "source_project_id",
+        "state",
+        "target_branch",
+        "updated_after",
+        "updated_before",
+        "view",
+        "wip",
+        "with_labels_details",
+        "with_merge_status_recheck"
+      ]
+    },
     "gitlab.list_notes": {
       "origin": "https://gitlab.com",
       "method": "GET",
@@ -4097,6 +4667,52 @@
         "updated_before",
         "username",
         "yaml_errors"
+      ]
+    },
+    "gitlab.list_projects": {
+      "origin": "https://gitlab.com",
+      "method": "GET",
+      "endpoint": "/api/v4/projects",
+      "source": "gitlab-v3",
+      "specPaths": [
+        "/api/v4/projects"
+      ],
+      "queryKeys": [
+        "active",
+        "archived",
+        "custom_attributes",
+        "id_after",
+        "id_before",
+        "imported",
+        "include_hidden",
+        "include_pending_delete",
+        "last_activity_after",
+        "last_activity_before",
+        "marked_for_deletion_on",
+        "membership",
+        "min_access_level",
+        "order_by",
+        "owned",
+        "page",
+        "per_page",
+        "repository_checksum_failed",
+        "repository_storage",
+        "search",
+        "search_namespaces",
+        "simple",
+        "sort",
+        "starred",
+        "statistics",
+        "topic",
+        "topic_id",
+        "updated_after",
+        "updated_before",
+        "visibility",
+        "wiki_checksum_failed",
+        "with_custom_attributes",
+        "with_issues_enabled",
+        "with_merge_requests_enabled",
+        "with_programming_language"
       ]
     },
     "gitlab.search_projects": {
@@ -4331,6 +4947,19 @@
         "namespace": "gmaps",
         "action": "get_directions_info"
       }
+    },
+    "gmaps.get_place_details": {
+      "origin": "https://www.google.com",
+      "method": "GET",
+      "endpoint": "/maps/place/{{query}}",
+      "source": "gmaps-place-document",
+      "queryKeys": [
+        "authuser",
+        "hl",
+        "gl",
+        "entry"
+      ],
+      "responseDecoder": "reviewed-document"
     },
     "hack2hire.get_comment": {
       "origin": "https://www.hack2hire.com",
@@ -4631,6 +5260,124 @@
         "p"
       ],
       "responseDecoder": "hackernews-html"
+    },
+    "instacart.get_cart": {
+      "source": "instacart-web",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "responseDecoder": "storefront-get",
+      "accept": "application/json",
+      "contentType": "application/json",
+      "queryKeys": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "requiredQuery": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "fixedQuery": {
+        "operationName": "CartData",
+        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"febb10bfcc2ba31eec79ad3f2bd7ef1e1a7d2d893b4f212ff438188bb5c1d359\"}}"
+      }
+    },
+    "instacart.get_current_user": {
+      "source": "instacart-web",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "responseDecoder": "storefront-get",
+      "accept": "application/json",
+      "contentType": "application/json",
+      "queryKeys": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "requiredQuery": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "fixedQuery": {
+        "operationName": "CurrentUser",
+        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"4dadd77c2be35e01a3e199e04f3ece27c9beedadb6495b87c7c814c5c176e05c\"}}"
+      }
+    },
+    "instacart.list_active_carts": {
+      "source": "instacart-web",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "responseDecoder": "storefront-get",
+      "accept": "application/json",
+      "contentType": "application/json",
+      "queryKeys": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "requiredQuery": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "fixedQuery": {
+        "operationName": "PersonalActiveCarts",
+        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"eac9d17bd45b099fbbdabca2e111acaf2a4fa486f2ce5bc4e8acbab2f31fd8c0\"}}"
+      }
+    },
+    "instacart.list_addresses": {
+      "source": "instacart-web",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "responseDecoder": "storefront-get",
+      "accept": "application/json",
+      "contentType": "application/json",
+      "queryKeys": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "requiredQuery": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "fixedQuery": {
+        "operationName": "UserAddresses",
+        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"22e6dfa5cb0c9e731bfb696f34f573c1c2e31b8191e96c2b14329c33400a0ddc\"}}"
+      }
+    },
+    "instacart.list_orders": {
+      "source": "instacart-web",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "responseDecoder": "storefront-get",
+      "accept": "application/json",
+      "contentType": "application/json",
+      "queryKeys": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "requiredQuery": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "fixedQuery": {
+        "operationName": "OrderDeliveriesConnection",
+        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"3a607c6dd2f24ed259549a32fb83378178ad88625db1a25b8377e7ab14fdfcd1\"}}"
+      },
+      "emptyAsMissing": [
+        "after"
+      ]
     },
     "jira.get_issue": {
       "origin": "https://example.atlassian.net",
@@ -5719,6 +6466,14 @@
       ],
       "sessionContext": "lucid-user"
     },
+    "mastodon.get_status": {
+      "origin": "https://mastodon.social",
+      "method": "GET",
+      "endpoint": "/api/v1/statuses/{{status_id}}",
+      "source": "mastodon-web",
+      "queryKeys": [],
+      "responseDecoder": "mastodon-status"
+    },
     "medium.get_collection": {
       "origin": "https://medium.com",
       "method": "POST",
@@ -6732,6 +7487,58 @@
         "q"
       ]
     },
+    "pandaexpress.find_restaurants": {
+      "origin": "https://www.pandaexpress.com",
+      "method": "GET",
+      "endpoint": "/restaurants/near",
+      "source": "pandaexpress-olo",
+      "authStrategy": "none",
+      "queryKeys": [
+        "lat",
+        "long",
+        "radius",
+        "limit"
+      ],
+      "requiredQuery": [
+        "lat",
+        "long",
+        "radius",
+        "limit"
+      ],
+      "responseDecoder": "pandaexpress-olo"
+    },
+    "pandaexpress.get_product_modifiers": {
+      "origin": "https://www.pandaexpress.com",
+      "method": "GET",
+      "endpoint": "/products/{{product_id}}/modifiers",
+      "source": "pandaexpress-olo",
+      "authStrategy": "none",
+      "queryKeys": [],
+      "responseDecoder": "pandaexpress-olo"
+    },
+    "pandaexpress.get_restaurant": {
+      "origin": "https://www.pandaexpress.com",
+      "method": "GET",
+      "endpoint": "/restaurants/byslug/{{slug}}",
+      "alternateEndpoint": "/restaurants/byref/{{ext_ref}}",
+      "emptyAsMissing": [
+        "slug",
+        "ext_ref"
+      ],
+      "source": "pandaexpress-olo",
+      "authStrategy": "none",
+      "queryKeys": [],
+      "responseDecoder": "pandaexpress-olo"
+    },
+    "pandaexpress.get_restaurant_menu": {
+      "origin": "https://www.pandaexpress.com",
+      "method": "GET",
+      "endpoint": "/restaurants/{{restaurant_id}}/menu",
+      "source": "pandaexpress-olo",
+      "authStrategy": "none",
+      "queryKeys": [],
+      "responseDecoder": "pandaexpress-olo"
+    },
     "pinterest.get_board_pins": {
       "origin": "https://www.pinterest.com",
       "method": "GET",
@@ -7264,6 +8071,39 @@
         "offset"
       ],
       "sessionContext": "posthog-project"
+    },
+    "priceline.search_airports": {
+      "origin": "https://www.priceline.com",
+      "method": "GET",
+      "endpoint": "/svcs/ac/index/flights/{{keyword}}/0/9/0/0",
+      "source": "priceline-autosuggest",
+      "queryKeys": []
+    },
+    "priceline.search_locations": {
+      "origin": "https://www.priceline.com",
+      "method": "GET",
+      "endpoint": "/pws/v0/index/relax/search/autoSuggest",
+      "source": "priceline-autosuggest",
+      "queryKeys": [
+        "keyword"
+      ],
+      "requiredQuery": [
+        "keyword"
+      ]
+    },
+    "priceline.search_points_of_interest": {
+      "origin": "https://www.priceline.com",
+      "method": "GET",
+      "endpoint": "/pws/v0/index/relax/search/topPOIByCityIdOrCityName",
+      "source": "priceline-autosuggest",
+      "queryKeys": [
+        "numGenAiPOIs",
+        "cityId",
+        "cityName"
+      ],
+      "requiredQuery": [
+        "numGenAiPOIs"
+      ]
     },
     "reddit.get_comment_thread": {
       "origin": "https://www.reddit.com",
@@ -7904,105 +8744,6 @@
       ],
       "tenantFamily": "sentry.io"
     },
-    "dockerhub.get_current_user": {
-      "origin": "https://hub.docker.com",
-      "method": "GET",
-      "endpoint": "/",
-      "source": "dockerhub-page-read",
-      "queryKeys": [],
-      "pageRead": {
-        "namespace": "dockerhub",
-        "action": "get_current_user"
-      }
-    },
-    "dockerhub.get_repository": {
-      "origin": "https://hub.docker.com",
-      "method": "GET",
-      "endpoint": "/",
-      "source": "dockerhub-page-read",
-      "queryKeys": [],
-      "pageRead": {
-        "namespace": "dockerhub",
-        "action": "get_repository"
-      }
-    },
-    "dockerhub.get_tag": {
-      "origin": "https://hub.docker.com",
-      "method": "GET",
-      "endpoint": "/",
-      "source": "dockerhub-page-read",
-      "queryKeys": [],
-      "pageRead": {
-        "namespace": "dockerhub",
-        "action": "get_tag"
-      }
-    },
-    "dockerhub.get_user_profile": {
-      "origin": "https://hub.docker.com",
-      "method": "GET",
-      "endpoint": "/",
-      "source": "dockerhub-page-read",
-      "queryKeys": [],
-      "pageRead": {
-        "namespace": "dockerhub",
-        "action": "get_user_profile"
-      }
-    },
-    "dockerhub.list_organizations": {
-      "origin": "https://hub.docker.com",
-      "method": "GET",
-      "endpoint": "/",
-      "source": "dockerhub-page-read",
-      "queryKeys": [],
-      "pageRead": {
-        "namespace": "dockerhub",
-        "action": "list_organizations"
-      }
-    },
-    "dockerhub.list_repositories": {
-      "origin": "https://hub.docker.com",
-      "method": "GET",
-      "endpoint": "/",
-      "source": "dockerhub-page-read",
-      "queryKeys": [],
-      "pageRead": {
-        "namespace": "dockerhub",
-        "action": "list_repositories"
-      }
-    },
-    "dockerhub.list_tags": {
-      "origin": "https://hub.docker.com",
-      "method": "GET",
-      "endpoint": "/",
-      "source": "dockerhub-page-read",
-      "queryKeys": [],
-      "pageRead": {
-        "namespace": "dockerhub",
-        "action": "list_tags"
-      }
-    },
-    "dockerhub.search_catalog": {
-      "origin": "https://hub.docker.com",
-      "method": "GET",
-      "endpoint": "/",
-      "source": "dockerhub-page-read",
-      "queryKeys": [],
-      "pageRead": {
-        "namespace": "dockerhub",
-        "action": "search_catalog"
-      }
-    },
-    "dockerhub.search_repositories": {
-      "origin": "https://hub.docker.com",
-      "method": "GET",
-      "endpoint": "/",
-      "source": "dockerhub-page-read",
-      "queryKeys": [],
-      "pageRead": {
-        "namespace": "dockerhub",
-        "action": "search_repositories"
-      }
-    },
     "snowflake.diagnose": {
       "origin": "https://app.snowflake.com",
       "method": "GET",
@@ -8057,6 +8798,61 @@
         "namespace": "snowflake",
         "action": "list_worksheets"
       }
+    },
+    "stackoverflow.get_answer": {
+      "origin": "https://stackoverflow.com",
+      "method": "GET",
+      "endpoint": "/a/{{answer_id}}",
+      "source": "stackoverflow-public-html",
+      "queryKeys": [],
+      "accept": "text/html",
+      "responseDecoder": "reviewed-document"
+    },
+    "stackoverflow.get_tag_info": {
+      "origin": "https://stackoverflow.com",
+      "method": "GET",
+      "endpoint": "/questions/tagged/{{tag}}",
+      "source": "stackoverflow-public-html",
+      "queryKeys": [],
+      "accept": "text/html",
+      "responseDecoder": "reviewed-document"
+    },
+    "stackoverflow.list_questions": {
+      "origin": "https://stackoverflow.com",
+      "method": "GET",
+      "endpoint": "/questions",
+      "source": "stackoverflow-public-html",
+      "queryKeys": [
+        "tab",
+        "page"
+      ],
+      "accept": "text/html",
+      "responseDecoder": "reviewed-document"
+    },
+    "stackoverflow.list_tags": {
+      "origin": "https://stackoverflow.com",
+      "method": "GET",
+      "endpoint": "/tags",
+      "source": "stackoverflow-public-html",
+      "queryKeys": [
+        "tab",
+        "filter",
+        "page"
+      ],
+      "accept": "text/html",
+      "responseDecoder": "reviewed-document"
+    },
+    "stackoverflow.list_unanswered_questions": {
+      "origin": "https://stackoverflow.com",
+      "method": "GET",
+      "endpoint": "/unanswered",
+      "source": "stackoverflow-public-html",
+      "queryKeys": [
+        "tab",
+        "page"
+      ],
+      "accept": "text/html",
+      "responseDecoder": "reviewed-document"
     },
     "starbucks.find_stores": {
       "origin": "https://www.starbucks.com",
@@ -8193,6 +8989,32 @@
         }
       }
     },
+    "steam.get_app_details": {
+      "origin": "https://store.steampowered.com",
+      "method": "GET",
+      "endpoint": "/api/appdetails",
+      "source": "steam-store",
+      "queryKeys": [
+        "appids"
+      ],
+      "requiredQuery": [
+        "appids"
+      ],
+      "responseDecoder": "steam-store"
+    },
+    "steam.get_app_user_details": {
+      "origin": "https://store.steampowered.com",
+      "method": "GET",
+      "endpoint": "/api/appuserdetails/",
+      "source": "steam-store",
+      "queryKeys": [
+        "appids"
+      ],
+      "requiredQuery": [
+        "appids"
+      ],
+      "responseDecoder": "steam-store"
+    },
     "steam.get_current_user": {
       "origin": "https://store.steampowered.com",
       "method": "GET",
@@ -8203,6 +9025,57 @@
         "namespace": "steam",
         "action": "get_current_user"
       }
+    },
+    "steam.get_featured": {
+      "origin": "https://store.steampowered.com",
+      "method": "GET",
+      "endpoint": "/api/featured/",
+      "source": "steam-store",
+      "queryKeys": [],
+      "responseDecoder": "steam-store"
+    },
+    "steam.get_featured_categories": {
+      "origin": "https://store.steampowered.com",
+      "method": "GET",
+      "endpoint": "/api/featuredcategories/",
+      "source": "steam-store",
+      "queryKeys": [],
+      "responseDecoder": "steam-store"
+    },
+    "steam.get_popular_tags": {
+      "origin": "https://store.steampowered.com",
+      "method": "GET",
+      "endpoint": "/tagdata/populartags/english",
+      "source": "steam-store",
+      "queryKeys": [],
+      "responseDecoder": "steam-store"
+    },
+    "steam.get_user_data": {
+      "origin": "https://store.steampowered.com",
+      "method": "GET",
+      "endpoint": "/dynamicstore/userdata/",
+      "source": "steam-store",
+      "queryKeys": [],
+      "responseDecoder": "steam-store"
+    },
+    "steam.search_store": {
+      "origin": "https://store.steampowered.com",
+      "method": "GET",
+      "endpoint": "/api/storesearch/",
+      "source": "steam-store",
+      "queryKeys": [
+        "term",
+        "l",
+        "cc"
+      ],
+      "requiredQuery": [
+        "term"
+      ],
+      "fixedQuery": {
+        "l": "english",
+        "cc": "US"
+      },
+      "responseDecoder": "steam-store"
     },
     "stripe.get_account": {
       "origin": "https://dashboard.stripe.com",
@@ -8824,6 +9697,50 @@
         "action": "search_messages"
       }
     },
+    "temporal.get_schedule": {
+      "origin": "https://cloud.temporal.io",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "temporal-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "get_schedule"
+      }
+    },
+    "temporal.get_task_queue": {
+      "origin": "https://cloud.temporal.io",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "temporal-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "get_task_queue"
+      }
+    },
+    "temporal.get_workflow": {
+      "origin": "https://cloud.temporal.io",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "temporal-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "get_workflow"
+      }
+    },
+    "temporal.list_schedules": {
+      "origin": "https://cloud.temporal.io",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "temporal-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "list_schedules"
+      }
+    },
     "terraform.get_apply": {
       "origin": "https://app.terraform.io",
       "method": "GET",
@@ -9000,12 +9917,28 @@
       ],
       "contentType": "application/vnd.api+json"
     },
-    "craigslist.get_saved_search_counts": {
-      "origin": "https://accounts.craigslist.org",
+    "ticketmaster.get_event": {
+      "origin": "https://www.ticketmaster.com",
       "method": "GET",
-      "endpoint": "/savesearch/counts",
-      "source": "craigslist-accounts",
-      "queryKeys": []
+      "endpoint": "/event/{{event_id}}",
+      "source": "ticketmaster-web",
+      "queryKeys": [],
+      "accept": "text/html,application/json",
+      "responseDecoder": "reviewed-document"
+    },
+    "ticketmaster.search_events": {
+      "origin": "https://www.ticketmaster.com",
+      "method": "GET",
+      "endpoint": "/search",
+      "source": "ticketmaster-web",
+      "queryKeys": [
+        "q",
+        "city",
+        "startDateTime",
+        "endDateTime"
+      ],
+      "accept": "text/html,application/json",
+      "responseDecoder": "reviewed-document"
     },
     "todoist.get_comment": {
       "origin": "https://app.todoist.com",
@@ -9686,6 +10619,20 @@
         "until"
       ]
     },
+    "walmart.search_products": {
+      "origin": "https://www.walmart.com",
+      "method": "GET",
+      "endpoint": "/search",
+      "source": "walmart-storefront",
+      "queryKeys": [
+        "q",
+        "page",
+        "sort"
+      ],
+      "responseDecoder": "storefront-get",
+      "accept": "text/html",
+      "maxBytes": 4194304
+    },
     "webflow.get_current_user": {
       "origin": "https://webflow.com",
       "method": "GET",
@@ -9734,6 +10681,22 @@
       "endpoint": "/api/workspaces/{{workspace_slug}}",
       "source": "webflow-dashboard",
       "queryKeys": []
+    },
+    "webflow.get_workspace_billing": {
+      "origin": "https://webflow.com",
+      "method": "GET",
+      "endpoint": "/api/billing/plans/workspace/{{workspace_slug}}",
+      "source": "webflow-dashboard-decoder",
+      "queryKeys": [],
+      "responseDecoder": "webflow-dashboard"
+    },
+    "webflow.get_workspace_entitlements": {
+      "origin": "https://webflow.com",
+      "method": "GET",
+      "endpoint": "/api/workspaces/{{workspace_slug}}/entitlements",
+      "source": "webflow-dashboard-decoder",
+      "queryKeys": [],
+      "responseDecoder": "webflow-dashboard"
     },
     "webflow.get_workspace_permissions": {
       "origin": "https://webflow.com",
@@ -9855,20 +10818,6 @@
         "namespace": "whatsapp",
         "action": "list_messages"
       }
-    },
-    "walmart.search_products": {
-      "origin": "https://www.walmart.com",
-      "method": "GET",
-      "endpoint": "/search",
-      "source": "walmart-storefront",
-      "queryKeys": [
-        "q",
-        "page",
-        "sort"
-      ],
-      "responseDecoder": "storefront-get",
-      "accept": "text/html",
-      "maxBytes": 4194304
     },
     "wikipedia.compare_revisions": {
       "origin": "https://en.wikipedia.org",
@@ -10221,6 +11170,53 @@
         "list": "search"
       }
     },
+    "yelp.autocomplete": {
+      "origin": "https://www.yelp.com",
+      "method": "GET",
+      "endpoint": "/search_suggest/v2/prefetch",
+      "source": "yelp-web",
+      "queryKeys": [
+        "prefix",
+        "loc"
+      ],
+      "requiredQuery": [
+        "prefix",
+        "loc"
+      ],
+      "responseDecoder": "yelp-read"
+    },
+    "yelp.get_business": {
+      "origin": "https://www.yelp.com",
+      "method": "GET",
+      "endpoint": "/biz/{{alias}}",
+      "source": "yelp-web",
+      "queryKeys": [],
+      "requiredQuery": [],
+      "responseDecoder": "yelp-read"
+    },
+    "yelp.search_businesses": {
+      "origin": "https://www.yelp.com",
+      "method": "GET",
+      "endpoint": "/search",
+      "source": "yelp-web",
+      "queryKeys": [
+        "find_desc",
+        "find_loc",
+        "start",
+        "sortby",
+        "attrs",
+        "open_now"
+      ],
+      "requiredQuery": [
+        "find_desc",
+        "find_loc",
+        "start",
+        "sortby",
+        "attrs",
+        "open_now"
+      ],
+      "responseDecoder": "yelp-read"
+    },
     "zendesk.get_current_user": {
       "origin": "https://zendesk.com",
       "method": "GET",
@@ -10450,625 +11446,6 @@
         "per_page": "The shared offset pagination contract applies to this route. https://developer.zendesk.com/api-reference/introduction/pagination/"
       },
       "tenantFamily": "zendesk.com"
-    },
-    "temporal.get_schedule": {
-      "origin": "https://cloud.temporal.io",
-      "method": "GET",
-      "endpoint": "/",
-      "source": "temporal-page-read",
-      "queryKeys": [],
-      "pageRead": {
-        "namespace": "temporal",
-        "action": "get_schedule"
-      }
-    },
-    "temporal.get_task_queue": {
-      "origin": "https://cloud.temporal.io",
-      "method": "GET",
-      "endpoint": "/",
-      "source": "temporal-page-read",
-      "queryKeys": [],
-      "pageRead": {
-        "namespace": "temporal",
-        "action": "get_task_queue"
-      }
-    },
-    "temporal.get_workflow": {
-      "origin": "https://cloud.temporal.io",
-      "method": "GET",
-      "endpoint": "/",
-      "source": "temporal-page-read",
-      "queryKeys": [],
-      "pageRead": {
-        "namespace": "temporal",
-        "action": "get_workflow"
-      }
-    },
-    "temporal.list_schedules": {
-      "origin": "https://cloud.temporal.io",
-      "method": "GET",
-      "endpoint": "/",
-      "source": "temporal-page-read",
-      "queryKeys": [],
-      "pageRead": {
-        "namespace": "temporal",
-        "action": "list_schedules"
-      }
-    },
-    "dominos.find_stores_by_address": {
-      "origin": "https://www.dominos.com",
-      "method": "POST",
-      "endpoint": "/api/web-bff/graphql",
-      "source": "dominos-web-bff",
-      "queryKeys": [],
-      "responseDecoder": "dominos-graphql",
-      "contentType": "application/json",
-      "graphql": {
-        "operationName": "StoresByPlaceId",
-        "query": "query StoresByPlaceId($placeId: String, $serviceMethod: ServiceMethod) { storesByPlaceId(placeId: $placeId, serviceMethod: $serviceMethod) { customerLocation { streetAddress zipCode city state } stores { id storeName etaMinutes latitude longitude estimatedWaitMinutes address postalCode region street city distance isOpen openLabel allowCarsideDelivery allowDeliveryOrders phone } } }",
-        "variables": {
-          "placeId": "{{place_id}}",
-          "serviceMethod": "{{service_method?}}"
-        }
-      }
-    },
-    "dominos.get_category_products": {
-      "origin": "https://www.dominos.com",
-      "method": "POST",
-      "endpoint": "/api/web-bff/graphql",
-      "source": "dominos-web-bff",
-      "queryKeys": [],
-      "responseDecoder": "dominos-graphql",
-      "contentType": "application/json",
-      "graphql": {
-        "operationName": "Products",
-        "query": "query Products($categoryId: String!, $storeId: String) { category(categoryId: $categoryId, storeId: $storeId) { name products { description productType code price size id image isPopular name maxQuantity isBuildYourOwn } } }",
-        "variables": {
-          "categoryId": "{{category_id}}",
-          "storeId": "{{store_id?}}"
-        }
-      }
-    },
-    "dominos.get_menu_categories": {
-      "origin": "https://www.dominos.com",
-      "method": "POST",
-      "endpoint": "/api/web-bff/graphql",
-      "source": "dominos-web-bff",
-      "queryKeys": [],
-      "responseDecoder": "dominos-graphql",
-      "contentType": "application/json",
-      "graphql": {
-        "operationName": "CategoryV2",
-        "query": "query CategoryV2($storeId: String) { categoriesV2(storeId: $storeId) { id image isNew name } }",
-        "variables": {
-          "storeId": "{{store_id?}}"
-        }
-      }
-    },
-    "dominos.get_product": {
-      "origin": "https://www.dominos.com",
-      "method": "POST",
-      "endpoint": "/api/web-bff/graphql",
-      "source": "dominos-web-bff",
-      "queryKeys": [],
-      "responseDecoder": "dominos-graphql",
-      "contentType": "application/json",
-      "graphql": {
-        "operationName": "Product",
-        "query": "query Product($input: ProductBuilderInput!) { product(input: $input) { description name productType minQuantity maxQuantity selectedSize sizeLabel } }",
-        "variables": {
-          "input": {
-            "productCode": "{{product_code}}",
-            "storeId": "{{store_id}}"
-          }
-        }
-      }
-    },
-    "dominos.search_address": {
-      "origin": "https://www.dominos.com",
-      "method": "POST",
-      "endpoint": "/api/web-bff/graphql",
-      "source": "dominos-web-bff",
-      "queryKeys": [],
-      "responseDecoder": "dominos-graphql",
-      "contentType": "application/json",
-      "graphql": {
-        "operationName": "PlaceIdByAddress",
-        "query": "query PlaceIdByAddress($address: String!, $serviceMethod: ServiceMethod!) { getPlaceIdByAddress(address: $address, serviceMethod: $serviceMethod) { suggestions { placeId mainText secondaryText } } }",
-        "variables": {
-          "address": "{{address}}",
-          "serviceMethod": "{{service_method}}"
-        }
-      }
-    },
-    "pandaexpress.find_restaurants": {
-      "origin": "https://www.pandaexpress.com",
-      "method": "GET",
-      "endpoint": "/restaurants/near",
-      "source": "pandaexpress-olo",
-      "authStrategy": "none",
-      "queryKeys": [
-        "lat",
-        "long",
-        "radius",
-        "limit"
-      ],
-      "requiredQuery": [
-        "lat",
-        "long",
-        "radius",
-        "limit"
-      ],
-      "responseDecoder": "pandaexpress-olo"
-    },
-    "pandaexpress.get_product_modifiers": {
-      "origin": "https://www.pandaexpress.com",
-      "method": "GET",
-      "endpoint": "/products/{{product_id}}/modifiers",
-      "source": "pandaexpress-olo",
-      "authStrategy": "none",
-      "queryKeys": [],
-      "responseDecoder": "pandaexpress-olo"
-    },
-    "pandaexpress.get_restaurant": {
-      "origin": "https://www.pandaexpress.com",
-      "method": "GET",
-      "endpoint": "/restaurants/byslug/{{slug}}",
-      "alternateEndpoint": "/restaurants/byref/{{ext_ref}}",
-      "emptyAsMissing": [
-        "slug",
-        "ext_ref"
-      ],
-      "source": "pandaexpress-olo",
-      "authStrategy": "none",
-      "queryKeys": [],
-      "responseDecoder": "pandaexpress-olo"
-    },
-    "pandaexpress.get_restaurant_menu": {
-      "origin": "https://www.pandaexpress.com",
-      "method": "GET",
-      "endpoint": "/restaurants/{{restaurant_id}}/menu",
-      "source": "pandaexpress-olo",
-      "authStrategy": "none",
-      "queryKeys": [],
-      "responseDecoder": "pandaexpress-olo"
-    },
-    "yelp.autocomplete": {
-      "origin": "https://www.yelp.com",
-      "method": "GET",
-      "endpoint": "/search_suggest/v2/prefetch",
-      "source": "yelp-web",
-      "queryKeys": [
-        "prefix",
-        "loc"
-      ],
-      "requiredQuery": [
-        "prefix",
-        "loc"
-      ],
-      "responseDecoder": "yelp-read"
-    },
-    "yelp.get_business": {
-      "origin": "https://www.yelp.com",
-      "method": "GET",
-      "endpoint": "/biz/{{alias}}",
-      "source": "yelp-web",
-      "queryKeys": [],
-      "requiredQuery": [],
-      "responseDecoder": "yelp-read"
-    },
-    "yelp.search_businesses": {
-      "origin": "https://www.yelp.com",
-      "method": "GET",
-      "endpoint": "/search",
-      "source": "yelp-web",
-      "queryKeys": [
-        "find_desc",
-        "find_loc",
-        "start",
-        "sortby",
-        "attrs",
-        "open_now"
-      ],
-      "requiredQuery": [
-        "find_desc",
-        "find_loc",
-        "start",
-        "sortby",
-        "attrs",
-        "open_now"
-      ],
-      "responseDecoder": "yelp-read"
-    },
-    "airbnb.get_current_user": {
-      "origin": "https://www.airbnb.com",
-      "method": "GET",
-      "endpoint": "/api/v3/Header/bb590cf8c21b62e4b5122e1cd19969f1f1df72832040a335fd45af52597440e4",
-      "source": "airbnb-persisted-read",
-      "queryKeys": [
-        "operationName",
-        "locale",
-        "currency",
-        "variables",
-        "extensions"
-      ],
-      "responseDecoder": "airbnb-persisted"
-    },
-    "airbnb.get_header_info": {
-      "origin": "https://www.airbnb.com",
-      "method": "GET",
-      "endpoint": "/api/v3/Header/bb590cf8c21b62e4b5122e1cd19969f1f1df72832040a335fd45af52597440e4",
-      "source": "airbnb-persisted-read",
-      "queryKeys": [
-        "operationName",
-        "locale",
-        "currency",
-        "variables",
-        "extensions"
-      ],
-      "responseDecoder": "airbnb-persisted"
-    },
-    "airbnb.get_inbox_filters": {
-      "origin": "https://www.airbnb.com",
-      "method": "GET",
-      "endpoint": "/api/v3/FetchInboxFiltersConfig/5c1689bbbba34a5d01635a50d4a57827d840985612adcd7be7a3dbb6e7ede536",
-      "source": "airbnb-persisted-read",
-      "queryKeys": [
-        "operationName",
-        "locale",
-        "currency",
-        "variables",
-        "extensions"
-      ],
-      "responseDecoder": "airbnb-persisted"
-    },
-    "airbnb.get_map_viewport_info": {
-      "origin": "https://www.airbnb.com",
-      "method": "GET",
-      "endpoint": "/api/v3/MapViewportInfoQuery/aae2b4447f90adfd800a006f1afc80e2df9f98ddc8cd932628da179ebae10c79",
-      "source": "airbnb-persisted-read",
-      "queryKeys": [
-        "operationName",
-        "locale",
-        "currency",
-        "variables",
-        "extensions"
-      ],
-      "responseDecoder": "airbnb-persisted"
-    },
-    "airbnb.get_message_thread": {
-      "origin": "https://www.airbnb.com",
-      "method": "GET",
-      "endpoint": "/api/v3/ViaductGetThreadAndDataQuery/dcb6744db9acb399e8da07cc518b8004d618a5bd96371e40820b034a40dae35f",
-      "source": "airbnb-persisted-read",
-      "queryKeys": [
-        "operationName",
-        "locale",
-        "currency",
-        "variables",
-        "extensions"
-      ],
-      "responseDecoder": "airbnb-persisted"
-    },
-    "airbnb.get_user_thumbnail": {
-      "origin": "https://www.airbnb.com",
-      "method": "GET",
-      "endpoint": "/api/v3/GetThumbnailPicQuery/c580fd640ccff52e5410e321af202495da29d3438f16fb78ca4ca129119563e7",
-      "source": "airbnb-persisted-read",
-      "queryKeys": [
-        "operationName",
-        "locale",
-        "currency",
-        "variables",
-        "extensions"
-      ],
-      "responseDecoder": "airbnb-persisted"
-    },
-    "airbnb.get_wishlist_items": {
-      "origin": "https://www.airbnb.com",
-      "method": "GET",
-      "endpoint": "/api/v3/WishlistItemsAsyncQuery/c0f9d9474bb20eb7af2f94f8e022750a5ed9b7437613e1d9aa91aadea87e4467",
-      "source": "airbnb-persisted-read",
-      "queryKeys": [
-        "operationName",
-        "locale",
-        "currency",
-        "variables",
-        "extensions"
-      ],
-      "responseDecoder": "airbnb-persisted"
-    },
-    "airbnb.is_host": {
-      "origin": "https://www.airbnb.com",
-      "method": "GET",
-      "endpoint": "/api/v3/IsHostQuery/9c7b90a451bf2e27619bd48bdc0ef878f34121a07358db917978368dd4e162a7",
-      "source": "airbnb-persisted-read",
-      "queryKeys": [
-        "operationName",
-        "locale",
-        "currency",
-        "variables",
-        "extensions"
-      ],
-      "responseDecoder": "airbnb-persisted"
-    },
-    "airbnb.list_wishlists": {
-      "origin": "https://www.airbnb.com",
-      "method": "GET",
-      "endpoint": "/api/v3/WishlistIndexPageQuery/b8b421d802c399b55fb6ac1111014807a454184ad38f198365beb7836c018c18",
-      "source": "airbnb-persisted-read",
-      "queryKeys": [
-        "operationName",
-        "locale",
-        "currency",
-        "variables",
-        "extensions"
-      ],
-      "responseDecoder": "airbnb-persisted"
-    },
-    "airbnb.search_suggestions": {
-      "origin": "https://www.airbnb.com",
-      "method": "GET",
-      "endpoint": "/api/v3/AutoSuggestionsQuery/840ae28ff24af2a4729bd74fb5b98eadcd3412e3a28fea5c9ae18e5a216e6aca",
-      "source": "airbnb-persisted-read",
-      "queryKeys": [
-        "operationName",
-        "locale",
-        "currency",
-        "variables",
-        "extensions"
-      ],
-      "responseDecoder": "airbnb-persisted"
-    },
-    "gmaps.get_place_details": {
-      "origin": "https://www.google.com",
-      "method": "GET",
-      "endpoint": "/maps/place/{{query}}",
-      "source": "gmaps-place-document",
-      "queryKeys": [
-        "authuser",
-        "hl",
-        "gl",
-        "entry"
-      ],
-      "responseDecoder": "reviewed-document"
-    },
-    "booking.get_property": {
-      "origin": "https://www.booking.com",
-      "method": "GET",
-      "endpoint": "/searchresults.html",
-      "source": "booking-search-document",
-      "queryKeys": [
-        "ss",
-        "checkin",
-        "checkout",
-        "group_adults",
-        "group_children",
-        "no_rooms"
-      ],
-      "responseDecoder": "reviewed-document"
-    },
-    "booking.get_property_reviews": {
-      "origin": "https://www.booking.com",
-      "method": "GET",
-      "endpoint": "/searchresults.html",
-      "source": "booking-search-document",
-      "queryKeys": [
-        "ss",
-        "checkin",
-        "checkout",
-        "group_adults",
-        "group_children",
-        "no_rooms"
-      ],
-      "responseDecoder": "reviewed-document"
-    },
-    "booking.search_destinations": {
-      "origin": "https://www.booking.com",
-      "method": "GET",
-      "endpoint": "/searchresults.html",
-      "source": "booking-search-document",
-      "queryKeys": [
-        "ss",
-        "group_adults",
-        "no_rooms"
-      ],
-      "responseDecoder": "reviewed-document"
-    },
-    "booking.search_properties": {
-      "origin": "https://www.booking.com",
-      "method": "GET",
-      "endpoint": "/searchresults.html",
-      "source": "booking-search-document",
-      "queryKeys": [
-        "ss",
-        "checkin",
-        "checkout",
-        "group_adults",
-        "group_children",
-        "no_rooms",
-        "offset"
-      ],
-      "responseDecoder": "reviewed-document"
-    },
-    "stackoverflow.get_answer": {
-      "origin": "https://stackoverflow.com",
-      "method": "GET",
-      "endpoint": "/a/{{answer_id}}",
-      "source": "stackoverflow-public-html",
-      "queryKeys": [],
-      "accept": "text/html",
-      "responseDecoder": "reviewed-document"
-    },
-    "stackoverflow.get_tag_info": {
-      "origin": "https://stackoverflow.com",
-      "method": "GET",
-      "endpoint": "/questions/tagged/{{tag}}",
-      "source": "stackoverflow-public-html",
-      "queryKeys": [],
-      "accept": "text/html",
-      "responseDecoder": "reviewed-document"
-    },
-    "stackoverflow.list_questions": {
-      "origin": "https://stackoverflow.com",
-      "method": "GET",
-      "endpoint": "/questions",
-      "source": "stackoverflow-public-html",
-      "queryKeys": [
-        "tab",
-        "page"
-      ],
-      "accept": "text/html",
-      "responseDecoder": "reviewed-document"
-    },
-    "stackoverflow.list_tags": {
-      "origin": "https://stackoverflow.com",
-      "method": "GET",
-      "endpoint": "/tags",
-      "source": "stackoverflow-public-html",
-      "queryKeys": [
-        "tab",
-        "filter",
-        "page"
-      ],
-      "accept": "text/html",
-      "responseDecoder": "reviewed-document"
-    },
-    "stackoverflow.list_unanswered_questions": {
-      "origin": "https://stackoverflow.com",
-      "method": "GET",
-      "endpoint": "/unanswered",
-      "source": "stackoverflow-public-html",
-      "queryKeys": [
-        "tab",
-        "page"
-      ],
-      "accept": "text/html",
-      "responseDecoder": "reviewed-document"
-    },
-    "ticketmaster.get_event": {
-      "origin": "https://www.ticketmaster.com",
-      "method": "GET",
-      "endpoint": "/event/{{event_id}}",
-      "source": "ticketmaster-web",
-      "queryKeys": [],
-      "accept": "text/html,application/json",
-      "responseDecoder": "reviewed-document"
-    },
-    "ticketmaster.search_events": {
-      "origin": "https://www.ticketmaster.com",
-      "method": "GET",
-      "endpoint": "/search",
-      "source": "ticketmaster-web",
-      "queryKeys": [
-        "q",
-        "city",
-        "startDateTime",
-        "endDateTime"
-      ],
-      "accept": "text/html,application/json",
-      "responseDecoder": "reviewed-document"
-    },
-    "calendly.get_current_user": {
-      "origin": "https://calendly.com",
-      "method": "GET",
-      "endpoint": "/api/user",
-      "source": "calendly-web",
-      "dashboardRead": "calendly",
-      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-current-user.ts",
-      "queryKeys": []
-    },
-    "calendly.get_event_type": {
-      "origin": "https://calendly.com",
-      "method": "GET",
-      "endpoint": "/api/users/me/event_types/{{event_type_id}}",
-      "source": "calendly-web",
-      "dashboardRead": "calendly",
-      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-event-type.ts",
-      "queryKeys": []
-    },
-    "calendly.get_organization": {
-      "origin": "https://calendly.com",
-      "method": "GET",
-      "endpoint": "/api/organization",
-      "source": "calendly-web",
-      "dashboardRead": "calendly",
-      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-organization.ts",
-      "queryKeys": []
-    },
-    "calendly.get_organization_statistics": {
-      "origin": "https://calendly.com",
-      "method": "GET",
-      "endpoint": "/api/organization/statistics",
-      "source": "calendly-web",
-      "dashboardRead": "calendly",
-      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-organization-statistics.ts",
-      "queryKeys": []
-    },
-    "calendly.get_user_busy_times": {
-      "origin": "https://calendly.com",
-      "method": "GET",
-      "endpoint": "/api/user_busy_times",
-      "source": "calendly-web",
-      "dashboardRead": "calendly",
-      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-user-busy-times.ts",
-      "queryKeys": [
-        "start_time",
-        "end_time"
-      ],
-      "omitEmptyQuery": [
-        "start_time",
-        "end_time"
-      ],
-      "requiredQuery": [
-        "start_time",
-        "end_time"
-      ]
-    },
-    "calendly.get_user_permissions": {
-      "origin": "https://calendly.com",
-      "method": "GET",
-      "endpoint": "/api/policy",
-      "source": "calendly-web",
-      "dashboardRead": "calendly",
-      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/get-user-permissions.ts",
-      "queryKeys": []
-    },
-    "calendly.list_calendar_accounts": {
-      "origin": "https://calendly.com",
-      "method": "GET",
-      "endpoint": "/api/calendar_accounts",
-      "source": "calendly-web",
-      "dashboardRead": "calendly",
-      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/list-calendar-accounts.ts",
-      "queryKeys": []
-    },
-    "calendly.list_event_types": {
-      "origin": "https://calendly.com",
-      "method": "GET",
-      "endpoint": "/api/users/me/event_types",
-      "source": "calendly-web",
-      "dashboardRead": "calendly",
-      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/list-event-types.ts",
-      "queryKeys": [
-        "scope",
-        "page"
-      ],
-      "fixedQuery": {
-        "scope": "my_calendly"
-      }
-    },
-    "calendly.list_scheduled_events": {
-      "origin": "https://calendly.com",
-      "method": "GET",
-      "endpoint": "/api/scheduled_events/events",
-      "source": "calendly-web",
-      "dashboardRead": "calendly",
-      "sourcePath": "vendor/opentabs-snapshot/plugins/calendly/src/tools/list-scheduled-events.ts",
-      "queryKeys": [
-        "status",
-        "page"
-      ]
     }
   }
 }

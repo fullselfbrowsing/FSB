@@ -6885,6 +6885,9 @@
         : decoder.kind === 'reddit-json' ? global.FsbHandlerReddit
         : decoder.kind === 'yelp-read' ? global.FsbHandlerYelp
         : decoder.kind === 'pandaexpress-olo' ? global.FsbHandlerPandaexpress
+        : decoder.kind === 'steam-store' ? global.FsbHandlerSteam
+        : decoder.kind === 'webflow-dashboard' ? global.FsbHandlerWebflow
+        : decoder.kind === 'datadog-web' ? global.FsbHandlerDatadog
         : (starbucksOrchestra || decoder.kind === 'starbucks-json' || decoder.kind === 'starbucks-html') ? global.FsbHandlerStarbucks : null;
       var candidate = candidates && Object.prototype.hasOwnProperty.call(candidates, decoder.id) && candidates[decoder.id];
       var decoderContract = candidate && candidate.responseContract;
@@ -6896,6 +6899,8 @@
       }
       try {
         var response = { success: true, status: r.status, data: r.json, text: r.text };
+        // Webflow and Datadog decoders return the final URL beside their projection, as their handlers do.
+        if (decoder.kind === 'webflow-dashboard' || decoder.kind === 'datadog-web') { response.finalUrl = r.finalUrl; }
         if (retool) {
           response.finalUrl = r.finalUrl;
           response.redirected = false;

@@ -107,14 +107,18 @@
       "enabled": true,
       "operations": [
         "gitlab.get_file_content",
+        "gitlab.get_issue",
         "gitlab.get_merge_request",
+        "gitlab.get_merge_request_diff",
         "gitlab.get_project",
         "gitlab.list_branches",
         "gitlab.list_commits",
         "gitlab.list_issues",
+        "gitlab.list_merge_requests",
         "gitlab.list_notes",
         "gitlab.list_pipeline_jobs",
         "gitlab.list_pipelines",
+        "gitlab.list_projects",
         "gitlab.search_projects"
       ]
     },
@@ -234,6 +238,7 @@
         "datadog.get_org_config",
         "datadog.get_permissions",
         "datadog.get_service_definition",
+        "datadog.get_service_dependencies",
         "datadog.get_slo",
         "datadog.get_slo_history",
         "datadog.get_synthetics_results",
@@ -245,7 +250,9 @@
         "datadog.list_host_tags",
         "datadog.list_hosts",
         "datadog.list_incidents",
+        "datadog.list_metric_tags",
         "datadog.list_monitor_downtimes",
+        "datadog.list_monitor_tags",
         "datadog.list_monitors",
         "datadog.list_notebooks",
         "datadog.list_services",
@@ -257,6 +264,7 @@
         "datadog.query_metrics",
         "datadog.search_monitors",
         "datadog.search_notebooks",
+        "datadog.search_services",
         "datadog.search_slos"
       ]
     },
@@ -529,6 +537,8 @@
         "webflow.get_site_pages",
         "webflow.get_site_permissions",
         "webflow.get_workspace",
+        "webflow.get_workspace_billing",
+        "webflow.get_workspace_entitlements",
         "webflow.get_workspace_permissions",
         "webflow.list_folders",
         "webflow.list_site_forms",
@@ -1242,6 +1252,39 @@
         "calendly.list_calendar_accounts",
         "calendly.list_event_types",
         "calendly.list_scheduled_events"
+      ]
+    },
+    {
+      "id": "priceline-reads",
+      "enabled": true,
+      "operations": [
+        "priceline.search_airports",
+        "priceline.search_locations",
+        "priceline.search_points_of_interest"
+      ]
+    },
+    {
+      "id": "carta-reads",
+      "enabled": true,
+      "operations": [
+        "carta.check_favourite",
+        "carta.get_company_profile",
+        "carta.get_inbox_count",
+        "carta.get_tasks",
+        "carta.list_accounts"
+      ]
+    },
+    {
+      "id": "steam-store-reads",
+      "enabled": true,
+      "operations": [
+        "steam.get_app_details",
+        "steam.get_app_user_details",
+        "steam.get_featured",
+        "steam.get_featured_categories",
+        "steam.get_popular_tags",
+        "steam.get_user_data",
+        "steam.search_store"
       ]
     }
   ]

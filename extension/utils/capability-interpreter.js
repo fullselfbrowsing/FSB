@@ -882,14 +882,19 @@
       var pandaOlo = recipe.responseDecoder === 'pandaexpress-olo';
       var mastodonStatus = recipe.responseDecoder === 'mastodon-status';
       var reviewedDecoder = mastodonStatus || starbucksOrchestra || yelpRead || pandaOlo
-        || ['redfin-stingray', 'starbucks-html', 'starbucks-json'].includes(recipe.responseDecoder);
+        || ['redfin-stingray', 'starbucks-html', 'starbucks-json', 'steam-store', 'webflow-dashboard', 'datadog-web']
+          .includes(recipe.responseDecoder);
       if (reviewedDecoder) {
         var redfin = recipe.responseDecoder === 'redfin-stingray';
         var starbucksHtml = recipe.responseDecoder === 'starbucks-html';
+        var steamStore = recipe.responseDecoder === 'steam-store';
         var reviewedHandlers = mastodonStatus ? global.FsbHandlerMastodon
           : redfin ? global.FsbHandlerRedfin
           : yelpRead ? global.FsbHandlerYelp
-          : pandaOlo ? global.FsbHandlerPandaexpress : global.FsbHandlerStarbucks;
+          : pandaOlo ? global.FsbHandlerPandaexpress
+          : steamStore ? global.FsbHandlerSteam
+          : recipe.responseDecoder === 'webflow-dashboard' ? global.FsbHandlerWebflow
+          : recipe.responseDecoder === 'datadog-web' ? global.FsbHandlerDatadog : global.FsbHandlerStarbucks;
         var reviewedHandler = reviewedHandlers && owns(reviewedHandlers, recipe.id) && reviewedHandlers[recipe.id];
         var reviewedContract = reviewedHandler && reviewedHandler.responseContract;
         if (!reviewedContract || reviewedHandler.origin !== origin || reviewedHandler.sideEffectClass !== 'read'
@@ -899,7 +904,8 @@
             || recipe.authStrategy !== (pandaOlo ? 'none' : 'same-origin-cookie') || !request.header
             || Object.keys(request.header).length !== (starbucksOrchestra ? 2 : 1)
             || request.header.Accept !== (yelpRead ? reviewedContract.accept
-              : starbucksHtml ? 'text/html,application/json' : 'application/json')
+              : starbucksHtml ? 'text/html,application/json'
+              : steamStore ? 'application/json, text/plain, */*' : 'application/json')
             || (starbucksHtml && (Object.keys(properties).length || Object.keys(request.query || {}).length))
             || Object.keys(request).some(function(key) {
               return !['query', 'header', 'csrf', 'omitEmptyQuery', 'orchestra'].includes(key);
