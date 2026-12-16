@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import com.fullselfbrowsing.phone.BuildConfig
 
 /**
  * The choices the phone makes for the agent, set in the control panel's Settings tab. They are plain choices,
@@ -26,6 +27,15 @@ internal data class PhoneSettings(
     val approvalSeconds: Int = 20,
     /** The short edge of the agent's screenshot, in pixels. A smaller screen is never scaled up. */
     val screenshotPx: Int = 720,
+    /**
+     * Allow agent to wake phone: a call that needs the screen wakes an asleep or locked phone into a protected session
+     * instead of stopping the agent (quick task 261216-j18). Debug builds only; a release build reads it as off.
+     */
+    val wakeForAgent: Boolean = false,
+    /** Enable Auto-Login: FSB fills its own test lock screen with the test PIN by itself. Debug builds only. */
+    val autoLogin: Boolean = false,
+    /** Test lock screen: FSB's own lock screen, with a synthetic PIN, follows each wake. Debug builds only. */
+    val testLock: Boolean = false,
 ) {
     /** [retentionDays] in milliseconds. */
     val retentionMs: Long get() = retentionDays * DAY_MS
@@ -44,6 +54,9 @@ internal data class PhoneSettings(
             .putBoolean(VOLUME_KILL, volumeKill)
             .putInt(APPROVAL_SECONDS, approvalSeconds)
             .putInt(SCREENSHOT_PX, screenshotPx)
+            .putBoolean(WAKE_FOR_AGENT, wakeForAgent)
+            .putBoolean(AUTO_LOGIN, autoLogin)
+            .putBoolean(TEST_LOCK, testLock)
             .apply()
     }
 
@@ -55,6 +68,9 @@ internal data class PhoneSettings(
         const val VOLUME_KILL = "volumeKill"
         const val APPROVAL_SECONDS = "approvalSeconds"
         const val SCREENSHOT_PX = "screenshotPx"
+        const val WAKE_FOR_AGENT = "wakeForAgent"
+        const val AUTO_LOGIN = "autoLogin"
+        const val TEST_LOCK = "testLock"
 
         val RETENTION_CHOICES = listOf(7, 30, 90)
         val STORAGE_CHOICES = listOf(128, 256, 512)
@@ -69,8 +85,11 @@ internal data class PhoneSettings(
          * The stored choices. A value outside its choices, a hand edit or an older build's, reads as the default, and
          * so does a value stored as another type: Android's prefs throw ClassCastException for one, and the service
          * reads these on its start path and in the socket's close callback (review A-WR-03).
+         *
+         * The protected-session switches read as stored only in a debug build ([debug]); a release build reads all
+         * three as off, whatever is stored (quick task 261216-j18, D-01).
          */
-        fun read(context: Context): PhoneSettings = with(prefs(context)) {
+        fun read(context: Context, debug: Boolean = BuildConfig.DEBUG): PhoneSettings = with(prefs(context)) {
             val d = PhoneSettings()
             PhoneSettings(
                 reconnect = orDefault(d.reconnect) { getBoolean(RECONNECT, d.reconnect) },
@@ -83,6 +102,9 @@ internal data class PhoneSettings(
                     .takeIf { it in APPROVAL_CHOICES } ?: d.approvalSeconds,
                 screenshotPx = orDefault(d.screenshotPx) { getInt(SCREENSHOT_PX, d.screenshotPx) }
                     .takeIf { it in SCREENSHOT_CHOICES } ?: d.screenshotPx,
+                wakeForAgent = debug && orDefault(d.wakeForAgent) { getBoolean(WAKE_FOR_AGENT, d.wakeForAgent) },
+                autoLogin = debug && orDefault(d.autoLogin) { getBoolean(AUTO_LOGIN, d.autoLogin) },
+                testLock = debug && orDefault(d.testLock) { getBoolean(TEST_LOCK, d.testLock) },
             )
         }
 
