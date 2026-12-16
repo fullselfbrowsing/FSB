@@ -20,10 +20,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -32,7 +30,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
-import androidx.core.graphics.drawable.toBitmap
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.act.AppCatalog
@@ -529,20 +526,6 @@ private fun PendingCard(access: AppAccessStore, revision: () -> Int, rowsLoaded:
     }
 }
 
-/** Reads each package's icon once, off the main thread, into [icons]. */
-private suspend fun loadIcons(context: Context, packages: List<String>, icons: MutableMap<String, ImageBitmap>) {
-    for (pkg in packages) {
-        if (pkg in icons) continue
-        val icon = withContext(Dispatchers.IO) {
-            runCatching { context.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull()
-        } ?: continue
-        icons[pkg] = icon
-    }
-}
-
-/** The Rules tab shows this many app rows until Show all apps. */
-private const val APP_ROWS = 30
-
 /** The audit log's rows shown until Show all. */
 private const val AUDIT_ROWS = 20
 
@@ -560,19 +543,6 @@ private fun AccessRow(icon: ImageBitmap?, label: String, badge: String?, hue: Co
         }
         if (hint != null) Text(hint, fontSize = 13.sp, color = colors.onSurfaceVariant)
         Choice(RulesCopy.modes, mode, enabled = !locked, select = select)
-    }
-}
-
-/** An app's icon at 40 dp, or a plain tile until it loads, and for the system screens that have none to show. */
-@Composable
-private fun AppIcon(icon: ImageBitmap?) {
-    if (icon != null) {
-        Image(icon, null, Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)))
-    } else {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(colors.surfaceVariant),
-            contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_rules), null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
-        }
     }
 }
 

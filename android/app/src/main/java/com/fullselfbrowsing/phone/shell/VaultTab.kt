@@ -44,7 +44,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.fullselfbrowsing.phone.R
+import com.fullselfbrowsing.phone.vault.EditResult
+import com.fullselfbrowsing.phone.vault.EntryDraft
 import com.fullselfbrowsing.phone.vault.IndexEntry
+import com.fullselfbrowsing.phone.vault.IndexGroup
 import com.fullselfbrowsing.phone.vault.LockState
 import com.fullselfbrowsing.phone.vault.PhoneVault
 import com.fullselfbrowsing.phone.vault.PinResult
@@ -73,6 +76,8 @@ internal data class VaultStatus(
     val denied: Set<String>,
     val backupAt: Long,
     val pinLength: Int,
+    /** The file's group tree from the same index; empty for an index from before it was kept. */
+    val groups: List<IndexGroup> = emptyList(),
 )
 
 /**
@@ -81,9 +86,10 @@ internal data class VaultStatus(
  */
 internal fun loadVaultStatus(context: Context): VaultStatus {
     val entries = VaultStore.index(context).ownerEntries()
+    val index = VaultStore.index(context)
     return VaultStatus(
         entries = entries,
-        total = maxOf(VaultStore.index(context).total, entries.size),
+        total = maxOf(index.total, entries.size),
         legacy = PhoneVault(context).entries().size,
         recovery = VaultStore.recoveryStep(context),
         legacyLost = VaultStore.legacyLost(context),
@@ -91,11 +97,18 @@ internal fun loadVaultStatus(context: Context): VaultStatus {
         denied = VaultStore.denied(context),
         backupAt = runCatching { VaultStore.prefs(context).getLong(VaultIndex.BACKUP_AT, 0L) }.getOrDefault(0L),
         pinLength = VaultLock.pinLength(context),
+        groups = index.groups,
     )
 }
 
-/** The saved entries listed before Show more. */
-private const val ENTRY_ROWS = 30
+/** What the Unlocked tab shows below its settings: the list, a form, or the groups screen. */
+private sealed interface EntryMode {
+    data object List : EntryMode
+    data object AddLogin : EntryMode
+    data object AddCard : EntryMode
+    data class Edit(val draft: EntryDraft) : EntryMode
+    data object Groups : EntryMode
+}
 
 /**
  * The control panel's Vault tab (D-02, D-04). While it is shown, its activity's window stays out of every capture,
@@ -351,8 +364,9 @@ private fun wipeVault(context: Context, success: String, done: (String) -> Unit)
 }
 
 /**
- * Unlocked, in FSB's order: the helper, Lock Vault, Change PIN, Delete vault, what agents see, the two switches, the
- * backup line, then the new-enrollment panel, the earlier vault's move and the saved entries.
+ * Unlocked, in FSB's order: the helper, Groups agents can use, Lock Vault, Change PIN, Delete vault, what agents
+ * see, the two switches, the backup line, then the new-enrollment panel, the earlier vault's move and the saved
+ * entries, or the form or groups screen in their place.
  */
 @Composable
 private fun UnlockedState(status: VaultStatus, ops: VaultScreenOps, say: (String) -> Unit, reload: () -> Unit) {
@@ -360,7 +374,14 @@ private fun UnlockedState(status: VaultStatus, ops: VaultScreenOps, say: (String
     var changing by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var mode by remember { mutableStateOf<EntryMode>(EntryMode.List) }
     Text(VaultCopy.UNLOCKED_HELPER, color = colors.onSurfaceVariant)
+    Secondary(VaultCopy.GROUPS) {
+        if (!ops.busy) {
+            say("")
+            mode = EntryMode.Groups
+        }
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Secondary(VaultCopy.LOCK, Modifier.weight(1f)) {
             VaultLock.lock()
@@ -406,7 +427,7 @@ private fun UnlockedState(status: VaultStatus, ops: VaultScreenOps, say: (String
     BackupLine(status.backupAt)
     RecoveryPanel(status, ops, say, reload)
     LegacyMoveRow(status, ops, reload)
-    EntrySection(status, ops, say, reload)
+    EntrySection(status, ops, mode, { mode = it }, say, reload)
 }
 
 /**
@@ -589,54 +610,80 @@ private fun LegacyMoveRow(status: VaultStatus, ops: VaultScreenOps, reload: () -
 }
 
 /**
- * The saved logins and cards from the index, never the Recycle Bin, the first ENTRY_ROWS then Show more. Delete asks
- * FSB's confirm, then one biometric.
+ * The saved logins and cards (EntryList), a login or card form in their place, or Groups agents can use. Every
+ * finished operation reloads the status. A save takes one biometric; an edit took one to read the entry and takes
+ * one more to save it. A save that did not happen keeps the form open with its sentence; a conflict or a gone entry
+ * closes it with FSB's copy.
  */
 @Composable
-private fun EntrySection(status: VaultStatus, ops: VaultScreenOps, say: (String) -> Unit, reload: () -> Unit) {
-    var target by remember { mutableStateOf<IndexEntry?>(null) }
-    var shown by remember { mutableIntStateOf(ENTRY_ROWS) }
-    Text(VaultCopy.ITEMS.uppercase(), fontFamily = mono, fontSize = 12.sp, color = colors.onSurfaceVariant)
-    if (status.entries.isEmpty()) Text(VaultCopy.NO_ENTRIES)
-    for (entry in status.entries.take(shown)) {
-        Panel {
-            Text(entry.title)
-            val detail = detailOf(entry)
-            if (detail.isNotEmpty()) Text(detail, color = colors.onSurfaceVariant)
-            Text(entry.apps.firstOrNull() ?: VaultCopy.NO_APP, fontFamily = mono, fontSize = 13.sp)
-            if (entry.hidden) Text(VaultCopy.HIDDEN_FROM_AGENTS, color = colors.onSurfaceVariant)
-            TextButton({ say(""); target = entry }, enabled = !ops.busy) { Text(VaultCopy.REMOVE) }
+private fun EntrySection(
+    status: VaultStatus,
+    ops: VaultScreenOps,
+    mode: EntryMode,
+    setMode: (EntryMode) -> Unit,
+    say: (String) -> Unit,
+    reload: () -> Unit,
+) {
+    var kind by remember { mutableStateOf(VaultKind.Login) }
+    var formError by remember(mode) { mutableStateOf("") }
+    val back = { setMode(EntryMode.List) }
+    fun done(sentence: String, savedKind: VaultKind) {
+        say(sentence)
+        kind = savedKind
+        setMode(EntryMode.List)
+    }
+    fun edited(result: EditResult?, stop: String?, updated: String, savedKind: VaultKind) {
+        when {
+            stop != null -> formError = stop
+            result == EditResult.Updated -> done(updated, savedKind)
+            result == EditResult.Conflict -> done(VaultCopy.CONFLICT, savedKind)
+            else -> done(VaultCopy.GONE, savedKind)
         }
+        reload()
     }
-    if (status.entries.size > shown) Secondary(VaultCopy.SHOW_MORE) { shown += ENTRY_ROWS }
-    val entry = target
-    if (entry != null) {
-        AlertDialog(
-            onDismissRequest = { target = null },
-            text = {
-                Text(if (entry.kind == VaultKind.Login) VaultCopy.loginDeleteBody(entry.title) else VaultCopy.CARD_DELETE_BODY)
-            },
-            confirmButton = {
-                TextButton({
-                    target = null
-                    ops.operate(VaultCopy.DELETE_PROMPT, entry.title, "deleted", write = true, op = VaultOps.delete(entry.id)) { gone, stop ->
-                        say(stop ?: when {
-                            gone != true -> VaultCopy.GONE
-                            entry.kind == VaultKind.Login -> VaultCopy.LOGIN_DELETED
-                            else -> VaultCopy.CARD_DELETED
-                        })
-                        reload()
+    when (val current = mode) {
+        EntryMode.List -> EntryList(status, ops, kind, { kind = it }, say, reload,
+            onAdd = { setMode(if (it == VaultKind.Login) EntryMode.AddLogin else EntryMode.AddCard) },
+            onEdit = { setMode(EntryMode.Edit(it)) })
+        EntryMode.AddLogin -> LoginForm(null, status.groups, ops.busy, formError, onSave = { ok, groupId ->
+            formError = ""
+            val input = ok.value
+            ops.operate(VaultCopy.SAVE_PROMPT, input.title ?: input.app.orEmpty(), "saved", write = true,
+                op = VaultOps.addLogin(input, groupId)) { _, stop ->
+                if (stop != null) formError = stop else done(VaultCopy.LOGIN_SAVED, VaultKind.Login)
+                reload()
+            }
+        }, onCancel = back)
+        EntryMode.AddCard -> CardForm(null, status.groups, ops.busy, formError, onSave = { ok, groupId ->
+            formError = ""
+            val input = ok.value
+            ops.operate(VaultCopy.SAVE_PROMPT, input.nickname ?: VaultCopy.CARD, "saved", write = true,
+                op = VaultOps.addCard(input, groupId)) { _, stop ->
+                if (stop != null) formError = stop else done(VaultCopy.CARD_SAVED, VaultKind.Card)
+                reload()
+            }
+        }, onCancel = back)
+        is EntryMode.Edit -> {
+            val draft = current.draft
+            if (draft.kind == VaultKind.Login) {
+                LoginForm(draft, status.groups, ops.busy, formError, onSave = { ok, groupId ->
+                    formError = ""
+                    ops.operate(VaultCopy.SAVE_PROMPT, draft.title, "updated", write = true,
+                        op = VaultOps.edit(draft.id, ok.value, null, groupId, draft.modified)) { result, stop ->
+                        edited(result, stop, VaultCopy.LOGIN_UPDATED, VaultKind.Login)
                     }
-                }) { Text(VaultCopy.REMOVE, color = dangerHue()) }
-            },
-            dismissButton = { TextButton({ target = null }) { Text(VaultCopy.CANCEL) } },
-        )
+                }, onCancel = back)
+            } else {
+                CardForm(draft, status.groups, ops.busy, formError, onSave = { ok, groupId ->
+                    formError = ""
+                    ops.operate(VaultCopy.SAVE_PROMPT, draft.nickname.ifEmpty { VaultCopy.CARD }, "updated", write = true,
+                        op = VaultOps.edit(draft.id, null, ok.value, groupId, draft.modified)) { result, stop ->
+                        edited(result, stop, VaultCopy.CARD_UPDATED, VaultKind.Card)
+                    }
+                }, onCancel = back)
+            }
+        }
+        EntryMode.Groups -> GroupsScreen(status.groups, status.denied, status.total > 0 || status.entries.isNotEmpty(), ops, say,
+            reload, onDone = back)
     }
-}
-
-/** A login's username, or a card's brand and last four. */
-private fun detailOf(entry: IndexEntry): String {
-    if (entry.kind == VaultKind.Login) return entry.username.ifEmpty { VaultCopy.NO_USERNAME }
-    val brand = VaultModel.BRAND_LABELS[entry.cardBrand] ?: VaultModel.BRAND_LABELS.getValue("unknown")
-    return if (entry.last4.isEmpty()) brand else "$brand •••• ${entry.last4}"
 }

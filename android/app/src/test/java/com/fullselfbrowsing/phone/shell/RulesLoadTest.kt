@@ -32,6 +32,18 @@ class RulesLoadTest {
     }
 
     @Test
+    fun theVaultFormsLoadTheStoreOffTheMainThreadBeforeTheyCheckAnApp() {
+        // VaultActivity no longer loads it, so the forms do, as the Rules tab does; until then the save rule would
+        // read only the fixed no-go list.
+        val forms = file("$root/shell/VaultForms.kt")
+        assertTrue(forms.contains("produceState(AppAccess.current) { value = withContext(Dispatchers.IO) { AppAccess.install(context) } }"))
+        assertFalse(forms.contains("remember { AppAccess.install(context) }"))
+        assertTrue(forms.contains("saveEnabled = !busy && access != null"))
+        assertTrue(forms.contains("saveEnabled = open && access != null"))
+        assertTrue(forms.contains("if (access == null) null else rows?.filter { VaultEntryRules.appAllowed(it.pkg) }"))
+    }
+
+    @Test
     fun theTickLivesInThePendingCardAlone() {
         // Review IN-03: the 30-second tick and pending writes recompose the pending card, not every app row.
         val panel = file("$root/shell/ControlPanel.kt")

@@ -1,5 +1,9 @@
 package com.fullselfbrowsing.phone.shell
 
+import com.fullselfbrowsing.phone.vault.IndexEntry
+import com.fullselfbrowsing.phone.vault.IndexGroup
+import com.fullselfbrowsing.phone.vault.VaultKind
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,7 +38,7 @@ class VaultTabSourceTest {
         }!!.toList()
         val names = screens.map { it.name }.toSet()
         assertTrue("$names", names.containsAll(listOf("VaultTab.kt", "VaultScreenOps.kt", "VaultCopy.kt", "VaultSurface.kt",
-            "VaultActivity.kt", "PinBoxes.kt")))
+            "VaultActivity.kt", "PinBoxes.kt", "VaultForms.kt", "VaultCards.kt")))
         val logging = listOf("Log.", "println", "printStackTrace", "AuditLog")
         for (file in screens) {
             val text = file.readText()
@@ -116,6 +120,89 @@ class VaultTabSourceTest {
             "main.post { done(saved) }")) {
             assertTrue(expression, set.contains(expression))
         }
+    }
+
+    @Test fun showDisplaysOneValueForTenSecondsAndDropsItOnLeaveOrLock() {
+        val cards = source("shell/VaultCards.kt")
+        for (expression in listOf(
+            "var shown by remember { mutableStateOf<Pair<String, String>?>(null) }",
+            "delay(10_000)",
+            "LaunchedEffect(lock) { if (lock != LockState.Unlocked) shown = null }",
+            "DisposableEffect(Unit) { onDispose { shown = null } }",
+            "ops.closed || VaultLock.generation != generation || VaultLock.state.value != LockState.Unlocked -> Unit",
+            "VaultOps.reveal(entry.id)",
+            "VaultOps.draft(entry.id)",
+            "VaultOps.delete(doomed.id)",
+            "ops.afterPromptCloses",
+            "Text(value, fontFamily = mono",
+            "EntryIcon(icon, title)",
+            "GroupTicks.reachableAll(",
+            "GroupTicks.deniedFrom(",
+            "GroupTicks.ticksOf(",
+            "VaultStore.setDenied(",
+            "VaultStore.MAX_DENIED",
+            "VaultModel.inDeniedGroup(entry.groupIds, denied)",
+        )) assertTrue(expression, cards.contains(expression))
+        // Reads only: Show and Edit's first prompt never write the file.
+        assertTrue(cards.contains("\"shown\", write = false"))
+        assertTrue(cards.contains("\"opened\", write = false"))
+        // One row composable draws logins and cards alike, so both get the icon or letter tile.
+        assertTrue(Regex("EntryIcon\\(").findAll(cards).count() == 1)
+        assertFalse(cards.contains("kind == VaultKind.Login) EntryIcon"))
+        // The value is never put where it outlives the row.
+        for (name in listOf("prefs", "putString", "Intent(", "SharedPreferences")) assertFalse(name, cards.contains(name))
+    }
+
+    @Test fun theIconHelpersLiveInAppIconsAndTheTabWiresTheFormsAndGroups() {
+        val panel = source("shell/ControlPanel.kt")
+        val icons = source("shell/AppIcons.kt")
+        for (name in listOf("fun loadIcons(", "fun AppIcon(", "const val APP_ROWS")) {
+            assertFalse("ControlPanel declares $name", panel.contains(name))
+            assertTrue("AppIcons declares $name", icons.contains(name))
+        }
+        assertTrue(icons.contains("internal suspend fun loadIcons(context: Context, packages: List<String>, icons: MutableMap<String, ImageBitmap>)"))
+        assertTrue(icons.contains("internal fun EntryIcon(icon: ImageBitmap?, letter: String)"))
+        assertTrue(panel.contains("loadIcons(context, shown.map { it.pkg }, icons)"))
+        val tab = source("shell/VaultTab.kt")
+        for (expression in listOf("EntryList(", "LoginForm(", "CardForm(", "GroupsScreen(", "Secondary(VaultCopy.GROUPS)",
+            "VaultOps.edit(draft.id, ok.value, null, groupId, draft.modified)",
+            "VaultOps.edit(draft.id, null, ok.value, groupId, draft.modified)",
+            "VaultOps.addLogin(input, groupId)", "VaultOps.addCard(input, groupId)", "groups = index.groups")) {
+            assertTrue(expression, tab.contains(expression))
+        }
+        // The list, forms and groups screen are plain state: the mode is not saved with the screen.
+        assertTrue(tab.contains("var mode by remember { mutableStateOf<EntryMode>(EntryMode.List) }"))
+        val forms = source("shell/VaultForms.kt")
+        for (expression in listOf("PasswordVisualTransformation()", "KeyboardType.NumberPassword", "autoCorrectEnabled = false",
+            "VaultEntryRules.loginForm(", "VaultEntryRules.cardForm(", "AppCatalog().query(", "VaultEntryRules.appAllowed(",
+            "VaultModel.detectBrand(number)", "DropdownMenu(", "onDispose {")) {
+            assertTrue(expression, forms.contains(expression))
+        }
+    }
+
+    @Test fun rowsSayFsbsWordsAndSearchTitlesUsernamesAndApps() {
+        assertEquals("•••• 4242 · Exp 08/2029", VaultCopy.cardLine("4242", "08/2029"))
+        assertEquals("•••• 4242", VaultCopy.cardLine("4242", ""))
+        assertEquals("Exp 08/2029", VaultCopy.cardLine("", "08/2029"))
+        assertEquals("", VaultCopy.cardLine("", ""))
+        assertEquals("Visa", brandLabel("visa"))
+        assertEquals("American Express", brandLabel("amex"))
+        assertEquals("Unknown", brandLabel("unknown"))
+        assertEquals("Unknown", brandLabel("nonsense"))
+        val group = IndexGroup("a".repeat(32), "", "r".repeat(32), 1, binned = false, save = false, entries = 2)
+        assertEquals("Not in a group", groupName(group.copy(name = "Root"), root = true))
+        assertEquals("Unnamed group", groupName(group, root = false))
+        assertEquals("Work", groupName(group.copy(name = "Work"), root = false))
+        assertEquals("Entries: 2", VaultCopy.groupEntries(2))
+
+        val entry = IndexEntry(id = "1", apps = listOf("com.example.mail"), kind = VaultKind.Login, title = "Work mail",
+            username = "ada@example.com", group = "", groupId = "r", groupIds = listOf("r"), hidden = false)
+        val labels = mapOf("com.example.mail" to "Mail")
+        for (query in listOf("", "  ", "work", "ADA@", "mail", "Mail")) assertTrue(query, entryMatches(entry, labels, query))
+        assertFalse(entryMatches(entry, labels, "bank"))
+        // A package with no label is searched by its package.
+        assertTrue(entryMatches(entry, emptyMap(), "example.mail"))
+        assertFalse(entryMatches(entry, labels, "example.mail"))
     }
 
     private fun source(name: String): String = File(repo(), "$root/$name").readText()
