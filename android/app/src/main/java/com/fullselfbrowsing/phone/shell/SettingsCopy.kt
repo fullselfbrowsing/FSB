@@ -141,6 +141,7 @@ internal object SettingsCopy {
     const val USAGE_RESET = "Usage metrics reset"
     const val NOTIFICATIONS = "Notifications"
     const val ACCESSIBILITY = "Accessibility settings"
+    const val NO_SETTINGS_PAGE = "This phone could not open that settings page."
 
     const val CANCEL = "Cancel"
 

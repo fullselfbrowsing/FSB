@@ -234,7 +234,7 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
             }
             NotificationsRow(notificationShows)
             Secondary(SettingsCopy.ACCESSIBILITY) {
-                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                openSettingsPage(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             LicencesRow()
             Text("▽" + remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() },
@@ -416,8 +416,18 @@ private fun NotificationsRow(shows: Boolean?) {
         if (activity != null && NotificationAsk.askFromSettings(Build.VERSION.SDK_INT, granted, askedBefore)) {
             activity.askForNotificationsFromSettings()
         } else {
-            context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            openSettingsPage(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
         }
+    }
+}
+
+/**
+ * Opens one of Android's settings pages. A build without that page says so in a toast, rather than throwing out of
+ * the click and taking the app's process, and the accessibility service in it, down (review B-IN-05).
+ */
+private fun openSettingsPage(context: Context, intent: Intent) {
+    runCatching { context.startActivity(intent) }.onFailure {
+        Toast.makeText(context.applicationContext, SettingsCopy.NO_SETTINGS_PAGE, Toast.LENGTH_SHORT).show()
     }
 }

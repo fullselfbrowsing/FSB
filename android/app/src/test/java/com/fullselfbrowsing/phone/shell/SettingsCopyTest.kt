@@ -290,6 +290,13 @@ class SettingsCopyTest {
         assertTrue(tab.contains("Settings.ACTION_APP_NOTIFICATION_SETTINGS"))
         assertTrue(tab.contains("LifecycleEventEffect(Lifecycle.Event.ON_RESUME)"))
         assertTrue(tab.contains("Settings.ACTION_ACCESSIBILITY_SETTINGS"))
+        // Review B-IN-05: both system pages open through one guarded call, never a bare startActivity.
+        assertTrue(tab.contains("openSettingsPage(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)"))
+        assertTrue(tab.contains("openSettingsPage(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)"))
+        assertEquals(1, Regex(Regex.escape("startActivity(")).findAll(tab).count())
+        val open = tab.substringAfter("private fun openSettingsPage(").substringBefore("\n}\n")
+        assertTrue(open.contains("runCatching { context.startActivity(intent) }.onFailure {"))
+        assertTrue(open.contains("SettingsCopy.NO_SETTINGS_PAGE"))
         // Pitfall 5: the usage file changes on every agent call; only Price as, or a clear, reaches the draft.
         assertTrue(tab.contains("if (key == UsageMeter.PRICE_AS || key == null)"))
         // Review B-WR-02: that file holds every usage bucket, so it is opened and first read only off the main thread.
