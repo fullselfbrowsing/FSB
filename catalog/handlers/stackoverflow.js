@@ -359,6 +359,14 @@
     return null;
   }
 
+  function answerLandingMatches(finalUrl, args) {
+    var url = new URL(finalUrl);
+    var page = /^\/questions\/\d+\/[^/]+(?:\/(\d+))?\/?$/.exec(url.pathname);
+    var answerId = String(args.answer_id);
+    return url.origin === STACKOVERFLOW_ORIGIN && !url.username && !url.password && !url.search
+      && page && (!page[1] || page[1] === answerId) && (!url.hash || url.hash === '#' + answerId);
+  }
+
   function parseQuestionAnswers(html) {
     var answers = parseAnswers(html);
     if (!answers.length) { return null; }
@@ -567,7 +575,21 @@
   }
 
   function htmlHandler(slug, params, pathForArgs, parseResult, specOptions) {
-    return {
+    function decode(result, args) {
+      var html = guardHtml(result, slug);
+      if (!html || html.success !== true) { return html; }
+      var data = parseResult(html.text, args || {});
+      if (!data) { return fallback(slug, 'stackoverflow-public-html-shape-mismatch'); }
+      return {
+        success: true,
+        status: html.status,
+        finalUrl: html.finalUrl,
+        redirected: html.redirected,
+        data: data
+      };
+    }
+
+    var handler = {
       tier: 'T1a',
       origin: STACKOVERFLOW_ORIGIN,
       sideEffectClass: 'read',
@@ -579,19 +601,26 @@
         var path = pathForArgs(args || {});
         if (!path) { return fallback(slug, 'stackoverflow-invalid-args'); }
         var res = await ctx.executeBoundSpec(buildGetSpec(path, specOptions), ctx.tabId);
-        var html = guardHtml(res, slug);
-        if (!html || html.success !== true) { return html; }
-        var data = parseResult(html.text, args || {});
-        if (!data) { return fallback(slug, 'stackoverflow-public-html-shape-mismatch'); }
-        return {
-          success: true,
-          status: html.status,
-          finalUrl: html.finalUrl,
-          redirected: html.redirected,
-          data: data
-        };
+        return decode(res, args);
       }
     };
+    if (specOptions && specOptions.recipeEndpoint) {
+      handler.htmlContract = {
+        endpoint: specOptions.recipeEndpoint,
+        accept: 'text/html',
+        buildPath: pathForArgs,
+        decode: decode
+      };
+      if (specOptions.followRedirects) {
+        handler.htmlContract.matchesFinalUrl = answerLandingMatches;
+        handler.htmlContract.buildPath = function(args) {
+          // ID zero falls through to the legacy bare /a/ path, which has no pinned destination.
+          return Number.isSafeInteger(args.answer_id) && args.answer_id !== 0 ? pathForArgs(args) : null;
+        };
+      }
+      if (specOptions.emptyAsMissing) { handler.htmlContract.emptyAsMissing = specOptions.emptyAsMissing; }
+    }
+    return handler;
   }
 
   var handlers = {
@@ -602,7 +631,7 @@
     // read follows the same-origin redirect and picks the answer out of that page.
     'stackoverflow.get_answer': htmlHandler('stackoverflow.get_answer', ANSWER_ID_PARAMS, function(args) {
       return '/a/' + pathSegment(args.answer_id);
-    }, parseGetAnswer, { followRedirects: true }),
+    }, parseGetAnswer, { followRedirects: true, recipeEndpoint: '/a/{{answer_id}}' }),
     'stackoverflow.get_question_answers': htmlHandler('stackoverflow.get_question_answers', QUESTION_ANSWERS_PARAMS, function(args) {
       return '/questions/' + pathSegment(args.question_id) + buildQuery([
         ['answertab', sortTab(args.sort || 'votes').toLowerCase()],
@@ -611,20 +640,21 @@
     }, parseQuestionAnswers),
     'stackoverflow.list_questions': htmlHandler('stackoverflow.list_questions', LIST_QUESTIONS_PARAMS, function(args) {
       return questionListPath(args, false);
-    }, parseQuestionList),
+    }, parseQuestionList, { recipeEndpoint: '/questions', emptyAsMissing: ['tagged'] }),
     'stackoverflow.list_unanswered_questions': htmlHandler('stackoverflow.list_unanswered_questions', LIST_QUESTIONS_PARAMS, function(args) {
       return questionListPath(args, true);
-    }, parseQuestionList),
+    }, parseQuestionList, { recipeEndpoint: '/unanswered', emptyAsMissing: ['tagged'] }),
     'stackoverflow.search_questions': htmlHandler('stackoverflow.search_questions', SEARCH_QUESTIONS_PARAMS, function(args) {
       return searchPath(args, '');
     }, parseSearchExcerptsAsQuestions),
     'stackoverflow.get_similar_questions': htmlHandler('stackoverflow.get_similar_questions', SIMILAR_PARAMS, function(args) {
       return searchPath(args, args.title);
     }, parseQuestionList),
-    'stackoverflow.list_tags': htmlHandler('stackoverflow.list_tags', LIST_TAGS_PARAMS, tagListPath, parseTags),
+    'stackoverflow.list_tags': htmlHandler('stackoverflow.list_tags', LIST_TAGS_PARAMS, tagListPath, parseTags,
+      { recipeEndpoint: '/tags', emptyAsMissing: ['inname'] }),
     'stackoverflow.get_tag_info': htmlHandler('stackoverflow.get_tag_info', TAG_PARAMS, function(args) {
       return '/questions/tagged/' + pathSegment(args.tag);
-    }, parseTagInfo)
+    }, parseTagInfo, { recipeEndpoint: '/questions/tagged/{{tag}}' })
   };
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog

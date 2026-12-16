@@ -109,7 +109,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
       : new Response(http.body ?? JSON.stringify(payload), {
         status: http.status, headers: { 'Content-Type': 'application/json', ...http.headers }
       });
-    Object.defineProperty(response, 'url', { value: new URL(url).href });
+    Object.defineProperty(response, 'url', { value: http.finalUrl ?? new URL(url).href });
     return response;
   };
   globalThis.chrome = {
@@ -168,7 +168,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
       requests.splice(2, 1);
       requests.shift();
     } else {
-      assert.deepEqual(worlds, ['MAIN', 'ISOLATED']);
+      assert.deepEqual(worlds, [requests[0]?.redirect === 'follow' ? 'ISOLATED' : 'MAIN', 'ISOLATED']);
     }
     // The v3 transport additionally pins the origin. The data sent to the
     // vendor and the existing cookie policy must otherwise match exactly.
@@ -218,7 +218,7 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     assert.equal(migrated.success === true && !verdict.code, legacy.success, recipe.id + ' response parity for ' + JSON.stringify(payload)
       + ' (' + (legacy.reason || legacy.code || 'legacy success') + ', ' + (verdict.code || 'recipe success') + ')');
     if (legacy.success) {
-      if (Object.hasOwn(legacy, 'finalUrl')) assert.equal(migrated.finalUrl, expectedUrl);
+      if (Object.hasOwn(legacy, 'finalUrl')) assert.equal(migrated.finalUrl, http.finalUrl ?? expectedUrl);
       if (Object.hasOwn(legacy, 'status')) assert.equal(migrated.status, legacy.status);
       assert.deepEqual(migrated.data, legacy.data);
     }
@@ -1473,6 +1473,132 @@ test('Hacker News recipes parse the same documents and preserve page and usernam
   } finally {
     if (previous === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Stack Overflow recipes preserve public document reads, page binding and legacy rollback', async () => {
+  const { compileHtmlReadCandidate } = await compiler;
+  const handlers = require('../catalog/handlers/stackoverflow.js');
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const index = require('../extension/catalog/recipe-index.generated.js');
+  const origin = 'https://stackoverflow.com';
+  const answers = '<div id="answer-143" data-parentid="123" data-score="7" class="accepted-answer">'
+    + '<div class="js-post-body"><p>Fixture &amp; answer</p></div></div>';
+  const answerPage = origin + '/questions/123/fixture-question/143';
+  const tags = name => '<div class="js-tag-cell"><a rel="tag">' + name + '</a><span>1,234 questions</span></div>';
+  const questions = id => '<div id="question-summary-' + id + '">'
+    + '<h3 class="s-post-summary--content-title"><a href="/questions/' + id + '">Fixture &amp; question</a></h3>'
+    + '<div class="s-post-summary--content-excerpt">Fixture excerpt</div></div>';
+  const next = '<a rel="next">Next</a>';
+  const headers = { 'Content-Type': 'text/html' };
+  const cases = [
+    {
+      action: 'get_answer', args: { answer_id: 143 }, path: '/a/143',
+      body: answers, finalUrl: answerPage, field: 'answer.answer_id', value: 143
+    },
+    {
+      action: 'get_tag_info', args: { tag: '@c++ ' }, path: '/questions/tagged/c%2B%2B',
+      body: '<meta property="og:title" content="Questions tagged c++"><meta name="description" content="Fixture &amp; tag">',
+      field: 'tag.excerpt', value: 'Fixture & tag'
+    },
+    {
+      action: 'list_questions', args: {}, path: '/questions?tab=Active',
+      body: questions(123) + next, field: 'questions.0.question_id', value: 123,
+      second: { args: { sort: 'creation', tagged: '@c++; node.js', page: 2, pagesize: 5, order: 'asc' },
+        path: '/questions/tagged/c%2B%2B+node.js?tab=Newest&page=2', body: questions(124), value: 124 }
+    },
+    {
+      action: 'list_unanswered_questions', args: { tagged: '   ;' }, path: '/unanswered?tab=Active',
+      body: questions(123) + next, field: 'questions.0.question_id', value: 123,
+      second: { args: { sort: 'votes', tagged: 'c#; node.js', page: 2 },
+        path: '/unanswered/tagged/c%23+node.js?tab=Votes&page=2', body: questions(124), value: 124 }
+    },
+    {
+      action: 'list_tags', args: { inname: '' }, path: '/tags?tab=popular',
+      body: tags('c++') + next, field: 'tags.0.name', value: 'c++',
+      second: { args: { inname: 'c++ & é', sort: 'activity', page: 2, pagesize: 1 },
+        path: '/tags?tab=new&filter=c%2B%2B%20%26%20%C3%A9&page=2', body: tags('c#'), value: 'c#' }
+    }
+  ];
+  const previous = { FsbRecipeIndex: globalThis.FsbRecipeIndex, chrome: globalThis.chrome };
+  const options = { trustedProvenance: 'bundled', tabOrigin: origin };
+  try {
+    catalog.seedHeadHandlers();
+    const migration = structuredClone(index.migration);
+    globalThis.FsbRecipeIndex = { ...index, migration };
+    for (const fixture of cases) {
+      const slug = 'stackoverflow.' + fixture.action;
+      const handler = handlers[slug];
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      const compiled = await compileHtmlReadCandidate(slug, handler);
+      assert.deepEqual(entry.recipe, compiled.recipe, slug);
+
+      const replay = async ({ args, path, body, finalUrl, value }, hasMore) => {
+        const { migrated, request } = await replayPair(entry.recipe, handler, args, null, origin, { body, headers, finalUrl, invoke });
+        assert.equal(request.url, origin + path);
+        assert.equal(request.redirect, finalUrl ? 'follow' : 'manual');
+        assert.equal(migrated.tier, 'T1b');
+        assert.equal(migrated.text, undefined);
+        assert.equal(fixture.field.split('.').reduce((value, key) => value[key], migrated.data), value);
+        if (hasMore !== undefined) assert.equal(migrated.data.has_more, hasMore);
+      };
+      await replay(fixture, fixture.second && true);
+      if (fixture.second) await replay(fixture.second, false);
+
+      const error = await replayPair(entry.recipe, handler, fixture.args, null, origin, { status: 403, body: '<html>Denied</html>', headers });
+      assert.equal(error.migrated.success, false, slug);
+      assert.equal(error.migrated.text, undefined, slug);
+      const invalid = await replayPair(entry.recipe, handler, fixture.args, null, origin, {
+        body: '<html>Human verification</html>', headers, finalUrl: fixture.finalUrl
+      });
+      assert.equal(invalid.migrated.code, 'RECIPE_DOM_FALLBACK_PENDING', slug);
+      assert.equal(invalid.migrated.text, undefined, slug);
+      assert.equal(interpretRecipe(entry.recipe, fixture.args, { ...options, tabOrigin: 'https://example.test' }).success, false);
+      assert.equal(interpretRecipe(entry.recipe, fixture.args, { ...options, trustedProvenance: 'learned' }).success, false);
+      assert.equal(interpretRecipe({ ...entry.recipe, endpoint: '/users/current' }, fixture.args, options).success, false);
+    }
+
+    const answerRecipe = catalog.resolve('stackoverflow.get_answer', origin).recipe;
+    const answerSpec = interpretRecipe(answerRecipe, { answer_id: 143 }, options).spec;
+    let injections = 0;
+    globalThis.chrome = {
+      tabs: { get: async () => ({ url: 'https://other.example/questions' }) },
+      scripting: { executeScript: async () => { injections++; } }
+    };
+    assert.equal((await executeBoundSpec(answerSpec, 7)).code, 'RECIPE_ORIGIN_MISMATCH');
+    assert.equal(injections, 0);
+    globalThis.chrome.tabs.get = async () => ({ url: origin + '/questions' });
+    for (const altered of [
+      { url: origin + '/a/144' }, { url: origin + '/users/logout' }, { followRedirects: false },
+      { credentials: 'omit' }, { headers: { Accept: 'text/html', 'X-Custom': 'fixture' } },
+      { body: '{}' }, { mode: 'cors' }
+    ]) {
+      assert.equal((await executeBoundSpec({ ...answerSpec, ...altered }, 7)).code, 'RECIPE_SCHEMA_INVALID');
+    }
+    assert.equal(injections, 0);
+    assert.equal(interpretRecipe(answerRecipe, { answer_id: 0 }, options).success, false);
+    for (const finalUrl of [origin + '/users/login', origin + '/questions/123/fixture-question/144', 'https://other.example/questions/123/name']) {
+      globalThis.chrome.scripting.executeScript = async () => [{ result: { status: 200, finalUrl, redirected: false, text: answers } }];
+      const denied = await executeBoundSpec(answerSpec, 7);
+      assert.equal(denied.code, 'RECIPE_DOM_FALLBACK_PENDING');
+      assert.equal(denied.finalUrl, undefined);
+    }
+    const tagRecipe = catalog.resolve('stackoverflow.get_tag_info', origin).recipe;
+    assert.equal(interpretRecipe(tagRecipe, { tag: '..' }, options).success, false);
+    migration.cohorts.find(cohort => cohort.id === 'stackoverflow-document-reads').enabled = false;
+    for (const { action } of cases) {
+      const slug = 'stackoverflow.' + action;
+      const rolledBack = catalog.resolve(slug, origin);
+      assert.equal(rolledBack.tier, 'T1a', slug);
+      assert.equal(rolledBack.handler, handlers[slug], slug);
+    }
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
   }
 });
 

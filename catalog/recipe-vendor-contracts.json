@@ -247,6 +247,11 @@
       "path": "catalog/handlers/hackernews.js",
       "note": "The vendored Hacker News readers use the public website document routes and parse the visible story, comment and profile markup. The fixtures replay the reviewed routes and selectors."
     },
+    "stackoverflow-public-html": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/stackoverflow.js",
+      "note": "The public HTML GET routes and response projections match the exact reviewed handler at dac6fe0b7ef484dbbae91d7a8f8db1ee6d203426 (SHA-256 401dd8b9df323cfdf132698525caf1e1d3f1c7f3b4080450a8d91f73cc3396fa). The question feeds include the existing optional /tagged/{tags} route. Stack Overflow documents public tags at https://stackoverflow.com/help/tagging and the answer share-link destination at https://meta.stackoverflow.com/questions/251505/how-do-you-deep-link-to-an-answer. Only the reviewed /a/{answer_id} route follows same-origin redirects to a question document containing the requested answer."
+    },
     "posthog-public-api": {
       "kind": "openapi",
       "url": "https://app.posthog.com/api/schema/?format=json",
@@ -3996,6 +4001,61 @@
         "p"
       ],
       "responseDecoder": "hackernews-html"
+    },
+    "stackoverflow.get_answer": {
+      "origin": "https://stackoverflow.com",
+      "method": "GET",
+      "endpoint": "/a/{{answer_id}}",
+      "source": "stackoverflow-public-html",
+      "queryKeys": [],
+      "accept": "text/html",
+      "responseDecoder": "reviewed-document"
+    },
+    "stackoverflow.get_tag_info": {
+      "origin": "https://stackoverflow.com",
+      "method": "GET",
+      "endpoint": "/questions/tagged/{{tag}}",
+      "source": "stackoverflow-public-html",
+      "queryKeys": [],
+      "accept": "text/html",
+      "responseDecoder": "reviewed-document"
+    },
+    "stackoverflow.list_questions": {
+      "origin": "https://stackoverflow.com",
+      "method": "GET",
+      "endpoint": "/questions",
+      "source": "stackoverflow-public-html",
+      "queryKeys": [
+        "tab",
+        "page"
+      ],
+      "accept": "text/html",
+      "responseDecoder": "reviewed-document"
+    },
+    "stackoverflow.list_tags": {
+      "origin": "https://stackoverflow.com",
+      "method": "GET",
+      "endpoint": "/tags",
+      "source": "stackoverflow-public-html",
+      "queryKeys": [
+        "tab",
+        "filter",
+        "page"
+      ],
+      "accept": "text/html",
+      "responseDecoder": "reviewed-document"
+    },
+    "stackoverflow.list_unanswered_questions": {
+      "origin": "https://stackoverflow.com",
+      "method": "GET",
+      "endpoint": "/unanswered",
+      "source": "stackoverflow-public-html",
+      "queryKeys": [
+        "tab",
+        "page"
+      ],
+      "accept": "text/html",
+      "responseDecoder": "reviewed-document"
     },
     "jira.get_issue": {
       "origin": "https://example.atlassian.net",

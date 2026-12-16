@@ -733,27 +733,26 @@ export async function compileHtmlReadCandidate(slug, handler) {
       reject('unsupported-document-contract');
     }
     const origin = handler.origin;
+    const emptyAsMissing = reviewedDocument ? contract.emptyAsMissing : undefined;
     const recipe = {
       schemaVersion: 3, id: slug, origin, endpoint: contract.endpoint, method: 'GET', authStrategy: 'same-origin-cookie',
       params: structuredClone(handler.params),
+      ...(emptyAsMissing ? { emptyAsMissing: [...emptyAsMissing] } : {}),
       request: {
         query: { ...contract.query },
         header: { Accept: atlasProfile ? atlasContextAccept : reviewedDocument ? contract.accept : 'text/html' }
       },
       responseDecoder: atlasProfile ? 'mongodb-current-user' : reviewedDocument ? 'reviewed-document' : 'hackernews-html'
     };
-    const optionalStrings = reviewedDocument
-      ? Object.keys(recipe.params.properties).filter(name => recipe.params.properties[name].type === 'string'
-        && !(recipe.params.required || []).includes(name))
-      : [];
-    const samples = reviewedDocument ? sampleReadArguments(recipe.params, { emptyAsMissing: optionalStrings })
+    const samples = reviewedDocument ? sampleReadArguments(recipe.params, { emptyAsMissing })
       : sampleHtmlReadArguments(recipe.params);
     for (const args of samples) {
       const captured = await probeRequest(handler, args, origin);
       const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
       if (!bound.success || !captured || captured.url !== bound.spec.url || captured.origin !== origin
           || captured.method !== 'GET' || captured.authStrategy !== recipe.authStrategy
-          || captured.body != null || (atlasProfile || reviewedDocument ? captured.extract !== '@' : captured.extract != null) || captured.followRedirects
+          || captured.body != null || (atlasProfile || reviewedDocument ? captured.extract !== '@' : captured.extract != null)
+          || (captured.followRedirects === true) !== (bound.spec.followRedirects === true)
           || captured.csrfSource || captured._authNeed || captured.authSource
           || captured.query && Object.keys(captured.query).length
           || !isDeepStrictEqual(captured.headers, bound.spec.headers)) {

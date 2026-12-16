@@ -569,7 +569,8 @@
             || recipe.endpoint !== documentContract.endpoint
             || Object.keys(request).length !== 2 || !request.query || Object.keys(request.query).length
             || !request.header || Object.keys(request.header).length !== 1 || request.header.Accept !== documentContract.accept
-            || recipe.emptyAsMissing || recipe.maxBytes !== undefined
+            || JSON.stringify(recipe.emptyAsMissing) !== JSON.stringify(documentContract.emptyAsMissing)
+            || recipe.maxBytes !== undefined || recipe.extract || recipe.expectedShape || recipe.responseShape || recipe.pagination
             || JSON.stringify(recipe.params) !== JSON.stringify(documentHandler.params)) {
           throw new Error('invalid-reviewed-document-request');
         }
@@ -789,6 +790,10 @@
       }
       if (reviewedDecoder || documentContract) {
         spec.reviewedDecoder = { kind: recipe.responseDecoder, id: recipe.id, args: args };
+      }
+      if (documentContract && recipe.id === 'stackoverflow.get_answer'
+          && typeof documentContract.matchesFinalUrl === 'function') {
+        spec.followRedirects = true;
       }
       if (request.publicAppView) { spec.publicAppView = true; }
       if (request.storageRead) { spec.storageRead = recipe.id; }
@@ -1182,6 +1187,7 @@
   }
 
   function reviewedDocumentHandler(slug, origin) {
+    if (typeof slug !== 'string') { return null; }
     var handlers = null;
     if (slug.startsWith('ticketmaster.') && origin === 'https://www.ticketmaster.com') {
       handlers = global.FsbHandlerTicketmaster;

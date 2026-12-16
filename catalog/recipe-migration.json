@@ -772,6 +772,17 @@
       ]
     },
     {
+      "id": "stackoverflow-document-reads",
+      "enabled": true,
+      "operations": [
+        "stackoverflow.get_answer",
+        "stackoverflow.get_tag_info",
+        "stackoverflow.list_questions",
+        "stackoverflow.list_tags",
+        "stackoverflow.list_unanswered_questions"
+      ]
+    },
+    {
       "id": "mongodb-dashboard-reads",
       "enabled": true,
       "operations": [

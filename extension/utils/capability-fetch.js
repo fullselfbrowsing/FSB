@@ -6246,6 +6246,27 @@
     }
   }
 
+  function matchesReviewedDocumentRequest(spec, contract, args, followRedirects) {
+    var fields = ['schemaVersion', 'url', 'origin', 'method', 'authStrategy', 'credentials', 'headers',
+      'body', 'extract', 'expectedShape', 'reviewedDecoder', 'followRedirects', 'timeoutMs'];
+    if (!contract || spec.method !== 'GET' || spec.authStrategy !== 'same-origin-cookie'
+        || spec.credentials !== 'include' || spec.body !== null || spec.extract !== null || spec.expectedShape !== null
+        || (spec.followRedirects === true) !== followRedirects
+        || Object.keys(spec.headers || {}).length !== 1 || spec.headers.Accept !== contract.accept
+        || Object.keys(spec).some(function (field) { return !fields.includes(field); })) {
+      return false;
+    }
+    try {
+      var path = contract.buildPath(args);
+      if (typeof path !== 'string' || !path.startsWith('/') || /[#\\]/.test(path)
+          || spec.url !== spec.origin + path || spec.url.length > 16384) { return false; }
+      var target = new URL(spec.url);
+      return target.origin === spec.origin && target.pathname === path.split('?', 1)[0];
+    } catch (_err) {
+      return false;
+    }
+  }
+
   // ===========================================================================
   // executeBoundSpec -- the service-worker wrapper.
   // ===========================================================================
@@ -6292,6 +6313,16 @@
         origin: spec && spec.origin,
         tabOrigin: tabOrigin
       });
+    }
+
+    var documentRead = spec.schemaVersion === 3 && spec.reviewedDecoder?.kind === 'reviewed-document';
+    var documentDecoder = documentRead && spec.reviewedDecoder;
+    var documentHandler = documentRead && global.FsbCapabilityInterpreter?.reviewedDocumentHandler(documentDecoder.id, spec.origin);
+    var documentContract = documentHandler && documentHandler.htmlContract;
+    var answerShareLink = !!(documentContract && documentDecoder.id === 'stackoverflow.get_answer'
+      && typeof documentContract.matchesFinalUrl === 'function');
+    if (documentRead && !matchesReviewedDocumentRequest(spec, documentContract, documentDecoder.args, answerShareLink)) {
+      return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-document-request' });
     }
 
     var mongoProfile = spec.schemaVersion === 3 && spec.mongodbProfile === true;
@@ -6451,12 +6482,13 @@
       }
       var decoder = spec.reviewedDecoder;
       if (decoder.kind === 'reviewed-document') {
-        var documentHandler = global.FsbCapabilityInterpreter?.reviewedDocumentHandler(decoder.id, spec.origin);
-        if (!documentHandler || spec.method !== 'GET' || r.finalUrl !== new URL(spec.url).href) {
-          return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-document-response' });
-        }
         try {
-          return documentHandler.htmlContract.decode({
+          var matchesUrl = answerShareLink ? documentContract.matchesFinalUrl(r.finalUrl, decoder.args)
+            : r.finalUrl === new URL(spec.url).href;
+          if (!matchesUrl) {
+            return _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'unexpected-document-url', fellBackToDom: true });
+          }
+          return documentContract.decode({
             success: true, status: r.status, finalUrl: r.finalUrl, redirected: r.redirected, data: r.json, text: r.text
           }, decoder.args, spec.url);
         } catch (_err) {
