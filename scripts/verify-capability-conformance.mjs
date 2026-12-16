@@ -214,6 +214,10 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
       || request.header?.['x-spiferack'] !== contract.spiferack
       || request.npmPackageName !== contract.npmPackageName
       || request.redditPath !== contract.redditPath
+      || request.wikipediaRest !== contract.wikipediaRest
+      || (request.wikipediaRest && (!reviewedException || recipe.authStrategy !== contract.authStrategy
+        || recipe.extract !== '@' || !recipe.responseShape
+        || !isDeepStrictEqual(recipe.emptyAsMissing, contract.emptyAsMissing)))
       || request.circleciProjectSlug !== contract.circleciProjectSlug
       || request.circleciPipelineMine !== contract.circleciPipelineMine
       || request.publicAppView !== contract.publicAppView

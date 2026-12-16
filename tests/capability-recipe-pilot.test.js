@@ -160,6 +160,10 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
       assert.deepEqual(worlds, ['MAIN', 'MAIN', 'ISOLATED', 'ISOLATED']);
       requests.splice(2, 1);
       requests.shift();
+    } else if (http.legacyRoute) {
+      assert.deepEqual(worlds, ['MAIN', 'MAIN']);
+      assert.deepEqual(requests[1], requests[0]);
+      return { legacy, migrated, request: requests[1] };
     } else {
       assert.deepEqual(worlds, (http.rollback || http.legacyActive) ? ['MAIN', 'MAIN'] : ['MAIN', 'ISOLATED']);
     }
@@ -556,6 +560,118 @@ test('reviewed cohorts preserve handler requests and results with optional input
         await replayPair(recipe, handler, args, payloads[0], tenant);
       }
     }
+  }
+});
+
+test('Wikipedia REST recipes bind dates and titles, preserve raw JSON, and retain legacy rollback', async () => {
+  const origin = 'https://en.wikipedia.org';
+  const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+  const handlers = require('../catalog/handlers/wikipedia.js');
+  const featured = require('../catalog/recipes/cohorts/wikipedia.get_featured_content.json');
+  const summary = require('../catalog/recipes/cohorts/wikipedia.get_page_summary.json');
+  const featuredPayload = { tfa: { title: 'Fixture article' }, mostread: { articles: [] }, onthisday: [] };
+  const summaryPayload = { title: 'Fixture article', pageid: 42, extract: 'Fixture extract', content_urls: {} };
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  catalog.seedHeadHandlers();
+  const previousIndex = globalThis.FsbRecipeIndex;
+  const previousChrome = globalThis.chrome;
+
+  try {
+    const index = require('../extension/catalog/recipe-index.generated.js');
+    globalThis.FsbRecipeIndex = index;
+    const cases = [
+      [featured, { date: '2024/02/29' }, featuredPayload, '/api/rest_v1/feed/featured/2024/02/29'],
+      [summary, { title: 'José / A_B & 100%' }, summaryPayload, '/api/rest_v1/page/summary/Jos%C3%A9_%2F_A_B_%26_100%25'],
+      [summary, { title: 'Albert Einstein' }, summaryPayload, '/api/rest_v1/page/summary/Albert_Einstein'],
+      [summary, { title: 'Albert_Einstein' }, summaryPayload, '/api/rest_v1/page/summary/Albert_Einstein']
+    ];
+    for (const [recipe, args, payload, path] of cases) {
+      const entry = catalog.resolve(recipe.id, origin);
+      assert.equal(entry.tier, 'T1b');
+      assert.equal(entry.legacyHandler.tier, 'T1a');
+      const consent = await FsbConsentGate.evaluate({ slug: recipe.id, origin, entry });
+      assert.equal(consent.method, 'GET');
+      assert.equal(consent.sideEffectClass, 'read');
+      const { migrated, request } = await replayPair(entry.recipe, entry.legacyHandler.handler, args, payload, origin, { invoke });
+      assert.equal(migrated.tier, 'T1b');
+      assert.deepEqual(migrated.data, payload);
+      assert.equal(request.url, origin + path);
+      assert.equal(interpretRecipe(recipe, args, { ...opts, tabOrigin: 'https://de.wikipedia.org' }).success, false);
+      assert.equal(interpretRecipe({ ...recipe, endpoint: '/w/api.php' }, args, opts).success, false);
+      assert.equal(interpretRecipe({ ...recipe, request: { ...recipe.request, query: { action: 'query' } } }, args, opts).success, false);
+    }
+
+    const datePath = () => '/api/rest_v1/feed/featured/' + new Date().toISOString().slice(0, 10).replace(/-/g, '/');
+    for (const args of [{}, { date: '' }]) {
+      const before = datePath();
+      const { migrated, request } = await replayPair(featured, handlers[featured.id], args, featuredPayload, origin, { invoke });
+      assert.equal(migrated.tier, 'T1b');
+      assert.ok([before, datePath()].includes(new URL(request.url).pathname));
+    }
+
+    for (const [recipe, field, invalid] of [
+      [featured, 'date', ['2026-01-02', '2026/1/02', '2026/01/02\n', '../../w/api.php', '%2e%2e/%2f', '2026/01/02/extra']],
+      [summary, 'title', ['', '.', '..', '../other', 'a/../b', 'a\\..\\b', '%2f', '%252e', '\ud800']]
+    ]) {
+      for (const value of invalid) {
+        const args = { [field]: value };
+        assert.equal(interpretRecipe(recipe, args, opts).code, 'RECIPE_SCHEMA_INVALID');
+        const legacy = await handlers[recipe.id].handle(args, {
+          tabId: 7,
+          executeBoundSpec: () => assert.fail('invalid input must not issue a legacy request')
+        });
+        assert.equal(legacy.code, 'RECIPE_SCHEMA_INVALID');
+      }
+    }
+
+    const oversized = interpretRecipe(summary, { title: 'é'.repeat(3000) }, opts);
+    assert.equal(oversized.reason, 'request-url-size');
+
+    for (const [recipe, args, payload] of cases.slice(0, 2)) {
+      for (const error of [{ error: { code: 'fixture' } }, { errors: [] }, { message: 'Denied' }]) {
+        const result = await replayPair(recipe, handlers[recipe.id], args, { ...payload, ...error }, origin);
+        assert.equal(result.migrated.success, false);
+        assert.equal(result.migrated.data, undefined);
+      }
+      for (const [status, code] of [[403, 'RECIPE_FORBIDDEN'], [404, 'RECIPE_HTTP_NOT_FOUND']]) {
+        const { migrated } = await replayPair(recipe, handlers[recipe.id], args, { error: 'Unavailable' }, origin, { invoke, status });
+        assert.equal(migrated.success, false);
+        assert.equal(migrated.status, status);
+        assert.equal(migrated.code, code);
+        assert.equal(migrated.data, undefined);
+      }
+    }
+
+    globalThis.chrome = {
+      tabs: { get: async id => {
+        assert.equal(id, 7);
+        return { id, url: 'https://de.wikipedia.org/wiki/Fixture' };
+      } },
+      scripting: { executeScript: () => assert.fail('a mismatched tab must not be injected') }
+    };
+    for (const [recipe, args] of cases.slice(0, 2)) {
+      const rejected = await invoke(recipe.id, args, { origin, tabId: 7 });
+      assert.equal(rejected.code, 'RECIPE_ORIGIN_MISMATCH');
+    }
+
+    globalThis.FsbRecipeIndex = { ...index, migration: {
+      ...index.migration,
+      cohorts: index.migration.cohorts.map(cohort =>
+        cohort.id === 'wikipedia-reads' ? { ...cohort, enabled: false } : cohort)
+    } };
+    for (const [recipe, args, payload] of cases.slice(0, 2)) {
+      const legacy = catalog.resolve(recipe.id, origin);
+      assert.equal(legacy.tier, 'T1a');
+      const { migrated } = await replayPair(recipe, legacy.handler, args, payload, origin, { invoke, legacyRoute: true });
+      assert.equal(migrated.tier, 'T1a');
+      assert.deepEqual(migrated.data, payload);
+    }
+  } finally {
+    if (previousIndex === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previousIndex;
+    if (previousChrome === undefined) delete globalThis.chrome;
+    else globalThis.chrome = previousChrome;
   }
 });
 
@@ -1388,7 +1504,7 @@ test('Atlas recipes use the selected dashboard IDs and return only the profile p
   }
 });
 
-test('Redfin and Starbucks keep fixed first-party GETs and normalized response parity', async () => {
+test('Reviewed storefront and Mastodon GETs preserve their request and response contracts', async () => {
   const { compileReadCandidate, sampleReadArguments } = await compiler;
   const { consumerReadCohortCases } = await cohortGuide;
   const catalog = require('../extension/utils/capability-catalog.js');
@@ -1561,6 +1677,81 @@ test('Lucid uses its three first-party read hosts and keeps browser-derived IDs 
   } finally {
     if (prior === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = prior;
+  }
+});
+
+test('Mastodon status binds the selected instance, honors consent and preserves rollback', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const original = { FsbRecipeIndex: globalThis.FsbRecipeIndex, chrome: globalThis.chrome,
+    FsbConsentPolicyStore: globalThis.FsbConsentPolicyStore };
+  const origin = 'https://mastodon.social';
+  const args = { status_id: ' 9007199254740997 ' };
+  const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+  const ctx = { origin, tabId: 7 };
+  const rawStatus = { id: '9007199254740997', content: '<p>Hello <b>reader</b>  </p>',
+    visibility: 'private', account: { id: '42', username: 'fixture' }, favourites_count: '3',
+    extra_vendor_field: 'unreturned' };
+  try {
+    catalog.seedHeadHandlers();
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    const { recipe, legacyHandler } = catalog.resolve('mastodon.get_status', origin);
+    assert.equal(catalog.resolve('mastodon.list_timeline', origin).tier, 'T1a');
+    const paired = await replayPair(recipe, legacyHandler.handler, args, rawStatus, origin, { invoke });
+    assert.deepEqual(paired.migrated.data.status, {
+      id: '9007199254740997', uri: '', url: '', created_at: '', content: rawStatus.content,
+      text: 'Hello reader', spoiler_text: '', visibility: 'private',
+      account: { id: '42', username: 'fixture', acct: 'fixture', display_name: 'fixture', url: '', avatar: '' },
+      favourites_count: 3, reblogs_count: null, replies_count: null
+    });
+    assert.equal(paired.request.url, origin + '/api/v1/statuses/9007199254740997');
+    assert.deepEqual(paired.request.headers, { accept: 'application/json' });
+    assert.equal(paired.request.redirect, 'manual');
+
+    for (const status of [401, 403, 404]) {
+      const denied = await replayPair(recipe, legacyHandler.handler, args, rawStatus, origin, { invoke, status });
+      assert.equal(denied.migrated.success, false);
+      assert.equal(denied.migrated.data, undefined);
+    }
+    for (const payload of [{ ...rawStatus, error: 'Denied' }, { id: rawStatus.id }, 'invalid']) {
+      const malformed = await replayPair(recipe, legacyHandler.handler, args, payload, origin, { invoke });
+      assert.equal(malformed.migrated.success, false);
+      assert.equal(malformed.migrated.data, undefined);
+    }
+    for (const value of [' ', '..', '12/../../other', '%2e%2e', '12?x=1', '12.json']) {
+      assert.equal(interpretRecipe(recipe, { status_id: value }, opts).success, false, value);
+    }
+
+    globalThis.chrome = { tabs: { get: async () => ({ url: 'https://other.example.invalid/' }) },
+      scripting: { executeScript: async () => assert.fail('Origin mismatch must block the request') } };
+    const bound = interpretRecipe(recipe, args, opts);
+    assert.equal((await executeBoundSpec(bound.spec, ctx.tabId)).code, 'RECIPE_ORIGIN_MISMATCH');
+
+    let mode = 'off';
+    globalThis.FsbConsentPolicyStore = { readPolicies: async () => ({}), getConsentForOrigin: () => ({ mode }) };
+    assert.equal((await invoke(recipe.id, args, ctx)).code, 'RECIPE_CONSENT_REQUIRED');
+    mode = 'auto';
+    globalThis.chrome = { tabs: { get: async () => ({ url: origin + '/current-tab' }) },
+      scripting: { executeScript: async ({ world, target, args: [spec] }) => {
+        assert.equal(world, 'MAIN');
+        assert.equal(target.tabId, ctx.tabId);
+        assert.equal(spec.url, paired.request.url);
+        return [{ result: { status: 200, json: rawStatus, finalUrl: paired.request.url, redirected: false } }];
+      } } };
+    const index = globalThis.FsbRecipeIndex;
+    globalThis.FsbRecipeIndex = { ...index, migration: {
+      ...index.migration, cohorts: index.migration.cohorts.map(cohort =>
+        cohort.id === 'mastodon-reads' ? { ...cohort, enabled: false } : cohort)
+    } };
+    const rollback = await invoke(recipe.id, args, ctx);
+    assert.equal(rollback.tier, 'T1a');
+    assert.deepEqual(rollback.data, paired.migrated.data);
+  } finally {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
   }
 });
 

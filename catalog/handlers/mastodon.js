@@ -13,6 +13,7 @@
   var SERVICE = 'mastodon.social';
   var API_BASE = ORIGIN + '/api/v1';
   var INT_LIMIT = 9007199254740991;
+  var STATUS_ENDPOINT = '/api/v1/statuses/{{status_id}}';
 
   var STATUS_ID_PARAMS = schema({
     status_id: { type: 'string', minLength: 1, description: 'Status ID' }
@@ -196,8 +197,9 @@
     };
   }
 
-  function readHandler(slug, params, pathForArgs, pairsForArgs, guard, mapper) {
-    return {
+  function readHandler(slug, params, pathForArgs, pairsForArgs, guard, mapper, responseDecoder) {
+    function decode(result) { return unwrapApiResult(result, slug, guard, mapper); }
+    var entry = {
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
@@ -211,9 +213,13 @@
         if (!path) { return fallback(slug, 'mastodon-invalid-args'); }
         var pairs = typeof pairsForArgs === 'function' ? pairsForArgs(a) : [];
         var result = await ctx.executeBoundSpec(getSpec(path, pairs), ctx.tabId);
-        return unwrapApiResult(result, slug, guard, mapper);
+        return decode(result);
       }
     };
+    if (responseDecoder) {
+      entry.responseContract = Object.freeze({ kind: responseDecoder, endpoint: STATUS_ENDPOINT, decode: decode });
+    }
+    return entry;
   }
 
   function guarded(slug, sideEffectClass, params, reason) {
@@ -235,7 +241,8 @@
       function(a) { return '/statuses/' + pathPart(a.status_id); },
       null,
       isStatusPayload,
-      function(data) { return { status: normalizeStatus(data) }; }
+      function(data) { return { status: normalizeStatus(data) }; },
+      'mastodon-status'
     ),
     'mastodon.list_timeline': readHandler(
       'mastodon.list_timeline',

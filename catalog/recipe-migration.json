@@ -129,6 +129,8 @@
         "wikipedia.get_article_links",
         "wikipedia.get_backlinks",
         "wikipedia.get_category_members",
+        "wikipedia.get_featured_content",
+        "wikipedia.get_page_summary",
         "wikipedia.get_random_articles",
         "wikipedia.get_recent_changes",
         "wikipedia.get_revisions",
@@ -1053,6 +1055,13 @@
         "tumblr.get_user_likes",
         "tumblr.get_user_limits",
         "tumblr.search_tagged"
+      ]
+    },
+    {
+      "id": "mastodon-reads",
+      "enabled": true,
+      "operations": [
+        "mastodon.get_status"
       ]
     },
     {

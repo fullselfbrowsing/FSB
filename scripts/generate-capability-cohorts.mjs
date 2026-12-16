@@ -745,6 +745,16 @@ const groups = {
     get_article_links: wikiPages,
     get_backlinks: wikiList('backlinks'),
     get_category_members: wikiList('categorymembers'),
+    get_featured_content: {
+      wikipediaRest: true, emptyAsMissing: ['date'],
+      responseShape: wikiEnvelope + ' && ' + knownKeys(['tfa', 'mostread', 'onthisday']),
+      payloads: [{ tfa: { title: 'Fixture' } }, { mostread: { articles: [] } }, { onthisday: [] }]
+    },
+    get_page_summary: {
+      wikipediaRest: true,
+      responseShape: wikiEnvelope + " && (type(title) == 'string' || type(extract) == 'string' || type(pageid) == 'number')",
+      payloads: [{ title: 'Fixture', pageid: 42, extract: 'Fixture extract' }, { pageid: 42 }, { extract: '' }]
+    },
     get_random_articles: wikiList('random'),
     get_recent_changes: wikiList('recentchanges'),
     get_revisions: wikiPages,
@@ -779,6 +789,7 @@ export function cohortCases() {
           emptyAsMissing: app === 'bsky' && handlers[slug].params.properties.cursor ? ['cursor'] : contract.emptyAsMissing,
           npmPackageName: contract.npmPackageName,
           redditPath: contract.redditPath,
+          wikipediaRest: contract.wikipediaRest,
           circleciProjectSlug: contract.circleciProjectSlug,
           circleciPipelineMine: contract.circleciPipelineMine,
           confluenceRoute: contract.confluenceRoute,
@@ -1212,6 +1223,14 @@ export function consumerReadCohortCases() {
         homeData: { propertyId: 'rent-1', addressInfo: { formattedStreetLine: '300 Fixture St' } },
         rentalExtension: { rentPriceRange: { min: 1800, max: 2400 }, description: 'A'.repeat(350) }
       }], numMatchedHomes: 1 }
+    },
+    mastodon: {
+      get_status: [
+        { id: '9007199254740997', content: '<p>Fixture <strong>status</strong> &amp; reply</p>',
+          visibility: 'public', account: { id: '42', username: 'reader' }, replies_count: 1, extension_only: 'unreturned' },
+        { id: '9007199254740998', content: '<p>Private fixture status</p>', visibility: 'private',
+          account: { acct: 'author@example.invalid', display_name: 'Fixture author' }, favourites_count: '2' }
+      ]
     },
     starbucks: {
       find_stores: [[{ distance: 1.2, isFavorite: true, store: {

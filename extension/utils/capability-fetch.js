@@ -6789,7 +6789,8 @@
       var starbucksOrchestra = decoder.kind === 'starbucks-orchestra';
       var retool = decoder.kind === 'retool-page';
       var bitbucketSearch = decoder.kind === 'bitbucket-code-search' && spec.bitbucketCodeSearch === true;
-      var candidates = retool ? global.FsbHandlerRetool
+      var candidates = decoder.kind === 'mastodon-status' ? global.FsbHandlerMastodon
+        : retool ? global.FsbHandlerRetool
         : bitbucketSearch ? global.FsbHandlerBitbucket
         : decoder.kind === 'redfin-stingray' ? global.FsbHandlerRedfin
         : decoder.kind === 'airtable-json' ? global.FsbHandlerAirtable
@@ -6812,6 +6813,10 @@
           response.redirected = false;
           response.truncated = false;
           if (r.headers) { response.headers = r.headers; }
+        }
+        if (decoder.kind === 'mastodon-status') {
+          response.finalUrl = r.finalUrl;
+          response.redirected = r.redirected;
         }
         var decodedResponse = decoderContract.decode(response, decoder.args);
         if (bitbucketSearch && decodedResponse.success) { decodedResponse.finalUrl = r.finalUrl; }

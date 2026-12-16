@@ -239,6 +239,7 @@
           confluenceRoute: { const: true },
           npmPackageName: { const: 'name' },
           redditPath: { enum: ['subreddit', 'username'] },
+          wikipediaRest: { const: true },
           circleciProjectSlug: { const: true },
           circleciPipelineMine: { const: true },
           publicAppView: { const: true },
@@ -302,7 +303,7 @@
       },
       extract: projection,
       responseDecoder: { enum: [
-        'airbnb-persisted', 'airtable-json', 'bitbucket-code-search', 'dominos-graphql', 'facebook-marketplace-html', 'hackernews-html', 'lucid-role',
+        'airbnb-persisted', 'airtable-json', 'bitbucket-code-search', 'dominos-graphql', 'facebook-marketplace-html', 'hackernews-html', 'lucid-role', 'mastodon-status',
         'mongodb-current-user', 'pandaexpress-olo', 'pinterest-resource', 'redfin-stingray', 'reddit-json', 'retool-page', 'reviewed-document',
         'starbucks-html', 'starbucks-json', 'starbucks-orchestra', 'storefront-get', 'yelp-read'
       ] },
