@@ -6154,6 +6154,43 @@
     },
     {
       "schemaVersion": 3,
+      "id": "datadog.search_services",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v2/services/definitions",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Service search query"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "query": {
+          "page[size]": "100"
+        },
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "datadog-web"
+    },
+    {
+      "schemaVersion": 3,
       "id": "datadog.search_slos",
       "origin": "https://app.datadoghq.com",
       "endpoint": "/api/v1/slo",
@@ -22812,6 +22849,62 @@
       },
       "extract": "{site: {id: to_string(not_null(site._id, '')), name: to_string(not_null(site.name, '')), short_name: to_string(not_null(site.shortName, '')), archived: site.archived == `true`, created_on: to_string(not_null(site.createdOn, '')), last_updated: to_string(not_null(site.lastUpdated, '')), last_published: to_string(not_null(site.lastPublished, '')), preview_url: to_string(not_null(site.previewUrl, '')), workspace_id: to_string(not_null(site.workspace, '')), timezone: to_string(not_null(site.timezone, '')), ssl_hosting: site.sslHosting == `true`, form_submissions: (site.formSubmissions == `true` && `1` || (to_number(site.formSubmissions) >= `-1.7976931348623157e308` && to_number(site.formSubmissions) <= `1.7976931348623157e308` && to_number(site.formSubmissions)) || `0`), style_count: (site.styleCount == `true` && `1` || (to_number(site.styleCount) >= `-1.7976931348623157e308` && to_number(site.styleCount) <= `1.7976931348623157e308` && to_number(site.styleCount)) || `0`), asset_size: (site.assetSize == `true` && `1` || (to_number(site.assetSize) >= `-1.7976931348623157e308` && to_number(site.assetSize) <= `1.7976931348623157e308` && to_number(site.assetSize)) || `0`)}}",
       "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && success != `false` && type(site) == 'object'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "webflow.get_workspace_billing",
+      "origin": "https://webflow.com",
+      "endpoint": "/api/billing/plans/workspace/{{workspace_slug}}",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_slug": {
+            "type": "string",
+            "description": "Workspace URL slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace_slug"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "webflow-dashboard"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "webflow.get_workspace_entitlements",
+      "origin": "https://webflow.com",
+      "endpoint": "/api/workspaces/{{workspace_slug}}/entitlements",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_slug": {
+            "type": "string",
+            "description": "Workspace URL slug"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace_slug"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "webflow-dashboard"
     },
     {
       "schemaVersion": 3,
@@ -128878,6 +128971,7 @@
           "datadog.query_metrics",
           "datadog.search_monitors",
           "datadog.search_notebooks",
+          "datadog.search_services",
           "datadog.search_slos"
         ]
       },
@@ -129149,6 +129243,8 @@
           "webflow.get_site_pages",
           "webflow.get_site_permissions",
           "webflow.get_workspace",
+          "webflow.get_workspace_billing",
+          "webflow.get_workspace_entitlements",
           "webflow.get_workspace_permissions",
           "webflow.list_folders",
           "webflow.list_site_forms",

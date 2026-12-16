@@ -71,6 +71,11 @@
       "sha256": "30ad62a3dbd239202c4ad24869dacdd9665ba025db760fffe1c56c5d7c5de17f",
       "reviewedSnapshot": "commit 7ca2996ae645, 2026-12-15; the published API reference spec, which also lists public-beta routes"
     },
+    "datadog-service-definitions": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/datadog.js",
+      "note": "GET /api/v2/services/definitions is ListServiceDefinitions in the pinned datadog-v2 OpenAPI (https://raw.githubusercontent.com/DataDog/datadog-api-client-typescript/600fdb27515d2bb29def979da8bc9a461cdd6277/.generator/schemas/v2/openapi.yaml, sha256 dd2e963ac44e0b166cc7546b929f20cd1b5a3521fda55e6fe509a764fe4b25b7). It accepts only page[size] (at most 100), page[number] and schema_version, and has no name filter. The recipe sends the handler's fixed page[size]=100 and never sends query or page_size. The shipped handler's filterServiceDefinitions decodes the response with those two arguments: a case-insensitive substring match on dd-service that drops unnamed definitions, cut to page_size (default 25). As in the handler, only the first 100 definitions are searched. Browser validation is deferred."
+    },
     "datadog-v1": {
       "kind": "openapi",
       "url": "https://raw.githubusercontent.com/DataDog/datadog-api-client-typescript/600fdb27515d2bb29def979da8bc9a461cdd6277/.generator/schemas/v1/openapi.yaml",
@@ -185,6 +190,11 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/webflow.js",
       "note": "The dashboard uses same-origin session reads on webflow.com. The separate public Data API on api.webflow.com is documented at https://developers.webflow.com/data/reference/rest-introduction. The shipped handler and response fixtures pin the existing dashboard request and projection."
+    },
+    "webflow-dashboard-decoder": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/webflow.js",
+      "note": "Webflow does not document these webflow.com dashboard routes, and the public Data API on api.webflow.com (https://developers.webflow.com/data/reference/rest-introduction) uses OAuth tokens and does not cover them. The same-origin cookie GET paths match the vendored OpenTabs Webflow tools at 4b17021637d2cac12b8d84d21c40e765aa7b85e9 (vendor/opentabs-snapshot/plugins/webflow/src/tools/get-workspace-billing.ts and get-workspace-entitlements.ts). The shipped handler's mappers decode each recipe response, including the feature key fallback for entitlements and the free-plan defaults for an empty or null billing body. The decoder fails closed where the handler does not: on an {err, msg} body, and for billing on a 2xx body that is not JSON, such as a sign-in page, which the handler reports as a free plan. Browser validation is deferred."
     },
     "sentry": {
       "kind": "openapi",
@@ -2920,6 +2930,24 @@
         "sort_field": "modified",
         "sort_dir": "desc"
       }
+    },
+    "datadog.search_services": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v2/services/definitions",
+      "source": "datadog-service-definitions",
+      "queryKeys": [
+        "page[number]",
+        "page[size]",
+        "schema_version"
+      ],
+      "requiredQuery": [
+        "page[size]"
+      ],
+      "fixedQuery": {
+        "page[size]": "100"
+      },
+      "responseDecoder": "datadog-web"
     },
     "datadog.search_slos": {
       "origin": "https://app.datadoghq.com",
@@ -9197,6 +9225,22 @@
       "endpoint": "/api/workspaces/{{workspace_slug}}",
       "source": "webflow-dashboard",
       "queryKeys": []
+    },
+    "webflow.get_workspace_billing": {
+      "origin": "https://webflow.com",
+      "method": "GET",
+      "endpoint": "/api/billing/plans/workspace/{{workspace_slug}}",
+      "source": "webflow-dashboard-decoder",
+      "queryKeys": [],
+      "responseDecoder": "webflow-dashboard"
+    },
+    "webflow.get_workspace_entitlements": {
+      "origin": "https://webflow.com",
+      "method": "GET",
+      "endpoint": "/api/workspaces/{{workspace_slug}}/entitlements",
+      "source": "webflow-dashboard-decoder",
+      "queryKeys": [],
+      "responseDecoder": "webflow-dashboard"
     },
     "webflow.get_workspace_permissions": {
       "origin": "https://webflow.com",

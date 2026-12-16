@@ -286,8 +286,50 @@
     };
   }
 
-  function readHandler(slug, params, pathForArgs, pairsForArgs, guard, mapper) {
-    return {
+  // Webflow's dashboard API reports a failure as an {err, msg} body.
+  function dashboardErrorEnvelope(data) {
+    return isObject(data) && (typeof data.err === 'string' || typeof data.msg === 'string');
+  }
+
+  // True when the body was empty or the JSON literal null. A body that did not
+  // parse as JSON for any other reason, such as an HTML sign-in page, is false.
+  function emptyJsonBody(result) {
+    var text = result.text;
+    if (typeof text !== 'string') { return false; }
+    if (/^[ \t\r\n]*$/.test(text)) { return true; }
+    try {
+      return JSON.parse(text) === null;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  // A reviewed read also exposes its projection as a response decoder, so a
+  // bundled recipe for the same endpoint returns what this handler returns.
+  // The decoder is stricter than the handler in two ways: it rejects an
+  // {err, msg} body, and when reviewed.nullBody allows a null body it accepts
+  // only an empty or null JSON body, not a page that failed to parse.
+  function readHandler(slug, params, pathForArgs, pairsForArgs, guard, mapper, reviewed) {
+    function project(result) {
+      if (!result || result.success !== true) { return result; }
+      var data = validResultData(result, slug, guard);
+      if (data && data.success === false) { return data; }
+      try {
+        return withData(result, mapper ? mapper(data) : data);
+      } catch (_err) {
+        return fallback(slug, 'webflow-map-shape-mismatch');
+      }
+    }
+    function decode(result) {
+      if (!result || result.success !== true) { return fallback(slug, 'webflow-http-auth-or-rot'); }
+      var data = result.data;
+      if (data == null && reviewed.nullBody && !emptyJsonBody(result)) {
+        return fallback(slug, 'webflow-non-json-response');
+      }
+      if (dashboardErrorEnvelope(data)) { return fallback(slug, 'webflow-api-error-envelope'); }
+      return project({ success: true, status: result.status, finalUrl: result.finalUrl, data: data });
+    }
+    var handler = {
       tier: 'T1a',
       origin: WEBFLOW_ORIGIN,
       sideEffectClass: 'read',
@@ -297,20 +339,20 @@
           return fallback(slug, 'webflow-execute-bound-spec-unavailable');
         }
         var a = args || {};
-        var result = await ctx.executeBoundSpec(
+        return project(await ctx.executeBoundSpec(
           getSpec(pathForArgs(a), pairsForArgs ? pairsForArgs(a) : []),
           ctx.tabId
-        );
-        if (!result || result.success !== true) { return result; }
-        var data = validResultData(result, slug, guard);
-        if (data && data.success === false) { return data; }
-        try {
-          return withData(result, mapper ? mapper(data) : data);
-        } catch (_err) {
-          return fallback(slug, 'webflow-map-shape-mismatch');
-        }
+        ));
       }
     };
+    if (reviewed) {
+      handler.responseContract = Object.freeze({
+        kind: 'webflow-dashboard',
+        endpoint: reviewed.endpoint,
+        decode: decode
+      });
+    }
+    return handler;
   }
 
   function hasAny(keys) {
@@ -425,7 +467,9 @@
       function(a) { return '/billing/plans/workspace/' + encodeSegment(a.workspace_slug); },
       null,
       function(data) { return data === null || isObject(data); },
-      function(data) { return { plan: mapBillingPlan(data) }; }
+      function(data) { return { plan: mapBillingPlan(data) }; },
+      // Free-tier workspaces can answer with an empty or null body.
+      { endpoint: '/api/billing/plans/workspace/{{workspace_slug}}', nullBody: true }
     ),
     'webflow.get_workspace_entitlements': readHandler(
       'webflow.get_workspace_entitlements',
@@ -447,7 +491,8 @@
           });
         }
         return { entitlements: entitlements };
-      }
+      },
+      { endpoint: '/api/workspaces/{{workspace_slug}}/entitlements' }
     ),
     'webflow.get_workspace_permissions': readHandler(
       'webflow.get_workspace_permissions',

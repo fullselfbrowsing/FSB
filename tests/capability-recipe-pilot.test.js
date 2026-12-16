@@ -3027,3 +3027,359 @@ test('Steam store reads keep fixed first-party GETs and the handler projections 
     else globalThis.FsbRecipeIndex = previous;
   }
 });
+
+// Runs the legacy handler and the packaged router against one raw response,
+// without asserting parity, so deliberate fail-closed differences can be checked.
+async function decodedRawPair(slug, handler, args, origin, invoke, respond) {
+  const tabUrl = origin + '/current-tab';
+  const requests = [];
+  const original = { fetch: globalThis.fetch, chrome: globalThis.chrome, location: globalThis.location };
+  globalThis.location = { origin, href: tabUrl };
+  globalThis.fetch = async (url, init) => {
+    requests.push({ url, method: init.method, credentials: init.credentials, redirect: init.redirect });
+    const response = respond();
+    Object.defineProperty(response, 'url', { value: new URL(url).href });
+    return response;
+  };
+  globalThis.chrome = {
+    tabs: { get: async id => ({ id, url: tabUrl }) },
+    scripting: { executeScript: async ({ func, args: scriptArgs }) => [{ result: await func(...scriptArgs) }] }
+  };
+  try {
+    const legacy = await handler.handle(args, { origin, tabId: 7, url: tabUrl, executeBoundSpec });
+    const migrated = await invoke(slug, args, { origin, tabId: 7, url: tabUrl });
+    assert.equal(requests.length, 2, slug);
+    assert.equal(requests[1].url, requests[0].url, slug);
+    return { legacy, migrated };
+  } finally {
+    for (const [name, value] of Object.entries(original)) {
+      if (value === undefined) { delete globalThis[name]; }
+      else { globalThis[name] = value; }
+    }
+  }
+}
+
+test('Webflow billing and entitlement reads decode with the handler mappers through the packaged router', async () => {
+  const { compileReadCandidate, sampleReadArguments } = await compiler;
+  const { webflowDashboardCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const origin = 'https://webflow.com';
+  const trusted = { trustedProvenance: 'bundled', tabOrigin: origin };
+  const paths = {
+    'webflow.get_workspace_billing': slug => '/api/billing/plans/workspace/' + slug,
+    'webflow.get_workspace_entitlements': slug => '/api/workspaces/' + slug + '/entitlements'
+  };
+  const routed = slug => async (...input) => {
+    try {
+      return await invoke(...input);
+    } finally {
+      catalog.clearBundledQuarantine(slug);
+    }
+  };
+  const json = body => () => new Response(body, { headers: { 'Content-Type': 'application/json' } });
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const { slug, handler, options, payloads } of webflowDashboardCohortCases()) {
+      const entry = catalog.resolve(slug, origin);
+      const legacyHandler = entry.legacyHandler.handler;
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(legacyHandler.responseContract.kind, 'webflow-dashboard', slug);
+      assert.equal(legacyHandler.responseContract.endpoint, entry.recipe.endpoint, slug);
+      assert.equal(legacyHandler.sideEffectClass, 'read', slug);
+      assert.deepEqual((await compileReadCandidate(slug, handler, options)).recipe, entry.recipe, slug);
+      assert.deepEqual(entry.recipe.request, { query: {}, header: { Accept: 'application/json' } }, slug);
+      const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+      assert.equal(consent.sideEffectClass, 'read', slug);
+      assert.equal(consent.method, 'GET', slug);
+      const samples = sampleReadArguments(handler.params, options);
+      for (const args of samples) {
+        for (const payload of payloads) {
+          const { legacy, migrated, request } = await replayPair(entry.recipe, legacyHandler, args, payload, origin, { invoke });
+          assert.equal(legacy.success, true, slug);
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(request.url, origin + paths[slug](encodeURIComponent(args.workspace_slug)), slug);
+          assert.equal(request.method, 'GET', slug);
+          assert.equal(request.body, undefined, slug);
+          assert.equal(request.credentials, 'include', slug);
+          assert.equal(request.redirect, 'manual', slug);
+          assert.deepEqual(request.headers, { accept: 'application/json' }, slug);
+          assert.equal(migrated.text, undefined, slug);
+          assert.equal(migrated.headers, undefined, slug);
+          assert.equal(JSON.stringify(migrated).includes('unreturned'), false, slug);
+        }
+        // Vendor error envelopes beside valid data, signed-out redirects and denied scope fail closed on both routes.
+        const valid = payloads[0];
+        for (const [payload, http] of [
+          [{ ...valid, success: false }], [{ ...valid, error: 'Fixture error' }], [{ ...valid, message: 'Fixture message' }],
+          [{ ...valid, errors: ['Fixture error'] }], [[valid]], ['fixture'], [7],
+          [valid, { status: 401 }], [valid, { status: 403 }], [valid, { status: 302, headers: { Location: origin + '/login' } }],
+          [valid, { status: 302, headers: { Location: 'https://elsewhere.example.test/' } }]
+        ]) {
+          const failed = await replayPair(entry.recipe, legacyHandler, args, payload, origin, { invoke: routed(slug), ...http });
+          assert.equal(failed.legacy.success, false, slug + ' ' + JSON.stringify([payload, http]));
+          assert.equal(failed.migrated.success, false, slug + ' ' + JSON.stringify([payload, http]));
+          assert.equal(failed.migrated.data, undefined, slug);
+          assert.equal(failed.migrated.text, undefined, slug);
+        }
+      }
+      // The deliberate difference: a 2xx {err, msg} body is data to the handler but fails the decoded read.
+      const args = { workspace_slug: 'fixture-workspace' };
+      for (const body of [{ err: 'NotFound', msg: 'Fixture workspace not found' }, { msg: 'Fixture message' },
+        { ...payloads[0], err: 'Fixture error' }]) {
+        const { legacy, migrated } = await decodedRawPair(slug, legacyHandler, args, origin, routed(slug), json(JSON.stringify(body)));
+        assert.equal(legacy.success, true, slug + ' keeps its legacy behaviour for ' + JSON.stringify(body));
+        assert.equal(migrated.success, false, slug + ' ' + JSON.stringify(body));
+        assert.equal(migrated.reason, 'webflow-api-error-envelope', slug);
+        assert.equal(migrated.data, undefined, slug);
+      }
+      assert.equal(interpretRecipe(entry.recipe, args, trusted).success, true, slug);
+      for (const tabOrigin of ['https://preview.webflow.com', 'https://webflow.com.example.test', 'http://webflow.com']) {
+        assert.equal(interpretRecipe(entry.recipe, args, { ...trusted, tabOrigin }).success, false, slug + ' ' + tabOrigin);
+      }
+      for (const workspace of ['..', '.']) {
+        assert.equal(interpretRecipe(entry.recipe, { workspace_slug: workspace }, trusted).code, 'RECIPE_ORIGIN_MISMATCH', slug);
+      }
+      for (const altered of [
+        { ...entry.recipe, endpoint: '/api/workspaces/{{workspace_slug}}' },
+        { ...entry.recipe, id: 'webflow.get_workspace' },
+        { ...entry.recipe, id: 'datadog.search_services' },
+        { ...entry.recipe, responseDecoder: 'datadog-web' },
+        { ...entry.recipe, responseDecoder: 'steam-store' },
+        { ...entry.recipe, authStrategy: 'none' },
+        { ...entry.recipe, request: { ...entry.recipe.request, header: { Accept: 'text/html' } } }
+      ]) {
+        assert.equal(interpretRecipe(altered, args, trusted).success, false, slug);
+      }
+      // A blank workspace keeps the legacy route, which the router selects for blank strings.
+      const blank = await decodedRawPair(slug, legacyHandler, { workspace_slug: '' }, origin, invoke, json('{}'));
+      assert.equal(blank.migrated.tier, 'T1a', slug);
+    }
+
+    // Entitlement rows keep the feature key fallback for a missing feature, a null row and empty IDs.
+    const entitlements = catalog.resolve('webflow.get_workspace_entitlements', origin);
+    const rows = await replayPair(entitlements.recipe, entitlements.legacyHandler.handler, { workspace_slug: 'fixture' }, {
+      fixtureMissing: { hasAccess: true, entitlementLimit: 3 },
+      fixtureNull: null,
+      fixtureEmpty: { feature: { id: '', displayName: '' }, currentUsage: '2' },
+      fixtureBlank: {},
+      fixtureNamed: { feature: { id: 'fixture-id', displayName: 'Fixture name' }, hasAccess: 'true' }
+    }, origin, { invoke });
+    assert.deepEqual(rows.migrated.data, { entitlements: [
+      { feature_id: 'fixtureMissing', display_name: 'fixtureMissing', has_access: true, limit: 3, current_usage: 0 },
+      { feature_id: 'fixtureNull', display_name: 'fixtureNull', has_access: false, limit: 0, current_usage: 0 },
+      { feature_id: 'fixtureEmpty', display_name: 'fixtureEmpty', has_access: false, limit: 0, current_usage: 2 },
+      { feature_id: 'fixtureBlank', display_name: 'fixtureBlank', has_access: false, limit: 0, current_usage: 0 },
+      { feature_id: 'fixture-id', display_name: 'Fixture name', has_access: false, limit: 0, current_usage: 0 }
+    ] });
+    const none = await replayPair(entitlements.recipe, entitlements.legacyHandler.handler, { workspace_slug: 'fixture' }, {},
+      origin, { invoke });
+    assert.deepEqual(none.migrated.data, { entitlements: [] });
+    for (const [body, http] of [['null'], [''], ['<html>Sign in</html>', { headers: { 'Content-Type': 'text/html' } }]]) {
+      const failed = await replayPair(entitlements.recipe, entitlements.legacyHandler.handler, { workspace_slug: 'fixture' }, null,
+        origin, { invoke: routed(entitlements.recipe.id), body, ...http });
+      assert.equal(failed.legacy.success, false);
+      assert.equal(failed.migrated.success, false);
+    }
+
+    // Billing maps an empty or null JSON body to the free plan and exposes only the five plan fields.
+    const billing = catalog.resolve('webflow.get_workspace_billing', origin);
+    const freePlan = { plan: { name: 'free', slug: 'free', price: 0, billing_period: '', is_free: true } };
+    for (const body of ['', ' \n', 'null', ' null\n', '{}']) {
+      const { legacy, migrated } = await replayPair(billing.recipe, billing.legacyHandler.handler, { workspace_slug: 'fixture' },
+        null, origin, { invoke, body });
+      assert.deepEqual(legacy.data, freePlan, JSON.stringify(body));
+      assert.deepEqual(migrated.data, freePlan, JSON.stringify(body));
+      assert.equal(migrated.text, undefined);
+    }
+    const noContent = await decodedRawPair('webflow.get_workspace_billing', billing.legacyHandler.handler,
+      { workspace_slug: 'fixture' }, origin, invoke, () => new Response(null, { status: 204 }));
+    assert.deepEqual(noContent.legacy.data, freePlan);
+    assert.deepEqual(noContent.migrated.data, freePlan);
+    assert.equal(noContent.migrated.status, 204);
+    const paid = await replayPair(billing.recipe, billing.legacyHandler.handler, { workspace_slug: 'fixture' }, {
+      name: 'Fixture CMS', slug: 'fixture-cms', price: 2300, billingPeriod: 'yearly', isFree: false,
+      paymentMethod: { brand: 'fixture-card', last4: '0000' }, billingAddress: { line1: 'fixture street' }, taxId: 'fixture-tax'
+    }, origin, { invoke });
+    assert.deepEqual(paid.migrated.data, {
+      plan: { name: 'Fixture CMS', slug: 'fixture-cms', price: 2300, billing_period: 'yearly', is_free: false }
+    });
+    assert.deepEqual(Object.keys(paid.migrated.data.plan), ['name', 'slug', 'price', 'billing_period', 'is_free']);
+    // The deliberate difference: a 2xx page that is not JSON reads as a free plan to the handler but fails the decoded read.
+    for (const body of ['<html>Sign in</html>', 'fixture text', '{"truncated"', ' ']) {
+      const { legacy, migrated } = await decodedRawPair('webflow.get_workspace_billing', billing.legacyHandler.handler,
+        { workspace_slug: 'fixture' }, origin, routed('webflow.get_workspace_billing'),
+        () => new Response(body, { headers: { 'Content-Type': 'text/html' } }));
+      assert.deepEqual(legacy.data, freePlan, 'the legacy handler keeps its free-plan result for ' + JSON.stringify(body));
+      assert.equal(migrated.success, false, JSON.stringify(body));
+      assert.equal(migrated.reason, 'webflow-non-json-response');
+      assert.equal(migrated.data, undefined);
+      assert.equal(migrated.text, undefined);
+    }
+
+    migration.cohorts.find(cohort => cohort.id === 'webflow-reads').enabled = false;
+    for (const slug of Object.keys(paths)) {
+      const rolledBack = catalog.resolve(slug, origin);
+      assert.equal(rolledBack.tier, 'T1a', slug);
+      assert.equal(typeof rolledBack.handler.handle, 'function', slug);
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Datadog service search sends the fixed handler page and filters with the handler code', async () => {
+  const { compileReadCandidate, sampleReadArguments } = await compiler;
+  const { datadogWebCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const contracts = require('../catalog/recipe-vendor-contracts.json');
+  const previous = globalThis.FsbRecipeIndex;
+  const origin = 'https://app.datadoghq.com';
+  const slug = 'datadog.search_services';
+  const fixedUrl = origin + '/api/v2/services/definitions?page%5Bsize%5D=100';
+  const trusted = { trustedProvenance: 'bundled', tabOrigin: origin };
+  const routed = async (...input) => {
+    try {
+      return await invoke(...input);
+    } finally {
+      catalog.clearBundledQuarantine(slug);
+    }
+  };
+  const definition = (id, name, legacy) => ({ id, type: 'service-definition',
+    attributes: { schema: legacy ? { 'schema-version': 'v1', info: { 'dd-service': name } } : { 'schema-version': 'v2.2', 'dd-service': name } } });
+  const definitions = [
+    definition('s1', 'web-store'), definition('s2', 'billing'), definition('s3', 'Payments-WEB'),
+    definition('s4', 'legacy-webhooks', true), { id: 's5', attributes: { schema: { 'schema-version': 'v2.2' } } },
+    definition('s6', 'webapp'), null, { id: 's8', attributes: null }, definition('s9', 'wEb-Mixed')
+  ];
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const [{ handler, options, payloads }] = datadogWebCohortCases();
+    const entry = catalog.resolve(slug, origin);
+    const legacyHandler = entry.legacyHandler.handler;
+    assert.equal(entry.tier, 'T1b');
+    assert.equal(legacyHandler.responseContract.kind, 'datadog-web');
+    assert.equal(legacyHandler.responseContract.endpoint, entry.recipe.endpoint);
+    assert.deepEqual((await compileReadCandidate(slug, handler, options)).recipe, entry.recipe);
+    // query and page_size shape only the result; they are never sent upstream.
+    assert.deepEqual(entry.recipe.request, { query: { 'page[size]': '100' }, header: { Accept: 'application/json' } });
+    assert.deepEqual(handler.responseContract.responseParams, ['query', 'page_size']);
+    assert.deepEqual(contracts.contracts[slug].fixedQuery, { 'page[size]': '100' });
+    assert.equal(contracts.contracts[slug].queryKeys.some(key => /query|filter/.test(key) || key === 'page_size'), false);
+    const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+    assert.equal(consent.sideEffectClass, 'read');
+    assert.equal(consent.method, 'GET');
+
+    for (const args of sampleReadArguments(handler.params, options)) {
+      for (const fixture of payloads) {
+        const payload = typeof fixture === 'function' ? fixture(args) : fixture;
+        const { legacy, migrated, request } = await replayPair(entry.recipe, legacyHandler, args, payload, origin, { invoke });
+        assert.equal(legacy.success, true);
+        assert.equal(migrated.tier, 'T1b');
+        assert.equal(request.url, fixedUrl, JSON.stringify(args));
+        assert.equal(request.method, 'GET');
+        assert.equal(request.credentials, 'include');
+        assert.equal(request.redirect, 'manual');
+        assert.deepEqual(request.headers, { accept: 'application/json' });
+        assert.equal(migrated.text, undefined);
+        assert.equal(migrated.headers, undefined);
+        if (typeof fixture === 'function') {
+          // Matches in any case, in order, cut to page_size (default 25).
+          assert.deepEqual(migrated.data.data.map(row => row.id),
+            ['fixture-1', 'fixture-3', 'fixture-4', 'fixture-8', 'fixture-9', 'fixture-10', 'fixture-11', 'fixture-12', 'fixture-13']
+              .slice(0, args.page_size || 25), JSON.stringify(args));
+          assert.deepEqual(migrated.data.meta, { fixture: true });
+        }
+      }
+    }
+    const replay = (args, payload, http = {}) => replayPair(entry.recipe, legacyHandler, args, payload, origin, { invoke, ...http });
+    const ids = out => out.migrated.data.data.map(row => row.id);
+    assert.deepEqual(ids(await replay({ query: 'Web' }, { data: definitions })), ['s1', 's3', 's4', 's6', 's9']);
+    assert.deepEqual(ids(await replay({ query: 'WEB' }, { data: definitions })), ['s1', 's3', 's4', 's6', 's9']);
+    assert.deepEqual(ids(await replay({ query: 'web-m' }, { data: definitions })), ['s9']);
+    assert.deepEqual(ids(await replay({ query: 'fixture-absent' }, { data: definitions })), []);
+    assert.deepEqual(ids(await replay({ query: 'web', page_size: 2 }, { data: definitions })), ['s1', 's3']);
+    assert.deepEqual(ids(await replay({ query: 'web', page_size: 100 }, { data: definitions })), ['s1', 's3', 's4', 's6', 's9']);
+    const many = Array.from({ length: 30 }, (_, i) => definition('m' + i, 'fixture-web-' + i));
+    assert.equal(ids(await replay({ query: 'web' }, { data: many })).length, 25);
+    assert.equal(ids(await replay({ query: 'web', page_size: 30 }, { data: many })).length, 30);
+    assert.deepEqual((await replay({ query: 'web' }, { data: [] })).migrated.data, { data: [] });
+    assert.deepEqual((await replay({ query: 'web' }, {})).migrated.data, {});
+    assert.deepEqual((await replay({ query: 'web' }, { data: { id: 'fixture' }, links: {} })).migrated.data,
+      { data: { id: 'fixture' }, links: {} });
+
+    // Without a query the schema stops both routes; the decoder itself still applies the handler filter.
+    const decoded = [];
+    const direct = await legacyHandler.handle({}, { tabId: 7, executeBoundSpec: async () => ({
+      success: true, status: 200, finalUrl: fixedUrl, data: { data: definitions } }) });
+    decoded.push(handler.responseContract.decode({ success: true, status: 200, finalUrl: fixedUrl, data: { data: definitions } }, {}));
+    decoded.push(handler.responseContract.decode({ success: true, status: 200, finalUrl: fixedUrl, data: { data: definitions } }));
+    for (const out of decoded) {
+      assert.deepEqual(out, { success: true, status: 200, finalUrl: fixedUrl, data: direct.data });
+    }
+    assert.deepEqual(direct.data.data.map(row => row.id), ['s1', 's2', 's3', 's4', 's6', 's9']);
+    for (const args of [{}, { query: '' }, { page_size: 2 }]) {
+      let calls = 0;
+      const saved = globalThis.fetch;
+      globalThis.fetch = async () => { calls++; throw new Error('invalid input must not reach Datadog'); };
+      try {
+        const out = await invoke(slug, args, { origin, tabId: 7, url: origin + '/apm/home' });
+        assert.equal(out.success, false, JSON.stringify(args));
+        assert.equal(calls, 0);
+      } finally {
+        globalThis.fetch = saved;
+      }
+    }
+
+    // Error envelopes, non-object bodies, denied scope and redirects fail closed on both routes.
+    for (const [payload, http] of [
+      [{ data: definitions, errors: ['Fixture forbidden'] }], [{ data: definitions, error: 'Fixture error' }], [{ errors: [] }],
+      [{ data: 'fixture' }], [[]], [definitions], ['fixture'], [null], [null, { body: '' }],
+      [null, { body: '<html>Sign in</html>', headers: { 'Content-Type': 'text/html' } }],
+      [{ data: definitions }, { status: 401 }], [{ data: definitions }, { status: 403 }],
+      [{ data: definitions }, { status: 429, headers: { 'Retry-After': '2' } }],
+      [{ data: definitions }, { status: 302, headers: { Location: 'https://elsewhere.example.test/' } }]
+    ]) {
+      const failed = await replayPair(entry.recipe, legacyHandler, { query: 'web' }, payload, origin, { invoke: routed, ...http });
+      assert.equal(failed.legacy.success, false, JSON.stringify([payload, http]));
+      assert.equal(failed.migrated.success, false, JSON.stringify([payload, http]));
+      assert.equal(failed.migrated.data, undefined);
+      assert.equal(failed.migrated.text, undefined);
+    }
+
+    const args = { query: 'web' };
+    assert.equal(interpretRecipe(entry.recipe, args, trusted).success, true);
+    for (const tabOrigin of ['https://us3.datadoghq.com', 'https://app.datadoghq.eu', 'https://app.datadoghq.com.example.test',
+      'http://app.datadoghq.com']) {
+      assert.equal(interpretRecipe(entry.recipe, args, { ...trusted, tabOrigin }).success, false, tabOrigin);
+    }
+    for (const altered of [
+      { ...entry.recipe, endpoint: '/api/v2/services' },
+      { ...entry.recipe, id: 'datadog.list_services' },
+      { ...entry.recipe, id: 'webflow.get_workspace_billing' },
+      { ...entry.recipe, responseDecoder: 'webflow-dashboard' },
+      { ...entry.recipe, responseDecoder: 'redfin-stingray' },
+      { ...entry.recipe, authStrategy: 'none' },
+      { ...entry.recipe, request: { ...entry.recipe.request, header: { Accept: 'application/json, text/plain, */*' } } }
+    ]) {
+      assert.equal(interpretRecipe(altered, args, trusted).success, false);
+    }
+
+    migration.cohorts.find(cohort => cohort.id === 'datadog-reads').enabled = false;
+    const rolledBack = catalog.resolve(slug, origin);
+    assert.equal(rolledBack.tier, 'T1a');
+    assert.equal(typeof rolledBack.handler.handle, 'function');
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
+  }
+});

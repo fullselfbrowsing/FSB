@@ -1430,6 +1430,58 @@ export function steamCohortCases() {
   }));
 }
 
+export function webflowDashboardCohortCases() {
+  const handlers = require('../catalog/handlers/webflow.js');
+  const unreturned = { paymentMethod: { last4: 'fixture-unreturned' }, billingAddress: 'fixture-unreturned', taxId: 'fixture-unreturned' };
+  const payloads = {
+    // Free-tier workspaces can answer with a null body, decoded as the free plan.
+    get_workspace_billing: [
+      { name: 'Fixture CMS', slug: 'fixture-cms', price: 2300, billingPeriod: 'yearly', isFree: false, ...unreturned },
+      { name: '', slug: 0, price: '12', billingPeriod: null, isFree: null }, { price: true, isFree: 'true' }, {}, null
+    ],
+    // Entitlements are keyed by feature; the key fills in a missing feature ID or name.
+    get_workspace_entitlements: [
+      {
+        maxSites: { feature: { id: 'fixture-max-sites', displayName: 'Fixture sites' }, hasAccess: true, entitlementLimit: 10,
+          currentUsage: 3, internal: 'fixture-unreturned' },
+        logicFlows: { hasAccess: 1, entitlementLimit: '5', currentUsage: null },
+        emptyFeature: { feature: { id: '', displayName: '' }, hasAccess: false },
+        nullFeature: { feature: null },
+        blankRow: {},
+        nullRow: null
+      },
+      {}
+    ]
+  };
+  return Object.entries(payloads).map(([action, values]) => ({
+    slug: 'webflow.' + action, handler: handlers['webflow.' + action], options: { responseDecoder: 'webflow-dashboard' }, payloads: values
+  }));
+}
+
+export function datadogWebCohortCases() {
+  const handlers = require('../catalog/handlers/datadog.js');
+  const definition = (id, schema) => ({ id, type: 'service-definition', attributes: { schema } });
+  // Each sampled query matches several definitions in a different case, so the
+  // name filter and the page_size cut are both exercised.
+  const services = args => ({
+    data: [
+      definition('fixture-1', { 'schema-version': 'v2.2', 'dd-service': 'web-' + args.query }),
+      definition('fixture-2', { 'schema-version': 'v2.1', 'dd-service': 'fixture-billing' }),
+      definition('fixture-3', { 'schema-version': 'v2', 'dd-service': args.query.toUpperCase() + '-api' }),
+      definition('fixture-4', { 'schema-version': 'v1', info: { 'dd-service': 'legacy-' + args.query.toLowerCase() } }),
+      definition('fixture-5', { 'schema-version': 'v2.2' }),
+      null,
+      { id: 'fixture-7', attributes: null },
+      ...Array.from({ length: 6 }, (_, i) => definition('fixture-' + (8 + i), { 'dd-service': args.query + '-' + i }))
+    ],
+    meta: { fixture: true }
+  });
+  return [{
+    slug: 'datadog.search_services', handler: handlers['datadog.search_services'], options: { responseDecoder: 'datadog-web' },
+    payloads: [services, { data: [] }, {}, { data: { id: 'fixture-object' } }]
+  }];
+}
+
 function writeOrCheck(slug, recipe, write) {
   const file = new URL(slug + '.json', output);
   const source = JSON.stringify(recipe, null, 2) + '\n';
@@ -1442,7 +1494,7 @@ async function main(write) {
   const requests = [
     ...cohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(),
     ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases(), ...tumblrDashboardCohortCases(), ...hack2hireCohortCases(), ...todoistCohortCases(),
-    ...steamCohortCases()
+    ...steamCohortCases(), ...webflowDashboardCohortCases(), ...datadogWebCohortCases()
   ];
   const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases()];
   const orchestra = starbucksOrchestraCohortCases();

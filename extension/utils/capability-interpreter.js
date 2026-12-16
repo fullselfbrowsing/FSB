@@ -554,12 +554,15 @@
       if ((request.orchestra || starbucksOrchestra) && (!global.FsbStarbucksOrchestra || !global.FsbStarbucksOrchestra.matches(recipe))) {
         throw new Error('invalid-starbucks-orchestra-read');
       }
-      var reviewedDecoder = starbucksOrchestra || ['redfin-stingray', 'starbucks-html', 'starbucks-json', 'steam-store'].includes(recipe.responseDecoder);
+      var reviewedDecoder = starbucksOrchestra || ['redfin-stingray', 'starbucks-html', 'starbucks-json', 'steam-store',
+        'webflow-dashboard', 'datadog-web'].includes(recipe.responseDecoder);
       if (reviewedDecoder) {
         var redfin = recipe.responseDecoder === 'redfin-stingray';
         var starbucksHtml = recipe.responseDecoder === 'starbucks-html';
         var steamStore = recipe.responseDecoder === 'steam-store';
-        var reviewedHandlers = redfin ? global.FsbHandlerRedfin : steamStore ? global.FsbHandlerSteam : global.FsbHandlerStarbucks;
+        var reviewedHandlers = redfin ? global.FsbHandlerRedfin : steamStore ? global.FsbHandlerSteam
+          : recipe.responseDecoder === 'webflow-dashboard' ? global.FsbHandlerWebflow
+          : recipe.responseDecoder === 'datadog-web' ? global.FsbHandlerDatadog : global.FsbHandlerStarbucks;
         var reviewedHandler = reviewedHandlers && owns(reviewedHandlers, recipe.id) && reviewedHandlers[recipe.id];
         var reviewedContract = reviewedHandler && reviewedHandler.responseContract;
         if (!reviewedContract || reviewedHandler.origin !== origin || reviewedHandler.sideEffectClass !== 'read'

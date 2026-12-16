@@ -137,9 +137,17 @@
   }
 
   // `transform(data, args)` is optional; it reshapes the data of a guarded
-  // success only, so fallbacks pass through untouched.
-  function readHandler(slug, params, pathForArgs, queryForArgs, guard, transform) {
-    return {
+  // success only, so fallbacks pass through untouched. A reviewed read also
+  // exposes the guard and transform as a response decoder, so a bundled recipe
+  // for the same request returns what this handler returns. responseParams
+  // names the arguments that shape only the result.
+  function readHandler(slug, params, pathForArgs, queryForArgs, guard, transform, reviewed) {
+    function project(res, a) {
+      var out = guardResult(res, slug, guard);
+      if (typeof transform !== 'function' || !out || out.success !== true) { return out; }
+      return Object.assign({}, out, { data: transform(out.data, a) });
+    }
+    var handler = {
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
@@ -152,11 +160,22 @@
         var path = typeof pathForArgs === 'function' ? pathForArgs(a) : pathForArgs;
         var query = typeof queryForArgs === 'function' ? queryForArgs(a) : queryForArgs;
         var res = await ctx.executeBoundSpec(buildSpec(path, query || {}), ctx.tabId);
-        var out = guardResult(res, slug, guard);
-        if (typeof transform !== 'function' || !out || out.success !== true) { return out; }
-        return Object.assign({}, out, { data: transform(out.data, a) });
+        return project(res, a);
       }
     };
+    if (reviewed) {
+      handler.responseContract = Object.freeze({
+        kind: 'datadog-web',
+        endpoint: reviewed.endpoint,
+        responseParams: Object.freeze(reviewed.responseParams || []),
+        decode: function(result, args) {
+          if (!result || result.success !== true) { return fallback(slug, 'datadog-http-auth-or-rot'); }
+          // The recipe result keeps the status, final URL and projection only.
+          return project({ success: true, status: result.status, finalUrl: result.finalUrl, data: result.data }, args || {});
+        }
+      });
+    }
+    return handler;
   }
 
   // GET /api/v1/metrics accepts only from, host and tag_filter, so the metric
@@ -462,7 +481,8 @@
     'datadog.search_services': readHandler('datadog.search_services', params.searchServices,
       '/api/v2/services/definitions',
       function() { return { 'page[size]': 100 }; },
-      objectDataOrArray, filterServiceDefinitions),
+      objectDataOrArray, filterServiceDefinitions,
+      { endpoint: '/api/v2/services/definitions', responseParams: ['query', 'page_size'] }),
     'datadog.search_slos': readHandler('datadog.search_slos', params.searchSlos,
       '/api/v1/slo',
       function(a) { return { query: a.query, limit: a.limit || 25 }; }, objectDataOrArray)

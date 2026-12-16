@@ -300,7 +300,7 @@
       extract: projection,
       responseDecoder: { enum: [
         'hackernews-html', 'lucid-role', 'mongodb-current-user', 'pinterest-resource', 'redfin-stingray', 'starbucks-html', 'starbucks-json', 'starbucks-orchestra',
-        'steam-store'
+        'steam-store', 'webflow-dashboard', 'datadog-web'
       ] },
       responseShape: projection,
       expectedShape: projection,

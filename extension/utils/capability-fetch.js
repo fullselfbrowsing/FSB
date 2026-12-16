@@ -6410,6 +6410,8 @@
       var starbucksOrchestra = decoder.kind === 'starbucks-orchestra';
       var candidates = decoder.kind === 'redfin-stingray' ? global.FsbHandlerRedfin
         : decoder.kind === 'steam-store' ? global.FsbHandlerSteam
+        : decoder.kind === 'webflow-dashboard' ? global.FsbHandlerWebflow
+        : decoder.kind === 'datadog-web' ? global.FsbHandlerDatadog
         : (starbucksOrchestra || decoder.kind === 'starbucks-json' || decoder.kind === 'starbucks-html') ? global.FsbHandlerStarbucks : null;
       var candidate = candidates && Object.prototype.hasOwnProperty.call(candidates, decoder.id) && candidates[decoder.id];
       var decoderContract = candidate && candidate.responseContract;
@@ -6419,7 +6421,7 @@
       }
       try {
         return decoderContract.decode({
-          success: true, status: r.status, data: r.json, text: r.text
+          success: true, status: r.status, finalUrl: r.finalUrl, data: r.json, text: r.text
         }, decoder.args);
       } catch (_err) {
         return _typedError('RECIPE_RESPONSE_SHAPE_INVALID', { reason: 'invalid-reviewed-response-envelope' });

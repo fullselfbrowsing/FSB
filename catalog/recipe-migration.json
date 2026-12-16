@@ -220,6 +220,7 @@
         "datadog.query_metrics",
         "datadog.search_monitors",
         "datadog.search_notebooks",
+        "datadog.search_services",
         "datadog.search_slos"
       ]
     },
@@ -491,6 +492,8 @@
         "webflow.get_site_pages",
         "webflow.get_site_permissions",
         "webflow.get_workspace",
+        "webflow.get_workspace_billing",
+        "webflow.get_workspace_entitlements",
         "webflow.get_workspace_permissions",
         "webflow.list_folders",
         "webflow.list_site_forms",
