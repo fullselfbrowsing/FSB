@@ -29,6 +29,15 @@ The extension, showcase, skill, documentation, and store metadata align at `1.0.
 
 - **Page recordings store repeated HTML and CSS once.** The long strings in a recording's snapshots, such as the page markup and the stylesheets every keyframe repeats, are cut into pieces kept in a new `parts` store, each piece once per recording, so a recording of a page that changes little between keyframes takes a fraction of the space. A recording's Size, its cap and the storage budget all count what is stored. Recordings made earlier play as they are. The page recordings database moves to version 3, which older builds cannot open.
 
+### Performance
+
+The percentages are rough. They come from `scripts/perf/mcp-bench.mjs` on the pages in `tests/fixtures/perf`, run headless and in a live Chrome against the build before these changes. Times on real sites vary.
+
+- **One wait after an action.** An action used to wait about 300 ms in the page, and then its change report waited again, for up to 450 ms, for the page to go quiet. The page's wait now stands for both: it lasts at least 450 ms from the action, and longer while the page keeps changing. A click on a quiet page answers about 25% sooner. A click whose change lands about 400 ms later is now confirmed, with the change in its report; it used to come back as an outcome FSB could not confirm. A change later than the wait, such as 600 ms after a click, now shows in the next read instead of the click's report.
+- **Form controls answer once their new state holds.** `check_box`, `select_option`, `clear_input` and `type_text` into a plain field check the field's new state, then settle for 100 ms instead of waiting out the full window. `check_box` and `select_option` answer about 80% sooner, `clear_input` and `type_text` about 60% sooner. The checks after the wait still report a page that changes the value back.
+- **No 1.5 s wait on a page that has just loaded.** The first action on a newly loaded page used to wait 1 s for a content script that could not have announced itself yet, then probe twice 500 ms apart: about 1.5 s on Chrome, and up to about 9.5 s on Safari, where each probe waits out its timeout. One probe of at most 300 ms replaces it, and a page restored from the back/forward cache answers it and keeps its content script. On Chrome that first action answers about 80% sooner.
+- **Smaller fixed costs.** Change reports no longer count every element on the page before and after each action, and a snapshot finds an element's ref in one lookup instead of a scan. `get_page_snapshot` and `read_page` return the same text as before, as fast as before.
+
 ### Fixed
 
 - **Hidden tabs no longer hang actions.** Readiness checks, scrolling and the screenshot settle no longer wait for frames a hidden tab never draws. When an element cannot render because the whole tab is hidden (the setting is off, or Chrome cannot draw the tab), the action fails with the typed `TAB_HIDDEN` code and the advice to bring the tab forward with `switch_tab`, instead of a generic visibility failure.

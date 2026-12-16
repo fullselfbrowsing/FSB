@@ -1356,6 +1356,36 @@
       "reason": "code identifier or wire token"
     },
     {
+      "id": "releaseNotes.v100.002.extension",
+      "sourceSha256": "806769cf8eaf96f33b8c75a176792ea4d68660e18bc5bfda19b7e219a1b3b950",
+      "reason": "version chip"
+    },
+    {
+      "id": "releaseNotes.v100.003.mcp",
+      "sourceSha256": "ea794a87dad4734a52ae98f662a86ebb8e978b93a6ccfe84c0667b10bb44a09d",
+      "reason": "version chip"
+    },
+    {
+      "id": "releaseNotes.v100.004.chrome",
+      "sourceSha256": "93e225f07a15e9af97ef69b4569eff842d57e9d55a14436de8ec377f8df2bc18",
+      "reason": "version chip"
+    },
+    {
+      "id": "releaseNotes.v100.006.mit",
+      "sourceSha256": "e5dcffe836b6ec8a58e492419b550e65fb8cbdc308503979e5dacb33ac7ea3b7",
+      "reason": "license identifier"
+    },
+    {
+      "id": "releaseNotes.v100.007.click",
+      "sourceSha256": "e5c7ffac26fed654fe62045898f55b551a0dc120badf3d116bcd364418f3ec16",
+      "reason": "API/action identifier"
+    },
+    {
+      "id": "releaseNotes.v100.008.checkBox",
+      "sourceSha256": "8f69db5832387f876dce760a3418ec6cf56ea857bf90722ee4680838e449d58d",
+      "reason": "API/action identifier"
+    },
+    {
       "id": "releaseNotes.v0999.002.extension",
       "sourceSha256": "e26fd023cad9f85fd17a5fa6e93c902b985bf3f15ab720391a9381de35043ac1",
       "reason": "version chip"
