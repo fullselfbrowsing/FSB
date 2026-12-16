@@ -86,8 +86,13 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     const posthogContext = pinnedSpec && recipe.origin === 'https://us.posthog.com' && recipe.endpoint.includes('/{{context_id}}/');
     const lucidContext = lucidRead && /^lucid-(?:account|user)$/.test(recipe.sessionContext)
       && (recipe.endpoint.split('/').includes('{{context_id}}') || recipe.request.query?.userId === '{{context_id}}');
+    const amplitudeContext = recipe.sessionContext === 'amplitude-organization' && reviewedException
+      && recipe.id.startsWith('amplitude.') && recipe.origin === 'https://app.amplitude.com'
+      && recipe.endpoint === '/t/graphql/org/{{context_id}}' && recipe.method === 'POST'
+      && recipe.request?.query?.q === recipe.request?.graphql?.operationName;
     if (recipe.sessionContext !== contract.sessionContext || (recipe.sessionContext
-      && ((!atlasContext && !posthogContext && !lucidContext) || recipe.method !== 'GET' || recipe.authStrategy !== 'same-origin-cookie'))) {
+      && (recipe.authStrategy !== 'same-origin-cookie' || !(amplitudeContext || (recipe.method === 'GET'
+        && (posthogContext || atlasContext || lucidContext)))))) {
       failures.push(slug + ': session lookup differs from the reviewed contract');
     }
     const request = recipe.request || {};

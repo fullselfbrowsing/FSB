@@ -150,9 +150,11 @@ async function replayPair(recipe, handler, args, payload, origin = recipe.origin
     assert.equal(current.mode, mode);
     assert.equal(current.credentials, recipe.authStrategy === 'none' ? 'omit' : 'include');
     assert.equal(new URL(current.url).origin, targetOrigin);
-    if (recipe.request.graphql?.singleElementBatch) {
+    if (recipe.request.graphql?.singleElementBatch || recipe.sessionContext === 'amplitude-organization') {
       assert.deepEqual(JSON.parse(current.body), JSON.parse(previous.body));
-      assert.equal(current.headers['graphql-operation'], recipe.request.graphql.operationName);
+      if (recipe.request.graphql.singleElementBatch) {
+        assert.equal(current.headers['graphql-operation'], recipe.request.graphql.operationName);
+      }
     } else if (linear) {
       const { operationName, ...payload } = JSON.parse(current.body);
       assert.ok(recipe.request.linearGraphql.some(document => document.operationName === operationName
@@ -612,6 +614,84 @@ test('dashboard bootstrap fails closed on unsafe destinations, account changes, 
       if (value === undefined) delete globalThis[name];
       else globalThis[name] = value;
     }
+  }
+});
+
+test('Amplitude recipes send the same named queries within the current organization', async () => {
+  const { compileGraphqlReadCandidate, sampleReadArguments } = await compiler;
+  const { amplitudeCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const before = globalThis.FsbRecipeIndex;
+  const origin = 'https://app.amplitude.com';
+  const id = 'fixture-org_42';
+  const bootstrapBody = '<script>intercomSettings = {"org_id":"' + id + '","other":"fixture private value"};</script>';
+  try {
+    catalog.seedHeadHandlers();
+    globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+    for (const { slug, handler, options, payloads } of amplitudeCohortCases()) {
+      const entry = catalog.resolve(slug, origin);
+      assert.equal(entry.tier, 'T1b', slug);
+      assert.equal(entry.postRead, true, slug);
+      assert.equal(entry.legacyHandler.tier, 'T1a', slug);
+      assert.deepEqual((await compileGraphqlReadCandidate(slug, handler, options)).recipe, entry.recipe, slug);
+      for (const args of sampleReadArguments(handler.params, options)) {
+        for (const payload of payloads) {
+          const { request, migrated } = await replayPair(entry.recipe, handler, args, payload, origin, { invoke, bootstrapBody });
+          assert.equal(migrated.tier, 'T1b', slug);
+          assert.equal(request.url, origin + '/t/graphql/org/' + id + '?q=' + handler.queryContract.operationName, slug);
+          assert.equal(request.headers['x-org'], id, slug);
+          assert.equal(migrated.text, undefined, slug);
+        }
+      }
+      for (const invalid of [{ errors: [{ message: 'Unavailable' }] }, { data: {} }, {
+        data: { ...payloads[0].data, error: 'Fixture error' }
+      }]) {
+        const { migrated } = await replayPair(entry.recipe, handler, sampleReadArguments(handler.params, options)[0],
+          invalid, origin, { invoke, bootstrapBody });
+        assert.equal(migrated.code, 'RECIPE_RESPONSE_SHAPE_INVALID', slug);
+        assert.equal(migrated.data, undefined, slug);
+        catalog.clearBundledQuarantine(slug);
+      }
+    }
+    const entry = catalog.resolve('amplitude.list_users', origin);
+    const payload = { data: { users: [] } };
+    for (const source of [
+      '<html>Logged out</html>',
+      '<script>intercomSettings = {"org_id":"fixture/other"}</script>',
+      '<script>intercomSettings = {"org_id":"' + 'a'.repeat(129) + '"}</script>',
+      '<script>intercomSettings = {"org_id":"first","orgId":"second"}</script>'
+    ]) {
+      const { migrated } = await replayPair(entry.recipe, entry.legacyHandler.handler, {}, payload,
+        origin, { invoke, bootstrapBody: source });
+      assert.equal(migrated.code, 'RECIPE_DOM_FALLBACK_PENDING');
+      assert.equal(migrated.data, undefined);
+    }
+    const recipe = entry.recipe;
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin, sessionContextId: id };
+    assert.equal(interpretRecipe(recipe, { context_id: 'different-org' }, opts).success, false);
+    assert.equal(interpretRecipe(recipe, {}, { ...opts, sessionContextId: '../different-org' }).success, false);
+    assert.equal(interpretRecipe(recipe, {}, { ...opts, tabOrigin: 'https://analytics.amplitude.com' }).success, false);
+    for (const mutate of [
+      r => { r.request.graphql.query = 'query Users { users { id } }'; },
+      r => { r.request.query.q = 'OtherOperation'; },
+      r => { r.request.header['X-Org'] = 'different-org'; },
+      r => { r.endpoint += '/other'; }
+    ]) {
+      const modified = structuredClone(recipe);
+      mutate(modified);
+      assert.equal(interpretRecipe(modified, {}, opts).success, false);
+    }
+    const index = globalThis.FsbRecipeIndex;
+    globalThis.FsbRecipeIndex = { ...index, migration: {
+      ...index.migration, cohorts: index.migration.cohorts.map(cohort =>
+        cohort.id === 'amplitude-reads' ? { ...cohort, enabled: false } : cohort)
+    } };
+    assert.equal(catalog.resolve(recipe.id, origin).tier, 'T1a');
+    assert.equal(catalog.resolve('amplitude.check_permissions', origin)?.postRead, undefined);
+  } finally {
+    if (before === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = before;
   }
 });
 

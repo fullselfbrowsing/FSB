@@ -201,7 +201,7 @@
       authStrategy: { enum: ['none', 'same-origin-cookie'] },
       dashboardRead: { enum: ['stripe', 'cloudflare'] },
       sessionContext: { enum: [
-        'posthog-project', 'posthog-organization', 'posthog-account-organization', 'mongodb-project', 'mongodb-organization',
+        'amplitude-organization', 'posthog-project', 'posthog-organization', 'posthog-account-organization', 'mongodb-project', 'mongodb-organization',
         'lucid-account', 'lucid-user'
       ] },
       pageRead: {

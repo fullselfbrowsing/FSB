@@ -16,7 +16,9 @@ const csrfSources = {
   'redfin-cookie': { from: 'cookie', selector: 'RF_AUTH', header: 'x-rf-secure' },
   'retool-cookie': { from: 'cookie', selector: 'xsrfToken', header: 'X-Xsrf-Token' }
 };
+const amplitudeOrganization = 'fixture-org_42';
 const graphqlTransports = new Map([
+  ['amplitude', { origin: 'https://app.amplitude.com', endpoint: '/t/graphql/org/{{context_id}}', scopedOrg: true }],
   ['leetcode', { origin: 'https://leetcode.com', endpoint: '/graphql/', csrf: 'leetcode-cookie' }],
   ['meticulous', { origin: 'https://app.meticulous.ai', endpoint: '/api/graphql' }],
   ['medium', { origin: 'https://medium.com', endpoint: '/_/graphql', singleElementBatch: true }]
@@ -166,6 +168,9 @@ async function probeRequest(handler, args, origin, sessionContext, { contextUrl,
       }
       if (lucidContextFixtures.has(sessionContext) && requests.length === 1) {
         return { success: true, status: 200, text: lucidContextFixture };
+      }
+      if (sessionContext === 'amplitude-organization' && requests.length === 1) {
+        return { success: true, status: 200, text: '<script>intercomSettings = {"org_id":"' + amplitudeOrganization + '"};</script>' };
       }
       if (sessionContext && sessionContext !== 'posthog-account-organization' && requests.length === 1) {
         const auth = { current_team: { id: Number(posthogContextFixtures.get('posthog-project')) },
@@ -453,7 +458,7 @@ export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
   try {
     const transport = graphqlTransports.get(slug.split('.')[0]);
     if (!transport) reject('unsupported-graphql-transport');
-    const { origin, endpoint, csrf, singleElementBatch } = transport;
+    const { origin, endpoint, csrf, singleElementBatch, scopedOrg } = transport;
     const contract = handler.queryContract;
     const csrfSource = csrfSources[csrf];
     const header = { Accept: 'application/json', 'Content-Type': 'application/json' };
@@ -463,17 +468,24 @@ export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
         || singleElementBatch && !['object', 'id'].includes(contract.responseKind)) {
       reject('unsupported-graphql-contract');
     }
-    const requestHeaders = singleElementBatch ? { ...header, 'graphql-operation': operationName } : header;
+    const sessionContext = scopedOrg ? 'amplitude-organization' : undefined;
+    const requestUrl = scopedOrg ? origin + endpoint.replace('{{context_id}}', amplitudeOrganization) + '?q=' + operationName
+      : origin + endpoint;
+    const requestHeaders = scopedOrg ? { ...header, 'X-Org': amplitudeOrganization }
+      : singleElementBatch ? { ...header, 'graphql-operation': operationName } : header;
     const params = structuredClone(handler.params);
     params.additionalProperties = false;
+    for (const [key, value] of Object.entries(scopedOrg ? options.defaults || {} : {})) {
+      params.properties[key].default = value;
+    }
     const samples = sampleReadArguments(params, options);
     const payloads = await Promise.all(samples.map(async args => {
-      const spec = await probeRequest(handler, args, origin);
+      const spec = await probeRequest(handler, args, origin, sessionContext);
       const body = JSON.parse(spec.body);
       const payload = singleElementBatch ? body[0] : body;
       const expected = { query: contract.query, variables: payload.variables };
-      const expectedBody = singleElementBatch ? [{ ...expected, operationName }] : expected;
-      if (spec.url !== origin + endpoint || spec.origin !== origin || spec.method !== 'POST'
+      const expectedBody = scopedOrg ? { ...expected, operationName } : singleElementBatch ? [{ ...expected, operationName }] : expected;
+      if (spec.url !== requestUrl || spec.origin !== origin || spec.method !== 'POST'
           || spec.authStrategy !== 'same-origin-cookie' || spec.extract !== (singleElementBatch ? '@' : 'data')
           || spec.followRedirects || spec.authSource || spec._authNeed || Object.keys(spec.query || {}).length
           || spec.credentials && spec.credentials !== 'include'
@@ -485,9 +497,12 @@ export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
     }));
     const [first, second, omitted] = payloads;
     const used = new Set();
-    const variables = bindGraphqlVariables(first, second, omitted, samples, params, used, options.variableBindings);
-    const unused = Object.keys(params.properties).filter(name => !used.has(name));
-    if (!isDeepStrictEqual(new Set(unused), new Set(options.ignoredArguments || []))) reject('unused-sampled-parameter');
+    const variables = scopedOrg ? options.variables
+      : bindGraphqlVariables(first, second, omitted, samples, params, used, options.variableBindings);
+    if (!scopedOrg) {
+      const unused = Object.keys(params.properties).filter(name => !used.has(name));
+      if (!isDeepStrictEqual(new Set(unused), new Set(options.ignoredArguments || []))) reject('unused-sampled-parameter');
+    }
     const dataShape = "type(@) == 'object' && type(error) != 'string' && type(message) != 'string'"
       + " && type(errors) != 'array' && contains(keys(@), '" + contract.responseKey + "')";
     const responseGuard = contract.requiresSignedIn ? ' && userStatus.isSignedIn == `true`'
@@ -496,7 +511,8 @@ export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
       : '';
     const recipe = {
       schemaVersion: 3, id: slug, origin, endpoint, method: 'POST', authStrategy: 'same-origin-cookie', params,
-      request: { header, ...(csrf ? { csrf } : {}), graphql: {
+      ...(scopedOrg ? { sessionContext } : {}),
+      request: { header, ...(csrf ? { csrf } : {}), ...(scopedOrg ? { query: { q: operationName } } : {}), graphql: {
         operationName, query: contract.query, variables, ...(singleElementBatch ? { singleElementBatch: true } : {})
       } },
       extract: 'data',
@@ -512,9 +528,11 @@ export async function compileGraphqlReadCandidate(slug, handler, options = {}) {
     }
     if (options.emptyAsMissing) recipe.emptyAsMissing = options.emptyAsMissing;
     for (const [index, args] of samples.entries()) {
-      const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
+      const bound = interpretRecipe(recipe, args, {
+        trustedProvenance: 'bundled', tabOrigin: origin, sessionContextId: scopedOrg ? amplitudeOrganization : undefined
+      });
       const expected = { operationName, query: contract.query, variables: payloads[index] };
-      if (!bound.success || bound.spec.url !== origin + endpoint || !isDeepStrictEqual(bound.spec.csrfSource, csrfSource)
+      if (!bound.success || bound.spec.url !== requestUrl || !isDeepStrictEqual(bound.spec.csrfSource, csrfSource)
           || !isDeepStrictEqual(bound.spec.headers, requestHeaders)
           || !isDeepStrictEqual(JSON.parse(bound.spec.body), singleElementBatch ? [expected] : expected)) {
         reject('graphql-request-parity');

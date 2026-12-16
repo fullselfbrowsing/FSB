@@ -987,6 +987,48 @@ export function posthogSessionCohortCases() {
   }));
 }
 
+export function amplitudeCohortCases() {
+  const handlers = require('../catalog/handlers/amplitude.js');
+  const dateRange = { intervalStart: '{{interval_start}}', intervalEnd: '{{interval_end}}' };
+  const variables = {
+    get_current_user: { product: 'analytics' }, get_org_data: { product: 'analytics' },
+    get_event_volumes: dateRange, get_mtu_volumes: dateRange, get_session_replay_volumes: dateRange,
+    list_events: { appId: '{{app_id}}', eventType: '{{event_type}}' },
+    list_spaces: { fetchItemCountInSpaces: true },
+    search_content: {
+      query: '{{query}}', limit: '{{limit}}', appIds: [], isArchived: '{{is_archived}}', isGenerated: false,
+      isOfficial: false, isTemplate: false, lastModifiedAfter: 0, searchContentTypes: '{{content_types}}',
+      sortDirection: '{{sort_direction}}', sortOrder: '{{sort_order}}', spaceIds: [], owners: '{{owners}}'
+    }
+  };
+  const fixtures = {
+    allColorPalettes: [{ id: 'palette-1', name: 'Fixture palette', lightModeColors: ['#123456'] }],
+    currentUser: { id: 'user-1', email: 'user@example.test', name: 'Fixture user' },
+    getActiveOrgEntitlements: [{ type: 'ANALYTICS', quota: 100, quotaType: 'REQUESTS' }],
+    orgEventVolumesByMonth: [{ month: '2026-01', totalEvents: 123, billedEvents: 120 }],
+    orgMTUVolumesByMonth: [{ month: '2026-01', totalMTUs: 30, billedMTUs: 25 }],
+    org: { id: 'fixture-org_42', name: 'Fixture org' },
+    personalSpace: { id: 'space-1', name: 'Personal Space', pinnedItems: [] },
+    canAddReport: false,
+    orgSessionReplayVolumesByMonth: [{ month: '2026-01', totalSessionReplays: 20, billedSessionReplays: 15 }],
+    eventProperties: ['Fixture event property'],
+    orgs: [{ orgId: 'fixture-org_42', name: 'Fixture org' }],
+    teamSpaces: [{ id: 'space-1', name: 'Fixture space', itemCount: 2 }],
+    users: [{ id: 'user-1', email: 'user@example.test' }],
+    unisearchContentSearch: { results: [{ entity: { entityId: 'chart-1', name: 'Fixture chart' } }], totalHits: 1 }
+  };
+  return Object.entries(handlers).map(([slug, handler]) => {
+    const action = slug.split('.')[1];
+    const { responseKey, responseKind } = handler.queryContract;
+    const defaults = action === 'search_content'
+      ? { limit: 30, is_archived: false, owners: [], content_types: [], sort_direction: 'DESC', sort_order: 'RELEVANCE' }
+      : undefined;
+    const payloads = [{ data: { [responseKey]: fixtures[responseKey] } }];
+    if (responseKind === 'array') payloads.push({ data: { [responseKey]: [] } });
+    return { slug, handler, options: { variables: variables[action] || {}, defaults, sampleStringArrays: true }, payloads };
+  });
+}
+
 export function pageReadCohortCases() {
   const apps = {
     airbnb: ['get_listing_from_page', 'get_search_results'],
@@ -1100,7 +1142,7 @@ async function main(write) {
     ...cohortCases(), ...posthogSessionCohortCases(), ...mongodbSessionCohortCases(),
     ...lucidReadCohortCases(), ...consumerReadCohortCases(), ...commerceDashboardCohortCases()
   ];
-  const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases()];
+  const graphql = [...leetCodeCohortCases(), ...meticulousCohortCases(), ...mediumCohortCases(), ...amplitudeCohortCases()];
   const orchestra = starbucksOrchestraCohortCases();
   const atlasProfile = 'mongodb.get_current_user';
   const htmlReads = [...htmlReadCohortCases(), { slug: atlasProfile, handler: require('../catalog/handlers/mongodb.js')[atlasProfile] }];

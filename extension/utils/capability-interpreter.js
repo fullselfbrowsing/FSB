@@ -454,7 +454,30 @@
         targetOrigin = 'https://client-api.linear.app';
       }
       var contextId = opts.sessionContextId;
-      if (recipe.sessionContext && recipe.sessionContext.startsWith('posthog-')) {
+      if (recipe.sessionContext === 'amplitude-organization') {
+        var amplitude = global.FsbHandlerAmplitude;
+        var amplitudeHandler = amplitude && owns(amplitude, recipe.id) && amplitude[recipe.id];
+        var amplitudeQuery = amplitudeHandler && amplitudeHandler.queryContract;
+        var gql = request.graphql;
+        var header = request.header;
+        if (!amplitudeQuery || amplitudeHandler.sideEffectClass !== 'read'
+            || !recipe.id.startsWith('amplitude.') || origin !== 'https://app.amplitude.com'
+            || opts.tabOrigin !== origin || recipe.tenantFamily || recipe.method !== 'POST'
+            || recipe.authStrategy !== 'same-origin-cookie' || recipe.responseDecoder
+            || owns(properties, 'context_id') || recipe.endpoint !== '/t/graphql/org/{{context_id}}'
+            || recipe.extract !== 'data' || !recipe.responseShape || recipe.pagination
+            || Object.keys(request).length !== 3 || !header || Object.keys(header).length !== 2
+            || header.Accept !== 'application/json' || header['Content-Type'] !== 'application/json'
+            || !request.query || Object.keys(request.query).length !== 1 || request.query.q !== amplitudeQuery.operationName
+            || !gql || gql.singleElementBatch || gql.query !== amplitudeQuery.query
+            || gql.operationName !== amplitudeQuery.operationName) {
+          throw new Error('invalid-amplitude-context-request');
+        }
+        if (contextId !== undefined && (typeof contextId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(contextId))) {
+          throw new Error('invalid-amplitude-organization-id');
+        }
+      } else if (recipe.sessionContext && recipe.sessionContext.startsWith('posthog-')) {
+
         var posthog = global.FsbHandlerPosthog;
         var reviewed = posthog && owns(posthog, recipe.id) && posthog[recipe.id];
         var project = recipe.sessionContext === 'posthog-project';
@@ -649,6 +672,9 @@
 
       var payload = null;
       var headers = Object.assign({}, request.header);
+      if (recipe.sessionContext === 'amplitude-organization' && contextId !== undefined) {
+        headers['X-Org'] = contextId;
+      }
       if (starbucksOrchestra) {
         var orchestra = request.orchestra;
         var variables = bindV3Json(orchestra.variables, budget, bindings, 0);

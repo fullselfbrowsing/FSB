@@ -42,6 +42,569 @@
     },
     {
       "schemaVersion": 3,
+      "id": "amplitude.get_color_palettes",
+      "origin": "https://app.amplitude.com",
+      "endpoint": "/t/graphql/org/{{context_id}}",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "sessionContext": "amplitude-organization",
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "query": {
+          "q": "AllColorPalettes"
+        },
+        "graphql": {
+          "operationName": "AllColorPalettes",
+          "query": "query AllColorPalettes { allColorPalettes { id name lightModeColors darkModeColors isAmplitudeDefault isUserPalette createdAt createdBy lastModifiedBy lastModifiedAt isActive } }",
+          "variables": {}
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'allColorPalettes') && type(allColorPalettes) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "amplitude.get_current_user",
+      "origin": "https://app.amplitude.com",
+      "endpoint": "/t/graphql/org/{{context_id}}",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "sessionContext": "amplitude-organization",
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "query": {
+          "q": "OrgData"
+        },
+        "graphql": {
+          "operationName": "OrgData",
+          "query": "query OrgData($product: String) { currentUser { loginId email fullName orgRole } }",
+          "variables": {
+            "product": "analytics"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'currentUser') && type(currentUser) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "amplitude.get_entitlements",
+      "origin": "https://app.amplitude.com",
+      "endpoint": "/t/graphql/org/{{context_id}}",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "sessionContext": "amplitude-organization",
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "query": {
+          "q": "GetActiveOrgEntitlements"
+        },
+        "graphql": {
+          "operationName": "GetActiveOrgEntitlements",
+          "query": "query GetActiveOrgEntitlements { getActiveOrgEntitlements { type source plan quota quotaType startTime endTime } }",
+          "variables": {}
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'getActiveOrgEntitlements') && type(getActiveOrgEntitlements) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "amplitude.get_event_volumes",
+      "origin": "https://app.amplitude.com",
+      "endpoint": "/t/graphql/org/{{context_id}}",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "interval_start": {
+            "type": "string",
+            "description": "Start date in YYYY-MM-DD format",
+            "minLength": 1
+          },
+          "interval_end": {
+            "type": "string",
+            "description": "End date in YYYY-MM-DD format",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "interval_start",
+          "interval_end"
+        ]
+      },
+      "sessionContext": "amplitude-organization",
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "query": {
+          "q": "OrgEventVolumesByMonth"
+        },
+        "graphql": {
+          "operationName": "OrgEventVolumesByMonth",
+          "query": "query OrgEventVolumesByMonth($intervalStart: String!, $intervalEnd: String!) { orgEventVolumesByMonth(intervalStart: $intervalStart, intervalEnd: $intervalEnd) { intervalStart intervalEnd month totalEvents ingestedEvents billedEvents } }",
+          "variables": {
+            "intervalStart": "{{interval_start}}",
+            "intervalEnd": "{{interval_end}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'orgEventVolumesByMonth') && type(orgEventVolumesByMonth) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "amplitude.get_mtu_volumes",
+      "origin": "https://app.amplitude.com",
+      "endpoint": "/t/graphql/org/{{context_id}}",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "interval_start": {
+            "type": "string",
+            "description": "Start date in YYYY-MM-DD format",
+            "minLength": 1
+          },
+          "interval_end": {
+            "type": "string",
+            "description": "End date in YYYY-MM-DD format",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "interval_start",
+          "interval_end"
+        ]
+      },
+      "sessionContext": "amplitude-organization",
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "query": {
+          "q": "OrgMTUVolumesByMonth"
+        },
+        "graphql": {
+          "operationName": "OrgMTUVolumesByMonth",
+          "query": "query OrgMTUVolumesByMonth($intervalStart: String!, $intervalEnd: String!) { orgMTUVolumesByMonth(intervalStart: $intervalStart, intervalEnd: $intervalEnd) { intervalStart intervalEnd month totalMTUs billedMTUs } }",
+          "variables": {
+            "intervalStart": "{{interval_start}}",
+            "intervalEnd": "{{interval_end}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'orgMTUVolumesByMonth') && type(orgMTUVolumesByMonth) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "amplitude.get_org_data",
+      "origin": "https://app.amplitude.com",
+      "endpoint": "/t/graphql/org/{{context_id}}",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "sessionContext": "amplitude-organization",
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "query": {
+          "q": "OrgData"
+        },
+        "graphql": {
+          "operationName": "OrgData",
+          "query": "query OrgData($product: String) { apps { id name } currentUser { loginId email fullName orgRole } org { orgId name url plan createdAt } orgHasAppWithData orgCount planInfo { plan planType } }",
+          "variables": {
+            "product": "analytics"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'org') && type(org) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "amplitude.get_personal_space",
+      "origin": "https://app.amplitude.com",
+      "endpoint": "/t/graphql/org/{{context_id}}",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "sessionContext": "amplitude-organization",
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "query": {
+          "q": "PersonalSpace"
+        },
+        "graphql": {
+          "operationName": "PersonalSpace",
+          "query": "query PersonalSpace { personalSpace { id spaceId orgId type name description richDescription isArchived isDeleted itemCount createdBy createdAt lastViewedDate lastModifiedAt lastViewedAt slackConnected permissionLevel pinnedItems { contentType contentId pinnedBy pinnedAt } public users usersWithRoles { loginId spaceRole lastViewedAt } descendantFolders { id } } }",
+          "variables": {}
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'personalSpace') && type(personalSpace) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "amplitude.get_report_quota",
+      "origin": "https://app.amplitude.com",
+      "endpoint": "/t/graphql/org/{{context_id}}",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "sessionContext": "amplitude-organization",
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "query": {
+          "q": "ReportQuota"
+        },
+        "graphql": {
+          "operationName": "ReportQuota",
+          "query": "query ReportQuota { canAddReport canSaveChart dashboardCount savedChartCount spaceCount maximumReports }",
+          "variables": {}
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'canAddReport'))"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "amplitude.get_session_replay_volumes",
+      "origin": "https://app.amplitude.com",
+      "endpoint": "/t/graphql/org/{{context_id}}",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "interval_start": {
+            "type": "string",
+            "description": "Start date in YYYY-MM-DD format",
+            "minLength": 1
+          },
+          "interval_end": {
+            "type": "string",
+            "description": "End date in YYYY-MM-DD format",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "interval_start",
+          "interval_end"
+        ]
+      },
+      "sessionContext": "amplitude-organization",
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "query": {
+          "q": "OrgSessionReplayVolumesByMonth"
+        },
+        "graphql": {
+          "operationName": "OrgSessionReplayVolumesByMonth",
+          "query": "query OrgSessionReplayVolumesByMonth($intervalStart: String!, $intervalEnd: String!) { orgSessionReplayVolumesByMonth(intervalStart: $intervalStart, intervalEnd: $intervalEnd) { month totalSessionReplays billedSessionReplays } }",
+          "variables": {
+            "intervalStart": "{{interval_start}}",
+            "intervalEnd": "{{interval_end}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'orgSessionReplayVolumesByMonth') && type(orgSessionReplayVolumesByMonth) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "amplitude.list_events",
+      "origin": "https://app.amplitude.com",
+      "endpoint": "/t/graphql/org/{{context_id}}",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "app_id": {
+            "type": "string",
+            "description": "App/project ID",
+            "minLength": 1
+          },
+          "event_type": {
+            "type": "string",
+            "description": "Event type name",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "app_id",
+          "event_type"
+        ]
+      },
+      "sessionContext": "amplitude-organization",
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "query": {
+          "q": "GetEventPropertiesForEvent"
+        },
+        "graphql": {
+          "operationName": "GetEventPropertiesForEvent",
+          "query": "query GetEventPropertiesForEvent($appId: String!, $eventType: String!) { eventProperties(appId: $appId, eventType: $eventType) }",
+          "variables": {
+            "appId": "{{app_id}}",
+            "eventType": "{{event_type}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'eventProperties') && type(eventProperties) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "amplitude.list_orgs",
+      "origin": "https://app.amplitude.com",
+      "endpoint": "/t/graphql/org/{{context_id}}",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "sessionContext": "amplitude-organization",
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "query": {
+          "q": "Orgs"
+        },
+        "graphql": {
+          "operationName": "Orgs",
+          "query": "query Orgs { orgs { id name } }",
+          "variables": {}
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'orgs') && type(orgs) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "amplitude.list_spaces",
+      "origin": "https://app.amplitude.com",
+      "endpoint": "/t/graphql/org/{{context_id}}",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "sessionContext": "amplitude-organization",
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "query": {
+          "q": "TeamSpaces"
+        },
+        "graphql": {
+          "operationName": "TeamSpaces",
+          "query": "query TeamSpaces($fetchItemCountInSpaces: Boolean!) { teamSpaces { itemCount @include(if: $fetchItemCountInSpaces) id spaceId orgId type name description richDescription isArchived isDeleted itemCount createdBy createdAt lastViewedDate lastModifiedAt lastViewedAt slackConnected permissionLevel pinnedItems { contentType contentId pinnedBy pinnedAt } public } }",
+          "variables": {
+            "fetchItemCountInSpaces": true
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'teamSpaces') && type(teamSpaces) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "amplitude.list_users",
+      "origin": "https://app.amplitude.com",
+      "endpoint": "/t/graphql/org/{{context_id}}",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "sessionContext": "amplitude-organization",
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "query": {
+          "q": "Users"
+        },
+        "graphql": {
+          "operationName": "Users",
+          "query": "query Users { users { id alias avatarVersion blurb createdAt defaultAllProjectRole defaultAppId email firstName fullName hasAvatar hasOutstandingInvite isConnectedToSlack lastName loginId name orgRole orgTeam title pronouns } }",
+          "variables": {}
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'users') && type(users) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "amplitude.search_content",
+      "origin": "https://app.amplitude.com",
+      "endpoint": "/t/graphql/org/{{context_id}}",
+      "method": "POST",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search text"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Max results to return",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 30
+          },
+          "content_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "owners": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "is_archived": {
+            "type": "boolean",
+            "default": false
+          },
+          "sort_order": {
+            "type": "string",
+            "enum": [
+              "RELEVANCE",
+              "LAST_MODIFIED",
+              "LAST_VIEWED",
+              "VIEW_COUNT"
+            ],
+            "default": "RELEVANCE"
+          },
+          "sort_direction": {
+            "type": "string",
+            "enum": [
+              "ASC",
+              "DESC"
+            ],
+            "default": "DESC"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "sessionContext": "amplitude-organization",
+      "request": {
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        },
+        "query": {
+          "q": "GlobalSearch"
+        },
+        "graphql": {
+          "operationName": "GlobalSearch",
+          "query": "query GlobalSearch($query: String!, $limit: Int!, $appIds: [String!], $isArchived: Boolean, $isGenerated: Boolean, $isOfficial: Boolean, $isTemplate: Boolean, $lastModifiedAfter: Float, $lastViewedBefore: Float, $owners: [String!], $searchContentTypes: [String!]!, $sortDirection: SortDirection, $sortOrder: SortOrder, $spaceIds: [String!], $chartTypes: [String!]) { unisearchContentSearch(query: $query limit: $limit appIds: $appIds isArchived: $isArchived isGenerated: $isGenerated isOfficial: $isOfficial isTemplate: $isTemplate lastModifiedAfter: $lastModifiedAfter lastViewedBefore: $lastViewedBefore owners: $owners searchContentTypes: $searchContentTypes sortDirection: $sortDirection sortOrder: $sortOrder spaceIds: $spaceIds chartTypes: $chartTypes) { results { entity { entityId name description type chartType chartCount nudgeType owners isOfficial isTemplate appIds lastModifiedAt lastViewedAt isArchived location { locationId } viewCount } scoreComponents } totalHits } }",
+          "variables": {
+            "query": "{{query}}",
+            "limit": "{{limit}}",
+            "appIds": [],
+            "isArchived": "{{is_archived}}",
+            "isGenerated": false,
+            "isOfficial": false,
+            "isTemplate": false,
+            "lastModifiedAfter": 0,
+            "searchContentTypes": "{{content_types}}",
+            "sortDirection": "{{sort_direction}}",
+            "sortOrder": "{{sort_order}}",
+            "spaceIds": [],
+            "owners": "{{owners}}"
+          }
+        }
+      },
+      "extract": "data",
+      "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'unisearchContentSearch') && type(unisearchContentSearch) == 'object')"
+    },
+    {
+      "schemaVersion": 3,
       "id": "asana.get_current_user",
       "origin": "https://app.asana.com",
       "endpoint": "/api/1.0/users/me",
@@ -125446,6 +126009,26 @@
   "migration": {
     "schemaVersion": 1,
     "cohorts": [
+      {
+        "id": "amplitude-reads",
+        "enabled": true,
+        "operations": [
+          "amplitude.get_color_palettes",
+          "amplitude.get_current_user",
+          "amplitude.get_entitlements",
+          "amplitude.get_event_volumes",
+          "amplitude.get_mtu_volumes",
+          "amplitude.get_org_data",
+          "amplitude.get_personal_space",
+          "amplitude.get_report_quota",
+          "amplitude.get_session_replay_volumes",
+          "amplitude.list_events",
+          "amplitude.list_orgs",
+          "amplitude.list_spaces",
+          "amplitude.list_users",
+          "amplitude.search_content"
+        ]
+      },
       {
         "id": "pilot",
         "enabled": true,

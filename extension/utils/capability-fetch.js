@@ -6319,6 +6319,26 @@
     return out;
   }
 
+  async function resolveAmplitudeContext(tabId) {
+    var origin = 'https://app.amplitude.com';
+    var context = global.FsbAmplitudeContext;
+    if (!context) { return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unsupported-session-context' }); }
+    var tab;
+    try { tab = await _getChrome().tabs.get(tabId); } catch (_err) { tab = null; }
+    var url = ownedContextDocument(tab, origin);
+    if (!url) { return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'session-context-tab' }); }
+    var result = await executeBoundSpec({
+      schemaVersion: 3, origin: origin, url: url, method: 'GET', authStrategy: 'same-origin-cookie',
+      headers: { Accept: 'text/html,application/json' }
+    }, tabId);
+    if (result.success !== true || result.redirected || result.status >= 400 || result.truncated || result.bodyLimitExceeded) {
+      return contextReadFailure(result);
+    }
+    var id = context.fromResult(result);
+    return id ? { success: true, id: id }
+      : _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'session-context-missing', fellBackToDom: true });
+  }
+
   async function resolvePosthogContext(kind, tabId) {
     var context = global.FsbPosthogContext;
     var account = kind === 'posthog-account-organization';
@@ -6372,6 +6392,7 @@
   }
 
   async function resolveRecipeContext(kind, tabId) {
+    if (kind === 'amplitude-organization') { return resolveAmplitudeContext(tabId); }
     if (kind === 'posthog-project' || kind === 'posthog-organization' || kind === 'posthog-account-organization') {
       return resolvePosthogContext(kind, tabId);
     }

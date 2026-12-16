@@ -92,22 +92,27 @@
     };
   }
 
-  function firstMatch(text, patterns) {
-    for (var i = 0; i < patterns.length; i++) {
-      var m = patterns[i].exec(text);
-      if (m && m[1]) { return String(m[1]); }
+  function parseOrgId(text) {
+    var ids = new Set();
+    var pattern = /["'](?:org_id|orgId)["']\s*:\s*(?:"([^"]*)"|'([^']*)'|([^\s,};<]+))|\/t\/graphql\/org\/([^?"'\/\s]+)(?=[?"'\/])/g;
+    var match;
+    while ((match = pattern.exec(text)) !== null) {
+      var id = match[1] ?? match[2] ?? match[3] ?? match[4];
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) { return ''; }
+      ids.add(id);
+      if (ids.size > 1) { return ''; }
     }
-    return '';
+    return ids.values().next().value || '';
   }
 
-  function parseOrgId(text) {
-    var raw = firstMatch(String(text || ''), [
-      /["']org_id["']\s*:\s*["']?([A-Za-z0-9_-]+)["']?/,
-      /["']orgId["']\s*:\s*["']?([A-Za-z0-9_-]+)["']?/,
-      /intercomSettings[\s\S]{0,1200}?["']org_id["']\s*:\s*["']?([A-Za-z0-9_-]+)["']?/,
-      /\/t\/graphql\/org\/([A-Za-z0-9_-]+)(?:\?|["'\/])/
-    ]);
-    return /^[A-Za-z0-9_-]+$/.test(raw) ? raw : '';
+  function orgIdFromResult(result) {
+    if (!result || result.success !== true || result.redirected || result.status >= 400
+        || result.truncated || result.bodyLimitExceeded) { return ''; }
+    var text = typeof result.text === 'string' ? result.text : '';
+    if (!text && result.data && typeof result.data === 'object') {
+      try { text = JSON.stringify(result.data); } catch (e) { text = ''; }
+    }
+    return text.length <= 1024 * 1024 ? parseOrgId(text) : '';
   }
 
   function parseBootstrapResult(result, slug) {
@@ -115,11 +120,7 @@
     if (result.redirected || result.status === 401 || result.status === 403) {
       return fallback(slug, 'amplitude-bootstrap-logged-out');
     }
-    var text = typeof result.text === 'string' ? result.text : '';
-    if (!text && result.data && typeof result.data === 'object') {
-      try { text = JSON.stringify(result.data); } catch (e) { text = ''; }
-    }
-    var orgId = parseOrgId(text);
+    var orgId = orgIdFromResult(result);
     return orgId || fallback(slug, 'amplitude-bootstrap-org-unavailable');
   }
 
@@ -164,51 +165,26 @@
         || Array.isArray(data.errors));
   }
 
-  function guardGraphqlResult(result, slug, key, extraGuard) {
+  function guardGraphqlResult(result, slug, key, kind) {
     if (!result || result.success !== true) { return result; }
     var data = result.data;
     if (result.redirected || result.status === 401 || result.status === 403 ||
         !isPlainObject(data) || looksLikeError(data) || (key && !hasOwn(data, key))) {
       return fallback(slug, 'amplitude-graphql-shape-mismatch');
     }
-    if (typeof extraGuard === 'function') {
-      var checked = extraGuard(data, slug);
-      if (checked && checked.success === false) { return checked; }
+    if (kind === 'array' && !Array.isArray(data[key]) || kind === 'object' && !isPlainObject(data[key])) {
+      return fallback(slug, 'amplitude-graphql-shape-mismatch');
     }
     return result;
   }
 
-  function requireArrayKey(key) {
-    return function(data, slug) {
-      return Array.isArray(data[key])
-        ? { success: true }
-        : fallback(slug, 'amplitude-graphql-shape-mismatch');
-    };
-  }
-
-  function requireObjectKey(key) {
-    return function(data, slug) {
-      return isPlainObject(data[key])
-        ? { success: true }
-        : fallback(slug, 'amplitude-graphql-shape-mismatch');
-    };
-  }
-
-  function requireAnyKeys(keys) {
-    return function(data, slug) {
-      for (var i = 0; i < keys.length; i++) {
-        if (hasOwn(data, keys[i])) { return { success: true }; }
-      }
-      return fallback(slug, 'amplitude-graphql-shape-mismatch');
-    };
-  }
-
-  function readHandler(slug, operationName, query, variablesForArgs, expectedKey, extraGuard, params) {
+  function readHandler(slug, operationName, query, variablesForArgs, expectedKey, kind, params) {
     return {
       tier: 'T1a',
       origin: AMPLITUDE_ORIGIN,
       sideEffectClass: 'read',
       params: params || EMPTY_PARAMS,
+      queryContract: Object.freeze({ query, operationName, responseKey: expectedKey, responseKind: kind }),
       async handle(args, ctx) {
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'amplitude-execute-bound-spec-unavailable');
@@ -218,7 +194,7 @@
         var a = args || {};
         var variables = typeof variablesForArgs === 'function' ? variablesForArgs(a) : {};
         var res = await ctx.executeBoundSpec(querySpec(operationName, query, variables, orgId), ctx.tabId);
-        return guardGraphqlResult(res, slug, expectedKey, extraGuard);
+        return guardGraphqlResult(res, slug, expectedKey, kind);
       }
     };
   }
@@ -273,23 +249,23 @@
   }
 
   var handlers = {
-    'amplitude.get_color_palettes': readHandler('amplitude.get_color_palettes', 'AllColorPalettes', queries.colorPalettes, null, 'allColorPalettes', requireArrayKey('allColorPalettes'), EMPTY_PARAMS),
-    'amplitude.get_current_user': readHandler('amplitude.get_current_user', 'OrgData', queries.currentUser, orgDataVariables, 'currentUser', requireObjectKey('currentUser'), EMPTY_PARAMS),
-    'amplitude.get_entitlements': readHandler('amplitude.get_entitlements', 'GetActiveOrgEntitlements', queries.entitlements, null, 'getActiveOrgEntitlements', requireArrayKey('getActiveOrgEntitlements'), EMPTY_PARAMS),
-    'amplitude.get_event_volumes': readHandler('amplitude.get_event_volumes', 'OrgEventVolumesByMonth', queries.eventVolumes, dateRangeVariables, 'orgEventVolumesByMonth', requireArrayKey('orgEventVolumesByMonth'), dateRangeParams),
-    'amplitude.get_mtu_volumes': readHandler('amplitude.get_mtu_volumes', 'OrgMTUVolumesByMonth', queries.mtuVolumes, dateRangeVariables, 'orgMTUVolumesByMonth', requireArrayKey('orgMTUVolumesByMonth'), dateRangeParams),
-    'amplitude.get_org_data': readHandler('amplitude.get_org_data', 'OrgData', queries.orgData, orgDataVariables, 'org', requireObjectKey('org'), EMPTY_PARAMS),
-    'amplitude.get_personal_space': readHandler('amplitude.get_personal_space', 'PersonalSpace', queries.personalSpace, null, 'personalSpace', requireObjectKey('personalSpace'), EMPTY_PARAMS),
-    'amplitude.get_report_quota': readHandler('amplitude.get_report_quota', 'ReportQuota', queries.reportQuota, null, 'canAddReport', requireAnyKeys(['canAddReport', 'canSaveChart', 'dashboardCount', 'savedChartCount', 'spaceCount', 'maximumReports']), EMPTY_PARAMS),
-    'amplitude.get_session_replay_volumes': readHandler('amplitude.get_session_replay_volumes', 'OrgSessionReplayVolumesByMonth', queries.sessionReplayVolumes, dateRangeVariables, 'orgSessionReplayVolumesByMonth', requireArrayKey('orgSessionReplayVolumesByMonth'), dateRangeParams),
+    'amplitude.get_color_palettes': readHandler('amplitude.get_color_palettes', 'AllColorPalettes', queries.colorPalettes, null, 'allColorPalettes', 'array', EMPTY_PARAMS),
+    'amplitude.get_current_user': readHandler('amplitude.get_current_user', 'OrgData', queries.currentUser, orgDataVariables, 'currentUser', 'object', EMPTY_PARAMS),
+    'amplitude.get_entitlements': readHandler('amplitude.get_entitlements', 'GetActiveOrgEntitlements', queries.entitlements, null, 'getActiveOrgEntitlements', 'array', EMPTY_PARAMS),
+    'amplitude.get_event_volumes': readHandler('amplitude.get_event_volumes', 'OrgEventVolumesByMonth', queries.eventVolumes, dateRangeVariables, 'orgEventVolumesByMonth', 'array', dateRangeParams),
+    'amplitude.get_mtu_volumes': readHandler('amplitude.get_mtu_volumes', 'OrgMTUVolumesByMonth', queries.mtuVolumes, dateRangeVariables, 'orgMTUVolumesByMonth', 'array', dateRangeParams),
+    'amplitude.get_org_data': readHandler('amplitude.get_org_data', 'OrgData', queries.orgData, orgDataVariables, 'org', 'object', EMPTY_PARAMS),
+    'amplitude.get_personal_space': readHandler('amplitude.get_personal_space', 'PersonalSpace', queries.personalSpace, null, 'personalSpace', 'object', EMPTY_PARAMS),
+    'amplitude.get_report_quota': readHandler('amplitude.get_report_quota', 'ReportQuota', queries.reportQuota, null, 'canAddReport', 'key', EMPTY_PARAMS),
+    'amplitude.get_session_replay_volumes': readHandler('amplitude.get_session_replay_volumes', 'OrgSessionReplayVolumesByMonth', queries.sessionReplayVolumes, dateRangeVariables, 'orgSessionReplayVolumesByMonth', 'array', dateRangeParams),
     'amplitude.list_events': readHandler('amplitude.list_events', 'GetEventPropertiesForEvent', queries.eventProperties, function(args) {
       return { appId: args.app_id, eventType: args.event_type };
-    }, 'eventProperties', requireArrayKey('eventProperties'), listEventsParams),
-    'amplitude.list_orgs': readHandler('amplitude.list_orgs', 'Orgs', queries.orgs, null, 'orgs', requireArrayKey('orgs'), EMPTY_PARAMS),
+    }, 'eventProperties', 'array', listEventsParams),
+    'amplitude.list_orgs': readHandler('amplitude.list_orgs', 'Orgs', queries.orgs, null, 'orgs', 'array', EMPTY_PARAMS),
     'amplitude.list_spaces': readHandler('amplitude.list_spaces', 'TeamSpaces', queries.teamSpaces, function() {
       return { fetchItemCountInSpaces: true };
-    }, 'teamSpaces', requireArrayKey('teamSpaces'), EMPTY_PARAMS),
-    'amplitude.list_users': readHandler('amplitude.list_users', 'Users', queries.users, null, 'users', requireArrayKey('users'), EMPTY_PARAMS),
+    }, 'teamSpaces', 'array', EMPTY_PARAMS),
+    'amplitude.list_users': readHandler('amplitude.list_users', 'Users', queries.users, null, 'users', 'array', EMPTY_PARAMS),
     'amplitude.search_content': readHandler('amplitude.search_content', 'GlobalSearch', queries.globalSearch, function(args) {
       return {
         query: args.query,
@@ -306,7 +282,7 @@
         spaceIds: [],
         owners: args.owners || []
       };
-    }, 'unisearchContentSearch', requireObjectKey('unisearchContentSearch'), searchContentParams)
+    }, 'unisearchContentSearch', 'object', searchContentParams)
   };
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog
@@ -324,6 +300,7 @@
     }
   }
 
+  global.FsbAmplitudeContext = Object.freeze({ fromResult: orgIdFromResult });
   global.FsbHandlerAmplitude = handlers;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = handlers;

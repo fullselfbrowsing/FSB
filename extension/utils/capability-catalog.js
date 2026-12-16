@@ -121,7 +121,18 @@
         && linear.linearQueryContract.matches(recipe);
     }
     var graphql = request && request.graphql;
-    if (!graphql || request.body || request.query) { return false; }
+    if (!graphql || request.body) { return false; }
+    if (recipe.sessionContext === 'amplitude-organization') {
+      var amplitude = Object.prototype.hasOwnProperty.call(REGISTRY, recipe.id) ? REGISTRY[recipe.id] : null;
+      var reviewed = amplitude && amplitude.handler && amplitude.handler.queryContract;
+      return !!reviewed && amplitude.handler.sideEffectClass === 'read'
+        && recipe.id.startsWith('amplitude.') && recipe.origin === 'https://app.amplitude.com'
+        && recipe.endpoint === '/t/graphql/org/{{context_id}}' && !request.csrf && !graphql.singleElementBatch
+        && graphql.query === reviewed.query && graphql.operationName === reviewed.operationName
+        && request.query && Object.keys(request.query).length === 1 && request.query.q === reviewed.operationName
+        && recipe.extract === 'data' && typeof recipe.responseShape === 'string' && recipe.responseShape.length > 0;
+    }
+    if (request.query) { return false; }
     var leetCode = recipe.origin === 'https://leetcode.com' && recipe.id.startsWith('leetcode.')
       && recipe.endpoint === '/graphql/' && request.csrf === 'leetcode-cookie';
     var meticulous = recipe.origin === 'https://app.meticulous.ai' && recipe.id.startsWith('meticulous.')

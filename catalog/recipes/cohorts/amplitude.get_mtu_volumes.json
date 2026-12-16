@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 3,
+  "id": "amplitude.get_mtu_volumes",
+  "origin": "https://app.amplitude.com",
+  "endpoint": "/t/graphql/org/{{context_id}}",
+  "method": "POST",
+  "authStrategy": "same-origin-cookie",
+  "params": {
+    "type": "object",
+    "properties": {
+      "interval_start": {
+        "type": "string",
+        "description": "Start date in YYYY-MM-DD format",
+        "minLength": 1
+      },
+      "interval_end": {
+        "type": "string",
+        "description": "End date in YYYY-MM-DD format",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "interval_start",
+      "interval_end"
+    ]
+  },
+  "sessionContext": "amplitude-organization",
+  "request": {
+    "header": {
+      "Accept": "application/json",
+      "Content-Type": "application/json"
+    },
+    "query": {
+      "q": "OrgMTUVolumesByMonth"
+    },
+    "graphql": {
+      "operationName": "OrgMTUVolumesByMonth",
+      "query": "query OrgMTUVolumesByMonth($intervalStart: String!, $intervalEnd: String!) { orgMTUVolumesByMonth(intervalStart: $intervalStart, intervalEnd: $intervalEnd) { intervalStart intervalEnd month totalMTUs billedMTUs } }",
+      "variables": {
+        "intervalStart": "{{interval_start}}",
+        "intervalEnd": "{{interval_end}}"
+      }
+    }
+  },
+  "extract": "data",
+  "responseShape": "data | (type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && contains(keys(@), 'orgMTUVolumesByMonth') && type(orgMTUVolumesByMonth) == 'array')"
+}

@@ -2,6 +2,26 @@
   "schemaVersion": 1,
   "cohorts": [
     {
+      "id": "amplitude-reads",
+      "enabled": true,
+      "operations": [
+        "amplitude.get_color_palettes",
+        "amplitude.get_current_user",
+        "amplitude.get_entitlements",
+        "amplitude.get_event_volumes",
+        "amplitude.get_mtu_volumes",
+        "amplitude.get_org_data",
+        "amplitude.get_personal_space",
+        "amplitude.get_report_quota",
+        "amplitude.get_session_replay_volumes",
+        "amplitude.list_events",
+        "amplitude.list_orgs",
+        "amplitude.list_spaces",
+        "amplitude.list_users",
+        "amplitude.search_content"
+      ]
+    },
+    {
       "id": "pilot",
       "enabled": true,
       "operations": [
