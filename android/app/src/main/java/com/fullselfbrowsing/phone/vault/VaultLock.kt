@@ -7,6 +7,8 @@ import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,19 +43,34 @@ internal sealed interface PinResult {
 
 /**
  * FSB's PIN throttle (vault-keys.js THROTTLE, delayAfter and throttleStatus): five free tries, then a wait of
- * 30 s that doubles with each further wrong try, up to 15 minutes. The wait is bounded by the wait the count
- * allows, so a clock set back cannot stretch it.
+ * 30 s that doubles with each further wrong try, up to 15 minutes.
+ *
+ * The wait is timed in elapsed realtime, which the owner cannot set, within one boot, told apart by Android's boot
+ * count. Moving the wall clock, forward or back, changes nothing. Elapsed realtime starts again at every boot, so
+ * after a reboot the full wait the count allows starts again from the first look at it.
  */
 internal object PinThrottle {
     const val FREE_ATTEMPTS = 5
     const val BASE_DELAY_MS = 30_000L
     const val MAX_DELAY_MS = 900_000L
 
+    /** The boot count when Android does not give one. Two unknown boots are told apart by the clock alone. */
+    const val UNKNOWN_BOOT = -1
+
     fun delayAfter(failures: Int): Long =
         if (failures < FREE_ATTEMPTS) 0L else minOf(BASE_DELAY_MS shl minOf(failures - FREE_ATTEMPTS, 16), MAX_DELAY_MS)
 
-    fun retryAfter(failures: Int, lockedUntil: Long, now: Long): Long =
-        maxOf(0L, minOf(lockedUntil - now, delayAfter(failures)))
+    /**
+     * How long the next try still waits, 0 when it may run now. from is the elapsed realtime the wait began at, in
+     * boot fromBoot. Null when this boot cannot measure it: no start was stored, the boot count differs, or the clock
+     * reads earlier than the start, which only a reboot does. The caller then starts the full wait again, now.
+     */
+    fun remaining(failures: Int, from: Long?, fromBoot: Int, now: Long, boot: Int): Long? {
+        val delay = delayAfter(failures)
+        if (delay == 0L) return 0L
+        if (from == null || fromBoot != boot || now < from) return null
+        return (from + delay - now).coerceIn(0L, delay)
+    }
 
     fun attemptsLeft(failures: Int): Int = maxOf(0, FREE_ATTEMPTS - failures)
 }
@@ -68,11 +85,13 @@ internal object PinThrottle {
  * backup and phone-to-phone transfer, and opening the tab still leaves every value behind a biometric.
  *
  * Every write is a commit(), so a counted try is on disk before the derivation runs: a crash during it counts the
- * try, as FSB's countedTry does. The clock is wall time, since the wait must outlast a reboot.
+ * try, as FSB's countedTry does. The throttle's clock is elapsed, elapsed realtime, with boot, Android's boot count
+ * (PinThrottle): the wall clock is never read, so setting it neither shortens nor stretches a wait.
  */
 internal class VaultLockStore(
     private val prefs: SharedPreferences,
-    private val now: () -> Long,
+    private val elapsed: () -> Long,
+    private val boot: () -> Int,
     private val derive: (CharArray, ByteArray, Int) -> ByteArray,
     private val iterations: () -> Int,
     private val random: SecureRandom,
@@ -106,6 +125,8 @@ internal class VaultLockStore(
                     .putInt(ITERATIONS, count)
                     .putInt(LENGTH, pin.size)
                     .remove(FAILURES)
+                    .remove(WAIT_FROM)
+                    .remove(WAIT_BOOT)
                     .remove(LOCKED_UNTIL)
                     .commit()
             } catch (_: Exception) {
@@ -130,11 +151,9 @@ internal class VaultLockStore(
             if (length == 0) return PinResult.NotSetUp
             if (pin.size != length || pin.size != VaultLock.LENGTH || !digits(pin)) return PinResult.BadLength
             val failures = runCatching { prefs.getInt(FAILURES, 0) }.getOrDefault(0).coerceAtLeast(0)
-            val hadUntil = prefs.contains(LOCKED_UNTIL)
-            val lockedUntil = runCatching { prefs.getLong(LOCKED_UNTIL, 0L) }.getOrDefault(0L)
-            val at = now()
-            val wait = PinThrottle.retryAfter(failures, lockedUntil, at)
+            val wait = pendingWait(failures)
             if (wait > 0) return PinResult.Wait(wait)
+            val before = waitStart()
             val (salt, stored, count) = try {
                 Triple(decode(prefs.getString(SALT, null)), decode(prefs.getString(HASH, null)), prefs.getInt(ITERATIONS, 0))
             } catch (_: Exception) {
@@ -142,7 +161,8 @@ internal class VaultLockStore(
             }
             val counted = failures + 1
             val committed = try {
-                prefs.edit().putInt(FAILURES, counted).putLong(LOCKED_UNTIL, at + PinThrottle.delayAfter(counted)).commit()
+                prefs.edit().putInt(FAILURES, counted).putLong(WAIT_FROM, elapsed()).putInt(WAIT_BOOT, boot())
+                    .remove(LOCKED_UNTIL).commit()
             } catch (_: Exception) {
                 false
             }
@@ -155,7 +175,7 @@ internal class VaultLockStore(
             try {
                 derived = derive(pin, salt, count)
             } catch (_: Exception) {
-                restore(failures, if (hadUntil) lockedUntil else null)
+                restore(failures, before)
                 stored.fill(0)
                 return PinResult.Failed
             } finally {
@@ -163,7 +183,7 @@ internal class VaultLockStore(
             }
             try {
                 if (MessageDigest.isEqual(stored, derived)) {
-                    runCatching { prefs.edit().remove(FAILURES).remove(LOCKED_UNTIL).commit() }
+                    clearThrottle()
                     return PinResult.Ok
                 }
                 return PinResult.Wrong(PinThrottle.attemptsLeft(counted), PinThrottle.delayAfter(counted))
@@ -196,7 +216,9 @@ internal class VaultLockStore(
     fun clear(): Boolean = runCatching { prefs.edit().clear().commit() }.getOrDefault(false)
 
     /** Clears the wrong-PIN count and its wait, as a right PIN does. */
-    fun clearThrottle(): Boolean = runCatching { prefs.edit().remove(FAILURES).remove(LOCKED_UNTIL).commit() }.getOrDefault(false)
+    fun clearThrottle(): Boolean = runCatching {
+        prefs.edit().remove(FAILURES).remove(WAIT_FROM).remove(WAIT_BOOT).remove(LOCKED_UNTIL).commit()
+    }.getOrDefault(false)
 
     /** Whether the owner turned on fingerprint unlock of the tab (amendment 18). Off by default. */
     fun biometric(): Boolean = runCatching { prefs.getBoolean(BIOMETRIC, false) }.getOrDefault(false)
@@ -211,17 +233,35 @@ internal class VaultLockStore(
     }.getOrDefault(false)
 
     /** How long the next try must wait, 0 when it may run now. */
-    fun waitMs(): Long {
-        val failures = runCatching { prefs.getInt(FAILURES, 0) }.getOrDefault(0).coerceAtLeast(0)
-        val lockedUntil = runCatching { prefs.getLong(LOCKED_UNTIL, 0L) }.getOrDefault(0L)
-        return PinThrottle.retryAfter(failures, lockedUntil, now())
+    fun waitMs(): Long = pendingWait(runCatching { prefs.getInt(FAILURES, 0) }.getOrDefault(0).coerceAtLeast(0))
+
+    /** The stored start of the wait and its boot, or null with none. */
+    private fun waitStart(): Pair<Long, Int>? = runCatching {
+        if (!prefs.contains(WAIT_FROM)) null
+        else prefs.getLong(WAIT_FROM, 0L) to prefs.getInt(WAIT_BOOT, PinThrottle.UNKNOWN_BOOT)
+    }.getOrNull()
+
+    /**
+     * The wait in force for failures. When this boot cannot measure it (PinThrottle.remaining), the full wait starts
+     * again now, and that start is committed, so it runs down from here.
+     */
+    private fun pendingWait(failures: Int): Long {
+        val delay = PinThrottle.delayAfter(failures)
+        if (delay == 0L) return 0L
+        val now = elapsed()
+        val bootNow = boot()
+        val start = waitStart()
+        PinThrottle.remaining(failures, start?.first, start?.second ?: PinThrottle.UNKNOWN_BOOT, now, bootNow)?.let { return it }
+        runCatching { prefs.edit().putLong(WAIT_FROM, now).putInt(WAIT_BOOT, bootNow).remove(LOCKED_UNTIL).commit() }
+        return delay
     }
 
-    private fun restore(failures: Int, lockedUntil: Long?) {
+    private fun restore(failures: Int, start: Pair<Long, Int>?) {
         runCatching {
             val edit = prefs.edit()
             if (failures == 0) edit.remove(FAILURES) else edit.putInt(FAILURES, failures)
-            if (lockedUntil == null) edit.remove(LOCKED_UNTIL) else edit.putLong(LOCKED_UNTIL, lockedUntil)
+            if (start == null) edit.remove(WAIT_FROM).remove(WAIT_BOOT)
+            else edit.putLong(WAIT_FROM, start.first).putInt(WAIT_BOOT, start.second)
             edit.commit()
         }
     }
@@ -241,6 +281,12 @@ internal class VaultLockStore(
         const val ITERATIONS = "iterations"
         const val LENGTH = "length"
         const val FAILURES = "failures"
+
+        /** The elapsed realtime the current wait began at, and the boot count it was read in. */
+        const val WAIT_FROM = "waitFrom"
+        const val WAIT_BOOT = "waitBoot"
+
+        /** The wall-clock end of a wait, as earlier builds kept it. Never read; removed on the next throttle write. */
         const val LOCKED_UNTIL = "lockedUntil"
         const val BIOMETRIC = "biometric"
         const val SALT_BYTES = 16
@@ -554,9 +600,20 @@ internal object VaultLock {
         pin.fill('\u0000')
     }
 
+    /** The throttle's clocks (PinThrottle): elapsed realtime and Android's boot count. Tests set them. */
+    @Volatile
+    internal var elapsed: () -> Long = { SystemClock.elapsedRealtime() }
+
+    @Volatile
+    internal var bootCount: (Context) -> Int = { app ->
+        runCatching { Settings.Global.getInt(app.contentResolver, Settings.Global.BOOT_COUNT, PinThrottle.UNKNOWN_BOOT) }
+            .getOrDefault(PinThrottle.UNKNOWN_BOOT)
+    }
+
     private fun store(app: Context): VaultLockStore = VaultLockStore(
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE),
-        System::currentTimeMillis,
+        elapsed,
+        { bootCount(app) },
         ::pbkdf2,
         ::measuredIterations,
         random,

@@ -25,7 +25,9 @@ import javax.crypto.spec.PBEKeySpec
  * Everything runs on fakes: a memory prefs, a fake clock and a fake derivation that counts calls.
  */
 class VaultLockTest {
+    /** Elapsed realtime and the boot count, the throttle's only clocks. */
     private var clock = 1_000_000L
+    private var boot = 7
     private var derives = 0
     private var failuresSeen = -1
     private var throwOnDerive = false
@@ -43,7 +45,7 @@ class VaultLockTest {
         bytes
     }
 
-    private fun store() = VaultLockStore(prefs, { clock }, fakeDerive, { 1_000 }, SecureRandom())
+    private fun store() = VaultLockStore(prefs, { clock }, { boot }, fakeDerive, { 1_000 }, SecureRandom())
 
     private var defaultClock: () -> Long = { 0L }
     private var defaultPicker: (Long) -> Boolean = { false }
@@ -65,12 +67,93 @@ class VaultLockTest {
         assertEquals(900_000L, PinThrottle.delayAfter(40))
         assertEquals(900_000L, PinThrottle.delayAfter(Int.MAX_VALUE))
         assertEquals(listOf(5, 4, 3, 2, 1, 0, 0), (0..6).map(PinThrottle::attemptsLeft))
-        // A wait in force, and one that has run out.
-        assertEquals(30_000L, PinThrottle.retryAfter(5, lockedUntil = 130_000L, now = 100_000L))
-        assertEquals(0L, PinThrottle.retryAfter(5, lockedUntil = 130_000L, now = 140_000L))
-        // A clock set back an hour cannot stretch the wait past what the count allows.
-        assertEquals(30_000L, PinThrottle.retryAfter(5, lockedUntil = 130_000L, now = 130_000L - 3_600_000L))
-        assertEquals(0L, PinThrottle.retryAfter(4, lockedUntil = Long.MAX_VALUE, now = 0L))
+        // A wait in force, part run, and one that has run out, all in one boot.
+        assertEquals(30_000L, PinThrottle.remaining(5, from = 100_000L, fromBoot = 3, now = 100_000L, boot = 3))
+        assertEquals(20_000L, PinThrottle.remaining(5, from = 100_000L, fromBoot = 3, now = 110_000L, boot = 3))
+        assertEquals(0L, PinThrottle.remaining(5, from = 100_000L, fromBoot = 3, now = 140_000L, boot = 3))
+        // Free tries never wait, whatever is stored.
+        assertEquals(0L, PinThrottle.remaining(4, from = null, fromBoot = 3, now = 0L, boot = 9))
+        // This boot cannot measure it: nothing stored, another boot, or a clock earlier than the start. The full
+        // wait starts again.
+        assertEquals(null, PinThrottle.remaining(5, from = null, fromBoot = 3, now = 100_000L, boot = 3))
+        assertEquals(null, PinThrottle.remaining(5, from = 100_000L, fromBoot = 3, now = 140_000L, boot = 4))
+        assertEquals(null, PinThrottle.remaining(5, from = 100_000L, fromBoot = 3, now = 99_999L, boot = 3))
+        // With no boot count from Android, the clock alone tells a reboot apart.
+        val unknown = PinThrottle.UNKNOWN_BOOT
+        assertEquals(10_000L, PinThrottle.remaining(5, from = 100_000L, fromBoot = unknown, now = 120_000L, boot = unknown))
+        assertEquals(null, PinThrottle.remaining(5, from = 100_000L, fromBoot = unknown, now = 5_000L, boot = unknown))
+    }
+
+    @Test fun theWallClockIsNeverReadSoSettingItShortensNoWait() {
+        // The store is handed elapsed realtime and the boot count only; VaultLock reads no wall clock at all.
+        val lock = store()
+        assertTrue(lock.set("123456".toCharArray()))
+        repeat(5) { lock.verify("000000".toCharArray()) }
+        assertEquals(30_000L, lock.waitMs())
+        // Setting the wall clock forward or back moves neither clock the throttle reads, so the wait stands, and a
+        // try made meanwhile derives nothing.
+        val before = derives
+        assertEquals(PinResult.Wait(30_000L), lock.verify("123456".toCharArray()))
+        assertEquals(before, derives)
+        // Only elapsed realtime runs it down.
+        clock += 29_999L
+        assertEquals(1L, lock.waitMs())
+        clock += 1L
+        assertEquals(0L, lock.waitMs())
+        val source = java.io.File(System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set"),
+            "android/app/src/main/java/com/fullselfbrowsing/phone/vault/VaultLock.kt").readText()
+        for (name in listOf("currentTimeMillis", "Instant.now", "Date(")) {
+            assertFalse(name, source.contains(name))
+        }
+        assertTrue(source.contains("SystemClock.elapsedRealtime()"))
+        assertTrue(source.contains("Settings.Global.BOOT_COUNT"))
+    }
+
+    @Test fun aRebootStartsTheFullWaitAgainFromTheFirstLookAfterIt() {
+        val lock = store()
+        assertTrue(lock.set("123456".toCharArray()))
+        repeat(5) { lock.verify("000000".toCharArray()) }
+        clock += 30_000L
+        assertEquals(PinResult.Wrong(0, 60_000L), lock.verify("000000".toCharArray()))
+        assertEquals(6, prefs.getInt(VaultLockStore.FAILURES, 0))
+        clock += 50_000L
+        assertEquals(10_000L, lock.waitMs())
+        // A reboot: the boot count moves, and elapsed realtime starts again near 0.
+        boot += 1
+        clock = 20_000L
+        val before = derives
+        assertEquals(PinResult.Wait(60_000L), lock.verify("123456".toCharArray()))
+        assertEquals(before, derives)
+        // The restarted wait is stored and runs down from that first look.
+        assertEquals(20_000L, prefs.getLong(VaultLockStore.WAIT_FROM, 0L))
+        assertEquals(boot, prefs.getInt(VaultLockStore.WAIT_BOOT, 0))
+        clock += 59_999L
+        assertEquals(1L, lock.waitMs())
+        clock += 1L
+        assertEquals(0L, lock.waitMs())
+        assertEquals(PinResult.Ok, lock.verify("123456".toCharArray()))
+        // A reboot whose elapsed clock happens to read later than the start still restarts the wait: the boot
+        // count tells the two boots apart.
+        repeat(5) { lock.verify("000000".toCharArray()) }
+        assertEquals(30_000L, lock.waitMs())
+        boot += 1
+        clock += 3_600_000L
+        assertEquals(30_000L, lock.waitMs())
+    }
+
+    @Test fun aWaitFromAnEarlierBuildsWallClockRestartsInFull() {
+        // Earlier builds kept the wait's wall-clock end. It is never read: the full wait starts again.
+        val lock = store()
+        assertTrue(lock.set("123456".toCharArray()))
+        prefs.edit().putInt(VaultLockStore.FAILURES, 7).putLong(VaultLockStore.LOCKED_UNTIL, 1L).commit()
+        assertEquals(120_000L, lock.waitMs())
+        assertFalse(prefs.contains(VaultLockStore.LOCKED_UNTIL))
+        assertEquals(clock, prefs.getLong(VaultLockStore.WAIT_FROM, 0L))
+        clock += 120_000L
+        assertEquals(PinResult.Ok, lock.verify("123456".toCharArray()))
+        for (key in listOf(VaultLockStore.FAILURES, VaultLockStore.WAIT_FROM, VaultLockStore.WAIT_BOOT, VaultLockStore.LOCKED_UNTIL)) {
+            assertFalse(key, prefs.contains(key))
+        }
     }
 
     @Test fun onlySixDigitsAreStoredAndARefusalNeverDerives() {
@@ -112,7 +195,8 @@ class VaultLockTest {
         assertEquals(PinResult.Wrong(3, 0L), lock.verify("000000".toCharArray()))
         assertEquals(PinResult.Ok, lock.verify("123456".toCharArray()))
         assertFalse(prefs.contains(VaultLockStore.FAILURES))
-        assertFalse(prefs.contains(VaultLockStore.LOCKED_UNTIL))
+        assertFalse(prefs.contains(VaultLockStore.WAIT_FROM))
+        assertFalse(prefs.contains(VaultLockStore.WAIT_BOOT))
         for (left in 4 downTo 1) assertEquals(PinResult.Wrong(left, 0L), lock.verify("000000".toCharArray()))
         // The fifth wrong try starts FSB's first wait.
         assertEquals(PinResult.Wrong(0, 30_000L), lock.verify("000000".toCharArray()))
@@ -142,7 +226,7 @@ class VaultLockTest {
         }
         assertEquals(before, derives)
         assertFalse(prefs.contains(VaultLockStore.FAILURES))
-        assertFalse(prefs.contains(VaultLockStore.LOCKED_UNTIL))
+        assertFalse(prefs.contains(VaultLockStore.WAIT_FROM))
         // A new PIN of 5, 7 or 8 digits is refused before the current one is tried, so nothing is counted either.
         for (next in listOf("12345", "1234567", "12345678")) {
             assertEquals(next, PinResult.BadLength, lock.change("123456".toCharArray(), next.toCharArray()))
@@ -176,8 +260,9 @@ class VaultLockTest {
         throwOnDerive = true
         assertEquals(PinResult.Failed, lock.verify("123456".toCharArray()))
         assertEquals(3, failuresSeen)
-        // Put back as it was.
+        // Put back as it was, the wait's start included.
         assertEquals(2, prefs.getInt(VaultLockStore.FAILURES, 0))
+        assertEquals(clock, prefs.getLong(VaultLockStore.WAIT_FROM, 0L))
         throwOnDerive = false
         assertEquals(PinResult.Wrong(2, 0L), lock.verify("000000".toCharArray()))
     }
@@ -276,7 +361,8 @@ class VaultLockTest {
         assertTrue(lock.clearThrottle())
         assertEquals(0L, lock.waitMs())
         assertFalse(prefs.contains(VaultLockStore.FAILURES))
-        assertFalse(prefs.contains(VaultLockStore.LOCKED_UNTIL))
+        assertFalse(prefs.contains(VaultLockStore.WAIT_FROM))
+        assertFalse(prefs.contains(VaultLockStore.WAIT_BOOT))
         assertEquals(6, lock.length())
         assertEquals(PinResult.Wrong(4, 0L), lock.verify("000000".toCharArray()))
     }
@@ -291,8 +377,9 @@ class VaultLockTest {
             override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = prefs
         }
         assertTrue(store().set("123456".toCharArray()))
-        // A wrong-PIN wait in force by the wall clock VaultLock reads, which a fingerprint does not wait for.
-        clock = System.currentTimeMillis()
+        // A wrong-PIN wait in force by the clocks VaultLock reads, which a fingerprint does not wait for.
+        VaultLock.elapsed = { clock }
+        VaultLock.bootCount = { boot }
         repeat(5) { store().verify("000000".toCharArray()) }
         assertTrue(store().waitMs() > 0L)
         assertTrue(store().setBiometric(true))
@@ -316,7 +403,7 @@ class VaultLockTest {
         assertTrue(VaultLock.unlockByBiometric(context, started))
         assertEquals(LockState.Unlocked, VaultLock.state.value)
         eventually("the throttle is cleared") {
-            !prefs.contains(VaultLockStore.FAILURES) && !prefs.contains(VaultLockStore.LOCKED_UNTIL)
+            !prefs.contains(VaultLockStore.FAILURES) && !prefs.contains(VaultLockStore.WAIT_FROM)
         }
         assertEquals(0L, store().waitMs())
         // The PIN and the setting stay.
