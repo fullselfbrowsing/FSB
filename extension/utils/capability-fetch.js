@@ -2628,7 +2628,16 @@
         if (status === 429) { return fallback('ganalytics-gapi-rate-limited'); }
         return fallback('ganalytics-gapi-request-failed');
       }
-      function gaGapiRequest(path, body) {
+      function gaGapiRequest(path, body, context) {
+        if (context && !context.selected()) {
+          return Promise.resolve(fallback('ganalytics-page-scope-changed'));
+        }
+        var payload = body ? JSON.stringify(body) : undefined;
+        if (context && payload && new TextEncoder().encode(payload).length > 65536) {
+          return Promise.resolve(fallback('ganalytics-request-too-large'));
+        }
+        var timeout = context ? context.deadline - Date.now() : 30000;
+        if (timeout <= 0) { return Promise.resolve(fallback('ganalytics-gapi-timeout')); }
         var client = gaGapiClient();
         if (!client || typeof client.request !== 'function') {
           return Promise.resolve(fallback('ganalytics-gapi-client-unavailable'));
@@ -2646,13 +2655,13 @@
           }
           var timer = setTimeout(function() {
             done(fallback('ganalytics-gapi-timeout'));
-          }, 30000);
+          }, timeout);
           try {
             var req = client.request({
               path: path,
               method: body ? 'POST' : 'GET',
               params: params,
-              body: body ? JSON.stringify(body) : undefined,
+              body: payload,
               headers: body ? { 'Content-Type': 'application/json' } : {}
             });
             if (!req || typeof req.then !== 'function') {
@@ -2660,11 +2669,16 @@
               return;
             }
             req.then(function(resp) {
-              done({
-                success: true,
-                status: Number((resp && resp.status) || 200),
-                data: (resp && resp.result) || {}
-              });
+              var status = Number((resp && resp.status) || 200);
+              var data = (resp && resp.result) || {};
+              if (context) {
+                if (!context.selected()) { return done(fallback('ganalytics-page-scope-changed')); }
+                if (!(status >= 200 && status < 300) || data.error) { return done(gaGapiFailure(resp)); }
+                if (typeof data !== 'object' || Array.isArray(data) || !context.bounded(data)) {
+                  return done(fallback('ganalytics-response-rejected'));
+                }
+              }
+              done({ success: true, status: status, data: data });
             }, function(err) {
               done(gaGapiFailure(err));
             });
@@ -2673,17 +2687,52 @@
           }
         });
       }
-      function gaSuiteApi(endpoint, body) {
-        return gaGapiRequest(GA_SUITE_BASE + endpoint, body || {});
+      function gaSuiteApi(endpoint, body, context) {
+        return gaGapiRequest(GA_SUITE_BASE + endpoint, body, context);
       }
-      function gaDataApi(endpoint, body) {
-        return gaGapiRequest(GA_DATA_BASE + endpoint, body);
+      function gaDataApi(endpoint, body, context) {
+        return gaGapiRequest(GA_DATA_BASE + endpoint, body, context);
       }
-      function gaActivePropertyId() {
-        var hash = '';
-        try { hash = globalThis.location && globalThis.location.hash ? String(globalThis.location.hash) : ''; } catch (_hashErr) { hash = ''; }
+      function gaPageHash() {
+        return globalThis.location && globalThis.location.hash ? String(globalThis.location.hash) : '';
+      }
+      function gaActivePropertyId(hash) {
         var match = hash.match(/p(\d+)/);
         return match && match[1] && match[1] !== '0' ? match[1] : '';
+      }
+      function gaReviewedContext() {
+        var href = globalThis.location && globalThis.location.href;
+        var hash = gaPageHash();
+        var userId = pageGlobalPath('preload.obfuscatedUserId');
+        var client = gaGapiClient();
+        var key = pageGlobalPath('preload.globals.gmsSuiteApiKey');
+        return {
+          hash: hash,
+          deadline: Date.now() + 30000,
+          selected: function () {
+            return href === (globalThis.location && globalThis.location.href) && hash === gaPageHash()
+              && userId === pageGlobalPath('preload.obfuscatedUserId') && client === gaGapiClient()
+              && key === pageGlobalPath('preload.globals.gmsSuiteApiKey');
+          },
+          bounded: function (data) {
+            try {
+              var json = JSON.stringify(data);
+              return typeof json === 'string' && json.length <= 2 * 1024 * 1024
+                && new TextEncoder().encode(json).length <= 2 * 1024 * 1024
+                && (typeof key !== 'string' || !key
+                  || (!json.includes(JSON.stringify(key).slice(1, -1)) && !json.includes(encodeURIComponent(key))));
+            } catch (_shapeErr) {
+              return false;
+            }
+          }
+        };
+      }
+      function gaSafeHash(hash) {
+        if (hash.length > 8192) { return false; }
+        try {
+          return !/(?:^|[/#?&;])(?:access[_-]?token|id[_-]?token|refresh[_-]?token|token|authorization|api[_-]?key|client[_-]?secret|credential|code|session)=/i
+            .test(decodeURIComponent(hash));
+        } catch (_hashErr) { return false; }
       }
       function gaCurrentUser() {
         var tree = gaObject(pageGlobalPath('preload.accountTree'));
@@ -2720,19 +2769,26 @@
           service_level: gaString(meta.serviceLevel)
         };
       }
-      async function gaListAccounts() {
+      async function gaListAccounts(context) {
         var accounts = [];
-        var propertyMap = {};
+        var propertyMap = Object.create(null);
+        var tokens = new Set();
+        var entryCount = 0;
         var pageToken = '';
         var guard = 0;
         do {
           var out = await gaSuiteApi('/v1/search/gaEntityHeadersPaged', {
             personalOnly: false,
             pageOptions: { pageToken: { token: pageToken } }
-          });
+          }, context);
           if (!out || out.success !== true) { return out; }
           var data = gaObject(out.data);
+          if (data.header !== undefined && !Array.isArray(data.header)) {
+            return fallback('ganalytics-account-list-shape-mismatch');
+          }
           var headers = gaArray(data.header);
+          entryCount += headers.length;
+          if (entryCount > 10000) { return fallback('ganalytics-response-rejected'); }
           for (var i = 0; i < headers.length; i++) {
             var header = gaObject(headers[i]);
             if (header.type === 'GA_ACCOUNT') {
@@ -2747,6 +2803,10 @@
             }
           }
           pageToken = gaString(data.nextPageToken);
+          if (pageToken.length > 8192 || (pageToken && tokens.has(pageToken))) {
+            return fallback('ganalytics-invalid-account-page-token');
+          }
+          tokens.add(pageToken);
           guard++;
         } while (pageToken && guard < 20);
         for (var a = 0; a < accounts.length; a++) {
@@ -2773,8 +2833,8 @@
           type: gaString(m.type)
         };
       }
-      async function gaGetMetadata(args) {
-        var out = await gaDataApi('/properties/' + encodeURIComponent(gaString(args.property_id)) + '/metadata');
+      async function gaGetMetadata(args, context) {
+        var out = await gaDataApi('/properties/' + args.property_id + '/metadata', undefined, context);
         if (!out || out.success !== true) { return out; }
         var data = gaObject(out.data);
         var dimensions = gaArray(data.dimensions).map(gaMapDimensionMetadata);
@@ -2859,7 +2919,7 @@
           api_name: gaString(meta.apiName)
         };
       }
-      async function gaCheckCompatibility(args) {
+      async function gaCheckCompatibility(args, context) {
         var body = {};
         if (gaArray(args.dimensions).length) {
           body.dimensions = gaArray(args.dimensions).map(function(name) { return { name: gaString(name) }; });
@@ -2867,7 +2927,7 @@
         if (gaArray(args.metrics).length) {
           body.metrics = gaArray(args.metrics).map(function(name) { return { name: gaString(name) }; });
         }
-        var out = await gaDataApi('/properties/' + encodeURIComponent(gaString(args.property_id)) + ':checkCompatibility', body);
+        var out = await gaDataApi('/properties/' + args.property_id + ':checkCompatibility', body, context);
         if (!out || out.success !== true) { return out; }
         var data = gaObject(out.data);
         return { success: true, status: out.status, data: {
@@ -2879,17 +2939,57 @@
           })
         } };
       }
+      async function gaBatchReport(args, context) {
+        if (!Array.isArray(args.reports) || !args.reports.length || args.reports.length > 5) {
+          return fallback('ganalytics-invalid-report-batch');
+        }
+        var requests = gaArray(args.reports).map(function(reportRequest) {
+          reportRequest = gaObject(reportRequest);
+          var request = {
+            dateRanges: [{ startDate: gaString(reportRequest.start_date), endDate: gaString(reportRequest.end_date) }],
+            metrics: gaArray(reportRequest.metrics).map(function(name) { return { name: gaString(name) }; }),
+            limit: String(positiveInt(reportRequest.limit, 100, 10000))
+          };
+          if (gaArray(reportRequest.dimensions).length) {
+            request.dimensions = gaArray(reportRequest.dimensions).map(function(name) { return { name: gaString(name) }; });
+          }
+          return request;
+        });
+        var batch = await gaDataApi('/properties/' + args.property_id + ':batchRunReports', {
+          requests: requests
+        }, context);
+        if (!batch || batch.success !== true) { return batch; }
+        return { success: true, status: batch.status, data: {
+          reports: gaArray(gaObject(batch.data).reports).map(function(item) { return gaReportResult(item, false); })
+        } };
+      }
+      async function gaReviewedRead(action, args) {
+        var context = gaReviewedContext();
+        var result;
+        if (action === 'get_current_user') {
+          result = gaCurrentUser();
+        } else if (action === 'get_active_property') {
+          if (!gaSafeHash(context.hash)) { return fallback('ganalytics-page-fragment-rejected'); }
+          result = { success: true, status: 200, data: {
+            property_id: gaActivePropertyId(context.hash), url_hash: context.hash
+          } };
+        } else if (action === 'list_accounts') {
+          result = await gaListAccounts(context);
+        } else {
+          var selected = /^#\/(?:a[0-9]{1,19})?p([1-9][0-9]{0,18})(?:[/?#]|$)/.exec(context.hash);
+          var universalMetadata = action === 'get_metadata' && args.property_id === '0';
+          if (!universalMetadata && (!selected || args.property_id !== selected[1])) {
+            return typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'ganalytics-property-scope' });
+          }
+          if (action === 'get_metadata') { result = await gaGetMetadata(args, context); }
+          if (action === 'check_compatibility') { result = await gaCheckCompatibility(args, context); }
+          if (action === 'run_batch_report') { result = await gaBatchReport(args, context); }
+        }
+        if (!context.selected()) { return fallback('ganalytics-page-scope-changed'); }
+        return result.success && !context.bounded(result.data) ? fallback('ganalytics-response-rejected') : result;
+      }
       async function gaRead(action, args) {
         args = args || {};
-        if (action === 'get_current_user') { return gaCurrentUser(); }
-        if (action === 'get_active_property') {
-          var hash = '';
-          try { hash = globalThis.location && globalThis.location.hash ? String(globalThis.location.hash) : ''; } catch (_hashErr) { hash = ''; }
-          return { success: true, status: 200, data: { property_id: gaActivePropertyId(), url_hash: hash } };
-        }
-        if (action === 'list_accounts') { return gaListAccounts(); }
-        if (action === 'get_metadata') { return gaGetMetadata(args); }
-        if (action === 'check_compatibility') { return gaCheckCompatibility(args); }
         if (action === 'run_report') {
           var reportBody = gaReportBody(args, false);
           if (!reportBody.ok) { return reportBody.error; }
@@ -2906,26 +3006,9 @@
             ? { success: true, status: realtime.status, data: gaReportResult(realtime.data, false) }
             : realtime;
         }
-        if (action === 'run_batch_report') {
-          var requests = gaArray(args.reports).map(function(reportRequest) {
-            reportRequest = gaObject(reportRequest);
-            var request = {
-              dateRanges: [{ startDate: gaString(reportRequest.start_date), endDate: gaString(reportRequest.end_date) }],
-              metrics: gaArray(reportRequest.metrics).map(function(name) { return { name: gaString(name) }; }),
-              limit: String(positiveInt(reportRequest.limit, 100, 10000))
-            };
-            if (gaArray(reportRequest.dimensions).length) {
-              request.dimensions = gaArray(reportRequest.dimensions).map(function(name) { return { name: gaString(name) }; });
-            }
-            return request;
-          });
-          var batch = await gaDataApi('/properties/' + encodeURIComponent(gaString(args.property_id)) + ':batchRunReports', {
-            requests: requests
-          });
-          if (!batch || batch.success !== true) { return batch; }
-          return { success: true, status: batch.status, data: {
-            reports: gaArray(gaObject(batch.data).reports).map(function(item) { return gaReportResult(item, false); })
-          } };
+        if (['get_current_user', 'get_active_property', 'list_accounts', 'get_metadata',
+          'check_compatibility', 'run_batch_report'].includes(action)) {
+          return gaReviewedRead(action, args);
         }
         return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-ganalytics-page-read-action' });
       }
@@ -6044,6 +6127,10 @@
           return airbnbRead(action);
         }
         if (request.namespace === 'ganalytics') {
+          if (request.origin !== 'https://analytics.google.com'
+              || globalThis.location?.origin !== request.origin) {
+            return typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'ganalytics-page-origin' });
+          }
           return await gaRead(action, args);
         }
         if (request.namespace === 'powerpoint') {

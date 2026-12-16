@@ -16,7 +16,8 @@
 
   var EMPTY_PARAMS = schema({}, []);
   var PROPERTY_PARAMS = schema({
-    property_id: stringField('GA4 property ID (numeric string)')
+    property_id: stringField('GA4 property ID (numeric string). Use "0" for universal metadata.'),
+    category: stringField('Optional case-sensitive metadata category')
   }, ['property_id']);
   var COMPATIBILITY_PARAMS = schema({
     property_id: stringField('GA4 property ID (numeric string)'),

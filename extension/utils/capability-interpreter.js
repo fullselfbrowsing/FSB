@@ -1105,6 +1105,11 @@
             'list_organizations', 'list_repositories', 'list_tags', 'search_catalog', 'search_repositories'].includes(pageRead.action))) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-dockerhub-page-read' });
       }
+      if (pageRead.namespace === 'ganalytics' && (recipe.origin !== 'https://analytics.google.com'
+          || !['check_compatibility', 'get_active_property', 'get_current_user', 'get_metadata',
+            'list_accounts', 'run_batch_report'].includes(pageRead.action))) {
+        return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-ganalytics-page-read' });
+      }
       if (pageRead.namespace === 'snowflake' && (recipe.origin !== 'https://app.snowflake.com' || recipe.endpoint !== '/'
           || !['diagnose', 'get_session', 'list_worksheets', 'list_folders', 'list_dashboards'].includes(pageRead.action))) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-snowflake-page-read' });

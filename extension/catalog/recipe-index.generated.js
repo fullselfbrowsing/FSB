@@ -6535,6 +6535,196 @@
     },
     {
       "schemaVersion": 3,
+      "id": "ganalytics.check_compatibility",
+      "origin": "https://analytics.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "string",
+            "description": "GA4 property ID (numeric string)"
+          },
+          "dimensions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Dimensions already selected"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Metrics already selected"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "property_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "check_compatibility"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ganalytics.get_active_property",
+      "origin": "https://analytics.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "get_active_property"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ganalytics.get_current_user",
+      "origin": "https://analytics.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ganalytics.get_metadata",
+      "origin": "https://analytics.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "string",
+            "description": "GA4 property ID (numeric string). Use \"0\" for universal metadata."
+          },
+          "category": {
+            "type": "string",
+            "description": "Optional case-sensitive metadata category"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "property_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "get_metadata"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ganalytics.list_accounts",
+      "origin": "https://analytics.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "list_accounts"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ganalytics.run_batch_report",
+      "origin": "https://analytics.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "string",
+            "description": "GA4 property ID (numeric string)"
+          },
+          "reports": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "description": "Array of report requests",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dimensions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Dimension API names"
+                },
+                "metrics": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Metric API names"
+                },
+                "start_date": {
+                  "type": "string",
+                  "description": "Start date"
+                },
+                "end_date": {
+                  "type": "string",
+                  "description": "End date"
+                },
+                "limit": {
+                  "type": "integer",
+                  "description": "Max rows per report",
+                  "minimum": 1,
+                  "maximum": 10000
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "metrics",
+                "start_date",
+                "end_date"
+              ]
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "property_id",
+          "reports"
+        ]
+      },
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "run_batch_report"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "gcal.get_calendar",
       "origin": "https://calendar.google.com",
       "endpoint": "/",
@@ -129418,6 +129608,18 @@
           "todoist.list_sections",
           "todoist.list_shared_labels",
           "todoist.list_tasks"
+        ]
+      },
+      {
+        "id": "ganalytics-page-reads",
+        "enabled": true,
+        "operations": [
+          "ganalytics.check_compatibility",
+          "ganalytics.get_active_property",
+          "ganalytics.get_current_user",
+          "ganalytics.get_metadata",
+          "ganalytics.list_accounts",
+          "ganalytics.run_batch_report"
         ]
       }
     ]

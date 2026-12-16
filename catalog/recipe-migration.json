@@ -1035,6 +1035,18 @@
         "todoist.list_shared_labels",
         "todoist.list_tasks"
       ]
+    },
+    {
+      "id": "ganalytics-page-reads",
+      "enabled": true,
+      "operations": [
+        "ganalytics.check_compatibility",
+        "ganalytics.get_active_property",
+        "ganalytics.get_current_user",
+        "ganalytics.get_metadata",
+        "ganalytics.list_accounts",
+        "ganalytics.run_batch_report"
+      ]
     }
   ]
 }

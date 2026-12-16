@@ -210,7 +210,7 @@
         additionalProperties: false,
         properties: {
           namespace: { enum: [
-            'airbnb', 'azure', 'clickhouse', 'cockroachdb', 'dockerhub', 'gcal', 'gcloud', 'glama',
+            'airbnb', 'azure', 'clickhouse', 'cockroachdb', 'dockerhub', 'ganalytics', 'gcal', 'gcloud', 'glama',
             'gmaps', 'minimax', 'snowflake', 'steam', 'supabase', 'telegram', 'twitch', 'whatsapp'
           ] },
           action: parameterName

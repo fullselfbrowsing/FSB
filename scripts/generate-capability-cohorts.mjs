@@ -1091,6 +1091,20 @@ export function tumblrDashboardCohortCases() {
   });
 }
 
+const analyticsPageSamples = {
+  'ganalytics.check_compatibility': [
+    { property_id: '123' },
+    { property_id: '456', dimensions: ['country'], metrics: ['activeUsers'] }
+  ],
+  'ganalytics.run_batch_report': [
+    { property_id: '123', reports: [{ metrics: ['activeUsers'], start_date: 'yesterday', end_date: 'today' }] },
+    { property_id: '456', reports: [
+      { metrics: ['eventCount'], dimensions: ['country'], start_date: '7daysAgo', end_date: 'today', limit: 50 },
+      { metrics: ['sessions'], start_date: '7daysAgo', end_date: 'yesterday' }
+    ] }
+  ]
+};
+
 export function pageReadCohortCases() {
   const apps = {
     airbnb: ['get_listing_from_page', 'get_search_results'],
@@ -1098,6 +1112,8 @@ export function pageReadCohortCases() {
     clickhouse: null,
     cockroachdb: null,
     dockerhub: null,
+    ganalytics: ['check_compatibility', 'get_active_property', 'get_current_user', 'get_metadata',
+      'list_accounts', 'run_batch_report'],
     gcal: null,
     gcloud: null,
     glama: null,
@@ -1112,7 +1128,7 @@ export function pageReadCohortCases() {
   };
   return Object.entries(apps).flatMap(([app, actions]) => Object.entries(require('../catalog/handlers/' + app + '.js'))
     .filter(([slug, handler]) => handler.sideEffectClass === 'read' && (!actions || actions.includes(slug.slice(app.length + 1))))
-    .map(([slug, handler]) => ({ slug, handler })));
+    .map(([slug, handler]) => ({ slug, handler, sampleArgs: analyticsPageSamples[slug] })));
 }
 
 export function consumerReadCohortCases() {
@@ -1322,7 +1338,7 @@ async function main(write) {
     writeOrCheck(slug, recipe, write);
   }
   for (const item of pageReads) {
-    const { slug, status, recipe, reason } = await compilePageReadCandidate(item.slug, item.handler);
+    const { slug, status, recipe, reason } = await compilePageReadCandidate(item.slug, item.handler, item.sampleArgs);
     if (status !== 'candidate') throw new Error(slug + ': ' + reason);
     writeOrCheck(slug, recipe, write);
   }

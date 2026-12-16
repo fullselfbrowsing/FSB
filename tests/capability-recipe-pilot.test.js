@@ -1682,10 +1682,10 @@ test('each page-read recipe preserves its existing bound action and result', asy
   const { pageReadCohortCases } = await cohortGuide;
   const migration = require('../catalog/recipe-migration.json');
   const operations = new Set(migration.cohorts.flatMap(cohort => cohort.operations));
-  for (const { slug, handler } of pageReadCohortCases()) {
+  for (const { slug, handler, sampleArgs } of pageReadCohortCases()) {
     assert.ok(operations.has(slug));
     const recipe = require('../catalog/recipes/cohorts/' + slug + '.json');
-    const result = await compilePageReadCandidate(slug, handler);
+    const result = await compilePageReadCandidate(slug, handler, sampleArgs);
     assert.equal(result.status, 'candidate', slug + ': ' + result.reason);
     assert.deepEqual(result.recipe, recipe);
   }
@@ -2088,6 +2088,206 @@ test('Hack2Hire storage reads reject other origins and request shapes before rea
     for (const [name, value] of Object.entries(original)) {
       if (value === undefined) delete globalThis[name];
       else globalThis[name] = value;
+    }
+  }
+});
+
+test('Analytics page recipes replay fixed reads on the selected property and keep page authorization local', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const origin = 'https://analytics.google.com';
+  const dataApi = 'https://analyticsdata.googleapis.com/v1beta/properties/';
+  const accountsApi = 'https://analyticssuitefrontend-pa.clients6.google.com/v1/search/gaEntityHeadersPaged';
+  const tabId = 12;
+  const selection = new URL(origin + '/analytics/web/#/a100p123/reports');
+  const fixtureKey = 'synthetic-analytics-api-key';
+  const cursor = 'page+2/=';
+  const account = { id: '100', name: 'Fixture account' };
+  const dim = { apiName: 'country', uiName: 'Country', description: 'Country', category: 'Session' };
+  const metric = { apiName: 'activeUsers', uiName: 'Users', description: 'Active users', category: 'User', type: 'TYPE_INTEGER' };
+  const report = {
+    dimensionHeaders: [{ name: 'country' }], metricHeaders: [{ name: 'activeUsers' }],
+    rows: [{ dimensionValues: [{ value: 'US' }], metricValues: [{ value: '3' }] }], rowCount: 1
+  };
+  const expectedReport = {
+    dimension_headers: [{ name: 'country' }], metric_headers: [{ name: 'activeUsers' }],
+    rows: [{ dimensions: ['US'], metrics: ['3'] }], row_count: 1
+  };
+  const calls = [];
+  let injectCount = 0;
+  let fixtureOverride;
+  let consentMode = 'auto';
+  let browserTabUrl = selection.href;
+  const globals = ['FsbRecipeIndex', 'FsbConsentPolicyStore', 'chrome', 'location', 'preload', 'gapi', 'fetch'];
+  const saved = Object.fromEntries(globals.map(key => [key, globalThis[key]]));
+  require('../extension/catalog/handlers/ganalytics.js');
+  catalog.seedHeadHandlers();
+  globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
+  globalThis.FsbConsentPolicyStore = {
+    readPolicies: async () => ({}),
+    getConsentForOrigin: () => ({ mode: consentMode, mutating: false })
+  };
+  globalThis.location = selection;
+  globalThis.preload = {
+    obfuscatedUserId: 'analytics-fixture-user',
+    globals: { gmsSuiteApiKey: fixtureKey },
+    accountTree: { accounts: [{ ...account, privateField: 'excluded' }] }
+  };
+  const fixtureData = (path, body) => {
+    if (path === accountsApi) {
+      return body.pageOptions.pageToken.token === cursor ? {
+        header: [{ type: 'GA_PROPERTY', id: '200', name: 'Fixture property', parentId: account.id,
+          propertyMeta: { propertyId: '123', serviceLevel: 'STANDARD' } }]
+      } : {
+        header: [{ type: 'GA_ACCOUNT', ...account, entityId: 'acct', accountMeta: { accountStatus: 'ACTIVE' } }],
+        nextPageToken: cursor
+      };
+    }
+    if (path === dataApi + '123/metadata' || path === dataApi + '0/metadata') {
+      return { dimensions: [dim], metrics: [metric], privateField: 'excluded' };
+    }
+    if (path === dataApi + '123:checkCompatibility') return {
+      dimensionCompatibilities: [{ dimensionMetadata: dim, compatibility: 'COMPATIBLE' }],
+      metricCompatibilities: [{ metricMetadata: metric, compatibility: 'INCOMPATIBLE' }]
+    };
+    if (path === dataApi + '123:batchRunReports') return { reports: body.requests.map(() => report) };
+    return assert.fail('Unexpected Analytics path ' + path);
+  };
+  globalThis.gapi = { client: { async request({ path, method, params, body, headers }) {
+    assert.deepEqual(params, { key: fixtureKey });
+    assert.deepEqual(headers, method === 'POST' ? { 'Content-Type': 'application/json' } : {});
+    const payload = body ? JSON.parse(body) : undefined;
+    calls.push({ path, method, body: payload });
+    return fixtureOverride ? fixtureOverride() : { status: 200, result: fixtureData(path, payload) };
+  } } };
+  globalThis.fetch = async () => assert.fail('Unexpected direct Analytics fetch');
+  globalThis.chrome = {
+    tabs: { get: async id => {
+      assert.equal(id, tabId);
+      return { id, url: browserTabUrl };
+    } },
+    scripting: { executeScript: async ({ world, target, func, args }) => {
+      injectCount++;
+      assert.equal(world, 'MAIN');
+      assert.deepEqual(target, { tabId });
+      assert.doesNotMatch(JSON.stringify(args), new RegExp(fixtureKey));
+      const result = await func(...args);
+      assert.doesNotMatch(JSON.stringify(result), new RegExp(fixtureKey));
+      return [{ result }];
+    } }
+  };
+
+  const slug = action => 'ganalytics.' + action;
+  const run = (action, args = {}) => invoke(slug(action), args, { origin, tabId, url: browserTabUrl });
+  const replay = async (action, args, expected, requests = []) => {
+    const entry = catalog.resolve(slug(action), origin);
+    assert.equal(entry.tier, 'T1b', action);
+    assert.equal(entry.legacyHandler?.tier, 'T1a', action);
+    const { executeBoundPageRead } = require('../extension/utils/capability-fetch.js');
+    const legacy = await entry.legacyHandler.handler.handle(args, { origin, tabId, url: browserTabUrl, executeBoundPageRead });
+    const migrated = await run(action, args);
+    assert.deepEqual(legacy, { success: true, status: 200, data: expected }, action);
+    assert.deepEqual(migrated, { ...legacy, tier: 'T1b' }, action);
+    assert.deepEqual(calls.splice(0), [...requests, ...requests], action);
+  };
+  try {
+    await replay('get_active_property', {}, { property_id: '123', url_hash: selection.hash });
+    await replay('get_current_user', {}, { user_id: 'analytics-fixture-user', account_count: 1, accounts: [account] });
+
+    globalThis.location = new URL(origin + '/analytics/web/#/admin');
+    await replay('get_active_property', {}, { property_id: '', url_hash: '#/admin' });
+    globalThis.location = selection;
+
+    await replay('get_metadata', { property_id: '123', category: 'Session' }, {
+      dimensions: [{ api_name: dim.apiName, ui_name: dim.uiName, description: dim.description, category: dim.category }],
+      metrics: [], dimension_count: 1, metric_count: 0
+    }, [{ path: dataApi + '123/metadata', method: 'GET', body: undefined }]);
+    await replay('get_metadata', { property_id: '0' }, {
+      dimensions: [{ api_name: dim.apiName, ui_name: dim.uiName, description: dim.description, category: dim.category }],
+      metrics: [{ api_name: metric.apiName, ui_name: metric.uiName, description: metric.description,
+        category: metric.category, type: metric.type }], dimension_count: 1, metric_count: 1
+    }, [{ path: dataApi + '0/metadata', method: 'GET', body: undefined }]);
+    const compatibility = {
+      compatible_dimensions: [{ api_name: dim.apiName, compatible: true }],
+      compatible_metrics: [{ api_name: metric.apiName, compatible: false }]
+    };
+    await replay('check_compatibility', { property_id: '123' }, compatibility, [
+      { path: dataApi + '123:checkCompatibility', method: 'POST', body: {} }
+    ]);
+    await replay('check_compatibility', { property_id: '123', dimensions: ['country'], metrics: ['activeUsers'] },
+      compatibility, [{ path: dataApi + '123:checkCompatibility', method: 'POST',
+        body: { dimensions: [{ name: 'country' }], metrics: [{ name: 'activeUsers' }] } }]);
+
+    const batchArgs = { property_id: '123', reports: [
+      { start_date: 'yesterday', end_date: 'today', metrics: ['activeUsers'], dimensions: ['country'] },
+      { start_date: '7daysAgo', end_date: 'yesterday', metrics: ['sessions'], limit: 25 }
+    ] };
+    await replay('run_batch_report', batchArgs, { reports: [expectedReport, expectedReport] }, [
+      { path: dataApi + '123:batchRunReports', method: 'POST', body: {
+        requests: [
+          { dateRanges: [{ startDate: 'yesterday', endDate: 'today' }], metrics: [{ name: 'activeUsers' }],
+            limit: '100', dimensions: [{ name: 'country' }] },
+          { dateRanges: [{ startDate: '7daysAgo', endDate: 'yesterday' }], metrics: [{ name: 'sessions' }], limit: '25' }
+        ]
+      } }
+    ]);
+
+    await replay('list_accounts', {}, { accounts: [{ ...account, entity_id: 'acct', status: 'ACTIVE',
+      properties: [{ id: '200', name: 'Fixture property', property_id: '123', account_id: '100', service_level: 'STANDARD' }]
+    }] }, ['', cursor].map(token => ({
+      path: accountsApi, method: 'POST', body: { personalOnly: false, pageOptions: { pageToken: { token } } }
+    })));
+
+    consentMode = 'off';
+    const deniedCount = injectCount;
+    assert.equal((await run('run_batch_report', batchArgs)).code, 'RECIPE_CONSENT_REQUIRED');
+    assert.equal(injectCount, deniedCount);
+    consentMode = 'auto';
+    browserTabUrl = 'https://example.test/';
+    assert.equal((await run('get_current_user')).code, 'RECIPE_ORIGIN_MISMATCH');
+    assert.equal(injectCount, deniedCount);
+    browserTabUrl = selection.href;
+    globalThis.location = new URL('https://example.test/');
+    assert.equal((await run('get_current_user')).code, 'RECIPE_ORIGIN_MISMATCH');
+    globalThis.location = selection;
+    assert.equal((await run('run_batch_report', { ...batchArgs, property_id: '321' })).code, 'RECIPE_ORIGIN_MISMATCH');
+    assert.equal((await run('get_metadata', { property_id: '123/../../other' })).code, 'RECIPE_ORIGIN_MISMATCH');
+    assert.equal((await run('run_batch_report', {
+      ...batchArgs, reports: [{ ...batchArgs.reports[0], property: 'properties/321' }]
+    })).code, 'RECIPE_SCHEMA_INVALID');
+    globalThis.location = new URL(origin + '/analytics/web/#/admin?%61ccess_token=synthetic-fragment');
+    const badFragment = await run('get_active_property');
+    assert.equal(badFragment.code, 'RECIPE_DOM_FALLBACK_PENDING');
+    assert.doesNotMatch(JSON.stringify(badFragment), /synthetic-fragment/);
+    globalThis.location = selection;
+    assert.deepEqual(calls, []);
+
+    fixtureOverride = () => Promise.reject({ status: 403, result: { error: { message: fixtureKey } } });
+    assert.equal((await run('check_compatibility', { property_id: '123' })).reason, 'ganalytics-gapi-auth-failed');
+    fixtureOverride = () => ({ status: 200, result: { metrics: [{ apiName: fixtureKey }] } });
+    assert.equal((await run('get_metadata', { property_id: '123' })).reason, 'ganalytics-response-rejected');
+    fixtureOverride = () => {
+      globalThis.location = new URL(origin + '/analytics/web/#/a101p124/reports');
+      return { status: 200, result: { nextPageToken: cursor } };
+    };
+    assert.equal((await run('list_accounts')).reason, 'ganalytics-page-scope-changed');
+    assert.equal(calls.splice(0).length, 3);
+    globalThis.location = selection;
+    fixtureOverride = undefined;
+    const index = globalThis.FsbRecipeIndex;
+    globalThis.FsbRecipeIndex = { ...index, migration: {
+      ...index.migration, cohorts: index.migration.cohorts.map(cohort =>
+        cohort.id === 'ganalytics-page-reads' ? { ...cohort, enabled: false } : cohort)
+    } };
+    const rollback = await run('check_compatibility', { property_id: '123' });
+    assert.equal(rollback.tier, 'T1a');
+    assert.deepEqual(rollback.data, compatibility);
+    assert.deepEqual(calls, [{ path: dataApi + '123:checkCompatibility', method: 'POST', body: {} }]);
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
     }
   }
 });

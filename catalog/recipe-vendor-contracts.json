@@ -345,6 +345,11 @@
       "sha256": "7423572f69edfd40710bd7037a149443cd894e144c9d80b7791be9399238000e",
       "reviewedSnapshot": "fetched 2026-12-16",
       "note": "The public spec documents paths, queries and envelopes on api.todoist.com. The same-origin app.todoist.com browser transport and selected-session bearer match pinned OpenTabs 4b17021637d2 and the existing handler. Browser alias behavior remains unverified."
+    },
+    "ganalytics-page-read": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/ganalytics.js",
+      "note": "Review pins OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/google-analytics/src/ga-api.ts, src/tools/check-compatibility.ts, get-active-property.ts, get-current-user.ts, get-metadata.ts, list-accounts.ts, run-batch-report.ts and schemas.ts. The fixed suite entity-header POST is a paginated read scoped to the Analytics session already on the selected tab. The Data API documents metadata GET, compatibility POST, and same-property batch POST with analytics.readonly at https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties. The page-owned GAPI client retains browser authorization. Only projected results cross the page boundary."
     }
   },
   "contracts": {
@@ -2927,6 +2932,72 @@
       "endpoint": "/api/teams/{{team_id}}/projects",
       "source": "figma-web",
       "queryKeys": []
+    },
+    "ganalytics.check_compatibility": {
+      "origin": "https://analytics.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ganalytics-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "check_compatibility"
+      }
+    },
+    "ganalytics.get_active_property": {
+      "origin": "https://analytics.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ganalytics-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "get_active_property"
+      }
+    },
+    "ganalytics.get_current_user": {
+      "origin": "https://analytics.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ganalytics-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "get_current_user"
+      }
+    },
+    "ganalytics.get_metadata": {
+      "origin": "https://analytics.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ganalytics-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "get_metadata"
+      }
+    },
+    "ganalytics.list_accounts": {
+      "origin": "https://analytics.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ganalytics-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "list_accounts"
+      }
+    },
+    "ganalytics.run_batch_report": {
+      "origin": "https://analytics.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ganalytics-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "ganalytics",
+        "action": "run_batch_report"
+      }
     },
     "gcal.get_calendar": {
       "origin": "https://calendar.google.com",

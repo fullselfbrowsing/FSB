@@ -795,7 +795,7 @@ export async function compileHtmlReadCandidate(slug, handler) {
   }
 }
 
-export async function compilePageReadCandidate(slug, handler) {
+export async function compilePageReadCandidate(slug, handler, sampleArgs) {
   try {
     if (handler.sideEffectClass !== 'read' || handler.executionAvailable === false) reject('operation-is-not-a-read');
     const [namespace, action, extra] = slug.split('.');
@@ -809,7 +809,9 @@ export async function compilePageReadCandidate(slug, handler) {
       schemaVersion: 3, id: slug, origin, endpoint: '/', method: 'GET', authStrategy: 'none',
       params, pageRead: { namespace, action }
     };
-    for (const args of sampleReadArguments(params)) {
+    const samples = sampleArgs ?? sampleReadArguments(params);
+    if (!Array.isArray(samples) || samples.length === 0) reject('missing-page-read-samples');
+    for (const args of samples) {
       const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin });
       if (!bound.success || !bound.pageRead) reject('invalid-page-recipe');
       for (const fixture of [{ success: true, data: { fixture: true } }, { success: false, code: 'RECIPE_LOGGED_OUT' }]) {
