@@ -322,7 +322,7 @@ class BrandFoldParityTest {
         val consent = repoFile("$shell/ConsentActivity.kt").readText()
         for (expression in listOf(
             "BrandFold.playsSplash(intent?.action, intent?.categories, savedInstanceState != null,",
-            "getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true)",
+            "getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true, isTaskRoot)",
             "var splashing by remember { mutableStateOf(splash) }",
             "Box(if (splashing) Modifier.underSplash() else Modifier) { Shell() }",
             "if (splashing) BrandFoldSplash(bound) { splashing = false }",

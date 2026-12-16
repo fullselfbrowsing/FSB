@@ -296,12 +296,15 @@ class BrandFoldTest {
     @Test fun onlyAFreshLaunchFromTheHomeScreenPlaysTheSplash() {
         val main = "android.intent.action.MAIN"
         val launcher = setOf("android.intent.category.LAUNCHER")
-        assertTrue(BrandFold.playsSplash(main, launcher, restored = false, touchExploration = false))
-        assertFalse(BrandFold.playsSplash(main, launcher, restored = true, touchExploration = false))
-        assertFalse(BrandFold.playsSplash(null, null, restored = false, touchExploration = false))
-        assertFalse(BrandFold.playsSplash(main, null, restored = false, touchExploration = false))
-        assertFalse(BrandFold.playsSplash(main, setOf("android.intent.category.DEFAULT"), restored = false, touchExploration = false))
-        assertFalse(BrandFold.playsSplash(main, launcher, restored = false, touchExploration = true))
+        val default = setOf("android.intent.category.DEFAULT")
+        assertTrue(BrandFold.playsSplash(main, launcher, restored = false, touchExploration = false, taskRoot = true))
+        assertFalse(BrandFold.playsSplash(main, launcher, restored = true, touchExploration = false, taskRoot = true))
+        assertFalse(BrandFold.playsSplash(null, null, restored = false, touchExploration = false, taskRoot = true))
+        assertFalse(BrandFold.playsSplash(main, null, restored = false, touchExploration = false, taskRoot = true))
+        assertFalse(BrandFold.playsSplash(main, default, restored = false, touchExploration = false, taskRoot = true))
+        assertFalse(BrandFold.playsSplash(main, launcher, restored = false, touchExploration = true, taskRoot = true))
+        // A launcher tap on a live task first opened from the notification: Android stacks a new screen on its root.
+        assertFalse(BrandFold.playsSplash(main, launcher, restored = false, touchExploration = false, taskRoot = false))
     }
 
     @Test fun everyTrackIsOneSelectorAndProperty() {

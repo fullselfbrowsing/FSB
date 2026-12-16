@@ -62,11 +62,11 @@ class ConsentActivity : ComponentActivity() {
         blankRecentsPreview()
         HandsetState.restore(this)
         enableEdgeToEdge()
-        // Android 12+: the blank system splash (Theme.Fsb.Launch) goes the moment the first frame draws, so the brand
-        // fold's fade in is seen whole.
+        // Android 12+: the blank system splash (Theme.Fsb.Launch) goes when the first frame draws, with no exit
+        // animation of its own over the brand fold's fade in.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) splashScreen.setOnExitAnimationListener { it.remove() }
         val splash = BrandFold.playsSplash(intent?.action, intent?.categories, savedInstanceState != null,
-            getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true)
+            getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true, isTaskRoot)
         setContent {
             FsbProductTheme {
                 LaunchTheme()

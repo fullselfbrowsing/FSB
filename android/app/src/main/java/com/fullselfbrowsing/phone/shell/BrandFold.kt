@@ -332,11 +332,16 @@ internal object BrandFold {
         minOf(NAME_SHARE * widthPx / nameEm, MAX_TYPE_DP * density, HEIGHT_SHARE * heightPx)
 
     /**
-     * The splash plays only on a fresh launch from the home screen: MAIN with LAUNCHER and no saved state. A restored
-     * screen, the notification's "Open controls" (no action), and TalkBack's touch exploration all skip it.
+     * The splash plays only on a fresh launch from the home screen: MAIN with LAUNCHER, no saved state, and the screen
+     * at the root of its task. A restored screen, the notification's "Open controls" (no action), and TalkBack's touch
+     * exploration all skip it. So does a launcher tap on a live task that was opened some other way, for example from
+     * the notification: the root's intent does not match the launcher's, so Android stacks a new screen on top, not
+     * at the root.
      */
-    fun playsSplash(action: String?, categories: Set<String>?, restored: Boolean, touchExploration: Boolean): Boolean =
-        !restored && !touchExploration && action == ACTION_MAIN && categories?.contains(CATEGORY_LAUNCHER) == true
+    fun playsSplash(
+        action: String?, categories: Set<String>?, restored: Boolean, touchExploration: Boolean, taskRoot: Boolean,
+    ): Boolean = taskRoot && !restored && !touchExploration &&
+        action == ACTION_MAIN && categories?.contains(CATEGORY_LAUNCHER) == true
 
     /** `Intent.ACTION_MAIN` and `Intent.CATEGORY_LAUNCHER`, as literals so this file stays free of Android. */
     private const val ACTION_MAIN = "android.intent.action.MAIN"
