@@ -73,6 +73,10 @@ class ResultWordsTest {
         assertFalse((ask["error"] as String).contains("The request is waiting"))
         assertTrue((ask["error"] as String).contains("may be waiting"))
         assertTrue((ask["recoveryHint"] as String).contains("set it to Auto"))
+        // Review IN-07: a launcher icon or a Recents card can still bring an Off app to the front, so the words
+        // promise only that the agent cannot read or act in it.
+        assertFalse((off["error"] as String).contains("may not open"))
+        assertTrue((off["error"] as String).contains("may not read or act in it"))
     }
 
     @Test
