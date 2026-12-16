@@ -29,6 +29,7 @@ import okio.ByteString.Companion.toByteString
 import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.net.URI
+import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.charset.CodingErrorAction
 import java.security.SecureRandom
@@ -894,16 +895,24 @@ internal object ImportRunner {
     /**
      * The password as kotpass takes it: its UTF-8 bytes, masked in place by EncryptedValue, which keeps that very
      * array, and zeroed when block returns. A lone surrogate becomes U+FFFD, as a browser's TextEncoder writes it.
+     * The encoder writes into one buffer sized for the worst case, 3 bytes per char (a pair of surrogates takes 4
+     * bytes for 2 chars), so it never grows and leaves a copy behind; that buffer is zeroed once its bytes are
+     * copied out.
      */
     private fun <T> withPassword(password: CharArray, block: (EncryptedValue) -> T): T {
         val encoder = Charsets.UTF_8.newEncoder()
             .onMalformedInput(CodingErrorAction.REPLACE)
             .onUnmappableCharacter(CodingErrorAction.REPLACE)
             .replaceWith(byteArrayOf(0xEF.toByte(), 0xBF.toByte(), 0xBD.toByte()))
-        val buffer = encoder.encode(CharBuffer.wrap(password))
-        val bytes = ByteArray(buffer.remaining())
-        buffer.get(bytes)
-        if (buffer.hasArray()) buffer.array().fill(0)
+        val out = ByteBuffer.allocate(password.size * 3)
+        val bytes = try {
+            val encoded = encoder.encode(CharBuffer.wrap(password), out, true)
+            val flushed = encoder.flush(out)
+            check(!encoded.isOverflow && !flushed.isOverflow) { "password buffer" }
+            out.array().copyOf(out.position())
+        } finally {
+            out.array().fill(0)
+        }
         try {
             return block(EncryptedValue.fromBinary(bytes))
         } finally {

@@ -444,6 +444,33 @@ class VaultImportTest {
         assertEquals(2, checkNotNull(ImportRunner.opened()).preview.logins)
     }
 
+    @Test fun aPasswordIsItsUtf8BytesWithALoneSurrogateAsTheReplacementCharacter() {
+        val typed = listOf(
+            // ASCII, accents, a CJK character from beyond the BMP (a surrogate pair), and a lone high surrogate.
+            "plain-ascii" to "plain-ascii".toByteArray(),
+            "caf\u00e9 \u00fc\u00df" to "caf\u00e9 \u00fc\u00df".toByteArray(Charsets.UTF_8),
+            "\uD840\uDC00\uD840\uDC00x" to "\uD840\uDC00\uD840\uDC00x".toByteArray(Charsets.UTF_8),
+            "a\uD800b" to byteArrayOf('a'.code.toByte(), 0xEF.toByte(), 0xBF.toByte(), 0xBD.toByte(), 'b'.code.toByte()),
+            "\uD800" to byteArrayOf(0xEF.toByte(), 0xBF.toByte(), 0xBD.toByte()),
+        )
+        for ((text, utf8) in typed) {
+            val base = VaultModel.createLogin(VaultFile.create(newKey(), KeyCopies()), LoginInput(title = "T", username = "u", password = "p", app = APP)).db
+            val file = VaultFile.encode((base as KeePassDatabase.Ver4x).copy(credentials = Credentials.from(EncryptedValue.fromBinary(utf8.copyOf()))))
+            val password = text.toCharArray()
+            ImportRunner.open(file, password, null) { EMPTY_OWN }
+            assertEquals(text, ImportStage.Preview, ImportRunner.stage.value)
+            assertTrue(password.all { it == '\u0000' })
+            ImportRunner.finish()
+        }
+        // The encoder writes into one buffer sized for the worst case, never a grown copy.
+        val source = java.io.File(System.getProperty("fsb.repo.root"), "android/app/src/main/java/com/fullselfbrowsing/phone/vault/VaultImport.kt").readText()
+        val encode = source.substringAfter("private fun <T> withPassword(").substringBefore("\n    }\n")
+        assertTrue(encode.contains("ByteBuffer.allocate(password.size * 3)"))
+        assertTrue(encode.contains("encoder.encode(CharBuffer.wrap(password), out, true)"))
+        assertTrue(encode.contains("out.array().fill(0)"))
+        assertFalse(encode.contains("encoder.encode(CharBuffer.wrap(password))"))
+    }
+
     // ---- The estimate -----------------------------------------------------------------
 
     @Test fun theEstimateIsRoundsOrMemoryTimesIterationsFromTheSample() {
