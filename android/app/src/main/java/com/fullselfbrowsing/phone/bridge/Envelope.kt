@@ -18,6 +18,14 @@ object EnvelopeCodec {
         }
     }
 
+    /** A yes/no field. Only a JSON true, or the text "true", counts as yes. */
+    fun flag(text: String, name: String): Boolean {
+        val frame = runCatching { org.json.JSONObject(text) }.getOrNull() ?: return false
+        val payload = frame.optJSONObject("payload")
+        val value = frame.opt(name) ?: payload?.opt(name) ?: payload?.optJSONObject("params")?.opt(name)
+        return value == true || value == "true"
+    }
+
     fun encode(id: String, type: String, payloadJson: String): String {
         return """{"id":"${escape(id)}","type":"${escape(type)}","payload":$payloadJson}"""
     }

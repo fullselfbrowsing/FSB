@@ -138,13 +138,16 @@ class OverlayBadge {
     fun endInput() = release()
 
     /**
-     * Runs one screen capture with the glow cleared, so a recorded still never carries a frozen bead.
-     * Call on the main thread. [capture] runs once, on the main thread, and calls its argument when the
-     * screenshot has been taken. The glow comes back on a timer even if that never happens.
+     * Runs one screen capture with the glow and the pill cleared, so neither a recorded still nor the agent's
+     * screenshot carries FSB's own overlay. Call on the main thread. [capture] runs once, on the main thread,
+     * and calls its argument when the screenshot has been taken. The overlay comes back on a timer even if
+     * that never happens.
      */
     internal fun quietly(capture: (resume: () -> Unit) -> Unit) {
         val surface = glow?.takeIf { it.isShown }
-        if (surface == null) {
+        // PillView draws its own fades inside, so its view alpha is free to clear the whole pill for one frame.
+        val drawn = pill?.takeIf { it.isShown }
+        if (surface == null && drawn == null) {
             capture {}
             return
         }
@@ -153,8 +156,14 @@ class OverlayBadge {
         val resume = Runnable {
             if (!resumed) {
                 resumed = true
-                surface.quiet = false
-                surface.invalidate()
+                surface?.let {
+                    it.quiet = false
+                    it.invalidate()
+                }
+                drawn?.let {
+                    it.alpha = 1f
+                    it.invalidate()
+                }
             }
         }
         val start = Runnable {
@@ -163,10 +172,24 @@ class OverlayBadge {
                 capture { main.post(resume) }
             }
         }
-        surface.quiet = true
-        // The cleared frame has to reach the display before the screenshot is asked for.
-        surface.viewTreeObserver.registerFrameCommitCallback { main.postDelayed(start, QUIET_SETTLE_MS) }
-        surface.invalidate()
+        // The cleared frames have to reach the display before the screenshot is asked for. The glow and
+        // the pill are separate windows, so the request waits for both.
+        val cleared = listOfNotNull(surface, drawn)
+        var waiting = cleared.size
+        for (view in cleared) {
+            view.viewTreeObserver.registerFrameCommitCallback {
+                waiting -= 1
+                if (waiting == 0) main.postDelayed(start, QUIET_SETTLE_MS)
+            }
+        }
+        surface?.let {
+            it.quiet = true
+            it.invalidate()
+        }
+        drawn?.let {
+            it.alpha = 0f
+            it.invalidate()
+        }
         main.postDelayed(start, QUIET_FALLBACK_MS)
         main.postDelayed(resume, QUIET_MAX_MS)
     }

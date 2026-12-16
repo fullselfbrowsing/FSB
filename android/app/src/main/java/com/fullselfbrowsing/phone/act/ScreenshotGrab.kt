@@ -18,14 +18,29 @@ object ScreenshotGrab {
         ScreenshotGate.intervalFor(Build.VERSION.SDK_INT), SystemClock::uptimeMillis, Thread::sleep,
     )
 
-    /** The agent's capture. It waits out the system's screenshot interval, so a recorded still never costs it one. */
-    fun grab(service: AccessibilityService): String? {
+    /**
+     * The agent's capture. It waits out the system's screenshot interval, so a recorded still never costs it one.
+     * With [quietly], the request runs on the main thread with FSB's overlay cleared, the way the extension hides
+     * its overlays unless the agent asks for them.
+     */
+    fun grab(service: AccessibilityService, quietly: (((resume: () -> Unit) -> Unit) -> Unit)? = null): String? {
         if (Looper.myLooper() == Looper.getMainLooper()) return null
         var shot = Shot.NONE
         for (attempt in 0 until 3) {
             gate.acquire()
             val pending = Pending()
-            send(service, service.mainExecutor, pending::deliver)
+            if (quietly == null) {
+                send(service, service.mainExecutor, pending::deliver)
+            } else {
+                quietly { resume ->
+                    // The request goes out once the overlay has cleared, which may be after the reserved slot.
+                    gate.stamp()
+                    send(service, direct) { taken ->
+                        resume()
+                        pending.deliver(taken)
+                    }
+                }
+            }
             shot = pending.await()
             if (!shot.tooSoon) break
             if (attempt == 1) gate.widen()

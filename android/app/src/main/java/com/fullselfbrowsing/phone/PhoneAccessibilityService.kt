@@ -291,9 +291,15 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
         stills.sweep { recorder.journal?.ids().orEmpty() }
         platformSink.boundsOf = { ref -> liveTree.bounds(ref) }
-        perception.captureSink = {
+        platformSink.scrollOn = { ref, forward, action ->
+            !platformSink.surfaceProtected() && liveTree.scroll(ref, forward, action)
+        }
+        platformSink.scrollAreaOf = { ref, forward -> liveTree.scrollArea(ref, forward) }
+        perception.captureSink = { overlays ->
             if (deviceUiVisible() || vault.containsFilledSecrets) null else {
-                ScreenshotGrab.grab(this).takeUnless {
+                // The extension hides its overlays unless include_fsb_overlays is set, so the phone does too.
+                val quiet: ((resume: () -> Unit) -> Unit) -> Unit = { request -> mainExecutor.execute { badge.quietly(request) } }
+                ScreenshotGrab.grab(this, if (overlays) null else quiet).takeUnless {
                     deviceUiVisible() || vault.containsFilledSecrets || screenRefusal(readWindows()) != null
                 }
             }

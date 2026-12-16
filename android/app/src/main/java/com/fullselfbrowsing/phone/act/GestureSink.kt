@@ -11,6 +11,12 @@ interface GestureSink {
     fun focus()
     fun setSelection(start: Int, end: Int)
     fun scroll(forward: Boolean)
+    /** A scroll of [amount] pixels when it is above zero, else one page. */
+    fun scrollBy(forward: Boolean, amount: Int) = scroll(forward)
+    /** Scrolls until the container can move no further that way. */
+    fun scrollToEdge(forward: Boolean) = scroll(forward)
+    /** Brings the armed ref into view. */
+    fun showOnScreen() = Unit
     fun globalBack()
     fun cancelInFlight()
     fun stroke(x: Int, y: Int, durationMs: Long) = Unit

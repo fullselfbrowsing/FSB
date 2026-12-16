@@ -29,7 +29,8 @@ class Perception(
     var intervalError: Boolean = false
     var passwordVisible: Boolean = false
     var packageName: String = fixture.packageName
-    var captureSink: (() -> String?)? = null
+    /** Takes the agent's screenshot. The argument is true when the agent asked to keep FSB's overlay in it. */
+    var captureSink: ((overlays: Boolean) -> String?)? = null
     var beforeCapture: () -> Unit = {}
     var sheetVisible: () -> Boolean = { false }
     var screenGuard: (Fixture) -> String? = { null }
@@ -113,7 +114,8 @@ class Perception(
         if (!ScreenshotPolicy.shouldCapture(interactive = 0, expectedAbsent = false, unchanged = false, explicit = explicit)) {
             return PerceptionResult(success = false, errorCode = "capture_refused", text = "")
         }
-        val image = captureSink?.invoke()
+        val overlays = EnvelopeCodec.flag(raw, "include_fsb_overlays")
+        val image = captureSink?.invoke(overlays)
         if (captureSink != null && image == null) {
             return PerceptionResult(success = false, errorCode = "capture_refused", text = "")
         }
@@ -121,7 +123,7 @@ class Perception(
         if (intervalError) {
             intervalError = false
             captures += 1
-            captureSink?.invoke()
+            captureSink?.invoke(overlays)
         }
         return PerceptionResult(
             success = true,

@@ -67,6 +67,10 @@ class ActionExecutor(
     ): ActionResult {
         val tool = EnvelopeCodec.field(raw, "tool") ?: ""
         val ref = EnvelopeCodec.field(raw, "ref")
+        // Without a ref there is nothing to bring on screen, and the phone has no CSS selectors to read.
+        if (tool == "scrollToElement" && ref.isNullOrBlank()) {
+            return ActionResult(success = false, errorCode = "invalid_arguments", tool = tool)
+        }
         if (needsRef(tool) && refs.resolve(ref ?: "") == "refStale") {
             return ActionResult(success = false, errorCode = "refStale", tool = tool)
         }
@@ -116,7 +120,7 @@ class ActionExecutor(
             dispatch(tool, raw).also(onDispatched)
         }
         if (dispatched == null) return disconnected
-        val after = SettledWait(tree, clock).await(before)
+        val after = SettledWait(tree, clock).await(before, SettledWait.firstChangeFor(tool, EnvelopeCodec.field(raw, "key")))
         val report = Verifier.diff(before, after)
         logSink.append("tool=").append(tool)
         return dispatched.copy(
@@ -131,13 +135,10 @@ class ActionExecutor(
             "click", "toggleCheckbox" -> acted(tool) { sink.click() }
             "doubleClick" -> {
                 sink.tapCentre()
-                sink.tapCentre()
-                ok(tool)
+                if (!sink.performed()) return ActionResult(success = false, errorCode = "not-ready", tool = tool)
+                acted(tool) { sink.tapCentre() }
             }
-            "cdpClickAndHold" -> {
-                sink.longClick()
-                ok(tool)
-            }
+            "cdpClickAndHold" -> acted(tool) { sink.longClick() }
             "type", "clearInput", "cdpInsertText" -> writeText(tool, if (tool == "clearInput") "" else text)
             "pressEnter" -> {
                 sink.editorAction()
@@ -154,8 +155,8 @@ class ActionExecutor(
                 ok(tool)
             }
             "scroll" -> {
-                sink.scroll(EnvelopeCodec.field(raw, "direction") != "up")
-                ok(tool)
+                val amount = EnvelopeCodec.field(raw, "amount")?.toDoubleOrNull()?.toInt()?.coerceIn(0, MAX_SCROLL_PX) ?: 0
+                acted(tool) { sink.scrollBy(EnvelopeCodec.field(raw, "direction") != "up", amount) }
             }
             "back" -> acted(tool, status = "sent") { sink.globalBack() }
             "go_back" -> acted(tool, status = "navigated") { sink.globalBack() }
@@ -168,9 +169,8 @@ class ActionExecutor(
             "cdpDrag" -> coordinate(tool, raw, keyModifiers = true) {
                 sink.drag(coordinateValue(raw, "startX"), coordinateValue(raw, "startY"), coordinateValue(raw, "endX"), coordinateValue(raw, "endY"))
             }
-            "cdpScrollAt" -> {
+            "cdpScrollAt" -> acted(tool) {
                 sink.scrollAt(coordinateValue(raw, "x"), coordinateValue(raw, "y"), coordinateValue(raw, "deltaX"), coordinateValue(raw, "deltaY"))
-                ok(tool)
             }
             "cdpDragVariableSpeed" -> {
                 val steps = number(raw, "steps")
@@ -195,8 +195,7 @@ class ActionExecutor(
                 if (refs.resolve(source) == "refStale" || refs.resolve(target) == "refStale") {
                     return ActionResult(success = false, errorCode = "refStale", tool = tool)
                 }
-                sink.dragRefs(source, target)
-                ok(tool)
+                acted(tool) { sink.dragRefs(source, target) }
             }
             "keyPress" -> {
                 if (flag(raw, "ctrlKey") || flag(raw, "shiftKey") || flag(raw, "altKey")) {
@@ -212,10 +211,8 @@ class ActionExecutor(
                 sink.click()
                 ok(tool)
             }
-            "scrollToTop", "scrollToBottom", "scrollToElement" -> {
-                sink.scroll(tool != "scrollToTop")
-                ok(tool)
-            }
+            "scrollToTop", "scrollToBottom" -> acted(tool) { sink.scrollToEdge(tool == "scrollToBottom") }
+            "scrollToElement" -> acted(tool) { sink.showOnScreen() }
             "navigate", "open_tab" -> launch(tool, raw)
             "switch_tab" -> {
                 val tab = EnvelopeCodec.field(raw, "tabId")?.toIntOrNull()
@@ -283,6 +280,7 @@ class ActionExecutor(
         }
         if (dropped) return ActionResult(success = false, errorCode = "dropped_modifier", tool = tool)
         action()
+        if (!sink.performed()) return ActionResult(success = false, errorCode = "not-ready", tool = tool)
         return ok(tool)
     }
 
@@ -314,7 +312,9 @@ class ActionExecutor(
             "toggleCheckbox",
             "focus",
             "selectTextRange",
+            "scrollToElement",
         )
+        private const val MAX_SCROLL_PX = 10_000
     }
 }
 
