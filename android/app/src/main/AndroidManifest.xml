@@ -49,6 +49,7 @@
         <activity
             android:name="com.fullselfbrowsing.phone.shell.ConsentActivity"
             android:exported="true"
+            android:screenOrientation="portrait"
             android:theme="@style/Theme.Fsb.Launch">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -56,6 +57,7 @@
             </intent-filter>
         </activity>
 
+        <!-- No screenOrientation: this sheet is shown over the app the agent drives, and fixing it would rotate that app mid-action. -->
         <activity
             android:name="com.fullselfbrowsing.phone.shell.ConfirmationActivity"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
@@ -67,16 +69,19 @@
             android:name="com.fullselfbrowsing.phone.shell.VaultActivity"
             android:taskAffinity="com.fullselfbrowsing.phone.vault"
             android:exported="false"
-            android:excludeFromRecents="true" />
+            android:excludeFromRecents="true"
+            android:screenOrientation="portrait" />
 
         <activity
             android:name="com.fullselfbrowsing.phone.shell.ReplyGrantActivity"
             android:exported="true"
-            android:excludeFromRecents="true" />
+            android:excludeFromRecents="true"
+            android:screenOrientation="portrait" />
 
         <activity
             android:name="com.fullselfbrowsing.phone.shell.PairScanActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:screenOrientation="portrait" />
 
         <service
             android:name="com.fullselfbrowsing.phone.PhoneAccessibilityService"
