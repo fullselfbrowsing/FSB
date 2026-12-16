@@ -236,9 +236,19 @@ internal fun VaultTab() {
             last
         }
     }
-    var message by remember { mutableStateOf("") }
+    // Each line keeps the lock generation it was said in, and shows only while that generation holds: "Vault
+    // unlocked" does not outlive the unlock it reported.
+    var said by remember { mutableStateOf(Said("", VaultLock.generation)) }
     val reload: () -> Unit = { version++ }
-    val say = { text: String -> message = text }
+    val say = { text: String -> said = Said(text, VaultLock.generation) }
+    DisposableEffect(activity) {
+        // A lock while already Locked (a leave) changes no state, so nothing recomposes: a return drops the old line.
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START && said.generation != VaultLock.generation) said = Said("", VaultLock.generation)
+        }
+        activity.lifecycle.addObserver(observer)
+        onDispose { activity.lifecycle.removeObserver(observer) }
+    }
     // Above the lock states, so Setup's Import .kdbx survives the unlock that setting up causes. Any lock closes it.
     var transfer by remember { mutableStateOf<Transfer?>(null) }
     LaunchedEffect(lock) { if (lock != LockState.Unlocked) transfer = null }
@@ -254,6 +264,7 @@ internal fun VaultTab() {
     }
     Text(VaultCopy.INTRO, color = colors.onSurfaceVariant)
     StatusCard(lock)
+    val message = said.text.takeIf { said.generation == VaultLock.generation }.orEmpty()
     if (message.isNotEmpty()) Text(message)
     val current = status
     if (current?.unreadable == true) Text(VaultCopy.STATUS_UNREADABLE, color = colors.onSurfaceVariant)
@@ -266,6 +277,9 @@ internal fun VaultTab() {
         }
     }
 }
+
+/** A line under the status card, and the lock generation it was said in. */
+private class Said(val text: String, val generation: Int)
 
 /** FSB's status card: the vault glyph in a 32 dp orange box, "FSB vault", the status line and its pill. */
 @Composable

@@ -296,6 +296,20 @@ class VaultTabSourceTest {
         assertTrue(unlocked.indexOf("VaultLock.lock()") in 0 until unlocked.indexOf("TabPrompt.settled = VaultLock.generation"))
     }
 
+    @Test fun aLineUnderTheStatusShowsOnlyInTheLockGenerationItWasSaidIn() {
+        val tab = source("shell/VaultTab.kt")
+        val screen = tab.substringAfter("internal fun VaultTab() {").substringBefore("\n}\n")
+        assertTrue(screen.contains("val say = { text: String -> said = Said(text, VaultLock.generation) }"))
+        assertTrue(screen.contains("val message = said.text.takeIf { said.generation == VaultLock.generation }.orEmpty()"))
+        assertTrue(screen.indexOf("val message = said.text") in 0 until screen.indexOf("if (message.isNotEmpty()) Text(message)"))
+        assertFalse(screen.contains("message = text"))
+        // A leave while already Locked moves only the generation, so a return drops the line from before it.
+        assertTrue(screen.contains("Lifecycle.Event.ON_START && said.generation != VaultLock.generation"))
+        // Lock Vault speaks after it locked, so its own line shows.
+        val unlocked = tab.substringAfter("private fun UnlockedState(").substringBefore("\n}\n")
+        assertTrue(unlocked.indexOf("VaultLock.lock()") in 0 until unlocked.indexOf("say(VaultCopy.VAULT_LOCKED)"))
+    }
+
     @Test fun theSwitchTurnsOnOnlyAfterTheProofAndEveryResetDeletesTheTabKey() {
         val tab = source("shell/VaultTab.kt")
         val unlocked = tab.substringAfter("private fun UnlockedState(").substringBefore("\n}\n")
