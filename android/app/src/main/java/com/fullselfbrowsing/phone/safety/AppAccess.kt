@@ -1,0 +1,348 @@
+package com.fullselfbrowsing.phone.safety
+
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.view.inputmethod.InputMethodManager
+import com.fullselfbrowsing.phone.project.WindowFilter
+import com.fullselfbrowsing.phone.record.PackageMemory
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Quick task 261216-600: the owner sets each app to Off, Ask or Auto, the way FSB's consent policy sets each
+ * origin. A package's answer is one of the three codes below, or null when the agent may use it.
+ *
+ * The permission controller and the package installer are locked: always no_go, never switchable. A NoGoList
+ * app with no override is Off whatever the default says, and Off for it is still no_go, which stops the agent.
+ * A plain app at Off answers app_off and one at Ask answers app_ask. Those two are refusals with words; they
+ * never stop the agent. The default covers launcher apps only, so System UI, the home screen and the keyboard
+ * are never caught by it.
+ */
+object AppAccess {
+    enum class Mode { Off, Ask, Auto }
+
+    data class Policy(val default: Mode = Mode.Auto, val modes: Map<String, Mode> = emptyMap())
+
+    data class Request(val pkg: String, val at: Long)
+
+    /**
+     * The launcher apps the default covers, read as a set of package names. It also carries the default home app
+     * and the enabled keyboards, which the default never covers, so one call feeds both to [AppAccessStore].
+     */
+    class Launchers(val apps: Set<String>, val excluded: Set<String>) : Set<String> by apps {
+        override fun equals(other: Any?): Boolean = apps == other
+        override fun hashCode(): Int = apps.hashCode()
+        override fun toString(): String = apps.toString()
+    }
+
+    const val NO_GO = "no_go"
+    const val APP_OFF = "app_off"
+    const val APP_ASK = "app_ask"
+    val ACCESS_CODES = setOf(NO_GO, APP_OFF, APP_ASK)
+
+    const val PREFS = "app-access"
+    const val DEFAULT_KEY = "default"
+    const val MODE_PREFIX = "mode."
+    const val PENDING_KEY = "pending"
+    const val PENDING_TTL_MS = 86_400_000L
+    const val PENDING_CAP = 50
+    const val DENY_QUIET_MS = 600_000L
+    const val ASK_REFRESH_MS = 60_000L
+
+    /** Tools that leave the app in front. Without a ref they pass an Off or Ask app in front; their target is checked. */
+    val LEAVE_TOOLS = setOf("open_tab", "navigate", "switch_tab", "close_tab", "back", "go_back")
+
+    fun locked(pkg: String): Boolean = NoGoList.locked(pkg)
+
+    /** A NoGoList app the owner may switch: shown with a Sensitive badge. */
+    fun sensitive(pkg: String): Boolean = NoGoList.refuses(pkg) && !locked(pkg)
+
+    fun modeOf(pkg: String, policy: Policy, launchable: Boolean = true): Mode =
+        policy.modes[pkg] ?: when {
+            NoGoList.refuses(pkg) -> Mode.Off
+            launchable -> policy.default
+            else -> Mode.Auto
+        }
+
+    /** Pure: the refusal code for [pkg] under [policy], or null when the agent may use it. */
+    fun refusal(pkg: String, policy: Policy, launchable: Boolean = true): String? {
+        if (pkg.isEmpty() || pkg == WindowFilter.OWN_PACKAGE) return null
+        if (locked(pkg)) return NO_GO
+        return when (modeOf(pkg, policy, launchable)) {
+            Mode.Auto -> null
+            Mode.Ask -> APP_ASK
+            Mode.Off -> if (NoGoList.refuses(pkg)) NO_GO else APP_OFF
+        }
+    }
+
+    /** Pure: the launcher catalog without the home app and the keyboards, which the default never covers. */
+    fun launcherApps(catalog: Collection<String>, home: String?, inputMethods: Collection<String>): Set<String> =
+        catalog.toSet() - setOfNotNull(home) - inputMethods.toSet()
+
+    /**
+     * [launcherApps] with the default home app and the enabled keyboards read from the platform. Only the
+     * resolved default home counts, never every HOME handler: Settings carries a fallback HOME activity and must
+     * stay under the default.
+     */
+    fun launchableFrom(context: Context, catalog: Collection<String>): Launchers {
+        val home = runCatching {
+            context.packageManager.resolveActivity(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+                PackageManager.MATCH_DEFAULT_ONLY,
+            )?.activityInfo?.packageName
+        }.getOrNull()
+        val keyboards = runCatching {
+            context.getSystemService(InputMethodManager::class.java)?.enabledInputMethodList?.map { it.packageName }
+        }.getOrNull().orEmpty()
+        return Launchers(launcherApps(catalog, home, keyboards), setOfNotNull(home) + keyboards)
+    }
+
+    /** The first handler that may not open, with its code, or null when every one may (or there are none). */
+    fun refusingHandler(handlers: List<String>): Pair<String, String>? {
+        for (pkg in handlers) {
+            val code = answerTarget(pkg) ?: continue
+            return pkg to code
+        }
+        return null
+    }
+
+    /** The consent word the audit log keeps for an access answer. */
+    fun consentFor(code: String?): String = when (code) {
+        NO_GO -> "blocked"
+        APP_OFF -> "off"
+        APP_ASK -> "ask"
+        else -> "auto"
+    }
+
+    @Volatile var current: AppAccessStore? = null
+        private set
+
+    /** The process's one store, over the application context's prefs. */
+    @Synchronized
+    fun install(context: Context): AppAccessStore {
+        current?.let { return it }
+        val app = context.applicationContext ?: context
+        return AppAccessStore(app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)).also { current = it }
+    }
+
+    /** Tests only: puts a store in place, or takes it away with null. */
+    @Synchronized
+    internal fun use(store: AppAccessStore?) {
+        current = store
+    }
+
+    /**
+     * The answer for an app on screen. With no store this is the fixed NoGoList. A store that answers null means
+     * Auto and must stay null: it never falls back to the default policy.
+     */
+    fun answer(pkg: String): String? {
+        val s = current
+        return if (s != null) s.answer(pkg) else refusal(pkg, Policy())
+    }
+
+    /** The answer for an app the agent asks to open: always checked as a launcher app unless home or a keyboard. */
+    fun answerTarget(pkg: String): String? {
+        val s = current
+        return if (s != null) s.answerTarget(pkg) else refusal(pkg, Policy(), true)
+    }
+
+    /** Hidden from listings: no_go and app_off. An Ask app stays listed so its refusal can queue a request. */
+    fun hidden(pkg: String): Boolean {
+        val code = answer(pkg)
+        return code == NO_GO || code == APP_OFF
+    }
+
+    /** The one hook every access refusal at an agent call goes through. An Ask queues a request. */
+    fun noteRefusal(packageName: String, tool: String, code: String, effect: String) {
+        if (code == APP_ASK) current?.noteAsk(packageName)
+    }
+}
+
+/**
+ * The owner's modes and the pending Ask requests, in SharedPreferences [AppAccess.PREFS] under the keys
+ * [AppAccess.DEFAULT_KEY], [AppAccess.MODE_PREFIX] plus a package, and [AppAccess.PENDING_KEY] (a JSON array of
+ * `{pkg, at}`). Reads go through the volatile [policy] snapshot and never touch prefs; every write takes the lock,
+ * rebuilds the snapshot inside it, and calls [onAsked] or [onCleared] after leaving it.
+ */
+class AppAccessStore(
+    private val prefs: SharedPreferences,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    /** A package was newly queued. */
+    @Volatile var onAsked: (String) -> Unit = {}
+
+    /** A package's request or mode changed: its notification, if any, goes. */
+    @Volatile var onCleared: (String) -> Unit = {}
+
+    @Volatile var policy: AppAccess.Policy = readPolicy()
+        private set
+
+    private class Scope(val launchable: Set<String>, val excluded: Set<String>)
+
+    @Volatile private var scope = Scope(emptySet(), emptySet())
+
+    // Guarded by this.
+    private var requests: List<AppAccess.Request> = readRequests()
+    private val deniedAt = HashMap<String, Long>()
+
+    /** The launcher apps the default covers, and the home app and keyboards it never covers. */
+    fun setLaunchable(packages: Collection<String>, excluded: Collection<String> = emptySet()) {
+        scope = Scope(packages.toSet(), excluded.toSet())
+    }
+
+    fun setLaunchable(launchers: AppAccess.Launchers) = setLaunchable(launchers.apps, launchers.excluded)
+
+    /** An app on screen. An unloaded launcher set counts every package as a launcher app, which fails closed. */
+    fun answer(pkg: String): String? {
+        val launchable = scope.launchable
+        return AppAccess.refusal(pkg, policy, launchable.isEmpty() || pkg in launchable)
+    }
+
+    /** An app the agent asks to open: a launcher app, even one installed since the last refresh, unless home or a keyboard. */
+    fun answerTarget(pkg: String): String? = AppAccess.refusal(pkg, policy, pkg !in scope.excluded)
+
+    /** The effective mode of a launcher row. */
+    fun mode(pkg: String): AppAccess.Mode = AppAccess.modeOf(pkg, policy, true)
+
+    /** False for an invalid package, this app, or a locked one. */
+    fun setMode(pkg: String, mode: AppAccess.Mode): Boolean {
+        if (!valid(pkg) || AppAccess.locked(pkg)) return false
+        val cleared = synchronized(this) {
+            policy = policy.copy(modes = policy.modes + (pkg to mode))
+            save(live(clock())) { putString(AppAccess.MODE_PREFIX + pkg, mode.name) } + pkg
+        }
+        clear(cleared)
+        return true
+    }
+
+    fun setDefault(mode: AppAccess.Mode) {
+        val cleared = synchronized(this) {
+            policy = policy.copy(default = mode)
+            save(live(clock())) { putString(AppAccess.DEFAULT_KEY, mode.name) }
+        }
+        clear(cleared)
+    }
+
+    /**
+     * Queues an Ask for [pkg]. True only when it is newly queued. A package already pending only has its time
+     * refreshed, once a minute at most. After a Deny the package is not queued again for [AppAccess.DENY_QUIET_MS],
+     * while its refusal still applies.
+     */
+    fun noteAsk(pkg: String): Boolean {
+        if (!valid(pkg)) return false
+        val added = synchronized(this) {
+            if (answerTarget(pkg) != AppAccess.APP_ASK) return false
+            val now = clock()
+            val denied = deniedAt[pkg]
+            if (denied != null) {
+                if (now >= denied && now - denied < AppAccess.DENY_QUIET_MS) return false
+                deniedAt.remove(pkg)
+            }
+            val live = live(now)
+            val existing = live.firstOrNull { it.pkg == pkg }
+            if (existing != null) {
+                if (now - existing.at >= AppAccess.ASK_REFRESH_MS) {
+                    save(live.map { if (it.pkg == pkg) AppAccess.Request(pkg, now) else it }.sortedByDescending { it.at })
+                }
+                return false
+            }
+            save((listOf(AppAccess.Request(pkg, now)) + live).take(AppAccess.PENDING_CAP))
+            true
+        }
+        if (added) onAsked(pkg)
+        return added
+    }
+
+    /** Newest first: under a day old, one per package, still answering app_ask, at most [AppAccess.PENDING_CAP]. */
+    fun pending(): List<AppAccess.Request> = synchronized(this) { live(clock()) }
+
+    /** Only while pending: the app goes to Auto and its request clears. */
+    fun grant(pkg: String): Boolean {
+        val cleared = synchronized(this) {
+            if (live(clock()).none { it.pkg == pkg }) return false
+            policy = policy.copy(modes = policy.modes + (pkg to AppAccess.Mode.Auto))
+            save(live(clock())) { putString(AppAccess.MODE_PREFIX + pkg, AppAccess.Mode.Auto.name) } + pkg
+        }
+        clear(cleared)
+        return true
+    }
+
+    /** Only while pending: the request clears and the package stays quiet for [AppAccess.DENY_QUIET_MS]. */
+    fun deny(pkg: String): Boolean {
+        val cleared = synchronized(this) {
+            val now = clock()
+            val live = live(now)
+            if (live.none { it.pkg == pkg }) return false
+            deniedAt[pkg] = now
+            save(live.filterNot { it.pkg == pkg }) + pkg
+        }
+        clear(cleared)
+        return true
+    }
+
+    private fun clear(packages: Set<String>) {
+        val callback = onCleared
+        packages.forEach { callback(it) }
+    }
+
+    /** Called with the lock held. */
+    private fun live(now: Long): List<AppAccess.Request> = requests
+        .asSequence()
+        .filter { now - it.at < AppAccess.PENDING_TTL_MS }
+        .filter { answerTarget(it.pkg) == AppAccess.APP_ASK }
+        .sortedByDescending { it.at }
+        .distinctBy { it.pkg }
+        .take(AppAccess.PENDING_CAP)
+        .toList()
+
+    /**
+     * Called with the lock held. Writes [list] as the pending requests, with any [change], in one edit.
+     * Returns the packages whose request went.
+     */
+    private fun save(list: List<AppAccess.Request>, change: SharedPreferences.Editor.() -> Unit = {}): Set<String> {
+        val gone = requests.mapTo(linkedSetOf()) { it.pkg } - list.mapTo(linkedSetOf()) { it.pkg }
+        requests = list
+        val editor = prefs.edit()
+        editor.change()
+        editor.putString(AppAccess.PENDING_KEY, encode(list))
+        editor.apply()
+        return gone
+    }
+
+    private fun valid(pkg: String): Boolean =
+        pkg != WindowFilter.OWN_PACKAGE && PackageMemory.packagePattern.matches(pkg)
+
+    private fun readPolicy(): AppAccess.Policy {
+        val all = runCatching { prefs.all }.getOrNull().orEmpty()
+        val default = modeNamed(all[AppAccess.DEFAULT_KEY]) ?: AppAccess.Mode.Auto
+        val modes = HashMap<String, AppAccess.Mode>()
+        for ((key, value) in all) {
+            if (!key.startsWith(AppAccess.MODE_PREFIX)) continue
+            val pkg = key.removePrefix(AppAccess.MODE_PREFIX)
+            val mode = modeNamed(value) ?: continue
+            if (valid(pkg) && !AppAccess.locked(pkg)) modes[pkg] = mode
+        }
+        return AppAccess.Policy(default, modes)
+    }
+
+    private fun readRequests(): List<AppAccess.Request> {
+        val raw = runCatching { prefs.getString(AppAccess.PENDING_KEY, null) }.getOrNull() ?: return emptyList()
+        val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
+        return (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val pkg = item.optString("pkg")
+            val at = item.optLong("at", -1L)
+            if (valid(pkg) && at >= 0) AppAccess.Request(pkg, at) else null
+        }
+    }
+
+    private fun encode(list: List<AppAccess.Request>): String {
+        val array = JSONArray()
+        list.forEach { array.put(JSONObject().put("pkg", it.pkg).put("at", it.at)) }
+        return array.toString()
+    }
+
+    private fun modeNamed(value: Any?): AppAccess.Mode? = AppAccess.Mode.entries.firstOrNull { it.name == value }
+}

@@ -1,0 +1,335 @@
+package com.fullselfbrowsing.phone.safety
+
+import android.content.SharedPreferences
+import android.view.accessibility.AccessibilityWindowInfo
+import com.fullselfbrowsing.phone.project.WindowFilter
+import org.json.JSONArray
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Quick task 261216-600 (D-07): the owner's Off, Ask and Auto per app, and the Ask queue. */
+class AppAccessTest {
+    private var now = 1_000_000_000L
+    private val prefs = MemoryPrefs()
+    private val store = AppAccessStore(prefs) { now }
+
+    @After
+    fun reset() {
+        AppAccess.use(null)
+    }
+
+    @Test
+    fun lockedPackagesAreAlwaysNoGoAndCannotBeSwitched() {
+        for (pkg in listOf("com.android.permissioncontroller", "com.google.android.packageinstaller")) {
+            assertFalse(store.setMode(pkg, AppAccess.Mode.Auto))
+            assertEquals(AppAccess.NO_GO, store.answer(pkg))
+            assertEquals(AppAccess.NO_GO, store.answerTarget(pkg))
+            assertEquals(AppAccess.NO_GO, AppAccess.refusal(pkg, AppAccess.Policy(modes = mapOf(pkg to AppAccess.Mode.Auto))))
+            assertTrue(AppAccess.locked(pkg))
+            assertFalse(AppAccess.sensitive(pkg))
+        }
+        assertFalse(prefs.all.keys.any { it.startsWith(AppAccess.MODE_PREFIX) })
+    }
+
+    @Test
+    fun aNoGoAppIsNoGoUntilTheOwnerSwitchesIt() {
+        val gmail = "com.google.android.gm"
+        assertTrue(AppAccess.sensitive(gmail))
+        for (default in AppAccess.Mode.entries) {
+            assertEquals(AppAccess.NO_GO, AppAccess.refusal(gmail, AppAccess.Policy(default = default)))
+        }
+        assertEquals(AppAccess.NO_GO, store.answer(gmail))
+        assertTrue(store.setMode(gmail, AppAccess.Mode.Auto))
+        assertNull(store.answer(gmail))
+        assertTrue(store.setMode(gmail, AppAccess.Mode.Ask))
+        assertEquals(AppAccess.APP_ASK, store.answer(gmail))
+        assertTrue(store.setMode(gmail, AppAccess.Mode.Off))
+        assertEquals(AppAccess.NO_GO, store.answer(gmail))
+    }
+
+    @Test
+    fun aStoreThatAnswersAutoIsNotOverruledByTheDefaultPolicy() {
+        // Review: a granted Gmail must not turn back into no_go through a fallback to the default policy.
+        val gmail = "com.google.android.gm"
+        store.setMode(gmail, AppAccess.Mode.Auto)
+        AppAccess.use(store)
+        assertNull(AppAccess.answer(gmail))
+        assertNull(AppAccess.answerTarget(gmail))
+        assertNull(AppAccess.refusingHandler(listOf(gmail)))
+    }
+
+    @Test
+    fun aPlainAppFollowsItsMode() {
+        val mail = "com.example.mail"
+        assertNull(store.answer(mail))
+        store.setMode(mail, AppAccess.Mode.Off)
+        assertEquals(AppAccess.APP_OFF, store.answer(mail))
+        store.setMode(mail, AppAccess.Mode.Ask)
+        assertEquals(AppAccess.APP_ASK, store.answer(mail))
+        assertFalse(AppAccess.sensitive(mail))
+    }
+
+    @Test
+    fun theDefaultCoversLauncherAppsOnlyAndAnUnloadedSetFailsClosed() {
+        store.setDefault(AppAccess.Mode.Off)
+        assertEquals(AppAccess.APP_OFF, store.answer("com.example.plain"))
+        store.setLaunchable(listOf("com.example.mail"))
+        assertEquals(AppAccess.APP_OFF, store.answer("com.example.mail"))
+        assertNull(store.answer("com.android.systemui"))
+        assertEquals(AppAccess.Mode.Off, store.policy.default)
+    }
+
+    @Test
+    fun aTargetIsALauncherAppEvenWhenInstalledAfterTheLastRefresh() {
+        store.setDefault(AppAccess.Mode.Off)
+        store.setLaunchable(listOf("com.example.mail"))
+        assertEquals(AppAccess.APP_OFF, store.answerTarget("com.example.newapp"))
+        assertNull(store.answer("com.example.newapp"))
+    }
+
+    @Test
+    fun theHomeAppAndTheKeyboardAreNeverCaughtByTheDefault() {
+        val launchers = AppAccess.launcherApps(
+            listOf("com.example.mail", "com.example.launcher", "com.example.keyboard"),
+            "com.example.launcher",
+            listOf("com.example.keyboard"),
+        )
+        assertEquals(setOf("com.example.mail"), launchers)
+        store.setDefault(AppAccess.Mode.Off)
+        store.setLaunchable(launchers)
+        assertNull(store.answer("com.example.launcher"))
+        assertNull(store.answer("com.example.keyboard"))
+        assertEquals(AppAccess.APP_OFF, store.answer("com.example.mail"))
+
+        // Fed as one value, the way the service feeds it, a target check also leaves home and the keyboard alone.
+        store.setLaunchable(AppAccess.Launchers(launchers, setOf("com.example.launcher", "com.example.keyboard")))
+        assertNull(store.answer("com.example.launcher"))
+        assertNull(store.answerTarget("com.example.launcher"))
+        assertNull(store.answerTarget("com.example.keyboard"))
+        assertEquals(AppAccess.APP_OFF, store.answerTarget("com.example.mail"))
+        store.setDefault(AppAccess.Mode.Ask)
+        assertFalse(store.noteAsk("com.example.launcher"))
+        assertFalse(store.noteAsk("com.example.keyboard"))
+        assertTrue(store.pending().isEmpty())
+    }
+
+    @Test
+    fun theWindowFilterDropsAnAppThatIsNotAuto() {
+        store.setMode("com.example.ask", AppAccess.Mode.Ask)
+        AppAccess.use(store)
+        assertFalse(WindowFilter.keep("com.example.ask", AccessibilityWindowInfo.TYPE_APPLICATION))
+        assertTrue(WindowFilter.keep("com.example.mail", AccessibilityWindowInfo.TYPE_APPLICATION))
+    }
+
+    @Test
+    fun theFirstHandlerThatMayNotOpenIsNamed() {
+        store.setMode("com.example.off", AppAccess.Mode.Off)
+        AppAccess.use(store)
+        assertEquals("com.example.off" to AppAccess.APP_OFF, AppAccess.refusingHandler(listOf("com.example.mail", "com.example.off")))
+        assertNull(AppAccess.refusingHandler(listOf("com.example.mail", "com.example.browser")))
+        assertNull(AppAccess.refusingHandler(emptyList()))
+    }
+
+    @Test
+    fun thisAppAndAnEmptyPackageAreNeverRefused() {
+        store.setDefault(AppAccess.Mode.Off)
+        assertNull(store.answer(WindowFilter.OWN_PACKAGE))
+        assertNull(store.answer(""))
+        assertNull(store.answerTarget(WindowFilter.OWN_PACKAGE))
+        assertFalse(store.setMode(WindowFilter.OWN_PACKAGE, AppAccess.Mode.Off))
+        assertFalse(store.setMode("not a package", AppAccess.Mode.Off))
+    }
+
+    @Test
+    fun anAskIsQueuedOnceAndItsTimeRefreshesAfterAMinute() {
+        val asked = mutableListOf<String>()
+        store.onAsked = { asked += it }
+        store.setMode("com.example.ask", AppAccess.Mode.Ask)
+        assertTrue(store.noteAsk("com.example.ask"))
+        assertEquals(listOf("com.example.ask"), asked)
+        val first = now
+        now += 30_000L
+        assertFalse(store.noteAsk("com.example.ask"))
+        assertEquals(first, store.pending().single().at)
+        now += 30_000L
+        assertFalse(store.noteAsk("com.example.ask"))
+        assertEquals(now, store.pending().single().at)
+        assertEquals(1, asked.size)
+        assertFalse(store.noteAsk("com.example.mail"))
+    }
+
+    @Test
+    fun oldRequestsDropAndTheListHoldsFifty() {
+        store.setDefault(AppAccess.Mode.Ask)
+        assertTrue(store.noteAsk("com.example.old"))
+        now += AppAccess.PENDING_TTL_MS
+        assertTrue(store.pending().isEmpty())
+        repeat(60) { index ->
+            now += 1
+            assertTrue(store.noteAsk("com.example.app$index"))
+        }
+        val pending = store.pending()
+        assertEquals(AppAccess.PENDING_CAP, pending.size)
+        assertEquals("com.example.app59", pending.first().pkg)
+        assertEquals(pending.sortedByDescending { it.at }, pending)
+    }
+
+    @Test
+    fun movingAnAppAwayFromAskClearsItsRequest() {
+        val cleared = mutableListOf<String>()
+        store.onCleared = { cleared += it }
+        store.setMode("com.example.ask", AppAccess.Mode.Ask)
+        cleared.clear()
+        store.noteAsk("com.example.ask")
+        store.setMode("com.example.ask", AppAccess.Mode.Off)
+        assertTrue(store.pending().isEmpty())
+        assertEquals(listOf("com.example.ask"), cleared)
+    }
+
+    @Test
+    fun grantSetsAutoOnlyForAPendingRequest() {
+        store.setMode("com.example.ask", AppAccess.Mode.Ask)
+        assertFalse(store.grant("com.example.ask"))
+        store.noteAsk("com.example.ask")
+        assertTrue(store.grant("com.example.ask"))
+        assertEquals(AppAccess.Mode.Auto, store.mode("com.example.ask"))
+        assertNull(store.answer("com.example.ask"))
+        assertTrue(store.pending().isEmpty())
+        assertFalse(store.grant("com.example.ask"))
+        assertFalse(store.grant("com.example.never"))
+    }
+
+    @Test
+    fun denyClearsTheRequestAndKeepsThePackageQuietForTenMinutes() {
+        store.setMode("com.example.ask", AppAccess.Mode.Ask)
+        store.noteAsk("com.example.ask")
+        assertTrue(store.deny("com.example.ask"))
+        assertTrue(store.pending().isEmpty())
+        assertEquals(AppAccess.APP_ASK, store.answer("com.example.ask"))
+        assertFalse(store.deny("com.example.ask"))
+        now += 9 * 60_000L
+        assertFalse(store.noteAsk("com.example.ask"))
+        assertTrue(store.pending().isEmpty())
+        now += 2 * 60_000L
+        assertTrue(store.noteAsk("com.example.ask"))
+        assertEquals(listOf("com.example.ask"), store.pending().map { it.pkg })
+    }
+
+    @Test
+    fun thePrefsKeysAreDefaultModeAndPending() {
+        store.setDefault(AppAccess.Mode.Ask)
+        store.setMode("com.example.mail", AppAccess.Mode.Ask)
+        store.noteAsk("com.example.mail")
+        assertEquals(setOf("default", "mode.com.example.mail", "pending"), prefs.all.keys)
+        assertEquals("Ask", prefs.getString("default", null))
+        val pending = JSONArray(prefs.getString("pending", null))
+        assertEquals(1, pending.length())
+        val row = pending.getJSONObject(0)
+        assertEquals(setOf("pkg", "at"), row.keys().asSequence().toSet())
+        assertEquals("com.example.mail", row.getString("pkg"))
+        assertEquals(now, row.getLong("at"))
+
+        // A second store over the same prefs reads the same policy and requests back.
+        val again = AppAccessStore(prefs) { now }
+        assertEquals(AppAccess.Mode.Ask, again.policy.default)
+        assertEquals(AppAccess.APP_ASK, again.answer("com.example.mail"))
+        assertEquals(store.pending(), again.pending())
+    }
+
+    @Test
+    fun withNoStoreTheAnswerIsTheFixedList() {
+        AppAccess.use(null)
+        for (pkg in listOf(
+            "com.google.android.gm",
+            "com.android.permissioncontroller",
+            "com.example.bankapp",
+            "com.google.android.youtube.kids",
+            "com.whatsapp",
+            "com.google.android.calendar",
+            "com.example.mail",
+        )) {
+            assertEquals(pkg, NoGoList.refuses(pkg), AppAccess.answer(pkg) == AppAccess.NO_GO)
+            assertEquals(pkg, NoGoList.refuses(pkg), AppAccess.answer(pkg) != null)
+            assertEquals(pkg, NoGoList.refuses(pkg), AppAccess.answerTarget(pkg) != null)
+        }
+    }
+
+    @Test
+    fun hiddenCoversNoGoAndOffButNotAsk() {
+        store.setMode("com.example.off", AppAccess.Mode.Off)
+        store.setMode("com.example.ask", AppAccess.Mode.Ask)
+        AppAccess.use(store)
+        assertTrue(AppAccess.hidden("com.google.android.gm"))
+        assertTrue(AppAccess.hidden("com.example.off"))
+        assertFalse(AppAccess.hidden("com.example.ask"))
+        assertFalse(AppAccess.hidden("com.example.mail"))
+    }
+
+    @Test
+    fun aRefusalQueuesOnlyAnAsk() {
+        store.setMode("com.example.off", AppAccess.Mode.Off)
+        store.setMode("com.example.ask", AppAccess.Mode.Ask)
+        AppAccess.use(store)
+        AppAccess.noteRefusal("com.example.off", "click", AppAccess.APP_OFF, "ordinary")
+        assertTrue(store.pending().isEmpty())
+        AppAccess.noteRefusal("com.example.ask", "click", AppAccess.APP_ASK, "ordinary")
+        assertEquals(listOf("com.example.ask"), store.pending().map { it.pkg })
+    }
+
+    @Test
+    fun theConsentWordForEachAnswer() {
+        assertEquals("auto", AppAccess.consentFor(null))
+        assertEquals("blocked", AppAccess.consentFor(AppAccess.NO_GO))
+        assertEquals("off", AppAccess.consentFor(AppAccess.APP_OFF))
+        assertEquals("ask", AppAccess.consentFor(AppAccess.APP_ASK))
+        assertEquals(setOf("no_go", "app_off", "app_ask"), AppAccess.ACCESS_CODES)
+    }
+}
+
+/** A SharedPreferences held in memory, for tests of [AppAccessStore]. Editors apply on apply() or commit(). */
+class MemoryPrefs : SharedPreferences {
+    private val values = LinkedHashMap<String, Any?>()
+
+    override fun getAll(): Map<String, *> = synchronized(values) { LinkedHashMap(values) }
+    override fun getString(key: String?, defValue: String?): String? = synchronized(values) { values[key] as? String ?: defValue }
+    @Suppress("UNCHECKED_CAST")
+    override fun getStringSet(key: String?, defValues: Set<String>?): Set<String>? =
+        synchronized(values) { values[key] as? Set<String> ?: defValues }
+    override fun getInt(key: String?, defValue: Int): Int = synchronized(values) { values[key] as? Int ?: defValue }
+    override fun getLong(key: String?, defValue: Long): Long = synchronized(values) { values[key] as? Long ?: defValue }
+    override fun getFloat(key: String?, defValue: Float): Float = synchronized(values) { values[key] as? Float ?: defValue }
+    override fun getBoolean(key: String?, defValue: Boolean): Boolean = synchronized(values) { values[key] as? Boolean ?: defValue }
+    override fun contains(key: String?): Boolean = synchronized(values) { key in values }
+    override fun edit(): SharedPreferences.Editor = MemoryEditor()
+    override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+    override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+
+    private inner class MemoryEditor : SharedPreferences.Editor {
+        private val changes = LinkedHashMap<String, Any?>()
+        private var clearAll = false
+
+        override fun putString(key: String, value: String?) = also { changes[key] = value }
+        override fun putStringSet(key: String, values: Set<String>?) = also { changes[key] = values?.toSet() }
+        override fun putInt(key: String, value: Int) = also { changes[key] = value }
+        override fun putLong(key: String, value: Long) = also { changes[key] = value }
+        override fun putFloat(key: String, value: Float) = also { changes[key] = value }
+        override fun putBoolean(key: String, value: Boolean) = also { changes[key] = value }
+        override fun remove(key: String) = also { changes[key] = null }
+        override fun clear() = also { clearAll = true }
+        override fun commit(): Boolean {
+            apply()
+            return true
+        }
+
+        override fun apply() {
+            synchronized(values) {
+                if (clearAll) values.clear()
+                changes.forEach { (key, value) -> if (value == null) values.remove(key) else values[key] = value }
+            }
+        }
+    }
+}

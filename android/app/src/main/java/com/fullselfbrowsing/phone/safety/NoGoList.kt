@@ -25,4 +25,7 @@ object NoGoList {
         val lower = packageName.lowercase()
         return systemSuffixes.any(lower::endsWith) || nameFragments.any(lower::contains)
     }
+
+    /** The permission controller and the package installer: refused always, and never switchable. */
+    fun locked(packageName: String): Boolean = systemSuffixes.any(packageName.lowercase()::endsWith)
 }
