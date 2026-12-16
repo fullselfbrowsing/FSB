@@ -22,11 +22,5 @@
         "type": "stdio"
       }
     }
-  ],
-  "remotes": [
-    {
-      "type": "streamable-http",
-      "url": "https://fsb-server.fly.dev/mcp"
-    }
   ]
 }

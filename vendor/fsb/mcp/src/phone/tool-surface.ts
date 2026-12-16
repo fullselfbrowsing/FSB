@@ -14,7 +14,11 @@ export const HIDDEN_PHONE_TOOLS = [
   'refresh',
 ] as const;
 
-export const LATER_PHONE_TOOLS = [
+/**
+ * Registered, never offered for a phone. There is no task runner on the phone, so
+ * run_task, stop_task and get_task_status do not come later either.
+ */
+export const UNOFFERED_PHONE_TOOLS = [
   'run_task',
   'stop_task',
   'get_task_status',
@@ -66,18 +70,11 @@ export const PHONE_ALLOWLIST = [
 ] as const;
 
 const hidden = new Set<string>(HIDDEN_PHONE_TOOLS);
-const later = new Set<string>(LATER_PHONE_TOOLS);
+const unoffered = new Set<string>(UNOFFERED_PHONE_TOOLS);
 const allow = new Set<string>(PHONE_ALLOWLIST);
 
-const remoteLong = new Set<string>(['run_task', 'stop_task', 'get_task_status']);
-
 export function isPhoneAdvertised(name: string): boolean {
-  return allow.has(name) && !hidden.has(name) && !later.has(name);
-}
-
-export function isRemoteAdvertised(name: string): boolean {
-  if (remoteLong.has(name)) return true;
-  return isPhoneAdvertised(name);
+  return allow.has(name) && !hidden.has(name) && !unoffered.has(name);
 }
 
 export function advertisedPhoneTools(registered: readonly string[]): string[] {

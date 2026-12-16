@@ -13,7 +13,7 @@ import { PHONE_TOOLS, type PhoneTool } from '../src/phone/parity-tools.js';
 import { buildGetDomPayload } from '../src/phone/ref-selector.js';
 import {
   HIDDEN_PHONE_TOOLS,
-  LATER_PHONE_TOOLS,
+  UNOFFERED_PHONE_TOOLS,
   PHONE_ALLOWLIST,
   isPhoneAdvertised,
 } from '../src/phone/tool-surface.js';
@@ -218,8 +218,8 @@ describe('the phone adapter: refusals', () => {
     assert.equal(String(long.tool).length, 64);
   });
 
-  test('a later tool is refused even though the phone tool list does not serve it', () => {
-    for (const name of LATER_PHONE_TOOLS) assert.equal(isPhoneAdvertised(name), false, name);
+  test('an unoffered tool is refused even though the phone tool list does not serve it', () => {
+    for (const name of UNOFFERED_PHONE_TOOLS) assert.equal(isPhoneAdvertised(name), false, name);
     const refusal = refused(adaptForPhone({ type: 'mcp:task-status', payload: { tool: 'get_task_status', params: {} } }));
     assert.equal(refusal.errorCode, NOT_ON_PHONE);
     assert.equal(refusal.tool, 'get_task_status');

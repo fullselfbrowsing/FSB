@@ -1,17 +1,15 @@
 import './bridge-test-home.js';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { createServer } from 'node:http';
 import { connect as netConnect, type Socket } from 'node:net';
 import { describe, test } from 'node:test';
 import { connect as tlsConnect } from 'node:tls';
-import WebSocket, { WebSocketServer } from 'ws';
+import WebSocket from 'ws';
 import { rotateBridgeSessionSecret } from '../src/bridge-auth.js';
 import { WebSocketBridge } from '../src/bridge.js';
 import { LanListener } from '../src/lan-listener.js';
 import { loadOrCreateLanIdentity } from '../src/phone/lan-identity.js';
 import { issuePairingToken } from '../src/phone/pair-qr.js';
-import { bindDeviceSocket, listBindings, mintPairingToken } from '../src/relay/device-hub.js';
 import { seedPhoneState } from './phone-state.js';
 
 // A frame that breaks the WebSocket protocol makes the ws library emit 'error'
@@ -334,70 +332,6 @@ describe('a frame that breaks the protocol, at the limit of browsers', { concurr
       refused?.destroy();
       for (const phone of phones) phone.terminate();
       hub.disconnect();
-    }
-  });
-});
-
-describe('a frame that breaks the protocol, on the relay that faces the internet', { concurrency: false }, () => {
-  /** The relay's device endpoint as deploy/fsb-server mounts it: every upgraded socket goes to bindDeviceSocket. */
-  async function deviceEndpoint(): Promise<{ port: number; close: () => Promise<void> }> {
-    const server = createServer();
-    const sockets = new WebSocketServer({ server });
-    sockets.on('connection', (ws) => bindDeviceSocket(ws));
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
-    return {
-      port: (server.address() as { port: number }).port,
-      close: async () => {
-        for (const client of sockets.clients) client.terminate();
-        await new Promise<void>((resolve) => sockets.close(() => resolve()));
-        await new Promise<void>((resolve) => server.close(() => resolve()));
-      },
-    };
-  }
-
-  test('from a peer that has proved nothing, and from a device that has paired, closes that socket and the relay goes on', async () => {
-    const owner = `owner-${randomBytes(6).toString('hex')}`;
-    const endpoint = await deviceEndpoint();
-    let stranger: Socket | null = null;
-    let refused: Socket | null = null;
-    let device: Socket | null = null;
-    try {
-      // Before any frame of its own.
-      stranger = await rawUpgrade(endpoint.port, false);
-      const strangerEnded = endedWithin(stranger);
-      stranger.write(UNMASKED_FRAME);
-      assert.equal(await strangerEnded, true, 'the socket was dropped');
-
-      // After a pairing code was refused, while the socket is closing.
-      refused = await rawUpgrade(endpoint.port, false);
-      const refusedEnded = endedWithin(refused);
-      refused.write(maskedText(JSON.stringify({ type: 'device:pair', payload: { token: 'not-a-code' } })));
-      await delay(100);
-      refused.write(UNMASKED_FRAME);
-      assert.equal(await refusedEnded, true);
-
-      // A device pairs on a raw socket, is attached, and then breaks the protocol.
-      const { token } = mintPairingToken(owner, 'Test phone');
-      device = await rawUpgrade(endpoint.port, false);
-      device.on('data', () => {
-        // The device:paired frame. Its content is not what this test is about.
-      });
-      device.write(maskedText(JSON.stringify({ type: 'device:pair', payload: { token } })));
-      assert.equal(await until(() => listBindings(owner).some((binding) => binding.connected)), true, 'the device attached');
-      const deviceEnded = endedWithin(device);
-      device.write(UNMASKED_FRAME);
-      assert.equal(await deviceEnded, true);
-      assert.equal(await until(() => listBindings(owner).every((binding) => !binding.connected)), true, 'its binding has no socket');
-      assert.equal(listBindings(owner).length, 1, 'and is still a binding');
-
-      // The relay is still here: another upgrade is answered.
-      const again = await rawUpgrade(endpoint.port, false);
-      again.destroy();
-    } finally {
-      stranger?.destroy();
-      refused?.destroy();
-      device?.destroy();
-      await endpoint.close();
     }
   });
 });

@@ -10,7 +10,7 @@ import { PHONE_TOOLS, registerPhoneTools } from '../src/phone/parity-tools.js';
 import { adaptForPhone, phoneFrameRefusal } from '../src/phone/adapt.js';
 import {
   HIDDEN_PHONE_TOOLS,
-  LATER_PHONE_TOOLS,
+  UNOFFERED_PHONE_TOOLS,
   PHONE_ALLOWLIST,
   advertisedPhoneTools,
   phoneDispatch,
@@ -25,12 +25,12 @@ function registeredNames(): string[] {
 }
 
 describe('phone surface', { concurrency: false }, () => {
-  test('--phone hides the ten tools and the later tools', () => {
+  test('--phone hides the ten tools and the unoffered tools', () => {
     const phone = advertisedPhoneTools(registeredNames());
     for (const name of HIDDEN_PHONE_TOOLS) {
       assert.equal(phone.includes(name), false, name);
     }
-    for (const name of LATER_PHONE_TOOLS) {
+    for (const name of UNOFFERED_PHONE_TOOLS) {
       assert.equal(phone.includes(name), false, name);
     }
     for (const name of phone) {
