@@ -69,7 +69,29 @@ class ScreenCaptureTest {
         val capture = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/act/Perception.kt").readText()
             .substringAfter("private fun capture(raw: String): PerceptionResult {")
         val refusal = capture.indexOf("if (sheetVisible())")
-        assertTrue(refusal >= 0 && refusal < capture.indexOf("captureSink?.invoke()"))
+        assertTrue(refusal >= 0 && refusal < capture.indexOf("captureSink?.invoke("))
+    }
+
+    @Test
+    fun theAgentsScreenshotHidesTheOverlayUnlessItAsksForIt() {
+        val root = "android/app/src/main/java/com/fullselfbrowsing/phone"
+        val service = repoFile("$root/PhoneAccessibilityService.kt").readText()
+        val sink = service.substringAfter("perception.captureSink = { overlays ->").substringBefore("perception.sheetVisible")
+        assertTrue(sink.contains("badge.quietly(request)"))
+        assertTrue(sink.contains("if (overlays) null else quiet"))
+        val perception = repoFile("$root/act/Perception.kt").readText()
+        assertTrue(perception.contains("EnvelopeCodec.flag(raw, \"include_fsb_overlays\")"))
+        assertEquals(2, Regex("""captureSink\?\.invoke\(overlays\)""").findAll(perception).count())
+        val grab = repoFile("$root/act/ScreenshotGrab.kt").readText()
+            .substringAfter("fun grab(").substringBefore("internal fun still(")
+        assertTrue(grab.contains("quietly { resume ->"))
+        assertTrue(grab.contains("gate.stamp()"))
+        // The pill is cleared along with the glow, and comes back afterwards.
+        val quiet = repoFile("$root/indicator/OverlayBadge.kt").readText()
+            .substringAfter("internal fun quietly(").substringBefore("\n    fun show(")
+        assertTrue(quiet.contains("val pill = host"))
+        assertTrue(quiet.contains("it.alpha = 0f"))
+        assertTrue(quiet.contains("pill.alpha = 1f"))
     }
 
     private fun repoFile(relative: String): File {

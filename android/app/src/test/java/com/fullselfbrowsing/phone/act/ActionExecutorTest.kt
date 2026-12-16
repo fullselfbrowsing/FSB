@@ -125,6 +125,35 @@ class ActionExecutorTest {
     }
 
     @Test
+    fun scrollsReachTheListAndSayWhenNothingMoved() {
+        val harness = harness()
+        harness.executor.execute(frame("scroll", """{"direction":"up","amount":450.5}"""))
+        assertEquals(450, harness.sink.lastScrollAmount)
+        assertEquals(false, harness.sink.lastForward)
+        harness.executor.execute(frame("scroll", """{"direction":"down"}"""))
+        assertEquals(0, harness.sink.lastScrollAmount)
+        assertEquals(true, harness.sink.lastForward)
+        harness.executor.execute(frame("scrollToBottom", "{}"))
+        harness.executor.execute(frame("scrollToTop", "{}"))
+        assertEquals(listOf(true, false), harness.sink.edges)
+        // Nothing to bring on screen without a ref, and no gesture is sent.
+        val noRef = harness.executor.execute(frame("scrollToElement", "{}"))
+        assertEquals("invalid_arguments", noRef.errorCode)
+        assertEquals(0, harness.sink.shown)
+        seed(harness.refs)
+        val shown = harness.executor.execute(frame("scrollToElement", """{"ref":"e5"}"""))
+        assertTrue(shown.success)
+        assertEquals(1, harness.sink.shown)
+        // A gesture the phone did not carry out is not reported as done.
+        harness.sink.performedOk = false
+        for (tool in listOf("scroll", "scrollToTop", "scrollToElement", "cdpScrollAt", "cdpClickAndHold", "doubleClick", "dragdrop")) {
+            val result = harness.executor.execute(frame(tool, """{"ref":"e5","x":5,"y":6,"deltaY":100,"sourceRef":"e1","targetRef":"e2"}"""))
+            assertEquals(tool, "not-ready", result.errorCode)
+            assertFalse(tool, result.success)
+        }
+    }
+
+    @Test
     fun touchStartCancelsThroughTheServiceHandler() {
         val sink = RecordingSink()
         val latch = PauseLatch()
@@ -219,6 +248,19 @@ class RecordingSink : GestureSink {
     override fun focus() { focuses += 1 }
     override fun setSelection(start: Int, end: Int) { selections += 1 }
     override fun scroll(forward: Boolean) { scrolls += 1 }
+    var lastScrollAmount = -1
+    var lastForward: Boolean? = null
+    val edges = ArrayList<Boolean>()
+    var shown = 0
+    var performedOk = true
+    override fun scrollBy(forward: Boolean, amount: Int) {
+        scrolls += 1
+        lastScrollAmount = amount
+        lastForward = forward
+    }
+    override fun scrollToEdge(forward: Boolean) { edges.add(forward) }
+    override fun showOnScreen() { shown += 1 }
+    override fun performed(): Boolean = performedOk
     override fun globalBack() { globalBacks += 1 }
     override fun cancelInFlight() { cancelled += 1 }
 
