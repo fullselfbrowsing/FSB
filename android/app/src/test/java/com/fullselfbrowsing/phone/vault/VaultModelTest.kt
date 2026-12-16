@@ -23,6 +23,25 @@ class VaultModelTest {
 
     // ---- Card numbers -------------------------------------------------------
 
+    @Test fun jsTrimTrimsJavaScriptsSpacesAndTheSourceSpellsThemAsEscapes() {
+        // JavaScript's String.prototype.trim: every one of these is space, and nothing else is.
+        val spaces = listOf(0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF) +
+            (0x2000..0x200A)
+        for (code in spaces) {
+            val space = code.toChar().toString()
+            assertEquals("U+%04X".format(code), "a", VaultModel.jsTrim(space + "a" + space))
+        }
+        for (code in listOf(0x85, 0x180E, 0x200B, 0x200C, 0x200D, 0x2060)) {
+            val other = code.toChar().toString()
+            assertEquals("U+%04X".format(code), other + "a", VaultModel.jsTrim(other + "a"))
+        }
+        // An invisible character in the source reads as a plain space to a reviewer, and a formatter may make it one.
+        val source = java.io.File(System.getProperty("fsb.repo.root"),
+            "android/app/src/main/java/com/fullselfbrowsing/phone/vault/VaultModel.kt").readText()
+        val invisible = source.filter { it != ' ' && it != '\n' && (Character.isSpaceChar(it) || it == '\uFEFF') }
+        assertEquals("", invisible.map { "U+%04X".format(it.code) }.joinToString())
+    }
+
     @Test fun luhnAcceptsValidNumbersAndRefusesTheRest() {
         assertTrue(model.luhnValid("4242424242424242"))
         assertTrue(model.luhnValid("378282246310005"))
