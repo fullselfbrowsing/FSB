@@ -92,7 +92,9 @@ class ActionReviewTest {
         assertFalse(words.values.joinToString(" ").contains("timeout", ignoreCase = true))
         assertFalse(words.values.joinToString(" ").contains("not found", ignoreCase = true))
         assertEquals(StaleRef.fields("refStale"), ResultWords.fields("refStale"))
-        assertEquals(emptyMap<String, Any?>(), ResultWords.fields("not-ready"))
+        // Every refusal has words since quick task 261216-2pi; only a call without a code has none.
+        assertTrue(ResultWords.fields("not-ready")["recoveryHint"].toString().contains("get_page_snapshot"))
+        assertEquals(emptyMap<String, Any?>(), ResultWords.fields(null))
     }
 
     @Test
