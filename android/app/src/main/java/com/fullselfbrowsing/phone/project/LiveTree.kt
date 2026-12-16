@@ -248,9 +248,10 @@ class LiveTree(
     }
 
     /**
-     * The live node a ref names. The window is read once into a tree, the ref table finds the node in that
-     * tree the same way the snapshot named it, and the live tree is then walked down the same child
-     * indexes. A node that no longer matches on the way down is not returned.
+     * The live node a ref names. The quick way walks the child indexes where the last snapshot saw the
+     * node and checks that the same node is still there. Otherwise the window is read once into a tree,
+     * the ref table finds the node in that tree the same way the snapshot named it, and the live tree is
+     * walked down to it. A node that no longer matches is not returned.
      */
     private fun find(
         root: AccessibilityNodeInfo,
@@ -259,6 +260,13 @@ class LiveTree(
         key: String,
     ): AccessibilityNodeInfo? {
         if (!key.startsWith("uid:") && !key.startsWith("$windowId|")) return null
+        refs.placeOf(key)?.takeIf { it.windowId == windowId }?.let { place ->
+            val quick = descend(root, place.path)
+            if (quick != null) {
+                if (same(quick, windowId, windowType, place.node)) return quick
+                if (quick !== root) quick.recycle()
+            }
+        }
         val tree = try {
             WindowMapper.tree(root, windowId, windowType)
         } catch (_: WindowMapper.CaptureLimit) {
@@ -266,19 +274,32 @@ class LiveTree(
         }
         val path = refs.pathTo(tree, key) ?: return null
         var expected = tree
-        var current = root
-        for (index in path) {
-            expected = expected.children.first { it.index == index }
-            val child = current.getChild(index)
-            if (current !== root) current.recycle()
-            current = child ?: return null
-        }
-        val live = WindowMapper.identity(current, windowId, windowType)
-        if (live.className != expected.className || live.resourceId != expected.resourceId || live.text != expected.text) {
+        for (index in path) expected = expected.children.firstOrNull { it.index == index } ?: return null
+        val current = descend(root, path) ?: return null
+        if (!same(current, windowId, windowType, expected)) {
             if (current !== root) current.recycle()
             return null
         }
         return current
+    }
+
+    /** Walks [path] down from [root]. Every node passed on the way is recycled; the root never is. */
+    private fun descend(root: AccessibilityNodeInfo, path: List<Int>): AccessibilityNodeInfo? {
+        var current = root
+        for (index in path) {
+            val child = if (index in 0 until current.childCount) current.getChild(index) else null
+            if (current !== root) current.recycle()
+            current = child ?: return null
+        }
+        return current
+    }
+
+    /** Whether the live node is the one captured as [expected]: same class, id, text, description and place. */
+    private fun same(node: AccessibilityNodeInfo, windowId: Int, windowType: Int, expected: UiNode): Boolean {
+        val live = WindowMapper.identity(node, windowId, windowType)
+        return live.className == expected.className && live.resourceId == expected.resourceId &&
+            live.text == expected.text && live.contentDescription == expected.contentDescription &&
+            live.uniqueId == expected.uniqueId
     }
 
     private fun withRoots(visit: (AccessibilityNodeInfo, Int, Int) -> Boolean): Boolean {

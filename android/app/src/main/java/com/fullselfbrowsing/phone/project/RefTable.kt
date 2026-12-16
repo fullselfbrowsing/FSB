@@ -6,16 +6,23 @@ import java.util.IdentityHashMap
 
 /**
  * Hands out `eN` refs. A ref stands for a key: the node's window, resource id, class and label. When two
- * nodes of one window share that key, each copy is told apart by where it sits on screen, a 50 px bucket,
- * the tie-breaker the architecture names. Keys are always computed over a whole tree, so the snapshot, a
- * read and an action resolve a ref the same way, and a ref never silently lands on a sibling.
+ * nodes of one window share that key, each copy is told apart first by the title of the row it sits in,
+ * then by how many copies there are and where each sits on screen, a 50 px bucket, the tie-breaker the
+ * architecture names. A copy added or removed changes the count, so every copy's ref goes stale rather
+ * than sliding onto a sibling. Keys are always computed over a whole tree, so the snapshot, a read and an
+ * action resolve a ref the same way.
  */
 class RefTable {
     private val keyToRef = LinkedHashMap<String, String>()
     private val refToKey = LinkedHashMap<String, String>()
     private var liveKeys: Set<String>? = null
     private var published: Map<UiNode, String> = emptyMap()
+    /** Where each published key sat: its window and the child indexes down to it, with the node seen there. */
+    private var places: Map<String, Place> = emptyMap()
     private var next = 1
+
+    /** A published node's window, path from the window root, and the node as it was captured. */
+    class Place(val windowId: Int, val path: List<Int>, val node: UiNode)
 
     @Synchronized
     fun assign(node: UiNode): String {
@@ -34,7 +41,19 @@ class RefTable {
         val keys = keysOf(nodes)
         published = keys
         liveKeys = HashSet(keys.values)
+        val found = HashMap<String, Place>()
+        fun walk(node: UiNode, windowId: Int, path: List<Int>) {
+            keys[node]?.let { found.putIfAbsent(it, Place(windowId, path, node)) }
+            node.children.forEach { walk(it, windowId, path + it.index) }
+        }
+        nodes.forEach { walk(it, it.windowId, emptyList()) }
+        places = found
+        prune()
     }
+
+    /** Where [key] was in the last published tree, for a quick walk to it on the live screen. */
+    @Synchronized
+    fun placeOf(key: String): Place? = places[key]
 
     @Synchronized
     fun resolve(ref: String, sink: () -> Unit = {}): String {
@@ -76,42 +95,105 @@ class RefTable {
     /** A node's key before any tie-break. */
     fun primaryKey(node: UiNode): String {
         val unique = node.uniqueId
-        if (!unique.isNullOrBlank()) return "uid:$unique"
-        val label = if (secret(node)) {
-            ""
-        } else {
-            normalize(node.text.ifBlank { node.contentDescription }.ifBlank { firstDescendantText(node) })
+        if (!unique.isNullOrBlank()) return "uid:${escape(unique)}"
+        return "${node.windowId}|${escape(node.resourceId)}|${escape(node.className)}|${escape(label(node))}"
+    }
+
+    /**
+     * What names a node in its key. A text field is named by its hint, not by what is typed in it, and a
+     * list by its description, not by the item that happens to be first, so neither changes as it is used.
+     * Codes and passwords never become part of a key.
+     */
+    private fun label(node: UiNode): String {
+        if (secret(node)) return ""
+        val own = when {
+            node.editable -> node.hint.ifBlank { node.contentDescription }
+            node.scrollable -> node.contentDescription
+            else -> node.text.ifBlank { node.contentDescription }.ifBlank { firstDescendantText(node) }
         }
-        return "${node.windowId}|${node.resourceId}|${node.className}|$label"
+        return normalize(own)
     }
 
     internal fun keysOf(nodes: List<UiNode>): Map<UiNode, String> {
-        val order = ArrayList<Pair<UiNode, String>>()
-        fun walk(node: UiNode) {
-            order.add(node to primaryKey(node))
-            node.children.forEach(::walk)
+        val order = ArrayList<Triple<UiNode, String, List<UiNode>>>()
+        fun walk(node: UiNode, ancestors: List<UiNode>) {
+            order.add(Triple(node, primaryKey(node), ancestors))
+            val below = ancestors + node
+            node.children.forEach { walk(it, below) }
         }
-        nodes.forEach(::walk)
-        val counts = HashMap<String, Int>()
-        order.forEach { (_, base) -> counts[base] = (counts[base] ?: 0) + 1 }
+        nodes.forEach { walk(it, emptyList()) }
+        val groups = order.groupBy { it.second }
+        // Copies are told apart by the title of the row each sits in: "delete" under "alice" or under "bob".
+        val placed = order.map { (node, base, ancestors) ->
+            val group = groups.getValue(base)
+            if (group.size == 1) Pair(node, base) else {
+                val others = group.filter { it.first !== node }.map { it.third }
+                Pair(node, "$base^${escape(rowTitle(node, ancestors, others))}")
+            }
+        }
+        val placedCounts = HashMap<String, Int>()
+        placed.forEach { (_, key) -> placedCounts[key] = (placedCounts[key] ?: 0) + 1 }
         val seen = HashMap<String, Int>()
         val keys = IdentityHashMap<UiNode, String>()
-        for ((node, base) in order) {
-            if (counts[base] == 1) {
-                keys[node] = base
-                continue
+        val taken = HashSet<String>()
+        for ((node, key) in placed) {
+            var final = key
+            val copies = placedCounts[key] ?: 1
+            if (copies > 1) {
+                // The count is part of the key, so a copy that comes or goes makes every copy's ref stale.
+                val bucketed = "$key/n=$copies@${Math.floorDiv(node.bounds.left, BUCKET_PX)},${Math.floorDiv(node.bounds.top, BUCKET_PX)}"
+                val copy = seen[bucketed] ?: 0
+                seen[bucketed] = copy + 1
+                final = if (copy == 0) bucketed else "$bucketed#$copy"
             }
-            val bucketed = "$base@${node.bounds.left / BUCKET_PX},${node.bounds.top / BUCKET_PX}"
-            val copy = seen[bucketed] ?: 0
-            seen[bucketed] = copy + 1
-            keys[node] = if (copy == 0) bucketed else "$bucketed#$copy"
+            // Labels are escaped, so this only guards against a key repeating by some other route.
+            var extra = 1
+            val base = final
+            while (!taken.add(final)) final = "$base~${extra++}"
+            keys[node] = final
         }
         return keys
     }
 
-    /** The first label under a node that has none of its own, so a settings row is keyed by its title. */
+    /**
+     * The title of the row a node sits in: the nearest container with a label of its own, or with text
+     * under it, other than the node's own label. Only containers that hold no other copy count, so the
+     * list holding every row, whose first text changes as it scrolls, never names one of them.
+     */
+    private fun rowTitle(node: UiNode, ancestors: List<UiNode>, others: List<List<UiNode>>): String {
+        val own = label(node)
+        for (ancestor in ancestors.asReversed()) {
+            if (others.any { path -> path.any { it === ancestor } }) return ""
+            val title = if (ancestor.editable || ancestor.scrollable || secret(ancestor)) "" else
+                normalize(ancestor.text.ifBlank { ancestor.contentDescription })
+            if (title.isNotEmpty() && title != own) return title
+            val inside = textExcept(ancestor, own)
+            if (inside.isNotEmpty()) return inside
+        }
+        return ""
+    }
+
+    /** The first text under [node] other than [own], skipping text fields and codes. */
+    private fun textExcept(node: UiNode, own: String): String {
+        for (child in node.children) {
+            if (child.editable) continue
+            if (!secret(child)) {
+                val text = normalize(child.text.ifBlank { child.contentDescription }.take(LABEL_CHARS))
+                if (text.isNotEmpty() && text != own) return text
+            }
+            val nested = textExcept(child, own)
+            if (nested.isNotEmpty()) return nested
+        }
+        return ""
+    }
+
+    /**
+     * The first label under a node that has none of its own, so a settings row is keyed by its title. A
+     * text field's typed text and a code are never used.
+     */
     private fun firstDescendantText(node: UiNode): String {
         for (child in node.children) {
+            if (child.editable) continue
             if (!secret(child)) {
                 val own = child.text.ifBlank { child.contentDescription }
                 if (own.isNotBlank()) return own.take(LABEL_CHARS)
@@ -123,15 +205,29 @@ class RefTable {
     }
 
     private fun secret(node: UiNode): Boolean {
-        return node.password || PasswordMask.matchesOtp(MaskNode(node.text, node.hint, node.contentDescription))
+        return node.password || PasswordMask.matchesOtp(MaskNode(node.text, node.hint, node.contentDescription)) ||
+            PasswordMask.looksLikeCode(node.text) || PasswordMask.looksLikeCode(node.contentDescription)
     }
 
-    private fun normalize(value: String): String {
-        return value.trim().replace(Regex("\\s+"), " ").lowercase()
+    /** Keeps the maps from growing without end: refs no longer on screen are forgotten past a limit. */
+    private fun prune() {
+        if (refToKey.size <= MAX_REFS) return
+        val live = liveKeys ?: return
+        val gone = refToKey.filterValues { it !in live }.keys
+        gone.forEach { ref -> refToKey.remove(ref)?.let(keyToRef::remove) }
     }
 
     private companion object {
         const val BUCKET_PX = 50
         const val LABEL_CHARS = 80
+        const val MAX_REFS = 4_096
+        val whitespace = Regex("\\s+")
+
+        fun normalize(value: String): String = value.trim().replace(whitespace, " ").lowercase()
+
+        /** Escapes the characters keys are built with, so no label can spell another node's key. */
+        fun escape(value: String): String =
+            value.replace("%", "%25").replace("|", "%7C").replace("@", "%40").replace("#", "%23")
+                .replace("^", "%5E").replace("/", "%2F").replace("~", "%7E")
     }
 }

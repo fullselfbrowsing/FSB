@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.trigger
 
 import com.fullselfbrowsing.phone.bridge.HandleResult
+import com.fullselfbrowsing.phone.project.Projector
 import com.fullselfbrowsing.phone.project.RefTable
 import com.fullselfbrowsing.phone.project.UiNode
 import com.fullselfbrowsing.phone.project.WindowFilter
@@ -157,9 +158,9 @@ internal class LiveTriggers(
         ) return null
         val value = if (mode != "attribute") node.text.ifBlank { node.contentDescription } else when (attribute) {
             "content_description" -> node.contentDescription
-            "checked" -> node.checked.toString()
-            "selected" -> node.selected.toString()
-            "enabled" -> node.enabled.toString()
+            "checked" -> Projector.controlOf(node).checked.toString()
+            "selected" -> (node.selected || Projector.controlOf(node).selected).toString()
+            "enabled" -> (node.enabled && Projector.controlOf(node).enabled).toString()
             else -> node.text
         }
         return value.trim().take(2_048)

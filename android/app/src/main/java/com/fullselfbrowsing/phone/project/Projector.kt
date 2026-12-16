@@ -128,35 +128,55 @@ class Projector(
             if (source.focused && focus == "none") focus = made.ref
         }
 
-        fun walk(node: UiNode, ancestors: List<UiNode>, inherited: String, consumed: Boolean, otpContext: Boolean) {
+        fun walk(
+            node: UiNode,
+            ancestors: List<UiNode>,
+            inherited: String,
+            consumed: Boolean,
+            otpContext: Boolean,
+            windowArea: Long,
+        ) {
             if (isKeyboard(node)) {
                 keyboard = true
                 return
             }
+            // Checked per node, not only per window: a view embedded from a refused app or from FSB is not shown.
+            if (!WindowFilter.keep(node)) return
             val otp = otpContext || PasswordMask.matchesOtp(MaskNode(node.text, node.hint, node.contentDescription)) ||
                 node.children.any { child -> PasswordMask.matchesOtp(MaskNode(child.text, child.hint, child.contentDescription)) }
             val region = regionOf(node) ?: inherited
-            if (node.scrollable && node.visible && area(node) > (scroller?.let(::area) ?: -1L)) scroller = node
+            if (scrolls(node) && node.visible && area(node) > (scroller?.let(::area) ?: -1L)) scroller = node
             var childrenConsumed = consumed
             if (node.visible) {
-                val mask = mask(node, otp)
                 when {
                     actionable(node) -> {
-                        val texts = if (clickable(node) || node.checkable) descendantTexts(node, otp) else emptyList()
-                        // A row speaks for what is inside it; a clickable screen-sized container does not.
-                        val row = (clickable(node) || node.checkable) && texts.size <= ROW_TEXTS && !holdsList(node)
-                        val sole = if (row && clickable(node)) soleCheckable(node) else null
-                        val merged = sole != null && !clickable(sole)
-                        val parts = LinkedHashSet<String>()
-                        ownName(node, mask).takeIf { it.isNotBlank() }?.let(parts::add)
-                        if (merged) ownName(sole!!, mask(sole, otp)).takeIf { it.isNotBlank() }?.let(parts::add)
+                        // A code anywhere under a control is masked wherever that control speaks for its text.
+                        val rowOtp = otp || subtreeOtp(node)
+                        val mask = mask(node, rowOtp)
+                        val texts = if (clickable(node) || node.checkable) descendantTexts(node, rowOtp) else emptyList()
+                        val own = ownName(node, mask)
+                        val sole = if (clickable(node)) soleCheckable(node)?.takeIf { !clickable(it) } else null
+                        val candidate = ArrayList<String>()
+                        fun offer(text: String) {
+                            if (text.isNotBlank() && candidate.none { it.equals(text, ignoreCase = true) }) candidate.add(text)
+                        }
+                        offer(own)
+                        sole?.let { offer(ownName(it, mask(it, rowOtp))) }
+                        texts.forEach(::offer)
+                        // A row speaks for the text inside it. A container the size of a screen, a list holder, or
+                        // one whose text would not fit on a line keeps its text as lines of their own.
+                        val row = (clickable(node) || node.checkable) && texts.size <= ROW_TEXTS && !holdsList(node) &&
+                            ancestors.isNotEmpty() && (windowArea <= 0L || area(node) * 3 < windowArea) &&
+                            candidate.joinToString(", ").length <= ROW_NAME_CHARS
+                        val merged = row && sole != null
+                        val parts = ArrayList<String>()
                         if (row) {
-                            texts.forEach { text ->
-                                if (parts.none { it.contains(text, ignoreCase = true) }) parts.add(text)
-                            }
+                            parts.addAll(candidate)
                             childrenConsumed = true
-                        } else if (parts.isEmpty()) {
-                            texts.firstOrNull()?.let(parts::add)
+                        } else if (own.isNotBlank()) {
+                            parts.add(own)
+                        } else {
+                            texts.firstOrNull()?.let { parts.add(clip(it, NAME_CHARS)) }
                         }
                         if (parts.isEmpty() && (node.checkable || node.range != null || node.editable)) {
                             nearbyLabel(node, ancestors, otp).takeIf { it.isNotBlank() }?.let(parts::add)
@@ -168,7 +188,7 @@ class Projector(
                                 role = role(target),
                                 name = clip(parts.joinToString(", ")),
                                 flags = flags(node, target, interactive = true),
-                                value = value(target, mask(target, otp)),
+                                value = value(target, mask(target, rowOtp)),
                                 region = if (node.windowId == dialogWindow) "Dialog" else region,
                                 bounds = node.bounds,
                                 enabled = node.enabled && target.enabled,
@@ -181,7 +201,7 @@ class Projector(
                         Element(
                             ref = refs.assign(node),
                             role = "list",
-                            name = clip(mask.contentDescription),
+                            name = clip(mask(node, otp).contentDescription),
                             flags = flags(node, node, interactive = true),
                             value = null,
                             region = if (node.windowId == dialogWindow) "Dialog" else region,
@@ -191,7 +211,7 @@ class Projector(
                         )
                     }
                     !consumed -> {
-                        val name = ownName(node, mask)
+                        val name = ownName(node, mask(node, otp))
                         if (name.isNotBlank()) {
                             emit(node) {
                                 Element(
@@ -211,10 +231,10 @@ class Projector(
                 }
             }
             val below = listOfNotNull(ancestors.lastOrNull(), node)
-            node.children.forEach { walk(it, below, region, childrenConsumed && !actionable(it), otp) }
+            node.children.forEach { walk(it, below, region, childrenConsumed && !actionable(it), otp, windowArea) }
         }
 
-        shown.forEach { walk(it, emptyList(), "Main Content", consumed = false, otpContext = false) }
+        shown.forEach { walk(it, emptyList(), "Main Content", consumed = false, otpContext = false, windowArea = area(it)) }
         val scroll = scroller?.let { main ->
             when {
                 main.canScrollForward && !main.canScrollBackward -> "scrollable | atTop"
@@ -227,15 +247,19 @@ class Projector(
 
     /**
      * The windows a snapshot shows. A system window in front, such as the notification shade, is shown
-     * alone; otherwise every app window is, so split screen shows both apps. The status bar, the
-     * navigation bar and the keyboard are never listed as content.
+     * alone; otherwise every app window is, so split screen shows both apps, and so is any app's floating
+     * window, such as a chat head or a call pill, which can cover the app. The status bar, the navigation
+     * bar and the keyboard, all System UI's or the keyboard's own, are never listed as content.
      */
     private fun shownWindows(roots: List<UiNode>, activeWindow: Int): List<UiNode> {
         val front = roots.filter { it.windowId == activeWindow && activeWindow != 0 }
         if (front.isNotEmpty() && front.all { it.windowType != AccessibilityWindowInfo.TYPE_APPLICATION &&
                 it.windowType != AccessibilityWindowInfo.TYPE_INPUT_METHOD }
         ) return front
-        return roots.filter { it.windowType == AccessibilityWindowInfo.TYPE_APPLICATION }
+        return roots.filter {
+            it.windowType == AccessibilityWindowInfo.TYPE_APPLICATION ||
+                it.windowType == AccessibilityWindowInfo.TYPE_SYSTEM && it.packageName.isNotBlank() && it.packageName != SYSTEM_UI
+        }
     }
 
     /** The front app window when it is a popup over a larger app window, so its lines go under Dialog. */
@@ -255,37 +279,18 @@ class Projector(
 
     private fun mask(node: UiNode, otp: Boolean): MaskNode = PasswordMask.maskNode(node, secrets, otp)
 
-    private fun clickable(node: UiNode): Boolean = node.clickable || node.longClickable
-
-    private fun actionable(node: UiNode): Boolean =
-        clickable(node) || node.checkable || node.editable || node.range != null
-
-    /** A container the agent can scroll: a list or page that reports a way to move. */
-    private fun scrolls(node: UiNode): Boolean = node.scrollable && (node.canScrollForward || node.canScrollBackward)
-
-    /** The one control inside a row, when that control is a switch, check box or radio. */
-    private fun soleCheckable(node: UiNode): UiNode? {
-        val found = ArrayList<UiNode>()
-        fun walk(parent: UiNode) {
-            for (child in parent.children) {
-                if (found.size > 1) return
-                if (!child.visible) continue
-                if (actionable(child) || scrolls(child)) found.add(child) else walk(child)
-            }
-        }
-        walk(node)
-        val only = found.singleOrNull() ?: return null
-        return only.takeIf { it.checkable && !it.editable }
-    }
-
     private fun holdsList(node: UiNode): Boolean = node.children.any { it.scrollable || holdsList(it) }
+
+    /** Whether a code label sits anywhere in this subtree, so digits under it are treated as a code. */
+    private fun subtreeOtp(node: UiNode): Boolean =
+        PasswordMask.matchesOtp(MaskNode(node.text, node.hint, node.contentDescription)) || node.children.any(::subtreeOtp)
 
     /** The names of the plain text inside a node, stopping at anything that is its own control. */
     private fun descendantTexts(node: UiNode, otp: Boolean): List<String> {
         val out = ArrayList<String>()
         fun walk(parent: UiNode) {
             for (child in parent.children) {
-                if (!child.visible || actionable(child) || scrolls(child) || isKeyboard(child)) continue
+                if (!child.visible || actionable(child) || scrolls(child) || isKeyboard(child) || !WindowFilter.keep(child)) continue
                 ownName(child, mask(child, otp)).takeIf { it.isNotBlank() }?.let(out::add)
                 walk(child)
             }
@@ -294,20 +299,49 @@ class Projector(
         return out
     }
 
-    /** The title beside an unnamed control, looked for under its parent and then its grandparent. */
+    /**
+     * The title beside an unnamed control, looked for among its siblings and then its parent's. A field's
+     * label comes before it and a switch's or radio's after it, so the nearest one on that side is tried
+     * first, then the other side. The search stops at another control, which owns what lies beyond it.
+     */
     private fun nearbyLabel(node: UiNode, ancestors: List<UiNode>, otp: Boolean): String {
         var below = node
+        val after = node.checkable && !node.editable
         for (ancestor in ancestors.asReversed().take(2)) {
-            for (child in ancestor.children) {
-                if (child === below || !child.visible || actionable(child) || scrolls(child)) continue
-                val own = ownName(child, mask(child, otp))
-                if (own.isNotBlank()) return own
-                descendantTexts(child, otp).firstOrNull()?.let { return it }
+            val siblings = ancestor.children
+            val at = siblings.indexOfFirst { it === below }
+            if (at >= 0) {
+                val context = otp || subtreeOtp(ancestor)
+                val before = (at - 1 downTo 0).toList()
+                val behind = (at + 1 until siblings.size).toList()
+                for (side in if (after) listOf(behind, before) else listOf(before, behind)) {
+                    for (index in side) {
+                        val child = siblings[index]
+                        if (!child.visible || !WindowFilter.keep(child)) continue
+                        if (actionable(child) || scrolls(child) || holdsControl(child)) break
+                        val own = ownName(child, mask(child, context))
+                        if (own.isNotBlank()) return own
+                        descendantTexts(child, context).firstOrNull()?.let { return it }
+                    }
+                }
             }
             below = ancestor
         }
         return ""
     }
+
+    /**
+     * The text a read of [node] returns: its own text, or for a row with none, the text inside it, which
+     * the snapshot printed as the row's name. A read masks any code-shaped number, as reads always have.
+     */
+    fun readableText(node: UiNode): String {
+        val own = mask(node, otp = true).let { it.text.ifBlank { it.contentDescription } }
+        if (own.isNotBlank()) return own
+        return descendantTexts(node, otp = true).joinToString(", ")
+    }
+
+    private fun holdsControl(node: UiNode): Boolean =
+        node.children.any { it.visible && (actionable(it) || scrolls(it) || holdsControl(it)) }
 
     private fun ownName(node: UiNode, mask: MaskNode): String {
         return when {
@@ -345,7 +379,7 @@ class Projector(
         val name = node.className.substringAfterLast('.')
         return when {
             node.editable || name.endsWith("EditText") || name.endsWith("AutoCompleteTextView") -> "textbox"
-            name.contains("Switch") -> "switch"
+            name.endsWith("Switch") || name.contains("SwitchCompat") || name.contains("SwitchMaterial") -> "switch"
             name.endsWith("RadioButton") -> "radio"
             name.endsWith("CheckBox") || name == "CheckedTextView" -> "checkbox"
             name.endsWith("Spinner") -> "combobox"
@@ -405,17 +439,58 @@ class Projector(
 
     private fun numeric(value: String): Boolean = value.trim().matches(numericPattern)
 
-    /** A name or value on one line, without backticks or quotes that would end the line early, at most 80 characters. */
-    private fun clip(value: String): String {
+    /**
+     * A name or value on one line, without backticks or quotes that would end the line early. Text is cut
+     * only when it is very long; get_text reads up to 2,048 characters of it.
+     */
+    private fun clip(value: String, limit: Int = TEXT_CHARS): String {
         val flat = value.replace('`', '\'').replace('"', '\'').replace(whitespace, " ").trim()
-        return if (flat.length > NAME_CHARS) flat.take(NAME_CHARS - 3).trimEnd() + "..." else flat
+        return if (flat.length > limit) flat.take(limit - 3).trimEnd() + "..." else flat
     }
 
-    private companion object {
-        const val NAME_CHARS = 80
-        const val ROW_TEXTS = 8
-        const val TRUNCATED = "[truncated]\n"
-        val whitespace = Regex("\\s+")
-        val numericPattern = Regex("[\\d.,%\\s+-]+")
+    companion object {
+        private const val NAME_CHARS = 80
+        private const val TEXT_CHARS = 500
+        /** The longest name a row may take from the text inside it. Longer text stays as lines of its own. */
+        private const val ROW_NAME_CHARS = 160
+        private const val ROW_TEXTS = 8
+        private const val TRUNCATED = "[truncated]\n"
+        private const val SYSTEM_UI = "com.android.systemui"
+        private val whitespace = Regex("\\s+")
+        private val numericPattern = Regex("[\\d.,%\\s+-]+")
+
+        internal fun clickable(node: UiNode): Boolean = node.clickable || node.longClickable
+
+        internal fun actionable(node: UiNode): Boolean =
+            clickable(node) || node.checkable || node.editable || node.range != null
+
+        /** A container the agent can scroll: a list or page that reports a way to move. */
+        internal fun scrolls(node: UiNode): Boolean = node.scrollable && (node.canScrollForward || node.canScrollBackward)
+
+        /**
+         * The one control inside a row, when that control is a switch, check box or radio with nothing to act
+         * on inside it. A checkable container holding its own controls is not merged into the row.
+         */
+        internal fun soleCheckable(node: UiNode): UiNode? {
+            val found = ArrayList<UiNode>()
+            fun walk(parent: UiNode) {
+                for (child in parent.children) {
+                    if (found.size > 1) return
+                    if (!child.visible) continue
+                    if (actionable(child) || scrolls(child)) found.add(child) else walk(child)
+                }
+            }
+            walk(node)
+            val only = found.singleOrNull() ?: return null
+            fun inner(parent: UiNode): Boolean = parent.children.any { it.visible && (actionable(it) || scrolls(it) || inner(it)) }
+            return only.takeIf { it.checkable && !it.editable && !inner(it) }
+        }
+
+        /**
+         * The node whose state a ref's line shows. For a row merged with its switch or radio that is the
+         * control; for anything else it is the node itself. Reads and watches answer from this node.
+         */
+        fun controlOf(node: UiNode): UiNode =
+            if (clickable(node)) soleCheckable(node)?.takeIf { !clickable(it) } ?: node else node
     }
 }

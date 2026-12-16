@@ -77,17 +77,19 @@ class Perception(
                 (found.windowType == AccessibilityWindowInfo.TYPE_APPLICATION || found.windowId == fixture.windowId)
         } ?: return PerceptionResult(false, "", errorCode = "refStale")
         val masked = PasswordMask.maskNode(node, secrets, otpContext = true)
-        val value = if (tool == "getText") masked.text.ifBlank { masked.contentDescription } else {
+        // A row merged with its switch or radio shows that control's state, so its state is read from there.
+        val control = Projector.controlOf(node)
+        val value = if (tool == "getText") projector.readableText(node) else {
             when (EnvelopeCodec.field(raw, "attribute")) {
                 "text", "value" -> masked.text
                 "contentDescription", "aria-label" -> masked.contentDescription
                 "hint" -> masked.hint
                 "id", "resourceId" -> secrets.redactVault(node.resourceId)
                 "class", "className" -> secrets.redactVault(node.className)
-                "checked" -> node.checked.toString()
-                "disabled" -> (!node.enabled).toString()
-                "enabled" -> node.enabled.toString()
-                "selected" -> node.selected.toString()
+                "checked" -> control.checked.toString()
+                "disabled" -> (!node.enabled || !control.enabled).toString()
+                "enabled" -> (node.enabled && control.enabled).toString()
+                "selected" -> (node.selected || control.selected).toString()
                 "clickable" -> node.clickable.toString()
                 else -> return PerceptionResult(false, "", errorCode = "attribute_unavailable")
             }
