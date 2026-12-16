@@ -17015,6 +17015,26 @@
     },
     {
       "schemaVersion": 3,
+      "id": "starbucks.get_payment_methods",
+      "origin": "https://www.starbucks.com",
+      "endpoint": "/account/payment-method",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html,application/json"
+        }
+      },
+      "responseDecoder": "starbucks-html"
+    },
+    {
+      "schemaVersion": 3,
       "id": "starbucks.get_previous_orders",
       "origin": "https://www.starbucks.com",
       "endpoint": "/apiproxy/v1/orchestra/get-previous-orders",
@@ -126818,6 +126838,7 @@
           "starbucks.get_earn_rates",
           "starbucks.get_favorite_products",
           "starbucks.get_feed",
+          "starbucks.get_payment_methods",
           "starbucks.get_previous_orders",
           "starbucks.get_product",
           "starbucks.get_rewards",

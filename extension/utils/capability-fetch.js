@@ -6086,9 +6086,11 @@
     }
 
     var starbucksDocument = spec.reviewedDecoder && spec.reviewedDecoder.kind === 'starbucks-html';
+    var starbucksWallet = starbucksDocument && spec.reviewedDecoder.id === 'starbucks.get_payment_methods';
     if (starbucksDocument && (spec.schemaVersion !== 3 || spec.origin !== 'https://www.starbucks.com'
         || spec.method !== 'GET' || tabUrl.username || tabUrl.password || tabUrl.search
-        || !/^\/(?:account\/for-you|menu\/cart|rewards)\/?$/.test(tabUrl.pathname))) {
+        || (starbucksWallet ? !/^\/account\/payment-method\/?$/.test(tabUrl.pathname)
+          : !/^\/(?:account\/for-you|menu\/cart|rewards)\/?$/.test(tabUrl.pathname)))) {
       return _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'starbucks-account-document-unavailable', fellBackToDom: true });
     }
 

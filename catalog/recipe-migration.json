@@ -810,6 +810,7 @@
         "starbucks.get_earn_rates",
         "starbucks.get_favorite_products",
         "starbucks.get_feed",
+        "starbucks.get_payment_methods",
         "starbucks.get_previous_orders",
         "starbucks.get_product",
         "starbucks.get_rewards",

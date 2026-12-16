@@ -398,11 +398,12 @@
 
   function mapPaymentMethod(method) {
     var p = isObject(method) ? method : {};
+    var lastFour = String(p.accountNumberLastFour || '');
     return {
       payment_type: String(p.paymentType || ''),
       payment_instrument_id: String(p.paymentInstrumentId || ''),
       nickname: String(p.nickname || ''),
-      last_four: String(p.accountNumberLastFour || ''),
+      last_four: /^\d{4}$/.test(lastFour) ? lastFour : '',
       card_issuer: String(p.cardIssuer || ''),
       status: String(p.instrumentStatusCode || '')
     };
@@ -656,7 +657,7 @@
     };
   }
 
-  function sliceRead(slug, path, params, reader, reviewed) {
+  function sliceRead(slug, path, params, reader, reviewedEndpoint) {
     function decode(result) {
       var failed = failedHttp(result, slug);
       if (failed) { return failed; }
@@ -672,8 +673,8 @@
       origin: STARBUCKS_ORIGIN,
       sideEffectClass: 'read',
       params: params || EMPTY_PARAMS,
-      responseContract: reviewed
-        ? Object.freeze({ kind: 'starbucks-html', endpoint: '/account/for-you', decode: decode })
+      responseContract: reviewedEndpoint
+        ? Object.freeze({ kind: 'starbucks-html', endpoint: reviewedEndpoint, decode: decode })
         : undefined,
       async handle(args, ctx) {
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
@@ -846,12 +847,12 @@
     }, readPriceOrderResult),
     'starbucks.navigate_to_checkout': navigateToCheckoutHandler(),
 
-    'starbucks.get_current_user': sliceRead('starbucks.get_current_user', ['user', 'accountProfile', 'data'], EMPTY_PARAMS, currentUserFromSlice, true),
+    'starbucks.get_current_user': sliceRead('starbucks.get_current_user', ['user', 'accountProfile', 'data'], EMPTY_PARAMS, currentUserFromSlice, '/account/for-you'),
     'starbucks.get_cards': sliceRead('starbucks.get_cards', ['svcCards', 'data'], EMPTY_PARAMS, cardsFromSlice),
-    'starbucks.get_cart': sliceRead('starbucks.get_cart', ['ordering', 'cart', 'current'], EMPTY_PARAMS, cartFromSlice, true),
-    'starbucks.get_payment_methods': sliceRead('starbucks.get_payment_methods', ['wallet', 'data'], EMPTY_PARAMS, paymentMethodsFromSlice),
-    'starbucks.get_rewards': sliceRead('starbucks.get_rewards', ['rewards', 'loyaltyProfile', 'data'], EMPTY_PARAMS, rewardsFromSlice, true),
-    'starbucks.get_earn_rates': sliceRead('starbucks.get_earn_rates', ['accrualEarnRates', 'data'], EMPTY_PARAMS, earnRatesFromSlice, true)
+    'starbucks.get_cart': sliceRead('starbucks.get_cart', ['ordering', 'cart', 'current'], EMPTY_PARAMS, cartFromSlice, '/account/for-you'),
+    'starbucks.get_payment_methods': sliceRead('starbucks.get_payment_methods', ['wallet', 'data'], EMPTY_PARAMS, paymentMethodsFromSlice, '/account/payment-method'),
+    'starbucks.get_rewards': sliceRead('starbucks.get_rewards', ['rewards', 'loyaltyProfile', 'data'], EMPTY_PARAMS, rewardsFromSlice, '/account/for-you'),
+    'starbucks.get_earn_rates': sliceRead('starbucks.get_earn_rates', ['accrualEarnRates', 'data'], EMPTY_PARAMS, earnRatesFromSlice, '/account/for-you')
   };
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog

@@ -261,7 +261,7 @@
     "starbucks-account-state": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/starbucks.js",
-      "note": "Bounded reads of the selected first-party account, cart, or rewards document reuse the shipped bootstrap parser and reviewed response fields. Vendor context for Rewards is https://www.starbucks.com/rewards."
+      "note": "The selected first-party account, cart, and Rewards documents reuse the shipped bootstrap parser and response fields. The Starbucks account menu at https://www.starbucks.com/rewards/mobile-apps/ links to /account/payment-method. The vendored get-payment-methods tool pins the wallet projection."
     },
     "stripe-dashboard-read": {
       "kind": "openapi",
@@ -6971,6 +6971,14 @@
         "offset"
       ],
       "responseDecoder": "starbucks-json"
+    },
+    "starbucks.get_payment_methods": {
+      "origin": "https://www.starbucks.com",
+      "method": "GET",
+      "endpoint": "/account/payment-method",
+      "source": "starbucks-account-state",
+      "queryKeys": [],
+      "responseDecoder": "starbucks-html"
     },
     "starbucks.get_previous_orders": {
       "origin": "https://www.starbucks.com",

@@ -1110,7 +1110,14 @@ export function consumerReadCohortCases() {
       get_rewards: [{ rewards: { loyaltyProfile: { data: { progress: { starBalance: 120 }, rewards: [
         { code: 'fixture-tier', totalStarsToEarn: 25, available: true }
       ] } } } }],
-      get_earn_rates: [{ accrualEarnRates: { data: { fixture_tender: { standardEarnRate: 2, employeeEarnRate: 3 } } } }]
+      get_earn_rates: [{ accrualEarnRates: { data: { fixture_tender: { standardEarnRate: 2, employeeEarnRate: 3 } } } }],
+      get_payment_methods: [
+        { wallet: { data: { paymentInstruments: [
+          { paymentType: 'Card', paymentInstrumentId: 'fixture-method', accountNumberLastFour: '0123', unprojected: 'fixture-private' },
+          { paymentType: 'Card', paymentInstrumentId: 'fixture-malformed', accountNumberLastFour: 'fixture-private' }
+        ] } } },
+        { wallet: { data: { paymentInstruments: [] } } }
+      ]
     }
   };
   return Object.entries(fixtures).flatMap(([app, rows]) => {

@@ -827,7 +827,9 @@ test('Redfin and Starbucks keep fixed first-party GETs and normalized response p
       assert.ok(entry.legacyHandler, slug);
       assert.deepEqual((await compileReadCandidate(slug, handler, options)).recipe, entry.recipe, slug);
       const documentRead = options.responseDecoder === 'starbucks-html';
-      const tabPath = documentRead ? (slug === 'starbucks.get_cart' ? '/menu/cart' : '/account/for-you') : undefined;
+      const tabPath = documentRead
+        ? (slug === 'starbucks.get_cart' ? '/menu/cart' : handler.responseContract.endpoint)
+        : undefined;
       const samples = sampleReadArguments(handler.params, options);
       if (slug === 'redfin.get_favorites') samples.push({ market_status: 'off_market' });
       for (const args of samples) {
@@ -842,6 +844,9 @@ test('Redfin and Starbucks keep fixed first-party GETs and normalized response p
           if (documentRead) {
             assert.equal(request.url, handler.origin + tabPath);
             assert.equal(JSON.stringify(migrated.data).includes('fixture-private'), false);
+          }
+          if (slug === 'starbucks.get_payment_methods' && migrated.data.payment_methods.length) {
+            assert.deepEqual(migrated.data.payment_methods.map(method => method.last_four), ['0123', '']);
           }
         }
         const refused = await replayPair(entry.recipe, handler, args, { resultCode: 4, payload: {} }, handler.origin, { invoke, tabPath });
@@ -881,6 +886,11 @@ test('Redfin and Starbucks keep fixed first-party GETs and normalized response p
       const unsafe = await executeBoundSpec(bound.spec, 7);
       assert.equal(unsafe.code, 'RECIPE_DOM_FALLBACK_PENDING');
       assert.equal(unsafe.reason, 'starbucks-account-document-unavailable');
+      const wallet = catalog.resolve('starbucks.get_payment_methods', starbucks.recipe.origin);
+      const walletSpec = interpretRecipe(wallet.recipe, {}, { trustedProvenance: 'bundled', tabOrigin: wallet.recipe.origin }).spec;
+      globalThis.chrome.tabs.get = async () => ({ url: 'https://www.starbucks.com/account/for-you' });
+      const wrongWalletPage = await executeBoundSpec(walletSpec, 7);
+      assert.equal(wrongWalletPage.reason, 'starbucks-account-document-unavailable');
     } finally {
       if (chromeBefore === undefined) delete globalThis.chrome;
       else globalThis.chrome = chromeBefore;
