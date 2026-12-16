@@ -181,6 +181,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/jev-gateway-log-hygiene.test.js',
   'node tests/jev-calibration-profile.test.js',
   'node tests/server-jev-gateway-boot.test.js',
+  'node tests/stt-gateway-config.test.js',
   'node tests/agent-loop-e2e.test.js',
   'node tests/check-provider-cache.test.mjs',
   'node tests/pi-bundles.test.mjs',
