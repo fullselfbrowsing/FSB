@@ -44,7 +44,7 @@ import {
   isBrowserKind,
   pickDefaultBrowser,
 } from './browser-routing.js';
-import { phoneFrameRefusal, phoneWirePayload } from './phone/adapt.js';
+import { phoneClientLabel, phoneFrameRefusal, phoneWirePayload, stampPhoneClient } from './phone/adapt.js';
 import { compareSecret, parseDeviceOrigin, stampDevice } from './phone/device-session.js';
 import { noteHubPortPhone } from './phone/hub-port-notice.js';
 import { AGENT_IDLE_RELEASE_MS, claimAgent, releaseAgent, type ClaimResult } from './phone/ownership-cap.js';
@@ -118,6 +118,10 @@ interface AgentPlace {
   // 'local' for a session of this process: the same names a route's origin has.
   owner: string;
   lastUsedAt: number;
+  // FSB's label for the MCP client that registered the agent, from the
+  // clientInfo agent:register carried (phoneClientLabel), or null. Every frame
+  // the agent sends a phone carries it as the top-level `client`.
+  client: string | null;
 }
 
 /**
@@ -2621,8 +2625,10 @@ export class WebSocketBridge {
    *      agent is. The id is the caller's when it gave one, and is minted
    *      here otherwise. It is claimed against the agent cap and remembered
    *      against the slot, with who registered it (`owner`: 'local', or the
-   *      relay whose frame this is). When the cap is reached, places whose
-   *      agents have long sent nothing are given back first.
+   *      relay whose frame this is) and FSB's label for its MCP client
+   *      (`client`, from the clientInfo it sent; phoneClientLabel). When the
+   *      cap is reached, places whose agents have long sent nothing are given
+   *      back first.
    *   3. What a phone may be sent. The routed senders refuse a tool a phone
    *      does not offer before they send anything (phoneHook), but not every
    *      frame comes through them: a relay built from another version, the
@@ -2636,6 +2642,9 @@ export class WebSocketBridge {
    *   5. Anything else is narrowed to what the phone's handler reads
    *      (phoneWirePayload) and stamped with the slot's own device, in place
    *      of any `device` the caller put at the top level or in the payload.
+   *      A frame from a registered agent also carries that agent's client
+   *      label as the top-level `client` (stampPhoneClient), and any
+   *      top-level `client` the caller put there is removed either way.
    */
   private _preparePhoneSend<T extends Record<string, unknown>>(
     slot: ExtensionSlot,
@@ -2663,7 +2672,17 @@ export class WebSocketBridge {
       // reset) would hold its place until the phone next dropped its socket.
       if (!claim.ok && this._releaseIdlePhoneClaims()) claim = claimAgent(agentId);
       if (!claim.ok) return { outcome: 'cap', claim };
-      (slot.agentIds ??= new Map()).set(agentId, { owner, lastUsedAt: Date.now() });
+      // Who the agent is, as FSB names it, for the phone to price its calls.
+      // Only the label is kept: never the raw name or version.
+      const payload = frame.payload;
+      const clientInfo = payload !== null && typeof payload === 'object' && !Array.isArray(payload)
+        ? (payload as Record<string, unknown>).clientInfo
+        : undefined;
+      (slot.agentIds ??= new Map()).set(agentId, {
+        owner,
+        lastUsedAt: Date.now(),
+        client: phoneClientLabel(clientInfo),
+      });
       return { outcome: 'registered', agentId };
     }
 
@@ -2673,15 +2692,20 @@ export class WebSocketBridge {
     if (refusal !== null) return { outcome: 'refused', refusal };
 
     const carried = this._payloadAgentId(frame.payload);
+    let client: string | null = null;
     if (carried !== null) {
       const place = slot.agentIds?.get(carried);
       if (!place) return { outcome: 'unregistered' };
       place.lastUsedAt = Date.now();
+      client = place.client;
     }
 
     return {
       outcome: 'send',
-      frame: stampDevice({ ...frame, payload: phoneWirePayload(frame.type, frame.payload) }, deviceId),
+      frame: stampDevice(
+        stampPhoneClient({ ...frame, payload: phoneWirePayload(frame.type, frame.payload) }, client),
+        deviceId,
+      ),
     };
   }
 

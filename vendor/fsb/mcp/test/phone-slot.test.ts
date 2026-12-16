@@ -1980,6 +1980,71 @@ describe('sends to a phone', { concurrency: false }, () => {
     });
   });
 
+  test('a registered agent\'s frames arrive with the hub\'s label for its client at the top level', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const key = keyOf(hub, record);
+      const agentId = mintAgentId();
+
+      await hub.bridge.sendAndWait(
+        { type: 'agent:register', payload: { agentId, clientInfo: { name: 'claude-code', version: '2.1.0' } }, browser: key },
+        { timeout: 10_000 },
+      );
+      const call = hub.bridge.sendAndWait(
+        { type: 'mcp:get-tabs', payload: { agentId, windowId: 3 }, browser: key },
+        { timeout: 2_000 },
+      );
+      call.catch(() => {});
+      const frame = await phone.take((candidate) => candidate.type === 'mcp:get-tabs');
+      assert.equal(frame.client, 'Claude');
+      assert.equal(frame.device, record.deviceId);
+      // Only the label goes to the phone: never the client's own name or version.
+      assert.equal(JSON.stringify(frame).includes('claude-code'), false);
+      assert.equal(JSON.stringify(frame).includes('2.1.0'), false);
+
+      phone.send({ id: frame.id, type: 'mcp:result', payload: { success: true, tabs: [] } });
+      assert.deepEqual(await call, { success: true, tabs: [] });
+    });
+  });
+
+  test('a frame from no agent, or from an agent with no known client, arrives with no client, whatever the caller put there', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const key = keyOf(hub, record);
+
+      // No agent id: a diagnostics probe, for one.
+      const bare = hub.bridge.sendAndWait(
+        { type: 'mcp:get-tabs', payload: { windowId: 3 }, browser: key },
+        { timeout: 2_000 },
+      );
+      bare.catch(() => {});
+      const first = await phone.take((candidate) => candidate.type === 'mcp:get-tabs');
+      assert.equal(Object.prototype.hasOwnProperty.call(first, 'client'), false);
+      phone.send({ id: first.id, type: 'mcp:result', payload: { success: true, tabs: [] } });
+      await bare;
+
+      // An agent registered as 'test', whose frame names another client at the top level.
+      const agentId = mintAgentId();
+      await hub.bridge.sendAndWait(
+        { type: 'agent:register', payload: { agentId, clientInfo: { name: 'test' } }, browser: key },
+        { timeout: 10_000 },
+      );
+      const named = hub.bridge.sendAndWait(
+        { type: 'mcp:get-tabs', payload: { agentId, windowId: 4 }, browser: key, client: 'Codex' },
+        { timeout: 2_000 },
+      );
+      named.catch(() => {});
+      const second = await phone.take((candidate) => candidate.type === 'mcp:get-tabs');
+      assert.equal(Object.prototype.hasOwnProperty.call(second, 'client'), false);
+      phone.send({ id: second.id, type: 'mcp:result', payload: { success: true, tabs: [] } });
+      await named;
+    });
+  });
+
   test('with a cap of one a second agent is refused with AGENT_CAP_REACHED and the phone is still sent nothing', async () => {
     const record = device();
     seedForSends([record], 1);

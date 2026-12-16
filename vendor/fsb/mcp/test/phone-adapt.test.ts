@@ -4,9 +4,11 @@ import { describe, test } from 'node:test';
 import { mapFSBError } from '../src/errors.js';
 import {
   adaptForPhone,
+  phoneClientLabel,
   phoneFrameRefusal,
   phoneHook,
   phoneWirePayload,
+  stampPhoneClient,
   type PhoneAdapted,
 } from '../src/phone/adapt.js';
 import { CARD_FIELD_KEYS, PHONE_TOOLS, validCardFields, type PhoneTool } from '../src/phone/parity-tools.js';
@@ -919,5 +921,49 @@ describe('the hook the routed senders call', () => {
     const refusal = refused(phoneHook(PHONE, action('hover', { selector: 'e3' }, { browser: CHROME, kind: 'chrome' })));
     assert.equal(refusal.errorCode, NOT_ON_PHONE);
     assert.equal(refusal.tool, 'hover');
+  });
+});
+
+describe('the client label the hub stamps on a phone frame', () => {
+  test('a clientInfo name maps to FSB\'s label, in FSB\'s order, and anything else to null', () => {
+    assert.equal(phoneClientLabel({ name: 'claude-code', version: '2.1.0' }), 'Claude');
+    assert.equal(phoneClientLabel({ name: 'Claude Desktop' }), 'Claude');
+    assert.equal(phoneClientLabel({ name: 'codex-mcp-client' }), 'Codex');
+    assert.equal(phoneClientLabel({ name: 'opencode' }), 'OpenCode');
+    assert.equal(phoneClientLabel({ name: 'cursor-vscode' }), 'Cursor');
+    assert.equal(phoneClientLabel({ name: 'Antigravity' }), 'Antigravity');
+    assert.equal(phoneClientLabel({ name: 'Cline' }), 'Cline');
+    // The first match wins, as in canonicalLabelFromClientInfo.
+    assert.equal(phoneClientLabel({ name: 'claude-codex' }), 'Claude');
+    assert.equal(phoneClientLabel({ name: 'codex-cursor' }), 'Codex');
+
+    assert.equal(phoneClientLabel({ name: 'test' }), null);
+    assert.equal(phoneClientLabel({ name: '' }), null);
+    assert.equal(phoneClientLabel({ name: 42 }), null);
+    assert.equal(phoneClientLabel({ name: ['claude'] }), null);
+    assert.equal(phoneClientLabel({ version: '1.0.0' }), null);
+    assert.equal(phoneClientLabel({}), null);
+    assert.equal(phoneClientLabel(null), null);
+    assert.equal(phoneClientLabel(undefined), null);
+    assert.equal(phoneClientLabel('claude'), null);
+  });
+
+  test('the stamp replaces a caller\'s top-level client and leaves every other key as it was', () => {
+    const payload = { windowId: 3, client: 'Codex' };
+    const frame = { id: 'f1', type: 'mcp:get-tabs', payload, client: 'Codex', device: 'dev' };
+
+    const stamped = stampPhoneClient(frame, 'Claude');
+    assert.deepEqual(stamped, { id: 'f1', type: 'mcp:get-tabs', payload, device: 'dev', client: 'Claude' });
+    assert.equal(stamped.payload, payload, 'the payload is the same object, its own client untouched');
+
+    const bare = stampPhoneClient(frame, null);
+    assert.deepEqual(bare, { id: 'f1', type: 'mcp:get-tabs', payload, device: 'dev' });
+    assert.equal(Object.prototype.hasOwnProperty.call(bare, 'client'), false);
+
+    const plain = { type: 'mcp:get-tabs', payload: {} };
+    assert.deepEqual(stampPhoneClient(plain, 'Cline'), { type: 'mcp:get-tabs', payload: {}, client: 'Cline' });
+    assert.deepEqual(stampPhoneClient(plain, null), plain);
+    // The frame passed in is not changed.
+    assert.deepEqual(frame, { id: 'f1', type: 'mcp:get-tabs', payload, client: 'Codex', device: 'dev' });
   });
 });

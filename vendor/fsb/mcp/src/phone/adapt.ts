@@ -54,6 +54,38 @@ export function phoneWirePayload(
   return Object.fromEntries(Object.entries(payload).filter(([key]) => declared(key)));
 }
 
+/**
+ * The client label FSB gives an MCP client from the clientInfo it sent at
+ * agent:register: a port of canonicalLabelFromClientInfo in upstream's
+ * extension/ws/mcp-tool-dispatcher.js. The name is matched in lower case, in
+ * FSB's order, so 'claude-codex' is Claude. Any other name, or no string name,
+ * gives null. The phone prices a call at the label's default model.
+ */
+export function phoneClientLabel(clientInfo: unknown): string | null {
+  if (clientInfo === null || typeof clientInfo !== 'object') return null;
+  const name = (clientInfo as { name?: unknown }).name;
+  if (typeof name !== 'string') return null;
+  const lower = name.toLowerCase();
+  if (lower.includes('claude')) return 'Claude';
+  if (lower.includes('codex')) return 'Codex';
+  if (lower.includes('opencode')) return 'OpenCode';
+  if (lower.includes('cursor')) return 'Cursor';
+  if (lower.includes('antigravity')) return 'Antigravity';
+  if (lower.includes('cline')) return 'Cline';
+  return null;
+}
+
+/**
+ * A frame for a phone with the hub's client label at the top level. Any
+ * top-level `client` the caller put there is removed first, so the only label
+ * a phone reads there is one the hub took from agent:register. With no label
+ * the frame carries no `client` at all. Nothing else is changed.
+ */
+export function stampPhoneClient<T extends Record<string, unknown>>(frame: T, client: string | null): T {
+  const { client: _supplied, ...rest } = frame as Record<string, unknown>;
+  return (client === null ? rest : { ...rest, client }) as T;
+}
+
 const NOT_ON_PHONE = 'TOOL_NOT_ON_PHONE';
 const MAX_NAME_LENGTH = 64;
 
