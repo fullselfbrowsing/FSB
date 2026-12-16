@@ -462,6 +462,8 @@ private fun MonthSelect(month: String, enabled: Boolean, select: (String) -> Uni
     Box {
         Secondary(month.ifEmpty { VaultCopy.MONTH_PLACEHOLDER }) { if (enabled) open = true }
         DropdownMenu(open, { open = false }) {
+            // FSB's <option value="">Month</option>: a stray pick on a card with no expiry can be taken back.
+            DropdownMenuItem(text = { Text(VaultCopy.MONTH_PLACEHOLDER) }, onClick = { open = false; select("") })
             for (number in 1..12) {
                 val text = VaultModel.pad2(number)
                 DropdownMenuItem(text = { Text(text, fontFamily = mono) }, onClick = { open = false; select(text) })

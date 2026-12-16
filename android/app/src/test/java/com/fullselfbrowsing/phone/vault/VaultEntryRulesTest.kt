@@ -148,6 +148,24 @@ class VaultEntryRulesTest {
             line1 = "1 Main Street\nApt 2", city = "Springfield", country = "US", draft = card)))
     }
 
+    @Test fun aMonthPickedAndTakenBackLeavesACardWithNoExpiryAsItWas() {
+        val noExpiry = cardDraft(month = "", year = "")
+        // A stray month on its own asks for the rest of an expiry.
+        assertEquals(VaultCopy.CARD_REQUIRED, refused(card(app = "", nickname = "Everyday", number = "", month = "03", year = "",
+            billingName = "Ada L", line1 = "1 Main Street", city = "Springfield", country = "US", draft = noExpiry)))
+        // Back to the empty choice: the edit saves, and sends no expiry.
+        val back = ok(card(app = "", nickname = "Everyday", number = "", month = "", year = "", billingName = "Ada L",
+            line1 = "1 Main Street", city = "Springfield", country = "US", draft = noExpiry))
+        assertEquals(null, back.expiryMonth)
+        assertEquals(null, back.expiryYear)
+        // The form offers that empty choice, FSB's "Month".
+        val forms = java.io.File(System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set"),
+            "android/app/src/main/java/com/fullselfbrowsing/phone/shell/VaultForms.kt").readText()
+        val select = forms.substringAfter("private fun MonthSelect(").substringBefore("\n}\n")
+        assertTrue(select.contains("DropdownMenuItem(text = { Text(VaultCopy.MONTH_PLACEHOLDER) }, onClick = { open = false; select(\"\") })"))
+        assertTrue(select.indexOf("select(\"\")") < select.indexOf("for (number in 1..12)"))
+    }
+
     @Test fun aNewCardNeedsAnAppItsNumberExpiryAndHolderInFsbsOrder() {
         for (app in listOf("", "not a package", "com.example.wallet")) {
             assertEquals(app, VaultCopy.CHOOSE_APP, refused(card(app = app)))
