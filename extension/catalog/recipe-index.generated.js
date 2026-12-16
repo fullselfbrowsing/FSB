@@ -7828,6 +7828,78 @@
     },
     {
       "schemaVersion": 3,
+      "id": "datadog.search_dashboards_advanced",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/dashboard",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search text"
+          },
+          "author_handle": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Author handle"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum results"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "datadog-web"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "datadog.search_dashboards",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/api/v1/dashboard",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search text"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum results"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "application/json"
+        }
+      },
+      "responseDecoder": "datadog-web"
+    },
+    {
+      "schemaVersion": 3,
       "id": "datadog.search_monitors",
       "origin": "https://app.datadoghq.com",
       "endpoint": "/api/v1/monitor/search",
@@ -12272,6 +12344,41 @@
           "operationName": "CurrentUser",
           "variables": "{{variables}}",
           "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"4dadd77c2be35e01a3e199e04f3ece27c9beedadb6495b87c7c814c5c176e05c\"}}"
+        },
+        "header": {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "x-client-identifier": "web"
+        }
+      },
+      "responseDecoder": "storefront-get"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "instacart.get_order",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Order delivery ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "order_id"
+        ]
+      },
+      "request": {
+        "query": {
+          "operationName": "OrderDelivery",
+          "variables": "{{variables}}",
+          "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"3ed4c3e0648822a69f64512ff389c068053f32310edb0f790479a83d6c00b663\"}}"
         },
         "header": {
           "Accept": "application/json",
@@ -24579,6 +24686,28 @@
       "pageRead": {
         "namespace": "temporal",
         "action": "get_schedule"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "temporal.get_settings",
+      "origin": "https://cloud.temporal.io",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "Temporal namespace (defaults to the namespace in the current browser tab)"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "get_settings"
       }
     },
     {
@@ -133503,6 +133632,7 @@
         "operations": [
           "instacart.get_cart",
           "instacart.get_current_user",
+          "instacart.get_order",
           "instacart.list_active_carts",
           "instacart.list_addresses",
           "instacart.list_orders"
@@ -133728,6 +133858,8 @@
           "datadog.list_teams",
           "datadog.list_users",
           "datadog.query_metrics",
+          "datadog.search_dashboards",
+          "datadog.search_dashboards_advanced",
           "datadog.search_monitors",
           "datadog.search_notebooks",
           "datadog.search_services",
@@ -134311,6 +134443,7 @@
         "enabled": true,
         "operations": [
           "temporal.get_schedule",
+          "temporal.get_settings",
           "temporal.get_task_queue",
           "temporal.get_workflow",
           "temporal.list_schedules"

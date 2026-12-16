@@ -10758,9 +10758,8 @@ async function checkUnavailableCommerceReads(app, handlers) {
     const icOrderVars = icOrder.calls.length ? instacartVariables(icOrder.calls[0].spec.url) : {};
     check(icOrder.calls.length === 1
       && icOrder.calls[0].spec.url.indexOf('operationName=OrderDelivery') !== -1
-      && icOrderVars.order_delivery_id === 'order-test'
-      && !Object.prototype.hasOwnProperty.call(icOrderVars, 'id'),
-      'instacart.get_order targets OrderDelivery with the requested order ID');
+      && JSON.stringify(icOrderVars) === '{"id":"order-test"}',
+      'instacart.get_order binds the delivery ID to the pinned id variable');
     check(icOrderOut && icOrderOut.success === true
       && icOrderOut.data.order.total === '$42.17'
       && icOrderOut.data.order.item_count === 3,

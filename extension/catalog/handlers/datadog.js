@@ -195,6 +195,19 @@
     });
   }
 
+  function filterDashboards(data, args) {
+    var query = (args.query || '').toLowerCase();
+    var dashboards = (data.dashboards || []).filter(function (dashboard) {
+      if (!isObject(dashboard) || (args.author_handle && dashboard.author_handle !== args.author_handle)) {
+        return false;
+      }
+      var title = typeof dashboard.title === 'string' ? dashboard.title : '';
+      var description = typeof dashboard.description === 'string' ? dashboard.description : '';
+      return !query || title.toLowerCase().includes(query) || description.toLowerCase().includes(query);
+    }).slice(0, args.limit || 25);
+    return Object.assign({}, data, { dashboards: dashboards });
+  }
+
   // v2 and later schemas name the service in dd-service; the deprecated v1
   // schema keeps it under info.
   function serviceDefinitionName(entry) {
@@ -471,9 +484,11 @@
       '/api/v1/query',
       function(a) { return { from: a.from, to: a.to, query: a.query }; }, arrayKey('series')),
     'datadog.search_dashboards': readHandler('datadog.search_dashboards', params.searchDashboards,
-      '/api/v1/dashboard', null, arrayKey('dashboards')),
+      '/api/v1/dashboard', null, arrayKey('dashboards'), filterDashboards,
+      { endpoint: '/api/v1/dashboard', responseParams: ['query', 'limit'] }),
     'datadog.search_dashboards_advanced': readHandler('datadog.search_dashboards_advanced', params.searchDashboardsAdvanced,
-      '/api/v1/dashboard', null, arrayKey('dashboards')),
+      '/api/v1/dashboard', null, arrayKey('dashboards'), filterDashboards,
+      { endpoint: '/api/v1/dashboard', responseParams: ['query', 'author_handle', 'limit'] }),
     'datadog.search_monitors': readHandler('datadog.search_monitors', params.searchMonitors,
       '/api/v1/monitor/search',
       function(a) { return { query: a.query, per_page: a.per_page || 25, page: a.page || 0 }; },

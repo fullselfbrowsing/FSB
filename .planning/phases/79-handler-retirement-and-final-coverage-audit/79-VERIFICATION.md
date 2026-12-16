@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 840 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 326 replacements across 75 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 844 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 322 replacements across 74 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,9 +15,9 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 840 |
+| Recipe active with fixture parity | 844 |
 | Candidate needs response and vendor contract review | 19 |
-| Existing read needs a different recipe binding | 261 |
+| Existing read needs a different recipe binding | 257 |
 | Unavailable under current policy or transport support | 46 |
 
 The report includes the compiler reason for each unmigrated operation. Keep the pinned denominator and review GET candidates for response parity before widening account-backed bindings.
@@ -93,6 +93,14 @@ CircleCI’s three job reads use the v2 project-slug and job-number routes docum
 GitLab’s job trace uses the same-origin project and job route. The recipe accepts plain-text traces up to the 4 MiB transport limit and returns at most 262,144 UTF-16 code units with a truncation flag. Fixtures cover JSON-shaped log lines, HTML and redirect rejection, permission and missing-job responses, and legacy rollback. [GitLab job traces](https://docs.gitlab.com/api/jobs/#retrieve-a-log-file-for-a-job)
 
 All 116 focused checks passed under Node 20.20.2, and the full repository suite passed under Node 24.14.1. Extension validation and archive integrity passed for the 840-contract build.
+
+The Datadog dashboard searches apply case-insensitive title and description matching and an optional exact author handle to the dashboard page returned by the existing GET. They cap the result at 25 by default and preserve dashboard fields. [Datadog dashboard list](https://docs.datadoghq.com/api/latest/dashboards/get-all-dashboards/)
+
+Instacart’s order lookup uses the pinned `OrderDelivery` GET. Both paths bind the delivery ID to the `id` variable and use the existing order summary. [Pinned order lookup](https://github.com/opentabs-dev/opentabs/blob/4b17021637d2cac12b8d84d21c40e765aa7b85e9/plugins/instacart/src/tools/get-order.ts)
+
+Temporal’s settings read uses the selected namespace’s `/api/v1/settings` path and returns the version and action flags. It accepts an optional matching namespace. Fixtures cover both supported tab origins, rejection of a different namespace before session access, and legacy rollback. [Temporal Cloud namespace access](https://docs.temporal.io/cloud/namespaces) · [Temporal UI route definitions](https://github.com/temporalio/ui/blob/main/src/lib/utilities/route-for-api.ts)
+
+The 844-contract build passed 127 focused Node 20.20.2 checks, extension validation, and archive integrity.
 
 ## Final browser verification
 

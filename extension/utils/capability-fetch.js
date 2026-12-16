@@ -4226,7 +4226,8 @@
       }
       async function temporalScopedApi(namespace, path, pairs, project) {
         var origin = 'https://' + namespace + '.web.tmprl.cloud';
-        var pathname = '/api/v1/namespaces/' + encodeURIComponent(namespace) + path;
+        var pathname = path === '/settings'
+          ? '/api/v1/settings' : '/api/v1/namespaces/' + encodeURIComponent(namespace) + path;
         var target = new URL(origin + pathname + temporalBuildQuery(pairs));
         if (target.origin !== origin || target.pathname !== pathname || target.href.length > 16384) {
           return typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-temporal-request-target' });
@@ -4443,7 +4444,7 @@
       async function temporalRead(requestOrigin, action, args, tabUrl) {
         args = args || {};
         if (!temporalAllowedOrigin(requestOrigin)) { return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-temporal-origin' }); }
-        var scoped = ['get_schedule', 'get_task_queue', 'get_workflow', 'list_schedules'].includes(action);
+        var scoped = ['get_schedule', 'get_settings', 'get_task_queue', 'get_workflow', 'list_schedules'].includes(action);
         var ns = scoped ? temporalNamespaceOnPage(temporalCurrentUrl(), requestOrigin) : temporalResolveNamespace(args);
         if (!ns) { return fallback('temporal-namespace-unavailable'); }
         if (scoped && (ns !== temporalNamespaceOnPage(tabUrl, requestOrigin) || (args.namespace && args.namespace !== ns))) {
@@ -4520,20 +4521,19 @@
           });
         }
         if (action === 'get_settings') {
-          data = await temporalApi(ns, '/settings', []);
-          if (!data || data.success !== true) { return data; }
-          var settings = data.data || {};
-          return { success: true, status: data.status, data: {
-            version: temporalStr(settings.Version),
-            disable_write_actions: temporalBool(settings.DisableWriteActions),
-            workflow_terminate_disabled: temporalBool(settings.WorkflowTerminateDisabled),
-            workflow_cancel_disabled: temporalBool(settings.WorkflowCancelDisabled),
-            workflow_signal_disabled: temporalBool(settings.WorkflowSignalDisabled),
-            workflow_reset_disabled: temporalBool(settings.WorkflowResetDisabled),
-            workflow_pause_disabled: temporalBool(settings.WorkflowPauseDisabled),
-            start_workflow_disabled: temporalBool(settings.StartWorkflowDisabled),
-            batch_actions_disabled: temporalBool(settings.BatchActionsDisabled)
-          } };
+          return temporalScopedApi(ns, '/settings', [], function (settings) {
+            return {
+              version: temporalStr(settings.Version),
+              disable_write_actions: temporalBool(settings.DisableWriteActions),
+              workflow_terminate_disabled: temporalBool(settings.WorkflowTerminateDisabled),
+              workflow_cancel_disabled: temporalBool(settings.WorkflowCancelDisabled),
+              workflow_signal_disabled: temporalBool(settings.WorkflowSignalDisabled),
+              workflow_reset_disabled: temporalBool(settings.WorkflowResetDisabled),
+              workflow_pause_disabled: temporalBool(settings.WorkflowPauseDisabled),
+              start_workflow_disabled: temporalBool(settings.StartWorkflowDisabled),
+              batch_actions_disabled: temporalBool(settings.BatchActionsDisabled)
+            };
+          });
         }
         return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-temporal-page-read-action' });
       }
@@ -7538,7 +7538,7 @@
 
     var world = ['gemini', 'dockerhub'].includes(request.namespace) ? 'ISOLATED' : 'MAIN';
     if (request.namespace === 'temporal'
-        && ['get_schedule', 'get_task_queue', 'get_workflow', 'list_schedules'].includes(request.action)) {
+        && ['get_schedule', 'get_settings', 'get_task_queue', 'get_workflow', 'list_schedules'].includes(request.action)) {
       request = Object.assign({}, request, { tabUrl: tabOrigin + new URL(tab.url).pathname });
       world = 'ISOLATED';
     }

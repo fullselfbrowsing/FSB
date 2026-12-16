@@ -30,10 +30,8 @@
     OrderDelivery: '3ed4c3e0648822a69f64512ff389c068053f32310edb0f790479a83d6c00b663'
   };
 
-  // OrderDelivery stays on the legacy path. The vendored call sends id,
-  // while the shipped handler sends order_delivery_id for the same hash.
   var REVIEWED_READS = Object.freeze([
-    'CurrentUser', 'UserAddresses', 'PersonalActiveCarts', 'CartData', 'OrderDeliveriesConnection'
+    'CurrentUser', 'UserAddresses', 'PersonalActiveCarts', 'CartData', 'OrderDeliveriesConnection', 'OrderDelivery'
   ]);
 
   var EMPTY_PARAMS = schema({});
@@ -378,7 +376,7 @@
       'instacart.get_order',
       ORDER_ID_PARAMS,
       'OrderDelivery',
-      function (args) { return { order_delivery_id: str(args.order_id) }; },
+      function (args) { return { id: str(args.order_id) }; },
       function (data) {
         if (!isObject(data.orderDelivery)) { return null; }
         return { order: mapOrder(data.orderDelivery) };

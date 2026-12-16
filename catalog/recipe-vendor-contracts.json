@@ -21,7 +21,7 @@
     "instacart-web": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/instacart.js",
-      "note": "OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/instacart/src/instacart-api.ts and tools/get-cart.ts, tools/get-current-user.ts, tools/list-active-carts.ts, tools/list-addresses.ts, tools/list-orders.ts, tools/schemas.ts. The fixed browser fallback hashes use the persisted-query GET path with first-party session cookies. CartData and PersonalActiveCarts fetch cart data; UpdateCartItemsMutation and DeleteCart are distinct POST operations. Do not substitute the partner OAuth API at https://docs.instacart.com/connect/api/."
+      "note": "OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/instacart/src/instacart-api.ts and tools/get-cart.ts, tools/get-current-user.ts, tools/get-order.ts, tools/list-active-carts.ts, tools/list-addresses.ts, tools/list-orders.ts, tools/schemas.ts. The fixed browser fallback hashes use the persisted-query GET path with first-party session cookies. OrderDelivery takes the order delivery ID as the id variable. CartData and PersonalActiveCarts fetch cart data. The partner OAuth API is documented at https://docs.instacart.com/connect/api/."
     },
     "asana-workspace-users": {
       "kind": "reviewed-handler",
@@ -460,7 +460,7 @@
     "temporal-page-read": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/temporal.js",
-      "note": "The fixed GET paths, Auth0 session audience and namespace host come from OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/temporal-cloud/src/temporal-api.ts and src/tools/{get-schedule,get-task-queue,get-workflow,list-schedules}.ts. https://docs.temporal.io/cloud/namespaces documents the Cloud UI namespace path and security boundary. The request is scoped to the selected namespace. The credential stays in the browser. Fixtures replay the exact approved requests and the bundled handler projection."
+      "note": "The fixed GET paths, Auth0 session audience and namespace host come from OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/temporal-cloud/src/temporal-api.ts and src/tools/{get-schedule,get-settings,get-task-queue,get-workflow,list-schedules}.ts. https://docs.temporal.io/cloud/namespaces documents the Cloud UI namespace path. Temporal UI source defines the /api/v1/settings path at https://github.com/temporalio/ui/blob/main/src/lib/utilities/route-for-api.ts. Settings use that path on the selected namespace's host. The credential stays in the browser. Fixtures replay the exact requests and the bundled projection."
     },
     "dominos-web-bff": {
       "kind": "reviewed-handler",
@@ -523,6 +523,11 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/datadog.js",
       "note": "The published active metrics GET documents the from timestamp and metrics array at https://docs.datadoghq.com/api/latest/metrics/get-active-metrics-list/. The existing dashboard read sends from to its same-origin route and filters metric names locally."
+    },
+    "datadog-dashboard-search": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/datadog.js",
+      "note": "Datadog documents the dashboard collection GET and its title, description, and author_handle fields at https://docs.datadoghq.com/api/latest/dashboards/get-all-dashboards/. The pinned OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9 defines a single same-origin GET followed by local substring and optional exact author matching, limited to 25 by default. The bundled decoder applies those filters to the returned page and keeps the legacy JSON envelope and dashboard fields."
     },
     "datadog-web": {
       "kind": "reviewed-handler",
@@ -3840,6 +3845,22 @@
         "to"
       ]
     },
+    "datadog.search_dashboards": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/dashboard",
+      "source": "datadog-dashboard-search",
+      "queryKeys": [],
+      "responseDecoder": "datadog-web"
+    },
+    "datadog.search_dashboards_advanced": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/api/v1/dashboard",
+      "source": "datadog-dashboard-search",
+      "queryKeys": [],
+      "responseDecoder": "datadog-web"
+    },
     "datadog.search_monitors": {
       "origin": "https://app.datadoghq.com",
       "method": "GET",
@@ -5609,6 +5630,29 @@
       "fixedQuery": {
         "operationName": "CurrentUser",
         "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"4dadd77c2be35e01a3e199e04f3ece27c9beedadb6495b87c7c814c5c176e05c\"}}"
+      }
+    },
+    "instacart.get_order": {
+      "source": "instacart-web",
+      "origin": "https://www.instacart.com",
+      "endpoint": "/graphql",
+      "method": "GET",
+      "responseDecoder": "storefront-get",
+      "accept": "application/json",
+      "contentType": "application/json",
+      "queryKeys": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "requiredQuery": [
+        "operationName",
+        "variables",
+        "extensions"
+      ],
+      "fixedQuery": {
+        "operationName": "OrderDelivery",
+        "extensions": "{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"3ed4c3e0648822a69f64512ff389c068053f32310edb0f790479a83d6c00b663\"}}"
       }
     },
     "instacart.list_active_carts": {
@@ -10185,6 +10229,17 @@
       "pageRead": {
         "namespace": "temporal",
         "action": "get_schedule"
+      }
+    },
+    "temporal.get_settings": {
+      "origin": "https://cloud.temporal.io",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "temporal-page-read",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "temporal",
+        "action": "get_settings"
       }
     },
     "temporal.get_task_queue": {

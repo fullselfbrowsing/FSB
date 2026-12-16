@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "id": "temporal.get_settings",
+  "origin": "https://cloud.temporal.io",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "namespace": {
+        "type": "string",
+        "description": "Temporal namespace (defaults to the namespace in the current browser tab)"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "temporal",
+    "action": "get_settings"
+  }
+}

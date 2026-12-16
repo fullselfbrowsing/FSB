@@ -1318,7 +1318,7 @@ export function pageReadCohortCases() {
     steam: ['get_current_user'],
     supabase: null,
     telegram: null,
-    temporal: ['get_schedule', 'get_task_queue', 'get_workflow', 'list_schedules'],
+    temporal: ['get_schedule', 'get_settings', 'get_task_queue', 'get_workflow', 'list_schedules'],
     twitch: null,
     whatsapp: null
   };
@@ -1744,7 +1744,9 @@ export function datadogWebCohortCases() {
     payloads: [services, { data: [] }, {}, { data: { id: 'fixture-object' } }]
   }, {
     slug: 'datadog.list_metrics', handler: handlers['datadog.list_metrics'], options: { responseDecoder: 'datadog-web' }
-  }];
+  }, ...['datadog.search_dashboards', 'datadog.search_dashboards_advanced'].map(slug => ({
+    slug, handler: handlers[slug], options: { responseDecoder: 'datadog-web' }
+  }))];
 }
 
 export function ynabCohortCase() {

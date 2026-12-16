@@ -3712,7 +3712,7 @@ test('Temporal page reads preserve the selected namespace, projection, and sched
       return response;
     };
 
-    async function replay(action, args, vendorPayload, expectedData, path) {
+    async function replay(action, args, vendorPayload, expectedData, path, base = api) {
       payload = vendorPayload;
       const slug = 'temporal.' + action;
       const entry = catalog.resolve(slug, origin);
@@ -3725,7 +3725,7 @@ test('Temporal page reads preserve the selected namespace, projection, and sched
       const result = await invoke(slug, args, context);
       assert.deepEqual(legacy, { success: true, status: 200, data: expectedData });
       assert.deepEqual(result, { ...legacy, tier: 'T1b' });
-      const expectedRequest = { url: api + path, method: 'GET', credentials: 'include', redirect: 'manual', mode: 'cors' };
+      const expectedRequest = { url: base + path, method: 'GET', credentials: 'include', redirect: 'manual', mode: 'cors' };
       assert.deepEqual(requests.splice(0), [expectedRequest, expectedRequest]);
       return result.data;
     }
@@ -3765,9 +3765,21 @@ test('Temporal page reads preserve the selected namespace, projection, and sched
       search_attributes: {}
     }, '/workflows/fixture-flow?execution.runId=fixture%2Brun');
 
+    const settings = { Version: 'fixture-version', DisableWriteActions: true, WorkflowPauseDisabled: true,
+      Codec: { Endpoint: 'https://unreturned.example/' } };
+    const expectedSettings = {
+      version: 'fixture-version', disable_write_actions: true, workflow_terminate_disabled: false,
+      workflow_cancel_disabled: false, workflow_signal_disabled: false, workflow_reset_disabled: false,
+      workflow_pause_disabled: true, start_workflow_disabled: false, batch_actions_disabled: false
+    };
+    for (const args of [{}, { namespace }]) {
+      await replay('get_settings', args, settings, expectedSettings, '/api/v1/settings', namespaceOrigin);
+    }
+
     const slug = 'temporal.list_schedules';
+    const settingsSlug = 'temporal.get_settings';
     const recipe = catalog.resolve(slug, origin).recipe;
-    for (const action of ['count_workflows', 'get_settings', 'get_workflow_history', 'list_workflows']) {
+    for (const action of ['count_workflows', 'get_workflow_history', 'list_workflows']) {
       assert.equal(catalog.resolve('temporal.' + action, origin).tier, 'T1a');
       assert.equal(interpretRecipe({ ...recipe, id: 'temporal.' + action, pageRead: { namespace: 'temporal', action } },
         {}, { trustedProvenance: 'bundled', tabOrigin: origin }).code, 'RECIPE_SCHEMA_INVALID');
@@ -3775,6 +3787,7 @@ test('Temporal page reads preserve the selected namespace, projection, and sched
     assert.equal(interpretRecipe(recipe, {}).code, 'RECIPE_SIGNATURE_INVALID');
     const priorReads = authReads;
     assert.equal((await invoke(slug, { namespace: 'other.acct2' }, context)).code, 'RECIPE_ORIGIN_MISMATCH');
+    assert.equal((await invoke(settingsSlug, { namespace: 'other.acct2' }, context)).code, 'RECIPE_ORIGIN_MISMATCH');
     for (const schedule_id of ['.', '..', 'wrong/segment', 'wrong\\segment', 'wrong%2Fsegment', 'wrong:verb', 'wrong;param']) {
       assert.equal((await invoke('temporal.get_schedule', { schedule_id }, context)).code, 'RECIPE_SCHEMA_INVALID');
     }
@@ -3798,7 +3811,7 @@ test('Temporal page reads preserve the selected namespace, projection, and sched
 
     http = 403;
     payload = { ignored: true };
-    assert.equal((await invoke(slug, {}, context)).reason, 'temporal-auth-failed');
+    assert.equal((await invoke(settingsSlug, {}, context)).reason, 'temporal-auth-failed');
     http = 302;
     assert.equal((await invoke(slug, {}, context)).reason, 'temporal-auth-failed');
     http = 200;
@@ -3825,7 +3838,16 @@ test('Temporal page reads preserve the selected namespace, projection, and sched
     assert.deepEqual(requests.splice(0), [{
       url: api + '/schedules?maximumPageSize=100', method: 'GET', credentials: 'include', redirect: 'manual', mode: 'same-origin'
     }]);
+    payload = settings;
+    const settingsResult = await invoke(settingsSlug, { namespace }, namespaceContext);
+    assert.deepEqual(settingsResult.data, expectedSettings);
+    assert.equal(settingsResult.tier, 'T1b');
+    assert.deepEqual(requests.splice(0), [{
+      url: namespaceOrigin + '/api/v1/settings', method: 'GET', credentials: 'include', redirect: 'manual', mode: 'same-origin'
+    }]);
     migration.cohorts.find(cohort => cohort.id === 'temporal-page-reads').enabled = false;
+    assert.deepEqual(await invoke(settingsSlug, {}, namespaceContext), { ...settingsResult, tier: 'T1a' });
+    payload = { schedules: [] };
     const rollback = await invoke(slug, {}, namespaceContext);
     assert.deepEqual(rollback, { ...result, tier: 'T1a' });
   } finally {
@@ -5264,7 +5286,7 @@ test('Airbnb persisted GETs fail closed on rejected consent, wrong tabs and chan
   }
 });
 
-test('Instacart recipes preserve the pinned account and cart reads on the selected tab', async () => {
+test('Instacart recipes use the pinned account, cart and order reads on the selected tab', async () => {
   const { compileStorefrontReadCandidate } = await compiler;
   const catalog = require('../extension/utils/capability-catalog.js');
   const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
@@ -5281,6 +5303,7 @@ test('Instacart recipes preserve the pinned account and cart reads on the select
   const cursor = 'fixture +/=& page 2';
   const order = { id: 'fixture-order', status: 'delivered', retailer: { name: 'Fixture Store' },
     viewSection: { totalString: '$13.50', itemCountString: '2 items' } };
+  const deliveryId = 'fixture/order + 2';
   const cart = { id: 'fixture/cart&2', itemCount: '2', retailer: { id: 'fixture-retailer', name: 'Fixture Store' } };
   const orderPayload = { orderDeliveriesConnection: { nodes: [order], pageInfo: { hasNextPage: true, endCursor: cursor } } };
   const fixtures = [
@@ -5303,7 +5326,10 @@ test('Instacart recipes preserve the pinned account and cart reads on the select
           product_id: '', name: 'Fixture Product', quantity: 2, quantity_type: 'each', image_url: '' }] } },
     { action: 'list_orders', operation: 'OrderDeliveriesConnection', args: {}, variables: { first: 10, after: null },
       field: 'orders', data: orderPayload, expected: [{ id: 'fixture-order', status: 'delivered',
-        retailer_name: 'Fixture Store', created_at: '', total: '$13.50', item_count: 2 }] }
+        retailer_name: 'Fixture Store', created_at: '', total: '$13.50', item_count: 2 }] },
+    { action: 'get_order', operation: 'OrderDelivery', args: { order_id: deliveryId }, variables: { id: deliveryId },
+      field: 'order', data: { orderDelivery: { ...order, id: deliveryId, orderItems: { totalCount: 3 } } },
+      expected: { id: deliveryId, status: 'delivered', retailer_name: 'Fixture Store', created_at: '', total: '$13.50', item_count: 3 } }
   ];
   try {
     globalThis.FsbRecipeIndex = bundle;
@@ -5378,7 +5404,7 @@ test('Instacart recipes preserve the pinned account and cart reads on the select
     assert.equal((await executeBoundSpec({ ...bound, url: forgedHash.href }, 7)).code, 'RECIPE_SCHEMA_INVALID');
     globalThis.chrome.tabs.get = async () => ({ url: 'https://other.example/store' });
     assert.equal((await executeBoundSpec(bound, 7)).code, 'RECIPE_ORIGIN_MISMATCH');
-    for (const action of ['get_order', 'delete_cart', 'update_cart_items', 'navigate_to_checkout']) {
+    for (const action of ['delete_cart', 'update_cart_items', 'navigate_to_checkout']) {
       assert.equal(catalog.resolve('instacart.' + action, origin)?.recipe, undefined);
     }
 
@@ -7848,6 +7874,65 @@ test('Datadog metric inventory keeps the legacy time window and local prefix fil
     Date.now = now;
     if (originalIndex === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = originalIndex;
+  }
+});
+
+test('Datadog dashboard searches filter the returned page without sending filters upstream', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const origin = 'https://app.datadoghq.com';
+  const basic = 'datadog.search_dashboards';
+  const advanced = 'datadog.search_dashboards_advanced';
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const previous = globalThis.FsbRecipeIndex;
+  const author = 'fixture@example.test';
+  const dashboards = [
+    { id: 'title', title: 'WEB traffic', author_handle: author },
+    { id: 'description', description: 'Web status', author_handle: 'other@example.test' },
+    { id: 'billing', title: 'Billing', author_handle: author },
+    null,
+    ...Array.from({ length: 26 }, (_, index) => ({ id: 'extra-' + index, title: 'Web fixture' }))
+  ];
+  const payload = { dashboards, meta: { source: 'fixture' } };
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const replay = (slug, args, data = payload, http) => {
+      const { recipe, legacyHandler } = catalog.resolve(slug, origin);
+      return replayPair(recipe, legacyHandler.handler, args, data, origin, { invoke, ...http });
+    };
+    for (const [slug, args, matches] of [
+      [basic, { query: 'wEb', limit: 2 }, dashboards.slice(0, 2)],
+      [basic, { query: 'Billing' }, [dashboards[2]]],
+      [advanced, { query: 'web', author_handle: author }, [dashboards[0]]],
+      [advanced, { author_handle: author }, [dashboards[0], dashboards[2]]],
+      [advanced, { author_handle: author.toUpperCase() }, []],
+      [advanced, {}, [...dashboards.slice(0, 3), ...dashboards.slice(4, 26)]]
+    ]) {
+      const { request, migrated } = await replay(slug, args);
+      assert.equal(migrated.tier, 'T1b', slug);
+      assert.equal(request.url, origin + '/api/v1/dashboard', slug);
+      assert.equal(request.method, 'GET', slug);
+      assert.deepEqual(migrated.data, { ...payload, dashboards: matches }, slug);
+    }
+    const empty = await replay(advanced, {}, { meta: payload.meta });
+    assert.deepEqual(empty.migrated.data, { dashboards: [], meta: payload.meta });
+    const denied = await replay(advanced, { author_handle: author }, { errors: ['Fixture permission denied'] }, { status: 403 });
+    assert.equal(denied.migrated.code, 'RECIPE_FORBIDDEN');
+    const invalid = await replay(basic, { query: 'web' }, { dashboards, errors: ['Fixture failure'] });
+    assert.equal(invalid.migrated.success, false);
+    assert.equal(invalid.migrated.data, undefined);
+    const { recipe, legacyHandler } = catalog.resolve(advanced, origin);
+    migration.cohorts.find(cohort => cohort.operations.includes(advanced)).enabled = false;
+    const { migrated } = await replayPair(recipe, legacyHandler.handler, { author_handle: author, limit: 1 }, payload,
+      origin, { invoke, rollback: true });
+    assert.equal(migrated.tier, 'T1a');
+    assert.deepEqual(migrated.data, { ...payload, dashboards: [dashboards[0]] });
+  } finally {
+    if (previous === undefined) delete globalThis.FsbRecipeIndex;
+    else globalThis.FsbRecipeIndex = previous;
   }
 });
 

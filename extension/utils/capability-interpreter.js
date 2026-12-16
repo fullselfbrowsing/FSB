@@ -1576,7 +1576,7 @@
       var pageOrigin = recipe.origin;
       if (pageRead.namespace === 'temporal') {
         if (recipe.origin !== 'https://cloud.temporal.io' || recipe.endpoint !== '/'
-            || !['get_schedule', 'get_task_queue', 'get_workflow', 'list_schedules'].includes(pageRead.action)) {
+            || !['get_schedule', 'get_settings', 'get_task_queue', 'get_workflow', 'list_schedules'].includes(pageRead.action)) {
           return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-temporal-page-read' });
         }
         if (/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+web\.tmprl\.cloud$/.test(opts.tabOrigin)) {

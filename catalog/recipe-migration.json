@@ -45,6 +45,7 @@
       "operations": [
         "instacart.get_cart",
         "instacart.get_current_user",
+        "instacart.get_order",
         "instacart.list_active_carts",
         "instacart.list_addresses",
         "instacart.list_orders"
@@ -270,6 +271,8 @@
         "datadog.list_teams",
         "datadog.list_users",
         "datadog.query_metrics",
+        "datadog.search_dashboards",
+        "datadog.search_dashboards_advanced",
         "datadog.search_monitors",
         "datadog.search_notebooks",
         "datadog.search_services",
@@ -853,6 +856,7 @@
       "enabled": true,
       "operations": [
         "temporal.get_schedule",
+        "temporal.get_settings",
         "temporal.get_task_queue",
         "temporal.get_workflow",
         "temporal.list_schedules"

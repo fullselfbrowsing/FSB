@@ -11,7 +11,9 @@
   var ORIGIN = 'https://cloud.temporal.io';
   var SERVICE = 'cloud.temporal.io';
 
-  var EMPTY_PARAMS = schema({}, []);
+  var SETTINGS_PARAMS = schema({
+    namespace: stringField('Temporal namespace (defaults to the namespace in the current browser tab)')
+  }, []);
   var NAMESPACE_QUERY_PARAMS = schema({
     namespace: stringField('Temporal namespace (e.g., "prod-us-west-2.abc123")'),
     query: stringField('Temporal visibility query filter')
@@ -125,7 +127,7 @@
   var handlers = {
     'temporal.count_workflows': readHandler('temporal.count_workflows', NAMESPACE_QUERY_PARAMS, 'count_workflows'),
     'temporal.get_schedule': readHandler('temporal.get_schedule', SCHEDULE_PARAMS, 'get_schedule'),
-    'temporal.get_settings': readHandler('temporal.get_settings', EMPTY_PARAMS, 'get_settings'),
+    'temporal.get_settings': readHandler('temporal.get_settings', SETTINGS_PARAMS, 'get_settings'),
     'temporal.get_task_queue': readHandler('temporal.get_task_queue', TASK_QUEUE_PARAMS, 'get_task_queue'),
     'temporal.get_workflow': readHandler('temporal.get_workflow', WORKFLOW_PARAMS, 'get_workflow'),
     'temporal.get_workflow_history': readHandler('temporal.get_workflow_history', WORKFLOW_HISTORY_PARAMS, 'get_workflow_history'),
