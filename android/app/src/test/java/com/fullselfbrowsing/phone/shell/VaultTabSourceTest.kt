@@ -186,6 +186,22 @@ class VaultTabSourceTest {
             "VaultModel.detectBrand(number)", "DropdownMenu(", "onDispose {")) {
             assertTrue(expression, forms.contains(expression))
         }
+        // The secret fields are password fields whatever the eye says (B-WR-01): bullets in semantics, and no Copy or
+        // Cut, which Compose offers only on a field that is not a PasswordVisualTransformation.
+        assertFalse(forms.contains("VisualTransformation.None"))
+        assertFalse(forms.contains("import androidx.compose.ui.text.input.VisualTransformation\n"))
+        val secret = forms.substringAfter("private fun SecretField(").substringBefore("\n}\n")
+        assertTrue(secret.contains("visualTransformation = PasswordVisualTransformation(),"))
+        assertFalse(secret.contains("if (visible) VisualTransformation"))
+        // The eye's preview is a line whose only semantics is the label: the typed value reaches no accessibility node.
+        assertTrue(secret.contains("if (visible && value.isNotEmpty()) {"))
+        assertTrue(secret.contains("Text(value, Modifier.padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = heard },"))
+        assertEquals(1, secret.split("Text(value").size - 1)
+        // Each of the three secret fields says which value is shown, never the value.
+        for (heard in listOf("VaultCopy.PASSWORD_SHOWN,", "VaultCopy.CARD_NUMBER_SHOWN,", "VaultCopy.CODE_SHOWN,")) {
+            assertTrue(heard, forms.contains(heard))
+        }
+        assertEquals(3, Regex("(?<!fun )SecretField\\(").findAll(forms).count())
     }
 
     @Test fun rowsSayFsbsWordsAndSearchTitlesUsernamesAndApps() {

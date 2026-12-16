@@ -37,8 +37,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -103,7 +104,7 @@ internal fun LoginForm(
         PlainField(title, VaultCopy.TITLE_FIELD, !busy) { title = it }
         PlainField(username, VaultCopy.USERNAME_FIELD, !busy, placeholder = VaultCopy.USERNAME_PLACEHOLDER,
             keyboard = KeyboardType.Email) { username = it }
-        SecretField(password, VaultCopy.PASSWORD_FIELD, VaultCopy.SHOW_PASSWORD, VaultCopy.HIDE_PASSWORD,
+        SecretField(password, VaultCopy.PASSWORD_FIELD, VaultCopy.SHOW_PASSWORD, VaultCopy.HIDE_PASSWORD, VaultCopy.PASSWORD_SHOWN,
             kept = if (draft != null) VaultCopy.PASSWORD_KEPT else null, keyboard = KeyboardType.Password, enabled = !busy) {
             password = it
         }
@@ -194,7 +195,7 @@ internal fun CardForm(
             Text(VaultCopy.NUMBER_FIELD, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
             BrandPill(brandLabel(brand))
         }
-        SecretField(number, VaultCopy.NUMBER_FIELD, VaultCopy.SHOW_CARD_NUMBER, VaultCopy.HIDE_CARD_NUMBER,
+        SecretField(number, VaultCopy.NUMBER_FIELD, VaultCopy.SHOW_CARD_NUMBER, VaultCopy.HIDE_CARD_NUMBER, VaultCopy.CARD_NUMBER_SHOWN,
             kept = draft?.last4?.takeIf { it.isNotEmpty() }?.let(VaultCopy::numberKept),
             keyboard = KeyboardType.NumberPassword, placeholder = VaultCopy.NUMBER_PLACEHOLDER, enabled = open) {
             number = it
@@ -204,7 +205,7 @@ internal fun CardForm(
         PlainField(year, VaultCopy.YEAR_FIELD, open, placeholder = VaultCopy.YEAR_PLACEHOLDER, keyboard = KeyboardType.Number) {
             year = it
         }
-        SecretField(cvv, VaultCopy.CVV_FIELD, VaultCopy.SHOW_CODE, VaultCopy.HIDE_CODE,
+        SecretField(cvv, VaultCopy.CVV_FIELD, VaultCopy.SHOW_CODE, VaultCopy.HIDE_CODE, VaultCopy.CODE_SHOWN,
             kept = if (draft?.hasCvv == true) VaultCopy.CVV_KEPT else null, keyboard = KeyboardType.NumberPassword,
             placeholder = VaultCopy.CVV_PLACEHOLDER, enabled = open) { cvv = it }
         PlainField(billingName, VaultCopy.BILLING_NAME_FIELD, open, placeholder = VaultCopy.BILLING_NAME_PLACEHOLDER) {
@@ -270,8 +271,13 @@ private fun PlainField(
 }
 
 /**
- * A secret field: masked until its eye is pressed, never offered to the keyboard's learning, and held only in the
- * form's plain state. kept is FSB's "leave blank to keep" line on edit.
+ * A secret field, never offered to the keyboard's learning and held only in the form's plain state. kept is FSB's
+ * "leave blank to keep" line on edit.
+ *
+ * The field itself is always a password field (B-WR-01): its semantics carry bullets, never the typed value, and
+ * Compose offers no Copy or Cut on it. The eye does not unmask the field. It draws the typed value on a line under
+ * it, whose semantics are only [heard], so the secret reaches no accessibility service and no uiautomator dump, and
+ * the line cannot be selected or copied. TalkBack hears the label, not the value.
  */
 @Composable
 private fun SecretField(
@@ -279,6 +285,7 @@ private fun SecretField(
     label: String,
     show: String,
     hide: String,
+    heard: String,
     kept: String?,
     keyboard: KeyboardType,
     enabled: Boolean,
@@ -286,19 +293,25 @@ private fun SecretField(
     change: (String) -> Unit,
 ) {
     var visible by remember { mutableStateOf(false) }
-    OutlinedTextField(
-        value, change, Modifier.fillMaxWidth(), enabled = enabled, label = { Text(label) }, singleLine = true, shape = shape,
-        placeholder = placeholder?.let { { Text(it) } },
-        supportingText = kept?.let { { Text(it) } },
-        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false),
-        trailingIcon = {
-            IconButton({ visible = !visible }) {
-                Icon(painterResource(if (visible) R.drawable.ic_eye_off else R.drawable.ic_eye), if (visible) hide else show,
-                    tint = colors.onSurfaceVariant)
-            }
-        },
-    )
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedTextField(
+            value, change, Modifier.fillMaxWidth(), enabled = enabled, label = { Text(label) }, singleLine = true, shape = shape,
+            placeholder = placeholder?.let { { Text(it) } },
+            supportingText = kept?.let { { Text(it) } },
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false),
+            trailingIcon = {
+                IconButton({ visible = !visible }) {
+                    Icon(painterResource(if (visible) R.drawable.ic_eye_off else R.drawable.ic_eye), if (visible) hide else show,
+                        tint = colors.onSurfaceVariant)
+                }
+            },
+        )
+        if (visible && value.isNotEmpty()) {
+            Text(value, Modifier.padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = heard },
+                fontFamily = mono, fontSize = 15.sp)
+        }
+    }
 }
 
 /** The form's error line, then Cancel and the save button side by side, as FSB's modal ends. */
