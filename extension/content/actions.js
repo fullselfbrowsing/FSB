@@ -53,6 +53,19 @@
       ? element.value : element.innerText);
   }
 
+  // Whether a field type_text filled can answer on its text: a plain input
+  // or textarea that holds exactly the text, with no Enter after it and no
+  // suggestion list it may open (waitForPageStability, settle 'confirmed').
+  function typedTextHolds(element, params, text, expected) {
+    if (!element || params.pressEnter || text !== expected) return false;
+    if (element.tagName !== 'INPUT' && element.tagName !== 'TEXTAREA') return false;
+    const opensList = element.getAttribute('role') === 'combobox' || element.type === 'search'
+      || element.getAttribute('list') !== null
+      || !['', 'none'].includes(element.getAttribute('aria-autocomplete') || '')
+      || !['', 'false'].includes(element.getAttribute('aria-haspopup') || '');
+    return !opensList;
+  }
+
   function selectEditableInsertion(element, replace) {
     const selection = window.getSelection();
     const range = document.createRange();
@@ -3638,8 +3651,12 @@ const tools = {
         };
       }
 
-      // Wait for page stability before capturing post-state
-      await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: 'action' });
+      // Wait for page stability before capturing post-state. A plain field
+      // that still holds exactly the text answers on that; a recipient chip
+      // may still change the page, so it keeps the full window.
+      const textHolds = !(isRecipientField && looksLikeEmail)
+        && typedTextHolds(element, params, finalCheck, expectedValue);
+      await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: textHolds ? 'confirmed' : 'action' });
 
       // Capture post-state for verification
       const postState = captureActionState(element, 'type');
@@ -5068,7 +5085,14 @@ const tools = {
         else if (params.text !== undefined) { const option = Array.from(element.options).find(opt => opt.text === params.text); if (option) { option.selected = true; } }
 
         element.dispatchEvent(new Event('change', { bubbles: true }));
-        await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: 'action' });
+        // A select that shows the asked-for option answers on that
+        // (waitForPageStability, settle); a list the change reloads shows in
+        // the next read.
+        const chosen = element.options ? element.options[element.selectedIndex] : null;
+        const selectionHolds = !!chosen && (params.value !== undefined ? element.value === String(params.value)
+          : params.index !== undefined ? element.selectedIndex === Number(params.index)
+            : params.text !== undefined && chosen.text === params.text);
+        await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: selectionHolds ? 'confirmed' : 'action' });
 
         const postState = captureActionState(element, 'selectOption');
         const verification = verifyActionEffect(preState, postState, 'selectOption');
@@ -5124,8 +5148,11 @@ const tools = {
 
         const preState = captureActionState(element, 'toggleCheckbox');
         if (params.checked !== undefined) { element.checked = params.checked; } else { element.checked = !element.checked; }
+        const checkedAs = element.checked;
         element.dispatchEvent(new Event('change', { bubbles: true }));
-        await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: 'action' });
+        // A box that keeps the state it was given answers on that
+        // (waitForPageStability, settle).
+        await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: element.checked === checkedAs ? 'confirmed' : 'action' });
 
         const postState = captureActionState(element, 'toggleCheckbox');
         const verification = verifyActionEffect(preState, postState, 'toggleCheckbox');
@@ -5220,13 +5247,19 @@ const tools = {
     return { success: false, error: 'Element not found' };
   },
 
-  clearInput: (params) => {
+  clearInput: async (params) => {
     const startTime = Date.now();
     const element = FSB.querySelectorWithShadow(params.selector);
     if (element && (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA')) {
       element.value = '';
       element.dispatchEvent(new Event('input', { bubbles: true }));
       element.dispatchEvent(new Event('change', { bubbles: true }));
+      // Only for an MCP action, whose change report would wait here anyway:
+      // an emptied field answers on that (waitForPageStability, settle).
+      // Other callers never waited here and still do not.
+      if (FSB._mcpSettleWindow) {
+        await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: element.value === '' ? 'confirmed' : 'action' });
+      }
       actionRecorder.record(null, 'clearInput', params, { selectorTried: params.selector, selectorUsed: params.selector, elementFound: true, elementDetails: captureElementDetails(element), success: true, hadEffect: true, duration: Date.now() - startTime });
       return { success: true, cleared: params.selector };
     }

@@ -489,6 +489,120 @@ test('an action that arrives while another holds the window runs without one', a
   assert.equal(FSB._mcpSettleWindow, null);
 });
 
+// ---- controls that answer on their own state ----------------------------------------
+
+// One tool from content/actions.js with the stubs it needs. Its waits are
+// recorded, not run.
+function loadTool(name, endMarker, element, fsb = {}) {
+  const body = between(ACTIONS, `  ${name}: async (params) => {`, endMarker);
+  const waits = [];
+  const noop = () => {};
+  const context = vm.createContext({
+    FSB: {
+      querySelectorWithShadow: () => element,
+      smartEnsureReady: async () => ({ ready: true, scrolled: false }),
+      ...fsb
+    },
+    Event: class Event { constructor(type) { this.type = type; } },
+    captureActionState: () => ({}),
+    verifyActionEffect: () => ({ verified: true, reason: 'changed', changes: {} }),
+    checkBinaryState: () => ({ shouldAct: true }),
+    actionRecorder: { record: noop },
+    captureElementDetails: () => ({}),
+    generateDiagnostic: () => null,
+    buildFailureReport: (_action, _selector, _element, error) => ({ success: false, error }),
+    refetchAfterScroll: () => ({ element: null }),
+    waitForPageStability: async (options) => { waits.push(options.settle); return { stable: true }; }
+  });
+  return { tool: vm.runInContext(`({${body}})`, context)[name], waits };
+}
+
+// A select with Small (s) and Medium (m); revert puts it back on Small when
+// it changes, as a page that refuses the choice would.
+function fakeSelect({ revert = false } = {}) {
+  const select = { tagName: 'SELECT', selectedIndex: 0 };
+  select.options = [['s', 'Small'], ['m', 'Medium']].map(([value, text], index) => ({
+    value, text, set selected(on) { if (on) select.selectedIndex = index; }
+  }));
+  Object.defineProperty(select, 'value', {
+    get() { return select.options[select.selectedIndex].value; },
+    set(value) { select.selectedIndex = select.options.findIndex((option) => option.value === value); }
+  });
+  select.dispatchEvent = () => { if (revert) select.selectedIndex = 0; };
+  return select;
+}
+
+const SELECT_END = '  // Check/uncheck checkbox or radio with verification';
+
+test('select_option answers on the option it shows, and waits out the window when the page changed it', async () => {
+  for (const params of [{ value: 'm' }, { index: 1 }, { text: 'Medium' }]) {
+    const { tool, waits } = loadTool('selectOption', SELECT_END, fakeSelect());
+    assert.equal((await tool({ selector: '#size', ...params })).success, true);
+    assert.deepEqual(waits, ['confirmed'], JSON.stringify(params));
+  }
+  const { tool, waits } = loadTool('selectOption', SELECT_END, fakeSelect({ revert: true }));
+  await tool({ selector: '#size', value: 'm' });
+  assert.deepEqual(waits, ['action']);
+});
+
+test('check_box answers on the state it set, and waits out the window when the page changed it', async () => {
+  const box = ({ revert = false } = {}) => {
+    const element = { type: 'checkbox', checked: false };
+    element.dispatchEvent = () => { if (revert) element.checked = false; };
+    return element;
+  };
+  for (const params of [{ checked: true }, {}]) {
+    const { tool, waits } = loadTool('toggleCheckbox', '  refresh: () => {', box());
+    assert.equal((await tool({ selector: '#agree', ...params })).success, true);
+    assert.deepEqual(waits, ['confirmed'], JSON.stringify(params));
+  }
+  const { tool, waits } = loadTool('toggleCheckbox', '  refresh: () => {', box({ revert: true }));
+  await tool({ selector: '#agree', checked: true });
+  assert.deepEqual(waits, ['action']);
+});
+
+test('clear_input waits on its emptied field only for an MCP action', async () => {
+  const field = ({ refill = false } = {}) => {
+    const element = { tagName: 'INPUT', value: 'abc' };
+    element.dispatchEvent = () => { if (refill) element.value = 'abc'; };
+    return element;
+  };
+  const END = '  // Multi-tab management tools';
+  const open = { _mcpSettleWindow: { minMs: 450, consumed: false } };
+  let loaded = loadTool('clearInput', END, field(), open);
+  assert.equal((await loaded.tool({ selector: '#q' })).success, true);
+  assert.deepEqual(loaded.waits, ['confirmed']);
+  loaded = loadTool('clearInput', END, field({ refill: true }), open);
+  await loaded.tool({ selector: '#q' });
+  assert.deepEqual(loaded.waits, ['action']);
+  loaded = loadTool('clearInput', END, field());
+  await loaded.tool({ selector: '#q' });
+  assert.deepEqual(loaded.waits, [], 'no wait without a window, as before');
+});
+
+test('type_text answers on its text only in a plain field that opens nothing', () => {
+  const holds = vm.runInNewContext(`${between(ACTIONS, '  function typedTextHolds(',
+    '\n  function selectEditableInsertion(')}\ntypedTextHolds`);
+  const field = (tagName, attrs = {}, type = 'text') => ({
+    tagName, type,
+    getAttribute: (name) => (name in attrs ? attrs[name] : null),
+    hasAttribute: (name) => name in attrs
+  });
+  const typed = (element, params = {}, text = 'Ada') => holds(element, params, text, 'Ada');
+  assert.equal(typed(field('INPUT')), true);
+  assert.equal(typed(field('TEXTAREA', {}, 'textarea')), true);
+  assert.equal(typed(field('INPUT', { 'aria-autocomplete': 'none', 'aria-haspopup': 'false' })), true);
+  assert.equal(typed(field('INPUT'), { pressEnter: true }), false, 'Enter may submit');
+  assert.equal(typed(field('INPUT'), {}, 'Ad'), false, 'the text does not hold');
+  assert.equal(typed(field('DIV', { contenteditable: 'true' })), false);
+  for (const attrs of [{ role: 'combobox' }, { list: 'cities' }, { 'aria-autocomplete': 'list' }, { 'aria-haspopup': 'listbox' }]) {
+    assert.equal(typed(field('INPUT', attrs)), false, JSON.stringify(attrs));
+  }
+  assert.equal(typed(field('INPUT', {}, 'search')), false, 'a search box');
+  const typeTool = between(ACTIONS, '  type: async (params) => {', '  pressEnter: async (params) => {');
+  assert.match(typeTool, /typedTextHolds\(element, params, finalCheck, expectedValue\)/);
+});
+
 // ---- stage timer --------------------------------------------------------------------
 
 test('the stage timer keeps names and milliseconds only, for the last 200 entries', () => {
