@@ -18,8 +18,19 @@ class VaultIndexTest {
     private val noApp = setOf("No auto submit", "Strongbox card")
 
     @Test fun theIndexHoldsNoSecretFromTheKeePassXcFixture() {
-        val index = keepassxcIndex()
+        // Built as VaultSequence builds it, the group tree included, so the groups JSON is scanned too.
+        val db = keepassxcDatabase()
+        val index = VaultIndex.build(VaultFile.views(db), "digest-of-the-file", VaultIndex.groupsOf(db))
+        assertTrue(index.groups.isNotEmpty())
         val json = index.toJson()
+        // Nothing beside the entries and the tree: every top-level key, and every key a group may have.
+        assertEquals(setOf("v", "digest", "total", "entries", "groups"), JSONObject(json).keys().asSequence().toSet())
+        val tree = JSONObject(json).getJSONArray("groups")
+        assertEquals(index.groups.size, tree.length())
+        for (i in 0 until tree.length()) {
+            val keys = tree.getJSONObject(i).keys().asSequence().toSet()
+            assertTrue("$keys", setOf("id", "name", "parent", "depth", "bin", "save", "entries").containsAll(keys))
+        }
         // FSB's FIXTURE_SECRETS (tests/helpers/kdbx-fixtures.js), and the billing values.
         for (secret in FIXTURE_SECRETS + listOf("1 Main Street", "Flat 2", "Springfield", "62701", "canary")) {
             assertFalse(secret, json.contains(secret))
