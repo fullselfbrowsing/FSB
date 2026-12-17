@@ -6,8 +6,8 @@ import org.junit.Test
 import java.io.File
 
 /**
- * The phone's owner can take a screenshot of every screen in the app but the vault. The agent
- * still cannot: its capture is refused in the accessibility service, and the recent apps card is blank.
+ * The phone's owner can take a screenshot of every screen in the app but the vault and the debug test lock screen.
+ * The agent still cannot: its capture is refused in the accessibility service, and the recent apps card is blank.
  */
 class ScreenCaptureTest {
     private val shell = "android/app/src/main/java/com/fullselfbrowsing/phone/shell"
@@ -30,14 +30,17 @@ class ScreenCaptureTest {
     }
 
     @Test
-    fun theVaultIsTheOnlyScreenTheOwnerCannotCapture() {
+    fun theVaultAndTheTestLockAreTheOnlyScreensTheOwnerCannotCapture() {
         val main = repoFile("android/app/src/main/java")
         val secure = main.walk().filter { it.isFile && it.readText().contains(secureFlag) }.map { it.name }.toList()
-        assertEquals(listOf("VaultTab.kt"), secure.sorted())
+        assertEquals(listOf("TestLockActivity.kt", "VaultTab.kt"), secure.sorted())
         // The Vault tab blocks capture while it is shown and lifts the block when it leaves the screen.
         val tab = repoFile("$shell/VaultTab.kt").readText()
         assertTrue(tab.contains("activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)"))
         assertTrue(tab.contains("onDispose { activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }"))
+        // Quick task 261216-j18: the debug test lock screen does the same.
+        val testLock = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/session/TestLockActivity.kt").readText()
+        assertTrue(testLock.contains("window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)"))
         for (screen in listOf("ConsentActivity", "PairScanActivity", "ConfirmationActivity", "ReplyGrantActivity")) {
             assertTrue(screen, repoFile("$shell/$screen.kt").readText().contains(recentsCall))
         }

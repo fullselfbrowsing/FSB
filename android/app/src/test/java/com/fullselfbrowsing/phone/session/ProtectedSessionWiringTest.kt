@@ -305,7 +305,7 @@ class ProtectedSessionWiringTest {
         val destroy = body("override fun onDestroy(")
         val close = destroy.indexOf("if (protectedSessionLazy.isInitialized()) protectedSession.close()")
         assertTrue(close > destroy.indexOf("bridge.shutDown()"))
-        assertTrue(service.contains("private val protectedSessionLazy = lazy { AndroidProtectedSession(this, TestLockPort.OFF) }"))
+        assertTrue(service.contains("private val protectedSessionLazy = lazy { AndroidProtectedSession(this, TestLockScreen(this)) }"))
         assertTrue(service.contains("internal val protectedSession by protectedSessionLazy"))
         // A service going away mid-session locks once on its way out, then stops the receiver, the layer and threads.
         val closing = between(adapter, "fun close() {", "\n    }\n")
