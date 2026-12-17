@@ -323,6 +323,9 @@
   "shell_followup_returned": {
     "message": "Seu acompanhamento na fila voltou para a caixa de mensagem."
   },
+  "shell_steer_unread_returned": {
+    "message": "A tarefa terminou antes de ler sua mensagem. Ela voltou para a caixa de mensagem."
+  },
   "shell_connecting": {
     "message": "Conectando à página..."
   },

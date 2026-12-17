@@ -20,14 +20,16 @@ Chosen option: 1. People already type in the composer, so it needs no new contro
 ## Consequences
 
 - During a pi run, `#sendBtn` stays enabled while the composer has text. It stays locked as before for a next-loop run, for a tab another agent owns and while a hand-off holds the composer.
-- A message that reaches a run just after it ended is not lost: it becomes a queued follow-up.
+- A message that reaches a run just after it ended is not lost: it becomes a queued follow-up. So does one sent while the run is closing or writing its report, when the model could no longer act on it.
+- A message the run took is read before the run ends: a closing call (`complete_task`, `partial_task`, `fail_task`) made before the model has read it is answered "not accepted yet", and the message follows. pi's loop ends a closing turn without reading its queue, so without this hold the message was dropped while the panel said it was sent.
+- A message the run took but never read, because the run failed or was closed first, comes back with the terminal message (`unread`). It goes back in the composer, in front of any draft, once its tab is on screen, and it never runs on its own: the task it was written for is over.
 - A queued follow-up runs when the task ends, once its own tab is on screen. A draft in the composer is never overwritten: the follow-up goes back in front of it. Stop puts the follow-up back in the composer.
-- The hint is the composer's `data-placeholder`, with a `data-i18n-attr` key so it follows a language change. Five new `shell_*` keys, in all ten locales.
-- The running reply's words replace the text of the existing status line in place (`statusUpdate` with `stream: true`). Nothing is added to the list of completed actions.
+- The hint is the composer's `data-placeholder`, with a `data-i18n-attr` key so it follows a language change. Six new `shell_*` keys, in all ten locales.
+- The running reply's words replace the text of the existing status line in place (`statusUpdate` with `stream: true`). Nothing is added to the list of completed actions, in the side panel or in the popup, which adopts a running session too.
 - `background.js` takes `steerAutomation` only from an extension page: `sender.id` is FSB's own and there is no `sender.tab`.
 - No new control, so no new target size. The composer's 36px buttons stay as they are (see the side panel's known issues).
 - When the pi engine becomes the default, every run takes messages.
 
 ## Evidence
 
-[Side panel surface](../surfaces/side-panel.md) · [`sidepanel.js`](../../extension/ui/sidepanel.js) `_composerTakesMessages`, `_sendWhileRunning`, `_runQueuedFollowUp`, `_returnQueuedFollowUp`, `_setComposerHint`, the `statusUpdate` case · [`background.js`](../../extension/background.js) `case 'steerAutomation'` and the start reply's `steerable` · [`agent-loop-pi.js`](../../extension/ai/agent-loop-pi.js) `steer`, `stream` · [agent-loop-pi-e2e.test.js](../../tests/agent-loop-pi-e2e.test.js) · [the plan](../../.planning/research/autopilot-harness/PLAN-PI-ENGINE.md)
+[Side panel surface](../surfaces/side-panel.md) · [`sidepanel.js`](../../extension/ui/sidepanel.js) `_composerTakesMessages`, `_sendWhileRunning`, `_runQueuedFollowUp`, `_returnQueuedFollowUp`, `_keepUnreadMessages`, `_returnUnreadMessages`, `_setComposerHint`, the `statusUpdate` case · [`popup.js`](../../extension/ui/popup.js) the `statusUpdate` case · [`background.js`](../../extension/background.js) `case 'steerAutomation'` and the start reply's `steerable` · [`agent-loop-pi.js`](../../extension/ai/agent-loop-pi.js) `steer`, `beforeCall`, `stream` · [agent-loop-pi-e2e.test.js](../../tests/agent-loop-pi-e2e.test.js) · [the plan](../../.planning/research/autopilot-harness/PLAN-PI-ENGINE.md)

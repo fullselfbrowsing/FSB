@@ -337,6 +337,7 @@
     'Sent to the running task. It reads this after its current step.': 'shell_steer_sent',
     'Queued. It runs as the next task when this one ends.': 'shell_followup_queued',
     'Your queued follow-up is back in the message box.': 'shell_followup_returned',
+    'The task ended before it read your message. It is back in the message box.': 'shell_steer_unread_returned',
     'Connecting to page...': 'shell_connecting',
     'Connected. Analyzing page...': 'shell_connected_analyzing',
     'Analyzing page...': 'shell_analyzing',

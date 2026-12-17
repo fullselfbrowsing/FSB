@@ -323,6 +323,9 @@
   "shell_followup_returned": {
     "message": "Tindak lanjut yang diantrekan kembali ke kotak pesan."
   },
+  "shell_steer_unread_returned": {
+    "message": "Tugas berakhir sebelum membaca pesan Anda. Pesan itu kembali ke kotak pesan."
+  },
   "shell_connecting": {
     "message": "Menghubungkan ke halaman..."
   },

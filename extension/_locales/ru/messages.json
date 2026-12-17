@@ -323,6 +323,9 @@
   "shell_followup_returned": {
     "message": "Сообщение из очереди возвращено в поле ввода."
   },
+  "shell_steer_unread_returned": {
+    "message": "Задача завершилась, не прочитав ваше сообщение. Оно возвращено в поле ввода."
+  },
   "shell_connecting": {
     "message": "Подключение к странице…"
   },

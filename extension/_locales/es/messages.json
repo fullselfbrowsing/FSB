@@ -323,6 +323,9 @@
   "shell_followup_returned": {
     "message": "Tu seguimiento en cola ha vuelto al cuadro de mensaje."
   },
+  "shell_steer_unread_returned": {
+    "message": "La tarea terminó antes de leer tu mensaje. Ha vuelto al cuadro de mensaje."
+  },
   "shell_connecting": {
     "message": "Conectando con la página..."
   },

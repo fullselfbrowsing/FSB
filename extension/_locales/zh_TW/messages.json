@@ -323,6 +323,9 @@
   "shell_followup_returned": {
     "message": "佇列中的後續任務已放回輸入框。"
   },
+  "shell_steer_unread_returned": {
+    "message": "任務在讀取你的訊息之前已結束。訊息已放回輸入框。"
+  },
   "shell_connecting": {
     "message": "正在連線到頁面..."
   },

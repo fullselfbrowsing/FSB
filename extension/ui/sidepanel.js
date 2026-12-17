@@ -14,6 +14,7 @@ let stopRequested = false;
 // Runs of the pi engine take messages while they work; see _sendWhileRunning.
 const _steerableSessions = new Set();
 const _queuedFollowUps = new Map();   // tabId -> text of the next task
+const _unreadMessages = new Map();    // tabId -> messages a run took but never read; see _keepUnreadMessages
 let livenessInterval = null;
 let livenessFailCount = 0;
 let isHistoryViewActive = false;
@@ -4355,8 +4356,10 @@ async function _sendWhileRunning(queue) {
 
 // Runs the follow-up queued for a tab once its task has ended, after the
 // result is shown. A draft in the composer is never overwritten: the
-// follow-up goes back in front of it instead.
+// follow-up goes back in front of it instead. Messages the run never read
+// go back in the composer first, so nothing then runs on its own.
 function _runQueuedFollowUp(tabId) {
+  _returnUnreadMessages(tabId);
   if (!_queuedFollowUps.has(tabId)) return;
   setTimeout(() => {
     // Read when it runs: the tab on screen and the queue may have changed.
@@ -4382,6 +4385,27 @@ function _returnQueuedFollowUp(tabId) {
   chatInput.textContent = chatInput.textContent.trim() ? text + '\n' + chatInput.textContent : text;
   updateSendButtonState();
   addMessage('Your queued follow-up is back in the message box.', 'system');
+}
+
+// Messages a run took but never read come back with its terminal message
+// (`unread`): it failed, or was closed, before its next turn. They wait per
+// tab, then go back in the composer, in front of any draft, once that tab is
+// on screen. Unlike a queued follow-up they never run on their own: the task
+// they were written for is over.
+function _keepUnreadMessages(tabId, texts) {
+  const text = (Array.isArray(texts) ? texts : []).filter((t) => typeof t === 'string' && t.trim()).join('\n');
+  if (!text) return;
+  const earlier = _unreadMessages.get(tabId);
+  _unreadMessages.set(tabId, earlier ? earlier + '\n' + text : text);
+}
+
+function _returnUnreadMessages(tabId) {
+  const text = _unreadMessages.get(tabId);
+  if (!text || tabId !== _activeTabIdSnapshot) return;
+  _unreadMessages.delete(tabId);
+  chatInput.textContent = chatInput.textContent.trim() ? text + '\n' + chatInput.textContent : text;
+  updateSendButtonState();
+  addMessage('The task ended before it read your message. It is back in the message box.', 'system');
 }
 
 // Handle sending a message
@@ -5864,6 +5888,9 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         _renderCompletionDomOnly(completionMessage, isPartial ? 'partial' : 'ai', isPartial);
       }
 
+      // A pi run hands back the messages it never read; setIdleState puts them in the composer.
+      if (typeof _keepUnreadMessages === 'function') _keepUnreadMessages(originatingTabId, request.unread);
+
       // D-FIX: per-tab state update UNCONDITIONALLY. setIdleState only
       // mutates the active-tab UI when target === _activeTabIdSnapshot;
       // for background tabs it simply flips the per-tab entry so the
@@ -5962,6 +5989,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           addMessage('No worries! The side panel is still here. Try again or ask for help with something else.', 'system');
         }
       }
+      // A pi run hands back the messages it never read: they go back in the composer, after the error.
+      if (typeof _keepUnreadMessages === 'function') _keepUnreadMessages(errorTabId, request.unread);
       if (typeof _runQueuedFollowUp === 'function') _runQueuedFollowUp(errorTabId);
       break;
     }

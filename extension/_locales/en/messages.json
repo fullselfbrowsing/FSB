@@ -323,6 +323,9 @@
   "shell_followup_returned": {
     "message": "Your queued follow-up is back in the message box."
   },
+  "shell_steer_unread_returned": {
+    "message": "The task ended before it read your message. It is back in the message box."
+  },
   "shell_connecting": {
     "message": "Connecting to page..."
   },

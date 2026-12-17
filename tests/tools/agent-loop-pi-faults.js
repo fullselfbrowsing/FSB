@@ -14,7 +14,8 @@
  * Faults in the saved histories (ai/loop-session-store.js) are for
  * tests/loop-session-store.test.js, except the ones only a whole run can show.
  * Faults in the side panel (ui/sidepanel.js) are for the pi e2e suite, which
- * runs the side panel's half of "messages while it works" in a sandbox.
+ * runs the side panel's half of "messages while it works" in a sandbox, and
+ * so are the ones in the popup (ui/popup.js), which reads the same stream.
  * The bundles are what loads, so their anchors are esbuild's text of
  * pi/port-stream.js and offscreen/pi-host.js: rebuild before running this.
  * See loop-fault-runner.js for what counts as caught. FSB_LOADER picks the
@@ -31,6 +32,7 @@ const BUNDLES = 'tests/pi-bundles.test.mjs';
 const STORE = 'ai/loop-session-store.js';
 const STORE_SUITE = 'tests/loop-session-store.test.js';
 const SIDE_PANEL = 'ui/sidepanel.js';
+const POPUP = 'ui/popup.js';
 
 const FAULTS = [
   // ---- limits --------------------------------------------------------------
@@ -109,6 +111,10 @@ const FAULTS = [
   { id: 'busy-ignores-loops', file: CORE, find: '(other._nextLoop === true || !!other.agentState)', replace: '(!!other.agentState)' },
   { id: 'busy-not-checked', file: CORE, find: 'const busy = tabBusy(options.activeSessions, session.tabId, sessionId);', replace: 'const busy = false;' },
   { id: 'steer-takes-anything', file: CORE, find: 'if (!state || !state.agent || state.ended || state.stopped() || !words) return false;', replace: 'if (!state || !state.agent) return false;' },
+  { id: 'steer-during-report', file: CORE, find: 'if (state.ending || state.wrapping || state.limit) return false;', replace: 'void 0;' },
+  { id: 'claim-before-message-read', file: CORE, find: 'if (run.unread.size) { batch.halted = notes.skipped; return { block: true, reason: UNREAD_HOLD }; }', replace: 'void 0;' },
+  { id: 'unread-not-handed-back', file: CORE, find: '}, unread.length ? { unread } : {}));', replace: '}, {}));' },
+  { id: 'message-never-marked-read', file: CORE, find: "if (event.type === 'message_end' && event.message && event.message.role === 'user') run.unread.delete(event.message);", replace: 'void 0;' },
   { id: 'hook-fault-read-as-provider', file: CORE, find: 'try { return await work(...args); } catch (error) { run.internal = run.internal || error; run.agent.abort(); return fallback; }', replace: 'return work(...args);' },
   { id: 'internal-error-not-raised', file: CORE, find: '    for (;;) {\n      if (run.internal) throw run.internal;\n', replace: '    for (;;) {\n' },
   // ---- conversations that carry on, streaming -----------------------------------
@@ -147,11 +153,19 @@ const FAULTS = [
   { id: 'follow-up-runs-twice', file: SIDE_PANEL, find: '    if (!text || isRunning || tabId !== _activeTabIdSnapshot) return;\n    _queuedFollowUps.delete(tabId);\n', replace: '    if (!text || isRunning || tabId !== _activeTabIdSnapshot) return;\n' },
   { id: 'follow-up-over-draft', file: SIDE_PANEL, find: '    if (chatInput.textContent.trim()) {\n      chatInput.textContent = text +', replace: '    if (false) {\n      chatInput.textContent = text +' },
   { id: 'stop-keeps-queue', file: SIDE_PANEL, find: "if (typeof _returnQueuedFollowUp === 'function') _returnQueuedFollowUp(_activeTabIdSnapshot);", replace: 'void 0;' },
+  { id: 'unread-not-returned', file: SIDE_PANEL, find: '  _returnUnreadMessages(tabId);\n  if (!_queuedFollowUps.has(tabId)) return;', replace: '  if (!_queuedFollowUps.has(tabId)) return;' },
+  { id: 'unread-on-other-tab', file: SIDE_PANEL, find: 'if (!text || tabId !== _activeTabIdSnapshot) return;\n  _unreadMessages.delete(tabId);', replace: 'if (!text) return;\n  _unreadMessages.delete(tabId);' },
+  { id: 'unread-over-draft', file: SIDE_PANEL, find: '  _unreadMessages.delete(tabId);\n  chatInput.textContent = chatInput.textContent.trim() ? text +', replace: '  _unreadMessages.delete(tabId);\n  chatInput.textContent = false ? text +' },
+  { id: 'unread-keeps-last-only', file: SIDE_PANEL, find: "_unreadMessages.set(tabId, earlier ? earlier + '\\n' + text : text);", replace: '_unreadMessages.set(tabId, text);' },
+  { id: 'complete-drops-unread', file: SIDE_PANEL, find: "if (typeof _keepUnreadMessages === 'function') _keepUnreadMessages(originatingTabId, request.unread);", replace: 'void 0;' },
+  { id: 'error-drops-unread', file: SIDE_PANEL, find: "if (typeof _keepUnreadMessages === 'function') _keepUnreadMessages(errorTabId, request.unread);", replace: 'void 0;' },
   { id: 'idle-skips-queue', file: SIDE_PANEL, find: "if (typeof _runQueuedFollowUp === 'function') _runQueuedFollowUp(targetTabId);", replace: 'void 0;' },
   { id: 'hint-not-translated', file: SIDE_PANEL, find: "if (key) chatInput.setAttribute('data-i18n-attr', 'data-placeholder:' + key);", replace: 'void 0;' },
   { id: 'hint-for-every-run', file: SIDE_PANEL, find: "_setComposerHint(_steerableSessions.has(resolvedSessionId) ? _QUEUE_KEY_HINT : '');", replace: '_setComposerHint(_QUEUE_KEY_HINT);' },
   { id: 'stream-other-session', file: SIDE_PANEL, find: "if (request.sessionId === currentSessionId && currentStatusMessage && typeof request.message === 'string') updateStatusMessage(request.message);", replace: "if (currentStatusMessage && typeof request.message === 'string') updateStatusMessage(request.message);" },
   { id: 'stream-falls-through', file: SIDE_PANEL, find: 'updateStatusMessage(request.message);\n        break;\n      }', replace: 'updateStatusMessage(request.message);\n      }' },
+  { id: 'popup-stream-falls-through', file: POPUP, find: 'updateStatusMessage(request.message);\n        break;\n      }', replace: 'updateStatusMessage(request.message);\n      }' },
+  { id: 'popup-stream-other-session', file: POPUP, find: "if (request.sessionId === currentSessionId && !stopRequested && currentStatusMessage && typeof request.message === 'string') updateStatusMessage(request.message);", replace: "if (currentStatusMessage && typeof request.message === 'string') updateStatusMessage(request.message);" },
   // ---- the worker half of the port (the bundle) ---------------------------------
   { id: 'port-drops-tool-choice', file: PORT, find: '    "identity",\n    "toolChoice"\n', replace: '    "identity"\n' },
   { id: 'port-skips-prepare', file: PORT, find: 'request = settings.prepare(request);', replace: 'void 0;' },

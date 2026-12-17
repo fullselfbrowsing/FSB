@@ -20,7 +20,8 @@
  * What pi adds for the side panel: a follow-up in the same conversation starts
  * from the history the last run left (ai/loop-session-store.js), a message
  * sent while a task works reaches the model after the calls in progress
- * (steer), and the reply's words reach the status line as they arrive.
+ * (steer; a closing call waits until the model has read it), and the reply's
+ * words reach the status line as they arrive.
  *
  * Loads ai/loop-context.js, ai/loop-provider.js, ai/loop-tools.js,
  * ai/loop-session-store.js and dist/pi/agent.js.
@@ -64,6 +65,8 @@
   };
   const REASONS = { step: 'iteration_limit_exceeded', time: 'time_limit_exceeded' };
   const BUSY_TEXT = 'Another task is already running in this tab. Stop it, or wait for it to finish, then try again.';
+  // A closing call made before the model read the user's message (steer) is answered with this.
+  const UNREAD_HOLD = 'not accepted yet: the user sent you a message while you were working. It follows these results. Read it, then end the run again if the task is still finished.';
   // Reading the page settles a "sent, no change seen". A screenshot does not: it may never reach the model.
   const PAGE_READS = { read_page: 1, get_page_snapshot: 1, get_text: 1, get_attribute: 1, read_sheet: 1 };
   // The provider's own reasons for a refusal, as pi-ai records them (rawStopReason).
@@ -129,7 +132,8 @@
       agent: null, batch: null, ending: null, limit: null, wrapping: null, report: '',
       // The side-panel conversation this run continues; MCP run_task runs have none.
       conversation: session.conversationId && options.source !== 'mcp' ? session.conversationId : null,
-      earlier: null, kept: false, streamed: { line: '', at: 0 }
+      earlier: null, kept: false, streamed: { line: '', at: 0 },
+      unread: new Set()   // the user's messages (steer) pi has not yet put in the history
     };
     run.stopped = () => controller.signal.aborted || session.status !== 'running' || options.activeSessions.get(sessionId) !== session;
     // The marker in session storage is how a restarted service worker learns
@@ -209,15 +213,20 @@
       }
     } catch (_error) { /* the terminal message below must still go out */ }
     await keep(run);   // before the terminal message: a queued follow-up starts as soon as it arrives
+    // The user's messages the model never read: the run failed, or was closed,
+    // before its next turn. They go back with the terminal message, and the
+    // side panel puts them back in the message box.
+    const unread = Array.from(run.unread, textOf);
+    run.unread.clear();
     try {
-      const sent = root.fsbBroadcastAutomationLifecycle({
+      const sent = root.fsbBroadcastAutomationLifecycle(Object.assign({
         action: failed ? 'automationError' : 'automationComplete',
         sessionId, tabId: typeof session.tabId === 'number' ? session.tabId : null,
         conversationId: session.conversationId || null, historySessionId: session.historySessionId || sessionId,
         result: text, partial: end.outcome === 'partial' || stopped, stopped,
         error: details.error, reason: details.reason, outcome: end.outcome, blocker: details.blocker, nextStep: details.nextStep,
         outcomeDetails: details, task: session.task
-      });
+      }, unread.length ? { unread } : {}));
       if (sent && typeof sent.catch === 'function') sent.catch(() => {});
     } catch (error) { log('warn', 'Pi loop could not send its terminal message', { sessionId, error: error && error.message }); }
     await sleep(LIMITS.finalOverlayMs);   // let the final overlay state render before cleanup clears it
@@ -393,6 +402,10 @@
     if (run.ending || run.wrapping || !batch) return { block: true, reason: notes.skipped };   // the run is over
     if (batch.halted) return { block: true, reason: batch.halted };
     if (Tools.isTerminal(call.name)) {
+      // A message from the user that arrived while this reply was on its way
+      // is read first. pi's loop ends a turn that closes the run without
+      // reading its queue, so an accepted call here would lose it.
+      if (run.unread.size) { batch.halted = notes.skipped; return { block: true, reason: UNREAD_HOLD }; }
       // A completion claim written before the model saw the page, or one whose summary reports a refusal, is asked for again.
       const held = call.name !== 'complete_task' ? null : (run.debt ? notes.claimHeld(run.debt) : (batch.owed && batch.paid ? notes.claimAfterRead : Context.refusalHold(run, call)));
       if (held) { batch.halted = notes.skipped; return { block: true, reason: held }; }
@@ -408,6 +421,7 @@
   // Pi's events: each reply is counted, and a call that failed before it ran
   // (an unknown tool, arguments that do not fit) halts the rest of the reply.
   function onEvent(run, event) {
+    if (event.type === 'message_end' && event.message && event.message.role === 'user') run.unread.delete(event.message);   // in the history now
     if (event.type === 'message_update' && event.assistantMessageEvent && event.assistantMessageEvent.type === 'text_delta') stream(run, event.message, false);
     if (event.type === 'message_end' && event.message && event.message.role === 'assistant' && !failedTurn(event.message)) {
       const message = event.message;
@@ -655,14 +669,19 @@
 
   /**
    * A message from the user to a running task. Pi hands it to the model after
-   * the calls in progress finish. Returns false when no pi run is working on
-   * that session.
+   * the calls in progress finish, and a closing call waits until it has (see
+   * beforeCall). Returns false when no pi run is working on that session, and
+   * once the run is closing or writing its report: the model can no longer
+   * act on it then, so the side panel queues it as the next task instead.
    */
   function steer(sessionId, text) {
     const state = live.get(sessionId);
     const words = String(text || '').trim();
     if (!state || !state.agent || state.ended || state.stopped() || !words) return false;
-    state.agent.steer(note(words));
+    if (state.ending || state.wrapping || state.limit) return false;
+    const message = note(words);
+    state.unread.add(message);
+    state.agent.steer(message);
     return true;
   }
 

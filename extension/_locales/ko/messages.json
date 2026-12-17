@@ -323,6 +323,9 @@
   "shell_followup_returned": {
     "message": "대기열에 넣은 후속 요청이 메시지 입력창으로 돌아왔습니다."
   },
+  "shell_steer_unread_returned": {
+    "message": "작업이 메시지를 읽기 전에 끝났습니다. 메시지가 입력창으로 돌아왔습니다."
+  },
   "shell_connecting": {
     "message": "페이지에 연결하는 중..."
   },

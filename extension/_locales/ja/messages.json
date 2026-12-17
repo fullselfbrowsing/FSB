@@ -323,6 +323,9 @@
   "shell_followup_returned": {
     "message": "キューに入れたフォローアップをメッセージ欄に戻しました。"
   },
+  "shell_steer_unread_returned": {
+    "message": "タスクがメッセージを読む前に終了しました。メッセージ欄に戻しました。"
+  },
   "shell_connecting": {
     "message": "ページに接続しています..."
   },

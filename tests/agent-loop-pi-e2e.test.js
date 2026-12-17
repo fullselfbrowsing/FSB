@@ -1041,6 +1041,54 @@ scenario('a message sent while the run works reaches the model after the calls i
   t.eq(only(t, world, id).result, 'Used the blue button', 'the run ends as the model decides');
 });
 
+// pi's loop ends a turn that closes the run without reading its queue, so a
+// closing call made before the message was read would drop it unseen.
+scenario('a message that arrives while the closing reply is on its way is read before the run ends', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(after(3000, done('Bought the red one')), done('Bought the blue one'));
+  const id = world.go({});
+  const steer = world.get('FsbPiLoop').steer;
+  let taken = null;
+  world.clock.setTimeout(() => { taken = steer(id, 'Get the blue one instead.'); }, 1000);
+  await world.run();
+  t.eq(taken, true, 'the message is taken while the closing reply is on its way');
+  t.eq(world.model.requests.length, 2, 'the closing call is not accepted: the model is asked again');
+  t.ok(/^not accepted yet: the user sent you a message while you were working/.test(answers(world, 1)[0]), 'its result says why');
+  const turns = world.model.normalized()[1].turns;
+  t.eq([turns[turns.length - 1].role, turns[turns.length - 1].text], ['user', 'Get the blue one instead.'], 'and the message follows it');
+  t.eq(only(t, world, id).result, 'Bought the blue one', 'the run ends on the claim made after reading it');
+});
+
+scenario('a message sent while the report is written is refused, so the side panel queues it', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(turn('', [click('#one')]), after(3000, say('Clicked one. Two was not reached.')));
+  const id = world.go({ maxIterations: 2 });
+  const steer = world.get('FsbPiLoop').steer;
+  let taken = null;
+  world.clock.setTimeout(() => { taken = steer(id, 'Also click two.'); }, 1000);
+  await world.run();
+  t.eq(taken, false, 'the report turn takes no message: the model could not act on it');
+  t.eq(world.model.requests.length, 2, 'no further model call');
+  t.ok(!said(world, 1).includes('Also click two.'), 'the report request does not carry it');
+  t.eq(only(t, world, id).result, 'Clicked one. Two was not reached.', 'the run ends with its report');
+});
+
+scenario('a message a failed run never read goes back with its terminal message', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(after(3000, fail(401, 'invalid key')));
+  const id = world.go({});
+  const steer = world.get('FsbPiLoop').steer;
+  let taken = null;
+  world.clock.setTimeout(() => { taken = steer(id, 'Use the blue button instead.'); }, 1000);
+  await world.run();
+  const end = only(t, world, id);
+  t.eq([taken, end.action, end.unread], [true, 'automationError', ['Use the blue button instead.']], 'the run failed before reading it, and its terminal message hands it back');
+  world.model.push(done('Done'));
+  const clean = world.go({ sessionId: 'session_clean', task: 'Second' });
+  await world.run();
+  t.ok(!('unread' in only(t, world, clean)), 'a run that read everything adds no unread field');
+});
+
 scenario('background.js passes a message to the running task only from an extension page', { wires: ['xai'], standalone: true }, async (t, env) => {
   if (env.loader !== loaders[0]) return;   // runs source text, once
   const source = H.readExtension('background.js', fault);
@@ -1081,7 +1129,7 @@ function sidePanel(platform) {
     navigator: { platform }, attrs, lines: [], sent: [], runs: [], steerReply: () => ({ success: true }),
     chatInput: { textContent: '', setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: (k) => { delete attrs[k]; } },
     isRunning: false, currentSessionId: null, _activeTabIdSnapshot: 7, _chatLockedByOwnerChip: false, _delegationUiState: { composerLocked: false },
-    _steerableSessions: new Set(), _queuedFollowUps: new Map(),
+    _steerableSessions: new Set(), _queuedFollowUps: new Map(), _unreadMessages: new Map(),
     updateSendButtonState: () => {}, spLine: (english) => 'shown:' + english, spExactKey: exactKey, setTimeout
   };
   sandbox.chrome = { runtime: { sendMessage: async (message) => { sandbox.sent.push(message); return sandbox.steerReply(); } } };
@@ -1095,6 +1143,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
 const SENT_LINE = 'Sent to the running task. It reads this after its current step.';
 const QUEUED_LINE = 'Queued. It runs as the next task when this one ends.';
 const BACK_LINE = 'Your queued follow-up is back in the message box.';
+const UNREAD_LINE = 'The task ended before it read your message. It is back in the message box.';
 
 scenario('the side panel sends to a running pi task, and a queued follow-up runs when it ends', { wires: ['xai'], standalone: true }, async (t, env) => {
   if (env.loader !== loaders[0]) return;   // side panel code, once
@@ -1187,6 +1236,36 @@ scenario('the side panel sends to a running pi task, and a queued follow-up runs
   t.ok(source.includes("if (typeof _setComposerHint === 'function') _setComposerHint(_steerableSessions.has(resolvedSessionId) ? _QUEUE_KEY_HINT : '');"), 'the running state shows the hint for a pi run only');
 });
 
+scenario('the side panel puts a message the run never read back in the message box, and runs nothing on its own', { wires: ['xai'], standalone: true }, async (t, env) => {
+  if (env.loader !== loaders[0]) return;   // side panel code, once
+  const key = exactKey(UNREAD_LINE);
+  t.ok(key && EN_CATALOG[key] && EN_CATALOG[key].message === UNREAD_LINE, 'catalogued: ' + UNREAD_LINE + ' (' + key + ')');
+  const sp = sidePanel('Win32');
+  sp._keepUnreadMessages(7, ['Use the blue button.', '  ']);
+  sp._keepUnreadMessages(7, undefined);
+  sp._keepUnreadMessages(7, ['And the large size.']);
+  sp._activeTabIdSnapshot = 8;
+  sp._runQueuedFollowUp(7);
+  await tick();
+  t.eq([sp.chatInput.textContent, sp._unreadMessages.get(7), sp.lines], ['', 'Use the blue button.\nAnd the large size.', []], 'it waits while another tab is on screen');
+  sp._activeTabIdSnapshot = 7;
+  sp._queuedFollowUps.set(7, 'Then check out.');
+  sp.chatInput.textContent = 'a draft';
+  sp._runQueuedFollowUp(7);
+  await tick();
+  t.eq(sp.chatInput.textContent, 'Then check out.\nUse the blue button.\nAnd the large size.\na draft', 'on its own tab it goes in front of the draft, and a queued follow-up in front of both');
+  t.eq([sp.runs, sp._unreadMessages.has(7), sp.lines], [[], false, [['system', UNREAD_LINE], ['system', BACK_LINE]]], 'nothing runs on its own, and each line says why');
+
+  const source = H.readExtension(SIDE_PANEL, fault);
+  const handler = (name) => source.slice(source.indexOf("    case '" + name + "': {"), source.indexOf('\n      break;\n    }', source.indexOf("    case '" + name + "': {")));
+  const done = handler('automationComplete');
+  const keep = done.indexOf("if (typeof _keepUnreadMessages === 'function') _keepUnreadMessages(originatingTabId, request.unread);");
+  t.ok(keep > 0 && keep < done.indexOf('setIdleState(originatingTabId);'), 'a completion hands its unread messages over before the idle state returns them');
+  const failed = handler('automationError');
+  const kept = failed.indexOf("if (typeof _keepUnreadMessages === 'function') _keepUnreadMessages(errorTabId, request.unread);");
+  t.ok(kept > failed.indexOf('setErrorState(errorTabId);') && kept < failed.indexOf('_runQueuedFollowUp(errorTabId);'), 'so does an error, after the error is shown');
+});
+
 scenario('the side panel shows streamed words in the status line of its own session', { wires: ['xai'], standalone: true }, async (t, env) => {
   if (env.loader !== loaders[0]) return;
   const source = H.readExtension(SIDE_PANEL, fault);
@@ -1203,6 +1282,29 @@ scenario('the side panel shows streamed words in the status line of its own sess
   t.eq(handle({ action: 'statusUpdate', stream: true, sessionId: 's1', message: 'No status line yet' }, 's1', null, show), false, 'as is one with no status line to change');
   t.eq(shown, ['Looking at the cart'], 'only the line for this session reaches the status element');
   t.eq(handle({ action: 'statusUpdate', sessionId: 's1', message: 'Clicking' }, 's1', {}, show), true, 'other status updates go on as before');
+});
+
+// The popup also adopts a running session (getStatus), so it reads the same stream.
+const POPUP = 'ui/popup.js';
+scenario('the popup shows streamed words in its status line and adds no completed action', { wires: ['xai'], standalone: true }, async (t, env) => {
+  if (env.loader !== loaders[0]) return;
+  const source = H.readExtension(POPUP, fault);
+  const at = source.indexOf("    case 'statusUpdate':");
+  const from = source.indexOf('      if (request.stream === true) {', at);
+  const end = '        break;\n      }\n';
+  const to = source.indexOf(end, from) + end.length;
+  t.ok(at > 0 && from > at && from - at < 400 && to > from, 'statusUpdate takes stream lines first');
+  const handle = new Function('request', 'currentSessionId', 'stopRequested', 'currentStatusMessage', 'updateStatusMessage',
+    "let rest = false;\nswitch (request.action) {\n    case 'statusUpdate':\n" + source.slice(from, to) + '      rest = true;\n}\nreturn rest;');
+  const shown = [];
+  const show = (line) => shown.push(line);
+  const line = (sessionId, message) => ({ action: 'statusUpdate', stream: true, sessionId, message });
+  t.eq(handle(line('s1', 'Looking at the cart'), 's1', false, {}, show), false, 'a stream line goes no further: no completed action is added');
+  t.eq(handle(line('s2', 'Another tab'), 's1', false, {}, show), false, 'one for another session is dropped');
+  t.eq(handle(line('s1', 'After the stop'), 's1', true, {}, show), false, 'as is one after a stop');
+  t.eq(handle(line('s1', 'No status line yet'), 's1', false, null, show), false, 'and one with no status line to change');
+  t.eq(shown, ['Looking at the cart'], 'only the line for this session reaches the status element');
+  t.eq(handle({ action: 'statusUpdate', sessionId: 's1', message: 'Clicking' }, 's1', false, {}, show), true, 'other status updates go on as before');
 });
 
 // ---- the port to the offscreen document (pi) ---------------------------------------------

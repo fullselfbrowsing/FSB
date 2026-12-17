@@ -323,6 +323,9 @@
   "shell_followup_returned": {
     "message": "队列中的后续任务已放回输入框。"
   },
+  "shell_steer_unread_returned": {
+    "message": "任务在读取你的消息之前已结束。消息已放回输入框。"
+  },
   "shell_connecting": {
     "message": "正在连接页面..."
   },

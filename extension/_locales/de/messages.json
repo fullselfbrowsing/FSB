@@ -323,6 +323,9 @@
   "shell_followup_returned": {
     "message": "Deine Folgeaufgabe aus der Warteschlange ist wieder im Eingabefeld."
   },
+  "shell_steer_unread_returned": {
+    "message": "Die Aufgabe wurde beendet, bevor sie deine Nachricht gelesen hat. Sie ist wieder im Eingabefeld."
+  },
   "shell_connecting": {
     "message": "Verbindung zur Seite wird hergestellt..."
   },

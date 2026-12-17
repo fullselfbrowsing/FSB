@@ -1046,6 +1046,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       break;
       
     case 'statusUpdate':
+      // The pi engine's reply as it arrives (ai/agent-loop-pi.js stream): the
+      // line changes in place, and nothing is added to the list of completed
+      // actions, as in the side panel.
+      if (request.stream === true) {
+        if (request.sessionId === currentSessionId && !stopRequested && currentStatusMessage && typeof request.message === 'string') updateStatusMessage(request.message);
+        break;
+      }
       if (request.sessionId === currentSessionId && !stopRequested) {
         // Snapshot previous status as completed action message
         const prevText = currentStatusMessage?.querySelector('.status-text')?.textContent;
