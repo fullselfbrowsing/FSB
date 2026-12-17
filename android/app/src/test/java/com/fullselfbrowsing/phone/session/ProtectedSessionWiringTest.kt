@@ -266,6 +266,11 @@ class ProtectedSessionWiringTest {
         assertTrue(sink.contains("protectedSession.layerQuietly(asked)"))
         assertTrue(sink.contains("ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx)"))
         assertFalse(service.contains("if (overlays) null else quiet"))
+        // Review A-IN-08: with the switch off and no layer up, an overlays-kept screenshot takes today's path, with
+        // no quiet step at all; on, or with a layer still up, it clears the layer.
+        assertTrue(sink.contains("val layerOnly: (((resume: () -> Unit) -> Unit) -> Unit)? = if (protectedSession.enabled || protectedSession.layerShown) {"))
+        assertTrue(sink.contains("{ asked -> mainExecutor.execute { protectedSession.layerQuietly(asked) } }\n                } else null"))
+        assertTrue(adapter.contains("val layerShown: Boolean get() = layer.shown"))
         assertTrue(service.contains("ScreenshotGrab.still(this, { asked -> val request = protectedSession.quietly(asked); mainExecutor.execute { badge.quietly(request) } }, taken, ::captureMask)"))
         // The layer clears its drawing and keeps its window, so a touch during a grab is still caught.
         val quiet = between(layer, "fun quietly(capture: (resume: () -> Unit) -> Unit) {", "\n    private fun pill(")

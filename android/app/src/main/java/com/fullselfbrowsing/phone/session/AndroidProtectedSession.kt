@@ -157,6 +157,9 @@ internal class AndroidProtectedSession(
     /** FSB's own wake screen or test lock screen is up. */
     val ownScreenShowing: Boolean get() = WakeActivity.showing || testLock.showing
 
+    /** The touch-to-lock layer is on the screen. */
+    val layerShown: Boolean get() = layer.shown
+
     override val state: State get() = controller.state
     override val enabled: Boolean get() = controller.enabled
     override val active: Boolean get() = controller.active

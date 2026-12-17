@@ -452,7 +452,10 @@ class PhoneAccessibilityService : AccessibilityService() {
                 // The extension hides its overlays unless include_fsb_overlays is set, so the phone does too.
                 // The touch-to-lock layer is cleared from every screenshot, the overlays asked for or not.
                 val quiet: ((resume: () -> Unit) -> Unit) -> Unit = { asked -> val request = protectedSession.quietly(asked); mainExecutor.execute { badge.quietly(request) } }
-                val layerOnly: ((resume: () -> Unit) -> Unit) -> Unit = { asked -> mainExecutor.execute { protectedSession.layerQuietly(asked) } }
+                // With the switch off and no layer up there is nothing to clear, so the capture is today's (review A-IN-08).
+                val layerOnly: (((resume: () -> Unit) -> Unit) -> Unit)? = if (protectedSession.enabled || protectedSession.layerShown) {
+                    { asked -> mainExecutor.execute { protectedSession.layerQuietly(asked) } }
+                } else null
                 ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx).takeUnless {
                     deviceUiVisible() || vault.containsFilledSecrets || screenRefusal(readWindows()) != null
                 }
