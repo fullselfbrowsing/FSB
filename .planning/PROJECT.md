@@ -72,7 +72,7 @@ The mirror page (accessibility nodes rendered as ARIA DOM so unmodified FSB driv
 - **Hub**: The loopback hub stays loopback-only — reach it via `adb reverse`, or a separate authenticated LAN listener that injects device sockets
 - **Policy**: Sideload and ADB only — no Play submission, no `isAccessibilityTool`
 - **SDK**: Minimum 30, so `takeScreenshot` exists everywhere the app runs
-- **Secrets**: Raw secrets never traverse the WebSocket bridge — Keystore plus biometric unlock on the phone; the model sees ids and masked metadata only
+- **Secrets**: Raw secrets never traverse the WebSocket bridge. The vault key is wrapped by a Keystore key usable only while the phone is unlocked, and the PIN or fingerprint guards the Vault tab. The model sees ids and masked metadata only.
 - **Design**: PR #173 is the visual source of truth
 - **Tests**: Written beside the code — Nyquist and the verifier, no TDD gate
 - **Review**: Deep code review after each phase, with fixes applied

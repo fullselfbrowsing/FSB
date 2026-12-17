@@ -103,6 +103,7 @@ Added 2026-12-11 with Phase 10. The owner chose to move the vendored server to u
   - 2026-12-15 note (quick 261215-v1r): rewritten. It said the three were the long-action pattern on the relay. There is no autopilot on the phone.
 - [x] **RD-FGS**: The outbound socket lives in the accessibility-service process. Foreground type is connectedDevice, or specialUse with the subtype property if a device rejects it. Never dataSync.
 - [x] **RD-VAULT**: list_credentials, fill_credential, list_payment_methods, and use_payment_method use Android Keystore and biometric unlock. The model sees ids and masked metadata only. Raw secrets never cross the socket.
+  - 2026-12-16 note (quick 261216-pn6): fills ask for no biometric. The vault key is wrapped by the Keystore key fsb.phone.vault.key, which requires an unlocked device and no user authentication, and a secure screen lock is checked before every use. The 6-digit PIN or the fingerprint guards the Vault tab. A vault saved before this is updated once, in the Vault tab, behind one fingerprint; until then fills answer vault_update_pending. With no screen lock, fills answer vault_needs_screen_lock.
 - [x] **RD-TRIGGERS**: trigger, stop_trigger, get_trigger_status, and list_triggers run live-observe on the accessibility stream. refresh-poll is not implemented.
 - [x] **RD-MEMORY**: search_memory, get_memory_stats, and get_site_guide are keyed by package. The store is 500 entries, 8 MB, keyword plus recency. Guides exist for a dozen apps chosen in planning.
 - [x] **RD-CATALOG**: search_capabilities and invoke_capability use the existing descriptor shape, backed by intents, deep links, app shortcuts, and RemoteInput. EXECUTE_APP_FUNCTIONS is not requested.
@@ -189,9 +190,12 @@ Added 2026-12-11 with Phase 10. The owner chose to move the vendored server to u
 - [x] **TOOL-A22**: list_triggers lists live-observe triggers.
 - [x] **TOOL-A23**: list_credentials returns ids and masked metadata only.
   - 2026-12-16 note (quick 261216-11l): with nothing saved for the app, list_credentials and list_payment_methods answer an empty list with the status "none saved for this app", as upstream's list does, rather than the error vault_empty. A fill with nothing saved still fails with vault_empty, and a locked vault still answers "not unlocked".
+  - 2026-12-16 note (quick 261216-pn6): fills no longer answer "not unlocked". A fill on a locked phone answers vault_unavailable.
 - [x] **TOOL-A24**: fill_credential unlocks the Keystore with biometrics and fills on the phone. The secret never crosses the socket.
+  - 2026-12-16 note (quick 261216-pn6): fill_credential fills with no prompt while the phone is unlocked, as FSB's extension fills a login while its vault is unlocked. The secret still never crosses the socket.
 - [x] **TOOL-A25**: list_payment_methods returns ids and masked metadata only.
 - [x] **TOOL-A26**: use_payment_method requires the on-phone confirmation gate and fills on the phone.
+  - 2026-12-16 note (quick 261216-pn6): after the sheet's Fill card, no fingerprint follows, and the sheet has no Stop. It keeps Decline and Fill card.
 - [x] **TOOL-A27**: search_capabilities searches the existing descriptor format, with service as a package.
 - [x] **TOOL-A28**: invoke_capability executes an intent, deep link, app shortcut, or RemoteInput, and a RemoteInput reply hits the send gate.
 ### Hidden tools
@@ -242,7 +246,7 @@ None. Parity and distribution stay in this milestone. The remote phone and the t
 | Cloud phone as the product | The user's phone. An emulator is a check. |
 | Phone-hosted OAuth on the LAN | Claude Code will not send OAuth credentials there. |
 | Reflective stuck detection | Identical-hash stop only. |
-| Raw secrets on the wire, or a PIN that derives or protects a vault key | Keystore. Ids and masked metadata only. Since 2026-12-16 (quick 261216-4ct and 261216-cvu) the vault is a KeePass .kdbx file whose random key is wrapped by the biometric Keystore key, so every secret still needs a fingerprint or face. The 6-digit PIN (PBKDF2) and the optional fingerprint unlock lock the Vault tab only; neither derives or protects a key. |
+| Raw secrets on the wire, or a PIN that derives or protects a vault key | Keystore. Ids and masked metadata only. Since 2026-12-16 (quick 261216-4ct and 261216-cvu) the vault is a KeePass .kdbx file whose random key is wrapped by the biometric Keystore key, so every secret still needs a fingerprint or face. The 6-digit PIN (PBKDF2) and the optional fingerprint unlock lock the Vault tab only; neither derives or protects a key. Since 2026-12-16 (quick 261216-pn6) the vault key is wrapped by a Keystore key usable only while the phone is unlocked, with no fingerprint per use; the PIN or fingerprint guards the Vault tab, and neither derives or protects a key. |
 | PR #173 product behavior | Design tokens only. Not the 1Password vault, settings tool, or dashboard sunset. |
 | Persisted trees or screenshots on the relay | There is no relay. |
 | Agent-read OTPs | The human types the code. |
