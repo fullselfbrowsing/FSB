@@ -98,15 +98,18 @@ internal object RulesCopy {
     fun badge(pkg: String): String? = if (AppAccess.sensitive(pkg)) "Sensitive" else null
 
     /**
-     * The mode a system row shows: that of the first name both installed and stored, else the first stored name,
-     * else the row's first name. A Grant from an Ask request writes only the name that asked, so the installed
-     * name wins. These screens are not launcher apps, so the default never covers them.
+     * The mode a system row shows, or null until [installed], the row's names this phone has, is read. Access is
+     * answered per package name, so the row shows what the phone applies to the name or names it has: each one's
+     * stored mode, or Auto. Two installed names that disagree, after a Grant that wrote only the name that asked, show
+     * the more open of the two, so the row never shows Off or Ask for a screen that answers Auto. With none of the
+     * row's names on this phone, the row shows the stored mode when every stored name agrees, else Auto. These
+     * screens are not launcher apps, so the default never covers them (review WR-01 and IN-03).
      */
-    fun systemMode(row: SystemRow, policy: AppAccess.Policy, installed: Set<String>): AppAccess.Mode {
-        val pick = row.packages.firstOrNull { it in installed && it in policy.modes }
-            ?: row.packages.firstOrNull { it in policy.modes }
-            ?: row.packages.first()
-        return AppAccess.modeOf(pick, policy, launchable = false)
+    fun systemMode(row: SystemRow, policy: AppAccess.Policy, installed: Set<String>?): AppAccess.Mode? {
+        if (installed == null) return null
+        val present = row.packages.filter { it in installed }
+        if (present.isNotEmpty()) return present.maxOf { AppAccess.modeOf(it, policy, launchable = false) }
+        return row.packages.mapNotNull { policy.modes[it] }.distinct().singleOrNull() ?: AppAccess.Mode.Auto
     }
 
     private val blank = Regex("[\\s\\p{Z}\\p{Cc}\\p{Cf}]+")

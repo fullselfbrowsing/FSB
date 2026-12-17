@@ -116,6 +116,8 @@ class RulesCopyTest {
             AppAccess.Mode.Auto,
             RulesCopy.systemMode(permissions, AppAccess.Policy(default = AppAccess.Mode.Off), emptySet()),
         )
+        // Review IN-03: nothing to show until the installed names are read.
+        assertNull(RulesCopy.systemMode(permissions, AppAccess.Policy(), null))
         // A choice on the row writes both names.
         val off = AppAccess.Policy(modes = permissions.packages.associateWith { AppAccess.Mode.Off })
         assertEquals(AppAccess.Mode.Off, RulesCopy.systemMode(permissions, off, emptySet()))
@@ -126,10 +128,28 @@ class RulesCopyTest {
             "com.android.permissioncontroller" to AppAccess.Mode.Auto,
         ))
         assertEquals(AppAccess.Mode.Auto, RulesCopy.systemMode(permissions, split, setOf("com.android.permissioncontroller")))
-        assertEquals(AppAccess.Mode.Ask, RulesCopy.systemMode(permissions, split, emptySet()))
-        // Only one name stored: that one, whichever is installed.
+        assertEquals(AppAccess.Mode.Ask, RulesCopy.systemMode(permissions, split, setOf("com.google.android.permissioncontroller")))
+        // Review WR-01: with neither name installed, stored names that disagree show Auto; both installed and
+        // disagreeing show the more open one.
+        assertEquals(AppAccess.Mode.Auto, RulesCopy.systemMode(permissions, split, emptySet()))
+        assertEquals(AppAccess.Mode.Auto, RulesCopy.systemMode(permissions, split, permissions.packages.toSet()))
+        // Only the other name stored: the installed name is not stored, so it answers Auto, and the row says so.
         val one = AppAccess.Policy(modes = mapOf("com.android.packageinstaller" to AppAccess.Mode.Ask))
-        assertEquals(AppAccess.Mode.Ask, RulesCopy.systemMode(installer, one, setOf("com.google.android.packageinstaller")))
+        assertEquals(AppAccess.Mode.Auto, RulesCopy.systemMode(installer, one, setOf("com.google.android.packageinstaller")))
+        assertEquals(AppAccess.Mode.Ask, RulesCopy.systemMode(installer, one, emptySet()))
+        // Never Off or Ask for a row whose installed names include one that answers Auto, whatever is stored.
+        val modes = listOf(null) + AppAccess.Mode.values().toList()
+        for (row in RulesCopy.systemRows) for (a in modes) for (b in modes) {
+            val policy = AppAccess.Policy(
+                default = AppAccess.Mode.Off,
+                modes = listOfNotNull(a?.let { row.packages[0] to it }, b?.let { row.packages[1] to it }).toMap(),
+            )
+            for (installedNames in listOf(setOf(row.packages[0]), setOf(row.packages[1]), row.packages.toSet())) {
+                val anyAuto = installedNames.any { AppAccess.refusal(it, policy, launchable = false) == null }
+                val shown = RulesCopy.systemMode(row, policy, installedNames)
+                if (anyAuto) assertEquals("$a $b $installedNames", AppAccess.Mode.Auto, shown)
+            }
+        }
     }
 
     @Test fun theCopyIsPlainSentencesWithNoEmoji() {
@@ -166,10 +186,13 @@ class RulesCopyTest {
     }
 
     @Test fun theRulesTabNamesNoBlockedApp() {
-        // Quick task 261216-pn4 (D-02, D-07): the system screens are switchable rows that write both of their names.
+        // Quick task 261216-pn4 (D-02, D-07): the system screens are switchable rows that write both of their names,
+        // show the mode of the names this phone has, and wait until those are read (review B IN-08).
         val panel = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/ControlPanel.kt").readText()
         assertTrue(panel.contains("RulesCopy.systemRows"))
-        assertTrue(panel.contains("row.packages.forEach"))
+        assertTrue(panel.contains("val installedSystem by produceState<Set<String>?>(null) {"))
+        assertTrue(panel.contains("val shownMode = RulesCopy.systemMode(row, policy, installedSystem)"))
+        assertTrue(panel.contains("row.packages.forEach { access.setMode(it, AppAccess.Mode.valueOf(mode)) }"))
         for (gone in listOf("AppAccess.locked", "lockedRows", "BLOCKED_HINT", "\"Blocked\"")) {
             assertFalse(gone, panel.contains(gone))
         }

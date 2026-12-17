@@ -386,8 +386,9 @@ private fun RulesLoaded(access: AppAccessStore) {
             }.getOrDefault(emptyList())
         }
     }
-    // The system rows' package names that are on this phone, so each row shows the mode of the one it has.
-    val installedSystem by produceState(emptySet<String>()) {
+    // The system rows' package names that are on this phone, so each row shows the mode of the one it has. Null until
+    // read: a system row waits for it rather than show a mode it then corrects (review IN-03).
+    val installedSystem by produceState<Set<String>?>(null) {
         value = withContext(Dispatchers.IO) {
             RulesCopy.systemRows.flatMap { it.packages }.filter { pkg ->
                 runCatching { context.packageManager.getApplicationInfo(pkg, 0) }.isSuccess
@@ -430,11 +431,13 @@ private fun RulesLoaded(access: AppAccessStore) {
             singleLine = true, shape = shape)
         val warning = warningHue()
         RulesCopy.systemRows.filter { it.label.contains(query.trim(), ignoreCase = true) }.forEach { row ->
-            HorizontalDivider(color = colors.outlineVariant)
-            AccessRow(null, row.label, null, warning, RulesCopy.SYSTEM_HINT,
-                RulesCopy.systemMode(row, policy, installedSystem).name) { mode ->
-                row.packages.forEach { access.setMode(it, AppAccess.Mode.valueOf(mode)) }
-                revision++
+            val shownMode = RulesCopy.systemMode(row, policy, installedSystem)
+            if (shownMode != null) {
+                HorizontalDivider(color = colors.outlineVariant)
+                AccessRow(null, row.label, null, warning, RulesCopy.SYSTEM_HINT, shownMode.name) { mode ->
+                    row.packages.forEach { access.setMode(it, AppAccess.Mode.valueOf(mode)) }
+                    revision++
+                }
             }
         }
         if (rows == null) Text("Loading apps.", color = colors.onSurfaceVariant)
