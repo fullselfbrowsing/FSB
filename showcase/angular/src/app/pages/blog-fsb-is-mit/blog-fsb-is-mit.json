@@ -9,7 +9,10 @@
     "receipts": "https://github.com/g-shevchenko/mcp-token-savers/blob/HEAD/act-receipts/README.md",
     "fuse": "https://github.com/fusengine/fuse-browser/blob/main/ROADMAP.md",
     "banner": "https://github.com/BannerBye/BannerBye/blob/HEAD/src/lib/cmp/trustarc.ts",
-    "list": "https://github.com/26medias/awesome-ai-repos/blob/HEAD/domains/browser.md"
+    "list": "https://github.com/26medias/awesome-ai-repos/blob/HEAD/domains/browser.md",
+    "xroga": "https://github.com/Xroga/xroga.com/blob/0d777152f43b5be1918efa27b506898008ab960f/apps/xroga-browser-extension/src/browser-control/core/reading.ts#L1-L6",
+    "shareGate": "https://github.com/QiXinia/Share-Gate/pull/1#issuecomment-6385579742",
+    "jetBrowser": "https://github.com/masakaai/jet-browser/blob/bb0e1fabfd04901d1b6a54852e1786351185fecd/src/semantic-preview.mjs#L1-L2"
   },
   "timeline": [
     {

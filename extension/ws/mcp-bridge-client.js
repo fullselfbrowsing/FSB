@@ -151,6 +151,34 @@ function isMcpSpreadsheetRecord(payload, response) {
 // SW-eviction-during-grace case via the persisted stagedReleases envelope.
 const RECONNECT_GRACE_MS = 10000;
 
+// ---------------------------------------------------------------------------
+// Safari transport selection.
+//
+// The MCP server, its port (7225) and the wire protocol are IDENTICAL on both
+// transports. Only the pipe differs:
+//   'ws'     -- new WebSocket(MCP_BRIDGE_URL). What Chrome always uses.
+//   'native' -- ws/mcp-native-transport.js, where the Safari container app
+//               holds the real socket to :7225 and relays frames over
+//               a native-messaging port.
+//
+// Which one Safari can actually use is genuinely undetermined: Apple forum
+// reports of CSP-blocked localhost WebSockets run from Safari 14 through 2025,
+// but none of them tried an explicit MV3 extension_pages connect-src (which
+// scripts/build-safari.mjs now emits). So we probe rather than guess -- try
+// direct first, pin to native after two failures, and remember the answer.
+//
+// Stored in chrome.storage.LOCAL, not session: session is wiped on browser
+// restart, which would re-probe on every launch.
+// ---------------------------------------------------------------------------
+const MCP_TRANSPORT_POLICY_KEY = 'fsbMcpTransportPolicy';
+const MCP_TRANSPORT_OVERRIDE_KEY = 'fsbMcpTransportOverride';
+const MCP_TRANSPORT_POLICY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const MCP_WS_PROBE_MAX_ATTEMPTS = 2;
+const MCP_POLICY_HYDRATE_TIMEOUT_MS = 500;
+// Safari evicts idle background service workers more aggressively than Chrome,
+// so the ping sits further inside the idle window there. Chrome is unchanged.
+const MCP_PING_INTERVAL_SAFARI_MS = 20000;
+
 function isPlainMcpClientInventory(value) {
   return !!value && typeof value === 'object'
     && !Array.isArray(value)
@@ -160,6 +188,9 @@ function isPlainMcpClientInventory(value) {
 class MCPBridgeClient {
   constructor(options = {}) {
     this._ws = null;
+    this._activeTransport = 'ws';
+    this._transportPolicy = null;
+    this._policyHydrating = null;
     this._reconnectDelay = MCP_RECONNECT_BASE_MS;
     this._reconnectTimer = null;
     this._pingTimer = null;
@@ -212,6 +243,11 @@ class MCPBridgeClient {
     this._socketWaiters = new Set();
     this._focusedAt = null;
     this._focusHydrating = this._hydrateFocus();
+
+    // Fire-and-forget so _policyHydrating is already set by the time
+    // background.js arms the bridge at service-worker evaluation time.
+    // Resolves immediately to null on Chrome.
+    this._hydrateTransportPolicy();
   }
 
   getState() {
@@ -220,6 +256,9 @@ class MCPBridgeClient {
       connected: this._connected,
       pairingStatus: this._pairingStatus,
       url: MCP_BRIDGE_URL,
+      // Which pipe carried this connection. Surfaces in the diagnostics panel
+      // via chrome.storage.session.mcpBridgeState; always 'ws' on Chrome.
+      transport: this._activeTransport,
       reconnectDelayMs: this._reconnectDelay,
       maxReconnectDelayMs: MCP_RECONNECT_MAX_MS,
       nextReconnectAt: this._nextReconnectAt,
@@ -247,6 +286,16 @@ class MCPBridgeClient {
    * Start the connection. Safe to call multiple times.
    */
   connect() {
+    // background.js arms the bridge at service-worker evaluation time, before
+    // any async storage read can resolve. Without this deferral every Safari SW
+    // wake would burn one direct-WebSocket attempt (and log one CSP error)
+    // before the pinned policy loaded. Chrome never enters this branch:
+    // _policyHydrating is only ever set on Safari.
+    if (this._policyHydrating) {
+      const pending = this._policyHydrating;
+      pending.then(() => this.connect(), () => this.connect());
+      return;
+    }
     if (!this._pairingLoaded) {
       this._ensurePairingLoaded().then(() => this.connect()).catch(() => this.connect());
       return;
@@ -266,9 +315,9 @@ class MCPBridgeClient {
     // the time it closes -- see the 1008 handling in onclose.
     const openedWithCredential = !!this._pairingCode;
     try {
-      this._ws = this._pairingCode
-        ? new WebSocket(MCP_BRIDGE_URL, [FSB_EXT_PROTOCOL, this._pairingCode])
-        : new WebSocket(MCP_BRIDGE_URL);
+      this._ws = this._createSocket(this._pairingCode
+        ? [FSB_EXT_PROTOCOL, this._pairingCode]
+        : null);
     } catch (err) {
       console.log('[FSB MCP Bridge] WebSocket construction failed');
       this._ws = null;
@@ -276,6 +325,9 @@ class MCPBridgeClient {
       this._status = 'disconnected';
       this._lastDisconnectedAt = this._timestamp();
       this._lastDisconnectReason = 'construct_failed';
+      // A synchronous SecurityError is Safari's CSP refusal -- unambiguous, so
+      // pin to native immediately rather than spending a second attempt.
+      this._recordTransportOutcome('fail', this._classifyWsFailure(err));
       this._persistState();
       this._scheduleReconnect();
       this._notifySocketWaiters('offline', null);
@@ -286,7 +338,8 @@ class MCPBridgeClient {
 
     socket.onopen = () => {
       if (this._ws !== socket) return;
-      console.log('[FSB MCP Bridge] Connected to local MCP bridge');
+      console.log('[FSB MCP Bridge] Connected to local MCP bridge (transport=' + this._activeTransport + ')');
+      this._recordTransportOutcome('open');
       this._connected = true;
       this._status = 'connected';
       this._reconnectDelay = MCP_RECONNECT_BASE_MS;
@@ -294,7 +347,8 @@ class MCPBridgeClient {
       this._lastConnectedAt = this._timestamp();
       this._sendExtensionState().catch(() => {});
       this._lastDisconnectReason = null;
-      this._clearReconnectAlarm();
+      if (this._isSafari()) this._scheduleSafariWakeBeat();
+      else this._clearReconnectAlarm();
       this._delegationHeartbeatNonce = null;
       this._delegationHeartbeatConsecutiveMisses = 0;
       this._delegationConnectionState = 'connected';
@@ -323,6 +377,16 @@ class MCPBridgeClient {
           const cancelP = reg.cancelStagedRelease(this._lastKnownConnectionId);
           if (cancelP && typeof cancelP.catch === 'function') {
             cancelP.catch(() => { /* best-effort */ });
+          }
+        }
+        // Agents that registered over an earlier connection now talk over
+        // this one. Re-stamp them so that this connection's close stages
+        // their release; agents are stamped only when they register. The
+        // registry's lock runs this after the cancel above.
+        if (reg && typeof reg.restampStaleConnections === 'function') {
+          const restampP = reg.restampStaleConnections(this._connectionId);
+          if (restampP && typeof restampP.catch === 'function') {
+            restampP.catch(() => { /* best-effort */ });
           }
         }
       } catch (_e) { /* best-effort */ }
@@ -372,6 +436,17 @@ class MCPBridgeClient {
       }
       this._ws = null;
       console.log('[FSB MCP Bridge] Disconnected from local MCP bridge');
+      // Scored only when the socket never reached OPEN -- a working-then-broken
+      // connection means the SERVER went away, not that the transport is wrong.
+      //
+      // Always 'socket_close': onerror hands a real WebSocket an opaque Event
+      // with no message, so there is nothing to classify here. The one failure
+      // that IS identifiable -- Safari's synchronous SecurityError from
+      // new WebSocket() under a blocking CSP -- is classified in connect()'s
+      // construct catch, which scores it as 'security' and pins immediately.
+      if (!this._connected) {
+        this._recordTransportOutcome('fail', 'socket_close');
+      }
       this._connected = false;
       this._status = 'disconnected';
       this._lastDisconnectedAt = this._timestamp();
@@ -1058,9 +1133,221 @@ class MCPBridgeClient {
     }
   }
 
+  /**
+   * Safari only. Safari ends an idle extension's service worker within a
+   * minute of each wake and on its own wakes it again only every few minutes,
+   * so a connected bridge was gone for most of an idle stretch and calls from
+   * an agent failed at once. While connected, the reconnect alarm stays armed
+   * every 30 seconds instead of being cleared, so a wake lands soon after
+   * Safari ends the worker. Its handler's connect() does nothing while the
+   * socket is open. disconnect() still clears it.
+   */
+  _scheduleSafariWakeBeat() {
+    const alarms = typeof chrome !== 'undefined' ? chrome.alarms : null;
+    if (!alarms || typeof alarms.create !== 'function') return;
+
+    try {
+      const result = alarms.create(MCP_RECONNECT_ALARM, {
+        delayInMinutes: 0.5,
+        periodInMinutes: 0.5,
+      });
+      if (result && typeof result.catch === 'function') {
+        result.catch(() => {});
+      }
+    } catch (err) {
+      // Best-effort: Safari's own wakes still reconnect the bridge.
+    }
+  }
+
   // --------------------------------------------------------------------------
   // Keepalive
   // --------------------------------------------------------------------------
+
+  // --------------------------------------------------------------------------
+  // Transport selection (Safari). Every method here is a no-op on Chrome.
+  // --------------------------------------------------------------------------
+
+  _isSafari() {
+    const p = globalThis.FsbPlatform;
+    return !!(p && p.id === 'safari');
+  }
+
+  _pingIntervalMs() {
+    return this._isSafari() ? MCP_PING_INTERVAL_SAFARI_MS : MCP_PING_INTERVAL_MS;
+  }
+
+  /**
+   * Is a recorded decision still in force?
+   *
+   * SHARED BY _transportPlan() AND _recordTransportOutcome() ON PURPOSE. When
+   * these two disagreed about what 'pinned' meant, an expired native pin was
+   * unreachable in one direction and permanent in the other: the plan reverted
+   * to ws while the recorder still saw decided === 'native' and refused to
+   * score the failure, so the probe could never re-pin and the bridge retried
+   * a transport that cannot work, forever.
+   */
+  _policyIsFresh(policy) {
+    return !!(policy && policy.decidedAt &&
+      (Date.now() - policy.decidedAt) < MCP_TRANSPORT_POLICY_TTL_MS);
+  }
+
+  /**
+   * Synchronous. Reads the memoized policy only -- connect() guarantees
+   * hydration already ran (see the _policyHydrating deferral).
+   */
+  _transportPlan() {
+    if (!this._isSafari()) return 'ws';
+    const policy = this._transportPolicy;
+    if (!policy) return 'ws';
+    if (policy.override === 'ws' || policy.override === 'native') return policy.override;
+    if (policy.decided === 'native' || policy.decided === 'ws') {
+      if (this._policyIsFresh(policy)) return policy.decided;
+    }
+    return 'ws';
+  }
+
+  /**
+   * @param {string[]|null} protocols - pairing subprotocols. The native
+   *   transport has no subprotocol channel, so a native socket always connects
+   *   unpaired; Safari has no native host to mint a pairing code anyway.
+   */
+  _createSocket(protocols) {
+    const plan = this._transportPlan();
+    this._activeTransport = plan;
+    if (plan === 'native' && typeof globalThis.FsbNativeBridgeSocket === 'function') {
+      return new globalThis.FsbNativeBridgeSocket({ url: MCP_BRIDGE_URL });
+    }
+    this._activeTransport = 'ws';
+    return protocols
+      ? new WebSocket(MCP_BRIDGE_URL, protocols)
+      : new WebSocket(MCP_BRIDGE_URL);
+  }
+
+  _classifyWsFailure(err) {
+    if (err && err.name === 'SecurityError') return 'security';
+    const msg = (err && err.message) ? String(err.message).toLowerCase() : '';
+    if (msg.indexOf('content security policy') !== -1 || msg.indexOf('insecure') !== -1) return 'security';
+    return 'construct_throw';
+  }
+
+  _hydrateTransportPolicy() {
+    if (!this._isSafari()) return Promise.resolve(null);
+    if (this._transportPolicy) return Promise.resolve(this._transportPolicy);
+
+    const storage = (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) || null;
+    if (!storage || typeof storage.get !== 'function') {
+      this._transportPolicy = { decided: null, wsAttempts: 0 };
+      return Promise.resolve(this._transportPolicy);
+    }
+
+    const read = new Promise((resolve) => {
+      try {
+        const out = storage.get([MCP_TRANSPORT_POLICY_KEY, MCP_TRANSPORT_OVERRIDE_KEY], (data) => resolve(data || {}));
+        if (out && typeof out.then === 'function') out.then((d) => resolve(d || {}), () => resolve({}));
+      } catch (_e) { resolve({}); }
+    });
+
+    // Hard timeout so a wedged storage read can never hang the bridge.
+    const guarded = Promise.race([
+      read,
+      new Promise((resolve) => setTimeout(() => resolve({}), MCP_POLICY_HYDRATE_TIMEOUT_MS))
+    ]);
+
+    this._policyHydrating = guarded.then((data) => {
+      const stored = data[MCP_TRANSPORT_POLICY_KEY] || {};
+      this._transportPolicy = {
+        decided: stored.decided || null,
+        decidedAt: stored.decidedAt || 0,
+        wsAttempts: stored.wsAttempts || 0,
+        override: data[MCP_TRANSPORT_OVERRIDE_KEY] || null
+      };
+      this._policyHydrating = null;
+      return this._transportPolicy;
+    }, () => {
+      this._transportPolicy = { decided: null, wsAttempts: 0 };
+      this._policyHydrating = null;
+      return this._transportPolicy;
+    });
+
+    return this._policyHydrating;
+  }
+
+  _persistTransportPolicy() {
+    const storage = (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) || null;
+    if (!storage || typeof storage.set !== 'function' || !this._transportPolicy) return;
+    try {
+      const payload = {};
+      payload[MCP_TRANSPORT_POLICY_KEY] = {
+        decided: this._transportPolicy.decided,
+        decidedAt: this._transportPolicy.decidedAt || 0,
+        wsAttempts: this._transportPolicy.wsAttempts || 0
+      };
+      const r = storage.set(payload);
+      if (r && typeof r.catch === 'function') r.catch(() => {});
+    } catch (_e) { /* best effort */ }
+  }
+
+  /**
+   * Two-strikes-then-pin, with one deliberate asymmetry: the pin is sticky in
+   * ONE direction only. A native failure never re-enables ws (it just feeds the
+   * normal backoff), because flapping between transports would turn a plain
+   * server outage into an unreadable reconnect storm.
+   */
+  _recordTransportOutcome(kind, detail) {
+    if (!this._isSafari() || !this._transportPolicy) return;
+    const policy = this._transportPolicy;
+
+    if (kind === 'open') {
+      if (this._activeTransport === 'ws') {
+        // Renew on EVERY successful open, not just the first. A pin that is
+        // never refreshed ages out while the transport is demonstrably
+        // working, and the next two-failure window -- a plain server restart
+        // -- then demotes it.
+        const firstTime = policy.decided !== 'ws';
+        policy.decided = 'ws';
+        policy.decidedAt = Date.now();
+        policy.wsAttempts = 0;
+        this._persistTransportPolicy();
+        if (firstTime) {
+          console.log('[FSB MCP Bridge] direct ws://localhost:7225 works on this browser; pinning transport=ws');
+        }
+      } else if (this._activeTransport === 'native' && policy.decided !== 'native') {
+        policy.decided = 'native';
+        policy.decidedAt = Date.now();
+        this._persistTransportPolicy();
+      }
+      return;
+    }
+
+    // Only a LIVE pin suppresses scoring, in EITHER direction. Once a pin ages
+    // out, _transportPlan() re-probes ws and those attempts have to be scored
+    // or the expired pin can never be renewed. While a ws pin is still live,
+    // though, a failure means the SERVER went away -- ws is already proven on
+    // this browser -- so scoring it would let a plain server restart demote a
+    // working transport for the whole TTL.
+    if (this._activeTransport !== 'ws') return;
+    if (policy.decided === 'native' && this._policyIsFresh(policy)) return;
+    if (policy.decided === 'ws' && this._policyIsFresh(policy)) return;
+
+    // An expired native pin means _transportPlan() has already gone back to
+    // probing ws. Clear it so the probe starts from zero instead of inheriting
+    // the attempt count that pinned it last time, which would re-pin on the
+    // first failure rather than the documented two.
+    if (policy.decided === 'native') {
+      policy.decided = null;
+      policy.decidedAt = 0;
+      policy.wsAttempts = 0;
+    }
+
+    policy.wsAttempts = (policy.wsAttempts || 0) + (detail === 'security' ? MCP_WS_PROBE_MAX_ATTEMPTS : 1);
+    if (policy.wsAttempts >= MCP_WS_PROBE_MAX_ATTEMPTS) {
+      policy.decided = 'native';
+      policy.decidedAt = Date.now();
+      console.log('[FSB MCP Bridge] direct WebSocket unavailable (' + (detail || 'unknown') +
+        '); pinning transport=native -- the container app will hold ws://localhost:7225');
+    }
+    this._persistTransportPolicy();
+  }
 
   _startPing() {
     this._stopPing();
@@ -1090,7 +1377,7 @@ class MCPBridgeClient {
       this._unansweredPings += 1;
       socket.send(JSON.stringify({ type: 'mcp:ping', ts: Date.now() }));
       this._sendExtensionState().catch(() => {});
-    }, MCP_PING_INTERVAL_MS);
+    }, this._pingIntervalMs());
   }
 
   _stopPing() {
@@ -1400,6 +1687,30 @@ class MCPBridgeClient {
   }
 
   _sendResult(id, payload) {
+    // Native messaging has a per-message ceiling that a plain WebSocket does
+    // not, and FSB routinely exceeds it (read_page full:true, get_dom_snapshot
+    // with a large max_elements). Chunking removes the cap but not the cost, so
+    // refuse oversized results with something the model can act on.
+    //
+    // softPayloadLimit is an own property of the native transport and undefined
+    // on a real WebSocket, so this needs no platform branch. Truncating is NOT
+    // an option: a truncated JSON string is unparseable at the far end.
+    const cap = this._ws && this._ws.softPayloadLimit;
+    if (cap) {
+      const raw = JSON.stringify({ id, type: 'mcp:result', payload });
+      // UTF-8 bytes, not UTF-16 units: cap is a byte budget, and a CJK or
+      // emoji-heavy result runs up to 3x its character count. Constructed
+      // inline rather than at module scope -- this branch is unreachable on
+      // Chrome (softPayloadLimit is undefined on a real WebSocket), and the
+      // Node test sandbox has no TextEncoder until a case opts into one.
+      const size = new TextEncoder().encode(raw).length;
+      if (size > cap) {
+        this._sendError(id,
+          'payload_too_large: result is ' + size + ' bytes, over this transport\'s ' + cap +
+          ' byte limit. Retry with a narrower selector or a smaller max_elements.');
+        return;
+      }
+    }
     this._send({ id, type: 'mcp:result', payload });
   }
 
@@ -1457,12 +1768,36 @@ class MCPBridgeClient {
       } catch (_error) { /* recording never gates routing */ }
     }
 
+    const accounting = globalThis.fsbTaskTokens;
+    let accountingCall;
+    let accountingResult;
+    const countCall = accounting && payload?.agentId && type.startsWith('mcp:') &&
+      !['mcp:task-accounting','mcp:start-visual-session','mcp:end-visual-session','mcp:get-task-snapshot'].includes(type);
+    if (countCall) {
+      const delegate = payload.accountingDelegation;
+      const explicit = delegate || payload.accountingTask;
+      const scope = delegate ? 'delegate:'+delegate : explicit ? 'client:'+explicit : 'agent:'+(payload.accountingAgent || payload.agentId);
+      const tool = payload.accountingTool || payload.tool || type.slice(4).replace(/-/g,'_');
+      const {agentId, accountingAgent, recordingRunId, recordingCallId, connectionId, ownershipToken,
+        recordingLeaseMs, visualSession, accountingTask, accountingCall:logicalCall, accountingDelegation, accountingTool, ...args} = payload;
+      accountingCall = await accounting.begin({scope, explicit:!!explicit, tool,
+        client:globalThis.resolveMcpClientLabel?.(payload), callId:logicalCall || recordingCallId || id,
+        args:payload.params ?? args, lease:recordingLeaseMs});
+    }
+    let dispatchError;
     try {
       const result = await this._routeMessage(type, payload || {}, id);
+      accountingResult = result;
       this._sendResult(id, { success: true, ...result });
     } catch (err) {
+      dispatchError = err;
       this._sendError(id, err.message || 'Unknown error');
     } finally {
+      globalThis.FsbFailureClassifier?.mcp(type, payload, accountingResult ?? dispatchError, !accountingResult && !!dispatchError);
+      if (accountingCall) {
+        const status = {complete_task:'completed',partial_task:'partial',fail_task:'failed'}[payload.tool];
+        await accounting.end(accountingCall,accountingResult,type === 'mcp:task-status' && !!status && accountingResult?.status === status);
+      }
       if (recordingIdentity && recorder && typeof recorder.endCall === 'function') {
         try { await recorder.endCall(recordingIdentity); } catch (_error) { /* recording never gates routing */ }
       }
@@ -1540,6 +1875,11 @@ class MCPBridgeClient {
 
       case 'mcp:end-visual-session':
         return this._handleEndVisualSession(payload);
+
+      case 'mcp:task-accounting':
+        await globalThis.fsbTaskTokens?.complete('client:'+payload.taskId,payload.taskType,payload.usage,
+          payload.includedChildren || []);
+        return {accepted:true};
 
       case 'mcp:task-status': {
         const taskParams = (payload.params && typeof payload.params === 'object')
@@ -1695,6 +2035,20 @@ class MCPBridgeClient {
     const uncertainResult = () => ({ success: false, outcome: isMutation ? 'unknown' : 'failed',
       mayHaveExecuted: isMutation, errorCode: 'PAGE_UNRESPONSIVE',
       error: 'The page did not answer. Inspect its state before retrying.' });
+    // An answer that is not an object is never a success. Safari can resolve
+    // a message with nothing when the page never received it, and callers
+    // used to read that as success (background.js fsbSendToMainFrame).
+    const emptyAnswerResult = () => {
+      const safari = typeof globalThis !== 'undefined' && globalThis.FsbPlatform && globalThis.FsbPlatform.id === 'safari';
+      const unknown = isMutation && dispatched;
+      return { success: false, errorCode: 'PAGE_UNRESPONSIVE',
+        ...(isAction ? { outcome: unknown ? 'unknown' : 'failed', mayHaveExecuted: unknown } : {}),
+        error: safari
+          ? 'The page did not receive the request: Safari answered for it with nothing. '
+            + (unknown ? 'Inspect the page before retrying. ' : '')
+            + 'Run refresh on this tab and try again; if every page of this site does this, quit and reopen Safari.'
+          : 'The page answered with nothing. ' + (unknown ? 'Inspect its state before retrying.' : 'Try again.') };
+    };
     const timeoutResult = () => {
       if (isSheet && dispatched) {
         return { success: false, outcome: isMutation ? 'unknown' : 'failed', mayHaveExecuted: isMutation,
@@ -1716,6 +2070,13 @@ class MCPBridgeClient {
     };
     const onDeliveryState = (state) => {
       if (settled) return;
+      // The action was delivered and its connection closed before an answer,
+      // as it does when the action navigates the page. The message carries
+      // the mark to runActionAcrossNavigation.
+      if (state === 'closed') {
+        message._fsbConnectionClosed = true;
+        return;
+      }
       dispatched = state === 'dispatching';
       // An undelivered attempt may retry only within the original delivery
       // window. A sheet that was dispatched gets its own execution budget.
@@ -1744,6 +2105,7 @@ class MCPBridgeClient {
           if (chrome.runtime.lastError) {
             const reason = chrome.runtime.lastError.message || '';
             if (message.action === 'executeAction' && !/receiving end does not exist|no tab with id/i.test(reason)) {
+              onDeliveryState('closed');
               resolve(uncertainResult());
               return;
             }
@@ -1751,12 +2113,13 @@ class MCPBridgeClient {
             reject(new Error(reason));
             return;
           }
-          resolve(response || {});
+          resolve(response);
         });
       });
     };
     try {
-      return await Promise.race([operation(), timeout]);
+      const answer = await Promise.race([operation(), timeout]);
+      return answer && typeof answer === 'object' ? answer : emptyAnswerResult();
     } catch (error) {
       const reason = error?.message || String(error);
       if (isAction && dispatched && !/receiving end does not exist|no tab with id/i.test(reason)) {
@@ -1792,9 +2155,17 @@ class MCPBridgeClient {
     if (resolved.success === false) {
       return resolved;
     }
+    // A JavaScript dialog blocks the page (utils/dialog-watch.js).
+    const dialogRefusal = globalThis.FsbDialogWatch?.refusal?.(resolved.tabId, 'get_dom_snapshot');
+    if (dialogRefusal) return dialogRefusal;
+    // The content script reads its limits from options. Without a caller
+    // value it keeps its own default.
+    const maxElements = Number(params.maxElements);
     const response = await this._sendToContentScript(resolved.tabId, {
       action: 'getDOM',
-      maxElements: payload.maxElements || 50,
+      ...(Number.isFinite(maxElements) && maxElements >= 1
+        ? { options: { maxElements: Math.min(Math.floor(maxElements), 2000) } }
+        : {}),
     });
     return response;
   }
@@ -1809,9 +2180,12 @@ class MCPBridgeClient {
     if (resolved.success === false) {
       return resolved;
     }
+    const dialogRefusal = globalThis.FsbDialogWatch?.refusal?.(resolved.tabId, 'read_page');
+    if (dialogRefusal) return dialogRefusal;
+    // The content script reads its flags from params.
     const response = await this._sendToContentScript(resolved.tabId, {
       action: 'readPage',
-      full: payload.full || false,
+      params: { full: params.full === true },
     });
     return response;
   }
@@ -2229,7 +2603,8 @@ class MCPBridgeClient {
 
     const resolved = await (typeof globalThis !== 'undefined' && typeof globalThis.resolveAgentTabOrError === 'function'
       ? globalThis.resolveAgentTabOrError(agentId, params, this, {
-          allowUnownedClaim: toolName === 'navigate'
+          allowUnownedClaim: toolName === 'navigate',
+          allowOrphanTarget: toolName === 'close_tab'
         })
       : { success: false, code: 'AGENT_REGISTRY_UNAVAILABLE', agentId });
     if (resolved.success === false) {
@@ -2272,6 +2647,23 @@ class MCPBridgeClient {
       ? vaultFill.sheetGuard(tabId, toolDef.name, toolDef._readOnly === true)
       : null;
     if (sheetRefusal) return sheetRefusal;
+    // A JavaScript dialog blocks its page (utils/dialog-watch.js). press_key
+    // Enter or Escape and press_enter answer it, insert_text fills a prompt
+    // and close_tab closes the tab; any other call is refused at once instead
+    // of waiting on the page.
+    const dialogWatch = typeof globalThis !== 'undefined' ? globalThis.FsbDialogWatch : null;
+    const dialogStep = dialogWatch && typeof dialogWatch.stepFor === 'function'
+      ? dialogWatch.stepFor(tabId, toolDef.name, params)
+      : null;
+    if (dialogStep && dialogStep.refusal) return scrubbed(dialogStep.refusal);
+    // A call that answers a dialog, or would have answered one the user
+    // closed meanwhile, never touches the page. In Safari the page guard
+    // already answered it, and the call arms the next one instead (arm).
+    const answersDialog = !!(dialogStep
+      && (dialogStep.answer || dialogStep.alreadyClosed || typeof dialogStep.promptText === 'string'
+        || dialogStep.arm));
+
+    // Check dialogs before this probe: its script cannot run on a blocked page.
     // set_attribute may not change the type, style or value attribute of a
     // field holding a value FSB filled from the vault, whatever node it is
     // (vault/secret-registry.js attributeWriteRefusal: vault_field_protected).
@@ -2301,7 +2693,11 @@ class MCPBridgeClient {
     // The wrapper short-circuits to executeFn() when either gate is off, so
     // adding this wrap is zero-overhead for read tools / opt-out tools / when
     // fsbChangeReportsEnabled is false.
-    const rawExecuteFn = async () => {
+    // Once its harvest runs, the wrapper puts a settle window here, and a
+    // content-script action carries it: the action's own last wait then
+    // stands for the report's (content/messaging.js).
+    const settle = { window: null };
+    const routeAction = async () => {
       if (toolDef && toolDef._route === 'background') {
         return this._handleExecuteBackground(tab, payload, toolDef, routeParams);
       }
@@ -2318,12 +2714,54 @@ class MCPBridgeClient {
         return executeCDPToolDirect({ tool: toolDef._cdpVerb, params }, tabId);
       }
       // Default: send to content script (content-routed or unknown tools)
-      return this._sendToContentScript(tabId, {
+      // In Safari, an accept the agent asked for rides on the next action,
+      // which arms the page's dialog guard (utils/dialog-watch.js takeArmed).
+      const dialogPolicy = dialogWatch && typeof dialogWatch.takeArmed === 'function'
+        ? dialogWatch.takeArmed(tabId) : null;
+      const message = {
         action: 'executeAction',
         tool: payload.tool,
         params,
         source: 'mcp-manual',
-      });
+        ...(settle.window ? { settleWindow: settle.window } : {}),
+        ...(dialogPolicy ? { dialogPolicy } : {}),
+      };
+      const send = () => this._sendToContentScript(tabId, message);
+      // An action that navigates closes its connection before it can answer;
+      // the dispatcher then reports the navigation instead of an unknown outcome.
+      if (typeof globalThis !== 'undefined' && typeof globalThis.runActionAcrossNavigation === 'function') {
+        return globalThis.runActionAcrossNavigation({
+          toolName: payload.tool,
+          tabId,
+          execute: send,
+          connectionClosed: () => message._fsbConnectionClosed === true
+        });
+      }
+      return send();
+    };
+    // A dialog is answered here, so the call is recorded and its visual
+    // session ends like any other. An action ends as soon as it opens a
+    // dialog, which the call after it has to answer; close_tab closes a tab
+    // whose page asks "Leave site?", unless its own active-tab check refuses
+    // the close first. The navigation routes report a dialog that holds them
+    // on their own, as a navigation that has not happened.
+    const rawExecuteFn = async () => {
+      if (!dialogWatch) return routeAction();
+      if (answersDialog) return dialogWatch.carryOut(tabId, toolDef.name, dialogStep);
+      if (toolDef.name === 'close_tab') {
+        // The route closes the tab its params name. A legacy:* call resolves
+        // to the active tab but closes the one it names, so the dialog and the
+        // active-tab check are those of the tab closed. With none named the
+        // route refuses the call, and no dialog is answered.
+        const closeTabId = routeParams.tabId;
+        if (!Number.isFinite(closeTabId)) return routeAction();
+        const refuse = typeof globalThis !== 'undefined' && typeof globalThis.closeTabRefusal === 'function'
+          ? async () => globalThis.closeTabRefusal(closeTabId, await chrome.tabs.get(closeTabId), routeParams)
+          : null;
+        return dialogWatch.closing(closeTabId, routeAction, refuse);
+      }
+      if (['navigate', 'refresh', 'go_back', 'go_forward'].includes(toolDef.name)) return routeAction();
+      return dialogWatch.race(tabId, toolDef.name, routeAction);
     };
     const executeFn = async () => {
       const provenance = (typeof globalThis !== 'undefined')
@@ -2350,18 +2788,24 @@ class MCPBridgeClient {
     const recordTarget = await this._resolveMcpSessionRecordTarget(tabId);
 
     let actionResult;
-    if (typeof wrapWithChangeReport === 'function' && !usesDispatcherSyntheticChangeReport) {
+    if (typeof wrapWithChangeReport === 'function' && !usesDispatcherSyntheticChangeReport && !answersDialog) {
       actionResult = await wrapWithChangeReport({
         toolName: payload.tool,
         tabId,
         params,
-        execute: executeFn
+        execute: executeFn,
+        settle
       });
     } else {
       actionResult = await executeFn();
     }
     // Its change report included.
     actionResult = scrubbed(actionResult);
+    // Safari: dialogs the page guard answered while the action ran.
+    if (dialogWatch && typeof dialogWatch.noteAnswered === 'function' && actionResult
+        && Array.isArray(actionResult.dialogs)) {
+      dialogWatch.noteAnswered(tabId, actionResult.dialogs);
+    }
 
     // Session-recorder action tap: all three routes (content, cdp,
     // background) converge here with the resolver-approved tab identity.
@@ -2407,7 +2851,7 @@ class MCPBridgeClient {
 
     // Special handler for execute_js -- uses chrome.scripting.executeScript directly
     if (toolName === 'execute_js') {
-      return this._handleExecuteJS(tab, params);
+      return this._handleExecuteJS(tab, params, routeParams);
     }
 
     if (typeof hasMcpToolRoute === 'function' && hasMcpToolRoute(toolName)) {
@@ -2443,7 +2887,7 @@ class MCPBridgeClient {
    * Uses chrome.scripting.executeScript (same pattern as background.js:5945).
    * Per D-01: MAIN world gives full page DOM access.
    */
-  async _handleExecuteJS(tab, params) {
+  async _handleExecuteJS(tab, params, routeParams = null) {
     const code = params.code;
     if (!code || typeof code !== 'string') {
       throw new Error('execute_js requires a "code" parameter (string)');
@@ -2454,10 +2898,61 @@ class MCPBridgeClient {
         target: { tabId: tab.id },
         world: 'MAIN',
         func: (userCode) => {
+          // Compiling and running are kept apart. Only a compile the page's
+          // policy refused (a Content Security Policy without 'unsafe-eval',
+          // or Trusted Types) comes back as blockedByPolicy: none of the code
+          // ran, so FSB may run it another way. Code that started running is
+          // never run a second time.
+          const describe = (error) => {
+            const message = (error && error.message) || String(error);
+            if (/Trusted ?Type/i.test(message)) {
+              return message + ' This page enforces Trusted Types and did not allow FSB to create a policy, so execute_js cannot run code here.';
+            }
+            return message;
+          };
+          // A page that enforces Trusted Types (require-trusted-types-for
+          // 'script', e.g. YouTube) refuses to turn a plain string into code.
+          // A policy that hands back the caller's own code passes that gate
+          // and adds nothing, since this function already runs in the page.
+          // It is created once per page because a trusted-types directive
+          // can forbid duplicate names; a page whose directive forbids new
+          // names keeps the plain string and gets the page's own refusal.
+          let source = userCode;
+          let policy = null;
+          const tt = globalThis.trustedTypes;
+          if (tt && typeof tt.createPolicy === 'function') {
+            const key = Symbol.for('fsb.executeJsPolicy');
+            try {
+              if (!globalThis[key]) {
+                Object.defineProperty(globalThis, key, {
+                  value: tt.createPolicy('fsb-execute-js', { createScript: (s) => s }),
+                  configurable: true
+                });
+              }
+              policy = globalThis[key];
+              source = policy.createScript(userCode);
+            } catch (_policyError) { /* the page's directive refused the policy */ }
+          }
+          // Function constructor: return values and multi-statement code.
+          let fn;
           try {
-            // Use Function constructor to execute in page context
-            // This allows return values and multi-statement code
-            const fn = new Function(userCode);
+            try {
+              fn = new Function(source);
+            } catch (compileError) {
+              // An engine that accepts TrustedScript in eval but not in the
+              // Function constructor compiles the same body through eval.
+              if (!policy || !(compileError instanceof EvalError)) throw compileError;
+              fn = (0, eval)(policy.createScript('(function () {\n' + userCode + '\n})'));
+            }
+          } catch (compileError) {
+            const message = (compileError && compileError.message) || String(compileError);
+            const refused = compileError instanceof EvalError
+              || /Content Security Policy|unsafe-eval|Trusted ?Type/i.test(message);
+            return refused && !(compileError instanceof SyntaxError)
+              ? { error: describe(compileError), blockedByPolicy: true }
+              : { error: describe(compileError) };
+          }
+          try {
             const result = fn();
             // Serialize result for message passing
             if (result === undefined) return { value: 'undefined' };
@@ -2468,7 +2963,7 @@ class MCPBridgeClient {
             }
             return { value: String(result) };
           } catch (execError) {
-            return { error: execError.message || String(execError) };
+            return { error: describe(execError) };
           }
         },
         args: [code],
@@ -2481,6 +2976,9 @@ class MCPBridgeClient {
       }
 
       const resultValue = injectionResult.result;
+      if (resultValue && resultValue.blockedByPolicy) {
+        return this._executeJsPastPagePolicy(tab, code, resultValue.error, routeParams);
+      }
       if (resultValue && resultValue.error) {
         return { success: false, error: resultValue.error };
       }
@@ -2497,6 +2995,41 @@ class MCPBridgeClient {
         error: `execute_js failed: ${err.message || String(err)}`,
       };
     }
+  }
+
+  /**
+   * The page's policy refused to compile execute_js code, so none of it ran.
+   * Chrome evaluates it through FSB's debugger session, which that policy does
+   * not govern, on a non-incognito tab the agent owns: FSB already holds a
+   * debugger session there, so no new "started debugging" bar appears.
+   * Everywhere else (Safari, other tabs) the call fails with a code that
+   * points at the tools that need no page code.
+   */
+  async _executeJsPastPagePolicy(tab, code, pageError, routeParams) {
+    const agentId = routeParams && typeof routeParams.agentId === 'string' ? routeParams.agentId : null;
+    const registry = typeof globalThis !== 'undefined' ? globalThis.fsbAgentRegistryInstance : null;
+    const caps = typeof globalThis !== 'undefined' && globalThis.FsbPlatform ? globalThis.FsbPlatform.caps : null;
+    const meta = registry && typeof registry.getTabMetadata === 'function' ? registry.getTabMetadata(tab.id) : null;
+    const viaDebugger = !!(caps && caps.cdp === true)
+      && typeof globalThis.evaluateExecuteJsWithDebugger === 'function'
+      && !!agentId && !!registry && typeof registry.isOwnedBy === 'function' && registry.isOwnedBy(tab.id, agentId)
+      && tab.incognito !== true && !(meta && meta.incognito === true);
+    let reason = pageError;
+    if (viaDebugger) {
+      try {
+        return await globalThis.evaluateExecuteJsWithDebugger(tab.id, code);
+      } catch (error) {
+        // Thrown only before the code could run (no lease, no debugger).
+        reason = `${pageError} Running it through the debugger failed too: ${(error && error.message) || String(error)}`;
+      }
+    }
+    return {
+      success: false,
+      error: reason,
+      errorCode: 'EXECUTE_JS_BLOCKED_BY_CSP',
+      tool: 'execute_js',
+      recoveryHint: 'Read the page with read_page or get_text, and act on it with click, type_text, select_option or drag_drop, which need no code in the page.'
+    };
   }
 
   /**
@@ -2797,7 +3330,9 @@ class MCPBridgeClient {
       // never ask for a PIN in chat). A thrown error would reach the agent
       // as bare text, filed as some other failure.
       if (response && (response.errorCode === 'vault_sheet_open' || response.errorCode === 'capability_unavailable')) return response;
-      throw new Error(response?.error || 'Failed to start automation');
+      throw Object.assign(new Error(response?.error || 'Failed to start automation'), {
+        code: response?.errorCode || response?.code
+      });
     }
 
     const sessionId = response.sessionId;
@@ -3341,6 +3876,9 @@ class MCPBridgeClient {
     if (resolved.success === false) {
       return resolved;
     }
+    // A JavaScript dialog blocks the page, and the fill would wait on it.
+    const dialogRefusal = globalThis.FsbDialogWatch?.refusal?.(resolved.tabId, 'fill_credential');
+    if (dialogRefusal) return dialogRefusal;
     const itemId = typeof params.credentialId === 'string' && params.credentialId ? params.credentialId : undefined;
     const tabId = resolved.tabId;
     const client = await this._visualClientLabel(tabId);
@@ -3410,6 +3948,8 @@ class MCPBridgeClient {
     if (resolved.success === false) {
       return resolved;
     }
+    const dialogRefusal = globalThis.FsbDialogWatch?.refusal?.(resolved.tabId, 'use_payment_method');
+    if (dialogRefusal) return dialogRefusal;
     // FSB asks the user to approve the card fill before the card is read:
     // on the page under vaultProtocol 2 (with the vault PIN in the same
     // step when the vault is locked, and a choice of cards when none was

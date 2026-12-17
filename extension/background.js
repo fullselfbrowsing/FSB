@@ -8,6 +8,8 @@ importScripts('utils/install-identity.js');
 // Browser capabilities (FsbPlatform). While caps.builtInAI is false, Chrome
 // runs MCP-only: no side panel, popup chat or built-in autopilot.
 importScripts('utils/platform-adapter.js');
+importScripts('utils/enterprise-mode.js');
+importScripts('shared/failure-diagnostics-schema.js', 'utils/failure-diagnostics.js', 'utils/failure-classifier.js');
 importScripts('config/config.js');
 importScripts('config/init-config.js');
 importScripts('config/secure-config.js');
@@ -32,7 +34,9 @@ importScripts('ai/tool-definitions.js');
 // All FSB-owned chrome.debugger consumers share a per-tab FIFO lease. The
 // capture engine is loaded before both MCP dispatch and autopilot execution.
 importScripts('utils/cdp-lease.js');
+importScripts('utils/visibility-lease.js');
 importScripts('utils/debugger-sessions.js');
+importScripts('utils/dialog-watch.js');
 importScripts('utils/screenshot-capture.js');
 importScripts('utils/mcp-visual-session.js');
 importScripts('utils/mcp-visual-session-lifecycle.js');
@@ -114,6 +118,7 @@ try { importScripts('utils/page-recording-store.js', 'utils/page-recorder-host.j
 // (collector reads the rows the recorder writes to fsbUsageData). The alarm
 // handler in chrome.alarms.onAlarm + the install_announce setTimeout in
 // chrome.runtime.onInstalled are wired below.
+try { importScripts('utils/session-token-model.js', 'utils/task-accounting-store.js', 'utils/session-accounting.js'); } catch (e) { console.error('[FSB] Task telemetry unavailable:', e.message); }
 try { importScripts('utils/telemetry-collector.js'); } catch (e) { console.error('[FSB] Failed to load telemetry-collector.js:', e.message); }
 importScripts('utils/analytics.js');
 importScripts('utils/keyboard-emulator.js');
@@ -706,125 +711,6 @@ try {
   }
 } catch (e) { console.error('[FSB] network-capture onEvent registration failed at startup:', e.message); }
 
-// Site-specific AI guidance modules
-importScripts('site-guides/index.js');
-
-// Category shared guidance
-importScripts('site-guides/ecommerce/_shared.js');
-importScripts('site-guides/social/_shared.js');
-importScripts('site-guides/finance/_shared.js');
-importScripts('site-guides/travel/_shared.js');
-importScripts('site-guides/email/_shared.js');
-importScripts('site-guides/coding/_shared.js');
-importScripts('site-guides/career/_shared.js');
-importScripts('site-guides/gaming/_shared.js');
-importScripts('site-guides/productivity/_shared.js');
-
-// Per-site guides: E-Commerce
-importScripts('site-guides/ecommerce/amazon.js');
-importScripts('site-guides/ecommerce/ebay.js');
-importScripts('site-guides/ecommerce/walmart.js');
-importScripts('site-guides/ecommerce/target.js');
-importScripts('site-guides/ecommerce/bestbuy.js');
-
-// Per-site guides: Social Media
-importScripts('site-guides/social/linkedin.js');
-importScripts('site-guides/social/twitter.js');
-importScripts('site-guides/social/facebook.js');
-importScripts('site-guides/social/reddit.js');
-importScripts('site-guides/social/instagram.js');
-importScripts('site-guides/social/youtube.js');
-
-// Per-site guides: Finance
-importScripts('site-guides/finance/yahoo-finance.js');
-importScripts('site-guides/finance/google-finance.js');
-importScripts('site-guides/finance/tradingview.js');
-importScripts('site-guides/finance/robinhood.js');
-importScripts('site-guides/finance/coinbase.js');
-importScripts('site-guides/finance/finviz.js');
-
-// Per-site guides: Travel
-importScripts('site-guides/travel/booking.js');
-importScripts('site-guides/travel/expedia.js');
-importScripts('site-guides/travel/airbnb.js');
-importScripts('site-guides/travel/kayak.js');
-importScripts('site-guides/travel/southwest.js');
-importScripts('site-guides/travel/united.js');
-importScripts('site-guides/travel/google-travel.js');
-
-// Per-site guides: Email
-importScripts('site-guides/email/gmail.js');
-importScripts('site-guides/email/outlook.js');
-importScripts('site-guides/email/yahoo-mail.js');
-
-// Per-site guides: Coding
-importScripts('site-guides/coding/leetcode.js');
-importScripts('site-guides/coding/hackerrank.js');
-importScripts('site-guides/coding/github.js');
-importScripts('site-guides/coding/codeforces.js');
-importScripts('site-guides/coding/geeksforgeeks.js');
-importScripts('site-guides/coding/stackoverflow.js');
-
-// Per-site guides: Career -- ATS base guides (load first)
-importScripts('site-guides/career/workday.js');
-importScripts('site-guides/career/greenhouse.js');
-importScripts('site-guides/career/lever.js');
-importScripts('site-guides/career/icims.js');
-importScripts('site-guides/career/taleo.js');
-// Third-party job boards
-importScripts('site-guides/career/indeed.js');
-importScripts('site-guides/career/glassdoor.js');
-importScripts('site-guides/career/builtin.js');
-// Per-company career guides (generated from research logs)
-importScripts('site-guides/career/amazon.js');
-importScripts('site-guides/career/amex.js');
-importScripts('site-guides/career/apple.js');
-importScripts('site-guides/career/att.js');
-importScripts('site-guides/career/bankofamerica.js');
-importScripts('site-guides/career/boeing.js');
-importScripts('site-guides/career/capitalone.js');
-importScripts('site-guides/career/citi.js');
-importScripts('site-guides/career/costco.js');
-importScripts('site-guides/career/cvshealth.js');
-importScripts('site-guides/career/deloitte.js');
-importScripts('site-guides/career/goldmansachs.js');
-importScripts('site-guides/career/google-careers.js');
-importScripts('site-guides/career/homedepot.js');
-importScripts('site-guides/career/ibm.js');
-importScripts('site-guides/career/jnj.js');
-importScripts('site-guides/career/jpmorganchase.js');
-importScripts('site-guides/career/lockheedmartin.js');
-importScripts('site-guides/career/lowes.js');
-importScripts('site-guides/career/mastercard.js');
-importScripts('site-guides/career/mckesson.js');
-importScripts('site-guides/career/meta.js');
-importScripts('site-guides/career/microsoft.js');
-importScripts('site-guides/career/morganstanley.js');
-importScripts('site-guides/career/mrcooper.js');
-importScripts('site-guides/career/nvidia.js');
-importScripts('site-guides/career/openai.js');
-importScripts('site-guides/career/oracle.js');
-importScripts('site-guides/career/pfizer.js');
-importScripts('site-guides/career/target.js');
-importScripts('site-guides/career/tesla.js');
-importScripts('site-guides/career/ti.js');
-importScripts('site-guides/career/unitedhealthgroup.js');
-importScripts('site-guides/career/verizon.js');
-importScripts('site-guides/career/visa.js');
-importScripts('site-guides/career/walmart.js');
-// Generic ATS fallback (MUST be last -- matches broad /careers/ and /jobs/ patterns)
-importScripts('site-guides/career/generic.js');
-
-// Per-site guides: Gaming
-importScripts('site-guides/gaming/steam.js');
-importScripts('site-guides/gaming/epic-games.js');
-importScripts('site-guides/gaming/gog.js');
-importScripts('site-guides/gaming/humble-bundle.js');
-
-// Per-site guides: Productivity
-importScripts('site-guides/productivity/google-sheets.js');
-importScripts('site-guides/productivity/google-docs.js');
-
 // Agent loop engine modules (Phase 181: re-enable modular agent loop per D-01, D-02)
 importScripts('ai/engine-config.js');
 importScripts('ai/cost-tracker.js');
@@ -1084,11 +970,44 @@ function shorten(text, max = 30) {
  */
 async function endSessionOverlays(session, reason) {
   const tabId = session.tabId || session.originalTabId;
+  const previousTabId = session.previousTabId;
   await sendSessionStatus(tabId, { phase: 'ended', reason });
 
   if (session.previousTabId && session.previousTabId !== tabId) {
     await sendSessionStatus(session.previousTabId, { phase: 'ended', reason: 'tab_switch' });
     session.previousTabId = null;
+  }
+
+  // The loop records a non-final visual tick on every tool dispatch, and the
+  // sends above only reach the page. Left in storage, that tick is replayed as
+  // a running overlay when the tab next finishes loading, for up to its 60s
+  // deadline. The 'ended' status just went out, so the clear sends nothing.
+  await clearSessionVisualTicks(session, [tabId, previousTabId], reason);
+}
+
+async function clearSessionVisualTicks(session, tabIds, reason) {
+  const agentId = session && typeof session.agentId === 'string' ? session.agentId : null;
+  if (!agentId
+      || typeof MCPVisualSessionLifecycleUtils === 'undefined'
+      || typeof MCPVisualSessionLifecycleUtils.clearVisualSession !== 'function') {
+    return;
+  }
+  const seen = new Set();
+  for (const id of tabIds) {
+    if (!Number.isFinite(id) || id <= 0 || seen.has(id)) continue;
+    seen.add(id);
+    try {
+      await MCPVisualSessionLifecycleUtils.clearVisualSession(id, {
+        reason: 'session_' + (reason || 'ended'),
+        skipBroadcast: true,
+        agentId
+      });
+    } catch (error) {
+      automationLogger.debug('Clearing the visual tick on session end failed', {
+        tabId: id,
+        error: error?.message || String(error),
+      });
+    }
   }
 }
 
@@ -1122,9 +1041,18 @@ async function sendSessionStatus(tabId, statusData, isCurrent = () => true) {
     overlayState,
     ...(statusData?.sessionId ? { sessionId: statusData.sessionId } : {})
   };
+  // Only an answer from the overlay handler counts as delivered. Chrome rejects
+  // a send to a tab with no content script, but Safari does not fail fast, so
+  // an empty answer has to take the re-injection path as well.
+  const deliver = async (timeoutMessage) => {
+    const response = await Promise.race([fsbSendToMainFrame(tabId, payload),
+      new Promise((_, reject) => setTimeout(() => reject(new Error(timeoutMessage)), 750))]);
+    if (!response || typeof response !== 'object') throw new Error('Status not acknowledged');
+  };
   try {
-    await Promise.race([chrome.tabs.sendMessage(tabId, payload, { frameId: 0 }),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('Status probe timed out')), 750))]);
+    // A freshly committed document holds no content script yet: skip the probe.
+    if (contentScriptAbsentTabs.has(tabId)) throw new Error('No content script in this document yet');
+    await deliver('Status probe timed out');
   } catch (firstErr) {
     // First attempt failed -- try re-injecting the content script and retry once
     if (!isCurrent()) return;
@@ -1132,8 +1060,7 @@ async function sendSessionStatus(tabId, statusData, isCurrent = () => true) {
       await Promise.race([ensureContentScriptInjected(tabId, 1),
         new Promise((_, reject) => setTimeout(() => reject(new Error('Status reinjection timed out')), 1000))]);
       if (!isCurrent()) return;
-      await Promise.race([chrome.tabs.sendMessage(tabId, payload, { frameId: 0 }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('Status retry timed out')), 750))]);
+      await deliver('Status retry timed out');
     } catch (retryErr) {
       automationLogger.debug('sendSessionStatus delivery failed', {
         tabId, phase: statusData.phase, error: retryErr.message
@@ -1354,6 +1281,27 @@ async function replayMcpVisualSessionForTab(tabId, options = {}) {
     sessionToken,
     version: replayPlan.session?.version || session.version,
   };
+}
+
+function hasExplicitMcpVisualSession(tabId) {
+  try {
+    return !!getMcpVisualSessionManager().getTokenForTab(tabId);
+  } catch (_error) {
+    return false;
+  }
+}
+
+// Implicit (visual_reason/client) sessions broadcast once, at tick time. A tick
+// recorded by open_tab or navigate lands before the destination page has a
+// content script, so without a replay the overlay stays dark until the next
+// action. An explicit start_visual_session session on the same tab wins.
+function replayMcpVisualLifecycleForTab(tabId) {
+  if (hasExplicitMcpVisualSession(tabId)) return Promise.resolve(null);
+  if (typeof MCPVisualSessionLifecycleUtils === 'undefined'
+      || typeof MCPVisualSessionLifecycleUtils.replayVisualSessionLifecycleForTab !== 'function') {
+    return Promise.resolve(null);
+  }
+  return MCPVisualSessionLifecycleUtils.replayVisualSessionLifecycleForTab(tabId);
 }
 
 async function restorePersistedMcpVisualSessions() {
@@ -2771,6 +2719,12 @@ async function fsbSettleDelegationFromFinal(delegationId, finalResult, transport
         ...(answer === null ? {} : { answer })
       }
     });
+    if (code === 'completed' && globalThis.fsbTaskTokens) {
+      const provider = runContext.acceptedIdentity.providerId === 'claude-code' ? 'anthropic' : 'grok';
+      const usage = globalThis.fsbTaskTokens.normalize(provider, finalResult?.terminal?.payload?.usage);
+      await globalThis.fsbTaskTokens.complete('delegate:'+delegationId, snapshot.entries.some(entry => entry.tool?.status === 'running' && typeof entry.tool.name === 'string' &&
+        !/^(?:mcp__)?(?:plugin_fsb_fsb|fsb|user-fsb)__/.test(entry.tool.name)) ? 'mixed' : 'fsb_only', usage);
+    }
     fsbLogDelegationTerminalSettlement(delegationId, code, finalResult, runContext);
     if (code === 'agent_protocol_drift') {
       fsbReportAgentProtocolDriftOnce(delegationId, finalResult, runContext);
@@ -2931,6 +2885,8 @@ async function fsbDelegationStartCommand(request) {
             if (!startedRun || startedRun.ok !== true) {
               throw new Error('delegation controller rejected start');
             }
+            await globalThis.fsbTaskTokens?.openDelegation(started.delegationId,
+              echoedIdentity.providerId === 'claude-code' ? 'Claude' : 'Grok');
             fsbDelegationRunContexts.set(started.delegationId, runContext);
             if (originTabId !== null && globalThis.FsbDelegationTabSeed) {
               globalThis.FsbDelegationTabSeed.reserve({
@@ -5135,6 +5091,17 @@ let contentScriptHealth = new Map();
 // Track active content script ports per tab for persistent connections
 const contentScriptPorts = new Map();
 
+// Tabs whose main frame committed a new document that no content script has
+// reported in from yet. Content scripts only arrive through executeScript, so
+// such a document cannot answer a message: probing it only burns timeouts, and
+// Safari does not fail a send to a tab with no receiver quickly. A worker
+// restart empties the set, which simply falls back to probing.
+const contentScriptAbsentTabs = new Set();
+// How long checkContentScriptHealth waits on such a document's one probe. A
+// page the back/forward cache restored keeps its content script and answers
+// well within it.
+const CONTENT_SCRIPT_ABSENT_PROBE_MS = 300;
+
 // Listen for persistent port connections from content scripts
 chrome.runtime.onConnect.addListener((port) => {
   armMcpBridge('runtime.onConnect');
@@ -5209,6 +5176,7 @@ chrome.runtime.onConnect.addListener((port) => {
       connectedAt: Date.now(),
       lastHeartbeat: Date.now()
     });
+    contentScriptAbsentTabs.delete(tabId);
     enforceMapLimit(contentScriptPorts, MAX_CONTENT_SCRIPT_ENTRIES);
     debugLog('[FSB Background] Port stored for tab:', tabId);
 
@@ -5227,12 +5195,14 @@ chrome.runtime.onConnect.addListener((port) => {
           method: 'port'
         });
         automationLogger.logComm(null, 'receive', 'port_ready', true, { tabId, url: msg.url });
-        replayMcpVisualSessionForTab(tabId, { now: Date.now(), source: 'port_ready' }).catch((error) => {
-          automationLogger.debug('MCP visual-session replay on port ready failed', {
-            tabId,
-            error: error?.message || String(error),
+        replayMcpVisualSessionForTab(tabId, { now: Date.now(), source: 'port_ready' })
+          .then((replayed) => replayed || replayMcpVisualLifecycleForTab(tabId))
+          .catch((error) => {
+            automationLogger.debug('MCP visual-session replay on port ready failed', {
+              tabId,
+              error: error?.message || String(error),
+            });
           });
-        });
       } else if (msg.type === 'heartbeat-ack') {
         const portInfo = contentScriptPorts.get(tabId);
         if (portInfo) portInfo.lastHeartbeat = Date.now();
@@ -5276,6 +5246,14 @@ chrome.webNavigation.onCommitted.addListener((details) => {
     contentScriptPorts.delete(tabId);
   }
 
+  // The new document starts without a content script.
+  contentScriptAbsentTabs.add(tabId);
+
+  // Safari: the new document of an agent's tab gets the dialog guard, ideally
+  // before its own scripts can open a dialog.
+  FSB_DIALOG_GUARD_TABS.delete(tabId);
+  fsbEnsureDialogGuard(tabId, details.url).catch(() => {});
+
   // Phase 243 plan 02 (BG-04 / D-03): emit a LOG-04
   // 'agent-tab-user-navigation' diagnostic when the user (typed,
   // auto_bookmark, reload, link) navigates an agent-owned tab. The
@@ -5313,6 +5291,15 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
     .catch((err) => {
       console.warn('[FSB TRG] live-observe tabs.onUpdated re-arm failed (non-blocking):', err && err.message);
     });
+  // A page an agent opened or navigated: its tick was broadcast before this
+  // document existed. sendSessionStatus injects the content script if needed.
+  replayMcpVisualLifecycleForTab(tabId)
+    .catch((err) => {
+      automationLogger.debug('MCP visual lifecycle replay on tab complete failed', {
+        tabId,
+        error: err?.message || String(err),
+      });
+    });
 });
 
 // PERF: Clean up all state when a tab is closed to prevent memory leaks
@@ -5320,6 +5307,8 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   contentScriptPorts.delete(tabId);
   contentScriptReadyStatus.delete(tabId);
   contentScriptHealth.delete(tabId);
+  contentScriptAbsentTabs.delete(tabId);
+  FSB_DIALOG_GUARD_TABS.delete(tabId);
   // A closed tab cannot still be acting or watching; drop its icon claims so
   // they cannot outrank a live one.
   try { if (globalThis.fsbActionIcon) globalThis.fsbActionIcon.dropTab(tabId); } catch (_e) { /* icon is presentation-only */ }
@@ -5413,11 +5402,76 @@ chrome.tabs.onCreated.addListener((tab) => {
     if (!reg || typeof reg.findAgentByTabId !== 'function') return;
     if (reg.findAgentByTabId(tab.openerTabId) !== intent.agentId) return;
     if (typeof reg.bindTab === 'function') {
-      reg.bindTab(intent.agentId, tab.id, { forced: true });
+      // 'spawned': the agent's action opened this tab, so it turns into an
+      // orphan other agents may close if the agent leaves it behind.
+      reg.bindTab(intent.agentId, tab.id, { forced: true, origin: 'spawned' });
     }
   } catch (_err) {
     // Defensive: never let registry errors stop other onCreated listeners.
   }
+});
+
+// An orphan (a tab an agent opened and then left) becomes the user's once the
+// user brings it forward or navigates it, and agents may no longer close it.
+// A redirect the page makes by itself does not count. Tabs an agent holds are
+// left alone: their commits are the agent's own navigations.
+function fsbForgetOrphanTabOnUserTouch(tabId) {
+  var reg = globalThis.fsbAgentRegistryInstance;
+  if (!reg || typeof reg.forgetOrphanTab !== 'function' || typeof tabId !== 'number') return;
+  if (typeof reg.isOrphanTab === 'function' && !reg.isOrphanTab(tabId)) return;
+  var forgotten = reg.forgetOrphanTab(tabId);
+  if (forgotten && typeof forgotten.catch === 'function') forgotten.catch(function () {});
+}
+
+// When the active tab closes, Chrome brings another tab in its window forward
+// by itself. That is not the user choosing the tab, so an orphan it lands on
+// stays an orphan; otherwise an agent closing a row of orphans would see the
+// next one turn into the user's tab before it got to it. Any tab closing in a
+// window counts, as tabs.onRemoved does not say whether it was the active one.
+// close_tab notes its window before it closes an active tab (globalThis
+// fsbNoteTabClosingInWindow), so its own closes hold whichever of the two
+// events arrives first. Memory only: one time per window.
+var FSB_TAB_CLOSE_ACTIVATION_MS = 1000;
+var fsbTabClosedAtByWindow = new Map();
+
+function fsbNoteTabClosingInWindow(windowId) {
+  if (typeof windowId !== 'number') return;
+  fsbTabClosedAtByWindow.set(windowId, Date.now());
+}
+
+function fsbActivationFollowsTabClose(windowId) {
+  var closedAt = fsbTabClosedAtByWindow.get(windowId);
+  if (typeof closedAt !== 'number') return false;
+  if (Date.now() - closedAt < FSB_TAB_CLOSE_ACTIVATION_MS) return true;
+  fsbTabClosedAtByWindow.delete(windowId);
+  return false;
+}
+
+globalThis.fsbNoteTabClosingInWindow = fsbNoteTabClosingInWindow;
+
+chrome.tabs.onRemoved.addListener(function (_tabId, removeInfo) {
+  try {
+    if (!removeInfo || typeof removeInfo.windowId !== 'number') return;
+    // A closing window brings nothing forward in it.
+    if (removeInfo.isWindowClosing === true) fsbTabClosedAtByWindow.delete(removeInfo.windowId);
+    else fsbNoteTabClosingInWindow(removeInfo.windowId);
+  } catch (_err) { /* never block other onRemoved listeners */ }
+});
+
+chrome.tabs.onActivated.addListener(function (activeInfo) {
+  try {
+    if (activeInfo && fsbActivationFollowsTabClose(activeInfo.windowId)) return;
+    fsbForgetOrphanTabOnUserTouch(activeInfo && activeInfo.tabId);
+  } catch (_err) { /* never block other onActivated listeners */ }
+});
+
+chrome.webNavigation.onCommitted.addListener(function (details) {
+  try {
+    if (!details || details.frameId !== 0) return;
+    var qualifiers = Array.isArray(details.transitionQualifiers) ? details.transitionQualifiers : [];
+    if (qualifiers.indexOf('client_redirect') !== -1 || qualifiers.indexOf('server_redirect') !== -1) return;
+    fsbForgetOrphanTabOnUserTouch(details.tabId);
+  } catch (_err) { /* never block other onCommitted listeners */ }
 });
 
 // Send periodic heartbeats to keep port connections validated
@@ -5559,6 +5613,7 @@ function isRestrictedURL(url) {
     'chrome://',
     'chrome-extension://',
     'moz-extension://',
+    'safari-web-extension://',
     'edge://',
     'about:',
     'file://'
@@ -5593,6 +5648,7 @@ function isRestrictedURL(url) {
 function getPageTypeDescription(url) {
   if (url.startsWith('chrome://')) return 'Chrome internal page';
   if (url.startsWith('chrome-extension://')) return 'Chrome extension page';
+  if (url.startsWith('safari-web-extension://')) return 'Safari extension page';
   if (url.startsWith('edge://')) return 'Edge internal page';
   if (url.startsWith('about:')) return 'Browser internal page';
   if (url.startsWith('file://')) return 'Local file';
@@ -5610,6 +5666,32 @@ async function checkContentScriptHealth(tabId, timeout = 4000) {
         healthy: true,
         failures: 0,
         method: 'port'
+      });
+      return true;
+    }
+
+    // A document that committed since the last ready signal holds no content
+    // script unless the back/forward cache restored the page with its old one,
+    // which answers at once. One short probe stands in for the port wait and
+    // the retried probes below, which would only spend their timeouts before
+    // the injection.
+    if (!portInfo && contentScriptAbsentTabs.has(tabId)) {
+      let probeTimer = null;
+      const response = await Promise.race([
+        fsbSendToMainFrame(tabId, { action: 'healthCheck' }).catch(() => null),
+        new Promise((resolve) => {
+          probeTimer = setTimeout(() => resolve(null), Math.min(timeout, CONTENT_SCRIPT_ABSENT_PROBE_MS));
+        })
+      ]);
+      clearTimeout(probeTimer);
+      if (!response || !response.success) throw new Error('No content script in this document yet');
+      // It answered, so this document does hold one.
+      contentScriptAbsentTabs.delete(tabId);
+      contentScriptHealth.set(tabId, {
+        lastCheck: Date.now(),
+        healthy: true,
+        failures: 0,
+        method: 'message'
       });
       return true;
     }
@@ -5649,9 +5731,12 @@ async function checkContentScriptHealth(tabId, timeout = 4000) {
       try {
         debugLog('[FSB Background] Sending healthCheck to tab:', { tabId, attempt: msgAttempt });
         // CRITICAL: Use frameId: 0 to target ONLY the main frame
-        const healthCheckPromise = chrome.tabs.sendMessage(tabId, {
+        // (fsbSendToMainFrame; in Safari an empty answer is asked again
+        // through the page, so a tab whose messages come back empty is not
+        // re-injected on every call).
+        const healthCheckPromise = fsbSendToMainFrame(tabId, {
           action: 'healthCheck'
-        }, { frameId: 0 });
+        });
 
         const timeoutPromise = new Promise((_, reject) =>
           setTimeout(() => reject(new Error('Health check timeout')), adjustedTimeout)
@@ -5901,9 +5986,15 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
         return true;
       }
 
+      // A document that committed since the last ready signal cannot hold a
+      // content script yet, so there is nothing to probe: the checks below
+      // would only spend their timeouts before the injection. First attempt
+      // only, so a failed injection still gets the full path on a retry.
+      const knownAbsent = attempt === 1 && contentScriptAbsentTabs.has(tabId);
+
       // Then check if we already received a ready signal
       const readyStatus = contentScriptReadyStatus.get(tabId);
-      if (readyStatus && readyStatus.ready) {
+      if (!knownAbsent && readyStatus && readyStatus.ready) {
         automationLogger.logComm(null, 'health', 'ready_signal', true, { tabId, source: 'cached' });
         // Still do a health check to be sure
         const isHealthy = await checkContentScriptHealth(tabId);
@@ -5918,7 +6009,7 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
       }
 
       // Check if content script is already healthy (might be from previous injection)
-      const isHealthy = await checkContentScriptHealth(tabId);
+      const isHealthy = !knownAbsent && await checkContentScriptHealth(tabId);
       if (isHealthy) {
         automationLogger.logComm(null, 'health', 'healthCheck', true, { tabId, source: 'existing' });
         contentScriptReadyStatus.set(tabId, { ready: true, timestamp: Date.now() });
@@ -5927,7 +6018,7 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
 
       // Check if script might already be injected but not responsive
       // Prevent double injection by checking port existence
-      const existingPorts = chrome.runtime.getContexts?.({
+      const existingPorts = knownAbsent ? null : chrome.runtime.getContexts?.({
         contextTypes: ['TAB'],
         tabIds: [tabId]
       });
@@ -5942,7 +6033,7 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
       }
 
       // Check if content script was recently healthy - likely just needs time to reconnect
-      const recentHealth = contentScriptHealth.get(tabId);
+      const recentHealth = knownAbsent ? null : contentScriptHealth.get(tabId);
       if (recentHealth && Date.now() - recentHealth.lastCheck < 30000 && recentHealth.healthy) {
         automationLogger.debug('Content script was recently healthy, skipping re-injection', { tabId });
         // Just wait a bit more for reconnection instead of re-injecting
@@ -5980,6 +6071,8 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
         world: 'ISOLATED',  // Explicitly specify isolated world
         injectImmediately: true  // Don't wait for document_idle
       });
+      // The document now holds a content script.
+      contentScriptAbsentTabs.delete(tabId);
 
       // Wait for ready signal or timeout
       automationLogger.logComm(null, 'receive', 'ready_signal', true, { tabId, status: 'waiting' });
@@ -8203,8 +8296,11 @@ const FSB_MCP_REPLAY_SENDER = Object.freeze({ id: 'fsb-mcp-replay' });
 
 function fsbReplayIsTrustedUiSender(sender) {
   if (typeof FSB_MCP_REPLAY_SENDER !== 'undefined' && sender === FSB_MCP_REPLAY_SENDER) return true;
-  const extensionPrefix = `chrome-extension://${chrome.runtime.id}/`;
-  return !!(sender && sender.id === chrome.runtime.id &&
+  // The origin of this extension, as the browser spells it: chrome-extension://<id>/
+  // on Chromium. On Safari it is safari-web-extension://<uuid>/ and runtime.id is
+  // not part of it, so a prefix built from the id never matched a page there.
+  const extensionPrefix = chrome.runtime.getURL('');
+  return !!(sender && sender.id === chrome.runtime.id && extensionPrefix &&
     typeof sender.url === 'string' && sender.url.startsWith(extensionPrefix));
 }
 
@@ -10033,6 +10129,19 @@ async function fsbRestoreLatticeReplayCheckpoints() {
 
 // Enhanced message sending with automatic retry and fallback
 async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}) {
+  // Where the time goes, for fsbMcpStageTimings (ws/mcp-tool-dispatcher.js):
+  // names and milliseconds only.
+  const timingNow = () => (typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now() : Date.now());
+  const timing = { startedAt: timingNow(), prep: 0, health: 0, inject: 0, send: 0 };
+  const recordTiming = (attempt) => {
+    try {
+      globalThis.fsbMcpStageTimings?.record?.('send', String(message.tool || message.action || ''), {
+        prep: timing.prep, health: timing.health, inject: timing.inject, send: timing.send,
+        total: timingNow() - timing.startedAt
+      }, { attempt });
+    } catch (_) { /* timing never affects a send */ }
+  };
   // A fill's secrets are noted before they leave for the page, so what FSB
   // reads back from the tab leaves them out (vault/secret-registry.js).
   globalThis.fsbSecretRegistry?.noteFillMessage?.(tabId, message);
@@ -10043,6 +10152,12 @@ async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}
       globalThis.automationLogger?.debug('Controlled tab debugger initialization failed', { tabId, error: error.message });
     }
   }
+  // Safari has no debugger to hold a dialog open for an answer, so an agent's
+  // tab gets the page guard instead (fsbEnsureDialogGuard).
+  if (message.action === 'executeAction') await fsbEnsureDialogGuard(tabId);
+  // Agent activity keeps a controlled tab rendering in the background, and
+  // takes the visibility lease again after it lapsed.
+  if (globalThis.FsbVisibilityLease) await globalThis.FsbVisibilityLease.touch(tabId);
   // Capture URL before sending - used to detect if action triggered navigation
   let previousUrl = null;
   try {
@@ -10052,6 +10167,7 @@ async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}
   } catch (e) {
     // Tab might not exist, continue anyway
   }
+  timing.prep = timingNow() - timing.startedAt;
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     // Per attempt: an earlier dispatch only reaches a retry after the
@@ -10059,10 +10175,14 @@ async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}
     let messageDispatched = false;
     try {
       // Check content script health before every attempt (not just the first)
+      let stageStart = timingNow();
       const isHealthy = await checkContentScriptHealth(tabId);
+      timing.health += timingNow() - stageStart;
       if (!isHealthy) {
         automationLogger.logComm(null, 'health', 'pre_message', false, { tabId, attempt, action: 're-inject' });
+        stageStart = timingNow();
         await ensureContentScriptInjected(tabId);
+        timing.inject += timingNow() - stageStart;
       }
 
       if (message.action === 'executeAction' && Number.isFinite(message._fsbDeadlineAt)
@@ -10071,12 +10191,26 @@ async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}
           mayHaveExecuted: false, error: 'The page did not respond before action delivery.' };
       }
 
+      // Safari leaves an action's message pending when its page navigates
+      // away, where Chrome rejects it: a new document committing in the tab
+      // ends the wait as a closed connection (fsbWatchNewDocument).
+      const newDocument = message.action === 'executeAction' && globalThis.FsbPlatform?.id === 'safari'
+        ? fsbWatchNewDocument(tabId, previousUrl, message._fsbDeadlineAt) : null;
       // CRITICAL: Use frameId: 0 to target ONLY the main frame
       // This prevents responding from iframes (like Google's RotateCookiesPage iframe)
       messageDispatched = true;
       options.onDeliveryState?.('dispatching');
-      const response = await chrome.tabs.sendMessage(tabId, message, { frameId: 0 });
-      
+      const sendStart = timingNow();
+      let response;
+      try {
+        const sent = fsbSendToMainFrame(tabId, message, { stale: () => !!(newDocument && newDocument.seen) });
+        response = newDocument ? await Promise.race([sent, newDocument.committed]) : await sent;
+      } finally {
+        if (newDocument) newDocument.dispose();
+      }
+      timing.send += timingNow() - sendStart;
+      recordTiming(attempt);
+
       // Success - reset health tracking
       contentScriptHealth.set(tabId, {
         lastCheck: Date.now(),
@@ -10100,6 +10234,9 @@ async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}
       // Only "no receiving end" or a tab Chrome cannot find proves non-delivery.
       if (message.action === 'executeAction' && messageDispatched
         && !/receiving end does not exist|no tab with id/i.test(error.message || '')) {
+        // The caller can then check whether the tab navigated.
+        options.onDeliveryState?.('closed');
+        recordTiming(attempt);
         return {
           success: false,
           outcome: 'unknown',
@@ -10183,6 +10320,195 @@ async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}
       automationLogger.logTiming(null, 'WAIT', 'retry_backoff', Math.round(totalDelay), { tabId, attempt: attempt + 1 });
       await new Promise(resolve => setTimeout(resolve, totalDelay));
     }
+  }
+}
+
+// Chrome rejects a message to a page that navigates away before it answers,
+// once the port closes. Safari leaves it pending, so a click that opened a
+// page waited out the bridge's 12 s deadline and reported that the page did
+// not answer. For an action sent to Safari, the first new document that
+// commits in the tab's main frame after the send rejects `committed`: the
+// connection counts as closed, and runActionAcrossNavigation
+// (ws/mcp-tool-dispatcher.js) answers with the navigation. A change of the
+// fragment alone is not a new document. The listener goes at dispose(), or
+// a second after the action's delivery deadline when the send never settles.
+function fsbWatchNewDocument(tabId, fromUrl, deadlineAt) {
+  const event = globalThis.chrome?.webNavigation?.onCommitted;
+  if (!event || typeof event.addListener !== 'function') return null;
+  const withoutFragment = (url) => String(url || '').split('#')[0];
+  let listener = null;
+  let timer = null;
+  const watch = { committed: null, seen: false, dispose: null };
+  const dispose = () => {
+    if (timer !== null) { clearTimeout(timer); timer = null; }
+    if (!listener) return;
+    try { event.removeListener(listener); } catch (_) { /* best-effort */ }
+    listener = null;
+  };
+  watch.dispose = dispose;
+  watch.committed = new Promise((_resolve, reject) => {
+    listener = (details) => {
+      if (!details || details.tabId !== tabId || details.frameId !== 0) return;
+      const url = typeof details.url === 'string' ? details.url : '';
+      if (fromUrl && url && url !== fromUrl && withoutFragment(url) === withoutFragment(fromUrl)) return;
+      watch.seen = true;
+      dispose();
+      reject(new Error('The page navigated before the content script answered'));
+    };
+  });
+  try { event.addListener(listener); } catch (_) { return null; }
+  const lifetime = Number.isFinite(deadlineAt) ? Math.max(0, deadlineAt - Date.now()) + 1000 : 15000;
+  timer = setTimeout(dispose, lifetime);
+  return watch;
+}
+
+// Safari can answer a message to a page with nothing: tabs.sendMessage
+// resolves undefined at once, though the content script runs and its port is
+// connected. On 2026-12-16 every 127.0.0.1 tab did this after a navigating
+// click, for at least 20 minutes, and FSB's callers read the empty answer as
+// a success. So in Safari an empty answer is asked again through the page
+// itself (fsbCallContentScriptDirectly), unless options.stale() says the page
+// has moved on since the send. Each Safari message carries a delivery id, so
+// a message that did arrive is never carried out twice (content/messaging.js
+// __fsbDirectMessage). Chrome's answer is returned as it came.
+async function fsbSendToMainFrame(tabId, message, options = {}) {
+  const safari = globalThis.FsbPlatform?.id === 'safari';
+  const outgoing = safari && message && typeof message === 'object'
+    ? { ...message, _fsbDeliveryId: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}` }
+    : message;
+  const response = await chrome.tabs.sendMessage(tabId, outgoing, { frameId: 0 });
+  if (!safari || (response !== undefined && response !== null)) return response;
+  if (typeof options.stale === 'function' && options.stale()) return response;
+  return fsbCallContentScriptDirectly(tabId, outgoing);
+}
+
+// Runs a message through the content script's own handler with
+// scripting.executeScript, which Safari still carries out when its runtime
+// messages come back empty, and returns the handler's answer (Safari awaits
+// a promise the injected function returns). A document with no handler
+// throws the "Receiving end does not exist" error, so a caller injects the
+// content script and sends again; any other failure of the injection throws
+// with its own reason.
+async function fsbCallContentScriptDirectly(tabId, message) {
+  let results;
+  try {
+    results = await chrome.scripting.executeScript({
+      target: { tabId, frameIds: [0] },
+      world: 'ISOLATED',
+      injectImmediately: true,
+      func: (request) => (typeof globalThis.__fsbDirectMessage === 'function'
+        ? globalThis.__fsbDirectMessage(request)
+        : { __fsbNoDirectHandler: true }),
+      args: [message]
+    });
+  } catch (error) {
+    throw new Error(`The page did not take the message directly: ${error && error.message ? error.message : String(error)}`);
+  }
+  const result = Array.isArray(results) && results[0] ? results[0].result : undefined;
+  if (result && typeof result === 'object' && result.__fsbNoDirectHandler === true) {
+    throw new Error('Could not establish connection. Receiving end does not exist.');
+  }
+  return result;
+}
+
+// Tabs whose current document holds the dialog guard. A main-frame commit
+// and the tab's removal clear a tab.
+const FSB_DIALOG_GUARD_TABS = new Set();
+// An action waits this long at most for the guard; a page that does not
+// answer by then is left to the action's own deadline.
+const FSB_DIALOG_GUARD_INSTALL_MS = 2000;
+
+// Chrome holds a JavaScript dialog open while an agent decides, through the
+// debugger (utils/dialog-watch.js). Safari has no debugger: a native alert,
+// confirm or prompt blocks the page, and every later call on the tab waited
+// 12 to 30 s for it. So in a Safari tab an agent owns, this guard, run in the
+// page's own world once per document, answers each at once: alert closes,
+// confirm answers Cancel (false) and prompt answers Cancel (null), unless an
+// fsb-dialog-arm event asked to accept the next dialog within 60 s, when
+// confirm answers OK and prompt the armed text or its default. Each dialog is
+// reported on document as an fsb-dialog-answered event whose detail is a JSON
+// string (type, message clipped to 200 characters, default text, answer);
+// content/messaging.js puts it on the action's answer. Not covered: dialogs
+// in subframes, "Leave site?", one opened before FSB first reaches the
+// document, and a page that kept its own reference to window.confirm.
+function fsbDialogGuardInPage() {
+  const marker = '__fsbDialogGuard';
+  if (window[marker]) return { installed: false, url: location.href };
+  Object.defineProperty(window, marker, { value: true });
+  const clip = (value) => {
+    const text = String(value === undefined || value === null ? '' : value).replace(/\s+/g, ' ').trim();
+    return text.length > 200 ? text.slice(0, 199) + '\u2026' : text;
+  };
+  let armed = null;
+  const takeArmed = () => {
+    const policy = armed;
+    armed = null;
+    return policy && policy.until > Date.now() ? policy : null;
+  };
+  const report = (type, message, defaultPrompt, answer) => {
+    const dialog = { type, message: clip(message), answer };
+    if (type === 'prompt') dialog.defaultPrompt = clip(defaultPrompt);
+    try {
+      document.dispatchEvent(new CustomEvent('fsb-dialog-answered', { detail: JSON.stringify(dialog) }));
+    } catch (_) { /* the page answer stands */ }
+  };
+  document.addEventListener('fsb-dialog-arm', (event) => {
+    try {
+      const policy = JSON.parse(event.detail);
+      armed = {
+        promptText: typeof policy.promptText === 'string' ? policy.promptText : null,
+        until: Date.now() + Math.min(60000, Math.max(0, Number(policy.ttlMs) || 60000))
+      };
+    } catch (_) { armed = null; }
+  });
+  window.alert = function alert(message) {
+    report('alert', message, undefined, 'closed');
+  };
+  window.confirm = function confirm(message) {
+    const accepted = !!takeArmed();
+    report('confirm', message, undefined, accepted ? 'accepted' : 'dismissed');
+    return accepted;
+  };
+  window.prompt = function prompt(message, defaultValue) {
+    const policy = takeArmed();
+    report('prompt', message, defaultValue, policy ? 'accepted' : 'dismissed');
+    if (!policy) return null;
+    if (typeof policy.promptText === 'string') return policy.promptText;
+    return defaultValue === undefined || defaultValue === null ? '' : String(defaultValue);
+  };
+  return { installed: true, url: location.href };
+}
+
+// Installs fsbDialogGuardInPage in the main frame of a Safari tab an agent
+// owns, once per document. At a commit (committedUrl) only a fresh install
+// at that URL counts, since the injection may reach the old document; the
+// next action checks again otherwise. Best effort: false when nothing was
+// installed, or the page took longer than FSB_DIALOG_GUARD_INSTALL_MS.
+async function fsbEnsureDialogGuard(tabId, committedUrl) {
+  if (globalThis.FsbPlatform?.caps?.cdp !== false || !Number.isFinite(tabId)) return false;
+  if (FSB_DIALOG_GUARD_TABS.has(tabId)) return true;
+  if (!globalThis.fsbAgentRegistryInstance?.getOwner?.(tabId)) return false;
+  let timer = null;
+  try {
+    const results = await Promise.race([
+      chrome.scripting.executeScript({
+        target: { tabId, frameIds: [0] },
+        world: 'MAIN',
+        injectImmediately: true,
+        func: fsbDialogGuardInPage
+      }),
+      new Promise((resolve) => { timer = setTimeout(() => resolve(null), FSB_DIALOG_GUARD_INSTALL_MS); })
+    ]);
+    const answer = Array.isArray(results) && results[0] ? results[0].result : null;
+    if (!answer || typeof answer.url !== 'string') return false;
+    if (committedUrl && (answer.installed !== true || answer.url !== committedUrl)) return false;
+    FSB_DIALOG_GUARD_TABS.add(tabId);
+    return true;
+  } catch (error) {
+    globalThis.automationLogger?.debug('Dialog guard not installed', { tabId, error: error && error.message });
+    return false;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -11913,6 +12239,19 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
   automationLogger.logComm(null, 'receive', request.action || request.type || 'unknown', true, { tabId: sender.tab?.id });
 
   switch (request.action) {
+    // An FSB page copied its theme to chrome.storage.local. The toolbar icon
+    // reads it from there: a storage event alone did not move it on Safari,
+    // and this message also wakes a sleeping worker.
+    case 'fsbToolbarThemeChanged': {
+      try {
+        if (globalThis.fsbActionIcon && typeof globalThis.fsbActionIcon.syncPreferences === 'function') {
+          globalThis.fsbActionIcon.syncPreferences();
+        }
+      } catch (_e) { /* the icon is presentation-only */ }
+      sendResponse({ ok: true });
+      return;
+    }
+
     case 'fsbAuditLogClearAndExport': {
       // Race-safe clear-and-export delegated from a page realm (control
       // panel / sidepanel). Running the read/set here serializes it against
@@ -12406,14 +12745,17 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
             url: request.url || sender.url,
             frameId: frameId
           });
+          contentScriptAbsentTabs.delete(tabId);
           debugLog('[FSB Background] Tab marked as ready:', tabId);
           automationLogger.logInit('content_script', 'ready', { tabId, frameId, readyState: request.readyState, retry: request.retry || false });
-          replayMcpVisualSessionForTab(tabId, { now: Date.now(), source: 'contentScriptReady' }).catch((error) => {
-            automationLogger.debug('MCP visual-session replay on contentScriptReady failed', {
-              tabId,
-              error: error?.message || String(error),
+          replayMcpVisualSessionForTab(tabId, { now: Date.now(), source: 'contentScriptReady' })
+            .then((replayed) => replayed || replayMcpVisualLifecycleForTab(tabId))
+            .catch((error) => {
+              automationLogger.debug('MCP visual-session replay on contentScriptReady failed', {
+                tabId,
+                error: error?.message || String(error),
+              });
             });
-          });
         } else {
           debugLog('[FSB Background] Iframe ready ignored, frame:', frameId);
           automationLogger.debug('Iframe content script ready (ignored)', { tabId, frameId });
@@ -12686,6 +13028,10 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
 
     case 'cdpMouseClick':
       handleCDPMouseClick(request, sender, sendResponse);
+      return true; // Will respond asynchronously
+
+    case 'cdpMouseMove':
+      handleCDPMouseMove(request, sender, sendResponse);
       return true; // Will respond asynchronously
 
     case 'cdpMouseClickAndHold':
@@ -13309,6 +13655,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
         // Clean up the session
         const session = activeSessions.get(sessionId);
         if (session) {
+          globalThis.FsbFailureClassifier?.missingContent();
           session.status = 'failed';
           const duration = Date.now() - session.startTime;
           automationLogger.logSessionEnd(sessionId, 'failed', 0, duration);
@@ -14167,7 +14514,7 @@ const FSB_LOGIN_MAX_TYPED_LENGTH = 2048;
 const fsbLoginPromptWaiters = new Map();
 
 // Whether a message or port comes from FSB's side panel: this extension,
-// no tab, at ui/sidepanel.html (vault/vault-service.js pageOfSender). The
+// at ui/sidepanel.html in the Chrome side panel. The
 // same rule is written out here for a vault that did not load, so a typed
 // sign-in can still be answered then.
 function fsbIsSidePanelSender(sender) {
@@ -14175,11 +14522,13 @@ function fsbIsSidePanelSender(sender) {
   if (service && typeof service.pageOfSender === 'function') {
     return service.pageOfSender(sender, chrome.runtime.id) === 'side_panel';
   }
-  if (!sender || sender.id !== chrome.runtime.id || sender.tab) return false;
-  if (typeof sender.origin === 'string' && sender.origin !== 'chrome-extension://' + chrome.runtime.id) return false;
+  if (!sender || sender.id !== chrome.runtime.id) return false;
   try {
+    const base = chrome.runtime.getURL ? chrome.runtime.getURL('') : 'chrome-extension://' + chrome.runtime.id + '/';
     const url = new URL(String(sender.url || ''));
-    return url.protocol === 'chrome-extension:' && url.hostname === chrome.runtime.id && url.pathname === '/ui/sidepanel.html';
+    if (url.protocol + '//' + url.host + '/' !== base || url.pathname !== '/ui/sidepanel.html') return false;
+    if (typeof sender.origin === 'string' && sender.origin + '/' !== base) return false;
+    return url.protocol === 'chrome-extension:' && !sender.tab;
   } catch (_error) {
     return false;
   }
@@ -15021,6 +15370,68 @@ function checkAccumulatorRelevance(existingAccumulator, newTaskString) {
 // Multi-Site Orchestrator
 // Sequences company searches, handles failures/auth walls, dedup, final report
 // ============================================================================
+
+// Recognize employer lists in multi-company job searches.
+const CAREER_SITE_NAMES = [
+  "amazon", "american express", "apple", "at&t", "bank of america", "boeing", "builtin",
+  "capital one", "citi", "costco", "cvs health", "deloitte", "generic career / ats", "glassdoor",
+  "goldman sachs", "google careers", "greenhouse ats", "home depot", "ibm", "icims ats",
+  "indeed", "johnson & johnson", "jpmorgan chase", "lever ats", "lockheed martin", "lowe's",
+  "mastercard", "mckesson", "meta", "microsoft", "morgan stanley", "mr. cooper", "nvidia",
+  "openai", "oracle", "pfizer", "taleo ats", "target", "tesla", "texas instruments",
+  "unitedhealth group", "verizon", "visa", "walmart", "workday ats",
+];
+const CAREER_COMPANY_ALIASES = new Set([
+  "amex", "att", "boa", "bofa", "cap one", "cvs", "facebook", "goldman", "goog", "google", "gs",
+  "homedepot", "j&j", "jnj", "johnson and johnson", "jp morgan", "jp morgan chase", "jpm",
+  "jpmorgan", "lm", "lockheed", "lowes", "mr cooper", "mrcooper", "ms", "ti", "uhg",
+  "unitedhealth",
+]);
+
+function extractCompaniesFromTask(taskString) {
+  if (!taskString) return null;
+  const task = taskString.trim();
+  if (!task) return null;
+
+  // Extract the "at [company list]" portion from the end of the task string
+  const atMatch = task.match(/\bat\s+(.+?)$/i);
+  if (!atMatch) return null;
+
+  const companyPortion = atMatch[1];
+
+  // Split on comma-and, comma, or standalone "and"
+  const candidates = companyPortion
+    .split(/,\s*(?:and\s+)?|\s+and\s+/i)
+    .map(s => s.trim())
+    .filter(s => s.length > 0);
+
+  // Words that are NOT company names
+  const nonCompanyWords = [
+    'find', 'search', 'look', 'get', 'show', 'list', 'browse', 'check', 'view',
+    'software', 'engineering', 'tech', 'remote', 'senior', 'junior', 'lead',
+    'jobs', 'job', 'careers', 'career', 'openings', 'opening', 'positions',
+    'position', 'roles', 'role', 'internships', 'internship', 'hiring',
+    'the', 'this', 'that', 'their', 'a', 'an', 'all', 'any', 'some',
+    'new', 'best', 'top', 'open', 'available'
+  ];
+
+  // Filter out role keywords before matching employers
+  const validCompanies = candidates.filter(candidate => {
+    // Check if it's a non-company word
+    if (nonCompanyWords.includes(candidate.toLowerCase())) return false;
+
+    // Check if ALL words in the candidate are non-company words (multi-word phrases)
+    const words = candidate.toLowerCase().split(/\s+/);
+    if (words.every(w => nonCompanyWords.includes(w))) return false;
+
+    const name = candidate.toLowerCase();
+    return CAREER_COMPANY_ALIASES.has(name) ||
+      CAREER_SITE_NAMES.some(company => company.includes(name) || name.includes(company));
+  });
+
+  // Return array only if 2+ valid companies found
+  return validCompanies.length >= 2 ? validCompanies : null;
+}
 
 /**
  * Extract role/search keywords from a task string.
@@ -18652,10 +19063,82 @@ async function attachFsbDebugger(tabId, operation) {
   }
 }
 
+const EXECUTE_JS_DEBUGGER_TIMEOUT_MS = 10000;
+
+/**
+ * Run execute_js code through FSB's debugger session, for a page whose policy
+ * (a Content Security Policy without 'unsafe-eval', or Trusted Types) refused
+ * to compile it. That policy does not govern DevTools evaluation. The caller
+ * passes only a non-incognito tab its agent owns, where FSB already holds a
+ * debugger session. Returns execute_js's result shape. Throws only when the
+ * code cannot have run (no lease, no debugger); once evaluation starts, every
+ * outcome is a result.
+ * @param {number} tabId
+ * @param {string} code
+ */
+async function evaluateExecuteJsWithDebugger(tabId, code) {
+  // The page function's wrapper: the same return values and the same
+  // serialization, with a runtime error reported by its message.
+  const expression = '(() => {\n'
+    + '  let result;\n'
+    + '  try {\n'
+    + '    result = (function () {\n' + code + '\n    })();\n'
+    + '  } catch (error) {\n'
+    + '    return { error: (error && error.message) || String(error) };\n'
+    + '  }\n'
+    + "  if (result === undefined) return { value: 'undefined' };\n"
+    + "  if (result === null) return { value: 'null' };\n"
+    + "  if (typeof result === 'object') {\n"
+    + '    try { return { value: JSON.stringify(result) }; } catch (_error) { return { value: String(result) }; }\n'
+    + '  }\n'
+    + '  return { value: String(result) };\n'
+    + '})()';
+  return globalThis.FsbCdpLease.run(tabId, async () => {
+    await attachFsbDebugger(tabId, 'execute_js');
+    let timer;
+    try {
+      const response = await Promise.race([
+        chrome.debugger.sendCommand({ tabId }, 'Runtime.evaluate', {
+          expression,
+          returnByValue: true,
+          awaitPromise: false,
+          timeout: EXECUTE_JS_DEBUGGER_TIMEOUT_MS
+        }),
+        new Promise(resolve => { timer = setTimeout(() => resolve(null), EXECUTE_JS_DEBUGGER_TIMEOUT_MS + 2000); })
+      ]);
+      if (!response) {
+        return { success: false, outcome: 'unknown', mayHaveExecuted: true, tool: 'execute_js',
+          error: 'execute_js did not finish within 10 seconds. The code may still be running in the page.' };
+      }
+      if (response.exceptionDetails) {
+        // A compile error (the code never ran) or a terminated run.
+        const details = response.exceptionDetails;
+        const description = details.exception && typeof details.exception.description === 'string'
+          ? details.exception.description.split('\n')[0]
+          : '';
+        return { success: false, tool: 'execute_js', error: description || details.text || 'execute_js threw an exception' };
+      }
+      const value = response.result ? response.result.value : undefined;
+      if (value && typeof value.error === 'string') {
+        return { success: false, tool: 'execute_js', error: value.error };
+      }
+      return { success: true, result: value && typeof value.value === 'string' ? value.value : 'undefined', tool: 'execute_js' };
+    } catch (error) {
+      return { success: false, outcome: 'unknown', mayHaveExecuted: true, tool: 'execute_js',
+        error: `execute_js could not finish through the debugger: ${(error && error.message) || String(error)}` };
+    } finally {
+      clearTimeout(timer);
+      // Keeps the session of a tab an agent owns; detaches only one this call made.
+      if (globalThis.FsbDebuggerSessions) await globalThis.FsbDebuggerSessions.detach({ tabId }).catch(() => {});
+      else await chrome.debugger.detach({ tabId }).catch(() => {});
+    }
+  }, { timeoutMs: 10000, holdMs: EXECUTE_JS_DEBUGGER_TIMEOUT_MS + 5000 });
+}
+
 // Chrome's native input and a user's mouse share pointer capture. Let an
 // already-grabbed pill settle before sending the agent's gesture to the page.
 async function withPagePointerInput(tabId, verb, dispatch) {
-  const gestures = ['cdpMouseClick', 'cdpMouseClickAndHold', 'cdpMouseDrag', 'cdpMouseDragVariableSpeed',
+  const gestures = ['cdpMouseClick', 'cdpMouseMove', 'cdpMouseClickAndHold', 'cdpMouseDrag', 'cdpMouseDragVariableSpeed',
     'cdpMouseWheel', 'cdpClickAt', 'cdpDoubleClickAt', 'cdpClickAndHold', 'cdpDrag', 'cdpDragVariableSpeed', 'cdpScrollAt'];
   if (!tabId || !gestures.includes(verb)) return dispatch();
 
@@ -18913,6 +19396,13 @@ function crashStalledRenderer(tabId) {
 }
 
 async function requireForegroundNativeInput(tabId) {
+  // A platform without native input (Safari: no chrome.debugger) never sends
+  // any. The caller's CDP attach fails and it falls back to DOM events, which
+  // need no focus, so refusing here would only block that fallback.
+  if (globalThis.FsbPlatform?.caps?.trustedInput === false) return;
+  // Under the visibility lease Chrome delivers native input to the tab where
+  // it is, and the user's own tab keeps the real focus.
+  if (globalThis.FsbVisibilityLease && await globalThis.FsbVisibilityLease.touch(tabId)) return;
   const tab = await chrome.tabs.get(tabId);
   const window = await chrome.windows.get(tab.windowId);
   if (!tab.active || !window.focused || window.state === 'minimized') {
@@ -19131,6 +19621,48 @@ async function handleCDPMouseClickUnlocked(request, sender, sendResponse) {
 
   } catch (error) {
     automationLogger.logActionExecution(null, 'cdpMouseClick', 'complete', { success: false, tabId, error: error.message });
+    if (debuggerAttached) {
+      try { await (globalThis.FsbDebuggerSessions || chrome.debugger).detach({ tabId }); } catch (_e) { /* ignore */ }
+    }
+    sendResponse(cdpFailureResult(error));
+  }
+}
+
+/**
+ * Move the mouse pointer to viewport coordinates with native input. The page's
+ * :hover state follows only real pointer input, so hover uses this.
+ * @param {Object} request - { x, y }
+ * @param {Object} sender - The message sender
+ * @param {Function} sendResponse - Function to send response
+ */
+async function handleCDPMouseMove(request, sender, sendResponse) {
+  return runLegacyCdpMessageWithLease(handleCDPMouseMoveUnlocked, request, sender, sendResponse);
+}
+
+async function handleCDPMouseMoveUnlocked(request, sender, sendResponse) {
+  const tabId = sender.tab?.id;
+  const { x, y } = request;
+
+  if (!tabId) {
+    sendResponse({ success: false, error: 'No tab ID available' });
+    return;
+  }
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    sendResponse({ success: false, error: 'x and y must be finite numbers' });
+    return;
+  }
+
+  let debuggerAttached = false;
+  try {
+    await attachFsbDebugger(tabId, 'cdpMouseMove');
+    debuggerAttached = true;
+    await chrome.debugger.sendCommand({ tabId }, 'Input.dispatchMouseEvent', {
+      type: 'mouseMoved', x, y, button: 'none'
+    });
+    await (globalThis.FsbDebuggerSessions || chrome.debugger).detach({ tabId });
+    debuggerAttached = false;
+    sendResponse({ success: true, x, y });
+  } catch (error) {
     if (debuggerAttached) {
       try { await (globalThis.FsbDebuggerSessions || chrome.debugger).detach({ tabId }); } catch (_e) { /* ignore */ }
     }
@@ -19526,6 +20058,79 @@ async function executeUploadFileUnlocked(tabId, selector, filePath, options = {}
     fileName = denylist.basenameOf(filePath);
     automationLogger.logActionExecution(null, 'cdpUploadFile', 'start', { tabId, selector, file: fileName });
 
+    // Safari has no CDP, so DOM.setFileInputFiles does not exist. The container
+    // app reads the bytes -- but ONLY inside a folder the user granted, because
+    // App Sandbox forbids reading arbitrary absolute paths -- and a content
+    // script sets them on the input via DataTransfer.
+    //
+    // This sits AFTER the denylist + audit gate above on purpose: a denied path
+    // must never reach the native host. The bookmark containment check in the
+    // app is a SECOND, independent constraint, not a replacement for the gate.
+    //
+    // globalThis.FsbPlatform is undefined on Chrome and in the chokepoint test
+    // harness, so Chrome always continues to the CDP path below.
+    if (globalThis.FsbPlatform && globalThis.FsbPlatform.caps && globalThis.FsbPlatform.caps.cdp === false) {
+      const reader = globalThis.FsbNativeFileReader;
+      if (!reader || typeof reader.readFile !== 'function') {
+        automationLogger.logActionExecution(null, 'cdpUploadFile', 'complete', { success: false, tabId, blocked: true, reason: 'native-reader-unavailable' });
+        await audit('blocked', 'native-reader-unavailable', null);
+        return { success: false, error: 'upload_file blocked: the native file reader is unavailable', reason: 'native-reader-unavailable' };
+      }
+
+      // The gate above only saw filePath. A symlink in a granted folder can
+      // name a secret under an innocent path, so the reader re-runs the same
+      // rules on the path the host actually opened.
+      const read = await reader.readFile(filePath, {
+        screenResolvedPath: (resolvedPath) => denylist.classify(resolvedPath, {
+          allowManagedScreenshot: options.allowManagedScreenshot === true
+        })
+      });
+      if (!read || read.ok !== true) {
+        const readReason = (read && read.reason) ? read.reason : 'native-read-failed';
+        automationLogger.logActionExecution(null, 'cdpUploadFile', 'complete', { success: false, tabId, blocked: true, reason: readReason });
+        await audit('blocked', readReason, null);
+        return {
+          success: false,
+          error: 'upload_file blocked: ' + ((read && read.message) ? read.message : 'the file could not be read'),
+          reason: readReason
+        };
+      }
+
+      // Inject + send once, deliberately NOT sendMessageWithRetry: a retry after
+      // a lost reply would set the file again and fire a second change event,
+      // which on auto-upload inputs is a double upload. frameId 0 because that
+      // is the only frame the content scripts are injected into.
+      if (typeof ensureContentScriptInjected === 'function') {
+        await ensureContentScriptInjected(tabId);
+      }
+      const applied = await chrome.tabs.sendMessage(tabId, {
+        action: 'executeAction',
+        tool: 'domSetFileInput',
+        params: { selector, name: read.name, mime: read.mime, dataB64: read.dataB64 }
+      }, { frameId: 0 });
+      if (!applied || applied.success === false) {
+        const appliedMsg = (applied && applied.error) ? applied.error : 'the page did not accept the file';
+        automationLogger.logActionExecution(null, 'cdpUploadFile', 'complete', { success: false, tabId, error: redactPathForUploadLog(appliedMsg) });
+        await audit('error', 'allow', null);
+        return { success: false, error: 'upload_file failed: ' + redactPathForUploadLog(appliedMsg) };
+      }
+
+      automationLogger.logActionExecution(null, 'cdpUploadFile', 'complete', { success: true, tabId, selector, file: fileName });
+      await audit('success', 'allow', null);
+      // trusted:false is not cosmetic -- a site gating on event.isTrusted will
+      // reject this even though input.files is genuinely populated.
+      return {
+        success: true,
+        method: 'dom_set_file_input',
+        selector,
+        file: fileName,
+        size: read.size,
+        trusted: false,
+        degraded: true,
+        hadEffect: true
+      };
+    }
+
     await attachFsbDebugger(tabId, 'upload_file');
     debuggerAttached = true;
 
@@ -19644,16 +20249,28 @@ async function executeCDPToolDirectUnlocked(request, tabId) {
   if (typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.get === 'function') {
     const targetTab = await chrome.tabs.get(tabId).catch(() => null);
     const shown = targetTab ? [targetTab.url, targetTab.pendingUrl] : [];
-    const extensionPage = shown.find((url) => typeof url === 'string' && /^chrome-extension:\/\//i.test(url));
+    const extensionPage = shown.find((url) => typeof url === 'string' && /^(?:chrome-extension|moz-extension|safari-web-extension):\/\//i.test(url));
     if (extensionPage) {
       return {
         success: false,
         errorCode: 'restricted_active_tab',
         error: 'Extension pages cannot be automated. Change FSB settings with the settings tool.',
         currentUrl: extensionPage,
-        pageType: 'Chrome extension page'
+        pageType: extensionPage.startsWith('safari-web-extension:') ? 'Safari extension page' : 'Chrome extension page'
       };
     }
+  }
+
+  // MCP calls this handler directly, bypassing ai/tool-executor.js. Keep the
+  // Safari route here too, inside the lease and after the extension-page guard.
+  const platform = globalThis.FsbPlatform;
+  const domVerb = platform?.caps?.trustedInput === false
+    ? platform.CDP_DOM_FALLBACKS?.[verb]
+    : null;
+  if (domVerb) {
+    return sendMessageWithRetry(tabId, {
+      action: 'executeAction', tool: domVerb, params: params || {}
+    });
   }
 
   // Attach only after the caller owns the per-tab lease. Internal warm
@@ -20714,6 +21331,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   // try/catch wraps the flush -- a telemetry crash must NEVER kill the
   // alarm dispatcher (threat T-272-04).
   if (alarm && alarm.name === 'fsb-telemetry-beat') {
+    const diagnostics = globalThis.fsbFailureDiagnostics?.flush();
     setTimeout(function () {
       try {
         if (globalThis.fsbTelemetryCollector && typeof globalThis.fsbTelemetryCollector.flush === 'function') {
@@ -20721,7 +21339,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
         }
       } catch (_e) { /* swallow per defence in depth */ }
     }, Math.floor(Math.random() * 30000));
-    return;
+    return diagnostics;
   }
 
   // Quick 260728-k2v: toolbar icon watchdog. A worker killed mid-cycle leaves
@@ -20771,6 +21389,9 @@ async function ensureLatticeOffscreen() {
 globalThis.ensureLatticeOffscreen = ensureLatticeOffscreen;
 
 async function prepareRecordingPoster(recordingId) {
+  // Safari has no offscreen document, so its pages draw their own posters
+  // (ui/recording-preview.js) and this answers false.
+  if (!chrome.offscreen) return false;
   await ensureLatticeOffscreen();
   return chrome.runtime.sendMessage({ target: 'recording-poster-offscreen', recordingId });
 }
@@ -20895,6 +21516,16 @@ async function fsbApplySidePanelAvailability() {
 }
 fsbApplySidePanelAvailability();
 
+async function seedUsageTelemetryIdentity() {
+  await globalThis.FsbEnterpriseMode.ready;
+  if (globalThis.FsbEnterpriseMode.current?.values.fsbTelemetryOptOut !== false) return;
+  try {
+    await globalThis.fsbInstallIdentity.getOrCreateInstallUuid();
+  } catch (error) {
+    console.error('[FSB Telemetry] Install UUID seed failed:', error.message);
+  }
+}
+
 // Set up side panel behavior
 chrome.runtime.onInstalled.addListener(async (details) => {
   automationLogger.logInit('extension', 'installed', { version: chrome.runtime.getManifest().version });
@@ -20906,18 +21537,8 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   // Fire-and-forget; the helper's try/catch handles all errors.
   ensureLatticeOffscreen();
 
-  // Phase 269 / IDENT-01, IDENT-02: lazy-mint or reuse the install UUID.
-  // Idempotent across both onInstalled and onStartup. Module guarantees no
-  // throw on storage error -- defensive try/catch logs only if a regression
-  // breaks that guarantee.
-  try {
-    const seededUuid = await globalThis.fsbInstallIdentity.getOrCreateInstallUuid();
-    if (seededUuid) {
-      console.log('[FSB Telemetry] Install UUID seeded');
-    }
-  } catch (e) {
-    console.error('[FSB Telemetry] Install UUID seed failed:', e && e.message);
-  }
+  void seedUsageTelemetryIdentity();
+  void globalThis.fsbTelemetryCollector?.scheduleInstallAnnouncement();
 
   // Phase 272 / BEAT-02: register the 5-minute telemetry beat alarm.
   // Idempotent -- chrome.alarms.create with the same name replaces, so this
@@ -20928,23 +21549,6 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   } catch (e) {
     console.error('[FSB Telemetry] alarm create failed:', e && e.message);
   }
-
-  // Phase 272 / BEAT-06: install_announce. 30s setTimeout (NOT a chrome.alarm
-  // -- the minimum alarm period is 30s but the 30s grace before announce is
-  // a one-shot per install, not a recurring beat). Enqueue + flush invokes
-  // the collector once. The collector's enqueue() resolves the partial input
-  // ({event_type:'install_announce'}) into the full 9-field payload, so we
-  // do NOT construct the shape here (keeps the static-grep gate meaningful).
-  setTimeout(async function () {
-    try {
-      if (globalThis.fsbTelemetryCollector
-          && typeof globalThis.fsbTelemetryCollector.enqueue === 'function'
-          && typeof globalThis.fsbTelemetryCollector.flush === 'function') {
-        await globalThis.fsbTelemetryCollector.enqueue({ event_type: 'install_announce' });
-        await globalThis.fsbTelemetryCollector.flush();
-      }
-    } catch (_e) { /* swallow per defence in depth */ }
-  }, 30000);
 
   // Load debug mode setting
   await loadDebugMode();
@@ -20978,16 +21582,7 @@ chrome.runtime.onStartup.addListener(async () => {
   initializeAnalytics();
   // Phase 6 Plan 06-02 (FINT-07): re-open offscreen Lattice host idempotently on SW wake.
   ensureLatticeOffscreen();
-  // Phase 269 / IDENT-01, IDENT-02: idempotent get-or-create on every SW wake.
-  // Returns the existing UUID after first install -- no re-mint.
-  try {
-    const seededUuid = await globalThis.fsbInstallIdentity.getOrCreateInstallUuid();
-    if (seededUuid) {
-      console.log('[FSB Telemetry] Install UUID seeded');
-    }
-  } catch (e) {
-    console.error('[FSB Telemetry] Install UUID seed failed:', e && e.message);
-  }
+  void seedUsageTelemetryIdentity();
   // Phase 272 / BEAT-02: idempotent alarm registration on every SW wake.
   // chrome.alarms.create with the same name replaces -- safe to call again.
   // This is the SW-eviction recovery path: if Chrome evicted the SW and the

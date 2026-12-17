@@ -359,10 +359,13 @@ function commitPunchcardLocal(commits) {
   check('stats FSB metrics: averages use reporting users',
     src.includes('avg_agents_per_reporting_user') &&
       src.includes('reportingUsers > 0') &&
-      src.includes('avg/reporting user') &&
-      src.includes('tokens (24h)') &&
-      html.includes('tokens (24h)'),
+      src.includes('avg/reporting user'),
     'Stats metrics do not use reporting-user denominators');
+  // The headline and chart now share the whole-task series.
+  check('stats token headline and chart use session accounting',
+    src.includes('data.cumulative.tokens') && src.includes('p.session_tokens') &&
+      html.includes('Tokens in FSB-assisted tasks') && !src.includes('tokens_total_lifetime'),
+    'headline or chart still uses browser-call estimates');
   check('stats FSB metrics: agent-days use only the active-v2 history',
     src.includes('agent_days_since_active_v2') &&
       !/formattedFsbAgentDays[\s\S]{0,300}(?:agent_days_lifetime|total_agents_lifetime)/.test(src) &&

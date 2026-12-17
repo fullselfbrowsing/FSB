@@ -1,6 +1,6 @@
 # FSB Chrome Extension
 
-`extension/` is the unpacked Chrome extension package for FSB v0.9.99. Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) for automatic updates. To connect an existing agent, follow the [MCP quick start](../mcp/README.md#quick-start).
+`extension/` is the unpacked Chrome extension package for FSB v1.0.0. Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) for automatic updates. To connect an existing agent, follow the [MCP quick start](../mcp/README.md#quick-start).
 
 ## MCP-only for now
 
@@ -46,7 +46,6 @@ Google Sheets capabilities reuse an already signed-in, agent-owned spreadsheet t
 | `ws/` | Local MCP bridge client and MCP tool dispatcher. |
 | `vault/` | The FSB vault: site matching, one-time codes, the KeePass (KDBX 4) engine, storage, the PIN and its key, the service-worker vault and fills, and the Vault page's import and export helpers. |
 | `lib/` | Vendored libraries (including kdbxweb, hash-wasm's Argon2, and xmldom for the vault, listed in `lib/vault-libs.json`) plus memory and visualization subsystems. |
-| `site-guides/` | Domain and category-specific automation guidance. |
 | `config/` | Defaults, migration, and secure encrypted configuration. |
 | `assets/` | Icons, logos, and screenshots. |
 

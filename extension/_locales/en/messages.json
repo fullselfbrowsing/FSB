@@ -901,6 +901,18 @@
   "panel_552aa7152b": {
     "message": "Returns a compact diff describing what each action changed, so the AI doesn't need to re-read the page. Default on."
   },
+  "panel_15d535c04f": {
+    "message": "Background Tabs"
+  },
+  "panel_0affbc6d3d": {
+    "message": "Agent tabs you are not looking at"
+  },
+  "panel_1f63fab2a0": {
+    "message": "Keep agent tabs working in the background (recommended)"
+  },
+  "panel_003cd9bd6c": {
+    "message": "Chrome stops drawing a tab you are not looking at, so its page can leave content out and miss clicks and keystrokes. With this on, FSB asks Chrome to keep drawing the tabs an agent works in, without bringing them forward. A tab rests again a few minutes after the agent's last action. Default on."
+  },
   "panel_bb0522a484": {
     "message": "Default 30. Range 1 to 365 days. This automatically deletes expired MCP replay sessions only; Autopilot history is never pruned by this setting."
   },
@@ -1276,53 +1288,29 @@
   "panel_01c470e51f": {
     "message": "Restart Setup"
   },
-  "panel_c205924de0": {
-    "message": "Documentation"
-  },
-  "panel_ed16cec106": {
-    "message": "View Repository"
-  },
   "panel_4c4a152a2b": {
     "message": "Support & FAQ"
   },
   "panel_7302582a6f": {
     "message": "Open Support"
   },
-  "panel_d4a48a753a": {
-    "message": "MCP Setup"
-  },
-  "panel_2df575344e": {
-    "message": "View MCP Guide"
+  "panel_83831f9af8": {
+    "message": "Read policy"
   },
   "panel_506ff39462": {
     "message": "Privacy Policy"
   },
-  "panel_377733b622": {
-    "message": "View Privacy Policy"
-  },
   "panel_666067dd37": {
     "message": "Issues"
-  },
-  "panel_cf82dd02e8": {
-    "message": "View Issues"
   },
   "panel_bc47da663d": {
     "message": "Source Code"
   },
-  "panel_6209d4d395": {
-    "message": "View GitHub"
-  },
   "panel_bd4702c187": {
     "message": "Release Notes"
   },
-  "panel_1705ccc5a5": {
-    "message": "View Releases"
-  },
   "panel_c011d6097b": {
     "message": "License"
-  },
-  "panel_b392d33f2e": {
-    "message": "View License"
   },
   "panel_a4b17bc7db": {
     "message": "You have unsaved changes"
@@ -1405,14 +1393,8 @@
   "panel_32623395c6": {
     "message": "Re-run the onboarding walkthrough to change your provider or MCP setup"
   },
-  "panel_db4cec18bf": {
-    "message": "Complete documentation and setup guides for FSB"
-  },
   "panel_63dfe63d28": {
     "message": "Browse FAQs and fix common connection issues"
-  },
-  "panel_d2286811e6": {
-    "message": "Connect MCP clients like Claude Code and Cursor, then verify with the doctor command"
   },
   "panel_71b36c0b35": {
     "message": "Read how FSB handles data and storage"
@@ -1431,6 +1413,42 @@
   },
   "panel_e235f8135c": {
     "message": "Join other FSB users and follow along for updates"
+  },
+  "panel_9859597853": {
+    "message": "Project"
+  },
+  "panel_979d6300fd": {
+    "message": "Research"
+  },
+  "panel_300e7d63cd": {
+    "message": "Explore the other projects we are building"
+  },
+  "panel_b4a7365740": {
+    "message": "Stats"
+  },
+  "panel_a2672a6987": {
+    "message": "Live adoption, usage and repository numbers"
+  },
+  "panel_9a2d108247": {
+    "message": "Routes AI requests across providers and runs tools"
+  },
+  "panel_c635cf9f35": {
+    "message": "Typed, consent-checked actions that web apps publish for agents"
+  },
+  "panel_f6e47d47e7": {
+    "message": "Mirrors a live tab from DOM snapshots instead of video"
+  },
+  "panel_b878484501": {
+    "message": "A native browser built for AI agents"
+  },
+  "panel_8c6bc09953": {
+    "message": "Blog"
+  },
+  "panel_3a2e5c2c34": {
+    "message": "All posts"
+  },
+  "panel_599b4731f7": {
+    "message": "Independent research"
   },
   "panel_53e5555e9a": {
     "message": "Stores replay data locally while redacting secret-bearing fields and sensitive inputs. Ordinary typed text and action results remain available for replay. MCP clients can save a local task memory by providing a secret-free completion, partial, or failure summary; no separate AI-provider call is made. Turning this off stops future MCP recording and saves any open recording. Existing MCP replay history stores up to the 50 most recent sessions, and no session is kept longer than the configured retention period. Autopilot history is unaffected."
@@ -4429,6 +4447,9 @@
   "panel_e159b06187": {
     "message": "Paused"
   },
+  "panel_3c86be3eae": {
+    "message": "Temporarily unavailable"
+  },
   "panel_ca18449697": {
     "message": "Unavailable"
   },
@@ -5754,5 +5775,94 @@
   },
   "panel_892fbc4ebe": {
     "message": "Show answer"
+  },
+  "enterprise_mode": {
+    "message": "Enterprise mode"
+  },
+  "enterprise_mode_description": {
+    "message": "Turn off usage telemetry, MCP session replay, and page recording."
+  },
+  "enterprise_managed": {
+    "message": "Managed by your organization"
+  },
+  "enterprise_controlled": {
+    "message": "Controlled by Enterprise mode"
+  },
+  "panel_12c2018e38": {
+    "message": "FSB Verified"
+  },
+  "panel_5c8b0cdc7b": {
+    "message": "Battle-tested on $COUNT$ sites. Explore the tasks FSB handled without flinching.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ae5bd31ce2": {
+    "message": "Sites by category"
+  },
+  "panel_bfa0623ae6": {
+    "message": "Benchmark tasks completed"
+  },
+  "panel_97ba775a38": {
+    "message": "Recorded session"
+  },
+  "panel_2e49fab45f": {
+    "message": "Read an existing email conversation."
+  },
+  "panel_512ab3c6b9": {
+    "message": "Education"
+  },
+  "panel_55898449eb": {
+    "message": "Health"
+  },
+  "panel_76f5ad6722": {
+    "message": "Housing"
+  },
+  "panel_fe54207009": {
+    "message": "Read a listing."
+  },
+  "panel_cd60494763": {
+    "message": "Read hotel details."
+  },
+  "panel_f3693b399e": {
+    "message": "Read a room rate."
+  },
+  "panel_a5ed45a8cc": {
+    "message": "Read search results."
+  },
+  "panel_263c1682d2": {
+    "message": "Read reference material."
+  },
+  "panel_f754e3f733": {
+    "message": "Inspect form fields."
+  },
+  "panel_9c3f2ba299": {
+    "message": "Inspect page controls."
+  },
+  "panel_26aaee2073": {
+    "message": "Inspect an interactive example."
+  },
+  "panel_75b9c5d5df": {
+    "message": "Read the contents of an editor."
+  },
+  "panel_fffd352ba5": {
+    "message": "Read a calculated result."
+  },
+  "panel_07a1f278b0": {
+    "message": "Inspect a 3D model."
+  },
+  "failure_diagnostics_label": {
+    "message": "Share failure diagnostics"
+  },
+  "failure_diagnostics_description": {
+    "message": "Help us make FSB better by sharing counts of failed actions and their causes. These reports exclude browsing history, transcripts and tool inputs."
+  },
+  "failure_diagnostics_master": {
+    "message": "Disabled while usage reporting is off"
+  },
+  "failure_diagnostics_gpc": {
+    "message": "Disabled by Global Privacy Control"
   }
 }

@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "properties": {
+    "EnterpriseMode": {
+      "type": "boolean",
+      "title": "Enterprise mode",
+      "description": "Enforce the state of Enterprise mode. When enabled, FSB suppresses usage telemetry, automatic MCP session replay, and page recording."
+    }
+  }
+}

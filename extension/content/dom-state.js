@@ -625,7 +625,8 @@
    */
   class RefMap {
     constructor() {
-      this.map = new Map();    // ref -> { element: WeakRef, selector, role, name }
+      this.map = new Map();    // ref -> { element: WeakRef, selector, role, name, fullName }
+      this.refs = new WeakMap(); // element -> its first ref this generation
       this.counter = 0;
       this.generationId = 0;
       this.generationUrl = '';
@@ -633,20 +634,30 @@
 
     reset() {
       this.map.clear();
+      this.refs = new WeakMap();
       this.counter = 0;
       this.generationId++;
     }
 
-    register(element, selector, role, name) {
+    // fullName: the accessible name before the 60-character cut, which the
+    // snapshot line shortens on its own terms.
+    register(element, selector, role, name, fullName) {
       this.counter++;
       const ref = `e${this.counter}`;
       this.map.set(ref, {
         element: new WeakRef(element),
         selector,
         role: role || 'generic',
-        name: name || ''
+        name: name || '',
+        fullName: typeof fullName === 'string' ? fullName : (name || '')
       });
+      if (element && typeof element === 'object' && !this.refs.has(element)) this.refs.set(element, ref);
       return ref;
+    }
+
+    // The ref this generation gave an element, or null.
+    refFor(element) {
+      return (element && typeof element === 'object' && this.refs.get(element)) || null;
     }
 
     resolve(ref) {
@@ -774,9 +785,50 @@
     return _elementIndexes;
   }
 
+  // Open shadow roots on the page, each host's root before the roots nested
+  // in it, so plain selectors and snapshots can look inside web components.
+  // Closed roots stay private to their page, and FSB's own overlay hosts are
+  // skipped. A walk of a large page takes milliseconds, so selector lookups
+  // share one list for a moment (every action drops it through
+  // invalidateElementIndexes()); a snapshot asks for a fresh one, because a
+  // component can attach its root without any DOM mutation.
+  const _SHADOW_ROOT_TTL = 1500;
+  const _SHADOW_ROOT_LIMIT = 500;
+  const _SHADOW_ROOT_DEPTH = 8;
+  let _openShadowRoots = null;
+  let _openShadowRootsTimestamp = 0;
+
+  function collectOpenShadowRoots() {
+    const roots = [];
+    if (!document.body || typeof document.createTreeWalker !== 'function') return roots;
+    const visit = (scope, depth) => {
+      const walker = document.createTreeWalker(scope, NodeFilter.SHOW_ELEMENT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (roots.length >= _SHADOW_ROOT_LIMIT) return;
+        const root = node.shadowRoot;
+        if (!root || (typeof FSB.isFsbElement === 'function' && FSB.isFsbElement(node))) continue;
+        roots.push(root);
+        if (depth < _SHADOW_ROOT_DEPTH) visit(root, depth + 1);
+      }
+    };
+    visit(document.body, 1);
+    return roots;
+  }
+
+  function getOpenShadowRoots(options = {}) {
+    const now = Date.now();
+    if (options.fresh || !_openShadowRoots || (now - _openShadowRootsTimestamp) >= _SHADOW_ROOT_TTL) {
+      _openShadowRoots = collectOpenShadowRoots();
+      _openShadowRootsTimestamp = now;
+    }
+    return _openShadowRoots.filter(root => root.host && root.host.isConnected);
+  }
+
   function invalidateElementIndexes() {
     _elementIndexes = null;
     _elementIndexTimestamp = 0;
+    _openShadowRoots = null;
+    _openShadowRootsTimestamp = 0;
   }
 
   // Attach classes and singletons to namespace
@@ -790,6 +842,7 @@
   FSB.previousDOMState = previousDOMState;
   FSB.domStateCache = domStateCache;
   FSB.getElementIndexes = getElementIndexes;
+  FSB.getOpenShadowRoots = getOpenShadowRoots;
   FSB.invalidateElementIndexes = invalidateElementIndexes;
 
   window.FSB._modules['dom-state'] = { loaded: true, timestamp: Date.now() };

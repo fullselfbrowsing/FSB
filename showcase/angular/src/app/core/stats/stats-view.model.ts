@@ -63,7 +63,7 @@ export function sourcesForStatsView(view: RenderedStatsView): readonly StatsData
     // Regions are an optional visualization. Only the request-time active
     // snapshot determines whether Active now is Live.
     case 'fsb-active-now': return ['fsb-active'];
-    case 'fsb-tokens': return ['fsb-headline', 'fsb-series'];
+    case 'fsb-tokens': return ['fsb-headline'];
     case 'fsb-popular-mcp': return ['fsb-headline'];
   }
 }

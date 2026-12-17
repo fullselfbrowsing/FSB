@@ -30,15 +30,15 @@ Each more field is a KeePass string field. Its role is recorded in the entry's c
 
 | Role | Holds | Saved as | Protected | How FSB finds it on a page |
 | --- | --- | --- | --- | --- |
-| User name | User name, email or phone number | `UserName` | No | `autocomplete="username"`, `type="email"`, a label such as "Username", "Usuário" or "Nama pengguna", a phone box beside a code |
+| User name | User name, email or phone number | `UserName` | No | `autocomplete="username"`, `type="email"`, a label such as "Username", "Usuário", "Nama pengguna" or "שם משתמש", a phone box beside a code |
 | Password | The password | `Password` | Yes | `type="password"` |
 | One-time code | The TOTP key (6 to 10 digits, or a Steam Guard code) | `otp` | Yes | `autocomplete="one-time-code"`, a code label, split one-character boxes |
-| PIN | A site's PIN or passcode | `PIN` | Always | A PIN label in ten languages; a masked numeric box of 4 to 8 digits |
-| Identifier | A customer, client, account, contract or company number | `Customer number`, or the page's own label | No (can be) | Labels such as "Customer number", "Zugangsnummer", "お客さま番号" |
+| PIN | A site's PIN or passcode | `PIN` | Always | A PIN label in fourteen languages; a masked numeric box of 4 to 8 digits |
+| Identifier | A customer, client, account, contract or company number | `Customer number`, or the page's own label | No (can be) | Labels such as "Customer number", "Zugangsnummer", "お客さま番号", "מספר זהות", "Numéro client", "رقم العميل", "Mã khách hàng" |
 | Memorable word | A memorable word asked whole | `Memorable word` | Always | "Memorable word", "Merkwort", "合言葉" |
 | Answer | A security question's answer | Named by the question | Always | A security-question label, or a label ending in "?" (text above a user name, email or password box, such as "Have an account?", is not its question) |
 | Date of birth | `YYYY-MM-DD` | `Date of birth` | By default | A DOB label or `autocomplete="bday"` on a date or text field, or a birth date split into day, month and year controls |
-| Postcode | A postal code | `Postcode` | By default | `autocomplete="postal-code"`, a postcode label such as "CEP" or "Kode pos", on a sign-in form only |
+| Postcode | A postal code | `Postcode` | By default | `autocomplete="postal-code"`, a postcode label such as "CEP", "Kode pos" or "מיקוד", on a sign-in form only |
 | Other | Anything else, named by the person | Its own name | If they choose | A box on a sign-in form whose label is exactly that name |
 
 FSB formats a birth date to match the field’s hint, including a two-digit year in `DD/MM/YY`. Without a hint, it uses the page’s language. Answers fill only the same question, or one worded around the same words and clearly closest to it: "What was your first pet?" answers "What was your first pet's name?", never "What was your first school?". A field named only "Security question" never fills a question. Of several saved identifiers, one fills a box only when its name is like the box's label; otherwise the sheet asks.

@@ -403,7 +403,7 @@ const optionsSource = read('extension/ui/options.js');
   const options = read('extension/ui/options.js');
   check(!options.includes('revealRetiredAgentsNote') && !options.includes('retired-agents'),
     'options.js has no scroll helper for the removed note');
-  const catalogs = ['en', 'es', 'de', 'pt_BR', 'id', 'ru', 'ja', 'ko', 'zh_CN', 'zh_TW'];
+  const catalogs = ['en', 'es', 'de', 'fr', 'pt_BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh_CN', 'zh_TW'];
   const noteKeys = ['panel_75d0625c55', 'panel_d17d0cfd98', 'panel_5a694f4532', 'panel_6e34781c2f',
     'panel_e76c360683', 'panel_1a58d9154d', 'panel_582ba53e9e'];
   const stale = [];
@@ -542,8 +542,8 @@ function listFiles(rel, extensions) {
     'found: ' + retired.join(', '));
   check(!/dashboard-runtime-state|phantom-stream-viewer/.test(raw),
     'angular.json names neither retired script anywhere');
-  check(globs.includes('fsb-knowledge-data.js') && globs.includes('knowledge-graph.js'),
-    'angular.json still copies the knowledge-graph scripts');
+  check(globs.includes('knowledge-graph.js'),
+    'angular.json still copies the tested sites renderer');
 }
 
 {
@@ -591,7 +591,7 @@ function listFiles(rel, extensions) {
   ];
   const catalogs = fs.readdirSync(path.join(ROOT, ANGULAR_SRC, 'locale'))
     .filter((name) => /^messages(\.[A-Za-z-]+)?\.xlf$/.test(name));
-  check(catalogs.length === 10, 'the showcase has its source catalog and 9 locale catalogs');
+  check(catalogs.length === 14, 'the showcase has its source catalog and 13 locale catalogs');
   for (const name of catalogs) {
     const xlf = read(ANGULAR_SRC + '/locale/' + name);
     const leftovers = removedIds.filter((id) => xlf.includes('trans-unit id="' + id + '"'));

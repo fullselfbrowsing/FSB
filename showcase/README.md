@@ -37,13 +37,7 @@ The Angular build prerenders the static routes and runs `scripts/build-crawler-f
 
 Production assets are emitted under `showcase/dist/showcase-angular/`.
 
-The Angular config copies `showcase/assets/` into the built `/assets` path and includes the public crawler files from `angular/public/`. It also copies the homepage knowledge graph runtime scripts from `showcase/js/` into `/assets`:
-
-- `fsb-knowledge-data.js`
-- `knowledge-graph.js`
-- `site-graph.js`
-
-The Angular homepage uses those scripts for the interactive site-knowledge graph and uses the copied provider, OpenTabs, and Lattice artwork for the public marketing surfaces.
+The Angular build copies the shared graph renderer from `showcase/js/knowledge-graph.js` into `/assets`. The About page imports `showcase/js/tested-sites.json` for its prerendered counts, legend and interactive graph. Run `node scripts/build-tested-sites.mjs` at the repository root to regenerate the showcase and extension snapshots from reviewed results.
 
 ## Routes
 

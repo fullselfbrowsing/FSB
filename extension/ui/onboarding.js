@@ -14,10 +14,12 @@
   // 'setup' is only a placeholder on the route before a path is chosen; it has no plane.
   // While the built-in AI is off (MCP-only), there is no path to choose and no
   // in-browser track; the Pin step stays, since the toolbar icon now opens the
-  // Control Panel.
+  // Control Panel. Safari skips it: the step shows Chrome's puzzle-piece menu,
+  // and Safari puts an enabled extension in its toolbar already.
   const mcpOnly = globalThis.FsbPlatform?.caps?.builtInAI === false;
+  const isSafari = globalThis.FsbPlatform?.id === 'safari';
   const STEPS = mcpOnly
-    ? ['welcome', 'mcp', 'pin', 'done']
+    ? ['welcome', 'mcp', 'pin', 'done'].filter(step => !(isSafari && step === 'pin'))
     : ['welcome', 'path', 'mcp', 'provider', 'apikey', 'pin', 'done'];
   // Steps of the two setup tracks. Switching between them is a sidestep, not a flight:
   // Agent lives to the left, in-browser to the right, as the two cards sit on the path step.
@@ -672,7 +674,7 @@
         <span class="version-tag" translate="no">v${escapeHtml(VERSION)}</span>
         <div class="ob-done-links">
           <a href="https://github.com/fullselfbrowsing/FSB" target="_blank" rel="noopener"><i class="fa-brands fa-github"></i> GitHub</a>
-          <a href="https://discord.gg/fullselfbrowsing" target="_blank" rel="noopener"><i class="fa-brands fa-discord"></i> Discord</a>
+          <a href="https://discord.gg/xRbj6JQpY" target="_blank" rel="noopener"><i class="fa-brands fa-discord"></i> Discord</a>
           <a href="https://full-selfbrowsing.com" target="_blank" rel="noopener"><i class="fa-solid fa-book"></i> ${escapeHtml(ob('entry_docs', 'Docs'))}</a>
         </div>
       </div>
@@ -1370,7 +1372,8 @@
         { k: ob('entry_sum_setup', 'Setup'), v: ob('entry_sum_mcp', 'MCP server') },
         { k: ob('entry_sum_command', 'Command'), v: 'fsb-mcp-server', mono: true },
         ...(mcpOnly ? [] : [{ k: ob('entry_sum_tools', 'Tools'), v: ob('entry_sum_68', '71 available') }]),
-        { k: ob('entry_sum_access', 'Access'), v: ob('entry_sum_granted', 'Granted on install'), ok: true },
+        // Safari grants site access per website, not on install.
+        ...(isSafari ? [] : [{ k: ob('entry_sum_access', 'Access'), v: ob('entry_sum_granted', 'Granted on install'), ok: true }]),
         { k: ob('entry_sum_version', 'Version'), v: `v${VERSION}`, mono: true }
       ];
     }

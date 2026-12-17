@@ -1,3 +1,4 @@
+import { taskContext, clientTaskKey } from './task-accounting.js';
 import type { WebSocketBridge } from './bridge.js';
 import type { AgentScope } from './agent-scope.js';
 import type { BrowserRosterEntry, MCPMessageType, MCPResponse } from './types.js';
@@ -287,8 +288,13 @@ async function buildAgentPayload(
   const agentId = await agentScope.ensure(bridge);
   options.onAgentId?.(agentId);
 
+  const accountingScope = agentScope.accountingIdentity?.();
+  const accounting = taskContext.getStore();
   const payload: Record<string, unknown> = {
     ...basePayload,
+    ...accountingScope,
+    ...(accounting ? { accountingTool: accounting.tool } : {}),
+    ...(accounting?.id ? { accountingTask: clientTaskKey(accountingScope?.accountingAgent ?? agentId, accounting.id) } : {}),
     agentId,
     recordingCallId,
     recordingLeaseMs: recordingLeaseMs(options.timeout),
@@ -383,8 +389,10 @@ export async function sendAgentScopedBridgeMessage(
     // Only this browser's identity is stale. The session's identity in any
     // other browser, and its tabs there, are untouched.
     scope.reset();
+    const logicalCall = recordingCallId;
     recordingCallId = randomUUID();
     payload = await buildAgentPayload(bridge, scope, basePayload, options, recordingCallId);
+    payload.accountingCall = logicalCall;
     result = await sendBridgeAttempt(bridge, scope, type, payload, sendOptions, browser);
   }
 

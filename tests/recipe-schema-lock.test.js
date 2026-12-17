@@ -42,8 +42,12 @@ const TOOL_DEFS_PATH = path.join(REPO_ROOT, 'mcp', 'ai', 'tool-definitions.cjs')
 // tests/tool-definitions-parity.test.js:52 / capability-mcp-surface.test.js. The
 // recipe-rot work must NOT move this (no tool-definitions edit this phase).
 // Rolled in 0.9.99: the drag, drag_variable_speed, client and task-outcome descriptions dropped CAPTCHA and retired visual-session wording.
+// The site guide and memory descriptions now reflect the empty lookup.
+// Rolled again after the Safari 1.0.0 device run: execute_js now leads with reading and says what a
+// strict CSP does in Chrome and Safari, click says which text match it takes, and list_tabs, switch_tab,
+// close_tab and trigger describe orphanTabs and tab_id resolution.
 const EXPECTED_NON_TRIGGER_REGISTRY_HASH =
-  '172306938aa28968c5e6ace992011e2c53cc82694625969b2a8f3c576aa91846';
+  '1bbd7a0dc53d145d5de3346f7ba12b0079d036fa3b2d613769f409f1f40db429';
 
 // The four trigger tools sit IN TOOL_REGISTRY but are excluded from the frozen
 // non-trigger baseline (mirrors tool-definitions-parity.test.js:35/132).

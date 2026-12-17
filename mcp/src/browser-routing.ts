@@ -342,8 +342,11 @@ export function tabIdsIn(result: Record<string, unknown> | null | undefined): nu
   add(result.activeTabId);
   const tab = result.tab;
   if (tab && typeof tab === 'object') add((tab as Record<string, unknown>).id);
-  if (Array.isArray(result.tabs)) {
-    for (const entry of result.tabs.slice(0, 2000)) {
+  // orphanTabs: tabs another agent opened and left, which list_tabs offers
+  // for close_tab or a takeover. A later call on one goes to the same browser.
+  for (const list of [result.tabs, result.orphanTabs]) {
+    if (!Array.isArray(list)) continue;
+    for (const entry of list.slice(0, 2000)) {
       if (!entry || typeof entry !== 'object') continue;
       add((entry as Record<string, unknown>).id);
       add((entry as Record<string, unknown>).tabId);

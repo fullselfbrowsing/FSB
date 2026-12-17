@@ -46,11 +46,11 @@
                     <span i18n="@@SHOWCASE_STATS_FSB_HEADLINE_AGENT_DAYS">Agent-days</span>
                   </span>
                 }
-                <span class="headline-cell">
-                  <strong>{{ formattedFsbTokens }}</strong>
-                  <span i18n="@@SHOWCASE_STATS_FSB_HEADLINE_TOKENS">tokens (24h)</span>
-                </span>
               }
+              <span class="headline-cell">
+                  <strong>{{ formattedFsbTokens }}</strong>
+                  <span i18n="@@SHOWCASE_STATS_FSB_HEADLINE_TOKENS">Tokens in FSB-assisted tasks</span>
+              </span>
             </div>
           }
         </div>
@@ -95,6 +95,9 @@
                 </ul>
               </div>
             }
+            @if (selectedView === 'fsb-tokens' && !sessionSummary?.since) {
+              <p class="chart-empty" role="status">{{ awaitingSessionData }}</p>
+            }
             @if (isMcpEmpty) {
               <p class="chart-empty" role="status" i18n="@@stats.mcp.empty">No MCP client data yet.</p>
             }
@@ -132,6 +135,21 @@
           </div>
         }
       </div>
+
+      @if (selectedView === 'fsb-tokens' && sessionBreakdowns.length) {
+        <table class="session-token-table">
+          <thead><tr>
+            <th [attr.scope]="'col'" i18n="@@SHOWCASE_STATS_FSB_HEADLINE_TOKENS">Tokens in FSB-assisted tasks</th>
+            <th [attr.scope]="'col'" i18n="@@stats.session.day">Last 24 hours</th>
+            <th [attr.scope]="'col'" i18n="@@stats.session.cumulative">Since rollout</th>
+          </tr></thead>
+          <tbody>
+            @for (row of sessionBreakdowns; track $index) {
+              <tr><th [attr.scope]="'row'">{{ row.label }}</th><td>{{ row.day }}</td><td>{{ row.lifetime }}</td></tr>
+            }
+          </tbody>
+        </table>
+      }
 
       <div class="stats-tab-dock">
         <div class="stats-tab-wrap" role="group" i18n-aria-label="@@stats.view.aria" aria-label="Stats view"

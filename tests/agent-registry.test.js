@@ -2741,6 +2741,267 @@ const UUID_PATTERN = /^agent_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
   }
   console.log('  PASS: malformed over-cap state is rejected without dropping unacknowledged proof');
 
+  console.log('--- Orphan tabs: tabs an agent opened stay closable after it leaves ---');
+  {
+    const mock = setupChromeMock({
+      tabs: [
+        { id: 901, windowId: 1 },
+        { id: 902, windowId: 1 },
+        { id: 903, windowId: 1 },
+        { id: 904, windowId: 2, incognito: true },
+        { id: 905, windowId: 1 },
+      ],
+    });
+    try {
+      const fresh = freshRequireRegistry();
+      const registry = new fresh.AgentRegistry();
+      const A = (await registry.registerAgent()).agentId;
+      assert.ok(await registry.bindTab(A, 901, { origin: 'opened' }), 'open_tab bind succeeds');
+      assert.ok(await registry.bindTab(A, 902, { forced: true, origin: 'spawned' }), 'spawned bind succeeds');
+      assert.ok(await registry.bindTab(A, 903), 'a claimed user tab binds without a mark');
+      assert.ok(await registry.bindTab(A, 904, { origin: 'opened' }), 'an incognito tab still binds');
+      assert.strictEqual(registry.isOrphanTab(901), false, 'a held tab is not an orphan');
+      assert.deepStrictEqual(registry.listOrphanTabs(), [], 'no orphans while the agent holds its tabs');
+
+      assert.strictEqual(await registry.releaseAgent(A, 'mcp-explicit'), true);
+      assert.strictEqual(registry.isOrphanTab(901), true, 'an opened tab turns orphan on release');
+      assert.strictEqual(registry.isOrphanTab(902), true, 'a spawned tab turns orphan on release');
+      assert.strictEqual(registry.isOrphanTab(903), false, 'a claimed user tab goes back to the user');
+      assert.strictEqual(registry.isOrphanTab(904), false, 'incognito tabs are never orphans');
+      assert.deepStrictEqual(
+        registry.listOrphanTabs().map((row) => [row.tabId, row.origin, Number.isSafeInteger(row.orphanedAt)]),
+        [[901, 'opened', true], [902, 'spawned', true]],
+        'listOrphanTabs names both orphans in tab order',
+      );
+      const stored = mock.session._dump()[fresh.FSB_AGENT_REGISTRY_STORAGE_KEY];
+      assert.deepStrictEqual(Object.keys(stored.records), [], 'no agent records remain');
+      assert.deepStrictEqual(Object.keys(stored.agentOpenedTabs).sort(), ['901', '902'],
+        'the orphan marks are persisted with the envelope');
+
+      // A fresh worker restores the orphans.
+      const woken = new fresh.AgentRegistry();
+      await woken.hydrate();
+      assert.strictEqual(woken.isOrphanTab(901), true, 'orphans survive a worker restart');
+      assert.strictEqual(woken.isOrphanTab(902), true);
+
+      // Taking over: the tab stays an agent tab and turns orphan again later.
+      const B = (await registry.registerAgent()).agentId;
+      assert.ok(await registry.bindTab(B, 901), 'another agent may take over an orphan');
+      assert.strictEqual(registry.isOrphanTab(901), false, 'a taken-over orphan is held again');
+      assert.strictEqual(await registry.releaseAgent(B), true);
+      assert.strictEqual(registry.isOrphanTab(901), true, 'it turns orphan again when that agent leaves');
+
+      // Shadow-state transactions keep the marks.
+      const D = (await registry.registerAgent()).agentId;
+      const bound = await registry.bindDelegation({ delegationId: 'Delegation_orphan_shadow_01', agentId: D });
+      assert.strictEqual(bound.ok, true, 'delegation binding commits through the shadow state');
+      assert.strictEqual(registry.isOrphanTab(901), true, 'orphans survive a shadow-state commit');
+
+      // A side panel run or a legacy surface makes the tab the user's.
+      assert.ok(await registry.bindTab(D, 902), 'a side panel run may bind the orphan');
+      assert.strictEqual(registry._agentOpenedTabs.has(902), false, 'the side panel run drops the mark');
+      const legacy = await registry.getOrRegisterLegacyAgent('popup');
+      assert.ok(await registry.bindTab(legacy.agentId, 905, { origin: 'opened' }), 'a legacy bind succeeds');
+      assert.strictEqual(registry._agentOpenedTabs.has(905), false, 'a legacy surface never marks a tab');
+    } finally {
+      teardownChromeMock();
+    }
+  }
+  console.log('  PASS: opened and spawned tabs turn orphan on release; user tabs never do');
+
+  console.log('--- Orphan tabs: close reservation, user touch and tab removal ---');
+  {
+    const mock = setupChromeMock({ tabs: [{ id: 921, windowId: 1 }, { id: 922, windowId: 1 }, { id: 923, windowId: 1 }] });
+    try {
+      const fresh = freshRequireRegistry();
+      const registry = new fresh.AgentRegistry();
+      const A = (await registry.registerAgent()).agentId;
+      await registry.bindTab(A, 921, { origin: 'opened' });
+      await registry.bindTab(A, 922, { origin: 'opened' });
+      await registry.bindTab(A, 923);
+      await registry.releaseAgent(A);
+      const B = (await registry.registerAgent()).agentId;
+      const C = (await registry.registerAgent()).agentId;
+
+      assert.strictEqual(await registry.claimOrphanForClose(923, B), false, 'a user tab cannot be reserved');
+      assert.strictEqual(await registry.claimOrphanForClose(921, 'agent_unknown'), false,
+        'an unregistered caller cannot reserve an orphan');
+      assert.strictEqual(await registry.claimOrphanForClose(921, B), true, 'an orphan can be reserved');
+      assert.strictEqual(await registry.claimOrphanForClose(921, C), false, 'one reservation at a time');
+      assert.strictEqual(await registry.bindTab(C, 921), false, 'a reserved orphan cannot be taken over');
+      assert.strictEqual(registry.releaseOrphanCloseClaim(921, C), false, 'only the holder drops a reservation');
+      assert.strictEqual(registry.releaseOrphanCloseClaim(921, B), true);
+      assert.ok(await registry.bindTab(C, 921), 'after the reservation the orphan can be taken over');
+      assert.strictEqual(await registry.claimOrphanForClose(921, B), false, 'a held tab cannot be reserved');
+
+      // The user touches an orphan: it becomes theirs.
+      assert.strictEqual(await registry.forgetOrphanTab(921), false, 'a held tab keeps its mark');
+      assert.strictEqual(await registry.forgetOrphanTab(922), true, 'the user takes an orphan back');
+      assert.strictEqual(registry.isOrphanTab(922), false);
+      assert.strictEqual(await registry.forgetOrphanTab(922), false, 'forgetting twice is a no-op');
+      assert.strictEqual(
+        Object.prototype.hasOwnProperty.call(
+          mock.session._dump()[fresh.FSB_AGENT_REGISTRY_STORAGE_KEY].agentOpenedTabs || {}, '922'),
+        false,
+        'the forgotten mark is gone from storage',
+      );
+
+      // Closing a tab drops its mark, held or orphaned.
+      await registry.releaseAgent(C);
+      assert.strictEqual(registry.isOrphanTab(921), true);
+      assert.strictEqual(await registry.releaseTab(921), false, 'releasing an unowned orphan reports no binding');
+      assert.strictEqual(registry._agentOpenedTabs.has(921), false, 'the closed orphan has no mark');
+      await registry.releaseAgent(B);
+      assert.strictEqual(mock.session._dump()[fresh.FSB_AGENT_REGISTRY_STORAGE_KEY], undefined,
+        'with no agents and no marks the envelope is removed');
+    } finally {
+      teardownChromeMock();
+    }
+  }
+  console.log('  PASS: reservations, user touch and removal behave');
+
+  console.log('--- Orphan tabs: grace expiry orphans, hydrate drops bad rows without quarantine ---');
+  {
+    const mock = setupChromeMock({ tabs: [{ id: 931, windowId: 1 }] });
+    try {
+      const fresh = freshRequireRegistry();
+      const registry = new fresh.AgentRegistry();
+      const A = (await registry.registerAgent()).agentId;
+      registry.stampConnectionId(A, 'conn-orphan-grace');
+      await registry.bindTab(A, 931, { origin: 'opened' });
+      assert.strictEqual(await registry.stageReleaseByConnectionId('conn-orphan-grace', 20), true);
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      assert.strictEqual(registry.hasAgent(A), false, 'the grace release fired');
+      assert.strictEqual(registry.isOrphanTab(931), true, 'a grace release orphans the tabs too');
+    } finally {
+      teardownChromeMock();
+    }
+
+    const seeded = setupChromeMock({
+      tabs: [{ id: 941, windowId: 1 }, { id: 942, windowId: 1 }],
+      session: {
+        fsbAgentRegistry: {
+          v: 1,
+          records: {},
+          agentOpenedTabs: {
+            941: { origin: 'opened', orphanedAt: 5 },
+            942: { origin: 'spawned', orphanedAt: null },
+            943: { origin: 'opened', orphanedAt: 6 },
+            abc: { origin: 'opened', orphanedAt: 1 },
+            944: { origin: 'elsewhere', orphanedAt: 1 },
+            945: { origin: 'opened', orphanedAt: -1 },
+            946: { origin: 'opened', orphanedAt: 2, extra: true },
+            '0947': { origin: 'opened', orphanedAt: 3 },
+          },
+        },
+      },
+    });
+    try {
+      const fresh = freshRequireRegistry();
+      const registry = new fresh.AgentRegistry();
+      await registry.hydrate();
+      assert.strictEqual(registry._hydrationFailed, false, 'bad orphan rows never quarantine the registry');
+      assert.strictEqual(registry.isOrphanTab(941), true, 'a good orphan row is restored');
+      assert.strictEqual(registry.isOrphanTab(942), false, 'a mark without orphanedAt is no orphan');
+      assert.deepStrictEqual(Array.from(registry._agentOpenedTabs.keys()).sort(), [941, 942],
+        'ghost and malformed rows are dropped');
+      assert.deepStrictEqual(
+        Object.keys(seeded.session._dump()[fresh.FSB_AGENT_REGISTRY_STORAGE_KEY].agentOpenedTabs).sort(),
+        ['941', '942'],
+        'the cleaned block is written back',
+      );
+      const A = (await registry.registerAgent()).agentId;
+      assert.ok(A, 'the registry still accepts agents');
+    } finally {
+      teardownChromeMock();
+    }
+
+    for (const junk of ['marks', [1, 2], null]) {
+      const junkMock = setupChromeMock({
+        tabs: [{ id: 951, windowId: 1 }],
+        session: { fsbAgentRegistry: { v: 1, records: {}, agentOpenedTabs: junk } },
+      });
+      try {
+        const fresh = freshRequireRegistry();
+        const registry = new fresh.AgentRegistry();
+        await registry.hydrate();
+        assert.strictEqual(registry._hydrationFailed, false, 'a junk block never quarantines: ' + JSON.stringify(junk));
+        assert.strictEqual(registry._agentOpenedTabs.size, 0);
+        assert.strictEqual(junkMock.session._dump()[fresh.FSB_AGENT_REGISTRY_STORAGE_KEY], undefined,
+          'the junk block is cleared');
+      } finally {
+        teardownChromeMock();
+      }
+    }
+  }
+  console.log('  PASS: grace expiry orphans tabs; hydrate cleans orphan rows without failing');
+
+  console.log('--- Orphan tabs: at most 200 marks, oldest orphan dropped first ---');
+  {
+    setupChromeMock({ tabs: [] });
+    try {
+      const fresh = freshRequireRegistry();
+      const registry = new fresh.AgentRegistry();
+      const A = (await registry.registerAgent()).agentId;
+      for (let tabId = 1001; tabId <= 1205; tabId += 1) {
+        assert.ok(await registry.bindTab(A, tabId, { origin: 'opened' }));
+      }
+      assert.strictEqual(registry._agentOpenedTabs.size, 200, 'marks are capped at 200');
+      assert.strictEqual(registry._agentOpenedTabs.has(1005), false, 'the oldest marks go first');
+      assert.strictEqual(registry._agentOpenedTabs.has(1006), true);
+      await registry.releaseAgent(A);
+      assert.strictEqual(registry.listOrphanTabs().length, 200);
+      const B = (await registry.registerAgent()).agentId;
+      assert.ok(await registry.bindTab(B, 1300, { origin: 'opened' }));
+      assert.strictEqual(registry._agentOpenedTabs.has(1006), false, 'a new mark pushes out the oldest orphan');
+      assert.strictEqual(registry._agentOpenedTabs.has(1300), true);
+      assert.strictEqual(registry._agentOpenedTabs.size, 200);
+    } finally {
+      teardownChromeMock();
+    }
+  }
+  console.log('  PASS: the mark cap holds');
+
+  console.log('--- restampStaleConnections moves stale stamps onto the current connection ---');
+  {
+    setupChromeMock({ tabs: [] });
+    try {
+      const fresh = freshRequireRegistry();
+      const registry = new fresh.AgentRegistry();
+      const A = (await registry.registerAgent()).agentId;
+      const B = (await registry.registerAgent()).agentId;
+      const E = (await registry.registerAgent()).agentId;
+      const D = (await registry.registerAgent()).agentId;
+      const legacy = (await registry.getOrRegisterLegacyAgent('sidepanel')).agentId;
+      registry.stampConnectionId(A, 'conn-1');
+      registry.stampConnectionId(B, 'conn-1');
+      registry.stampConnectionId(E, 'conn-0');
+      registry.stampConnectionId(D, 'conn-1');
+      assert.strictEqual((await registry.bindDelegation({ delegationId: 'Delegation_restamp_0001', agentId: D })).ok, true);
+      assert.strictEqual(await registry.stageReleaseByConnectionId('conn-0', 60000), true);
+
+      assert.strictEqual(await registry.restampStaleConnections('conn-2'), 2, 'A and B are re-stamped');
+      const byId = new Map(registry.listAgents().map((record) => [record.agentId, record]));
+      assert.strictEqual(byId.get(A).connectionId, 'conn-2');
+      assert.strictEqual(byId.get(B).connectionId, 'conn-2');
+      assert.strictEqual(byId.get(E).connectionId, 'conn-0', 'an agent in a pending release keeps its stamp');
+      assert.strictEqual(byId.get(D).connectionId, 'conn-1', 'a side panel run keeps its stamp');
+      assert.strictEqual(byId.get(legacy).connectionId, undefined, 'an unstamped agent stays unstamped');
+
+      assert.strictEqual(await registry.stageReleaseByConnectionId('conn-2', 60000), true);
+      assert.deepStrictEqual(registry._stagedReleases.get('conn-2').agentIds.sort(), [A, B].sort(),
+        'the current connection now stages its agents');
+      assert.strictEqual(await registry.restampStaleConnections('conn-2'), 0,
+        'nothing is re-stamped onto a connection that already closed');
+      assert.strictEqual(await registry.restampStaleConnections(''), 0);
+      await registry.cancelStagedRelease('conn-0');
+      await registry.cancelStagedRelease('conn-2');
+    } finally {
+      teardownChromeMock();
+    }
+  }
+  console.log('  PASS: stale stamps follow the bridge to its current connection');
+
   console.log('\nAll assertions passed.');
 })().catch((err) => {
   console.error('TEST FAILED:', err && err.stack ? err.stack : err);

@@ -8,6 +8,17 @@
         <span class="rn-hero-sep" aria-hidden="true">|</span>
         <span class="rn-hero-ver" [attr.translate]="'no'">&#9661;{{ versionLabel() }}</span>
       </h1>
+@if (version() === '1.0.0') {
+
+      <p style="margin: 0 0 32px; font-size: 1.0625rem; line-height: 1.7; color: var(--dim); max-width: 62ch; text-wrap: pretty;" i18n="@@releaseNotes.v100.001.browserActionsAnswerSooner">Browser actions answer sooner in this release. FSB waits for a page once instead of twice, and form controls answer as soon as their new state holds.</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; font-family: var(--font-mono); font-size: 11px; color: var(--dim);">
+        <span [attr.translate]="'no'" style="border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; white-space: nowrap;" i18n="@@releaseNotes.v100.002.extension">extension 1.0.0</span>
+        <span [attr.translate]="'no'" style="border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; white-space: nowrap;" i18n="@@releaseNotes.v100.003.mcp">mcp 1.0.0</span>
+        <span [attr.translate]="'no'" style="border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; white-space: nowrap;" i18n="@@releaseNotes.v100.004.chrome">chrome 116+</span>
+        <span [attr.translate]="'no'" style="border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; white-space: nowrap;" i18n="@@releaseNotes.v100.005.tools">71 tools</span>
+        <span [attr.translate]="'no'" style="border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; white-space: nowrap;" i18n="@@releaseNotes.v100.006.mit">MIT</span>
+      </div>
+      }
 @if (version() === '0.9.99') {
 
       <p style="margin: 0 0 32px; font-size: 1.0625rem; line-height: 1.7; color: var(--dim); max-width: 62ch; text-wrap: pretty;" i18n="@@releaseNotes.v0999.132.sevenChangesInThis">Eight changes in this release. FSB gets an encrypted vault of its own, sessions you can watch back like a video, and one MCP server for every browser and profile you use.</p>
@@ -202,6 +213,57 @@
     </aside>
 
     <div class="rn-content" [class.is-swapping]="swapping()">
+@if (version() === '1.0.0') {
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="display: flex; align-items: center; justify-content: center;">
+      <div style="width: 300px; max-width: 100%; display: flex; flex-direction: column; gap: 12px; font-family: var(--font-mono);">
+        <div style="display: flex; flex-direction: column; gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2);">
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <span [attr.translate]="'no'" style="font-size: 10px; color: var(--ink);" i18n="@@releaseNotes.v100.007.click">click</span>
+            <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 4px;">
+              <div style="display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--panel); border: 1px solid var(--line);"><div style="width: 100%; background: var(--line2);"></div></div>
+              <div style="display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--panel); border: 1px solid var(--line);"><div class="rn-a46" style="--w: 75%; width: 75%; background: var(--ac);"></div></div>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <span [attr.translate]="'no'" style="font-size: 10px; color: var(--ink);" i18n="@@releaseNotes.v100.008.checkBox">check_box</span>
+            <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 4px;">
+              <div style="display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--panel); border: 1px solid var(--line);"><div style="width: 100%; background: var(--line2);"></div></div>
+              <div style="display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--panel); border: 1px solid var(--line);"><div class="rn-a47" style="--w: 20%; width: 20%; background: var(--ac);"></div></div>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <span style="font-size: 10px; color: var(--ink);" i18n="@@releaseNotes.v100.009.firstActionOnA">first action on a new page</span>
+            <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 4px;">
+              <div style="display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--panel); border: 1px solid var(--line);"><div style="width: 100%; background: var(--line2);"></div></div>
+              <div style="display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--panel); border: 1px solid var(--line);"><div class="rn-a47" style="--w: 20%; width: 20%; background: var(--ac);"></div></div>
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; justify-content: center; gap: 16px; font-size: 9.5px; color: var(--dim2);">
+          <span style="display: flex; align-items: center; gap: 4px;"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 2px; background: var(--line2);"></span><span i18n="@@releaseNotes.v100.010.before">before</span></span>
+          <span style="display: flex; align-items: center; gap: 4px;"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 2px; background: var(--ac);"></span><span [attr.translate]="'no'">1.0.0</span></span>
+        </div>
+      </div>
+    </div>
+    <div class="rn-sec-copy">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">01</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v100.011.performanceImprovements">Performance improvements</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.012.clicksAnswerAbout25">Clicks answer about 25% sooner. FSB now waits for the page once after an action, where it used to wait again before writing the change report.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.013.checkBoxAndSelectOption"><span [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: .9em;">check_box</span> and <span [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: .9em;">select_option</span> answer about 80% sooner, and <span [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: .9em;">clear_input</span> and <span [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: .9em;">type_text</span> into a plain field about 60% sooner. Each answers once the field's new state holds, and FSB still reports a page that changes it back.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.014.theFirstActionOn">The first action on a page that has just loaded answers about 80% sooner. FSB no longer waits for a script the new page cannot have yet.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v100.015.aChangeThatLands">A change that lands shortly after a click now shows in that click's change report, where the click used to come back unconfirmed.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rn-sec" style="margin: 0; padding: 72px 0 0;">
+    <p style="margin: 0; padding-top: 26px; border-top: 1px solid var(--line); font-family: var(--font-mono); font-size: 11.5px; line-height: 1.8; color: var(--dim2); max-width: 76ch; text-wrap: pretty;" i18n="@@releaseNotes.v100.016.measuredWithFsbsMcp">Measured with FSB's MCP tools on test pages in Chrome, against the build before these changes. Times on real sites vary. <span [attr.translate]="'no'">get_page_snapshot</span> and <span [attr.translate]="'no'">read_page</span> are as fast as before and return the same text.</p>
+  </section>
+
+    }
+
 @if (version() === '0.9.99') {
   <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
     <div class="rn-sec-viz" style="display: flex; align-items: center; justify-content: center;">

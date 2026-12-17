@@ -1,0 +1,18 @@
+<!doctype html><html><body>
+<!-- Plain one-field forms with no script of their own: only a trusted Enter
+     submits them (implicit submission). They post into the frame, so the page
+     itself stays and can report what happened. -->
+<iframe name="sink" title="Form results"></iframe>
+<form id="enter-form" action="about:blank" target="sink"><input id="enter-field" name="q" value="mug"></form>
+<form id="key-form" action="about:blank" target="sink"><input id="key-field" name="q" value="cup"></form>
+<form id="plain-form" action="about:blank" target="sink"><input id="plain-field" name="q" value="jug"></form>
+<script>
+window.submits = { 'enter-form': 0, 'key-form': 0, 'plain-form': 0 };
+for (const id of Object.keys(window.submits)) {
+  document.getElementById(id).addEventListener('submit', () => { window.submits[id]++; });
+}
+window.FSB={sessionId:'fixture',_modules:{},logger:{logActionExecution(){},debug(){},warn(){},error(){},logActionRecord(){},logRecovery(){}},querySelectorWithShadow:s=>document.querySelector(s),smartEnsureReady:async()=>({ready:true,scrolled:false}),isCanvasBasedEditor:()=>false,detectCodeEditor:()=>({isCodeEditor:false}),getClassName:e=>e.className||'',generateMessagingSelectors:()=>[]};
+</script>
+<script src="../../extension/content/utils.js"></script>
+<script src="../../extension/content/actions.js"></script>
+</body></html>

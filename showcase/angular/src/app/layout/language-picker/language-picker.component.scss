@@ -23,12 +23,12 @@
   line-height: 1;
 
   /* CSS chevron rendered in BOTH modes (Pitfall F: never strip the dropdown
-   * indicator without a replacement). Sits at the right edge of the label so
+   * indicator without a replacement). Sits at the end edge of the label so
    * the native <select> sees clicks pass through (pointer-events: none). */
   &::after {
     content: '\25BE'; /* small down-pointing triangle */
     position: absolute;
-    right: 0.25rem;
+    inset-inline-end: 0.25rem;
     top: 50%;
     transform: translateY(-50%);
     pointer-events: none;
@@ -74,7 +74,8 @@
   color: inherit;
   color-scheme: inherit;
   font: inherit;
-  padding: 0.25rem 1.25rem 0.25rem 0.5rem;
+  padding-block: 0.25rem;
+  padding-inline: 0.5rem 1.25rem;
   cursor: pointer;
   outline: none;
   border-radius: 4px;
@@ -85,15 +86,15 @@
   }
 }
 
-/* Icon mode: tighter left padding (icon already occupies that space). */
+/* Icon mode: tighter start padding (icon already occupies that space). */
 .lang-picker--icon .lang-picker__select {
-  padding-left: 0.25rem;
+  padding-inline-start: 0.25rem;
 }
 
 /* Text mode: text-link feel; underline on hover, no globe icon. */
 .lang-picker--text {
   .lang-picker__select {
-    padding-left: 0;
+    padding-inline-start: 0;
   }
 
   &:hover .lang-picker__select {

@@ -2344,7 +2344,7 @@ function runCliScenario(fixture, scenario) {
   const environment = { ...process.env };
   delete environment.npm_execpath;
   for (const key of Object.keys(environment)) {
-    if (key.startsWith('FSB_') || key.startsWith('CLINE_') || key === 'CLAUDE_CONFIG_DIR') {
+    if (key.startsWith('FSB_') || key.startsWith('CLINE_') || key === 'CLAUDE_CONFIG_DIR' || key === 'T3CODE_HOME') {
       delete environment[key];
     }
   }
@@ -2630,85 +2630,7 @@ async function runCliRouting() {
       'bare uninstall, --list, dry runs, unknown flags and instructions-only runs never call native operations',
     );
   }
-  equal(Object.keys(platforms.PLATFORMS).length, 21, 'native host does not change the 21-client platform registry');
-
-  // A bare install sets up the helper once, then prints the usage.
-  {
-    const before = calls.length;
-    const bare = await captureCliAction(() => cli.runInstall({}, operations));
-    deepEqual(
-      calls.slice(before),
-      [{ operation: 'clearOptOut' }, { operation: 'ensure', request: INSTALL_ENSURE }],
-      'bare install clears the opt-out and runs exactly one install-mode ensure',
-    );
-    equal(bare.exitCode, 0, 'bare install exits cleanly');
-    check(
-      bare.stdout.indexOf("Installed FSB's local helper (native messaging host) for Chrome")
-        < bare.stdout.indexOf('Usage: fsb-mcp-server install --<platform>'),
-      'bare install reports the helper before printing the usage',
-    );
-  }
-  {
-    const before = calls.length;
-    await captureCliAction(() => cli.runInstall({ 'extension-id': DEVELOPMENT_EXTENSION_ID }, operations));
-    deepEqual(
-      calls.slice(before),
-      [
-        { operation: 'clearOptOut' },
-        { operation: 'ensure', request: { ...INSTALL_ENSURE, extensionId: DEVELOPMENT_EXTENSION_ID } },
-      ],
-      'bare install passes --extension-id through to ensure',
-    );
-  }
-  for (const invalidId of ['abcdefghijklmnop', DEVELOPMENT_EXTENSION_ID.toUpperCase(), true]) {
-    const before = calls.length;
-    const result = await captureCliAction(() => cli.runInstall({ 'extension-id': invalidId }, operations));
-    equal(calls.length, before, 'an invalid --extension-id reaches no native operation');
-    equal(result.exitCode, 0, 'an invalid --extension-id is a warning, not a failed install');
-    check(result.stderr.includes('--extension-id must be the 32 lowercase a-p characters'),
-      'an invalid --extension-id says what a valid one looks like');
-  }
-  {
-    const before = calls.length;
-    const preview = await captureCliAction(() => cli.runInstall({ 'dry-run': true }, operations));
-    equal(calls.length, before, 'bare install --dry-run calls no native operation');
-    check(preview.stdout.includes("[DRY RUN] FSB's local helper (native messaging host)")
-      && preview.stdout.includes('Would install or refresh it'),
-    'bare install --dry-run previews the helper step');
-    check(preview.stdout.includes('Usage: fsb-mcp-server install --<platform>'), 'bare install --dry-run still prints the usage');
-  }
-  {
-    const before = calls.length;
-    const skipped = await captureCliAction(() => cli.runInstall({ 'no-native-host': true }, operations));
-    deepEqual(
-      calls.slice(before),
-      [{ operation: 'writeOptOut', reason: 'install-no-native-host' }],
-      'bare install --no-native-host writes the opt-out and runs no ensure',
-    );
-    check(skipped.stdout.includes('--no-native-host was given'), 'bare install --no-native-host says the helper was skipped');
-  }
-  {
-    const before = calls.length;
-    const preview = await captureCliAction(() => cli.runInstall({ 'no-native-host': true, 'dry-run': true }, operations));
-    equal(calls.length, before, 'install --no-native-host --dry-run writes no opt-out');
-    check(preview.stdout.includes('Would skip it and pause its automatic refresh'), 'the dry run says the helper would be skipped');
-  }
-  {
-    const failing = recordingOperations([], {
-      ensure: Object.freeze({
-        outcome: 'refused',
-        reason: 'foreign-state',
-        browsers: [],
-        addedBrowsers: [],
-        stableRoot: '/home/fsb/.fsb/native-host',
-      }),
-    });
-    const result = await captureCliAction(() => cli.runInstall({}, failing));
-    equal(result.exitCode, 0, 'a refused helper during bare install is a warning only');
-    check(result.stderr.includes("FSB's local helper (native messaging host) was not changed: foreign-state"),
-      'a refused helper is reported with its stable reason on stderr');
-    check(result.stdout.includes('Usage: fsb-mcp-server install --<platform>'), 'the usage still follows a refused helper');
-  }
+  equal(Object.keys(platforms.PLATFORMS).length, 22, 'native host does not change the 22-client platform registry');
 
   // The background refresh a stdio server starts.
   {
@@ -2826,6 +2748,91 @@ async function runCliRouting() {
   if (process.platform === 'win32') {
     console.log('  SKIP: client install and uninstall routing in a temporary home runs on macOS and Linux');
     return;
+  }
+
+  // A bare install on a machine with no agent sets up the helper once, then
+  // prints the usage. With agents present it writes their configs, so every
+  // bare run happens in a temporary home and never in the user's.
+  const bareHome = createCliHome();
+  try {
+    const ENSURE_CHROME = Object.freeze({
+      outcome: 'installed',
+      version: PACKAGE_VERSION,
+      browsers: ['chrome'],
+      addedBrowsers: ['chrome'],
+      stableRoot: '/home/fsb/.fsb/native-host',
+    });
+    const bareInstall = (flags, results = { ensure: ENSURE_CHROME }) =>
+      runCliScenario(bareHome, { command: 'install', flags, results });
+    {
+      const bare = bareInstall({});
+      deepEqual(
+        bare.calls,
+        [{ operation: 'clearOptOut' }, { operation: 'ensure', request: INSTALL_ENSURE }],
+        'bare install clears the opt-out and runs exactly one install-mode ensure',
+      );
+      equal(bare.exitCode, 0, 'bare install exits cleanly');
+      check(
+        bare.stdout.indexOf("Installed FSB's local helper (native messaging host) for Chrome") !== -1
+          && bare.stdout.indexOf("Installed FSB's local helper (native messaging host) for Chrome")
+            < bare.stdout.indexOf('Usage: fsb-mcp-server install'),
+        'bare install reports the helper before printing the usage',
+      );
+      check(bare.stdout.includes('No agents detected'), 'bare install says that it found no agent');
+    }
+    {
+      const result = bareInstall({ 'extension-id': DEVELOPMENT_EXTENSION_ID });
+      deepEqual(
+        result.calls,
+        [
+          { operation: 'clearOptOut' },
+          { operation: 'ensure', request: { ...INSTALL_ENSURE, extensionId: DEVELOPMENT_EXTENSION_ID } },
+        ],
+        'bare install passes --extension-id through to ensure',
+      );
+    }
+    for (const invalidId of ['abcdefghijklmnop', DEVELOPMENT_EXTENSION_ID.toUpperCase(), true]) {
+      const result = bareInstall({ 'extension-id': invalidId });
+      deepEqual(result.calls, [], 'an invalid --extension-id reaches no native operation');
+      equal(result.exitCode, 0, 'an invalid --extension-id is a warning, not a failed install');
+      check(result.stderr.includes('--extension-id must be the 32 lowercase a-p characters'),
+        'an invalid --extension-id says what a valid one looks like');
+    }
+    {
+      const preview = bareInstall({ 'dry-run': true });
+      deepEqual(preview.calls, [], 'bare install --dry-run calls no native operation');
+      check(preview.stdout.includes("[DRY RUN] FSB's local helper (native messaging host)")
+        && preview.stdout.includes('Would install or refresh it'),
+      'bare install --dry-run previews the helper step');
+      check(preview.stdout.includes('Usage: fsb-mcp-server install'), 'bare install --dry-run still prints the usage');
+    }
+    {
+      const skipped = bareInstall({ 'no-native-host': true });
+      deepEqual(
+        skipped.calls,
+        [{ operation: 'writeOptOut', reason: 'install-no-native-host' }],
+        'bare install --no-native-host writes the opt-out and runs no ensure',
+      );
+      check(skipped.stdout.includes('--no-native-host was given'), 'bare install --no-native-host says the helper was skipped');
+    }
+    {
+      const preview = bareInstall({ 'no-native-host': true, 'dry-run': true });
+      deepEqual(preview.calls, [], 'install --no-native-host --dry-run writes no opt-out');
+      check(preview.stdout.includes('Would skip it and pause its automatic refresh'), 'the dry run says the helper would be skipped');
+    }
+    {
+      const result = bareInstall({}, {
+        ensure: { outcome: 'refused', reason: 'foreign-state', browsers: [], addedBrowsers: [], stableRoot: '/home/fsb/.fsb/native-host' },
+      });
+      equal(result.exitCode, 0, 'a refused helper during bare install is a warning only');
+      check(result.stderr.includes("FSB's local helper (native messaging host) was not changed: foreign-state"),
+        'a refused helper is reported with its stable reason on stderr');
+      check(result.stdout.includes('Usage: fsb-mcp-server install'), 'the usage still follows a refused helper');
+    }
+    equal(require('node:fs').readdirSync(bareHome.home).length, 0,
+      'a bare install with no agent writes nothing into the home directory');
+  } finally {
+    bareHome.cleanup();
   }
 
   // Client install and uninstall in a temporary home.
@@ -2982,8 +2989,8 @@ async function runCliRouting() {
 
     // Uninstall: anything still using FSB keeps the helper.
     const keptScenarios = [
-      ['another client config names FSB', () => fixture.write('.cursor/mcp.json', JSON.stringify({ mcpServers: { fsb: { command: 'npx' } } })), 'FSB is still configured in Cursor'],
-      ['another client config cannot be parsed', () => fixture.write('.cursor/mcp.json', '{ not json'), 'Cursor (config could not be read)'],
+      ['another client config names FSB', () => fixture.write('.cursor/mcp.json', JSON.stringify({ mcpServers: { fsb: { command: 'npx' } } })), 'FSB is still configured in Grok Build (Cursor)'],
+      ['another client config cannot be parsed', () => fixture.write('.cursor/mcp.json', '{ not json'), 'Grok Build (Cursor) (config could not be read)'],
       ['Claude Code names FSB at user scope', () => fixture.write('.claude.json', JSON.stringify({ mcpServers: { fsb: {} } })), 'FSB is still configured in Claude Code'],
       ['Claude Code names the FSB command under an alias', () => fixture.write('.claude.json', JSON.stringify({ mcpServers: { browser: { command: 'npx', args: ['-y', 'fsb-mcp-server@latest'] } } })), 'FSB is still configured in Claude Code'],
       ['Claude Code names FSB in one project', () => fixture.write('.claude.json', JSON.stringify({ projects: { '/work/a': { mcpServers: {} }, '/work/b': { mcpServers: { fsb: {} } } } })), 'FSB is still configured in Claude Code'],
@@ -3427,7 +3434,10 @@ async function runCliOutput() {
     check(!tainted.stdout.includes(sensitive), 'uninstall-all output keeps only known browser names');
   }
 
-  // The one line client install prints for the helper.
+  // The one line client install prints for the helper. These bare installs
+  // run in-process, so they are told that the machine has no agent: a bare
+  // install writes to every agent it detects.
+  const NO_AGENTS = Object.freeze({ detectAgents: () => [] });
   const helper = "FSB's local helper (native messaging host)";
   for (const [label, ensure, stream, line] of [
     ['installed', { outcome: 'installed', version: PACKAGE_VERSION, browsers: ['edge', 'chrome'], addedBrowsers: ['chrome', 'edge'], stableRoot: '' },
@@ -3453,7 +3463,7 @@ async function runCliOutput() {
     ['missing', undefined,
       'stderr', `\u26A0 ${helper} was not changed: unavailable. Run npx -y fsb-mcp-server@latest doctor for details.`],
   ]) {
-    const result = await captureCliAction(() => cli.runInstall({}, operationsWith(null, null, { ensure })));
+    const result = await captureCliAction(() => cli.runInstall({}, operationsWith(null, null, { ensure }), NO_AGENTS));
     equal(result.exitCode, 0, `a ${label} helper result never changes the install exit code`);
     equal(result[stream].split('\n')[0], line, `a ${label} helper result prints its one fixed line on ${stream}`);
   }
@@ -3469,7 +3479,7 @@ async function runCliOutput() {
       failedBrowsers: ['brave', 'edge'], failedReason: 'lock-lost',
     }, `\u25CB ${helper} is already installed for Chrome`],
   ]) {
-    const result = await captureCliAction(() => cli.runInstall({}, operationsWith(null, null, { ensure })));
+    const result = await captureCliAction(() => cli.runInstall({}, operationsWith(null, null, { ensure }), NO_AGENTS));
     equal(result.exitCode, 0, `a failed extra registration on a ${label} helper never changes the exit code`);
     equal(result.stdout.split('\n')[0], line, `a ${label} helper with a failed extra registration still prints its success line`);
     equal(
@@ -3484,14 +3494,14 @@ async function runCliOutput() {
         outcome: 'installed', version: PACKAGE_VERSION, browsers: ['chrome'], addedBrowsers: ['chrome'], stableRoot: '',
         failedBrowsers: [sensitive], failedReason: sensitive,
       },
-    })));
+    }), NO_AGENTS));
     equal(result.stderr, '', 'failed registrations naming no known browser print no warning');
     check(!result.stdout.includes(sensitive), 'failed-registration fields never reach the output unchecked');
   }
   {
     const result = await captureCliAction(() => cli.runInstall({}, operationsWith(null, null, {
       ensure: { outcome: 'refreshed', version: `${sensitive}`, browsers: ['chrome', sensitive], addedBrowsers: [sensitive], stableRoot: sensitive },
-    })));
+    }), NO_AGENTS));
     check(!`${result.stdout}${result.stderr}`.includes(sensitive), 'tainted ensure fields never reach terminal output');
     equal(result.stdout.split('\n')[0], `\u2713 Updated ${helper} for Chrome`, 'an unparseable version is left out of the helper line');
   }

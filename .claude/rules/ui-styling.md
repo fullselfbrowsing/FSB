@@ -25,7 +25,7 @@ These rules apply to every edit of FSB's UI. The full contract is in [DESIGN.md]
 - When you change a token, change its twin in `design-system/tokens/` in the same edit.
 - Snap spacing to the 4px scale.
 - Give every interactive element a visible focus state. Honour `prefers-reduced-motion`.
-- Put extension copy in `extension/_locales` and showcase copy behind i18n markers. Never hard-code a version, a tool count or a benchmark figure.
+- Put extension copy in `extension/_locales` and showcase copy behind i18n markers. Never hard-code a version, a tool count or a benchmark figure. Release notes may give a rough speed-up over the previous build, with a note on how it was measured ([decision 0048](../../design-system/decisions/0048-release-notes-give-rough-speed-ups.md)).
 - Mark product names, selectors, tool names and versions `translate="no"`.
 
 ## Must not

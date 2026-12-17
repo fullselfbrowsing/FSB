@@ -12,6 +12,7 @@ import {
   type OtherBrowserProfile,
 } from '../browser-profiles.js';
 import { mapFSBError } from '../errors.js';
+import { sleepingBrowsersOf } from '../browser-wake.js';
 
 // One slow profile must not hold the whole list back for long: a browser that
 // has not answered by now is listed without its tabs.
@@ -26,6 +27,8 @@ export const LIST_BROWSERS_DESCRIPTION =
   + 'present when FSB can read them from the browser\'s own files on this machine, for Chrome, Edge, Brave and Chromium; its extension version; '
   + 'its regular window and tab counts and the front tab when it is outside Incognito. These details are null when the extension cannot confirm Incognito was excluded. '
   + '`otherProfiles` lists profiles that have FSB installed but are not connected, and why. '
+  + '`sleeping`, when present, lists a Safari whose FSB is asleep or closed, since Safari ends an idle extension\'s worker: '
+  + 'a call for it waits up to about a minute for it to wake. '
   + 'Call it before your first open_tab when the user names a browser or profile, or when the work belongs somewhere other than where you are. '
   + 'Then pass that `browser` value to open_tab, list_tabs or run_task: your later calls stay in that browser, and each agent chooses for itself, '
   + 'so several agents can work in different browsers and profiles at once. Read-only: it opens nothing and does not move you. '
@@ -255,6 +258,22 @@ export async function listBrowsers(
   }
   if (refused.length > 0) result.notConnected = refused;
   if (others.length > 0) result.otherProfiles = others;
+
+  // Safari ends an idle extension's background worker, so FSB in Safari is
+  // often away for a moment. It is listed apart from the attached browsers.
+  const sleeping = sleepingBrowsersOf(bridge);
+  if (sleeping.length > 0) {
+    result.sleeping = sleeping.map((entry) => ({
+      browser: entry.key,
+      kind: entry.kind,
+      lastSeenAt: isoTime(entry.lastSeenAt),
+      ...(entry.wakeTimedOut ? { wakeTimedOut: true } : {}),
+    }));
+    const note = 'FSB in Safari is asleep or closed: Safari ends an idle extension\'s background worker, and FSB reconnects '
+      + 'on its own within about a minute while Safari is open. A call that needs it waits for it once; if it does not wake, '
+      + 'calls for it fail at once until it is back. Clicking FSB in Safari\'s toolbar or loading any page in Safari wakes it now.';
+    result.hint = roster.length === 0 || typeof result.hint !== 'string' ? note : `${result.hint} ${note}`;
+  }
   return result;
 }
 

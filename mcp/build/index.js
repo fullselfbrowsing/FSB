@@ -103,7 +103,7 @@ Usage:
   fsb-mcp-server doctor             Diagnose the primary MCP failure layer
   fsb-mcp-server setup              Print install snippets for common MCP clients
   fsb-mcp-server wait-for-extension Wait until the extension connects
-  fsb-mcp-server install             Install FSB to an MCP client config (21 platforms)
+  fsb-mcp-server install             Install FSB to an MCP client config (22 platforms)
   fsb-mcp-server install --list      Show all platforms with detection status
   fsb-mcp-server uninstall           Remove FSB from an MCP client config
   fsb-mcp-server install --native-host [--browser <chrome|edge|brave|chromium>] [--extension-id <id>] Install the selected browser native messaging host
@@ -326,13 +326,15 @@ export function formatDoctor(diagnostics) {
     return `${lines.join('\n')}\n`;
 }
 function buildCursorDeeplink() {
+    // An install link carries one server's config, base64-encoded, with the
+    // server name in its own parameter. Grok Build, formerly Cursor, kept the
+    // cursor:// scheme and handler id when it was renamed.
     const config = {
-        fsb: {
-            command: 'npx',
-            args: ['-y', 'fsb-mcp-server@latest'],
-        },
+        command: 'npx',
+        args: ['-y', 'fsb-mcp-server@latest'],
     };
-    return `cursor://anysphere.cursor-deeplink/mcp/install?name=fsb&config=${encodeURIComponent(JSON.stringify(config))}`;
+    const encoded = Buffer.from(JSON.stringify(config)).toString('base64');
+    return `cursor://anysphere.cursor-deeplink/mcp/install?name=fsb&config=${encodeURIComponent(encoded)}`;
 }
 function printSetup() {
     const sections = getSetupSections(getLocalHttpEndpoint(), buildCursorDeeplink());
@@ -353,6 +355,8 @@ async function runStdioServer() {
     const runtime = createRuntime({
         bridge: new WebSocketBridge({ daemonHealthPort: DEFAULT_HTTP_PORT }),
     });
+    // Remember when Safari was last attached, so a call can wait for it to wake.
+    runtime.bridge.rememberBrowsers();
     const transport = new BrowserStdioTransport();
     await runtime.server.connect(transport);
     // Keep an installed local helper current. The check runs in a detached
@@ -362,10 +366,25 @@ async function runStdioServer() {
     setImmediate(() => {
         startNativeHostAutoRefresh({ entryPath: fileURLToPath(import.meta.url) });
     });
+    // Runs once. The client's agents are released first, so the tabs it opened
+    // become orphans another agent may close; releaseAll is capped and never
+    // throws, so a stalled bridge cannot keep the process alive.
+    let shuttingDown = null;
     const shutdown = () => {
+        if (shuttingDown)
+            return shuttingDown;
         console.error('[FSB MCP] Shutting down...');
-        runtime.bridge.disconnect();
-        process.exit(0);
+        shuttingDown = (async () => {
+            try {
+                await runtime.agentScope.releaseAll(runtime.bridge, 'mcp-client-exited');
+            }
+            catch {
+                // best-effort: the extension's own disconnect grace still applies
+            }
+            runtime.bridge.disconnect();
+            process.exit(0);
+        })();
+        return shuttingDown;
     };
     process.on('SIGTERM', shutdown);
     process.on('SIGINT', shutdown);

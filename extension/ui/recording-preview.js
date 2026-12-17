@@ -4,6 +4,10 @@
 
   function create({ store }) {
     const entries = new Map();
+    // Chrome draws missing posters in its offscreen document. Safari has none,
+    // so this page draws them itself.
+    const local = root.FsbPlatform?.caps?.offscreen === false && root.FsbRecordingPosterRender
+      ? root.FsbRecordingPosterRender.create({ store, hideStage: true }) : null;
     const observer = store?.getPoster && root.IntersectionObserver
       ? new root.IntersectionObserver(changes => {
         for (const change of changes) {
@@ -15,14 +19,26 @@
       }, { rootMargin: '80px 0px' }) : null;
 
     async function load(entry) {
-      if (entry.loading || entry.url || !entry.nearby) return;
+      if (entry.loading || entry.url || entry.shown || !entry.nearby) return;
       entry.loading = true;
       const { id, mirror, poster } = entry.card;
       try {
         let blob = await store.getPoster(id);
+        let canvas = null;
         if (!blob && entry.nearby && entries.get(poster) === entry) {
-          const ready = await chrome.runtime.sendMessage({ action: 'prepareRecordingPoster', recordingId: id });
-          if (ready === true) blob = await store.getPoster(id);
+          if (local) {
+            // A canvas when Safari will not let the poster be saved.
+            ({ blob = null, canvas = null } = (await local.render(id)) || {});
+          } else {
+            const ready = await chrome.runtime.sendMessage({ action: 'prepareRecordingPoster', recordingId: id });
+            if (ready === true) blob = await store.getPoster(id);
+          }
+        }
+        if (canvas && entries.get(poster) === entry) {
+          mirror.replaceChildren(canvas);
+          entry.shown = true;
+          poster.classList.add('has-preview');
+          return;
         }
         if (!blob || entries.get(poster) !== entry) return;
         const image = document.createElement('img');
@@ -61,6 +77,7 @@
       entry.nearby = false;
       if (entry.url) URL.revokeObjectURL(entry.url);
       entry.url = null;
+      entry.shown = false;
       card.mirror.replaceChildren();
       card.poster.classList.remove('has-preview');
     }

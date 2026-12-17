@@ -37,7 +37,7 @@ The side panel uses the product palette ([0002](../decisions/0002-three-palettes
   - `.brand-row h1` is plain 16px/700 text, not the wordmark;
   - `.status-text` is 11px uppercase, `.message` 14px (15px at 500px and wider), `.message.action` 12px in the platform mono stack (`--fsb-font-mono`);
   - no Poppins or Space Mono.
-- **Icons.** Font Awesome loads from cdnjs through the `<link>` in the sidepanel.html head ([iconography.md](../foundations/iconography.md), [0005](../decisions/0005-font-awesome-icons-no-emoji.md)).
+- **Icons.** Font Awesome loads from the vendored copy in `extension/assets/vendor/fontawesome` through the `<link>` in the sidepanel.html head ([iconography.md](../foundations/iconography.md), [0005](../decisions/0005-font-awesome-icons-no-emoji.md)).
 
 ## Anatomy
 
@@ -73,7 +73,7 @@ Inline cards in the list: the vault prompts and result rows (`.vp.sp-card`, `.vp
 - **History.** `showHistoryView()` hides the messages and composer, shows `#historyView` and marks `#historyBtn` `.active`. `.history-status` has six variants: `completed`, `partial`, `stopped`, `error`, `stuck` and `idle-closed`.
 - **Microphone.** `.mic-btn.recording` is solid `#dc2626`, distinct from the pale stop button. `.transcribing` and `.error` are the other two states.
 - **Theme.** `applyTheme()` reads `localStorage` key `fsb-theme` (`system`, `dark` or `light`; anything else counts as `system`). It resolves `system` with `resolveEffectiveTheme()` and writes `data-theme` on `<html>`. It re-runs on `storage` events and on `prefers-color-scheme` changes.
-- **Toolbar icon tile.** Each `applyTheme()` run also calls `mirrorThemePreference()`, which copies the preference to `chrome.storage.local` as `fsbThemePreference`. The service worker draws the toolbar icon and cannot read `localStorage`. Only an explicit `light` puts the icon on its white tile; `system` keeps the black tile ([`action-icon.js`](../../extension/utils/action-icon.js) `tileFor`).
+- **Toolbar icon tile.** Each `applyTheme()` run, including the one an OS theme switch triggers, also calls `mirrorThemePreference()`. That copies the preference and the theme it resolves to (`fsbThemePreference`, `fsbThemeEffective`) to `chrome.storage.local`, then sends `fsbToolbarThemeChanged`. The service worker draws the toolbar icon and cannot read `localStorage` or the OS theme. `light` and `dark` choose the tile, and `system` follows the OS as the page resolved it ([`action-icon.js`](../../extension/utils/action-icon.js) `tileFor`, [0043](../decisions/0043-toolbar-icon-follows-the-effective-theme.md)).
 - **Delegated run.** `_applyDelegationSnapshotTone()` writes `data-delegation-state` and `data-delegation-tone`, and each tone draws a 4px left rule:
 
 | Tone | When | Rule colour | Icon (`_delegationSemanticIcon`) |
@@ -145,7 +145,7 @@ Editing a hashed file means recomputing its pinned hash in the same change. The 
 | [agent-provider-forbidden-flags.test.js](../../tests/agent-provider-forbidden-flags.test.js) | the 44px delegated action and Stop | yes |
 | [extension-ui-locale.test.js](../../tests/extension-ui-locale.test.js) | static text matches the English catalog; no inline `<script>`; no language picker | yes |
 | [agent-sunset-control-panel.test.js](../../tests/agent-sunset-control-panel.test.js) | no supplementary-plane characters (emoji) in sidepanel.js | yes |
-| [action-icon-behavior.test.js](../../tests/action-icon-behavior.test.js) | the body of `function mirrorThemePreference(` includes `chrome.storage.local.set({ fsbThemePreference: preference })`, and `function applyTheme()` calls `mirrorThemePreference(preference);` | yes |
+| [action-icon-behavior.test.js](../../tests/action-icon-behavior.test.js) | the body of `function mirrorThemePreference(` sets `fsbThemePreference: preference,` and `fsbThemeEffective: resolveEffectiveTheme(preference)`, then sends `{ action: 'fsbToolbarThemeChanged' }`; `function applyTheme()` calls `mirrorThemePreference(preference);`, and a `prefers-color-scheme` change re-runs `applyTheme` | yes |
 | [owner-chip.test.js](../../tests/owner-chip.test.js) | no `.status-dot.owned` in sidepanel.css | no |
 
 The design checks also hold this surface. [`check-style-literals.mjs`](../../scripts/check-style-literals.mjs) counts raw colours, z-index values, font stacks and page-local colour tokens in sidepanel.css and markdown.css.

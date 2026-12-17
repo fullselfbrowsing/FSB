@@ -106,6 +106,14 @@ export class AgentScope {
     this.browserKey = browserKey;
   }
 
+  private readonly accountingAgent = randomUUID();
+
+  accountingIdentity(): { accountingAgent: string; accountingDelegation?: string } {
+    const root = this.parent ?? this;
+    return { accountingAgent:root.accountingAgent,
+      ...(this.environment.FSB_DELEGATION_ID ? { accountingDelegation:this.environment.FSB_DELEGATION_ID } : {}) };
+  }
+
   setClientInfoSupplier(supplier: ClientInfoSupplier): void {
     this.clientInfoSupplier = supplier;
   }
@@ -331,6 +339,40 @@ export class AgentScope {
   /** Sync read for diagnostics; null if not yet minted. */
   current(): string | null {
     return this.agentId;
+  }
+
+  /**
+   * Release this session's agent in every browser it registered in. Called
+   * when the session ends: the extension then turns the tabs the agent opened
+   * into orphans that other agents may close or take over. A delegated run is
+   * left to its controller, which ends it itself.
+   *
+   * Never throws. The releases go out together and each gives up after
+   * `timeoutMs`, so a stalled browser cannot hold the session's exit long.
+   *
+   * @returns how many browsers confirmed a release
+   */
+  async releaseAll(bridge: WebSocketBridge, reason = 'mcp-session-closed', timeoutMs = 1500): Promise<number> {
+    const root = this.parent ?? this;
+    if (root.environment.FSB_DELEGATION_ID !== undefined) return 0;
+    const scopes = [root, ...root.children.values()].filter((scope) => typeof scope.agentId === 'string');
+    if (scopes.length === 0) return 0;
+    const hubTakesBrowser = (bridge as { browserRoster?: unknown }).browserRoster !== null;
+    const results = await Promise.allSettled(scopes.map((scope) => {
+      const payload = { agentId: scope.agentId as string, reason };
+      return bridge.sendAndWait(
+        scope.browserKey && hubTakesBrowser
+          ? { type: 'agent:release', payload, browser: scope.browserKey }
+          : { type: 'agent:release', payload },
+        { timeout: timeoutMs },
+      );
+    }));
+    let released = 0;
+    for (const result of results) {
+      if (result.status === 'fulfilled' && result.value && result.value.released === true) released += 1;
+    }
+    if (released > 0) console.error(SCOPE_LOG_PREFIX + ' released ' + released + ' agent(s): ' + reason);
+    return released;
   }
 
   /**

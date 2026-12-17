@@ -22,6 +22,7 @@ import type {
   RelayHello,
   RelayState,
   RelayWelcome,
+  SleepingBrowserEntry,
 } from './types.js';
 import { FSB_ERROR_MESSAGES } from './errors.js';
 import {
@@ -31,6 +32,7 @@ import {
   readBridgeAuthState,
 } from './bridge-auth.js';
 import { logBridgeEvent } from './bridge-events.js';
+import { BrowserPresence } from './browser-presence.js';
 import { probeDaemonHealth } from './daemon-health.js';
 import { makeExtError, parseExtFrame } from './ext-protocol.js';
 import { NATIVE_HOST_HEALTH_TIMEOUT_MS } from './native-host/constants.js';
@@ -99,6 +101,8 @@ interface ExtensionStateReport {
 interface MessageRoute {
   origin: string; // a relay's instanceId, or 'local'
   browser: string;
+  // A relay's agent:register: its answer names the agent the relay now holds.
+  registers?: boolean;
 }
 
 export interface BrowserNotConnectedError extends Error {
@@ -119,10 +123,32 @@ const LEGACY_RELAY_BINDING_GRACE_MS = 60_000;
 // (a current build attached under the wrong name until it reconnects) and
 // being slow is not: only those older builds ever wait it out.
 const EXTENSION_IDENTIFY_TIMEOUT_MS = 4_000;
+// Safari is given longer. On 2026-12-14 a Safari 1.0.0 worker that had just
+// been started sent its state frame more than 4s after the upgrade, twice, so
+// it was attached as safari-legacy and kept that name until it reconnected.
+// No Safari build predates the frame, and each one sends it again with every
+// 25s keepalive, so the wait runs past the first keepalive. A socket waits
+// here only while it has not said which install it is.
+const SAFARI_IDENTIFY_TIMEOUT_MS = 30_000;
 // A browser that comes back this soon after going away is the one that was
 // here before (a worker restart, an extension reload), and keeps its place in
 // the order the default is chosen by.
 const BROWSER_SENIORITY_GRACE_MS = 60_000;
+// A relay that crashed or was killed never releases its agents, so the tabs
+// they opened would stay theirs. The hub releases them for it once the relay
+// has been gone this long without coming back.
+const RELAY_AGENT_RELEASE_GRACE_MS = 30_000;
+// Releases held for a browser that was asleep go out this long after it
+// attaches, once its extension can act on them.
+const AGENT_RELEASE_FLUSH_DELAY_MS = 2_000;
+const AGENT_RELEASE_ATTEMPTS = 3;
+// Safari ends an idle extension's background worker, and FSB in Safari comes
+// back when Safari wakes it. The hub remembers this many Safari browsers that
+// went quiet, each for a day; past that one is taken to be gone.
+const MAX_SLEEPING_BROWSERS = 8;
+const SLEEPING_BROWSER_TTL_MS = 24 * 60 * 60_000;
+const RELAY_AGENT_LIMIT = 64;
+const QUEUED_AGENT_RELEASE_LIMIT = 128;
 const MAX_BROWSER_SLOTS = 16;
 const MAX_BROWSER_REFUSALS = 8;
 const MAX_REMEMBERED_IDENTITIES = 256;
@@ -139,6 +165,16 @@ const SAFARI_EXTENSION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*(?: \([A-Za-z0-9
 
 function browserKindOf(origin: string): BrowserKind {
   return origin.startsWith('safari-web-extension://') ? 'safari' : 'chrome';
+}
+
+/** A Chromium extension pin restricts Chromium peers, not Safari automation.
+ * Safari retains its separate admission/default-routing rules and gains no
+ * reverse-channel authority from another browser's pairing.
+ */
+function outsideBrowserPin(origin: string, pinnedOrigin: string | null): boolean {
+  return pinnedOrigin !== null
+    && browserKindOf(origin) === browserKindOf(pinnedOrigin)
+    && origin !== pinnedOrigin;
 }
 
 interface AcceptedSocketMetadata {
@@ -391,6 +427,32 @@ function parseRefusals(value: unknown): BrowserRefusal[] {
   return refusals;
 }
 
+/** A Safari that went quiet, as this process knows it. */
+export interface SleepingBrowser extends SleepingBrowserEntry {
+  // A wait for it ran out after it was last seen: calls for it fail at once
+  // until it is back.
+  wakeTimedOut: boolean;
+}
+
+function parseSleeping(value: unknown): SleepingBrowserEntry[] {
+  if (!Array.isArray(value)) return [];
+  const entries: SleepingBrowserEntry[] = [];
+  for (const raw of value.slice(0, MAX_SLEEPING_BROWSERS)) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const entry = raw as Record<string, unknown>;
+    const lastSeenAt = nonNegativeInteger(entry.lastSeenAt);
+    if (
+      typeof entry.key !== 'string'
+      || !BROWSER_KEY_PATTERN.test(entry.key)
+      || !isBrowserKind(entry.kind)
+      || lastSeenAt === null
+      || lastSeenAt === 0
+    ) continue;
+    entries.push({ key: entry.key, kind: entry.kind, lastSeenAt });
+  }
+  return entries;
+}
+
 /**
  * Whether a refusal still describes a browser that is trying to attach. One
  * for the pin is not aged: it lasts as long as the pin does, because that
@@ -413,7 +475,10 @@ export class WebSocketBridge {
   private promotionJitterMs: number;
   private maxReconnectDelayMs: number;
   private legacyRelayBindingGraceMs: number;
+  private relayAgentReleaseGraceMs: number;
+  private agentReleaseFlushDelayMs: number;
   private extensionIdentifyTimeoutMs: number;
+  private safariIdentifyTimeoutMs: number;
   private browserRefusalTtlMs: number;
   private allowedBrowserOrigins: string[];
   private capabilities: Set<BridgeCapability>;
@@ -444,6 +509,25 @@ export class WebSocketBridge {
   private slotGoneAt = new Map<string, number>(); // browser key -> when its slot last closed
   private browserRefusals = new Map<string, BrowserRefusal>(); // Origin -> why it was turned away
   private lastFocusedAt = new Map<string, number>(); // browser key -> last reported focus, kept across a reconnect
+  // The agents each relay holds, by browser, learned from the frames this hub
+  // forwards for it. A relay that goes away and does not come back within
+  // relayAgentReleaseGraceMs has them released here, so the tabs they opened
+  // become orphans other agents may close.
+  private relayAgents = new Map<string, Map<string, string>>(); // relay instanceId -> agentId -> browser key
+  private relayAgentReleaseTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  // Releases due in a browser that was not attached (Safari asleep), with the
+  // attempts made so far. Sent once it attaches again.
+  private queuedAgentReleases = new Map<string, Map<string, number>>(); // browser key -> agentId -> attempts
+  private agentReleaseFlushTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  // Safari browsers this hub saw go quiet: key -> when the socket closed.
+  private sleepingSafari = new Map<string, number>();
+  // The same, as this process's hub reports it while it is a relay.
+  private relaySleepingBrowsers: SleepingBrowserEntry[] = [];
+  // Waits for a browser that ran out in this process: key -> when.
+  private wakeTimedOutAt = new Map<string, number>();
+  // The record on disk of when each Safari was last attached. Off until
+  // rememberBrowsers() turns it on.
+  private presence: BrowserPresence | null = null;
 
   // Relay mode state
   private hubConnection: WebSocket | null = null;
@@ -514,11 +598,22 @@ export class WebSocketBridge {
     this.promotionJitterMs = options.promotionJitterMs ?? 500;
     this.maxReconnectDelayMs = options.maxReconnectDelayMs ?? 30_000;
     this.legacyRelayBindingGraceMs = options.legacyRelayBindingGraceMs ?? LEGACY_RELAY_BINDING_GRACE_MS;
+    const validWait = (value: unknown): value is number => typeof value === 'number'
+      && Number.isFinite(value) && value >= 0;
     const identifyTimeout = options.extensionIdentifyTimeoutMs;
-    this.extensionIdentifyTimeoutMs = typeof identifyTimeout === 'number'
-      && Number.isFinite(identifyTimeout) && identifyTimeout >= 0
+    this.extensionIdentifyTimeoutMs = validWait(identifyTimeout)
       ? identifyTimeout
       : EXTENSION_IDENTIFY_TIMEOUT_MS;
+    const safariTimeout = options.safariIdentifyTimeoutMs;
+    this.safariIdentifyTimeoutMs = validWait(safariTimeout)
+      ? safariTimeout
+      : validWait(identifyTimeout) ? identifyTimeout : SAFARI_IDENTIFY_TIMEOUT_MS;
+    this.relayAgentReleaseGraceMs = validWait(options.relayAgentReleaseGraceMs)
+      ? options.relayAgentReleaseGraceMs
+      : RELAY_AGENT_RELEASE_GRACE_MS;
+    this.agentReleaseFlushDelayMs = validWait(options.agentReleaseFlushDelayMs)
+      ? options.agentReleaseFlushDelayMs
+      : AGENT_RELEASE_FLUSH_DELAY_MS;
     const refusalTtl = options.browserRefusalTtlMs;
     this.browserRefusalTtlMs = typeof refusalTtl === 'number'
       && Number.isFinite(refusalTtl) && refusalTtl >= 0
@@ -943,7 +1038,7 @@ export class WebSocketBridge {
     if ([...this.browserRefusals.values()].some((refusal) => refusal.reason === PIN_REFUSAL)) {
       const pinnedOrigin = readBridgeAuthState()?.allowedExtensionOrigin ?? null;
       for (const [origin, refusal] of this.browserRefusals) {
-        if (refusal.reason === PIN_REFUSAL && (pinnedOrigin === null || pinnedOrigin === origin)) {
+        if (refusal.reason === PIN_REFUSAL && !outsideBrowserPin(origin, pinnedOrigin)) {
           this.browserRefusals.delete(origin);
         }
       }
@@ -1013,6 +1108,10 @@ export class WebSocketBridge {
       httpServer.on('listening', () => {
         startupSettled = true;
         this.mode = 'hub';
+        // A Safari the old hub knew to be asleep is still asleep.
+        for (const entry of this.relaySleepingBrowsers) {
+          if (!this.sleepingSafari.has(entry.key)) this.sleepingSafari.set(entry.key, entry.lastSeenAt);
+        }
         this.hubConnected = true;
         this.activeHubInstanceId = this.instanceId;
         this.relayExtensionConnected = false;
@@ -1117,6 +1216,7 @@ export class WebSocketBridge {
   /** Close every socket and server this process holds as hub. */
   private _closeHubSockets(): void {
     this._clearHubHandoff();
+    this._clearAgentReleases();
     for (const [id, ws] of this.relayClients) {
       ws.close();
       this.relayClients.delete(id);
@@ -1259,7 +1359,7 @@ export class WebSocketBridge {
     if (browserOrigin === false) return null;
     const state = readBridgeAuthState();
 
-    if (browserOrigin && state?.allowedExtensionOrigin && state.allowedExtensionOrigin !== browserOrigin) {
+    if (browserOrigin && outsideBrowserPin(browserOrigin, state?.allowedExtensionOrigin ?? null)) {
       // This rejection is a bare 403 with no WebSocket, no close code and no
       // reason, so the extension sees an indistinguishable generic failure and
       // retries forever. Naming the pin and its cure here is the only place the
@@ -1269,11 +1369,11 @@ export class WebSocketBridge {
         event: 'upgrade_rejected_origin_pin',
         instanceId: this.instanceId,
         origin: browserOrigin,
-        pinnedOrigin: state.allowedExtensionOrigin,
+        pinnedOrigin: state?.allowedExtensionOrigin,
       })) {
         console.error(
           `[FSB Bridge ${this.instanceId}] Refusing upgrade from ${browserOrigin}: `
-          + `bridge pairing is bound to ${state.allowedExtensionOrigin}. `
+          + `bridge pairing is bound to ${state?.allowedExtensionOrigin}. `
           + 'Cure: npx -y fsb-mcp-server@latest pair --reset',
         );
       }
@@ -1442,7 +1542,10 @@ export class WebSocketBridge {
       this._abortRoutesForOrigin(ws);
     });
 
-    if (this.extensionIdentifyTimeoutMs <= 0) {
+    const identifyTimeout = browserKindOf(origin) === 'safari'
+      ? this.safariIdentifyTimeoutMs
+      : this.extensionIdentifyTimeoutMs;
+    if (identifyTimeout <= 0) {
       this._attachExtension(ws, origin, null);
       return;
     }
@@ -1451,7 +1554,7 @@ export class WebSocketBridge {
       if (!waiting) return;
       waiting.timer = null;
       this._attachExtension(ws, origin, null);
-    }, this.extensionIdentifyTimeoutMs);
+    }, identifyTimeout);
     timer.unref?.();
     this.pendingExtensions.set(ws, { origin, timer });
   }
@@ -1494,7 +1597,7 @@ export class WebSocketBridge {
     // pin here, when it would become a browser, so the outcome is the same
     // whichever of them came first.
     const pinnedOrigin = readBridgeAuthState()?.allowedExtensionOrigin ?? null;
-    if (pinnedOrigin !== null && pinnedOrigin !== origin) {
+    if (outsideBrowserPin(origin, pinnedOrigin)) {
       this._refuseExtension(ws, origin, 'extension_origin_pin_mismatch', 'Bridge pairing is bound to another browser');
       // Relays learn why at once, as they do for a refused upgrade.
       this._broadcastRelayState();
@@ -1514,8 +1617,8 @@ export class WebSocketBridge {
     // told to be FSB. Even that one may be another extension, which is why a
     // Safari install never takes the default from a Chromium browser, however
     // recently it says it was focused (pickDefaultBrowser). A paired socket is
-    // past this: it has proved itself, and attaching it closes whatever is
-    // outside its pin.
+    // past this: it has proved itself, and attaching it closes same-family
+    // origins outside its pin. A Chromium pin grants Safari no authority.
     const stranger = [...this.slots.values()].some((slot) => slot.kind === kind
       && (kind === 'safari' ? slot.identity !== identity : slot.origin !== origin));
     if (stranger && !this._isCurrentExtAuthority(ws)) {
@@ -1597,6 +1700,8 @@ export class WebSocketBridge {
     if (metadata) metadata.browserKey = key;
     this.slots.set(key, slot);
     this.slotGoneAt.delete(key);
+    this.sleepingSafari.delete(key);
+    if (kind === 'safari') this.presence?.recordSeen(key, kind);
     this.browserRefusals.delete(origin);
     if (report) this._applyFocus(slot, report.focusedAt);
     this.connected = true;
@@ -1605,6 +1710,8 @@ export class WebSocketBridge {
     if (metadata?.extAuthorized) this._closeSlotsOutsidePin(slot);
     this._broadcastRelayState();
     this._startExtensionLiveness(slot);
+    // Releases that fell due while this browser was away.
+    this._scheduleAgentReleaseFlush(key);
 
     ws.on('close', (code: number) => {
       if (this.slots.get(key) !== slot) {
@@ -1633,6 +1740,11 @@ export class WebSocketBridge {
       });
       this.slots.delete(key);
       this.slotGoneAt.set(key, Date.now());
+      // Safari ends an idle extension's worker, and FSB comes back when Safari
+      // wakes it. One turned away by policy or by the pin does not.
+      if (kind === 'safari' && cause !== 'extension_policy_closed' && cause !== 'extension_origin_pin_mismatch') {
+        this._noteSleepingBrowser(key);
+      }
       this.connected = this.slots.size > 0;
       this.lastDisconnectReason = cause;
       if ([...this.legacyRelayBrowsers.values()].includes(key)) this._scheduleLegacyBindingExpiry();
@@ -1657,9 +1769,9 @@ export class WebSocketBridge {
   }
 
   /**
-   * A paired browser owns the bridge: once its origin is pinned, the upgrade
-   * gate refuses every other origin. A browser that attached before the pin
-   * was bound is closed here, so the outcome is the same whoever came first.
+   * Pairing excludes other extension origins in the same browser family.
+   * Close those that attached before the pin was bound as well. Safari keeps
+   * its ordinary automation slot when Chromium pairs, whichever came first.
    * One still saying which install it is is held to the pin in
    * _attachExtension, when it would become a browser.
    */
@@ -1668,7 +1780,7 @@ export class WebSocketBridge {
     for (const other of [...this.slots.values()]) {
       if (other === paired) continue;
       const origin = this.acceptedSocketMetadata.get(other.socket)?.browserOrigin ?? null;
-      if (origin === pinnedOrigin) continue;
+      if (!origin || !outsideBrowserPin(origin, pinnedOrigin)) continue;
       other.closeCause = 'extension_origin_pin_mismatch';
       if (origin) this._noteBrowserRefusal(origin, 'extension_origin_pin_mismatch');
       logBridgeEvent({
@@ -1780,6 +1892,8 @@ export class WebSocketBridge {
 
   private _registerRelayClient(ws: WsWebSocket, hello: RelayHello): void {
     const clientId = hello.instanceId;
+    // Back in time: its agents carry on.
+    this._cancelRelayAgentRelease(clientId);
     const capabilities = new Set<BridgeCapability>(
       Array.isArray(hello.capabilities) && hello.capabilities.includes('agent-spawn')
         ? ['agent-spawn']
@@ -1813,11 +1927,14 @@ export class WebSocketBridge {
 
     ws.on('close', () => {
       console.error(`[FSB Bridge ${this.instanceId}] Relay client ${clientId} disconnected`);
+      // The successor taking the hub over keeps its agents.
+      const handingOver = this.hubHandoff?.socket === ws;
       if (this.relayClients.get(clientId) === ws) {
         this.relayClients.delete(clientId);
         this.relayCapabilities.delete(clientId);
         this.legacyRelayBrowsers.delete(clientId);
         this._settleRoutesForRelay(clientId);
+        if (!handingOver) this._scheduleRelayAgentRelease(clientId);
       }
       if (this.hubHandoff?.socket === ws) this._onHandoffSuccessorClosed(this.hubHandoff);
 
@@ -1858,6 +1975,7 @@ export class WebSocketBridge {
       browsers: this._hubRoster(),
       refusedBrowsers: refusals,
       hubVersion: FSB_MCP_VERSION,
+      ...this._sleepingView(),
     };
   }
 
@@ -2075,12 +2193,224 @@ export class WebSocketBridge {
       }
     } else {
       // Forward to relay client
+      if (route?.registers === true && resp.payload?.success === true) {
+        this._noteRelayAgent(origin, resp.payload.agentId, route.browser);
+      }
       const relayWs = this.relayClients.get(origin);
       if (relayWs) {
         relayWs.send(raw);
       }
       this.messageOrigin.delete(resp.id);
     }
+  }
+
+  // --------------------------------------------------------------------------
+  // Safari asleep
+  // --------------------------------------------------------------------------
+
+  /**
+   * Keep a record on disk of when each Safari was last attached
+   * (~/.fsb/agent-runtime/browsers-seen.json, or the given folder), so a
+   * server that starts while Safari is asleep knows to wait for it. The MCP
+   * servers turn it on. A bridge built for a test or a one-off command does
+   * not, and never reads or writes the file.
+   */
+  rememberBrowsers(rootPath?: string): void {
+    this.presence = new BrowserPresence(rootPath ? { rootPath } : {});
+  }
+
+  /** A Safari went quiet. Remembered so a call for it can wait for it to wake. */
+  private _noteSleepingBrowser(key: string): void {
+    if (this.mode !== 'hub') return;
+    this.sleepingSafari.delete(key);
+    this.sleepingSafari.set(key, Date.now());
+    while (this.sleepingSafari.size > MAX_SLEEPING_BROWSERS) {
+      const oldest = this.sleepingSafari.keys().next().value;
+      if (oldest === undefined) break;
+      this.sleepingSafari.delete(oldest);
+    }
+    this.presence?.recordSeen(key, 'safari');
+  }
+
+  /** What a relay is told about them: only when there are some. */
+  private _sleepingView(): { sleepingBrowsers?: SleepingBrowserEntry[] } {
+    const now = Date.now();
+    const entries: SleepingBrowserEntry[] = [];
+    for (const [key, lastSeenAt] of this.sleepingSafari) {
+      if (this.slots.has(key) || now - lastSeenAt > SLEEPING_BROWSER_TTL_MS) continue;
+      entries.push({ key, kind: 'safari', lastSeenAt });
+    }
+    return entries.length > 0 ? { sleepingBrowsers: entries } : {};
+  }
+
+  /**
+   * Safari browsers that were attached and have gone quiet, newest first:
+   * what this hub saw, what the hub said as a relay, and the record on disk.
+   * One attached now is not listed, nor one last seen more than a day ago.
+   */
+  get sleepingBrowsers(): SleepingBrowser[] {
+    const now = Date.now();
+    const merged = new Map<string, SleepingBrowserEntry & { waitedOutAt?: number }>();
+    const add = (key: string, kind: BrowserKind, lastSeenAt: number, waitedOutAt?: number): void => {
+      if (kind !== 'safari') return;
+      const known = merged.get(key);
+      const entry = known ?? { key, kind, lastSeenAt };
+      entry.lastSeenAt = Math.max(entry.lastSeenAt, lastSeenAt);
+      if (waitedOutAt !== undefined) entry.waitedOutAt = Math.max(entry.waitedOutAt ?? 0, waitedOutAt);
+      merged.set(key, entry);
+    };
+    if (this.mode === 'hub') {
+      for (const [key, lastSeenAt] of this.sleepingSafari) add(key, 'safari', lastSeenAt);
+    } else if (this.mode === 'relay') {
+      for (const entry of this.relaySleepingBrowsers) add(entry.key, entry.kind, entry.lastSeenAt);
+    }
+    for (const sighting of this.presence?.read() ?? []) {
+      add(sighting.key, sighting.kind, sighting.lastSeenAt, sighting.waitedOutAt);
+    }
+    for (const [key, at] of this.wakeTimedOutAt) {
+      const entry = merged.get(key);
+      if (entry) entry.waitedOutAt = Math.max(entry.waitedOutAt ?? 0, at);
+    }
+    const attached = new Set((this.browserRoster ?? []).map((entry) => entry.key));
+    return [...merged.values()]
+      .filter((entry) => !attached.has(entry.key) && now - entry.lastSeenAt <= SLEEPING_BROWSER_TTL_MS)
+      .sort((a, b) => b.lastSeenAt - a.lastSeenAt)
+      .map((entry) => ({
+        key: entry.key,
+        kind: entry.kind,
+        lastSeenAt: entry.lastSeenAt,
+        wakeTimedOut: entry.waitedOutAt !== undefined && entry.waitedOutAt >= entry.lastSeenAt,
+      }));
+  }
+
+  /**
+   * A call waited for this browser and it did not come. Calls for it fail at
+   * once from now until it is seen again, here and, through the record on
+   * disk, in every other server.
+   */
+  noteWakeTimedOut(browser: string): void {
+    if (typeof browser !== 'string' || !BROWSER_KEY_PATTERN.test(browser)) return;
+    const known = this.sleepingBrowsers.find((entry) => entry.key === browser);
+    this.wakeTimedOutAt.delete(browser);
+    this.wakeTimedOutAt.set(browser, Date.now());
+    while (this.wakeTimedOutAt.size > MAX_SLEEPING_BROWSERS) {
+      const oldest = this.wakeTimedOutAt.keys().next().value;
+      if (oldest === undefined) break;
+      this.wakeTimedOutAt.delete(oldest);
+    }
+    if (known) this.presence?.recordWaitedOut(browser, known.kind, known.lastSeenAt);
+  }
+
+  // --------------------------------------------------------------------------
+  // Releasing a departed relay's agents
+  // --------------------------------------------------------------------------
+
+  /** Remember that a relay holds an agent in a browser. */
+  private _noteRelayAgent(relayId: string, agentId: unknown, browser: string): void {
+    if (typeof agentId !== 'string'
+      || agentId.length === 0
+      || agentId.length > 128
+      || agentId.startsWith('legacy:')) return;
+    let agents = this.relayAgents.get(relayId);
+    if (!agents) {
+      agents = new Map();
+      this.relayAgents.set(relayId, agents);
+    }
+    if (!agents.has(agentId) && agents.size >= RELAY_AGENT_LIMIT) {
+      const oldest = agents.keys().next().value;
+      if (oldest !== undefined) agents.delete(oldest);
+    }
+    agents.set(agentId, browser);
+  }
+
+  /** The relay released this agent itself. */
+  private _forgetRelayAgent(relayId: string, agentId: unknown): void {
+    if (typeof agentId !== 'string') return;
+    const agents = this.relayAgents.get(relayId);
+    if (!agents) return;
+    agents.delete(agentId);
+    if (agents.size === 0) this.relayAgents.delete(relayId);
+  }
+
+  private _cancelRelayAgentRelease(relayId: string): void {
+    const timer = this.relayAgentReleaseTimers.get(relayId);
+    if (timer) clearTimeout(timer);
+    this.relayAgentReleaseTimers.delete(relayId);
+  }
+
+  /** A relay went away. Unless it comes back in time, release its agents. */
+  private _scheduleRelayAgentRelease(relayId: string): void {
+    this._cancelRelayAgentRelease(relayId);
+    if (!this.relayAgents.has(relayId)) return;
+    const timer = setTimeout(() => {
+      this.relayAgentReleaseTimers.delete(relayId);
+      const agents = this.relayAgents.get(relayId);
+      this.relayAgents.delete(relayId);
+      if (!agents) return;
+      console.error(`[FSB Bridge ${this.instanceId}] Relay ${relayId} did not come back; releasing ${agents.size} agent(s)`);
+      for (const [agentId, browser] of agents) this._releaseAgentIn(browser, agentId, 0);
+    }, this.relayAgentReleaseGraceMs);
+    timer.unref?.();
+    this.relayAgentReleaseTimers.set(relayId, timer);
+  }
+
+  /**
+   * Release one agent in one browser. A browser that is not attached gets the
+   * release when it attaches again; a failed release is tried again then, up
+   * to AGENT_RELEASE_ATTEMPTS in all.
+   */
+  private _releaseAgentIn(browser: string, agentId: string, attempts: number): void {
+    if (!this.slots.has(browser)) {
+      this._queueAgentRelease(browser, agentId, attempts);
+      return;
+    }
+    const retry = (): void => {
+      if (attempts + 1 >= AGENT_RELEASE_ATTEMPTS) return;
+      this._queueAgentRelease(browser, agentId, attempts + 1);
+      if (this.slots.has(browser)) this._scheduleAgentReleaseFlush(browser);
+    };
+    this.sendAndWait(
+      { type: 'agent:release', payload: { agentId, reason: 'relay-disconnected' }, browser },
+      { timeout: 10_000 },
+    ).then((result) => {
+      if (!result || result.success !== true) retry();
+    }, retry);
+  }
+
+  private _queueAgentRelease(browser: string, agentId: string, attempts: number): void {
+    let queued = this.queuedAgentReleases.get(browser);
+    if (!queued) {
+      queued = new Map();
+      this.queuedAgentReleases.set(browser, queued);
+    }
+    if (!queued.has(agentId) && queued.size >= QUEUED_AGENT_RELEASE_LIMIT) {
+      const oldest = queued.keys().next().value;
+      if (oldest !== undefined) queued.delete(oldest);
+    }
+    queued.set(agentId, attempts);
+  }
+
+  /** Send the releases held for a browser, shortly after it attaches. */
+  private _scheduleAgentReleaseFlush(browser: string): void {
+    if (!this.queuedAgentReleases.has(browser) || this.agentReleaseFlushTimers.has(browser)) return;
+    const timer = setTimeout(() => {
+      this.agentReleaseFlushTimers.delete(browser);
+      const queued = this.queuedAgentReleases.get(browser);
+      if (!queued || !this.slots.has(browser)) return;
+      this.queuedAgentReleases.delete(browser);
+      for (const [agentId, attempts] of queued) this._releaseAgentIn(browser, agentId, attempts);
+    }, this.agentReleaseFlushDelayMs);
+    timer.unref?.();
+    this.agentReleaseFlushTimers.set(browser, timer);
+  }
+
+  private _clearAgentReleases(): void {
+    for (const timer of this.relayAgentReleaseTimers.values()) clearTimeout(timer);
+    for (const timer of this.agentReleaseFlushTimers.values()) clearTimeout(timer);
+    this.relayAgentReleaseTimers.clear();
+    this.agentReleaseFlushTimers.clear();
+    this.relayAgents.clear();
+    this.queuedAgentReleases.clear();
   }
 
   private _parseHeartbeatPing(
@@ -2418,7 +2748,16 @@ export class WebSocketBridge {
     }
 
     // Track origin so we can route the response back
-    this.messageOrigin.set(msg.id, { origin: clientId, browser: target.slot.key });
+    this.messageOrigin.set(msg.id, {
+      origin: clientId,
+      browser: target.slot.key,
+      ...(msg.type === 'agent:register' ? { registers: true } : {}),
+    });
+    const frameAgentId = msg.payload && typeof msg.payload === 'object'
+      ? (msg.payload as { agentId?: unknown }).agentId
+      : undefined;
+    if (msg.type === 'agent:release') this._forgetRelayAgent(clientId, frameAgentId);
+    else this._noteRelayAgent(clientId, frameAgentId, target.slot.key);
 
     // Forward to the browser. `browser` is this hub's own routing: an
     // extension is sent the frame without it.
@@ -2488,6 +2827,7 @@ export class WebSocketBridge {
     const previouslyConnected = this.relayExtensionConnected;
     this.relayBrowsers = parseRoster(state.browsers);
     this.relayRefusedBrowsers = parseRefusals(state.refusedBrowsers);
+    this.relaySleepingBrowsers = parseSleeping(state.sleepingBrowsers);
     this.relayHubVersion = typeof state.hubVersion === 'string' && state.hubVersion.length <= 32
       ? state.hubVersion
       : null;

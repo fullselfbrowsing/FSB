@@ -47,7 +47,7 @@ Or run `/plugin marketplace add fullselfbrowsing/fsb-claude-plugin` inside a Cla
 
 Restart Claude Code after installing. Run `/mcp`: the server `plugin:full-self-browsing:fsb` should show as connected. The first start downloads the server package from npm, which can take a few seconds.
 
-**Use one FSB server.** If you set up FSB in Claude Code before (for example with the FSB onboarding page or `install --claude-code`), run `npx -y fsb-mcp-server@0.95.0 install --claude-code` once after installing this plugin. It finds the plugin, removes its own copy of the skill and server, and names any other FSB entry to remove, such as `claude mcp remove fsb`, so Claude does not see two copies of every FSB tool. When you set up the extension, skip its "install into Claude Code" step.
+**Use one FSB server.** If you set up FSB in Claude Code before (for example with the FSB onboarding page or `install --claude-code`), run `npx -y fsb-mcp-server@1.0.0 install --claude-code` once after installing this plugin. It finds the plugin, removes its own copy of the skill and server, and names any other FSB entry to remove, such as `claude mcp remove fsb`, so Claude does not see two copies of every FSB tool. When you set up the extension, skip its "install into Claude Code" step.
 
 ## Try it
 
@@ -64,14 +64,14 @@ Claude asks before anything that sends, posts, buys or deletes, hands passwords,
 Run the diagnostics in a terminal on the same computer (not from a Cowork task, whose commands run in its VM):
 
 ```bash
-npx -y fsb-mcp-server@0.95.0 doctor
+npx -y fsb-mcp-server@1.0.0 doctor
 ```
 
 | Problem | What to do |
 | --- | --- |
 | No FSB tools in Claude | Check `/mcp`. Make sure `node` and `npx` are installed system-wide, then restart Claude. |
 | Tools report that the extension is not connected | Open the browser with the FSB extension enabled and a normal web page, then retry. |
-| `doctor` reports `ORIGIN_PIN_MISMATCH` | The bridge is paired with a different extension install. Run `npx -y fsb-mcp-server@0.95.0 pair --reset` and retry. |
+| `doctor` reports `ORIGIN_PIN_MISMATCH` | The bridge is paired with a different extension install. Run `npx -y fsb-mcp-server@1.0.0 pair --reset` and retry. |
 | Page reads fail | Switch to a normal `http` or `https` page. `chrome://` pages and the Web Store cannot be automated. |
 | Actions on a background tab do nothing | Keep the target window visible; some browsers drop input to hidden tabs. |
 | Two copies of each FSB tool | Remove the manual entry with `claude mcp remove fsb`. |
@@ -80,7 +80,7 @@ Every Chrome, Edge or Brave profile with the extension attaches to the same serv
 
 ## What this plugin runs, sends and fetches
 
-**What Claude starts:** `npx -y fsb-mcp-server@0.95.0`. `npx` downloads that exact package version and its bundled dependencies from the npm registry (`registry.npmjs.org`) on first use. The package source is in the [FSB repository](https://github.com/fullselfbrowsing/FSB) under `mcp/`.
+**What Claude starts:** `npx -y fsb-mcp-server@1.0.0`. `npx` downloads that exact package version and its bundled dependencies from the npm registry (`registry.npmjs.org`) on first use. The package source is in the [FSB repository](https://github.com/fullselfbrowsing/FSB) under `mcp/`.
 
 **What the server does on your computer:**
 

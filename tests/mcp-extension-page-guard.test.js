@@ -84,6 +84,7 @@ async function run() {
   for (const url of [
     `${BASE}ui/control_panel.html`,
     `${BASE}ui/control_panel.html#advanced`,
+    'safari-web-extension://installation-uuid/ui/control_panel.html',
     'CHROME-EXTENSION://' + EXTENSION_ID + '/ui/options.html',
     '  chrome-extension://otherextensionidotherextensionid/popup.html',
     'ui/control_panel.html',

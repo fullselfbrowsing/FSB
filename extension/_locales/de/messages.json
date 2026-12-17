@@ -901,6 +901,18 @@
   "panel_552aa7152b": {
     "message": "Gibt einen kompakten Diff zurück, der beschreibt, was jede Aktion geändert hat, damit die AI die Seite nicht neu lesen muss. Standardmäßig an."
   },
+  "panel_15d535c04f": {
+    "message": "Hintergrund-Tabs"
+  },
+  "panel_0affbc6d3d": {
+    "message": "Agent-Tabs, die du gerade nicht ansiehst"
+  },
+  "panel_1f63fab2a0": {
+    "message": "Agent-Tabs im Hintergrund weiterarbeiten lassen (empfohlen)"
+  },
+  "panel_003cd9bd6c": {
+    "message": "Chrome zeichnet einen Tab, den du gerade nicht ansiehst, nicht mehr. Die Seite kann dann Inhalte weglassen und Klicks und Tastatureingaben verpassen. Ist diese Option an, bittet FSB Chrome, die Tabs, in denen ein Agent arbeitet, weiter zu zeichnen, ohne sie nach vorne zu holen. Einige Minuten nach der letzten Aktion des Agenten ruht der Tab wieder. Standardmäßig an."
+  },
   "panel_bb0522a484": {
     "message": "Standard 30. Bereich 1 bis 365 Tage. Es werden nur abgelaufene MCP-Wiedergabesitzungen automatisch gelöscht; der Automatikverlauf wird durch diese Einstellung nie gekürzt."
   },
@@ -1276,53 +1288,29 @@
   "panel_01c470e51f": {
     "message": "Einrichtung neu starten"
   },
-  "panel_c205924de0": {
-    "message": "Dokumentation"
-  },
-  "panel_ed16cec106": {
-    "message": "Repository ansehen"
-  },
   "panel_4c4a152a2b": {
     "message": "Support und FAQ"
   },
   "panel_7302582a6f": {
     "message": "Support öffnen"
   },
-  "panel_d4a48a753a": {
-    "message": "MCP-Einrichtung"
-  },
-  "panel_2df575344e": {
-    "message": "MCP-Anleitung ansehen"
+  "panel_83831f9af8": {
+    "message": "Datenschutzerklärung lesen"
   },
   "panel_506ff39462": {
     "message": "Datenschutzrichtlinie"
   },
-  "panel_377733b622": {
-    "message": "Datenschutzrichtlinie ansehen"
-  },
   "panel_666067dd37": {
     "message": "Probleme"
-  },
-  "panel_cf82dd02e8": {
-    "message": "Probleme ansehen"
   },
   "panel_bc47da663d": {
     "message": "Quellcode"
   },
-  "panel_6209d4d395": {
-    "message": "GitHub ansehen"
-  },
   "panel_bd4702c187": {
     "message": "Versionshinweise"
   },
-  "panel_1705ccc5a5": {
-    "message": "Versionen ansehen"
-  },
   "panel_c011d6097b": {
     "message": "Lizenz"
-  },
-  "panel_b392d33f2e": {
-    "message": "Lizenz ansehen"
   },
   "panel_a4b17bc7db": {
     "message": "Du hast ungespeicherte Änderungen"
@@ -1405,14 +1393,8 @@
   "panel_32623395c6": {
     "message": "Die Einführung erneut starten, um Anbieter oder MCP-Einrichtung zu ändern"
   },
-  "panel_db4cec18bf": {
-    "message": "Vollständige Dokumentation und Einrichtungsanleitungen für FSB"
-  },
   "panel_63dfe63d28": {
     "message": "FAQs durchsehen und häufige Verbindungsprobleme beheben"
-  },
-  "panel_d2286811e6": {
-    "message": "MCP-Clients wie Claude Code und Cursor verbinden und dann mit dem Befehl doctor prüfen"
   },
   "panel_71b36c0b35": {
     "message": "Lies, wie FSB Daten und Speicher behandelt"
@@ -1431,6 +1413,42 @@
   },
   "panel_e235f8135c": {
     "message": "Schließe dich anderen FSB-Nutzerinnen und Nutzern an und folge den Aktualisierungen"
+  },
+  "panel_9859597853": {
+    "message": "Projekt"
+  },
+  "panel_979d6300fd": {
+    "message": "Forschung"
+  },
+  "panel_300e7d63cd": {
+    "message": "Entdecke die anderen Projekte, an denen wir arbeiten"
+  },
+  "panel_b4a7365740": {
+    "message": "Statistiken"
+  },
+  "panel_a2672a6987": {
+    "message": "Live-Zahlen zu Verbreitung, Nutzung und Repository"
+  },
+  "panel_9a2d108247": {
+    "message": "Leitet KI-Anfragen an verschiedene Anbieter weiter und führt Tools aus"
+  },
+  "panel_c635cf9f35": {
+    "message": "Typisierte Aktionen mit Einwilligungsprüfung, die Web-Apps für Agenten veröffentlichen"
+  },
+  "panel_f6e47d47e7": {
+    "message": "Spiegelt einen Live-Tab aus DOM-Snapshots statt per Video"
+  },
+  "panel_b878484501": {
+    "message": "Ein nativer Browser für KI-Agenten"
+  },
+  "panel_8c6bc09953": {
+    "message": "Blog"
+  },
+  "panel_3a2e5c2c34": {
+    "message": "Alle Beiträge"
+  },
+  "panel_599b4731f7": {
+    "message": "Unabhängige Forschung"
   },
   "panel_53e5555e9a": {
     "message": "Speichert Wiedergabedaten lokal und schwärzt Felder mit Geheimnissen und sensible Eingaben. Gewöhnlicher getippter Text und Aktionsergebnisse bleiben für die Wiedergabe verfügbar. MCP-Clients können ein lokales Aufgabengedächtnis speichern, indem sie eine geheimnisfreie Abschluss-, Teil- oder Fehlerzusammenfassung liefern; es erfolgt kein separater Aufruf beim AI-Anbieter. Ausschalten beendet künftige MCP-Aufzeichnungen und speichert jede offene Aufzeichnung. Der vorhandene MCP-Wiedergabeverlauf behält bis zu die 50 neuesten Sitzungen, und keine Sitzung länger als die eingestellte Aufbewahrung. Der Automatikverlauf bleibt unberührt."
@@ -4429,6 +4447,9 @@
   "panel_e159b06187": {
     "message": "Pausiert"
   },
+  "panel_3c86be3eae": {
+    "message": "Vorübergehend nicht verfügbar"
+  },
   "panel_ca18449697": {
     "message": "Nicht verfügbar"
   },
@@ -5754,5 +5775,94 @@
   },
   "panel_892fbc4ebe": {
     "message": "Antwort anzeigen"
+  },
+  "enterprise_mode": {
+    "message": "Unternehmensmodus"
+  },
+  "enterprise_mode_description": {
+    "message": "Nutzungstelemetrie, Aufzeichnung von MCP-Sitzungen zur Wiedergabe und Seitenaufzeichnung ausschalten."
+  },
+  "enterprise_managed": {
+    "message": "Von Ihrer Organisation verwaltet"
+  },
+  "enterprise_controlled": {
+    "message": "Vom Unternehmensmodus gesteuert"
+  },
+  "panel_12c2018e38": {
+    "message": "Von FSB verifiziert"
+  },
+  "panel_5c8b0cdc7b": {
+    "message": "Auf $COUNT$ Websites hat sich FSB in der Praxis bewährt. Entdecke, welche Aufgaben FSB dort souverän gemeistert hat.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ae5bd31ce2": {
+    "message": "Websites nach Kategorie"
+  },
+  "panel_bfa0623ae6": {
+    "message": "Abgeschlossene Benchmark-Aufgaben"
+  },
+  "panel_97ba775a38": {
+    "message": "Aufgezeichnete Sitzung"
+  },
+  "panel_2e49fab45f": {
+    "message": "Einen bestehenden E-Mail-Verlauf lesen."
+  },
+  "panel_512ab3c6b9": {
+    "message": "Bildung"
+  },
+  "panel_55898449eb": {
+    "message": "Gesundheit"
+  },
+  "panel_76f5ad6722": {
+    "message": "Wohnen"
+  },
+  "panel_fe54207009": {
+    "message": "Einen Eintrag lesen."
+  },
+  "panel_cd60494763": {
+    "message": "Hoteldetails lesen."
+  },
+  "panel_f3693b399e": {
+    "message": "Einen Zimmerpreis ablesen."
+  },
+  "panel_a5ed45a8cc": {
+    "message": "Suchergebnisse lesen."
+  },
+  "panel_263c1682d2": {
+    "message": "Referenzmaterial lesen."
+  },
+  "panel_f754e3f733": {
+    "message": "Formularfelder prüfen."
+  },
+  "panel_9c3f2ba299": {
+    "message": "Bedienelemente der Seite prüfen."
+  },
+  "panel_26aaee2073": {
+    "message": "Ein interaktives Beispiel untersuchen."
+  },
+  "panel_75b9c5d5df": {
+    "message": "Den Inhalt eines Editors lesen."
+  },
+  "panel_fffd352ba5": {
+    "message": "Ein Rechenergebnis ablesen."
+  },
+  "panel_07a1f278b0": {
+    "message": "Ein 3D-Modell untersuchen."
+  },
+  "failure_diagnostics_label": {
+    "message": "Fehlerdiagnosen teilen"
+  },
+  "failure_diagnostics_description": {
+    "message": "Hilf uns, FSB zu verbessern, indem du die Anzahl fehlgeschlagener Aktionen und deren Ursachen teilst. Diese Berichte enthalten weder Browserverlauf noch Transkripte oder Werkzeugeingaben."
+  },
+  "failure_diagnostics_master": {
+    "message": "Bei deaktivierter Übermittlung von Nutzungsdaten ausgeschaltet"
+  },
+  "failure_diagnostics_gpc": {
+    "message": "Durch die globale Datenschutzeinstellung deaktiviert"
   }
 }

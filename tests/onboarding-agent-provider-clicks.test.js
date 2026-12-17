@@ -169,16 +169,22 @@ function createHarness(initialStore, options) {
   // the built-in AI is off. No markup, copy or style changed.
   assert.strictEqual(
     sha256(ONBOARDING_HTML_PATH),
-    '5ce61a3e5d8b5eceefdab869a823ea8dd768550eb315e57875f96d5b6a9feb43',
-    'onboarding.html hash rolled: the page loads the platform adapter first, for the MCP-only route'
+    '66f18d4861d223eefe305bb842570c9ea6246fc5285eb513251b8ee4c3d54857',
+    'onboarding.html hash rolled: PR #173 merged into the Safari port, so the page loads the platform adapter first, for the MCP-only route, beside the bundled Font Awesome path'
   );
   // Rolled when onboarding's brand-orange transparencies moved to the four
   // steps (design-system/decisions/0018); every changed computed value was
   // traced to that decision. Rolled again when Space Mono was retired for
   // --font-mono and its @font-face rules were removed (decision 0012).
+  // Rolled again for the right-to-left (Hebrew) pass (decision 0037): physical
+  // left/right properties became their logical twins, which compute the same
+  // in left-to-right pages, and [dir="rtl"] rules were appended.
+  // Rolled again for Arabic (decision 0035): a local-only 'FSB Arabic' face for
+  // Arabic code points leads --font-mono under :root:lang(ar); other languages
+  // compute the same values.
   assert.strictEqual(
     sha256(ONBOARDING_CSS_PATH),
-    'd94cdbececf1833174986796c88bcac58dd96dbb0ca13e3fa678ef88d4676cc8',
+    '3837daa83d49e0cbe63c8c32bdae99a7b2b200fa06f7a079ab1d435f61d3c735',
     'onboarding.css hash rolled: the wordmark B is 0.74em tall, level with the black S, as in the showcase fsb-wordmark.css; monospace labels use the platform stack'
   );
 

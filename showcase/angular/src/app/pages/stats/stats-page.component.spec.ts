@@ -576,6 +576,30 @@ describe('StatsPageComponent public status presentation', () => {
     expect(text(fixture, '.stats-live-badge')).toBe('Live');
   });
 
+  it('switches the token headline and chart only after the task breakdowns reconcile', async () => {
+    const fixture = await createFixture('fsb-tokens');
+    const day = '2026-12-10';
+    const bucket = {tokens: 37, tasks: 1, cached_tokens: 3, cache_known_tokens: 37,
+      by_client: {Claude: 37}, by_task_type: {fsb_only: 37, mixed: 0, unknown: 0},
+      by_source: {measured: 37, estimated: 0}};
+    fsb.series$.next({kind: 'error', message: 'series unavailable'});
+    fsb.headline$.next(readyState(fsbHeadline()));
+    await render(fixture);
+    expect(fixture.componentInstance.viewState.kind).toBe('ready');
+    expect(fixture.componentInstance.formattedFsbTokens).toBe('Awaiting session data');
+    const d30 = [{day_utc: day, session_tokens: 37}];
+    const data = {version: 1 as const, since: day, last_24h: bucket, cumulative: bucket, d30};
+    fsb.headline$.next(readyState(fsbHeadline({session_tokens: {...data,
+      cumulative: {...bucket, by_source: {measured: 30, estimated: 0}}}})));
+    await render(fixture);
+    expect(fixture.componentInstance.sessionPoints).toEqual([]);
+    fsb.headline$.next(readyState(fsbHeadline({session_tokens: data})));
+    await render(fixture);
+    expect(fixture.componentInstance.formattedFsbTokens).toBe('37');
+    expect(fixture.componentInstance.sessionPoints).toEqual(d30);
+    expect(text(fixture, '.session-token-table')).toContain('Claude');
+  });
+
   it('does not expose incomplete commit history', async () => {
     const fixture = await createFixture('commits-cumulative');
     github.commits$.next(readyState(commits(false)));

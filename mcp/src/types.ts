@@ -9,6 +9,7 @@ export interface MCPMessage {
 }
 
 export type MCPMessageType =
+  | 'mcp:task-accounting'
   | 'mcp:start-automation'    // Autopilot: run a task
   | 'mcp:stop-automation'     // Cancel running task
   | 'mcp:get-status'          // Query task status
@@ -92,11 +93,21 @@ export interface BridgeOptions {
   // How long a relay that names no browser keeps the one it was given after
   // that browser goes away. Tests shorten it.
   legacyRelayBindingGraceMs?: number;
+  // How long a hub waits for a relay that went away to come back before it
+  // releases the agents that relay registered. Tests shorten it.
+  relayAgentReleaseGraceMs?: number;
+  // How long after a browser attaches the hub sends it the releases it was
+  // holding for it, so the extension has its registry ready. Tests shorten it.
+  agentReleaseFlushDelayMs?: number;
   // How long an extension socket may take to say which install it is before
   // it is attached as a build that never does. 0 attaches every socket at once
   // under that name, which is how the hub behaved before it kept one browser
   // per install.
   extensionIdentifyTimeoutMs?: number;
+  // The same allowance for a Safari socket. Unset, it is the value given for
+  // extensionIdentifyTimeoutMs, or the longer Safari default when that is
+  // unset too.
+  safariIdentifyTimeoutMs?: number;
   // How long a browser that was turned away for any reason but the pin stays
   // listed after its last try. Tests shorten it.
   browserRefusalTtlMs?: number;
@@ -161,6 +172,18 @@ export interface BrowserRosterEntry {
   since?: number;
 }
 
+/**
+ * A browser that was attached and has gone quiet. Safari ends an idle
+ * extension's background worker and wakes it again later, so FSB in Safari is
+ * away more often than it is attached; a call for it can wait for it to wake.
+ */
+export interface SleepingBrowserEntry {
+  key: string;
+  kind: BrowserKind;
+  // When it was last attached: the moment its socket closed.
+  lastSeenAt: number;
+}
+
 /** Why a browser that tried to attach is not in the roster. */
 export interface BrowserRefusal {
   kind: BrowserKind;
@@ -191,6 +214,9 @@ export interface RelayWelcome {
   browsers?: BrowserRosterEntry[];
   refusedBrowsers?: BrowserRefusal[];
   hubVersion?: string;
+  // Browsers the hub saw go quiet, sent only when there are some. A relay from
+  // before this ignores it.
+  sleepingBrowsers?: SleepingBrowserEntry[];
 }
 
 export interface RelayState {
@@ -205,6 +231,9 @@ export interface RelayState {
   browsers?: BrowserRosterEntry[];
   refusedBrowsers?: BrowserRefusal[];
   hubVersion?: string;
+  // Browsers the hub saw go quiet, sent only when there are some. A relay from
+  // before this ignores it.
+  sleepingBrowsers?: SleepingBrowserEntry[];
 }
 
 // Hub -> relay, sent just before an ext:request the hub forwards: which browser
