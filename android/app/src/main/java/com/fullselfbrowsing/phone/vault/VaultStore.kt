@@ -36,14 +36,19 @@ internal sealed interface KeyStep {
 /**
  * Stores blob as the wrapped vault key only while old is still stored, in one commit. Atomic: only the vault thread
  * writes the vault's prefs. Android's commit() changes the prefs in memory before it writes the disk, and keeps the
- * change in memory when that write fails; so when it answers false, old is put back. Without that, memory would
- * read version 2 over a version-1 file, and a sweep in the same process would delete fsb.phone.vault.aes, the key
- * the file on disk still needs.
+ * change in memory when that write fails; so when it answers false, or throws after memory changed, old is put back
+ * (review IN-04). Without that, memory would read version 2 over a version-1 file, and a sweep in the same process
+ * would delete fsb.phone.vault.aes, the key the file on disk still needs.
  */
 internal fun commitWrappedKeyIfStill(prefs: SharedPreferences, old: String, blob: String): Boolean {
     if (prefs.getString(VaultIndex.KEY, null) != old) return false
-    if (prefs.edit().putString(VaultIndex.KEY, blob).commit()) return true
-    prefs.edit().putString(VaultIndex.KEY, old).commit()
+    val committed = try {
+        prefs.edit().putString(VaultIndex.KEY, blob).commit()
+    } catch (_: Exception) {
+        false
+    }
+    if (committed) return true
+    runCatching { prefs.edit().putString(VaultIndex.KEY, old).commit() }
     return false
 }
 

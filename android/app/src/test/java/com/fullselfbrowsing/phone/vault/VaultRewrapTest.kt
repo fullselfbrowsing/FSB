@@ -53,6 +53,8 @@ class VaultRewrapTest {
     private class FakeRewrap(var stored: String? = V1) : VaultRewrap.Ports {
         val calls = mutableListOf<String>()
         val handed = mutableListOf<ByteArray>()
+        var storedThrows = false
+        var commitThrows = false
         var unwrapOldFails = false
         var createThrows: Exception? = null
         var wrapAs: String? = null
@@ -66,6 +68,7 @@ class VaultRewrapTest {
 
         override fun storedText(): String? {
             calls += "storedText"
+            if (storedThrows) throw ClassCastException("not a string")
             return stored
         }
 
@@ -96,6 +99,7 @@ class VaultRewrapTest {
 
         override fun commitIfStill(old: String, blob: String): Boolean {
             calls += "commitIfStill"
+            if (commitThrows) throw IllegalStateException("disk")
             if (!commitAnswers || stored != old) return false
             stored = blob
             return true
@@ -216,12 +220,35 @@ class VaultRewrapTest {
         assertTrue(locked.handed.isEmpty())
     }
 
+    /** Review IN-07: the stored read and the commit can throw as well as fail. */
+    @Test fun aStoredReadOrACommitThatThrowsLeavesVersionOneAndZeroesTheKey() {
+        val unread = FakeRewrap().apply { storedThrows = true }
+        assertEquals(VaultRewrap.Result.Failed, VaultRewrap.run(unread))
+        assertEquals(listOf("storedText"), unread.calls)
+        assertEquals(V1, unread.stored)
+        assertTrue(unread.handed.isEmpty())
+        assertFalse(unread.deleted)
+
+        val thrown = FakeRewrap().apply { commitThrows = true }
+        assertEquals(VaultRewrap.Result.Failed, VaultRewrap.run(thrown))
+        assertEquals(listOf("storedText", "unwrapOld", "createNew", "wrapNew", "unwrapNew", "commitIfStill"), thrown.calls)
+        assertEquals(V1, thrown.stored)
+        assertFalse(thrown.deleted)
+        // The old key's copy and the check's copy.
+        assertEquals(2, thrown.handed.size)
+        assertTrue(thrown.allZeroed())
+    }
+
     /**
      * A SharedPreferences over a MemoryPrefs, which is final, so this delegates. Its editors apply to memory on
      * commit, as Android's do, and with failFirst the first commit then answers false, as Android's does when the
      * disk write fails after memory changed.
      */
-    private class DiskPrefs(private val memory: SharedPreferences, private val failFirst: Boolean) : SharedPreferences by memory {
+    private class DiskPrefs(
+        private val memory: SharedPreferences,
+        private val failFirst: Boolean,
+        private val throwFirst: Boolean = false,
+    ) : SharedPreferences by memory {
         var commits = 0
 
         override fun edit(): SharedPreferences.Editor = DiskEditor(memory.edit())
@@ -240,15 +267,17 @@ class VaultRewrapTest {
             override fun commit(): Boolean {
                 commits++
                 inner.commit()
+                // As a RuntimeException from inside Android's commit(), after commitToMemory changed memory.
+                if (throwFirst && commits == 1) throw IllegalStateException("write failed")
                 return !(failFirst && commits == 1)
             }
         }
     }
 
-    private fun holding(text: String, failFirst: Boolean = false): DiskPrefs {
+    private fun holding(text: String, failFirst: Boolean = false, throwFirst: Boolean = false): DiskPrefs {
         val memory = MemoryPrefs()
         memory.edit().putString(VaultIndex.KEY, text).commit()
-        return DiskPrefs(memory, failFirst)
+        return DiskPrefs(memory, failFirst, throwFirst)
     }
 
     @Test fun theCommitStoresTheNewWrapOnlyOverTheOldOne() {
@@ -278,6 +307,16 @@ class VaultRewrapTest {
         val kind = VaultRewrap.kindOf(stored)
         assertEquals(WrapKind.Biometric, kind)
         assertFalse(VaultRewrap.sweepDue(kind, legacyLeft = false))
+        assertEquals(2, prefs.commits)
+    }
+
+    @Test fun aCommitThatThrowsAfterMemoryChangedPutsTheVersionOneBlobBack() {
+        // Review IN-04: SharedPreferencesImpl.writeToFile catches only IOException and XmlPullParserException.
+        val prefs = holding(V1, throwFirst = true)
+        assertFalse(commitWrappedKeyIfStill(prefs, V1, V2))
+        val stored = prefs.getString(VaultIndex.KEY, null)
+        assertEquals(V1, stored)
+        assertFalse(VaultRewrap.sweepDue(VaultRewrap.kindOf(stored), legacyLeft = false))
         assertEquals(2, prefs.commits)
     }
 
