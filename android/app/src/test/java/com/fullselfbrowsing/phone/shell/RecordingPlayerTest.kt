@@ -36,7 +36,7 @@ class RecordingPlayerTest {
             RecordingTimeline.SECRET to "a password or code was on screen",
             RecordingTimeline.FSB to "an FSB screen was open",
             RecordingTimeline.LOCKED to "the phone was locked",
-            RecordingTimeline.BLOCKED_APP to "a blocked app was in front",
+            RecordingTimeline.BLOCKED_APP to "an app you set to Off or Ask was in front",
             RecordingTimeline.PAUSED to "you paused the agent",
             RecordingTimeline.LIMIT to "the recording reached its size limit",
             RecordingTimeline.UNAVAILABLE to "the screen could not be captured",

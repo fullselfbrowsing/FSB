@@ -81,7 +81,7 @@ object ResultWords {
             "Ask for one it reads: text, value, contentDescription, hint, resourceId, className, checked, disabled, enabled, selected or clickable.",
         ),
         "capture_refused" to Words(
-            "The phone will not take this screenshot: a secure or password screen, a blocked app, the FSB app's own screen or the vault is showing, or the capture failed.",
+            "The phone will not take this screenshot: a secure or password screen, an app set to Off or Ask, the FSB app's own screen or the vault is showing, or the capture failed.",
             "Read the screen as text with get_page_snapshot or read_page instead.",
         ),
         "TOOL_ABSENT" to Words(
@@ -132,12 +132,12 @@ object ResultWords {
             "get_page_snapshot, read_page and get_text still work. Wait until the owner taps Resume agent in the FSB app, then retry; do not retry in a loop.",
         ),
         "observation_unavailable" to Words(
-            "The phone will not read the screen right now: the phone is locked, a blocked app is in front, or the pairing dropped.",
-            "Ask the user to unlock the phone and leave any blocked app before any other call: a call on a locked phone stops the agent. Then call list_browsers; if the phone is not listed, the owner turns FSB on again in the phone's Accessibility settings and pairs again with pair_phone.",
+            "The phone will not read the screen right now: the phone is locked, an app set to Off is in front, or the pairing dropped.",
+            "Ask the user to unlock the phone and leave any app set to Off before any other call: a call on a locked phone stops the agent. Then call list_browsers; if the phone is not listed, the owner turns FSB on again in the phone's Accessibility settings and pairs again with pair_phone.",
         ),
         "recording_unavailable" to Words(
-            "The phone will not show its session recordings right now: the phone is locked, a blocked app is in front, or the agent is off.",
-            "Ask the user to unlock the phone and leave any blocked app before any other call: a call on a locked phone stops the agent. Then try again.",
+            "The phone will not show its session recordings right now: the phone is locked, an app set to Off is in front, or the agent is off.",
+            "Ask the user to unlock the phone and leave any app set to Off before any other call: a call on a locked phone stops the agent. Then try again.",
         ),
         "device_disconnected" to Words(
             "The phone's connection to this computer closed while the call was running, so it may not have finished.",
@@ -187,7 +187,7 @@ object ResultWords {
         ),
         // Capabilities: settings pages, app shortcuts and message replies.
         "capability_unavailable" to Words(
-            "The phone cannot run this capability now: the phone is locked, the agent is paused, off or disconnected, the FSB app or a blocked app is in front, or Android no longer offers it.",
+            "The phone cannot run this capability now: the phone is locked, the agent is paused, off or disconnected, the FSB app is in front, or Android no longer offers it.",
             "If the phone may be locked or paused, ask the user to unlock it or tap Resume agent before any other call. Otherwise call search_capabilities for the items the phone offers now and use one of those.",
         ),
         "capability_not_found" to Words(
@@ -256,7 +256,7 @@ object ResultWords {
         // The vault on the phone. For the vault_ codes the server prints its own next step instead of
         // recoveryHint, so the reason carries the phone's step as well.
         "vault_unavailable" to Words(
-            "The phone's vault cannot be used now: the phone is locked, the agent is off or disconnected, or a blocked app is in front. Ask the user to unlock the phone before any other call, since a call on a locked phone stops the agent.",
+            "The phone's vault cannot be used now: the phone is locked, or the agent is off or disconnected. Ask the user to unlock the phone before any other call, since a call on a locked phone stops the agent.",
             "Ask the user to unlock the phone with the app in front, then retry once.",
         ),
         "vault_empty" to Words(

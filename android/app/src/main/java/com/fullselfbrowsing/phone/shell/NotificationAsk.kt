@@ -2,22 +2,22 @@ package com.fullselfbrowsing.phone.shell
 
 /**
  * When FSB asks for the notification permission, which it does once at most, on Android 13 and later. There are two
- * ways to the ask. The pairing page asks on its own ([due]), and only while FSB's accessibility service is off. The
- * Settings tab's Notifications switch asks when the owner turns it on ([askFromSettings]), and that ask may run with
- * the service on: the open-ask exemption below covers it, so the dialog never stops the agent. The owner's tap in
- * that dialog still pauses the agent, as any touch outside FSB's own screens does, and Resume agent continues it.
+ * ways to the ask. The pairing page asks on its own ([due]), and still only while FSB's accessibility service is off:
+ * that is a first run's moment. The Settings tab's Notifications switch asks when the owner turns it on
+ * ([askFromSettings]), and that ask may run with the service on. The owner's tap in that dialog still pauses the
+ * agent, as any touch outside FSB's own screens does, and Resume agent continues it.
  *
- * The permission dialog belongs to the permission controller, which is always blocked for the agent. With the
- * service on, that dialog coming to the front would stop the agent, end the pairing and turn FSB off in
- * Accessibility. So the service counts as on when it is connected, and also when it is only enabled in Accessibility
- * settings: right after a cold start the service can be enabled before `onServiceConnected` runs, and it would
- * connect while the dialog shows.
+ * The permission dialog belongs to the permission controller. Since quick task 261216-pn4 that is an ordinary app
+ * for the agent: it no longer stops the agent when it comes to the front, and every agent touch there waits for the
+ * owner's approval on the phone. The pairing page's check counts the service as on when it is connected, and also
+ * when it is only enabled in Accessibility settings: right after a cold start the service can be enabled before
+ * `onServiceConnected` runs.
  *
  * Those checks run just before the dialog opens, and the dialog can outlive them: the owner can leave it unanswered,
- * turn FSB on and come back to it. So while FSB's own ask is open
- * ([ConsentActivity.awaitingNotificationPermission]), the service lets the permission controller come to the front
- * without stopping the agent, and refuses agent requests, as it does for the camera ask. The ask counts as open from
- * the launch until its answer, and for [OPEN_MS] at most, so a lost answer cannot keep the exemption (review WR-02).
+ * turn FSB on and come back to it. So while FSB's own ask is open ([ConsentActivity.awaitingNotificationPermission]),
+ * the service counts a device screen as visible and refuses agent requests, as it does for the camera ask, so the
+ * agent cannot tap the dialog. The ask counts as open from the launch until its answer, and for [OPEN_MS] at most, so
+ * a lost answer cannot keep agent requests refused (review WR-02).
  */
 internal object NotificationAsk {
     /** The prefs file the flag lives in, the one HandsetState keeps. */
@@ -33,9 +33,8 @@ internal object NotificationAsk {
     /**
      * Whether the Settings tab's Notifications switch asks for the permission, rather than opening the app's
      * notification settings: on Android 13 and later, not granted, and never asked. Unlike [due], this ask may run
-     * with the service on. It is marked open before it starts, so the open-ask exemption
-     * ([ConsentActivity.awaitingNotificationPermission]) lets the permission controller come to the front without
-     * stopping the agent, and agent requests are refused while it shows.
+     * with the service on. It is marked open before it starts ([ConsentActivity.awaitingNotificationPermission]), so
+     * agent requests are refused while it shows.
      */
     fun askFromSettings(sdk: Int, granted: Boolean, askedBefore: Boolean) = sdk >= 33 && !granted && !askedBefore
 

@@ -54,6 +54,13 @@ describe('phone surface', { concurrency: false }, () => {
     assert.equal(PHONE_PROMPT_TEXT.includes('get_task_status'), false);
   });
 
+  test('the phone prompt names no blocked app, only the owner\'s Off or Ask', () => {
+    // Quick task 261216-pn4: every app is Auto out of the box, and nothing is blocked.
+    assert.equal(PHONE_PROMPT_TEXT.includes('no-go'), false);
+    assert.equal(PHONE_PROMPT_TEXT.includes('blocked'), false);
+    assert.equal(PHONE_PROMPT_TEXT.includes('Off or Ask'), true);
+  });
+
   test('a phone has no session replay tools', () => {
     // One server lists one tool list for every browser, so both stay listed
     // for the extension. A call routed to a phone is refused before anything

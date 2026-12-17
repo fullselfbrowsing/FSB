@@ -24,7 +24,7 @@ internal object PlaybackCopy {
         RecordingTimeline.SECRET -> "a password or code was on screen"
         RecordingTimeline.FSB -> "an FSB screen was open"
         RecordingTimeline.LOCKED -> "the phone was locked"
-        RecordingTimeline.BLOCKED_APP -> "a blocked app was in front"
+        RecordingTimeline.BLOCKED_APP -> "an app you set to Off or Ask was in front"
         RecordingTimeline.PAUSED -> "you paused the agent"
         RecordingTimeline.LIMIT -> "the recording reached its size limit"
         else -> "the screen could not be captured"

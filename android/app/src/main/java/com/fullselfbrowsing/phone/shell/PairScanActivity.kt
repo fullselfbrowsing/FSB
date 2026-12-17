@@ -239,8 +239,7 @@ class PairScanActivity : ComponentActivity() {
         const val RESULT_QR = "fsb-pairing-code"
         /**
          * The camera permission is being asked for, in the system prompt or on the Permissions page in Settings.
-         * While set, the permission controller may come to the front without stopping the agent, and agent
-         * requests are refused because a device screen counts as visible.
+         * While set, agent requests are refused because a device screen counts as visible.
          */
         @Volatile internal var awaitingCameraPermission = false
             private set

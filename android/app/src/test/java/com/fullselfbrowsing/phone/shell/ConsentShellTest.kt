@@ -114,7 +114,7 @@ class ConsentShellTest {
 
     @Test
     fun cameraSettingsAreOpenedUnderTheSamePermissionFlagAsThePrompt() {
-        // App info's Permissions page is the permission controller, which would otherwise stop the agent.
+        // App info's Permissions page is the permission controller, so agent requests are refused while it shows.
         val scan = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/PairScanActivity.kt").readText()
         val opener = scan.substringAfter("private fun openCameraSettings()").substringBefore("\n    }\n")
         val flag = opener.indexOf("awaitingCameraPermission = true")
@@ -136,6 +136,18 @@ class ConsentShellTest {
         val readme = repoFile("README.md").readText()
         assertFalse(readme.contains("new apps follow a default"))
         assertTrue(readme.contains("an app you have not set follows a default you choose"))
+        // Quick task 261216-pn4: every app is Auto out of the box, nothing is blocked, and the shade's limit is
+        // stated once, in the README.
+        assertFalse(readme.contains("The permission screen and the package installer are always blocked."))
+        assertTrue(readme.contains("Off or Ask"))
+        assertEquals(1, readme.lines().count { it.contains("shade") })
+        assertTrue(ConsentCopy.allowedPackages.contains("Off or Ask"))
+        assertFalse(ConsentCopy.allowedPackages.contains("always blocked"))
+        assertFalse(ConsentCopy.allowedPackages.contains("start Off"))
+        assertFalse(consent.contains("a blocked app comes to the front"))
+        val ask = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/NotificationAsk.kt").readText()
+        assertFalse(ask.contains("always blocked"))
+        assertFalse(ask.contains("would stop the agent"))
     }
 
     private fun repoFile(relative: String): File {

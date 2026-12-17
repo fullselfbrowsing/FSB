@@ -168,7 +168,7 @@ class ConsentActivity : ComponentActivity() {
                 }
                 Panel {
                     Text("FSB also stops on its own when", color = colors.onSurfaceVariant)
-                    for (reason in listOf("Advanced Protection is on", "the phone is locked", "a blocked app comes to the front",
+                    for (reason in listOf("Advanced Protection is on", "the phone is locked",
                         "pairing is lost", "the screen holds instructions aimed at the agent")) Text("•  $reason")
                 }
                 Primary("Pair again") { HandsetState.dismiss(this@ConsentActivity); panel = false; scan() }
@@ -185,8 +185,8 @@ class ConsentActivity : ComponentActivity() {
 
     /**
      * Asks for the notification permission once, from the pairing page, and only while FSB is off in Accessibility:
-     * the dialog is the permission controller, and with the service on it would stop the agent and end the pairing
-     * (see [NotificationAsk]). The ask waits for the splash, and then for this screen to be in front: from the
+     * that is a first run's moment, and with FSB on the Settings tab's Notifications switch asks instead (see
+     * [NotificationAsk]). The ask waits for the splash, and then for this screen to be in front: from the
      * background the dialog could be held back and reach the front later, after FSB is on (review WR-02).
      */
     @Composable
@@ -225,9 +225,8 @@ class ConsentActivity : ComponentActivity() {
      * The Settings tab's Notifications switch, when [NotificationAsk.askFromSettings] says to ask: Android 13 and
      * later, not granted, never asked. Unlike the pairing page's ask, this one may run with FSB on in Accessibility.
      * The flag is written before the dialog opens, so it is not asked again, and the ask is marked open before it
-     * starts, so the open-ask exemption covers the permission controller while the service runs and agent requests
-     * are refused while it shows ([awaitingNotificationPermission]). A launch that fails leaves nothing open and
-     * opens the app's notification settings instead.
+     * starts, so agent requests are refused while it shows ([awaitingNotificationPermission]). A launch that fails
+     * leaves nothing open and opens the app's notification settings instead.
      */
     internal fun askForNotificationsFromSettings() {
         getSharedPreferences(NotificationAsk.PREFS, MODE_PRIVATE).edit().putBoolean(NotificationAsk.ASKED_KEY, true).apply()
@@ -351,10 +350,9 @@ class ConsentActivity : ComponentActivity() {
 
         /**
          * FSB's own notification permission ask is open: launched, not answered, and younger than
-         * [NotificationAsk.OPEN_MS]. While it is, the permission controller may come to the front without stopping
-         * the agent, and agent requests are refused because a device screen counts as visible, as for
-         * [PairScanActivity.awaitingCameraPermission]. It closes on any answer once this screen has focus again,
-         * when the screen is destroyed, and at the time limit.
+         * [NotificationAsk.OPEN_MS]. While it is, agent requests are refused because a device screen counts as
+         * visible, as for [PairScanActivity.awaitingCameraPermission]. It closes on any answer once this screen has
+         * focus again, when the screen is destroyed, and at the time limit.
          */
         internal val awaitingNotificationPermission: Boolean
             get() = NotificationAsk.open(notificationAskOpenedAt, SystemClock.elapsedRealtime())
