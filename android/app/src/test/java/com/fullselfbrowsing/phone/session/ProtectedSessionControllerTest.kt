@@ -33,6 +33,9 @@ class ProtectedSessionControllerTest {
     private val ledger = FakeLedger(store)
     private val states = ArrayList<Pair<State, Reason?>>()
 
+    /** Runs inside the controller's own state callback, between a state change and the port calls after it. */
+    private var onStateHook: (State) -> Unit = {}
+
     // The owner's table.
 
     @Test
@@ -708,6 +711,50 @@ class ProtectedSessionControllerTest {
     }
 
     @Test
+    fun aStopOrAnEndBetweenTheWakeAndItsScreenFinishesTheScreenItStarted() {
+        // Review A-WR-02: Kill, the volume chord or a no-go app stops the agent on the main thread at any moment.
+        val session = asleepWithoutALock()
+        onStateHook = { state -> if (state == State.WAKING) session.stop() }
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        assertEquals(State.STOPPED, session.state)
+        assertEquals(listOf("finishWake", "startWake", "finishWake"), order("startWake", "finishWake"))
+        clock.advance(ProtectedSessionController.AUTH_WAIT_MS)
+        assertTrue(outlet.replays.isEmpty())
+        assertEquals("finishWake", order("startWake", "finishWake").last())
+
+        // A dropped connection whose relock runs before the wake screen starts.
+        reset()
+        val ended = asleepWithoutALock()
+        onStateHook = { state ->
+            if (state == State.WAKING) {
+                ended.connectionLost()
+                clock.advance(0)
+            }
+        }
+        assertTrue(ended.send(snapshot("s2"))!!.hold)
+        assertEquals(listOf("finishWake", "startWake", "finishWake"), order("startWake", "finishWake"))
+        clock.advance(ProtectedSessionController.VERIFY_MS + ProtectedSessionController.POLL_MS * 2)
+        assertTrue(outlet.replays.isEmpty())
+        assertEquals("finishWake", order("startWake", "finishWake").last())
+    }
+
+    @Test
+    fun aStopBetweenTheUnlockAndTheTestLockDismissesTheTestLockItShowed() {
+        lateinit var session: ProtectedSessionController
+        val testLock = FakeTestLock(autoLogin = false, beforeShow = { session.stop() })
+        session = asleepWithoutALock(testLock)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.STOPPED, session.state)
+        assertEquals(listOf("dismiss", "show", "dismiss"), order("show", "dismiss"))
+        assertFalse(testLock.showing)
+        clock.advance(ProtectedSessionController.AUTH_WAIT_MS)
+        assertFalse(testLock.showing)
+        assertTrue(outlet.replays.isEmpty())
+        assertEquals(1, log.count { it == "show" })
+    }
+
+    @Test
     fun aRefActionOnAnAsleepPhoneAnswersPhoneAsleepWithoutAStop() {
         val session = asleepWithoutALock()
         for (raw in listOf(click("c1"), frame("b1", "mcp:go-back"), frame("f1", "mcp:fill-credential"), frame("u1", "mcp:use-payment-method"), frame("i1", "mcp:capabilities-invoke"))) {
@@ -904,7 +951,10 @@ class ProtectedSessionControllerTest {
         clock = { clock.now },
         wallClock = { WALL + clock.now },
         enabledSetting = { enabled },
-        onState = { state, reason -> states += state to reason },
+        onState = { state, reason ->
+            states += state to reason
+            onStateHook(state)
+        },
     )
 
     private fun ProtectedSessionController.send(raw: String): HandleResult? =
@@ -959,6 +1009,7 @@ class ProtectedSessionControllerTest {
         store.release()
         platform.lockWorks = true
         platform.layerWorks = true
+        onStateHook = {}
         log.clear()
     }
 
@@ -1095,12 +1146,14 @@ class ProtectedSessionControllerTest {
         override var passed: Boolean = false,
         private val resetOnShow: Boolean = true,
         private val fills: MutableList<Boolean> = mutableListOf(),
+        private val beforeShow: () -> Unit = {},
     ) : TestLockPort {
         override val armed: Boolean = true
         override var showing: Boolean = false
         val fillTimes = ArrayList<Long>()
 
         override fun show() {
+            beforeShow()
             log += "show"
             showing = true
             if (resetOnShow) passed = false

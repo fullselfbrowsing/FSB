@@ -277,7 +277,9 @@ internal class ProtectedSessionController(
         }
         onState(State.WAKING, null)
         platform.startWake()
-        poll(wake, POLL_MS)
+        // Review A-WR-02: a stop or an end that came after the move to WAKING has finished the wake screen already,
+        // and this start would bring it back with nothing left to finish it. Finish it again.
+        if (synchronized(lock) { epoch != wake }) platform.finishWake() else poll(wake, POLL_MS)
         return HOLD
     }
 
@@ -520,7 +522,14 @@ internal class ProtectedSessionController(
                 shownThisWake = true
                 first
             }
-            if (first) testLock.show()
+            if (first) {
+                testLock.show()
+                // Review A-WR-02: as for the wake screen, a stop or an end meanwhile has dismissed it already.
+                if (synchronized(lock) { epoch != wake }) {
+                    testLock.dismiss()
+                    return
+                }
+            }
             if (testLock.autoLogin && testLock.showing && !testLock.passed) {
                 val due = synchronized(lock) {
                     if (epoch != wake) return
