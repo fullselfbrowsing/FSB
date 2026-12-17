@@ -800,6 +800,15 @@ class VaultSafetyTest {
         assertTrue(visible.contains("vaultSurfaceProtected()"))
         val bridge = service.substringAfter("client.privateSurfaceVisible = {").substringBefore("}")
         assertTrue(bridge.contains("deviceUiVisible()"))
+        // Review IN-06: a vault fill alone, with no FSB screen in front, gets its own words, not the FSB screen's.
+        assertTrue(service.contains("client.privateSurfaceWords = { privateSurfaceWords() }"))
+        val words = service.substringAfter("private fun privateSurfaceWords(): ResultWords.Words {").substringBefore("\n    }\n")
+        assertTrue(words.contains("val fillAlone = vault.busy && !VaultSurface.visible && !capabilities.busy && approvedAction == null &&"))
+        for (screen in listOf("!ReplyGrantActivity.isShowing()", "!ConsentActivity.showing", "!PairScanActivity.showing",
+            "!PairScanActivity.awaitingCameraPermission", "!ConsentActivity.awaitingNotificationPermission")) {
+            assertTrue(screen, words.contains(screen))
+        }
+        assertTrue(words.contains("return if (fillAlone) ResultWords.VAULT_FILL else ResultWords.OWN_SCREEN"))
         val surface = mainSource("shell/VaultSurface.kt")
         assertTrue(surface.contains("val visible: Boolean get() = count.get() > 0 || pickerOpen(clock())"))
         assertTrue(surface.contains("internal var pickerOpen: (Long) -> Boolean = VaultLock::pickerOpen"))

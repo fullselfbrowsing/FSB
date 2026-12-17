@@ -239,6 +239,8 @@ class PhoneAccessibilityService : AccessibilityService() {
             client.privateSurfaceVisible = {
                 deviceUiVisible() || capabilities.busy || approvedAction != null
             }
+            // A login fill shows nothing, so it is not worded as the FSB app's screen in front (review IN-06).
+            client.privateSurfaceWords = { privateSurfaceWords() }
             client.screenGuard = { screenRefusal(readWindows()) }
             client.onPairFailed = {
                 // The sentence is about Wi-Fi. The cable keeps its own status.
@@ -1352,6 +1354,18 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun vaultSurfaceProtected(): Boolean = vault.busy || VaultSurface.visible
+
+    /**
+     * The words for a call privateSurfaceVisible refused. A vault fill with no FSB screen, permission dialog or approved
+     * action in front has its own words: a login fill shows nothing on the phone (review IN-06). A card fill's sheet
+     * is that fill's own, and the fill answers once the owner chooses.
+     */
+    private fun privateSurfaceWords(): ResultWords.Words {
+        val fillAlone = vault.busy && !VaultSurface.visible && !capabilities.busy && approvedAction == null &&
+            !ReplyGrantActivity.isShowing() && !ConsentActivity.showing && !PairScanActivity.showing &&
+            !PairScanActivity.awaitingCameraPermission && !ConsentActivity.awaitingNotificationPermission
+        return if (fillAlone) ResultWords.VAULT_FILL else ResultWords.OWN_SCREEN
+    }
 
     private fun deviceUiVisible(): Boolean =
         vaultSurfaceProtected() || ReplyGrantActivity.isShowing() || ConsentActivity.showing ||

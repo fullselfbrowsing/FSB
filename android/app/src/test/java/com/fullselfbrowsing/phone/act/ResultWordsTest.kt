@@ -49,7 +49,7 @@ class ResultWordsTest {
         val sentences = (ResultWords.codes - "refStale").flatMap { code ->
             val fields = ResultWords.fields(code)
             listOf(fields["error"] as String, fields["recoveryHint"] as String)
-        } + listOf(ResultWords.GENERAL, ResultWords.OWN_SCREEN).flatMap { listOf(it.why, it.next) }
+        } + listOf(ResultWords.GENERAL, ResultWords.OWN_SCREEN, ResultWords.VAULT_FILL).flatMap { listOf(it.why, it.next) }
         sentences.forEach { sentence ->
             assertTrue("blank words", sentence.isNotBlank())
             assertTrue("no full stop: $sentence", sentence.endsWith("."))
@@ -120,6 +120,21 @@ class ResultWordsTest {
         val frame = payloadOf(BridgeClient.resultJson("s", result))
         assertEquals(ResultWords.OWN_SCREEN.why, frame.getString("error"))
         assertTrue(frame.getString("recoveryHint").contains("leave the FSB app"))
+    }
+
+    @Test
+    fun aVaultFillInFlightIsNotWordedAsTheFsbScreen() {
+        // Review IN-06: a login fill shows nothing, so the agent is not told to ask the owner to leave the FSB app.
+        val client = BridgeClient(TokenStore(Files.createTempDirectory("fsb-vault-fill").toFile()), SafetySupervisor())
+        client.privateSurfaceVisible = { true }
+        client.privateSurfaceWords = { ResultWords.VAULT_FILL }
+        val result = client.handle("""{"id":"v","type":"mcp:get-page-snapshot","payload":{}}""")
+        assertEquals("confirmation_pending", result.errorCode)
+        val frame = payloadOf(BridgeClient.resultJson("v", result))
+        assertEquals(ResultWords.VAULT_FILL.why, frame.getString("error"))
+        assertEquals(ResultWords.VAULT_FILL.next, frame.getString("recoveryHint"))
+        assertFalse(frame.getString("recoveryHint").contains("leave the FSB app"))
+        assertTrue(ResultWords.VAULT_FILL.why.contains("vault fill"))
     }
 
     @Test

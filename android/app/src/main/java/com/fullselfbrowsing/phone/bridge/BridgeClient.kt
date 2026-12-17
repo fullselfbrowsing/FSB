@@ -42,6 +42,8 @@ class BridgeClient(
     /** Answers the server's question about this phone. It is asked before [screenGuard], which it must never run. */
     var diagnosticsHandler: ((String) -> HandleResult?)? = null
     var privateSurfaceVisible: () -> Boolean = { false }
+    /** The words for a call [privateSurfaceVisible] refused: the FSB screen's, unless the service names another cause. */
+    var privateSurfaceWords: () -> ResultWords.Words = { ResultWords.OWN_SCREEN }
     var screenGuard: () -> String? = { null }
     var onAuthSocketOpened: () -> Unit = {}
     var onPaired: () -> Unit = {}
@@ -142,7 +144,7 @@ class BridgeClient(
         IconActivity.of(type, tool)?.let { form -> runCatching { onActivity(form) } }
         // Nothing was asked of the owner here, so the words say what is in the way instead of an approval.
         if (privateSurfaceVisible()) {
-            return HandleResult(false, "confirmation_pending", ResultWords.fieldsOf(ResultWords.OWN_SCREEN))
+            return HandleResult(false, "confirmation_pending", ResultWords.fieldsOf(privateSurfaceWords()))
         }
         if (supervisor.selfDisabled) return HandleResult(false, "self_disabled")
         // The question about the phone itself carries no screen content, so it reads no

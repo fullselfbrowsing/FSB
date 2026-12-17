@@ -33,6 +33,15 @@ object ResultWords {
         "Ask the owner to leave the FSB app on the phone, then retry. Do not retry in a loop while it is open.",
     )
 
+    /**
+     * confirmation_pending while a vault fill is in flight and no FSB screen is in front. A login fill shows nothing
+     * on the phone, so OWN_SCREEN's words would send the owner to leave a screen that is not open (review IN-06).
+     */
+    val VAULT_FILL = Words(
+        "The phone is finishing a vault fill an agent asked for, so it takes no other call until that fill answers.",
+        "Wait for that fill's own answer, then retry this call once. Do not retry in a loop.",
+    )
+
     private val table: Map<String, Words> = mapOf(
         "gesture_unconfirmed" to Words(
             "The phone sent the gesture but did not hear back that it finished. It may have run.",

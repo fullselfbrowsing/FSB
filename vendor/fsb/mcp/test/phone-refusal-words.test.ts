@@ -79,6 +79,18 @@ describe('phone refusal words through the real formatter', () => {
     assert.ok(worded.includes('Next action: Ask the owner to leave the FSB app'), worded);
   });
 
+  test('a call refused during a vault fill names the fill, not the FSB app\'s screen', () => {
+    // Review IN-06: a login fill shows nothing on the phone, so the agent is not sent to ask the owner to leave it.
+    const fill = named.get('VAULT_FILL');
+    assert.ok(fill, 'VAULT_FILL is not a plain Words of two literals');
+    const text = textOf({ success: false, errorCode: 'confirmation_pending', error: fill.why, recoveryHint: fill.next });
+    assert.ok(text.includes(`Why: ${fill.why}`), text);
+    assert.ok(text.includes(`Next action: ${fill.next}`), text);
+    assert.ok(text.includes('vault fill'), text);
+    assert.ok(!text.includes('leave the FSB app'), text);
+    assert.ok(!text.includes(GENERIC), text);
+  });
+
   test('a code outside the table still gets the general reason', () => {
     const general = named.get('GENERAL');
     assert.ok(general, 'GENERAL is not a plain Words of two literals');
