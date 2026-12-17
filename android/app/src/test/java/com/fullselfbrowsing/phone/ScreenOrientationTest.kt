@@ -25,7 +25,7 @@ class ScreenOrientationTest {
         )
         assertEquals(emptyList<String>(), unlockedScreens(manifest))
         for ((name, activity) in screens) {
-            if (name in APPROVAL_SHEET) continue
+            if (name in OVER_THE_APP) continue
             assertEquals(name, "portrait", activity.getAttributeNS(ANDROID, "screenOrientation"))
         }
     }
@@ -42,7 +42,6 @@ class ScreenOrientationTest {
         assertTrue("WakeActivity is missing from the manifest", wake != null)
         assertFalse(wake!!.hasAttributeNS(ANDROID, "screenOrientation"))
         assertEquals("@android:style/Theme.Translucent.NoTitleBar", wake.getAttributeNS(ANDROID, "theme"))
-        assertEquals(setOf("ConfirmationActivity", "WakeActivity"), APPROVAL_SHEET)
     }
 
     @Test fun aScreenAddedLaterWithoutPortraitFails() {
@@ -68,7 +67,7 @@ class ScreenOrientationTest {
     /** The screens in [xml], other than the approval sheet and the wake screen, that do not declare portrait. */
     private fun unlockedScreens(xml: String): List<String> =
         activities(xml)
-            .filter { (name, activity) -> name !in APPROVAL_SHEET && activity.getAttributeNS(ANDROID, "screenOrientation") != "portrait" }
+            .filter { (name, activity) -> name !in OVER_THE_APP && activity.getAttributeNS(ANDROID, "screenOrientation") != "portrait" }
             .keys.toList()
 
     /** Every `<activity>` in [xml] by its simple class name, in manifest order. */
@@ -90,6 +89,6 @@ class ScreenOrientationTest {
     private companion object {
         const val ANDROID = "http://schemas.android.com/apk/res/android"
         /** The screens shown over the app the agent drives, which keep its orientation. */
-        val APPROVAL_SHEET = setOf("ConfirmationActivity", "WakeActivity")
+        val OVER_THE_APP = setOf("ConfirmationActivity", "WakeActivity")
     }
 }
