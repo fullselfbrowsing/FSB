@@ -1336,6 +1336,20 @@ async function waitForPageStability(options = {}) {
     }
   }
 
+  // A hidden page in Safari runs a timer on time only while it is nested
+  // fewer than five deep: a timer set during a timer's callback, or during
+  // the promise jobs that callback starts, is one level deeper, and an
+  // interval goes one level deeper on each tick. A timer nested deeper fires
+  // on a grid that widens the longer the tab stays hidden, so the 50 ms
+  // check below stalls after about 200 ms, and a click that waits 450 ms
+  // used to answer only from the safety timer, after two seconds. So the
+  // check also runs from one-shot timers: one armed for the earliest moment
+  // the wait can end (re-armed when the page changes) and one at maxWait.
+  // In a hidden page the wait also starts and ends on a fresh task
+  // (fsbNextTask), so its timers and the caller's next ones start at the
+  // first level again. A visible page checks every 50 ms as before.
+  if (fsbDocumentHidden()) await fsbNextTask();
+
   const startTime = Date.now();
   let lastDOMChange = Date.now();
   let lastNetworkActivity = Date.now();
@@ -1343,10 +1357,122 @@ async function waitForPageStability(options = {}) {
   let domChangeCount = 0;
   let networkRequestCount = 0;
 
+  let finished = false;
+  let resolveWait = null;
+  let checkInterval = null;
+  let wakeTimer = null;
+  let wakeAt = 0;
+  let deadlineTimer = null;
+  let safetyTimer = null;
+
   // Store original functions
   const originalFetch = window.fetch;
   const originalXHROpen = XMLHttpRequest.prototype.open;
   const originalXHRSend = XMLHttpRequest.prototype.send;
+
+  const restore = () => {
+    window.fetch = originalFetch;
+    XMLHttpRequest.prototype.open = originalXHROpen;
+    XMLHttpRequest.prototype.send = originalXHRSend;
+  };
+
+  // Ends the wait once, whichever timer sees it first.
+  const finish = (result) => {
+    if (finished) return;
+    finished = true;
+    clearInterval(checkInterval);
+    if (wakeTimer !== null) clearTimeout(wakeTimer);
+    clearTimeout(deadlineTimer);
+    clearTimeout(safetyTimer);
+    observer.disconnect();
+    restore();
+    if (fsbDocumentHidden()) fsbNextTask().then(() => resolveWait(result));
+    else resolveWait(result);
+  };
+
+  const check = (atDeadline) => {
+    if (finished) return;
+    const now = Date.now();
+    const totalTime = now - startTime;
+    const domStableFor = now - lastDOMChange;
+    const networkQuietFor = now - lastNetworkActivity;
+
+    // Check if both DOM and network are stable
+    const isDOMStable = domStableFor >= stableTime;
+    const isNetworkQuiet = networkQuietFor >= networkQuietTime && pendingRequestCount === 0;
+    const windowOpen = totalTime < minWait;
+    const isStable = isDOMStable && isNetworkQuiet && !windowOpen;
+    const hasTimedOut = atDeadline || totalTime >= maxWait;
+
+    // UI-ready override: if the target element is interactable, proceed even if network isn't quiet
+    if (uiReadySelector && isDOMStable && !isStable && !windowOpen) {
+      try {
+        const readyEl = document.querySelector(uiReadySelector);
+        if (readyEl) {
+          const isReady = !readyEl.disabled &&
+            readyEl.getAttribute('aria-disabled') !== 'true' &&
+            getComputedStyle(readyEl).pointerEvents !== 'none' &&
+            readyEl.getBoundingClientRect().width > 0;
+          if (isReady) {
+            finish({
+              stable: true,
+              timedOut: false,
+              domStableFor,
+              networkQuietFor,
+              pendingRequests: pendingRequestCount,
+              waitTime: totalTime,
+              domChangeCount,
+              networkRequestCount,
+              reason: 'ui_ready'
+            });
+            return;
+          }
+        }
+      } catch (e) { /* uiReadySelector check failed, fall through to normal logic */ }
+    }
+
+    if (isStable || hasTimedOut) {
+      // Log for debugging
+      if (logger && FSB.sessionId) {
+        logger.logTiming(FSB.sessionId, 'WAIT', 'page_stability', totalTime, {
+          domChanges: domChangeCount,
+          networkRequests: networkRequestCount,
+          pendingRequests: pendingRequestCount,
+          stable: isStable
+        });
+      }
+
+      finish({
+        stable: isStable,
+        timedOut: hasTimedOut && !isStable,
+        domStableFor,
+        networkQuietFor,
+        pendingRequests: pendingRequestCount,
+        waitTime: totalTime,
+        domChangeCount,
+        networkRequestCount,
+        reason: isStable ? 'stable' : (hasTimedOut ? 'timeout' : 'pending')
+      });
+    }
+  };
+
+  // Arms the one-shot check for the earliest moment the wait can end: the
+  // settle window has passed and both clocks have been quiet long enough.
+  // A request in flight arms nothing; its end arms the check again.
+  const armWake = () => {
+    if (finished || pendingRequestCount > 0) return;
+    const at = Math.max(startTime + minWait, lastDOMChange + stableTime, lastNetworkActivity + networkQuietTime);
+    if (wakeTimer !== null) {
+      if (at === wakeAt) return;
+      clearTimeout(wakeTimer);
+    }
+    wakeAt = at;
+    wakeTimer = setTimeout(() => {
+      wakeTimer = null;
+      check(false);
+      armWake();
+    }, Math.max(1, at - Date.now()));
+  };
 
   // Track fetch requests with proper completion tracking
   window.fetch = function(...args) {
@@ -1356,6 +1482,7 @@ async function waitForPageStability(options = {}) {
     return originalFetch.apply(this, args).finally(() => {
       pendingRequestCount--;
       lastNetworkActivity = Date.now();
+      armWake();
     });
   };
 
@@ -1363,6 +1490,7 @@ async function waitForPageStability(options = {}) {
   XMLHttpRequest.prototype.open = function(...args) {
     networkRequestCount++;
     lastNetworkActivity = Date.now();
+    armWake();
     return originalXHROpen.apply(this, args);
   };
 
@@ -1374,6 +1502,7 @@ async function waitForPageStability(options = {}) {
     this.addEventListener('loadend', () => {
       pendingRequestCount--;
       lastNetworkActivity = Date.now();
+      armWake();
     }, { once: true });
 
     return originalXHRSend.apply(this, args);
@@ -1399,6 +1528,7 @@ async function waitForPageStability(options = {}) {
     if (significantMutations.length > 0) {
       domChangeCount += significantMutations.length;
       lastDOMChange = Date.now();
+      armWake();
     }
   });
 
@@ -1413,97 +1543,14 @@ async function waitForPageStability(options = {}) {
     });
 
     return await new Promise((resolve) => {
-      const checkInterval = setInterval(() => {
-        const now = Date.now();
-        const totalTime = now - startTime;
-        const domStableFor = now - lastDOMChange;
-        const networkQuietFor = now - lastNetworkActivity;
-
-        // Check if both DOM and network are stable
-        const isDOMStable = domStableFor >= stableTime;
-        const isNetworkQuiet = networkQuietFor >= networkQuietTime && pendingRequestCount === 0;
-        const windowOpen = totalTime < minWait;
-        const isStable = isDOMStable && isNetworkQuiet && !windowOpen;
-        const hasTimedOut = totalTime >= maxWait;
-
-        // UI-ready override: if the target element is interactable, proceed even if network isn't quiet
-        if (uiReadySelector && isDOMStable && !isStable && !windowOpen) {
-          try {
-            const readyEl = document.querySelector(uiReadySelector);
-            if (readyEl) {
-              const isReady = !readyEl.disabled &&
-                readyEl.getAttribute('aria-disabled') !== 'true' &&
-                getComputedStyle(readyEl).pointerEvents !== 'none' &&
-                readyEl.getBoundingClientRect().width > 0;
-              if (isReady) {
-                clearInterval(checkInterval);
-                observer.disconnect();
-                window.fetch = originalFetch;
-                XMLHttpRequest.prototype.open = originalXHROpen;
-                XMLHttpRequest.prototype.send = originalXHRSend;
-                resolve({
-                  stable: true,
-                  timedOut: false,
-                  domStableFor,
-                  networkQuietFor,
-                  pendingRequests: pendingRequestCount,
-                  waitTime: totalTime,
-                  domChangeCount,
-                  networkRequestCount,
-                  reason: 'ui_ready'
-                });
-                return;
-              }
-            }
-          } catch (e) { /* uiReadySelector check failed, fall through to normal logic */ }
-        }
-
-        if (isStable || hasTimedOut) {
-          clearInterval(checkInterval);
-          observer.disconnect();
-
-          // Restore original functions
-          window.fetch = originalFetch;
-          XMLHttpRequest.prototype.open = originalXHROpen;
-          XMLHttpRequest.prototype.send = originalXHRSend;
-
-          const result = {
-            stable: isStable,
-            timedOut: hasTimedOut && !isStable,
-            domStableFor,
-            networkQuietFor,
-            pendingRequests: pendingRequestCount,
-            waitTime: totalTime,
-            domChangeCount,
-            networkRequestCount,
-            reason: isStable ? 'stable' : (hasTimedOut ? 'timeout' : 'pending')
-          };
-
-          // Log for debugging
-          if (logger && FSB.sessionId) {
-            logger.logTiming(FSB.sessionId, 'WAIT', 'page_stability', totalTime, {
-              domChanges: domChangeCount,
-              networkRequests: networkRequestCount,
-              pendingRequests: pendingRequestCount,
-              stable: isStable
-            });
-          }
-
-          resolve(result);
-        }
-      }, 50);
+      resolveWait = resolve;
+      checkInterval = setInterval(() => check(false), 50);
+      armWake();
+      deadlineTimer = setTimeout(() => check(true), maxWait);
 
       // Safety timeout
-      setTimeout(() => {
-        clearInterval(checkInterval);
-        observer.disconnect();
-
-        // Restore original functions
-        window.fetch = originalFetch;
-        XMLHttpRequest.prototype.open = originalXHROpen;
-        XMLHttpRequest.prototype.send = originalXHRSend;
-
-        resolve({
+      safetyTimer = setTimeout(() => {
+        finish({
           stable: false,
           timedOut: true,
           domStableFor: Date.now() - lastDOMChange,
@@ -1518,10 +1565,9 @@ async function waitForPageStability(options = {}) {
     });
   } catch (error) {
     // Ensure restoration on error
+    finished = true;
     observer.disconnect();
-    window.fetch = originalFetch;
-    XMLHttpRequest.prototype.open = originalXHROpen;
-    XMLHttpRequest.prototype.send = originalXHRSend;
+    restore();
 
     return {
       stable: false,
@@ -1531,6 +1577,29 @@ async function waitForPageStability(options = {}) {
       reason: 'error'
     };
   }
+}
+
+/** Whether this document is hidden (a background tab or a minimised window). */
+function fsbDocumentHidden() {
+  return typeof document !== 'undefined' && !!document && document.visibilityState === 'hidden';
+}
+
+/**
+ * Resolves on a new task, posted through a MessageChannel. A hidden page
+ * throttles deeply nested timers (see waitForPageStability), and a message
+ * task is not a timer, so timers set after it start at the first nesting
+ * level again. Without MessageChannel it resolves at once.
+ */
+function fsbNextTask() {
+  if (typeof MessageChannel !== 'function') return Promise.resolve();
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      resolve();
+    };
+    channel.port2.postMessage(0);
+  });
 }
 
 // =============================================================================
@@ -4211,10 +4280,16 @@ const tools = {
     const startTime = Date.now();
 
     return new Promise((resolve) => {
-      const checkInterval = setInterval(() => {
+      let done = false;
+      let checkInterval = null;
+      let deadline = null;
+      const check = (atDeadline) => {
+        if (done) return;
         const element = FSB.querySelectorWithShadow(selector);
-        if (element || Date.now() - startTime > timeout) {
+        if (element || atDeadline || Date.now() - startTime > timeout) {
+          done = true;
           clearInterval(checkInterval);
+          clearTimeout(deadline);
           resolve({
             success: !!element,
             found: !!element,
@@ -4222,7 +4297,11 @@ const tools = {
             waitTime: Date.now() - startTime
           });
         }
-      }, 100);
+      };
+      checkInterval = setInterval(() => check(false), 100);
+      // A hidden Safari page can stall the interval (waitForPageStability);
+      // this one-shot check still ends the wait at its timeout.
+      deadline = setTimeout(() => check(true), timeout);
     });
   },
 
@@ -4369,16 +4448,24 @@ const tools = {
         attributeFilter: ['class', 'id', 'data-*', 'aria-*']
       });
 
-      const checkInterval = setInterval(() => {
+      let done = false;
+      let checkInterval = null;
+      let deadline = null;
+      let safety = null;
+      const check = (atDeadline) => {
+        if (done) return;
         const now = Date.now();
         const timeSinceLastChange = now - lastChangeTime;
         const totalTime = now - startTime;
 
         const isStable = timeSinceLastChange >= stableTime;
-        const hasTimedOut = totalTime >= timeout;
+        const hasTimedOut = atDeadline || totalTime >= timeout;
 
         if (isStable || hasTimedOut) {
+          done = true;
           clearInterval(checkInterval);
+          clearTimeout(deadline);
+          clearTimeout(safety);
           observer.disconnect();
 
           window.fetch = originalFetch;
@@ -4398,10 +4485,17 @@ const tools = {
           logger.logDOMOperation(FSB.sessionId, 'stability_check', result);
           resolve(result);
         }
-      }, 50);
+      };
+      checkInterval = setInterval(() => check(false), 50);
+      // A hidden Safari page can stall the interval (waitForPageStability);
+      // this one-shot check still ends the wait at its timeout.
+      deadline = setTimeout(() => check(true), timeout);
 
-      setTimeout(() => {
+      safety = setTimeout(() => {
+        if (done) return;
+        done = true;
         clearInterval(checkInterval);
+        clearTimeout(deadline);
         observer.disconnect();
         window.fetch = originalFetch;
         XMLHttpRequest.prototype.open = originalXHROpen;

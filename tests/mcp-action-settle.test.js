@@ -53,13 +53,16 @@ const PAGE_SOURCE = [
 ].join('\n');
 
 // A clock whose timers run only when step() is called, in time order.
-function fakeClock() {
+// With stallIntervalsAfter, an interval stops after that many ticks, as one
+// does in a hidden Safari page once it is nested five deep; one-shot timers
+// keep running on time.
+function fakeClock({ stallIntervalsAfter = Infinity } = {}) {
   let now = 1000000;
   let seq = 0;
   const timers = new Map();
   const add = (fn, ms, every) => {
     const id = ++seq;
-    timers.set(id, { at: now + Math.max(0, Number(ms) || 0), fn, every });
+    timers.set(id, { at: now + Math.max(0, Number(ms) || 0), fn, every, ticks: 0 });
     return id;
   };
   class FakeDate extends Date {
@@ -76,11 +79,12 @@ function fakeClock() {
       let nextId = null;
       let next = null;
       for (const [id, timer] of timers) {
+        if (timer.every && timer.ticks >= stallIntervalsAfter) continue;
         if (!next || timer.at < next.at) { next = timer; nextId = id; }
       }
       if (!next) return false;
       now = next.at;
-      if (next.every) next.at = now + next.every;
+      if (next.every) { next.at = now + next.every; next.ticks++; }
       else timers.delete(nextId);
       next.fn();
       return true;
@@ -106,8 +110,27 @@ async function runUntil(clock, promise, limitMs = 10000) {
   return value;
 }
 
+// A MessageChannel whose message arrives on the next turn of the real event
+// loop, which runUntil gives before each step of the clock.
+function fakeMessageChannel(posts) {
+  return class FakeMessageChannel {
+    constructor() {
+      const port1 = { onmessage: null, closed: false, close() { this.closed = true; } };
+      this.port1 = port1;
+      this.port2 = {
+        postMessage(data) {
+          posts.push(data);
+          setImmediate(() => { if (!port1.closed && port1.onmessage) port1.onmessage({ data }); });
+        }
+      };
+    }
+  };
+}
+
 // A page with one body; mutate() changes it once, as every observer sees it.
-function makePage(clock) {
+// A hidden page reports visibilityState 'hidden' and has a MessageChannel.
+function makePage(clock, { hidden = false } = {}) {
+  const posts = [];
   const observers = [];
   class FakeMutationObserver {
     constructor(callback) { this.callback = callback; this.connected = false; observers.push(this); }
@@ -129,8 +152,10 @@ function makePage(clock) {
     window: { location: { href: 'https://example.com/form' }, fetch() {} },
     document: {
       body, documentElement, title: 'Form', activeElement: null,
+      visibilityState: hidden ? 'hidden' : 'visible',
       querySelector: () => null, querySelectorAll: () => []
     },
+    ...(hidden ? { MessageChannel: fakeMessageChannel(posts) } : {}),
     MutationObserver: FakeMutationObserver,
     XMLHttpRequest,
     Date: clock.Date,
@@ -145,6 +170,7 @@ function makePage(clock) {
   vm.runInContext(PAGE_SOURCE, context);
   return {
     context,
+    posts,
     run: (code) => vm.runInContext(code, context),
     mutate() {
       const records = [{ type: 'childList', target: body, addedNodes: [toast], removedNodes: [], attributeName: null, oldValue: null }];
@@ -157,15 +183,17 @@ function makePage(clock) {
 
 // One content-script wait: `settleWindow` is the window the service worker
 // sent with the action (none when null), `changes` when the page changes.
-async function contentWait(options, { settleWindow = null, changes = [] } = {}) {
-  const clock = fakeClock();
-  const page = makePage(clock);
+// With hidden, the page is a hidden Safari tab: intervals stop after four
+// ticks.
+async function contentWait(options, { settleWindow = null, changes = [], hidden = false } = {}) {
+  const clock = fakeClock(hidden ? { stallIntervalsAfter: 4 } : {});
+  const page = makePage(clock, { hidden });
   const from = clock.now;
   if (settleWindow) page.context.FSB._mcpSettleWindow = { ...settleWindow, consumed: false };
   for (const at of changes) clock.setTimeout(() => page.mutate(), at);
   const result = await runUntil(clock, page.run(`waitForPageStability(${JSON.stringify(options)})`));
   const held = page.context.FSB._mcpSettleWindow;
-  return { endedAt: clock.now - from, result, consumed: !!(held && held.consumed) };
+  return { endedAt: clock.now - from, result, consumed: !!(held && held.consumed), posts: page.posts.length };
 }
 
 const CLICK_WAIT = { maxWait: 1000, stableTime: 200 };
@@ -207,6 +235,53 @@ test('in a settle window the wait still ends after its own quiet time', async ()
 test("a settle window never outlasts the wait's own limit", async () => {
   const wait = await contentWait({ ...CLICK_WAIT, settle: 'action' }, { settleWindow: { minMs: 5000 } });
   assert.equal(wait.endedAt, 1000);
+});
+
+// ---- the same waits in a hidden Safari tab ------------------------------------------
+//
+// WebKit fires a timer nested five deep in a hidden page on a grid that
+// widens the longer the tab is hidden, so the wait's 50 ms check stops after
+// about four ticks. Before one-shot checks backed it, every click in a
+// background Safari tab answered from the safety timer, at maxWait + 1000.
+
+test('in a hidden tab a click on a still page still answers after its window', async () => {
+  const wait = await contentWait({ ...CLICK_WAIT, settle: 'action' }, { settleWindow: { minMs: 450 }, hidden: true });
+  assert.equal(wait.endedAt, 450);
+  assert.equal(wait.result.stable, true);
+  assert.equal(wait.result.reason, 'stable');
+});
+
+test('in a hidden tab a page change after the interval stalled is seen, and the wait ends once quiet', async () => {
+  const wait = await contentWait({ ...CLICK_WAIT, settle: 'action' },
+    { settleWindow: { minMs: 450 }, changes: [300], hidden: true });
+  assert.equal(wait.endedAt, 500);
+  assert.equal(wait.result.stable, true);
+  assert.equal(wait.result.domChangeCount, 1);
+  const enter = await contentWait({ maxWait: 2000, stableTime: 300, settle: 'action' },
+    { settleWindow: { minMs: 450 }, changes: [400, 650], hidden: true });
+  assert.equal(enter.endedAt, 950);
+});
+
+test('in a hidden tab a page that never goes quiet ends at maxWait, not after the safety timer', async () => {
+  const changes = Array.from({ length: 30 }, (_, i) => 100 * (i + 1));
+  const wait = await contentWait({ ...CLICK_WAIT, settle: 'action' }, { settleWindow: { minMs: 450 }, changes, hidden: true });
+  assert.equal(wait.endedAt, 1000);
+  assert.equal(wait.result.stable, false);
+  assert.equal(wait.result.timedOut, true);
+  assert.equal(wait.result.reason, 'timeout');
+});
+
+test('in a hidden tab the wait without a window keeps its own quiet times', async () => {
+  const wait = await contentWait(CLICK_WAIT, { hidden: true });
+  assert.equal(wait.endedAt, 300);
+  assert.equal(wait.result.stable, true);
+});
+
+test('in a hidden tab the wait starts and ends on a fresh task; a visible one posts nothing', async () => {
+  const hidden = await contentWait({ ...CLICK_WAIT, settle: 'action' }, { settleWindow: { minMs: 450 }, hidden: true });
+  assert.equal(hidden.posts, 2);
+  const visible = await contentWait({ ...CLICK_WAIT, settle: 'action' }, { settleWindow: { minMs: 450 } });
+  assert.equal(visible.posts, 0);
 });
 
 // ---- a click and its change report --------------------------------------------------
