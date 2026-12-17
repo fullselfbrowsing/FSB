@@ -18,6 +18,13 @@
 // Safari install holds the one Safari slot. It is not waited for, and a wait
 // already running ends when the refusal comes in. The call then goes on to the
 // tool, whose routing reports the refusal.
+//
+// A wait also ends as soon as a browser the call's routing would choose is
+// attached, even when that is not the Safari waited for. A call that nothing
+// ties to a browser goes to any browser that attaches (a Chrome reconnecting
+// a moment after the server started, say), and a call that asks for Safari by
+// kind goes to any Safari. A call tied to one Safari waits for that one and is
+// never moved.
 
 import type { WebSocketBridge } from './bridge.js';
 import type { AgentScope } from './agent-scope.js';
@@ -50,6 +57,11 @@ export interface WakeTarget {
   tied: boolean;
   // A wait for it already ran out: fail at once.
   wakeTimedOut: boolean;
+  // Which browser attaching lets the call go on, as its routing would place
+  // it (resolveBrowser in browser-routing.ts): only this one ('this'), any
+  // Safari ('safari': the call asks for the kind and its session is in no
+  // Safari), or any browser at all ('any': nothing ties the call).
+  servedBy: 'this' | 'safari' | 'any';
 }
 
 type ToolExtra = {
@@ -178,8 +190,16 @@ export function wakeTargetFor(
     }
     const sleeping = sleepingBrowsersOf(bridge);
     const entry = key ? sleeping.find((candidate) => candidate.key === key) : sleeping[0];
+    // With no key, the call asks for Safari by kind from a session that is in
+    // no Safari: routing gives it to whichever Safari is attached.
     return entry
-      ? { browser: entry.key, lastSeenAt: entry.lastSeenAt, tied: true, wakeTimedOut: entry.wakeTimedOut === true }
+      ? {
+          browser: entry.key,
+          lastSeenAt: entry.lastSeenAt,
+          tied: true,
+          wakeTimedOut: entry.wakeTimedOut === true,
+          servedBy: key ? 'this' : 'safari',
+        }
       : null;
   }
 
@@ -187,7 +207,13 @@ export function wakeTargetFor(
   if (attached.size > 0) return null;
   const latest = sleepingBrowsersOf(bridge)[0];
   return latest
-    ? { browser: latest.key, lastSeenAt: latest.lastSeenAt, tied: false, wakeTimedOut: latest.wakeTimedOut === true }
+    ? {
+        browser: latest.key,
+        lastSeenAt: latest.lastSeenAt,
+        tied: false,
+        wakeTimedOut: latest.wakeTimedOut === true,
+        servedBy: 'any',
+      }
     : null;
 }
 
@@ -196,6 +222,20 @@ function isAttached(bridge: WebSocketBridge, browser: string): boolean {
   // the one it serves.
   if (rosterOf(bridge) === null) return bridge.isConnected === true;
   return typeof bridge.isConnectedTo === 'function' ? bridge.isConnectedTo(browser) : false;
+}
+
+/**
+ * Whether a browser this call can go to is attached: the Safari it waits for,
+ * or another browser its routing would choose in that Safari's place (see
+ * WakeTarget.servedBy). A call tied to one Safari goes on only with that one.
+ */
+function canGoOn(bridge: WebSocketBridge, target: WakeTarget): boolean {
+  if (isAttached(bridge, target.browser)) return true;
+  if (target.servedBy === 'this') return false;
+  const roster = rosterOf(bridge) ?? [];
+  return target.servedBy === 'any'
+    ? roster.length > 0
+    : roster.some((entry) => entry?.kind === 'safari');
 }
 
 function pause(ms: number, signal: AbortSignal | undefined): Promise<void> {
@@ -215,7 +255,9 @@ function pause(ms: number, signal: AbortSignal | undefined): Promise<void> {
  * Wait until a browser is attached. Polls the roster, which a relay hears
  * from its hub as soon as the browser attaches there. When `refused` is
  * given and returns true, the wait ends with 'refused': the browser woke and
- * the hub would not take it, so waiting longer cannot help.
+ * the hub would not take it, so waiting longer cannot help. When `attached`
+ * is given it stands in for the check that `browser` itself is attached, for
+ * a call another browser can take as well.
  */
 export async function waitForBrowser(
   bridge: WebSocketBridge,
@@ -227,6 +269,7 @@ export async function waitForBrowser(
     onProgress?: (elapsedMs: number) => void;
     progressMs?: number;
     refused?: () => boolean;
+    attached?: () => boolean;
   },
 ): Promise<'attached' | 'timeout' | 'aborted' | 'refused'> {
   const started = Date.now();
@@ -236,7 +279,7 @@ export async function waitForBrowser(
   let nextProgress = started + progressMs;
   for (;;) {
     if (options.signal?.aborted) return 'aborted';
-    if (isAttached(bridge, browser)) return 'attached';
+    if (options.attached ? options.attached() : isAttached(bridge, browser)) return 'attached';
     if (options.refused?.()) return 'refused';
     const now = Date.now();
     if (now >= deadline) return 'timeout';
@@ -289,6 +332,8 @@ function sendWaitProgress(extra: ToolExtra | undefined, browser: string, elapsed
  * was cancelled while waiting), and null to let the tool run. A Safari the hub
  * turns away during the wait ends the wait and lets the tool run, so its
  * routing reports the refusal; it is not marked as having failed to wake.
+ * The wait also ends, and the tool runs, once any browser the call's routing
+ * would choose is attached (canGoOn): the call need not wait for Safari then.
  */
 export function createWakeGate(options: {
   bridge: WebSocketBridge;
@@ -322,6 +367,8 @@ export function createWakeGate(options: {
         signal: toolExtra?.signal,
         onProgress: (elapsedMs) => sendWaitProgress(toolExtra, target.browser, elapsedMs, waitMs),
         refused: () => lastSafariRefusalAt(bridge) >= target.lastSeenAt,
+        // Another browser the call's routing would choose ends the wait too.
+        attached: () => canGoOn(bridge, target),
       });
       waitedMs = Date.now() - started;
       if (outcome === 'attached') return null;

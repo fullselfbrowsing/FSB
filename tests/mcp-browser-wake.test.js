@@ -26,7 +26,11 @@
  *      Safari install holds the one Safari place) is not asleep: no wait, a
  *      wait already running ends, the call is told it is not connected, and
  *      it is not marked as waited out; once that install has gone, it is
- *      waited for again.
+ *      waited for again;
+ *  11. a wait ends as soon as a browser the call's routing would choose is
+ *      attached: any browser for a call nothing ties to one, any Safari for a
+ *      call that asks for Safari by kind. A call tied to one Safari still
+ *      waits for that one and is never moved.
  *
  * Needs `npm --prefix mcp run build` first: it loads mcp/build.
  *
@@ -668,6 +672,79 @@ async function main() {
       check(back.result.isError !== true && textOf(back.result).includes('"activeTabId": 7'), 'and goes on once install A is back');
       checkEqual(installA.requests('mcp:get-tabs').length, 1, 'in install A');
       await closeSocket(installA.socket);
+    }
+
+    console.log('\n=== 11. a wait ends when another browser the call can go to attaches ===');
+    {
+      // End to end: nothing ties a new session's call to Safari, so it goes to
+      // Chrome as soon as Chrome attaches (a Chrome that reconnects a moment
+      // after a server starts, or whose worker restarted).
+      const port = await getFreePort();
+      const hub = await startHub('wake-hub-11', port);
+      const safari = await browser(port, SAFARI_ORIGIN);
+      await waitFor(() => keysOf(hub) === SAFARI_KEY, 'safari attaches');
+      await closeSocket(safari.socket);
+      await waitFor(() => keysOf(hub) === '', 'safari goes quiet');
+
+      const session = await openSession(hub, { wakeWaitMs: 5_000 });
+      let settled = false;
+      const call = timed(session.call('list_tabs')).then((outcome) => { settled = true; return outcome; });
+      await sleep(300);
+      checkEqual(settled, false, 'with nothing attached, a call naming no browser waits for the Safari that went quiet');
+      const chrome = await browser(port, CHROME_ORIGIN);
+      const { result, ms } = await call;
+      check(result.isError !== true && textOf(result).includes('"activeTabId": 7'), 'once Chrome attaches, the call goes on there');
+      check(ms >= 250 && ms < 2_500, `without waiting for Safari any longer (${ms}ms)`);
+      checkEqual(chrome.requests('mcp:get-tabs').length, 1, 'and reached Chrome once');
+      const stillAsleep = hub.sleepingBrowsers.find((entry) => entry.key === SAFARI_KEY);
+      checkEqual(stillAsleep && stillAsleep.wakeTimedOut, false, 'the Safari stays asleep and is not marked as waited out');
+
+      // The same rule, call by call: a browser attaches 100 ms into the wait.
+      const scope = new AgentScope({ environment: {} });
+      const OTHER_SAFARI = 'safari-b2b2b2b2';
+      const chromeEntry = { key: CHROME_KEY, kind: 'chrome' };
+      const otherSafariEntry = { key: OTHER_SAFARI, kind: 'safari' };
+      async function waitWith(args, attaching, waitMs) {
+        const hubLike = {
+          browserRoster: [],
+          isConnected: false,
+          sleepingBrowsers: [{ key: SAFARI_KEY, kind: 'safari', lastSeenAt: Date.now() - 1_000, wakeTimedOut: false }],
+          refusedBrowsers: [],
+          waitedOut: false,
+          isConnectedTo: (key) => hubLike.browserRoster.some((entry) => entry.key === key),
+          noteWakeTimedOut() { hubLike.waitedOut = true; },
+        };
+        const gate = wake.createWakeGate({ bridge: hubLike, agentScope: scope, waitMs, pollMs: 10 });
+        const started = Date.now();
+        const pending = gate('list_tabs', args, {});
+        await sleep(100);
+        hubLike.browserRoster.push(attaching);
+        hubLike.isConnected = true;
+        const answer = await pending;
+        return { answer, ms: Date.now() - started, waitedOut: hubLike.waitedOut };
+      }
+      const ranOut = (outcome) => outcome.answer !== null && outcome.answer.isError === true;
+
+      const untied = await waitWith({}, chromeEntry, 2_000);
+      checkEqual(untied.answer, null, 'a call naming no browser goes on when Chrome attaches');
+      check(untied.ms < 1_000 && !untied.waitedOut, `without running to the end or counting as a wait that ran out (${untied.ms} ms)`);
+
+      const untiedOtherSafari = await waitWith({}, otherSafariEntry, 2_000);
+      checkEqual(untiedOtherSafari.answer, null, 'and when a Safari under another key attaches');
+
+      const byKind = await waitWith({ browser: 'safari' }, otherSafariEntry, 2_000);
+      checkEqual(byKind.answer, null, 'a call asking for Safari by kind goes on when a Safari under another key attaches');
+      check(byKind.ms < 1_000 && !byKind.waitedOut, `without running to the end either (${byKind.ms} ms)`);
+
+      const byKindChrome = await waitWith({ browser: 'safari' }, chromeEntry, 400);
+      check(ranOut(byKindChrome) && byKindChrome.ms >= 350, `a call asking for Safari does not go on when only Chrome attaches (${byKindChrome.ms} ms)`);
+      check(textOf(byKindChrome.answer).includes(SAFARI_KEY) && textOf(byKindChrome.answer).includes(`"${CHROME_KEY}"`), 'it fails naming the Safari, and the Chrome it was not sent to');
+
+      const byKey = await waitWith({ browser: SAFARI_KEY }, chromeEntry, 400);
+      check(ranOut(byKey) && byKey.ms >= 350 && byKey.waitedOut, `a call naming one Safari still waits for it when Chrome attaches (${byKey.ms} ms)`);
+
+      const byKeyOtherSafari = await waitWith({ browser: SAFARI_KEY }, otherSafariEntry, 400);
+      check(ranOut(byKeyOtherSafari) && byKeyOtherSafari.ms >= 350, `and when another Safari install attaches (${byKeyOtherSafari.ms} ms)`);
     }
   } catch (error) {
     failed++;
