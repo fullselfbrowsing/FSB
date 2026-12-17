@@ -406,6 +406,10 @@ class PhoneAccessibilityService : AccessibilityService() {
         platformSink.pointRefused = { x, y ->
             ShownWindows.touchRefused(settledWindows(x, y), x, y, AppAccess::answer, platformSink.approvedScreen)
         }
+        // The check just before the send reads once and never waits: a window not readable there is refused.
+        platformSink.pointRefusedNow = { x, y ->
+            ShownWindows.touchRefused(shownWindows(), x, y, AppAccess::answer, platformSink.approvedScreen)
+        }
         perception.screenGuard = { fixture -> screenRefusal(fixture.nodes) }
         platformSink.feedback = { bounds, x, y, tapped ->
             // The highlight follows the action (setActing); a tap adds the phone's ripple.

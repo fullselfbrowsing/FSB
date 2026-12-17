@@ -44,6 +44,11 @@ class PlatformGestureSink(
      * 261216-600, review CR-02 of quick task 261216-pn4).
      */
     var pointRefused: (Int, Int) -> Boolean = { _, _ -> false }
+    /**
+     * [pointRefused] with one read of the windows and no wait, for the check just before a gesture is sent. A window
+     * that cannot be read there is refused. Until it is set, it is [pointRefused] (quick task 261216-pn4, round 3).
+     */
+    var pointRefusedNow: (Int, Int) -> Boolean = { x, y -> pointRefused(x, y) }
     // Set by the executor's thread around one approved dispatch, and read where each stroke starts.
     @Volatile
     override var approvedScreen: String? = null
@@ -487,18 +492,20 @@ class PlatformGestureSink(
      * the agent, did not happen. One the platform took and never confirmed is marked unconfirmed: it may
      * have run, and the agent is told so instead of being invited to send it again.
      *
-     * [start] is the point where the stroke goes down, checked again with [pointRefused] once the pill has
+     * [start] is the point where the stroke goes down, checked again with [pointRefusedNow] once the pill has
      * stood aside: a window that came to the front during that wait gets no touch the check before it never
-     * saw, and a stop during it sends nothing (quick task 261216-pn4, re-review WR-01). Null for a stroke's
-     * continuation, which stays in the window its first part went down in.
+     * saw (quick task 261216-pn4, re-review WR-01). Null for a stroke's continuation, which stays in the window
+     * its first part went down in. [seen] is the generation the caller read before its own first window check,
+     * which may wait. A stop, a pause or the owner's touch in any of those waits changes it, and it and FSB's
+     * own screens are read last, after every wait and just before the send (round 3 WR-01).
      */
-    fun dispatch(gesture: GestureDescription, strokes: Int, durationMs: Long, start: Pair<Int, Int>?): Boolean {
+    fun dispatch(gesture: GestureDescription, strokes: Int, durationMs: Long, start: Pair<Int, Int>?, seen: Int): Boolean {
         if (surfaceProtected() || strokes <= 0 || strokes > 20 || durationMs > 60_000L) return false
-        val seen = generation
         val release = hold(gesture, durationMs)
         val wait = GestureWait()
         inFlight = wait
-        val stale = seen != generation || start != null && pointRefused(start.first, start.second)
+        val refused = start != null && pointRefusedNow(start.first, start.second)
+        val stale = refused || seen != generation || surfaceProtected()
         val sent = !stale && try {
             service.dispatchGesture(
                 gesture,
@@ -600,23 +607,27 @@ class PlatformGestureSink(
     }
 
     private fun dispatchTap(x: Int, y: Int, durationMs: Long): Boolean {
+        // Read before the window check, which may wait, so a stop or the owner's touch in that wait is seen.
+        val seen = generation
         if (durationMs <= 0 || durationMs > 60_000L || pointRefused(x, y)) return false
         val path = Path()
         path.moveTo(x.toFloat(), y.toFloat())
         val stroke = strokeOf(path, 0, durationMs) ?: return false
-        return dispatch(GestureDescription.Builder().addStroke(stroke).build(), 1, durationMs, x to y).also { hit ->
+        val gesture = GestureDescription.Builder().addStroke(stroke).build()
+        return dispatch(gesture, 1, durationMs, x to y, seen).also { hit ->
             if (hit) feedback(armedRef?.let(boundsOf), x, y, true)
         }
     }
 
     private fun dispatchDoubleTap(x: Int, y: Int): Boolean {
+        val seen = generation
         if (pointRefused(x, y)) return false
         val path = Path()
         path.moveTo(x.toFloat(), y.toFloat())
         val first = strokeOf(path, 0, TAP_MS) ?: return false
         val second = strokeOf(path, TAP_MS + DOUBLE_TAP_GAP_MS, TAP_MS) ?: return false
         val gesture = GestureDescription.Builder().addStroke(first).addStroke(second).build()
-        return dispatch(gesture, 2, 2 * TAP_MS + DOUBLE_TAP_GAP_MS, x to y).also { hit ->
+        return dispatch(gesture, 2, 2 * TAP_MS + DOUBLE_TAP_GAP_MS, x to y, seen).also { hit ->
             if (hit) feedback(armedRef?.let(boundsOf), x, y, true)
         }
     }
@@ -628,7 +639,8 @@ class PlatformGestureSink(
      * read it as a tap on whatever is under it.
      */
     private fun dragPath(path: DragPath, moveMs: Long): Boolean {
-        // The window under the start takes every touch of the stroke.
+        // The window under the start takes every touch of the stroke. A stop from here on sends neither part.
+        val seen = generation
         if (!path.travels(minTravel()) || pointRefused(path.fromX, path.fromY)) return false
         val line = Path()
         line.moveTo(path.fromX.toFloat(), path.fromY.toFloat())
@@ -637,7 +649,7 @@ class PlatformGestureSink(
         val onMain = Looper.myLooper() == Looper.getMainLooper()
         val move = strokeOf(line, 0, moveMs, willContinue = !onMain) ?: return false
         val first = GestureDescription.Builder().addStroke(move).build()
-        if (!dispatch(first, 1, moveMs, path.fromX to path.fromY)) return false
+        if (!dispatch(first, 1, moveMs, path.fromX to path.fromY, seen)) return false
         if (onMain) return true
         val still = Path()
         still.moveTo(path.toX.toFloat(), path.toY.toFloat())
@@ -646,7 +658,7 @@ class PlatformGestureSink(
         } catch (_: RuntimeException) {
             null
         } ?: return false
-        return dispatch(GestureDescription.Builder().addStroke(tail).build(), 1, HOLD_MS, start = null)
+        return dispatch(GestureDescription.Builder().addStroke(tail).build(), 1, HOLD_MS, start = null, seen = seen)
     }
 
     private fun commitIme(text: String): Boolean {

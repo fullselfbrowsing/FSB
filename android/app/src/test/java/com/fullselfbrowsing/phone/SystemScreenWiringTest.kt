@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -62,12 +63,37 @@ class SystemScreenWiringTest {
         val sink = repoFile("$phone/act/PlatformGestureSink.kt").readText()
         val dispatch = sink.substringAfter("fun dispatch(gesture: GestureDescription").substringBefore("\n    }\n")
         val aside = dispatch.indexOf("hold(gesture, durationMs)")
-        val check = dispatch.indexOf("pointRefused(start.first, start.second)")
+        val check = dispatch.indexOf("pointRefusedNow(start.first, start.second)")
         assertTrue(dispatch, aside in 0 until check)
         assertTrue(dispatch, check < dispatch.indexOf("service.dispatchGesture("))
         assertTrue(dispatch, dispatch.contains("val sent = !stale && try {"))
-        assertEquals(3, Regex(""", (x to y|path\.fromX to path\.fromY)\)""").findAll(sink).count())
-        assertEquals(1, Regex("""start = null\)""").findAll(sink).count())
+        assertEquals(3, Regex(""", (x to y|path\.fromX to path\.fromY), seen\)""").findAll(sink).count())
+        assertEquals(1, Regex("""start = null, seen = seen\)""").findAll(sink).count())
+        // The re-check reads the windows once, with no wait (round 3, IN-02).
+        val service = repoFile("$phone/PhoneAccessibilityService.kt").readText()
+        val now = service.substringAfter("platformSink.pointRefusedNow = { x, y ->").substringBefore("\n        }\n")
+        assertEquals(
+            "ShownWindows.touchRefused(shownWindows(), x, y, AppAccess::answer, platformSink.approvedScreen)",
+            now.trim(),
+        )
+    }
+
+    @Test fun aStopInAnyWindowWaitSendsNothing() {
+        // Round 3 WR-01: every check that may wait runs between the caller's read of the generation and the stop
+        // checks, which are read last, just before the send. A stop, a pause or the owner's touch in a wait is seen.
+        val sink = repoFile("$phone/act/PlatformGestureSink.kt").readText()
+        val dispatch = sink.substringAfter("fun dispatch(gesture: GestureDescription").substringBefore("\n    }\n")
+        assertFalse(dispatch, dispatch.contains("val seen = generation"))
+        val check = dispatch.indexOf("pointRefusedNow(start.first, start.second)")
+        val stale = dispatch.indexOf("val stale = refused || seen != generation || surfaceProtected()")
+        assertTrue(dispatch, check in 0 until stale)
+        assertTrue(dispatch, stale < dispatch.indexOf("service.dispatchGesture("))
+        assertTrue(dispatch, dispatch.substringBefore("val stale =").contains("val refused = start != null &&"))
+        for (caller in listOf("private fun dispatchTap(", "private fun dispatchDoubleTap(", "private fun dragPath(")) {
+            val body = sink.substringAfter(caller).substringBefore("\n    }\n")
+            val seen = body.indexOf("val seen = generation")
+            assertTrue("$caller reads the generation before its window check", seen in 0 until body.indexOf("pointRefused("))
+        }
     }
 
     @Test fun theBridgeIsToldTheAppInFrontBesideTheRefsOwnApp() {
