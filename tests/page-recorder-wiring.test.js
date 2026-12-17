@@ -255,7 +255,10 @@ test('page reinjection does not replay a superseded running overlay', async () =
   let injectionStarted;
   const injecting = new Promise(resolve => { injectionStarted = resolve; });
   let deliveries = 0;
-  const sendSessionStatus = vm.runInNewContext(background.slice(start, end) + '\nsendSessionStatus', {
+  // Its send goes through fsbSendToMainFrame (after sendMessageWithRetry).
+  const helpersAt = background.indexOf('async function fsbSendToMainFrame(');
+  const helpers = background.slice(helpersAt, background.indexOf('\n// Alternative action strategies', helpersAt));
+  const sendSessionStatus = vm.runInNewContext(background.slice(start, end) + '\n' + helpers + '\nsendSessionStatus', {
     chrome: { tabs: { async sendMessage() {
       deliveries += 1;
       if (deliveries === 1) throw new Error('content script unavailable');

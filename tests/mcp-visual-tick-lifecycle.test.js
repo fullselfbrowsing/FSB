@@ -741,7 +741,11 @@ function loadSendSessionStatus(sendMessage, absentTabs) {
   const start = bg.indexOf('async function sendSessionStatus(');
   const end = bg.indexOf('\nfunction getMcpVisualSessionManager()', start);
   // Shorten the caps so a send that never settles costs milliseconds here.
-  const source = bg.slice(start, end).replace(/, 750\)/g, ', 30)').replace(', 1000)', ', 60)');
+  // The send goes through fsbSendToMainFrame, defined after
+  // sendMessageWithRetry; with no FsbPlatform it is Chrome's plain send.
+  const helpersAt = bg.indexOf('async function fsbSendToMainFrame(');
+  const helpers = bg.slice(helpersAt, bg.indexOf('\n// Alternative action strategies', helpersAt));
+  const source = bg.slice(start, end).replace(/, 750\)/g, ', 30)').replace(', 1000)', ', 60)') + '\n' + helpers;
   const events = [];
   const debug = [];
   let sends = 0;

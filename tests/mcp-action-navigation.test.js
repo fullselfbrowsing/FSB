@@ -320,8 +320,9 @@ function sendMessageWithRetrySource() {
 // through its own fallback with a callback and chrome.runtime.lastError.
 // safari: true loads it as the Safari build runs (FsbPlatform.id 'safari').
 // expireDeadlines: true fires every timer of 12 s or more at once, so the
-// bridge's delivery deadline passes without a real wait.
-function loadBridge(b, { withRetry = true, safari = false, expireDeadlines = false } = {}) {
+// bridge's delivery deadline passes without a real wait; shortTimers: true
+// fires those of 5 s or less (sendMessageWithRetry's backoff) at once.
+function loadBridge(b, { withRetry = true, safari = false, expireDeadlines = false, shortTimers = false } = {}) {
   const definitions = require('../extension/ai/tool-definitions.js');
   const av = require('../extension/utils/action-verification.js');
   const storageArea = () => ({ async get() { return {}; }, async set() {}, async remove() {} });
@@ -334,7 +335,16 @@ function loadBridge(b, { withRetry = true, safari = false, expireDeadlines = fal
   FakeWebSocket.CLOSED = 3;
   // What the page does with a delivered action: resolve with the content
   // script's answer, or reject as Chrome does when the port closes.
-  const delivery = { answer: async () => ({ success: true }) };
+  // direct(request) answers a call through the page (scripting.executeScript),
+  // as content/messaging.js __fsbDirectMessage does.
+  const delivery = { answer: async () => ({ success: true }), direct: async () => ({ __fsbNoDirectHandler: true }) };
+  const direct = [];
+  b.chrome.scripting.executeScript = async (details) => {
+    const request = Array.isArray(details.args) ? details.args[0] : null;
+    if (!request || typeof request !== 'object' || !request.action) return [{ frameId: 0, result: null }];
+    direct.push({ target: details.target, world: details.world, request });
+    return [{ frameId: 0, result: await delivery.direct(request) }];
+  };
   Object.assign(b.chrome, {
     runtime: { id: 'action-navigation-test', onMessage: { addListener() {}, removeListener() {} }, sendMessage() {} },
     storage: { session: storageArea(), local: storageArea() },
@@ -356,7 +366,7 @@ function loadBridge(b, { withRetry = true, safari = false, expireDeadlines = fal
     console, Math, Date, URL, EventTarget, CustomEvent,
     setTimeout: (fn, ms) => {
       const timer = { cancelled: false };
-      if (expireDeadlines && ms >= 12000) setImmediate(() => { if (!timer.cancelled) fn(); });
+      if ((expireDeadlines && ms >= 12000) || (shortTimers && ms <= 5000)) setImmediate(() => { if (!timer.cancelled) fn(); });
       return timer;
     },
     clearTimeout(timer) { if (timer) timer.cancelled = true; },
@@ -405,7 +415,7 @@ function loadBridge(b, { withRetry = true, safari = false, expireDeadlines = fal
     assert.ok(frame, 'an mcp:result frame was sent');
     return plain(frame.payload);
   };
-  return { context, client, delivery, recorded, call };
+  return { context, client, delivery, recorded, call, direct };
 }
 
 // As JSON carries it; also drops the vm realm's prototypes before a deepEqual.
@@ -617,6 +627,66 @@ test('Chrome never watches for a new document: a port that closes is the signal 
   assert.deepEqual(await bridge.call('click', { selector: '#checkout' }), { success: true, clicked: '#checkout' });
   assert.equal(listenersDuringSend, 1, 'only the dispatcher watches');
   assert.equal(listenerCount(b), 0);
+});
+
+// Safari can answer a message with nothing though the page never got it.
+
+test('in Safari an empty answer is asked again through the page, under the same delivery id', async () => {
+  const b = freshBrowser();
+  const bridge = loadBridge(b, { safari: true });
+  const ids = [];
+  bridge.delivery.answer = async (message) => { ids.push(message._fsbDeliveryId); return undefined; };
+  bridge.delivery.direct = async (request) => ({ success: true, clicked: request.params.selector });
+  assert.deepEqual(await bridge.call('click', { selector: '#add' }), { success: true, clicked: '#add' });
+  assert.equal(b.calls.sent.length, 1, 'sent once');
+  assert.equal(bridge.direct.length, 1, 'asked once through the page');
+  assert.deepEqual(plain(bridge.direct[0].target), { tabId: 7, frameIds: [0] });
+  assert.equal(bridge.direct[0].world, 'ISOLATED');
+  assert.equal(typeof ids[0], 'string');
+  assert.equal(bridge.direct[0].request._fsbDeliveryId, ids[0], 'the page can tell a message it already ran');
+  assert.equal(bridge.recorded[0].success, true);
+  assert.equal(listenerCount(b), 0);
+});
+
+test('in Safari an empty answer from a page with no handler injects and sends again', async () => {
+  const b = freshBrowser();
+  const bridge = loadBridge(b, { safari: true, shortTimers: true });
+  let injections = 0;
+  bridge.context.ensureContentScriptInjected = async () => { injections++; return true; };
+  let sends = 0;
+  bridge.delivery.answer = async () => (++sends === 1 ? undefined : { success: true, clicked: '#add' });
+  assert.deepEqual(await bridge.call('click', { selector: '#add' }), { success: true, clicked: '#add' });
+  assert.equal(sends, 2);
+  assert.equal(bridge.direct.length, 1);
+  assert.equal(injections, 1);
+  assert.equal(listenerCount(b), 0);
+});
+
+test('in Safari a direct call the page cannot take leaves the outcome unknown', async () => {
+  const b = freshBrowser();
+  const bridge = loadBridge(b, { safari: true });
+  bridge.delivery.answer = async () => undefined;
+  bridge.delivery.direct = async () => { throw new Error('Frame was removed'); };
+  const payload = await bridge.call('click', { selector: '#add' });
+  assert.deepEqual(payload, UNKNOWN_OUTCOME);
+  assert.equal(bridge.recorded[0].success, false);
+  assert.equal(listenerCount(b), 0);
+});
+
+test('Chrome never calls through the page: an empty answer is an error, never a success', async () => {
+  const b = freshBrowser();
+  const bridge = loadBridge(b);
+  bridge.delivery.answer = async () => undefined;
+  const payload = await bridge.call('click', { selector: '#add' });
+  assert.deepEqual(payload, {
+    success: false,
+    errorCode: 'PAGE_UNRESPONSIVE',
+    outcome: 'unknown',
+    mayHaveExecuted: true,
+    error: 'The page answered with nothing. Inspect its state before retrying.',
+  });
+  assert.equal(bridge.direct.length, 0);
+  assert.equal(bridge.recorded[0].success, false);
 });
 
 test('the suite runs once in the npm test chain and the refinements command list', () => {

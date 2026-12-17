@@ -358,13 +358,25 @@ test('only the first attempt skips the probe after a failed injection', async ()
 // just committed, the check used to wait a second for a port that cannot
 // come, then probe twice half a second apart, before the injection. Timers
 // here are recorded and fire only when the test (or drain) fires them.
-function healthCheck({ absent = true, port = null, answer }) {
+// The send helpers the probes use, defined after sendMessageWithRetry.
+function sendHelpersSource() {
+  const start = background.indexOf('async function fsbSendToMainFrame(');
+  const end = background.indexOf('\n// Alternative action strategies', start);
+  assert.ok(start >= 0 && end > start, 'fsbSendToMainFrame slice');
+  return background.slice(start, end);
+}
+
+// safari: the Safari build, whose empty answers are asked again through the
+// page; direct() answers that call (scripting.executeScript).
+function healthCheck({ absent = true, port = null, answer, safari = false, direct = null }) {
   const start = background.indexOf('async function checkContentScriptHealth(');
   const end = background.indexOf('\n// Wait for content script to be ready before starting automation', start);
   assert.ok(start >= 0 && end > start, 'checkContentScriptHealth slice');
   const timers = [];
   const sends = [];
+  const directCalls = [];
   const context = {
+    ...(safari ? { FsbPlatform: { id: 'safari', caps: { cdp: false } } } : {}),
     Date, Promise,
     CONTENT_SCRIPT_ABSENT_PROBE_MS: 300,
     contentScriptPorts: new Map(port ? [[9, port]] : []),
@@ -380,9 +392,14 @@ function healthCheck({ absent = true, port = null, answer }) {
         sends.push({ tabId, action: message.action, frameId: options && options.frameId });
         return answer();
       }
+    }, scripting: {
+      async executeScript(details) {
+        directCalls.push({ target: details.target, world: details.world, request: details.args[0] });
+        return [{ frameId: 0, result: direct ? await direct(details.args[0]) : { __fsbNoDirectHandler: true } }];
+      }
     } }
   };
-  const check = vm.runInNewContext(`${background.slice(start, end)}\ncheckContentScriptHealth`, context);
+  const check = vm.runInNewContext(`${background.slice(start, end)}\n${sendHelpersSource()}\ncheckContentScriptHealth`, context);
   // Runs the check to its end, firing each pending timer in turn.
   const drain = async (promise) => {
     let done = false;
@@ -396,7 +413,7 @@ function healthCheck({ absent = true, port = null, answer }) {
     assert.equal(done, true, 'the health check finished');
     return value;
   };
-  return { check, drain, timers, sends, context };
+  return { check, drain, timers, sends, directCalls, context };
 }
 
 const noReceiver = () => Promise.reject(new Error('Could not establish connection. Receiving end does not exist.'));
@@ -432,6 +449,35 @@ test('an empty answer is not taken for a content script', async () => {
   assert.equal(await check(9), false);
 });
 
+// Safari answered every message to a stuck page with nothing while its
+// content script ran. Without asking the page itself, the health probe failed
+// and every action re-injected the content script.
+test('in Safari an empty probe answer is asked again through the page, which keeps its content script', async () => {
+  const { check, drain, sends, directCalls, context } = healthCheck({
+    absent: false, safari: true, answer: async () => undefined,
+    direct: async (request) => (request.action === 'healthCheck' ? { success: true, healthy: true } : null)
+  });
+  assert.equal(await drain(check(9)), true);
+  assert.equal(sends.length, 1, 'one probe');
+  assert.equal(directCalls.length, 1, 'asked once through the page');
+  assert.deepEqual(JSON.parse(JSON.stringify(directCalls[0].target)), { tabId: 9, frameIds: [0] });
+  assert.equal(directCalls[0].world, 'ISOLATED');
+  assert.equal(typeof directCalls[0].request._fsbDeliveryId, 'string');
+  assert.equal(context.contentScriptHealth.get(9).healthy, true);
+});
+
+test('in Safari a page with no handler fails the probe, so the content script is injected', async () => {
+  const { check, drain, directCalls } = healthCheck({ absent: false, safari: true, answer: async () => undefined });
+  assert.equal(await drain(check(9)), false);
+  assert.equal(directCalls.length, 2, 'each probe asked the page');
+});
+
+test('Chrome never asks the page directly after an empty probe answer', async () => {
+  const { check, drain, directCalls } = healthCheck({ absent: false, answer: async () => undefined });
+  assert.equal(await drain(check(9)), false);
+  assert.equal(directCalls.length, 0);
+});
+
 test('a fresh port still answers without any probe', async () => {
   const { check, sends } = healthCheck({ absent: true, port: { lastHeartbeat: Date.now() }, answer: noReceiver });
   assert.equal(await check(9), true);
@@ -445,6 +491,124 @@ test('a document not known to be new keeps the port wait and both probes', async
   const waits = timers.map((timer) => timer.ms);
   assert.equal(waits[0], 1000, 'the port wait');
   assert.ok(waits.includes(500), 'the pause between probes');
+});
+
+// An answer that is not an object is never a success (_sendToContentScript).
+async function sendWithAnswer(message, answer, { safari = false } = {}) {
+  const start = bridge.indexOf('  async _sendToContentScript(tabId, message) {');
+  const end = bridge.indexOf('\n  async _handleGetTabs(', start);
+  const context = {
+    sendMessageWithRetry: async (_tabId, _message, _retries, options) => {
+      options.onDeliveryState('dispatching');
+      return answer;
+    },
+    setTimeout, clearTimeout
+  };
+  if (safari) context.FsbPlatform = { id: 'safari' };
+  context.globalThis = context;
+  const send = vm.runInNewContext(`({${bridge.slice(start, end)}})._sendToContentScript`, context);
+  return send(9, message);
+}
+
+test('an empty answer to a mutation is an unknown outcome, never a success', async () => {
+  for (const answer of [undefined, null, '', true]) {
+    const result = await sendWithAnswer({ action: 'executeAction', tool: 'click' }, answer);
+    assert.equal(result.success, false, JSON.stringify(answer));
+    assert.equal(result.errorCode, 'PAGE_UNRESPONSIVE');
+    assert.equal(result.outcome, 'unknown');
+    assert.equal(result.mayHaveExecuted, true);
+    assert.match(result.error, /answered with nothing/);
+  }
+});
+
+test('an empty answer to a read fails, and in Safari it says to refresh or restart Safari', async () => {
+  const read = await sendWithAnswer({ action: 'readPage' }, undefined);
+  assert.equal(read.success, false);
+  assert.equal(read.errorCode, 'PAGE_UNRESPONSIVE');
+  assert.equal('outcome' in read, false);
+  const sheet = await sendWithAnswer({ action: 'executeAction', tool: 'readsheet' }, undefined, { safari: true });
+  assert.equal(sheet.outcome, 'failed');
+  assert.equal(sheet.mayHaveExecuted, false);
+  assert.match(sheet.error, /did not receive the request/);
+  assert.match(sheet.error, /refresh/);
+  assert.match(sheet.error, /quit and reopen Safari/);
+  const answered = await sendWithAnswer({ action: 'readPage' }, { success: true, text: 'Hello' });
+  assert.deepEqual(answered, { success: true, text: 'Hello' });
+});
+
+// Drops the vm realm's prototypes before a deepEqual.
+const plainOf = (value) => JSON.parse(JSON.stringify(value));
+
+// content/messaging.js: the handler the service worker calls through the
+// page, and the delivery ids that keep a message from running twice.
+function directMessaging() {
+  const messaging = fs.readFileSync(path.join(__dirname, '../extension/content/messaging.js'), 'utf8');
+  const slice = (from, to) => {
+    const start = messaging.indexOf(from);
+    const end = messaging.indexOf(to, start);
+    assert.ok(start >= 0 && end > start, from);
+    return messaging.slice(start, end);
+  };
+  const claims = slice('  // Answers by delivery id', '  // Named message handler function');
+  const head = slice('  function handleBackgroundMessage(request, sender, sendResponse) {', '\n\n    // Store sessionId');
+  const direct = slice('  globalThis.__fsbDirectMessage = ', '\n  // ============================================================================\n  // EXPORT TO NAMESPACE');
+  const runs = [];
+  const context = { runs };
+  context.globalThis = context;
+  // The real first lines of handleBackgroundMessage, then a stand-in body:
+  // an action answers on a later turn, 'quiet' never answers.
+  vm.runInNewContext(`${claims}${head}
+    runs.push(request.action);
+    if (request.action === 'quiet') return true;
+    if (request.action === 'executeAction') {
+      Promise.resolve().then(() => sendResponse({ success: true, clicked: request.params.selector }));
+      return true;
+    }
+    sendResponse({ success: true, healthy: true });
+    return true;
+  }
+${direct}
+this.handle = handleBackgroundMessage;`, context);
+  return context;
+}
+
+test('a message asked for directly runs through the handler and resolves with its answer', async () => {
+  const page = directMessaging();
+  assert.deepEqual(plainOf(await page.__fsbDirectMessage({ action: 'healthCheck', _fsbDeliveryId: 'a' })), { success: true, healthy: true });
+  assert.deepEqual(plainOf(await page.__fsbDirectMessage({ action: 'executeAction', params: { selector: '#go' }, _fsbDeliveryId: 'b' })),
+    { success: true, clicked: '#go' });
+  assert.deepEqual(page.runs, ['healthCheck', 'executeAction']);
+});
+
+test('a message that already arrived is not carried out again when asked for directly', async () => {
+  const page = directMessaging();
+  const request = { action: 'executeAction', params: { selector: '#buy' }, _fsbDeliveryId: 'once' };
+  const lost = [];
+  assert.equal(page.handle(request, {}, (response) => lost.push(response)), true);
+  assert.deepEqual(plainOf(await page.__fsbDirectMessage(request)), { success: true, clicked: '#buy' });
+  assert.deepEqual(page.runs, ['executeAction'], 'run once');
+  // A second instance of the script (left by a re-injection) leaves it alone.
+  assert.equal(page.handle(request, {}, () => assert.fail('answered twice')), false);
+  assert.deepEqual(page.runs, ['executeAction']);
+});
+
+test('without a delivery id every handler runs as before, and only 20 answers are kept', async () => {
+  const page = directMessaging();
+  page.handle({ action: 'healthCheck' }, {}, () => {});
+  page.handle({ action: 'healthCheck' }, {}, () => {});
+  assert.deepEqual(page.runs, ['healthCheck', 'healthCheck']);
+  for (let i = 0; i < 25; i++) page.handle({ action: 'healthCheck', _fsbDeliveryId: `id-${i}` }, {}, () => {});
+  assert.equal(page.__fsbDeliveries.size, 20);
+  assert.equal(page.__fsbDeliveries.has('id-0'), false);
+  assert.equal(page.__fsbDeliveries.has('id-24'), true);
+});
+
+test('a handler that never answers leaves the direct call pending for the caller to time out', async () => {
+  const page = directMessaging();
+  let settled = false;
+  page.__fsbDirectMessage({ action: 'quiet', _fsbDeliveryId: 'q' }).then(() => { settled = true; });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(settled, false);
 });
 
 test('an undelivered mutation is reported as not executed', async () => {

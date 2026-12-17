@@ -2035,6 +2035,20 @@ class MCPBridgeClient {
     const uncertainResult = () => ({ success: false, outcome: isMutation ? 'unknown' : 'failed',
       mayHaveExecuted: isMutation, errorCode: 'PAGE_UNRESPONSIVE',
       error: 'The page did not answer. Inspect its state before retrying.' });
+    // An answer that is not an object is never a success. Safari can resolve
+    // a message with nothing when the page never received it, and callers
+    // used to read that as success (background.js fsbSendToMainFrame).
+    const emptyAnswerResult = () => {
+      const safari = typeof globalThis !== 'undefined' && globalThis.FsbPlatform && globalThis.FsbPlatform.id === 'safari';
+      const unknown = isMutation && dispatched;
+      return { success: false, errorCode: 'PAGE_UNRESPONSIVE',
+        ...(isAction ? { outcome: unknown ? 'unknown' : 'failed', mayHaveExecuted: unknown } : {}),
+        error: safari
+          ? 'The page did not receive the request: Safari answered for it with nothing. '
+            + (unknown ? 'Inspect the page before retrying. ' : '')
+            + 'Run refresh on this tab and try again; if every page of this site does this, quit and reopen Safari.'
+          : 'The page answered with nothing. ' + (unknown ? 'Inspect its state before retrying.' : 'Try again.') };
+    };
     const timeoutResult = () => {
       if (isSheet && dispatched) {
         return { success: false, outcome: isMutation ? 'unknown' : 'failed', mayHaveExecuted: isMutation,
@@ -2099,12 +2113,13 @@ class MCPBridgeClient {
             reject(new Error(reason));
             return;
           }
-          resolve(response || {});
+          resolve(response);
         });
       });
     };
     try {
-      return await Promise.race([operation(), timeout]);
+      const answer = await Promise.race([operation(), timeout]);
+      return answer && typeof answer === 'object' ? answer : emptyAnswerResult();
     } catch (error) {
       const reason = error?.message || String(error);
       if (isAction && dispatched && !/receiving end does not exist|no tab with id/i.test(reason)) {

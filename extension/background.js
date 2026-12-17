@@ -1045,7 +1045,7 @@ async function sendSessionStatus(tabId, statusData, isCurrent = () => true) {
   // a send to a tab with no content script, but Safari does not fail fast, so
   // an empty answer has to take the re-injection path as well.
   const deliver = async (timeoutMessage) => {
-    const response = await Promise.race([chrome.tabs.sendMessage(tabId, payload, { frameId: 0 }),
+    const response = await Promise.race([fsbSendToMainFrame(tabId, payload),
       new Promise((_, reject) => setTimeout(() => reject(new Error(timeoutMessage)), 750))]);
     if (!response || typeof response !== 'object') throw new Error('Status not acknowledged');
   };
@@ -5672,7 +5672,7 @@ async function checkContentScriptHealth(tabId, timeout = 4000) {
     if (!portInfo && contentScriptAbsentTabs.has(tabId)) {
       let probeTimer = null;
       const response = await Promise.race([
-        chrome.tabs.sendMessage(tabId, { action: 'healthCheck' }, { frameId: 0 }).catch(() => null),
+        fsbSendToMainFrame(tabId, { action: 'healthCheck' }).catch(() => null),
         new Promise((resolve) => {
           probeTimer = setTimeout(() => resolve(null), Math.min(timeout, CONTENT_SCRIPT_ABSENT_PROBE_MS));
         })
@@ -5725,9 +5725,12 @@ async function checkContentScriptHealth(tabId, timeout = 4000) {
       try {
         debugLog('[FSB Background] Sending healthCheck to tab:', { tabId, attempt: msgAttempt });
         // CRITICAL: Use frameId: 0 to target ONLY the main frame
-        const healthCheckPromise = chrome.tabs.sendMessage(tabId, {
+        // (fsbSendToMainFrame; in Safari an empty answer is asked again
+        // through the page, so a tab whose messages come back empty is not
+        // re-injected on every call).
+        const healthCheckPromise = fsbSendToMainFrame(tabId, {
           action: 'healthCheck'
-        }, { frameId: 0 });
+        });
 
         const timeoutPromise = new Promise((_, reject) =>
           setTimeout(() => reject(new Error('Health check timeout')), adjustedTimeout)
@@ -10191,7 +10194,7 @@ async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}
       const sendStart = timingNow();
       let response;
       try {
-        const sent = chrome.tabs.sendMessage(tabId, message, { frameId: 0 });
+        const sent = fsbSendToMainFrame(tabId, message, { stale: () => !!(newDocument && newDocument.seen) });
         response = newDocument ? await Promise.race([sent, newDocument.committed]) : await sent;
       } finally {
         if (newDocument) newDocument.dispose();
@@ -10326,17 +10329,20 @@ function fsbWatchNewDocument(tabId, fromUrl, deadlineAt) {
   const withoutFragment = (url) => String(url || '').split('#')[0];
   let listener = null;
   let timer = null;
+  const watch = { committed: null, seen: false, dispose: null };
   const dispose = () => {
     if (timer !== null) { clearTimeout(timer); timer = null; }
     if (!listener) return;
     try { event.removeListener(listener); } catch (_) { /* best-effort */ }
     listener = null;
   };
-  const committed = new Promise((_resolve, reject) => {
+  watch.dispose = dispose;
+  watch.committed = new Promise((_resolve, reject) => {
     listener = (details) => {
       if (!details || details.tabId !== tabId || details.frameId !== 0) return;
       const url = typeof details.url === 'string' ? details.url : '';
       if (fromUrl && url && url !== fromUrl && withoutFragment(url) === withoutFragment(fromUrl)) return;
+      watch.seen = true;
       dispose();
       reject(new Error('The page navigated before the content script answered'));
     };
@@ -10344,7 +10350,56 @@ function fsbWatchNewDocument(tabId, fromUrl, deadlineAt) {
   try { event.addListener(listener); } catch (_) { return null; }
   const lifetime = Number.isFinite(deadlineAt) ? Math.max(0, deadlineAt - Date.now()) + 1000 : 15000;
   timer = setTimeout(dispose, lifetime);
-  return { committed, dispose };
+  return watch;
+}
+
+// Safari can answer a message to a page with nothing: tabs.sendMessage
+// resolves undefined at once, though the content script runs and its port is
+// connected. On 2026-12-16 every 127.0.0.1 tab did this after a navigating
+// click, for at least 20 minutes, and FSB's callers read the empty answer as
+// a success. So in Safari an empty answer is asked again through the page
+// itself (fsbCallContentScriptDirectly), unless options.stale() says the page
+// has moved on since the send. Each Safari message carries a delivery id, so
+// a message that did arrive is never carried out twice (content/messaging.js
+// __fsbDirectMessage). Chrome's answer is returned as it came.
+async function fsbSendToMainFrame(tabId, message, options = {}) {
+  const safari = globalThis.FsbPlatform?.id === 'safari';
+  const outgoing = safari && message && typeof message === 'object'
+    ? { ...message, _fsbDeliveryId: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}` }
+    : message;
+  const response = await chrome.tabs.sendMessage(tabId, outgoing, { frameId: 0 });
+  if (!safari || (response !== undefined && response !== null)) return response;
+  if (typeof options.stale === 'function' && options.stale()) return response;
+  return fsbCallContentScriptDirectly(tabId, outgoing);
+}
+
+// Runs a message through the content script's own handler with
+// scripting.executeScript, which Safari still carries out when its runtime
+// messages come back empty, and returns the handler's answer (Safari awaits
+// a promise the injected function returns). A document with no handler
+// throws the "Receiving end does not exist" error, so a caller injects the
+// content script and sends again; any other failure of the injection throws
+// with its own reason.
+async function fsbCallContentScriptDirectly(tabId, message) {
+  let results;
+  try {
+    results = await chrome.scripting.executeScript({
+      target: { tabId, frameIds: [0] },
+      world: 'ISOLATED',
+      injectImmediately: true,
+      func: (request) => (typeof globalThis.__fsbDirectMessage === 'function'
+        ? globalThis.__fsbDirectMessage(request)
+        : { __fsbNoDirectHandler: true }),
+      args: [message]
+    });
+  } catch (error) {
+    throw new Error(`The page did not take the message directly: ${error && error.message ? error.message : String(error)}`);
+  }
+  const result = Array.isArray(results) && results[0] ? results[0].result : undefined;
+  if (result && typeof result === 'object' && result.__fsbNoDirectHandler === true) {
+    throw new Error('Could not establish connection. Receiving end does not exist.');
+  }
+  return result;
 }
 
 // Alternative action strategies for failed operations

@@ -1317,8 +1317,40 @@
   // MAIN MESSAGE HANDLER
   // ============================================================================
 
+  // Answers by delivery id, shared by every instance of this script in the
+  // page: a re-injection clears window.FSB, not this.
+  function fsbDeliveries() {
+    if (!(globalThis.__fsbDeliveries instanceof Map)) globalThis.__fsbDeliveries = new Map();
+    return globalThis.__fsbDeliveries;
+  }
+
+  // A Safari message carries a delivery id (background.js
+  // fsbSendToMainFrame). The first handler to see it carries it out, and its
+  // answer is kept for the last 20 ids. null when another handler already
+  // has it: a second instance of this script left by a re-injection.
+  function fsbClaimDelivery(request, sendResponse) {
+    const id = request && typeof request._fsbDeliveryId === 'string' ? request._fsbDeliveryId : '';
+    if (!id) return sendResponse;
+    const deliveries = fsbDeliveries();
+    if (deliveries.has(id)) return null;
+    let settle;
+    deliveries.set(id, new Promise((resolve) => { settle = resolve; }));
+    while (deliveries.size > 20) deliveries.delete(deliveries.keys().next().value);
+    let answered = false;
+    return (response) => {
+      if (!answered) {
+        answered = true;
+        settle(response);
+      }
+      sendResponse(response);
+    };
+  }
+
   // Named message handler function - allows Chrome to dedupe on re-injection
   function handleBackgroundMessage(request, sender, sendResponse) {
+    sendResponse = fsbClaimDelivery(request, sendResponse);
+    if (!sendResponse) return false;
+
     // Store sessionId from any incoming message for logging
     if (request.sessionId) {
       FSB.sessionId = request.sessionId;
@@ -1915,6 +1947,31 @@
 
   // Register the named function - Chrome deduplicates identical function references
   chrome.runtime.onMessage.addListener(handleBackgroundMessage);
+
+  // Safari can answer the service worker's messages with nothing while this
+  // script still runs. The worker then calls this through
+  // scripting.executeScript and awaits its promise (background.js
+  // fsbCallContentScriptDirectly). A global of its own, because a
+  // re-injection clears window.FSB; the newest instance answers. A message
+  // that already arrived gets the answer it got and is not carried out twice.
+  globalThis.__fsbDirectMessage = (request) => {
+    const id = request && typeof request._fsbDeliveryId === 'string' ? request._fsbDeliveryId : '';
+    const known = id ? fsbDeliveries().get(id) : null;
+    if (known) return known.then((response) => (response === undefined ? null : response));
+    return new Promise((resolve) => {
+      let answered = false;
+      const respond = (response) => {
+        if (answered) return;
+        answered = true;
+        resolve(response === undefined ? null : response);
+      };
+      try {
+        if (handleBackgroundMessage(request, { direct: true }, respond) !== true) respond(null);
+      } catch (error) {
+        respond({ success: false, error: error && error.message ? error.message : String(error) });
+      }
+    });
+  };
 
   // ============================================================================
   // EXPORT TO NAMESPACE
