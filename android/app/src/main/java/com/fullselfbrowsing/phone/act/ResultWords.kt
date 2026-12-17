@@ -369,6 +369,14 @@ object ResultWords {
             "The agent sent nothing for 60 seconds, so FSB ended the protected session and locked the phone again.",
             "Send the call again: FSB wakes the phone for it if the setting allows, and the owner may need to unlock it.",
         ),
+        "task_complete" to Words(
+            "The agent ended its task while this call was still waiting for its answer, so FSB ended the protected session, locked the phone and dropped this call's answer. It may or may not have run.",
+            "If there is more to do, call get_page_snapshot first: FSB wakes the phone for it if the setting allows, and the owner may need to unlock it.",
+        ),
+        "task_failed" to Words(
+            "The agent marked its task failed while this call was still waiting for its answer, so FSB ended the protected session, locked the phone and dropped this call's answer. It may or may not have run.",
+            "If there is more to do, call get_page_snapshot first: FSB wakes the phone for it if the setting allows, and the owner may need to unlock it.",
+        ),
         "authentication_timeout" to Words(
             "Nobody unlocked the phone within 20 seconds, so FSB locked it again and the call did not run.",
             "Ask the user to unlock the phone or to be ready to, then send the call again. Do not retry in a loop.",

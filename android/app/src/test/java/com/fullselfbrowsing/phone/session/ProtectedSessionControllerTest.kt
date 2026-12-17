@@ -3,6 +3,7 @@ package com.fullselfbrowsing.phone.session
 import com.fullselfbrowsing.phone.act.HeldStart
 import com.fullselfbrowsing.phone.act.ResultWords
 import com.fullselfbrowsing.phone.act.SettledWait
+import com.fullselfbrowsing.phone.bridge.BridgeClient
 import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
 import com.fullselfbrowsing.phone.bridge.HandleResult
 import com.fullselfbrowsing.phone.project.Bounds
@@ -985,9 +986,11 @@ class ProtectedSessionControllerTest {
 
     @Test
     fun everyEndAndRefusalHasWords() {
-        val codes = Reason.entries.filter { it != Reason.TASK_COMPLETE && it != Reason.TASK_FAILED }.map { it.wire } +
+        // Every reason is a code some call is answered with: a task end's own call keeps its result, but the other
+        // calls it ends are answered task_complete or task_failed (review A-WR-05).
+        val codes = Reason.entries.map { it.wire } +
             listOf(SessionEnd.LOCK_NOT_CONFIRMED, ProtectedSessionController.PHONE_ASLEEP, ProtectedSessionController.PHONE_WAKING)
-        assertEquals(13, codes.size)
+        assertEquals(15, codes.size)
         val lock = Regex("\\blocked\\b")
         for (code in codes) {
             assertTrue("$code has no words", code in ResultWords.codes)
@@ -995,9 +998,29 @@ class ProtectedSessionControllerTest {
             val pair = words.why + " " + words.next
             if (lock.containsMatchIn(pair)) assertTrue("$code names a lock without the unlock", pair.contains("unlock"))
         }
-        // A clean task end is never an error code, so it has no words of its own.
-        assertFalse("task_complete" in ResultWords.codes)
-        assertFalse("task_failed" in ResultWords.codes)
+    }
+
+    @Test
+    fun aTaskEndAnswersTheOtherCallsItEndsWithWords() {
+        // Review A-WR-05: the woken call is still in flight when the agent's parallel task end comes back.
+        for ((tool, code) in listOf("complete_task" to "task_complete", "fail_task" to "task_failed")) {
+            reset()
+            val session = active()
+            assertNull(session.send(taskEnd("t1", tool)))
+            assertTrue(session.after("t1", HandleResult(true, null, mapOf("status" to "completed", "tool" to tool))).hold)
+            clock.advance(ProtectedSessionController.POLL_MS)
+            val answers = outlet.answers.associate { it.first to it.third }
+            assertTrue(tool, answers.getValue("t1").success)
+            val other = answers.getValue("s1")
+            assertFalse(other.success)
+            assertEquals(code, other.errorCode)
+            assertEquals(false, other.payload["resume_required"])
+            val sent = JSONObject(BridgeClient.resultJson("s1", other)).getJSONObject("payload")
+            assertEquals(ResultWords.wordsFor(code).why, sent.getString("error"))
+            assertEquals(ResultWords.wordsFor(code).next, sent.getString("recoveryHint"))
+            assertFalse(sent.getString("error") == ResultWords.GENERAL.why)
+            assertEquals(State.IDLE, session.state)
+        }
     }
 
     // Harness.
