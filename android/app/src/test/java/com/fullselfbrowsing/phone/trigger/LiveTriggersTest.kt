@@ -95,6 +95,38 @@ class LiveTriggersTest {
             request("otp", otp.resourceId, """{"kind":"changed"}""")).errorCode)
     }
 
+    @Test fun aWatchOnAnAppSetToOffOrAskSinceItWasArmedStopsAndNeverFires() {
+        // Review WR-02 of quick task 261216-pn4: every app is Auto out of the box, so a watch armed then must not keep
+        // reading an app the owner sets to Off or Ask afterwards.
+        val codes = mutableMapOf<String, String>()
+        val watches = LiveTriggers(RefTable(), TypedSecrets(), access = { codes[it] })
+        for (id in listOf("off", "second", "kept")) {
+            assertTrue(watches.arm(PKG, listOf(node("queued")), request(id, ID, """{"kind":"contains","value":"ready"}""")).success)
+        }
+        assertEquals("stopped", watches.stop("kept").payload["status"])
+        codes[PKG] = "app_off"
+        assertFalse(watches.hasActive(PKG))
+        watches.onContentChanged(PKG, listOf(node("ready")))
+        val off = watches.status("off").payload
+        assertEquals("stopped", off["status"])
+        assertEquals(0, off["fire_count"])
+        assertNull(off["last_event"])
+        assertEquals("app_off", off["stopped_reason"])
+        assertEquals(LiveTriggers.STOPPED_FOR_ACCESS, off["note"])
+        // Back to Auto, the stopped watch stays stopped; the agent arms a new one.
+        codes.remove(PKG)
+        watches.onContentChanged(PKG, listOf(node("ready")))
+        assertEquals(0, watches.status("second").payload["fire_count"])
+        assertEquals("stopped", watches.status("second").payload["status"])
+        // A watch the agent stopped itself names no access reason.
+        assertFalse("stopped_reason" in watches.status("kept").payload)
+        // An Ask app stops a new watch the same way.
+        assertTrue(watches.arm(PKG, listOf(node("queued")), request("later", ID, """{"kind":"changed"}""")).success)
+        codes[PKG] = "app_ask"
+        assertEquals("app_ask", watches.status("later").payload["stopped_reason"])
+        assertEquals(emptyList<Any>(), watches.list(JSONObject()).payload["triggers"])
+    }
+
     @Test fun decisiveBranchWinsOverAnUnknownNumericComparison() {
         fun condition(group: String) = TriggerCondition.parse(JSONObject("""{
             "combinator":"$group","conditions":[{"kind":"equals","value":"ready"},{"kind":"threshold","operator":">","target":0}]
