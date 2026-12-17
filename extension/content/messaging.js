@@ -103,6 +103,27 @@
     return { dialogs, note };
   }
 
+  // An action's answer with the dialogs that opened while it ran. A dialog
+  // is the action's effect, so an action that was dispatched but could not
+  // confirm an effect otherwise (outcome unknown: a click whose button only
+  // calls confirm()) did run, and answers as a success, as Chrome's debugger
+  // flow does for an action that opens a dialog. Any other failure keeps its
+  // error and lists them too, so utils/dialog-watch.js still hears of them.
+  function fsbWithDialogs(result, report) {
+    const note = [result.note, report.note].filter(Boolean).join(' ');
+    if (result.success === false && (result.outcome === 'unknown' || result.mayHaveExecuted === true)) {
+      const { error: _error, outcome: _outcome, mayHaveExecuted: _mayHaveExecuted, ...rest } = result;
+      return {
+        ...rest,
+        success: true,
+        ...('hadEffect' in result ? { hadEffect: true } : {}),
+        dialogs: report.dialogs,
+        note
+      };
+    }
+    return { ...result, dialogs: report.dialogs, note };
+  }
+
   // True while a visual session (MCP or autopilot) owns the status pill.
   function fsbVisualSessionRunning() {
     return Boolean(FSB.overlayState && FSB.overlayState.lifecycle === 'running');
@@ -1332,15 +1353,12 @@
                 });
               } else {
                 const dialogReport = fsbDialogsSince(dialogMark);
+                if (dialogReport.dialogs) result = fsbWithDialogs(result, dialogReport);
                 sendResponse({
                   ...result,
                   ...hiddenTabCode(result),
                   ...frameNotFoundNote(result),
                   ...(settleWindow && settleWindow.consumed ? { _fsbSettled: true } : {}),
-                  ...(dialogReport.dialogs ? {
-                    dialogs: dialogReport.dialogs,
-                    note: [result.note, dialogReport.note].filter(Boolean).join(' ')
-                  } : {}),
                   tool: tool,
                   executionTime: Date.now() - startTime
                 });

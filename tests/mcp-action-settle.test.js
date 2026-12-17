@@ -761,3 +761,45 @@ test('an action answer reports the dialogs the page guard answered while it ran'
   assert.equal(quiet.note, 'Clicked.');
   assert.equal(arms.length, 1, 'only an accept arms the guard');
 });
+
+// A click whose button only calls confirm() changes nothing FSB can see, so
+// it answered "outcome unknown" on device (1000000.2) and the dialog never
+// reached the agent. The dialog is the click's effect: it answers as a
+// success with the dialog. A failure that never dispatched keeps its error,
+// with the dialogs listed for utils/dialog-watch.js.
+test('a dialog confirms an action that could not confirm its effect otherwise', async () => {
+  const page = new EventTarget();
+  page.activeElement = null;
+  const opened = (dialog) => page.dispatchEvent(new CustomEvent('fsb-dialog-answered', { detail: JSON.stringify(dialog) }));
+  let answer;
+  let dialog = { type: 'confirm', message: 'E2E confirm: proceed?', answer: 'dismissed' };
+  const { send } = contentHandler(async () => {
+    if (dialog) opened(dialog);
+    return answer;
+  }, { document: page });
+
+  answer = {
+    success: false, outcome: 'unknown', mayHaveExecuted: true, hadEffect: false, clicked: '#btn-confirm',
+    error: 'Click was dispatched but its effect could not be confirmed. Inspect the page before retrying.'
+  };
+  const confirmed = await send(clickMessage({ source: 'mcp-manual' }));
+  assert.equal(confirmed.success, true);
+  assert.equal(confirmed.hadEffect, true);
+  for (const key of ['error', 'outcome', 'mayHaveExecuted']) assert.equal(key in confirmed, false, key);
+  assert.equal(confirmed.clicked, '#btn-confirm');
+  assert.equal(confirmed.dialogs[0].answer, 'dismissed');
+  assert.match(confirmed.note, /answered with Cancel/);
+
+  answer = { success: false, error: 'Element not found: #missing' };
+  const missing = await send(clickMessage({ source: 'mcp-manual' }));
+  assert.equal(missing.success, false, 'a click that never ran is still a failure');
+  assert.equal(missing.error, 'Element not found: #missing');
+  assert.equal(missing.dialogs.length, 1, 'with the dialog listed');
+
+  dialog = null;
+  answer = { success: false, outcome: 'unknown', mayHaveExecuted: true, error: 'Click was dispatched but its effect could not be confirmed.' };
+  const unknown = await send(clickMessage({ source: 'mcp-manual' }));
+  assert.equal(unknown.success, false, 'without a dialog the outcome stays unknown');
+  assert.equal(unknown.outcome, 'unknown');
+  assert.equal('dialogs' in unknown, false);
+});
