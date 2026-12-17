@@ -111,7 +111,10 @@ internal interface ProtectedSession {
     val enabled: Boolean
     val active: Boolean
 
-    /** True while nothing may be recorded: the wake, the unlock, the relock, or the test lock in front (D-06). */
+    /**
+     * True while nothing may be recorded: the wake, the unlock, the relock, an interruption, or the test lock in front
+     * (D-06). An interrupted phone may be unlocked in the owner's hands, a lock that was not confirmed included.
+     */
     val recordingBlocked: Boolean
 
     /** True while the screen may hold a lock screen or belongs to no agent call. */
@@ -212,7 +215,9 @@ internal class ProtectedSessionController(
     override val recordingBlocked: Boolean
         get() {
             val now = state
-            return now == State.WAKING || now == State.AWAITING_AUTHENTICATION || now == State.RELOCKING || testLock.showing
+            // Review A-IN-02: INTERRUPTED too, where the phone may be unlocked and in the owner's hands.
+            return now == State.WAKING || now == State.AWAITING_AUTHENTICATION || now == State.RELOCKING ||
+                now == State.INTERRUPTED || testLock.showing
         }
 
     override fun screenUnsafe(): Boolean = state in UNSAFE

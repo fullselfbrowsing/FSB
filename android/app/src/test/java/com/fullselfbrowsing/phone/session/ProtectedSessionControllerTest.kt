@@ -930,8 +930,13 @@ class ProtectedSessionControllerTest {
         assertTrue(session.recordingBlocked)
         clock.advance(ProtectedSessionController.POLL_MS)
         assertEquals(State.INTERRUPTED, session.state)
-        assertFalse(session.recordingBlocked)
+        // Review A-IN-02: the owner may have the phone unlocked in hand, after lock_not_confirmed for one.
+        assertTrue(session.recordingBlocked)
         assertTrue(session.screenUnsafe())
+        session.resume()
+        clock.advance(0)
+        assertEquals(State.IDLE, session.state)
+        assertFalse(session.recordingBlocked)
         // The test lock in front blocks recording in any state.
         testLock.showing = true
         assertTrue(session.recordingBlocked)
