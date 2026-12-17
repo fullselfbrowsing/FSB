@@ -82,9 +82,12 @@ internal object PinThrottle {
  * while the phone is unlocked; on a vault not yet updated each operation still asks for one biometric.
  *
  * PBKDF2 is not memory-hard. Anyone holding a copy of these prefs could try every 6-digit PIN on a GPU in seconds
- * to minutes. That is accepted only because the hash guards no data: the prefs are app-private, kept out of cloud
- * backup and phone-to-phone transfer, and opening the tab opens no key. The values stay behind the vault file's key,
- * usable only on the unlocked phone once the vault is updated, and behind one biometric per operation before that.
+ * to minutes. The tab lock is still the gate in front of the values: once the vault is updated, the PIN or the tab's
+ * fingerprint is all that stands before Show and Export on an unlocked phone, and before that one biometric per
+ * operation stands behind it too. The throttle is the defence against guessing on the phone. An offline crack needs
+ * these prefs, which are app-private and kept out of cloud backup and phone-to-phone transfer, so it needs root, and
+ * root on an unlocked phone can already use the vault file's key, fsb.phone.vault.key, without any PIN. Opening the
+ * tab opens no key, so the hash gives root nothing it does not already have (review IN-05).
  *
  * Every write is a commit(), so a counted try is on disk before the derivation runs: a crash during it counts the
  * try, as FSB's countedTry does. The throttle's clock is elapsed, elapsed realtime, with boot, Android's boot count

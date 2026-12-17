@@ -21,11 +21,12 @@ import javax.crypto.SecretKey
  * invalidated by a new enrollment. A prompt over cipher() that succeeds and then encrypts a fixed token is the proof
  * that the owner's fingerprint was read.
  *
- * The key protects nothing: the token and its output are thrown away and nothing is kept, so neither the key nor the
- * PIN ever stands between anyone and a secret. Every value in the vault is read through the vault file's key. Once
- * the vault is updated (2026-12-16, quick task 261216-pn6) that needs no fingerprint while the phone is unlocked; on
- * a vault not yet updated each operation still asks for one biometric. The setting that says the unlock is on lives
- * with the PIN lock, not here.
+ * The key encrypts no data: the token and its output are thrown away and nothing is kept. Every value in the vault
+ * is read through the vault file's key. Once the vault is updated (2026-12-16, quick task 261216-pn6) that needs no
+ * fingerprint while the phone is unlocked, so this unlock, or the PIN, is the gate in front of Show and Export; on a
+ * vault not yet updated each operation still asks for one biometric as well. Root on an unlocked phone can use the
+ * vault file's key without passing this gate, as it can crack the PIN's hash (review IN-05). The setting that says
+ * the unlock is on lives with the PIN lock, not here.
  *
  * Every call that reaches the Keystore runs on this object's one thread (thread, deleteLater), never on main, and
  * in the order it was asked for.
