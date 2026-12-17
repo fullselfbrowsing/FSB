@@ -102,11 +102,11 @@ internal fun cardApprovalDetails(entry: IndexEntry, fields: Collection<CardField
 
 /**
  * The code a fill answers when the vault thread could not open the file. A vault not yet updated and a phone with
- * no screen lock are refused before the sheet, and answer the same codes here if either changed in between. A
- * locked phone is vault_unavailable, never a lost key. A version-2 key lost to a removed screen lock, a refused key,
- * a missing key and any other failure are vault_unreadable, whose words send the owner to the Vault tab, where the
- * recovery panel shows. vault_key_invalidated keeps its words for a version-1 key a new enrollment invalidated, but
- * a fill no longer sends it: such a vault answers vault_update_pending first.
+ * no screen lock are refused before the sheet (probeCode), and answer the same codes here if either changed in
+ * between. A locked phone is vault_unavailable, never a lost key. A version-2 key lost to a removed screen lock, a
+ * refused key, a missing key and any other failure are vault_unreadable, whose words send the owner to the Vault tab,
+ * where the recovery panel shows. vault_key_invalidated is the probe's, for a version-1 key a new enrollment
+ * invalidated; no failure here maps to it.
  */
 internal fun fillCode(failure: VaultFailure): String = when (failure) {
     VaultFailure.UpdatePending -> "vault_update_pending"
@@ -114,6 +114,33 @@ internal fun fillCode(failure: VaultFailure): String = when (failure) {
     VaultFailure.DeviceLocked -> "vault_unavailable"
     VaultFailure.NoKey, VaultFailure.KeyLost, VaultFailure.KeyRefused, VaultFailure.Unreadable, VaultFailure.KeyRace,
     VaultFailure.OpError -> "vault_unreadable"
+}
+
+/**
+ * The code a fill answers before any card sheet opens and before a login fill starts (VaultStore.probeFill), or null
+ * when the vault can fill now, so the owner never approves a card that then cannot fill (review WR-02, A-07):
+ * - a stored key this version cannot read, or none at all: vault_unreadable, which no screen lock would change;
+ * - a vault not yet updated: with no screen lock vault_needs_screen_lock; with a key a new enrollment invalidated
+ *   vault_key_invalidated, since no update can run over it and its words offer the new vault the tab shows (review
+ *   IN-08); otherwise vault_update_pending;
+ * - an updated vault: the fill's own key step with no prompt, through fillCode. That covers no screen lock, a key
+ *   already gone with a removed screen lock (vault_unreadable), a locked phone or one opened with an unlock the key
+ *   does not accept, such as a Class 2 face unlock on Android 13 and 14 (vault_unavailable), and any other refusal.
+ * oldKeyInvalidated and keyStep are asked only in their own arm. Pure, so every arm runs under JUnit.
+ */
+internal fun probeCode(
+    kind: WrapKind,
+    secure: Boolean,
+    oldKeyInvalidated: () -> Boolean,
+    keyStep: () -> VaultFailure?,
+): String? = when (kind) {
+    WrapKind.None, WrapKind.Unknown -> "vault_unreadable"
+    WrapKind.Biometric -> when {
+        !secure -> "vault_needs_screen_lock"
+        oldKeyInvalidated() -> "vault_key_invalidated"
+        else -> "vault_update_pending"
+    }
+    WrapKind.Unlocked -> keyStep()?.let(::fillCode)
 }
 
 /** The shortest holder or billing value hidden wherever it appears in a text. A shorter one is not remembered. */

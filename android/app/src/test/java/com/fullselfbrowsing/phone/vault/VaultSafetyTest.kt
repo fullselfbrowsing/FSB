@@ -261,6 +261,13 @@ class VaultSafetyTest {
         }
         assertTrue("vault_update_pending" in ResultWords.codes)
         assertTrue("vault_needs_screen_lock" in ResultWords.codes)
+        // Review WR-02: a Class 2 face unlock opens the phone but not the vault's key, so vault_unavailable's reason
+        // names the unlocks that do, and still ends with the owner's step.
+        val unavailable = ResultWords.wordsFor("vault_unavailable")
+        assertTrue(unavailable.why.contains("such as face unlock on some phones"))
+        assertTrue(unavailable.why.endsWith("Ask the user to unlock the phone with its PIN, pattern, password or fingerprint before any " +
+            "other call, since a call on a locked phone stops the agent."))
+        assertTrue(unavailable.next.contains("PIN, pattern, password or fingerprint"))
     }
 
     @Test
@@ -374,16 +381,24 @@ class VaultSafetyTest {
         val pending = handle.indexOf("pending = fill")
         assertTrue(entry >= 0)
         assertTrue(entry < refusal && refusal < pending)
-        // D-10 and A-07: a phone with no screen lock, then a vault not yet updated, are refused after the field
-        // refusal and before the fill is held, so a card's sheet never opens on a vault that cannot fill.
-        val screenLock = handle.indexOf("if (!VaultStore.screenLock(service)) return failure(\"vault_needs_screen_lock\")")
-        val update = handle.indexOf("if (VaultStore.wrapKind(service) == WrapKind.Biometric) return failure(\"vault_update_pending\")")
-        assertTrue(refusal in 0 until screenLock)
-        assertTrue(screenLock < update)
-        assertTrue(update < pending)
-        assertTrue(pending < handle.indexOf("main.post { begin(fill) }"))
-        assertEquals(1, source.split("return failure(\"vault_needs_screen_lock\")").size - 1)
-        assertEquals(1, source.split("return failure(\"vault_update_pending\")").size - 1)
+        // D-10, A-07 and review WR-02: once the fill is held its deadline runs, and the vault thread probes the vault
+        // first. begin, which opens a card's sheet or starts a login's fill, runs only when the probe answers nothing;
+        // any code it answers ends the fill there, so no sheet opens on a vault that cannot fill.
+        val timer = handle.indexOf("main.postDelayed({ finish(fill, \"vault_timed_out\") }")
+        val probe = handle.indexOf("VaultStore.probeFill(service) { code -> if (code == null) begin(fill) else finish(fill, code) }")
+        assertTrue(pending in 0 until timer)
+        assertTrue(timer < probe)
+        assertTrue(probe < handle.indexOf("return HandleResult(false, null, hold = true)"))
+        assertEquals(1, source.split("begin(fill)").size - 1)
+        // The old checks on the bridge's thread are gone: an invalidated or lost key needs the vault thread's answer.
+        assertFalse(source.contains("return failure(\"vault_needs_screen_lock\")"))
+        assertFalse(source.contains("return failure(\"vault_update_pending\")"))
+        assertFalse(source.contains("VaultStore.wrapKind("))
+        assertFalse(source.contains("VaultStore.screenLock("))
+        // begin no longer starts the deadline: one timer per fill, from handle.
+        val begin = source.substringAfter("private fun begin(fill: Fill) {").substringBefore("\n    }\n")
+        assertFalse(begin.contains("vault_timed_out"))
+        assertEquals(1, source.split("finish(fill, \"vault_timed_out\")").size - 1)
         // It reads the names-only set in the index, in CardField order.
         assertTrue(handle.contains("CardField.entries.filter { it in input.fields && it.wire !in entry.has }.map { it.wire }"))
         // The post-open check is handed the same fields.
@@ -515,6 +530,59 @@ class VaultSafetyTest {
         assertFalse(open.contains("VaultStore.run("))
     }
 
+    /** Review WR-02, IN-08 and slice A IN-02 and IN-06: probeCode's arms, each Keystore question asked only in its own. */
+    @Test
+    fun theProbeAnswersEveryVaultThatCannotFillBeforeAnySheet() {
+        val asked = mutableListOf<String>()
+        fun probe(kind: WrapKind, secure: Boolean = true, invalidated: Boolean = false, step: VaultFailure? = null) =
+            probeCode(kind, secure, { asked += "invalidated"; invalidated }, { asked += "step"; step })
+        // A stored key this version cannot read, or none: unreadable, and no screen lock changes that.
+        for (secure in listOf(true, false)) {
+            assertEquals("vault_unreadable", probe(WrapKind.Unknown, secure))
+            assertEquals("vault_unreadable", probe(WrapKind.None, secure))
+        }
+        assertTrue(asked.isEmpty())
+        // A vault not yet updated: the lock first, then a key a new enrollment invalidated, then the update.
+        assertEquals("vault_needs_screen_lock", probe(WrapKind.Biometric, secure = false, invalidated = true))
+        assertTrue(asked.isEmpty())
+        assertEquals("vault_key_invalidated", probe(WrapKind.Biometric, invalidated = true))
+        assertEquals("vault_update_pending", probe(WrapKind.Biometric))
+        assertEquals(listOf("invalidated", "invalidated"), asked)
+        asked.clear()
+        // An updated vault: the fill's own key step decides, through fillCode, whatever the lock says here.
+        assertNull(probe(WrapKind.Unlocked))
+        assertEquals("vault_unavailable", probe(WrapKind.Unlocked, step = VaultFailure.DeviceLocked))
+        assertEquals("vault_unreadable", probe(WrapKind.Unlocked, step = VaultFailure.Unreadable))
+        assertEquals("vault_unreadable", probe(WrapKind.Unlocked, step = VaultFailure.NoKey))
+        assertEquals("vault_needs_screen_lock", probe(WrapKind.Unlocked, secure = false, step = VaultFailure.NoScreenLock))
+        // On Android 12 to 14 the key went with the screen lock: lost, not a lock to set and retry.
+        assertEquals("vault_unreadable", probe(WrapKind.Unlocked, secure = false, step = VaultFailure.KeyLost))
+        assertEquals(List(6) { "step" }, asked)
+        for (kind in WrapKind.entries) for (failure in VaultFailure.entries + listOf(null)) for (secure in listOf(true, false)) {
+            for (invalidated in listOf(true, false)) {
+                val code = probeCode(kind, secure, { invalidated }) { failure } ?: continue
+                assertTrue("$kind $failure answers $code, which has no words", code in ResultWords.codes)
+            }
+        }
+
+        // On the vault thread, through a fill's own key step with no prompt, and no secret is read: the step only
+        // initializes the key's cipher, and the version-1 check only asks whether its key still initializes one.
+        val store = mainSource("vault/VaultStore.kt")
+        val run = store.substringAfter("fun probeFill(context: Context, done: (String?) -> Unit) {").substringBefore("\n    }\n")
+        assertTrue(run.indexOf("executor.execute {") in 0 until run.indexOf("probeCode("))
+        assertTrue(run.contains("probeCode(wrapKind(app), screenLock(app), VaultKeyWrap::biometricInvalidated) {"))
+        assertTrue(run.contains("when (val step = operationCipher(app, write = false, allowPrompt = false)) {"))
+        assertTrue(run.contains("is KeyStep.Ready -> null"))
+        assertTrue(run.indexOf("probeCode(") < run.indexOf("main.post { done(code) }"))
+        for (never in listOf("doFinal", "VaultSequence.run", "ports(", "authenticateVault", "prompt = true")) {
+            assertFalse(never, run.contains(never))
+        }
+        val wrap = mainSource("vault/VaultKeyWrap.kt")
+        for (name in listOf("fun unwrapOperation(", "fun biometricInvalidated(")) {
+            assertFalse(name, wrap.substringAfter(name).substringBefore("\n    }\n").contains("doFinal"))
+        }
+    }
+
     @Test
     fun everyFillFailureAnswersAWordedCode() {
         val expected = mapOf(
@@ -534,7 +602,8 @@ class VaultSafetyTest {
             assertEquals(failure.name, expected.getValue(failure), code)
             assertTrue("$failure answers $code, which has no words", code in ResultWords.codes)
         }
-        // A locked phone is never read as a lost key, and a fill no longer sends vault_key_invalidated.
+        // A locked phone is never read as a lost key, and no failure after the open answers vault_key_invalidated:
+        // only the probe does, before any sheet, for a version-1 key a new enrollment invalidated.
         assertFalse(VaultFailure.entries.any { fillCode(it) == "vault_key_invalidated" })
         assertFalse(mainSource("vault/VaultFillCheck.kt").contains("fillPromptDetail"))
     }

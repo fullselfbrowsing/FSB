@@ -256,8 +256,8 @@ object ResultWords {
         // The vault on the phone. For the vault_ codes the server prints its own next step instead of
         // recoveryHint, so the reason carries the phone's step as well.
         "vault_unavailable" to Words(
-            "The phone's vault cannot be used now: the phone is locked, the agent is paused, off or disconnected, the FSB app is in front, or the fill ran out of time. Ask the user to unlock the phone before any other call, since a call on a locked phone stops the agent.",
-            "Ask the user to unlock the phone, resume the agent if it is paused, and bring the app to fill to the front, then retry once.",
+            "The phone's vault cannot be used now: the phone is locked or was opened with an unlock the vault does not accept, such as face unlock on some phones, the agent is paused, off or disconnected, the FSB app is in front, or the fill ran out of time. Ask the user to unlock the phone with its PIN, pattern, password or fingerprint before any other call, since a call on a locked phone stops the agent.",
+            "Ask the user to unlock the phone with its PIN, pattern, password or fingerprint, resume the agent if it is paused, and bring the app to fill to the front, then retry once.",
         ),
         "vault_empty" to Words(
             "The phone's vault has nothing saved for the app in front. The owner saves the login in the FSB app on the phone, or enters it there themselves.",

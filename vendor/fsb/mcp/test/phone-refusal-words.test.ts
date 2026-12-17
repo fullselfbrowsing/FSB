@@ -134,4 +134,18 @@ describe('phone refusal words through the real formatter', () => {
       assert.ok(entry.why.includes(step), `${code}: ${entry.why}`);
     }
   });
+
+  test('vault_unavailable names the unlocks the vault accepts, since a face unlock can open the phone and not its key', () => {
+    // Quick task 261216-pn6, review WR-02. The server prints its own next step for this code, which sends the
+    // agent to a browser Vault page, so the phone's step has to end the reason.
+    const entry = entries.find((candidate) => candidate.code === 'vault_unavailable');
+    assert.ok(entry, 'vault_unavailable is not in the table');
+    const text = textOf({ success: false, errorCode: entry.code, error: entry.why, recoveryHint: entry.next });
+    assert.ok(text.includes(`Why: ${entry.why}`), text);
+    assert.ok(entry.why.includes('face unlock'), entry.why);
+    assert.ok(
+      entry.why.endsWith('Ask the user to unlock the phone with its PIN, pattern, password or fingerprint before any other call, since a call on a locked phone stops the agent.'),
+      entry.why,
+    );
+  });
 });

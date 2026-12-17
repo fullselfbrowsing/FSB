@@ -529,6 +529,32 @@ internal object VaultStore {
         }
     }
 
+    /**
+     * The fill's pre-sheet probe (probeCode, review WR-02), on the vault thread, so it waits behind any operation in
+     * flight and never asks the Keystore on main. An updated vault takes a fill's own key step with no prompt,
+     * operationCipher, which checks the screen lock, finds the key and initializes its DECRYPT cipher. There is no
+     * doFinal, so no vault key is unwrapped and no secret is read; the cipher is dropped unused. A vault not yet updated
+     * asks only whether a new enrollment invalidated its key, which opens no prompt. done gets the code, or null when
+     * the fill may go on, on the main thread.
+     */
+    fun probeFill(context: Context, done: (String?) -> Unit) {
+        val app = context.applicationContext
+        executor.execute {
+            val code = try {
+                probeCode(wrapKind(app), screenLock(app), VaultKeyWrap::biometricInvalidated) {
+                    when (val step = operationCipher(app, write = false, allowPrompt = false)) {
+                        is KeyStep.Ready -> null
+                        KeyStep.Refused -> VaultFailure.NoKey
+                        is KeyStep.Blocked -> step.failure
+                    }
+                }
+            } catch (_: Exception) {
+                fillCode(VaultFailure.Unreadable)
+            }
+            main.post { done(code) }
+        }
+    }
+
     /** One more change since the last export, BACKUP_CHANGES, on the vault thread. A failed count is only a nudge less. */
     private fun countChange(prefs: SharedPreferences) {
         try {

@@ -69,12 +69,6 @@ internal class VaultController(
         // The index knows only which fields a card has; the opened file is checked again.
         val missing = CardField.entries.filter { it in input.fields && it.wire !in entry.has }.map { it.wire }
         if (missing.isNotEmpty()) return failure("vault_field_empty", unfilled = missing)
-        // A vault that cannot fill is refused before the sheet too, so the owner never approves a card that then
-        // cannot fill: the vault key works only behind a screen lock, and a vault not yet updated needs the owner's
-        // one-time update in the Vault tab. The first asks the keyguard and the second reads the prefs: nothing is
-        // shown and no key is touched.
-        if (!VaultStore.screenLock(service)) return failure("vault_needs_screen_lock")
-        if (VaultStore.wrapKind(service) == WrapKind.Biometric) return failure("vault_update_pending")
         val replyId = frame.optString("id").takeIf { it.length in 1..128 } ?: return failure("invalid_arguments")
         val fill = Fill(
             replyId,
@@ -88,7 +82,12 @@ internal class VaultController(
             if (pending != null) return failure("confirmation_pending")
             pending = fill
         }
-        main.post { begin(fill) }
+        // From here the fill's own deadline runs, the probe's wait on the vault thread included.
+        main.postDelayed({ finish(fill, "vault_timed_out") }, (fill.deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0))
+        // A vault that cannot fill now is refused before any card sheet opens and before a login fill starts, so the
+        // owner never approves a card that then cannot fill (review WR-02, A-07). The vault thread checks the screen
+        // lock, the stored version and the key, and initializes the key's cipher with no prompt: no value is read.
+        VaultStore.probeFill(service) { code -> if (code == null) begin(fill) else finish(fill, code) }
         return HandleResult(false, null, hold = true)
     }
 
@@ -102,7 +101,6 @@ internal class VaultController(
         ))
         if (!decision.success) return finish(fill, decision.code)
         if (!checkFields(fill)) return finish(fill, "manual_entry_required")
-        main.postDelayed({ finish(fill, "vault_timed_out") }, (fill.deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0))
         if (fill.entry.kind == VaultKind.Card) {
             fill.waitingForApproval = true
             // The card as FSB's approval names it, its title with its brand and last four, then the other fields
