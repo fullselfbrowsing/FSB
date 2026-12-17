@@ -57,6 +57,12 @@ internal object VaultRewrap {
         fun wrapNew(key: ByteArray): String
         /** The key back out of blob, with fsb.phone.vault.key. */
         fun unwrapNew(blob: String): ByteArray
+        /**
+         * Deletes fsb.phone.vault.key, only while the stored blob is still version 1, so nothing stored is under it.
+         * Called when a wrap throws or does not open, so the next try makes and proves a fresh key rather than
+         * failing on an untested one an earlier try left (review 2 IN-01). Never throws.
+         */
+        fun dropNew()
         /** Stores blob only while old is still stored. False leaves old stored, in memory and on disk. */
         fun commitIfStill(old: String, blob: String): Boolean
         /** Whether a readable entry of the earlier per-entry vault remains. May throw. */
@@ -71,8 +77,9 @@ internal object VaultRewrap {
      * The update, in this order: read the stored blob, which must still be version 1; unwrap the old; make the new
      * key; wrap with it; check the wrap by unwrapping it; commit in one compare-and-set; zero every copy of the key;
      * then delete fsb.phone.vault.aes only when no readable legacy entry is left. Nothing is committed before the
-     * check passes, and a failed commit leaves the version-1 blob stored, because commitIfStill puts it back. A
-     * crash between the commit and the delete only leaves the old alias for the sweep (VaultStore.sweepOldKey).
+     * check passes, and a failed commit leaves the version-1 blob stored, because commitIfStill puts it back. A wrap
+     * that throws or does not open drops the new key, which nothing stored is under (review 2 IN-01). A crash between
+     * the commit and the delete only leaves the old alias for the sweep (VaultStore.sweepOldKey).
      * Once the commit succeeded the vault is updated, whatever the count of legacy entries or the delete did.
      */
     fun run(ports: Ports): Result {
@@ -98,12 +105,17 @@ internal object VaultRewrap {
             val blob = try {
                 ports.wrapNew(key)
             } catch (_: NoScreenLockException) {
+                ports.dropNew()
                 return Result.NoScreenLock
             } catch (_: Exception) {
+                ports.dropNew()
                 return Result.Refused
             }
             if (kindOf(blob) != WrapKind.Unlocked) return Result.Refused
-            if (!opensTo(ports, blob, key)) return Result.Refused
+            if (!opensTo(ports, blob, key)) {
+                ports.dropNew()
+                return Result.Refused
+            }
             val committed = try {
                 ports.commitIfStill(old, blob)
             } catch (_: Exception) {

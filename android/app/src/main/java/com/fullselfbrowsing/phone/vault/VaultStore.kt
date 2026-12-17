@@ -330,6 +330,12 @@ internal object VaultStore {
 
             override fun wrapNew(key: ByteArray): String = VaultKeyWrap.wrap(VaultKeyWrap.wrapOperation(context), key)
             override fun unwrapNew(blob: String): ByteArray = VaultKeyWrap.unwrapBlob(context, blob)
+
+            // Only while the stored blob is still version 1: nothing stored is under the new key then.
+            override fun dropNew() {
+                if (VaultKeyWrap.kind(prefs) == WrapKind.Biometric) VaultKeyWrap.deleteUnlockedKey()
+            }
+
             override fun commitIfStill(old: String, blob: String): Boolean = commitWrappedKeyIfStill(prefs, old, blob)
             override fun legacyLeft(): Boolean = this@VaultStore.legacyLeft(context)
             override fun deleteOld() = VaultKeyWrap.deleteBiometricKey()
@@ -605,7 +611,11 @@ internal object VaultStore {
             override fun unwrap(): ByteArray = VaultKeyWrap.unwrap(cipher, prefs)
             override fun wrap(key: ByteArray): String = VaultKeyWrap.wrap(cipher, key)
             override fun unwrapNew(blob: String): ByteArray = VaultKeyWrap.unwrapBlob(context, blob)
-            override fun dropNewKey() = VaultKeyWrap.deleteUnlockedKey()
+
+            // Only while no key is stored, so nothing stored is under it. On this thread, as every write is.
+            override fun dropNewKey() {
+                if (!prefs.contains(VaultIndex.KEY)) VaultKeyWrap.deleteUnlockedKey()
+            }
 
             // Atomic: only this thread writes the vault's prefs.
             override fun commitKeyIfAbsent(blob: String): Boolean {

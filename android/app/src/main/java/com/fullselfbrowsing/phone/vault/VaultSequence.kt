@@ -21,8 +21,8 @@ internal interface VaultPorts {
      */
     fun unwrapNew(blob: String): ByteArray
     /**
-     * Deletes the unlocked-device key after a first write's wrap did not open under it, so the next first write makes
-     * and proves a fresh one. Called only before that write's commit, so no wrapped key is stored under it and
+     * Deletes the unlocked-device key after a first write's wrap threw or did not open under it, so the next first
+     * write makes and proves a fresh one (review IN-03, review 2 IN-01). Called only before that write's commit, so no wrapped key is stored under it and
      * nothing is lost. Never throws.
      */
     fun dropNewKey()
@@ -101,7 +101,7 @@ internal object VaultSequence {
      * with no prompt on version 2. wrapping is a first write: it makes a key, wraps it, proves the wrap opens to that
      * key, as the one-time update does, and commits it only while no key is stored. A wrap that does not open is
      * KeyRefused, with nothing committed and the unlocked-device key dropped, since an earlier try may have left one
-     * that nothing tested (review IN-03). When the run ends, however it ends, the database is dropped, and the key
+     * that nothing tested (review IN-03); a wrap that throws drops it too (review 2 IN-01). When the run ends, however it ends, the database is dropped, and the key
      * array and every copy of it handed to kotpass (copies: the open's, and the save's reopen) are zeroed.
      */
     fun <T> run(
@@ -121,6 +121,9 @@ internal object VaultSequence {
                 val blob = try {
                     ports.wrap(made)
                 } catch (_: Exception) {
+                    // The key may be an orphan an earlier try left untested, whose use fails past its init: drop it,
+                    // so the next first write proves a fresh one instead of failing on it again (review 2 IN-01).
+                    ports.dropNewKey()
                     return Outcome.Failed(VaultFailure.OpError)
                 }
                 if (!opensTo(ports, blob, made)) {

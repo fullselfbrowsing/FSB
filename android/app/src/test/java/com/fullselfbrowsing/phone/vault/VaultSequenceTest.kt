@@ -38,9 +38,14 @@ class VaultSequenceTest {
         var indexThrows = false
         var readRunsOut = false
         var writeRunsOut = false
-        /** A first write's check of its wrap: false opens to another key, as an untested orphan key might. */
+        /**
+         * The unlocked-device key a first write finds. false opens its wrap to another key, unwrapNewThrows does not
+         * open it, and wrapThrows fails its use past the cipher's init, as an untested orphan key might. Dropping the
+         * key, and only that, gives the next first write a fresh key that works (review 2, test overstatement).
+         */
         var wrapOpens = true
         var unwrapNewThrows = false
+        var wrapThrows = false
         var dropped = 0
         private var wrapped: ByteArray? = null
         private val random = SecureRandom()
@@ -71,6 +76,7 @@ class VaultSequenceTest {
 
         override fun wrap(key: ByteArray): String {
             calls += "wrap"
+            if (wrapThrows) throw IllegalStateException("keystore operation failed")
             wrapped = key.copyOf()
             return "wrapped"
         }
@@ -86,6 +92,10 @@ class VaultSequenceTest {
         override fun dropNewKey() {
             calls += "dropNewKey"
             dropped++
+            // The bad key is deleted: the next first write makes a fresh one, which works.
+            wrapOpens = true
+            unwrapNewThrows = false
+            wrapThrows = false
         }
 
         override fun commitKeyIfAbsent(blob: String): Boolean {
@@ -238,14 +248,32 @@ class VaultSequenceTest {
             assertNull(ports.storedKey)
             assertFalse(ports.file.exists())
             assertZeroed(ports)
-            // The next first write, on a fresh key, saves.
-            ports.wrapOpens = true
-            ports.unwrapNewThrows = false
+            // The next first write, on the fresh key only the drop gives it, saves: nothing here resets the fake.
             ports.calls.clear()
             assertTrue(VaultSequence.run(ports, wrapping = true, login()) is Outcome.Done)
             assertTrue(ports.file.exists())
+            assertEquals(1, ports.dropped)
         }
         assertEquals("vault_unreadable", fillCode(VaultFailure.KeyRefused))
+    }
+
+    /**
+     * Review 2 IN-01: an orphan key whose use fails past its cipher's init makes the wrap itself throw. That drops the
+     * key too, so the next first write makes a fresh one rather than failing on it for ever.
+     */
+    @Test fun aWrapThatThrowsCommitsNothingAndDropsTheKey() {
+        val ports = ports()
+        ports.wrapThrows = true
+        assertEquals(Outcome.Failed(VaultFailure.OpError), VaultSequence.run(ports, wrapping = true, login()))
+        assertEquals(listOf("hasKey", "hasFile", "newKey", "wrap", "dropNewKey"), ports.calls)
+        assertEquals(1, ports.dropped)
+        assertNull(ports.storedKey)
+        assertFalse(ports.file.exists())
+        assertZeroed(ports)
+        ports.calls.clear()
+        assertTrue(VaultSequence.run(ports, wrapping = true, login()) is Outcome.Done)
+        assertTrue(ports.file.exists())
+        assertEquals(1, ports.dropped)
     }
 
     @Test fun aFirstWriteThatFindsAKeyStopsBeforeTheCipherWithNothingWritten() {

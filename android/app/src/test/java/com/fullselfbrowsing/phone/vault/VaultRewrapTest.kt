@@ -60,6 +60,8 @@ class VaultRewrapTest {
         var wrapAs: String? = null
         var unwrapNewThrows = false
         var unwrapNewChanges = false
+        var wrapThrows: Exception? = null
+        var dropped = 0
         var commitAnswers = true
         var legacy = false
         var legacyThrows = false
@@ -85,6 +87,7 @@ class VaultRewrapTest {
 
         override fun wrapNew(key: ByteArray): String {
             calls += "wrapNew"
+            wrapThrows?.let { throw it }
             return wrapAs ?: JSONObject().put("v", 2).put("iv", "aXY=")
                 .put("data", Base64.getEncoder().encodeToString(key)).toString()
         }
@@ -95,6 +98,15 @@ class VaultRewrapTest {
             val back = Base64.getDecoder().decode(JSONObject(blob).getString("data"))
             if (unwrapNewChanges) back[0] = (back[0] + 1).toByte()
             return back.also { handed += it }
+        }
+
+        // The untested new key is deleted: the next update makes a fresh one, which works.
+        override fun dropNew() {
+            calls += "dropNew"
+            dropped++
+            unwrapNewThrows = false
+            unwrapNewChanges = false
+            wrapThrows = null
         }
 
         override fun commitIfStill(old: String, blob: String): Boolean {
@@ -182,18 +194,34 @@ class VaultRewrapTest {
     }
 
     @Test fun aWrapThatDoesNotOpenToTheSameKeyCommitsNothing() {
+        // Review 2 IN-01: a check that fails drops the new key, which nothing stored is under, so the next update
+        // makes a fresh one rather than failing on the same one for ever.
         val changed = FakeRewrap().apply { unwrapNewChanges = true }
         assertEquals(VaultRewrap.Result.Refused, VaultRewrap.run(changed))
-        assertEquals(listOf("storedText", "unwrapOld", "createNew", "wrapNew", "unwrapNew"), changed.calls)
+        assertEquals(listOf("storedText", "unwrapOld", "createNew", "wrapNew", "unwrapNew", "dropNew"), changed.calls)
         assertEquals(V1, changed.stored)
         assertEquals(2, changed.handed.size)
         assertTrue(changed.allZeroed())
+        assertEquals(VaultRewrap.Result.Updated, VaultRewrap.run(changed))
 
         val throws = FakeRewrap().apply { unwrapNewThrows = true }
         assertEquals(VaultRewrap.Result.Refused, VaultRewrap.run(throws))
-        assertEquals(listOf("storedText", "unwrapOld", "createNew", "wrapNew", "unwrapNew"), throws.calls)
+        assertEquals(listOf("storedText", "unwrapOld", "createNew", "wrapNew", "unwrapNew", "dropNew"), throws.calls)
         assertEquals(V1, throws.stored)
         assertTrue(throws.allZeroed())
+        assertEquals(VaultRewrap.Result.Updated, VaultRewrap.run(throws))
+        assertEquals(1, throws.dropped)
+
+        // A wrap that throws drops the new key too, and answers as before: no screen lock, or refused.
+        for ((error, result) in listOf(IllegalStateException("keystore") to VaultRewrap.Result.Refused,
+            NoScreenLockException() to VaultRewrap.Result.NoScreenLock)) {
+            val wrapFails = FakeRewrap().apply { wrapThrows = error }
+            assertEquals(result, VaultRewrap.run(wrapFails))
+            assertEquals(listOf("storedText", "unwrapOld", "createNew", "wrapNew", "dropNew"), wrapFails.calls)
+            assertEquals(V1, wrapFails.stored)
+            assertTrue(wrapFails.allZeroed())
+            assertEquals(VaultRewrap.Result.Updated, VaultRewrap.run(wrapFails))
+        }
 
         // A wrap that is not version 2 is never stored, and never checked.
         for (blob in listOf(V1, "{\"v\":3,\"iv\":\"a\",\"data\":\"b\"}", "not json")) {
@@ -627,11 +655,16 @@ class VaultRewrapTest {
         // A first write's check of its wrap uses the unlocked-device key itself, and a failed check drops that key.
         val ports = store.substringAfter("private fun ports(context: Context, cipher: Cipher): VaultPorts {").substringBefore("\n    }\n")
         assertTrue(ports.contains("override fun unwrapNew(blob: String): ByteArray = VaultKeyWrap.unwrapBlob(context, blob)"))
-        assertTrue(ports.contains("override fun dropNewKey() = VaultKeyWrap.deleteUnlockedKey()"))
+        // Only while nothing is stored under the key (review 2 IN-01).
+        assertTrue(ports.contains("override fun dropNewKey() {\n                if (!prefs.contains(VaultIndex.KEY)) VaultKeyWrap.deleteUnlockedKey()"))
+        val rewrapPorts = store.substringAfter("private fun rewrapPorts(context: Context, authenticated: Cipher): VaultRewrap.Ports {").substringBefore("\n    }\n")
+        assertTrue(rewrapPorts.contains("override fun dropNew() {\n                if (VaultKeyWrap.kind(prefs) == WrapKind.Biometric) VaultKeyWrap.deleteUnlockedKey()"))
         val sequence = source("vault/VaultSequence.kt").substringAfter("if (wrapping) {").substringBefore("} else {")
         val check = sequence.indexOf("if (!opensTo(ports, blob, made)) {")
         assertTrue(check in sequence.indexOf("ports.wrap(made)") until sequence.indexOf("ports.commitKeyIfAbsent(blob)"))
         assertTrue(sequence.substring(check).substringBefore("}").contains("ports.dropNewKey()"))
+        val wrapFailed = sequence.substringAfter("ports.wrap(made)").substringBefore("if (!opensTo(")
+        assertTrue(wrapFailed.indexOf("ports.dropNewKey()") in 0 until wrapFailed.indexOf("return Outcome.Failed(VaultFailure.OpError)"))
         // Start a new vault retires both keys.
         val retire = store.substringAfter("private fun retireKeys(context: Context) {").substringBefore("\n    }\n")
         val steps = listOf("VaultKeyWrap.biometricInvalidated()", "markLegacyLostNow(context)", "VaultKeyWrap.deleteUnlockedKey()", "sweepNow(context)")
