@@ -160,13 +160,34 @@ class ProtectedSessionControllerTest {
 
     @Test
     fun aPassFromAnEarlierSessionDoesNotSkipTheTestLock() {
+        // Review A-WR-04: a port whose show forgets nothing. The pass left over never counts, and the wait runs out.
         val testLock = FakeTestLock(autoLogin = false, passed = true, resetOnShow = false)
         val session = asleepWithoutALock(testLock)
         assertTrue(session.send(snapshot("s1"))!!.hold)
         clock.advance(ProtectedSessionController.POLL_MS * 3)
         assertEquals(1, log.count { it == "show" })
-        assertTrue(log.indexOf("show") >= 0 && log.indexOf("show") < log.indexOf("replay:s1"))
-        assertEquals(State.ACTIVE, session.state)
+        assertTrue(testLock.showing)
+        assertEquals(State.AWAITING_AUTHENTICATION, session.state)
+        clock.advance(ProtectedSessionController.AUTH_WAIT_MS)
+        assertTrue(outlet.replays.isEmpty())
+        assertEquals("authentication_timeout", outlet.answers.single().third.errorCode)
+        assertEquals(State.IDLE, session.state)
+        assertFalse(testLock.showing)
+
+        // A pass made in this wake, after the test lock was seen up and not passed, counts.
+        reset()
+        val fresh = FakeTestLock(autoLogin = false, passed = true, resetOnShow = false)
+        val again = asleepWithoutALock(fresh)
+        assertTrue(again.send(snapshot("s2"))!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.AWAITING_AUTHENTICATION, again.state)
+        fresh.passed = false
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.AWAITING_AUTHENTICATION, again.state)
+        fresh.passed = true
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.ACTIVE, again.state)
+        assertEquals("s2", outlet.replays.single().id)
     }
 
     @Test

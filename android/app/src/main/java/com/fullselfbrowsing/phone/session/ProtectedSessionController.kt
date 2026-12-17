@@ -32,7 +32,8 @@ internal interface Platform {
 
 /**
  * FSB's own debug test lock screen (D-07). [passed] can be left over from an earlier wake: the controller counts it
- * only after its own [show] in this wake. The real port resets it in [show] and [dismiss].
+ * only once a poll in this wake has seen the test lock up and not passed (review A-WR-04). The real port also resets
+ * it in [show] and [dismiss].
  */
 internal interface TestLockPort {
     val armed: Boolean
@@ -194,6 +195,9 @@ internal class ProtectedSessionController(
     private var lastCallAt = 0L
     private var interruption: SessionEnd? = null
     private var shownThisWake = false
+
+    /** This wake has seen its test lock up and not passed, so a pass from now on is this wake's own. */
+    private var sawUnpassedThisWake = false
     private var filledThisWake = false
     private var lastFillAt: Long? = null
     private var idleToken = 0L
@@ -266,6 +270,7 @@ internal class ProtectedSessionController(
                 this.generation = generation
                 run = callerRun
                 shownThisWake = false
+                sawUnpassedThisWake = false
                 filledThisWake = false
                 lastFillAt = null
                 ++epoch
@@ -550,6 +555,8 @@ internal class ProtectedSessionController(
                     return
                 }
             }
+            // Before the fill, so a pass the fill makes in this poll is already this wake's own.
+            if (testLock.showing && !testLock.passed) synchronized(lock) { if (epoch == wake) sawUnpassedThisWake = true }
             if (testLock.autoLogin && testLock.showing && !testLock.passed) {
                 val due = synchronized(lock) {
                     if (epoch != wake) return
@@ -561,8 +568,9 @@ internal class ProtectedSessionController(
                 // The keypad arrives some frames after the screen: a fill that finds nothing is tried again.
                 if (due && testLock.autoFill()) synchronized(lock) { if (epoch == wake) filledThisWake = true }
             }
-            // Counted only after this wake's own show: a pass left from an earlier wake is not this one.
-            authenticated = testLock.passed
+            // Review A-WR-04: a pass counts only after this wake saw the test lock up and not passed, so a pass left
+            // from an earlier wake is not this one, whatever the port's show forgets.
+            authenticated = synchronized(lock) { sawUnpassedThisWake } && testLock.passed
         }
         if (!authenticated) {
             poll(wake, POLL_MS)
