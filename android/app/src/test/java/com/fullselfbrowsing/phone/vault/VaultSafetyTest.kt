@@ -773,6 +773,14 @@ class VaultSafetyTest {
         assertTrue(service.contains("if (!tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent("))
         // A fill opens no prompt, so a touch in FSB's own app during a fill counts as the owner taking over.
         assertFalse(service.contains("vaultApproval"))
+        // Review WR-01: except on the approval sheet, from when it opens until its window is gone, so a tap on Fill card
+        // while the sheet leaves neither pauses the agent nor drops the card the owner approved.
+        val touch = service.substringAfter("if (type == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {")
+            .substringBefore("if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {")
+        assertTrue(touch.contains("val localApproval = app == packageName &&\n" +
+            "                (gateVisible || ConfirmationActivity.isShowing() || ReplyGrantActivity.isShowing() ||\n" +
+            "                    ConsentActivity.showing || PairScanActivity.showing)"))
+        assertTrue(touch.indexOf("val localApproval") < touch.indexOf("if (!tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent("))
         // Every prompt the tab opens, an operation's on a vault not yet updated, a move's and the update's, is
         // counted while it shows, and ends in its callback and when it fails to open.
         val ops = mainSource("shell/VaultScreenOps.kt")

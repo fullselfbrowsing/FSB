@@ -654,8 +654,11 @@ class PhoneAccessibilityService : AccessibilityService() {
             // the legacy move, and an operation on a vault not yet updated. A fill opens none. Over the tab, which
             // already refuses the agent, a touch on systemui does not pause it only while one of them is open.
             val tabPrompt = VaultSurface.prompting && VaultSurface.visible && app == "com.android.systemui"
+            // The approval sheet stays exempt until its window is gone: gateVisible drops when the owner answers, and
+            // a further tap on Fill card while the sheet leaves must not pause the agent and drop the fill (review WR-01).
             val localApproval = app == packageName &&
-                (gateVisible || ReplyGrantActivity.isShowing() || ConsentActivity.showing || PairScanActivity.showing)
+                (gateVisible || ConfirmationActivity.isShowing() || ReplyGrantActivity.isShowing() ||
+                    ConsentActivity.showing || PairScanActivity.showing)
             if (!tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent(type, gestureSink, pauseLatch)
         }
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
