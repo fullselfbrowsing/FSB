@@ -318,7 +318,10 @@ function sendMessageWithRetrySource() {
 
 // withRetry: false leaves sendMessageWithRetry out, so the bridge sends
 // through its own fallback with a callback and chrome.runtime.lastError.
-function loadBridge(b, { withRetry = true } = {}) {
+// safari: true loads it as the Safari build runs (FsbPlatform.id 'safari').
+// expireDeadlines: true fires every timer of 12 s or more at once, so the
+// bridge's delivery deadline passes without a real wait.
+function loadBridge(b, { withRetry = true, safari = false, expireDeadlines = false } = {}) {
   const definitions = require('../extension/ai/tool-definitions.js');
   const av = require('../extension/utils/action-verification.js');
   const storageArea = () => ({ async get() { return {}; }, async set() {}, async remove() {} });
@@ -351,8 +354,12 @@ function loadBridge(b, { withRetry = true } = {}) {
     chrome: b.chrome,
     WebSocket: FakeWebSocket,
     console, Math, Date, URL, EventTarget, CustomEvent,
-    setTimeout: () => ({}),
-    clearTimeout() {},
+    setTimeout: (fn, ms) => {
+      const timer = { cancelled: false };
+      if (expireDeadlines && ms >= 12000) setImmediate(() => { if (!timer.cancelled) fn(); });
+      return timer;
+    },
+    clearTimeout(timer) { if (timer) timer.cancelled = true; },
     setInterval: () => ({}),
     clearInterval() {},
     getToolByNameOrVerb: definitions.getToolByNameOrVerb,
@@ -366,6 +373,7 @@ function loadBridge(b, { withRetry = true } = {}) {
     classifyFailure: () => 'communication',
     FAILURE_TYPES: { BF_CACHE: 'bfcache', COMMUNICATION: 'communication' },
     automationLogger: { logComm() {}, logRecovery() {}, logNavigation() {}, logTiming() {}, debug() {} },
+    ...(safari ? { FsbPlatform: { id: 'safari', caps: { cdp: false, offscreen: false, trustedInput: false } } } : {}),
   };
   context.globalThis = context;
   vm.createContext(context);
@@ -534,6 +542,81 @@ test('sendMessageWithRetry tells a caller that asks that the connection closed',
   bridge.delivery.answer = () => Promise.reject(new Error('Could not establish connection. Receiving end does not exist.'));
   await assert.rejects(send(7, { action: 'executeAction', tool: 'click', params: {} }, 1, { onDeliveryState }));
   assert.deepEqual(states, ['dispatching', 'undelivered']);
+});
+
+// Safari leaves the send pending when the page navigates away; Chrome
+// rejects it. A new document committing in the tab ends the wait.
+const never = () => new Promise(() => {});
+
+test('in Safari a click that opens a page answers with the navigation, not the 12 s deadline', async () => {
+  const b = freshBrowser();
+  const bridge = loadBridge(b, { safari: true });
+  let listenersDuringSend = 0;
+  bridge.delivery.answer = () => {
+    listenersDuringSend = b.listeners.committed.length;
+    b.navigate(ORDER);
+    return never();
+  };
+  const started = Date.now();
+  const payload = await bridge.call('click', { selector: '#checkout' });
+  assert.equal(listenersDuringSend, 2, 'the dispatcher watches, and so does the send');
+  assert.deepEqual(payload, {
+    success: true,
+    tool: 'click',
+    tabId: 7,
+    url: ORDER,
+    domain: 'shop.example',
+    title: 'Order 42 - Shop',
+    hadEffect: true,
+    navigationTriggered: true,
+  });
+  assert.ok(Date.now() - started < 500, 'answered within the navigation wait');
+  assert.equal(bridge.recorded[0].success, true);
+  assert.equal(listenerCount(b), 0);
+});
+
+test('in Safari a pending send with no new document keeps the deadline answer, and its listener goes', async () => {
+  const b = freshBrowser();
+  const bridge = loadBridge(b, { safari: true, expireDeadlines: true });
+  bridge.delivery.answer = () => never();
+  const payload = await bridge.call('click', { selector: '#checkout' });
+  assert.equal(payload.success, false);
+  assert.equal(payload.errorCode, 'PAGE_UNRESPONSIVE');
+  assert.equal(payload.outcome, 'unknown');
+  assert.equal(payload.mayHaveExecuted, true);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(listenerCount(b), 0, 'the send\'s listener is gone after the deadline');
+});
+
+test('in Safari a change of fragment alone, or another tab or frame, does not end the wait', async () => {
+  const b = freshBrowser();
+  const bridge = loadBridge(b, { safari: true });
+  bridge.delivery.answer = async () => {
+    for (const fn of b.listeners.committed.slice()) {
+      fn({ frameId: 0, tabId: 7, url: `${CART}#summary` });
+      fn({ frameId: 0, tabId: 8, url: ORDER });
+      fn({ frameId: 3, tabId: 7, url: 'https://ads.example/frame' });
+    }
+    await new Promise((resolve) => setImmediate(resolve));
+    return { success: true, clicked: '#summary-link' };
+  };
+  assert.deepEqual(await bridge.call('click', { selector: '#summary-link' }), { success: true, clicked: '#summary-link' });
+  assert.equal(listenerCount(b), 0);
+});
+
+test('Chrome never watches for a new document: a port that closes is the signal there', async () => {
+  const b = freshBrowser();
+  const bridge = loadBridge(b);
+  let listenersDuringSend = 0;
+  bridge.delivery.answer = async () => {
+    listenersDuringSend = b.listeners.committed.length;
+    b.navigate(ORDER);
+    await new Promise((resolve) => setImmediate(resolve));
+    return { success: true, clicked: '#checkout' };
+  };
+  assert.deepEqual(await bridge.call('click', { selector: '#checkout' }), { success: true, clicked: '#checkout' });
+  assert.equal(listenersDuringSend, 1, 'only the dispatcher watches');
+  assert.equal(listenerCount(b), 0);
 });
 
 test('the suite runs once in the npm test chain and the refinements command list', () => {

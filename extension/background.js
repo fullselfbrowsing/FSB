@@ -10179,12 +10179,23 @@ async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}
           mayHaveExecuted: false, error: 'The page did not respond before action delivery.' };
       }
 
+      // Safari leaves an action's message pending when its page navigates
+      // away, where Chrome rejects it: a new document committing in the tab
+      // ends the wait as a closed connection (fsbWatchNewDocument).
+      const newDocument = message.action === 'executeAction' && globalThis.FsbPlatform?.id === 'safari'
+        ? fsbWatchNewDocument(tabId, previousUrl, message._fsbDeadlineAt) : null;
       // CRITICAL: Use frameId: 0 to target ONLY the main frame
       // This prevents responding from iframes (like Google's RotateCookiesPage iframe)
       messageDispatched = true;
       options.onDeliveryState?.('dispatching');
       const sendStart = timingNow();
-      const response = await chrome.tabs.sendMessage(tabId, message, { frameId: 0 });
+      let response;
+      try {
+        const sent = chrome.tabs.sendMessage(tabId, message, { frameId: 0 });
+        response = newDocument ? await Promise.race([sent, newDocument.committed]) : await sent;
+      } finally {
+        if (newDocument) newDocument.dispose();
+      }
       timing.send += timingNow() - sendStart;
       recordTiming(attempt);
 
@@ -10298,6 +10309,42 @@ async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}
       await new Promise(resolve => setTimeout(resolve, totalDelay));
     }
   }
+}
+
+// Chrome rejects a message to a page that navigates away before it answers,
+// once the port closes. Safari leaves it pending, so a click that opened a
+// page waited out the bridge's 12 s deadline and reported that the page did
+// not answer. For an action sent to Safari, the first new document that
+// commits in the tab's main frame after the send rejects `committed`: the
+// connection counts as closed, and runActionAcrossNavigation
+// (ws/mcp-tool-dispatcher.js) answers with the navigation. A change of the
+// fragment alone is not a new document. The listener goes at dispose(), or
+// a second after the action's delivery deadline when the send never settles.
+function fsbWatchNewDocument(tabId, fromUrl, deadlineAt) {
+  const event = globalThis.chrome?.webNavigation?.onCommitted;
+  if (!event || typeof event.addListener !== 'function') return null;
+  const withoutFragment = (url) => String(url || '').split('#')[0];
+  let listener = null;
+  let timer = null;
+  const dispose = () => {
+    if (timer !== null) { clearTimeout(timer); timer = null; }
+    if (!listener) return;
+    try { event.removeListener(listener); } catch (_) { /* best-effort */ }
+    listener = null;
+  };
+  const committed = new Promise((_resolve, reject) => {
+    listener = (details) => {
+      if (!details || details.tabId !== tabId || details.frameId !== 0) return;
+      const url = typeof details.url === 'string' ? details.url : '';
+      if (fromUrl && url && url !== fromUrl && withoutFragment(url) === withoutFragment(fromUrl)) return;
+      dispose();
+      reject(new Error('The page navigated before the content script answered'));
+    };
+  });
+  try { event.addListener(listener); } catch (_) { return null; }
+  const lifetime = Number.isFinite(deadlineAt) ? Math.max(0, deadlineAt - Date.now()) + 1000 : 15000;
+  timer = setTimeout(dispose, lifetime);
+  return { committed, dispose };
 }
 
 // Alternative action strategies for failed operations
