@@ -427,7 +427,7 @@ class VaultRewrapTest {
         val wrapBranch = op.substringAfter("VaultSequence.KeyChoice.Wrap ->").substringBefore("VaultSequence.KeyChoice.Refused ->")
         assertTrue(wrapBranch.trimStart().startsWith("classified(context) {"))
         assertTrue(wrapBranch.contains("{ it is KeyPermanentlyInvalidatedException || it is UnrecoverableKeyException }"))
-        assertTrue(wrapBranch.contains("VaultKeyWrap.replaceUnlockedKey(context)"))
+        assertTrue(wrapBranch.contains("replaceOrphanKey(context)"))
         assertTrue(wrapBranch.contains("wrapping = true,\n                    prompt = false,"))
         assertTrue(op.contains("VaultSequence.KeyChoice.Refused -> KeyStep.Refused"))
     }
@@ -564,7 +564,7 @@ class VaultRewrapTest {
         assertTrue(sequence.substring(check).substringBefore("}").contains("ports.dropNewKey()"))
         // Start a new vault retires both keys.
         val retire = store.substringAfter("private fun retireKeys(context: Context) {").substringBefore("\n    }\n")
-        val steps = listOf("VaultKeyWrap.biometricInvalidated()", "markLegacyLost(context)", "VaultKeyWrap.deleteUnlockedKey()", "sweepNow(context)")
+        val steps = listOf("VaultKeyWrap.biometricInvalidated()", "markLegacyLostNow(context)", "VaultKeyWrap.deleteUnlockedKey()", "sweepNow(context)")
         val at = steps.map { retire.indexOf(it) }
         assertTrue(at.toString(), at.all { it >= 0 } && at == at.sorted())
         assertTrue(store.contains("override fun replaceKey() = this@VaultStore.retireKeys(context)"))

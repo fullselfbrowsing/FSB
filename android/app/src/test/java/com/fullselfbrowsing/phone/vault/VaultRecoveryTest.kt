@@ -197,11 +197,25 @@ class VaultRecoveryTest {
         val firstWrite = Regex(
             "VaultRecovery\\.firstWriteCipher\\(\\{ VaultKeyWrap\\.wrapOperation\\(context\\) \\}, " +
                 "\\{ it is KeyPermanentlyInvalidatedException \\|\\| it is UnrecoverableKeyException \\}\\) \\{\\s+" +
-                "VaultKeyWrap\\.replaceUnlockedKey\\(context\\)\\s+\\}",
+                "replaceOrphanKey\\(context\\)\\s+\\}",
         )
         assertTrue(firstWrite.containsMatchIn(store))
         val replacing = store.substringAfter("it is UnrecoverableKeyException }) {").substringBefore("}")
         assertFalse(replacing.contains("markLegacyLost"))
+        // Review IN-01: the replace runs on the vault thread, and only while no wrapped key is stored, read there.
+        val orphan = store.substringAfter("private fun replaceOrphanKey(context: Context) = onVaultThread {").substringBefore("\n    }\n")
+        assertTrue(orphan.trimStart().startsWith("if (!prefs(context).contains(VaultIndex.KEY)) VaultKeyWrap.replaceUnlockedKey(context)"))
+        assertEquals(1, store.split("VaultKeyWrap.replaceUnlockedKey(").size - 1)
+        val onThread = store.substringAfter("private fun <T> onVaultThread(work: () -> T): T {").substringBefore("\n    }\n")
+        assertTrue(onThread.trimStart().startsWith("if (Thread.currentThread() === vaultThread) return work()"))
+        assertTrue(onThread.contains("executor.submit(Callable { work() }).get()"))
+        assertTrue(store.contains("Thread(null, task, \"fsb-vault\", VAULT_THREAD_STACK_BYTES).apply { isDaemon = true }.also { vaultThread = it }"))
+        // So does marking the earlier entries lost, from the move as from a new vault.
+        val mark = store.substringAfter("fun markLegacyLost(context: Context) {").substringBefore("\n    }\n")
+        assertTrue(mark.contains("onVaultThread { markLegacyLostNow(app) }"))
+        assertEquals(1, Regex("\\.edit\\(\\)\\.putBoolean\\(VaultIndex\\.LEGACY_LOST").findAll(store).count())
+        assertTrue(store.substringAfter("private fun markLegacyLostNow(context: Context) {").substringBefore("\n    }\n")
+            .contains("prefs(context).edit().putBoolean(VaultIndex.LEGACY_LOST, true).commit()"))
         // The reset runs on the vault thread.
         val reset = store.substringAfter("fun startNewVault(").substringBefore("\n    }\n")
         assertTrue(reset.contains("executor.execute"))
@@ -216,8 +230,8 @@ class VaultRecoveryTest {
         // Start a new vault retires the keys: the earlier entries are marked lost only when their key is
         // invalidated, then the unlocked-device key goes, then the earlier key is swept.
         val retire = store.substringAfter("private fun retireKeys(context: Context) {").substringBefore("\n    }\n")
-        assertTrue(retire.indexOf("VaultKeyWrap.biometricInvalidated()") in 0 until retire.indexOf("markLegacyLost(context)"))
-        assertTrue(retire.indexOf("markLegacyLost(context)") < retire.indexOf("VaultKeyWrap.deleteUnlockedKey()"))
+        assertTrue(retire.indexOf("VaultKeyWrap.biometricInvalidated()") in 0 until retire.indexOf("markLegacyLostNow(context)"))
+        assertTrue(retire.indexOf("markLegacyLostNow(context)") < retire.indexOf("VaultKeyWrap.deleteUnlockedKey()"))
         assertTrue(retire.indexOf("VaultKeyWrap.deleteUnlockedKey()") < retire.indexOf("sweepNow(context)"))
         assertTrue(store.contains("override fun replaceKey() = this@VaultStore.retireKeys(context)"))
         assertFalse(store.contains("private fun replaceKey("))

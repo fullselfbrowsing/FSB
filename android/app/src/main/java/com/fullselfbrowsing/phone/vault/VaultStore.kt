@@ -19,6 +19,8 @@ import java.security.SecureRandom
 import java.security.UnrecoverableKeyException
 import java.time.YearMonth
 import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import javax.crypto.Cipher
 
@@ -75,8 +77,10 @@ internal fun keyFailure(error: Exception, locked: (InvalidKeyException) -> Boole
  * read-modify-writes overlap and a first write's key is committed only while none is stored.
  */
 internal object VaultStore {
+    /** The fsb-vault thread now, so onVaultThread can tell when it already runs there. */
+    @Volatile private var vaultThread: Thread? = null
     private val executor = Executors.newSingleThreadExecutor { task ->
-        Thread(null, task, "fsb-vault", VAULT_THREAD_STACK_BYTES).apply { isDaemon = true }
+        Thread(null, task, "fsb-vault", VAULT_THREAD_STACK_BYTES).apply { isDaemon = true }.also { vaultThread = it }
     }
     private val main by lazy { Handler(Looper.getMainLooper()) }
     private val random = SecureRandom()
@@ -127,8 +131,8 @@ internal object VaultStore {
      *   owner may start a new vault over it.
      * - A version-2 wrapped key gives the unlocked-device key's DECRYPT cipher, with no prompt.
      * - A write with no key and no file gives the ENCRYPT cipher that wraps a new key under the unlocked-device key,
-     *   so a brand-new vault starts on version 2. An unusable unlocked-device key is replaced first, since nothing
-     *   is stored under it.
+     *   so a brand-new vault starts on version 2. An unusable unlocked-device key is replaced first, on the vault
+     *   thread and only while nothing is stored under it (replaceOrphanKey).
      * - A fill with no key, a file with no key, or a blob of an unknown version, is refused.
      * The unlocked-device key's steps go through classified: no screen lock, a lost key, a refused key and a locked
      * phone each come back as Blocked, never as an exception.
@@ -156,7 +160,7 @@ internal object VaultStore {
             VaultSequence.KeyChoice.Wrap -> classified(context) {
                 KeyStep.Ready(
                     VaultRecovery.firstWriteCipher({ VaultKeyWrap.wrapOperation(context) }, { it is KeyPermanentlyInvalidatedException || it is UnrecoverableKeyException }) {
-                        VaultKeyWrap.replaceUnlockedKey(context)
+                        replaceOrphanKey(context)
                     },
                     wrapping = true,
                     prompt = false,
@@ -213,11 +217,38 @@ internal object VaultStore {
     /**
      * Records that the earlier vault's entries can never be decrypted, when there are any: a new enrollment
      * invalidated the Keystore key that encrypted them. They stay where they are, and the move no longer asks for
-     * them.
+     * them. Written on the vault thread, as every write to the vault's prefs is (review IN-01), and waited for, so the
+     * tab's next status read and the sweep after the move both see it. Never on main.
      */
     fun markLegacyLost(context: Context) {
+        val app = context.applicationContext
+        onVaultThread { markLegacyLostNow(app) }
+    }
+
+    /** markLegacyLost's work, on the vault thread. */
+    private fun markLegacyLostNow(context: Context) {
         if (PhoneVault(context).entries().isEmpty()) return
         prefs(context).edit().putBoolean(VaultIndex.LEGACY_LOST, true).commit()
+    }
+
+    /**
+     * Replaces an unusable unlocked-device key for a first write (VaultKeyWrap.replaceUnlockedKey). The first write's
+     * key step runs on the screen's own thread, so the replace is handed to the vault thread and done there only while
+     * no wrapped key is stored, read again there (review IN-01): a first write queued earlier may have committed a key
+     * under it since this one chose to wrap, and that key then stays. Throws what the replace throws.
+     */
+    private fun replaceOrphanKey(context: Context) = onVaultThread {
+        if (!prefs(context).contains(VaultIndex.KEY)) VaultKeyWrap.replaceUnlockedKey(context)
+    }
+
+    /** Runs work on the vault thread and waits for it, or runs it here when this is that thread. A throw reaches the caller. */
+    private fun <T> onVaultThread(work: () -> T): T {
+        if (Thread.currentThread() === vaultThread) return work()
+        return try {
+            executor.submit(Callable { work() }).get()
+        } catch (error: ExecutionException) {
+            throw (error.cause as? Exception) ?: error
+        }
     }
 
     /** Whether a readable entry of the earlier per-entry vault is left: any entry, unless they were marked lost. */
@@ -229,7 +260,7 @@ internal object VaultStore {
      * the unlocked-device key, so the next first write makes and tests a fresh one, and sweeps the earlier key.
      */
     private fun retireKeys(context: Context) {
-        if (VaultKeyWrap.biometricInvalidated()) markLegacyLost(context)
+        if (VaultKeyWrap.biometricInvalidated()) markLegacyLostNow(context)
         VaultKeyWrap.deleteUnlockedKey()
         sweepNow(context)
     }
