@@ -2,6 +2,7 @@ package com.fullselfbrowsing.phone.session
 
 import android.app.KeyguardManager
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import java.lang.ref.WeakReference
 
@@ -26,6 +27,10 @@ internal class WakeActivity : ComponentActivity() {
         }
         current = WeakReference(this)
         showing = true
+        // TR0-SCREEN-ON (quick task 261216-tr0): keep the display on for the full 20 s auth wait. On the owner's S24
+        // the bouncer self-dims at ~10 s and cancels a pending unlock; held while this is the wanted wake screen,
+        // cleared on finish. Moot when auto-unlock fires at once, but the manual fallback needs the whole window.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     override fun onResume() {
@@ -49,6 +54,7 @@ internal class WakeActivity : ComponentActivity() {
             current = null
             showing = false
         }
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         super.onDestroy()
     }
 
