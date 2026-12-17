@@ -202,8 +202,8 @@ The checks to make by hand, after installing a debug APK built from this source:
 7. After Grant the app is Auto and the agent's retry works.
 8. After Deny, a looping agent posts no notification for 10 minutes.
 9. `open_tab` to an https URL whose default handler is set to Off is refused `app_off`, and a URL that would show the chooser is refused unless every candidate is Auto.
-10. Gmail at its default Off stops the agent when it comes to the front, as before. Set to Auto it does not, and its session stills are recorded (binding answer 3).
-11. The two system screens show as Blocked with disabled controls, and on the S24 Ultra the permission controller's package ends in `permissioncontroller`.
+10. Gmail at its default Off stops the agent when it comes to the front, as before. Set to Auto it does not, and its session stills are recorded (binding answer 3). Superseded on 2026-12-16 by quick task 261216-pn4: Gmail is Auto out of the box, and Off no longer stops the agent.
+11. The two system screens show as Blocked with disabled controls, and on the S24 Ultra the permission controller's package ends in `permissioncontroller`. Superseded on 2026-12-16 by quick task 261216-pn4: both are switchable rows, Auto by default.
 12. Export log writes `fsb-phone-audit-<date>.json` where the owner picks, and Clear log asks first.
 13. A Grant from the notification reaches `onStartCommand` (RESEARCH assumption A2).
 
@@ -303,7 +303,7 @@ Task 2 of the same quick task added FSB's login and card forms, the credential r
 11. Add a login and a card with every field filled. An agent's `list_credentials` and `list_payment_methods` show their metadata only: title, username, app, group; brand, last four, holder and expiry. Never a password, number or code.
 12. Show password and Show card number each ask for one biometric and display the value for 10 seconds. It clears sooner on leaving the tab, on Lock Vault and on a screen-off, and it cannot be selected or copied.
 13. Edit asks for a biometric to open the form and another to save. The entry keeps its place in the list, and in KeePassXC after an export, with the old copy in its history.
-14. The app picker lists launcher apps with their icons, searches by name and shows 30 at a time. A no-go app left Off is missing from it. Login and card rows show the app's icon, or a letter tile for an entry with no app.
+14. The app picker lists launcher apps with their icons, searches by name and shows 30 at a time. A no-go app left Off is missing from it. Login and card rows show the app's icon, or a letter tile for an entry with no app. Changed on 2026-12-16 by quick task 261216-pn4: no app is missing for its mode, so a banking app now appears in the picker; an app set to Off or Ask still appears, as before.
 15. Unticking a group in Groups agents can use hides its entries, and those of every group inside it, from `list_credentials` and `list_payment_methods`. Unticking "Not in a group" hides only the entries in no group. Their rows say "Hidden from agents".
 16. The group and month dropdowns, and the app picker, are black in a screenshot.
 17. On a vault saved before this task, Groups agents can use shows Load groups, which asks for one biometric and then lists the groups.
@@ -419,3 +419,20 @@ The review fixes of quick task 261216-hhy end the on-screen pill's session when 
 28. Under Open-source licences, "Public Suffix List, in OkHttp" comes right after OkHttp, and its licence opens the MPL 2.0 text.
 29. Accessibility settings, and the Notifications switch's settings page, still open their pages on a normal phone. The guard only adds a toast where a page is missing.
 30. Save in the Settings tab does not hitch the screen, and "Settings saved" shows once the choices are stored. A failed Delete all recordings says "Could not delete the recordings".
+
+On 2026-12-16, quick task 261216-pn4 made every app Auto out of the box, at the owner's request. Nothing is blocked. Off and Ask only refuse, as `app_off` and `app_ask`, and no app coming to the front stops the agent. Banking, email and the other sensitive apps carry a Sensitive badge only. The permission controller and the package installer are switchable rows under Rules, Auto by default, and every executed agent touch in them raises the on-phone approval sheet, whatever the button says. A coordinate tap or drag on one of those screens that is not the app in front, in split screen or a pop-up window, is refused as `system_screen_not_in_front` before any sheet opens, and nothing is touched. A `cdpScrollAt` is never held by the sheet, but one that starts on such a screen while it is not in front is not performed either: the gesture sink's own point check refuses its start point, as the old `no_go` refusal at the same spot did. FSB's own camera and notification asks still refuse agent requests while they are open. Modes stored before this task were not migrated, so an app the owner once set to Off stays Off. A banking app can now hold a saved login, and an app set to Off or Ask still can, as before. No phone or emulator was used, and `adb` was not run. The JVM tests cover the access model with and without a store, the sheet for both screens and the reads, scrolls and leaving it does not hold, the split-screen point check and the sink's backstop, the stops left in the service's sources, the Rules tab's system rows and their four package queries, the vault's save rule, the owner's copy and the agent's words. The server's tests pin the phone prompt.
+
+1. On a fresh install, Gmail, Messages and a banking app show Auto under Rules with a Sensitive badge. The agent can read and act in them.
+2. Rules shows Permission controller and Package installer as ordinary rows set to Auto, with no Blocked badge. Switching one to Off and back works. Note which package names the S24 Ultra has.
+3. Opening the package installer or a runtime permission dialog during an agent session does not stop the agent, unpair it, or turn FSB off in Accessibility.
+4. The agent's tap raises the approval sheet. Record the wording One UI shows:
+   - in a permission dialog: Allow, While using the app, Only this time and Don't allow;
+   - in the installer: Install, Update, Update anyway and the uninstall OK.
+
+   After the owner approves, the tap reaches the permission dialog or the installer and acts there. The held call does not end as `confirmation_target_changed`, which the approved run answers when the foreground is no longer the gate's package (`PhoneAccessibilityService.kt:470-476`). Record whether the dialog survives FSB's sheet coming over it. A snapshot, a screenshot, a scroll or Back there does not raise the sheet.
+5. In split screen or with a pop-up window, an agent's coordinate tap or drag on a permission dialog or installer window that is not the app in front is refused `system_screen_not_in_front`, and nothing is tapped. A `cdpScrollAt` that starts on that window is not performed.
+6. With Gmail set to Off, an agent call in Gmail is refused `app_off`, Gmail in front stops nothing, and its stills show "an app you set to Off or Ask was in front".
+7. With the Permission controller row set to Off, the agent's tap there is refused `app_off`, and no sheet opens.
+8. After updating over a 261216-600 build where Gmail was set to Off, Gmail is still Off.
+9. FSB's own notification ask from Settings, and the camera ask while pairing: agent requests are refused while each is open, and nothing stops.
+10. An app set to Off still shows its notifications to the agent in the shade. This is the README's known limit, and nothing is to be fixed.
