@@ -138,7 +138,8 @@ internal class VaultController(
      * Opens the vault file on the vault thread, which computes the key there with no prompt, and checks the fill
      * against it: the file decides, not the index. A fill never makes a key: with none stored there is nothing to
      * open. Only the values this fill types come back; the key and the database stay on that thread and are dropped
-     * there. A failure answers its code through fillCode: a locked phone vault_unavailable, never a lost key.
+     * there. A failure answers its code through fillCode, or vault_unavailable once the fill is no longer live: a
+     * locked phone is never a lost key.
      */
     private fun open(fill: Fill) {
         val id = fill.entry.id
@@ -152,7 +153,10 @@ internal class VaultController(
         }) { outcome ->
             val check = when (outcome) {
                 is Outcome.Done -> outcome.value
-                is Outcome.Failed -> return@runUnprompted finish(fill, fillCode(outcome.failure))
+                // A fill that stopped being live while the vault thread worked, a lock among the reasons, answers as
+                // a locked phone does: below API 33 the Keystore's lock error reads as unreadable (review IN-07).
+                is Outcome.Failed ->
+                    return@runUnprompted finish(fill, if (!live(fill)) "vault_unavailable" else fillCode(outcome.failure))
             }
             when (check) {
                 FillCheck.Missing -> finish(fill, "vault_entry_unavailable")

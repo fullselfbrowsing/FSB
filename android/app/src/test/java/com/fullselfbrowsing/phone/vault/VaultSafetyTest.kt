@@ -526,7 +526,10 @@ class VaultSafetyTest {
         assertEquals(2, source.split("open(fill)").size - 1)
         val open = source.substringAfter("private fun open(fill: Fill) {").substringBefore("\n    }\n")
         assertTrue(open.contains("VaultStore.runUnprompted(service, write = false"))
-        assertTrue(open.contains("is Outcome.Failed -> return@runUnprompted finish(fill, fillCode(outcome.failure))"))
+        // Review IN-07: a fill no longer live, a lock among the reasons, answers vault_unavailable whatever the failure.
+        assertTrue(open.contains("is Outcome.Failed ->\n                    return@runUnprompted finish(fill, if (!live(fill)) \"vault_unavailable\" else fillCode(outcome.failure))"))
+        val live = source.substringAfter("private fun live(fill: Fill): Boolean =").substringBefore("\n\n")
+        assertTrue(live.contains("!locked()"))
         assertFalse(open.contains("VaultStore.run("))
     }
 
