@@ -494,14 +494,16 @@
     // asked to remove what the trim must save, not to reach a share of the size.
     const whole = Context.estimateTokens(body);
     const target = hard ? Math.floor(whole / 2) : whole - (size - Math.floor(run.budget.trimTo / run.tokenScale));
-    const trimmed = Context.trim(body, target, tried(run));
+    // Whole steps go only when shortening leaves the history past the trim line.
+    const limit = hard ? target : whole - (size - Math.floor(run.budget.trimAt / run.tokenScale));
+    const trimmed = Context.trim(body, target, tried(run), limit);
     if (!trimmed.changed) return false;
     const added = trimmed.history.pop();
     const next = head.concat(trimmed.history);
     if (turn) turn.context.messages.splice(0, turn.context.messages.length, ...next);
     agent.state.messages = next;
     agent.steer(note(added.content));
-    log('info', 'Pi loop shortened old tool results', { sessionId: run.sessionId, step: run.step, tokens: estimate(next) });
+    log('info', 'Pi loop shortened old tool results', { sessionId: run.sessionId, step: run.step, tokens: estimate(next), removedSteps: trimmed.removed });
     return true;
   }
 
@@ -516,6 +518,8 @@
     const { session, options } = run;
     const calls = callsOf(message);
     const text = textOf(message);
+    const blank = Context.blankReply(run, message.stopReason === 'length' || (calls.length === 0 && !text));
+    if (blank.end) { run.ending = blank.end; return END; }
     if (calls.length === 0) {
       // A reply with no text and no call is not kept in the history.
       if (!text) {
@@ -549,7 +553,7 @@
     if (seen.length) run.agent.steer(note(seen.join('\n')));
     if (!(await Tools.signIn(run))) return END;
     for (const entry of run.history.splice(0)) run.agent.steer(note(entry.content));
-    fit(run, turn, false);
+    fit(run, turn, blank.trim);
     return { action: 'continue' };
   }
 

@@ -188,8 +188,7 @@
     if (status === 400 && run.outputCap > run.settings.outputCap) { run.outputCap = run.settings.outputCap; run.capFixed = true; return null; }   // the raised cap may be what was rejected
     if (!run.overflowTrimmed && (status === 400 || status === 413) && /context|too long|too many tokens|token limit|exceeds/i.test(detail)) {
       run.overflowTrimmed = true;                                    // the history was larger than estimated: shorten hard, once
-      const trimmed = Context.trim(run.history, Math.floor(Context.estimateTokens(run.history) / 2), tried(run));
-      if (trimmed.changed) { run.history = trimmed.history; return null; }
+      if (fit(run, true)) return null;
     }
     if (status === 400 || status === 404 || status === 413 || status === 422) return { failed: 'API rejected request (' + status + '): ' + Context.clip(String((error && error.providerError) || message), 300) };
     const kind = status === 429 ? 'rate' : 'network';
@@ -273,12 +272,15 @@
     if (notes.length) run.history.push(Provider.userMessage(notes.join('\n')));
   }
 
-  function fit(run) {
-    if (Context.estimateTokens(run.history) * run.tokenScale <= run.budget.trimAt) return;
-    const trimmed = Context.trim(run.history, Math.floor(run.budget.trimTo / run.tokenScale), tried(run));
-    if (!trimmed.changed) return;
+  // Trims the history past its share of the window; `hard` halves it.
+  function fit(run, hard) {
+    const size = Context.estimateTokens(run.history);
+    if (!hard && size * run.tokenScale <= run.budget.trimAt) return false;
+    const trimmed = hard ? Context.trim(run.history, Math.floor(size / 2), tried(run)) : Context.trim(run.history, Math.floor(run.budget.trimTo / run.tokenScale), tried(run), Math.floor(run.budget.trimAt / run.tokenScale));
+    if (!trimmed.changed) return false;
     run.history = trimmed.history;
-    log('info', 'Next loop shortened old tool results', { sessionId: run.sessionId, step: run.step, tokens: Context.estimateTokens(run.history) });
+    log('info', 'Next loop shortened old tool results', { sessionId: run.sessionId, step: run.step, tokens: Context.estimateTokens(run.history), removedSteps: trimmed.removed });
+    return true;
   }
 
   async function proceed(run) {
@@ -312,6 +314,9 @@
     run.lastLine = Context.overlayLine(reply.text, reply.calls);
     run.session.lastAiReasoning = run.lastLine;
     if (reply.refused) return finalize(run, { outcome: 'error', reason: 'model_refused', error: 'The model declined to continue with this task.' + (reply.text ? ' It said: ' + Context.clip(reply.text, 300) : '') });
+    const blank = Context.blankReply(run, reply.cutOff || (reply.calls.length === 0 && !reply.text));
+    if (blank.end) return finalize(run, blank.end);
+    if (blank.trim) fit(run, true);
     if (reply.calls.length === 0) {
       if (reply.text) run.history.push(Provider.assistantMessage(providerKey, response));
       // A reply cut off before any text or call spent its whole allowance on reasoning: give the next one more room.

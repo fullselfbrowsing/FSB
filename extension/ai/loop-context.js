@@ -14,12 +14,14 @@
     earlierChars: 1500,     // cap on the "Earlier in this conversation" block
     trimAt: 0.5,            // trim when history exceeds this share of the free window
     trimTo: 0.3,            // and shorten it to this share
-    trimKeepSteps: 2,       // newest steps a trim never touches
+    trimKeepSteps: 2,       // newest steps a trim never touches or removes
     resultShare: 0.25,      // one tool result may use this share of the free window
     readExcerpt: 1200,      // characters of a shortened read that stay
     trimWorth: 400,         // a result is shortened only when that removes more than this many characters
     overlayChars: 120,
-    noteSteps: [3, 5, 8]    // counter values that add a note; the last also logs would_stop, and the same-result count adds one at every multiple of it after
+    noteSteps: [3, 5, 8],   // counter values that add a note; the last also logs would_stop, and the same-result count adds one at every multiple of it after
+    blankTrim: 3,           // replies in a row with nothing to act on before the history is shortened hard
+    blankEnd: 5             // and before the run ends as a provider failure
   };
 
   const CAPABILITY_RULE = '- Two capability tools act on signed-in first-party sites without using the page: search_capabilities finds capabilities for the current site (each with a readinessStatus), and invoke_capability runs one by slug. Prefer a t1-ready capability over clicking through the page. If invoke_capability returns RECIPE_DOM_FALLBACK_PENDING, RECIPE_LEARN_PENDING or RECIPE_EXPIRED, that capability is not available right now: do the same task with the page tools instead.';
@@ -121,7 +123,10 @@
     outOfTime: 'skipped: the time limit for this run was reached before this call could run.',
     cutOffCall: 'skipped: this reply was cut off at the output limit, so none of its calls were run. Send a shorter reply: fewer calls, shorter text arguments.',
     wrapUp: (limit) => 'The ' + limit + ' limit for this run has been reached. Do not call any more tools. Reply with a short report for the user: what was completed, what was not, and what they should do next.',
-    trimmed: (tried) => 'Note: older tool results were shortened to fit the context window. Their first lines are kept.' + (tried.length ? ' Already tried without a confirmed effect: ' + tried.join('; ') + '.' : '')
+    trimmed: (tried, removed, shortened) => (removed
+      ? 'Note: your ' + removed + ' oldest step' + (removed === 1 ? ' (a reply and its results) was' : 's (replies and their results) were') + ' removed' + (shortened ? ' and older tool results were shortened' : '') + ' to fit the context window. Read the page again if you need what ' + (removed === 1 ? 'it' : 'they') + ' showed.'
+      : 'Note: older tool results were shortened to fit the context window. Their first lines are kept.') + (tried.length ? ' Already tried without a confirmed effect: ' + tried.join('; ') + '.' : ''),
+    blankEnd: (n) => 'The model returned nothing to act on ' + n + ' times in a row (empty replies, or replies cut off at the output limit), so the run stopped. Try again, or choose another model.'
   };
 
   // ---- the same result, again ---------------------------------------------
@@ -214,15 +219,26 @@
     return line + (kept ? '\n' + kept : '') + '\n[shortened by the harness: ' + removed + ' characters removed. Read the page again if you need them.]';
   }
 
+  // A task message: this run's first message, or one of an earlier run's in a carried history.
+  function isTask(m) {
+    const text = !m || m.role !== 'user' ? '' : (typeof m.content === 'string' ? m.content
+      : (Array.isArray(m.content) && m.content[0] && typeof m.content[0].text === 'string' ? m.content[0].text : ''));
+    return text.indexOf('Task: ') === 0;
+  }
+
   /**
    * Shortens old tool results until the history fits `targetTokens`. Old
    * snapshots go first (they are stale once the page changes), then action
-   * details, then page reads, oldest first; a read keeps an excerpt. The
-   * newest steps, the first message and every call and result pairing are
-   * untouched. Returns a new history plus a note that carries what was
-   * already tried, so the trim does not erase the repeat map.
+   * details, then page reads, oldest first; a read keeps an excerpt. When
+   * that leaves more than `limitTokens` (default: the target), the oldest
+   * whole steps go too (a reply with its results and the notes after it),
+   * until the target is reached. Found live: 3,393 small messages filled a
+   * 262k window that shortening could not free. The newest steps,
+   * the first message, every task message and every call and result pairing
+   * are kept. Returns a new history plus a note that says what went and
+   * carries what was already tried, so the trim does not erase the repeat map.
    */
-  function trim(history, targetTokens, tried) {
+  function trim(history, targetTokens, tried, limitTokens) {
     const next = JSON.parse(JSON.stringify(history));
     let steps = 0;
     let until = next.length;
@@ -240,10 +256,40 @@
       size -= Math.ceil((JSON.stringify(before).length - JSON.stringify(after).length) / 4);   // measured the way the history is
       changed = true;
     }
-    if (!changed) return { history, changed: false };
-    const kept = withoutReasoning(next);
-    kept.push({ role: 'user', content: NOTES.trimmed((tried || []).slice(0, 6)) });
-    return { history: kept, changed: true };
+    const gone = new Set();
+    let removed = 0;
+    const removing = size > (limitTokens > targetTokens ? limitTokens : targetTokens);
+    for (let i = 1; removing && i < until && size > targetTokens; i += 1) {
+      if (!isAssistant(next[i])) continue;
+      let end = i + 1;
+      while (end < until && !isAssistant(next[end])) end += 1;
+      for (let j = i; j < end; j += 1) {
+        if (isTask(next[j])) continue;
+        gone.add(j);
+        size -= Math.ceil((JSON.stringify(next[j]).length + 1) / 4);
+      }
+      removed += 1;
+      i = end - 1;
+    }
+    if (!changed && !removed) return { history, changed: false, removed: 0 };
+    const kept = withoutReasoning(removed ? next.filter((_m, j) => !gone.has(j)) : next);
+    kept.push({ role: 'user', content: NOTES.trimmed((tried || []).slice(0, 6), removed, changed) });
+    return { history: kept, changed: true, removed };
+  }
+
+  // ---- replies with nothing in them -----------------------------------------
+  /**
+   * Counts replies in a row that gave nothing to act on: empty, or cut off at
+   * the output limit before their calls could run. Found live: with the
+   * window full, a provider answered 163 times in a row with one token cut
+   * off at the limit, and each was sent again with a longer history. At
+   * blankTrim the engine shortens the history hard, once; at blankEnd the run
+   * ends as a provider failure. Any other reply starts the count again.
+   */
+  function blankReply(run, blank) {
+    run.blanks = blank ? (run.blanks || 0) + 1 : 0;
+    if (run.blanks >= LIMITS.blankEnd) return { trim: false, end: { outcome: 'error', reason: 'empty_replies', error: NOTES.blankEnd(run.blanks) } };
+    return { trim: run.blanks === LIMITS.blankTrim, end: null };
   }
 
   // ---- overlay and reports -------------------------------------------------
@@ -337,7 +383,7 @@
     return 'Stopped at the ' + limit + ' limit after ' + steps + ' step' + (steps === 1 ? '' : 's') + '.' + (lastAction ? ' The last action was: ' + lastAction + '.' : '') + ' Check the page to see what was finished.';
   }
 
-  const api = { LIMITS, NOTES, systemPrompt, firstMessage, earlierBlock, clip, estimateTokens, budget, withoutReasoning, sameResult, trim, toolLabel, overlayLine, restartText, endingFor, resultText, reportFromCalls, refusalHold, fallbackReport };
+  const api = { LIMITS, NOTES, systemPrompt, firstMessage, earlierBlock, clip, estimateTokens, budget, withoutReasoning, sameResult, trim, blankReply, toolLabel, overlayLine, restartText, endingFor, resultText, reportFromCalls, refusalHold, fallbackReport };
   root.FsbLoopContext = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

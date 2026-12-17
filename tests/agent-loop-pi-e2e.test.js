@@ -41,7 +41,7 @@ function scenario(name, options, run) {
 // ---- reading what the run sent --------------------------------------------
 const click = (selector) => call('click', { selector });
 const done = (summary) => turn('', [call('complete_task', { summary: summary || 'done' })]);
-const TRIM_NOTE = 'older tool results were shortened';
+const TRIM_NOTE = 'to fit the context window';   // in every trim note, whether results were shortened or steps removed
 const waitOnClock = (world, ms) => new Promise((resolve) => world.clock.setTimeout(resolve, ms));
 
 // The results that answer the last assistant turn of request `index`, as text.
@@ -119,7 +119,8 @@ function invariants(t, world, s) {
     const before = previous[turns[0].text];
     previous[turns[0].text] = flat;
     if (!checks.prefix || !before) return;
-    if (occurrences(flat.join('\n'), TRIM_NOTE) > occurrences(before.join('\n'), TRIM_NOTE)) return;   // a trim rewrites history once
+    // A trim rewrites history once. One that removes steps can take older trim notes with them, so a note among the newest entries counts too.
+    if (occurrences(flat.join('\n'), TRIM_NOTE) > occurrences(before.join('\n'), TRIM_NOTE) || flat.slice(-3).some((entry) => entry.includes(TRIM_NOTE))) return;
     t.ok(before.length <= flat.length && before.every((entry, i) => entry === flat[i]), label + 'it extends the previous request');
   });
 }
@@ -697,6 +698,56 @@ scenario('a small window shortens old results and keeps what was tried', {}, asy
   const markers = lastTrimmed.match(/shortened by the harness: (\d+) characters removed/g) || [];
   t.ok(markers.length >= 3 && markers.every((marker) => /: \d{4,} /.test(marker)), 'every marker still says how much its own trim removed (' + markers.length + ' markers)');
   t.ok(lastTrimmed.includes('Click was dispatched but its effect could not be confirmed'), 'a short result is left alone: a marker would cost as much as it saves');
+});
+
+// Found live: 3,393 small messages filled a 262k window that shortening could not free.
+scenario('a history that shortening cannot free loses its oldest whole steps, and keeps the task and the newest', {}, async (t, world) => {
+  await world.chrome.storage.local.set({ fsbDiscoveryCache: smallWindow(world, 20000) });
+  const tab = world.addTab();
+  tab.page.on.click = PAGE.noEffect;
+  let runs = 0;
+  // Each result is just short of what a trim shortens, so only removing steps frees room.
+  tab.page.on.executeScript = () => { runs += 1; return { success: true, result: 'STEP-' + runs + '-MARK ' + 'x'.repeat(330) }; };
+  world.model.push(turn('', [click('#stuck')]), turn('', [click('#stuck')]));
+  for (let i = 1; i <= 60; i += 1) world.model.push(turn('', [call('execute_js', { code: 'return ' + i })]));
+  world.model.push(turn('', [call('partial_task', { summary: 'Ran sixty scripts', blocker: 'None' })]));
+  world.go({ task: 'Run the scripts' });
+  await world.run();
+  const removal = /Note: your \d+ oldest steps \(replies and their results\) were removed to fit the context window\./;
+  const firstCut = world.model.requests.findIndex((r) => removal.test(JSON.stringify(r.body)));
+  t.ok(firstCut > 2, 'a later request has steps removed (request ' + (firstCut + 1) + ')');
+  const cut = sent(world, firstCut);
+  t.ok(!cut.includes('STEP-1-MARK') && cut.includes('STEP-' + (firstCut - 2) + '-MARK') && cut.includes('STEP-' + (firstCut - 3) + '-MARK'), 'the oldest step is gone, the two newest are whole');
+  t.ok(cut.includes('STEP-' + (firstCut - 5) + '-MARK'), 'only as many go as the target needs');
+  t.eq(world.model.normalized()[firstCut].turns[0].text.split('\n')[0], 'Task: Run the scripts', 'the task is kept');
+  t.ok(/Already tried without a confirmed effect: Clicking #stuck \(2 times\)/.test(said(world, firstCut)), 'the note carries what was already tried');
+  t.ok(world.model.requests.every((r) => JSON.stringify(r.body).length / 4 < 20000), 'every request fits the window');
+  t.ok(world.model.requests.filter((r) => removal.test(JSON.stringify(r.body))).length >= 2, 'it happens again as the run goes on');
+});
+
+scenario('replies with nothing to act on: a hard trim at the third in a row, an error at the fifth', {}, async (t, world) => {
+  const tab = world.addTab();
+  tab.page.on.readPage = () => ({ success: true, text: 'READ-HEAD ' + 'lorem ipsum '.repeat(700) + ' READ-TAIL' });
+  const cutOff = turn('', [click('#a')], { stop: 'length' });
+  for (let i = 0; i < 4; i += 1) world.model.push(turn('', [call('read_page', {})]));
+  world.model.push(say(''), cutOff, say(''), say(''), cutOff);
+  const id = world.go({});
+  await world.run();
+  t.eq([world.model.requests.length, sent(world, 6).includes(TRIM_NOTE), sent(world, 7).includes(TRIM_NOTE)], [9, false, true], 'the request after the third is shortened hard; there is no sixth');
+  const end = only(t, world, id);
+  t.eq([end.action, end.reason], ['automationError', 'empty_replies'], 'the run ends as a provider failure');
+  t.ok(/^The model returned nothing to act on 5 times in a row/.test(end.error), 'saying the model returned nothing (' + end.error + ')');
+  t.eq(world.actions(tab.id).filter((verb) => verb !== 'readPage'), [], 'no cut-off call reached the page');
+  world.model.push(say(''), say(''), turn('', [click('#a')]), say(''), say(''), say(''), done('Done in the end'));
+  const second = world.go({ sessionId: 'session_blank', task: 'Second' });
+  await world.run();
+  t.eq(only(t, world, second).result, 'Done in the end', 'a reply with a call starts the count again');
+  // Only two steps, both big: a hard trim has nothing it may take.
+  world.model.push(turn('', [call('read_page', {})]), turn('', [call('read_page', {})]), say(''), say(''), say(''), done('Read twice'));
+  const third = world.go({ sessionId: 'session_blank_newest', task: 'Third' });
+  await world.run();
+  const last = sent(world, world.model.requests.length - 1);
+  t.eq([only(t, world, third).result, occurrences(last, 'READ-TAIL'), last.includes(TRIM_NOTE)], ['Read twice', 2, false], 'the two newest steps are never removed');
 });
 
 scenario('old snapshots are shortened before page reads', {}, async (t, world) => {
