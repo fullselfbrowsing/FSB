@@ -139,12 +139,19 @@ class TestLockTest {
         assertTrue(between(screen, "override fun onPause() {", "\n    }\n").contains("if (isFinishing && current?.get() === this) showing = false"))
         assertTrue(between(screen, "override fun onResume() {", "\n    }\n").contains("if (!wanted) {"))
 
-        // The JVM's copy of the companion: a dismiss with no screen up clears every flag.
+        // The JVM's copy of the companion: a dismiss with no screen up clears every flag. Each flag is set first, so a
+        // dismiss or a reset that cleared nothing fails here (review B-IN-08).
         TestLockActivity.wanted = true
+        setFlag("showing", true)
+        setFlag("passed", true)
+        assertTrue(TestLockActivity.showing)
+        assertTrue(TestLockActivity.passed)
         TestLockActivity.finishIfShowing()
-        TestLockActivity.reset()
         assertFalse(TestLockActivity.wanted)
         assertFalse(TestLockActivity.showing)
+        // Finishing the screen leaves the pass alone; the port's dismiss resets it first.
+        assertTrue(TestLockActivity.passed)
+        TestLockActivity.reset()
         assertFalse(TestLockActivity.passed)
     }
 
@@ -190,9 +197,15 @@ class TestLockTest {
         assertEquals("Test lock screen", TestLockActivity.HEADING)
         // Back does nothing.
         assertTrue(create.contains("override fun handleOnBackPressed() = Unit"))
-        // The entry is drawn as dots only, and a wrong one is cleared.
-        assertFalse(screen.contains("Text(entry"))
-        assertFalse(screen.contains("Text(pin"))
+        // The entry is drawn as dots only, and a wrong one is cleared. No text call in the screen names the entry or the
+        // PIN in any argument, in any form (review B-IN-08).
+        val drawn = textCalls(screen)
+        assertTrue("$drawn", drawn.size >= 5)
+        for (call in drawn) assertFalse(call, namesTheDigits(call))
+        for (form in listOf("Text(text = pin)", "Text(\"\$entry\")", "BasicText(entry)", "Text(\"\${pin}\", color = ink)",
+            "OutlinedTextField(value = entry, onValueChange = {})", "Text(entry.take(3))")) {
+            assertTrue(form, namesTheDigits(textCalls(form).single()))
+        }
         assertTrue(screen.contains("entry = \"\"\n            wrong = true"))
         assertEquals("Wrong PIN", TestLockActivity.WRONG_PIN)
         // The screen never shows over the lock screen and never turns the display on: the wake screen does that.
@@ -208,6 +221,29 @@ class TestLockTest {
     }
 
     private fun seeded(seed: Long): SecureRandom = SecureRandom.getInstance("SHA1PRNG").apply { setSeed(seed) }
+
+    /** Sets one of the companion's flags, whose setters are private, as the screen itself would. */
+    private fun setFlag(name: String, value: Boolean) {
+        TestLockActivity::class.java.getDeclaredField(name).apply { isAccessible = true }.setBoolean(null, value)
+    }
+
+    /** Every call of a text composable in [source], from its name to its closing parenthesis. */
+    private fun textCalls(source: String): List<String> =
+        Regex("""\b(?:Basic|Outlined)?Text(?:Field)?\s*\(""").findAll(source).map { match ->
+            var depth = 0
+            var end = match.range.last
+            while (end < source.length) {
+                when (source[end]) {
+                    '(' -> depth++
+                    ')' -> if (--depth == 0) break
+                }
+                end++
+            }
+            source.substring(match.range.first, minOf(end + 1, source.length))
+        }.toList()
+
+    /** True when [call] names the entry or the PIN as a word anywhere in its arguments. */
+    private fun namesTheDigits(call: String): Boolean = Regex("""\b(?:entry|pin)\b""").containsMatchIn(call)
 
     /** The text after [start] and before the next [end]. Both must be there, so a renamed anchor fails the pin. */
     private fun between(text: String, start: String, end: String): String {
