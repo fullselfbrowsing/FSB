@@ -179,7 +179,7 @@ object ResultWords {
         ),
         "system_screen_not_in_front" to Words(
             "That point or element is on Android's permission screen or package installer, which is not the app in front, or on a window the phone could not read yet, which may be one of them, so the phone did not touch it. A tap on either screen needs the owner's approval, and the phone asks for it only while that screen is the app in front.",
-            "Call get_page_snapshot. If it shows an ordinary app there, send the tap again. If that screen should get the tap, ask the user to bring it to the front, then send the tap again; the owner approves it on the phone.",
+            "Wait a moment, then call get_page_snapshot. Send the tap again only if the snapshot now lists the element at that point in an ordinary app. Otherwise ask the user what is on the screen: if the permission screen or the installer should get the tap, the user brings it to the front, you send the tap again, and the owner approves it on the phone.",
         ),
         "otp_refused" to Words(
             "That field takes a one-time code, and the agent may not fill one-time codes.",
