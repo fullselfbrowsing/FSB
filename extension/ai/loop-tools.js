@@ -211,7 +211,7 @@
    * What one dispatch amounted to.
    * @param {string} name - Tool name
    * @param {Object|null} raw - The executor's { success, hadEffect, error, navigationTriggered, result }
-   * @param {{left?: Object, urlBefore?: string, urlAfter?: string}} facts - How the wait ended and the tab address around the call
+   * @param {{left?: Object, urlBefore?: string, urlAfter?: string, asked?: string}} facts - How the wait ended, the tab address around the call, and the address a navigate or open_tab asked for
    */
   function classify(name, raw, facts) {
     const f = facts || {};
@@ -245,6 +245,23 @@
   // ---- result text -------------------------------------------------------
   const DROP_KEYS = { success: 1, tool: 1, executionTime: 1, verification: 1, elementInfo: 1, elementSnapshot: 1, diagnostic: 1, stack: 1, hadEffect: 1, error: 1, reason: 1, action: 1 };
 
+  /**
+   * Whether a navigation landed where it was sent: the same host (with or
+   * without www.) and path. A query or fragment the site adds does not count.
+   * An address that cannot be read is taken as reached, so nothing is claimed.
+   */
+  function sameAddress(asked, landed) {
+    const text = String(asked || '').trim();
+    if (!text || text.charAt(0) === '/') return true;
+    const parse = (u) => { try { return new URL(/^[a-z][a-z0-9+.-]*:/i.test(u) ? u : 'https://' + u); } catch (e) { return null; } };
+    const a = parse(text);
+    const b = parse(String(landed || ''));
+    if (!a || !b) return true;
+    const host = (u) => u.hostname.toLowerCase().replace(/^www\./, '');
+    const path = (u) => u.pathname.replace(/\/+$/, '');
+    return host(a) === host(b) && path(a) === path(b);
+  }
+
   function detail(name, raw, outcome, facts) {
     const r = (raw && raw.result && typeof raw.result === 'object') ? raw.result : {};
     const lines = [];
@@ -270,8 +287,18 @@
       const said = (raw && raw.error) || r.error || (facts.left && facts.left.expired ? 'The run\'s time budget ended while this call was in flight.' : (facts.left && facts.left.late ? 'No answer came back in time.' : ''));
       if (said) lines.push(Context.clip(String(said), 300));
     }
-    if (outcome.kind === 'failed' && Array.isArray(r.suggestions)) for (const s of r.suggestions.slice(0, 2)) if (typeof s === 'string') lines.push('hint: ' + Context.clip(s, 200));
-    if (facts.urlAfter && facts.urlAfter !== facts.urlBefore) lines.push('address: ' + facts.urlAfter);
+    // Found live: a size the list did not offer came back with "the element may have been
+    // removed", and the model went looking for a select that was there all along.
+    const noOption = /^No option matches/.test(String((raw && raw.error) || r.error || ''));
+    if (outcome.kind === 'failed' && Array.isArray(r.suggestions)) {
+      for (const s of r.suggestions.slice(0, 2)) if (typeof s === 'string' && !(noOption && /may have been removed/i.test(s))) lines.push('hint: ' + Context.clip(s, 200));
+    }
+    // Found live: a navigation bounced back to the sign-in page it started on read as
+    // "ok · page changed" with no address, and the model took itself to be signed in.
+    if (facts.urlAfter && (NAVIGATION[name] || facts.urlAfter !== facts.urlBefore)) lines.push('address: ' + facts.urlAfter);
+    if (facts.asked && facts.urlAfter && !sameAddress(facts.asked, facts.urlAfter)) {
+      lines.push('This is not the address asked for (' + Context.clip(String(facts.asked), 300) + '): the site sent the page elsewhere. Read the page before going on.');
+    }
     if (lines.length === 0 && outcome.kind === 'ok') {
       const rest = {};
       for (const key of Object.keys(r)) if (!DROP_KEYS[key] && r[key] !== null && r[key] !== undefined) rest[key] = r[key];
@@ -525,7 +552,8 @@
       await settle(run, landed);
       after = (await tabInfo(landed)) || after;
     }
-    const facts = { left, urlBefore: before ? before.url : '', urlAfter: after ? after.url : '' };
+    const facts = { left, urlBefore: before ? before.url : '', urlAfter: after ? after.url : '', asked: '' };
+    if ((call.name === 'navigate' || call.name === 'open_tab') && call.args && typeof call.args.url === 'string') facts.asked = call.args.url;
     if (landed !== tabId) facts.urlBefore = '';
     // The page moved while the model was deciding, so it chose this call for another page.
     const movedBefore = before && before.url && run.lastUrl && before.url !== run.lastUrl

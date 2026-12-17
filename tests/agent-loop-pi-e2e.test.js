@@ -919,6 +919,39 @@ scenario('a navigation is waited out before the next call in the reply', {}, asy
   t.eq(answers(world, 1)[0], 'ok · page changed\naddress: https://b.test/', 'the navigation is reported with the new address');
 });
 
+// Found live: a navigation bounced back to the sign-in page it started on read as
+// "ok · page changed" with no address, and the model took itself to be signed in.
+scenario('a navigation names where it landed, and says when that is not the address asked for', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/login' });
+  tab.page.onNavigate = (moved) => {
+    if (moved.url === 'https://shop.test/account') moved.url = 'https://shop.test/login';   // bounced back, as a sign-in wall does
+    if (moved.url === 'https://www.shop.test/cart/') moved.url = 'https://shop.test/cart?from=nav';
+  };
+  world.model.push(turn('', [call('navigate', { url: 'https://shop.test/account' })]), turn('', [call('navigate', { url: 'https://www.shop.test/cart/' })]),
+    turn('', [call('refresh', {})]), done());
+  world.go({});
+  await world.run();
+  t.eq(answers(world, 1)[0], 'ok · page changed\naddress: https://shop.test/login\nThis is not the address asked for (https://shop.test/account): the site sent the page elsewhere. Read the page before going on.',
+    'a navigation bounced back to where it started names the address and the bounce');
+  t.eq(answers(world, 2)[0], 'ok · page changed\naddress: https://shop.test/cart?from=nav', 'www., a trailing slash and a query the site adds are still the address asked for');
+  t.ok(/^ok[^\n]*\naddress: https:\/\/shop\.test\/cart\?from=nav$/.test(answers(world, 3)[0]), 'a reload names the address it is on (' + JSON.stringify(answers(world, 3)[0]) + ')');
+});
+
+// Found live: a size the list did not offer came back with "the element may have been
+// removed", and the model went looking for a select that was there all along.
+scenario('a missing option is not reported as a removed element', {}, async (t, world) => {
+  const tab = world.addTab();
+  const missing = 'No option matches "XXL". The options are: S | M | L';
+  const removed = 'The element may have been removed or the page changed. Re-read the page content and use updated refs';
+  tab.page.on.selectOption = () => ({ success: false, action: 'selectOption', error: missing, reason: missing, suggestions: [removed], elementSnapshot: null });
+  tab.page.on.click = () => ({ success: false, action: 'click', error: 'Element not found', reason: 'Element not found', suggestions: [removed], elementSnapshot: null });
+  world.model.push(turn('', [call('select_option', { selector: '#size', value: 'XXL' })]), turn('', [click('#gone')]), done());
+  world.go({});
+  await world.run();
+  t.eq(answers(world, 1)[0], 'error: ' + missing, 'the options are named, with no hint to look for the list again');
+  t.eq(answers(world, 2)[0], 'error: Element not found\nhint: ' + removed, 'a missing element keeps the hint');
+});
+
 scenario('after a click that moves the page, the page script is put back before the next call', {}, async (t, world) => {
   const tab = world.addTab({ url: 'https://a.test/results' });
   const ensured = [];
