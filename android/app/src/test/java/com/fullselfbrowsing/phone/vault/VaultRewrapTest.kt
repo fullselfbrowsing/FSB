@@ -1,6 +1,8 @@
 package com.fullselfbrowsing.phone.vault
 
 import android.content.SharedPreferences
+import android.security.keystore.KeyPermanentlyInvalidatedException
+import android.security.keystore.UserNotAuthenticatedException
 import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
@@ -11,6 +13,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.File
+import java.security.InvalidKeyException
+import java.security.UnrecoverableKeyException
 import java.util.Base64
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
@@ -347,13 +351,16 @@ class VaultRewrapTest {
         assertTrue(unwrapOp.contains("WrapKind.Biometric -> biometricKey()"))
         assertTrue(unwrapOp.contains("WrapKind.Unlocked -> unlockedKey(context, create = false) ?: throw VaultKeyLostException()"))
         assertTrue(unwrapOp.contains("else -> error(\"unreadable wrapped vault key\")"))
-        // The version-2 probe asks getKey only, never a Cipher, and an unrecoverable key reads as gone.
+        // The version-2 probe asks getKey only, never a Cipher. Only no key under the alias is gone: anything getKey
+        // throws, an UnrecoverableKeyException included, is the Keystore failing to answer (review WR-01).
         val probe = wrap.substringAfter("fun invalidated(prefs: SharedPreferences): Boolean").substringBefore("WrapKind.Biometric, WrapKind.None ->")
-        assertTrue(probe.contains("WrapKind.Unlocked -> try {"))
-        assertTrue(probe.contains("keystore().getKey(UNLOCKED_ALIAS, null) !is SecretKey"))
-        assertFalse(probe.contains("Cipher.getInstance"))
-        assertTrue(probe.substringAfter("catch (_: UnrecoverableKeyException) {").trimStart().startsWith("true"))
-        assertTrue(probe.substringAfter("} catch (_: Exception) {").trimStart().startsWith("false"))
+        assertTrue(probe.contains("WrapKind.Unlocked -> unlockedKeyGone()"))
+        val gone = wrap.substringAfter("fun unlockedKeyGone(): Boolean = try {").substringBefore("\n    }\n")
+        assertTrue(gone.trimStart().startsWith("keystore().getKey(UNLOCKED_ALIAS, null) !is SecretKey"))
+        assertFalse(gone.contains("Cipher.getInstance"))
+        assertFalse(gone.contains("UnrecoverableKeyException"))
+        assertEquals(1, gone.split("catch (").size - 1)
+        assertTrue(gone.substringAfter("} catch (_: Exception) {").trimStart().startsWith("false"))
         val rest = wrap.substringAfter("WrapKind.Biometric, WrapKind.None -> biometricInvalidated()")
         assertTrue(rest.trimStart().startsWith("WrapKind.Unknown -> false"))
         // Deleting either key never throws.
@@ -386,30 +393,53 @@ class VaultRewrapTest {
         assertTrue(op.contains("VaultSequence.KeyChoice.Refused -> KeyStep.Refused"))
     }
 
+    /** keyFailure's arms, run on the exceptions themselves: only a key that is gone is lost. */
+    @Test fun onlyAMissingOrInvalidatedKeyIsLost() {
+        val never = { _: InvalidKeyException -> false }
+        val always = { _: InvalidKeyException -> true }
+        assertEquals(VaultFailure.NoScreenLock, keyFailure(NoScreenLockException(), always))
+        assertEquals(VaultFailure.KeyRefused, keyFailure(VaultKeyRefusedException(), always))
+        assertEquals(VaultFailure.KeyRefused, keyFailure(VaultKeyRefusedException(IllegalStateException("round trip")), always))
+        // No key under the alias, or one the Keystore says is invalidated for good.
+        assertEquals(VaultFailure.KeyLost, keyFailure(VaultKeyLostException(), always))
+        assertEquals(VaultFailure.KeyLost, keyFailure(KeyPermanentlyInvalidatedException(), always))
+        // Review WR-01: AOSP answers a missing key with null, and throws UnrecoverableKeyException for every other
+        // keystore2 failure, so on this key it is a Keystore that did not answer, never a lost vault.
+        assertEquals(VaultFailure.Unreadable, keyFailure(UnrecoverableKeyException("Failed to obtain information about key"), always))
+        assertEquals(VaultFailure.Unreadable, keyFailure(UnrecoverableKeyException(), never))
+        // A locked phone: LOCKED, or a generic InvalidKeyException whose Keystore code says so.
+        assertEquals(VaultFailure.DeviceLocked, keyFailure(UserNotAuthenticatedException(), never))
+        assertEquals(VaultFailure.DeviceLocked, keyFailure(InvalidKeyException("keystore"), always))
+        assertEquals(VaultFailure.Unreadable, keyFailure(InvalidKeyException("keystore"), never))
+        // An invalidated key is lost whatever the lock check would say, and a lock error never is.
+        assertEquals(VaultFailure.KeyLost, keyFailure(KeyPermanentlyInvalidatedException(), never))
+        assertEquals(VaultFailure.DeviceLocked, keyFailure(UserNotAuthenticatedException(), always))
+        for (error in listOf(IllegalStateException("provider"), java.security.KeyStoreException("busy"),
+            java.io.IOException("disk"), javax.crypto.AEADBadTagException("tag"), RuntimeException())) {
+            assertEquals(error.toString(), VaultFailure.Unreadable, keyFailure(error, always))
+        }
+        // Nothing but the two key-gone exceptions reads as lost.
+        val lost = listOf(NoScreenLockException(), VaultKeyRefusedException(), VaultKeyLostException(),
+            KeyPermanentlyInvalidatedException(), UnrecoverableKeyException(), UserNotAuthenticatedException(),
+            InvalidKeyException(), IllegalStateException())
+            .filter { keyFailure(it, always) == VaultFailure.KeyLost || keyFailure(it, never) == VaultFailure.KeyLost }
+            .map { it.javaClass.simpleName }
+        assertEquals(listOf("VaultKeyLostException", "KeyPermanentlyInvalidatedException"), lost)
+    }
+
     @Test fun aLockedPhoneIsNeverALostKey() {
         val store = source("vault/VaultStore.kt")
         val classified = store.substringAfter("private fun classified(context: Context, make: () -> KeyStep.Ready): KeyStep {").substringBefore("\n    }\n")
         assertTrue(classified.trimStart().startsWith("if (!screenLock(context)) return KeyStep.Blocked(VaultFailure.NoScreenLock)"))
-        // Each catch arm, in order, and what it answers.
-        val arms = classified.split("} catch (").drop(1).map { arm ->
-            arm.substringBefore(")").substringAfter(": ") to Regex("VaultFailure\\.([A-Za-z]+)").findAll(arm).map { it.groupValues[1] }.toList()
-        }
-        assertEquals(
-            listOf(
-                "NoScreenLockException" to listOf("NoScreenLock"),
-                "VaultKeyRefusedException" to listOf("KeyRefused"),
-                "VaultKeyLostException" to listOf("KeyLost"),
-                "KeyPermanentlyInvalidatedException" to listOf("KeyLost"),
-                "UnrecoverableKeyException" to listOf("KeyLost"),
-                "UserNotAuthenticatedException" to listOf("DeviceLocked"),
-                "InvalidKeyException" to listOf("DeviceLocked", "Unreadable"),
-                "Exception" to listOf("Unreadable"),
-            ),
-            arms,
-        )
-        val invalidKey = classified.substringAfter("catch (error: InvalidKeyException) {").substringBefore("}")
-        assertTrue(invalidKey.contains("if (deviceLocked(error)) VaultFailure.DeviceLocked else VaultFailure.Unreadable"))
-        assertFalse(invalidKey.contains("KeyLost"))
+        // One catch, and keyFailure reads it, with the store's own lock check.
+        assertEquals(1, classified.split("} catch (").size - 1)
+        assertTrue(classified.contains("} catch (error: Exception) {\n            KeyStep.Blocked(keyFailure(error, ::deviceLocked))"))
+        // keyFailure sits outside the VaultStore object, so a JVM test loads it alone, and names no failure but its own.
+        assertTrue(store.indexOf("internal fun keyFailure(") in 0 until store.indexOf("internal object VaultStore {"))
+        val arms = store.substringAfter("internal fun keyFailure(").substringBefore("\n}\n")
+        assertTrue(arms.contains("is VaultKeyLostException, is KeyPermanentlyInvalidatedException -> VaultFailure.KeyLost"))
+        assertFalse(arms.contains("UnrecoverableKeyException ->"))
+        assertEquals(1, arms.split("VaultFailure.KeyLost").size - 1)
         val locked = store.substringAfter("private fun deviceLocked(error: InvalidKeyException): Boolean {").substringBefore("\n    }\n")
         assertTrue(locked.contains("Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU"))
         assertTrue(locked.contains("error.cause as? android.security.KeyStoreException ?: return false"))

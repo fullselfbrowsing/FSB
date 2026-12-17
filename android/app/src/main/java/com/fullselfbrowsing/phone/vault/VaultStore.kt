@@ -48,6 +48,23 @@ internal fun commitWrappedKeyIfStill(prefs: SharedPreferences, old: String, blob
 }
 
 /**
+ * Why a step over the unlocked-device key stopped, from what it threw (VaultStore.classified). Only a key that is
+ * gone is KeyLost: VaultKeyLostException, which getKey finding no key under the alias gives, and
+ * KeyPermanentlyInvalidatedException. A UserNotAuthenticatedException, or an InvalidKeyException that locked says
+ * is the Keystore refusing a locked phone, is DeviceLocked. Every other failure, UnrecoverableKeyException included,
+ * is Unreadable: the Keystore did not answer, and the key may be there a moment later, so it never leads to the
+ * new-vault offer (review WR-01). Pure, so every arm runs under JUnit.
+ */
+internal fun keyFailure(error: Exception, locked: (InvalidKeyException) -> Boolean): VaultFailure = when (error) {
+    is NoScreenLockException -> VaultFailure.NoScreenLock
+    is VaultKeyRefusedException -> VaultFailure.KeyRefused
+    is VaultKeyLostException, is KeyPermanentlyInvalidatedException -> VaultFailure.KeyLost
+    is UserNotAuthenticatedException -> VaultFailure.DeviceLocked
+    is InvalidKeyException -> if (locked(error)) VaultFailure.DeviceLocked else VaultFailure.Unreadable
+    else -> VaultFailure.Unreadable
+}
+
+/**
  * The one owner of the vault file, its wrapped key and its index, for the whole process. Every operation, from
  * the service's fills and from the settings screen, runs VaultSequence on the one fsb-vault thread, so no two
  * read-modify-writes overlap and a first write's key is committed only while none is stored.
@@ -145,31 +162,18 @@ internal object VaultStore {
     }
 
     /**
-     * Runs one step over the unlocked-device key and says why it stopped. The screen lock is checked first. Only
-     * the three key-gone exceptions are KeyLost. Only a Keystore lock error is DeviceLocked: a
-     * UserNotAuthenticatedException, or (deviceLocked) the code Keystore reports for a locked phone. Any other
-     * Keystore error is Unreadable, never a lost key, so a locked phone never leads to the new-vault offer.
+     * Runs one step over the unlocked-device key and says why it stopped. The screen lock is checked first; then
+     * keyFailure reads what the step threw. Only a missing or permanently invalidated key is KeyLost; a Keystore lock
+     * error is DeviceLocked (deviceLocked reads the code); any other Keystore error, UnrecoverableKeyException
+     * included, is Unreadable, never a lost key, so neither a locked phone nor a Keystore that failed to answer leads
+     * to the new-vault offer.
      */
     private fun classified(context: Context, make: () -> KeyStep.Ready): KeyStep {
         if (!screenLock(context)) return KeyStep.Blocked(VaultFailure.NoScreenLock)
         return try {
             make()
-        } catch (_: NoScreenLockException) {
-            KeyStep.Blocked(VaultFailure.NoScreenLock)
-        } catch (_: VaultKeyRefusedException) {
-            KeyStep.Blocked(VaultFailure.KeyRefused)
-        } catch (_: VaultKeyLostException) {
-            KeyStep.Blocked(VaultFailure.KeyLost)
-        } catch (_: KeyPermanentlyInvalidatedException) {
-            KeyStep.Blocked(VaultFailure.KeyLost)
-        } catch (_: UnrecoverableKeyException) {
-            KeyStep.Blocked(VaultFailure.KeyLost)
-        } catch (_: UserNotAuthenticatedException) {
-            KeyStep.Blocked(VaultFailure.DeviceLocked)
-        } catch (error: InvalidKeyException) {
-            KeyStep.Blocked(if (deviceLocked(error)) VaultFailure.DeviceLocked else VaultFailure.Unreadable)
-        } catch (_: Exception) {
-            KeyStep.Blocked(VaultFailure.Unreadable)
+        } catch (error: Exception) {
+            KeyStep.Blocked(keyFailure(error, ::deviceLocked))
         }
     }
 

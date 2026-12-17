@@ -111,7 +111,7 @@ internal object VaultKeyWrap {
      * The DECRYPT cipher for the stored wrapped key, with its IV, under the key its "v" names. A version-1 blob gets
      * the biometric key's cipher, which a prompt must release, and a KeyPermanentlyInvalidatedException from its
      * init reaches the caller. A version-2 blob gets the unlocked-device key's, with no prompt; a missing key is
-     * VaultKeyLostException. Anything else is unreadable.
+     * VaultKeyLostException, and a getKey that throws reaches the caller as it is. Anything else is unreadable.
      */
     fun unwrapOperation(context: Context, prefs: SharedPreferences): Cipher {
         val text = prefs.getString(VaultIndex.KEY, null) ?: error("no wrapped vault key")
@@ -181,20 +181,26 @@ internal object VaultKeyWrap {
     }
 
     /**
-     * Whether the key the stored blob names is gone for good. Version 2: the unlocked-device key is missing, or the
-     * Keystore will not hand it out (UnrecoverableKeyException), as when Android 12 to 14 delete it with the screen
-     * lock. It is probed with getKey only: no enrollment invalidates a key that asks for no authentication, and a
-     * Keystore failure of any other kind, a locked phone among them, is never a lost key. Version 1, or nothing
-     * stored: biometricInvalidated. Unknown: false. Never throws.
+     * Whether the unlocked-device key is gone: getKey finds no key under its alias, which is how AOSP answers a
+     * missing key, as when Android 12 to 14 delete it with the screen lock. Any exception, UnrecoverableKeyException
+     * among them, is the Keystore failing to answer, not a loss, so it is false: a vault is never offered for deletion
+     * because the Keystore was busy or restarting (review WR-01). getKey only, so it works on a locked phone and with
+     * no screen lock. Never throws.
+     */
+    fun unlockedKeyGone(): Boolean = try {
+        keystore().getKey(UNLOCKED_ALIAS, null) !is SecretKey
+    } catch (_: Exception) {
+        false
+    }
+
+    /**
+     * Whether the key the stored blob names is gone for good. Version 2: unlockedKeyGone. No enrollment invalidates a
+     * key that asks for no authentication, and a Keystore failure of any other kind, a locked phone among them, is
+     * never a lost key. Version 1, or nothing stored: biometricInvalidated, where some keystores report an
+     * enrollment's invalidation as UnrecoverableKeyException. Unknown: false. Never throws.
      */
     fun invalidated(prefs: SharedPreferences): Boolean = when (kind(prefs)) {
-        WrapKind.Unlocked -> try {
-            keystore().getKey(UNLOCKED_ALIAS, null) !is SecretKey
-        } catch (_: UnrecoverableKeyException) {
-            true
-        } catch (_: Exception) {
-            false
-        }
+        WrapKind.Unlocked -> unlockedKeyGone()
         WrapKind.Biometric, WrapKind.None -> biometricInvalidated()
         WrapKind.Unknown -> false
     }
