@@ -392,7 +392,9 @@ class SettingsCopyTest {
         assertTrue(row.contains("Toggle(SettingsCopy.SHOW_PIN, shown) { shown = it }"))
         assertTrue(row.contains("var shown by remember { mutableStateOf(false) }"))
         assertFalse(row.contains("rememberSaveable"))
-        assertTrue(row.contains("var secured by remember(shown) { mutableStateOf(false) }"))
+        // True only while the flag is on: set after the flag is added, and cleared before it goes (review B-IN-04).
+        assertTrue(row.contains("var secured by remember { mutableStateOf(false) }"))
+        assertTrue(row.indexOf("secured = false") in 0 until row.indexOf("activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)"))
         assertTrue(row.indexOf("secured = true") > row.indexOf("activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)"))
         assertTrue(row.contains("if (shown && secured) {"))
         assertTrue(row.contains("Text(stored, fontFamily = mono"))

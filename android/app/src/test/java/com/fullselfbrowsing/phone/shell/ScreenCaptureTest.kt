@@ -44,9 +44,22 @@ class ScreenCaptureTest {
         assertTrue(testLock.contains("window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)"))
         val pin = repoFile("$shell/TestPinRow.kt").readText()
         assertTrue(pin.contains("activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)"))
-        assertTrue(pin.contains("onDispose { activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }"))
         assertEquals(1, Regex(Regex.escape("DisposableEffect(")).findAll(pin).count())
-        assertTrue(pin.indexOf("if (shown) {") in 0 until pin.indexOf("DisposableEffect("))
+        assertTrue(pin.indexOf("if (shown || held) {") in 0 until pin.indexOf("DisposableEffect("))
+        // The flag goes when the effect leaves, and the digits stop waiting on it first.
+        val dispose = pin.substringAfter("onDispose {\n").substringBefore("\n            }\n")
+        assertEquals(
+            listOf("secured = false", "activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)"),
+            dispose.lines().map { it.trim() },
+        )
+        // Review B-IN-04: turning Show test PIN off removes the digits at once and keeps the effect, and so the flag,
+        // for two more frames, so a frame without the digits is drawn before the flag goes.
+        val hold = pin.substringAfter("LaunchedEffect(shown) {").substringBefore("\n    }\n")
+        assertTrue(hold.contains("if (shown) {\n            held = true"))
+        val late = hold.substringAfter("} else if (held) {")
+        assertEquals(2, Regex(Regex.escape("withFrameNanos {}")).findAll(late).count())
+        assertTrue(late.lastIndexOf("withFrameNanos {}") in 0 until late.indexOf("held = false"))
+        assertTrue(pin.contains("if (shown && secured) {"))
         for (screen in listOf("ConsentActivity", "PairScanActivity", "ConfirmationActivity", "ReplyGrantActivity")) {
             assertTrue(screen, repoFile("$shell/$screen.kt").readText().contains(recentsCall))
         }
