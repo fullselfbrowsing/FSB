@@ -70625,6 +70625,13 @@ Please migrate to a newer model. Visit https://docs.anthropic.com/en/docs/resour
     custom: { provider: "custom", api: "openai-completions", baseUrl: "", table: null }
   };
   var FREE = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+  function atDefaultReasoning(listed) {
+    const model = Object.assign({}, listed);
+    if (!model.reasoning) return model;
+    if (model.api === "google-generative-ai") model.reasoning = false;
+    else model.thinkingLevelMap = Object.assign({}, model.thinkingLevelMap, { off: null });
+    return model;
+  }
   function resolveModel(request) {
     const want = request || {};
     const entry = PROVIDERS[want.provider];
@@ -70634,8 +70641,8 @@ Please migrate to a newer model. Visit https://docs.anthropic.com/en/docs/resour
     const baseUrl = String(want.baseUrl || entry.baseUrl || "").replace(/\/+$/, "").replace(/\/chat\/completions$/, "");
     if (!baseUrl) throw new Error("No endpoint is set for " + want.provider + ".");
     const listed = entry.table ? entry.table[id] : null;
-    if (listed && listed.api === entry.api) return Object.assign({}, listed);
-    if (listed && STREAMS[listed.api] && entry.provider === "openrouter") return Object.assign({}, listed);
+    if (listed && listed.api === entry.api) return atDefaultReasoning(listed);
+    if (listed && STREAMS[listed.api] && entry.provider === "openrouter") return atDefaultReasoning(listed);
     if (listed) {
       return {
         id,

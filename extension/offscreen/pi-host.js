@@ -51,6 +51,26 @@ const PROVIDERS = {
 const FREE = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
 /**
+ * A listed model, set to reason as its provider does by default. That is what
+ * the next loop gets, since it sends no reasoning setting at all. Pi's agent
+ * runs at thinking level "off", which pi-ai sends as an explicit off:
+ * OpenRouter's reasoning effort "none", Anthropic's disabled thinking. Found
+ * live: the same model on the same task reasoned on every call of the next
+ * loop and on none of pi's. An "off" mapped to null makes pi-ai leave the
+ * field out. Gemini has no such switch, so a Gemini model is described as one
+ * that does not reason, and no thinkingConfig goes out. The replay of a
+ * model's own reasoning (OpenRouter's reasoning_details, Anthropic's signed
+ * thinking, Gemini's thought signatures) does not depend on either.
+ */
+function atDefaultReasoning(listed) {
+  const model = Object.assign({}, listed);
+  if (!model.reasoning) return model;
+  if (model.api === 'google-generative-ai') model.reasoning = false;
+  else model.thinkingLevelMap = Object.assign({}, model.thinkingLevelMap, { off: null });
+  return model;
+}
+
+/**
  * The pi model for an FSB provider and model id.
  * @param {{provider: string, id: string, baseUrl?: string, contextWindow?: number, maxTokens?: number}} request
  *   contextWindow and maxTokens describe a model the tables do not list.
@@ -64,8 +84,8 @@ function resolveModel(request) {
   const baseUrl = String(want.baseUrl || entry.baseUrl || '').replace(/\/+$/, '').replace(/\/chat\/completions$/, '');
   if (!baseUrl) throw new Error('No endpoint is set for ' + want.provider + '.');
   const listed = entry.table ? entry.table[id] : null;
-  if (listed && listed.api === entry.api) return Object.assign({}, listed);
-  if (listed && STREAMS[listed.api] && entry.provider === 'openrouter') return Object.assign({}, listed);
+  if (listed && listed.api === entry.api) return atDefaultReasoning(listed);
+  if (listed && STREAMS[listed.api] && entry.provider === 'openrouter') return atDefaultReasoning(listed);
   if (listed) {
     // Listed for another format (xAI and OpenAI list the Responses API): keep
     // the facts, send it as chat completions, and drop the format's settings.

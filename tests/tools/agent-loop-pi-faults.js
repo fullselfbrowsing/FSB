@@ -187,7 +187,11 @@ const FAULTS = [
   // ---- the offscreen host (the bundle, run by pi-bundles.test.mjs) ---------------
   { id: 'host-serves-strangers', file: HOST, suite: BUNDLES, find: 'if (!port.sender || port.sender.id !== runtime.id)', replace: 'if (false)' },
   { id: 'host-keeps-call-on-close', file: HOST, suite: BUNDLES, find: 'port.onDisconnect.addListener(() => controller.abort());', replace: 'void 0;' },
-  { id: 'host-sends-listed-format', file: HOST, suite: BUNDLES, find: 'if (listed && listed.api === entry.api) return Object.assign({}, listed);', replace: 'if (listed) return Object.assign({}, listed);' },
+  { id: 'host-sends-listed-format', file: HOST, suite: BUNDLES, find: 'if (listed && listed.api === entry.api) return atDefaultReasoning(listed);', replace: 'if (listed) return atDefaultReasoning(listed);' },
+  { id: 'host-sends-reasoning-off', file: HOST, suite: BUNDLES, find: 'else model.thinkingLevelMap = Object.assign({}, model.thinkingLevelMap, { off: null });', replace: 'else void 0;' },
+  { id: 'host-sends-gemini-thinking-off', file: HOST, suite: BUNDLES, find: 'if (model.api === "google-generative-ai") model.reasoning = false;', replace: 'if (false) model.reasoning = false;' },
+  { id: 'host-reasoning-off-for-listed-format', file: HOST, suite: BUNDLES, find: 'if (listed && listed.api === entry.api) return atDefaultReasoning(listed);', replace: 'if (listed && listed.api === entry.api) return Object.assign({}, listed);' },
+  { id: 'host-reasoning-off-for-openrouter-format', file: HOST, suite: BUNDLES, find: 'entry.provider === "openrouter") return atDefaultReasoning(listed);', replace: 'entry.provider === "openrouter") return Object.assign({}, listed);' },
   { id: 'host-window-fixed', file: HOST, suite: BUNDLES, find: 'contextWindow: want.contextWindow > 0 ? want.contextWindow : 128e3,', replace: 'contextWindow: 128e3,' },
   { id: 'host-keeps-endpoint-path', file: HOST, suite: BUNDLES, find: '.replace(/\\/chat\\/completions$/, "")', replace: '' },
   { id: 'host-no-local-key', file: HOST, suite: BUNDLES, find: 'options.apiKey = "not-needed";', replace: 'void 0;' },

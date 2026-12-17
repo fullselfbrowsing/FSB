@@ -353,6 +353,131 @@ test('a history from another model reaches the new one without that model\'s rea
   assert.ok(sent.includes('Reading the page.') && sent.includes('read_page') && sent.includes('Task: and now?'), 'its words, its call and the new task are');
 });
 
+// Found live: pi's agent runs at thinking level "off", and pi-ai sent that as
+// an explicit off (OpenRouter's reasoning effort "none"), so a reasoning model
+// that reasoned on every call of the next loop reasoned on none of pi's. The
+// next loop sends no reasoning setting, and neither does pi now. The model's
+// own reasoning still goes back with its replies.
+// Gemini replays only a signature that is base64 (pi-ai google-shared.js).
+const GEMINI_SIGNATURE = Buffer.from('OWN-SIGNATURE').toString('base64');
+function reasoningProvider() {
+  const requests = [];
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => { body += chunk; });
+    req.on('end', () => {
+      const url = req.url.replace(/\?beta=true$/, '');
+      requests.push({ url, body: body ? JSON.parse(body) : null });
+      // Odd requests on a path get a call, even ones the closing text: one pair per case.
+      const turn = requests.filter((r) => r.url === url).length;
+      if (url === '/v1/chat/completions') {
+        const head = { id: 'r' + turn, object: 'chat.completion.chunk', created: 1, model: 'm' };
+        const chunk = (delta, finish) => Object.assign({}, head, { choices: [{ index: 0, delta, finish_reason: finish || null }] });
+        const usage = Object.assign({}, head, { choices: [], usage: { prompt_tokens: 40, completion_tokens: 6, total_tokens: 46 } });
+        if (turn % 2 === 1) {
+          sse(res, [[null, chunk({ role: 'assistant', reasoning: 'OWN-REASONING', reasoning_details: [{ type: 'reasoning.text', text: 'OWN-REASONING', format: 'unknown', index: 0 }] })],
+            [null, chunk({ tool_calls: [{ index: 0, id: 'call_1', type: 'function', function: { name: 'read_page', arguments: '{"full":true}' } }] })],
+            [null, chunk({}, 'tool_calls')], [null, usage], [null, '[DONE]']]);
+        } else {
+          sse(res, [[null, chunk({ role: 'assistant', content: 'Done.' })], [null, chunk({}, 'stop')], [null, usage], [null, '[DONE]']]);
+        }
+        return;
+      }
+      if (url === '/v1/messages') {
+        const start = ['message_start', { type: 'message_start', message: { id: 'msg_' + turn, type: 'message', role: 'assistant', model: 'm', content: [], stop_reason: null, usage: { input_tokens: 40, output_tokens: 1 } } }];
+        const stop = (reason) => [['message_delta', { type: 'message_delta', delta: { stop_reason: reason }, usage: { output_tokens: 6 } }], ['message_stop', { type: 'message_stop' }]];
+        if (turn % 2 === 1) {
+          sse(res, [start,
+            ['content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '' } }],
+            ['content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'OWN-REASONING' } }],
+            ['content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'OWN-SIGNATURE' } }],
+            ['content_block_stop', { type: 'content_block_stop', index: 0 }],
+            ['content_block_start', { type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'toolu_1', name: 'read_page', input: {} } }],
+            ['content_block_delta', { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '{"full": true}' } }],
+            ['content_block_stop', { type: 'content_block_stop', index: 1 }]].concat(stop('tool_use')));
+        } else {
+          sse(res, [start,
+            ['content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }],
+            ['content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Done.' } }],
+            ['content_block_stop', { type: 'content_block_stop', index: 0 }]].concat(stop('end_turn')));
+        }
+        return;
+      }
+      if (/^\/v1beta\/models\/[^:]+:streamGenerateContent/.test(url)) {
+        const usage = { promptTokenCount: 40, candidatesTokenCount: 6, totalTokenCount: 46 };
+        if (turn % 2 === 1) {
+          sse(res, [[null, { candidates: [{ index: 0, content: { role: 'model', parts: [{ functionCall: { name: 'read_page', args: { full: true } }, thoughtSignature: GEMINI_SIGNATURE }] }, finishReason: 'STOP' }], usageMetadata: usage }]]);
+        } else {
+          sse(res, [[null, { candidates: [{ index: 0, content: { role: 'model', parts: [{ text: 'Done.' }] }, finishReason: 'STOP' }], usageMetadata: usage }]]);
+        }
+        return;
+      }
+      res.writeHead(404, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: { message: 'no route ' + url } }));
+    });
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, requests, base: 'http://127.0.0.1:' + server.address().port })));
+}
+
+test('a listed reasoning model reasons at its provider\'s default, and its own reasoning goes back with its reply', async (t) => {
+  const worker = workerRealm();
+  const offscreen = offscreenRealm();
+  const Pi = worker.global.FsbPi;
+  const Host = offscreen.global.FsbPiHost;
+  const local = await reasoningProvider();
+  t.after(() => local.server.close());
+  const connect = () => {
+    const [workerEnd, hostEnd] = portPair(Pi.PORT_NAME, { id: EXTENSION_ID });
+    Host.serve(hostEnd);
+    return workerEnd;
+  };
+  // A listed model that reasons and whose "off" pi-ai would send, in each format.
+  const pick = (key, api, prefer) => {
+    const table = Host.PROVIDERS[key].table;
+    if (table[prefer] && table[prefer].api === api) return prefer;
+    return Object.keys(table).find((id) => table[id].api === api && table[id].reasoning === true && !(table[id].thinkingLevelMap && table[id].thinkingLevelMap.off === null));
+  };
+  const cases = [
+    { name: 'OpenRouter chat completions', provider: 'openrouter', id: pick('openrouter', 'openai-completions', 'nvidia/nemotron-3.5-lightning'), base: local.base + '/v1', path: '/v1/chat/completions',
+      unset: (body) => ['reasoning', 'reasoning_effort', 'thinking', 'enable_thinking'].filter((field) => field in body),
+      replayed: (body) => body.messages.some((m) => m.role === 'assistant' && JSON.stringify(m).includes('OWN-REASONING')) },
+    { name: 'Anthropic messages', provider: 'anthropic', id: pick('anthropic', 'anthropic-messages', ''), base: local.base, path: '/v1/messages',
+      unset: (body) => ['thinking', 'output_config'].filter((field) => field in body),
+      replayed: (body) => body.messages.some((m) => m.role === 'assistant' && Array.isArray(m.content) && m.content.some((b) => b.type === 'thinking' && b.thinking === 'OWN-REASONING' && b.signature === 'OWN-SIGNATURE')) },
+    { name: 'OpenRouter Anthropic messages', provider: 'openrouter', id: pick('openrouter', 'anthropic-messages', ''), base: local.base, path: '/v1/messages',
+      unset: (body) => ['thinking', 'output_config'].filter((field) => field in body),
+      replayed: (body) => body.messages.some((m) => m.role === 'assistant' && Array.isArray(m.content) && m.content.some((b) => b.type === 'thinking' && b.signature === 'OWN-SIGNATURE')) },
+    { name: 'Google generative AI', provider: 'gemini', id: pick('gemini', 'google-generative-ai', 'gemini-2.5-flash'), base: local.base + '/v1beta', path: null,
+      unset: (body) => (JSON.stringify(body).includes('thinkingConfig') ? ['thinkingConfig'] : []),
+      replayed: (body) => body.contents.some((c) => c.role === 'model' && c.parts.some((p) => p.functionCall && p.thoughtSignature === GEMINI_SIGNATURE)) }
+  ];
+  for (const c of cases) {
+    assert.ok(c.id, c.name + ': the tables list a reasoning model');
+    const listed = await Pi.askOverPort(connect, { type: 'model', request: { provider: c.provider, id: c.id } }, 2000);
+    assert.equal(Host.PROVIDERS[c.provider].table[c.id].reasoning, true, c.name + ': ' + c.id + ' is listed as a reasoning model');
+    const model = Object.assign({}, listed, { baseUrl: c.base });   // the local server in place of the provider
+    const readPage = {
+      name: 'read_page', label: 'Read the page', description: 'Returns the text of the page.',
+      parameters: { type: 'object', properties: { full: { type: 'boolean' } } },
+      execute: async () => ({ content: [{ type: 'text', text: 'ok\nhello' }], details: {} })
+    };
+    // As the pi loop starts its agent (ai/agent-loop-pi.js start).
+    const agent = new Pi.Agent({
+      initialState: { systemPrompt: 'You are a test.', model, thinkingLevel: 'off', tools: [readPage] },
+      streamFn: Pi.portStreamFn({ connect }),
+      getApiKey: () => 'k',
+      toolExecution: 'sequential'
+    });
+    const from = local.requests.length;
+    await agent.prompt('Read the page.');
+    assert.equal(agent.state.errorMessage, undefined, c.name + ': no error (' + agent.state.errorMessage + ')');
+    const sent = local.requests.slice(from).filter((r) => (c.path ? r.url === c.path : /:streamGenerateContent/.test(r.url)));
+    assert.equal(sent.length, 2, c.name + ': two requests');
+    for (const request of sent) assert.deepEqual(c.unset(request.body), [], c.name + ': no reasoning setting is sent for ' + c.id);
+    assert.ok(c.replayed(sent[1].body), c.name + ': the reasoning of the first reply goes back with it');
+  }
+});
+
 test('the host answers only this extension, and refuses what it cannot send', async () => {
   const offscreen = offscreenRealm();
   const Host = offscreen.global.FsbPiHost;
