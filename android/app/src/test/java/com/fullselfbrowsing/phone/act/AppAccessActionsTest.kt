@@ -221,7 +221,10 @@ class AppAccessActionsTest {
         // Quick task 261216-pn4: a sheet for a window that is not in front could never run, so the point is refused
         // before decide. The app in front is mail; the permission dialog's window is at the bottom left.
         assertEquals("system_screen_not_in_front", run("cdpClickAt", """{"x":50,"y":2100}""").errorCode)
+        assertEquals("system_screen_not_in_front", run("cdpDoubleClickAt", """{"x":50,"y":2100}""").errorCode)
         assertEquals("system_screen_not_in_front", run("cdpClickAndHold", """{"x":50,"y":2100}""").errorCode)
+        // Review CR-01: a coordinate scroll starts its stroke at its point, so it is checked like a tap.
+        assertEquals("system_screen_not_in_front", run("cdpScrollAt", """{"x":50,"y":2100,"deltaX":80}""").errorCode)
         assertEquals(
             "system_screen_not_in_front",
             run("cdpDrag", """{"startX":500,"startY":600,"endX":50,"endY":2100}""").errorCode,
@@ -245,6 +248,11 @@ class AppAccessActionsTest {
         assertEquals(Effect.PermissionGrant, supervisor.gate.pendingEffect)
         assertEquals(0, sink.strokes)
         assertFalse(supervisor.selfDisabled)
+        // Review CR-01: a short sideways cdpScrollAt on "While using the app" would press it, so it asks too.
+        supervisor.gate.resolve(false)
+        assertEquals("confirmation_pending", run("cdpScrollAt", """{"x":50,"y":2100,"deltaX":80}""").errorCode)
+        assertEquals(Effect.PermissionGrant, supervisor.gate.pendingEffect)
+        assertEquals(0, sink.strokes)
     }
 
     @Test

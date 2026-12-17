@@ -327,7 +327,8 @@ class SafetySupervisorTest {
                     add(Triple(PhoneAction(tool = "click", frameType = EXECUTE, packageName = pkg, nodeLabel = label), install, "$pkg $label"))
                 }
             }
-            for (tool in listOf("cdpClickAt", "type", "keyPress")) {
+            // Review CR-01: a short cdpScrollAt inside a button presses it, so it is held like a tap.
+            for (tool in listOf("cdpClickAt", "cdpScrollAt", "type", "keyPress")) {
                 add(Triple(PhoneAction(tool = tool, frameType = EXECUTE, packageName = "com.google.android.permissioncontroller"), permission, tool))
             }
         }
@@ -353,7 +354,12 @@ class SafetySupervisorTest {
         )
         for (pkg in screens) {
             val supervisor = SafetySupervisor(access = { null }, onRefusal = { _, _, _, _ -> })
-            for (tool in listOf("get_page_snapshot", "capture_screenshot", "scroll", "scrollToTop", "focus", "back", "navigate")) {
+            // The list scrolls run their list's own scroll action; their swipe fallback is refused by the gesture
+            // sink's backstop on a screen the owner did not approve (ShownWindowsTouchTest), so none is held here.
+            for (tool in listOf(
+                "get_page_snapshot", "capture_screenshot", "scroll", "scrollToTop", "scrollToBottom", "scrollToElement",
+                "focus", "selectTextRange", "back", "navigate",
+            )) {
                 val decision = supervisor.decide(PhoneAction(tool = tool, frameType = EXECUTE, packageName = pkg))
                 assertTrue("$pkg $tool: ${decision.code}", decision.success)
                 assertFalse("$pkg $tool", supervisor.gate.isPending)

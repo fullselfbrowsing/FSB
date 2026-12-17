@@ -277,16 +277,13 @@ class ActionExecutor(
      * happens in split screen or a pop-up window. The approval sheet could not help: the approved run starts only while
      * the foreground is the gate's package (PhoneAccessibilityService's held run), so a sheet for a window that is not
      * in front could never run. The point is refused before decide instead, failing closed without asking the owner
-     * for nothing. cdpScrollAt is skipped, as SafetySupervisor's SCREEN_QUIET passes it; the sink's pointRefused
-     * backstop still refuses that scroll's start on such a window, so it is not performed either.
+     * for nothing. A cdpScrollAt is checked like a tap: its stroke starts at its point (review CR-01).
      */
-    private fun systemScreenBehind(tool: String, raw: String, active: String?): Boolean {
-        if (tool == "cdpScrollAt") return false
-        return points(tool, raw).any { (x, y) ->
+    private fun systemScreenBehind(tool: String, raw: String, active: String?): Boolean =
+        points(tool, raw).any { (x, y) ->
             val pkg = windowPackageAt(x, y)
             pkg != null && EffectClassifier.systemScreen(pkg) != null && pkg != active
         }
-    }
 
     /** The screen points a coordinate tool touches: its point, or a drag's start and end. None for any other tool. */
     private fun points(tool: String, raw: String): List<Pair<Int, Int>> = when (tool) {

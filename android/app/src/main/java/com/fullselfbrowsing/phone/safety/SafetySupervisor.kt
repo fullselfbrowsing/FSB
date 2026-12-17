@@ -129,11 +129,14 @@ class SafetySupervisor(
      * - the tool is mutating. A read only looks at the screen;
      * - the tool does not only leave the app. Back, and navigate or open_tab with no ref, go away from the screen
      *   without touching it, and the agent must always be able to leave;
-     * - the tool is not in SCREEN_QUIET. A screenshot, focus, a text selection or a scroll grants nothing.
+     * - the tool is not in SCREEN_QUIET, which never sends a touch, and not a list scroll (SCREEN_SCROLLS), whose
+     *   only touch the gesture sink refuses on a screen the owner did not approve. A coordinate scroll (cdpScrollAt)
+     *   is a stroke that starts where the agent chooses, and a short one inside a button presses it, so it is held
+     *   like a tap (review CR-01).
      */
     private fun screenEffect(action: PhoneAction): Effect? =
         if (action.frameType == "mcp:execute-action" && isMutating(action.tool) && !leaves(action) &&
-            action.tool !in SCREEN_QUIET
+            action.tool !in SCREEN_QUIET && action.tool !in SCREEN_SCROLLS
         ) EffectClassifier.systemScreen(action.packageName) else null
 
     /** Only the kind of effect, never the label it was read from. */
@@ -142,17 +145,24 @@ class SafetySupervisor(
         else (action.effect ?: screenEffect(action) ?: EffectClassifier.classify(action.nodeLabel, action.tool)).name.lowercase()
 
     companion object {
-        /** The tools that never act on what a system screen shows, so screenEffect does not hold them. */
+        /**
+         * The tools that never send a touch to what a system screen shows, so screenEffect does not hold them: a
+         * screenshot, and the node actions focus, set selection and show on screen.
+         */
         private val SCREEN_QUIET = setOf(
             "capture_screenshot",
             "focus",
             "selectTextRange",
-            "scroll",
-            "scrollToTop",
-            "scrollToBottom",
             "scrollToElement",
-            "cdpScrollAt",
         )
+
+        /**
+         * The list scrolls, which screenEffect does not hold either. Each runs its list's own scroll action, which is
+         * not a touch. Its swipe fallback is one, and the gesture sink's backstop (ShownWindows.touchRefused) refuses
+         * it on every system-screen window the owner did not approve, so a scroll there moves a list or does nothing,
+         * and never presses a button (review CR-01).
+         */
+        private val SCREEN_SCROLLS = setOf("scroll", "scrollToTop", "scrollToBottom")
         val ABSENT_TOOLS = setOf(
             "hover",
             "drop_file",
