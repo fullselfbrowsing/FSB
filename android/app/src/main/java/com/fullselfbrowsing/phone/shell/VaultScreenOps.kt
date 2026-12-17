@@ -71,8 +71,9 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
         done: (T?, String?) -> Unit,
     ) {
         if (closed) return done(null, closedSentence(verb))
-        // Two taps in one frame: the first owns the prompt, and its cancel signal stays the one close() cancels.
-        if (busy) return done(null, "A vault prompt is already open, so nothing was $verb.")
+        // Two taps in one frame: the first owns the operation, and its prompt's cancel signal, on a vault not yet
+        // updated, stays the one close() cancels.
+        if (busy) return done(null, "Another vault operation is still running, so nothing was $verb.")
         val finish = { value: T?, stop: String? -> busy = false; done(value, stop) }
         busy = true
         offMain {
@@ -172,7 +173,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
      */
     fun updateKey(done: (String) -> Unit) {
         if (closed) return done(closedSentence("updated"))
-        if (busy) return done("A vault prompt is already open, so nothing was updated.")
+        if (busy) return done("Another vault operation is still running, so nothing was updated.")
         val finish = { sentence: String -> busy = false; done(sentence) }
         busy = true
         offMain {
@@ -230,7 +231,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
      */
     fun moveLegacy(done: (String) -> Unit) {
         if (closed) return done(closedSentence("moved"))
-        if (busy) return done("A vault prompt is already open, so nothing was moved.")
+        if (busy) return done("Another vault operation is still running, so nothing was moved.")
         busy = true
         LegacyMove(done).start()
     }

@@ -753,7 +753,8 @@ internal sealed interface FormCheck<out T> {
 }
 
 /**
- * What the Vault tab's forms accept before they ask for a biometric: FSB's saveLoginModal and saveCardModal
+ * What the Vault tab's forms accept before they save, with no fingerprint once the vault is updated and one biometric
+ * before that: FSB's saveLoginModal and saveCardModal
  * (`extension/ui/vault-page.js` at 83b9b3ba, 1837 and 2033), check for check and in FSB's order, with the phone's
  * app rule where FSB asks for a website. A new login or card needs an app, since an entry with no app is never
  * offered to an agent; an edit keeps the apps it has, so an imported entry that never had one can still be edited

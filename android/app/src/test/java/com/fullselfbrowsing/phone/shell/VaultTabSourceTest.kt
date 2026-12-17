@@ -610,7 +610,8 @@ class VaultTabSourceTest {
 
     /**
      * The export asks for the password first, then the PIN as a counted try and never a fingerprint, then calibrates,
-     * makes the file behind one biometric, and only then opens the save picker. The passphrase is monospace.
+     * makes the file, with no fingerprint once the vault is updated and one biometric before that, and only then opens
+     * the save picker. The passphrase is monospace.
      */
     @Test fun theExportChecksThePasswordThenThePinThenMakesTheFileBeforeThePicker() {
         val transfer = source("shell/VaultTransfer.kt")
