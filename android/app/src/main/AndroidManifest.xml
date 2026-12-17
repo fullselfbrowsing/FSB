@@ -70,13 +70,6 @@
             android:exported="false" />
 
         <activity
-            android:name="com.fullselfbrowsing.phone.shell.VaultActivity"
-            android:taskAffinity="com.fullselfbrowsing.phone.vault"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:screenOrientation="portrait" />
-
-        <activity
             android:name="com.fullselfbrowsing.phone.shell.ReplyGrantActivity"
             android:exported="true"
             android:excludeFromRecents="true"

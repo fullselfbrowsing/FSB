@@ -19,22 +19,19 @@ class RulesLoadTest {
     }
 
     @Test
-    fun theServiceLoadsTheStoreOffTheMainThreadAndTheVaultScreenNoLongerLoadsIt() {
+    fun theServiceLoadsTheStoreOffTheMainThread() {
         val service = file("$root/PhoneAccessibilityService.kt")
         val connected = service.substringAfter("override fun onServiceConnected() {").substringBefore("\n    }\n")
         assertTrue(connected.contains("AuditLog.install(filesDir).warm()"))
         assertTrue(connected.contains("observationHandler.post { AppAccess.install(this) }"))
         // The one call left on the main thread takes the store the post made, before any event is handled.
         assertTrue(connected.indexOf("observationHandler.post { AppAccess.install(this) }") < connected.indexOf("feedLaunchable()"))
-        // VaultActivity keeps only the agent's authorization, which saves nothing, so it no longer loads the store.
-        val vault = file("$root/shell/VaultActivity.kt")
-        assertFalse(vault.contains("AppAccess.install("))
     }
 
     @Test
     fun theVaultFormsLoadTheStoreOffTheMainThreadBeforeTheyCheckAnApp() {
-        // VaultActivity no longer loads it, so the forms do, as the Rules tab does; until then the save rule would
-        // read only the fixed no-go list.
+        // The forms load it themselves, as the Rules tab does; until then the save rule would read only the fixed
+        // no-go list.
         val forms = file("$root/shell/VaultForms.kt")
         assertTrue(forms.contains("produceState(AppAccess.current) { value = withContext(Dispatchers.IO) { AppAccess.install(context) } }"))
         assertFalse(forms.contains("remember { AppAccess.install(context) }"))

@@ -7,12 +7,12 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.max
 
 /**
- * Whether a vault screen is in front, for the whole process: the Vault tab while its activity is started, and
- * VaultActivity's authorization screen while it is started. It also reads as visible while a vault file picker the
- * tab opened is in front, for at most LockSession.HOLD_MS. While it is visible, the service refuses the agent's
- * reads and writes (confirmation_pending). A touch on the system's biometric prompt over it does not pause the agent
- * only while that prompt is one the vault asked for: an agent's fill waiting on it, or one of the tab's own prompts
- * (prompting). Any other touch on systemui, such as the shade, still does.
+ * Whether a vault screen is in front, for the whole process: the Vault tab while its activity is started. It also
+ * reads as visible while a vault file picker the tab opened is in front, for at most LockSession.HOLD_MS. While it is
+ * visible, the service refuses the agent's reads and writes (confirmation_pending). A touch on the system's
+ * biometric prompt over it does not pause the agent only while that prompt is one of the tab's own (prompting): its
+ * unlock, the switch, the one-time update, the legacy move, or an operation on a vault not yet updated. An agent's
+ * fill opens no prompt. Any other touch on systemui, such as the shade, still does.
  */
 internal object VaultSurface {
     private val count = AtomicInteger()

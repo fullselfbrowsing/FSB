@@ -20,7 +20,7 @@ class ScreenOrientationTest {
         val screens = activities(manifest)
         assertTrue(
             screens.keys.toString(),
-            screens.keys.containsAll(listOf("ConsentActivity", "VaultActivity", "PairScanActivity", "ReplyGrantActivity")),
+            screens.keys.containsAll(listOf("ConsentActivity", "PairScanActivity", "ReplyGrantActivity")),
         )
         assertEquals(emptyList<String>(), unlockedScreens(manifest))
         for ((name, activity) in screens) {

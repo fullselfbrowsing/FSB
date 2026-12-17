@@ -166,7 +166,7 @@ class AuditLogTest {
         val first = log()
         first.record("com.example.mail", "click", "ordinary", "auto", "ok")
         now += 1
-        first.record("com.example.mail", "fill_credential", "ordinary", "approved", "vault_not_unlocked")
+        first.record("com.example.mail", "fill_credential", "ordinary", "auto", "vault_update_pending")
         val again = log()
         assertEquals(first.entries(), again.entries())
         assertEquals(2, again.entries().size)

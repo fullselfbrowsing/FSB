@@ -20,7 +20,7 @@ class ScreenCaptureTest {
         val screens = Regex("""<activity\s+android:name="com\.fullselfbrowsing\.phone\.shell\.(\w+)"""")
             .findAll(manifest).map { it.groupValues[1] }.toList()
         assertTrue(screens.containsAll(listOf(
-            "ConsentActivity", "PairScanActivity", "ConfirmationActivity", "ReplyGrantActivity", "VaultActivity",
+            "ConsentActivity", "PairScanActivity", "ConfirmationActivity", "ReplyGrantActivity",
         )))
         for (screen in screens) {
             val source = repoFile("$shell/$screen.kt").readText()
@@ -33,9 +33,7 @@ class ScreenCaptureTest {
     fun theVaultIsTheOnlyScreenTheOwnerCannotCapture() {
         val main = repoFile("android/app/src/main/java")
         val secure = main.walk().filter { it.isFile && it.readText().contains(secureFlag) }.map { it.name }.toList()
-        assertEquals(listOf("VaultActivity.kt", "VaultTab.kt"), secure.sorted())
-        val vault = repoFile("$shell/VaultActivity.kt").readText()
-        assertTrue(vault.contains("window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)"))
+        assertEquals(listOf("VaultTab.kt"), secure.sorted())
         // The Vault tab blocks capture while it is shown and lifts the block when it leaves the screen.
         val tab = repoFile("$shell/VaultTab.kt").readText()
         assertTrue(tab.contains("activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)"))

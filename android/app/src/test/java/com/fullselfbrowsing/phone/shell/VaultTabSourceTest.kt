@@ -12,9 +12,9 @@ import java.io.File
 
 /**
  * The Vault tab's wiring, read from the sources: the fourth tab and the Overview row that opens it, the capture
- * block and the surface count while it shows, the lock on leaving the app, VaultActivity's one remaining mode, the
- * 6-digit PIN (amendment 17), the optional fingerprint unlock (amendment 18), and the names a vault screen and the
- * PIN lock may never use.
+ * block and the surface count while it shows, the lock on leaving the app, the 6-digit PIN (amendment 17), the
+ * optional fingerprint unlock (amendment 18), and the names a vault screen and the PIN lock may never use. The
+ * tab is the only vault screen: an agent's fill opens none (quick task 261216-pn6).
  */
 class VaultTabSourceTest {
     private val root = "android/app/src/main/java/com/fullselfbrowsing/phone"
@@ -40,7 +40,7 @@ class VaultTabSourceTest {
         }!!.toList()
         val names = screens.map { it.name }.toSet()
         assertTrue("$names", names.containsAll(listOf("VaultTab.kt", "VaultScreenOps.kt", "VaultCopy.kt", "VaultSurface.kt",
-            "VaultActivity.kt", "PinBoxes.kt", "VaultForms.kt", "VaultCards.kt", "VaultTransfer.kt")))
+            "PinBoxes.kt", "VaultForms.kt", "VaultCards.kt", "VaultTransfer.kt")))
         val logging = listOf("Log.", "println", "printStackTrace", "AuditLog")
         for (file in screens) {
             val text = file.readText()
@@ -72,20 +72,6 @@ class VaultTabSourceTest {
         assertTrue(surface.contains("Lifecycle.Event.ON_STOP && counted"))
         assertTrue(surface.contains("if (counted) VaultSurface.leave()"))
         assertTrue(tab.contains("DisposableEffect(ops) { onDispose { ops.close() } }"))
-    }
-
-    @Test fun vaultActivityKeepsOnlyItsAuthorizationMode() {
-        val activity = source("shell/VaultActivity.kt")
-        for (expression in listOf("if (authorizationId == null) { finish(); return }", "AUTH_ID", "VaultSurface.enter()",
-            "VaultSurface.leave()")) {
-            assertTrue(expression, activity.contains(expression))
-        }
-        for (gone in listOf("VaultSettings", "OutlinedTextField", "moveLegacy", "startNewVault", "visibleScreens")) {
-            assertFalse(gone, activity.contains(gone))
-        }
-        // It closes before any content is set.
-        val create = activity.substringAfter("override fun onCreate(").substringBefore("\n    }\n")
-        assertTrue(create.indexOf("if (authorizationId == null) { finish(); return }") in 0 until create.indexOf("setContent"))
     }
 
     @Test fun leavingTheAppLocksTheTabButARotationDoesNot() {

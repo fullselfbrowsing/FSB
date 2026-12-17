@@ -650,13 +650,13 @@ class PhoneAccessibilityService : AccessibilityService() {
         val type = event?.eventType ?: return
         if (type == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
             val app = foregroundInfo().packageName
-            val vaultApproval = vault.busy && (app == packageName || (VaultSurface.visible && app == "com.android.systemui"))
-            // The Vault tab's own fingerprint prompt (its unlock, the switch, Show, Save, Delete or the move), over the
-            // tab, which already refuses the agent: as narrow as a fill's, systemui only while that prompt is open.
+            // The Vault tab's own prompts are the vault's only prompts: its unlock, the switch, the one-time update,
+            // the legacy move, and an operation on a vault not yet updated. A fill opens none. Over the tab, which
+            // already refuses the agent, a touch on systemui does not pause it only while one of them is open.
             val tabPrompt = VaultSurface.prompting && VaultSurface.visible && app == "com.android.systemui"
             val localApproval = app == packageName &&
                 (gateVisible || ReplyGrantActivity.isShowing() || ConsentActivity.showing || PairScanActivity.showing)
-            if (!vaultApproval && !tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent(type, gestureSink, pauseLatch)
+            if (!tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent(type, gestureSink, pauseLatch)
         }
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = foregroundInfo().packageName

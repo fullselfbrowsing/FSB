@@ -259,6 +259,10 @@ class SettingsWiringTest {
         assertTrue(approval < invokeWait)
         assertTrue(vault.contains("SystemClock.elapsedRealtime() < fill.deadline"))
         assertTrue(capability.contains("SystemClock.elapsedRealtime() >= approval.expiresAt"))
+        // The fill's 40 s counts the card's sheet and the file's open only: after the sheet the fill opens the file
+        // with no fingerprint step (quick task 261216-pn6).
+        assertFalse(vault.contains("authenticateVault"))
+        assertTrue(vault.contains("open(fill)"))
     }
 
     /** A phone tool's message type and its timeoutMs, from its entry in a phone tool list. */

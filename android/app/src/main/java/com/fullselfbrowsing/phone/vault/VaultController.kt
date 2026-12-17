@@ -1,12 +1,8 @@
 package com.fullselfbrowsing.phone.vault
 
-import android.app.Activity
-import android.content.Intent
-import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.security.keystore.KeyPermanentlyInvalidatedException
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
 import com.fullselfbrowsing.phone.bridge.HandleResult
@@ -18,9 +14,7 @@ import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.AuditLog
 import com.fullselfbrowsing.phone.safety.ConfirmationGate
 import com.fullselfbrowsing.phone.safety.PhoneAction
-import com.fullselfbrowsing.phone.shell.VaultActivity
 import org.json.JSONObject
-import javax.crypto.Cipher
 
 internal data class VaultForeground(val app: String, val window: Int)
 
@@ -71,10 +65,16 @@ internal class VaultController(
         val args = frame.optJSONObject("payload") ?: return failure("invalid_arguments")
         val input = VaultFillInput.parse(args, kind) ?: return failure("invalid_arguments")
         val entry = choices.find { it.id == input.entryId } ?: return failure("vault_entry_unavailable")
-        // A card field the agent named that this card does not hold is refused before the sheet and the fingerprint.
+        // A card field the agent named that this card does not hold is refused before the sheet.
         // The index knows only which fields a card has; the opened file is checked again.
         val missing = CardField.entries.filter { it in input.fields && it.wire !in entry.has }.map { it.wire }
         if (missing.isNotEmpty()) return failure("vault_field_empty", unfilled = missing)
+        // A vault that cannot fill is refused before the sheet too, so the owner never approves a card that then
+        // cannot fill: the vault key works only behind a screen lock, and a vault not yet updated needs the owner's
+        // one-time update in the Vault tab. The first asks the keyguard and the second reads the prefs: nothing is
+        // shown and no key is touched.
+        if (!VaultStore.screenLock(service)) return failure("vault_needs_screen_lock")
+        if (VaultStore.wrapKind(service) == WrapKind.Biometric) return failure("vault_update_pending")
         val replyId = frame.optString("id").takeIf { it.length in 1..128 } ?: return failure("invalid_arguments")
         val fill = Fill(
             replyId,
@@ -115,7 +115,8 @@ internal class VaultController(
                 finish(fill, "vault_approval_unavailable")
             }
         } else {
-            showBiometrics(fill)
+            // A login fills as FSB's extension fills it, with no prompt: the vault thread opens the file.
+            open(fill)
         }
     }
 
@@ -124,7 +125,8 @@ internal class VaultController(
         fill.waitingForApproval = false
         if (approved && gate.consumeApproval("use_payment_method", fill.target.app, fill.input.ref) && live(fill)) {
             fill.approved = true
-            showBiometrics(fill)
+            // The owner's tap on the sheet is the card's one consent; the file opens with no fingerprint.
+            open(fill)
         } else {
             // A timeout or a closed prompt is not the owner's no (review IN-04). An approval the fill can no longer
             // use stays declined.
@@ -134,72 +136,25 @@ internal class VaultController(
         return true
     }
 
-    private fun showBiometrics(fill: Fill) {
-        val launch = Intent(service, VaultActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            .putExtra(VaultActivity.AUTH_ID, fill.replyId)
-        try {
-            service.startActivity(launch)
-        } catch (_: RuntimeException) {
-            finish(fill, "vault_approval_unavailable")
-        }
-    }
-
-    fun authenticate(id: String, activity: Activity, close: () -> Unit) {
-        val fill = pending?.takeIf { it.replyId == id && live(it) && !it.waitingForApproval }
-        if (fill == null || fill.startedBiometrics) {
-            close()
-            return
-        }
-        fill.startedBiometrics = true
-        val title = if (fill.entry.kind == VaultKind.Login) "Fill saved login" else "Fill saved card"
-        try {
-            // A fill never makes a key: with none stored there is nothing to open. The file is never touched here.
-            val step = VaultStore.operationCipher(service, write = false, allowPrompt = true)
-            if (step !is KeyStep.Ready) {
-                close()
-                return finish(fill, "vault_unreadable")
-            }
-            authenticateVault(activity, title, fillPromptDetail(fill.entry, fill.target.app), step.cipher, fill.cancel) { authenticated ->
-                if (pending !== fill) {
-                    close()
-                    return@authenticateVault
-                }
-                fill.finishedBiometrics = true
-                close()
-                if (authenticated == null) {
-                    finish(fill, "vault_not_unlocked")
-                } else {
-                    open(fill, step, authenticated)
-                }
-            }
-        } catch (_: KeyPermanentlyInvalidatedException) {
-            close()
-            finish(fill, "vault_key_invalidated")
-        } catch (_: Exception) {
-            close()
-            finish(fill, "vault_not_unlocked")
-        }
-    }
-
     /**
-     * Opens the vault file on the vault thread with the key the prompt released, and checks the fill against it:
-     * the file decides, not the index. Only the values this fill types come back; the key and the database stay
-     * on that thread and are dropped there.
+     * Opens the vault file on the vault thread, which computes the key there with no prompt, and checks the fill
+     * against it: the file decides, not the index. A fill never makes a key: with none stored there is nothing to
+     * open. Only the values this fill types come back; the key and the database stay on that thread and are dropped
+     * there. A failure answers its code through fillCode: a locked phone vault_unavailable, never a lost key.
      */
-    private fun open(fill: Fill, step: KeyStep.Ready, authenticated: Cipher) {
+    private fun open(fill: Fill) {
         val id = fill.entry.id
         val kind = fill.entry.kind
         val app = fill.target.app
         val wantUsername = fill.input.usernameRef != null
         val wanted = fill.input.fields.keys
-        VaultStore.run(service, step, authenticated, op = { db ->
+        VaultStore.runUnprompted(service, write = false, op = { db ->
             OpResult(fillCheck(VaultFile.views(db), id, kind, app, VaultStore.denied(service), VaultStore.switches(service),
                 wantUsername, wanted))
         }) { outcome ->
             val check = when (outcome) {
                 is Outcome.Done -> outcome.value
-                is Outcome.Failed -> return@run finish(fill, "vault_unreadable")
+                is Outcome.Failed -> return@runUnprompted finish(fill, fillCode(outcome.failure))
             }
             when (check) {
                 FillCheck.Missing -> finish(fill, "vault_entry_unavailable")
@@ -209,10 +164,6 @@ internal class VaultController(
                 is FillCheck.Ready -> awaitForeground(fill, check.values, SystemClock.elapsedRealtime() + FOREGROUND_TIMEOUT_MS)
             }
         }
-    }
-
-    fun activityClosed(id: String) {
-        pending?.takeIf { it.replyId == id && !it.finishedBiometrics }?.let { finish(it, "vault_not_unlocked") }
     }
 
     fun disconnect() {
@@ -296,7 +247,6 @@ internal class VaultController(
             pending = null
         }
         if (error !in AppAccess.ACCESS_CODES) audit(fill, error)
-        fill.cancel.cancel()
         if (fill.waitingForApproval) gate.cancel()
         if (service.bridge.connectionGeneration == fill.generation && !service.bridge.dropped) {
             val result = if (error == null) {
@@ -335,7 +285,6 @@ internal class VaultController(
     private fun failure(code: String, unfilled: List<String>? = null): HandleResult {
         val status = when (code) {
             "vault_empty" -> EMPTY_STATUS
-            "vault_not_unlocked" -> "not unlocked"
             "manual_entry_required" -> "fill stopped, enter the value on the phone"
             else -> null
         }
@@ -350,13 +299,10 @@ internal class VaultController(
         val input: VaultFillInput,
         val generation: Long,
         val deadline: Long,
-        val cancel: CancellationSignal = CancellationSignal(),
         var waitingForApproval: Boolean = false,
         var approved: Boolean = false,
         /** How the card's approval closed when it did not approve, for the audit row. */
         var answer: String? = null,
-        var startedBiometrics: Boolean = false,
-        var finishedBiometrics: Boolean = false,
     )
 
     internal companion object {

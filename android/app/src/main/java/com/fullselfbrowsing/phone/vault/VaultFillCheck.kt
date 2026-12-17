@@ -100,9 +100,21 @@ internal fun cardApprovalDetails(entry: IndexEntry, fields: Collection<CardField
     return if (named.isEmpty()) card else "$card. Also fills ${named.joinToString(", ") { it.wire }}."
 }
 
-/** The fingerprint prompt's subtitle for a fill: the app, then the login's title or the card's name. */
-internal fun fillPromptDetail(entry: IndexEntry, app: String): String =
-    "$app  " + if (entry.kind == VaultKind.Card) cardName(entry) else entry.title
+/**
+ * The code a fill answers when the vault thread could not open the file. A vault not yet updated and a phone with
+ * no screen lock are refused before the sheet, and answer the same codes here if either changed in between. A
+ * locked phone is vault_unavailable, never a lost key. A version-2 key lost to a removed screen lock, a refused key,
+ * a missing key and any other failure are vault_unreadable, whose words send the owner to the Vault tab, where the
+ * recovery panel shows. vault_key_invalidated keeps its words for a version-1 key a new enrollment invalidated, but
+ * a fill no longer sends it: such a vault answers vault_update_pending first.
+ */
+internal fun fillCode(failure: VaultFailure): String = when (failure) {
+    VaultFailure.UpdatePending -> "vault_update_pending"
+    VaultFailure.NoScreenLock -> "vault_needs_screen_lock"
+    VaultFailure.DeviceLocked -> "vault_unavailable"
+    VaultFailure.NoKey, VaultFailure.KeyLost, VaultFailure.KeyRefused, VaultFailure.Unreadable, VaultFailure.KeyRace,
+    VaultFailure.OpError -> "vault_unreadable"
+}
 
 /** The shortest holder or billing value hidden wherever it appears in a text. A shorter one is not remembered. */
 internal const val MIN_SUBSTRING_SECRET = 6

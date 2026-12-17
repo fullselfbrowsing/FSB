@@ -226,13 +226,13 @@ class VaultSafetyTest {
     fun theEmptyFieldRefusalAlwaysCarriesItsFieldNames() {
         val source = mainSource("vault/VaultController.kt")
         // Every vault_field_empty send names its fields: the post-open check's finish with its list, or the
-        // pre-fingerprint failure with unfilled. Nothing else sends the code.
+        // pre-sheet failure with unfilled. Nothing else sends the code.
         val sent = Regex("\"vault_field_empty\"").findAll(source).count()
         val afterOpen = Regex("finish\\(fill, \"vault_field_empty\", [a-z][A-Za-z.]*\\)").findAll(source).count()
-        val beforePrompt = Regex("failure\\(\"vault_field_empty\", unfilled = [a-z][A-Za-z]*\\)").findAll(source).count()
+        val beforeSheet = Regex("failure\\(\"vault_field_empty\", unfilled = [a-z][A-Za-z]*\\)").findAll(source).count()
         assertEquals(1, afterOpen)
-        assertEquals(1, beforePrompt)
-        assertEquals(sent, afterOpen + beforePrompt)
+        assertEquals(1, beforeSheet)
+        assertEquals(sent, afterOpen + beforeSheet)
         assertTrue(source.contains("finish(fill, \"vault_field_empty\", check.unfilled)"))
         val failure = source.substringAfter("private fun failure(code: String, unfilled: List<String>? = null): HandleResult {")
             .substringBefore("\n    }\n")
@@ -240,9 +240,10 @@ class VaultSafetyTest {
         val finish = source.substringAfter("private fun finish(fill: Fill, error: String?, unfilled: List<String>? = null) {")
             .substringBefore("\n    }\n")
         assertTrue(finish.contains("failure(error, unfilled)"))
-        // A fill with no wrapped key is refused, never wrapped.
-        assertTrue(source.contains("VaultStore.operationCipher(service, write = false, allowPrompt = true)"))
+        // A fill with no wrapped key is refused, never wrapped, and the key step is the vault thread's, with no prompt.
+        assertTrue(source.contains("VaultStore.runUnprompted(service, write = false"))
         assertFalse(source.contains("write = true"))
+        assertFalse(source.contains("operationCipher("))
     }
 
     @Test
@@ -365,7 +366,7 @@ class VaultSafetyTest {
     }
 
     @Test
-    fun anEmptyNamedFieldIsRefusedBeforeTheSheetAndTheFingerprint() {
+    fun anEmptyNamedFieldIsRefusedBeforeTheSheet() {
         val source = mainSource("vault/VaultController.kt")
         val handle = source.substringAfter("fun handle(raw: String): HandleResult? {").substringBefore("\n    }\n")
         val entry = handle.indexOf("?: return failure(\"vault_entry_unavailable\")")
@@ -373,6 +374,16 @@ class VaultSafetyTest {
         val pending = handle.indexOf("pending = fill")
         assertTrue(entry >= 0)
         assertTrue(entry < refusal && refusal < pending)
+        // D-10 and A-07: a phone with no screen lock, then a vault not yet updated, are refused after the field
+        // refusal and before the fill is held, so a card's sheet never opens on a vault that cannot fill.
+        val screenLock = handle.indexOf("if (!VaultStore.screenLock(service)) return failure(\"vault_needs_screen_lock\")")
+        val update = handle.indexOf("if (VaultStore.wrapKind(service) == WrapKind.Biometric) return failure(\"vault_update_pending\")")
+        assertTrue(refusal in 0 until screenLock)
+        assertTrue(screenLock < update)
+        assertTrue(update < pending)
+        assertTrue(pending < handle.indexOf("main.post { begin(fill) }"))
+        assertEquals(1, source.split("return failure(\"vault_needs_screen_lock\")").size - 1)
+        assertEquals(1, source.split("return failure(\"vault_update_pending\")").size - 1)
         // It reads the names-only set in the index, in CardField order.
         assertTrue(handle.contains("CardField.entries.filter { it in input.fields && it.wire !in entry.has }.map { it.wire }"))
         // The post-open check is handed the same fields.
@@ -446,13 +457,12 @@ class VaultSafetyTest {
     }
 
     @Test
-    fun theSheetAndThePromptNameTheCardAsFsbsApprovalDoes() {
+    fun theSheetNamesTheCardAsFsbsApprovalDoes() {
         // A title of the owner's own, as KeePassXC or Bitwarden would import it, keeps the brand and last four.
         val work = indexed("Work card", "4242 4242 4242 4242")
         assertEquals("Work card, Visa 4242", cardName(work))
         assertEquals("Work card, Visa 4242", cardApprovalDetails(work, emptySet()))
         assertEquals("Work card, Visa 4242. Also fills expiry, cvv.", cardApprovalDetails(work, setOf(CardField.Cvv, CardField.Expiry)))
-        assertEquals("$shop  Work card, Visa 4242", fillPromptDetail(work, shop))
         // FSB's default title is the brand and last four already, and is said once.
         assertEquals("Visa 4242", cardName(indexed(null, "4242424242424242")))
         assertEquals("Visa 4242", cardName(indexed("Visa 4242", "4242424242424242")))
@@ -461,20 +471,72 @@ class VaultSafetyTest {
         assertEquals("Store card, Card", cardName(indexed("Store card", null)))
         // A title that holds the number is replaced by the guard, and no digit past the last four shows.
         val leaky = indexed("Main 4242 4242 4242 4242", "4242424242424242", mapOf("CardHolderName" to "Ivy 4242424242424242"))
-        for (text in listOf(cardName(leaky), cardApprovalDetails(leaky, setOf(CardField.Holder, CardField.Cvv)), fillPromptDetail(leaky, shop))) {
+        for (text in listOf(cardName(leaky), cardApprovalDetails(leaky, setOf(CardField.Holder, CardField.Cvv)))) {
             assertEquals(text, "4242", Regex("\\d+").findAll(text).map { it.value }.toList().single())
         }
-        // A login's prompt keeps its title.
-        val login = VaultIndex.build(listOf(loginView()), "d").entries.single()
-        assertEquals("$mail  Mail", fillPromptDetail(login, mail))
     }
 
     @Test
     fun theControllerNamesTheCardWithTheseHelpers() {
         val source = mainSource("vault/VaultController.kt")
         assertTrue(source.contains("cardApprovalDetails(fill.entry, fill.input.fields.keys)"))
-        assertTrue(source.contains("fillPromptDetail(fill.entry, fill.target.app)"))
         assertFalse(source.contains("fill.entry.title"))
+    }
+
+    /**
+     * D-05, D-06 and D-10: a login fills with no prompt, and a card fills after its sheet with no prompt. The
+     * controller opens no screen and no prompt of its own; the vault thread computes the key with none.
+     */
+    @Test
+    fun aLoginFillsAndACardFillsAfterItsSheetWithNoPrompt() {
+        val source = mainSource("vault/VaultController.kt")
+        for (gone in listOf("authenticateVault", "BiometricPrompt", "VaultActivity", "startActivity", "showBiometrics",
+            "fun authenticate(", "activityClosed", "CancellationSignal", "startedBiometrics")) {
+            assertFalse(gone, source.contains(gone))
+        }
+        val begin = source.substringAfter("private fun begin(fill: Fill) {").substringBefore("\n    }\n")
+        val card = begin.substringAfter("if (fill.entry.kind == VaultKind.Card) {").substringBefore("} else {")
+        assertTrue(card.contains("gate.open(\"use_payment_method\""))
+        assertFalse(card.contains("open(fill)"))
+        val login = begin.substringAfter("} else {")
+        assertTrue(login.contains("open(fill)"))
+        assertFalse(login.contains("gate.open("))
+        val resolve = source.substringAfter("fun resolvePayment(approved: Boolean): Boolean {").substringBefore("\n    }\n")
+        val approval = resolve.indexOf("gate.consumeApproval(\"use_payment_method\"")
+        assertTrue(approval >= 0)
+        assertTrue(approval < resolve.indexOf("fill.approved = true"))
+        assertTrue(resolve.indexOf("fill.approved = true") < resolve.indexOf("open(fill)"))
+        // The card's else branch, a decline, a timeout or an approval the fill can no longer use, never opens.
+        assertFalse(resolve.substringAfter("} else {").contains("open(fill)"))
+        assertEquals(2, source.split("open(fill)").size - 1)
+        val open = source.substringAfter("private fun open(fill: Fill) {").substringBefore("\n    }\n")
+        assertTrue(open.contains("VaultStore.runUnprompted(service, write = false"))
+        assertTrue(open.contains("is Outcome.Failed -> return@runUnprompted finish(fill, fillCode(outcome.failure))"))
+        assertFalse(open.contains("VaultStore.run("))
+    }
+
+    @Test
+    fun everyFillFailureAnswersAWordedCode() {
+        val expected = mapOf(
+            VaultFailure.UpdatePending to "vault_update_pending",
+            VaultFailure.NoScreenLock to "vault_needs_screen_lock",
+            VaultFailure.DeviceLocked to "vault_unavailable",
+            VaultFailure.NoKey to "vault_unreadable",
+            VaultFailure.KeyLost to "vault_unreadable",
+            VaultFailure.KeyRefused to "vault_unreadable",
+            VaultFailure.Unreadable to "vault_unreadable",
+            VaultFailure.KeyRace to "vault_unreadable",
+            VaultFailure.OpError to "vault_unreadable",
+        )
+        assertEquals(VaultFailure.entries.toSet(), expected.keys)
+        for (failure in VaultFailure.entries) {
+            val code = fillCode(failure)
+            assertEquals(failure.name, expected.getValue(failure), code)
+            assertTrue("$failure answers $code, which has no words", code in ResultWords.codes)
+        }
+        // A locked phone is never read as a lost key, and a fill no longer sends vault_key_invalidated.
+        assertFalse(VaultFailure.entries.any { fillCode(it) == "vault_key_invalidated" })
+        assertFalse(mainSource("vault/VaultFillCheck.kt").contains("fillPromptDetail"))
     }
 
     @Test
@@ -635,7 +697,9 @@ class VaultSafetyTest {
         assertTrue(service.contains("VaultSurface.visible && app == \"com.android.systemui\""))
         // The tab's own prompts too, and only systemui while one is open over a visible vault screen.
         assertTrue(service.contains("val tabPrompt = VaultSurface.prompting && VaultSurface.visible && app == \"com.android.systemui\""))
-        assertTrue(service.contains("if (!vaultApproval && !tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent("))
+        assertTrue(service.contains("if (!tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent("))
+        // A fill opens no prompt, so a touch in FSB's own app during a fill counts as the owner taking over.
+        assertFalse(service.contains("vaultApproval"))
         // Every prompt the tab opens, an operation's on a vault not yet updated, a move's and the update's, is
         // counted while it shows, and ends in its callback and when it fails to open.
         val ops = mainSource("shell/VaultScreenOps.kt")
