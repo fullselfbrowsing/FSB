@@ -152,12 +152,12 @@ internal object VaultStore {
                     } else {
                         KeyStep.Ready(VaultKeyWrap.unwrapOperation(context, prefs), wrapping = false, prompt = true)
                     }
-                WrapKind.Unlocked -> classified(context) {
+                WrapKind.Unlocked -> classified(context, stored = true) {
                     KeyStep.Ready(VaultKeyWrap.unwrapOperation(context, prefs), wrapping = false, prompt = false)
                 }
                 WrapKind.None, WrapKind.Unknown -> KeyStep.Refused
             }
-            VaultSequence.KeyChoice.Wrap -> classified(context) {
+            VaultSequence.KeyChoice.Wrap -> classified(context, stored = false) {
                 KeyStep.Ready(
                     VaultRecovery.firstWriteCipher({ VaultKeyWrap.wrapOperation(context) }, { it is KeyPermanentlyInvalidatedException || it is UnrecoverableKeyException }) {
                         replaceOrphanKey(context)
@@ -171,14 +171,19 @@ internal object VaultStore {
     }
 
     /**
-     * Runs one step over the unlocked-device key and says why it stopped. The screen lock is checked first; then
-     * keyFailure reads what the step threw. Only a missing or permanently invalidated key is KeyLost; a Keystore lock
-     * error is DeviceLocked (deviceLocked reads the code); any other Keystore error, UnrecoverableKeyException
+     * Runs one step over the unlocked-device key and says why it stopped. The screen lock is checked first. With none,
+     * a stored vault whose key is already gone is KeyLost, not NoScreenLock: Android 12 to 14 delete the key with the
+     * screen lock, and setting a lock again does not bring it back, so the owner is sent to the recovery panel's
+     * neutral words, never told to set a lock and retry (review IN-06). getKey alone answers that, which needs no lock.
+     * Then keyFailure reads what the step threw. Only a missing or permanently invalidated key is KeyLost; a Keystore
+     * lock error is DeviceLocked (deviceLocked reads the code); any other Keystore error, UnrecoverableKeyException
      * included, is Unreadable, never a lost key, so neither a locked phone nor a Keystore that failed to answer leads
-     * to the new-vault offer.
+     * to the new-vault offer. stored is false for a first write, which has no vault to lose.
      */
-    private fun classified(context: Context, make: () -> KeyStep.Ready): KeyStep {
-        if (!screenLock(context)) return KeyStep.Blocked(VaultFailure.NoScreenLock)
+    private fun classified(context: Context, stored: Boolean, make: () -> KeyStep.Ready): KeyStep {
+        if (!screenLock(context)) {
+            return KeyStep.Blocked(if (stored && VaultKeyWrap.unlockedKeyGone()) VaultFailure.KeyLost else VaultFailure.NoScreenLock)
+        }
         return try {
             make()
         } catch (error: Exception) {

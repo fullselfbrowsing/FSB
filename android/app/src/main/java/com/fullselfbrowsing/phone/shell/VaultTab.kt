@@ -806,11 +806,14 @@ private fun UnlockedState(
 /**
  * The one-time update of a vault not yet updated (D-04, A-06): a card in FSB's nudge style that opens its one prompt
  * by itself once per unlock, after the tab's own prompt has had its gap (through ops), and again from its button after
- * a cancel. It stays until the vault is updated. A vault whose key is gone shows the recovery panel instead. With no
- * screen lock, it says to set one, since the updated vault's key needs it (A-03).
+ * a cancel. It stays until the vault is updated. A vault whose key is gone shows the recovery panel instead, with no
+ * screen-lock line either: on Android 12 to 14 removing the lock already deleted the key, and setting one again does
+ * not bring it back (review IN-06). With no screen lock, it says to set one, since the updated vault's key needs it
+ * (A-03).
  */
 @Composable
 private fun KeyUpdate(status: VaultStatus, ops: VaultScreenOps, say: (String) -> Unit, reload: () -> Unit) {
+    if (status.recovery == VaultRecovery.Step.OfferNewVault) return
     if (!status.screenLock) {
         Panel { Text(VaultCopy.NO_SCREEN_LOCK) }
         return

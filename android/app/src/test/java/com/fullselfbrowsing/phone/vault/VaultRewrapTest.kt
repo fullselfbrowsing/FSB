@@ -422,14 +422,42 @@ class VaultRewrapTest {
         assertEquals(1, Regex("prompt = true").findAll(op).count())
         // Version 2 and a first write need no prompt, and go through the classifier.
         val unlocked = op.substringAfter("WrapKind.Unlocked ->").substringBefore("WrapKind.None, WrapKind.Unknown -> KeyStep.Refused")
-        assertTrue(unlocked.trimStart().startsWith("classified(context) {"))
+        assertTrue(unlocked.trimStart().startsWith("classified(context, stored = true) {"))
         assertTrue(unlocked.contains("KeyStep.Ready(VaultKeyWrap.unwrapOperation(context, prefs), wrapping = false, prompt = false)"))
         val wrapBranch = op.substringAfter("VaultSequence.KeyChoice.Wrap ->").substringBefore("VaultSequence.KeyChoice.Refused ->")
-        assertTrue(wrapBranch.trimStart().startsWith("classified(context) {"))
+        assertTrue(wrapBranch.trimStart().startsWith("classified(context, stored = false) {"))
         assertTrue(wrapBranch.contains("{ it is KeyPermanentlyInvalidatedException || it is UnrecoverableKeyException }"))
         assertTrue(wrapBranch.contains("replaceOrphanKey(context)"))
         assertTrue(wrapBranch.contains("wrapping = true,\n                    prompt = false,"))
         assertTrue(op.contains("VaultSequence.KeyChoice.Refused -> KeyStep.Refused"))
+    }
+
+    /**
+     * Review IN-06: on Android 12 to 14 removing the screen lock deletes the new key. With no lock, a stored vault
+     * whose key is gone is lost, and only then; a first write, or a key that is still there, is told to set a lock.
+     */
+    @Test fun aKeyGoneWithTheScreenLockIsLostNotARetry() {
+        val store = source("vault/VaultStore.kt")
+        val classified = store.substringAfter("private fun classified(context: Context, stored: Boolean, make: () -> KeyStep.Ready): KeyStep {")
+            .substringBefore("\n    }\n")
+        val noLock = classified.substringAfter("if (!screenLock(context)) {").substringBefore("\n        }\n")
+        assertTrue(noLock.contains(
+            "return KeyStep.Blocked(if (stored && VaultKeyWrap.unlockedKeyGone()) VaultFailure.KeyLost else VaultFailure.NoScreenLock)"))
+        // Before anything else is asked, and before the step itself.
+        assertTrue(classified.indexOf("if (!screenLock(context)) {") in 0 until classified.indexOf("make()"))
+        // A stored vault says so; a first write never loses a vault.
+        val op = store.substringAfter("fun operationCipher(context: Context, write: Boolean, allowPrompt: Boolean)").substringBefore("\n    }\n")
+        assertEquals(1, op.split("classified(context, stored = true)").size - 1)
+        assertEquals(1, op.split("classified(context, stored = false)").size - 1)
+        assertTrue(op.substringAfter("WrapKind.Unlocked ->").trimStart().startsWith("classified(context, stored = true)"))
+        assertTrue(op.substringAfter("VaultSequence.KeyChoice.Wrap ->").trimStart().startsWith("classified(context, stored = false)"))
+        // That probe is getKey alone, which works with no lock; a lost key is a fill's vault_unreadable, whose words
+        // send the owner to the Vault tab, never vault_needs_screen_lock's promise to try again.
+        assertEquals("vault_unreadable", fillCode(VaultFailure.KeyLost))
+        val tab = File(System.getProperty("fsb.repo.root"), "android/app/src/main/java/com/fullselfbrowsing/phone/shell/VaultTab.kt").readText()
+        val card = tab.substringAfter("private fun KeyUpdate(").substringBefore("\n}\n")
+        // The tab's screen-lock line gives way to the recovery panel when the key is gone.
+        assertTrue(card.indexOf("if (status.recovery == VaultRecovery.Step.OfferNewVault) return") in 0 until card.indexOf("if (!status.screenLock) {"))
     }
 
     /** keyFailure's arms, run on the exceptions themselves: only a key that is gone is lost. */
@@ -468,8 +496,9 @@ class VaultRewrapTest {
 
     @Test fun aLockedPhoneIsNeverALostKey() {
         val store = source("vault/VaultStore.kt")
-        val classified = store.substringAfter("private fun classified(context: Context, make: () -> KeyStep.Ready): KeyStep {").substringBefore("\n    }\n")
-        assertTrue(classified.trimStart().startsWith("if (!screenLock(context)) return KeyStep.Blocked(VaultFailure.NoScreenLock)"))
+        val classified = store.substringAfter("private fun classified(context: Context, stored: Boolean, make: () -> KeyStep.Ready): KeyStep {")
+            .substringBefore("\n    }\n")
+        assertTrue(classified.trimStart().startsWith("if (!screenLock(context)) {"))
         // One catch, and keyFailure reads it, with the store's own lock check.
         assertEquals(1, classified.split("} catch (").size - 1)
         assertTrue(classified.contains("} catch (error: Exception) {\n            KeyStep.Blocked(keyFailure(error, ::deviceLocked))"))
