@@ -34,6 +34,7 @@ const STORE_SUITE = 'tests/loop-session-store.test.js';
 const SIDE_PANEL = 'ui/sidepanel.js';
 const POPUP = 'ui/popup.js';
 const TOOLS = 'ai/loop-tools.js';
+const CONTEXT = 'ai/loop-context.js';
 
 const FAULTS = [
   // ---- limits --------------------------------------------------------------
@@ -130,6 +131,16 @@ const FAULTS = [
   { id: 'same-result-wrong-text', file: CORE, find: 'count(run, call, result.outcome, result.text);', replace: 'count(run, call, result.outcome, call.name);' },
   { id: 'execute-js-shared-text', file: TOOLS, find: 'const description = (own.description || plainText(t.description))', replace: 'const description = (plainText(t.description))' },
   { id: 'execute-js-first', file: TOOLS, find: 'const ordered = shared.filter((t) => !LOOP_TEXT[t.name]).concat(fallbacks, vaultTools());', replace: 'const ordered = shared.concat(vaultTools());' },
+  { id: 'answer-not-kept', file: CONTEXT, find: "run.kept = calls > 0 ? '' : (!said ? before : (cutOff ? '' : said));", replace: "run.kept = '';" },
+  { id: 'kept-through-calls', file: CONTEXT, find: "run.kept = calls > 0 ? '' : (!said ? before : (cutOff ? '' : said));", replace: "run.kept = calls > 0 ? before : (!said ? before : (cutOff ? '' : said));" },
+  { id: 'kept-dropped-by-empty-reply', file: CONTEXT, find: "run.kept = calls > 0 ? '' : (!said ? before : (cutOff ? '' : said));", replace: "run.kept = calls > 0 ? '' : (!said ? '' : (cutOff ? '' : said));" },
+  { id: 'kept-cut-off-text', file: CONTEXT, find: "run.kept = calls > 0 ? '' : (!said ? before : (cutOff ? '' : said));", replace: "run.kept = calls > 0 ? '' : (!said ? before : said);" },
+  { id: 'kept-not-used', file: CONTEXT, find: 'const extra = text(kept).length > text(said).length ? text(kept) : text(said);', replace: 'const extra = text(said);' },
+  { id: 'kept-over-longer-said', file: CONTEXT, find: 'const extra = text(kept).length > text(said).length ? text(kept) : text(said);', replace: 'const extra = text(kept) || text(said);' },
+  { id: 'text-only-note-unchanged', file: CONTEXT, find: 'so nothing happened on the page. If it is your answer, end the run with complete_task and put the answer in its summary. Otherwise continue with a tool call, or end with partial_task or fail_task.', replace: 'so nothing happened. Continue with a tool call, or end the run with complete_task, partial_task or fail_task.' },
+  { id: 'pi-kept-not-passed', file: CORE, find: 'run.ending = Context.endingFor(call, textOf(hook.assistantMessage), run.kept);', replace: 'run.ending = Context.endingFor(call, textOf(hook.assistantMessage));' },
+  { id: 'pi-answer-never-kept', file: CORE, find: "    Context.keepAnswer(run, text, calls.length, message.stopReason === 'length');   // for the next reply's closing call\n", replace: '' },
+  { id: 'pi-cut-off-not-told', file: CORE, find: "Context.keepAnswer(run, text, calls.length, message.stopReason === 'length');", replace: 'Context.keepAnswer(run, text, calls.length, false);' },
   { id: 'address-only-on-change', file: TOOLS, find: "if (facts.urlAfter && (NAVIGATION[name] || facts.urlAfter !== facts.urlBefore)) lines.push('address: ' + facts.urlAfter);", replace: "if (facts.urlAfter && facts.urlAfter !== facts.urlBefore) lines.push('address: ' + facts.urlAfter);" },
   { id: 'bounce-unsaid', file: TOOLS, find: 'if (facts.asked && facts.urlAfter && !sameAddress(facts.asked, facts.urlAfter)) {', replace: 'if (false) {' },
   { id: 'asked-not-recorded', file: TOOLS, find: "&& call.args && typeof call.args.url === 'string') facts.asked = call.args.url;", replace: "&& call.args && typeof call.args.url === 'string') facts.asked = '';" },

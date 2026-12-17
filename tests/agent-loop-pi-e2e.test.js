@@ -173,7 +173,8 @@ scenario('a text-only reply does not end the run', {}, async (t, world) => {
   t.eq(world.model.requests.length, 2, 'the model is asked again');
   t.ok(/that reply had no tool call, so nothing happened/.test(said(world, 1)), 'with a note saying why');
   t.ok(sent(world, 1).includes('I think the page is probably fine.'), 'and its own words kept in the history');
-  t.eq(only(t, world, id).result, 'Checked the page', 'the run ends on the explicit claim');
+  // The reply just before the closing call is kept for it when it is the longer text (keepAnswer).
+  t.eq(only(t, world, id).result, 'Checked the page\n\nI think the page is probably fine.', 'the run ends on the explicit claim, with what the model wrote just before it');
 });
 
 scenario('an empty reply is sent back, not shown as a result', {}, async (t, world) => {
@@ -748,6 +749,30 @@ scenario('replies with nothing to act on: a hard trim at the third in a row, an 
   await world.run();
   const last = sent(world, world.model.requests.length - 1);
   t.eq([only(t, world, third).result, occurrences(last, 'READ-TAIL'), last.includes(TRIM_NOTE)], ['Read twice', 2, false], 'the two newest steps are never removed');
+});
+
+// Found live (long-books): the answer, eleven books with their prices, came as a reply
+// with no call, and the closing call after the note only said it had listed them.
+scenario('an answer written in a reply with no call is kept for the closing call that follows', {}, async (t, world) => {
+  world.addTab();
+  const list = 'Here are the 3 books:\n1. Alpha - £1.00\n2. Beta - £2.00\n3. Gamma - £3.00';
+  const close = (summary, text) => turn(text || '', [call('complete_task', { summary })]);
+  const cut = (text) => say(text, { stop: 'length' });
+  const beside = 'A line written beside the closing call, longer than the kept one.';
+  const runs = [
+    [[say(list), close('Listed the books.')], 'Listed the books.\n\n' + list, 'the kept answer follows the summary'],
+    [[say(list), say(''), close('Listed the books.')], 'Listed the books.\n\n' + list, 'an empty reply in between keeps it'],
+    [[say(list), turn('', [click('#a')]), close('Clicked it.')], 'Clicked it.', 'a reply with a call lets go of it'],
+    [[say(list), cut('Here are the 3 books:\n1. Alpha'), close('Listed the books.')], 'Listed the books.', 'text cut off at the output limit is not an answer'],
+    [[say('Short.'), close('Done.', beside)], 'Done.\n\n' + beside, 'the longer of the kept text and the text beside the call counts']
+  ];
+  for (const [i, [replies, want, label]] of runs.entries()) {
+    world.model.push(...replies);
+    const id = world.go({ sessionId: 'session_kept_' + i, task: 'List the books (' + i + ')' });
+    await world.run();
+    t.eq(only(t, world, id).result, want, label);
+  }
+  t.ok(/If it is your answer, end the run with complete_task and put the answer in its summary\./.test(said(world, 1)), 'the note says where an answer goes');
 });
 
 scenario('old snapshots are shortened before page reads', {}, async (t, world) => {

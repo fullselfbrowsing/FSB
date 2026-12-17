@@ -313,6 +313,7 @@
     const notes = Context.NOTES;
     run.lastLine = Context.overlayLine(reply.text, reply.calls);
     run.session.lastAiReasoning = run.lastLine;
+    const kept = Context.keepAnswer(run, reply.text, reply.calls.length, reply.cutOff);
     if (reply.refused) return finalize(run, { outcome: 'error', reason: 'model_refused', error: 'The model declined to continue with this task.' + (reply.text ? ' It said: ' + Context.clip(reply.text, 300) : '') });
     const blank = Context.blankReply(run, reply.cutOff || (reply.calls.length === 0 && !reply.text));
     if (blank.end) return finalize(run, blank.end);
@@ -336,7 +337,7 @@
       if (Tools.isTerminal(call.name) && !call.argsParseError) {   // with broken arguments it is answered as an error below
         // A completion claim written before the model saw the page, or one whose summary reports a refusal, is asked for again.
         const held = call.name !== 'complete_task' ? null : (run.debt ? notes.claimHeld(run.debt) : (owed && paid ? notes.claimAfterRead : Context.refusalHold(run, call)));
-        if (!held) { ending = Context.endingFor(call, reply.text); break; }
+        if (!held) { ending = Context.endingFor(call, reply.text, kept); break; }
         results.push({ id: call.id, name: call.name, text: held, isError: true });
         halted = notes.skipped;
         continue;

@@ -111,7 +111,7 @@
     sameResult: (n, what) => 'Note: ' + what + ' has returned the same result ' + n + ' times in a row on this page. Sending it again will not change anything. Use what you already have, change approach, or end with partial_task and say what blocked you.',
     redirect: (url) => 'Note: the page address changed to ' + url + ' since your last action. Refs from earlier snapshots no longer apply.',
     newTab: (tab) => 'Note: a new tab opened (tab ' + tab.id + ': ' + (tab.url || 'unknown') + '). Use switch_tab with tabId ' + tab.id + ' to work in it.',
-    textOnly: 'Note: that reply had no tool call, so nothing happened. Continue with a tool call, or end the run with complete_task, partial_task or fail_task.',
+    textOnly: 'Note: that reply had no tool call, so nothing happened on the page. If it is your answer, end the run with complete_task and put the answer in its summary. Otherwise continue with a tool call, or end with partial_task or fail_task.',
     empty: 'Note: that reply was empty. Continue with a tool call, or end the run with complete_task, partial_task or fail_task.',
     cutOff: 'Note: that reply was cut off at the output limit before it finished. Send a shorter reply: fewer calls, shorter text arguments.',
     cutOffEmpty: 'Note: that reply ran out of output room before it produced anything. The limit has been raised. Answer again.',
@@ -292,6 +292,22 @@
     return { trim: run.blanks === LIMITS.blankTrim, end: null };
   }
 
+  /**
+   * The text of a reply with no call, kept for the replies after it. Found
+   * live (long-books): the answer, eleven books with their prices, came as a
+   * reply with no call, and after the note the model closed the run with a
+   * summary that only said it had listed them. A closing call takes the kept
+   * text as written beside it (endingFor). A reply with a call lets go of it,
+   * an empty reply keeps it, and text cut off at the output limit is not an
+   * answer. Returns what was kept before this reply.
+   */
+  function keepAnswer(run, text, calls, cutOff) {
+    const before = run.kept || '';
+    const said = String(text || '').trim();
+    run.kept = calls > 0 ? '' : (!said ? before : (cutOff ? '' : said));
+    return before;
+  }
+
   // ---- overlay and reports -------------------------------------------------
   const TOOL_LABELS = {
     navigate: 'Opening a page', search: 'Searching', go_back: 'Going back', go_forward: 'Going forward', refresh: 'Reloading the page',
@@ -330,15 +346,16 @@
   }
 
   // What a terminal call asks for, as the ending the loop records.
-  // `said` is the text the model wrote beside the call. Found in stage 3: the
-  // answer, eleven books as a table, sat there, and the summary only said
-  // "Listed all 11 books". Text longer than the summary follows it; a shorter
-  // line only announces the call and is left out.
-  function endingFor(call, said) {
+  // `said` is the text the model wrote beside the call, `kept` the text of a
+  // reply with no call just before it (keepAnswer); the longer one counts.
+  // Found in stage 3: the answer, eleven books as a table, sat there, and the
+  // summary only said "Listed all 11 books". Text longer than the summary
+  // follows it; a shorter line only announces the call and is left out.
+  function endingFor(call, said, kept) {
     const args = call.args || {};
     const text = (value) => (value === null || value === undefined ? '' : String(value).trim());
     const beside = (summary) => {
-      const extra = text(said);
+      const extra = text(kept).length > text(said).length ? text(kept) : text(said);
       if (extra.length <= summary.length) return summary;
       return !summary || extra.includes(summary) ? extra : summary + '\n\n' + extra;
     };
@@ -383,7 +400,7 @@
     return 'Stopped at the ' + limit + ' limit after ' + steps + ' step' + (steps === 1 ? '' : 's') + '.' + (lastAction ? ' The last action was: ' + lastAction + '.' : '') + ' Check the page to see what was finished.';
   }
 
-  const api = { LIMITS, NOTES, systemPrompt, firstMessage, earlierBlock, clip, estimateTokens, budget, withoutReasoning, sameResult, trim, blankReply, toolLabel, overlayLine, restartText, endingFor, resultText, reportFromCalls, refusalHold, fallbackReport };
+  const api = { LIMITS, NOTES, systemPrompt, firstMessage, earlierBlock, clip, estimateTokens, budget, withoutReasoning, sameResult, trim, blankReply, keepAnswer, toolLabel, overlayLine, restartText, endingFor, resultText, reportFromCalls, refusalHold, fallbackReport };
   root.FsbLoopContext = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

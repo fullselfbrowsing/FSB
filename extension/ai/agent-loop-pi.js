@@ -437,7 +437,7 @@
       // A completion claim written before the model saw the page, or one whose summary reports a refusal, is asked for again.
       const held = call.name !== 'complete_task' ? null : (run.debt ? notes.claimHeld(run.debt) : (batch.owed && batch.paid ? notes.claimAfterRead : Context.refusalHold(run, call)));
       if (held) { batch.halted = notes.skipped; return { block: true, reason: held }; }
-      run.ending = Context.endingFor(call, textOf(hook.assistantMessage));
+      run.ending = Context.endingFor(call, textOf(hook.assistantMessage), run.kept);   // this turn's text is not kept until it ends
       return undefined;
     }
     if (run.stopped()) { batch.halted = notes.skipped; return { block: true, reason: notes.skipped }; }
@@ -518,6 +518,7 @@
     const { session, options } = run;
     const calls = callsOf(message);
     const text = textOf(message);
+    Context.keepAnswer(run, text, calls.length, message.stopReason === 'length');   // for the next reply's closing call
     const blank = Context.blankReply(run, message.stopReason === 'length' || (calls.length === 0 && !text));
     if (blank.end) { run.ending = blank.end; return END; }
     if (calls.length === 0) {
