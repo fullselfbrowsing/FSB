@@ -159,3 +159,55 @@ test('legacy card approval requires an armed response from the selected top-leve
     assert.equal((await result).approved, approved);
   }
 });
+
+// Replay runs in the Lattice host of Chrome's offscreen document. Safari has
+// none, so both replay routes answer at once and name the way to read a
+// session instead; the host is never asked.
+function replayRoutes(ctx) {
+  const dispatcher = source('ws/mcp-tool-dispatcher.js');
+  const pick = (signature) => {
+    const i = dispatcher.indexOf(signature);
+    assert.ok(i >= 0, signature);
+    return dispatcher.slice(i, dispatcher.indexOf('\n}', i) + 2);
+  };
+  vm.runInContext([
+    "const MCP_ROUTE_RECOVERY_HINT = 'Use an explicitly supported MCP route or a navigation recovery tool.';",
+    pick('function createMcpRouteError('),
+    pick('function sessionReplayUnavailableHere('),
+    pick('async function handleGetSessionReplayMessageRoute('),
+    pick('async function handleReplaySessionRequestMessageRoute('),
+    'this.routes = { get: handleGetSessionReplayMessageRoute, replay: handleReplaySessionRequestMessageRoute };'
+  ].join('\n'), ctx);
+  const asked = [];
+  ctx.FsbLatticeReplay = { prepareReplay: async (id) => { asked.push(['prepare', id]); throw new Error('Lattice replay host rejected the request'); } };
+  ctx.requestMcpSessionReplay = async (id) => { asked.push(['replay', id]); return { success: true, started: true }; };
+  ctx.sanitizeValue = (value) => value;
+  return { routes: ctx.routes, asked };
+}
+
+test('Safari answers both replay routes at once with what it cannot do and what to use instead', async () => {
+  const ctx = context();
+  assert.equal(ctx.FsbPlatform.caps.offscreen, false);
+  const { routes, asked } = replayRoutes(ctx);
+  for (const [route, tool, routeFamily] of [[routes.get, 'get_session_replay', 'observability'], [routes.replay, 'replay_session', 'replay']]) {
+    const answer = JSON.parse(JSON.stringify(await route({ payload: { sessionId: 'session-1' } })));
+    assert.equal(answer.success, false);
+    assert.equal(answer.errorCode, 'mcp_route_unavailable', 'the code the MCP server shows with its recovery hint');
+    assert.equal(answer.reason, 'capability_unavailable');
+    assert.equal(answer.feature, 'session replay');
+    assert.equal(answer.tool, tool);
+    assert.equal(answer.routeFamily, routeFamily);
+    assert.match(answer.error, /Safari does not have/);
+    assert.match(answer.recoveryHint, /get_session_detail/);
+  }
+  assert.deepEqual(asked, [], 'the replay host is never asked');
+});
+
+test('Chrome still prepares and requests replays through the host', async () => {
+  const ctx = vm.createContext({ FsbPlatform: { id: 'chrome', caps: { offscreen: true } } });
+  const { routes, asked } = replayRoutes(ctx);
+  const prepared = await routes.get({ payload: { sessionId: 'session-1' } });
+  assert.equal(prepared.error, 'Lattice replay host rejected the request');
+  assert.equal((await routes.replay({ payload: { sessionId: 'session-1' } })).started, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(asked)), [['prepare', 'session-1'], ['replay', 'session-1']]);
+});

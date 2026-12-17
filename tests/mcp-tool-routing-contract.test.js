@@ -532,6 +532,25 @@ async function runReplayRouteCase(dispatcher, groups) {
       'replay consent request preserves the selected recorded session');
     assert(request?.message?.includes('open automatically'),
       'replay consent response tells the MCP client not to ask for manual page opening');
+
+    // Safari has no offscreen document for the replay host: both routes
+    // answer at once, and neither the host nor the consent flow is asked.
+    const previousPlatform = global.FsbPlatform;
+    requestedSessionId = null;
+    global.FsbPlatform = { id: 'safari', caps: { offscreen: false } };
+    try {
+      for (const type of ['mcp:get-session-replay', 'mcp:replay-session']) {
+        const refused = await dispatcher.dispatchMcpMessageRoute({ type, payload: { sessionId: 'session-replay' } });
+        assert(refused?.success === false && refused?.errorCode === 'mcp_route_unavailable'
+          && refused?.reason === 'capability_unavailable' && refused?.feature === 'session replay'
+          && /get_session_detail/.test(refused?.recoveryHint || ''),
+        `${type} in Safari says at once that replay is unavailable and names get_session_detail`);
+      }
+      assert(requestedSessionId === null, 'a Safari replay request never reaches the consent flow');
+    } finally {
+      if (previousPlatform === undefined) delete global.FsbPlatform;
+      else global.FsbPlatform = previousPlatform;
+    }
   } finally {
     if (previousReplay === undefined) delete global.FsbLatticeReplay;
     else global.FsbLatticeReplay = previousReplay;

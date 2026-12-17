@@ -3722,12 +3722,32 @@ async function handleGetSessionMessageRoute({ payload }) {
   };
 }
 
+// Replay seals and checks its manifests in the Lattice host, which runs in
+// Chrome's offscreen document (offscreen/lattice-host.*). Safari has no
+// offscreen documents (FsbPlatform.caps.offscreen is false), so both replay
+// routes answer at once there instead of failing in the host with "Lattice
+// replay host rejected the request". The MCP server shows
+// mcp_route_unavailable with the recovery hint as the next action;
+// reason and feature say what is missing, as FsbPlatform.aiUnavailable() does.
+function sessionReplayUnavailableHere(tool, routeFamily) {
+  const caps = typeof globalThis !== 'undefined' && globalThis.FsbPlatform ? globalThis.FsbPlatform.caps : null;
+  if (!caps || caps.offscreen !== false) return null;
+  return createMcpRouteError(tool, routeFamily,
+    'Read what a session did with get_session_detail, and repeat its steps with the browser tools.', {
+      reason: 'capability_unavailable',
+      feature: 'session replay',
+      error: 'This browser cannot replay a recorded session: replay runs in an offscreen document, which Safari does not have.'
+    });
+}
+
 async function handleGetSessionReplayMessageRoute({ payload }) {
   if (!payload.sessionId) {
     return createMcpInvalidParamsError('get_session_replay', 'get_session_replay requires sessionId', {
       routeFamily: 'observability'
     });
   }
+  const unavailable = sessionReplayUnavailableHere('get_session_replay', 'observability');
+  if (unavailable) return unavailable;
   if (typeof globalThis === 'undefined' || !globalThis.FsbLatticeReplay ||
       typeof globalThis.FsbLatticeReplay.prepareReplay !== 'function') {
     return createMcpRouteError('get_session_replay', 'observability', MCP_ROUTE_RECOVERY_HINT, {
@@ -3767,6 +3787,8 @@ async function handleReplaySessionRequestMessageRoute({ payload }) {
       routeFamily: 'replay'
     });
   }
+  const unavailable = sessionReplayUnavailableHere('replay_session', 'replay');
+  if (unavailable) return unavailable;
   if (typeof requestMcpSessionReplay !== 'function') {
     return createMcpRouteError('replay_session', 'replay', MCP_ROUTE_RECOVERY_HINT, {
       error: 'Consent-gated replay support unavailable'
