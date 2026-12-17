@@ -74,7 +74,6 @@ class AppAccessTest {
             for ((mode, code) in expected) {
                 assertTrue("$pkg set to $mode", store.setMode(pkg, mode))
                 assertEquals("$pkg set to $mode", code, store.answer(pkg))
-                assertTrue("$pkg set to $mode", store.answer(pkg) != AppAccess.NO_GO)
             }
         }
     }

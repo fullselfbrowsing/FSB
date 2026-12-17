@@ -8,8 +8,8 @@ import java.io.File
 /**
  * Quick task 261216-pn4 (A-03): the approval-sheet net for Android's permission screen and package installer. The
  * supervisor holds an executed touch there, the executor refuses a coordinate point on such a window that is not
- * in front, and the sink's backstop refuses every touch on such a window that the owner did not approve. The
- * service is not built in a JVM test, so its wiring is pinned in the source.
+ * in front (AppAccessActionsTest, by behaviour), and the sink's backstop refuses every touch on such a window that
+ * the owner did not approve. The service is not built in a JVM test, so its wiring is pinned in the source.
  */
 class SystemScreenWiringTest {
     private val phone = "android/app/src/main/java/com/fullselfbrowsing/phone"
@@ -20,12 +20,6 @@ class SystemScreenWiringTest {
         val body = source.substringAfter("private fun screenEffect(").substringBefore("\n\n")
         assertTrue(body, body.contains("action.frameType == \"mcp:execute-action\""))
         assertTrue(body, body.contains("EffectClassifier.systemScreen(action.packageName)"))
-    }
-
-    @Test fun theExecutorRefusesASystemScreenThatIsNotInFront() {
-        val source = repoFile("$phone/act/ActionExecutor.kt").readText()
-        assertTrue(source.contains("\"system_screen_not_in_front\""))
-        assertTrue(source.contains("EffectClassifier.systemScreen("))
     }
 
     @Test fun theSinkBackstopIsTheApprovedScreenRule() {
