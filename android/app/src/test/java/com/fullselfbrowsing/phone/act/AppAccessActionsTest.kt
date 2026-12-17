@@ -326,7 +326,8 @@ class AppAccessActionsTest {
     @Test
     fun backHomeAndOpeningTheInstallerAreNotHeldButEnterIs() {
         // Review IN-04: the executor hands the key to the supervisor, and opening a system screen opens no sheet that
-        // could never run.
+        // could never run. On a phone that navigate answers not-ready, since the installer has no launcher entry to
+        // open; this fake sink records any launch (re-review IN-02).
         front = "com.google.android.permissioncontroller"
         assertTrue(run("keyPress", """{"key":"back"}""").success)
         assertTrue(run("keyPress", """{"key":"home"}""").success)
