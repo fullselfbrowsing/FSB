@@ -18,6 +18,7 @@ import com.fullselfbrowsing.phone.vault.Outcome
 import com.fullselfbrowsing.phone.vault.PhoneVault
 import com.fullselfbrowsing.phone.vault.PromptGap
 import com.fullselfbrowsing.phone.vault.VaultFailure
+import com.fullselfbrowsing.phone.vault.VaultKeyLostException
 import com.fullselfbrowsing.phone.vault.VaultMigration
 import com.fullselfbrowsing.phone.vault.VaultRewrap
 import com.fullselfbrowsing.phone.vault.VaultStore
@@ -129,6 +130,8 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
                 is KeyPermanentlyInvalidatedException -> invalidated(verb)
                 // As VaultKeyWrap.invalidated(prefs) reads it, so the sentence agrees with the recovery panel.
                 is UnrecoverableKeyException -> invalidated(verb)
+                // The version-1 key is gone, as after a removed screen lock (review 2 WR-01).
+                is VaultKeyLostException -> invalidated(verb)
                 else -> "Biometric authorization is unavailable, so nothing was $verb."
             })
         }
@@ -194,6 +197,8 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
                 is KeyPermanentlyInvalidatedException -> invalidated("updated")
                 // As VaultKeyWrap.invalidated(prefs) reads it, so the sentence agrees with the recovery panel.
                 is UnrecoverableKeyException -> invalidated("updated")
+                // The version-1 key is gone, as after a removed screen lock: no update can run (review 2 WR-01).
+                is VaultKeyLostException -> invalidated("updated")
                 is NoScreenLockException -> VaultCopy.NO_SCREEN_LOCK
                 // A missing version-1 key, or any other Keystore refusal: nothing was written.
                 else -> VaultCopy.updateResult(VaultRewrap.Result.Failed)
@@ -415,7 +420,8 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
     }.getOrNull()?.takeIf { it.isNotBlank() && it != pkg }
 
     private fun invalidated(verb: String): String =
-        "A new fingerprint enrollment locked the vault on this phone, so nothing was $verb. You can start a new vault on this screen."
+        "A new fingerprint enrollment or a removed screen lock locked the vault on this phone, so nothing was $verb. " +
+            "You can start a new vault on this screen."
 
     private fun stopped(failure: VaultFailure, verb: String): String = when (failure) {
         VaultFailure.KeyRace -> "The vault changed while this was saving, so nothing was $verb. Try again."

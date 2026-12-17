@@ -392,7 +392,7 @@ class VaultRewrapTest {
         assertTrue(unwrapOp.contains("else -> error(\"unreadable wrapped vault key\")"))
         // The version-2 probe asks getKey only, never a Cipher. Only no key under the alias is gone: anything getKey
         // throws, an UnrecoverableKeyException included, is the Keystore failing to answer (review WR-01).
-        val probe = wrap.substringAfter("fun invalidated(prefs: SharedPreferences): Boolean").substringBefore("WrapKind.Biometric, WrapKind.None ->")
+        val probe = wrap.substringAfter("fun invalidated(prefs: SharedPreferences): Boolean").substringBefore("WrapKind.Biometric ->")
         assertTrue(probe.contains("WrapKind.Unlocked -> unlockedKeyGone()"))
         val gone = wrap.substringAfter("fun unlockedKeyGone(): Boolean = try {").substringBefore("\n    }\n")
         assertTrue(gone.trimStart().startsWith("keystore().getKey(UNLOCKED_ALIAS, null) !is SecretKey"))
@@ -400,7 +400,7 @@ class VaultRewrapTest {
         assertFalse(gone.contains("UnrecoverableKeyException"))
         assertEquals(1, gone.split("catch (").size - 1)
         assertTrue(gone.substringAfter("} catch (_: Exception) {").trimStart().startsWith("false"))
-        val rest = wrap.substringAfter("WrapKind.Biometric, WrapKind.None -> biometricInvalidated()")
+        val rest = wrap.substringAfter("WrapKind.Biometric -> biometricLost()\n        WrapKind.None -> biometricInvalidated()")
         assertTrue(rest.trimStart().startsWith("WrapKind.Unknown -> false"))
         // Deleting either key never throws.
         for (name in listOf("fun deleteUnlockedKey() {", "fun deleteBiometricKey() {")) {
@@ -433,6 +433,44 @@ class VaultRewrapTest {
         // Review IN-02: a stored key this version cannot read says so, and nothing stored is refused as before.
         assertTrue(op.contains("WrapKind.Unknown -> KeyStep.Blocked(VaultFailure.UnknownVersion)\n                WrapKind.None -> KeyStep.Refused"))
         assertFalse(op.contains("WrapKind.None, WrapKind.Unknown"))
+    }
+
+    /**
+     * Review 2 WR-01: a version-1 blob whose old key is gone opens nowhere, so the update can never run over it. It is
+     * lost, like a key a new enrollment invalidated: the tab offers the new vault, not the update card, and a fill is
+     * refused as vault_key_invalidated before the screen lock is asked about, never as vault_update_pending.
+     */
+    @Test fun aVersionOneVaultWhoseOldKeyIsGoneIsLostAndNeverPendingAnUpdate() {
+        val wrap = source("vault/VaultKeyWrap.kt")
+        // Gone is getKey answering no key; any throw is the Keystore failing to answer, as for version 2.
+        val gone = wrap.substringAfter("fun biometricKeyGone(): Boolean = try {").substringBefore("\n    }\n")
+        assertTrue(gone.trimStart().startsWith("keystore().getKey(BIOMETRIC_ALIAS, null) !is SecretKey"))
+        assertFalse(gone.contains("Cipher.getInstance"))
+        assertEquals(1, gone.split("catch (").size - 1)
+        assertTrue(gone.substringAfter("} catch (_: Exception) {").trimStart().startsWith("false"))
+        assertTrue(wrap.contains("fun biometricLost(): Boolean = biometricKeyGone() || biometricInvalidated()"))
+        // The stored version-1 blob reads its key's loss either way; nothing stored keeps the enrollment check only.
+        val invalidated = wrap.substringAfter("fun invalidated(prefs: SharedPreferences): Boolean = when (kind(prefs)) {").substringBefore("\n    }\n")
+        assertTrue(invalidated.contains("WrapKind.Biometric -> biometricLost()"))
+        assertTrue(invalidated.contains("WrapKind.None -> biometricInvalidated()"))
+        // The tab's operations and the update hear a missing key as lost, not as biometrics unavailable.
+        val key = wrap.substringAfter("fun biometricKey(): SecretKey =").substringBefore("\n\n")
+        assertTrue(key.contains("?: throw VaultKeyLostException()"))
+        assertFalse(key.contains("error("))
+        // So the recovery step offers the new vault over the stored blob and its file, which hides the update card.
+        assertEquals(VaultRecovery.Step.OfferNewVault, VaultRecovery.step(invalidated = true, hasKey = true, hasFile = true))
+        assertEquals(VaultRecovery.Step.OfferNewVault, VaultRecovery.step(invalidated = true, hasKey = true, hasFile = false))
+        // And a fill hears the loss first, whatever the screen lock, and never that an update is pending.
+        for (secure in listOf(true, false)) {
+            var asked = 0
+            val code = probeCode(WrapKind.Biometric, secure, { asked++; true }) { throw AssertionError("no key step for version 1") }
+            assertEquals("vault_key_invalidated", code)
+            assertEquals(1, asked)
+        }
+        val store = source("vault/VaultStore.kt")
+        assertTrue(store.contains("probeCode(wrapKind(app), screenLock(app), VaultKeyWrap::biometricLost) {"))
+        assertTrue(store.contains("override fun keyInvalidated(): Boolean = VaultKeyWrap.invalidated(prefs)"))
+        assertTrue(store.contains("VaultKeyWrap.invalidated(prefs(context)),"))
     }
 
     /**

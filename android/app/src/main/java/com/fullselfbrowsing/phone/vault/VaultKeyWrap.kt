@@ -48,9 +48,12 @@ internal object VaultKeyWrap {
     fun kind(prefs: SharedPreferences): WrapKind =
         runCatching { VaultRewrap.kindOf(prefs.getString(VaultIndex.KEY, null)) }.getOrDefault(WrapKind.Unknown)
 
-    /** The earlier vault's key. Never made here: an error when it is missing. */
+    /**
+     * The earlier vault's key. Never made here: VaultKeyLostException when it is missing, so a vault not yet updated
+     * whose key went with the screen lock says it is lost, not that biometrics are unavailable (review 2 WR-01).
+     */
     fun biometricKey(): SecretKey =
-        keystore().getKey(BIOMETRIC_ALIAS, null) as? SecretKey ?: error("no biometric vault key")
+        keystore().getKey(BIOMETRIC_ALIAS, null) as? SecretKey ?: throw VaultKeyLostException()
 
     /**
      * The unlocked-device key, only while the phone has a secure screen lock. With create, a missing key is made,
@@ -194,14 +197,34 @@ internal object VaultKeyWrap {
     }
 
     /**
+     * Whether the earlier vault's key is gone: getKey finds no key under fsb.phone.vault.aes, which is how AOSP answers
+     * a missing key, as after the screen lock was removed. Any exception is the Keystore failing to answer, not a loss,
+     * so it is false. getKey only. Never throws.
+     */
+    fun biometricKeyGone(): Boolean = try {
+        keystore().getKey(BIOMETRIC_ALIAS, null) !is SecretKey
+    } catch (_: Exception) {
+        false
+    }
+
+    /**
+     * Whether a version-1 vault's key is lost for good: gone, or invalidated by a new enrollment. Nothing else can
+     * open a version-1 blob, so the update can never run over it either (review 2 WR-01). Never throws.
+     */
+    fun biometricLost(): Boolean = biometricKeyGone() || biometricInvalidated()
+
+    /**
      * Whether the key the stored blob names is gone for good. Version 2: unlockedKeyGone. No enrollment invalidates a
      * key that asks for no authentication, and a Keystore failure of any other kind, a locked phone among them, is
-     * never a lost key. Version 1, or nothing stored: biometricInvalidated, where some keystores report an
-     * enrollment's invalidation as UnrecoverableKeyException. Unknown: false. Never throws.
+     * never a lost key. Version 1: biometricLost, since a blob whose key is gone opens nowhere (review 2 WR-01), and
+     * biometricInvalidated, where some keystores report an enrollment's invalidation as UnrecoverableKeyException.
+     * Nothing stored: biometricInvalidated only, since a missing old key then means no earlier entries needed it.
+     * Unknown: false. Never throws.
      */
     fun invalidated(prefs: SharedPreferences): Boolean = when (kind(prefs)) {
         WrapKind.Unlocked -> unlockedKeyGone()
-        WrapKind.Biometric, WrapKind.None -> biometricInvalidated()
+        WrapKind.Biometric -> biometricLost()
+        WrapKind.None -> biometricInvalidated()
         WrapKind.Unknown -> false
     }
 

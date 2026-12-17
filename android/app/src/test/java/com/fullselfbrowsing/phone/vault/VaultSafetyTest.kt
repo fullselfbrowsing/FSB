@@ -546,12 +546,14 @@ class VaultSafetyTest {
             assertEquals("vault_unreadable", probe(WrapKind.None, secure))
         }
         assertTrue(asked.isEmpty())
-        // A vault not yet updated: the lock first, then a key a new enrollment invalidated, then the update.
-        assertEquals("vault_needs_screen_lock", probe(WrapKind.Biometric, secure = false, invalidated = true))
-        assertTrue(asked.isEmpty())
-        assertEquals("vault_key_invalidated", probe(WrapKind.Biometric, invalidated = true))
+        // A vault not yet updated: a key that is gone or a new enrollment invalidated first, whatever the lock, since no
+        // update can ever run over it (review 2 WR-01); then no screen lock; then the update.
+        for (secure in listOf(true, false)) {
+            assertEquals("vault_key_invalidated", probe(WrapKind.Biometric, secure = secure, invalidated = true))
+        }
+        assertEquals("vault_needs_screen_lock", probe(WrapKind.Biometric, secure = false))
         assertEquals("vault_update_pending", probe(WrapKind.Biometric))
-        assertEquals(listOf("invalidated", "invalidated"), asked)
+        assertEquals(List(4) { "invalidated" }, asked)
         asked.clear()
         // An updated vault: the fill's own key step decides, through fillCode, whatever the lock says here.
         assertNull(probe(WrapKind.Unlocked))
@@ -574,7 +576,7 @@ class VaultSafetyTest {
         val store = mainSource("vault/VaultStore.kt")
         val run = store.substringAfter("fun probeFill(context: Context, done: (String?) -> Unit) {").substringBefore("\n    }\n")
         assertTrue(run.indexOf("executor.execute {") in 0 until run.indexOf("probeCode("))
-        assertTrue(run.contains("probeCode(wrapKind(app), screenLock(app), VaultKeyWrap::biometricInvalidated) {"))
+        assertTrue(run.contains("probeCode(wrapKind(app), screenLock(app), VaultKeyWrap::biometricLost) {"))
         assertTrue(run.contains("when (val step = operationCipher(app, write = false, allowPrompt = false)) {"))
         assertTrue(run.contains("is KeyStep.Ready -> null"))
         assertTrue(run.indexOf("probeCode(") < run.indexOf("main.post { done(code) }"))
@@ -582,7 +584,7 @@ class VaultSafetyTest {
             assertFalse(never, run.contains(never))
         }
         val wrap = mainSource("vault/VaultKeyWrap.kt")
-        for (name in listOf("fun unwrapOperation(", "fun biometricInvalidated(")) {
+        for (name in listOf("fun unwrapOperation(", "fun biometricInvalidated(", "fun biometricKeyGone(")) {
             assertFalse(name, wrap.substringAfter(name).substringBefore("\n    }\n").contains("doFinal"))
         }
     }

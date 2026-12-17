@@ -411,13 +411,13 @@ internal object VaultCopy {
     /**
      * After the vault's key is gone (4ct WR-04): the panel and its confirm, moved from VaultActivity, which quick task
      * 261216-pn6 removed on 2026-12-16. PANEL_TITLE is for a vault not yet updated, whose key a new fingerprint
-     * enrollment invalidates; PANEL_TITLE_LOST for an updated one, whose key Android 12 to 14 delete with the screen
+     * enrollment invalidates, or a removed screen lock takes (review 2 WR-01); PANEL_TITLE_LOST for an updated one, whose key Android 12 to 14 delete with the screen
      * lock (A-05). The panel may point to importing an earlier export (binding answer 6), never to exporting: the
      * locked file cannot be read. Nothing else goes here.
      */
     object Recovery {
-        const val PANEL_TITLE =
-            "A new fingerprint enrollment locked the vault on this phone. Its saved entries cannot be opened here."
+        const val PANEL_TITLE = "A new fingerprint enrollment or a removed screen lock locked the vault on this phone. " +
+            "Its saved entries cannot be opened here."
         const val PANEL_TITLE_LOST = "The vault's key is no longer on this phone, for example after its screen lock " +
             "was removed. Its saved entries cannot be opened here."
         const val PANEL_BODY = "Start a new vault to save entries again, then import a .kdbx file you exported earlier, if " +

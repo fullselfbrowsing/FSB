@@ -452,7 +452,8 @@ class VaultTabSourceTest {
         // Every refusal the cipher can meet says why, and an error it does not name says nothing changed.
         val arms = prompt.substringAfter("prepared.getOrElse { error ->").substringBefore("})")
         for (arm in listOf("is KeyPermanentlyInvalidatedException -> invalidated(\"updated\")",
-            "is UnrecoverableKeyException -> invalidated(\"updated\")", "is NoScreenLockException -> VaultCopy.NO_SCREEN_LOCK",
+            "is UnrecoverableKeyException -> invalidated(\"updated\")", "is VaultKeyLostException -> invalidated(\"updated\")",
+            "is NoScreenLockException -> VaultCopy.NO_SCREEN_LOCK",
             "else -> VaultCopy.updateResult(VaultRewrap.Result.Failed)")) {
             assertTrue(arm, arms.contains(arm))
         }

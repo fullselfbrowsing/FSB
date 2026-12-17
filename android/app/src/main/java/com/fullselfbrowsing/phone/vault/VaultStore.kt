@@ -127,8 +127,8 @@ internal object VaultStore {
      * The cipher for one operation. allowPrompt has no default, so every caller says whether a prompt may follow.
      * - A version-1 wrapped key gives the biometric key's DECRYPT cipher, which a prompt must release (prompt). With
      *   no prompt allowed it is Blocked(UpdatePending), and the Keystore is not asked. A key a new enrollment
-     *   invalidated reaches the caller as KeyPermanentlyInvalidatedException or UnrecoverableKeyException: only the
-     *   owner may start a new vault over it.
+     *   invalidated reaches the caller as KeyPermanentlyInvalidatedException or UnrecoverableKeyException, and a key
+     *   that is gone as VaultKeyLostException: only the owner may start a new vault over it.
      * - A version-2 wrapped key gives the unlocked-device key's DECRYPT cipher, with no prompt.
      * - A write with no key and no file gives the ENCRYPT cipher that wraps a new key under the unlocked-device key,
      *   so a brand-new vault starts on version 2. An unusable unlocked-device key is replaced first, on the vault
@@ -291,8 +291,9 @@ internal object VaultStore {
 
     /**
      * The DECRYPT cipher of the version-1 blob that the update's one prompt releases, made off the main thread. No
-     * screen lock throws NoScreenLockException; a vault that is not version 1 gives null. An invalidated key, and a
-     * missing one, reach the caller as KeyPermanentlyInvalidatedException, UnrecoverableKeyException or an error.
+     * screen lock throws NoScreenLockException; a vault that is not version 1 gives null. An invalidated key reaches
+     * the caller as KeyPermanentlyInvalidatedException or UnrecoverableKeyException, a missing one as
+     * VaultKeyLostException.
      */
     fun updateCipher(context: Context): Cipher? {
         if (!screenLock(context)) throw NoScreenLockException()
@@ -537,14 +538,15 @@ internal object VaultStore {
      * flight and never asks the Keystore on main. An updated vault takes a fill's own key step with no prompt,
      * operationCipher, which checks the screen lock, finds the key and initializes its DECRYPT cipher. There is no
      * doFinal, so no vault key is unwrapped and no secret is read; the cipher is dropped unused. A vault not yet updated
-     * asks only whether a new enrollment invalidated its key, which opens no prompt. done gets the code, or null when
+     * asks only whether its key is gone or a new enrollment invalidated it (VaultKeyWrap.biometricLost, as the tab's
+     * recovery step reads it), which opens no prompt. done gets the code, or null when
      * the fill may go on, on the main thread.
      */
     fun probeFill(context: Context, done: (String?) -> Unit) {
         val app = context.applicationContext
         executor.execute {
             val code = try {
-                probeCode(wrapKind(app), screenLock(app), VaultKeyWrap::biometricInvalidated) {
+                probeCode(wrapKind(app), screenLock(app), VaultKeyWrap::biometricLost) {
                     when (val step = operationCipher(app, write = false, allowPrompt = false)) {
                         is KeyStep.Ready -> null
                         KeyStep.Refused -> VaultFailure.NoKey
