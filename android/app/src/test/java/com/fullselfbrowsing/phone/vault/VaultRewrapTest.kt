@@ -533,7 +533,12 @@ class VaultRewrapTest {
         assertTrue(rewrap.contains("runCatching { ports.legacyLeft() }.getOrDefault(true)"))
     }
 
-    @Test fun theOldKeyIsSweptAfterEveryResetAndANewVaultNeverReusesTheUnlockedKey() {
+    /**
+     * Review IN-07: a wipe that failed keeps the unlocked-device key, and the next first write reuses it. That write
+     * proves its wrap before it commits (VaultSequenceTest.aReusedKeyWhoseWrapDoesNotOpenCommitsNothingAndIsDropped),
+     * through the ports bound here.
+     */
+    @Test fun theOldKeyIsSweptAfterEveryResetAndOnlyAWipeThatHeldDeletesTheUnlockedKey() {
         val store = source("vault/VaultStore.kt")
         val sweep = store.substringAfter("private fun sweepNow(context: Context) {").substringBefore("\n    }\n")
         assertTrue(sweep.trimStart().startsWith("runCatching {"))
@@ -548,6 +553,15 @@ class VaultRewrapTest {
         assertTrue(unlocked < swept)
         assertTrue(swept < wipe.indexOf("main.post { done(wiped) }"))
         assertTrue(wipe.substring(reset, unlocked).contains("if (wiped) {"))
+        assertEquals(1, wipe.split("VaultKeyWrap.deleteUnlockedKey()").size - 1)
+        // A first write's check of its wrap uses the unlocked-device key itself, and a failed check drops that key.
+        val ports = store.substringAfter("private fun ports(context: Context, cipher: Cipher): VaultPorts {").substringBefore("\n    }\n")
+        assertTrue(ports.contains("override fun unwrapNew(blob: String): ByteArray = VaultKeyWrap.unwrapBlob(context, blob)"))
+        assertTrue(ports.contains("override fun dropNewKey() = VaultKeyWrap.deleteUnlockedKey()"))
+        val sequence = source("vault/VaultSequence.kt").substringAfter("if (wrapping) {").substringBefore("} else {")
+        val check = sequence.indexOf("if (!opensTo(ports, blob, made)) {")
+        assertTrue(check in sequence.indexOf("ports.wrap(made)") until sequence.indexOf("ports.commitKeyIfAbsent(blob)"))
+        assertTrue(sequence.substring(check).substringBefore("}").contains("ports.dropNewKey()"))
         // Start a new vault retires both keys.
         val retire = store.substringAfter("private fun retireKeys(context: Context) {").substringBefore("\n    }\n")
         val steps = listOf("VaultKeyWrap.biometricInvalidated()", "markLegacyLost(context)", "VaultKeyWrap.deleteUnlockedKey()", "sweepNow(context)")

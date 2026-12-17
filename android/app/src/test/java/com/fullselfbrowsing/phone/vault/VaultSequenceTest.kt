@@ -38,6 +38,10 @@ class VaultSequenceTest {
         var indexThrows = false
         var readRunsOut = false
         var writeRunsOut = false
+        /** A first write's check of its wrap: false opens to another key, as an untested orphan key might. */
+        var wrapOpens = true
+        var unwrapNewThrows = false
+        var dropped = 0
         private var wrapped: ByteArray? = null
         private val random = SecureRandom()
 
@@ -69,6 +73,19 @@ class VaultSequenceTest {
             calls += "wrap"
             wrapped = key.copyOf()
             return "wrapped"
+        }
+
+        override fun unwrapNew(blob: String): ByteArray {
+            calls += "unwrapNew"
+            if (unwrapNewThrows) throw IllegalStateException("device locked")
+            val back = checkNotNull(wrapped).copyOf()
+            if (!wrapOpens) back[0] = (back[0] + 1).toByte()
+            return back.also { handed += it }
+        }
+
+        override fun dropNewKey() {
+            calls += "dropNewKey"
+            dropped++
         }
 
         override fun commitKeyIfAbsent(blob: String): Boolean {
@@ -186,6 +203,49 @@ class VaultSequenceTest {
         // The key it committed opens the file it wrote.
         val opened = VaultFile.open(ports.file.readBytes(), checkNotNull(ports.storedKey), KeyCopies())
         assertEquals(listOf(id), VaultFile.views(opened).map { it.id })
+    }
+
+    /** Review IN-03: a first write proves its wrap opens to the key before it commits, as the update does. */
+    @Test fun aFirstWriteProvesItsWrapBeforeItCommits() {
+        val ports = ports()
+        VaultSequence.run(ports, wrapping = true, login())
+        val steps = ports.calls.filter { it in setOf("newKey", "wrap", "unwrapNew", "commitKey", "writeFile") }
+        assertEquals(listOf("newKey", "wrap", "unwrapNew", "commitKey", "writeFile"), steps)
+        assertEquals(0, ports.dropped)
+        // The check's copy is zeroed with the key, and the check is not a second use of the run's cipher.
+        assertZeroed(ports)
+        assertEquals(1, ports.cipherUses)
+        // A later write unwraps the stored key and never checks a wrap.
+        ports.calls.clear()
+        VaultSequence.run(ports, wrapping = false, login(username = "bob"))
+        assertFalse("unwrapNew" in ports.calls)
+    }
+
+    /**
+     * A key an earlier try left behind, which nothing tested (a process killed between making it and its round trip,
+     * or a wipe that failed), is reused by the next first write. Its wrap is checked like any other: one that opens
+     * to another key, or does not open, commits nothing, writes nothing, and drops the key so the next first write
+     * makes and proves a fresh one.
+     */
+    @Test fun aReusedKeyWhoseWrapDoesNotOpenCommitsNothingAndIsDropped() {
+        for (throws in listOf(false, true)) {
+            val ports = ports()
+            ports.wrapOpens = throws
+            ports.unwrapNewThrows = throws
+            assertEquals(Outcome.Failed(VaultFailure.KeyRefused), VaultSequence.run(ports, wrapping = true, login()))
+            assertEquals(listOf("hasKey", "hasFile", "newKey", "wrap", "unwrapNew", "dropNewKey"), ports.calls)
+            assertEquals(1, ports.dropped)
+            assertNull(ports.storedKey)
+            assertFalse(ports.file.exists())
+            assertZeroed(ports)
+            // The next first write, on a fresh key, saves.
+            ports.wrapOpens = true
+            ports.unwrapNewThrows = false
+            ports.calls.clear()
+            assertTrue(VaultSequence.run(ports, wrapping = true, login()) is Outcome.Done)
+            assertTrue(ports.file.exists())
+        }
+        assertEquals("vault_unreadable", fillCode(VaultFailure.KeyRefused))
     }
 
     @Test fun aFirstWriteThatFindsAKeyStopsBeforeTheCipherWithNothingWritten() {

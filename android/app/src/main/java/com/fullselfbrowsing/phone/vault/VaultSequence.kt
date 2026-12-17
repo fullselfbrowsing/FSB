@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.vault
 
 import app.keemobile.kotpass.database.KeePassDatabase
+import java.security.MessageDigest
 
 /**
  * What one vault operation touches, so the order below runs on fakes in a JVM test. unwrap and wrap are the two
@@ -14,6 +15,17 @@ internal interface VaultPorts {
     fun newKey(): ByteArray
     fun unwrap(): ByteArray
     fun wrap(key: ByteArray): String
+    /**
+     * The key back out of blob, a first write's wrap that is not stored yet, with the unlocked-device key itself, not
+     * the run's cipher. The caller zeroes it.
+     */
+    fun unwrapNew(blob: String): ByteArray
+    /**
+     * Deletes the unlocked-device key after a first write's wrap did not open under it, so the next first write makes
+     * and proves a fresh one. Called only before that write's commit, so no wrapped key is stored under it and
+     * nothing is lost. Never throws.
+     */
+    fun dropNewKey()
     /** Stores the wrapped key only while none is stored; false when one already is. */
     fun commitKeyIfAbsent(blob: String): Boolean
     /** The vault file's bytes, or null when there is no file. */
@@ -52,7 +64,8 @@ internal data class OpResult<T>(
  * the key step before it (VaultStore.operationCipher): NoKey, nothing is stored to open; UpdatePending, a version-1
  * vault asked with no prompt allowed; NoScreenLock, the phone has no secure screen lock; DeviceLocked, the Keystore
  * refused because the phone is locked; KeyLost, the key a version-2 vault needs is gone; KeyRefused, the phone would
- * not make or use the unlocked-device key.
+ * not make or use the unlocked-device key, which VaultSequence.run also answers for a first write whose wrap did not
+ * open under it.
  */
 internal enum class VaultFailure { Unreadable, KeyRace, OpError, NoKey, UpdatePending, NoScreenLock, DeviceLocked, KeyLost, KeyRefused }
 
@@ -82,9 +95,11 @@ internal object VaultSequence {
 
     /**
      * Runs op on the vault file under the key the ready cipher opens, released by a prompt on a version-1 vault or
-     * with no prompt on version 2. wrapping is a first write: it makes a key, wraps it and commits it only while no
-     * key is stored. When the run ends, however it ends, the database is dropped, and the key array and every copy
-     * of it handed to kotpass (copies: the open's, and the save's reopen) are zeroed.
+     * with no prompt on version 2. wrapping is a first write: it makes a key, wraps it, proves the wrap opens to that
+     * key, as the one-time update does, and commits it only while no key is stored. A wrap that does not open is
+     * KeyRefused, with nothing committed and the unlocked-device key dropped, since an earlier try may have left one
+     * that nothing tested (review IN-03). When the run ends, however it ends, the database is dropped, and the key
+     * array and every copy of it handed to kotpass (copies: the open's, and the save's reopen) are zeroed.
      */
     fun <T> run(
         ports: VaultPorts,
@@ -104,6 +119,10 @@ internal object VaultSequence {
                     ports.wrap(made)
                 } catch (_: Exception) {
                     return Outcome.Failed(VaultFailure.OpError)
+                }
+                if (!opensTo(ports, blob, made)) {
+                    ports.dropNewKey()
+                    return Outcome.Failed(VaultFailure.KeyRefused)
                 }
                 if (!ports.commitKeyIfAbsent(blob)) return Outcome.Failed(VaultFailure.KeyRace)
             } else {
@@ -211,6 +230,20 @@ internal object VaultSequence {
             // After the save and its reopen: the databases are this call's locals and are dropped here.
             key?.fill(0)
             copies.close()
+        }
+    }
+
+    /** Whether a first write's blob unwraps to key. The copy unwrapNew returned is zeroed before this answers. */
+    private fun opensTo(ports: VaultPorts, blob: String, key: ByteArray): Boolean {
+        val check = try {
+            ports.unwrapNew(blob)
+        } catch (_: Exception) {
+            return false
+        }
+        return try {
+            MessageDigest.isEqual(check, key)
+        } finally {
+            check.fill(0)
         }
     }
 

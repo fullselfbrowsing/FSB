@@ -537,6 +537,8 @@ internal object VaultStore {
             override fun newKey(): ByteArray = ByteArray(VaultFile.KEY_BYTES).also(random::nextBytes)
             override fun unwrap(): ByteArray = VaultKeyWrap.unwrap(cipher, prefs)
             override fun wrap(key: ByteArray): String = VaultKeyWrap.wrap(cipher, key)
+            override fun unwrapNew(blob: String): ByteArray = VaultKeyWrap.unwrapBlob(context, blob)
+            override fun dropNewKey() = VaultKeyWrap.deleteUnlockedKey()
 
             // Atomic: only this thread writes the vault's prefs.
             override fun commitKeyIfAbsent(blob: String): Boolean {

@@ -1246,6 +1246,8 @@ class VaultImportTest {
         override fun newKey(): ByteArray = error("no first write here")
         override fun unwrap(): ByteArray = key.copyOf().also { calls += "unwrap" }
         override fun wrap(key: ByteArray): String = error("no first write here")
+        override fun unwrapNew(blob: String): ByteArray = error("no first write here")
+        override fun dropNewKey() = error("no first write here")
         override fun commitKeyIfAbsent(blob: String): Boolean = error("no first write here")
         override fun readFile(): ByteArray? = (if (file.exists()) file.readBytes() else null).also { calls += "readFile" }
 
