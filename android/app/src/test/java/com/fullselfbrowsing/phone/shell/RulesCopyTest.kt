@@ -187,7 +187,10 @@ class RulesCopyTest {
         assertTrue(RulesCopy.DEFAULT_HINT.contains("Off or Ask"))
         // Review B WR-03 and IN-02: the two system rows never follow the default, and the sheet is promised only
         // while a row is Auto.
-        assertTrue(RulesCopy.APPS_BODY.contains("The permission controller and the package installer do not"))
+        // Round 3 IN-05: a row whose names the phone does not have is hidden, so the sentence names the screens only
+        // where they are.
+        val apps = "The permission controller and the package installer, where this phone has them, do not"
+        assertTrue(RulesCopy.APPS_BODY.contains(apps))
         assertTrue(RulesCopy.SYSTEM_HINT.contains("does not follow the default"))
         assertTrue(RulesCopy.SYSTEM_HINT.contains("While it is Auto, every tap"))
         assertFalse(RulesCopy.SYSTEM_HINT.contains("no app icon"))

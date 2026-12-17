@@ -29,7 +29,7 @@ internal object RulesCopy {
     const val NO_LONGER_PENDING = "Request no longer pending"
     const val APPS_TITLE = "Apps"
     const val APPS_BODY = "Every app follows the default above unless you set it here. The permission controller " +
-        "and the package installer do not: they stay Auto until you set them."
+        "and the package installer, where this phone has them, do not: they stay Auto until you set them."
     const val SYSTEM_HINT = "Android's own screen. It does not follow the default above and stays Auto until you set " +
         "it here. While it is Auto, every tap the agent makes here waits for your approval on the phone."
     const val AUDIT_TITLE = "Audit log"
@@ -103,10 +103,12 @@ internal object RulesCopy {
      * has, is read, and when the phone has none of them. Access is answered per package name, so the row shows what
      * the phone applies to the name or names it has: each one's stored mode, or Auto. Two installed names that
      * disagree, after a Grant that wrote only the name that asked, show the more open of the two, so the row never
-     * shows Off or Ask for a screen that answers Auto. A phone whose screen has its maker's own name has neither name,
-     * and the row is hidden: a choice there would write names the phone does not use, while its screen answers Auto
-     * and still asks for approval on every tap. These screens are not launcher apps, so the default never covers them
-     * (review WR-01 and IN-03, and the re-review's WR-02).
+     * shows Off or Ask while one of its own installed names answers Auto. A phone whose screen has its maker's own
+     * name has neither name, and the row is hidden: a choice there would write names the phone does not use, while its
+     * screen answers Auto and still asks for approval on every tap. Only the row's own two names are read. On a phone
+     * that has one of them installed while the screen itself runs under another name, the row shows that name's mode,
+     * which the screen does not answer; that is a known limit (round 3, IN-05). These screens are not launcher apps,
+     * so the default never covers them (review WR-01 and IN-03, and the re-review's WR-02).
      */
     fun systemMode(row: SystemRow, policy: AppAccess.Policy, installed: Set<String>?): AppAccess.Mode? {
         if (installed == null) return null
