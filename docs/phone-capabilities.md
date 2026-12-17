@@ -30,3 +30,47 @@ A still is replaced by a slate that names the reason whenever the phone would re
 Nothing in a recording leaves the phone. Recordings are excluded from backup and from phone-to-phone transfer. About a recording, `list_sessions` and `get_session_detail` say only whether it exists, how many stills it holds and its size. A phone has no `get_session_replay` or `replay_session`. The server lists both, because its tool list is also the browsers', and a call to either that goes to a phone is refused with `TOOL_NOT_ON_PHONE` and a hint that names `list_sessions`, `get_session_detail` and `get_logs`. Nothing is sent to the phone.
 
 Each row in the Sessions tab has Watch, when a recording is kept, and Delete, which asks once and removes the row and its recording. Turning off "Record sessions" stops new recordings. Recordings already kept stay until they are deleted or reach the retention set in Settings (30 days by default). Settings also offers Delete all recordings, which keeps a session being recorded.
+
+## Protected sessions
+
+Protected sessions are in debug builds only. A release build shows none of this in Settings and reads every switch below as off, so a call on a locked phone stops the agent and removes its pairing, as it always has.
+
+Settings, under Agent and safety, has a Protected sessions block with three switches, all off by default: Allow agent to wake phone, Test lock screen and Enable Auto-Login. They are saved with the Save bar like the rest of Settings. With Allow agent to wake phone off, nothing in this section happens.
+
+With it on and the phone asleep or locked, `open_tab`, `navigate`, `switch_tab`, `get_page_snapshot`, `read_page`, `get_dom_snapshot`, `capture_screenshot` and `get_text` wake the phone. FSB turns the screen on and asks Android to dismiss the lock screen. A swipe lock goes away by itself. A PIN, pattern or password lock shows Android's own prompt, and you have 20 seconds to unlock. FSB never types into the phone's lock screen. The call waits for the unlock and then runs on a fresh screen: every ref from before the lock is stale, so `get_text` on an old ref answers that the ref is stale. If nobody unlocks within 20 seconds, FSB locks the phone again and the call is answered with `status: "locked"` and `reason: "authentication_timeout"`, with no Resume needed.
+
+No other call wakes the phone. On an asleep or locked phone, a call that acts on a ref (`click`, `type_text`, `scroll` and the others), `go_back`, or a call that needs you on the phone (`fill_credential`, `use_payment_method`, a capability) is answered `phone_asleep`, and so are `list_tabs` and triggers while the phone is locked. The agent is not stopped. While the phone is waking, or locking again after a session, every other call is answered `phone_waking`. Connection checks always pass. An awake, unlocked phone never starts a protected session and behaves as before.
+
+While the agent works on the unlocked phone, a full-screen layer reading "Agent working · Touch to lock" covers the screen and keeps it on. The layer is in no snapshot, no screenshot (with or without `include_fsb_overlays`) and no recording still. The agent acts through accessibility node actions only. FSB locks the phone, checks that the lock took, and stops the session as an interruption when:
+
+- someone touches the screen (`unexpected_touch`);
+- a call needs a raw touch gesture (`gesture_required`), before any gesture is sent;
+- a call needs your approval (`approval_required`), before any approval sheet opens;
+- the connection to the computer drops (`connection_lost`);
+- another agent, or the same agent on a new connection, sends a call (`another_agent`);
+- the layer cannot stay on the screen (`protection_unavailable`);
+- the screen turns off, by the power key or otherwise (`screen_off`);
+- FSB restarts while it still owes the phone a lock (`service_restart`). It locks the phone before it takes any call.
+
+`complete_task`, `partial_task` and `fail_task` end the session cleanly, as `task_complete` or `task_failed`, and so do 60 seconds without a call, or a new task from the same agent, as `idle_timeout`. A clean end locks the phone and checks the lock the same way, and needs no Resume. A task end's result keeps its own status and adds the session's fields under `protected_session`.
+
+An interrupted call is answered as a failure whose JSON holds fixed keys only:
+
+```json
+{
+  "status": "interrupted",
+  "reason": "unexpected_touch",
+  "device_locked": true,
+  "resume_required": true
+}
+```
+
+`lock_error: "lock_not_confirmed"` is added when FSB could not confirm the lock. When no call from that agent is waiting, the phone sends the server one `device:interruption` frame with the same keys plus `at` and `agent`. The server accepts it only from the phone's authenticated connection and answers that agent's next call to the phone with it, once. The phone also keeps the interruption and sends it again after it reconnects. Only `status: "interrupted"` is kept and sent again; a clean end is reported once, on the call that ends it.
+
+After an interruption, every call but the connection checks gets the same answer until you unlock the phone and tap Resume agent on the control panel's Overview, which is the only control there while it shows. Kill Switch, the volume chord and Unpair work as before and come first: a stop during a session locks the phone once.
+
+A lock counts as confirmed when the screen is off or the lock screen is up, and, on a phone with a secure lock, Android reports the phone locked. On a phone with no lock screen, `device_locked` means the screen is off. With Extend Unlock (Smart Lock) or a trusted watch the phone can stay unlocked after FSB asks it to lock, and the result then reads `lock_not_confirmed`. A lock that is not confirmed reads `device_locked: false`, holds every call until Resume agent, and turns a task end into a failure.
+
+With Test lock screen on, FSB shows its own PIN screen, titled Test lock screen, after each wake, once the phone's own lock is out of the way. It takes a six-digit test PIN that FSB makes with `SecureRandom` the first time Settings is saved with Test lock screen on, and keeps after that. Settings shows the PIN only behind Show test PIN. It is not your phone's PIN, it never leaves the phone, and it is not in the vault. With Enable Auto-Login on, FSB presses the test PIN's keys and Unlock on that screen by itself, through the keys' accessibility nodes, and the session goes on. With Auto-Login off, nothing fills it: you type the PIN within the same 20 seconds, or the call ends as `authentication_timeout`. Auto-Login never fills the phone's real lock screen.
+
+No still is kept while the phone wakes, waits for the unlock or locks again, or while the test lock screen is up. The test lock screen and the shown test PIN are FLAG_SECURE, so neither is in a screenshot or a recents card. No touch position, lock-screen content or PIN digit reaches the agent, a log line, a recording, the audit log or the usage meter. FSB's log names the session's state and reason only.

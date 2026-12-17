@@ -514,3 +514,33 @@ The checks to make by hand, continuing the list above:
 
 18. On a vault not yet updated, remove the screen lock, then set one again. A fill answers `vault_key_invalidated` before any card sheet opens, never `vault_update_pending`, and the tab shows "Start a new vault" with no update card. Its title names a removed screen lock.
 19. If the S24, or any phone, ever shows the new-vault panel, or a fill answers `vault_key_invalidated`, on a vault not yet updated with no new fingerprint enrolled and the screen lock untouched, note it here with the Android version, and do not confirm Start a new vault. That is the known limit above.
+
+On 2026-12-16, quick task 261216-j18 added protected sessions to debug builds. With Allow agent to wake phone on in Settings, a call that needs the screen wakes an asleep or locked phone instead of stopping the agent, waits 20 s for the unlock, clears the refs and runs. A full-screen "Agent working · Touch to lock" layer stays up while the agent works. A touch, a gesture or approval the call needs, a dropped connection, another agent, a lost layer, the screen turning off or a restart locks the phone, checks the lock, and tells the agent with `status: "interrupted"` until the owner taps Resume agent; a task end or 60 s without a call locks it cleanly. The server keeps an interruption for that agent's next call, once. Test lock screen adds FSB's own FLAG_SECURE PIN screen after each wake, with a synthetic test PIN made on the first save with the switch on, and Enable Auto-Login fills that screen by itself through its accessibility nodes. It never fills the phone's real lock screen. With the switch off, and always in a release build, a call on a locked phone stops the agent and removes its pairing as before. The existing pause-on-touch listens for `TYPE_TOUCH_INTERACTION_START`, an event Android sends only while touch exploration is on, which FSB does not turn on, so it probably never fires; this task leaves it unchanged outside a session and skips it during one. While the phone is locking again after a touch, a late event of that kind could still pause the agent. If the owner taps Resume agent before the agent's next call, the server still answers that call with the old interruption once. No phone or emulator was used, and `adb` was not run. Only the owner runs the checks below, on a phone the owner chooses; nothing in this task wakes, unlocks, installs on or records a phone.
+
+Not checked:
+
+- Any phone. The S24 Ultra, a Pixel and a Samsung were not used.
+- No emulator.
+- `adb` was not run.
+
+The checks to make by hand, after installing a debug APK built from this source:
+
+1. The Samsung wake over a swipe keyguard: with Allow agent to wake phone on and the screen off, `get_page_snapshot` turns the screen on from the background, the swipe lock goes away by itself, and the snapshot comes back.
+2. The secure bouncer: with a PIN lock, `get_page_snapshot` on a locked phone shows Android's own unlock prompt. Unlock within 20 s and the call runs. Run it again and let it pass 20 s: the phone locks, and the agent reads `status: "locked"`, `reason: "authentication_timeout"`, `device_locked: true`, `resume_required: false`.
+3. Within the auto-lock delay: turn the screen off and call within the phone's lock-after delay. The phone wakes with no prompt, runs the call, and locks again at the end.
+4. A real touch during a session, including a gesture-navigation edge swipe and a tap on the badge pill: each locks the phone within about 5 s, and the agent reads `unexpected_touch` with `device_locked: true` and `resume_required: true`.
+5. The power key during a session locks the phone and gives `screen_off`. With no touch, the screen stays on past the phone's screen timeout while the agent works.
+6. The lock check with Extend Unlock (Smart Lock) or a trusted watch on: the phone can stay unlocked after the relock, and the agent reads `lock_not_confirmed` with `device_locked: false` until Resume agent. With them off it reads `device_locked: true`. On a phone with no lock screen, a call wakes the phone and runs, and `device_locked` means only that the screen went off (C11).
+7. During a session, the snapshot lists the app under the layer and never the layer. Screenshots with and without `include_fsb_overlays`, and recording stills, show no layer, no wake screen and no lock content.
+8. Auto-Login fills the FLAG_SECURE test lock by itself and the call runs, including on the first wake after Test lock screen and Enable Auto-Login are first saved on. With Auto-Login off, nothing fills it: typing the test PIN from Settings by hand within 20 s lets the call run, and not typing it ends as `authentication_timeout`. A screenshot of the test lock, and of Settings with Show test PIN on, comes out blank.
+9. A restart during a session: turn FSB off and on again in Accessibility while the layer is up. The phone locks before FSB takes any call, and the agent's next call reads `service_restart` until Resume agent.
+10. Kill Switch, Kill in the notification, or volume down x3 during a session: the agent stops, the pairing goes, FSB turns off in Accessibility, and the phone locks once.
+11. An approval during a session: a call that would ask for approval locks the phone before any approval sheet opens, and the agent reads `approval_required`.
+12. Pause-on-touch outside a session is unchanged (C8): on an awake, unlocked phone, a touch behaves as it did before this task.
+13. With Allow agent to wake phone off, a call on a locked phone still stops the agent, removes the pairing and turns FSB off in Accessibility.
+14. A disconnect during a session: pull the cable or stop the server. The phone locks and keeps the interruption. Once it reconnects, the agent's next call reads `connection_lost`, once.
+15. The task finishes normally: `complete_task` relocks the phone, the lock is verified, and the result carries `protected_session` with `device_locked` true.
+16. The agent retries after an interruption: every call but ping and diagnostics gets the same interruption until the owner taps Resume agent on the phone.
+17. A release build shows no Protected sessions block, and a call on a locked phone stops the agent as before.
+
+The JVM tests cover every row of the owner's table that a JVM can run (`ProtectedSessionControllerTest`), the call classes, the store written with commit, the bridge's filters and frame, the service wiring from its sources (`ProtectedSessionWiringTest`), the test lock, its PIN and Auto-Login from their sources (`TestLockTest`), the Settings block (`SettingsCopyTest`), and on the server the interruption's checks, its keeping and its delivery once (`phone-interruption.test.ts`, `phone-slot.test.ts`).

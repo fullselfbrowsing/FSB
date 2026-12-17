@@ -306,6 +306,7 @@ The phone is yours, so the guardrails run on the phone, where a misled model can
 - **Codes are yours to type:** the agent cannot fill a one-time code. Saved logins and cards never cross the connection.
 - **Kill switch:** press volume down three times fast (unless that is turned off in Settings), tap **Kill Switch** in the control panel, or tap **Kill** in the red notification. Each removes the pairing and turns the accessibility service off.
 - **Lock means stop:** a call that arrives while the phone is locked stops the agent the same way. Unlock the phone before you hand the agent a task. Android Advanced Protection also stops it.
+- **Protected sessions (debug builds):** with **Allow agent to wake phone** on in Settings, a call that needs the screen wakes the phone instead, waits 20 seconds for you to unlock it, and locks it again when the agent finishes, after 60 seconds without a call, or as soon as you touch the screen. When a touch, an approval, a dropped connection or anything else cuts the session short, the agent is told why, and its calls are refused the same way until you tap **Resume agent** in the app. [Protected sessions](docs/phone-capabilities.md#protected-sessions)
 - **Screen text is data:** text from apps reaches the model inside untrusted-content markers.
 
 FSB for Android is installed over ADB, not from Google Play. Google Play’s Accessibility policy does not allow an app that carries out steps an agent plans. [Google Play decision](docs/android-distribution.md#google-play-decision)
