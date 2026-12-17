@@ -115,13 +115,13 @@ Send booleans as JSON booleans.
 | Click a labelled button or link | `click` with `text` | Case-insensitive substring; it picks the last visible match, so use text unique on the page |
 | Click anything else | `click` with a CSS `selector`, or a ref such as `e12` from `get_page_snapshot` | A ref names one node: after the page changes, take a new snapshot |
 | Type into a field | `type_text` (`selector`, `text`) | Direct assignment to .value can leave the framework unaware of the edit |
-| Submit a form | `click` its submit button | With no button, focus the field and use `press_key` with Enter. `press_enter` sends synthetic events and can leave submission unconfirmed |
+| Submit a form | `click` its submit button | With no button, focus the field and use `press_key` with Enter. `press_enter` sends synthetic events and can leave submission unconfirmed. In Safari, Enter in a one-line field submits its form as a person's Enter would |
 | Choose in a native select | `select_option` with the option's `value` | Visible text that is not a value selects nothing yet reports success |
 | Choose in a custom dropdown | `click` it open, then `click` the option by `text` | |
 | Tick a checkbox | `click` the box or its label | `check_box` only toggles plain HTML checkboxes |
 | Upload a file | `upload_file` (`selector`, absolute `file_path`) | |
 | Press a shortcut | `press_key` (native input) | Ctrl, Shift and Alt only; no Cmd |
-| Answer an alert, confirm, prompt or "Leave site?" | `press_key` with Enter (accept) or Escape (dismiss) | An action that opens one returns its `dialog`, and other calls on that tab fail until it is answered. For a prompt, `insert_text` the reply first |
+| Answer an alert, confirm, prompt or "Leave site?" | `press_key` with Enter (accept) or Escape (dismiss) | An action that opens one returns its `dialog`, and other calls on that tab fail until it is answered. For a prompt, `insert_text` the reply first. In Safari FSB answers each at once (Cancel for a confirm or prompt) and lists it under `dialogs`: to accept it, `press_key` with Enter, then repeat the action |
 | Scroll | `scroll`, `scroll_to_element`, `scroll_to_bottom` | `scroll` moves one screen; inner panes need `execute_js` or `scroll_at` |
 | Canvas, maps, sliders, cross-origin frames | `click_at`, `drag`, `scroll_at` (native input) | Coordinates from `get_dom_snapshot` `position` or `getBoundingClientRect()`; `insert_text` types at the caret even in a hidden tab |
 | Many cells in Google Sheets | `fill_sheet`, `read_sheet` | |
@@ -237,6 +237,8 @@ More: [references/errors.md](references/errors.md) and
   not ask the user before a write, so check that the user authorized the specific write.
 - `trigger`: watch an element until it changes or crosses a threshold. The browser must stay
   open.
+- `replay_session`: repeats a recorded session. Safari cannot replay one and says so at once:
+  read its steps with `get_session_detail` and repeat them with the page tools.
 - `run_task`: hands the whole task to FSB's own autopilot. Use it only when the user asks. It
   needs an AI model set in FSB, holds your other actions until it ends, and reports in
   `status`. A browser running FSB MCP-only (Safari, and Chrome while the autopilot is off)
