@@ -30,7 +30,7 @@ object ConsentCopy {
 
     const val allowedPackages =
         "Apps set to Auto under Rules, which is every app until you change it. Nothing is kept from the agent " +
-            "until you set an app to Off or Ask."
+            "until you set an app, or the default, to Off or Ask."
 
     const val duration = "The binding lasts 60 days or until revoke."
 

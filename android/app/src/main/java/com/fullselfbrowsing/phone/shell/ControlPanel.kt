@@ -55,7 +55,8 @@ import java.util.WeakHashMap
 /** The Sessions tab with the accessibility service off: the recordings are kept, and listed once FSB is on. */
 internal const val SESSIONS_NEED_SERVICE = "Turn FSB on in Accessibility to list recorded sessions."
 
-internal const val blockedSummary = "Nothing, out of the box. Only the apps you set to Off or Ask under Rules."
+internal const val blockedSummary = "Nothing, out of the box. Only the apps you set to Off or Ask under Rules, and " +
+    "the apps that follow the default while it is Off or Ask."
 
 @Composable
 internal fun KillSwitchButton(stop: () -> Unit) {

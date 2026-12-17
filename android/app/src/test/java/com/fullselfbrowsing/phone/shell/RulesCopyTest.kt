@@ -189,6 +189,9 @@ class RulesCopyTest {
         assertTrue(blockedSummary.contains("Off or Ask"))
         assertTrue(blockedSummary.contains("Nothing"))
         assertFalse(blockedSummary.contains("always"))
+        // Review B IN-01: a default set to Off or Ask keeps every app that follows it, and both lines say so.
+        assertTrue(blockedSummary.contains("follow the default while it is Off or Ask"))
+        assertTrue(ConsentCopy.allowedPackages.contains("or the default, to Off or Ask"))
     }
 
     @Test fun theRulesTabNamesNoBlockedApp() {
