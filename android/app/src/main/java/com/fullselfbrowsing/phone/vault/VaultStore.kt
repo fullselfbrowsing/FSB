@@ -564,8 +564,9 @@ internal object VaultStore {
      * operationCipher, which checks the screen lock, finds the key and initializes its DECRYPT cipher. There is no
      * doFinal, so no vault key is unwrapped and no secret is read; the cipher is dropped unused. A vault not yet updated
      * asks only whether its key is gone or a new enrollment invalidated it (VaultKeyWrap.biometricLost, as the tab's
-     * recovery step reads it), which opens no prompt. done gets the code, or null when
-     * the fill may go on, on the main thread.
+     * recovery step reads it), which opens no prompt. An updated vault whose key is ready also needs its file there
+     * and within the size limit (fileCanFill, review 2 IN-03); damaged content shows only when the fill opens it.
+     * done gets the code, or null when the fill may go on, on the main thread.
      */
     fun probeFill(context: Context, done: (String?) -> Unit) {
         val app = context.applicationContext
@@ -573,7 +574,9 @@ internal object VaultStore {
             val code = try {
                 probeCode(wrapKind(app), screenLock(app), VaultKeyWrap::biometricLost) {
                     when (val step = operationCipher(app, write = false, allowPrompt = false)) {
-                        is KeyStep.Ready -> null
+                        is KeyStep.Ready -> File(app.filesDir, VaultFile.NAME).let { file ->
+                            if (fileCanFill(file.isFile, file.length())) null else VaultFailure.Unreadable
+                        }
                         KeyStep.Refused -> VaultFailure.NoKey
                         is KeyStep.Blocked -> step.failure
                     }

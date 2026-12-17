@@ -144,6 +144,15 @@ internal fun probeCode(
     WrapKind.Unlocked -> keyStep()?.let(::fillCode)
 }
 
+/**
+ * Whether the vault file can answer a fill, as far as the probe can tell without opening it (review 2 IN-03): it is
+ * there, since a fill's entry comes from the index and so the file must hold it, and it is not empty and within
+ * KdbxHeaderCheck's size limit, which the open would refuse. A file whose content is damaged passes here: nothing
+ * can tell that without decrypting, which the probe never does, so its fill answers vault_unreadable after the sheet.
+ */
+internal fun fileCanFill(exists: Boolean, length: Long): Boolean =
+    exists && length in 1..KdbxHeaderCheck.Limits.MAX_FILE_BYTES
+
 /** The shortest holder or billing value hidden wherever it appears in a text. A shorter one is not remembered. */
 internal const val MIN_SUBSTRING_SECRET = 6
 

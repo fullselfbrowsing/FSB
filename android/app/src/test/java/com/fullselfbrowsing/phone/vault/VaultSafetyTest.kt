@@ -578,7 +578,17 @@ class VaultSafetyTest {
         assertTrue(run.indexOf("executor.execute {") in 0 until run.indexOf("probeCode("))
         assertTrue(run.contains("probeCode(wrapKind(app), screenLock(app), VaultKeyWrap::biometricLost) {"))
         assertTrue(run.contains("when (val step = operationCipher(app, write = false, allowPrompt = false)) {"))
-        assertTrue(run.contains("is KeyStep.Ready -> null"))
+        // Review 2 IN-03: a ready key also needs its file there and within the size limit, read by its length only.
+        assertTrue(run.contains("is KeyStep.Ready -> File(app.filesDir, VaultFile.NAME).let { file ->"))
+        assertTrue(run.contains("if (fileCanFill(file.isFile, file.length())) null else VaultFailure.Unreadable"))
+        assertFalse(run.contains("readBytes"))
+        assertTrue(fileCanFill(exists = true, length = 1))
+        assertTrue(fileCanFill(exists = true, length = KdbxHeaderCheck.Limits.MAX_FILE_BYTES))
+        assertFalse(fileCanFill(exists = false, length = 0))
+        assertFalse(fileCanFill(exists = false, length = 4096))
+        assertFalse(fileCanFill(exists = true, length = 0))
+        assertFalse(fileCanFill(exists = true, length = KdbxHeaderCheck.Limits.MAX_FILE_BYTES + 1))
+        assertEquals("vault_unreadable", fillCode(VaultFailure.Unreadable))
         assertTrue(run.indexOf("probeCode(") < run.indexOf("main.post { done(code) }"))
         for (never in listOf("doFinal", "VaultSequence.run", "ports(", "authenticateVault", "prompt = true")) {
             assertFalse(never, run.contains(never))
