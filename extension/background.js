@@ -13351,6 +13351,11 @@ async function handleStopAutomation(request, sender, sendResponse) {
 
     session.status = 'stopped';
     clearTimeout(session._nextIterationTimer);
+    // The messages a pi run took but never read. After a stop the run sends no
+    // terminal message of its own, so they go back with the one below. Taken
+    // now: the status above already refuses any new message.
+    const unread = (typeof FsbPiLoop !== 'undefined' && FsbPiLoop && typeof FsbPiLoop.takeUnread === 'function')
+      ? FsbPiLoop.takeUnread(sessionId) : [];
 
     // Log and save session before cleanup
     const duration = Date.now() - session.startTime;
@@ -13384,7 +13389,8 @@ async function handleStopAutomation(request, sender, sendResponse) {
         outcome: 'stopped',
         reason: 'user_stopped',
         stopped: true,
-        timestamp: Date.now()
+        timestamp: Date.now(),
+        ...(unread.length ? { unread } : {})
       });
     } catch (busErr) {
       console.warn('[FSB] handleStopAutomation lifecycle dispatch failed', busErr && busErr.message);

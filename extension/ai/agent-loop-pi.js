@@ -133,7 +133,11 @@
       // The side-panel conversation this run continues; MCP run_task runs have none.
       conversation: session.conversationId && options.source !== 'mcp' ? session.conversationId : null,
       earlier: null, kept: false, streamed: { line: '', at: 0 },
-      unread: new Set()   // the user's messages (steer) pi has not yet put in the history
+      unread: new Set(),  // the user's messages (steer) pi has not yet put in the history
+      // Text the user gave besides this task: the tasks of the earlier runs in
+      // the conversation and the messages sent while it works. A password field
+      // takes these as well as the task (loop-tools.js dispatch).
+      given: []
     };
     run.stopped = () => controller.signal.aborted || session.status !== 'running' || options.activeSessions.get(sessionId) !== session;
     // The marker in session storage is how a restarted service worker learns
@@ -216,8 +220,7 @@
     // The user's messages the model never read: the run failed, or was closed,
     // before its next turn. They go back with the terminal message, and the
     // side panel puts them back in the message box.
-    const unread = Array.from(run.unread, textOf);
-    run.unread.clear();
+    const unread = handBack(run);
     try {
       const sent = root.fsbBroadcastAutomationLifecycle(Object.assign({
         action: failed ? 'automationError' : 'automationComplete',
@@ -232,6 +235,26 @@
     await sleep(LIMITS.finalOverlayMs);   // let the final overlay state render before cleanup clears it
     await Tools.endRecording(sessionId);   // after that final frame (cleanupSession repeats this)
     try { if (typeof options.cleanupSession === 'function') await options.cleanupSession(sessionId, end.keepOverlay ? { preserveFinalOverlay: true } : undefined); } catch (_error) { /* non-fatal */ }
+  }
+
+  // The texts of the user's messages the model never read, handed over once.
+  function handBack(run) {
+    const texts = Array.from(run.unread, textOf);
+    run.unread.clear();
+    return texts;
+  }
+
+  // The tasks of the earlier runs in a carried history: each run starts with
+  // Context.firstMessage, "Task: <task>", then a blank line and the page.
+  function earlierTasks(messages) {
+    const tasks = [];
+    for (const message of messages || []) {
+      const text = message && message.role === 'user' ? textOf(message) : '';
+      if (text.indexOf('Task: ') !== 0) continue;
+      const end = text.indexOf('\n\nCurrent page: ');
+      tasks.push(text.slice('Task: '.length, end < 0 ? text.length : end));
+    }
+    return tasks;
   }
 
   // Saves what this run leaves for the next task in its conversation, once.
@@ -638,7 +661,10 @@
     const state = createRun(sessionId, session, options, settings || NO_SETTINGS);
     if (state.conversation && !busy && !failure) {
       try { state.earlier = await Store.load(state.conversation); } catch (_error) { state.earlier = null; }
-      if (state.earlier) settings.earlier = '';   // the history itself replaces the summary of earlier runs
+      if (state.earlier) {
+        settings.earlier = '';   // the history itself replaces the summary of earlier runs
+        state.given.push(...earlierTasks(state.earlier));
+      }
     }
     live.set(sessionId, state);
     try {
@@ -681,11 +707,22 @@
     if (state.ending || state.wrapping || state.limit) return false;
     const message = note(words);
     state.unread.add(message);
+    state.given.push(words);
     state.agent.steer(message);
     return true;
   }
 
-  const api = { run, steer, tabBusy, BUSY_TEXT, LIMITS, REASONS };
+  /**
+   * The texts of the messages a run took but never read, for a terminal
+   * message someone else sends: after a user stop, background.js sends it, and
+   * the run's own is never sent. Handed over once; empty when there are none.
+   */
+  function takeUnread(sessionId) {
+    const state = live.get(sessionId);
+    return state ? handBack(state) : [];
+  }
+
+  const api = { run, steer, takeUnread, tabBusy, BUSY_TEXT, LIMITS, REASONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.FsbPiLoop = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

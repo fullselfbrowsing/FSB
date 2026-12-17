@@ -4408,6 +4408,17 @@ function _returnUnreadMessages(tabId) {
   addMessage('The task ended before it read your message. It is back in the message box.', 'system');
 }
 
+// A stop's terminal message (background.js handleStopAutomation) can land
+// after the stop reply has already set the tab idle and forgotten the
+// session. The messages it hands back still return, for a run this panel
+// started, as soon as that tab is not running.
+function _keepLateUnreadMessages(sessionId, tabId, texts) {
+  if (!_steerableSessions.has(sessionId) || typeof tabId !== 'number') return;
+  _keepUnreadMessages(tabId, texts);
+  const entry = _tabRunningMap.get(tabId);
+  if (!(entry && entry.isRunning)) _returnUnreadMessages(tabId);
+}
+
 // Handle sending a message
 async function handleSendMessage() {
   const rawMessage = chatInput.textContent;
@@ -4683,6 +4694,8 @@ async function startNewChat() {
 
   // Stop any running automation first
   if (isRunning && currentSessionId) {
+    // Its unread messages belong to the chat being left: none come back into the new one.
+    if (typeof _steerableSessions !== 'undefined') _steerableSessions.delete(currentSessionId);
     chrome.runtime.sendMessage({
       action: 'stopAutomation',
       sessionId: currentSessionId
@@ -5777,7 +5790,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           _n = _iter.next();
         }
       }
-      if (!sessionKnown) return;
+      if (!sessionKnown) {
+        // A stop's terminal message that arrives after the stop reply set the
+        // tab idle still hands back the messages the run never read.
+        if (request.unread && typeof _keepLateUnreadMessages === 'function') _keepLateUnreadMessages(request.sessionId, request.tabId, request.unread);
+        return;
+      }
 
       // AI must always provide a meaningful completion message.
       var completionMessage = request.result || 'The automation completed but no summary was provided. Please try again if the task wasn\'t completed as expected.';

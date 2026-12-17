@@ -703,9 +703,12 @@ function createWorld(options) {
     const sess = activeSessions.get(sessionId);
     if (!sess) return false;
     sess.status = 'stopped';
+    // The pi engine's unread messages go back with the stop's terminal message.
+    const pi = world.get('FsbPiLoop');
+    const unread = pi && typeof pi.takeUnread === 'function' ? pi.takeUnread(sessionId) : [];
     await world.endSessionOverlays(sess, 'stopped');
     await world.cleanupSession(sessionId);
-    hostFakes.fsbBroadcastAutomationLifecycle({ action: 'automationComplete', sessionId, tabId: sess.tabId, conversationId: sess.conversationId || null, historySessionId: sessionId, outcome: 'stopped', reason: 'user_stopped', stopped: true });
+    hostFakes.fsbBroadcastAutomationLifecycle(Object.assign({ action: 'automationComplete', sessionId, tabId: sess.tabId, conversationId: sess.conversationId || null, historySessionId: sessionId, outcome: 'stopped', reason: 'user_stopped', stopped: true }, unread.length ? { unread } : {}));
     return true;
   };
 

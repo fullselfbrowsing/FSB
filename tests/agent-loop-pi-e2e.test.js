@@ -877,6 +877,28 @@ scenario('a password field takes only text the task gives', { wires: ['xai'] }, 
   t.eq(only(t, world, guessed).outcome, 'partial', 'and the run ends naming the sign-in');
 });
 
+scenario('a password field takes text the user sent while the task works, or gave in an earlier task of the conversation', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/signin' });
+  tab.page.on.click = async () => { await waitOnClock(world, 2000); return { success: true, hadEffect: true }; };
+  tab.page.on.type = (p) => ({ success: true, hadEffect: true, actualValue: p.selector === '#password' ? '[hidden]' : p.text });
+  const typed = () => tab.page.log.filter((entry) => entry.verb === 'type').map((entry) => [entry.params.selector, entry.params.refuseSecret]);
+  world.model.push(turn('', [click('#sign-in')]),
+    turn('', [call('type_text', { selector: '#password', text: 'hunter2' }), call('type_text', { selector: '#code', text: '4821' })]), done('Signed in'));
+  const id = world.go({ task: 'Sign in to the shop', conversationId: 'conv_signin' });
+  world.clock.setTimeout(() => { world.get('FsbPiLoop').steer(id, 'The password is hunter2.'); }, 1000);
+  await world.run();
+  t.eq(typed(), [['#password', undefined], ['#code', true]], 'a password the user sent goes out unmarked; text nobody gave is still marked');
+  tab.page.log.length = 0;
+  world.model.push(done('Signed in'));
+  world.go({ task: 'Sign in with the password swordfish', conversationId: 'conv_signin', sessionId: 'session_task' });
+  await world.run();
+  tab.page.log.length = 0;
+  world.model.push(turn('', [call('type_text', { selector: '#password', text: 'swordfish' }), call('type_text', { selector: '#password', text: 'hunter2' })]), done('Signed in again'));
+  world.go({ task: 'Sign in again', conversationId: 'conv_signin', sessionId: 'session_again' });
+  await world.run();
+  t.eq(typed(), [['#password', undefined], ['#password', true]], 'the next task takes a password an earlier task gave, not one sent to an earlier run');
+});
+
 // ---- the vault, sign-in, recording ----------------------------------------------------
 scenario('the saved-card tools reach the vault, tied to the run', { wires: ['xai'] }, async (t, world) => {
   const tab = world.addTab({ url: 'https://shop.test/checkout' });
@@ -1089,6 +1111,23 @@ scenario('a message a failed run never read goes back with its terminal message'
   t.ok(!('unread' in only(t, world, clean)), 'a run that read everything adds no unread field');
 });
 
+// After a stop the run sends no terminal message of its own: background.js
+// handleStopAutomation takes the unread messages (takeUnread) for the one it sends.
+scenario('a message a stopped run never read goes back with the stop\'s terminal message', {}, async (t, world) => {
+  const tab = world.addTab();
+  tab.page.on.click = async () => { await waitOnClock(world, 3000); return { success: true, hadEffect: true }; };
+  world.model.push(turn('', [click('#slow')]));
+  const id = world.go({});
+  const pi = world.get('FsbPiLoop');
+  let taken = null;
+  world.clock.setTimeout(() => { taken = pi.steer(id, 'Use the blue button instead.'); }, 1000);
+  world.clock.setTimeout(() => { world.userStop(id); }, 2000);
+  await world.run();
+  const end = only(t, world, id);
+  t.eq([taken, end.reason, end.unread], [true, 'user_stopped', ['Use the blue button instead.']], 'the stop\'s terminal message hands it back');
+  t.eq([pi.takeUnread(id), pi.takeUnread('session_nobody')], [[], []], 'and nothing is left to take');
+});
+
 scenario('background.js passes a message to the running task only from an extension page', { wires: ['xai'], standalone: true }, async (t, env) => {
   if (env.loader !== loaders[0]) return;   // runs source text, once
   const source = H.readExtension('background.js', fault);
@@ -1129,7 +1168,7 @@ function sidePanel(platform) {
     navigator: { platform }, attrs, lines: [], sent: [], runs: [], steerReply: () => ({ success: true }),
     chatInput: { textContent: '', setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: (k) => { delete attrs[k]; } },
     isRunning: false, currentSessionId: null, _activeTabIdSnapshot: 7, _chatLockedByOwnerChip: false, _delegationUiState: { composerLocked: false },
-    _steerableSessions: new Set(), _queuedFollowUps: new Map(), _unreadMessages: new Map(),
+    _steerableSessions: new Set(), _queuedFollowUps: new Map(), _unreadMessages: new Map(), _tabRunningMap: new Map(),
     updateSendButtonState: () => {}, spLine: (english) => 'shown:' + english, spExactKey: exactKey, setTimeout
   };
   sandbox.chrome = { runtime: { sendMessage: async (message) => { sandbox.sent.push(message); return sandbox.steerReply(); } } };
@@ -1264,6 +1303,35 @@ scenario('the side panel puts a message the run never read back in the message b
   const failed = handler('automationError');
   const kept = failed.indexOf("if (typeof _keepUnreadMessages === 'function') _keepUnreadMessages(errorTabId, request.unread);");
   t.ok(kept > failed.indexOf('setErrorState(errorTabId);') && kept < failed.indexOf('_runQueuedFollowUp(errorTabId);'), 'so does an error, after the error is shown');
+});
+
+// The stop reply sets the tab idle and forgets the session, and may arrive
+// before the stop's terminal message, which carries the unread messages.
+scenario('the side panel takes back the unread messages of a stop that arrive after the tab went idle', { wires: ['xai'], standalone: true }, async (t, env) => {
+  if (env.loader !== loaders[0]) return;   // side panel code, once
+  const sp = sidePanel('Win32');
+  sp._steerableSessions.add('s1');
+  sp.chatInput.textContent = 'a draft';
+  sp._keepLateUnreadMessages('s2', 7, ['Not a run this panel started.']);
+  sp._keepLateUnreadMessages('s1', null, ['No tab.']);
+  t.eq([sp._unreadMessages.size, sp.chatInput.textContent, sp.lines], [0, 'a draft', []], 'only for a run this panel started, on a known tab');
+  sp._tabRunningMap.set(7, { isRunning: true, sessionId: 's9' });
+  sp._keepLateUnreadMessages('s1', 7, ['Use the blue button.']);
+  t.eq([sp._unreadMessages.get(7), sp.chatInput.textContent, sp.lines], ['Use the blue button.', 'a draft', []], 'it waits while the tab runs another task');
+  sp._tabRunningMap.set(7, { isRunning: false, sessionId: null });
+  sp._keepLateUnreadMessages('s1', 7, ['And the large size.']);
+  t.eq([sp._unreadMessages.has(7), sp.chatInput.textContent, sp.lines], [false, 'Use the blue button.\nAnd the large size.\na draft', [['system', UNREAD_LINE]]], 'and goes back in front of the draft once the tab is idle');
+
+  const source = H.readExtension(SIDE_PANEL, fault);
+  const done = source.slice(source.indexOf("    case 'automationComplete': {"), source.indexOf('      // AI must always provide a meaningful completion message.'));
+  t.ok(done.includes("if (request.unread && typeof _keepLateUnreadMessages === 'function') _keepLateUnreadMessages(request.sessionId, request.tabId, request.unread);\n        return;"), 'a completion for a session the panel no longer knows hands its unread messages over');
+  const fresh = source.slice(source.indexOf('async function startNewChat() {'), source.indexOf("      action: 'stopAutomation',", source.indexOf('async function startNewChat() {')));
+  t.ok(fresh.includes("if (typeof _steerableSessions !== 'undefined') _steerableSessions.delete(currentSessionId);"), 'a new chat takes none of the old run\'s messages');
+  const background = H.readExtension('background.js', fault);
+  const stop = background.slice(background.indexOf('async function handleStopAutomation('), background.indexOf("      console.warn('[FSB] handleStopAutomation lifecycle dispatch failed'"));
+  const take = stop.indexOf('? FsbPiLoop.takeUnread(sessionId) : [];');
+  t.ok(take > stop.indexOf("    session.status = 'stopped';") && take < stop.indexOf('await cleanupSession(sessionId);'), 'background.js takes them once the stop refuses new messages, before the run is cleaned up');
+  t.ok(stop.includes('        ...(unread.length ? { unread } : {})\n      });'), 'and sends them with the stop\'s terminal message');
 });
 
 scenario('the side panel shows streamed words in the status line of its own session', { wires: ['xai'], standalone: true }, async (t, env) => {

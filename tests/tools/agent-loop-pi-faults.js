@@ -33,6 +33,7 @@ const STORE = 'ai/loop-session-store.js';
 const STORE_SUITE = 'tests/loop-session-store.test.js';
 const SIDE_PANEL = 'ui/sidepanel.js';
 const POPUP = 'ui/popup.js';
+const TOOLS = 'ai/loop-tools.js';
 
 const FAULTS = [
   // ---- limits --------------------------------------------------------------
@@ -115,6 +116,11 @@ const FAULTS = [
   { id: 'claim-before-message-read', file: CORE, find: 'if (run.unread.size) { batch.halted = notes.skipped; return { block: true, reason: UNREAD_HOLD }; }', replace: 'void 0;' },
   { id: 'unread-not-handed-back', file: CORE, find: '}, unread.length ? { unread } : {}));', replace: '}, {}));' },
   { id: 'message-never-marked-read', file: CORE, find: "if (event.type === 'message_end' && event.message && event.message.role === 'user') run.unread.delete(event.message);", replace: 'void 0;' },
+  { id: 'stop-takes-no-unread', file: CORE, find: 'return state ? handBack(state) : [];', replace: 'return [];' },
+  { id: 'stop-drops-unread', file: BACKGROUND, find: '        ...(unread.length ? { unread } : {})\n', replace: '' },
+  { id: 'steered-password-refused', file: CORE, find: '    state.given.push(words);\n', replace: '' },
+  { id: 'earlier-task-password-refused', file: CORE, find: 'state.given.push(...earlierTasks(state.earlier));', replace: 'void 0;' },
+  { id: 'given-text-ignored', file: TOOLS, find: '[session.task].concat(run.given || [])', replace: '[session.task]' },
   { id: 'hook-fault-read-as-provider', file: CORE, find: 'try { return await work(...args); } catch (error) { run.internal = run.internal || error; run.agent.abort(); return fallback; }', replace: 'return work(...args);' },
   { id: 'internal-error-not-raised', file: CORE, find: '    for (;;) {\n      if (run.internal) throw run.internal;\n', replace: '    for (;;) {\n' },
   // ---- conversations that carry on, streaming -----------------------------------
@@ -158,6 +164,10 @@ const FAULTS = [
   { id: 'unread-over-draft', file: SIDE_PANEL, find: '  _unreadMessages.delete(tabId);\n  chatInput.textContent = chatInput.textContent.trim() ? text +', replace: '  _unreadMessages.delete(tabId);\n  chatInput.textContent = false ? text +' },
   { id: 'unread-keeps-last-only', file: SIDE_PANEL, find: "_unreadMessages.set(tabId, earlier ? earlier + '\\n' + text : text);", replace: '_unreadMessages.set(tabId, text);' },
   { id: 'complete-drops-unread', file: SIDE_PANEL, find: "if (typeof _keepUnreadMessages === 'function') _keepUnreadMessages(originatingTabId, request.unread);", replace: 'void 0;' },
+  { id: 'late-unread-dropped', file: SIDE_PANEL, find: "if (request.unread && typeof _keepLateUnreadMessages === 'function') _keepLateUnreadMessages(request.sessionId, request.tabId, request.unread);", replace: 'void 0;' },
+  { id: 'late-unread-any-session', file: SIDE_PANEL, find: "if (!_steerableSessions.has(sessionId) || typeof tabId !== 'number') return;", replace: "if (typeof tabId !== 'number') return;" },
+  { id: 'late-unread-over-running-task', file: SIDE_PANEL, find: 'if (!(entry && entry.isRunning)) _returnUnreadMessages(tabId);', replace: '_returnUnreadMessages(tabId);' },
+  { id: 'new-chat-takes-old-unread', file: SIDE_PANEL, find: "if (typeof _steerableSessions !== 'undefined') _steerableSessions.delete(currentSessionId);", replace: 'void 0;' },
   { id: 'error-drops-unread', file: SIDE_PANEL, find: "if (typeof _keepUnreadMessages === 'function') _keepUnreadMessages(errorTabId, request.unread);", replace: 'void 0;' },
   { id: 'idle-skips-queue', file: SIDE_PANEL, find: "if (typeof _runQueuedFollowUp === 'function') _runQueuedFollowUp(targetTabId);", replace: 'void 0;' },
   { id: 'hint-not-translated', file: SIDE_PANEL, find: "if (key) chatInput.setAttribute('data-i18n-attr', 'data-placeholder:' + key);", replace: 'void 0;' },
