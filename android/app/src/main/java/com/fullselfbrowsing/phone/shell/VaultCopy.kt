@@ -382,7 +382,7 @@ internal object VaultCopy {
     /** FSB's exportDone, without "your downloads": the system picker chose the folder. */
     fun exportDone(file: String, count: Int): String = "Saved $file. Entries in it: $count."
 
-    // The earlier vault's entries, moved here from VaultActivity.
+    // The earlier vault's entries, moved here from VaultActivity, which quick task 261216-pn6 removed on 2026-12-16.
     const val LEGACY_LOST_BODY =
         "A new fingerprint enrollment locked them on this phone, so they cannot be read. They stay where they were."
     const val MOVE_BODY =
@@ -404,10 +404,11 @@ internal object VaultCopy {
     const val CANCEL = "Cancel"
 
     /**
-     * After the vault's key is gone (4ct WR-04): the panel and its confirm, moved from VaultActivity. PANEL_TITLE is
-     * for a vault not yet updated, whose key a new fingerprint enrollment invalidates; PANEL_TITLE_LOST for an updated
-     * one, whose key Android 12 to 14 delete with the screen lock (A-05). The panel may point to importing an earlier
-     * export (binding answer 6), never to exporting: the locked file cannot be read. Nothing else goes here.
+     * After the vault's key is gone (4ct WR-04): the panel and its confirm, moved from VaultActivity, which quick task
+     * 261216-pn6 removed on 2026-12-16. PANEL_TITLE is for a vault not yet updated, whose key a new fingerprint
+     * enrollment invalidates; PANEL_TITLE_LOST for an updated one, whose key Android 12 to 14 delete with the screen
+     * lock (A-05). The panel may point to importing an earlier export (binding answer 6), never to exporting: the
+     * locked file cannot be read. Nothing else goes here.
      */
     object Recovery {
         const val PANEL_TITLE =

@@ -22,8 +22,10 @@ import javax.crypto.SecretKey
  * that the owner's fingerprint was read.
  *
  * The key protects nothing: the token and its output are thrown away and nothing is kept, so neither the key nor the
- * PIN ever stands between anyone and a secret. Every value in the vault still needs its own biometric through the
- * vault file's key. The setting that says the unlock is on lives with the PIN lock, not here.
+ * PIN ever stands between anyone and a secret. Every value in the vault is read through the vault file's key. Once
+ * the vault is updated (2026-12-16, quick task 261216-pn6) that needs no fingerprint while the phone is unlocked; on
+ * a vault not yet updated each operation still asks for one biometric. The setting that says the unlock is on lives
+ * with the PIN lock, not here.
  *
  * Every call that reaches the Keystore runs on this object's one thread (thread, deleteLater), never on main, and
  * in the order it was asked for.

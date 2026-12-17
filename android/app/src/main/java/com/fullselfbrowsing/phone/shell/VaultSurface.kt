@@ -39,7 +39,10 @@ internal object VaultSurface {
 
     val visible: Boolean get() = count.get() > 0 || pickerOpen(clock())
 
-    /** One of the tab's own biometric prompts is open: the unlock's, the switch's, or an operation's. */
+    /**
+     * One of the tab's own biometric prompts is open: the unlock's, the switch's, the one-time update's, a legacy
+     * move's, or an operation's on a vault not yet updated. An agent's fill opens none (quick task 261216-pn6).
+     */
     val prompting: Boolean get() = prompts.get() > 0
 
     /**

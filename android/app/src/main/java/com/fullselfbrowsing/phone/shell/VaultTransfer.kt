@@ -211,8 +211,8 @@ private fun readAndOpen(context: Context, file: Uri, key: Uri?, password: CharAr
  * them to ImportRunner, which checks the header before any key derivation, asks above about 120 s, and opens the
  * file on its own thread while the screen is kept on (amendment 16). The preview follows, in FSB's words with app
  * for site, with Merge or Replace, the groups agents can use, what agents could use after it, and app suggestions.
- * Import takes one biometric, through ops, and stores the group choices with the file. Cancel is always offered;
- * leaving the screen drops the import.
+ * Import runs through ops, with no fingerprint once the vault is updated or one biometric on a vault not yet
+ * updated, and stores the group choices with the file. Cancel is always offered; leaving the screen drops the import.
  */
 @Composable
 internal fun ImportPanel(status: VaultStatus, ops: VaultScreenOps, say: (String) -> Unit, reload: () -> Unit, close: () -> Unit) {
@@ -390,7 +390,8 @@ internal fun ImportPanel(status: VaultStatus, ops: VaultScreenOps, say: (String)
  * Replace while the vault holds entries, "Groups agents can use" as a tick tree that starts from the vault's own
  * choices, what agents could use after the import and which switches it turns on, and app suggestions, each
  * unticked. Import builds the choices first, refuses FSB's tooManyGroupsOff without running anything, asks Replace's
- * confirm, then runs Merge or Replace behind one biometric.
+ * confirm, then runs Merge or Replace, with no fingerprint once the vault is updated, or behind one biometric on a
+ * vault not yet updated.
  */
 @Composable
 private fun ImportPreview(
@@ -684,8 +685,9 @@ internal fun rememberExportPicker(say: (String) -> Unit, saved: () -> Unit): Act
 /**
  * Export your vault (D-07), FSB's export modal on the phone: a generated password (the default) or the owner's own,
  * the deletions note, then the PIN again. Export checks the password first, then the PIN as a counted try (never a
- * fingerprint: the PIN is what Export asks for), calibrates the KDF here, makes the file behind one biometric,
- * and only then opens the save picker, so a refused PIN or biometric leaves no empty file.
+ * fingerprint: the PIN is what Export asks for), calibrates the KDF here, makes the file, with no fingerprint once
+ * the vault is updated or behind one biometric on a vault not yet updated, and only then opens the save picker, so a
+ * refused PIN or biometric leaves no empty file.
  */
 @Composable
 internal fun ExportPanel(ops: VaultScreenOps, exportPicker: ActivityResultLauncher<String>, close: () -> Unit) {

@@ -77,12 +77,14 @@ internal object PinThrottle {
 
 /**
  * The stored PIN verifier: a PBKDF2-HMAC-SHA256 hash with a 16-byte random salt, and FSB's throttle. The PIN locks
- * the Vault tab and nothing else: it derives, wraps and unwraps no key, and every secret in the vault still needs a
- * biometric.
+ * the Vault tab and nothing else: it derives, wraps and unwraps no key. Every value is read through the vault file's
+ * key. Once the vault is updated (2026-12-16, quick task 261216-pn6) that key needs no fingerprint and works only
+ * while the phone is unlocked; on a vault not yet updated each operation still asks for one biometric.
  *
  * PBKDF2 is not memory-hard. Anyone holding a copy of these prefs could try every 6-digit PIN on a GPU in seconds
  * to minutes. That is accepted only because the hash guards no data: the prefs are app-private, kept out of cloud
- * backup and phone-to-phone transfer, and opening the tab still leaves every value behind a biometric.
+ * backup and phone-to-phone transfer, and opening the tab opens no key. The values stay behind the vault file's key,
+ * usable only on the unlocked phone once the vault is updated, and behind one biometric per operation before that.
  *
  * Every write is a commit(), so a counted try is on disk before the derivation runs: a crash during it counts the
  * try, as FSB's countedTry does. The throttle's clock is elapsed, elapsed realtime, with boot, Android's boot count

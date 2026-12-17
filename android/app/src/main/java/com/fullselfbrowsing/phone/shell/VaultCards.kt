@@ -110,12 +110,12 @@ private fun Chip(label: String) {
  * its group, "Hidden from agents" when agents cannot use it (BrowserHideEntry, or a group they may not use), and
  * "No app"; a card adds its brand, last four, expiry and holder.
  *
- * Show reads one value behind one biometric and displays it for 10 s, one at a time, in monospace: never
- * selectable, never copied, and dropped on leaving the tab, on a lock, when the lock's generation moves, and when
- * its row is no longer drawn. Edit
- * reads the entry behind one biometric and opens the form; its save asks again. Delete asks FSB's confirm, then one
- * biometric. No two prompts run back to back: each operation's end waits for its prompt to close before another
- * can start.
+ * Show reads one value and displays it for 10 s, one at a time, in monospace: never selectable, never copied, and
+ * dropped on leaving the tab, on a lock, when the lock's generation moves, and when its row is no longer drawn. Edit
+ * reads the entry and opens the form, and its save writes it back. Delete asks FSB's confirm first. Once the vault is
+ * updated (2026-12-16, quick task 261216-pn6) none of them asks for a fingerprint; on a vault not yet updated each
+ * read, save and delete asks for one biometric. No two prompts run back to back: each operation's end waits for its
+ * prompt to close before another can start.
  */
 @Composable
 internal fun EntryList(
@@ -330,8 +330,8 @@ private fun EntryRow(
  * Groups agents can use: FSB's groupPicker as a tree indented by depth, the Recycle Bin left out and the root as
  * "Not in a group", each row with its entries count (read as "Entries: N"). Ticks follow GroupTicks, so unticking a
  * group greys out the groups inside it while unticking the root greys out nothing. Save stores the unticked groups.
- * An index from before groups were kept has no tree: Load groups reads the file once, behind one biometric, and the
- * stale-index rule rebuilds it.
+ * An index from before groups were kept has no tree: Load groups reads the file once, with no fingerprint once the
+ * vault is updated or behind one biometric before that, and the stale-index rule rebuilds it.
  */
 @Composable
 internal fun GroupsScreen(

@@ -29,8 +29,9 @@ import java.util.concurrent.Executors
 import javax.crypto.Cipher
 
 /**
- * The Vault tab's operations on the vault file, moved here from VaultActivity's settings mode. On an updated vault
- * (version 2, under the unlocked-device key) they open no prompt: the tab's PIN or fingerprint unlock was the door.
+ * The Vault tab's operations on the vault file, moved here from VaultActivity's settings mode; VaultActivity itself
+ * was removed on 2026-12-16 (quick task 261216-pn6). On an updated vault (version 2, under the unlocked-device key)
+ * they open no prompt: the tab's PIN or fingerprint unlock was the door.
  * On a vault not yet updated (version 1) each still opens one biometric prompt, until the owner runs updateKey, the
  * one-time update behind one prompt. One instance lives while the tab is unlocked: close() runs when the tab locks or
  * leaves the screen, cancels the prompt in flight, and keeps any further prompt or operation from starting, so a move

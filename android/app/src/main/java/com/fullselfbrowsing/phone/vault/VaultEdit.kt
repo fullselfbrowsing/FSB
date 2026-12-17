@@ -6,11 +6,12 @@ import app.keemobile.kotpass.models.Group
 import java.util.UUID
 
 /**
- * What the Vault tab's edit forms start from, read with one biometric: FSB's loginForm and cardForm (`extension/
- * vault/vault-model.js` at 83b9b3ba, 827 and 857) plus the entry's apps, group and kind. Never a password, card
- * number, security code or card PIN: last4 and hasCvv only say what is saved, so a blank field keeps it. A title or
- * holder that could hold the card's number reads as empty, as it does for agents. Held in plain memory by the open
- * form and dropped with it; toString names fields, never values.
+ * What the Vault tab's edit forms start from, read with no fingerprint once the vault is updated, or with one
+ * biometric on a vault not yet updated: FSB's loginForm and cardForm (`extension/vault/vault-model.js` at 83b9b3ba,
+ * 827 and 857) plus the entry's apps, group and kind. Never a password, card number, security code or card PIN:
+ * last4 and hasCvv only say what is saved, so a blank field keeps it. A title or holder that could hold the card's
+ * number reads as empty, as it does for agents. Held in plain memory by the open form and dropped with it; toString
+ * names fields, never values.
  */
 internal data class EntryDraft(
     val id: String,
