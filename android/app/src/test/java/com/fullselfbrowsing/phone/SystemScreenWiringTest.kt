@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -7,8 +8,8 @@ import java.io.File
 /**
  * Quick task 261216-pn4 (A-03): the approval-sheet net for Android's permission screen and package installer. The
  * supervisor holds an executed touch there, the executor refuses a coordinate point on such a window that is not
- * in front, and the sink's backstop for its own fallback tap refuses that point too. The service is not built in a
- * JVM test, so its wiring is pinned in the source.
+ * in front, and the sink's backstop refuses every touch on such a window that the owner did not approve. The
+ * service is not built in a JVM test, so its wiring is pinned in the source.
  */
 class SystemScreenWiringTest {
     private val phone = "android/app/src/main/java/com/fullselfbrowsing/phone"
@@ -27,14 +28,17 @@ class SystemScreenWiringTest {
         assertTrue(source.contains("EffectClassifier.systemScreen("))
     }
 
-    @Test fun theSinkBackstopRefusesASystemScreenThatIsNotInFront() {
+    @Test fun theSinkBackstopIsTheApprovedScreenRule() {
+        // Review CR-02: the backstop is ShownWindows.touchRefused (ShownWindowsTouchTest), keyed on the screen the
+        // owner approved, never on the window in front at gesture time.
         val source = repoFile("$phone/PhoneAccessibilityService.kt").readText()
         val marker = "platformSink.pointRefused = { x, y ->"
         assertTrue("no pointRefused", source.contains(marker))
         val body = source.substringAfter(marker).substringBefore("\n        }\n")
-        assertTrue(body, body.contains("EffectClassifier.systemScreen("))
-        assertTrue(body, body.contains("AppAccess.answer"))
-        assertTrue(body, body.contains("foregroundInfo().packageName"))
+        assertEquals(
+            "ShownWindows.touchRefused(shownWindows(), x, y, AppAccess::answer, platformSink.approvedScreen)",
+            body.trim(),
+        )
     }
 
     private fun repoFile(relative: String): File {

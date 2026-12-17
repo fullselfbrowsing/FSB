@@ -66,7 +66,7 @@ class SafetySupervisor(
             }
             gate.consumeApproval(action.tool, action.packageName, action.ref)
             if (isMutating(action.tool)) sink()
-            return Decision.allow()
+            return Decision.approved()
         }
         val packageName = action.packageName
         val code = packageName?.let(access)
@@ -200,9 +200,16 @@ class PhoneAction(
     val confirmationDetails: String? = null,
 )
 
-class Decision(val code: String, val success: Boolean) {
+/**
+ * [approved] is true only when this decision consumed the owner's approval for the action (ConfirmationGate.matches),
+ * so the executor can let that one dispatch touch the system screen it was approved for (review CR-02 of quick task
+ * 261216-pn4).
+ */
+class Decision(val code: String, val success: Boolean, val approved: Boolean = false) {
     companion object {
         fun allow() = Decision("allow", true)
+        /** An action the owner approved on the phone, let through once. */
+        fun approved() = Decision("allow", true, approved = true)
         fun refuse(code: String) = Decision(code, false)
     }
 }

@@ -95,6 +95,7 @@ class ActionExecutor(
         val env = environment()
         val packageName = packageLookup(ref) ?: env.packageName
         val disconnected = ActionResult(false, "device_disconnected", tool)
+        var approved = false
         val permission = whileConnected connected@{
             // A locked or unpaired phone goes on to decide, so its stop still fires.
             if (!env.locked && !env.pairingLost && systemScreenBehind(tool, raw, packageName)) {
@@ -115,6 +116,7 @@ class ActionExecutor(
                     ),
                 ),
             )
+            approved = decision.approved
             if (!decision.success) ActionResult(false, decision.code, tool)
             else pointRefusal(tool, raw, looked) ?: ActionResult(true, null, tool)
         } ?: disconnected
@@ -136,9 +138,17 @@ class ActionExecutor(
         // The highlight is drawing only: a lookup that fails leaves the action unhighlighted, never failed.
         badge.setActing(ref?.takeIf { it.isNotBlank() }?.let { runCatching { targetLookup(it) }.getOrNull() })
         val before = tree()
+        // Only the action the owner approved on one of Android's two system screens may touch that screen. The sink's
+        // backstop refuses every other touch in a system-screen window, in front or not (review CR-02).
+        val screen = packageName?.takeIf { approved && EffectClassifier.systemScreen(it) != null }
         val dispatched = whileConnected {
             sink.arm(ref, coordinateValue(raw, "x"), coordinateValue(raw, "y"))
-            dispatch(tool, raw).also(onDispatched)
+            sink.approvedScreen = screen
+            try {
+                dispatch(tool, raw).also(onDispatched)
+            } finally {
+                sink.approvedScreen = null
+            }
         }
         if (dispatched == null) return disconnected
         // Nothing was sent, so there is nothing to wait for: a refusal, a sheet to confirm, or a list at its end.

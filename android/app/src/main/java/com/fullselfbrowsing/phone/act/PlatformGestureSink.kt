@@ -38,11 +38,15 @@ class PlatformGestureSink(
     var inputStart: (android.graphics.Rect?) -> Unit = {}
     var inputDone: () -> Unit = {}
     /**
-     * True when a touch starting at this point would reach a window of an app that is not Auto. No tap or stroke
-     * starts there, whatever asked for it: a ref's fallback tap or a swipe through the middle of the screen
-     * included (review CR-01 of quick task 261216-600).
+     * True when a touch starting at this point would reach a window of an app that is not Auto, or a window of one of
+     * Android's two system screens other than [approvedScreen]. No tap or stroke starts there, whatever asked for it:
+     * a ref's fallback tap or a swipe through the middle of the screen included (review CR-01 of quick task
+     * 261216-600, review CR-02 of quick task 261216-pn4).
      */
     var pointRefused: (Int, Int) -> Boolean = { _, _ -> false }
+    // Set by the executor's thread around one approved dispatch, and read where each stroke starts.
+    @Volatile
+    override var approvedScreen: String? = null
     private val held = java.util.concurrent.ConcurrentHashMap.newKeySet<Runnable>()
     private var armedRef: String? = null
     private var armedX = 0

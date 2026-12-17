@@ -44,4 +44,12 @@ interface GestureSink {
     fun unconfirmed(): Boolean = false
     /** What the last action did when it did less than it was asked, such as a long scroll cut short. */
     fun note(): String? = null
+    /**
+     * The one Android system screen (EffectClassifier.systemScreen) the action being dispatched may touch, because the
+     * owner approved that very action on it, or null. The executor sets it around an approved dispatch only, and the
+     * platform sink refuses a touch in any other system-screen window (review CR-02 of quick task 261216-pn4).
+     */
+    var approvedScreen: String?
+        get() = null
+        set(@Suppress("UNUSED_PARAMETER") value) = Unit
 }

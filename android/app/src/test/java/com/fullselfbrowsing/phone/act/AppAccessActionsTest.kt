@@ -248,6 +248,33 @@ class AppAccessActionsTest {
     }
 
     @Test
+    fun onlyTheApprovedDispatchMayTouchItsSystemScreen() {
+        // Review CR-02: the sink's backstop lets a touch onto a system screen only while the executor dispatches the
+        // action the owner approved there, and the screen is cleared once that dispatch is over.
+        front = "com.google.android.permissioncontroller"
+        assertEquals("confirmation_pending", run("cdpClickAt", """{"x":50,"y":2100}""").errorCode)
+        supervisor.gate.resolve(true)
+        assertTrue(run("cdpClickAt", """{"x":50,"y":2100}""").success)
+        assertEquals(listOf<String?>("com.google.android.permissioncontroller"), sink.screens)
+        assertEquals(null, sink.approvedScreen)
+        // An ordinary touch in an Auto app is not approved for any screen.
+        front = "com.example.mail"
+        assertTrue(run("cdpClickAt", """{"x":500,"y":600}""").success)
+        assertEquals(listOf("com.google.android.permissioncontroller", null), sink.screens)
+        assertEquals(null, sink.approvedScreen)
+    }
+
+    @Test
+    fun anApprovalInAnOrdinaryAppOpensNoSystemScreen() {
+        // A held action approved for an Auto app (here a Send) dispatches with no system screen approved.
+        supervisor.gate.open("cdpClickAt", "com.example.mail", effect = Effect.Send)
+        supervisor.gate.resolve(true)
+        assertTrue(run("cdpClickAt", """{"x":500,"y":600}""").success)
+        assertEquals(listOf<String?>(null), sink.screens)
+        assertFalse(supervisor.gate.isPending)
+    }
+
+    @Test
     fun aRefTapIsNotHitTestedByTheExecutor() {
         // A ref names a node in the filtered tree; the sink's own backstop checks where its fallback tap lands.
         refs.assign(UiNode(windowId = 1, resourceId = "a", className = "android.widget.Button", text = "A"))
@@ -269,6 +296,9 @@ class AppAccessActionsTest {
 }
 
 class AccessSink : GestureSink {
+    override var approvedScreen: String? = null
+    /** The approved screen as each coordinate stroke saw it. */
+    val screens = mutableListOf<String?>()
     var launches = 0
     var launchedPackage = ""
     var urls = 0
@@ -295,6 +325,7 @@ class AccessSink : GestureSink {
 
     override fun stroke(x: Int, y: Int, durationMs: Long) {
         strokes += 1
+        screens += approvedScreen
     }
 
     override fun doubleTapAt(x: Int, y: Int) {

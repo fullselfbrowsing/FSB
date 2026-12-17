@@ -387,13 +387,22 @@ class SafetySupervisorTest {
             ),
             sink::tap,
         )
-        assertEquals("confirmation_pending", touch().code)
+        val asked = touch()
+        assertEquals("confirmation_pending", asked.code)
+        assertFalse(asked.approved)
         supervisor.gate.resolve(true)
-        assertTrue(touch().success)
+        // Review CR-02: only the decision that consumed the owner's approval says so, for the sink's backstop.
+        val approved = touch()
+        assertTrue(approved.success)
+        assertTrue(approved.approved)
         assertEquals(1, sink.count)
         assertEquals("confirmation_pending", touch().code)
         assertEquals(1, sink.count)
         assertFalse(supervisor.selfDisabled)
+        val ordinary = SafetySupervisor(access = { null }, onRefusal = { _, _, _, _ -> })
+            .decide(PhoneAction(tool = "click", frameType = EXECUTE, packageName = "com.example.mail", nodeLabel = "Open"))
+        assertTrue(ordinary.success)
+        assertFalse(ordinary.approved)
     }
 
     private companion object {

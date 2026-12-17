@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.project
 
 import android.view.accessibility.AccessibilityWindowInfo
+import com.fullselfbrowsing.phone.safety.EffectClassifier
 
 /**
  * One window on screen as the access checks read it, from the window list the snapshot projector reads. [pkg] is
@@ -70,6 +71,25 @@ object ShownWindows {
             .filter { window -> window.bounds?.let { x >= it.left && x < it.right && y >= it.top && y < it.bottom } == true }
             .sortedByDescending { it.layer }
             .firstOrNull()
+
+    /**
+     * The gesture sink's backstop: whether a touch starting at ([x], [y]) must not be sent. It is refused when the
+     * window there belongs to an app that answers non-null, and when it belongs to one of Android's two system screens
+     * (EffectClassifier.systemScreen) other than [approvedScreen], the one screen the owner approved the action being
+     * dispatched for. So a ref's fallback tap, a scroll's swipe, or a touch decided for another app never lands on the
+     * permission screen or the package installer without the owner's approval, whether that screen is in front or not
+     * (quick task 261216-pn4, review CR-01 and CR-02). A point in no readable window is not refused here.
+     */
+    fun touchRefused(
+        windows: List<ShownWindow>,
+        x: Int,
+        y: Int,
+        answer: (String) -> String?,
+        approvedScreen: String?,
+    ): Boolean {
+        val pkg = at(windows, x, y)?.pkg ?: return false
+        return answer(pkg) != null || (EffectClassifier.systemScreen(pkg) != null && pkg != approvedScreen)
+    }
 
     /** The first point that lands in a window whose app answers non-null, as that app and its code; null when none does. */
     fun refusalAt(windows: List<ShownWindow>, points: List<Pair<Int, Int>>, answer: (String) -> String?): Pair<String, String>? =
