@@ -32,6 +32,77 @@
     }
   }
 
+  // Safari has no debugger to hold a JavaScript dialog open while an agent
+  // decides, so in a tab an agent owns a guard in the page answers alert,
+  // confirm and prompt at once (background.js fsbDialogGuardInPage) and
+  // reports each on document as an fsb-dialog-answered event. The last 20 are
+  // kept, so an action's answer can say which opened while it ran.
+  const fsbDialogsSeen = [];
+  let fsbDialogSeq = 0;
+  let fsbDialogListening = false;
+
+  function fsbListenForDialogs() {
+    if (fsbDialogListening || typeof document === 'undefined' || !document
+        || typeof document.addEventListener !== 'function') return;
+    fsbDialogListening = true;
+    document.addEventListener('fsb-dialog-answered', (event) => {
+      let dialog = null;
+      try { dialog = JSON.parse(event.detail); } catch (_e) { return; }
+      if (!dialog || !['alert', 'confirm', 'prompt'].includes(dialog.type)) return;
+      const seen = {
+        seq: ++fsbDialogSeq,
+        type: dialog.type,
+        message: String(dialog.message || '').slice(0, 200),
+        answer: dialog.type === 'alert' ? 'closed' : (dialog.answer === 'accepted' ? 'accepted' : 'dismissed')
+      };
+      if (dialog.type === 'prompt') seen.defaultPrompt = String(dialog.defaultPrompt || '').slice(0, 200);
+      fsbDialogsSeen.push(seen);
+      while (fsbDialogsSeen.length > 20) fsbDialogsSeen.shift();
+    });
+  }
+
+  // Before an action: arms the guard when the agent asked to accept the next
+  // dialog (the request's dialogPolicy, from utils/dialog-watch.js
+  // takeArmed), and returns the mark the action's dialogs count from.
+  function fsbDialogMark(policy) {
+    fsbListenForDialogs();
+    if (policy && typeof policy === 'object' && policy.accept === true && typeof document !== 'undefined'
+        && document && typeof document.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      const arm = { ttlMs: 60000 };
+      if (typeof policy.promptText === 'string') arm.promptText = policy.promptText;
+      try {
+        document.dispatchEvent(new CustomEvent('fsb-dialog-arm', { detail: JSON.stringify(arm) }));
+      } catch (_e) { /* the guard keeps its default answer */ }
+    }
+    return fsbDialogSeq;
+  }
+
+  function fsbDialogName(dialog) {
+    const text = dialog.message ? ` ("${dialog.message}")` : '';
+    if (dialog.type === 'confirm') return `A JavaScript confirm dialog${text}`;
+    if (dialog.type === 'prompt') return `A JavaScript prompt${text}`;
+    return `A JavaScript alert${text}`;
+  }
+
+  // After an action: the dialogs answered while it ran, and a note saying
+  // how each was answered and how to accept one; {} when none opened.
+  function fsbDialogsSince(mark) {
+    const dialogs = fsbDialogsSeen.filter((dialog) => dialog.seq > mark).map((dialog) => {
+      const shown = { type: dialog.type, message: dialog.message, answer: dialog.answer };
+      if (dialog.type === 'prompt') shown.defaultPrompt = dialog.defaultPrompt;
+      return shown;
+    });
+    if (dialogs.length === 0) return {};
+    const note = dialogs.map((dialog) => {
+      if (dialog.type === 'alert') return `${fsbDialogName(dialog)} opened and was closed.`;
+      if (dialog.answer === 'accepted') return `${fsbDialogName(dialog)} opened and was accepted, as asked.`;
+      return `${fsbDialogName(dialog)} opened and was answered with Cancel, so the page went on as if it was cancelled. `
+        + `To accept it instead, ${dialog.type === 'prompt' ? 'set the reply with insert_text if one is needed, then ' : ''}`
+        + 'call press_key Enter, then repeat this action.';
+    }).join(' ');
+    return { dialogs, note };
+  }
+
   // True while a visual session (MCP or autopilot) owns the status pill.
   function fsbVisualSessionRunning() {
     return Boolean(FSB.overlayState && FSB.overlayState.lifecycle === 'running');
@@ -1228,6 +1299,7 @@
               // little after it ends.
               try { FSB.progressOverlay.noteAction(true); } catch (e) { /* non-blocking */ }
               if (settleWindow) FSB._mcpSettleWindow = settleWindow;
+              const dialogMark = fsbDialogMark(request.dialogPolicy);
               try {
                 result = await executeContentAction(tool, params);
               } finally {
@@ -1259,11 +1331,16 @@
                   executionTime: Date.now() - startTime
                 });
               } else {
+                const dialogReport = fsbDialogsSince(dialogMark);
                 sendResponse({
                   ...result,
                   ...hiddenTabCode(result),
                   ...frameNotFoundNote(result),
                   ...(settleWindow && settleWindow.consumed ? { _fsbSettled: true } : {}),
+                  ...(dialogReport.dialogs ? {
+                    dialogs: dialogReport.dialogs,
+                    note: [result.note, dialogReport.note].filter(Boolean).join(' ')
+                  } : {}),
                   tool: tool,
                   executionTime: Date.now() - startTime
                 });

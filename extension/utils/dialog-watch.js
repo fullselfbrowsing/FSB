@@ -15,6 +15,15 @@
  * keyboard tools. FSB never answers a dialog on its own, except that close_tab
  * closes a tab whose page asks "Leave site?", since closing the tab leaves it
  * (a close that close_tab refuses answers nothing).
+ *
+ * Safari has no debugger, so nothing can hold a dialog open there. A guard in
+ * the page (background.js fsbDialogGuardInPage) answers each at once instead:
+ * confirm and prompt with Cancel. The action's answer reports them, and
+ * noteAnswered keeps the last one dismissed on each tab. When the agent's
+ * very next call is press_key Enter or press_enter, stepFor answers it with
+ * { arm }: carryOut presses nothing and arms the next dialog on the tab to be
+ * accepted, and takeArmed hands that to the next action (insert_text before
+ * it sets a prompt's reply). Any other call lets the dismissed dialog go.
  */
 (function initDialogWatch(root) {
   'use strict';
@@ -31,6 +40,11 @@
   // on the tab answers a dialog, it presses nothing on the page.
   const closedUnanswered = new Map();
   const openListeners = new Set();
+  // Safari: the last confirm or prompt the page guard answered with Cancel,
+  // and the accept an agent asked for, by tab (see the header).
+  const dismissed = new Map();
+  const armed = new Map();
+  const ARM_TTL_MS = 60000;
 
   // Listeners get (tabId, dialog) for each dialog that opens; the shape
   // chrome events have, so the navigation waits can listen() to it.
@@ -63,6 +77,8 @@
   function forget(tabId) {
     open.delete(tabId);
     closedUnanswered.delete(tabId);
+    dismissed.delete(tabId);
+    armed.delete(tabId);
   }
 
   // The dialog went away without FSB answering it.
@@ -155,6 +171,7 @@
     const dialog = told(tabId);
     if (!dialog) {
       closedUnanswered.delete(tabId);
+      dismissed.delete(tabId);
       return null;
     }
     const blocked = reason || `${tool} cannot run until it is answered`;
@@ -191,8 +208,9 @@
     const p = params || {};
     if (!dialog) {
       const closed = closedUnanswered.get(tabId);
+      if (!closed) return dismissedStep(tabId, tool, p);
       closedUnanswered.delete(tabId);
-      const answers = closed && (keyAnswer(tool, p) || (tool === 'insert_text' && closed.type === 'prompt'));
+      const answers = keyAnswer(tool, p) || (tool === 'insert_text' && closed.type === 'prompt');
       return answers ? { alreadyClosed: closed } : null;
     }
     if (tool === 'close_tab') return { close: true };
@@ -206,6 +224,52 @@
       return { refusal: refusal(tabId, tool, 'insert_text cannot type into the page, and only a prompt takes text') };
     }
     return { refusal: refusal(tabId, tool) };
+  }
+
+  // Safari: what the call right after a dismissed confirm or prompt does.
+  // press_key Enter or press_enter arms the next dialog to be accepted, and
+  // insert_text keeps a prompt's reply for it; any other call lets it go.
+  function dismissedStep(tabId, tool, p) {
+    const entry = dismissed.get(tabId);
+    if (!entry) return null;
+    if (tool === 'insert_text' && entry.dialog.type === 'prompt') {
+      entry.promptText = typeof p.text === 'string' ? p.text : String(p.text ?? '');
+      return { arm: { accept: false, dialog: entry.dialog, promptText: entry.promptText } };
+    }
+    dismissed.delete(tabId);
+    if (keyAnswer(tool, p) !== 'accept') return null;
+    return { arm: { accept: true, dialog: entry.dialog,
+      ...(typeof entry.promptText === 'string' ? { promptText: entry.promptText } : {}) } };
+  }
+
+  // Safari: the dialogs an action's answer reports (content/messaging.js).
+  // The last confirm or prompt decides: one answered with Cancel waits for
+  // the agent's next call, one accepted needs nothing more.
+  function noteAnswered(tabId, dialogs) {
+    if (!Number.isFinite(tabId)) return;
+    const list = Array.isArray(dialogs) ? dialogs : [dialogs];
+    let last = null;
+    for (const dialog of list) {
+      if (dialog && (dialog.type === 'confirm' || dialog.type === 'prompt')) last = dialog;
+    }
+    if (!last) return;
+    if (last.answer === 'accepted') {
+      dismissed.delete(tabId);
+      return;
+    }
+    const shown = { type: last.type, message: clip(last.message) };
+    if (last.type === 'prompt') shown.defaultPrompt = clip(last.defaultPrompt);
+    dismissed.set(tabId, { dialog: shown });
+  }
+
+  // Safari: the accept an agent asked for, for the next action on the tab to
+  // carry to the page guard as its dialogPolicy; null when there is none or
+  // it is over a minute old. Taken once.
+  function takeArmed(tabId) {
+    const policy = armed.get(tabId);
+    armed.delete(tabId);
+    if (!policy || policy.until <= Date.now()) return null;
+    return { accept: true, ...(typeof policy.promptText === 'string' ? { promptText: policy.promptText } : {}) };
   }
 
   // Page.handleJavaScriptDialog. A prompt accepted without text of its own is
@@ -239,6 +303,28 @@
   // Carries out a step from stepFor that answers the dialog or keeps a
   // prompt's text. Never touches the page otherwise.
   async function carryOut(tabId, tool, step) {
+    if (step && step.arm) {
+      if (step.arm.accept !== true) {
+        return {
+          success: true,
+          tool,
+          tabId,
+          dialog: step.arm.dialog,
+          note: 'Nothing was typed on the page: the prompt was already answered with Cancel. It takes this text '
+            + 'when press_key Enter accepts the next prompt; then repeat the action that opened it.'
+        };
+      }
+      armed.set(tabId, { promptText: step.arm.promptText, until: Date.now() + ARM_TTL_MS });
+      return {
+        success: true,
+        tool,
+        tabId,
+        dialog: { ...step.arm.dialog, answer: 'accept next' },
+        note: 'Nothing was pressed on the page: this browser answers a dialog as soon as it opens, and this one '
+          + 'was answered with Cancel. The next dialog on this tab will be accepted, so repeat the action that '
+          + 'opened it within a minute.'
+      };
+    }
     if (step && step.alreadyClosed) {
       return {
         success: true,
@@ -388,7 +474,9 @@
     blockedNavigation,
     onOpened,
     handleEvent,
-    forget
+    forget,
+    noteAnswered,
+    takeArmed
   };
   root.FsbDialogWatch = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

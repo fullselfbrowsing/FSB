@@ -488,7 +488,7 @@ test('a settled action whose tab changed origin skips the stop', async () => {
 
 // content/messaging.js's handler for an action message, with a click tool
 // the test supplies.
-function contentHandler(click) {
+function contentHandler(click, { document = { activeElement: null } } = {}) {
   const source = between(MESSAGING, '  async function executeContentAction(', '\n  function fsbShouldReplaceFinalOverlay')
     + '\n' + between(MESSAGING, '  async function handleAsyncMessage(',
       '\n  // ============================================================================\n  // MAIN MESSAGE HANDLER');
@@ -506,7 +506,8 @@ function contentHandler(click) {
   const context = vm.createContext({
     FSB,
     logger: { logComm: noop, logActionExecution: noop, logTiming: noop, warn: noop, debug: noop, error: noop },
-    document: { activeElement: null },
+    document,
+    CustomEvent,
     hiddenTabCode: () => null,
     frameNotFoundNote: () => null,
     setTimeout,
@@ -712,4 +713,51 @@ test('a change-reported action records its stages', async () => {
   for (const stage of ['tabUrl', 'harvestStart', 'execute', 'settle', 'stop', 'report', 'total']) {
     assert.equal(typeof entry.stages[stage], 'number', stage);
   }
+});
+
+// Safari: the dialog guard in the page (background.js fsbDialogGuardInPage)
+// reports each dialog it answered as an fsb-dialog-answered event, and the
+// action's answer says which opened while it ran. An accept the agent asked
+// for arrives as the action's dialogPolicy and arms the guard first.
+test('an action answer reports the dialogs the page guard answered while it ran', async () => {
+  const page = new EventTarget();
+  page.activeElement = null;
+  const arms = [];
+  page.addEventListener('fsb-dialog-arm', (event) => arms.push(JSON.parse(event.detail)));
+  const opened = (dialog) => page.dispatchEvent(new CustomEvent('fsb-dialog-answered', { detail: JSON.stringify(dialog) }));
+  let during = [];
+  const { send } = contentHandler(async () => {
+    during.forEach(opened);
+    return { success: true, clicked: '#go', note: 'Clicked.' };
+  }, { document: page });
+
+  during = [{ type: 'alert', message: 'Saved.', answer: 'closed' }];
+  opened({ type: 'confirm', message: 'Before the action', answer: 'dismissed' });
+  const alerted = await send(clickMessage({ source: 'mcp-manual' }));
+  assert.deepEqual(JSON.parse(JSON.stringify(alerted.dialogs)), [{ type: 'alert', message: 'Saved.', answer: 'closed' }],
+    'only dialogs that opened during the action');
+  assert.equal(alerted.note, 'Clicked. A JavaScript alert ("Saved.") opened and was closed.');
+
+  during = [
+    { type: 'confirm', message: 'Delete?', answer: 'dismissed' },
+    { type: 'prompt', message: 'Name?', defaultPrompt: 'Guest', answer: 'dismissed' }
+  ];
+  const cancelled = await send(clickMessage({ source: 'mcp-manual' }));
+  assert.equal(cancelled.dialogs.length, 2);
+  assert.equal(cancelled.dialogs[1].defaultPrompt, 'Guest');
+  assert.match(cancelled.note, /confirm dialog \("Delete\?"\) opened and was answered with Cancel/);
+  assert.match(cancelled.note, /To accept it instead, call press_key Enter, then repeat this action\./);
+  assert.match(cancelled.note, /set the reply with insert_text if one is needed, then call press_key Enter/);
+  assert.deepEqual(arms, [], 'nothing armed without a dialogPolicy');
+
+  during = [{ type: 'confirm', message: 'Delete?', answer: 'accepted' }];
+  const accepted = await send(clickMessage({ source: 'mcp-manual', dialogPolicy: { accept: true, promptText: 'Ada' } }));
+  assert.deepEqual(arms, [{ ttlMs: 60000, promptText: 'Ada' }]);
+  assert.match(accepted.note, /opened and was accepted, as asked\./);
+
+  during = [];
+  const quiet = await send(clickMessage({ source: 'mcp-manual', dialogPolicy: { accept: false } }));
+  assert.equal('dialogs' in quiet, false);
+  assert.equal(quiet.note, 'Clicked.');
+  assert.equal(arms.length, 1, 'only an accept arms the guard');
 });

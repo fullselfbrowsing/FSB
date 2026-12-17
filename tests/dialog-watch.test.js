@@ -25,6 +25,10 @@
 // nothing is sent to a blocked page, and the read and vault tools refuse a
 // blocked tab too.
 //
+// Part 5 covers Safari, which has no debugger: the page guard in
+// background.js answers each dialog at once, Enter right after a dismissed
+// one arms the next to be accepted, and the next action carries the arm.
+//
 // Node 20 compatible; binds no port.
 
 const assert = require('node:assert/strict');
@@ -1154,4 +1158,234 @@ test('the read and vault tools refuse a blocked tab', async () => {
     assert.match(result.recoveryHint, /press_key Enter accepts it \(OK\)/);
   }
   assert.deepEqual(b.calls.sent, [], 'nothing reached the page');
+});
+
+// ---------------------------------------------------------------------------
+// Part 5: Safari, where no debugger holds a dialog open. A guard in the page
+// (background.js fsbDialogGuardInPage) answers each at once, confirm and
+// prompt with Cancel, and the action's answer reports them. press_key Enter
+// or press_enter right after arms the next dialog to be accepted, and the
+// next action carries that to the page as its dialogPolicy.
+
+const SAFARI_CONFIRM = { type: 'confirm', message: 'Delete?', answer: 'dismissed' };
+const ENTER = { key: 'Enter', ctrlKey: false, shiftKey: false, altKey: false, useDebuggerAPI: true };
+
+function withNow(start, run) {
+  const realNow = Date.now;
+  const clock = { now: start };
+  Date.now = () => clock.now;
+  try { return run(clock); } finally { Date.now = realNow; }
+}
+
+test('Safari: Enter right after a dismissed confirm arms the next dialog, once', async () => {
+  const { watch } = makeBrowser();
+  watch.noteAnswered(7, [SAFARI_CONFIRM]);
+  const step = watch.stepFor(7, 'press_key', ENTER);
+  assert.deepEqual(plain(step), { arm: { accept: true, dialog: { type: 'confirm', message: 'Delete?' } } });
+  const answer = await watch.carryOut(7, 'press_key', step);
+  assert.deepEqual(plain(answer.dialog), { type: 'confirm', message: 'Delete?', answer: 'accept next' });
+  assert.equal(answer.success, true);
+  assert.match(answer.note, /Nothing was pressed on the page/);
+  assert.match(answer.note, /repeat the action that opened it within a minute/);
+  assert.deepEqual(plain(watch.takeArmed(7)), { accept: true });
+  assert.equal(watch.takeArmed(7), null, 'taken once');
+  assert.equal(watch.stepFor(7, 'press_key', ENTER), null, 'a second Enter is pressed on the page');
+});
+
+test('Safari: any other call lets a dismissed dialog go', () => {
+  for (const [tool, params] of [['click', { selector: '#go' }], ['press_key', { key: 'Escape' }], ['insert_text', { text: 'x' }]]) {
+    const { watch } = makeBrowser();
+    watch.noteAnswered(7, [SAFARI_CONFIRM]);
+    assert.equal(watch.stepFor(7, tool, params), null, tool);
+    assert.equal(watch.stepFor(7, 'press_key', ENTER), null, `${tool}: Enter after it arms nothing`);
+    assert.equal(watch.takeArmed(7), null);
+  }
+});
+
+test('Safari: an accepted dialog or an alert leaves nothing to answer, and other tabs are apart', () => {
+  const { watch } = makeBrowser();
+  watch.noteAnswered(7, [SAFARI_CONFIRM, { type: 'confirm', message: 'Sure?', answer: 'accepted' }]);
+  assert.equal(watch.stepFor(7, 'press_key', ENTER), null, 'the last one was accepted');
+  watch.noteAnswered(7, [{ type: 'alert', message: 'Saved.', answer: 'closed' }]);
+  assert.equal(watch.stepFor(7, 'press_key', ENTER), null, 'an alert needs no answer');
+  watch.noteAnswered(8, [SAFARI_CONFIRM]);
+  assert.equal(watch.stepFor(7, 'press_key', ENTER), null, 'tab 8 dialog is not tab 7');
+  watch.forget(8);
+  assert.equal(watch.stepFor(8, 'press_key', ENTER), null, 'forgotten with its tab');
+});
+
+test('Safari: an armed accept lapses after a minute', () => {
+  withNow(1000, (clock) => {
+    const { watch } = makeBrowser();
+    watch.noteAnswered(7, [SAFARI_CONFIRM]);
+    watch.carryOut(7, 'press_key', watch.stepFor(7, 'press_key', ENTER));
+    clock.now += 60000;
+    assert.equal(watch.takeArmed(7), null);
+  });
+});
+
+test('Safari: insert_text keeps a dismissed prompt\'s reply for the accept', async () => {
+  const { watch } = makeBrowser();
+  watch.noteAnswered(7, [{ type: 'prompt', message: 'Name?', defaultPrompt: 'Guest', answer: 'dismissed' }]);
+  const typed = watch.stepFor(7, 'insert_text', { text: 'Ada' });
+  assert.deepEqual(plain(typed), { arm: { accept: false, dialog: { type: 'prompt', message: 'Name?', defaultPrompt: 'Guest' }, promptText: 'Ada' } });
+  const kept = await watch.carryOut(7, 'insert_text', typed);
+  assert.equal(kept.success, true);
+  assert.match(kept.note, /Nothing was typed on the page/);
+  assert.equal(watch.takeArmed(7), null, 'typing alone arms nothing');
+  const accept = watch.stepFor(7, 'press_enter', {});
+  assert.equal(accept.arm.promptText, 'Ada');
+  await watch.carryOut(7, 'press_enter', accept);
+  assert.deepEqual(plain(watch.takeArmed(7)), { accept: true, promptText: 'Ada' });
+});
+
+test('Chrome: with no page guard, Enter on a tab without a dialog is pressed on the page', () => {
+  const { watch } = makeBrowser();
+  assert.equal(watch.stepFor(7, 'press_key', ENTER), null);
+  assert.equal(watch.stepFor(7, 'press_enter', {}), null);
+  assert.equal(watch.takeArmed(7), null);
+});
+
+test('Safari bridge: the accept rides on the next action only, and Enter never reaches the page', async () => {
+  dispatcher._setChangeReportsEnabledForTest(false);
+  const b = makeBrowser();
+  const bridge = loadBridge(b);
+  const messages = [];
+  let page = { success: true, dialogs: [SAFARI_CONFIRM], note: 'A JavaScript confirm dialog ("Delete?") opened and was answered with Cancel.' };
+  bridge.delivery.answer = async (message) => {
+    messages.push(plain(message));
+    const answer = page;
+    page = { success: true };
+    return answer;
+  };
+  const clicked = await bridge.call('click', { selector: '#delete' });
+  assert.deepEqual(clicked.dialogs, [SAFARI_CONFIRM]);
+  assert.equal('dialogPolicy' in messages[0], false);
+
+  const armed = await bridge.call('keyPress', ENTER);
+  assert.equal(armed.dialog.answer, 'accept next');
+  assert.equal(messages.length, 1, 'Enter was not pressed on the page');
+
+  await bridge.call('click', { selector: '#delete' });
+  assert.deepEqual(messages[1].dialogPolicy, { accept: true });
+  await bridge.call('click', { selector: '#delete' });
+  assert.equal('dialogPolicy' in messages[2], false, 'only the next action');
+  assert.deepEqual(b.calls.sent.map((s) => s.tool), ['click', 'click', 'click']);
+});
+
+// The guard and its installer, cut from background.js.
+const BACKGROUND = read('extension/background.js');
+const GUARD_SOURCE = (() => {
+  const start = BACKGROUND.indexOf('// Tabs whose current document holds the dialog guard.');
+  const end = BACKGROUND.indexOf('\n// Alternative action strategies', start);
+  assert.ok(start > 0 && end > start, 'the dialog guard is in background.js');
+  return BACKGROUND.slice(start, end);
+})();
+
+function guardPage({ href = CART } = {}) {
+  const clock = { now: 1000 };
+  const document = new EventTarget();
+  const answered = [];
+  document.addEventListener('fsb-dialog-answered', (e) => answered.push(JSON.parse(e.detail)));
+  const window = {};
+  const context = vm.createContext({
+    window, document, location: { href }, CustomEvent, JSON, Object, String, Number, Math,
+    Date: { now: () => clock.now },
+  });
+  const install = vm.runInContext(`${GUARD_SOURCE}\nfsbDialogGuardInPage`, context);
+  const arm = (policy) => document.dispatchEvent(new CustomEvent('fsb-dialog-arm', { detail: JSON.stringify(policy) }));
+  return { window, install, answered, arm, clock };
+}
+
+test('the page guard answers alert, confirm and prompt at once, and reports each', () => {
+  const page = guardPage();
+  assert.deepEqual(plain(page.install()), { installed: true, url: CART });
+  assert.deepEqual(plain(page.install()), { installed: false, url: CART }, 'installs once per document');
+  assert.equal(page.window.alert('Saved.'), undefined);
+  assert.equal(page.window.confirm('Delete?'), false);
+  assert.equal(page.window.prompt('Name?', 'Guest'), null);
+  assert.deepEqual(page.answered, [
+    { type: 'alert', message: 'Saved.', answer: 'closed' },
+    { type: 'confirm', message: 'Delete?', answer: 'dismissed' },
+    { type: 'prompt', message: 'Name?', answer: 'dismissed', defaultPrompt: 'Guest' },
+  ]);
+  page.window.confirm(`  ${'x'.repeat(300)}\n\n end `);
+  assert.equal(page.answered[3].message.length, 200, 'a long message is clipped');
+});
+
+test('the page guard accepts the next dialog once when armed, with the armed reply', () => {
+  const page = guardPage();
+  page.install();
+  page.arm({ ttlMs: 60000 });
+  assert.equal(page.window.confirm('Delete?'), true);
+  assert.equal(page.window.confirm('Delete?'), false, 'armed once');
+  page.arm({ ttlMs: 60000, promptText: 'Ada' });
+  assert.equal(page.window.prompt('Name?', 'Guest'), 'Ada');
+  page.arm({ ttlMs: 60000 });
+  assert.equal(page.window.prompt('Name?', 'Guest'), 'Guest', 'no reply takes the default');
+  page.arm({ ttlMs: 60000 });
+  assert.equal(page.window.prompt('Name?'), '', 'and no default is empty');
+  page.arm({ ttlMs: 60000 });
+  page.window.alert('Saved.');
+  assert.equal(page.window.confirm('Delete?'), true, 'an alert leaves the arm for the confirm after it');
+  page.arm({ ttlMs: 60000 });
+  page.clock.now += 60000;
+  assert.equal(page.window.confirm('Delete?'), false, 'an arm lapses after a minute');
+  assert.equal(page.answered.filter((d) => d.answer === 'accepted').length, 5);
+});
+
+function guardInstaller({ safari = true, owned = true, url = CART, installed = true, fail = false, hang = false } = {}) {
+  const injections = [];
+  const timers = [];
+  const context = vm.createContext({
+    Set, Array, Number, Error, Promise,
+    // The install bound fires at once, as if the page took that long.
+    setTimeout: (fn, ms) => { timers.push(ms); if (hang) fn(); return timers.length; },
+    clearTimeout() {},
+    FsbPlatform: safari ? { id: 'safari', caps: { cdp: false } } : { id: 'chrome', caps: { cdp: true } },
+    fsbAgentRegistryInstance: { getOwner: (tabId) => (owned ? `agent-for-${tabId}` : null) },
+    chrome: {
+      scripting: {
+        async executeScript(options) {
+          injections.push({ ...options, func: options.func.name });
+          if (fail) throw new Error('Cannot access contents of the page');
+          if (hang) return new Promise(() => {});
+          return [{ result: { installed, url } }];
+        },
+      },
+    },
+  });
+  context.globalThis = context;
+  const ensure = vm.runInContext(`${GUARD_SOURCE}\nfsbEnsureDialogGuard`, context);
+  return { ensure, injections, timers };
+}
+
+test('Safari puts the guard in the main frame of an agent tab, once per document', async () => {
+  const safari = guardInstaller();
+  assert.equal(await safari.ensure(7), true);
+  assert.equal(await safari.ensure(7), true);
+  assert.deepEqual(plain(safari.injections), [
+    { target: { tabId: 7, frameIds: [0] }, world: 'MAIN', injectImmediately: true, func: 'fsbDialogGuardInPage' },
+  ]);
+
+  const stale = guardInstaller({ url: CART });
+  assert.equal(await stale.ensure(7, ORDER), false, 'the injection reached the old document');
+  assert.equal(await stale.ensure(7), true, 'so the next action installs it again');
+  assert.equal(stale.injections.length, 2);
+  const reloaded = guardInstaller({ installed: false });
+  assert.equal(await reloaded.ensure(7, CART), false, 'a reload whose injection found the old guard');
+  const committed = guardInstaller();
+  assert.equal(await committed.ensure(7, CART), true, 'a fresh install at the committed URL counts');
+
+  const hung = guardInstaller({ hang: true });
+  assert.equal(await hung.ensure(7), false, 'a page that does not answer is left to the action deadline');
+  assert.deepEqual(hung.timers, [2000]);
+
+  for (const [name, options] of [['Chrome', { safari: false }], ['a tab no agent owns', { owned: false }]]) {
+    const other = guardInstaller(options);
+    assert.equal(await other.ensure(7), false, name);
+    assert.deepEqual(other.injections, [], name);
+  }
+  const refused = guardInstaller({ fail: true });
+  assert.equal(await refused.ensure(7), false, 'a page that refuses scripts');
 });

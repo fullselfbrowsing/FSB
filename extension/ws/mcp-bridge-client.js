@@ -2657,9 +2657,11 @@ class MCPBridgeClient {
       : null;
     if (dialogStep && dialogStep.refusal) return scrubbed(dialogStep.refusal);
     // A call that answers a dialog, or would have answered one the user
-    // closed meanwhile, never touches the page.
+    // closed meanwhile, never touches the page. In Safari the page guard
+    // already answered it, and the call arms the next one instead (arm).
     const answersDialog = !!(dialogStep
-      && (dialogStep.answer || dialogStep.alreadyClosed || typeof dialogStep.promptText === 'string'));
+      && (dialogStep.answer || dialogStep.alreadyClosed || typeof dialogStep.promptText === 'string'
+        || dialogStep.arm));
 
     // Check dialogs before this probe: its script cannot run on a blocked page.
     // set_attribute may not change the type, style or value attribute of a
@@ -2712,12 +2714,17 @@ class MCPBridgeClient {
         return executeCDPToolDirect({ tool: toolDef._cdpVerb, params }, tabId);
       }
       // Default: send to content script (content-routed or unknown tools)
+      // In Safari, an accept the agent asked for rides on the next action,
+      // which arms the page's dialog guard (utils/dialog-watch.js takeArmed).
+      const dialogPolicy = dialogWatch && typeof dialogWatch.takeArmed === 'function'
+        ? dialogWatch.takeArmed(tabId) : null;
       const message = {
         action: 'executeAction',
         tool: payload.tool,
         params,
         source: 'mcp-manual',
         ...(settle.window ? { settleWindow: settle.window } : {}),
+        ...(dialogPolicy ? { dialogPolicy } : {}),
       };
       const send = () => this._sendToContentScript(tabId, message);
       // An action that navigates closes its connection before it can answer;
@@ -2794,6 +2801,11 @@ class MCPBridgeClient {
     }
     // Its change report included.
     actionResult = scrubbed(actionResult);
+    // Safari: dialogs the page guard answered while the action ran.
+    if (dialogWatch && typeof dialogWatch.noteAnswered === 'function' && actionResult
+        && Array.isArray(actionResult.dialogs)) {
+      dialogWatch.noteAnswered(tabId, actionResult.dialogs);
+    }
 
     // Session-recorder action tap: all three routes (content, cdp,
     // background) converge here with the resolver-approved tab identity.
