@@ -160,6 +160,26 @@ class ProtectedSessionControllerTest {
     }
 
     @Test
+    fun autoLoginFillsAgainWhenUnlockWasPressedButTheEntryDidNotPass() {
+        // Review B-IN-05: an Unlock pressed is not a pass. A dropped key press, or a screen that read no PIN yet, leaves
+        // the test lock up, and the fill is tried again rather than waiting out the 20 s.
+        val testLock = FakeTestLock(autoLogin = true, fills = mutableListOf(true, true, true), rejects = 2)
+        val session = asleepWithoutALock(testLock)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.FILL_RETRY_MS * 6)
+        assertEquals(3, testLock.fillTimes.size)
+        testLock.fillTimes.zipWithNext().forEach { (first, second) ->
+            assertTrue("$first then $second", second - first >= ProtectedSessionController.FILL_RETRY_MS)
+        }
+        assertEquals(1, log.count { it == "show" })
+        assertEquals("s1", outlet.replays.single().id)
+        assertEquals(State.ACTIVE, session.state)
+        // Once it passed, nothing fills it again.
+        clock.advance(ProtectedSessionController.FILL_RETRY_MS * 4)
+        assertEquals(3, testLock.fillTimes.size)
+    }
+
+    @Test
     fun aPassFromAnEarlierSessionDoesNotSkipTheTestLock() {
         // Review A-WR-04: a port whose show forgets nothing. The pass left over never counts, and the wait runs out.
         val testLock = FakeTestLock(autoLogin = false, passed = true, resetOnShow = false)
@@ -1283,6 +1303,8 @@ class ProtectedSessionControllerTest {
         private val resetOnShow: Boolean = true,
         private val fills: MutableList<Boolean> = mutableListOf(),
         private val beforeShow: () -> Unit = {},
+        /** How many fills press Unlock on an entry the screen does not take, as a dropped key press does. */
+        private var rejects: Int = 0,
     ) : TestLockPort {
         override val armed: Boolean = true
         override var showing: Boolean = false
@@ -1299,7 +1321,7 @@ class ProtectedSessionControllerTest {
             log += "autoFill"
             fillTimes += clock.now
             val filled = if (fills.isEmpty()) false else fills.removeAt(0)
-            if (filled) passed = true
+            if (filled && rejects > 0) rejects -= 1 else if (filled) passed = true
             return filled
         }
 

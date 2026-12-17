@@ -42,7 +42,7 @@ internal interface TestLockPort {
     val passed: Boolean
     fun show()
 
-    /** Fills and submits the test PIN by node actions. False when the keypad is not there yet. */
+    /** Fills and submits the test PIN by node actions. False when the keypad is not there yet; true is not a pass. */
     fun autoFill(): Boolean
     fun dismiss()
 
@@ -203,7 +203,6 @@ internal class ProtectedSessionController(
 
     /** This wake has seen its test lock up and not passed, so a pass from now on is this wake's own. */
     private var sawUnpassedThisWake = false
-    private var filledThisWake = false
     private var lastFillAt: Long? = null
     private var idleToken = 0L
     private var idleCancel: (() -> Unit)? = null
@@ -278,7 +277,6 @@ internal class ProtectedSessionController(
                 run = callerRun
                 shownThisWake = false
                 sawUnpassedThisWake = false
-                filledThisWake = false
                 lastFillAt = null
                 ++epoch
             }
@@ -569,12 +567,14 @@ internal class ProtectedSessionController(
                 val due = synchronized(lock) {
                     if (epoch != wake) return
                     val last = lastFillAt
-                    val due = !filledThisWake && (last == null || now - last >= FILL_RETRY_MS)
+                    val due = last == null || now - last >= FILL_RETRY_MS
                     if (due) lastFillAt = now
                     due
                 }
-                // The keypad arrives some frames after the screen: a fill that finds nothing is tried again.
-                if (due && testLock.autoFill()) synchronized(lock) { if (epoch == wake) filledThisWake = true }
+                // The keypad arrives some frames after the screen, and an Unlock pressed is not an entry that passed:
+                // a dropped key press, or a screen that had no PIN to compare yet, leaves the test lock up. So the fill
+                // is tried again every FILL_RETRY_MS until the test lock passes or the wait ends (review B-IN-05).
+                if (due) testLock.autoFill()
             }
             // Review A-WR-04: a pass counts only after this wake saw the test lock up and not passed, so a pass left
             // from an earlier wake is not this one, whatever the port's show forgets.
@@ -784,7 +784,7 @@ internal class ProtectedSessionController(
         const val VERIFY_MS = 5_000L
         const val POLL_MS = 100L
 
-        /** How often Auto-Login tries the test lock's keypad until it is there. */
+        /** How often Auto-Login fills the test lock again until it passes. */
         const val FILL_RETRY_MS = 500L
         const val PHONE_ASLEEP = "phone_asleep"
         const val PHONE_WAKING = "phone_waking"
