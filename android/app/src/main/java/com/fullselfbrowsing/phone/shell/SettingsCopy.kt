@@ -154,7 +154,7 @@ internal object SettingsCopy {
 
     /** Chrome FSB's Auto-Login sentence, kept to FSB's own test lock screen and the test PIN (D-01). */
     const val AUTO_LOGIN_HINT = "When enabled, FSB will detect its test lock screen and sign in automatically using " +
-        "the test PIN. It never fills your phone’s real lock screen."
+        "the test PIN. It works only with Test lock screen on. It never fills your phone’s real lock screen."
     const val SHOW_PIN = "Show test PIN"
     const val TEST_PIN = "Test PIN"
     const val NO_PIN = "Save with Test lock screen on to create the test PIN."

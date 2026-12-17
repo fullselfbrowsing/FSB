@@ -403,6 +403,8 @@ class SettingsCopyTest {
         assertEquals("Enable Auto-Login", SettingsCopy.AUTO_LOGIN)
         assertTrue(SettingsCopy.AUTO_LOGIN_HINT.startsWith("When enabled, FSB will detect"))
         assertTrue(SettingsCopy.AUTO_LOGIN_HINT.endsWith("It never fills your phone’s real lock screen."))
+        // Review B-IN-06: Auto-Login fills only the test lock, so it does nothing with Test lock screen off.
+        assertTrue(SettingsCopy.AUTO_LOGIN_HINT.contains("It works only with Test lock screen on."))
         assertTrue(SettingsCopy.WAKE_HINT.contains("waits 20 seconds"))
         assertTrue(SettingsCopy.WAKE_HINT.contains("after 60 seconds without a call"))
         assertTrue(SettingsCopy.WAKE_HINT.endsWith("Off, a call on a locked phone stops the agent and removes its pairing."))
