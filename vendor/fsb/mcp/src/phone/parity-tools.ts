@@ -50,7 +50,7 @@ export const PHONE_TOOLS: readonly PhoneTool[] = [
   {
     name: 'fill_credential',
     type: 'mcp:fill-credential',
-    description: 'Fill the foreground app’s login on the phone after biometric approval.',
+    description: 'Fill the foreground app’s login on the phone. The secret never leaves the phone.',
     readOnly: false,
     inputSchema: {
       type: 'object',
@@ -70,7 +70,7 @@ export const PHONE_TOOLS: readonly PhoneTool[] = [
   {
     name: 'use_payment_method',
     type: 'mcp:use-payment-method',
-    description: 'Fill a saved card\'s number, and optionally its other fields, on the phone after approval and biometric authentication.',
+    description: 'Fill a saved card\'s number, and optionally its other fields, on the phone after the owner approves it there.',
     readOnly: false,
     inputSchema: {
       type: 'object',

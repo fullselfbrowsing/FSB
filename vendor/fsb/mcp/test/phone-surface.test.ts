@@ -83,6 +83,10 @@ describe('phone surface', { concurrency: false }, () => {
     }
   });
 
+  test('no phone tool description promises a biometric prompt', () => {
+    for (const tool of PHONE_TOOLS) assert.doesNotMatch(tool.description, /biometric/i, tool.name);
+  });
+
   test('disconnected phone wording keeps the typed code and does not say content script', () => {
     const wording = phoneDisconnectedWording('extension_not_connected');
     assert.equal(wording.code, 'extension_not_connected');
@@ -96,7 +100,7 @@ describe('phone surface', { concurrency: false }, () => {
     Object.defineProperty(bridge, 'isConnected', { value: true });
     bridge.sendAndWait = async (request) => {
       requests.push(request);
-      return { success: false, errorCode: 'vault_not_unlocked', status: 'not unlocked' };
+      return { success: false, errorCode: 'vault_update_pending' };
     };
     const server = new McpServer({ name: 'phone-tools-test', version: '1' });
     registerPhoneTools(server, bridge, new TaskQueue());
@@ -116,7 +120,7 @@ describe('phone surface', { concurrency: false }, () => {
       });
       assert.deepEqual(requests, [{ type: 'mcp:fill-credential', payload: { credential_id: id, ref: 'e4' } }]);
       assert.equal(result.isError, true);
-      assert.match(JSON.stringify(result.content), /vault_not_unlocked/);
+      assert.match(JSON.stringify(result.content), /vault_update_pending/);
       const extensionArgs = (createRuntime().server as unknown as {
         _registeredTools: Record<string, { inputSchema: { shape: object } }>;
       })._registeredTools.fill_credential.inputSchema.shape;
