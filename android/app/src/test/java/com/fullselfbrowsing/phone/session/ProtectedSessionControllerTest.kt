@@ -209,6 +209,31 @@ class ProtectedSessionControllerTest {
     }
 
     @Test
+    fun aReplayIsWantedOnlyWhileTheSessionStillWaitsForItsCall() {
+        // Review A-WR-01: the replay waits for FSB's own screen to leave the front, and a touch can land meanwhile.
+        val session = active()
+        val wanted = outlet.wanted.single()
+        assertTrue(wanted())
+        session.interrupt(Reason.UNEXPECTED_TOUCH)
+        assertFalse("an interruption answered the call: the replay runs nothing", wanted())
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.INTERRUPTED, session.state)
+        assertFalse(wanted())
+        assertEquals("unexpected_touch", outlet.answers.single().third.errorCode)
+
+        // A stop, and the call's own answer, end the wait too.
+        reset()
+        val stopped = active()
+        stopped.stop()
+        assertFalse(outlet.wanted.single()())
+        reset()
+        val answered = active()
+        assertTrue(outlet.wanted.single()())
+        answered.after("s1", HandleResult(true, null))
+        assertFalse(outlet.wanted.single()())
+    }
+
+    @Test
     fun aTouchWithNoCallInFlightSendsTheInterruptionFrame() {
         val session = active()
         session.after("s1", HandleResult(true, null))
@@ -927,6 +952,7 @@ class ProtectedSessionControllerTest {
         states.clear()
         outlet.answers.clear()
         outlet.replays.clear()
+        outlet.wanted.clear()
         outlet.frames.clear()
         outlet.socketUp = true
         store.settle()
@@ -1097,6 +1123,7 @@ class ProtectedSessionControllerTest {
     private inner class FakeOutlet : Outlet {
         val answers = ArrayList<Triple<String, Long, HandleResult>>()
         val replays = ArrayList<HeldCall>()
+        val wanted = ArrayList<() -> Boolean>()
         val frames = ArrayList<String>()
         var socketUp = true
 
@@ -1106,9 +1133,10 @@ class ProtectedSessionControllerTest {
             return socketUp
         }
 
-        override fun replay(call: HeldCall) {
+        override fun replay(call: HeldCall, wanted: () -> Boolean) {
             log += "replay:${call.id}"
             replays += call
+            this.wanted += wanted
         }
 
         override fun sendFrame(json: String): Boolean {

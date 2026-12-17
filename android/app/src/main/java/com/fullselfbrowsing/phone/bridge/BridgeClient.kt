@@ -276,13 +276,14 @@ class BridgeClient(
     /**
      * Runs a frame the protected session held until the phone woke (quick task 261216-j18), as [accept] would have run
      * it, without asking [callFilter] again, and answers it through [sendResult]. Nothing runs when the socket it came
-     * on has dropped or been replaced since.
+     * on has dropped or been replaced since, or when [wanted], asked inside the request lock, says the session no
+     * longer waits for it: an interruption already answered it (review A-WR-01).
      */
-    fun replay(raw: String, generation: Long, arrivedAt: Long) {
+    fun replay(raw: String, generation: Long, arrivedAt: Long, wanted: () -> Boolean = { true }) {
         val type = EnvelopeCodec.field(raw, "type") ?: return
         val refusals = mutableListOf<String>()
         val result = serializeRequest {
-            if (generation != connectionGeneration || terminated || dropped) return@serializeRequest null
+            if (generation != connectionGeneration || terminated || dropped || !wanted()) return@serializeRequest null
             requestArrivedAt = arrivedAt
             refusalsAfterReply = refusals
             try {

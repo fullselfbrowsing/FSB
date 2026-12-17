@@ -110,14 +110,15 @@ internal class AndroidProtectedSession(
             override fun answer(id: String, generation: Long, result: HandleResult): Boolean =
                 service.bridge.sendResult(id, result, generation, filtered = false)
 
-            override fun replay(call: HeldCall) {
+            override fun replay(call: HeldCall, wanted: () -> Boolean) {
                 replays.execute {
                     // FSB's own wake screen and test lock leave the front first, as an approved action waits.
                     val deadline = SystemClock.elapsedRealtime() + HeldStart.FOREGROUND_WAIT_MS
-                    while ((ownScreenShowing || ownWindowInFront()) && SystemClock.elapsedRealtime() < deadline) {
+                    while (wanted() && (ownScreenShowing || ownWindowInFront()) && SystemClock.elapsedRealtime() < deadline) {
                         SystemClock.sleep(REPLAY_POLL_MS)
                     }
-                    service.bridge.replay(call.raw, call.generation, call.arrivedAt)
+                    // Asked again inside the bridge's request lock: an interruption meanwhile answered the call.
+                    service.bridge.replay(call.raw, call.generation, call.arrivedAt, wanted)
                 }
             }
 

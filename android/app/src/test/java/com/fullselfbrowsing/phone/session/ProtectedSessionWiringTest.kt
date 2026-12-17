@@ -84,7 +84,7 @@ class ProtectedSessionWiringTest {
         assertTrue(dropped.trimEnd().endsWith("protectedSession.connectionLost()"))
         // The session's own answers skip the result filter, and its replays and frames go through the bridge.
         assertTrue(adapter.contains("service.bridge.sendResult(id, result, generation, filtered = false)"))
-        assertTrue(adapter.contains("service.bridge.replay(call.raw, call.generation, call.arrivedAt)"))
+        assertTrue(adapter.contains("service.bridge.replay(call.raw, call.generation, call.arrivedAt, wanted)"))
         assertTrue(adapter.contains("service.bridge.sendFrame(json)"))
         assertTrue(adapter.contains("service.bridge.serializeRequest { service.refs.clear() }"))
     }
@@ -227,8 +227,8 @@ class ProtectedSessionWiringTest {
         val start = between(adapter, "override fun startWake() {", "\n            }\n")
         assertTrue(start.indexOf("WakeActivity.wanted = true") in 0 until start.indexOf("main.post {"))
         // The replay waits for FSB's own window to leave the front, as an approved action does.
-        val replay = between(adapter, "override fun replay(call: HeldCall) {", "\n            }\n")
-        assertTrue(replay.contains("(ownScreenShowing || ownWindowInFront())"))
+        val replay = between(adapter, "override fun replay(call: HeldCall, wanted: () -> Boolean) {", "\n            }\n")
+        assertTrue(replay.contains("while (wanted() && (ownScreenShowing || ownWindowInFront())"))
         assertTrue(replay.contains("HeldStart.FOREGROUND_WAIT_MS"))
         // The JVM's copy of the companion: finishing with no screen up only clears the flags.
         WakeActivity.wanted = true

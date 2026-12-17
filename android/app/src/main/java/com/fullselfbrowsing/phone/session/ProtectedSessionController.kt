@@ -75,7 +75,12 @@ internal data class HeldCall(
 internal interface Outlet {
     /** The controller's own answer to [id], not passed through the result filter. True when the socket took it. */
     fun answer(id: String, generation: Long, result: HandleResult): Boolean
-    fun replay(call: HeldCall)
+
+    /**
+     * Runs [call] again now that the phone is unlocked, only while [wanted] is true: an interruption between the
+     * unlock and the run has answered the call already, and the call must then not run at all (review A-WR-01).
+     */
+    fun replay(call: HeldCall, wanted: () -> Boolean)
     fun sendFrame(json: String): Boolean
 }
 
@@ -564,8 +569,11 @@ internal class ProtectedSessionController(
         }
         onState(State.ACTIVE, null)
         armIdle()
-        outlet.replay(call)
+        outlet.replay(call) { owns(call.id) }
     }
+
+    /** The session is live and still waits for [id]'s own answer: nothing has ended it or answered it. */
+    private fun owns(id: String): Boolean = synchronized(lock) { current == State.ACTIVE && inFlight.containsKey(id) }
 
     /** Ends the wake [wake] began, if it is still the one under way. */
     private fun end(wake: Long, reason: Reason) {

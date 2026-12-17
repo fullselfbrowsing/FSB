@@ -158,6 +158,32 @@ class BridgeFilterTest {
     }
 
     @Test
+    fun aReplayTheSessionNoLongerWantsRunsNothing() {
+        // Review A-WR-01: an interruption between the unlock and the replay has answered the call already.
+        var runs = 0
+        client.snapshotProvider = {
+            runs += 1
+            HandleResult(true, null, mapOf("text" to "screen"))
+        }
+        try {
+            val socket = open()
+            var asked = 0
+            client.replay(SNAPSHOT, client.connectionGeneration, 1L) {
+                asked += 1
+                false
+            }
+            assertEquals(1, asked)
+            assertEquals(0, runs)
+            assertTrue(socket.sent.isEmpty())
+            client.replay(SNAPSHOT, client.connectionGeneration, 1L) { true }
+            assertEquals(1, runs)
+            assertEquals("s1", JSONObject(socket.sent.single()).getString("id"))
+        } finally {
+            client.shutDown()
+        }
+    }
+
+    @Test
     fun aReplayedRefusalStopsOnlyAfterItsReply() {
         client.contextProvider = { ActionContext(locked = true) }
         val framesAtStop = ArrayList<Int>()
