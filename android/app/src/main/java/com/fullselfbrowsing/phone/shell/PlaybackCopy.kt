@@ -24,7 +24,10 @@ internal object PlaybackCopy {
         RecordingTimeline.SECRET -> "a password or code was on screen"
         RecordingTimeline.FSB -> "an FSB screen was open"
         RecordingTimeline.LOCKED -> "the phone was locked"
-        RecordingTimeline.BLOCKED_APP -> "an app you set to Off or Ask was in front"
+        // The stored value is still blocked_app (A-05). It is written for an app set to Off or Ask, and for a window
+        // the phone could not read, the recent apps screen among them (review B WR-02).
+        RecordingTimeline.BLOCKED_APP -> "an app set to Off or Ask, the recent apps screen, or a window the phone " +
+            "could not read was on screen"
         RecordingTimeline.PAUSED -> "you paused the agent"
         RecordingTimeline.LIMIT -> "the recording reached its size limit"
         else -> "the screen could not be captured"
