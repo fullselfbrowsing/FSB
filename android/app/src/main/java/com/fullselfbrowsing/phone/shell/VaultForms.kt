@@ -241,7 +241,7 @@ internal fun CardForm(
 
 /**
  * The per-app access store, loaded off the main thread as the Rules tab loads it, so the save rule reads the owner's
- * own modes and not only the fixed no-go list. Null until it is loaded; the forms do not save before then.
+ * own modes. Null until it is loaded; the forms do not save before then.
  */
 @Composable
 private fun appAccess(): AppAccessStore? {

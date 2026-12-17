@@ -45,7 +45,7 @@ internal class VaultController(
         accessCode(target.app)?.let { code ->
             val tool = type.removePrefix("mcp:").replace('-', '_')
             val effect = if (tool.startsWith("list_")) "read" else "ordinary"
-            AppAccess.noteRefusal(target.app, tool, if (code == "vault_unavailable") AppAccess.NO_GO else code, effect)
+            AppAccess.noteRefusal(target.app, tool, code, effect)
             return failure(code)
         }
         val switches = VaultStore.switches(service)
@@ -317,13 +317,10 @@ internal class VaultController(
         const val EMPTY_STATUS = "none saved for this app"
 
         /**
-         * Why the vault answers nothing for [app], or null when it may. A no-go app keeps vault_unavailable, the
-         * code it answered before the owner could switch apps; an Off or Ask app answers app_off or app_ask.
+         * Why the vault answers nothing for [app], or null when it may: app_off or app_ask for an app the owner set to
+         * Off or Ask. App access no longer answers no_go (quick task 261216-pn4), so there is nothing to map.
          */
-        fun accessCode(app: String): String? {
-            val code = AppAccess.answer(app) ?: return null
-            return if (code == AppAccess.NO_GO) "vault_unavailable" else code
-        }
+        fun accessCode(app: String): String? = AppAccess.answer(app)
     }
 }
 
