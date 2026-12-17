@@ -6,6 +6,7 @@ import com.fullselfbrowsing.phone.vault.VaultIndex
 import com.fullselfbrowsing.phone.vault.VaultKind
 import com.fullselfbrowsing.phone.vault.VaultRecovery
 import com.fullselfbrowsing.phone.vault.VaultSwitches
+import com.fullselfbrowsing.phone.vault.WrapKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -49,10 +50,12 @@ class VaultStatusTest {
         override fun biometric() = answer("biometric", true)
         override fun biometricAvailable() = answer("biometricAvailable", true)
         override fun hasFile() = answer("hasFile", file)
+        override fun wrapKind() = answer("wrapKind", WrapKind.Biometric)
+        override fun screenLock() = answer("screenLock", false)
     }
 
     private val everything = setOf("index", "legacy", "recovery", "legacyLost", "switches", "denied", "backupAt",
-        "backupChanges", "pinLength", "biometric", "biometricAvailable", "hasFile")
+        "backupChanges", "pinLength", "biometric", "biometricAvailable", "hasFile", "wrapKind", "screenLock")
 
     private fun fullIndex() = VaultIndex("digest", listOf(entry), total = 3, groups = listOf(group))
 
@@ -70,6 +73,9 @@ class VaultStatusTest {
         assertEquals(2, status.legacy)
         assertEquals(6, status.pinLength)
         assertTrue(status.biometric)
+        // The update card reads which key wraps the vault key, and whether the phone has a screen lock.
+        assertEquals(WrapKind.Biometric, status.wrapKind)
+        assertFalse(status.screenLock)
         assertFalse(status.unreadable)
     }
 
@@ -90,6 +96,9 @@ class VaultStatusTest {
         assertTrue(status.countUnknown)
         assertEquals(VaultSwitches(agentLogins = true, agentCards = true), status.switches)
         assertFalse(status.biometric)
+        // No update card opens a prompt on a guess, and no screen-lock line shows on one.
+        assertEquals(WrapKind.None, status.wrapKind)
+        assertTrue(status.screenLock)
     }
 
     @Test fun aThrowingReaderKeepsWhatTheLastStatusSaid() {
@@ -128,6 +137,12 @@ class VaultStatusTest {
 
     @Test fun theTabLoadsThroughTheTotalLoaderAndTheVaultKeyProbeNeverThrows() {
         val tab = source("shell/VaultTab.kt")
+        val readers = tab.substringAfter("internal fun statusReaders(").substringBefore("\n}\n")
+        assertTrue(readers.contains("override fun wrapKind(): WrapKind = VaultStore.wrapKind(context)"))
+        assertTrue(readers.contains("override fun screenLock(): Boolean = VaultStore.screenLock(context)"))
+        val load = tab.substringAfter("internal fun loadVaultStatus(").substringBefore("\n}\n")
+        assertTrue(load.contains("wrapKind = read(last?.wrapKind ?: WrapKind.None) { readers.wrapKind() }"))
+        assertTrue(load.contains("screenLock = read(last?.screenLock ?: true) { readers.screenLock() }"))
         val produce = tab.substringAfter("val status by produceState<VaultStatus?>(null, version, lock) {").substringBefore("\n    }\n")
         assertTrue(produce.contains("loadVaultStatus(statusReaders(context), last)"))
         assertTrue(produce.contains("catch (stop: CancellationException)"))

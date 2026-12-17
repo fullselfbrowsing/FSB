@@ -401,6 +401,90 @@ class VaultTabSourceTest {
         assertTrue(load.contains("biometricAvailable = read(last?.biometricAvailable ?: false) { readers.biometricAvailable() }"))
     }
 
+    /**
+     * D-04 and A-06: a vault not yet updated gets a card right under the helper that opens the update's one prompt by
+     * itself once per unlock and again from its button, and goes once the vault is updated. With no screen lock the
+     * card says to set one (A-03). The earlier key is swept at tab load and after a move (A-01).
+     */
+    @Test fun theTabOffersTheOneTimeUpdateOncePerUnlock() {
+        val tab = source("shell/VaultTab.kt")
+        val unlocked = tab.substringAfter("private fun UnlockedState(").substringBefore("\n}\n")
+        val helper = unlocked.substringAfter("Text(VaultCopy.UNLOCKED_HELPER")
+        assertTrue(helper.substringAfter("\n").trimStart().startsWith("KeyUpdate(status, ops, say, reload)"))
+        // Above the transfer branch, so an open import or export screen still shows it.
+        assertTrue(unlocked.indexOf("KeyUpdate(status, ops, say, reload)") < unlocked.indexOf("if (canTransfer && transfer != null) {"))
+        assertEquals(1, Regex("(?<!fun )KeyUpdate\\(").findAll(tab).count())
+        val card = tab.substringAfter("private fun KeyUpdate(").substringBefore("\n}\n")
+        // No screen lock: one line, and no update.
+        val noLock = card.substringAfter("if (!status.screenLock) {").substringBefore("\n    }\n")
+        assertTrue(noLock.contains("Panel { Text(VaultCopy.NO_SCREEN_LOCK) }"))
+        assertTrue(noLock.contains("return"))
+        assertTrue(card.indexOf("if (!status.screenLock) {") in 0 until card.indexOf("ops.updateKey {"))
+        // Only a vault not yet updated whose key still opens it.
+        val pending = "val pending = status.wrapKind == WrapKind.Biometric && status.recovery != VaultRecovery.Step.OfferNewVault"
+        assertTrue(card.contains(pending))
+        assertTrue(card.indexOf("if (!pending) return") in card.indexOf(pending) until card.indexOf("ops.updateKey {"))
+        // Once per unlock by itself, settled before it is asked for, after the tab's own prompt's gap through ops.
+        val effect = card.substringAfter("LaunchedEffect(ops) {").substringBefore("\n    }\n")
+        assertTrue(effect.contains("if (UpdatePrompt.settled != VaultLock.generation) {"))
+        assertTrue(effect.indexOf("UpdatePrompt.settled = VaultLock.generation") in 0 until effect.indexOf("update()"))
+        assertTrue(tab.contains("private object UpdatePrompt {\n    @Volatile var settled = -1\n}"))
+        // And from its button, while no other prompt or operation is in flight.
+        assertTrue(card.contains("Primary(VaultCopy.UPDATE_BUTTON, enabled = !updating && !ops.busy) { update() }"))
+        assertTrue(card.contains("Panel(border = orange) {"))
+        assertTrue(card.contains("Text(VaultCopy.UPDATE_TITLE, fontWeight = FontWeight.SemiBold)"))
+        val update = card.substringAfter("fun update() {").substringBefore("\n    }\n")
+        assertTrue(update.trimStart().startsWith("if (updating || ops.busy) return"))
+        assertTrue(update.contains("ops.updateKey { sentence ->"))
+        assertTrue(update.indexOf("say(sentence)") in 0 until update.indexOf("reload()"))
+        // The sweep at tab load, on the vault thread.
+        assertEquals(1, tab.split("VaultStore.sweepOldKey(context)").size - 1)
+        assertTrue(tab.substringAfter("internal fun VaultTab() {").substringBefore("\n}\n")
+            .contains("LaunchedEffect(Unit) { VaultStore.sweepOldKey(context) }"))
+
+        val ops = source("shell/VaultScreenOps.kt")
+        val start = ops.substringAfter("fun updateKey(done: (String) -> Unit) {").substringBefore("\n    }\n")
+        assertTrue(start.trimStart().startsWith("if (closed) return done("))
+        assertTrue(start.indexOf("if (busy) return done(") in 0 until start.indexOf("busy = true"))
+        assertTrue(start.indexOf("offMain {") in 0 until start.indexOf("VaultStore.updateCipher(activity)"))
+        assertTrue(start.indexOf("VaultStore.updateCipher(activity)") < start.indexOf("onMain { whenGapAllows(promptClosedAt) { promptUpdate("))
+        val prompt = ops.substringAfter("private fun promptUpdate(").substringBefore("\n    }\n")
+        assertTrue(prompt.contains("authenticateVault(activity, VaultCopy.UPDATE_TITLE, VaultCopy.CARD_TITLE, cipher, signal)"))
+        assertTrue(prompt.indexOf("closed || activity.isFinishing || activity.isDestroyed") in 0 until prompt.indexOf("authenticateVault("))
+        assertTrue(prompt.indexOf("if (closed) return@authenticateVault") in
+            prompt.indexOf("if (authenticated == null)") until prompt.indexOf("VaultStore.updateKey(activity, authenticated)"))
+        assertTrue(prompt.contains("if (authenticated == null) return@authenticateVault finish(VaultCopy.UPDATE_CANCELLED)"))
+        assertTrue(prompt.contains("VaultStore.updateKey(activity, authenticated) { result -> finish(VaultCopy.updateResult(result)) }"))
+        // Every refusal the cipher can meet says why, and an error it does not name says nothing changed.
+        val arms = prompt.substringAfter("prepared.getOrElse { error ->").substringBefore("})")
+        for (arm in listOf("is KeyPermanentlyInvalidatedException -> invalidated(\"updated\")",
+            "is UnrecoverableKeyException -> invalidated(\"updated\")", "is NoScreenLockException -> VaultCopy.NO_SCREEN_LOCK",
+            "else -> VaultCopy.updateResult(VaultRewrap.Result.Failed)")) {
+            assertTrue(arm, arms.contains(arm))
+        }
+        assertTrue(prompt.contains("?: return finish(VaultCopy.updateResult(VaultRewrap.Result.NotPending))"))
+        // The earlier key is swept once a move ends.
+        val move = ops.substringAfter("private inner class LegacyMove(").substringBefore("\n    }\n")
+        val finish = move.substringAfter("private fun finish(sentence: String) {").substringBefore("\n        }\n")
+        assertTrue(finish.indexOf("busy = false") in 0 until finish.indexOf("VaultStore.sweepOldKey(activity)"))
+        assertTrue(finish.indexOf("VaultStore.sweepOldKey(activity)") < finish.indexOf("done(sentence)"))
+
+        assertEquals("Update the vault to work without a fingerprint", VaultCopy.UPDATE_TITLE)
+        assertEquals("Update vault", VaultCopy.UPDATE_BUTTON)
+        assertEquals("Not updated. The tab offers the update again.", VaultCopy.UPDATE_CANCELLED)
+        assertEquals("Vault updated. It works without a fingerprint now.",
+            VaultCopy.updateResult(com.fullselfbrowsing.phone.vault.VaultRewrap.Result.Updated))
+        assertEquals("The vault could not be updated. Nothing changed.",
+            VaultCopy.updateResult(com.fullselfbrowsing.phone.vault.VaultRewrap.Result.Failed))
+        assertEquals(VaultCopy.NO_SCREEN_LOCK, VaultCopy.updateResult(com.fullselfbrowsing.phone.vault.VaultRewrap.Result.NoScreenLock))
+        for (result in com.fullselfbrowsing.phone.vault.VaultRewrap.Result.entries) {
+            assertTrue(result.name, VaultCopy.updateResult(result).isNotBlank())
+        }
+        // The lines a vault not yet updated still reads stay true for it (A-06).
+        assertTrue(VaultCopy.MOVE_BODY.contains("a vault not yet updated asks once more to save them"))
+        assertTrue(VaultCopy.LOAD_GROUPS_BODY.contains("a vault not yet updated asks for one fingerprint"))
+    }
+
     @Test fun theFingerprintCopyIsTheOwners() {
         assertEquals("Unlock with fingerprint or face", VaultCopy.BIOMETRIC_SWITCH)
         assertEquals("Set up a fingerprint in Android settings to use this.", VaultCopy.BIOMETRIC_UNAVAILABLE)

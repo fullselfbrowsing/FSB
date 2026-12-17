@@ -527,13 +527,16 @@ class VaultSafetyTest {
         for (call in listOf("decryptOperation(entry)", "vault.use(entry, authenticated)", "associateWith(::appLabel)")) {
             assertTrue(call, move.substringBefore(call).substringAfterLast("onMain {").contains("offMain {"))
         }
-        // One clock for every prompt the tab opens: each operation's and each move prompt waits for the gap after the
-        // last one closed, whoever opened it, and each callback, like the tab key's, records when its prompt closed.
-        assertTrue(operate.contains("onMain { whenGapAllows(promptClosedAt) { prompted("))
+        // One clock for every prompt the tab opens: each operation's prompt, each move prompt and the update's wait
+        // for the gap after the last one closed, whoever opened it, and each callback, like the tab key's, records
+        // when its prompt closed. An operation that opens no prompt has no gap to wait for.
+        assertTrue(operate.substringAfter("onMain {").contains("else whenGapAllows(promptClosedAt) { prompted("))
         assertTrue(move.contains("onMain { whenGapAllows(promptClosedAt) { promptFor("))
+        val update = screen.substringAfter("fun updateKey(done: (String) -> Unit) {").substringBefore("\n    }\n")
+        assertTrue(update.contains("onMain { whenGapAllows(promptClosedAt) { promptUpdate("))
         val callbacks = Regex("\\{ authenticated ->\\s+shown\\(\\)\\s+promptClosedAt = SystemClock.uptimeMillis\\(\\)").findAll(screen).count()
-        assertEquals(2, callbacks)
-        assertEquals(2, screen.split("{ authenticated ->").size - 1)
+        assertEquals(3, callbacks)
+        assertEquals(3, screen.split("{ authenticated ->").size - 1)
         // A second operation while one is in flight is refused before it touches busy or the cancel signal.
         assertTrue(operate.indexOf("if (busy) return done(") in 0 until operate.indexOf("busy = true"))
         val moveStart = screen.substringAfter("fun moveLegacy(").substringBefore("\n    }\n")
@@ -570,6 +573,43 @@ class VaultSafetyTest {
         assertTrue(stopped.substringAfter("VaultFailure.KeyLost ->").substringBefore("VaultFailure.").contains("start a new vault"))
     }
 
+    /**
+     * D-02: inside the unlocked tab an updated vault (version 2) asks for no fingerprint. Its ready cipher goes
+     * straight to the operation, with no prompt and no gap to wait for; a vault not yet updated keeps its prompt.
+     */
+    @Test
+    fun anUpdatedVaultsTabOperationsOpenNoPrompt() {
+        val screen = mainSource("shell/VaultScreenOps.kt")
+        val operate = screen.substringAfter("fun <T : Any> operate(").substringBefore("\n    }\n")
+        val onMain = operate.substringAfter("onMain {")
+        val ready = onMain.indexOf("if (step is KeyStep.Ready && !step.prompt) unprompted(step, verb, op, finish)")
+        assertTrue(ready >= 0)
+        // The unprompted branch comes first, and only the prompt branch waits for the gap.
+        assertTrue(ready < onMain.indexOf("else whenGapAllows(promptClosedAt) { prompted("))
+        assertEquals(1, operate.split("whenGapAllows(").size - 1)
+        assertTrue(operate.indexOf("VaultStore.operationCipher(activity, write, allowPrompt = true)") < operate.indexOf("onMain {"))
+        val unprompted = screen.substringAfter("private fun <T : Any> unprompted(").substringBefore("\n    }\n")
+        assertFalse(unprompted.contains("authenticateVault"))
+        assertFalse(unprompted.contains("whenGapAllows"))
+        assertFalse(unprompted.contains("promptOpened"))
+        val run = unprompted.indexOf("VaultStore.run(activity, step, step.cipher, op)")
+        assertTrue(run >= 0)
+        // A tab that locked while the cipher was made runs nothing.
+        assertTrue(unprompted.indexOf("if (closed || activity.isFinishing || activity.isDestroyed) return finish(null, closedSentence(verb))") in 0 until run)
+        assertTrue(unprompted.contains("is Outcome.Failed -> finish(null, stopped(outcome.failure, verb))"))
+        // The prompted path still holds the one prompt of a vault not yet updated (A-06).
+        val prompted = screen.substringAfter("private fun <T : Any> prompted(").substringBefore("\n    }\n")
+        assertTrue(prompted.contains("authenticateVault(activity, prompt, detail, step.cipher, signal)"))
+        // No screen lock says, in the tab's one sentence, to set one (A-03).
+        val stopped = screen.substringAfter("private fun stopped(failure: VaultFailure, verb: String): String = when (failure) {")
+            .substringBefore("\n    }\n")
+        val noLock = stopped.substringAfter("VaultFailure.NoScreenLock ->").substringBefore("\n")
+        assertTrue(noLock, noLock.contains("VaultCopy.NO_SCREEN_LOCK"))
+        assertTrue(noLock, noLock.contains("This phone has no screen lock, so nothing was \$verb."))
+        assertEquals("Set a screen lock (a PIN, pattern or password) in Android settings to use the vault.",
+            com.fullselfbrowsing.phone.shell.VaultCopy.NO_SCREEN_LOCK)
+    }
+
     @Test
     fun theServiceTreatsTheVaultTabAndAnOpenPickerAsAPrivateSurface() {
         val service = mainSource("PhoneAccessibilityService.kt")
@@ -578,12 +618,13 @@ class VaultSafetyTest {
         // The tab's own prompts too, and only systemui while one is open over a visible vault screen.
         assertTrue(service.contains("val tabPrompt = VaultSurface.prompting && VaultSurface.visible && app == \"com.android.systemui\""))
         assertTrue(service.contains("if (!vaultApproval && !tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent("))
-        // Every prompt the tab opens is counted while it shows, and ends in its callback and when it fails to open.
+        // Every prompt the tab opens, an operation's on a vault not yet updated, a move's and the update's, is
+        // counted while it shows, and ends in its callback and when it fails to open.
         val ops = mainSource("shell/VaultScreenOps.kt")
-        assertEquals(2, ops.split("authenticateVault(activity").size - 1)
-        assertEquals(2, ops.split("val shown = VaultSurface.promptOpened()").size - 1)
-        assertEquals(2, Regex("\\{ authenticated ->\\s+shown\\(\\)").findAll(ops).count())
-        assertEquals(2, Regex("catch \\(_: Exception\\) \\{\\s+shown\\(\\)").findAll(ops).count())
+        assertEquals(3, ops.split("authenticateVault(activity").size - 1)
+        assertEquals(3, ops.split("val shown = VaultSurface.promptOpened()").size - 1)
+        assertEquals(3, Regex("\\{ authenticated ->\\s+shown\\(\\)").findAll(ops).count())
+        assertEquals(3, Regex("catch \\(_: Exception\\) \\{\\s+shown\\(\\)").findAll(ops).count())
         val tabPrompt = mainSource("shell/VaultTab.kt").substringAfter("private suspend fun prompt(").substringBefore("\n\n")
         assertTrue(tabPrompt.indexOf("val shown = VaultSurface.promptOpened()") in 0 until tabPrompt.indexOf("authenticateVault("))
         assertEquals(2, tabPrompt.split("shown()").size - 1)

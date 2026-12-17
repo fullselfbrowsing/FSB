@@ -1,5 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
+import com.fullselfbrowsing.phone.vault.VaultRewrap
+
 /**
  * Every string the Vault tab shows. FSB's own words (extension/ui/vault-page.js COPY, and control_panel.html's vault
  * section, at 83b9b3ba) are kept word for word wherever they read true on the phone; where FSB says browser, site or
@@ -82,6 +84,24 @@ internal object VaultCopy {
     const val USE_PIN = "Use PIN"
     const val BIOMETRIC_CHANGED = "Your fingerprints changed. Enter your PIN, then turn on fingerprint unlock again."
     const val BIOMETRIC_NOT_NOW = "Fingerprint unlock is not available right now. Enter your PIN."
+
+    // The one-time update of a vault not yet updated (D-04): its key moves to one the unlocked phone opens with no
+    // fingerprint, behind one prompt. The new key needs a secure screen lock (A-03).
+    const val UPDATE_TITLE = "Update the vault to work without a fingerprint"
+    const val UPDATE_BODY = "One fingerprint now, then agents fill logins with no prompt, cards still ask on the " +
+        "approval sheet, and this tab asks for no fingerprint once it is unlocked."
+    const val UPDATE_BUTTON = "Update vault"
+    const val UPDATE_CANCELLED = "Not updated. The tab offers the update again."
+    const val NO_SCREEN_LOCK = "Set a screen lock (a PIN, pattern or password) in Android settings to use the vault."
+
+    /** What the one-time update came to, in the tab's words. */
+    fun updateResult(result: VaultRewrap.Result): String = when (result) {
+        VaultRewrap.Result.Updated -> "Vault updated. It works without a fingerprint now."
+        VaultRewrap.Result.NotPending -> "The vault is already updated."
+        VaultRewrap.Result.NoScreenLock -> NO_SCREEN_LOCK
+        VaultRewrap.Result.Refused -> "This phone refused the vault's new key, so the vault was not updated."
+        VaultRewrap.Result.Failed -> "The vault could not be updated. Nothing changed."
+    }
 
     /** count is null when the tab cannot count the vault's entries (VaultStatus.countUnknown). */
     fun deleteVaultBody(count: Int?): String =
@@ -223,7 +243,8 @@ internal object VaultCopy {
     const val GROUPS_SAVED = "Groups saved"
     const val TOO_MANY_GROUPS_OFF = "FSB can't keep this many groups turned off. Turn fewer off, then try again."
     const val LOAD_GROUPS = "Load groups"
-    const val LOAD_GROUPS_BODY = "FSB reads this vault's groups from its file once, with one biometric."
+    const val LOAD_GROUPS_BODY =
+        "FSB reads this vault's groups from its file once, and a vault not yet updated asks for one fingerprint to do it."
     const val LOAD_GROUPS_PROMPT = "Read the vault's groups"
 
     fun groupEntries(count: Int): String = "Entries: $count"
@@ -365,8 +386,8 @@ internal object VaultCopy {
     const val LEGACY_LOST_BODY =
         "A new fingerprint enrollment locked them on this phone, so they cannot be read. They stay where they were."
     const val MOVE_BODY =
-        "Each saved entry asks for your fingerprint once to read it, then once more to save them all. Until then " +
-            "the agent cannot use them."
+        "Each saved entry asks for your fingerprint once to read it, and a vault not yet updated asks once more to " +
+            "save them. Until then the agent cannot use them."
 
     fun legacyLost(count: Int): String = "$count saved ${VaultScreenOps.entriesWord(count)} from the earlier vault cannot be moved"
 
@@ -383,13 +404,16 @@ internal object VaultCopy {
     const val CANCEL = "Cancel"
 
     /**
-     * After a new fingerprint enrollment (4ct WR-04): the panel and its confirm, moved from VaultActivity. The panel
-     * may point to importing an earlier export (binding answer 6), never to exporting: the locked file cannot be read.
-     * Nothing else goes here.
+     * After the vault's key is gone (4ct WR-04): the panel and its confirm, moved from VaultActivity. PANEL_TITLE is
+     * for a vault not yet updated, whose key a new fingerprint enrollment invalidates; PANEL_TITLE_LOST for an updated
+     * one, whose key Android 12 to 14 delete with the screen lock (A-05). The panel may point to importing an earlier
+     * export (binding answer 6), never to exporting: the locked file cannot be read. Nothing else goes here.
      */
     object Recovery {
         const val PANEL_TITLE =
             "A new fingerprint enrollment locked the vault on this phone. Its saved entries cannot be opened here."
+        const val PANEL_TITLE_LOST = "The vault's key is no longer on this phone, for example after its screen lock " +
+            "was removed. Its saved entries cannot be opened here."
         const val PANEL_BODY = "Start a new vault to save entries again, then import a .kdbx file you exported earlier, if " +
             "you have one. The saved entries in the locked vault are deleted."
         const val START = "Start a new vault"

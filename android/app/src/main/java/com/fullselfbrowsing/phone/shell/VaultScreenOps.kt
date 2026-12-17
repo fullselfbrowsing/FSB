@@ -12,12 +12,14 @@ import androidx.compose.runtime.setValue
 import app.keemobile.kotpass.database.KeePassDatabase
 import com.fullselfbrowsing.phone.vault.KeyStep
 import com.fullselfbrowsing.phone.vault.LegacyRecord
+import com.fullselfbrowsing.phone.vault.NoScreenLockException
 import com.fullselfbrowsing.phone.vault.OpResult
 import com.fullselfbrowsing.phone.vault.Outcome
 import com.fullselfbrowsing.phone.vault.PhoneVault
 import com.fullselfbrowsing.phone.vault.PromptGap
 import com.fullselfbrowsing.phone.vault.VaultFailure
 import com.fullselfbrowsing.phone.vault.VaultMigration
+import com.fullselfbrowsing.phone.vault.VaultRewrap
 import com.fullselfbrowsing.phone.vault.VaultStore
 import com.fullselfbrowsing.phone.vault.authenticateVault
 import com.fullselfbrowsing.phone.vault.VaultEntry
@@ -27,10 +29,12 @@ import java.util.concurrent.Executors
 import javax.crypto.Cipher
 
 /**
- * The Vault tab's operations on the vault file, each behind exactly one biometric prompt, moved here from
- * VaultActivity's settings mode. One instance lives while the tab is unlocked: close() runs when the tab locks or
- * leaves the screen, cancels the prompt in flight, and keeps any further prompt from starting, so a move or a save
- * started while unlocked stops there.
+ * The Vault tab's operations on the vault file, moved here from VaultActivity's settings mode. On an updated vault
+ * (version 2, under the unlocked-device key) they open no prompt: the tab's PIN or fingerprint unlock was the door.
+ * On a vault not yet updated (version 1) each still opens one biometric prompt, until the owner runs updateKey, the
+ * one-time update behind one prompt. One instance lives while the tab is unlocked: close() runs when the tab locks or
+ * leaves the screen, cancels the prompt in flight, and keeps any further prompt or operation from starting, so a move
+ * or a save started while unlocked stops there.
  */
 internal class VaultScreenOps(private val activity: ComponentActivity) {
     private val main = Handler(Looper.getMainLooper())
@@ -49,12 +53,13 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
     }
 
     /**
-     * One vault operation behind one prompt: the cipher (a first write wraps a new key), the prompt, then the
-     * operation on the vault thread. done gets the value, or a sentence saying why nothing was changed. The cipher
-     * is made off the main thread, since it reads the prefs and the file and asks the Keystore, and the prompt opens
-     * on the main thread only while these operations are still open. A second operation asked for while one is in
-     * flight is refused, so close() always reaches the one prompt that is open, and a success that lands after the
-     * tab locked runs nothing.
+     * One vault operation: the cipher (a first write wraps a new key), then the operation on the vault thread. On an
+     * updated vault the cipher needs no prompt, so none opens (unprompted). On a vault not yet updated one prompt
+     * releases it first (prompted), as before the update. done gets the value, or a sentence saying why nothing was
+     * changed. The cipher is made off the main thread, since it reads the prefs and the file and asks the Keystore,
+     * and the operation or its prompt starts on the main thread only while these operations are still open. A second
+     * operation asked for while one is in flight is refused, so close() always reaches the one prompt that is open,
+     * and a success that lands after the tab locked runs nothing.
      */
     fun <T : Any> operate(
         prompt: String,
@@ -75,12 +80,40 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
             } catch (error: Exception) {
                 Result.failure(error)
             }
-            // Any prompt of the tab's that closed just now, this one's own or the fingerprint switch's, gets its gap.
-            onMain { whenGapAllows(promptClosedAt) { prompted(prompt, detail, verb, prepared, op, finish) } }
+            onMain {
+                val step = prepared.getOrNull()
+                // An updated vault opens no prompt, so there is no gap after the last one to wait for.
+                if (step is KeyStep.Ready && !step.prompt) unprompted(step, verb, op, finish)
+                // Any tab prompt that closed just now, this one's own or the fingerprint switch's, gets its gap.
+                else whenGapAllows(promptClosedAt) { prompted(prompt, detail, verb, prepared, op, finish) }
+            }
         }
     }
 
-    /** The second half of operate, on the main thread: the prompt over the prepared cipher, then the operation. */
+    /**
+     * The second half of operate over an updated vault, on the main thread: no prompt; the operation runs on the
+     * vault thread with the cipher the unlocked-device key gave. A tab that locked while the cipher was made, or a
+     * screen that closed, runs nothing.
+     */
+    private fun <T : Any> unprompted(
+        step: KeyStep.Ready,
+        verb: String,
+        op: (KeePassDatabase) -> OpResult<T>,
+        finish: (T?, String?) -> Unit,
+    ) {
+        if (closed || activity.isFinishing || activity.isDestroyed) return finish(null, closedSentence(verb))
+        VaultStore.run(activity, step, step.cipher, op) { outcome ->
+            when (outcome) {
+                is Outcome.Done -> finish(outcome.value, null)
+                is Outcome.Failed -> finish(null, stopped(outcome.failure, verb))
+            }
+        }
+    }
+
+    /**
+     * The second half of operate on a vault not yet updated, on the main thread: the prompt over the prepared cipher,
+     * then the operation. A refused or blocked key step, or one that failed, says why and opens no prompt.
+     */
     private fun <T : Any> prompted(
         prompt: String,
         detail: String,
@@ -129,8 +162,65 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
     }
 
     /**
+     * The one-time update of a vault not yet updated (D-04): one prompt over the version-1 key, then
+     * VaultStore.updateKey wraps the vault key again under the unlocked-device key, on the vault thread. Built like
+     * operate: refused while closed or busy, the cipher made off the main thread, the prompt opened after the gap and
+     * only while these operations are still open, and a success that lands after the tab locked updates nothing. done
+     * gets the sentence the tab shows.
+     */
+    fun updateKey(done: (String) -> Unit) {
+        if (closed) return done(closedSentence("updated"))
+        if (busy) return done("A vault prompt is already open, so nothing was updated.")
+        val finish = { sentence: String -> busy = false; done(sentence) }
+        busy = true
+        offMain {
+            val prepared = try {
+                Result.success(VaultStore.updateCipher(activity))
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
+            // The tab's own fingerprint unlock may have closed just now: the update's prompt waits for its gap.
+            onMain { whenGapAllows(promptClosedAt) { promptUpdate(prepared, finish) } }
+        }
+    }
+
+    /** The second half of updateKey, on the main thread: the update's one prompt, then the update itself. */
+    private fun promptUpdate(prepared: Result<Cipher?>, finish: (String) -> Unit) {
+        val cipher = prepared.getOrElse { error ->
+            return finish(when (error) {
+                is KeyPermanentlyInvalidatedException -> invalidated("updated")
+                // As VaultKeyWrap.invalidated(prefs) reads it, so the sentence agrees with the recovery panel.
+                is UnrecoverableKeyException -> invalidated("updated")
+                is NoScreenLockException -> VaultCopy.NO_SCREEN_LOCK
+                // A missing version-1 key, or any other Keystore refusal: nothing was written.
+                else -> VaultCopy.updateResult(VaultRewrap.Result.Failed)
+            })
+        } ?: return finish(VaultCopy.updateResult(VaultRewrap.Result.NotPending))
+        // The tab locked while the cipher was made: no prompt opens.
+        if (closed || activity.isFinishing || activity.isDestroyed) return finish(closedSentence("updated"))
+        val signal = CancellationSignal().also { cancel = it }
+        val shown = VaultSurface.promptOpened()
+        try {
+            authenticateVault(activity, VaultCopy.UPDATE_TITLE, VaultCopy.CARD_TITLE, cipher, signal) { authenticated ->
+                shown()
+                promptClosedAt = SystemClock.uptimeMillis()
+                if (cancel === signal) cancel = null
+                if (authenticated == null) return@authenticateVault finish(VaultCopy.UPDATE_CANCELLED)
+                // A success already queued when the tab locked updates nothing.
+                if (closed) return@authenticateVault finish(closedSentence("updated"))
+                VaultStore.updateKey(activity, authenticated) { result -> finish(VaultCopy.updateResult(result)) }
+            }
+        } catch (_: Exception) {
+            shown()
+            cancel = null
+            finish("Biometric authorization is unavailable, so nothing was updated.")
+        }
+    }
+
+    /**
      * Moves the earlier vault's entries: one prompt reads each, then one operation writes them all into the vault
-     * file. The old copies are deleted by that operation, and only after the file and its index are written. A
+     * file, which on a vault not yet updated asks once more. The old copies are deleted by that operation, and only
+     * after the file and its index are written. Once it ends, the earlier key is swept if nothing needs it now. A
      * cancel anywhere, the tab locking or the screen closing stops the move with nothing deleted and the values
      * read so far dropped. The prefs, the Keystore and the package manager are asked off the main thread; only the
      * prompts run on it.
@@ -151,6 +241,8 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
 
         private fun finish(sentence: String) {
             busy = false
+            // No readable earlier entry may be left now, so fsb.phone.vault.aes may be needed by nothing (A-01).
+            VaultStore.sweepOldKey(activity)
             done(sentence)
         }
 
@@ -327,8 +419,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
         VaultFailure.OpError -> "Nothing was $verb."
         VaultFailure.NoKey -> "The vault file on this phone has no key, so nothing was $verb."
         VaultFailure.UpdatePending -> "The vault needs its one-time update first, so nothing was $verb."
-        VaultFailure.NoScreenLock ->
-            "This phone has no screen lock, so nothing was $verb. Set a screen lock (a PIN, pattern or password) in Android settings to use the vault."
+        VaultFailure.NoScreenLock -> "This phone has no screen lock, so nothing was $verb. ${VaultCopy.NO_SCREEN_LOCK}"
         VaultFailure.DeviceLocked -> "The phone was locked, so nothing was $verb."
         VaultFailure.KeyLost ->
             "The vault's key is no longer on this phone, so nothing was $verb. You can start a new vault on this screen."
@@ -337,8 +428,9 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
 
     companion object {
         /**
-         * When the last of the tab's biometric prompts closed, in uptime ms: the operations', the move's, and the
-         * tab key's (VaultTab's tabKeyPrompt). The next prompt of any of them waits for PromptGap after it.
+         * When the last of the tab's biometric prompts closed, in uptime ms: the operations', the move's, the
+         * update's, and the tab key's (VaultTab's tabKeyPrompt). The next prompt of any of them waits for PromptGap
+         * after it.
          */
         @Volatile var promptClosedAt = 0L
 

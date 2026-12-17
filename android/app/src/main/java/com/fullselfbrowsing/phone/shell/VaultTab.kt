@@ -67,6 +67,7 @@ import com.fullselfbrowsing.phone.vault.VaultRecovery
 import com.fullselfbrowsing.phone.vault.VaultStore
 import com.fullselfbrowsing.phone.vault.VaultSwitches
 import com.fullselfbrowsing.phone.vault.VaultTabKey
+import com.fullselfbrowsing.phone.vault.WrapKind
 import com.fullselfbrowsing.phone.vault.authenticateVault
 import com.fullselfbrowsing.phone.vault.needsBackup
 import kotlinx.coroutines.CancellationException
@@ -108,6 +109,10 @@ internal data class VaultStatus(
      * every saved entry rather than a count of 0.
      */
     val countUnknown: Boolean = false,
+    /** Which Keystore key wraps the stored vault key: Biometric until the one-time update, Unlocked after it. */
+    val wrapKind: WrapKind = WrapKind.None,
+    /** Whether the phone has a secure screen lock, which the updated vault's key needs (A-03). */
+    val screenLock: Boolean = true,
 )
 
 /**
@@ -127,6 +132,8 @@ internal interface StatusReaders {
     fun biometric(): Boolean
     fun biometricAvailable(): Boolean
     fun hasFile(): Boolean
+    fun wrapKind(): WrapKind
+    fun screenLock(): Boolean
 }
 
 /** The phone's readers: the plaintext index and the prefs, the earlier vault, and the two Keystore keys. */
@@ -143,6 +150,8 @@ internal fun statusReaders(context: Context): StatusReaders = object : StatusRea
     override fun biometric(): Boolean = VaultLock.biometricOn(context)
     override fun biometricAvailable(): Boolean = VaultTabKey.available(context)
     override fun hasFile(): Boolean = File(context.filesDir, VaultFile.NAME).exists()
+    override fun wrapKind(): WrapKind = VaultStore.wrapKind(context)
+    override fun screenLock(): Boolean = VaultStore.screenLock(context)
 }
 
 /**
@@ -184,6 +193,8 @@ internal fun loadVaultStatus(readers: StatusReaders, last: VaultStatus?): VaultS
             index.digest.isNotEmpty() -> false
             else -> read(last?.countUnknown ?: true) { readers.hasFile() }
         },
+        wrapKind = read(last?.wrapKind ?: WrapKind.None) { readers.wrapKind() },
+        screenLock = read(last?.screenLock ?: true) { readers.screenLock() },
         unreadable = failed,
     )
 }
@@ -202,8 +213,10 @@ private sealed interface EntryMode {
 
 /**
  * The control panel's Vault tab (D-02, D-04). While it is shown, its activity's window stays out of every capture,
- * and it counts in VaultSurface while that activity is started, so the agent is refused while it shows. A PIN locks
- * it (VaultLock); every value in the vault still needs a biometric, one per operation, through VaultScreenOps.
+ * and it counts in VaultSurface while that activity is started, so the agent is refused while it shows. A PIN, or the
+ * optional fingerprint unlock, locks it (VaultLock); that is the vault's one door. Once the vault is updated, its
+ * operations through VaultScreenOps ask for nothing more; a vault not yet updated still asks for one biometric per
+ * operation, and the update card offers the one-time update. Each visit sweeps the earlier key when nothing needs it.
  * Dialogs stay inside this composition, so they close before the window's capture block is lifted.
  */
 @Composable
@@ -234,6 +247,8 @@ internal fun VaultTab() {
         }
     }
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { VaultLock.install(context) } }
+    // fsb.phone.vault.aes goes once no version-1 key or readable earlier entry needs it (A-01), on the vault thread.
+    LaunchedEffect(Unit) { VaultStore.sweepOldKey(context) }
     val lock by VaultLock.state.collectAsState()
     val unlocked = lock == LockState.Unlocked
     // A new set of operations each time the tab unlocks. Locking closes the old one: its prompt is cancelled and
@@ -498,6 +513,14 @@ private object TabPrompt {
     @Volatile var settled = -1
 }
 
+/**
+ * The update card's own prompt, for the whole process: settled is the lock generation whose update prompt already
+ * opened by itself, so it opens once per unlock, and after a cancel only from the card's button.
+ */
+private object UpdatePrompt {
+    @Volatile var settled = -1
+}
+
 /** What one prompt over the tab key came to. Authorized holds the cipher the prompt released, for the proof. */
 private sealed interface KeyPrompt {
     class Authorized(val cipher: Cipher) : KeyPrompt {
@@ -676,11 +699,11 @@ private suspend fun awaitPromptGap(activity: ComponentActivity, since: Long) {
 }
 
 /**
- * Unlocked, in FSB's order: the helper, Groups agents can use with Import .kdbx and Export .kdbx, Lock Vault, Change
- * PIN, Delete vault, what agents see, the two switches, the backup nudge and line, then the new-enrollment panel,
- * the earlier vault's move and the saved entries, or the form or groups screen in their place. An open import or
- * export screen takes the place of all of it. Import, Export and the nudge need a vault the key still opens: after a
- * new fingerprint enrollment none of them shows.
+ * Unlocked, in FSB's order: the helper and the update card (or the screen-lock line), Groups agents can use with
+ * Import .kdbx and Export .kdbx, Lock Vault, Change PIN, Delete vault, what agents see, the two switches, the backup
+ * nudge and line, then the recovery panel, the earlier vault's move and the saved entries, or the form or groups
+ * screen in their place. An open import or export screen takes the place of all of it but the helper and the card.
+ * Import, Export and the nudge need a vault the key still opens: once its key is gone none of them shows.
  */
 @Composable
 private fun UnlockedState(
@@ -701,6 +724,7 @@ private fun UnlockedState(
     // An import asked for from Setup while recovery offers a new vault is dropped here, not opened later unasked.
     LaunchedEffect(canTransfer) { if (!canTransfer) setTransfer(null) }
     Text(VaultCopy.UNLOCKED_HELPER, color = colors.onSurfaceVariant)
+    KeyUpdate(status, ops, say, reload)
     if (canTransfer && transfer != null) {
         when (transfer) {
             Transfer.Import -> ImportPanel(status, ops, say, reload) { setTransfer(null) }
@@ -777,6 +801,45 @@ private fun UnlockedState(
     RecoveryPanel(status, ops, say, reload)
     LegacyMoveRow(status, ops, reload)
     EntrySection(status, ops, mode, { mode = it }, say, reload)
+}
+
+/**
+ * The one-time update of a vault not yet updated (D-04, A-06): a card in FSB's nudge style that opens its one prompt
+ * by itself once per unlock, after the tab's own prompt has had its gap (through ops), and again from its button after
+ * a cancel. It stays until the vault is updated. A vault whose key is gone shows the recovery panel instead. With no
+ * screen lock, it says to set one, since the updated vault's key needs it (A-03).
+ */
+@Composable
+private fun KeyUpdate(status: VaultStatus, ops: VaultScreenOps, say: (String) -> Unit, reload: () -> Unit) {
+    if (!status.screenLock) {
+        Panel { Text(VaultCopy.NO_SCREEN_LOCK) }
+        return
+    }
+    val pending = status.wrapKind == WrapKind.Biometric && status.recovery != VaultRecovery.Step.OfferNewVault
+    if (!pending) return
+    var updating by remember { mutableStateOf(false) }
+    fun update() {
+        if (updating || ops.busy) return
+        updating = true
+        say("")
+        ops.updateKey { sentence ->
+            updating = false
+            say(sentence)
+            reload()
+        }
+    }
+    LaunchedEffect(ops) {
+        // Settled before the prompt is asked for, so a return while it is up never opens a second one.
+        if (UpdatePrompt.settled != VaultLock.generation) {
+            UpdatePrompt.settled = VaultLock.generation
+            update()
+        }
+    }
+    Panel(border = orange) {
+        Text(VaultCopy.UPDATE_TITLE, fontWeight = FontWeight.SemiBold)
+        Text(VaultCopy.UPDATE_BODY, color = colors.onSurfaceVariant)
+        Primary(VaultCopy.UPDATE_BUTTON, enabled = !updating && !ops.busy) { update() }
+    }
 }
 
 /**
@@ -978,8 +1041,9 @@ private fun BackupLine(backupAt: Long, nudge: Boolean, export: () -> Unit) {
 }
 
 /**
- * After a new fingerprint enrollment locked the vault file (4ct WR-04): Start a new vault, behind a confirm that
- * says the locked entries are deleted.
+ * After the vault file's key is gone (4ct WR-04): Start a new vault, behind a confirm that says the locked entries are
+ * deleted. Its title names a new fingerprint enrollment only for a vault not yet updated; an updated vault's key is
+ * lost another way, such as a removed screen lock (A-05).
  */
 @Composable
 private fun RecoveryPanel(status: VaultStatus, ops: VaultScreenOps, say: (String) -> Unit, reload: () -> Unit) {
@@ -988,7 +1052,7 @@ private fun RecoveryPanel(status: VaultStatus, ops: VaultScreenOps, say: (String
     var confirmNewVault by remember { mutableStateOf(false) }
     var starting by remember { mutableStateOf(false) }
     Panel {
-        Text(VaultCopy.Recovery.PANEL_TITLE)
+        Text(if (status.wrapKind == WrapKind.Unlocked) VaultCopy.Recovery.PANEL_TITLE_LOST else VaultCopy.Recovery.PANEL_TITLE)
         Text(VaultCopy.Recovery.PANEL_BODY, color = colors.onSurfaceVariant)
         Primary(VaultCopy.Recovery.START, enabled = !starting && !ops.busy) { confirmNewVault = true }
     }
@@ -1047,9 +1111,9 @@ private fun LegacyMoveRow(status: VaultStatus, ops: VaultScreenOps, reload: () -
 
 /**
  * The saved logins and cards (EntryList), a login or card form in their place, or Groups agents can use. Every
- * finished operation reloads the status. A save takes one biometric; an edit took one to read the entry and takes
- * one more to save it. A save that did not happen keeps the form open with its sentence; a conflict or a gone entry
- * closes it with FSB's copy.
+ * finished operation reloads the status. On an updated vault a save or an edit asks for nothing; on a vault not yet
+ * updated a save takes one biometric, and an edit took one to read the entry and takes one more to save it. A save
+ * that did not happen keeps the form open with its sentence; a conflict or a gone entry closes it with FSB's copy.
  */
 @Composable
 private fun EntrySection(

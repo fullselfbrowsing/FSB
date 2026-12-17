@@ -139,6 +139,16 @@ class VaultRecoveryTest {
         val left = recovery.replace("then import a .kdbx file you exported earlier", "")
         for (word in listOf("export", "Export", ".kdbx", "restore")) assertFalse(word, left.contains(word))
         for (file in listOf(copy, tab)) assertFalse(Regex("(?i)export (it |your vault |the vault )?now").containsMatchIn(file))
+        // A-05: an updated vault's key is lost another way than a new enrollment, such as a removed screen lock, so its
+        // title names no fingerprint. It sits in Recovery, so the scan above reads it too. The enrollment words stay for
+        // a vault not yet updated, and for the agent's vault_key_invalidated above.
+        val lost = com.fullselfbrowsing.phone.shell.VaultCopy.Recovery.PANEL_TITLE_LOST
+        assertFalse(lost, lost.contains("fingerprint", ignoreCase = true))
+        assertTrue(recovery.contains("const val PANEL_TITLE_LOST"))
+        assertTrue(com.fullselfbrowsing.phone.shell.VaultCopy.Recovery.PANEL_TITLE.contains("A new fingerprint enrollment"))
+        val panelTitle = tab.substringAfter("private fun RecoveryPanel(").substringBefore("\n}\n")
+        assertTrue(panelTitle.contains(
+            "Text(if (status.wrapKind == WrapKind.Unlocked) VaultCopy.Recovery.PANEL_TITLE_LOST else VaultCopy.Recovery.PANEL_TITLE)"))
         // The tab offers the new vault only behind a confirm dialog that says the entries are deleted.
         val panel = tab.substringAfter("private fun RecoveryPanel(").substringBefore("\n}\n")
         val dialog = panel.substringAfter("AlertDialog(").substringBefore("dismissButton")
