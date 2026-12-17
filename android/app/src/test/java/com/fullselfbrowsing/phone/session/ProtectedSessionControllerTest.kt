@@ -667,16 +667,51 @@ class ProtectedSessionControllerTest {
     @Test
     fun theScreenTurningOffEndsTheSessionAsScreenOff() {
         val session = active()
+        // A late broadcast, with the screen on again, is not this session's screen going off (review A-WR-03).
+        session.screenOff()
+        assertEquals(State.ACTIVE, session.state)
         device.interactive = false
-        session.interrupt(Reason.SCREEN_OFF)
+        session.screenOff()
         clock.advance(ProtectedSessionController.POLL_MS)
         assertEquals(State.INTERRUPTED, session.state)
         assertEquals("screen_off", outlet.answers.single().third.errorCode)
         assertEquals(Reason.SCREEN_OFF, store.kept()!!.reason)
         // Interrupting again while interrupted does nothing.
         session.interrupt(Reason.UNEXPECTED_TOUCH)
+        session.screenOff()
         assertEquals(Reason.SCREEN_OFF, store.kept()!!.reason)
         assertEquals(1, log.count { it == "requestLock" })
+    }
+
+    @Test
+    fun theScreenTurningOffDuringTheUnlockWaitEndsItAsAuthenticationTimeout() {
+        // Review A-WR-03: the power key, or a screen timeout shorter than the wait, declines the wake. No Resume.
+        val session = securelyLocked()
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        // Still dark before the wake turns the screen on: nothing ends.
+        session.screenOff()
+        assertEquals(State.WAKING, session.state)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.AWAITING_AUTHENTICATION, session.state)
+        session.screenOff()
+        assertEquals("the screen is still on", State.AWAITING_AUTHENTICATION, session.state)
+        device.interactive = false
+        session.screenOff()
+        assertEquals(State.RELOCKING, session.state)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        val (id, _, result) = outlet.answers.single()
+        assertEquals("s1", id)
+        assertEquals("authentication_timeout", result.errorCode)
+        assertEquals(
+            mapOf("status" to "locked", "reason" to "authentication_timeout", "device_locked" to true, "resume_required" to false),
+            result.payload,
+        )
+        assertEquals(State.IDLE, session.state)
+        assertNull(store.kept())
+        assertNull(store.owed())
+        assertTrue(outlet.frames.isEmpty())
+        assertTrue(outlet.replays.isEmpty())
+        assertFalse(states.any { it.first == State.INTERRUPTED })
     }
 
     @Test

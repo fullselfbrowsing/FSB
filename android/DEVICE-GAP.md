@@ -542,5 +542,6 @@ The checks to make by hand, after installing a debug APK built from this source:
 15. The task finishes normally: `complete_task` relocks the phone, the lock is verified, and the result carries `protected_session` with `device_locked` true.
 16. The agent retries after an interruption: every call but ping and diagnostics gets the same interruption until the owner taps Resume agent on the phone.
 17. A release build shows no Protected sessions block, and a call on a locked phone stops the agent as before.
+18. The power key while the phone waits for the unlock (row 2's prompt up), and again with a 15 s screen timeout and no unlock: the wait ends, the phone stays locked, and the agent reads `status: "locked"`, `reason: "authentication_timeout"`, `resume_required: false`. Overview shows no Resume agent, and the agent's next call wakes the phone again.
 
 The JVM tests cover every row of the owner's table that a JVM can run (`ProtectedSessionControllerTest`), the call classes, the store written with commit, the bridge's filters and frame, the service wiring from its sources (`ProtectedSessionWiringTest`), the test lock, its PIN and Auto-Login from their sources (`TestLockTest`), the Settings block (`SettingsCopyTest`), and on the server the interruption's checks, its keeping and its delivery once (`phone-interruption.test.ts`, `phone-slot.test.ts`).

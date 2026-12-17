@@ -49,7 +49,7 @@ While the agent works on the unlocked phone, a full-screen layer reading "Agent 
 - the connection to the computer drops (`connection_lost`);
 - another agent, or the same agent on a new connection, sends a call (`another_agent`). So does a call that reads the screen, acts on it, needs your approval or ends a task and names no agent at all, such as a read of the `browser://dom/snapshot` resource. A listing that names no agent, such as `get_logs` or a vault list, reads nothing on the screen and is answered as usual;
 - the layer cannot stay on the screen (`protection_unavailable`);
-- the screen turns off, by the power key or otherwise (`screen_off`);
+- the screen turns off while the agent works, by the power key or otherwise (`screen_off`). While FSB still waits for your unlock, the screen turning off ends the wait instead, as `authentication_timeout`, with no Resume needed;
 - FSB restarts while it still owes the phone a lock (`service_restart`). It locks the phone before it takes any call.
 
 `complete_task`, `partial_task` and `fail_task` end the session cleanly, as `task_complete` or `task_failed`, and so do 60 seconds without a call, or a new task from the same agent, as `idle_timeout`. A clean end locks the phone and checks the lock the same way, and needs no Resume. A task end's result keeps its own status and adds the session's fields under `protected_session`.

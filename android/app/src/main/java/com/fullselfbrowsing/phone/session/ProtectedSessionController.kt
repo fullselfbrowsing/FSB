@@ -376,6 +376,26 @@ internal class ProtectedSessionController(
 
     override fun connectionLost() = interrupt(Reason.CONNECTION_LOST)
 
+    /**
+     * The screen went off (review A-WR-03): the power key, the screen timeout, or a relock of FSB's own. The screen is
+     * read again now, so a late broadcast from an earlier relock, with the screen on again, does nothing. An active
+     * session ends as [Reason.SCREEN_OFF]. While FSB waits for the owner's unlock, the screen going off ends the wait
+     * as [Reason.AUTHENTICATION_TIMEOUT], which needs no Resume. The dark screen before a wake turns it on is not one.
+     */
+    fun screenOff() {
+        val now = state
+        if (now != State.ACTIVE && now != State.AWAITING_AUTHENTICATION) return
+        if (device.interactive()) return
+        val ending = synchronized(lock) {
+            when (current) {
+                State.ACTIVE -> beginEnd(Reason.SCREEN_OFF, null)
+                State.AWAITING_AUTHENTICATION -> beginEnd(Reason.AUTHENTICATION_TIMEOUT, null)
+                else -> null
+            }
+        } ?: return
+        startEnd(ending)
+    }
+
     override fun authSocketOpened() {
         scheduler.post(0L) {
             val kept = synchronized(lock) { interruption.takeIf { current == State.INTERRUPTED } }

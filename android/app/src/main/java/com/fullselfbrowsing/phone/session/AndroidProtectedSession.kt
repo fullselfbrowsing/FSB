@@ -141,10 +141,13 @@ internal class AndroidProtectedSession(
         },
     )
 
-    /** The power key: during a session it locks the phone. The session's own relock is not one. */
+    /**
+     * The power key or the screen timeout. The controller reads the screen again: during a session it locks the phone
+     * as screen_off, during the unlock wait it ends the wait, and a late one from the session's own relock does nothing.
+     */
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            interrupt(Reason.SCREEN_OFF)
+            controller.screenOff()
         }
     }
     private val receiving = runCatching {

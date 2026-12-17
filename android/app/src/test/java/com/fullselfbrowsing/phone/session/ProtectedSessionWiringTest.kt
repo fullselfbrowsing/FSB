@@ -183,7 +183,10 @@ class ProtectedSessionWiringTest {
         assertTrue(adapter.contains("touched = { interrupt(Reason.UNEXPECTED_TOUCH) },"))
         assertTrue(adapter.contains("lost = { interrupt(Reason.PROTECTION_UNAVAILABLE) },"))
         assertTrue(adapter.contains("ContextCompat.registerReceiver(service, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)"))
-        assertTrue(adapter.contains("interrupt(Reason.SCREEN_OFF)"))
+        // Review A-WR-03: the controller decides, with the screen read again, never the broadcast alone.
+        val receiver = between(adapter, "override fun onReceive(context: Context?, intent: Intent?) {", "\n        }\n")
+        assertEquals("controller.screenOff()", receiver.trim())
+        assertFalse(adapter.contains("interrupt(Reason.SCREEN_OFF)"))
         assertTrue(adapter.contains("GLOBAL_ACTION_LOCK_SCREEN"))
     }
 
