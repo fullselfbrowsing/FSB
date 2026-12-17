@@ -173,6 +173,8 @@ internal class ProtectedSessionController(
         val arrivedAt: Long,
         val cls: CallClass,
         val tool: String?,
+        /** How long the server waits for this call's answer (review A-IN-03). */
+        val wait: Long,
     )
 
     /** A call an end answers. [own] is a task end's own result, which keeps its fields and nests the session's. */
@@ -310,7 +312,7 @@ internal class ProtectedSessionController(
                 live = false
                 return@synchronized
             }
-            val call = Tracked(id, generation, caller, arrivedAt, cls, tool)
+            val call = Tracked(id, generation, caller, arrivedAt, cls, tool, HeldStart.serverWaitMs(raw))
             val reason = when {
                 caller != agent || generation != this.generation -> Reason.ANOTHER_AGENT
                 arrivedAt - lastCallAt >= IDLE_MS -> Reason.IDLE_TIMEOUT
@@ -599,7 +601,7 @@ internal class ProtectedSessionController(
             else {
                 current = State.ACTIVE
                 held = null
-                inFlight[call.id] = Tracked(call.id, call.generation, call.agent, call.arrivedAt, CallClass.WAKE, call.tool)
+                inFlight[call.id] = Tracked(call.id, call.generation, call.agent, call.arrivedAt, CallClass.WAKE, call.tool, HeldStart.serverWaitMs(call.raw))
                 lastCallAt = now
                 true
             }
@@ -630,7 +632,9 @@ internal class ProtectedSessionController(
     private fun beginEnd(reason: Reason, extra: Owing?): Ending? {
         if (current != State.WAKING && current != State.AWAITING_AUTHENTICATION && current != State.ACTIVE) return null
         val owing = ArrayList<Owing>()
-        held?.let { owing += Owing(Tracked(it.id, it.generation, it.agent, it.arrivedAt, CallClass.of(it.type, it.tool), it.tool), null) }
+        held?.let {
+            owing += Owing(Tracked(it.id, it.generation, it.agent, it.arrivedAt, CallClass.of(it.type, it.tool), it.tool, HeldStart.serverWaitMs(it.raw)), null)
+        }
         inFlight.values.forEach { owing += Owing(it, null) }
         extra?.let { owing += it }
         held = null
@@ -696,7 +700,8 @@ internal class ProtectedSessionController(
             if (owing.call.agent == ending.agent) {
                 agentOwing += 1
                 // Sent while the server still waited for it: the agent reads the end on that call.
-                if (sent && clock() <= owing.call.arrivedAt + HeldStart.SERVER_WAIT_MS - HeldStart.MARGIN_MS) agentReached += 1
+                // Review A-IN-03: against the server's wait for that call, 45 s for a snapshot, not a flat 30 s.
+                if (sent && clock() <= owing.call.arrivedAt + owing.call.wait - HeldStart.MARGIN_MS) agentReached += 1
             }
         }
         // C10: only an interruption is sent as a frame, and only when the session's agent did not read it on a call.
@@ -744,8 +749,13 @@ internal class ProtectedSessionController(
         val ending = synchronized(lock) {
             if (idleToken != token || current != State.ACTIVE) return
             idleCancel = null
-            // A call the server stopped waiting for no longer keeps the phone unlocked.
-            inFlight.values.removeAll { now - it.arrivedAt >= HeldStart.SERVER_WAIT_MS }
+            // A call the server stopped waiting for no longer keeps the phone unlocked. Its own late answer is held,
+            // as one an end answered is (review A-IN-03).
+            val gone = inFlight.values.filter { now - it.arrivedAt >= it.wait }
+            gone.forEach {
+                inFlight.remove(it.id)
+                close(it.id)
+            }
             if (inFlight.isEmpty() && now - lastCallAt >= IDLE_MS) beginEnd(Reason.IDLE_TIMEOUT, null) else null
         }
         if (ending != null) startEnd(ending) else armIdle()

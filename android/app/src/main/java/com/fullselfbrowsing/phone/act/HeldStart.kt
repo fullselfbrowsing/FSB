@@ -1,5 +1,7 @@
 package com.fullselfbrowsing.phone.act
 
+import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
+
 /**
  * Whether an action the owner approved may still start (review A-WR-02 of quick task 261216-hhy).
  *
@@ -22,6 +24,12 @@ internal object HeldStart {
     /** The server's wait for a held phone action, the default in vendor/fsb/mcp/src/tools/manual.ts. */
     const val SERVER_WAIT_MS = 30_000L
 
+    /**
+     * The server's longer wait for get_page_snapshot and read_page (vendor/fsb/mcp/src/tools/read-only.ts
+     * TIMEOUT_OVERRIDES) and for capture_screenshot (tools/screenshots.ts).
+     */
+    const val LONG_SERVER_WAIT_MS = 45_000L
+
     /** How long an approved action waits for FSB's own screen to leave the front before it runs. */
     const val FOREGROUND_WAIT_MS = 1_500L
 
@@ -37,4 +45,15 @@ internal object HeldStart {
 
     /** True when the action held since [arrivedAt] could no longer answer in time if it started at [now]. */
     fun late(arrivedAt: Long, now: Long, raw: String): Boolean = now - arrivedAt > cutoffMs(raw)
+
+    /**
+     * How long the server waits for a frame of [raw]'s type (quick task 261216-j18, review A-IN-03): the longer wait
+     * for a snapshot, a page read and a screenshot, and [SERVER_WAIT_MS] for the rest. A shorter wait the server
+     * keeps for a few other calls, list_tabs for one, is read as this default, the side on which the phone still
+     * tells the agent on its next call.
+     */
+    fun serverWaitMs(raw: String): Long = when (EnvelopeCodec.field(raw, "type")) {
+        "mcp:get-page-snapshot", "mcp:read-page", "mcp:capture-screenshot" -> LONG_SERVER_WAIT_MS
+        else -> SERVER_WAIT_MS
+    }
 }

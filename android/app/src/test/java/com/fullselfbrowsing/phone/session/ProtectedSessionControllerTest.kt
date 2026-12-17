@@ -882,13 +882,46 @@ class ProtectedSessionControllerTest {
 
     @Test
     fun aLateInterruptionAlsoSendsTheFrame() {
+        val session = asleepWithoutALock()
+        assertTrue(session.send(navigate("n1"))!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.ACTIVE, session.state)
+        // The held call arrived at 0; the server stops waiting for a navigate at 30 s.
+        clock.advance(HeldStart.SERVER_WAIT_MS - HeldStart.MARGIN_MS - ProtectedSessionController.POLL_MS)
+        session.interrupt(Reason.UNEXPECTED_TOUCH)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals("n1", outlet.answers.single().first)
+        assertEquals("unexpected_touch", JSONObject(outlet.frames.single()).getJSONObject("payload").getString("reason"))
+    }
+
+    @Test
+    fun aSnapshotAnsweredInsideTheServersLongerWaitSendsNoFrame() {
+        // Review A-IN-03: the server waits 45 s for get_page_snapshot, read_page and capture_screenshot.
+        assertEquals(45_000L, HeldStart.serverWaitMs(snapshot("s1")))
+        assertEquals(45_000L, HeldStart.serverWaitMs(frame("r1", "mcp:read-page")))
+        assertEquals(45_000L, HeldStart.serverWaitMs(frame("c1", "mcp:capture-screenshot")))
+        assertEquals(HeldStart.SERVER_WAIT_MS, HeldStart.serverWaitMs(navigate("n1")))
+        assertEquals(HeldStart.SERVER_WAIT_MS, HeldStart.serverWaitMs(frame("d1", "mcp:get-dom")))
         val session = active()
-        // The held call arrived at 0; the server stops waiting for it at 30 s.
-        clock.advance(HeldStart.SERVER_WAIT_MS - HeldStart.MARGIN_MS)
+        // Past the 30 s a navigate gets, inside the snapshot's 45 s: the agent reads the end on its own call.
+        clock.advance(HeldStart.SERVER_WAIT_MS)
         session.interrupt(Reason.UNEXPECTED_TOUCH)
         clock.advance(ProtectedSessionController.POLL_MS)
         assertEquals("s1", outlet.answers.single().first)
-        assertEquals("unexpected_touch", JSONObject(outlet.frames.single()).getJSONObject("payload").getString("reason"))
+        assertTrue("read on the call, so no frame as well", outlet.frames.isEmpty())
+    }
+
+    @Test
+    fun aCallTheIdleTimerDropsIsClosed() {
+        // Review A-IN-03: the woken call never answers, so the idle timer drops it once the server stopped waiting.
+        val session = active()
+        clock.advance(ProtectedSessionController.IDLE_MS)
+        assertEquals(State.RELOCKING, session.state)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.IDLE, session.state)
+        assertTrue(outlet.answers.isEmpty())
+        // Its own answer, when it finally comes, is held and not sent after the session ended.
+        assertTrue(session.after("s1", HandleResult(true, null)).hold)
     }
 
     @Test
