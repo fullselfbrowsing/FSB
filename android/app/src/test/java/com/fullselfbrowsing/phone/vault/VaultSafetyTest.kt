@@ -240,18 +240,16 @@ class VaultSafetyTest {
             .substringBefore("\n    }\n")
         assertTrue(finish.contains("failure(error, unfilled)"))
         // A fill with no wrapped key is refused, never wrapped.
-        assertTrue(source.contains("VaultStore.operationCipher(service, write = false)"))
+        assertTrue(source.contains("VaultStore.operationCipher(service, write = false, allowPrompt = true)"))
         assertFalse(source.contains("write = true"))
     }
 
     @Test
-    fun theWrapKeepsTheEarlierKeySpecAndItsOwnAad() {
+    fun theWrapKeepsItsOwnAad() {
+        // Both keys bind the same AAD, so a wrapped key can never pass for a legacy entry. The new key's spec, its
+        // screen-lock gate and the AAD on every use are VaultRewrapTest's.
         val source = mainSource("vault/VaultKeyWrap.kt")
-        assertTrue(source.contains("\"fsb.phone.vault.aes\""))
-        assertTrue(source.contains("setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)"))
         assertTrue(source.contains("const val WRAP_AAD = \"fsb.phone.vault.key\\nv1\""))
-        assertEquals(2, Regex("updateAAD\\(WRAP_AAD").findAll(source).count())
-        assertFalse(source.contains("setInvalidatedByBiometricEnrollment"))
         assertEquals("fsb.phone.vault.key\nv1", VaultKeyWrap.WRAP_AAD)
     }
 
@@ -298,11 +296,15 @@ class VaultSafetyTest {
         assertEquals(16L * 1024 * 1024, VAULT_THREAD_STACK_BYTES)
         assertTrue(mainSource("vault/VaultImport.kt").contains("Thread(null, task, \"fsb-vault-import\", VAULT_THREAD_STACK_BYTES)"))
         assertTrue(mainSource("vault/VaultStore.kt").contains("Thread(null, task, \"fsb-vault\", VAULT_THREAD_STACK_BYTES)"))
-        // The import thread's check, open and key file; kotpass's decode; the vault's run; and its open, op and write.
+        // The import thread's check, open and key file; kotpass's decode; the vault's run and its unprompted twin; and
+        // its open, op and write.
         val catches = Regex("catch \\(_: StackOverflowError\\)")
         assertEquals(3, catches.findAll(mainSource("vault/VaultImport.kt")).count())
         assertEquals(1, catches.findAll(mainSource("vault/VaultFile.kt")).count())
-        assertEquals(1, catches.findAll(mainSource("vault/VaultStore.kt")).count())
+        assertEquals(2, catches.findAll(mainSource("vault/VaultStore.kt")).count())
+        for (name in listOf("    fun <T> run(", "    fun <T> runUnprompted(")) {
+            assertTrue(name, catches.containsMatchIn(mainSource("vault/VaultStore.kt").substringAfter(name).substringBefore("\n    }\n")))
+        }
         assertEquals(3, catches.findAll(mainSource("vault/VaultSequence.kt")).count())
         // checkXml, which the database's XML and every XML key file pass through, ends with the nesting scan.
         val check = mainSource("vault/VaultImport.kt").substringAfter("internal fun checkXml(").substringBefore("\n        }\n")
@@ -514,10 +516,10 @@ class VaultSafetyTest {
         // Closed operations start no prompt at all.
         val operate = screen.substringAfter("fun <T : Any> operate(").substringBefore("\n    }\n")
         assertTrue(operate.substringAfter(") {\n").trimStart().startsWith("if (closed) return done("))
-        assertTrue(operate.indexOf("if (closed) return done(") < operate.indexOf("VaultStore.operationCipher(activity, write)"))
+        assertTrue(operate.indexOf("if (closed) return done(") < operate.indexOf("VaultStore.operationCipher(activity, write, allowPrompt = true)"))
         // The cipher reads the prefs and the file and asks the Keystore, so it is made off the main thread, and the
         // prompt opens back on main only while the screen is still open.
-        assertTrue(operate.indexOf("offMain {") in 0 until operate.indexOf("VaultStore.operationCipher(activity, write)"))
+        assertTrue(operate.indexOf("offMain {") in 0 until operate.indexOf("VaultStore.operationCipher(activity, write, allowPrompt = true)"))
         val prompted = screen.substringAfter("private fun <T : Any> prompted(").substringBefore("\n    }\n")
         assertTrue(prompted.indexOf("closed || activity.isFinishing || activity.isDestroyed") in 0 until prompted.indexOf("authenticateVault("))
         assertTrue(screen.contains("Thread(task, \"fsb-vault-screen\")"))
@@ -548,6 +550,24 @@ class VaultSafetyTest {
         val close = screen.substringAfter("fun close() {").substringBefore("\n    }\n")
         assertTrue(close.contains("closed = true"))
         assertTrue(close.contains("cancel?.cancel()"))
+    }
+
+    @Test
+    fun everyVaultFailureHasATabSentence() {
+        val screen = mainSource("shell/VaultScreenOps.kt")
+        val stopped = screen.substringAfter("private fun stopped(failure: VaultFailure, verb: String): String = when (failure) {")
+            .substringBefore("\n    }\n")
+        for (failure in VaultFailure.entries) assertTrue(failure.name, stopped.contains("VaultFailure.${failure.name} ->"))
+        assertEquals(VaultFailure.entries.size, Regex("VaultFailure\\.[A-Za-z]+ ->").findAll(stopped).count())
+        // A refused or blocked key step says why in the tab, and opens no prompt.
+        val prompted = screen.substringAfter("private fun <T : Any> prompted(").substringBefore("\n    }\n")
+        val refused = prompted.indexOf("KeyStep.Refused -> return finish(null, stopped(VaultFailure.NoKey, verb))")
+        val blocked = prompted.indexOf("is KeyStep.Blocked -> return finish(null, stopped(step.failure, verb))")
+        assertTrue(refused in 0 until prompted.indexOf("authenticateVault("))
+        assertTrue(blocked in 0 until prompted.indexOf("authenticateVault("))
+        // A locked phone is never offered a new vault; only a lost key is.
+        assertFalse(stopped.substringAfter("VaultFailure.DeviceLocked ->").substringBefore("VaultFailure.").contains("new vault"))
+        assertTrue(stopped.substringAfter("VaultFailure.KeyLost ->").substringBefore("VaultFailure.").contains("start a new vault"))
     }
 
     @Test

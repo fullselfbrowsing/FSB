@@ -132,10 +132,11 @@ class VaultStatusTest {
         assertTrue(produce.contains("loadVaultStatus(statusReaders(context), last)"))
         assertTrue(produce.contains("catch (stop: CancellationException)"))
         assertTrue(produce.contains("} catch (_: Exception) {\n            last\n"))
-        // The Keystore's getKey sits inside the try, and a key it will not hand out reads as invalidated.
+        // The Keystore's getKey sits inside the try, and a key it will not hand out reads as invalidated. The
+        // version-2 probe, which never makes a Cipher, is VaultRewrapTest's.
         val wrap = source("vault/VaultKeyWrap.kt")
-        val probe = wrap.substringAfter("fun invalidated(): Boolean {").substringBefore("\n    }\n")
-        assertTrue(probe.indexOf("val key = try {") in 0 until probe.indexOf("keystore().getKey(KEY_ALIAS, null)"))
+        val probe = wrap.substringAfter("fun biometricInvalidated(): Boolean {").substringBefore("\n    }\n")
+        assertTrue(probe.indexOf("val key = try {") in 0 until probe.indexOf("keystore().getKey(BIOMETRIC_ALIAS, null)"))
         assertTrue(probe.substringAfter("catch (_: UnrecoverableKeyException) {").trimStart().startsWith("return true"))
         assertTrue(probe.substringAfter("} catch (_: Exception) {").trimStart().startsWith("return false"))
     }

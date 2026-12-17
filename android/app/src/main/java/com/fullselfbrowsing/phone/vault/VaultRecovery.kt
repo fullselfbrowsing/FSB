@@ -1,10 +1,15 @@
 package com.fullselfbrowsing.phone.vault
 
 /**
- * What the vault does after a new fingerprint enrollment invalidated the Keystore key fsb.phone.vault.aes. Its spec
- * keeps Android's default, so a new enrollment invalidates it, and nothing it protected can be read again: not the
- * wrapped vault key, so not the vault file, and not the earlier vault's entries. Pure, so every rule runs on fakes;
- * VaultStore and VaultKeyWrap do the Keystore, prefs and file work.
+ * What the vault does when the Keystore key that wraps its key is gone for good. Two keys can wrap it, and the
+ * stored blob's version says which (VaultKeyWrap):
+ * - a version-1 vault, under fsb.phone.vault.aes, is lost to a new fingerprint enrollment, as before. That key's
+ *   spec keeps Android's default, so an enrollment invalidates it, and nothing it protected can be read again: not
+ *   the wrapped vault key, so not the vault file, and not the earlier vault's entries;
+ * - a version-2 vault, under fsb.phone.vault.key, asks for no fingerprint, so no enrollment touches it. It is lost
+ *   only when Android deletes that key, which Android 12 to 14 do when the screen lock is removed.
+ * A locked phone is never a lost key. Pure, so every rule runs on fakes; VaultStore and VaultKeyWrap do the
+ * Keystore, prefs and file work.
  */
 internal object VaultRecovery {
     enum class Step { None, ReplaceKey, OfferNewVault }
@@ -22,8 +27,8 @@ internal object VaultRecovery {
 
     /**
      * The cipher a first write wraps its new vault key with. A first write runs only with no wrapped key and no
-     * file (VaultSequence.keyChoice), which is Step.ReplaceKey: when make fails because the key was invalidated,
-     * replaceKey makes a fresh key with the same spec and make runs once more.
+     * file (VaultSequence.keyChoice), so nothing is stored under the key: when make fails because the key is
+     * unusable, replaceKey makes a fresh key with the same spec and make runs once more.
      */
     fun <C> firstWriteCipher(make: () -> C, invalidated: (Exception) -> Boolean, replaceKey: () -> Unit): C =
         try {
@@ -46,15 +51,19 @@ internal object VaultRecovery {
          * backup record.
          */
         fun clearState(): Boolean
-        /** Marks the earlier vault's entries unreadable, deletes the Keystore key and makes one with the same spec. */
+        /**
+         * Retires the keys: marks the earlier vault's entries unreadable when the earlier vault's key is invalidated,
+         * deletes the unlocked-device key, and sweeps the earlier vault's key once nothing readable needs it. The
+         * next first write makes and tests a fresh unlocked-device key.
+         */
         fun replaceKey()
     }
 
     /**
      * "Start a new vault", after the owner confirmed it. It runs only in Step.OfferNewVault, so a vault the key
-     * still opens is never deleted. The file goes first, then the wrapped key and the rest, and the Keystore key
+     * still opens is never deleted. The file goes first, then the wrapped key and the rest, and the Keystore keys
      * last. An interruption leaves a state this recovers from: a wrapped key with no file is offered a new vault
-     * again, and no key with no file replaces the Keystore key on the next save.
+     * again, and no key with no file makes a fresh Keystore key on the next save.
      */
     fun startNew(ports: ResetPorts): Boolean {
         if (step(ports.keyInvalidated(), ports.hasKey(), ports.hasFile()) != Step.OfferNewVault) return false
@@ -77,8 +86,9 @@ internal object VaultRecovery {
     /**
      * Forgot PIN and Delete vault, after the owner confirmed them: the file, then the wrapped key, index and the
      * rest, then the earlier vault's entries, stopping at the first that fails. Unlike startNew it runs whatever
-     * the step, since the owner may always delete their own vault. The Keystore key stays: with no wrapped key and
-     * no file, a key a new enrollment invalidated is replaced on the next save (Step.ReplaceKey).
+     * the step, since the owner may always delete their own vault. The Keystore keys are not touched here: once this
+     * answers true, VaultStore deletes the unlocked-device key, so a new vault never reuses a key nothing tested,
+     * and sweeps the earlier vault's key.
      */
     fun reset(ports: WipePorts): Boolean {
         if (!ports.deleteFile()) return false

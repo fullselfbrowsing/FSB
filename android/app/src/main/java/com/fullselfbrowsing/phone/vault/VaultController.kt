@@ -155,7 +155,7 @@ internal class VaultController(
         val title = if (fill.entry.kind == VaultKind.Login) "Fill saved login" else "Fill saved card"
         try {
             // A fill never makes a key: with none stored there is nothing to open. The file is never touched here.
-            val step = VaultStore.operationCipher(service, write = false)
+            val step = VaultStore.operationCipher(service, write = false, allowPrompt = true)
             if (step !is KeyStep.Ready) {
                 close()
                 return finish(fill, "vault_unreadable")

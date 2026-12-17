@@ -34,7 +34,7 @@ internal class PhoneVault(context: Context) {
     fun decryptOperation(entry: VaultEntry): Cipher {
         val record = saved(entry.id)?.takeIf { it.entry == entry } ?: error("Entry removed")
         return Cipher.getInstance(TRANSFORMATION).apply {
-            init(Cipher.DECRYPT_MODE, VaultKeyWrap.key(create = false), GCMParameterSpec(128, record.iv))
+            init(Cipher.DECRYPT_MODE, VaultKeyWrap.biometricKey(), GCMParameterSpec(128, record.iv))
         }
     }
 

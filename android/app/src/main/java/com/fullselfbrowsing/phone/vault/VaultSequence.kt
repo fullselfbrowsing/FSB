@@ -4,7 +4,8 @@ import app.keemobile.kotpass.database.KeePassDatabase
 
 /**
  * What one vault operation touches, so the order below runs on fakes in a JVM test. unwrap and wrap are the two
- * uses of the one cipher a prompt authenticated; a run calls exactly one of them, once.
+ * uses of the one cipher the run was given, released by a prompt on a version-1 vault or ready with no prompt on
+ * version 2; a run calls exactly one of them, once.
  */
 internal interface VaultPorts {
     fun hasKey(): Boolean
@@ -46,8 +47,14 @@ internal data class OpResult<T>(
     val choices: ImportChoices? = null,
 )
 
-/** Why a run stopped. None of these is a bridge code. */
-internal enum class VaultFailure { Unreadable, KeyRace, OpError }
+/**
+ * Why a run stopped. None of these is a bridge code. The first three come from VaultSequence.run; the rest from
+ * the key step before it (VaultStore.operationCipher): NoKey, nothing is stored to open; UpdatePending, a version-1
+ * vault asked with no prompt allowed; NoScreenLock, the phone has no secure screen lock; DeviceLocked, the Keystore
+ * refused because the phone is locked; KeyLost, the key a version-2 vault needs is gone; KeyRefused, the phone would
+ * not make or use the unlocked-device key.
+ */
+internal enum class VaultFailure { Unreadable, KeyRace, OpError, NoKey, UpdatePending, NoScreenLock, DeviceLocked, KeyLost, KeyRefused }
 
 internal sealed interface Outcome<out T> {
     data class Done<T>(val value: T) : Outcome<T>
@@ -55,8 +62,9 @@ internal sealed interface Outcome<out T> {
 }
 
 /**
- * The order of one vault operation, after its one prompt: the key, the file, the operation, the file again, the
- * index, and the legacy entries last. Pure: no Android type, so every ordering and orphan rule is tested on fakes.
+ * The order of one vault operation, once its cipher is ready (after its one prompt on a version-1 vault, with none
+ * on version 2): the key, the file, the operation, the file again, the index, and the legacy entries last. Pure: no
+ * Android type, so every ordering and orphan rule is tested on fakes.
  */
 internal object VaultSequence {
     enum class KeyChoice { Unwrap, Wrap, Refused }
@@ -73,10 +81,10 @@ internal object VaultSequence {
     }
 
     /**
-     * Runs op on the vault file under the key the prompt released. wrapping is a first write: it makes a key, wraps
-     * it and commits it only while no key is stored. When the run ends, however it ends, the database is dropped,
-     * and the key array and every copy of it handed to kotpass (copies: the open's, and the save's reopen) are
-     * zeroed.
+     * Runs op on the vault file under the key the ready cipher opens, released by a prompt on a version-1 vault or
+     * with no prompt on version 2. wrapping is a first write: it makes a key, wraps it and commits it only while no
+     * key is stored. When the run ends, however it ends, the database is dropped, and the key array and every copy
+     * of it handed to kotpass (copies: the open's, and the save's reopen) are zeroed.
      */
     fun <T> run(
         ports: VaultPorts,

@@ -72,10 +72,12 @@ class VaultTabKeyTest {
 
     @Test fun theTabKeyNeverMeetsThePinOrTheVaultFilesKey() {
         val key = source("vault/VaultTabKey.kt")
-        for (name in listOf("VaultLock", "pbkdf2", "VaultKeyWrap", "VaultStore", "VaultFile", "VaultIndex", "fsb.phone.vault.aes")) {
+        for (name in listOf("VaultLock", "pbkdf2", "VaultKeyWrap", "VaultStore", "VaultFile", "VaultIndex", "fsb.phone.vault.aes",
+            "fsb.phone.vault.key")) {
             assertFalse("VaultTabKey.kt names $name", key.contains(name))
         }
-        for (name in listOf("VaultLock.kt", "VaultKeyWrap.kt", "VaultStore.kt", "VaultSequence.kt", "VaultFile.kt", "VaultController.kt")) {
+        for (name in listOf("VaultLock.kt", "VaultKeyWrap.kt", "VaultStore.kt", "VaultSequence.kt", "VaultFile.kt", "VaultController.kt",
+            "VaultRewrap.kt")) {
             assertFalse("$name names VaultTabKey", source("vault/$name").contains("VaultTabKey"))
         }
     }

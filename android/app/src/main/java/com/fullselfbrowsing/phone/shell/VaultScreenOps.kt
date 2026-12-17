@@ -71,7 +71,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
         busy = true
         offMain {
             val prepared = try {
-                Result.success(VaultStore.operationCipher(activity, write))
+                Result.success(VaultStore.operationCipher(activity, write, allowPrompt = true))
             } catch (error: Exception) {
                 Result.failure(error)
             }
@@ -92,14 +92,18 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
         val step = prepared.getOrElse { error ->
             return finish(null, when (error) {
                 is KeyPermanentlyInvalidatedException -> invalidated(verb)
-                // As VaultKeyWrap.invalidated reads it, so the sentence agrees with the recovery panel.
+                // As VaultKeyWrap.invalidated(prefs) reads it, so the sentence agrees with the recovery panel.
                 is UnrecoverableKeyException -> invalidated(verb)
                 else -> "Biometric authorization is unavailable, so nothing was $verb."
             })
         }
         // The tab locked while the cipher was made: no prompt opens.
         if (closed || activity.isFinishing || activity.isDestroyed) return finish(null, closedSentence(verb))
-        if (step !is KeyStep.Ready) return finish(null, "The vault file on this phone has no key, so nothing was $verb.")
+        when (step) {
+            KeyStep.Refused -> return finish(null, stopped(VaultFailure.NoKey, verb))
+            is KeyStep.Blocked -> return finish(null, stopped(step.failure, verb))
+            is KeyStep.Ready -> Unit
+        }
         val signal = CancellationSignal().also { cancel = it }
         val shown = VaultSurface.promptOpened()
         try {
@@ -321,6 +325,14 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
         VaultFailure.KeyRace -> "The vault changed while this was saving, so nothing was $verb. Try again."
         VaultFailure.Unreadable -> "The vault file could not be opened, so nothing was $verb."
         VaultFailure.OpError -> "Nothing was $verb."
+        VaultFailure.NoKey -> "The vault file on this phone has no key, so nothing was $verb."
+        VaultFailure.UpdatePending -> "The vault needs its one-time update first, so nothing was $verb."
+        VaultFailure.NoScreenLock ->
+            "This phone has no screen lock, so nothing was $verb. Set a screen lock (a PIN, pattern or password) in Android settings to use the vault."
+        VaultFailure.DeviceLocked -> "The phone was locked, so nothing was $verb."
+        VaultFailure.KeyLost ->
+            "The vault's key is no longer on this phone, so nothing was $verb. You can start a new vault on this screen."
+        VaultFailure.KeyRefused -> "This phone refused the vault's key, so nothing was $verb."
     }
 
     companion object {

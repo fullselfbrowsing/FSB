@@ -2,9 +2,11 @@ package com.fullselfbrowsing.phone.vault
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.security.keystore.KeyPermanentlyInvalidatedException
+import android.security.keystore.UserNotAuthenticatedException
 import app.keemobile.kotpass.database.KeePassDatabase
 import app.keemobile.kotpass.database.modifiers.removeEntry
 import app.keemobile.kotpass.models.Entry
@@ -12,16 +14,37 @@ import com.fullselfbrowsing.phone.project.WindowFilter
 import com.fullselfbrowsing.phone.shell.VaultCopy
 import org.json.JSONArray
 import java.io.File
+import java.security.InvalidKeyException
 import java.security.SecureRandom
+import java.security.UnrecoverableKeyException
 import java.time.YearMonth
 import java.util.UUID
 import java.util.concurrent.Executors
 import javax.crypto.Cipher
 
-/** The cipher one operation's prompt authenticates, or a refusal when there is nothing it could open. */
+/**
+ * The cipher for one operation, or why there is none. Ready's prompt says whether a fingerprint must release the
+ * cipher first: true only over a version-1 vault, whose key fsb.phone.vault.aes asks for one at every use. Refused:
+ * there is nothing it could open. Blocked: the key step stopped, and why.
+ */
 internal sealed interface KeyStep {
-    data class Ready(val cipher: Cipher, val wrapping: Boolean) : KeyStep
+    data class Ready(val cipher: Cipher, val wrapping: Boolean, val prompt: Boolean) : KeyStep
     data object Refused : KeyStep
+    data class Blocked(val failure: VaultFailure) : KeyStep
+}
+
+/**
+ * Stores blob as the wrapped vault key only while old is still stored, in one commit. Atomic: only the vault thread
+ * writes the vault's prefs. Android's commit() changes the prefs in memory before it writes the disk, and keeps the
+ * change in memory when that write fails; so when it answers false, old is put back. Without that, memory would
+ * read version 2 over a version-1 file, and a sweep in the same process would delete fsb.phone.vault.aes, the key
+ * the file on disk still needs.
+ */
+internal fun commitWrappedKeyIfStill(prefs: SharedPreferences, old: String, blob: String): Boolean {
+    if (prefs.getString(VaultIndex.KEY, null) != old) return false
+    if (prefs.edit().putString(VaultIndex.KEY, blob).commit()) return true
+    prefs.edit().putString(VaultIndex.KEY, old).commit()
+    return false
 }
 
 /**
@@ -68,14 +91,27 @@ internal object VaultStore {
         }
     }
 
+    /** Which key wraps the stored vault key (VaultRewrap.kindOf). Reads the prefs only. */
+    fun wrapKind(context: Context): WrapKind = VaultKeyWrap.kind(prefs(context))
+
+    /** Whether the phone has a secure screen lock, which the unlocked-device key needs. */
+    fun screenLock(context: Context): Boolean = VaultKeyWrap.secure(context)
+
     /**
-     * The cipher for one operation. A wrapped key gives its DECRYPT cipher. A write with no key and no file gives
-     * the ENCRYPT cipher that wraps a new key; when a new enrollment invalidated the Keystore key, that key is
-     * replaced first, since nothing it protected is left to lose (VaultRecovery.Step.ReplaceKey). A fill with no
-     * key, or a file with no key, is refused. An invalidated key with a wrapped key stored reaches the caller as
-     * KeyPermanentlyInvalidatedException: only the owner may start a new vault over it.
+     * The cipher for one operation. allowPrompt has no default, so every caller says whether a prompt may follow.
+     * - A version-1 wrapped key gives the biometric key's DECRYPT cipher, which a prompt must release (prompt). With
+     *   no prompt allowed it is Blocked(UpdatePending), and the Keystore is not asked. A key a new enrollment
+     *   invalidated reaches the caller as KeyPermanentlyInvalidatedException or UnrecoverableKeyException: only the
+     *   owner may start a new vault over it.
+     * - A version-2 wrapped key gives the unlocked-device key's DECRYPT cipher, with no prompt.
+     * - A write with no key and no file gives the ENCRYPT cipher that wraps a new key under the unlocked-device key,
+     *   so a brand-new vault starts on version 2. An unusable unlocked-device key is replaced first, since nothing
+     *   is stored under it.
+     * - A fill with no key, a file with no key, or a blob of an unknown version, is refused.
+     * The unlocked-device key's steps go through classified: no screen lock, a lost key, a refused key and a locked
+     * phone each come back as Blocked, never as an exception.
      */
-    fun operationCipher(context: Context, write: Boolean): KeyStep {
+    fun operationCipher(context: Context, write: Boolean, allowPrompt: Boolean): KeyStep {
         val prefs = prefs(context)
         val choice = VaultSequence.keyChoice(
             prefs.contains(VaultIndex.KEY),
@@ -83,20 +119,80 @@ internal object VaultStore {
             write,
         )
         return when (choice) {
-            VaultSequence.KeyChoice.Unwrap -> KeyStep.Ready(VaultKeyWrap.unwrapOperation(prefs), wrapping = false)
-            VaultSequence.KeyChoice.Wrap -> KeyStep.Ready(
-                VaultRecovery.firstWriteCipher(VaultKeyWrap::wrapOperation, { it is KeyPermanentlyInvalidatedException }) {
-                    replaceKey(context)
-                },
-                wrapping = true,
-            )
+            VaultSequence.KeyChoice.Unwrap -> when (VaultKeyWrap.kind(prefs)) {
+                WrapKind.Biometric ->
+                    if (!allowPrompt) {
+                        KeyStep.Blocked(VaultFailure.UpdatePending)
+                    } else {
+                        KeyStep.Ready(VaultKeyWrap.unwrapOperation(context, prefs), wrapping = false, prompt = true)
+                    }
+                WrapKind.Unlocked -> classified(context) {
+                    KeyStep.Ready(VaultKeyWrap.unwrapOperation(context, prefs), wrapping = false, prompt = false)
+                }
+                WrapKind.None, WrapKind.Unknown -> KeyStep.Refused
+            }
+            VaultSequence.KeyChoice.Wrap -> classified(context) {
+                KeyStep.Ready(
+                    VaultRecovery.firstWriteCipher({ VaultKeyWrap.wrapOperation(context) }, { it is KeyPermanentlyInvalidatedException || it is UnrecoverableKeyException }) {
+                        VaultKeyWrap.replaceUnlockedKey(context)
+                    },
+                    wrapping = true,
+                    prompt = false,
+                )
+            }
             VaultSequence.KeyChoice.Refused -> KeyStep.Refused
         }
     }
 
-    /** What a new enrollment leaves the settings screen to do (VaultRecovery.step). Asks for no fingerprint. */
+    /**
+     * Runs one step over the unlocked-device key and says why it stopped. The screen lock is checked first. Only
+     * the three key-gone exceptions are KeyLost. Only a Keystore lock error is DeviceLocked: a
+     * UserNotAuthenticatedException, or (deviceLocked) the code Keystore reports for a locked phone. Any other
+     * Keystore error is Unreadable, never a lost key, so a locked phone never leads to the new-vault offer.
+     */
+    private fun classified(context: Context, make: () -> KeyStep.Ready): KeyStep {
+        if (!screenLock(context)) return KeyStep.Blocked(VaultFailure.NoScreenLock)
+        return try {
+            make()
+        } catch (_: NoScreenLockException) {
+            KeyStep.Blocked(VaultFailure.NoScreenLock)
+        } catch (_: VaultKeyRefusedException) {
+            KeyStep.Blocked(VaultFailure.KeyRefused)
+        } catch (_: VaultKeyLostException) {
+            KeyStep.Blocked(VaultFailure.KeyLost)
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            KeyStep.Blocked(VaultFailure.KeyLost)
+        } catch (_: UnrecoverableKeyException) {
+            KeyStep.Blocked(VaultFailure.KeyLost)
+        } catch (_: UserNotAuthenticatedException) {
+            KeyStep.Blocked(VaultFailure.DeviceLocked)
+        } catch (error: InvalidKeyException) {
+            KeyStep.Blocked(if (deviceLocked(error)) VaultFailure.DeviceLocked else VaultFailure.Unreadable)
+        } catch (_: Exception) {
+            KeyStep.Blocked(VaultFailure.Unreadable)
+        }
+    }
+
+    /**
+     * Whether a generic InvalidKeyException from Cipher.init is the Keystore refusing a locked phone: its cause is
+     * an android.security.KeyStoreException whose public code is ERROR_USER_AUTHENTICATION_REQUIRED, the code AOSP
+     * reports for a Keystore LOCKED and for a KeyMint DEVICE_LOCKED. That code is public from API 33; below it,
+     * such an error cannot be told apart and reads as unreadable.
+     */
+    private fun deviceLocked(error: InvalidKeyException): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val cause = error.cause as? android.security.KeyStoreException ?: return false
+            return cause.numericErrorCode == android.security.KeyStoreException.ERROR_USER_AUTHENTICATION_REQUIRED
+        }
+        return false
+    }
+
+    /**
+     * What a lost key leaves the settings screen to do (VaultRecovery.step), for the key the stored blob names.
+     * Asks for no fingerprint.
+     */
     fun recoveryStep(context: Context): VaultRecovery.Step = VaultRecovery.step(
-        VaultKeyWrap.invalidated(),
+        VaultKeyWrap.invalidated(prefs(context)),
         prefs(context).contains(VaultIndex.KEY),
         File(context.filesDir, VaultFile.NAME).exists(),
     )
@@ -115,14 +211,85 @@ internal object VaultStore {
         prefs(context).edit().putBoolean(VaultIndex.LEGACY_LOST, true).commit()
     }
 
-    private fun replaceKey(context: Context) {
-        markLegacyLost(context)
-        VaultKeyWrap.replaceKey()
+    /** Whether a readable entry of the earlier per-entry vault is left: any entry, unless they were marked lost. */
+    private fun legacyLeft(context: Context): Boolean =
+        PhoneVault(context).entries().isNotEmpty() && !legacyLost(context)
+
+    /**
+     * Retires the keys for a new vault: marks the earlier vault's entries lost when their key is invalidated, deletes
+     * the unlocked-device key, so the next first write makes and tests a fresh one, and sweeps the earlier key.
+     */
+    private fun retireKeys(context: Context) {
+        if (VaultKeyWrap.biometricInvalidated()) markLegacyLost(context)
+        VaultKeyWrap.deleteUnlockedKey()
+        sweepNow(context)
     }
 
     /**
-     * Starts a new, empty vault over one a new enrollment locked, after the owner confirmed that its entries are
-     * deleted (VaultRecovery.startNew). On the vault thread, so no operation overlaps it; done runs on main.
+     * Deletes fsb.phone.vault.aes once nothing needs it (VaultRewrap.sweepDue): no version-1 blob is stored and no
+     * readable legacy entry is left. Idempotent, and it never throws. On the vault thread.
+     */
+    private fun sweepNow(context: Context) {
+        runCatching {
+            if (VaultRewrap.sweepDue(wrapKind(context), legacyLeft(context))) VaultKeyWrap.deleteBiometricKey()
+        }
+    }
+
+    /** sweepNow on the vault thread: at tab load, and after a legacy move. */
+    fun sweepOldKey(context: Context) {
+        val app = context.applicationContext
+        executor.execute { sweepNow(app) }
+    }
+
+    /**
+     * The DECRYPT cipher of the version-1 blob that the update's one prompt releases, made off the main thread. No
+     * screen lock throws NoScreenLockException; a vault that is not version 1 gives null. An invalidated key, and a
+     * missing one, reach the caller as KeyPermanentlyInvalidatedException, UnrecoverableKeyException or an error.
+     */
+    fun updateCipher(context: Context): Cipher? {
+        if (!screenLock(context)) throw NoScreenLockException()
+        val prefs = prefs(context)
+        if (VaultKeyWrap.kind(prefs) != WrapKind.Biometric) return null
+        return VaultKeyWrap.unwrapOperation(context, prefs)
+    }
+
+    /**
+     * The one-time update (VaultRewrap.run) with the cipher the prompt authenticated, on the vault thread, so it
+     * never overlaps a fill or a tab operation, and the vault key never leaves that thread. done runs on main.
+     */
+    fun updateKey(context: Context, authenticated: Cipher, done: (VaultRewrap.Result) -> Unit) {
+        val app = context.applicationContext
+        executor.execute {
+            val result = try {
+                VaultRewrap.run(rewrapPorts(app, authenticated))
+            } catch (_: Exception) {
+                VaultRewrap.Result.Failed
+            }
+            main.post { done(result) }
+        }
+    }
+
+    private fun rewrapPorts(context: Context, authenticated: Cipher): VaultRewrap.Ports {
+        val prefs = prefs(context)
+        return object : VaultRewrap.Ports {
+            override fun storedText(): String? = prefs.getString(VaultIndex.KEY, null)
+            override fun unwrapOld(): ByteArray = VaultKeyWrap.unwrap(authenticated, prefs)
+
+            override fun createNew() {
+                VaultKeyWrap.unlockedKey(context, create = true)
+            }
+
+            override fun wrapNew(key: ByteArray): String = VaultKeyWrap.wrap(VaultKeyWrap.wrapOperation(context), key)
+            override fun unwrapNew(blob: String): ByteArray = VaultKeyWrap.unwrapBlob(context, blob)
+            override fun commitIfStill(old: String, blob: String): Boolean = commitWrappedKeyIfStill(prefs, old, blob)
+            override fun legacyLeft(): Boolean = this@VaultStore.legacyLeft(context)
+            override fun deleteOld() = VaultKeyWrap.deleteBiometricKey()
+        }
+    }
+
+    /**
+     * Starts a new, empty vault over one whose key is gone, after the owner confirmed that its entries are deleted
+     * (VaultRecovery.startNew). On the vault thread, so no operation overlaps it; done runs on main.
      */
     fun startNewVault(context: Context, done: (Boolean) -> Unit) {
         val app = context.applicationContext
@@ -140,7 +307,7 @@ internal object VaultStore {
         val prefs = prefs(context)
         val dir = context.filesDir
         return object : VaultRecovery.ResetPorts {
-            override fun keyInvalidated(): Boolean = VaultKeyWrap.invalidated()
+            override fun keyInvalidated(): Boolean = VaultKeyWrap.invalidated(prefs)
             override fun hasKey(): Boolean = prefs.contains(VaultIndex.KEY)
             override fun hasFile(): Boolean = File(dir, VaultFile.NAME).exists()
 
@@ -157,14 +324,16 @@ internal object VaultStore {
                 .remove(VaultIndex.BACKUP_CHANGES)
                 .commit()
 
-            override fun replaceKey() = this@VaultStore.replaceKey(context)
+            override fun replaceKey() = this@VaultStore.retireKeys(context)
         }
     }
 
     /**
      * Forgot PIN and Delete vault: deletes the vault file, its wrapped key, index, denied groups, switches and
-     * backup record, and every entry of the earlier vault (VaultRecovery.reset). It asks for no fingerprint and
-     * leaves the Keystore key alone. On the vault thread, so no operation overlaps it; done runs on main.
+     * backup record, and every entry of the earlier vault (VaultRecovery.reset). It asks for no fingerprint. Once
+     * the wipe succeeded, the unlocked-device key is deleted, so a new vault's first write makes and tests a fresh
+     * one and never reuses a key nothing tested, and the earlier vault's key is swept. On the vault thread, so no
+     * operation overlaps it; done runs on main.
      */
     fun resetVault(context: Context, done: (Boolean) -> Unit) {
         val app = context.applicationContext
@@ -173,6 +342,10 @@ internal object VaultStore {
                 VaultRecovery.reset(wipePorts(app))
             } catch (_: Exception) {
                 false
+            }
+            if (wiped) {
+                runCatching { VaultKeyWrap.deleteUnlockedKey() }
+                runCatching { sweepNow(app) }
             }
             main.post { done(wiped) }
         }
@@ -240,10 +413,10 @@ internal object VaultStore {
     }
 
     /**
-     * Runs op on the vault thread with the cipher the prompt released, then gives the outcome on the main thread.
-     * done always runs: an OutOfMemoryError from opening the file or its KDF, or a StackOverflowError from a
-     * structure nested too deep, is the unreadable outcome, not a crash of the process and the accessibility service
-     * with it. A run that changed the file counts one change
+     * Runs op on the vault thread with the cipher the prompt released on a version-1 vault, or the ready one on
+     * version 2, then gives the outcome on the main thread. done always runs: an OutOfMemoryError from opening the
+     * file or its KDF, or a StackOverflowError from a structure nested too deep, is the unreadable outcome, not a
+     * crash of the process and the accessibility service with it. A run that changed the file counts one change
      * since the last export, for the backup nudge (FSB's changesSinceExport): VaultSequence answers Done for a
      * changed database only once the file was written.
      */
@@ -260,6 +433,45 @@ internal object VaultStore {
             val counted: (KeePassDatabase) -> OpResult<T> = { db -> op(db).also { changed = it.changed != null } }
             val outcome: Outcome<T> = try {
                 VaultSequence.run(ports(app, authenticated), ready.wrapping, counted)
+            } catch (_: Exception) {
+                Outcome.Failed(VaultFailure.OpError)
+            } catch (_: OutOfMemoryError) {
+                Outcome.Failed(VaultFailure.Unreadable)
+            } catch (_: StackOverflowError) {
+                Outcome.Failed(VaultFailure.Unreadable)
+            }
+            if (outcome is Outcome.Done && changed) countChange(prefs(app))
+            main.post { done(outcome) }
+        }
+    }
+
+    /**
+     * Runs op with no prompt: the key step is computed here, on the vault thread, with no prompt allowed, so the
+     * Keystore work stays off main and the vault key lives only inside VaultSequence.run, which zeroes it. A
+     * version-1 vault fails with UpdatePending, nothing stored with NoKey, and a blocked key step with its own
+     * failure. Otherwise as run: done always runs on main, and a changed file counts one change.
+     */
+    fun <T> runUnprompted(
+        context: Context,
+        write: Boolean,
+        op: (KeePassDatabase) -> OpResult<T>,
+        done: (Outcome<T>) -> Unit,
+    ) {
+        val app = context.applicationContext
+        executor.execute {
+            var changed = false
+            val counted: (KeePassDatabase) -> OpResult<T> = { db -> op(db).also { changed = it.changed != null } }
+            val outcome: Outcome<T> = try {
+                when (val step = operationCipher(app, write, allowPrompt = false)) {
+                    is KeyStep.Ready ->
+                        if (step.prompt) {
+                            Outcome.Failed(VaultFailure.UpdatePending)
+                        } else {
+                            VaultSequence.run(ports(app, step.cipher), step.wrapping, counted)
+                        }
+                    KeyStep.Refused -> Outcome.Failed(VaultFailure.NoKey)
+                    is KeyStep.Blocked -> Outcome.Failed(step.failure)
+                }
             } catch (_: Exception) {
                 Outcome.Failed(VaultFailure.OpError)
             } catch (_: OutOfMemoryError) {

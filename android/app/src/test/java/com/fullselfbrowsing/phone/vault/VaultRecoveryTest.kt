@@ -182,22 +182,43 @@ class VaultRecoveryTest {
 
     @Test fun theStoreWiresTheRecoveryToTheKeystore() {
         val store = source("vault/VaultStore.kt")
-        // The first write's cipher replaces an invalidated key, and only for KeyPermanentlyInvalidatedException.
-        assertTrue(Regex("VaultRecovery\\.firstWriteCipher\\(VaultKeyWrap::wrapOperation, \\{ it is KeyPermanentlyInvalidatedException \\}\\)")
-            .containsMatchIn(store))
-        // The reset runs on the vault thread, and replacing the key marks the earlier entries lost first.
+        // A first write wraps under the unlocked-device key, and replaces that key only when it is unusable, through
+        // replaceUnlockedKey: nothing is stored under it then, and no earlier entry is marked lost for it.
+        val firstWrite = Regex(
+            "VaultRecovery\\.firstWriteCipher\\(\\{ VaultKeyWrap\\.wrapOperation\\(context\\) \\}, " +
+                "\\{ it is KeyPermanentlyInvalidatedException \\|\\| it is UnrecoverableKeyException \\}\\) \\{\\s+" +
+                "VaultKeyWrap\\.replaceUnlockedKey\\(context\\)\\s+\\}",
+        )
+        assertTrue(firstWrite.containsMatchIn(store))
+        val replacing = store.substringAfter("it is UnrecoverableKeyException }) {").substringBefore("}")
+        assertFalse(replacing.contains("markLegacyLost"))
+        // The reset runs on the vault thread.
         val reset = store.substringAfter("fun startNewVault(").substringBefore("\n    }\n")
         assertTrue(reset.contains("executor.execute"))
         assertTrue(reset.contains("VaultRecovery.startNew("))
-        // Forgot PIN and Delete vault run on the vault thread too, through the reset that is always allowed.
+        // Forgot PIN and Delete vault run on the vault thread too, through the reset that is always allowed, and
+        // then delete the unlocked-device key and sweep the earlier one.
         val wipe = store.substringAfter("fun resetVault(").substringBefore("\n    }\n")
         assertTrue(wipe.contains("executor.execute"))
-        assertTrue(wipe.contains("VaultRecovery.reset("))
-        val replace = store.substringAfter("private fun replaceKey(context: Context) {").substringBefore("\n    }\n")
-        assertTrue(replace.indexOf("markLegacyLost(context)") in 0 until replace.indexOf("VaultKeyWrap.replaceKey()"))
-        // The new key has the earlier key's spec: replaceKey makes it with key(create = true).
-        val wrap = source("vault/VaultKeyWrap.kt").substringAfter("fun replaceKey() {").substringBefore("\n    }\n")
-        assertTrue(wrap.indexOf("deleteEntry(KEY_ALIAS)") in 0 until wrap.indexOf("key(create = true)"))
+        val wiped = wipe.indexOf("VaultRecovery.reset(")
+        assertTrue(wiped in 0 until wipe.indexOf("VaultKeyWrap.deleteUnlockedKey()"))
+        assertTrue(wipe.indexOf("VaultKeyWrap.deleteUnlockedKey()") < wipe.indexOf("sweepNow(app)"))
+        // Start a new vault retires the keys: the earlier entries are marked lost only when their key is
+        // invalidated, then the unlocked-device key goes, then the earlier key is swept.
+        val retire = store.substringAfter("private fun retireKeys(context: Context) {").substringBefore("\n    }\n")
+        assertTrue(retire.indexOf("VaultKeyWrap.biometricInvalidated()") in 0 until retire.indexOf("markLegacyLost(context)"))
+        assertTrue(retire.indexOf("markLegacyLost(context)") < retire.indexOf("VaultKeyWrap.deleteUnlockedKey()"))
+        assertTrue(retire.indexOf("VaultKeyWrap.deleteUnlockedKey()") < retire.indexOf("sweepNow(context)"))
+        assertTrue(store.contains("override fun replaceKey() = this@VaultStore.retireKeys(context)"))
+        assertFalse(store.contains("private fun replaceKey("))
+        // The recovery asks about the key the stored blob names.
+        assertTrue(store.contains("override fun keyInvalidated(): Boolean = VaultKeyWrap.invalidated(prefs)"))
+        assertTrue(store.substringAfter("fun recoveryStep(").substringBefore("\n    )\n").contains("VaultKeyWrap.invalidated(prefs(context))"))
+        // A fresh unlocked-device key replaces the old one, which is deleted first. The earlier key is never made again.
+        val wrap = source("vault/VaultKeyWrap.kt")
+        val replace = wrap.substringAfter("fun replaceUnlockedKey(context: Context) {").substringBefore("\n    }\n")
+        assertTrue(replace.indexOf("deleteEntry(UNLOCKED_ALIAS)") in 0 until replace.indexOf("unlockedKey(context, create = true)"))
+        assertFalse(wrap.contains("KeyGenParameterSpec.Builder(BIOMETRIC_ALIAS"))
     }
 
     private fun source(name: String): String =

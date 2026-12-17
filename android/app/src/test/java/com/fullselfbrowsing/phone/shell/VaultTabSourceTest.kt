@@ -111,7 +111,7 @@ class VaultTabSourceTest {
         // The counted try is on disk before the derivation runs.
         val verify = lock.substringAfter("fun verify(pin: CharArray): PinResult {").substringBefore("\n    }\n")
         assertTrue(verify.indexOf(".putInt(FAILURES, counted)") in 0 until verify.indexOf("derive(pin, salt, count)"))
-        for (name in listOf("VaultStore.kt", "VaultSequence.kt", "VaultFile.kt", "VaultKeyWrap.kt", "VaultController.kt")) {
+        for (name in listOf("VaultStore.kt", "VaultSequence.kt", "VaultFile.kt", "VaultKeyWrap.kt", "VaultController.kt", "VaultRewrap.kt")) {
             assertFalse("$name names VaultLock", source("vault/$name").contains("VaultLock"))
         }
     }
