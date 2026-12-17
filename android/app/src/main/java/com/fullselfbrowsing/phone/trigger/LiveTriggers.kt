@@ -218,8 +218,8 @@ internal class LiveTriggers(
         private const val DEFAULT_TIMEOUT = 120_000L
         private const val MAX_TIMEOUT = 240_000L
         private val validId = Regex("[A-Za-z0-9_-]{1,80}")
-        const val STOPPED_FOR_ACCESS = "The phone's owner set this app to Off or Ask in FSB on the phone, so the phone " +
-            "stopped this watch and reports nothing more from it."
+        const val STOPPED_FOR_ACCESS = "The phone's owner set this app to Off or Ask in FSB on the phone, so the " +
+            "phone stopped this watch and reports nothing more from it."
         private val refPattern = Regex("e[1-9][0-9]{0,9}")
         private fun ok(data: Map<String, Any?>) = HandleResult(true, null, data)
         private fun failure(code: String) = HandleResult(false, code)

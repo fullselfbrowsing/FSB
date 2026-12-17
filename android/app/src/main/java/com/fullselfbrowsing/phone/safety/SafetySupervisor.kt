@@ -144,8 +144,9 @@ class SafetySupervisor(
      *   like a tap (review CR-01).
      */
     private fun screenEffect(action: PhoneAction): Effect? =
-        if (action.frameType == "mcp:execute-action" && isMutating(action.tool) && action.tool !in AppAccess.LEAVE_TOOLS &&
-            !leavingKey(action) && action.tool !in SCREEN_QUIET && action.tool !in SCREEN_SCROLLS
+        if (action.frameType == "mcp:execute-action" && isMutating(action.tool) &&
+            action.tool !in AppAccess.LEAVE_TOOLS && !leavingKey(action) &&
+            action.tool !in SCREEN_QUIET && action.tool !in SCREEN_SCROLLS
         ) EffectClassifier.systemScreen(action.packageName) else null
 
     /** A key press that only leaves the screen: Back, Home or Recents, by the names PlatformGestureSink.key sends. */
