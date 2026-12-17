@@ -576,6 +576,67 @@ class ProtectedSessionControllerTest {
     }
 
     @Test
+    fun aCallNamingNoAgentThatReadsOrActsEndsTheSessionAsAnotherAgent() {
+        // Review B-CR-01: a read of the browser://dom/snapshot resource names no agent, while the server names the
+        // agent on every call it knows the agent of. Such a call is never the session's.
+        for (raw in listOf(
+            frame("d1", "mcp:get-dom", agent = null),
+            frame("c1", "mcp:execute-action", tool = "click", agent = null, ref = "e4"),
+            frame("f1", "mcp:fill-credential", agent = null),
+            frame("t1", "mcp:task-status", tool = "complete_task", agent = null),
+        )) {
+            reset()
+            val session = active()
+            session.after("s1", HandleResult(true, null))
+            assertTrue(raw, session.send(raw)!!.hold)
+            clock.advance(ProtectedSessionController.POLL_MS)
+            val (id, _, result) = outlet.answers.single()
+            assertEquals(EnvelopeCodec.field(raw, "id"), id)
+            assertEquals(raw, "another_agent", result.errorCode)
+            assertEquals(raw, State.INTERRUPTED, session.state)
+            assertEquals(Reason.ANOTHER_AGENT, store.kept()!!.reason)
+            // The session's agent read nothing on a call of its own, so the frame tells it.
+            assertEquals(AGENT, JSONObject(outlet.frames.single()).getJSONObject("payload").getString("agent"))
+        }
+    }
+
+    @Test
+    fun aListingNamingNoAgentPassesAndTheSessionGoesOn() {
+        val session = active()
+        session.after("s1", HandleResult(true, null))
+        for (raw in listOf(
+            frame("l1", "mcp:list-credentials", agent = null),
+            frame("g1", "mcp:get-logs", agent = null),
+            frame("t1", "mcp:get-tabs", agent = null),
+        )) {
+            assertNull(raw, session.send(raw))
+        }
+        assertEquals(State.ACTIVE, session.state)
+        assertTrue(outlet.answers.isEmpty())
+        assertFalse(log.contains("requestLock"))
+    }
+
+    @Test
+    fun aCallNamingItsAgentAtTheTopLevelIsTheSessionAgentsCall() {
+        // The server names the agent at the top level for a phone-only tool, whose payload holds only its arguments.
+        val session = active()
+        session.after("s1", HandleResult(true, null))
+        clock.advance(ProtectedSessionController.IDLE_MS - 1_000)
+        val memory = """{"id":"m1","type":"mcp:search-memory","agentId":"$AGENT","payload":{"query":"milk"}}"""
+        assertNull(session.send(memory))
+        val answer = HandleResult(true, null, mapOf("results" to "none"))
+        assertSame(answer, session.after("m1", answer))
+        // The call started the minute again.
+        clock.advance(ProtectedSessionController.IDLE_MS - 1_000)
+        assertEquals(State.ACTIVE, session.state)
+        // Another agent's call, named the same way, is a takeover.
+        val other = """{"id":"m2","type":"mcp:search-memory","agentId":"$OTHER","payload":{"query":"milk"}}"""
+        assertTrue(session.send(other)!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals("another_agent", outlet.answers.single().third.errorCode)
+    }
+
+    @Test
     fun theScreenTurningOffEndsTheSessionAsScreenOff() {
         val session = active()
         device.interactive = false

@@ -159,7 +159,8 @@ internal class ProtectedSessionController(
     private class Tracked(
         val id: String,
         val generation: Long,
-        val agent: String,
+        /** Null for a call that named no agent (review B-CR-01): never the session's. */
+        val agent: String?,
         val arrivedAt: Long,
         val cls: CallClass,
         val tool: String?,
@@ -276,10 +277,14 @@ internal class ProtectedSessionController(
     }
 
     private fun beforeActive(raw: String, type: String, tool: String?, cls: CallClass, generation: Long, arrivedAt: Long): HandleResult? {
-        val id = EnvelopeCodec.field(raw, "id")
+        // The hub gives every frame an id. A frame with none gets no answer, so there is nothing to hold or track.
+        val id = EnvelopeCodec.field(raw, "id") ?: return null
         val caller = EnvelopeCodec.field(raw, "agentId")?.takeIf { it.isNotEmpty() }
-        // No agent: a listing the server sends for nobody in particular. It is not the session's call.
-        if (id == null || caller == null) return null
+        // Review B-CR-01: the server names the agent at the frame's top level whenever it knows it, so a call that
+        // names none is not the session's. One that reads the screen, acts on a ref, needs the owner or ends a task,
+        // such as a read of the browser://dom/snapshot resource, is a takeover (fail closed). A listing that names
+        // none, such as get_logs, a recorded session or a vault list, reads nothing on the screen and passes.
+        if (caller == null && cls !in NAMED) return null
         val callerRun = EnvelopeCodec.field(raw, "recordingRunId")
         var live = true
         var ending: Ending? = null
@@ -726,5 +731,8 @@ internal class ProtectedSessionController(
         private const val MAX_CLOSED = 64
         private val HOLD = HandleResult(false, null, hold = true)
         private val UNSAFE = setOf(State.WAKING, State.AWAITING_AUTHENTICATION, State.RELOCKING, State.INTERRUPTED)
+
+        /** The calls a session never runs for a frame that names no agent (review B-CR-01). */
+        private val NAMED = setOf(CallClass.WAKE, CallClass.REF_ACTION, CallClass.OWNER, CallClass.TASK_END)
     }
 }

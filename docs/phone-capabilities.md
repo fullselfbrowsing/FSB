@@ -47,7 +47,7 @@ While the agent works on the unlocked phone, a full-screen layer reading "Agent 
 - a call needs a raw touch gesture (`gesture_required`), before any gesture is sent;
 - a call needs your approval (`approval_required`), before any approval sheet opens;
 - the connection to the computer drops (`connection_lost`);
-- another agent, or the same agent on a new connection, sends a call (`another_agent`);
+- another agent, or the same agent on a new connection, sends a call (`another_agent`). So does a call that reads the screen, acts on it, needs your approval or ends a task and names no agent at all, such as a read of the `browser://dom/snapshot` resource. A listing that names no agent, such as `get_logs` or a vault list, reads nothing on the screen and is answered as usual;
 - the layer cannot stay on the screen (`protection_unavailable`);
 - the screen turns off, by the power key or otherwise (`screen_off`);
 - FSB restarts while it still owes the phone a lock (`service_restart`). It locks the phone before it takes any call.
