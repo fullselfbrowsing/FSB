@@ -102,7 +102,7 @@ internal class CapabilityController(
             return
         }
         CapabilityCatalog.targetRefusal(definition)?.let { code ->
-            AppAccess.noteRefusal(definition.service, TOOL, AppAccess.answerTarget(definition.service) ?: code, "unsure")
+            AppAccess.noteRefusal(definition.service, TOOL, code, "unsure")
             complete(request, failure(code))
             return
         }
