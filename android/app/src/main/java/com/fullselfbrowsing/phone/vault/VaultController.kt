@@ -87,7 +87,11 @@ internal class VaultController(
         // A vault that cannot fill now is refused before any card sheet opens and before a login fill starts, so the
         // owner never approves a card that then cannot fill (review WR-02, A-07). The vault thread checks the screen
         // lock, the stored version and the key, and initializes the key's cipher with no prompt: no value is read.
-        VaultStore.probeFill(service) { code -> if (code == null) begin(fill) else finish(fill, code) }
+        // A fill no longer live, a lock among the reasons, answers vault_unavailable whatever the probe found: below
+        // API 33 a lock the Keystore reports only by its code reads as unreadable there (review IN-07).
+        VaultStore.probeFill(service) { code ->
+            if (code == null) begin(fill) else finish(fill, if (!live(fill)) "vault_unavailable" else code)
+        }
         return HandleResult(false, null, hold = true)
     }
 

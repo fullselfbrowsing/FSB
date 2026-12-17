@@ -385,7 +385,8 @@ class VaultSafetyTest {
         // first. begin, which opens a card's sheet or starts a login's fill, runs only when the probe answers nothing;
         // any code it answers ends the fill there, so no sheet opens on a vault that cannot fill.
         val timer = handle.indexOf("main.postDelayed({ finish(fill, \"vault_timed_out\") }")
-        val probe = handle.indexOf("VaultStore.probeFill(service) { code -> if (code == null) begin(fill) else finish(fill, code) }")
+        val probe = handle.indexOf("VaultStore.probeFill(service) { code ->\n" +
+            "            if (code == null) begin(fill) else finish(fill, if (!live(fill)) \"vault_unavailable\" else code)\n        }")
         assertTrue(pending in 0 until timer)
         assertTrue(timer < probe)
         assertTrue(probe < handle.indexOf("return HandleResult(false, null, hold = true)"))
