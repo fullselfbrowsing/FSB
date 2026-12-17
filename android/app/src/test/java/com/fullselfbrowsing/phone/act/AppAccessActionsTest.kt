@@ -61,6 +61,12 @@ class AppAccessActionsTest {
                 x < 100 && y >= 2000 -> "com.google.android.permissioncontroller"
                 // A dialog that has just opened, whose tree cannot be read yet (re-review CR-01).
                 x in 300 until 400 && y >= 2000 -> null
+                // A permission dialog that becomes readable while the executor waits for it (round 3, IN-01).
+                x in 500 until 600 && y >= 2000 -> if (waits.any { (wx, _) -> wx in 500 until 600 }) {
+                    "com.google.android.permissioncontroller"
+                } else {
+                    null
+                }
                 x >= 700 && y >= 2000 -> "com.example.ask"
                 y < 1180 -> "com.example.mail"
                 y >= 1200 -> "com.example.off"
@@ -274,6 +280,16 @@ class AppAccessActionsTest {
         assertTrue(run("cdpClickAt", """{"x":500,"y":600}""").success)
         assertEquals(1, sink.strokes)
         assertFalse(supervisor.selfDisabled)
+    }
+
+    @Test
+    fun aDialogThatBecomesReadableInTheWaitIsReadAsTheScreenItIs() {
+        // Round 3 IN-01: the executor waits for the point before it checks for a system screen, so a permission dialog
+        // whose tree arrives in that wait is refused before decide with its own words, never passed to the sink.
+        assertEquals("system_screen_not_in_front", run("cdpClickAt", """{"x":550,"y":2100}""").errorCode)
+        assertEquals(listOf(550 to 2100), waits)
+        assertEquals(0, sink.strokes)
+        assertFalse(supervisor.gate.isPending)
     }
 
     @Test

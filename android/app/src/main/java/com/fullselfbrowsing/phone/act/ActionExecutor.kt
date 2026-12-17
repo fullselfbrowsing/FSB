@@ -128,12 +128,14 @@ class ActionExecutor(
                     "pairingLost" to env.pairingLost,
                 ),
             )
-            // A coordinate point, or a ref, on a system screen that is not the app in front (review WR-01 for the
-            // ref), or a touch that would reach a window the phone cannot read (re-review CR-01). A locked or unpaired
-            // phone goes on to decide, so its stop still fires.
-            if (!env.locked && !env.pairingLost && (systemScreenBehind(tool, raw, packageName) ||
-                    packageName != env.packageName && supervisor.holdsForScreen(action) ||
-                    unreadableTarget(tool, raw, action, env))
+            // A touch that would reach a window the phone cannot read (re-review CR-01), or a coordinate point, or a
+            // ref, on a system screen that is not the app in front (review WR-01 for the ref). The unreadable check
+            // runs first: its wait lets a dialog that has just opened be read, and the system-screen check then reads
+            // it as the screen it is (round 3, IN-01). A locked or unpaired phone goes on to decide, so its stop
+            // still fires.
+            if (!env.locked && !env.pairingLost && (unreadableTarget(tool, raw, action, env) ||
+                    systemScreenBehind(tool, raw, packageName) ||
+                    packageName != env.packageName && supervisor.holdsForScreen(action))
             ) {
                 return@connected ActionResult(success = false, errorCode = "system_screen_not_in_front", tool = tool)
             }
