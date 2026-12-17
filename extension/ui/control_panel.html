@@ -301,23 +301,6 @@
                 <div class="form-help" data-i18n="panel_5e2e7207a6">Your key is stored locally in your browser.</div>
               </div>
 
-              <!-- Speech-to-Text -->
-              <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border-color);">
-                <h3 style="margin-bottom: 12px;" data-i18n="panel_abfe6d40e5">Speech-to-Text</h3>
-                <div class="toggle-grid single">
-                  <label class="modern-toggle">
-                    <input type="checkbox" id="sttProvider" value="whisper">
-                    <span class="toggle-track">
-                      <span class="toggle-thumb"></span>
-                    </span>
-                    <div class="toggle-content">
-                      <span class="toggle-label" data-i18n="panel_5303c4374c">Use OpenAI Whisper</span>
-                      <span class="toggle-desc" id="sttStatusDesc" data-i18n="panel_14e36783b5">Requires an OpenAI API key. When disabled, uses browser's built-in speech recognition.</span>
-                    </div>
-                  </label>
-                </div>
-              </div>
-
               </div>
 
               <div id="agentProviderDetails" hidden>
@@ -813,9 +796,21 @@
                     </span>
                     <div class="toggle-content">
                       <span class="toggle-label" data-i18n="panel_92f7b96921">Enable microphone voice input</span>
-                      <span class="toggle-desc" data-i18n="panel_77f6039567">Show the microphone in the side panel and allow browser speech recognition or OpenAI Whisper. Default off.</span>
+                      <span class="toggle-desc" data-i18n="panel_86eb887bc1">Show the microphone in the side panel for dictating tasks. Default off.</span>
                     </div>
                   </label>
+                </div>
+                <div class="setting-item">
+                  <div class="setting-label">
+                    <label for="sttProvider" data-i18n="panel_30bf7b9b95">Transcription</label>
+                    <select id="sttProvider" class="form-select" aria-describedby="sttStatusDesc sttQuotaLine">
+                      <option value="fsb" data-i18n="panel_bd72e2e7c1">FSB transcription</option>
+                      <option value="browser" data-i18n="panel_b1c455a0a0">Browser speech recognition</option>
+                      <option value="whisper" data-i18n="panel_1a5481a21d">OpenAI Whisper (your key)</option>
+                    </select>
+                  </div>
+                  <div class="setting-hint" id="sttStatusDesc" data-i18n="panel_b21eacb292">FSB transcription includes free minutes each month, then the mic switches to your browser's speech recognition. FSB keeps neither the audio nor the text. OpenAI Whisper needs your OpenAI API key.</div>
+                  <div class="setting-hint" id="sttQuotaLine" hidden></div>
                 </div>
                 <div class="voice-permission-panel">
                   <div class="voice-permission-copy">
@@ -2087,6 +2082,7 @@
   <script src="../utils/pill-position.js"></script>
   <script src="../utils/panel-exact.js"></script>
   <script src="../utils/copy-exact.js"></script>
+  <script src="../utils/fsb-transcription.js"></script>
   <script src="../config/config.js"></script>
   <script src="../utils/automation-logger.js"></script>
   <script src="../ai/universal-provider.js"></script>

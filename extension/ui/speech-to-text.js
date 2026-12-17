@@ -36,7 +36,7 @@ class FSBSpeechToText {
 
     this.mediaRecorder = null;
     this.audioChunks = [];
-    this.sttProvider = 'browser'; // 'fsb', 'browser' or 'whisper'
+    this.sttProvider = 'fsb'; // 'fsb', 'browser' or 'whisper'
     this.openaiApiKey = null;
     // FSB transcription: the random voice ID that counts this install's free
     // allowance, and the stored routing state (FsbTranscription.normalizeState).
@@ -83,7 +83,7 @@ class FSBSpeechToText {
         'fsbVoiceState'
       ]);
       this.openaiApiKey = data.openaiApiKey || null;
-      this.sttProvider = data.sttProvider || 'browser';
+      this.sttProvider = data.sttProvider || 'fsb';
       this._voiceId = typeof data.fsbVoiceId === 'string' ? data.fsbVoiceId : null;
       this._voiceState = data.fsbVoiceState || null;
       this._applyVoiceInputEnabled(data.voiceInputEnabled === true);

@@ -326,20 +326,49 @@
   "shell_steer_unread_returned": {
     "message": "Tugas berakhir sebelum membaca pesan Anda. Pesan itu kembali ke kotak pesan."
   },
+  "panel_30bf7b9b95": {
+    "message": "Transkripsi"
+  },
+  "panel_bd72e2e7c1": {
+    "message": "Transkripsi FSB"
+  },
+  "panel_b1c455a0a0": {
+    "message": "Pengenalan ucapan browser"
+  },
+  "panel_1a5481a21d": {
+    "message": "OpenAI Whisper (kunci Anda)"
+  },
+  "panel_b21eacb292": {
+    "message": "Transkripsi FSB mencakup menit gratis setiap bulan, lalu mikrofon beralih ke pengenalan ucapan browser Anda. FSB tidak menyimpan audio maupun teksnya. OpenAI Whisper memerlukan kunci API OpenAI Anda."
+  },
+  "panel_86eb887bc1": {
+    "message": "Tampilkan mikrofon di panel samping untuk mendikte tugas. Nonaktif secara bawaan."
+  },
+  "panel_0e2db2337a": {
+    "message": "Tersisa $LEFT$ dari $TOTAL$ menit gratis bulan ini.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
   "shell_voice_first_use": {
     "message": "Input suara mengirim setiap rekaman ke server FSB, yang meminta OpenRouter mentranskripsikannya. FSB tidak menyimpan audio maupun teksnya."
   },
   "shell_voice_used_up": {
-    "message": "Transkripsi FSB gratis Anda untuk bulan ini sudah habis. Mikrofon sekarang memakai pengenalan suara browser Anda."
+    "message": "Transkripsi FSB gratis Anda untuk bulan ini sudah habis. Mikrofon sekarang memakai pengenalan ucapan browser Anda."
   },
   "shell_voice_paused": {
-    "message": "Transkripsi FSB dijeda hingga bulan depan. Mikrofon sekarang memakai pengenalan suara browser Anda."
+    "message": "Transkripsi FSB dijeda hingga bulan depan. Mikrofon sekarang memakai pengenalan ucapan browser Anda."
   },
   "shell_voice_network_limit": {
-    "message": "Transkripsi FSB tidak dapat menambah pengguna baru dari jaringan ini hari ini. Hingga besok, mikrofon memakai pengenalan suara browser Anda."
+    "message": "Transkripsi FSB tidak dapat menambah pengguna baru dari jaringan ini hari ini. Hingga besok, mikrofon memakai pengenalan ucapan browser Anda."
   },
   "shell_voice_unavailable": {
-    "message": "Transkripsi FSB sedang tidak tersedia. Untuk sementara, mikrofon memakai pengenalan suara browser Anda."
+    "message": "Transkripsi FSB sedang tidak tersedia. Untuk sementara, mikrofon memakai pengenalan ucapan browser Anda."
   },
   "shell_voice_dictate_again": {
     "message": "$NOTICE$ Tekan mikrofon untuk mendikte lagi.",
@@ -605,15 +634,6 @@
   },
   "panel_5e2e7207a6": {
     "message": "Kunci Anda disimpan secara lokal di browser."
-  },
-  "panel_abfe6d40e5": {
-    "message": "Ucapan ke teks"
-  },
-  "panel_5303c4374c": {
-    "message": "Gunakan OpenAI Whisper"
-  },
-  "panel_14e36783b5": {
-    "message": "Memerlukan kunci API OpenAI. Jika dinonaktifkan, FSB menggunakan pengenalan ucapan bawaan browser."
   },
   "panel_b6ff7ee96e": {
     "message": "CLI agen"
@@ -971,9 +991,6 @@
   },
   "panel_bb0522a484": {
     "message": "Bawaan 30. Rentang 1 hingga 365 hari. Setelan ini otomatis menghapus sesi putar ulang MCP yang kedaluwarsa saja. Riwayat Pilot otomatis selalu dipertahankan oleh setelan ini."
-  },
-  "panel_77f6039567": {
-    "message": "Tampilkan mikrofon di panel samping dan izinkan pengenalan ucapan browser atau OpenAI Whisper. Nonaktif secara bawaan."
   },
   "panel_509f0b9d50": {
     "message": "Menonaktifkan input suara mencegah FSB menggunakan mikrofon Anda, tetapi tidak mencabut izin yang disimpan Chrome."

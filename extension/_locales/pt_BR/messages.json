@@ -326,6 +326,35 @@
   "shell_steer_unread_returned": {
     "message": "A tarefa terminou antes de ler sua mensagem. Ela voltou para a caixa de mensagem."
   },
+  "panel_30bf7b9b95": {
+    "message": "Transcrição"
+  },
+  "panel_bd72e2e7c1": {
+    "message": "Transcrição do FSB"
+  },
+  "panel_b1c455a0a0": {
+    "message": "Reconhecimento de fala do navegador"
+  },
+  "panel_1a5481a21d": {
+    "message": "OpenAI Whisper (sua chave)"
+  },
+  "panel_b21eacb292": {
+    "message": "A transcrição do FSB inclui minutos gratuitos todo mês; depois, o microfone passa a usar o reconhecimento de fala do seu navegador. O FSB não guarda o áudio nem o texto. O OpenAI Whisper precisa da sua chave de API da OpenAI."
+  },
+  "panel_86eb887bc1": {
+    "message": "Mostre o microfone no painel lateral para ditar tarefas. Desativado por padrão."
+  },
+  "panel_0e2db2337a": {
+    "message": "Restam $LEFT$ de $TOTAL$ minutos gratuitos este mês.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
   "shell_voice_first_use": {
     "message": "A entrada por voz envia cada gravação ao servidor do FSB, que pede ao OpenRouter para transcrevê-la. O FSB não guarda o áudio nem o texto."
   },
@@ -605,15 +634,6 @@
   },
   "panel_5e2e7207a6": {
     "message": "Sua chave é armazenada localmente no seu navegador."
-  },
-  "panel_abfe6d40e5": {
-    "message": "Conversão de fala em texto"
-  },
-  "panel_5303c4374c": {
-    "message": "Usar OpenAI Whisper"
-  },
-  "panel_14e36783b5": {
-    "message": "Exige uma chave de API da OpenAI. Quando esta opção está desativada, o FSB usa o reconhecimento de fala do navegador."
   },
   "panel_b6ff7ee96e": {
     "message": "CLI do agente"
@@ -971,9 +991,6 @@
   },
   "panel_bb0522a484": {
     "message": "Padrão: 30. Intervalo de 1 a 365 dias. Esta opção exclui automaticamente apenas as sessões MCP gravadas para reprodução cujo prazo expirou. O histórico do Piloto automático é preservado."
-  },
-  "panel_77f6039567": {
-    "message": "Mostre o microfone no painel lateral e permita o reconhecimento de fala do navegador ou o OpenAI Whisper. Desativado por padrão."
   },
   "panel_509f0b9d50": {
     "message": "Desativar a entrada por voz impede que o FSB use o microfone e mantém a permissão salva no Chrome."

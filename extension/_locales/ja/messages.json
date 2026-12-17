@@ -326,6 +326,35 @@
   "shell_steer_unread_returned": {
     "message": "タスクがメッセージを読む前に終了しました。メッセージ欄に戻しました。"
   },
+  "panel_30bf7b9b95": {
+    "message": "文字起こし"
+  },
+  "panel_bd72e2e7c1": {
+    "message": "FSB の文字起こし"
+  },
+  "panel_b1c455a0a0": {
+    "message": "ブラウザの音声認識"
+  },
+  "panel_1a5481a21d": {
+    "message": "OpenAI Whisper（自分のキー）"
+  },
+  "panel_b21eacb292": {
+    "message": "FSB の文字起こしには毎月の無料時間があり、使い切るとマイクはブラウザの音声認識に切り替わります。FSB は音声もテキストも保存しません。OpenAI Whisper には OpenAI の API キーが必要です。"
+  },
+  "panel_86eb887bc1": {
+    "message": "タスクを音声で入力できるよう、サイドパネルにマイクを表示します。既定でオフです。"
+  },
+  "panel_0e2db2337a": {
+    "message": "今月の無料時間は残り $LEFT$ 分です（全 $TOTAL$ 分）。",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
   "shell_voice_first_use": {
     "message": "音声入力では、各録音を FSB サーバーに送信し、サーバーが OpenRouter で文字起こしします。FSB は音声もテキストも保存しません。"
   },
@@ -605,15 +634,6 @@
   },
   "panel_5e2e7207a6": {
     "message": "鍵はこのブラウザにローカル保存されます。"
-  },
-  "panel_abfe6d40e5": {
-    "message": "音声テキスト変換"
-  },
-  "panel_5303c4374c": {
-    "message": "OpenAI Whisper を使う"
-  },
-  "panel_14e36783b5": {
-    "message": "OpenAI API キーが必要です。無効にすると、ブラウザ内蔵の音声認識を使います。"
   },
   "panel_b6ff7ee96e": {
     "message": "エージェント CLI"
@@ -971,9 +991,6 @@
   },
   "panel_bb0522a484": {
     "message": "既定は 30 日です。範囲は 1 から 365 日です。期限切れの MCP 再生セッションだけを自動削除し、オートパイロットの履歴はこの設定では削りません。"
-  },
-  "panel_77f6039567": {
-    "message": "サイドパネルにマイクを表示し、ブラウザの音声認識または OpenAI Whisper を許可します。既定でオフです。"
   },
   "panel_509f0b9d50": {
     "message": "音声入力を切ると FSB はマイクを使いませんが、Chrome が保存した許可は取り消されません。"

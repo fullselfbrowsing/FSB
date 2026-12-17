@@ -36,7 +36,7 @@ const defaultConfig = {
   enableSavedPayments: false,
 
   // Speech-to-Text provider ('browser' | 'whisper'); read by ui/speech-to-text.js
-  sttProvider: 'browser'
+  sttProvider: 'fsb'
 };
 
 // Function to initialize with test/development keys

@@ -326,6 +326,35 @@
   "shell_steer_unread_returned": {
     "message": "任务在读取你的消息之前已结束。消息已放回输入框。"
   },
+  "panel_30bf7b9b95": {
+    "message": "转写"
+  },
+  "panel_bd72e2e7c1": {
+    "message": "FSB 转写"
+  },
+  "panel_b1c455a0a0": {
+    "message": "浏览器语音识别"
+  },
+  "panel_1a5481a21d": {
+    "message": "OpenAI Whisper（你的密钥）"
+  },
+  "panel_b21eacb292": {
+    "message": "FSB 转写每月包含免费时长，用完后麦克风会改用浏览器自带的语音识别。FSB 不保留音频或文本。OpenAI Whisper 需要你的 OpenAI API 密钥。"
+  },
+  "panel_86eb887bc1": {
+    "message": "在侧边栏显示麦克风，用于口述任务。默认关闭。"
+  },
+  "panel_0e2db2337a": {
+    "message": "本月免费时长剩余 $LEFT$ 分钟，共 $TOTAL$ 分钟。",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
   "shell_voice_first_use": {
     "message": "语音输入会将每段录音发送到 FSB 服务器，由服务器通过 OpenRouter 转写。FSB 不保留音频或文本。"
   },
@@ -605,15 +634,6 @@
   },
   "panel_5e2e7207a6": {
     "message": "密钥保存在此浏览器本地。"
-  },
-  "panel_abfe6d40e5": {
-    "message": "语音转文字"
-  },
-  "panel_5303c4374c": {
-    "message": "使用 OpenAI Whisper"
-  },
-  "panel_14e36783b5": {
-    "message": "需要 OpenAI API 密钥。关闭后使用浏览器自带的语音识别。"
   },
   "panel_b6ff7ee96e": {
     "message": "代理 CLI"
@@ -971,9 +991,6 @@
   },
   "panel_bb0522a484": {
     "message": "默认 30。范围 1 到 365 天。只会自动删除过期的 MCP 重放会话；自动驾驶历史不会因此被裁剪。"
-  },
-  "panel_77f6039567": {
-    "message": "在侧边栏显示麦克风，并允许浏览器语音识别或 OpenAI Whisper。默认关闭。"
   },
   "panel_509f0b9d50": {
     "message": "关闭语音输入后，FSB 不再使用麦克风，但不会撤销 Chrome 已保存的权限。"

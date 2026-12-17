@@ -20895,6 +20895,26 @@ async function applyVoiceInputDefaultOff() {
   }
 }
 
+// The mic used the browser's speech recognition by default until FSB's hosted
+// transcription arrived, and every Control Panel save wrote that default, so a
+// saved 'browser' does not show that anyone chose it. Each install switches it
+// to 'fsb' once; the side panel shows where recordings go before the first one,
+// and a later 'browser' is the user's own choice. Whisper, which runs on the
+// user's own key, is kept.
+const FSB_TRANSCRIPTION_DEFAULT_MARKER = 'fsbTranscriptionDefaultApplied';
+
+async function applyFsbTranscriptionDefault() {
+  try {
+    const stored = await chrome.storage.local.get([FSB_TRANSCRIPTION_DEFAULT_MARKER, 'sttProvider']);
+    if (stored && stored[FSB_TRANSCRIPTION_DEFAULT_MARKER] === true) return;
+    const update = { [FSB_TRANSCRIPTION_DEFAULT_MARKER]: true };
+    if (!stored || stored.sttProvider !== 'whisper') update.sttProvider = 'fsb';
+    await chrome.storage.local.set(update);
+  } catch (error) {
+    console.warn('[FSB BG] Voice transcription default failed:', error && error.message);
+  }
+}
+
 // The side panel exists only while the built-in autopilot does
 // (FsbPlatform.caps.builtInAI). Chrome keeps each install's "open the panel
 // on icon click" setting across updates, and while it is on the toolbar click
@@ -20985,6 +21005,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   await clearRetiredSignInKeys();
   await clearRetiredSiteMapData();
   await applyVoiceInputDefaultOff();
+  await applyFsbTranscriptionDefault();
   await clearRetiredCaptchaSettings();
 
   // Connect to local MCP bridge (auto-reconnects if server not running yet)

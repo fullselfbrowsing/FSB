@@ -153,7 +153,7 @@ function buildRegistry() {
   ]) reg(makeEl('input', id));
   for (const id of [
     'debugMode', 'domOptimization', 'prioritizeViewport', 'animatedActionHighlights',
-    'showSidepanelProgress', 'enableLogin', 'enableSavedPayments', 'sttProvider',
+    'showSidepanelProgress', 'enableLogin', 'enableSavedPayments',
     'voiceInputEnabled', 'fsbChangeReportsEnabled',
     'fsbMcpSessionRecordingEnabled', 'fsbPageRecordingEnabled', 'autoAnalyzeToggle', 'fsbTelemetryOptOut'
   ]) {
@@ -163,6 +163,8 @@ function buildRegistry() {
   const wrap = reg(makeEl('div', 'elementCacheSizeCustomWrap'));
   wrap.style.display = 'none';
   reg(makeSelect('elementCacheSizePreset', ['100', '200', '500', 'custom']));
+  // The voice transcription mode is a select since FSB's hosted transcription.
+  reg(makeSelect('sttProvider', ['fsb', 'browser', 'whisper']));
   reg(makeSelect('modelProvider', [
     'xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom', 'claude-code', 'grok-build'
   ]));
@@ -549,7 +551,7 @@ dispatchCount = 0;
 fetchCalls = 0;
 let c = simpleDeps();
 registry.get('voiceInputEnabled').checked = true;
-registry.get('sttProvider').checked = false;
+registry.get('sttProvider').value = 'fsb';
 let applied = sync.applyToForm({ maxIterations: 150, voiceInputEnabled: false, sttProvider: 'whisper', fsbAgentCap: 12 }, c.deps);
 check(String(registry.get('maxIterations').value) === '150', 'maxIterations hidden input updated');
 check(String(registry.get('maxIterationsSlider').value) === '150', 'maxIterations stepper input updated');
@@ -557,9 +559,12 @@ check(String(registry.get('maxIterationsDisplay').textContent) === '150', 'maxIt
 check(c.calls.refreshStepper.some((args) => args[0] === registry.get('maxIterationsSlider')), 'the maxIterations stepper is refreshed');
 check(registry.get('voiceInputEnabled').checked === false, 'voiceInputEnabled unchecked');
 check(sameJson(c.calls.setPersistedVoiceInputEnabled, [[false]]), 'the voice baseline is set to false through deps');
-check(registry.get('sttProvider').checked === true, 'sttProvider checked for whisper');
+check(registry.get('sttProvider').value === 'whisper', 'sttProvider shows whisper');
 check(sameJson(c.calls.setAgentCap, [[12]]), 'the agent-cap setter receives 12');
-check(PROVIDER_DEP_NAMES.every((name) => c.calls[name].length === 0), 'no provider dep is called without a provider key');
+// The sttProvider select's label is re-synced, as for any enhanced select.
+check(c.calls.syncSelectLabels.length === 1, 'the transcription select label is re-synced once');
+check(PROVIDER_DEP_NAMES.filter((name) => name !== 'syncSelectLabels').every((name) => c.calls[name].length === 0),
+  'no provider dep is called without a provider key');
 check(fetchCalls === 0, 'no fetch');
 check(dispatchCount === 0, 'no element event is dispatched');
 check(sameJson(applied.slice().sort(), ['fsbAgentCap', 'maxIterations', 'sttProvider', 'voiceInputEnabled']),

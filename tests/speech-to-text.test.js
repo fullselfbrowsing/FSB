@@ -1121,6 +1121,13 @@ test('FSB transcription: the first recording shows the notice once, stores a voi
     'one voice ID per install');
 });
 
+test('FSB transcription: with no saved mode, the mic uses FSB transcription', async () => {
+  const h = makeFsbHarness({ settings: { sttProvider: undefined, fsbVoiceState: { noticeShown: true } } });
+  await h.recordClip();
+  assert.strictEqual(h.requests.length, 1, 'a missing sttProvider reads as fsb');
+  assert.strictEqual(h.recognitionInstances.length, 0);
+});
+
 test('FSB transcription: no clip reaches the server while nobody can show the first-use notice', async () => {
   const h = makeFsbHarness({ noNoticeHandler: true });
   await h.pressMicExpectingBrowser('an undelivered notice routes to the browser');

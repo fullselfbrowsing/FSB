@@ -116,7 +116,7 @@ test('Advanced Settings markup and options persistence use a default-off feature
   const developerCard = html.indexOf('<!-- Developer Card -->');
   assert.ok(privacyHeading !== -1 && privacyHeading < voiceCard && voiceCard < developerCard);
   assert.match(html, /<input type="checkbox" id="voiceInputEnabled">/);
-  assert.match(html, /OpenAI Whisper\. Default off\.<\/span>/);
+  assert.match(html, /for dictating tasks\. Default off\.<\/span>/);
   assert.match(html, /id="voiceInputPermissionStatus"/);
   assert.match(html, /id="voiceInputPermissionAction"/);
   assert.match(html, /id="voiceInputChromeSettings"/);
@@ -125,10 +125,22 @@ test('Advanced Settings markup and options persistence use a default-off feature
       html.indexOf('<script src="options.js"></script>')
   );
 
-  const providerToggle = html.indexOf('id="sttProvider"');
-  const advancedSection = html.indexOf('id="advanced"');
-  assert.ok(providerToggle !== -1 && providerToggle < advancedSection,
-    'the Whisper provider toggle remains in API Configuration');
+  // The transcription mode is a select in the Voice Input card, right after
+  // the switch, with FSB's hosted transcription first.
+  const providerSelect = html.indexOf('<select id="sttProvider" class="form-select"');
+  const voiceSwitch = html.indexOf('id="voiceInputEnabled"');
+  const permissionPanel = html.indexOf('class="voice-permission-panel"');
+  assert.ok(voiceCard < voiceSwitch && voiceSwitch < providerSelect && providerSelect < permissionPanel,
+    'the transcription select follows the voice switch in the Voice Input card');
+  assert.strictEqual((html.match(/id="sttProvider"/g) || []).length, 1, 'one transcription control');
+  const options = html.slice(providerSelect, html.indexOf('</select>', providerSelect));
+  assert.deepStrictEqual([...options.matchAll(/<option value="([a-z]+)"/g)].map((m) => m[1]),
+    ['fsb', 'browser', 'whisper'], 'the select offers the schema values, FSB first');
+  assert.match(html, /id="sttQuotaLine" hidden/);
+  assert.ok(html.indexOf('<script src="../utils/fsb-transcription.js"></script>') <
+    html.indexOf('<script src="options.js"></script>'), 'the control panel loads the transcription client');
+  assert.match(optionsSource, /sttProvider: normalizeSttProvider\(elements\.sttProvider\?\.value\)/);
+  assert.match(optionsSource, /elements\.sttProvider\.addEventListener\('change'/);
 
   assert.match(optionsSource, /voiceInputEnabled\s*:\s*false/);
   assert.doesNotMatch(optionsSource, /voiceInputEnabled\s*:\s*true/);
@@ -254,6 +266,64 @@ test('an update resets the old saved default to off once, then keeps the user\'s
   assert.match(listener, /await clearRetiredSiteMapData\(\);\s*await applyVoiceInputDefaultOff\(\);/,
     'onInstalled applies it on every install and update');
   assert.strictEqual((background.match(/await applyVoiceInputDefaultOff\(\);/g) || []).length, 1);
+});
+
+test('an update switches a saved browser transcription to FSB once, keeps Whisper, then keeps the user\'s choice', async () => {
+  const background = fs.readFileSync(path.join(root, 'extension/background.js'), 'utf8');
+  const start = background.indexOf("const FSB_TRANSCRIPTION_DEFAULT_MARKER = 'fsbTranscriptionDefaultApplied';");
+  const end = background.indexOf('\n}', background.indexOf('async function applyFsbTranscriptionDefault() {', start)) + 2;
+  assert.ok(start !== -1 && end > start, 'applyFsbTranscriptionDefault is defined after its marker key');
+
+  function run(store, { failGet = false } = {}) {
+    const warnings = [];
+    const ctx = vm.createContext({
+      chrome: {
+        storage: {
+          local: {
+            async get(keys) {
+              if (failGet) throw new Error('storage unavailable');
+              const out = {};
+              for (const key of [].concat(keys)) if (key in store) out[key] = store[key];
+              return out;
+            },
+            async set(values) { Object.assign(store, values); }
+          }
+        }
+      },
+      console: { warn: (...args) => warnings.push(args.join(' ')) }
+    });
+    vm.runInContext(background.slice(start, end) + '\nthis.__apply = applyFsbTranscriptionDefault;', ctx);
+    return ctx.__apply().then(() => warnings);
+  }
+
+  const browser = { sttProvider: 'browser', voiceInputEnabled: true };
+  await run(browser);
+  assert.deepStrictEqual(browser,
+    { sttProvider: 'fsb', voiceInputEnabled: true, fsbTranscriptionDefaultApplied: true },
+    'a saved browser default becomes FSB transcription');
+  browser.sttProvider = 'browser';
+  await run(browser);
+  assert.strictEqual(browser.sttProvider, 'browser', 'a later choice of the browser is kept');
+
+  const whisper = { sttProvider: 'whisper' };
+  await run(whisper);
+  assert.deepStrictEqual(whisper, { sttProvider: 'whisper', fsbTranscriptionDefaultApplied: true },
+    'Whisper, on the user\'s own key, is kept');
+
+  const fresh = {};
+  await run(fresh);
+  assert.deepStrictEqual(fresh, { sttProvider: 'fsb', fsbTranscriptionDefaultApplied: true });
+
+  const broken = { sttProvider: 'browser' };
+  const warnings = await run(broken, { failGet: true });
+  assert.strictEqual(broken.sttProvider, 'browser');
+  assert.strictEqual(warnings.length, 1, 'a storage failure is logged, not thrown');
+
+  const listenerStart = background.indexOf('chrome.runtime.onInstalled.addListener(async (details) => {');
+  const listener = background.slice(listenerStart, background.indexOf('\n});', listenerStart));
+  assert.match(listener, /await applyVoiceInputDefaultOff\(\);\s*await applyFsbTranscriptionDefault\(\);/,
+    'onInstalled applies it on every install and update, after the voice input reset');
+  assert.strictEqual((background.match(/await applyFsbTranscriptionDefault\(\);/g) || []).length, 1);
 });
 
 (async () => {

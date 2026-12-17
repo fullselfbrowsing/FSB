@@ -17,6 +17,13 @@ function fsbUiSet(node, english, subs) {
   else node.textContent = subs ? fsbUiLine(english, subs) : english;
 }
 
+// Voice transcription modes. FSB's hosted transcription is the default, and a
+// missing or unknown value reads as it.
+const STT_PROVIDERS = ['fsb', 'browser', 'whisper'];
+function normalizeSttProvider(value) {
+  return STT_PROVIDERS.includes(value) ? value : 'fsb';
+}
+
 // Escapes quotes as well as markup, so the result is safe in text and attributes.
 // The quotes are written as \u0022 and \u0027 so tests that lift this function
 // out by scanning for quotes stay aligned.
@@ -86,7 +93,7 @@ const defaultSettings = {
   // Vault (Beta): fill saved cards; the first saved card turns it on
   enableSavedPayments: false,
   // Speech-to-Text provider ('browser' | 'whisper'); read by ui/speech-to-text.js
-  sttProvider: 'browser',
+  sttProvider: 'fsb',
   // Extension-wide side-panel microphone feature switch, off until the user
   // turns it on. Chrome stores the actual origin permission separately.
   voiceInputEnabled: false,
@@ -1053,6 +1060,15 @@ function setupEventListeners() {
       if (elements.maxDOMElements) elements.maxDOMElements.value = value;
       if (elements.maxDOMElementsDisplay) elements.maxDOMElementsDisplay.textContent = value;
       markUnsavedChanges();
+    });
+  }
+
+  // The enhanced select reports a pick with 'change', not 'input'.
+  if (elements.sttProvider) {
+    elements.sttProvider.addEventListener('change', () => {
+      sttProviderPicked = true;
+      markUnsavedChanges();
+      void renderSttQuota();
     });
   }
 
@@ -2399,10 +2415,11 @@ function loadSettings() {
       elements.enableSavedPayments.checked = settings.enableSavedPayments ?? false;
     }
 
-    // Speech-to-Text provider (checkbox maps to 'whisper' | 'browser')
+    // Voice transcription mode: 'fsb' (default), 'browser' or 'whisper'.
     if (elements.sttProvider) {
-      elements.sttProvider.checked = settings.sttProvider === 'whisper';
+      elements.sttProvider.value = normalizeSttProvider(settings.sttProvider);
     }
+    void renderSttQuota();
     const voiceInputEnabled = settings.voiceInputEnabled === true;
     persistedVoiceInputEnabled = voiceInputEnabled;
     if (elements.voiceInputEnabled) {
@@ -2659,6 +2676,48 @@ function normalizeLmStudioSettingsBaseUrl(rawBaseUrl) {
   return url || 'http://localhost:1234';
 }
 
+let sttProviderPicked = false;
+
+// Picking FSB transcription again lifts a cool-down after failures or an
+// unavailable service, never a month or day block (FsbTranscription.clearCooldown).
+async function clearFsbVoiceCooldown() {
+  if (!globalThis.FsbTranscription) return;
+  try {
+    const { fsbVoiceState } = await chrome.storage.local.get('fsbVoiceState');
+    if (!fsbVoiceState) return;
+    await chrome.storage.local.set({ fsbVoiceState: FsbTranscription.clearCooldown(fsbVoiceState) });
+  } catch (_error) {
+    // A cool-down also ends on its own.
+  }
+}
+
+// The free minutes left this month, from the last reply the side panel
+// stored. Shown only while FSB transcription is picked and only for the
+// current month; both numbers come from FSB's server.
+async function renderSttQuota() {
+  const line = document.getElementById('sttQuotaLine');
+  if (!line) return;
+  let state = null;
+  try {
+    if (globalThis.FsbTranscription && elements.sttProvider?.value === 'fsb') {
+      const stored = await chrome.storage.local.get('fsbVoiceState');
+      state = FsbTranscription.normalizeState(stored && stored.fsbVoiceState);
+    }
+  } catch (_error) {
+    state = null;
+  }
+  const thisMonth = new Date().toISOString().slice(0, 7);
+  if (!state || state.month !== thisMonth || state.secondsLeft === null || state.secondsPerMonth === null) {
+    line.hidden = true;
+    return;
+  }
+  fsbUiSet(line, '$LEFT$ of $TOTAL$ free minutes left this month.', {
+    left: String(Math.floor(state.secondsLeft / 60)),
+    total: String(Math.round(state.secondsPerMonth / 60))
+  });
+  line.hidden = false;
+}
+
 function saveSettings() {
   const normalizedProviderSettings = normalizeProviderFormSelection();
   const previousVoiceInputEnabled = persistedVoiceInputEnabled;
@@ -2691,7 +2750,7 @@ function saveSettings() {
     // enableLogin and enableSavedPayments are saved by ui/vault-page.js as
     // they change; writing them here could undo one FSB turned on since
     // this page loaded.
-    sttProvider: elements.sttProvider?.checked ? 'whisper' : 'browser',
+    sttProvider: normalizeSttProvider(elements.sttProvider?.value),
     voiceInputEnabled: elements.voiceInputEnabled?.checked ?? false,
     // Phase 241 D-05 / POOL-05: Agent Concurrency cap. Defense-in-depth
     // layer 2 (input clamp = layer 1; SW setCap on storage.onChanged = layer 3).
@@ -2745,6 +2804,8 @@ function saveSettings() {
   chrome.storage.local.set(settings, () => {
     const wroteVoiceInput = Object.prototype.hasOwnProperty.call(settings, 'voiceInputEnabled');
     if (wroteVoiceInput) persistedVoiceInputEnabled = settings.voiceInputEnabled;
+    if (sttProviderPicked && settings.sttProvider === 'fsb') void clearFsbVoiceCooldown();
+    sttProviderPicked = false;
     const previousProviderSelection = persistedProviderSelection;
     const wrote = (key) => Object.prototype.hasOwnProperty.call(settings, key);
     persistedProviderSelection = {
@@ -7594,7 +7655,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // change and hides its "turned on by FSB" note when one goes off.
     enableLogin: (value, deps) => setControlChecked(deps, 'enableLogin', value === true),
     enableSavedPayments: (value, deps) => setControlChecked(deps, 'enableSavedPayments', value === true),
-    sttProvider: (value, deps) => setControlChecked(deps, 'sttProvider', value === 'whisper'),
+    sttProvider: (value, deps) => {
+      setControlValue(deps, 'sttProvider', normalizeSttProvider(value));
+      return true;
+    },
     voiceInputEnabled: (value, deps) => {
       const enabled = value === true;
       setControlChecked(deps, 'voiceInputEnabled', enabled);

@@ -90,7 +90,7 @@ const EXPECTED_ENTRIES = [
   { key: 'showSidepanelProgress', type: 'boolean', cls: 'writable', default: true },
   { key: 'enableLogin', type: 'boolean', cls: 'oneway', default: false, safe: false },
   { key: 'enableSavedPayments', type: 'boolean', cls: 'oneway', default: false, safe: false },
-  { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'browser', values: ['browser', 'whisper'] },
+  { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'fsb', values: ['fsb', 'browser', 'whisper'] },
   { key: 'voiceInputEnabled', type: 'boolean', cls: 'writable', default: false },
   { key: 'fsbAgentCap', type: 'integer', cls: 'writable', default: { from: 'agentCapRecommendation' }, min: 1, max: 64 },
   { key: 'fsbTriggerCap', type: 'integer', cls: 'writable', default: 8, min: 1, max: 64 },
@@ -412,7 +412,7 @@ checkDeep(describedMax, { key: 'maxIterations', value: 100, type: 'integer', wri
   'describe(maxIterations) shows value, type, writable and range');
 check(JSON.stringify(describedMax) === '{"key":"maxIterations","value":100,"type":"integer","writable":true,"range":{"min":50,"max":500}}',
   'describe(maxIterations) keeps the wire field order');
-checkDeep(schema.describe('sttProvider', {}, {}), { key: 'sttProvider', value: 'browser', type: 'enum', writable: true, values: ['browser', 'whisper'] },
+checkDeep(schema.describe('sttProvider', {}, {}), { key: 'sttProvider', value: 'fsb', type: 'enum', writable: true, values: ['fsb', 'browser', 'whisper'] },
   'describe(sttProvider) lists its values');
 checkDeep(schema.describe('apiKey', { apiKey: 'x' }, {}), { key: 'apiKey', value: '[set]', type: 'string', writable: false },
   'describe(apiKey) masks and reports read-only');
@@ -485,9 +485,10 @@ expectFail('fsbAgentCap', '0', C.VALUE_INVALID, { range: { min: 1, max: 64 } });
 expectOk('fsbAgentCap', '64', 64);
 expectOk('sttProvider', 'whisper', 'whisper');
 expectOk('sttProvider', 'browser', 'browser');
-const enumFailure = expectFail('sttProvider', 'Whisper', C.VALUE_INVALID, { values: ['browser', 'whisper'] });
-check(enumFailure.error.includes('browser, whisper'), 'the enum error lists the allowed values');
-expectFail('sttProvider', ' whisper', C.VALUE_INVALID, { values: ['browser', 'whisper'] });
+expectOk('sttProvider', 'fsb', 'fsb');
+const enumFailure = expectFail('sttProvider', 'Whisper', C.VALUE_INVALID, { values: ['fsb', 'browser', 'whisper'] });
+check(enumFailure.error.includes('fsb, browser, whisper'), 'the enum error lists the allowed values');
+expectFail('sttProvider', ' whisper', C.VALUE_INVALID, { values: ['fsb', 'browser', 'whisper'] });
 expectOk('modelProvider', 'lmstudio', 'lmstudio');
 expectFail('modelProvider', 'XAI', C.VALUE_INVALID, { values: PROVIDER_IDS });
 expectOk('providerKind', 'agent', 'agent');
@@ -909,8 +910,8 @@ runSection('planWrite: strict parsing and the Allowed clause', () => {
   check(endsWith(range.error, 'Allowed: 50 to 500.'), `the integer failure ends with "Allowed: 50 to 500." (got ${JSON.stringify(range.error)})`);
   check(range.error === 'maxIterations must be a whole number from 50 to 500. Allowed: 50 to 500.', 'the integer sentence keeps the parse sentence and adds the clause');
   const enumFail = expectPlanFail(plan('sttProvider', 'Whisper', {}), 'SETTING_VALUE_INVALID', 'planWrite(sttProvider, "Whisper")');
-  checkDeep(enumFail.values, ['browser', 'whisper'], 'the enum failure keeps its values field');
-  check(endsWith(enumFail.error, 'Allowed: browser, whisper.'), `the enum failure ends with "Allowed: browser, whisper." (got ${JSON.stringify(enumFail.error)})`);
+  checkDeep(enumFail.values, ['fsb', 'browser', 'whisper'], 'the enum failure keeps its values field');
+  check(endsWith(enumFail.error, 'Allowed: fsb, browser, whisper.'), `the enum failure ends with "Allowed: fsb, browser, whisper." (got ${JSON.stringify(enumFail.error)})`);
   const providerEnum = expectPlanFail(plan('modelProvider', 'XAI', {}), 'SETTING_VALUE_INVALID', 'planWrite(modelProvider, "XAI")');
   check(endsWith(providerEnum.error, `Allowed: ${PROVIDER_IDS.join(', ')}.`), 'the modelProvider failure lists the seven providers');
   check((providerEnum.error.match(/Allowed:/g) || []).length === 1, 'the clause is appended once');
@@ -959,7 +960,7 @@ runSection('planWrite: no-op and absent-key semantics (D-13, Pitfall 10)', () =>
     { key: 'fsbAgentCap', value: 12, previous: 12, patch: { fsbAgentCap: 12 }, changed: ['fsbAgentCap'] },
     'fsbAgentCap previous uses the recommendation, and the absent key is written');
   expectPlanOk(plan('sttProvider', 'whisper', null, null),
-    { key: 'sttProvider', value: 'whisper', previous: 'browser', patch: { sttProvider: 'whisper' }, changed: ['sttProvider'] },
+    { key: 'sttProvider', value: 'whisper', previous: 'fsb', patch: { sttProvider: 'whisper' }, changed: ['sttProvider'] },
     'a null store and ctx are treated as empty');
 
   const frozenStored = Object.freeze({ debugMode: false, modelProvider: 'xai', geminiApiKey: 'g' });
@@ -1571,6 +1572,7 @@ const COMPUTED_KEY_WRITERS = {
 
 // Keys the control panel's scripts write that are deliberately not settings.
 const WRITER_EXCLUSIONS = {
+  fsbVoiceState: 'FSB transcription state cached from the server replies; the panel only lifts a cool-down when FSB is picked again',
   fsbThemePreference: 'a mirror of each page’s localStorage theme for the toolbar icon; every page copies its own value back on load',
   fsbConsentPolicies: 'capability consent: an agent must never grant itself consent',
   fsbAuditLog: 'the capability audit trail',
@@ -1700,8 +1702,9 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   const writerFiles = new Set(scan.sites.map((site) => site.where.split(':')[0]));
   // The panel and live pill share an immediate writer in utils/pill-position.js.
   // Sign in with OpenRouter added two writes in options.js (sign in, sign out).
-  check(scan.sites.length === 35 && writerFiles.size === 13,
-    `the panel's scripts hold 35 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
+  // FSB transcription added one: picking it again lifts a cool-down.
+  check(scan.sites.length === 36 && writerFiles.size === 13,
+    `the panel's scripts hold 36 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
   check(report.unresolved.length === 0, `every write has resolvable keys (unresolved: ${report.unresolved.join(' | ') || 'none'})`);
   check(scan.strays.length === 0, `every other .storage token is a read, listener, guard or alias (strays: ${scan.strays.join(' | ') || 'none'})`);
   check(report.unclassified.length === 0, `every written key is a schema key or an exclusion (unclassified: ${report.unclassified.join(', ') || 'none'})`);
@@ -1963,10 +1966,22 @@ runSection('D-14 bounds parity: schema bounds equal the panel steppers and clamp
   check(agentCapModule.clampAgentCap(0) === agentCap.min && agentCapModule.clampAgentCap(1000) === agentCap.max, 'clampAgentCap equals the schema bounds');
   check(agentCapModule.AGENT_CAP_MIN === agentCap.min && agentCapModule.AGENT_CAP_MAX === agentCap.max, 'AGENT_CAP_MIN/MAX equal the schema bounds');
 
-  const sttLine = (saveBody || '').match(/sttProvider:[^\n]*\?\s*'([^']+)'\s*:\s*'([^']+)'/);
-  check(Boolean(sttLine), 'saveSettings still writes sttProvider from a two-literal choice');
-  checkDeep(sttLine ? [sttLine[1], sttLine[2]].sort() : null, [...schema.get('sttProvider').values].sort(),
-    'the sttProvider values equal the two literals saveSettings writes (whisper, browser)');
+  // The transcription mode is a select since FSB's hosted transcription: its
+  // options, options.js's list and the schema hold the same values, the
+  // fallback is the schema default, and saveSettings writes the normalized pick.
+  const sttSchema = schema.get('sttProvider');
+  check(/sttProvider: normalizeSttProvider\(elements\.sttProvider\?\.value\),/.test(saveBody || ''),
+    'saveSettings writes sttProvider through normalizeSttProvider');
+  const sttList = OPTIONS_SOURCE.match(/const STT_PROVIDERS = \[([^\]]*)\];/);
+  checkDeep(sttList ? sttList[1].split(',').map((value) => value.trim().replace(/'/g, '')) : null, [...sttSchema.values],
+    'options.js STT_PROVIDERS equals the sttProvider schema values');
+  check(OPTIONS_SOURCE.includes(`return STT_PROVIDERS.includes(value) ? value : '${sttSchema.default}';`),
+    'normalizeSttProvider falls back to the schema default');
+  const sttSelectAt = CONTROL_PANEL_HTML.indexOf('<select id="sttProvider"');
+  const sttOptions = sttSelectAt === -1 ? [] : [...CONTROL_PANEL_HTML
+    .slice(sttSelectAt, CONTROL_PANEL_HTML.indexOf('</select>', sttSelectAt))
+    .matchAll(/<option value="([^"]+)"/g)].map((match) => match[1]);
+  checkDeep(sttOptions, [...sttSchema.values], 'the sttProvider select options equal the schema values');
   checkDeep([...schema.get('modelProvider').values], PROVIDER_IDS, 'the modelProvider values equal the seven INV-03 provider ids');
 });
 
