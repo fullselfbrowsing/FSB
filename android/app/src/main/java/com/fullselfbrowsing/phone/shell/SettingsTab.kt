@@ -281,6 +281,9 @@ private fun ProtectedSessions(phone: PhoneSettings, set: (PhoneSettings) -> Unit
     Toggle(SettingsCopy.AUTO_LOGIN, phone.autoLogin) { set(phone.copy(autoLogin = it)) }
     Hint(SettingsCopy.AUTO_LOGIN_HINT)
     TestPinRow()
+    Toggle(SettingsCopy.AUTO_UNLOCK, phone.autoUnlock) { set(phone.copy(autoUnlock = it)) }
+    Hint(SettingsCopy.AUTO_UNLOCK_HINT)
+    LockPinRow()
 }
 
 /** A Connection fact: the label on the left, the value on the right, in monospace for a name or an address. */

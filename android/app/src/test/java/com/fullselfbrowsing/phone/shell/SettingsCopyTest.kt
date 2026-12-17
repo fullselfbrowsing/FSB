@@ -360,11 +360,15 @@ class SettingsCopyTest {
             "Toggle(SettingsCopy.AUTO_LOGIN, phone.autoLogin) { set(phone.copy(autoLogin = it)) }",
             "Hint(SettingsCopy.AUTO_LOGIN_HINT)",
             "TestPinRow()",
+            // Quick task 261216-tr0: the real lock-screen auto-unlock switch and the device PIN's row follow.
+            "Toggle(SettingsCopy.AUTO_UNLOCK, phone.autoUnlock) { set(phone.copy(autoUnlock = it)) }",
+            "Hint(SettingsCopy.AUTO_UNLOCK_HINT)",
+            "LockPinRow()",
         )
         val at = steps.map { block.indexOf(it) }
         assertTrue("$at", at.all { it >= 0 })
         assertEquals(at.sorted(), at)
-        assertEquals(3, Regex(Regex.escape("Toggle(")).findAll(block).count())
+        assertEquals(4, Regex(Regex.escape("Toggle(")).findAll(block).count())
         assertFalse(block.contains("startActivity("))
         assertFalse(block.contains("Group("))
         // The groups and the one guarded system-page open are as hhy pinned them.

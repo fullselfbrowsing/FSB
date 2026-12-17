@@ -159,6 +159,25 @@ internal object SettingsCopy {
     const val TEST_PIN = "Test PIN"
     const val NO_PIN = "Save with Test lock screen on to create the test PIN."
 
+    // Real lock-screen auto-unlock (quick task 261216-tr0), in debug builds only.
+    const val AUTO_UNLOCK = "Let the agent unlock with the saved PIN"
+
+    /** Phone wording: the real device PIN, never seen by the agent, and gated on Allow agent to wake phone. */
+    const val AUTO_UNLOCK_HINT = "Debug only. When a protected session wakes a locked phone, FSB enters your real " +
+        "device PIN on the lock screen itself. The agent never sees it. It works only with Allow agent to wake phone on."
+    const val LOCK_PIN = "Device PIN"
+    const val LOCK_PIN_SAVED = "Saved"
+    const val LOCK_PIN_NOT_SET = "Not set"
+    const val LOCK_PIN_FIELD = "Your phone’s PIN"
+    const val LOCK_PIN_SAVE = "Save PIN"
+    const val LOCK_PIN_CLEAR = "Clear PIN"
+
+    /** The circuit breaker tripped: a submitted PIN did not unlock, so auto-unlock stays off until a corrected PIN is saved. */
+    const val LOCK_PIN_DISABLED =
+        "Auto-unlock is off: the saved PIN did not unlock the phone. Save a corrected PIN to turn it back on."
+    const val LOCK_PIN_HINT =
+        "Stored encrypted on this phone only, under a key that never leaves it, and never sent to the agent or over the bridge."
+
     // Data and about.
     const val RESET_USAGE = "Reset usage metrics"
     const val RESET_TITLE = "Reset usage metrics?"

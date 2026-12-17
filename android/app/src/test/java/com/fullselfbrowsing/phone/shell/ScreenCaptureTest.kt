@@ -34,7 +34,11 @@ class ScreenCaptureTest {
     fun theVaultAndTheTestLockAreTheOnlyScreensTheOwnerCannotCapture() {
         val main = repoFile("android/app/src/main/java")
         val secure = main.walk().filter { it.isFile && it.readText().contains(secureFlag) }.map { it.name }.toList()
-        assertEquals(listOf("TestLockActivity.kt", "TestPinRow.kt", "VaultTab.kt"), secure.sorted())
+        // Quick task 261216-tr0 adds LockPinRow: the real device PIN is typed under the same block, like the test PIN.
+        assertEquals(listOf("LockPinRow.kt", "TestLockActivity.kt", "TestPinRow.kt", "VaultTab.kt"), secure.sorted())
+        val lockPin = repoFile("$shell/LockPinRow.kt").readText()
+        assertTrue(lockPin.contains("activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)"))
+        assertTrue(lockPin.contains("onDispose { activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }"))
         // The Vault tab blocks capture while it is shown and lifts the block when it leaves the screen.
         val tab = repoFile("$shell/VaultTab.kt").readText()
         assertTrue(tab.contains("activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)"))

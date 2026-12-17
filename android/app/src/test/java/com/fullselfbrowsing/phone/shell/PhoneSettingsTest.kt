@@ -48,7 +48,7 @@ class PhoneSettingsTest {
         val chosen = PhoneSettings(
             reconnect = false, retentionDays = 7, storageMb = 512,
             volumeKill = false, approvalSeconds = 10, screenshotPx = 1080,
-            wakeForAgent = true, autoLogin = true, testLock = true,
+            wakeForAgent = true, autoLogin = true, testLock = true, autoUnlock = true,
         )
         chosen.save(context)
         assertEquals(chosen, PhoneSettings.read(context, debug = true))
@@ -57,6 +57,7 @@ class PhoneSettingsTest {
                 PhoneSettings.RECONNECT, PhoneSettings.RETENTION_DAYS, PhoneSettings.STORAGE_MB,
                 PhoneSettings.VOLUME_KILL, PhoneSettings.APPROVAL_SECONDS, PhoneSettings.SCREENSHOT_PX,
                 PhoneSettings.WAKE_FOR_AGENT, PhoneSettings.AUTO_LOGIN, PhoneSettings.TEST_LOCK,
+                PhoneSettings.AUTO_UNLOCK,
             ),
             prefs.all.keys,
         )

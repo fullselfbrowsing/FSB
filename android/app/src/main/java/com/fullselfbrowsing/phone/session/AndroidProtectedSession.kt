@@ -144,6 +144,8 @@ internal class AndroidProtectedSession(
             synchronized(flagLock) { HandsetState.interrupted.value = controller.state == State.INTERRUPTED }
             Log.i("FsbProtectedSession", state.name + " " + (reason?.wire ?: "-"))
         },
+        // tr0: the real lock-screen auto-unlock port. Reads its own switches + breaker; off by default and in release.
+        keyguard = AndroidKeyguardUnlock(service),
     )
 
     /**

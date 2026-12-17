@@ -1100,9 +1100,100 @@ class ProtectedSessionControllerTest {
         }
     }
 
+    // Real lock-screen auto-unlock (quick task 261216-tr0).
+
+    @Test
+    fun withAutoUnlockOnASecurelyLockedPhoneIsUnlockedByTheEnteredPinAndTheCallRuns() {
+        val keyguard = FakeKeyguard(script = mutableListOf(KeyguardAttempt.SUBMITTED))
+        val session = securelyLocked(keyguard = keyguard)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS * 3)
+        assertEquals(1, keyguard.attemptTimes.size)
+        assertEquals(State.ACTIVE, session.state)
+        assertEquals("s1", outlet.replays.single().id)
+        // A wake that unlocked never trips the breaker.
+        assertEquals(0, keyguard.submissionFailures)
+    }
+
+    @Test
+    fun atMostOnePinIsSubmittedPerWakeAndTheKeypadIsRetriedUntilItIsReady() {
+        val keyguard = FakeKeyguard(
+            script = mutableListOf(KeyguardAttempt.NOT_READY, KeyguardAttempt.NOT_READY, KeyguardAttempt.SUBMITTED),
+        )
+        val session = securelyLocked(keyguard = keyguard)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.FILL_RETRY_MS * 3)
+        // Exactly three attempts, each at least FILL_RETRY_MS apart, then the submission unlocks and the call runs.
+        assertEquals(3, keyguard.attemptTimes.size)
+        keyguard.attemptTimes.zipWithNext().forEach { (first, second) ->
+            assertTrue("$first then $second", second - first >= ProtectedSessionController.FILL_RETRY_MS)
+        }
+        assertEquals(State.ACTIVE, session.state)
+        assertEquals("s1", outlet.replays.single().id)
+        // Once submitted, nothing attempts again this wake.
+        clock.advance(ProtectedSessionController.FILL_RETRY_MS * 3)
+        assertEquals(3, keyguard.attemptTimes.size)
+    }
+
+    @Test
+    fun unavailableStopsAttemptingAndTheWaitRunsOutAsAuthenticationTimeout() {
+        val keyguard = FakeKeyguard(script = mutableListOf(KeyguardAttempt.UNAVAILABLE))
+        val session = securelyLocked(keyguard = keyguard)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.AUTH_WAIT_MS + ProtectedSessionController.POLL_MS * 2)
+        // One attempt only: UNAVAILABLE is a stable "do not try", so the wake stops attempting and falls back to manual.
+        assertEquals(1, keyguard.attemptTimes.size)
+        assertEquals("authentication_timeout", outlet.answers.single().third.errorCode)
+        assertTrue(outlet.replays.isEmpty())
+        assertEquals(State.IDLE, session.state)
+    }
+
+    @Test
+    fun aSubmittedPinThatNeverUnlocksTripsTheBreakerOnce() {
+        val keyguard = FakeKeyguard(script = mutableListOf(KeyguardAttempt.SUBMITTED), unlocksOnSubmit = false)
+        val session = securelyLocked(keyguard = keyguard)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.AUTH_WAIT_MS + ProtectedSessionController.POLL_MS * 2)
+        // One full attempt, it did not unlock, so the wake times out and trips the cross-wake breaker exactly once.
+        assertEquals(1, keyguard.attemptTimes.size)
+        assertEquals(1, keyguard.submissionFailures)
+        assertEquals("authentication_timeout", outlet.answers.single().third.errorCode)
+        assertTrue(outlet.replays.isEmpty())
+        assertEquals(State.IDLE, session.state)
+    }
+
+    @Test
+    fun aWakeThatNeverSubmitsDoesNotTripTheBreaker() {
+        // Always NOT_READY (empty script) and the owner never unlocks: the wait runs out with no PIN ever submitted.
+        val keyguard = FakeKeyguard(script = mutableListOf())
+        val session = securelyLocked(keyguard = keyguard)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.AUTH_WAIT_MS + ProtectedSessionController.POLL_MS * 2)
+        assertEquals("authentication_timeout", outlet.answers.single().third.errorCode)
+        assertEquals(0, keyguard.submissionFailures)
+        assertTrue("it kept trying the keypad", keyguard.attemptTimes.isNotEmpty())
+        assertEquals(State.IDLE, session.state)
+    }
+
+    @Test
+    fun aSwipeKeyguardNeverTriggersAnAttempt() {
+        // asleepWithoutALock is not deviceLocked: the wake dismisses it, so auto-unlock never enters the real PIN.
+        val keyguard = FakeKeyguard(script = mutableListOf(KeyguardAttempt.SUBMITTED))
+        val session = asleepWithoutALock(keyguard = keyguard)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS * 3)
+        assertEquals(State.ACTIVE, session.state)
+        assertEquals(0, keyguard.attemptTimes.size)
+        assertEquals(0, keyguard.submissionFailures)
+    }
+
     // Harness.
 
-    private fun controller(enabled: Boolean = true, testLock: TestLockPort = TestLockPort.OFF) = ProtectedSessionController(
+    private fun controller(
+        enabled: Boolean = true,
+        testLock: TestLockPort = TestLockPort.OFF,
+        keyguard: KeyguardUnlock = KeyguardUnlock.OFF,
+    ) = ProtectedSessionController(
         device, platform, testLock, outlet, ledger, clock.scheduler,
         clock = { clock.now },
         wallClock = { WALL + clock.now },
@@ -1111,29 +1202,36 @@ class ProtectedSessionControllerTest {
             states += state to reason
             onStateHook(state)
         },
+        keyguard = keyguard,
     )
 
     private fun ProtectedSessionController.send(raw: String): HandleResult? =
         before(raw, EnvelopeCodec.field(raw, "type")!!, GEN, clock.now)
 
     /** Asleep, behind a swipe keyguard the wake dismisses. */
-    private fun asleepWithoutALock(testLock: TestLockPort = TestLockPort.OFF): ProtectedSessionController {
+    private fun asleepWithoutALock(
+        testLock: TestLockPort = TestLockPort.OFF,
+        keyguard: KeyguardUnlock = KeyguardUnlock.OFF,
+    ): ProtectedSessionController {
         device.interactive = false
         device.keyguard = true
         device.secure = false
         device.locked = false
         platform.wakeDismisses = true
-        return controller(testLock = testLock)
+        return controller(testLock = testLock, keyguard = keyguard)
     }
 
     /** Asleep behind a secure lock that has locked: the owner has to unlock. */
-    private fun securelyLocked(testLock: TestLockPort = TestLockPort.OFF): ProtectedSessionController {
+    private fun securelyLocked(
+        testLock: TestLockPort = TestLockPort.OFF,
+        keyguard: KeyguardUnlock = KeyguardUnlock.OFF,
+    ): ProtectedSessionController {
         device.interactive = false
         device.keyguard = true
         device.secure = true
         device.locked = true
         platform.wakeDismisses = false
-        return controller(testLock = testLock)
+        return controller(testLock = testLock, keyguard = keyguard)
     }
 
     private fun unlockedAndAwake() {
@@ -1328,6 +1426,37 @@ class ProtectedSessionControllerTest {
         override fun dismiss() {
             log += "dismiss"
             showing = false
+        }
+    }
+
+    /**
+     * The real lock-screen auto-unlock port, scripted (quick task 261216-tr0). Each [attempt] pops the next outcome
+     * (empty = NOT_READY, the keypad not ready yet), records when it was called, and on SUBMITTED optionally unlocks
+     * the device so the next poll activates — as a correct PIN does on the phone.
+     */
+    private inner class FakeKeyguard(
+        override val enabled: Boolean = true,
+        private val script: MutableList<KeyguardAttempt> = mutableListOf(),
+        private val unlocksOnSubmit: Boolean = true,
+    ) : KeyguardUnlock {
+        val attemptTimes = ArrayList<Long>()
+        var submissionFailures = 0
+            private set
+
+        override fun attempt(): KeyguardAttempt {
+            log += "attempt"
+            attemptTimes += clock.now
+            val outcome = if (script.isEmpty()) KeyguardAttempt.NOT_READY else script.removeAt(0)
+            if (outcome == KeyguardAttempt.SUBMITTED && unlocksOnSubmit) {
+                device.locked = false
+                device.keyguard = false
+            }
+            return outcome
+        }
+
+        override fun submissionFailed() {
+            log += "submissionFailed"
+            submissionFailures += 1
         }
     }
 

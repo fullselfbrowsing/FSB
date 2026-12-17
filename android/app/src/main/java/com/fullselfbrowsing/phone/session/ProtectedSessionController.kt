@@ -163,6 +163,8 @@ internal class ProtectedSessionController(
     private val wallClock: () -> Long,
     private val enabledSetting: () -> Boolean,
     private val onState: (State, Reason?) -> Unit = { _, _ -> },
+    /** Real lock-screen auto-unlock (quick task 261216-tr0). [KeyguardUnlock.OFF] by default: j18 behaviour is unchanged. */
+    private val keyguard: KeyguardUnlock = KeyguardUnlock.OFF,
 ) : ProtectedSession {
     /** A call the session answers, or answered: its agent decides whether the frame is also needed. */
     private class Tracked(
@@ -204,6 +206,10 @@ internal class ProtectedSessionController(
     /** This wake has seen its test lock up and not passed, so a pass from now on is this wake's own. */
     private var sawUnpassedThisWake = false
     private var lastFillAt: Long? = null
+
+    /** A full PIN was submitted once this wake (or auto-unlock was found unavailable): no more tries this wake (tr0). */
+    private var submittedThisWake = false
+    private var lastUnlockAt: Long? = null
     private var idleToken = 0L
     private var idleCancel: (() -> Unit)? = null
 
@@ -278,6 +284,8 @@ internal class ProtectedSessionController(
                 shownThisWake = false
                 sawUnpassedThisWake = false
                 lastFillAt = null
+                submittedThisWake = false
+                lastUnlockAt = null
                 ++epoch
             }
         }
@@ -396,13 +404,19 @@ internal class ProtectedSessionController(
         val now = state
         if (now != State.ACTIVE && now != State.AWAITING_AUTHENTICATION) return
         if (device.interactive()) return
+        var trip = false
         val ending = synchronized(lock) {
             when (current) {
                 State.ACTIVE -> beginEnd(Reason.SCREEN_OFF, null)
-                State.AWAITING_AUTHENTICATION -> beginEnd(Reason.AUTHENTICATION_TIMEOUT, null)
+                State.AWAITING_AUTHENTICATION -> {
+                    // tr0: the screen going off during the wait is an authentication_timeout; a submitted PIN trips the breaker.
+                    trip = submittedThisWake
+                    beginEnd(Reason.AUTHENTICATION_TIMEOUT, null)
+                }
                 else -> null
             }
         } ?: return
+        if (trip) keyguard.submissionFailed()
         startEnd(ending)
     }
 
@@ -529,6 +543,8 @@ internal class ProtectedSessionController(
         } ?: return
         val now = clock()
         if (now >= call.arrivedAt + AUTH_WAIT_MS) {
+            // A wake that submitted a full PIN that never unlocked trips the cross-wake breaker (tr0).
+            tripBreakerIfSubmitted(wake)
             end(wake, Reason.AUTHENTICATION_TIMEOUT)
             return
         }
@@ -545,6 +561,8 @@ internal class ProtectedSessionController(
         }
         if (awaiting) onState(State.AWAITING_AUTHENTICATION, null)
         val unlocked = !device.keyguardLocked() && (!device.deviceSecure() || !device.deviceLocked())
+        // tr0: a secure, still-locked phone (not a swipe keyguard) is the only case auto-unlock enters the real PIN.
+        if (!unlocked && device.deviceLocked()) tryKeyguardUnlock(wake, now)
         var authenticated = unlocked
         if (unlocked && testLock.armed) {
             val first = synchronized(lock) {
@@ -585,6 +603,34 @@ internal class ProtectedSessionController(
             return
         }
         activate(wake, call)
+    }
+
+    /**
+     * One real-lock auto-unlock attempt for this poll (tr0). It honours the class invariant "no port call while holding
+     * the lock": the throttle and the one-submission guard are read under the lock, and [keyguard] is called outside it.
+     * At most one full PIN is submitted per wake — once [attempt][KeyguardUnlock.attempt] returns SUBMITTED or
+     * UNAVAILABLE, [submittedThisWake] stops every further try this wake; NOT_READY simply retries next poll.
+     */
+    private fun tryKeyguardUnlock(wake: Long, now: Long) {
+        val due = synchronized(lock) {
+            if (epoch != wake) return
+            if (submittedThisWake) return
+            val last = lastUnlockAt
+            val due = last == null || now - last >= FILL_RETRY_MS
+            if (due) lastUnlockAt = now
+            due
+        }
+        if (!due || !keyguard.enabled) return
+        val outcome = keyguard.attempt()
+        if (outcome == KeyguardAttempt.SUBMITTED || outcome == KeyguardAttempt.UNAVAILABLE) {
+            synchronized(lock) { if (epoch == wake) submittedThisWake = true }
+        }
+    }
+
+    /** Trips the cross-wake breaker once, outside the lock, if this wake submitted a full PIN that never unlocked (tr0). */
+    private fun tripBreakerIfSubmitted(wake: Long) {
+        val trip = synchronized(lock) { epoch == wake && submittedThisWake }
+        if (trip) keyguard.submissionFailed()
     }
 
     private fun activate(wake: Long, call: HeldCall) {
