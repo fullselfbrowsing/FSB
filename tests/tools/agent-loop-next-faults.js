@@ -51,7 +51,7 @@ const FAULTS = [
   { id: 'stopped-not-partial', file: CORE, find: "partial: end.outcome === 'partial' || stopped, stopped,", replace: "partial: end.outcome === 'partial', stopped," },
   { id: 'conversation-not-written', file: CORE, find: "if (typeof root.fsbPersistTerminalMessageToConversation === 'function' && session.conversationId) {", replace: 'if (false) {' },
   { id: 'cleanup-not-delayed', file: CORE, find: 'finalOverlayMs: 900', replace: 'finalOverlayMs: 0' },
-  { id: 'stuck-stop-returns', file: CORE, find: 'count(run, call, result.outcome);', replace: "count(run, call, result.outcome); if (run.failures >= 8) return finalize(run, { outcome: 'stopped', reason: 'stuck_failures', summary: 'stuck' });" },
+  { id: 'stuck-stop-returns', file: CORE, find: 'count(run, call, result.outcome, result.text);', replace: "count(run, call, result.outcome, result.text); if (run.failures >= 8) return finalize(run, { outcome: 'stopped', reason: 'stuck_failures', summary: 'stuck' });" },
   // ---- sent, no change seen ------------------------------------------------
   { id: 'claim-accepted-with-debt', file: CORE, find: '(run.debt ? notes.claimHeld(run.debt) :', replace: '(false ? notes.claimHeld(run.debt) :' },
   { id: 'claim-beside-read-accepted', file: CORE, find: '(owed && paid ? notes.claimAfterRead : Context.refusalHold(run, call))', replace: '(Context.refusalHold(run, call))' },
@@ -100,7 +100,7 @@ const FAULTS = [
   { id: 'trim-touches-newest', file: CONTEXT, find: 'trimKeepSteps: 2,', replace: 'trimKeepSteps: 0,' },
   { id: 'trim-keeps-no-excerpt', file: CONTEXT, find: 'readExcerpt: 1200,', replace: 'readExcerpt: 0,' },
   { id: 'trim-forgets-what-was-tried', file: CONTEXT, find: "(tried.length ? ' Already tried without a confirmed effect: ' + tried.join('; ') + '.' : '')", replace: "('')" },
-  { id: 'trim-keeps-reasoning', file: CONTEXT, find: 'const kept = withoutReasoning(next);', replace: 'const kept = next;' },
+  { id: 'trim-keeps-reasoning', file: CONTEXT, find: 'const kept = withoutReasoning(removed ? next.filter((_m, j) => !gone.has(j)) : next);', replace: 'const kept = removed ? next.filter((_m, j) => !gone.has(j)) : next;' },
   { id: 'result-not-capped', file: TOOLS, find: 'const cut = body && body.length > max ?', replace: 'const cut = false ?' },
   { id: 'window-from-discovery-ignored', file: PROVIDER, find: "if (typeof size === 'number' && size > 0) return size;", replace: 'void 0;' },
   { id: 'small-window-default', file: PROVIDER, find: 'smallWindow: 32000,', replace: 'smallWindow: 128000,' },
@@ -223,7 +223,7 @@ const FAULTS = [
   { id: 'snapshot-lacks-agent', file: BRIDGE, find: "agent_id: snapshotAgentId,\n            status: 'in_progress',\n            started_at: heartbeatStartedAt,\n            last_heartbeat_at: heartbeatStartedAt,", replace: "status: 'in_progress',\n            started_at: heartbeatStartedAt,\n            last_heartbeat_at: heartbeatStartedAt," },
   { id: 'reconnect-result-lacks-action', file: BRIDGE, find: 'in_flight_action: (snapshot && snapshot.in_flight_action) || null };', replace: 'in_flight_action: null };' },
   // ---- what v0.9.99 gave the autopilot ---------------------------------------
-  { id: 'card-tools-not-declared', file: TOOLS, find: 'registry().concat(vaultTools()).filter(', replace: 'registry().filter(' },
+  { id: 'card-tools-not-declared', file: TOOLS, find: 'const ordered = shared.filter((t) => !LOOP_TEXT[t.name]).concat(fallbacks, vaultTools());', replace: 'const ordered = shared.filter((t) => !LOOP_TEXT[t.name]).concat(fallbacks);' },
   { id: 'card-fill-outlives-the-wait', file: TOOLS, find: 'stillRunning: () => !run.stopped() && (!wanted || wanted()),', replace: 'stillRunning: () => !run.stopped(),' },
   { id: 'card-tools-without-session', file: TOOLS, find: '      sessionId: run.sessionId\n    });', replace: '    });' },
   { id: 'result-not-scrubbed-again', file: TOOLS, find: 'raw = scrub(tabId, raw);', replace: 'void 0;' },
@@ -242,7 +242,7 @@ const FAULTS = [
   { id: 'closing-text-replaces-summary', file: CONTEXT, find: "return !summary || extra.includes(summary) ? extra : summary + '\\n\\n' + extra;", replace: 'return extra;' },
   { id: 'closing-announcement-kept', file: CONTEXT, find: 'if (extra.length <= summary.length) return summary;', replace: 'if (!extra) return summary;' },
   { id: 'guessed-password-unmarked', file: TOOLS, find: '? Object.assign({}, args, { refuseSecret: true }) : args;', replace: '? args : args;' },
-  { id: 'given-password-marked', file: TOOLS, find: "!String(session.task || '').includes(String(args.text || ''))", replace: 'true' },
+  { id: 'given-password-marked', file: TOOLS, find: "call.name === 'type_text' && !given ? Object.assign", replace: "call.name === 'type_text' && true ? Object.assign" },
   { id: 'refusal-held-every-time', file: CONTEXT, find: 'run.refusalAsked = true;', replace: 'void 0;' },
   { id: 'moved-page-not-settled', file: TOOLS, find: '|| raw.navigationTriggered || movedHere ||', replace: '|| raw.navigationTriggered ||' },
   { id: 'refusal-note-dropped', file: TOOLS, find: "(LOOP_NOTES[t.name] ? ' ' + LOOP_NOTES[t.name] : '')", replace: "''" }

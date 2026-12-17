@@ -143,7 +143,7 @@ const FAULTS = [
   { id: 'history-not-loaded', file: CORE, find: 'try { state.earlier = await Store.load(state.conversation); }', replace: 'try { state.earlier = null; }' },
   { id: 'history-not-saved', file: CORE, find: 'await Promise.race([Store.save(run.conversation, run.agent.state.messages), sleep(LIMITS.saveMs)]);', replace: 'void 0;' },
   { id: 'history-for-mcp', file: CORE, find: "conversation: session.conversationId && options.source !== 'mcp' ? session.conversationId : null,", replace: 'conversation: session.conversationId || null,' },
-  { id: 'summary-beside-history', file: CORE, find: "if (state.earlier) settings.earlier = '';", replace: 'void 0;' },
+  { id: 'summary-beside-history', file: CORE, find: "settings.earlier = '';   // the history itself replaces the summary of earlier runs", replace: 'void 0;' },
   { id: 'history-not-fitted', file: CORE, find: 'if (run.earlier) fit(run, null, false);', replace: 'void 0;' },
   { id: 'history-not-in-run', file: CORE, find: 'messages: run.earlier || [] },', replace: 'messages: [] },' },
   { id: 'stream-for-mcp', file: CORE, find: "if (run.options.source === 'mcp') return;", replace: 'void 0;' },
