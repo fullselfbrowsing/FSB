@@ -421,7 +421,7 @@ class VaultRewrapTest {
         assertTrue(biometric.contains("KeyStep.Ready(VaultKeyWrap.unwrapOperation(context, prefs), wrapping = false, prompt = true)"))
         assertEquals(1, Regex("prompt = true").findAll(op).count())
         // Version 2 and a first write need no prompt, and go through the classifier.
-        val unlocked = op.substringAfter("WrapKind.Unlocked ->").substringBefore("WrapKind.None, WrapKind.Unknown -> KeyStep.Refused")
+        val unlocked = op.substringAfter("WrapKind.Unlocked ->").substringBefore("WrapKind.Unknown -> KeyStep.Blocked(VaultFailure.UnknownVersion)")
         assertTrue(unlocked.trimStart().startsWith("classified(context, stored = true) {"))
         assertTrue(unlocked.contains("KeyStep.Ready(VaultKeyWrap.unwrapOperation(context, prefs), wrapping = false, prompt = false)"))
         val wrapBranch = op.substringAfter("VaultSequence.KeyChoice.Wrap ->").substringBefore("VaultSequence.KeyChoice.Refused ->")
@@ -430,6 +430,9 @@ class VaultRewrapTest {
         assertTrue(wrapBranch.contains("replaceOrphanKey(context)"))
         assertTrue(wrapBranch.contains("wrapping = true,\n                    prompt = false,"))
         assertTrue(op.contains("VaultSequence.KeyChoice.Refused -> KeyStep.Refused"))
+        // Review IN-02: a stored key this version cannot read says so, and nothing stored is refused as before.
+        assertTrue(op.contains("WrapKind.Unknown -> KeyStep.Blocked(VaultFailure.UnknownVersion)\n                WrapKind.None -> KeyStep.Refused"))
+        assertFalse(op.contains("WrapKind.None, WrapKind.Unknown"))
     }
 
     /**

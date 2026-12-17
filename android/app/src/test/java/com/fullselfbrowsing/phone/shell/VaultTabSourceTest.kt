@@ -466,6 +466,18 @@ class VaultTabSourceTest {
         for (result in com.fullselfbrowsing.phone.vault.VaultRewrap.Result.entries) {
             assertTrue(result.name, VaultCopy.updateResult(result).isNotBlank())
         }
+        // Review IN-02: a stored key this version cannot read gets one line of its own, before the screen-lock line and
+        // the update, and no import, export or nudge; Delete vault stays.
+        val unknown = card.substringAfter("if (status.wrapKind == WrapKind.Unknown) {").substringBefore("\n    }\n")
+        assertTrue(unknown.contains("Panel { Text(VaultCopy.UNKNOWN_VERSION) }"))
+        assertTrue(unknown.contains("return"))
+        assertTrue(card.indexOf("if (status.wrapKind == WrapKind.Unknown) {") in 0 until card.indexOf("if (!status.screenLock) {"))
+        assertTrue(unlocked.contains("val canTransfer = status.recovery != VaultRecovery.Step.OfferNewVault && status.wrapKind != WrapKind.Unknown"))
+        assertTrue(unlocked.contains("if (status.recovery != VaultRecovery.Step.OfferNewVault) {\n        TextButton({ say(\"\"); confirmDelete = true }"))
+        assertTrue(VaultCopy.UNKNOWN_VERSION.startsWith("This version of FSB cannot read the vault on this phone"))
+        assertTrue(VaultCopy.UNKNOWN_VERSION.contains("update FSB on this phone"))
+        assertTrue(VaultCopy.UNKNOWN_VERSION.endsWith("Otherwise Delete vault starts again."))
+        assertFalse(VaultCopy.UNKNOWN_VERSION.contains("no key"))
         // The lines a vault not yet updated still reads stay true for it (A-06).
         assertTrue(VaultCopy.MOVE_BODY.contains("a vault not yet updated asks once more to save them"))
         assertTrue(VaultCopy.LOAD_GROUPS_BODY.contains("a vault not yet updated asks for one fingerprint"))
@@ -548,7 +560,8 @@ class VaultTabSourceTest {
     /** A transfer the tab cannot show while recovery offers a new vault is dropped, so it never opens later unasked. */
     @Test fun aTransferTheTabCannotShowIsDroppedNotKeptForLater() {
         val tab = source("shell/VaultTab.kt")
-        val unlocked = tab.substringAfter("val canTransfer = status.recovery != VaultRecovery.Step.OfferNewVault\n")
+        val unlocked = tab.substringAfter(
+            "val canTransfer = status.recovery != VaultRecovery.Step.OfferNewVault && status.wrapKind != WrapKind.Unknown\n")
         assertTrue(unlocked.substringBefore("\n    if (canTransfer && transfer != null) {")
             .contains("LaunchedEffect(canTransfer) { if (!canTransfer) setTransfer(null) }"))
     }

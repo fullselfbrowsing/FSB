@@ -133,7 +133,8 @@ internal object VaultStore {
      * - A write with no key and no file gives the ENCRYPT cipher that wraps a new key under the unlocked-device key,
      *   so a brand-new vault starts on version 2. An unusable unlocked-device key is replaced first, on the vault
      *   thread and only while nothing is stored under it (replaceOrphanKey).
-     * - A fill with no key, a file with no key, or a blob of an unknown version, is refused.
+     * - A fill with no key, or a file with no key, is refused. A blob of an unknown version is Blocked(UnknownVersion):
+     *   nothing opens it here.
      * The unlocked-device key's steps go through classified: no screen lock, a lost key, a refused key and a locked
      * phone each come back as Blocked, never as an exception.
      */
@@ -155,7 +156,9 @@ internal object VaultStore {
                 WrapKind.Unlocked -> classified(context, stored = true) {
                     KeyStep.Ready(VaultKeyWrap.unwrapOperation(context, prefs), wrapping = false, prompt = false)
                 }
-                WrapKind.None, WrapKind.Unknown -> KeyStep.Refused
+                // A form this version cannot read says so, rather than that the vault has no key (review IN-02).
+                WrapKind.Unknown -> KeyStep.Blocked(VaultFailure.UnknownVersion)
+                WrapKind.None -> KeyStep.Refused
             }
             VaultSequence.KeyChoice.Wrap -> classified(context, stored = false) {
                 KeyStep.Ready(

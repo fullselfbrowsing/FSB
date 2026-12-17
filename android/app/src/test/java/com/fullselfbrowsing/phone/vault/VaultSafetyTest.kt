@@ -598,6 +598,7 @@ class VaultSafetyTest {
             VaultFailure.Unreadable to "vault_unreadable",
             VaultFailure.KeyRace to "vault_unreadable",
             VaultFailure.OpError to "vault_unreadable",
+            VaultFailure.UnknownVersion to "vault_unreadable",
         )
         assertEquals(VaultFailure.entries.toSet(), expected.keys)
         for (failure in VaultFailure.entries) {

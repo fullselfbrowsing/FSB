@@ -65,9 +65,12 @@ internal data class OpResult<T>(
  * vault asked with no prompt allowed; NoScreenLock, the phone has no secure screen lock; DeviceLocked, the Keystore
  * refused because the phone is locked; KeyLost, the key a version-2 vault needs is gone; KeyRefused, the phone would
  * not make or use the unlocked-device key, which VaultSequence.run also answers for a first write whose wrap did not
- * open under it.
+ * open under it; UnknownVersion, the stored key is in a form this version cannot read, another version's or a
+ * damaged one, so nothing opens it here.
  */
-internal enum class VaultFailure { Unreadable, KeyRace, OpError, NoKey, UpdatePending, NoScreenLock, DeviceLocked, KeyLost, KeyRefused }
+internal enum class VaultFailure {
+    Unreadable, KeyRace, OpError, NoKey, UpdatePending, NoScreenLock, DeviceLocked, KeyLost, KeyRefused, UnknownVersion,
+}
 
 internal sealed interface Outcome<out T> {
     data class Done<T>(val value: T) : Outcome<T>

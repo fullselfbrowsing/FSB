@@ -703,7 +703,8 @@ private suspend fun awaitPromptGap(activity: ComponentActivity, since: Long) {
  * Import .kdbx and Export .kdbx, Lock Vault, Change PIN, Delete vault, what agents see, the two switches, the backup
  * nudge and line, then the recovery panel, the earlier vault's move and the saved entries, or the form or groups
  * screen in their place. An open import or export screen takes the place of all of it but the helper and the card.
- * Import, Export and the nudge need a vault the key still opens: once its key is gone none of them shows.
+ * Import, Export and the nudge need a vault the key still opens: once its key is gone, or its stored key is in a form
+ * this version cannot read, none of them shows.
  */
 @Composable
 private fun UnlockedState(
@@ -720,7 +721,9 @@ private fun UnlockedState(
     var confirmDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var mode by remember { mutableStateOf<EntryMode>(EntryMode.List) }
-    val canTransfer = status.recovery != VaultRecovery.Step.OfferNewVault
+    // Import, Export and the nudge need a vault this version opens: not one whose key is gone, nor one stored in a
+    // form it cannot read (review IN-02).
+    val canTransfer = status.recovery != VaultRecovery.Step.OfferNewVault && status.wrapKind != WrapKind.Unknown
     // An import asked for from Setup while recovery offers a new vault is dropped here, not opened later unasked.
     LaunchedEffect(canTransfer) { if (!canTransfer) setTransfer(null) }
     Text(VaultCopy.UNLOCKED_HELPER, color = colors.onSurfaceVariant)
@@ -808,12 +811,17 @@ private fun UnlockedState(
  * by itself once per unlock, after the tab's own prompt has had its gap (through ops), and again from its button after
  * a cancel. It stays until the vault is updated. A vault whose key is gone shows the recovery panel instead, with no
  * screen-lock line either: on Android 12 to 14 removing the lock already deleted the key, and setting one again does
- * not bring it back (review IN-06). With no screen lock, it says to set one, since the updated vault's key needs it
- * (A-03).
+ * not bring it back (review IN-06). A stored key this version cannot read gets one line saying so (review IN-02).
+ * With no screen lock, it says to set one, since the updated vault's key needs it (A-03).
  */
 @Composable
 private fun KeyUpdate(status: VaultStatus, ops: VaultScreenOps, say: (String) -> Unit, reload: () -> Unit) {
     if (status.recovery == VaultRecovery.Step.OfferNewVault) return
+    // No screen lock and no update helps a vault this version cannot read (review IN-02).
+    if (status.wrapKind == WrapKind.Unknown) {
+        Panel { Text(VaultCopy.UNKNOWN_VERSION) }
+        return
+    }
     if (!status.screenLock) {
         Panel { Text(VaultCopy.NO_SCREEN_LOCK) }
         return

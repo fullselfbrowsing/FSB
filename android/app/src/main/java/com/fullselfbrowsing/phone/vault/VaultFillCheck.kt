@@ -113,7 +113,7 @@ internal fun fillCode(failure: VaultFailure): String = when (failure) {
     VaultFailure.NoScreenLock -> "vault_needs_screen_lock"
     VaultFailure.DeviceLocked -> "vault_unavailable"
     VaultFailure.NoKey, VaultFailure.KeyLost, VaultFailure.KeyRefused, VaultFailure.Unreadable, VaultFailure.KeyRace,
-    VaultFailure.OpError -> "vault_unreadable"
+    VaultFailure.OpError, VaultFailure.UnknownVersion -> "vault_unreadable"
 }
 
 /**

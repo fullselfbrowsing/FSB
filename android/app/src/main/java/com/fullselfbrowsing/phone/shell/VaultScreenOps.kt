@@ -425,6 +425,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
         VaultFailure.KeyLost ->
             "The vault's key is no longer on this phone, so nothing was $verb. You can start a new vault on this screen."
         VaultFailure.KeyRefused -> "This phone refused the vault's key, so nothing was $verb."
+        VaultFailure.UnknownVersion -> "This version of FSB cannot read the vault on this phone, so nothing was $verb."
     }
 
     companion object {

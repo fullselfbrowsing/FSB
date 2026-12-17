@@ -94,6 +94,11 @@ internal object VaultCopy {
     const val UPDATE_CANCELLED = "Not updated. The tab offers the update again."
     const val NO_SCREEN_LOCK = "Set a screen lock (a PIN, pattern or password) in Android settings to use the vault."
 
+    // A stored vault key in a form this version cannot read: a newer FSB's, or a damaged one (review IN-02). Nothing
+    // opens it here, so there is no export to offer; a newer FSB may still read it, so no new vault is offered either.
+    const val UNKNOWN_VERSION = "This version of FSB cannot read the vault on this phone, so its entries cannot be " +
+        "shown, exported or filled. If a newer FSB saved it, update FSB on this phone. Otherwise Delete vault starts again."
+
     /** What the one-time update came to, in the tab's words. */
     fun updateResult(result: VaultRewrap.Result): String = when (result) {
         VaultRewrap.Result.Updated -> "Vault updated. It works without a fingerprint now."
