@@ -13,11 +13,14 @@ import java.time.ZoneOffset
 internal object RulesCopy {
     data class AppRow(val pkg: String, val label: String)
 
+    /** A fixed row for one of Android's own screens, with every package name that screen is known by. */
+    data class SystemRow(val label: String, val packages: List<String>)
+
     const val DEFAULT_TITLE = "Default for apps you have not set"
     const val DEFAULT_BODY = "How the agent treats an app you have not set. Auto lets it use the app. Off keeps it out " +
         "until you change that. Ask holds each request until you grant it."
-    const val DEFAULT_HINT = "Sensitive apps, such as banking, email and password managers, start Off whatever this " +
-        "says. The permission screen and the package installer are always blocked."
+    const val DEFAULT_HINT = "Apps marked Sensitive, such as banking, email and password managers, follow " +
+        "this default like any other app. Set one to Off or Ask below to keep it from the agent."
     const val PENDING_TITLE = "Pending requests"
     const val PENDING_BODY = "Requests waiting on your decision. Grant sets the app to Auto, and the agent can try " +
         "again. Deny clears the request."
@@ -26,7 +29,8 @@ internal object RulesCopy {
     const val NO_LONGER_PENDING = "Request no longer pending"
     const val APPS_TITLE = "Apps"
     const val APPS_BODY = "Every app follows the default above unless you set it here."
-    const val BLOCKED_HINT = "The agent never opens this screen."
+    const val SYSTEM_HINT = "Android's own screen, with no app icon. Every tap the agent makes here waits for " +
+        "your approval on the phone."
     const val AUDIT_TITLE = "Audit log"
     const val AUDIT_BODY = "A record of the agent's access on this phone: refusals, approvals, capability calls, " +
         "vault fills, and your grants and denials. It never holds what was typed or what the screen showed."
@@ -34,8 +38,18 @@ internal object RulesCopy {
     const val CLEAR_TITLE = "Clear the audit log?"
     const val CLEAR_BODY = "This deletes every audit entry on this phone. Export it first if you want a copy."
 
-    /** The two system screens that are always blocked. They have no launcher entry, so they are fixed rows. */
-    val lockedRows = listOf("Permission controller", "Package installer")
+    /**
+     * The permission controller and the package installer. They have no launcher entry, so they are fixed rows,
+     * Auto unless the owner sets them like any app. A choice on a row writes every package name listed, the
+     * com.google.android and com.android variants, so it holds whichever one the phone has.
+     */
+    val systemRows = listOf(
+        SystemRow(
+            "Permission controller",
+            listOf("com.google.android.permissioncontroller", "com.android.permissioncontroller"),
+        ),
+        SystemRow("Package installer", listOf("com.google.android.packageinstaller", "com.android.packageinstaller")),
+    )
 
     /** The modes in the order the segmented control shows them. */
     val modes = listOf("Off", "Ask", "Auto")
@@ -80,11 +94,19 @@ internal object RulesCopy {
 
     fun pendingPill(count: Int): String = "$count pending"
 
-    /** Blocked for the two system screens, Sensitive for an app that starts Off, or no badge. */
-    fun badge(pkg: String): String? = when {
-        AppAccess.locked(pkg) -> "Blocked"
-        AppAccess.sensitive(pkg) -> "Sensitive"
-        else -> null
+    /** Sensitive for an app on the Sensitive list, a hint only; otherwise no badge. */
+    fun badge(pkg: String): String? = if (AppAccess.sensitive(pkg)) "Sensitive" else null
+
+    /**
+     * The mode a system row shows: that of the first name both installed and stored, else the first stored name,
+     * else the row's first name. A Grant from an Ask request writes only the name that asked, so the installed
+     * name wins. These screens are not launcher apps, so the default never covers them.
+     */
+    fun systemMode(row: SystemRow, policy: AppAccess.Policy, installed: Set<String>): AppAccess.Mode {
+        val pick = row.packages.firstOrNull { it in installed && it in policy.modes }
+            ?: row.packages.firstOrNull { it in policy.modes }
+            ?: row.packages.first()
+        return AppAccess.modeOf(pick, policy, launchable = false)
     }
 
     private val blank = Regex("[\\s\\p{Z}\\p{Cc}\\p{Cf}]+")

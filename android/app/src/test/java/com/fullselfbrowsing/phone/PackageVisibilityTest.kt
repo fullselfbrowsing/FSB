@@ -43,6 +43,21 @@ class PackageVisibilityTest {
         assertFalse(manifest.contains("QUERY_" + "ALL_" + "PACKAGES"))
     }
 
+    @Test fun theTwoSystemScreensAreVisibleByName() {
+        // Quick task 261216-pn4 (A-02): the Rules tab's system rows read whether each name is installed, through
+        // four explicit package entries, never the permission that sees every package.
+        val queries = manifest.substringAfter("<queries>").substringBefore("</queries>")
+        for (pkg in listOf(
+            "com.google.android.permissioncontroller",
+            "com.android.permissioncontroller",
+            "com.google.android.packageinstaller",
+            "com.android.packageinstaller",
+        )) {
+            assertTrue(pkg, queries.contains("<package android:name=\"$pkg\" />"))
+        }
+        assertFalse(manifest.contains("QUERY_" + "ALL_" + "PACKAGES"))
+    }
+
     private fun repoFile(relative: String): File {
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
         return File(root, relative)

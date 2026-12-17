@@ -151,11 +151,7 @@ internal class CapabilityCatalog(private val context: Context) {
 
     private fun shortcuts(service: String): List<Capability> {
         // An Off or Ask app's shortcut is still described, so its invoke answers app_off or app_ask with words.
-        if (!packageNamePattern.matches(service) || AppAccess.answerTarget(service) == AppAccess.NO_GO ||
-            service == context.packageName
-        ) {
-            return emptyList()
-        }
+        if (!packageNamePattern.matches(service) || service == context.packageName) return emptyList()
         val source = launcher?.takeIf { it.hasShortcutHostPermission() } ?: return emptyList()
         val query = LauncherApps.ShortcutQuery().setPackage(service)
             .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC)
@@ -185,14 +181,8 @@ internal class CapabilityCatalog(private val context: Context) {
         fun offered(available: List<Capability>): List<Capability> =
             available.filter { AppAccess.answerTarget(it.service) == null }
 
-        /**
-         * Why the agent may not reach [definition]'s app, or null when it may. A no-go app keeps the code it
-         * answered before the owner could switch apps; an Off or Ask app answers app_off or app_ask.
-         */
-        fun targetRefusal(definition: Capability): String? {
-            val code = AppAccess.answerTarget(definition.service) ?: return null
-            return if (code == AppAccess.NO_GO) unavailableCode(definition) else code
-        }
+        /** Why the agent may not reach [definition]'s app: app_off or app_ask, or null when it may. */
+        fun targetRefusal(definition: Capability): String? = AppAccess.answerTarget(definition.service)
 
         /**
          * Settings pages a person asks for by name. The pages that grant a permission, add an account or

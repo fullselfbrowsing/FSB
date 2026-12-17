@@ -51,7 +51,6 @@ internal class CapabilityController(
         if (locked() || !connected(generation) || supervisor.selfDisabled) return failure("capability_unavailable")
         if (type == SEARCH) {
             val origin = foreground().packageName
-            if (AppAccess.answer(origin) == AppAccess.NO_GO) return failure("capability_unavailable")
             return search(payload, origin, generation)
         }
         val slug = (payload.opt("slug") as? String)?.takeIf { it.matches(slugPattern) }
@@ -87,9 +86,7 @@ internal class CapabilityController(
         val source = foreground()
         // An Off or Ask app in front may still reach an Auto app's capability: that leaves the app. The target
         // is checked next.
-        if (source.packageName == service.packageName || AppAccess.answer(source.packageName) == AppAccess.NO_GO ||
-            source.windowId == 0
-        ) {
+        if (source.packageName == service.packageName || source.windowId == 0) {
             complete(request, failure("capability_unavailable"))
             return
         }

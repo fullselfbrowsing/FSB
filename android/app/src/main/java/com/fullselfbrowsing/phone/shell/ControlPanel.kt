@@ -55,8 +55,7 @@ import java.util.WeakHashMap
 /** The Sessions tab with the accessibility service off: the recordings are kept, and listed once FSB is on. */
 internal const val SESSIONS_NEED_SERVICE = "Turn FSB on in Accessibility to list recorded sessions."
 
-internal const val blockedSummary = "The permission screen and the package installer, always. Banking, payments, authenticators, SMS, " +
-    "email, password managers, health and children’s apps, until you change them under Rules."
+internal const val blockedSummary = "Nothing, out of the box. Only the apps you set to Off or Ask under Rules."
 
 @Composable
 internal fun KillSwitchButton(stop: () -> Unit) {
@@ -387,7 +386,19 @@ private fun RulesLoaded(access: AppAccessStore) {
             }.getOrDefault(emptyList())
         }
     }
-    val labels = remember(rows) { rows.orEmpty().associate { it.pkg to it.label } }
+    // The system rows' package names that are on this phone, so each row shows the mode of the one it has.
+    val installedSystem by produceState(emptySet<String>()) {
+        value = withContext(Dispatchers.IO) {
+            RulesCopy.systemRows.flatMap { it.packages }.filter { pkg ->
+                runCatching { context.packageManager.getApplicationInfo(pkg, 0) }.isSuccess
+            }.toSet()
+        }
+    }
+    // A pending request or audit row from a system screen shows that row's label, never a package name.
+    val labels = remember(rows) {
+        rows.orEmpty().associate { it.pkg to it.label } +
+            RulesCopy.systemRows.flatMap { row -> row.packages.map { it to row.label } }
+    }
     var query by rememberSaveable { mutableStateOf("") }
     var allApps by rememberSaveable { mutableStateOf(false) }
     val matches = remember(rows, query) { RulesCopy.search(rows.orEmpty(), query) }
@@ -417,19 +428,20 @@ private fun RulesLoaded(access: AppAccessStore) {
         Text(RulesCopy.APPS_BODY)
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search apps") },
             singleLine = true, shape = shape)
-        val danger = dangerHue()
         val warning = warningHue()
-        RulesCopy.lockedRows.filter { it.contains(query.trim(), ignoreCase = true) }.forEach { name ->
+        RulesCopy.systemRows.filter { it.label.contains(query.trim(), ignoreCase = true) }.forEach { row ->
             HorizontalDivider(color = colors.outlineVariant)
-            AccessRow(null, name, "Blocked", danger, RulesCopy.BLOCKED_HINT, "Off", locked = true) {}
+            AccessRow(null, row.label, null, warning, RulesCopy.SYSTEM_HINT,
+                RulesCopy.systemMode(row, policy, installedSystem).name) { mode ->
+                row.packages.forEach { access.setMode(it, AppAccess.Mode.valueOf(mode)) }
+                revision++
+            }
         }
         if (rows == null) Text("Loading apps.", color = colors.onSurfaceVariant)
         shown.forEach { row ->
             val badge = RulesCopy.badge(row.pkg)
-            val locked = AppAccess.locked(row.pkg)
             HorizontalDivider(color = colors.outlineVariant)
-            AccessRow(icons[row.pkg], row.label, badge, if (badge == "Blocked") danger else warning,
-                if (locked) RulesCopy.BLOCKED_HINT else null, AppAccess.modeOf(row.pkg, policy).name, locked) {
+            AccessRow(icons[row.pkg], row.label, badge, warning, null, AppAccess.modeOf(row.pkg, policy).name) {
                 access.setMode(row.pkg, AppAccess.Mode.valueOf(it))
                 revision++
             }
@@ -524,11 +536,11 @@ private fun PendingCard(access: AppAccessStore, revision: () -> Int, rowsLoaded:
 /** The audit log's rows shown until Show all. */
 private const val AUDIT_ROWS = 20
 
-/** One app's row: its icon, label and badge, then Off / Ask / Auto. A locked row is dimmed and cannot change. */
+/** One app's row: its icon, label and badge, then Off / Ask / Auto. */
 @Composable
 private fun AccessRow(icon: ImageBitmap?, label: String, badge: String?, hue: Color, hint: String?, mode: String,
-    locked: Boolean, select: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth().alpha(if (locked) .6f else 1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    select: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             AppIcon(icon)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -537,7 +549,7 @@ private fun AccessRow(icon: ImageBitmap?, label: String, badge: String?, hue: Co
             }
         }
         if (hint != null) Text(hint, fontSize = 13.sp, color = colors.onSurfaceVariant)
-        Choice(RulesCopy.modes, mode, enabled = !locked, select = select)
+        Choice(RulesCopy.modes, mode, select = select)
     }
 }
 

@@ -9,7 +9,6 @@ import app.keemobile.kotpass.database.KeePassDatabase
 import app.keemobile.kotpass.database.modifiers.removeEntry
 import app.keemobile.kotpass.models.Entry
 import com.fullselfbrowsing.phone.project.WindowFilter
-import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.shell.VaultCopy
 import org.json.JSONArray
 import java.io.File
@@ -479,7 +478,7 @@ internal object VaultEntryRules {
     private val YEAR = Regex("\\d{2}(\\d{2})?")
 
     fun appAllowed(app: String): Boolean =
-        VaultModel.PACKAGE.matches(app) && AppAccess.answer(app) != AppAccess.NO_GO && app != WindowFilter.OWN_PACKAGE
+        VaultModel.PACKAGE.matches(app) && app != WindowFilter.OWN_PACKAGE
 
     /** A new entry needs an allowed app; on edit, a picked app must be allowed and none keeps the entry's own. */
     private fun appOk(app: String, edit: Boolean): Boolean =

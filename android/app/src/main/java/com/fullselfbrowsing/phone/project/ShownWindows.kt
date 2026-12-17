@@ -29,7 +29,7 @@ sealed class CaptureMask {
 }
 
 /**
- * Quick task 261216-600, review CR-01: an Off, Ask or no-go app can be on screen without being the window in front,
+ * Quick task 261216-600, review CR-01: an Off or Ask app can be on screen without being the window in front,
  * in split screen, a pop-up window or picture in picture. Its pixels and its touches are checked by window here.
  * Pure: the service reads the windows, and these decide.
  */

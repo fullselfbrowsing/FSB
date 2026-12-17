@@ -1,12 +1,14 @@
 package com.fullselfbrowsing.phone.shell
 
 import com.fullselfbrowsing.phone.act.Launchable
+import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.AuditLog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class RulesCopyTest {
     private val own = "com.fullselfbrowsing.phone"
@@ -73,10 +75,19 @@ class RulesCopyTest {
         assertEquals("10:42 · Mail · click · ask · app_ask", RulesCopy.auditLine("10:42", "Mail", entry))
     }
 
-    @Test fun badgesNameTheLockedAndTheSensitiveApps() {
-        assertEquals("Blocked", RulesCopy.badge("com.android.permissioncontroller"))
-        assertEquals("Blocked", RulesCopy.badge("com.google.android.packageinstaller"))
-        assertEquals("Sensitive", RulesCopy.badge("com.google.android.gm"))
+    @Test fun badgesNameOnlyTheSensitiveApps() {
+        // Quick task 261216-pn4 (D-04): Sensitive is the only badge, a hint only. The two system screens have none.
+        for (pkg in listOf(
+            "com.android.permissioncontroller",
+            "com.google.android.permissioncontroller",
+            "com.android.packageinstaller",
+            "com.google.android.packageinstaller",
+        )) {
+            assertNull(pkg, RulesCopy.badge(pkg))
+        }
+        for (pkg in listOf("com.google.android.gm", "com.google.android.apps.messaging", "com.example.bankapp")) {
+            assertEquals(pkg, "Sensitive", RulesCopy.badge(pkg))
+        }
         assertNull(RulesCopy.badge("com.example.mail"))
     }
 
@@ -84,20 +95,52 @@ class RulesCopyTest {
         assertEquals("3 pending", RulesCopy.pendingPill(3))
     }
 
-    @Test fun theLockedRowsAreTheTwoSystemScreens() {
-        assertEquals(listOf("Permission controller", "Package installer"), RulesCopy.lockedRows)
+    @Test fun theSystemRowsNameBothPackagesOfEachScreen() {
+        // Quick task 261216-pn4 (A-02): the two system screens are switchable rows, Auto by default, and a choice
+        // writes every package name of the screen.
+        assertEquals(listOf("Permission controller", "Package installer"), RulesCopy.systemRows.map { it.label })
+        assertEquals(
+            listOf(
+                listOf("com.google.android.permissioncontroller", "com.android.permissioncontroller"),
+                listOf("com.google.android.packageinstaller", "com.android.packageinstaller"),
+            ),
+            RulesCopy.systemRows.map { it.packages },
+        )
         assertEquals(listOf("Off", "Ask", "Auto"), RulesCopy.modes)
+
+        val (permissions, installer) = RulesCopy.systemRows
+        // Auto out of the box, and not covered by the default: neither screen is a launcher app.
+        assertEquals(AppAccess.Mode.Auto, RulesCopy.systemMode(permissions, AppAccess.Policy(), emptySet()))
+        assertEquals(AppAccess.Mode.Auto, RulesCopy.systemMode(installer, AppAccess.Policy(), emptySet()))
+        assertEquals(
+            AppAccess.Mode.Auto,
+            RulesCopy.systemMode(permissions, AppAccess.Policy(default = AppAccess.Mode.Off), emptySet()),
+        )
+        // A choice on the row writes both names.
+        val off = AppAccess.Policy(modes = permissions.packages.associateWith { AppAccess.Mode.Off })
+        assertEquals(AppAccess.Mode.Off, RulesCopy.systemMode(permissions, off, emptySet()))
+        assertEquals(AppAccess.Mode.Off, RulesCopy.systemMode(permissions, off, setOf("com.android.permissioncontroller")))
+        // A Grant from an Ask request writes only the name that asked, so the installed name wins.
+        val split = AppAccess.Policy(modes = mapOf(
+            "com.google.android.permissioncontroller" to AppAccess.Mode.Ask,
+            "com.android.permissioncontroller" to AppAccess.Mode.Auto,
+        ))
+        assertEquals(AppAccess.Mode.Auto, RulesCopy.systemMode(permissions, split, setOf("com.android.permissioncontroller")))
+        assertEquals(AppAccess.Mode.Ask, RulesCopy.systemMode(permissions, split, emptySet()))
+        // Only one name stored: that one, whichever is installed.
+        val one = AppAccess.Policy(modes = mapOf("com.android.packageinstaller" to AppAccess.Mode.Ask))
+        assertEquals(AppAccess.Mode.Ask, RulesCopy.systemMode(installer, one, setOf("com.google.android.packageinstaller")))
     }
 
     @Test fun theCopyIsPlainSentencesWithNoEmoji() {
         val titles = listOf(RulesCopy.DEFAULT_TITLE, RulesCopy.PENDING_TITLE, RulesCopy.APPS_TITLE, RulesCopy.AUDIT_TITLE,
             RulesCopy.CLEAR_TITLE)
         val sentences = listOf(RulesCopy.DEFAULT_BODY, RulesCopy.DEFAULT_HINT, RulesCopy.PENDING_BODY,
-            RulesCopy.PENDING_EMPTY, RulesCopy.APPS_BODY, RulesCopy.BLOCKED_HINT, RulesCopy.AUDIT_BODY,
+            RulesCopy.PENDING_EMPTY, RulesCopy.APPS_BODY, RulesCopy.SYSTEM_HINT, RulesCopy.AUDIT_BODY,
             RulesCopy.AUDIT_EMPTY, RulesCopy.CLEAR_BODY)
         // Review IN-08: the default covers every app with no mode of its own, not only new ones.
         assertEquals("Default for apps you have not set", RulesCopy.DEFAULT_TITLE)
-        for (text in titles + sentences + RulesCopy.lockedRows) {
+        for (text in titles + sentences + RulesCopy.systemRows.map { it.label }) {
             assertTrue(text, text.isNotBlank())
             assertFalse(text, text.codePoints().anyMatch { it in 0x1F000..0x1FAFF || it in 0x2600..0x27BF })
             // Sentence case: only the first letter of the first word is a capital, apart from named modes.
@@ -107,11 +150,33 @@ class RulesCopyTest {
         for (text in titles) assertFalse(text, text.endsWith("."))
         // The audit log never promises more than it keeps.
         assertTrue(RulesCopy.AUDIT_BODY.contains("never holds what was typed"))
+        // Quick task 261216-pn4 (D-07): nothing starts Off and nothing is blocked.
+        assertFalse(RulesCopy.DEFAULT_HINT.contains("start Off"))
+        assertFalse(RulesCopy.DEFAULT_HINT.contains("always blocked"))
+        assertTrue(RulesCopy.DEFAULT_HINT.contains("Off or Ask"))
     }
 
     @Test fun theConsentFactsDescribePerAppAccess() {
         assertTrue(ConsentCopy.allowedPackages.contains("Auto under Rules"))
-        assertTrue(blockedSummary.contains("until you change them under Rules"))
         assertFalse(ConsentCopy.allowedPackages.contains("no-go"))
+        // Quick task 261216-pn4 (D-08): nothing is kept from the agent out of the box.
+        assertTrue(blockedSummary.contains("Off or Ask"))
+        assertTrue(blockedSummary.contains("Nothing"))
+        assertFalse(blockedSummary.contains("always"))
+    }
+
+    @Test fun theRulesTabNamesNoBlockedApp() {
+        // Quick task 261216-pn4 (D-02, D-07): the system screens are switchable rows that write both of their names.
+        val panel = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/ControlPanel.kt").readText()
+        assertTrue(panel.contains("RulesCopy.systemRows"))
+        assertTrue(panel.contains("row.packages.forEach"))
+        for (gone in listOf("AppAccess.locked", "lockedRows", "BLOCKED_HINT", "\"Blocked\"")) {
+            assertFalse(gone, panel.contains(gone))
+        }
+    }
+
+    private fun repoFile(relative: String): File {
+        val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
+        return File(root, relative)
     }
 }

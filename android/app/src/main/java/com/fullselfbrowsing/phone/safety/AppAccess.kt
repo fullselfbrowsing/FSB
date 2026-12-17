@@ -74,10 +74,8 @@ object AppAccess {
      */
     val NEVER_DEFAULT = setOf("com.android.systemui", "android", "com.android.intentresolver")
 
-    fun locked(pkg: String): Boolean = NoGoList.locked(pkg)
-
-    /** A NoGoList app the owner may switch: shown with a Sensitive badge. */
-    fun sensitive(pkg: String): Boolean = NoGoList.refuses(pkg) && !locked(pkg)
+    /** On the Sensitive list: the Rules tab shows a Sensitive badge, a hint only. It follows its mode like any app. */
+    fun sensitive(pkg: String): Boolean = SensitiveApps.matches(pkg)
 
     fun modeOf(pkg: String, policy: Policy, launchable: Boolean = true): Mode =
         policy.modes[pkg] ?: when {
