@@ -1413,9 +1413,11 @@ class PhoneAccessibilityService : AccessibilityService() {
         return if (supervisor.blockInjection(InjectionHook.classifyScreen(nodes))) "screen_injection" else null
     }
 
+    // A protected session that is waking, relocking or interrupted watches nothing: an interruption leaves the pause
+    // latch alone (OQ1), and the owner may be using the phone (review A-IN-01).
     private fun canObserveScreen(): Boolean =
         !supervisor.selfDisabled && !bridge.dropped && bridge.connectionGeneration > 0 &&
-            !gateVisible && !deviceUiVisible() && !locked()
+            !gateVisible && !deviceUiVisible() && !locked() && !protectedSession.screenUnsafe()
 
     companion object {
         private val observationTypes = setOf(

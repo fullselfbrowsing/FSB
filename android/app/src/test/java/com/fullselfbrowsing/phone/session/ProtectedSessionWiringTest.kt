@@ -143,7 +143,10 @@ class ProtectedSessionWiringTest {
         val event = between(service, "override fun onAccessibilityEvent(event: AccessibilityEvent?) {", "if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {")
         assertTrue(event.contains("if (type == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START && !protectedSession.active) {"))
         assertTrue(event.contains("if (!vaultApproval && !tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent(type, gestureSink, pauseLatch)"))
-        // OQ1: an interruption never trips the pause latch.
+        // OQ1: an interruption never trips the pause latch, so the triggers stop watching through the session instead
+        // (review A-IN-01): nothing observes the screen while it wakes, relocks or is interrupted.
+        val observe = between(service, "private fun canObserveScreen(): Boolean =", "\n\n")
+        assertTrue(observe.trimEnd().endsWith("&& !locked() && !protectedSession.screenUnsafe()"))
         for ((name, source) in listOf("TouchToLockLayer.kt" to layer, "AndroidProtectedSession.kt" to adapter)) {
             assertFalse(name, source.contains("pauseLatch"))
             assertFalse(name, source.contains("PauseLatch"))
