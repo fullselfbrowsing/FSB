@@ -163,7 +163,7 @@ class RulesCopyTest {
         for (text in titles + sentences + RulesCopy.systemRows.map { it.label }) {
             assertTrue(text, text.isNotBlank())
             assertFalse(text, text.codePoints().anyMatch { it in 0x1F000..0x1FAFF || it in 0x2600..0x27BF })
-            // Sentence case: only the first letter of the first word is a capital, apart from named modes.
+            // Each text starts with a capital (review B IN-08: that is all this checks).
             assertTrue(text, text.first().isUpperCase())
         }
         for (text in sentences) assertTrue(text, text.endsWith("."))
@@ -174,6 +174,12 @@ class RulesCopyTest {
         assertFalse(RulesCopy.DEFAULT_HINT.contains("start Off"))
         assertFalse(RulesCopy.DEFAULT_HINT.contains("always blocked"))
         assertTrue(RulesCopy.DEFAULT_HINT.contains("Off or Ask"))
+        // Review B WR-03 and IN-02: the two system rows never follow the default, and the sheet is promised only
+        // while a row is Auto.
+        assertTrue(RulesCopy.APPS_BODY.contains("The permission controller and the package installer do not"))
+        assertTrue(RulesCopy.SYSTEM_HINT.contains("does not follow the default"))
+        assertTrue(RulesCopy.SYSTEM_HINT.contains("While it is Auto, every tap"))
+        assertFalse(RulesCopy.SYSTEM_HINT.contains("no app icon"))
     }
 
     @Test fun theConsentFactsDescribePerAppAccess() {

@@ -28,9 +28,10 @@ internal object RulesCopy {
     /** Said when a Grant or Deny meets a request that expired or was already answered. */
     const val NO_LONGER_PENDING = "Request no longer pending"
     const val APPS_TITLE = "Apps"
-    const val APPS_BODY = "Every app follows the default above unless you set it here."
-    const val SYSTEM_HINT = "Android's own screen, with no app icon. Every tap the agent makes here waits for " +
-        "your approval on the phone."
+    const val APPS_BODY = "Every app follows the default above unless you set it here. The permission controller " +
+        "and the package installer do not: they stay Auto until you set them."
+    const val SYSTEM_HINT = "Android's own screen. It does not follow the default above and stays Auto until you set " +
+        "it here. While it is Auto, every tap the agent makes here waits for your approval on the phone."
     const val AUDIT_TITLE = "Audit log"
     const val AUDIT_BODY = "A record of the agent's access on this phone: refusals, approvals, capability calls, " +
         "vault fills, and your grants and denials. It never holds what was typed or what the screen showed."
@@ -39,9 +40,9 @@ internal object RulesCopy {
     const val CLEAR_BODY = "This deletes every audit entry on this phone. Export it first if you want a copy."
 
     /**
-     * The permission controller and the package installer. They have no launcher entry, so they are fixed rows,
-     * Auto unless the owner sets them like any app. A choice on a row writes every package name listed, the
-     * com.google.android and com.android variants, so it holds whichever one the phone has.
+     * The permission controller and the package installer. They have no launcher entry, so they are fixed rows. They
+     * do not follow the default: each is Auto until the owner sets it on its own row. A choice on a row writes every
+     * package name listed, the com.google.android and com.android variants, so it holds whichever one the phone has.
      */
     val systemRows = listOf(
         SystemRow(
