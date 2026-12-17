@@ -268,6 +268,16 @@ class VaultSafetyTest {
         assertTrue(unavailable.why.endsWith("Ask the user to unlock the phone with its PIN, pattern, password or fingerprint before any " +
             "other call, since a call on a locked phone stops the agent."))
         assertTrue(unavailable.next.contains("PIN, pattern, password or fingerprint"))
+        // Review 2 IN-04: the probe now sends these two for a vault the owner must act on, so their step ends the
+        // reason too.
+        val invalidated = ResultWords.wordsFor("vault_key_invalidated")
+        assertTrue(invalidated.why.contains("A new fingerprint enrollment or a removed screen lock"))
+        assertTrue(invalidated.why.endsWith("Tell the user that the owner can start a new vault in the FSB app on the phone, " +
+            "which deletes its saved entries, and do not retry the fill."))
+        val unreadable = ResultWords.wordsFor("vault_unreadable")
+        assertTrue(unreadable.why.endsWith("Ask the owner to open the Vault tab in the FSB app on the phone, which says what " +
+            "is wrong and what to do, and do not retry the fill."))
+        for (words in listOf(invalidated, unreadable)) assertTrue(words.why.contains("so nothing was filled"))
     }
 
     @Test

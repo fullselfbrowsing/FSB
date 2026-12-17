@@ -125,7 +125,8 @@ class VaultRecoveryTest {
         // The agent cannot export, so its words never mention one.
         val words = ResultWords.wordsFor("vault_key_invalidated")
         val text = words.why + " " + words.next
-        assertTrue(text, text.contains("A new fingerprint enrollment locked the vault on this phone"))
+        // Review 2 WR-01: a version-1 key that went with the screen lock is answered with these words too.
+        assertTrue(text, text.contains("A new fingerprint enrollment or a removed screen lock left the phone unable to unlock its vault"))
         assertTrue(text, text.contains("start a new vault in the FSB app on the phone"))
         assertFalse(text.contains("export"))
         assertFalse(text.contains(".kdbx"))

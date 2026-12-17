@@ -126,14 +126,16 @@ describe('phone refusal words through the real formatter', () => {
     assert.ok(text.includes('list_credentials or list_payment_methods gives the current ids'), text);
   });
 
-  test('the vault update and screen-lock refusals carry the owner\'s step in their reason', () => {
-    // Quick task 261216-pn6. A fill on a vault not yet updated, or on a phone with no screen lock, is refused
-    // before any sheet opens. The server prints a vault code's reason and drops its hint, so the step the owner
-    // takes has to sit in the reason. Asserting on the reason as well keeps it there even if the server later
-    // prints the hint.
+  test('the refusals the vault probe sends carry the owner\'s step in their reason', () => {
+    // Quick task 261216-pn6. A fill on a vault not yet updated, on a phone with no screen lock, on a vault whose
+    // key is lost or on one that cannot be read is refused before any sheet opens. The server prints a vault code's
+    // reason and drops its hint, so the step the owner takes has to sit in the reason (review 2 IN-04 for the last
+    // two). Asserting on the reason as well keeps it there even if the server later prints the hint.
     const steps: Record<string, string> = {
       vault_update_pending: 'Ask the owner to open the Vault tab',
       vault_needs_screen_lock: 'Ask the owner to set a screen lock',
+      vault_key_invalidated: 'the owner can start a new vault in the FSB app on the phone',
+      vault_unreadable: 'Ask the owner to open the Vault tab in the FSB app on the phone',
     };
     for (const [code, step] of Object.entries(steps)) {
       const entry = entries.find((candidate) => candidate.code === code);

@@ -301,11 +301,11 @@ object ResultWords {
             "Tell the user. Only the owner can turn it back on, in the FSB app on the phone. Never ask for a card number in chat.",
         ),
         "vault_unreadable" to Words(
-            "The phone's vault file could not be opened, or the phone has no key for it, so nothing was filled.",
+            "The phone's vault file could not be opened, or the phone has no key for it, so nothing was filled. Ask the owner to open the Vault tab in the FSB app on the phone, which says what is wrong and what to do, and do not retry the fill.",
             "Ask the owner to check the vault in the FSB app on the phone. Do not retry the fill.",
         ),
         "vault_key_invalidated" to Words(
-            "A new fingerprint enrollment locked the vault on this phone, and the phone can no longer unlock it, so nothing was filled.",
+            "A new fingerprint enrollment or a removed screen lock left the phone unable to unlock its vault, so nothing was filled. Tell the user that the owner can start a new vault in the FSB app on the phone, which deletes its saved entries, and do not retry the fill.",
             "Tell the user. The owner can start a new vault in the FSB app on the phone, which deletes its saved entries. Do not retry the fill.",
         ),
         "vault_update_pending" to Words(
