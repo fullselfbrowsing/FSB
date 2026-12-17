@@ -901,6 +901,41 @@ test('a plain form submits on press_enter and on press_key Enter', { skip: !chro
   }
 });
 
+test('with no trusted keys (Safari), Enter submits a form as the browser would', { skip: !chrome }, async () => {
+  const { ws, close } = await openFixture('enter-forms-safari.html');
+  try {
+    const results = await evaluate(ws, `(async () => {
+      // The service worker's answer in Safari, which has no chrome.debugger.
+      const refusal = { success: false, code: 'capability_unavailable',
+        error: 'capability_unavailable: chrome.debugger is not supported on this platform',
+        result: { success: false, code: 'capability_unavailable', keyDownDispatched: false } };
+      window.chrome = Object.assign(window.chrome || {}, { runtime: { sendMessage: async () => refusal } });
+      const settle = () => new Promise(resolve => setTimeout(resolve, 300));
+      const out = {};
+      for (const id of ['button-field', 'single-field', 'double-user', 'cancel-field']) {
+        out[id] = await FSB.tools.pressEnter({ selector: '#' + id });
+        await settle();
+      }
+      out.submits = { ...window.submits };
+      out.submitters = window.submitters.slice();
+      return out;
+    })()`);
+    assert.deepEqual(results.submits, { 'button-form': 1, 'single-form': 1, 'double-form': 0, 'cancel-form': 0 });
+    assert.deepEqual(results.submitters, ['button-go', null], 'the default button submits; a form without one submits itself');
+    for (const id of ['button-field', 'single-field']) {
+      assert.equal(results[id].success, true, JSON.stringify(results[id]));
+      assert.equal(results[id].warning, undefined, id);
+    }
+    for (const id of ['double-user', 'cancel-field']) {
+      assert.equal(results[id].success, false, id);
+      assert.equal(results[id].outcome, 'unknown', id);
+      assert.match(results[id].warning, /simulated key event/, id);
+    }
+  } finally {
+    await close();
+  }
+});
+
 test('shadow clicks pass real readiness and post-click failures never invite another click',
   { skip: !chrome }, async () => {
     const { ws, close } = await openFixture('shadow-components.html');

@@ -12,6 +12,11 @@
 //     event, a new URL, the field gone, its value cleared); a focus change no
 //     longer passes for a submission.
 //   - search uses the same helper.
+//   - Safari has no trusted keys (no chrome.debugger), so there keyPress
+//     carries out what Enter does when the page left the simulated keydown
+//     alone: a field of one line submits its form as HTML's implicit
+//     submission does, and a focused button, link or summary is clicked.
+//     Chrome's simulated Enter stays a bare event.
 //
 // The real-browser half (a plain form submits on press_enter and on press_key
 // Enter) is in tests/browser-editing-actions.test.mjs.
@@ -91,6 +96,162 @@ test('a shortcut with Enter stays a bare key', async () => {
     await emulator.pressKey(1, 'a', {});
     assert.equal(sent[0].params.text, 'a');
   } finally { restore(); }
+});
+
+test('in Safari the emulator refuses with capability_unavailable, so the content script can stand in', async () => {
+  const { emulator, restore } = loadEmulator();
+  const previous = global.FsbPlatform;
+  try {
+    global.FsbPlatform = { caps: { cdp: false } };
+    const result = await emulator.pressKey(1, 'Enter', {});
+    assert.equal(result.success, false);
+    assert.equal(result.code, 'capability_unavailable');
+    assert.equal(result.keyDownDispatched, false);
+    global.FsbPlatform = { caps: { cdp: false }, unavailable: (feature) => Object.assign(new Error(`capability_unavailable: ${feature}`), { code: 'capability_unavailable' }) };
+    const typed = await emulator.pressKey(1, 'a', {});
+    assert.equal(typed.code, 'capability_unavailable');
+    assert.match(typed.error, /chrome\.debugger/);
+  } finally {
+    if (previous === undefined) delete global.FsbPlatform; else global.FsbPlatform = previous;
+    restore();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Enter's default action where there are no trusted keys
+
+const DEFAULT_ACTIONS = () => slice('  // What the browser would do for a key the page left alone',
+  '  // Where Tab, or Shift+Tab, goes from');
+
+// A form with the controls described; clicks and submissions land in events.
+function fakeForm(controls, { images = [] } = {}) {
+  const events = [];
+  const form = { tagName: 'FORM', elements: [], requestSubmit() { events.push('requestSubmit'); } };
+  const all = [];
+  const make = ([tagName, type, id, extra = {}]) => {
+    const el = { tagName, type, id, form, disabled: false, readOnly: false,
+      click() { events.push(`click:${id}`); },
+      hasAttribute: (name) => name === 'href' && !!extra.href,
+      compareDocumentPosition: (other) => (all.indexOf(other) > all.indexOf(el) ? 4 : 2),
+      ...extra };
+    all.push(el);
+    return el;
+  };
+  const els = controls.map(make);
+  const imageEls = images.map(make);
+  form.elements = els;
+  form.querySelectorAll = (selector) => (selector === 'input[type="image"]' ? imageEls : []);
+  const byId = Object.fromEntries([...els, ...imageEls].map((el) => [el.id, el]));
+  return { form, events, byId };
+}
+
+function loadDefaults() {
+  return vm.runInNewContext(`${DEFAULT_ACTIONS()}\n({ _fsbKeyDefaultAction, _fsbEnterDefaultAction })`, { document: {} });
+}
+
+test('Enter in a field clicks the form\'s first submit button, once', () => {
+  const { _fsbKeyDefaultAction } = loadDefaults();
+  const { events, byId } = fakeForm([['INPUT', 'text', 'q'], ['INPUT', 'email', 'mail'], ['BUTTON', 'button', 'help'],
+    ['BUTTON', 'submit', 'go'], ['INPUT', 'submit', 'later']]);
+  assert.equal(_fsbKeyDefaultAction('Enter', byId.q, { enter: true }), 'submit');
+  assert.deepEqual(events, ['click:go']);
+});
+
+test('Enter in the only field of a form with no submit button submits the form', () => {
+  const { _fsbKeyDefaultAction } = loadDefaults();
+  const { events, byId } = fakeForm([['INPUT', 'search', 'q'], ['INPUT', 'checkbox', 'safe'], ['INPUT', 'hidden', 'token']]);
+  assert.equal(_fsbKeyDefaultAction('Enter', byId.q, { enter: true }), 'submit');
+  assert.deepEqual(events, ['requestSubmit']);
+});
+
+test('Enter with two fields and no submit button, or a disabled first button, does nothing', () => {
+  const { _fsbKeyDefaultAction } = loadDefaults();
+  const two = fakeForm([['INPUT', 'text', 'user'], ['INPUT', 'password', 'pass']]);
+  assert.equal(_fsbKeyDefaultAction('Enter', two.byId.user, { enter: true }), null);
+  assert.deepEqual(two.events, []);
+  const disabled = fakeForm([['INPUT', 'text', 'q'], ['BUTTON', 'submit', 'go', { disabled: true }], ['BUTTON', 'submit', 'other']]);
+  assert.equal(_fsbKeyDefaultAction('Enter', disabled.byId.q, { enter: true }), null);
+  assert.deepEqual(disabled.events, [], 'as in a browser: the default button is the first, and it is disabled');
+});
+
+test('an image button outside form.elements is still the default button', () => {
+  const { _fsbKeyDefaultAction } = loadDefaults();
+  const { events, byId } = fakeForm([['INPUT', 'text', 'q']], { images: [['INPUT', 'image', 'map']] });
+  assert.equal(_fsbKeyDefaultAction('Enter', byId.q, { enter: true }), 'submit');
+  assert.deepEqual(events, ['click:map']);
+});
+
+test('Enter clicks a focused button, link or summary, and leaves text areas and editable text alone', () => {
+  const { _fsbKeyDefaultAction } = loadDefaults();
+  const { events, byId } = fakeForm([['BUTTON', 'button', 'menu'], ['A', undefined, 'link', { href: '/next' }],
+    ['A', undefined, 'anchor'], ['SUMMARY', undefined, 'more'], ['TEXTAREA', 'textarea', 'notes'],
+    ['DIV', undefined, 'editor', { isContentEditable: true }], ['INPUT', 'text', 'ro', { readOnly: true }],
+    ['INPUT', 'submit', 'send']]);
+  for (const id of ['menu', 'link', 'more', 'send']) assert.equal(_fsbKeyDefaultAction('Enter', byId[id], { enter: true }), 'click', id);
+  for (const id of ['anchor', 'notes', 'editor', 'ro']) assert.equal(_fsbKeyDefaultAction('Enter', byId[id], { enter: true }), null, id);
+  assert.deepEqual(events, ['click:menu', 'click:link', 'click:more', 'click:send']);
+});
+
+test('without the no-trusted-keys flag Enter has no default action, as in Chrome', () => {
+  const { _fsbKeyDefaultAction } = loadDefaults();
+  const { events, byId } = fakeForm([['INPUT', 'text', 'q'], ['BUTTON', 'submit', 'go']]);
+  assert.equal(_fsbKeyDefaultAction('Enter', byId.q, {}), null);
+  assert.equal(_fsbKeyDefaultAction('Enter', byId.q, { enter: false }), null);
+  assert.deepEqual(events, []);
+});
+
+// keyPress's fallback: the trusted path answers `answer`.
+const KEY_PRESS = () => slice('  keyPress: async (params) => {', '  // Press a sequence of keys');
+
+function loadKeyPress({ answer, prevent = false }) {
+  const { form, events, byId } = fakeForm([['INPUT', 'text', 'q'], ['BUTTON', 'submit', 'go']]);
+  const field = byId.q;
+  field.focus = () => {};
+  field.dispatchEvent = (event) => {
+    events.push(event.type);
+    if (event.type === 'keydown' && prevent) event.defaultPrevented = true;
+  };
+  const context = {
+    chrome: { runtime: { sendMessage: async () => answer } },
+    document: { activeElement: field, querySelector: () => null },
+    _fsbDeepActiveElement: () => field,
+    _fsbComposedParent: () => null,
+    _fsbKeyEvent: (type, init) => ({ ...init, type, defaultPrevented: false }),
+    logger: { logRecovery() {}, warn() {} },
+    FSB: { sessionId: null },
+  };
+  const tools = vm.runInNewContext(`${DEFAULT_ACTIONS()}\n({${KEY_PRESS()}})`, context);
+  return { keyPress: tools.keyPress, events, form };
+}
+
+const SAFARI_REFUSAL = { success: false, code: 'capability_unavailable',
+  error: 'capability_unavailable: chrome.debugger is not supported on this platform',
+  result: { success: false, code: 'capability_unavailable', keyDownDispatched: false } };
+
+test('in Safari press_key Enter in a form field submits through the default button, between keydown and keyup', async () => {
+  const { keyPress, events } = loadKeyPress({ answer: SAFARI_REFUSAL });
+  const result = await keyPress({ key: 'Enter', useDebuggerAPI: true });
+  assert.equal(result.success, true);
+  assert.equal(result.method, 'domEvents');
+  assert.equal(result.defaultAction, 'submit');
+  assert.deepEqual(events, ['keydown', 'click:go', 'keyup']);
+});
+
+test('in Safari a page that cancels the simulated keydown, or Shift held, keeps Enter to itself', async () => {
+  const cancelled = loadKeyPress({ answer: SAFARI_REFUSAL, prevent: true });
+  assert.equal((await cancelled.keyPress({ key: 'Enter' })).defaultAction, null);
+  assert.deepEqual(cancelled.events, ['keydown', 'keyup']);
+  const shifted = loadKeyPress({ answer: SAFARI_REFUSAL });
+  assert.equal((await shifted.keyPress({ key: 'Enter', shiftKey: true })).defaultAction, null);
+  assert.deepEqual(shifted.events, ['keydown', 'keyup']);
+});
+
+test('Chrome\'s fallback after any other refusal still sends a bare simulated Enter', async () => {
+  const { keyPress, events } = loadKeyPress({ answer: { success: false, error: 'Failed to attach debugger' } });
+  const result = await keyPress({ key: 'Enter' });
+  assert.equal(result.defaultAction, null);
+  assert.equal(result.degraded, true);
+  assert.deepEqual(events, ['keydown', 'keyup']);
 });
 
 // ---------------------------------------------------------------------------
@@ -189,6 +350,18 @@ test('sendEnterKey adds nothing when keyPress already fell back to simulated eve
   assert.deepEqual(page.simulated, ['keydown', 'keyup'], 'only the events keyPress sent');
 });
 
+test('sendEnterKey gives no warning when keyPress carried out Enter itself', async () => {
+  for (const defaultAction of ['submit', 'click']) {
+    const page = makePage({ keyPress: () => ({ success: true, method: 'domEvents', trusted: false, degraded: true, defaultAction }) });
+    const { sendEnterKey } = loadHelper(page);
+    page.field.focus();
+    const sent = await sendEnterKey(page.field);
+    assert.deepEqual({ ...sent }, { trusted: false, defaultAction });
+    assert.equal(page.keyPresses.length, 1, 'one Enter');
+    assert.deepEqual(page.simulated, []);
+  }
+});
+
 test('sendEnterKey hands back an unknown outcome untouched and sends nothing more', async () => {
   const unknown = { success: false, outcome: 'unknown', mayHaveExecuted: true, key: 'Enter', error: 'The key may have reached the page. Inspect its effect before retrying.' };
   const page = makePage({ keyPress: () => unknown });
@@ -258,6 +431,18 @@ test('press_enter in a form succeeds on a submit event', async () => {
   assert.equal(result.isInsideForm, true);
   assert.equal(result.warning, undefined, 'a trusted Enter carries no warning');
   assert.equal(page.doc.listenerCount(), 0, 'the submit listener is removed');
+});
+
+test('in Safari press_enter in a form succeeds on the submit Enter carried out, with no warning', async () => {
+  const page = makePage({ keyPress: ({ doc }) => {
+    doc.fire('submit');
+    return { success: true, method: 'domEvents', trusted: false, degraded: true, defaultAction: 'submit' };
+  } });
+  const { pressEnter } = loadPressEnter(page, { verified: false });
+  const result = await pressEnter({ selector: '#field' });
+  assert.equal(result.success, true, result.error);
+  assert.equal(result.hadEffect, true);
+  assert.equal(result.warning, undefined);
 });
 
 test('press_enter in a form succeeds on a new URL, a removed field or a cleared value', async () => {

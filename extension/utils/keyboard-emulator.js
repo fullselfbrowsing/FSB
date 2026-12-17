@@ -223,8 +223,14 @@ class KeyboardEmulator {
     //
     // globalThis.FsbPlatform is undefined on Chrome and in every Node test
     // harness, so the existing behaviour there is untouched.
+    // The refusal says why (code capability_unavailable), so content/actions.js
+    // keyPress can carry out Enter's default action itself.
     if (globalThis.FsbPlatform && globalThis.FsbPlatform.caps &&
         globalThis.FsbPlatform.caps.cdp === false) {
+      this.lastAttachError = typeof globalThis.FsbPlatform.unavailable === 'function'
+        ? globalThis.FsbPlatform.unavailable('chrome.debugger')
+        : Object.assign(new Error('capability_unavailable: chrome.debugger is not supported on this platform'),
+          { code: 'capability_unavailable' });
       return false;
     }
 

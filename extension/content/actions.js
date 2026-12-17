@@ -1903,8 +1903,14 @@ async function sendEnterKey(element) {
   if (!canSendTrusted) return simulate(SIMULATED_ENTER_WARNING);
   const result = await tools.keyPress({ key: 'Enter', useDebuggerAPI: true });
   if (result && result.success === true) {
+    if (result.method === 'debuggerAPI') return { trusted: true };
     // When the debugger refused, keyPress already sent the simulated events.
-    return result.method === 'debuggerAPI' ? { trusted: true } : { trusted: false, warning: SIMULATED_ENTER_WARNING };
+    // Where the browser has no trusted keys (Safari), it also carried out
+    // what Enter does: a form submitted, or a control clicked.
+    if (result.defaultAction === 'submit' || result.defaultAction === 'click') {
+      return { trusted: false, defaultAction: result.defaultAction };
+    }
+    return { trusted: false, warning: SIMULATED_ENTER_WARNING };
   }
   if (result && (result.outcome === 'unknown' || result.mayHaveExecuted === true)) return { unknown: result };
   if (result && result.code === 'TAB_NOT_FOREGROUND') {
@@ -4654,6 +4660,8 @@ const tools = {
     // plain success.
     let cdpAttempted = false;
     let cdpError = null;
+    // The browser has no trusted keys at all (Safari: no chrome.debugger).
+    let trustedUnavailable = false;
 
     if (useDebuggerAPI) {
       cdpAttempted = true;
@@ -4679,6 +4687,8 @@ const tools = {
           }
           if (response?.code === 'TAB_NOT_FOREGROUND') return { ...response,
             outcome: 'failed', mayHaveExecuted: false };
+          trustedUnavailable = response?.code === 'capability_unavailable'
+            || response?.result?.code === 'capability_unavailable';
           cdpError = (response && response.error) || 'debugger API returned failure';
           logger.logRecovery(FSB.sessionId, 'debugger_api_failed', 'dom_events_fallback', 'started', { error: response.error });
         }
@@ -4717,11 +4727,12 @@ const tools = {
     target.dispatchEvent(keyEvent);
 
     // Untrusted key events do nothing by themselves, so Backspace, Delete and
-    // Tab are carried out here when the page left them alone. Enter is not.
+    // Tab are carried out here when the page left them alone. Enter only where
+    // the browser has no trusted keys at all, and without Shift.
     let defaultAction = null;
     if (focusInTarget && !keyEvent.defaultPrevented && !ctrlKey && !metaKey && !altKey) {
       try {
-        defaultAction = _fsbKeyDefaultAction(key, focused, { shiftKey });
+        defaultAction = _fsbKeyDefaultAction(key, focused, { shiftKey, enter: trustedUnavailable && !shiftKey });
       } catch (_e) {
         defaultAction = null;
       }
@@ -6817,11 +6828,13 @@ const tools = {
   // What the browser would do for a key the page left alone, for keyPress's
   // untrusted fallback. Untrusted key events have no default action, so
   // Backspace in a text field deletes nothing unless it is done here. Enter is
-  // left out on purpose: a simulated Enter never submits a form or inserts a
-  // line, and sendEnterKey reports that rather than guessing. Arrow keys are
-  // left out too: moving a caret by hand behaves differently in every kind of
+  // carried out only when mods.enter says the browser has no trusted keys
+  // (Safari, _fsbEnterDefaultAction); in Chrome a simulated Enter stays a bare
+  // event, and sendEnterKey reports that rather than guessing. Arrow keys are
+  // left out: moving a caret by hand behaves differently in every kind of
   // control.
   function _fsbKeyDefaultAction(key, el, mods) {
+    if (key === 'Enter') return mods && mods.enter === true ? _fsbEnterDefaultAction(el) : null;
     if (key === 'Backspace' || key === 'Delete') {
       if (!_fsbIsEditable(el)) return null;
       const command = key === 'Backspace' ? 'delete' : 'forwardDelete';
@@ -6832,6 +6845,72 @@ const tools = {
       if (list.length === 0) return null;
       _fsbTabNeighbour(list, el, mods.shiftKey === true).focus();
       return mods.shiftKey ? 'focus-previous' : 'focus-next';
+    }
+    return null;
+  }
+
+  // Input types of one line of text: Enter in one submits its form, and two
+  // or more of them stop a form without a submit button from submitting on
+  // Enter (HTML, "implicit submission").
+  const FSB_IMPLICIT_SUBMIT_TYPES = /^(text|search|url|tel|email|password|date|month|week|time|datetime-local|number)$/;
+
+  function _fsbIsSubmitButton(el) {
+    if (!el) return false;
+    if (el.tagName === 'BUTTON') return String(el.type || 'submit').toLowerCase() === 'submit';
+    return el.tagName === 'INPUT' && /^(submit|image)$/.test(String(el.type || '').toLowerCase());
+  }
+
+  // The form's controls in document order. form.elements leaves out image
+  // buttons, which can still be its default button.
+  function _fsbFormControls(form) {
+    const controls = Array.prototype.slice.call(form.elements || []);
+    const images = typeof form.querySelectorAll === 'function'
+      ? Array.prototype.slice.call(form.querySelectorAll('input[type="image"]')) : [];
+    const FOLLOWING = 4; // Node.DOCUMENT_POSITION_FOLLOWING
+    let added = false;
+    for (const image of images) {
+      if (controls.indexOf(image) < 0) { controls.push(image); added = true; }
+    }
+    if (added) controls.sort((a, b) => (a === b ? 0 : (a.compareDocumentPosition(b) & FOLLOWING ? -1 : 1)));
+    return controls;
+  }
+
+  // Enter as the browser carries it out, for Safari, which has no trusted
+  // keys. In a field of one line it submits the form: the form's first
+  // submit button is clicked, and nothing happens when that button is
+  // disabled; a form with no submit button submits only when it has no other
+  // such field. On a focused button, link or summary it clicks. A text area
+  // and editable text are left alone: inserting a line by hand behaves
+  // differently in every editor. Returns 'submit', 'click' or null.
+  function _fsbEnterDefaultAction(el) {
+    if (!el || el.disabled) return null;
+    const tag = el.tagName;
+    if (tag === 'INPUT') {
+      const type = String(el.type || 'text').toLowerCase();
+      if (/^(submit|image|button|reset)$/.test(type)) {
+        el.click();
+        return 'click';
+      }
+      if (!FSB_IMPLICIT_SUBMIT_TYPES.test(type) || el.readOnly) return null;
+      const form = el.form;
+      if (!form) return null;
+      const controls = _fsbFormControls(form);
+      const defaultButton = controls.find(_fsbIsSubmitButton);
+      if (defaultButton) {
+        if (defaultButton.disabled) return null;
+        defaultButton.click();
+        return 'submit';
+      }
+      const fields = controls.filter((control) => control.tagName === 'INPUT'
+        && FSB_IMPLICIT_SUBMIT_TYPES.test(String(control.type || 'text').toLowerCase()));
+      if (fields.length > 1 || typeof form.requestSubmit !== 'function') return null;
+      form.requestSubmit();
+      return 'submit';
+    }
+    if (tag === 'BUTTON' || tag === 'SUMMARY'
+        || (tag === 'A' && typeof el.hasAttribute === 'function' && el.hasAttribute('href'))) {
+      el.click();
+      return 'click';
     }
     return null;
   }
