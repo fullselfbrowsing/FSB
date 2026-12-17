@@ -81,7 +81,7 @@ object ResultWords {
             "Ask for one it reads: text, value, contentDescription, hint, resourceId, className, checked, disabled, enabled, selected or clickable.",
         ),
         "capture_refused" to Words(
-            "The phone will not take this screenshot: a secure or password screen, an app set to Off or Ask, the FSB app's own screen or the vault is showing, or the capture failed.",
+            "The phone will not take this screenshot: a secure or password screen, an app set to Off or Ask, the recent apps screen, a window the phone could not read, the FSB app's own screen or the vault is showing, or the capture failed.",
             "Read the screen as text with get_page_snapshot or read_page instead.",
         ),
         "TOOL_ABSENT" to Words(
@@ -132,12 +132,12 @@ object ResultWords {
             "get_page_snapshot, read_page and get_text still work. Wait until the owner taps Resume agent in the FSB app, then retry; do not retry in a loop.",
         ),
         "observation_unavailable" to Words(
-            "The phone will not read the screen right now: the phone is locked, an app set to Off is in front, or the pairing dropped.",
-            "Ask the user to unlock the phone and leave any app set to Off before any other call: a call on a locked phone stops the agent. Then call list_browsers; if the phone is not listed, the owner turns FSB on again in the phone's Accessibility settings and pairs again with pair_phone.",
+            "The phone will not read the screen right now: the phone is locked, an app set to Off is in front, one of the FSB app's own screens or permission requests is open, the agent is off, or the pairing dropped.",
+            "Ask the user to unlock the phone, leave any app set to Off and close the FSB app's own screen before any other call: a call on a locked phone stops the agent. Then call list_browsers; if the phone is not listed, the owner turns FSB on again in the phone's Accessibility settings and pairs again with pair_phone.",
         ),
         "recording_unavailable" to Words(
-            "The phone will not show its session recordings right now: the phone is locked, an app set to Off is in front, or the agent is off.",
-            "Ask the user to unlock the phone and leave any app set to Off before any other call: a call on a locked phone stops the agent. Then try again.",
+            "The phone will not show its session recordings right now: the phone is locked, an app set to Off is in front, one of the FSB app's own screens or permission requests is open, or the agent is off or disconnected.",
+            "Ask the user to unlock the phone, leave any app set to Off and close the FSB app's own screen before any other call: a call on a locked phone stops the agent. Then try again.",
         ),
         "device_disconnected" to Words(
             "The phone's connection to this computer closed while the call was running, so it may not have finished.",
@@ -256,8 +256,8 @@ object ResultWords {
         // The vault on the phone. For the vault_ codes the server prints its own next step instead of
         // recoveryHint, so the reason carries the phone's step as well.
         "vault_unavailable" to Words(
-            "The phone's vault cannot be used now: the phone is locked, or the agent is off or disconnected. Ask the user to unlock the phone before any other call, since a call on a locked phone stops the agent.",
-            "Ask the user to unlock the phone with the app in front, then retry once.",
+            "The phone's vault cannot be used now: the phone is locked, the agent is paused, off or disconnected, the FSB app is in front, or the fill ran out of time. Ask the user to unlock the phone before any other call, since a call on a locked phone stops the agent.",
+            "Ask the user to unlock the phone, resume the agent if it is paused, and bring the app to fill to the front, then retry once.",
         ),
         "vault_empty" to Words(
             "The phone's vault has nothing saved for the app in front. The owner saves the login in the FSB app on the phone, or enters it there themselves.",
