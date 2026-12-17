@@ -56,7 +56,7 @@ class LockPinVaultTest {
         val key = aesKey()
         val prefs = MemoryPrefs()
         assertFalse(LockPinVault.has(prefs))
-        assertTrue(LockPinVault.store(prefs, key, "428913"))
+        assertTrue(LockPinVault.store(prefs, key, "428913".toCharArray()))
         assertTrue(LockPinVault.has(prefs))
         val raw = prefs.getString(LockPinVault.LOCKPIN, null)!!
         val json = JSONObject(raw)
@@ -103,8 +103,54 @@ class LockPinVaultTest {
         val prefs = MemoryPrefs()
         LockPinVault.tripBreaker(prefs)
         assertTrue(LockPinVault.breakerTripped(prefs))
-        assertTrue(LockPinVault.store(prefs, key, "246810"))
+        assertTrue(LockPinVault.store(prefs, key, "246810".toCharArray()))
         assertFalse("store() resets the breaker", LockPinVault.breakerTripped(prefs))
+    }
+
+    @Test
+    fun hasReportsPresentAndValidAndRejectsACorruptValue() {
+        val key = aesKey()
+        val prefs = MemoryPrefs()
+        // Absent: not present.
+        assertFalse(LockPinVault.has(prefs, key))
+        // Present and valid.
+        assertTrue(LockPinVault.store(prefs, key, "428913".toCharArray()))
+        assertTrue(LockPinVault.has(prefs, key))
+        // Present but undecryptable: reads as NOT set, so Settings never shows "Saved" for a dead PIN (IN-01).
+        prefs.edit().putString(LockPinVault.LOCKPIN, "not json").commit()
+        assertFalse("a corrupt value is not a valid PIN", LockPinVault.has(prefs, key))
+        // The presence-only overload still sees it there — the two now say different, accurate things.
+        assertTrue(LockPinVault.has(prefs))
+        // Valid JSON under the wrong key: still reads as not set.
+        val other = aesKey()
+        prefs.edit().putString(LockPinVault.LOCKPIN, LockPinVault.encode(other, "111111".toByteArray(Charsets.US_ASCII))).commit()
+        assertFalse(LockPinVault.has(prefs, key))
+    }
+
+    @Test
+    fun storeValidatesTheLengthAndDigits() {
+        val key = aesKey()
+        val prefs = MemoryPrefs()
+        // Too short (< MIN_PIN): refused, nothing stored (IN-03).
+        assertFalse(LockPinVault.store(prefs, key, "123".toCharArray()))
+        assertFalse(LockPinVault.has(prefs))
+        // Too long (> MAX_PIN): refused — a PIN longer than the real one can never match and would burn an attempt.
+        assertFalse(LockPinVault.store(prefs, key, "1".repeat(LockPinVault.MAX_PIN + 1).toCharArray()))
+        assertFalse(LockPinVault.has(prefs))
+        // A non-digit can never match a numeric bouncer: refused.
+        assertFalse(LockPinVault.store(prefs, key, "12a4".toCharArray()))
+        assertFalse(LockPinVault.has(prefs))
+        // The boundaries store.
+        assertTrue(LockPinVault.store(prefs, key, "1".repeat(LockPinVault.MIN_PIN).toCharArray()))
+        assertTrue(LockPinVault.store(prefs, key, "1".repeat(LockPinVault.MAX_PIN).toCharArray()))
+    }
+
+    @Test
+    fun keyGetOrCreateIsSynchronized() {
+        // IN-02: the alias get-or-create is guarded so concurrent stores cannot both generate and orphan a ciphertext.
+        val source = main("vault/LockPinVault.kt")
+        assertTrue(source.contains("private val keyLock = Any()"))
+        assertTrue(source.contains("synchronized(keyLock)"))
     }
 
     @Test

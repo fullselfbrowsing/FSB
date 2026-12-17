@@ -46,12 +46,28 @@ internal object LockPinVault {
     /** Distinct from [VaultKeyWrap.WRAP_AAD] and from any entry AAD (which begins with a UUID): nothing cross-reads. */
     private const val PIN_AAD = "fsb.phone.lockpin\nv1"
 
-    /** Encrypts the owner's real PIN under the no-auth key and keeps it agent-invisibly; resets the breaker on success. */
-    fun store(context: Context, pin: String): Boolean =
+    /**
+     * Android device PINs are [MIN_PIN]..[MAX_PIN] digits. A stored PIN shorter than the minimum is never valid, and one
+     * longer than the real device PIN (or >16) can never match and would burn an irreplaceable attempt, so the length is
+     * validated on save (IN-03).
+     */
+    const val MIN_PIN = 4
+    const val MAX_PIN = 16
+
+    /** Guards the get-or-create of [KEY_ALIAS] so two concurrent stores cannot both generate and orphan a ciphertext (IN-02). */
+    private val keyLock = Any()
+
+    /**
+     * Encrypts the owner's real PIN under the no-auth key and keeps it agent-invisibly; resets the breaker on success.
+     * The PIN is a [CharArray] end-to-end on the store side so the vault layer never holds a long-lived immutable String
+     * copy of it (WR-02-B); the caller owns zeroing the array after the call. A PIN outside [MIN_PIN]..[MAX_PIN], or one
+     * with a non-digit, is refused and stores nothing (IN-03).
+     */
+    fun store(context: Context, pin: CharArray): Boolean =
         runCatching { store(prefs(context), key(create = true), pin) }.getOrDefault(false)
 
-    /** True when a PIN is stored. */
-    fun has(context: Context): Boolean = runCatching { has(prefs(context)) }.getOrDefault(false)
+    /** True when a PIN is stored AND decrypts under the no-auth key; a corrupt or key-mismatched value reads as not set (IN-01). */
+    fun has(context: Context): Boolean = runCatching { has(prefs(context), key(create = false)) }.getOrDefault(false)
 
     /** Removes the stored PIN. The breaker is left as it is; a fresh store resets it. */
     fun clear(context: Context): Boolean = runCatching { clear(prefs(context)) }.getOrDefault(false)
@@ -79,8 +95,12 @@ internal object LockPinVault {
     // The prefs-level operations, so storage, the breaker and the round-trip are unit-testable with MemoryPrefs and a
     // plain JCE AES key (AndroidKeyStore is not available in a unit test).
 
-    internal fun store(prefs: SharedPreferences, key: SecretKey, pin: String): Boolean {
-        val plain = pin.toByteArray(Charsets.US_ASCII)
+    internal fun store(prefs: SharedPreferences, key: SecretKey, pin: CharArray): Boolean {
+        // IN-03: validate on save. A wrong length or a non-digit can never match a numeric bouncer, so refuse it here
+        // rather than store a value that would burn a real attempt on the next wake.
+        if (pin.size !in MIN_PIN..MAX_PIN) return false
+        if (pin.any { it !in '0'..'9' }) return false
+        val plain = ByteArray(pin.size) { pin[it].code.toByte() }
         val text = try {
             encode(key, plain)
         } finally {
@@ -91,8 +111,21 @@ internal object LockPinVault {
         return ok
     }
 
+    /** Presence only: a value is stored under the reserved key. See the key-taking overload for present-AND-valid (IN-01). */
     internal fun has(prefs: SharedPreferences): Boolean =
         runCatching { prefs.getString(LOCKPIN, null) }.getOrNull() != null
+
+    /**
+     * IN-01: present AND decryptable. A corrupt ciphertext, or a key that was replaced (e.g. a Keystore reset), reads as
+     * not set, so Settings never shows "Saved" for a dead PIN and auto-unlock is never enabled on one. The no-auth key
+     * means this probe prompts no one.
+     */
+    internal fun has(prefs: SharedPreferences, key: SecretKey): Boolean {
+        val text = runCatching { prefs.getString(LOCKPIN, null) }.getOrNull() ?: return false
+        val plain = runCatching { decode(key, text) }.getOrNull() ?: return false
+        plain.fill(0)
+        return true
+    }
 
     internal fun clear(prefs: SharedPreferences): Boolean = prefs.edit().remove(LOCKPIN).commit()
 
@@ -148,26 +181,33 @@ internal object LockPinVault {
      * read of a broken key reads as "no PIN" rather than a crash.
      */
     internal fun key(create: Boolean): SecretKey {
-        val existing = try {
-            keystore().getKey(KEY_ALIAS, null) as? SecretKey
-        } catch (_: UnrecoverableKeyException) {
-            null
-        } catch (_: KeyPermanentlyInvalidatedException) {
-            null
-        }
-        existing?.let { return it }
+        loadKey()?.let { return it }
         check(create)
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
-            init(
-                KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                    .setKeySize(256)
-                    .setUserAuthenticationRequired(false)
-                    .build(),
-            )
-            generateKey()
+        // IN-02: synchronize the get-or-create so two concurrent stores cannot both generateKey() and orphan the first
+        // ciphertext (which would then read back as "no PIN"). Re-check inside the lock in case a peer just created it.
+        synchronized(keyLock) {
+            loadKey()?.let { return it }
+            return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
+                init(
+                    KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                        .setKeySize(256)
+                        .setUserAuthenticationRequired(false)
+                        .build(),
+                )
+                generateKey()
+            }
         }
+    }
+
+    /** The existing no-auth key, or null when the alias is absent or broken (invalidated / unrecoverable). */
+    private fun loadKey(): SecretKey? = try {
+        keystore().getKey(KEY_ALIAS, null) as? SecretKey
+    } catch (_: UnrecoverableKeyException) {
+        null
+    } catch (_: KeyPermanentlyInvalidatedException) {
+        null
     }
 
     private fun keystore(): KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

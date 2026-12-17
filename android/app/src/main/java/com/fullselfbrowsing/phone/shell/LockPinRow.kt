@@ -73,7 +73,7 @@ internal fun LockPinRow() {
     }
     OutlinedTextField(
         value = entry,
-        onValueChange = { typed -> entry = typed.filter { it in '0'..'9' } },
+        onValueChange = { typed -> entry = typed.filter { it in '0'..'9' }.take(LockPinVault.MAX_PIN) },
         label = { Text(SettingsCopy.LOCK_PIN_FIELD) },
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
@@ -83,17 +83,29 @@ internal fun LockPinRow() {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(
             onClick = {
-                val pin = entry
+                // WR-02-B / IN-02-A: carry the PIN as a CharArray and zero it right after the store, so the vault layer
+                // holds no long-lived immutable String copy. The Compose field is cleared immediately. Residual
+                // limitation: Compose's OutlinedTextField keeps the entered String (and a String per keystroke) in
+                // non-zeroable heap state until GC — unavoidable with a String-backed text field; this only removes the
+                // extra copy the vault layer would otherwise keep.
+                val typed = entry
                 entry = ""
                 scope.launch {
                     // Not cancelled when the tab leaves the screen, so the store always lands (as the danger actions do).
                     withContext(NonCancellable) {
-                        withContext(Dispatchers.IO) { LockPinVault.store(context, pin) }
+                        withContext(Dispatchers.IO) {
+                            val pin = typed.toCharArray()
+                            try {
+                                LockPinVault.store(context, pin)
+                            } finally {
+                                pin.fill('\u0000')
+                            }
+                        }
                         reads += 1
                     }
                 }
             },
-            enabled = entry.length >= MIN_PIN,
+            enabled = entry.length in LockPinVault.MIN_PIN..LockPinVault.MAX_PIN,
         ) { Text(SettingsCopy.LOCK_PIN_SAVE) }
         if (status.saved) {
             TextButton(onClick = {
@@ -110,8 +122,5 @@ internal fun LockPinRow() {
     if (status.breakerTripped) Hint(SettingsCopy.LOCK_PIN_DISABLED, warn = true)
     Hint(SettingsCopy.LOCK_PIN_HINT)
 }
-
-/** The shortest PIN Android allows, so Save stays disabled for a stray digit or two. */
-private const val MIN_PIN = 4
 
 private data class LockPinState(val saved: Boolean, val breakerTripped: Boolean)
