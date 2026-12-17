@@ -124,3 +124,40 @@ NOT run here (no app run, no install, no adb this execution). The owner must wat
 ## Self-Check: PASSED
 
 All seven created source/test files and the SUMMARY exist on disk, and all three task commits (`3e28478`, `5a22708`, `38f9cd5`) are in the branch history. (The plan `status` stays `incomplete`: code review, the verification pass, and the on-device test are still pending.)
+
+## Review fixes
+
+Two deep review passes ran on this task: REVIEW-A (keyguard entry + lockout, 3 BLOCKER / 3 WARNING / 3 INFO) and REVIEW-B (crypto/storage/secrecy, 1 BLOCKER / 2 WARNING / 3 INFO). Every finding was resolved; none deferred. The guiding rule throughout: fail-closed — when in doubt, press nothing and/or trip the breaker, because tripping the breaker is fully recoverable (owner re-saves the PIN) while a burned attempt is not. Fixes landed in four atomic commits.
+
+Commits:
+- `b0d0867` — breaker trip-path + in-flight race (BL-01, BL-02; WR-01 window walk folded in)
+- `f6e0b1e` — strict digit-node gating + landed verification (BL-03; WR-02-A matchers)
+- `01b0d12` — PIN storage hygiene (WR-02-B/IN-02-A, IN-01-B, IN-02-B, IN-03-A)
+- `10b3ee7` — gate composition test, strengthened leak-grep, attempt budget (WR-01-B/WR-03-A, IN-03-B, IN-01-A)
+
+BLOCKERs:
+- **BL-01 (A and B) — breaker escape paths — FIXED (`b0d0867`).** The trip is now a property of the common terminal path, not two call sites: `beginEnd()` computes a `failedSubmission` flag (a live `WAKING`/`AWAITING_AUTHENTICATION` wake that pressed a PIN, i.e. did NOT reach `ACTIVE`) carried on `Ending`, and `startEnd()` trips the breaker once, outside the lock, for every ending — timeout, screen-off, `interrupt()`, `connectionLost()`, and `stop()` (which bypasses `beginEnd`, so it trips inline). Reaching `ACTIVE` never trips: a successful unlock resets Android's failed-attempt counter, so the manual-unlock-after-failed-submit case does not accumulate (this follows the task's explicit "if it reached ACTIVE, do NOT trip" over review B's "recommended: yes", because the success resets the counter). The redundant trips in `step()` and `screenOff()` were removed.
+- **BL-02 (A) — breaker race — FIXED (`b0d0867`).** The "attempted this wake" latch (`pinAttemptedThisWake`) is now set under the lock by a pre-press callback the port invokes the instant before the first real digit lands (after the clear, which does not count). A main-thread `screenOff()`/`stop()` racing the ~600 ms settle now sees the latch; if the wake already ended before the latch runs, the callback trips the breaker directly. Fail-closed: "about to press" always counts.
+- **BL-03 (A) — digit selection + landed verification — FIXED (`f6e0b1e`), requires on-device confirmation.** (a) A digit is accepted ONLY from a node that is `isClickable`, whose `className == "android.widget.Button"` (NumPadKey), and whose trimmed description/text is exactly one ASCII digit; the clock, notifications and battery can no longer win a slot, and the full 0-9 set is required or nothing is pressed. The loose leading-digit and resource-id digit paths were removed. (b) Where the bouncer exposes entry progress to accessibility, the entry field is captured and read FRESH after each press; the count must grow by exactly one or the field is cleared and the attempt abandoned without submitting, and a non-empty field after the clear is abandoned before latching. Where no progress signal exists (a masked secure bouncer) the verified-node click and node-bounds gesture stand, and the PIN-free node dump (now including rejected candidates and the entry field) is the on-device step-0 final guard. `progressOf` returns a count only; the entered value is never returned or logged.
+
+WARNINGs:
+- **WR-01 (A) — attempt() returned on the first systemui window — FIXED (`b0d0867`).** The window loop now continues on `NOT_READY` and acts on the systemui window that actually holds the full keypad; only `SUBMITTED` stops it.
+- **WR-02 (A) — loose isConfirm/isClear matchers — FIXED (`f6e0b1e`).** Confirm/clear are now exact word matches on a clickable node (or a known resource id), never a substring that could bind to the "Enter PIN" label or the field; the post-settle confirm is pressed only when a full-length entry is still present.
+- **WR-03 (A) / WR-01 (B) — missing lockout + gate tests — FIXED (`b0d0867`, `10b3ee7`).** Added controller tests for submit-then-{connectionLost, interrupt, screenOff, stop} each tripping exactly once, the unlock path never tripping, and a tripped breaker entering no PIN. `AndroidKeyguardUnlock.enabled` was refactored to a pure `gate(debug, wakeForAgent, autoUnlock, has, tripped)` and all 32 combinations are table-tested, so dropping any conjunct fails the test.
+- **WR-02 (B) / IN-02 (A) — PIN held as a String — FIXED (`01b0d12`).** `store()` takes a `CharArray` end-to-end; `LockPinRow` builds it from the field, zeroes it in a `finally`, and clears the Compose field immediately. The residual Compose-String limitation (its `OutlinedTextField` keeps a non-zeroable String until GC) is documented; the vault layer no longer keeps an extra copy.
+
+INFOs:
+- **IN-01 (B) — has() reported corrupt ciphertext as "Saved" — FIXED (`01b0d12`).** The context-level `has()` now probe-decrypts under the no-auth key and reports present-AND-valid; a corrupt or key-mismatched value reads as not set, so Settings never shows "Saved" for a dead PIN and the gate never enables on one. The presence-only prefs overload is kept.
+- **IN-02 (B) — key creation not race-safe — FIXED (`01b0d12`).** The alias get-or-create is guarded by a lock with a re-check inside.
+- **IN-03 (B) — leak-grep only matched "pin" — FIXED (`10b3ee7`).** Strengthened to also reject `node.text`, `contentDescription`, a `digit(s)`/`presses` variable, and indexed interpolation, while not flagging the PIN-free key-count metadata (`digitCount`).
+- **IN-03 (A) — no max PIN length — FIXED (`01b0d12`).** `store()` validates `MIN_PIN..MAX_PIN` (4..16) and rejects non-digits; the field is capped at 16 and the Save gate uses the same range.
+- **IN-01 (A) — attempt() can overshoot AUTH_WAIT — FIXED (`10b3ee7`).** `tryKeyguardUnlock` skips starting an attempt whose settle would land past the auth-wait deadline (`KEYGUARD_ATTEMPT_BUDGET_MS` headroom), so the wait times out cleanly.
+
+No existing guard was weakened: clear-before-press, one-submission-per-wake, find-all-before-press, the secrecy greps, and the no-auth key parameters are all intact, and the keyguard port still defaults to `KeyguardUnlock.OFF` (j18 behaviour unchanged). BL-03's logic rests on the real One UI bouncer's node shapes, which a JVM cannot reproduce, so the strict gate and the landed read-back still require the owner's on-device step-0 observation (the PIN-free node dump) as the final confirmation.
+
+### Review-fix verification
+
+Run in the `quick-261216-tr0` worktree (no app run, no install, no adb):
+- `:app:testDebugUnitTest` (full): BUILD SUCCESSFUL — 1151 tests, 0 failures, 0 errors, 1 skipped (the pre-existing, unrelated `LanInteropTest`). Affected classes: `LockPinVaultTest` 12/12, `KeyguardUnlockTest` 14/14, `ProtectedSessionControllerTest` 62/62.
+- Forbidden-token scan (`node check-forbidden.mjs` and the `checkForbidden` gradle task): clean (12 needles), exit 0.
+- `:app:assembleDebug`: BUILD SUCCESSFUL.
