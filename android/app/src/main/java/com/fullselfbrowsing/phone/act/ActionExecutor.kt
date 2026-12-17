@@ -481,12 +481,13 @@ class ActionExecutor(
         internal const val WINDOW_READ_WAIT_MS = 300L
 
         /**
-         * The reads one call may wait in (quick task 261216-pn4, re-review CR-01 and WR-01): the app in front and a
-         * coordinate point before the call is decided, and the window under a gesture before the pill stands aside
-         * and again after. Each counts once a call, not once a gesture. A wait ends as soon as its window can be
-         * read, and a window still unreadable after it refuses the touch, which ends the call's gestures.
+         * The reads one call may wait in (quick task 261216-pn4, re-review CR-01 and WR-01): the app in front, and a
+         * coordinate tool's point or a drag's start and end, before the call is decided; then the window under a
+         * gesture's start before the pill stands aside and again after. Each counts once a call, not once a gesture.
+         * A wait ends as soon as its window can be read, and a window still unreadable after it refuses the touch,
+         * which ends the call's gestures.
          */
-        internal const val WINDOW_READS = 4
+        internal const val WINDOW_READS = 5
 
         /**
          * The longest one call may run on the phone, from the reads that decide it to its result and before the
