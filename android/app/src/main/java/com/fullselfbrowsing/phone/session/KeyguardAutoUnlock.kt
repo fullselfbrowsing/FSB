@@ -52,6 +52,12 @@ internal object KeyguardAutoUnlock {
     private const val SETTLE_MS = 600L
     private const val GESTURE_WAIT_MS = 1_200L
 
+    /** Mask glyphs a bouncer may show for entered digits; a run of these (or plain digits) is a length signal only. */
+    private const val MASK_GLYPHS = "•●·∙∗*▪⚫⬤"
+
+    /** The leading integer of a content-description count like "4 characters". */
+    private val LEADING_INT = Regex("""^(\d+)""")
+
     /**
      * One attempt on the bouncer for this frame. See [KeyguardAttempt]. The caller never retries a SUBMITTED wake.
      * [onAttempt] is invoked once, synchronously, the instant the first real digit is about to be pressed, so the
@@ -106,6 +112,13 @@ internal object KeyguardAutoUnlock {
             // Clear-first: empty any partial entry before the first digit (mirror AutoLogin's delete-before-press).
             clearEntry(clear, MAX_ENTRY)
 
+            // tr0 BL-03: where the bouncer exposes entry progress to accessibility, read a baseline AFTER the clear. If
+            // the field still reports characters, the clear did not take — abort before pressing or latching anything,
+            // so nothing is appended to a non-empty field. A null baseline means no progress signal (a masked secure
+            // bouncer); then we keep the other guards and rely on the on-device step-0 observation as the final check.
+            val baseline = progressOf(keypad.entry)
+            if (baseline != null && baseline != 0) return KeyguardAttempt.NOT_READY
+
             // tr0 BL-02: latch "a real PIN is being entered this wake" BEFORE the first physical digit, so a screen-off,
             // stop or interruption that races the press still trips the breaker. The clear presses above do not count.
             onAttempt()
@@ -118,13 +131,23 @@ internal object KeyguardAutoUnlock {
                     return KeyguardAttempt.NOT_READY
                 }
                 entered += 1
+                // tr0 BL-03: a dispatched click or a completed gesture is NOT proof a digit landed (a hardened keyguard
+                // may accept-and-ignore the click, or the tap may have missed). Where progress is readable, require it to
+                // grow by exactly one; on any mismatch clear the field and abort WITHOUT submitting.
+                if (baseline != null && progressOf(keypad.entry) != baseline + entered) {
+                    clearEntry(clear, MAX_ENTRY)
+                    return KeyguardAttempt.NOT_READY
+                }
             }
 
-            // Settle-before-confirm: re-read isDeviceLocked after a brief settle, then press confirm ONCE if still locked.
+            // Settle-before-confirm: re-read isDeviceLocked after a brief settle, then press confirm ONCE if still
+            // locked AND (where progress is readable) the field still holds the full-length entry — so confirm is never
+            // pressed on a field that already auto-submitted and cleared (WR-02). An auto-submit keypad needs no confirm.
             if (keyguard.isDeviceLocked) {
                 SystemClock.sleep(SETTLE_MS)
                 val confirm = keypad.confirm
-                if (keyguard.isDeviceLocked && confirm != null && confirm.isEnabled) {
+                val stillEntered = baseline == null || progressOf(keypad.entry) == baseline + pin.size
+                if (keyguard.isDeviceLocked && stillEntered && confirm != null && confirm.isEnabled) {
                     press(service, confirm)
                 }
             }
@@ -145,6 +168,26 @@ internal object KeyguardAutoUnlock {
     /** Best-effort clear: press the backspace node [times]. A press on an empty field no-ops; the return is ignored. */
     private fun clearEntry(clear: AccessibilityNodeInfo, times: Int) {
         repeat(times) { clear.performAction(AccessibilityNodeInfo.ACTION_CLICK) }
+    }
+
+    /**
+     * How many characters the bouncer reports as entered in [entry], read FRESH (the node is refreshed first), or null
+     * when no usable progress signal is exposed — a secure bouncer often masks its entry entirely, which is the
+     * readback-unavailable case the caller falls back from. This returns only a COUNT; the entered value is never
+     * returned, logged, or otherwise surfaced (tr0 BL-03 secrecy).
+     */
+    private fun progressOf(entry: AccessibilityNodeInfo?): Int? {
+        if (entry == null) return null
+        runCatching { entry.refresh() }
+        val text = entry.text?.toString()
+        if (text != null) {
+            if (text.isEmpty()) return 0
+            // Only a run of mask glyphs or digits is a length signal; a label such as "Enter PIN" is not a count.
+            if (text.all { it.isDigit() || it in MASK_GLYPHS }) return text.length
+        }
+        // A content description like "4" or "4 characters": the leading integer is the count. Best-effort only.
+        val desc = entry.contentDescription?.toString()?.trim()
+        return desc?.let { LEADING_INT.find(it)?.groupValues?.get(1)?.toIntOrNull() }
     }
 
     /**
@@ -180,22 +223,32 @@ internal object KeyguardAutoUnlock {
         return finished && landed.get()
     }
 
-    /** Debug-only node metadata. No digit, no PIN, no screenshot: the on-device test reads this to see the bouncer. */
+    /**
+     * Debug-only node metadata. No digit value, no entered text, no PIN, no screenshot: the on-device step-0 test reads
+     * this to learn the real bouncer's node shapes (class, role, bounds, clickable, enabled) and tune the strict gate.
+     */
     private fun dump(window: AccessibilityWindowInfo, keypad: Keypad) {
         if (!BuildConfig.DEBUG) return
         Log.d(TAG, "bouncer window type=${window.type} pkg=$BOUNCER")
-        Log.d(TAG, "keypad keys found=${keypad.digitCount} clear=${keypad.clear != null} confirm=${keypad.confirm != null}")
+        Log.d(
+            TAG,
+            "keypad keys found=${keypad.digitCount} clear=${keypad.clear != null} " +
+                "confirm=${keypad.confirm != null} entry=${keypad.entry != null}",
+        )
         keypad.describe().forEach { Log.d(TAG, it) }
     }
 
     /**
-     * The bouncer's keys, collected before anything is pressed. Matches defensively by contentDescription, text and
-     * resource id, since One UI's exact class/description/id is the on-device gate; the dump makes any miss explainable.
+     * The bouncer's keys, collected before anything is pressed. A digit is accepted ONLY from a clickable
+     * `android.widget.Button` (One UI's NumPadKey) whose description/text trims to exactly one ASCII digit, so the clock,
+     * notifications and any non-clickable text can never win a digit slot (tr0 BL-03). The entry field is captured for the
+     * landed-digit read-back. One UI's exact class/description/id is the on-device gate; the dump makes any miss explainable.
      */
     private class Keypad(
         private val digits: Map<Char, AccessibilityNodeInfo>,
         val clear: AccessibilityNodeInfo?,
         val confirm: AccessibilityNodeInfo?,
+        val entry: AccessibilityNodeInfo?,
         private val shapes: List<String>,
     ) {
         val digitCount: Int get() = digits.size
@@ -210,13 +263,18 @@ internal object KeyguardAutoUnlock {
             digits.values.forEach { it.recycle() }
             clear?.recycle()
             confirm?.recycle()
+            entry?.recycle()
         }
 
         companion object {
+            /** One UI's NumPadKey reports this accessibility class. The on-device dump confirms it on the real device. */
+            private const val BUTTON = "android.widget.Button"
+
             fun find(root: AccessibilityNodeInfo): Keypad {
                 val digits = HashMap<Char, AccessibilityNodeInfo>()
                 var clear: AccessibilityNodeInfo? = null
                 var confirm: AccessibilityNodeInfo? = null
+                var entry: AccessibilityNodeInfo? = null
                 val shapes = ArrayList<String>()
                 val queue = ArrayDeque<AccessibilityNodeInfo>()
                 for (i in 0 until root.childCount) root.getChild(i)?.let(queue::addLast)
@@ -231,63 +289,103 @@ internal object KeyguardAutoUnlock {
                     val desc = node.contentDescription?.toString()
                     val text = node.text?.toString()
                     val id = node.viewIdResourceName
-                    val digit = digitOf(desc, text, id)
+                    val cls = node.className?.toString()
+                    val clickable = node.isClickable
+                    // BL-03(a): a digit is accepted ONLY from a clickable android.widget.Button whose description/text
+                    // trims to exactly one ASCII digit. This excludes the clock ("9:41"), notification lines and the
+                    // battery, which a BFS would otherwise reach before the deeper keypad keys.
+                    val digit = if (clickable && cls == BUTTON) digitOf(desc, text) else null
                     var kept = false
                     when {
                         digit != null && !digits.containsKey(digit) -> {
                             digits[digit] = node
                             kept = true
                         }
-                        clear == null && isClear(desc, text, id) -> {
+                        // WR-02: clear/confirm must be clickable and matched EXACTLY, never a loose substring of the
+                        // "Enter PIN" label or the entry field.
+                        clear == null && clickable && isClear(desc, text, id) -> {
                             clear = node
                             kept = true
                         }
-                        confirm == null && isConfirm(desc, text, id) -> {
+                        confirm == null && clickable && isConfirm(desc, text, id) -> {
                             confirm = node
                             kept = true
                         }
+                        // BL-03(b): the entry field, for the landed-digit read-back. Not clickable; first match wins.
+                        entry == null && isEntry(node, cls, id) -> {
+                            entry = node
+                            kept = true
+                        }
                     }
-                    if (kept && shapes.size < MAX_SHAPES) {
+                    // Diagnostics (debug only): shape every kept node AND every rejected single-digit-looking node, so
+                    // step-0 can see e.g. the clock being correctly rejected. Class/role/bounds/clickable/enabled only —
+                    // never the digit value or any entered text.
+                    if (shapes.size < MAX_SHAPES && (kept || looksNumeric(desc, text))) {
                         val bounds = Rect().also(node::getBoundsInScreen)
-                        shapes += "node cls=${node.className} role=${roleOf(digit, clear === node, confirm === node)} " +
-                            "bounds=$bounds clickable=${node.isClickable} enabled=${node.isEnabled}"
+                        val role = roleOf(digit, clear === node, confirm === node, entry === node)
+                        shapes += "node cls=$cls role=$role bounds=$bounds clickable=$clickable enabled=${node.isEnabled} kept=$kept"
                     }
                     if (!kept) node.recycle()
                 }
-                return Keypad(digits, clear, confirm, shapes)
+                return Keypad(digits, clear, confirm, entry, shapes)
             }
 
-            private const val MAX_SHAPES = 16
+            private const val MAX_SHAPES = 24
 
-            private fun roleOf(digit: Char?, isClear: Boolean, isConfirm: Boolean): String = when {
+            private fun roleOf(digit: Char?, isClear: Boolean, isConfirm: Boolean, isEntry: Boolean): String = when {
                 digit != null -> "key"
                 isClear -> "clear"
                 isConfirm -> "confirm"
+                isEntry -> "entry"
                 else -> "other"
             }
 
-            /** A single 0-9 from a key's description/text ("3" or the localised "3 DEF"), or its resource id. */
-            private fun digitOf(desc: String?, text: String?, id: String?): Char? {
+            /** Exactly one ASCII digit from a key's description or text, trimmed; nothing else (tr0 BL-03). */
+            private fun digitOf(desc: String?, text: String?): Char? {
                 for (source in listOf(desc, text)) {
                     val s = source?.trim().orEmpty()
-                    if (s.isNotEmpty() && s[0] in '0'..'9' && (s.length == 1 || s[1] !in '0'..'9')) return s[0]
+                    if (s.length == 1 && s[0] in '0'..'9') return s[0]
                 }
-                val match = Regex("""(?:key|digit|num|pin)_?([0-9])$""", RegexOption.IGNORE_CASE).find(id.orEmpty())
-                return match?.groupValues?.get(1)?.get(0)
+                return null
             }
 
+            /** A node whose trimmed description/text is a single digit: a candidate worth shaping for step-0, kept or not. */
+            private fun looksNumeric(desc: String?, text: String?): Boolean = digitOf(desc, text) != null
+
+            /** The backspace/delete key: an exact word match on description or text, or a known delete resource id. */
             private fun isClear(desc: String?, text: String?, id: String?): Boolean {
-                val hay = haystack(desc, text, id)
-                return "delete" in hay || "backspace" in hay || "clear" in hay
+                if (exactWord(desc, text, CLEAR_WORDS)) return true
+                val i = id.orEmpty().substringAfterLast('/').lowercase()
+                return i == "delete" || i.endsWith("delete_button") || i.endsWith("backspace") || i == "key_delete"
             }
 
+            /** The confirm/OK/enter key: an exact word match, or a known enter resource id. Never the "Enter PIN" label. */
             private fun isConfirm(desc: String?, text: String?, id: String?): Boolean {
-                val hay = haystack(desc, text, id)
-                return "enter" in hay || "confirm" in hay || "done" in hay
+                if (exactWord(desc, text, CONFIRM_WORDS)) return true
+                val i = id.orEmpty().substringAfterLast('/').lowercase()
+                return i == "key_enter" || i.endsWith("ok_button") || i == "key_ok"
             }
 
-            private fun haystack(desc: String?, text: String?, id: String?): String =
-                (desc.orEmpty() + " " + text.orEmpty() + " " + id.orEmpty()).lowercase()
+            /** The PIN entry field, by editability or a password/entry class/id. Not a key, so it is never pressed. */
+            private fun isEntry(node: AccessibilityNodeInfo, cls: String?, id: String?): Boolean {
+                if (node.isEditable) return true
+                val c = cls.orEmpty()
+                if (c.endsWith("EditText") || c.contains("PasswordTextView") || c.contains("PinShapeInput")) return true
+                val i = id.orEmpty().substringAfterLast('/').lowercase()
+                return i.endsWith("pinentry") || i.endsWith("password_entry") || i.endsWith("passwordentry") || i == "pinentry"
+            }
+
+            /** True when the trimmed, lowercased description OR text equals one of [words] exactly. */
+            private fun exactWord(desc: String?, text: String?, words: Set<String>): Boolean {
+                for (source in listOf(desc, text)) {
+                    val s = source?.trim()?.lowercase().orEmpty()
+                    if (s in words) return true
+                }
+                return false
+            }
+
+            private val CLEAR_WORDS = setOf("delete", "backspace", "clear")
+            private val CONFIRM_WORDS = setOf("enter", "confirm", "done", "ok", "unlock", "submit")
         }
     }
 }

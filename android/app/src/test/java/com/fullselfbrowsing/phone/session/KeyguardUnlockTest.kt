@@ -63,6 +63,58 @@ class KeyguardUnlockTest {
     }
 
     @Test
+    fun theAttemptLatchFiresAfterTheClearAndBeforeTheFirstDigitPress() {
+        // tr0 BL-02: the breaker latch is set the instant before the first physical digit, never after the press.
+        val clear = enter.indexOf("clearEntry(clear, MAX_ENTRY)")
+        val latch = enter.indexOf("onAttempt()")
+        val firstPress = enter.indexOf("press(service, node")
+        assertTrue("latched after the field is cleared", clear in 0 until latch)
+        assertTrue("latched before the first digit press", latch in 0 until firstPress)
+    }
+
+    @Test
+    fun aDigitIsAcceptedOnlyFromAClickableButtonLabelledExactlyOneDigit() {
+        // tr0 BL-03(a): the clock ("9:41"), notifications and non-clickable text can never win a digit slot.
+        assertTrue("digit only from a clickable Button", walker.contains("if (clickable && cls == BUTTON) digitOf(desc, text) else null"))
+        assertTrue("exactly one trimmed ASCII digit", walker.contains("if (s.length == 1 && s[0] in '0'..'9') return s[0]"))
+        assertTrue("BUTTON is android.widget.Button", walker.contains("private const val BUTTON = \"android.widget.Button\""))
+        assertTrue("the full 0-9 set is required", walker.contains("(0..9).all { digits.containsKey('0' + it) }"))
+        // The old loose matchers are gone: no leading-digit-then-nondigit, no resource-id digit regex.
+        assertFalse("no leading-digit-then-nondigit match", walker.contains("s[1] !in '0'..'9'"))
+        assertFalse("no resource-id digit regex", walker.contains("key|digit|num|pin"))
+    }
+
+    @Test
+    fun aPressThatDoesNotAdvanceTheEntryIsAbandonedNotSubmitted() {
+        // tr0 BL-03(b): a dispatched click / completed gesture is not proof a digit landed; verify progress where it is readable.
+        assertTrue("non-empty after clear is abandoned before latching", enter.contains("if (baseline != null && baseline != 0) return KeyguardAttempt.NOT_READY"))
+        assertTrue("each press must grow the count by one", enter.contains("if (baseline != null && progressOf(keypad.entry) != baseline + entered)"))
+        assertTrue("a failed-to-advance press clears and aborts", enter.contains("clearEntry(clear, MAX_ENTRY)"))
+        assertTrue("confirm only on a still-full entry", enter.contains("baseline == null || progressOf(keypad.entry) == baseline + pin.size"))
+        // progressOf reads a FRESH node and returns a count only, never the entered value.
+        assertTrue(walker.contains("runCatching { entry.refresh() }"))
+    }
+
+    @Test
+    fun theConfirmAndClearMatchersAreExactNotLooseSubstrings() {
+        // tr0 WR-02: no substring scan that would bind to the "Enter PIN" label or the entry field.
+        assertFalse("no loose enter substring", walker.contains("\"enter\" in hay"))
+        assertFalse("no loose clear substring", walker.contains("\"clear\" in hay"))
+        assertFalse("no loose delete substring", walker.contains("\"delete\" in hay"))
+        assertTrue("clear requires clickable", walker.contains("clear == null && clickable && isClear(desc, text, id)"))
+        assertTrue("confirm requires clickable", walker.contains("confirm == null && clickable && isConfirm(desc, text, id)"))
+        assertTrue("exact word match", walker.contains("if (s in words) return true"))
+    }
+
+    @Test
+    fun theWindowWalkKeepsLookingPastANotReadySystemUiWindow() {
+        // tr0 WR-01: the bouncer may be a later systemui window; only SUBMITTED stops the loop, a NOT_READY continues.
+        val attempt = between(walker, "fun attempt(service:", "private fun enter(")
+        assertTrue("only SUBMITTED returns out of the loop", attempt.contains("== KeyguardAttempt.SUBMITTED) {"))
+        assertFalse("never returns enter()'s result straight out of the loop", attempt.contains("return enter("))
+    }
+
+    @Test
     fun theDiagnosticsAreNodeMetadataWithNoDigitOrPin() {
         val logs = logCalls(walker)
         assertTrue("the walker emits a node dump", logs.isNotEmpty())
