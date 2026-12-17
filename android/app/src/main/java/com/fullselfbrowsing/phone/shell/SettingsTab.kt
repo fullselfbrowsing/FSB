@@ -50,10 +50,12 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.fullselfbrowsing.phone.BuildConfig
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.bridge.TokenStore
 import com.fullselfbrowsing.phone.indicator.AgentNotifier
 import com.fullselfbrowsing.phone.record.UsageMeter
+import com.fullselfbrowsing.phone.session.TestLockPin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -70,10 +72,14 @@ import java.time.ZoneId
  */
 internal data class SettingsDraft(val look: PhoneAppearance, val phone: PhoneSettings, val priceAs: String?,
     val priceAsRead: Boolean = true) {
-    /** Each store fires its listeners only for values that changed, so saving the same values is quiet. */
+    /**
+     * Each store fires its listeners only for values that changed, so saving the same values is quiet. The first save
+     * with Test lock screen on makes the test PIN, which is kept after that (quick task 261216-j18, D-07).
+     */
     fun save(context: Context) {
         look.save(context)
         phone.save(context)
+        if (phone.testLock) TestLockPin.ensure(context)
         if (priceAsRead) UsageMeter.savePriceAs(context, priceAs)
     }
 }
@@ -220,6 +226,7 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
             Pick(SettingsCopy.SCREENSHOT, SettingsCopy.SCREENSHOT_HINT, PhoneSettings.SCREENSHOT_CHOICES,
                 draft.phone.screenshotPx, SettingsCopy::screenshotLabel) { setPhone(draft.phone.copy(screenshotPx = it)) }
             PriceAsRow(draft.priceAs, draft.priceAsRead) { change(draft.copy(priceAs = it)) }
+            if (BuildConfig.DEBUG) ProtectedSessions(draft.phone) { setPhone(it) }
         }
 
         Group(SettingsCopy.DATA) {
@@ -254,8 +261,26 @@ private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun Hint(text: String, warn: Boolean = false) {
+internal fun Hint(text: String, warn: Boolean = false) {
     Text(text, fontSize = 12.sp, lineHeight = 16.sp, color = if (warn) warningHue() else colors.onSurfaceVariant)
+}
+
+/**
+ * Protected sessions (quick task 261216-j18, D-01), shown in debug builds only: Allow agent to wake phone, Test lock
+ * screen and Enable Auto-Login, each off by default and saved through the draft, then the test PIN's row. A release
+ * build reads all three as off whatever is stored.
+ */
+@Composable
+private fun ProtectedSessions(phone: PhoneSettings, set: (PhoneSettings) -> Unit) {
+    Spacer(Modifier.height(8.dp))
+    Text(SettingsCopy.PROTECTED)
+    Toggle(SettingsCopy.WAKE, phone.wakeForAgent) { set(phone.copy(wakeForAgent = it)) }
+    Hint(SettingsCopy.WAKE_HINT)
+    Toggle(SettingsCopy.TEST_LOCK, phone.testLock) { set(phone.copy(testLock = it)) }
+    Hint(SettingsCopy.TEST_LOCK_HINT)
+    Toggle(SettingsCopy.AUTO_LOGIN, phone.autoLogin) { set(phone.copy(autoLogin = it)) }
+    Hint(SettingsCopy.AUTO_LOGIN_HINT)
+    TestPinRow()
 }
 
 /** A Connection fact: the label on the left, the value on the right, in monospace for a name or an address. */

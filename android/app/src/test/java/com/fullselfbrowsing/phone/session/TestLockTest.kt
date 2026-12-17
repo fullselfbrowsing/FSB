@@ -74,7 +74,7 @@ class TestLockTest {
             .filter { it.isFile && it.extension == "kt" && it.readText().contains("TestLockPin") }
             .map { it.name }.toSet()
         assertEquals(emptySet<String>(), naming - allowed)
-        assertTrue("$naming", naming.containsAll(listOf("TestLockPin.kt", "TestLockActivity.kt", "TestLockScreen.kt")))
+        assertTrue("$naming", naming.containsAll(listOf("TestLockPin.kt", "TestLockActivity.kt", "TestLockScreen.kt", "TestPinRow.kt", "SettingsTab.kt")))
 
         // The new files: nothing that could carry the digits off the phone or write them down, and nothing of the vault.
         val forbidden = listOf(
@@ -83,11 +83,22 @@ class TestLockTest {
             Regex("""bridge\."""),
         )
         val fresh = listOf("session/TestLockPin.kt", "session/TestLockActivity.kt", "session/TestLockScreen.kt",
-            "session/AutoLogin.kt")
+            "session/AutoLogin.kt", "shell/TestPinRow.kt")
         for (name in fresh) {
             val source = main(name)
             for (needle in forbidden) assertFalse("$name: $needle", needle.containsMatchIn(source))
         }
+
+        // Settings already holds the usage meter for Price as (plan check W-C): only the block and the save's new line
+        // are held to the same rule, and those are the only places it names the PIN.
+        val tab = main("shell/SettingsTab.kt")
+        val block = between(tab, "private fun ProtectedSessions(", "\n}\n")
+        for (needle in forbidden) assertFalse("ProtectedSessions: $needle", needle.containsMatchIn(block))
+        assertFalse(block.contains("TestLockPin"))
+        val ensure = "        if (phone.testLock) TestLockPin.ensure(context)\n"
+        for (needle in forbidden) assertFalse("save: $needle", needle.containsMatchIn(ensure))
+        val named = tab.lines().filter { it.contains("TestLockPin") }.map { it.trim() }
+        assertEquals(listOf("import com.fullselfbrowsing.phone.session.TestLockPin", ensure.trim()), named)
 
         // Nothing of the vault names the test lock.
         val vault = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/vault").walk().filter { it.isFile }
