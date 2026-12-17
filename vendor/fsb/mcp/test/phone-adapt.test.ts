@@ -402,19 +402,17 @@ describe('the phone adapter: tools the phone serves under upstream\'s names', ()
       assert.deepEqual(tail.unfilled, unfilled);
     }
 
-    // A vault not yet updated and a phone with no screen lock: refusals the phone answers before any sheet, which
-    // the server shows as errors that name their code (quick task 261216-pn6).
-    for (const code of ['vault_update_pending', 'vault_needs_screen_lock']) {
+    // The refusals the phone's probe answers before any sheet (quick task 261216-pn6): a vault not yet updated, a
+    // phone with no screen lock, an old key a new enrollment invalidated and a vault that cannot be read. The server
+    // always ends a vault code with its JSON tail, so the tail must be there and must name the code (review IN-05).
+    for (const code of ['vault_update_pending', 'vault_needs_screen_lock', 'vault_key_invalidated', 'vault_unreadable']) {
       const shown = mapFSBError({ success: false, errorCode: code, status: null });
       assert.equal(shown.isError, true, code);
       const text = shown.content[0].text;
       const at = text.lastIndexOf('\n\n');
-      if (at >= 0) {
-        const tail = JSON.parse(text.slice(at + 2));
-        assert.equal(tail.errorCode, code);
-      } else {
-        assert.ok(text.includes(code), `${code}: ${text}`);
-      }
+      assert.ok(at >= 0, `${code} has no tail: ${text}`);
+      const tail = JSON.parse(text.slice(at + 2));
+      assert.equal(tail.errorCode, code);
     }
   });
 
