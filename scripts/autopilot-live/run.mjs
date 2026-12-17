@@ -27,6 +27,15 @@
 //     --proxy-port 18777 --model nvidia/nemotron-3-ultra-550b-a55b:free \
 //     --out .context/live/batch-1 [--loops next,pi] [--repeat 3] [--only id,id]
 //     [--headful] [--max-iterations 30] [--detach-worker] [--extension-src <dir>] [--commit <sha>]
+//     [--time-minutes 10] [--output-cap <tokens>] [--context-window <tokens>] [--allow-paid]
+//
+// --allow-paid lets --model name a paid model; the proxy must have been
+// started with the same model in its own --allow-paid. --time-minutes is the
+// run's time limit (the timeLimit setting); the driver gives up on a run four
+// minutes after it. --output-cap, in the copy only, sets the loops' first
+// output cap and lets pi double it up to twice that. --context-window, in the
+// copy only, sets the window pi's model table lists for --model, for a pinned
+// provider that serves less than the table says.
 //
 // --detach-worker (next loop only) leaves the worker without a debugger while
 // each run goes on, since DevTools keeps a service worker alive, and notes
@@ -55,7 +64,7 @@ const CHROME = [process.env.FSB_CHROME_BIN,
 
 // ---- the extension copy ------------------------------------------------------
 
-export function prepareExtension(targetDir, proxyPort, sourceDir = join(ROOT, 'extension')) {
+export function prepareExtension(targetDir, proxyPort, sourceDir = join(ROOT, 'extension'), { outputCap = 0, contextWindow = 0, model = '' } = {}) {
   cpSync(sourceDir, targetDir, { recursive: true });
   const patch = (file, from, to) => {
     const path = join(targetDir, file);
@@ -76,6 +85,20 @@ export function prepareExtension(targetDir, proxyPort, sourceDir = join(ROOT, 'e
   // The pi engine's provider calls, with pi-ai's OpenRouter model table, are
   // bundled here. Trees from before the pi engine have no such file.
   if (existsSync(join(targetDir, PI_HOST_BUNDLE))) patch(PI_HOST_BUNDLE, 'https://openrouter.ai/api/v1', proxy);
+  if (outputCap > 0) {
+    patch('ai/loop-provider.js', 'outputCap: 4096,', `outputCap: ${outputCap},`);
+    patch('ai/agent-loop-pi.js', 'outputCapMax: 16384,', `outputCapMax: ${outputCap * 2},`);
+  }
+  if (contextWindow > 0) {
+    const path = join(targetDir, PI_HOST_BUNDLE);
+    const source = readFileSync(path, 'utf8');
+    const at = source.indexOf(`"${model}", name:`);
+    const field = at < 0 ? -1 : source.indexOf('contextWindow: ', at);
+    if (field < 0 || field - at > 1000) throw new Error(`${PI_HOST_BUNDLE}: no model table entry for ${model}`);
+    const end = field + 'contextWindow: '.length;
+    const digits = /^[0-9][0-9.e+]*/.exec(source.slice(end))[0];
+    writeFileSync(path, source.slice(0, end) + contextWindow + source.slice(end + digits.length));
+  }
   patch('utils/telemetry-collector.js', "'https://full-selfbrowsing.com/api/telemetry/events'", "'http://127.0.0.1:9/telemetry-off'");
   // The copy is not the shipped build, so its manifest says so.
   const manifestPath = join(targetDir, 'manifest.json');
@@ -278,7 +301,7 @@ export function proxyCalls(logFile, runTag, startedAt) {
     .filter((entry) => entry.run === runTag && Date.parse(entry.at) >= since);
 }
 
-export async function runOne({ session, ext, task, loop, tag, proxyPort, proxyLog, fixtureBase, outDir, maxIterations, detach }) {
+export async function runOne({ session, ext, task, loop, tag, proxyPort, proxyLog, fixtureBase, outDir, maxIterations, detach, timeMinutes = 10 }) {
   await fetch(`http://127.0.0.1:${proxyPort}/__run`, { method: 'POST', body: JSON.stringify({ tag: proxyTag(outDir, tag) }) });
   let ws = await workerSocket(session, ext);
   await evaluate(ws, `chrome.storage.local.set(${JSON.stringify({ fsbLoopEngine: loop, maxIterations })})`);
@@ -301,7 +324,7 @@ export async function runOne({ session, ext, task, loop, tag, proxyPort, proxyLo
   if (!sessionId) {
     record.outcome = 'did not start';
   } else {
-    const deadline = startedAt + 14 * 60000;
+    const deadline = startedAt + (timeMinutes + 4) * 60000;
     let terminal = null;
     if (detach) {
       await waitDetached(session, ext, sessionId, startedAt, deadline, record);
@@ -395,7 +418,11 @@ async function main() {
   const loops = arg('loops', 'next').split(',');
   const repeat = Number(arg('repeat', 1));
   const model = arg('model', 'nvidia/nemotron-3-ultra-550b-a55b:free');
-  if (!model.endsWith(':free')) throw new Error('only free models (":free") may be used');
+  const paid = flag('allow-paid');
+  if (!paid && !model.endsWith(':free')) throw new Error('only free models (":free") may be used without --allow-paid');
+  const timeMinutes = Number(arg('time-minutes', 10));
+  const outputCap = Number(arg('output-cap', 0));
+  const contextWindow = Number(arg('context-window', 0));
   const proxyPort = Number(arg('proxy-port', 18777));
   const proxyLog = resolve(arg('proxy-log', '.context/live/proxy/calls.jsonl'));
   const outDir = resolve(arg('out', '.context/live/batch'));
@@ -414,11 +441,13 @@ async function main() {
   mkdirSync(outDir, { recursive: true });
   const status = await (await fetch(`http://127.0.0.1:${proxyPort}/__status`)).json();
   console.log('proxy', JSON.stringify(status));
+  if (paid && !(status.paidModels || []).includes(model)) throw new Error(`the proxy does not allow ${model}; start it with --allow-paid ${model}`);
   const metaPath = join(outDir, 'batch.json');
   if (!existsSync(metaPath)) {
     const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim();
     writeFileSync(metaPath, JSON.stringify({ commit: arg('commit', head), extensionSrc, model, provider: 'openrouter', maxIterations,
-      timeLimitMs: 600000, loops, repeat, seed: Number(arg('seed', 20261211)), chrome: CHROME, startedAt: new Date().toISOString() }, null, 1));
+      timeLimitMs: timeMinutes * 60000, outputCap: outputCap || null, contextWindow: contextWindow || null, paid,
+      providerOrder: status.providerOrder || [], maxUsd: status.maxUsd ?? null, loops, repeat, seed: Number(arg('seed', 20261211)), chrome: CHROME, startedAt: new Date().toISOString() }, null, 1));
   }
 
   const plan = [];
@@ -431,7 +460,7 @@ async function main() {
 
   const fixtures = await startFixtureServer();
   const extensionDir = mkdtempSync(join(tmpdir(), 'fsb-live-ext-'));
-  prepareExtension(extensionDir, proxyPort, extensionSrc);
+  prepareExtension(extensionDir, proxyPort, extensionSrc, { outputCap, contextWindow, model });
   let session = null;
   let ext = null;
   const boot = async () => {
@@ -439,18 +468,18 @@ async function main() {
     ext = await loadExtension(session, extensionDir);
     await evaluate(ext.ws, `chrome.storage.local.set(${JSON.stringify({
       modelProvider: 'openrouter', modelName: model, openrouterApiKey: 'sk-or-v1-held-by-free-proxy',
-      fsbTelemetryOptOut: true, maxIterations
+      fsbTelemetryOptOut: true, maxIterations, timeLimit: timeMinutes
     })})`);
     await installCapture(ext.ws);
   };
   await boot();
   try {
     for (const [index, item] of pending.entries()) {
-      await waitForBudget(proxyPort, maxIterations + 10);
+      if (!paid) await waitForBudget(proxyPort, maxIterations + 10);
       let record;
       try {
         record = await runOne({ session, ext, task: item.task, loop: item.loop, tag: item.tag, proxyPort, proxyLog,
-          fixtureBase: `http://127.0.0.1:${fixtures.port}`, outDir, maxIterations, detach });
+          fixtureBase: `http://127.0.0.1:${fixtures.port}`, outDir, maxIterations, detach, timeMinutes });
       } catch (error) {
         console.log(`[${index + 1}/${pending.length}] ${item.tag} driver error: ${error.message}`);
         await session.close().catch(() => null);
@@ -460,6 +489,7 @@ async function main() {
       const t = record.terminal;
       console.log(`[${index + 1}/${pending.length}] ${item.tag} ${t ? (t.outcome || t.action) + (t.partial ? '/partial' : '') : record.outcome || 'no terminal'} `
         + `calls=${record.modelCalls} in=${record.inputTokens} ${Math.round((record.wallMs || 0) / 1000)}s terminals=${(record.terminals || []).length}`
+        + (paid ? ` cost=${record.cost.toFixed(4)}` : '')
         + (record.detached ? ` worker=${JSON.stringify(record.workerSeen)} restarts=${record.workerRestarts}${record.workerDiedMidRun ? ' DIED' : ''}` : ''));
     }
   } finally {
