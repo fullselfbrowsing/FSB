@@ -486,14 +486,20 @@ class PlatformGestureSink(
      * is known before the screen is compared. A gesture that was cancelled, or that outlived the stop of
      * the agent, did not happen. One the platform took and never confirmed is marked unconfirmed: it may
      * have run, and the agent is told so instead of being invited to send it again.
+     *
+     * [start] is the point where the stroke goes down, checked again with [pointRefused] once the pill has
+     * stood aside: a window that came to the front during that wait gets no touch the check before it never
+     * saw, and a stop during it sends nothing (quick task 261216-pn4, re-review WR-01). Null for a stroke's
+     * continuation, which stays in the window its first part went down in.
      */
-    fun dispatch(gesture: GestureDescription, strokes: Int, durationMs: Long): Boolean {
+    fun dispatch(gesture: GestureDescription, strokes: Int, durationMs: Long, start: Pair<Int, Int>?): Boolean {
         if (surfaceProtected() || strokes <= 0 || strokes > 20 || durationMs > 60_000L) return false
         val seen = generation
         val release = hold(gesture, durationMs)
         val wait = GestureWait()
         inFlight = wait
-        val sent = try {
+        val stale = seen != generation || start != null && pointRefused(start.first, start.second)
+        val sent = !stale && try {
             service.dispatchGesture(
                 gesture,
                 object : AccessibilityService.GestureResultCallback() {
@@ -598,7 +604,7 @@ class PlatformGestureSink(
         val path = Path()
         path.moveTo(x.toFloat(), y.toFloat())
         val stroke = strokeOf(path, 0, durationMs) ?: return false
-        return dispatch(GestureDescription.Builder().addStroke(stroke).build(), 1, durationMs).also { hit ->
+        return dispatch(GestureDescription.Builder().addStroke(stroke).build(), 1, durationMs, x to y).also { hit ->
             if (hit) feedback(armedRef?.let(boundsOf), x, y, true)
         }
     }
@@ -610,7 +616,7 @@ class PlatformGestureSink(
         val first = strokeOf(path, 0, TAP_MS) ?: return false
         val second = strokeOf(path, TAP_MS + DOUBLE_TAP_GAP_MS, TAP_MS) ?: return false
         val gesture = GestureDescription.Builder().addStroke(first).addStroke(second).build()
-        return dispatch(gesture, 2, 2 * TAP_MS + DOUBLE_TAP_GAP_MS).also { hit ->
+        return dispatch(gesture, 2, 2 * TAP_MS + DOUBLE_TAP_GAP_MS, x to y).also { hit ->
             if (hit) feedback(armedRef?.let(boundsOf), x, y, true)
         }
     }
@@ -630,7 +636,8 @@ class PlatformGestureSink(
         // The main thread cannot wait for the move to end, and a hold sent while it runs would cancel it.
         val onMain = Looper.myLooper() == Looper.getMainLooper()
         val move = strokeOf(line, 0, moveMs, willContinue = !onMain) ?: return false
-        if (!dispatch(GestureDescription.Builder().addStroke(move).build(), 1, moveMs)) return false
+        val first = GestureDescription.Builder().addStroke(move).build()
+        if (!dispatch(first, 1, moveMs, path.fromX to path.fromY)) return false
         if (onMain) return true
         val still = Path()
         still.moveTo(path.toX.toFloat(), path.toY.toFloat())
@@ -639,7 +646,7 @@ class PlatformGestureSink(
         } catch (_: RuntimeException) {
             null
         } ?: return false
-        return dispatch(GestureDescription.Builder().addStroke(tail).build(), 1, HOLD_MS)
+        return dispatch(GestureDescription.Builder().addStroke(tail).build(), 1, HOLD_MS, start = null)
     }
 
     private fun commitIme(text: String): Boolean {

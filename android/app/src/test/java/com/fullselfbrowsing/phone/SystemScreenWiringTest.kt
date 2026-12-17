@@ -35,6 +35,20 @@ class SystemScreenWiringTest {
         )
     }
 
+    @Test fun theStartIsCheckedAgainOnceThePillHasStoodAside() {
+        // Re-review WR-01: the pill's wait comes after the first check, so a window that came to the front in it is
+        // checked before the touch is sent. Every first stroke passes its start; only a continuation passes none.
+        val sink = repoFile("$phone/act/PlatformGestureSink.kt").readText()
+        val dispatch = sink.substringAfter("fun dispatch(gesture: GestureDescription").substringBefore("\n    }\n")
+        val aside = dispatch.indexOf("hold(gesture, durationMs)")
+        val check = dispatch.indexOf("pointRefused(start.first, start.second)")
+        assertTrue(dispatch, aside in 0 until check)
+        assertTrue(dispatch, check < dispatch.indexOf("service.dispatchGesture("))
+        assertTrue(dispatch, dispatch.contains("val sent = !stale && try {"))
+        assertEquals(3, Regex(""", (x to y|path\.fromX to path\.fromY)\)""").findAll(sink).count())
+        assertEquals(1, Regex("""start = null\)""").findAll(sink).count())
+    }
+
     @Test fun theBridgeIsToldTheAppInFrontBesideTheRefsOwnApp() {
         // Review WR-01: BridgeSystemScreenTest covers the rule; the service must hand it both apps.
         val source = repoFile("$phone/PhoneAccessibilityService.kt").readText()
