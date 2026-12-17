@@ -17,13 +17,15 @@ import com.fullselfbrowsing.phone.vault.LockPinVault
 internal class AndroidKeyguardUnlock(private val service: PhoneAccessibilityService) : KeyguardUnlock {
     override val enabled: Boolean
         get() {
-            if (!BuildConfig.DEBUG) return false
             val settings = PhoneSettings.read(service)
-            // Effective only with Allow agent to wake phone on, a PIN stored, and the breaker not tripped.
-            return settings.wakeForAgent &&
-                settings.autoUnlock &&
-                LockPinVault.has(service) &&
-                !LockPinVault.breakerTripped(service)
+            // Effective only with Allow agent to wake phone on, Let the agent unlock on, a PIN stored, breaker not tripped.
+            return gate(
+                debug = BuildConfig.DEBUG,
+                wakeForAgent = settings.wakeForAgent,
+                autoUnlock = settings.autoUnlock,
+                has = LockPinVault.has(service),
+                tripped = LockPinVault.breakerTripped(service),
+            )
         }
 
     override fun attempt(onAttempt: () -> Unit): KeyguardAttempt {
@@ -39,5 +41,16 @@ internal class AndroidKeyguardUnlock(private val service: PhoneAccessibilityServ
     /** A wake that submitted a full PIN but never unlocked: latch auto-unlock off until a corrected PIN is saved. */
     override fun submissionFailed() {
         LockPinVault.tripBreaker(service)
+    }
+
+    companion object {
+        /**
+         * The real-PIN gate (tr0 WR-01-B): FSB types the owner's real PIN onto the system bouncer only when ALL of these
+         * hold — a debug build, Allow agent to wake phone on, Let the agent unlock with the saved PIN on, a PIN stored,
+         * and the breaker not tripped. Pure, so every combination is table-tested off-device, and dropping any conjunct
+         * (e.g. leaving only wakeForAgent) fails that test instead of silently entering the real PIN.
+         */
+        fun gate(debug: Boolean, wakeForAgent: Boolean, autoUnlock: Boolean, has: Boolean, tripped: Boolean): Boolean =
+            debug && wakeForAgent && autoUnlock && has && !tripped
     }
 }

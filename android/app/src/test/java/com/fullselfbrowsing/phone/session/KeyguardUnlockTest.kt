@@ -119,16 +119,37 @@ class KeyguardUnlockTest {
         val logs = logCalls(walker)
         assertTrue("the walker emits a node dump", logs.isNotEmpty())
         for (call in logs) assertFalse("a log names the PIN: $call", namesTheDigits(call))
-        // The guard catches a real leak, in every form it could take.
+        // The guard catches a real leak, in every form it could take (strengthened per review IN-03-B).
         for (form in listOf(
             "Log.d(TAG, \"pin=\$pin\")",
             "Log.d(TAG, pin.concatToString())",
             "Log.w(TAG, \"entered \${pin[0]}\")",
+            "Log.d(TAG, \"field=\${node.text}\")",
+            "Log.d(TAG, \"desc=\${node.contentDescription}\")",
+            "Log.d(TAG, \"d=\${digits[2]}\")",
         )) {
             assertTrue(form, namesTheDigits(logCalls(form).single()))
         }
+        // The PIN-free metadata the walker does emit — a key COUNT, not a digit — is not a false positive.
+        assertFalse("a key count is not a leak", namesTheDigits("Log.d(TAG, \"keys found=\${keypad.digitCount}\")"))
         // No screenshot of the bouncer (FLAG_SECURE blocks it anyway).
         assertFalse(walker.contains("takeScreenshot"))
+    }
+
+    @Test
+    fun theRealPinGateIsTrueOnlyWhenEveryGuardHolds() {
+        // tr0 WR-01-B: the single boolean that decides whether FSB types the owner's REAL PIN. Table-test all 32
+        // combinations so dropping any conjunct (e.g. leaving only wakeForAgent) fails here instead of silently
+        // entering the PIN whenever "Allow agent to wake phone" is on.
+        for (mask in 0 until 32) {
+            val debug = mask and 1 != 0
+            val wake = mask and 2 != 0
+            val auto = mask and 4 != 0
+            val has = mask and 8 != 0
+            val tripped = mask and 16 != 0
+            val expected = debug && wake && auto && has && !tripped
+            assertEquals("mask=$mask", expected, AndroidKeyguardUnlock.gate(debug, wake, auto, has, tripped))
+        }
     }
 
     @Test
@@ -180,8 +201,19 @@ class KeyguardUnlockTest {
             source.substring(match.range.first, minOf(end + 1, source.length))
         }.toList()
 
-    /** True when [call] references the pin parameter or an entered digit as a word (narrowed to content, not Log.). */
-    private fun namesTheDigits(call: String): Boolean = Regex("""\bpin\b""").containsMatchIn(call)
+    /**
+     * True when [call] references the PIN, an entered digit, or the entry text — by a common variable name
+     * (pin/pins/digit/digits/presses), by a node text or description read (.text / contentDescription), or by indexing
+     * a value into a string ([0]). Strengthened per review IN-03-B so a regression that logged a digit under a different
+     * name is caught, while the PIN-free class/role/bounds/clickable/enabled/count metadata the walker does emit — e.g.
+     * digitCount, which is a key COUNT, not a digit — is deliberately NOT matched.
+     */
+    private fun namesTheDigits(call: String): Boolean = LEAK_PATTERNS.containsMatchIn(call)
+
+    private val LEAK_PATTERNS = Regex(
+        """\bpins?\b|\bdigits?\b|\bpresses\b|\.text\b|contentDescription|\[\s*\d+\s*]""",
+        RegexOption.IGNORE_CASE,
+    )
 
     private fun between(text: String, start: String, end: String): String {
         val from = text.indexOf(start)

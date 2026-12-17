@@ -582,7 +582,7 @@ internal class ProtectedSessionController(
         if (awaiting) onState(State.AWAITING_AUTHENTICATION, null)
         val unlocked = !device.keyguardLocked() && (!device.deviceSecure() || !device.deviceLocked())
         // tr0: a secure, still-locked phone (not a swipe keyguard) is the only case auto-unlock enters the real PIN.
-        if (!unlocked && device.deviceLocked()) tryKeyguardUnlock(wake, now)
+        if (!unlocked && device.deviceLocked()) tryKeyguardUnlock(wake, now, call.arrivedAt + AUTH_WAIT_MS)
         var authenticated = unlocked
         if (unlocked && testLock.armed) {
             val first = synchronized(lock) {
@@ -631,7 +631,11 @@ internal class ProtectedSessionController(
      * At most one full PIN is submitted per wake — once [attempt][KeyguardUnlock.attempt] returns SUBMITTED or
      * UNAVAILABLE, [submittedThisWake] stops every further try this wake; NOT_READY simply retries next poll.
      */
-    private fun tryKeyguardUnlock(wake: Long, now: Long) {
+    private fun tryKeyguardUnlock(wake: Long, now: Long, deadline: Long) {
+        // tr0 IN-01: an attempt sleeps through a ~600ms settle (and possibly gesture waits) on this single poll thread.
+        // Do not start one whose settle would land past the auth-wait deadline — let the wait time out cleanly rather
+        // than overshoot AUTH_WAIT_MS by roughly one attempt's duration.
+        if (now + KEYGUARD_ATTEMPT_BUDGET_MS > deadline) return
         val due = synchronized(lock) {
             if (epoch != wake) return
             // Stop once a PIN was submitted (clean outcome) OR once a real digit was pressed this wake (BL-02): either
@@ -865,6 +869,9 @@ internal class ProtectedSessionController(
 
         /** How often Auto-Login fills the test lock again until it passes. */
         const val FILL_RETRY_MS = 500L
+
+        /** Headroom a real-PIN auto-unlock attempt needs for its settle before the auth-wait deadline (tr0 IN-01). */
+        const val KEYGUARD_ATTEMPT_BUDGET_MS = 1_000L
         const val PHONE_ASLEEP = "phone_asleep"
         const val PHONE_WAKING = "phone_waking"
 
