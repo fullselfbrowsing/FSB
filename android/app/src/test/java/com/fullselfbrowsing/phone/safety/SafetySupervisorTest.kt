@@ -398,6 +398,29 @@ class SafetySupervisorTest {
     }
 
     @Test
+    fun aTouchIsTheSameSetOfToolsWhateverItsApp() {
+        // Re-review CR-01: touchesScreen is what screenEffect holds, with no app; the executor refuses it for an app
+        // in front that cannot be read.
+        val supervisor = SafetySupervisor(access = { null }, onRefusal = { _, _, _, _ -> })
+        val pkg = "com.google.android.permissioncontroller"
+        val tools = listOf(
+            "click", "cdpClickAt", "cdpScrollAt", "cdpInsertText", "pressEnter", "dragdrop", "madeUpTool",
+            "get_page_snapshot", "capture_screenshot", "scroll", "scrollToTop", "focus", "back", "navigate",
+        )
+        for (tool in tools) {
+            for (app in listOf(null, "com.example.mail", pkg)) {
+                val action = PhoneAction(tool = tool, frameType = EXECUTE, packageName = app)
+                val held = supervisor.holdsForScreen(PhoneAction(tool = tool, frameType = EXECUTE, packageName = pkg))
+                assertEquals("$tool $app", held, supervisor.touchesScreen(action))
+            }
+        }
+        fun key(name: String) = PhoneAction(tool = "keyPress", frameType = EXECUTE, params = mapOf("key" to name))
+        assertTrue(supervisor.touchesScreen(key("enter")))
+        assertFalse(supervisor.touchesScreen(key("back")))
+        assertFalse(supervisor.touchesScreen(PhoneAction(tool = "click")))
+    }
+
+    @Test
     fun onlyAnExecutedActionIsHeldInASystemScreen() {
         // A vault_fill from VaultController and Perception's screenshot carry no execute-action frame, so neither
         // opens a sheet that no held run could follow.

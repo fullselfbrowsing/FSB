@@ -120,6 +120,16 @@ class SafetySupervisor(
      */
     fun holdsForScreen(action: PhoneAction): Boolean = screenEffect(action) != null
 
+    /**
+     * Whether [action] could press what a screen shows: every condition screenEffect holds an action on, whatever its
+     * app. The executor refuses such an action decided for an app in front that cannot be read (quick task
+     * 261216-pn4, re-review CR-01).
+     */
+    fun touchesScreen(action: PhoneAction): Boolean =
+        action.frameType == "mcp:execute-action" && isMutating(action.tool) &&
+            action.tool !in AppAccess.LEAVE_TOOLS && !leavingKey(action) &&
+            action.tool !in SCREEN_QUIET && action.tool !in SCREEN_SCROLLS
+
     private fun isFill(tool: String): Boolean = tool in FILLS
 
     private fun isMutating(tool: String): Boolean = tool !in READS
@@ -129,7 +139,8 @@ class SafetySupervisor(
 
     /**
      * The effect of an agent's touch in one of Android's two system screens (EffectClassifier.systemScreen), used
-     * ahead of the label because their buttons do not all name what they grant. Null unless every condition holds:
+     * ahead of the label because their buttons do not all name what they grant. Null unless [touchesScreen] answers
+     * true, which needs every condition here:
      * - the frame is mcp:execute-action. Only an executed action has a held run the owner's approval releases; a
      *   vault_fill from VaultController, Perception's screenshot and guardRead's reads carry other frame types and
      *   have no held run behind them, so none of them opens a sheet here;
@@ -144,10 +155,7 @@ class SafetySupervisor(
      *   like a tap (review CR-01).
      */
     private fun screenEffect(action: PhoneAction): Effect? =
-        if (action.frameType == "mcp:execute-action" && isMutating(action.tool) &&
-            action.tool !in AppAccess.LEAVE_TOOLS && !leavingKey(action) &&
-            action.tool !in SCREEN_QUIET && action.tool !in SCREEN_SCROLLS
-        ) EffectClassifier.systemScreen(action.packageName) else null
+        if (touchesScreen(action)) EffectClassifier.systemScreen(action.packageName) else null
 
     /** A key press that only leaves the screen: Back, Home or Recents, by the names PlatformGestureSink.key sends. */
     private fun leavingKey(action: PhoneAction): Boolean =

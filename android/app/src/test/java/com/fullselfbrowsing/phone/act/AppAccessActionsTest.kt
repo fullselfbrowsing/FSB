@@ -25,6 +25,8 @@ class AppAccessActionsTest {
     private val store = AppAccessStore(MemoryPrefs()) { now }
     private val asked = mutableListOf<String>()
     private var front: String? = "com.example.mail"
+    /** The window in front could not be read even after the wait; the service then passes no package for it. */
+    private var frontUnreadable = false
     /** The app a ref's node belongs to, when it is not the app in front (split screen or a pop-up window). */
     private var refPackage: String? = null
     private var handlers: List<String> = emptyList()
@@ -40,7 +42,7 @@ class AppAccessActionsTest {
         sdk = 33,
         tree = { "tree" },
         packageLookup = { ref -> refPackage?.takeIf { !ref.isNullOrBlank() } ?: front },
-        environment = { ActionEnvironment(packageName = front) },
+        environment = { ActionEnvironment(packageName = front, unreadable = frontUnreadable) },
         windowPackage = { id ->
             when (id) {
                 21 -> "com.example.off"
@@ -55,6 +57,8 @@ class AppAccessActionsTest {
             when {
                 // A permission dialog's window in the bottom left, not the app in front (quick task 261216-pn4).
                 x < 100 && y >= 2000 -> "com.google.android.permissioncontroller"
+                // A dialog that has just opened, whose tree cannot be read yet (re-review CR-01).
+                x in 300 until 400 && y >= 2000 -> null
                 x >= 700 && y >= 2000 -> "com.example.ask"
                 y < 1180 -> "com.example.mail"
                 y >= 1200 -> "com.example.off"
@@ -62,6 +66,7 @@ class AppAccessActionsTest {
             }
         },
         installed = { it !in missing },
+        unreadableAt = { x, y -> x in 300 until 400 && y >= 2000 },
     )
 
     @Before
@@ -239,6 +244,50 @@ class AppAccessActionsTest {
         assertEquals(0, sink.drags)
         assertFalse(supervisor.gate.isPending)
         assertFalse(supervisor.selfDisabled)
+    }
+
+    @Test
+    fun aTouchOnAWindowThePhoneCannotReadIsRefused() {
+        // Re-review CR-01: the window may be the permission screen right after it opens. The point is refused before
+        // decide, and nothing is touched or asked.
+        assertEquals("system_screen_not_in_front", run("cdpClickAt", """{"x":350,"y":2100}""").errorCode)
+        assertEquals("system_screen_not_in_front", run("cdpScrollAt", """{"x":350,"y":2100,"deltaX":80}""").errorCode)
+        assertEquals(
+            "system_screen_not_in_front",
+            run("cdpDrag", """{"startX":500,"startY":600,"endX":350,"endY":2100}""").errorCode,
+        )
+        assertEquals(0, sink.strokes)
+        assertEquals(0, sink.drags)
+        assertFalse(supervisor.gate.isPending)
+        // The readable Auto app beside it is still touched.
+        assertTrue(run("cdpClickAt", """{"x":500,"y":600}""").success)
+        assertEquals(1, sink.strokes)
+        assertFalse(supervisor.selfDisabled)
+    }
+
+    @Test
+    fun anUnreadableAppInFrontIsNeverPassedAsFsbsOwn() {
+        // Re-review CR-01: with no package for the window in front, a touch decided for it is refused, while leaving,
+        // a ref in a readable app and a point on a readable window go ahead.
+        front = null
+        frontUnreadable = true
+        assertEquals("system_screen_not_in_front", run("keyPress", """{"key":"enter"}""").errorCode)
+        assertEquals("system_screen_not_in_front", run("cdpInsertText", """{"text":"x"}""").errorCode)
+        assertEquals("system_screen_not_in_front", run("pressEnter", "{}").errorCode)
+        assertFalse(supervisor.gate.isPending)
+        assertTrue(run("keyPress", """{"key":"back"}""").success)
+        assertTrue(run("back", "{}").success)
+        assertTrue(run("cdpClickAt", """{"x":500,"y":600}""").success)
+        refPackage = "com.example.mail"
+        refs.assign(UiNode(windowId = 1, resourceId = "a", className = "android.widget.Button", text = "A"))
+        assertTrue(run("click", """{"ref":"e1"}""").success)
+        // A point on the readable permission dialog is not the app in front either.
+        assertEquals("system_screen_not_in_front", run("cdpClickAt", """{"x":50,"y":2100}""").errorCode)
+        assertFalse(supervisor.selfDisabled)
+        // Readable again, the same key goes ahead in an Auto app.
+        front = "com.example.mail"
+        frontUnreadable = false
+        assertTrue(run("keyPress", """{"key":"enter"}""").success)
     }
 
     @Test

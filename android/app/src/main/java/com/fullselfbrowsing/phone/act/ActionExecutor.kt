@@ -16,6 +16,11 @@ class ActionEnvironment(
     val locked: Boolean = false,
     val pairingLost: Boolean = false,
     val packageName: String? = null,
+    /**
+     * The window in front could not be read, even after a brief wait. [packageName] is then null, never FSB's own
+     * package, and a touch decided for the app in front is refused (quick task 261216-pn4, re-review CR-01).
+     */
+    val unreadable: Boolean = false,
 )
 
 class ActionExecutor(
@@ -43,6 +48,11 @@ class ActionExecutor(
      * tools are checked against it, not only against the app in front (review CR-01 of quick task 261216-600).
      */
     private val windowPackageAt: (Int, Int) -> String? = { _, _ -> null },
+    /**
+     * Whether a touch at a point would reach a window the phone cannot read, after a brief wait for it
+     * (ShownWindows.unreadableAt). A coordinate tool's point there is refused (quick task 261216-pn4, re-review CR-01).
+     */
+    private val unreadableAt: (Int, Int) -> Boolean = { _, _ -> false },
     /**
      * Whether a package the agent names in an app:// address is installed. One that is not is refused as not-ready
      * before any request is queued or audit row written, so made-up names flood neither (review WR-02).
@@ -112,9 +122,11 @@ class ActionExecutor(
                 ),
             )
             // A coordinate point, or a ref, on a system screen that is not the app in front (review WR-01 for the
-            // ref). A locked or unpaired phone goes on to decide, so its stop still fires.
+            // ref), or a touch that would reach a window the phone cannot read (re-review CR-01). A locked or unpaired
+            // phone goes on to decide, so its stop still fires.
             if (!env.locked && !env.pairingLost && (systemScreenBehind(tool, raw, packageName) ||
-                    packageName != env.packageName && supervisor.holdsForScreen(action))
+                    packageName != env.packageName && supervisor.holdsForScreen(action) ||
+                    unreadableTarget(tool, raw, action, env))
             ) {
                 return@connected ActionResult(success = false, errorCode = "system_screen_not_in_front", tool = tool)
             }
@@ -288,6 +300,20 @@ class ActionExecutor(
             pkg != null && EffectClassifier.systemScreen(pkg) != null && pkg != active
         }
 
+    /**
+     * Whether the touch would reach a window the phone cannot read even after a brief wait, as a dialog's is right
+     * after it opens. Such a window may be the permission screen, the package installer or an app that is not Auto,
+     * so the touch is refused as system_screen_not_in_front, never let through as FSB's own app (quick task
+     * 261216-pn4, re-review CR-01). A coordinate tool is checked at its points, whatever is in front. Any other touch
+     * (SafetySupervisor.touchesScreen) with no ref of its own is checked against the app in front. Leaving, reading
+     * and a list's scroll are never refused here; a scroll's swipe meets the gesture sink's backstop.
+     */
+    private fun unreadableTarget(tool: String, raw: String, action: PhoneAction, env: ActionEnvironment): Boolean {
+        val points = points(tool, raw)
+        if (points.isNotEmpty()) return points.any { (x, y) -> unreadableAt(x, y) }
+        return env.unreadable && action.packageName == null && supervisor.touchesScreen(action)
+    }
+
     /** The screen points a coordinate tool touches: its point, or a drag's start and end. None for any other tool. */
     private fun points(tool: String, raw: String): List<Pair<Int, Int>> = when (tool) {
         "cdpClickAt", "cdpDoubleClickAt", "cdpClickAndHold", "cdpScrollAt" ->
@@ -449,14 +475,29 @@ class ActionExecutor(
         internal const val BADGE_INPUT_WAIT_MS = 150L
 
         /**
-         * The longest one call may run on the phone, from its first gesture to its result and before the settle
-         * wait, for the check before an approved held action starts ([HeldStart], review A-WR-02).
+         * How long one read of the windows may wait for a window with no tree yet: the service's ROOTLESS_RETRIES
+         * times ROOTLESS_WAIT_MS, which are private to PhoneAccessibilityService.kt. A test reads them there.
+         */
+        internal const val WINDOW_READ_WAIT_MS = 300L
+
+        /**
+         * The reads one call may wait in (quick task 261216-pn4, re-review CR-01 and WR-01): the app in front and a
+         * coordinate point before the call is decided, and the window under a gesture before the pill stands aside
+         * and again after. Each counts once a call, not once a gesture. A wait ends as soon as its window can be
+         * read, and a window still unreadable after it refuses the touch, which ends the call's gestures.
+         */
+        internal const val WINDOW_READS = 4
+
+        /**
+         * The longest one call may run on the phone, from the reads that decide it to its result and before the
+         * settle wait, for the check before an approved held action starts ([HeldStart], review A-WR-02).
          *
          * A length the caller chooses counts at its cap: a click-and-hold at [MAX_HOLD_MS], a variable-speed drag at
          * [MAX_VARIABLE_STEPS] slices. A scroll counts every swipe it may take, and a scroll to an edge every step.
          * Every other call is at most one drag, the longest of the single gestures. Each gesture may first wait
-         * [BADGE_INPUT_WAIT_MS] for the pill to stand aside. A gesture whose result never comes is waited for
-         * GESTURE_GRACE_MS past its length and ends the call, so that grace counts once.
+         * [BADGE_INPUT_WAIT_MS] for the pill to stand aside. The waits for an unreadable window count [WINDOW_READS]
+         * times. A gesture whose result never comes is waited for GESTURE_GRACE_MS past its length and ends the call,
+         * so that grace counts once.
          */
         fun longestRunMs(raw: String): Long {
             val aside = BADGE_INPUT_WAIT_MS
@@ -471,7 +512,7 @@ class ActionExecutor(
                     PlatformGestureSink.EDGE_STEPS * (drag + PlatformGestureSink.EDGE_PAUSE_MS)
                 else -> drag
             }
-            return run + PlatformGestureSink.GESTURE_GRACE_MS
+            return run + WINDOW_READS * WINDOW_READ_WAIT_MS + PlatformGestureSink.GESTURE_GRACE_MS
         }
     }
 }

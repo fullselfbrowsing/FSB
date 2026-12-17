@@ -336,11 +336,14 @@ class PhoneAccessibilityService : AccessibilityService() {
             focusedNode = { liveTree.focusedMask() },
             packageLookup = { ref -> liveTree.packageOf(ref) },
             environment = {
-                val info = foregroundInfo()
+                // A window in front with no tree yet is waited for briefly. One still unreadable is no app at all,
+                // never FSB's own, whose package passes every access check (quick task 261216-pn4, re-review CR-01).
+                val info = settledForeground()
                 ActionEnvironment(
                     locked = locked(),
                     pairingLost = bridge.dropped,
-                    packageName = info.packageName,
+                    packageName = info.packageName.takeUnless { info.rootless },
+                    unreadable = info.rootless,
                 )
             },
             windowPackage = ::packageForWindow,
@@ -349,6 +352,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             targetLookup = { ref -> liveTree.highlight(ref)?.let { (bounds, editable) -> OverlayBadge.Target(bounds, editable) } },
             urlHandlers = { UrlHandlers.of(packageManager, it) },
             windowPackageAt = { x, y -> ShownWindows.at(shownWindows(), x, y)?.pkg },
+            unreadableAt = { x, y -> ShownWindows.unreadableAt(settledWindows(x, y), x, y) },
             installed = { pkg -> runCatching { packageManager.getPackageInfo(pkg, 0) }.isSuccess },
         )
     }
@@ -400,7 +404,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             supervisor.selfDisabled || deviceUiVisible()
         }
         platformSink.pointRefused = { x, y ->
-            ShownWindows.touchRefused(shownWindows(), x, y, AppAccess::answer, platformSink.approvedScreen)
+            ShownWindows.touchRefused(settledWindows(x, y), x, y, AppAccess::answer, platformSink.approvedScreen)
         }
         perception.screenGuard = { fixture -> screenRefusal(fixture.nodes) }
         platformSink.feedback = { bounds, x, y, tapped ->
@@ -1141,6 +1145,21 @@ class PhoneAccessibilityService : AccessibilityService() {
         return mask
     }
 
+    /**
+     * The windows on screen once the one a touch at ([x], [y]) reaches can be read. A window with no tree yet, as a
+     * dialog has right after it opens, is waited for briefly off the main thread, as [settledForeground] and
+     * [captureMask] wait (quick task 261216-pn4, re-review CR-01).
+     */
+    private fun settledWindows(x: Int, y: Int): List<ShownWindow> =
+        ShownWindows.settled({ shownWindows() }, x, y, ROOTLESS_RETRIES) {
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                false
+            } else {
+                SystemClock.sleep(ROOTLESS_WAIT_MS)
+                true
+            }
+        }
+
     private fun packageForWindow(id: Int): String? {
         val windows = appWindows()
         val target = windows.firstOrNull { it.id == id } ?: return null
@@ -1217,13 +1236,15 @@ class PhoneAccessibilityService : AccessibilityService() {
         val ref = EnvelopeCodec.field(raw, "ref")
         val node = liveTree.mask(ref)
         val info = foregroundInfo()
+        // A window in front that cannot be read is no app, never FSB's own (quick task 261216-pn4, re-review CR-01).
+        val front = info.packageName.takeUnless { info.rootless }
         return com.fullselfbrowsing.phone.bridge.ActionContext(
-            packageName = liveTree.packageOf(ref) ?: info.packageName,
+            packageName = liveTree.packageOf(ref) ?: front,
             nodeLabel = node?.text?.ifBlank { node.contentDescription },
             node = node,
             locked = locked(),
             pairingLost = bridge.dropped,
-            foreground = info.packageName,
+            foreground = front,
         )
     }
 
@@ -1250,7 +1271,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun foregroundInfo(): Foreground {
-        val windows = getWindows() ?: return Foreground(packageName, "Phone", ".Service", 0)
+        val windows = getWindows() ?: return Foreground(packageName, "Phone", ".Service", 0, rootless = true)
         try {
             val candidates = windows.filter { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }
             // With no active window, the first window listed is usually the status bar; prefer an app's.
@@ -1266,7 +1287,8 @@ class PhoneAccessibilityService : AccessibilityService() {
             } catch (_: PackageManager.NameNotFoundException) {
                 pkg
             }
-            val rootless = active != null && root == null
+            // No tree or package to read, or no window at all: the package above is then only a stand-in.
+            val rootless = root?.packageName.isNullOrEmpty()
             root?.recycle()
             return Foreground(pkg, label, activity, active?.id ?: 0, rootless)
         } finally {
@@ -1397,10 +1419,12 @@ object PhoneEventWiring {
 }
 
 private class Foreground(
+    /** The app in front, or FSB's own package standing in when [rootless]. */
     val packageName: String,
     val label: String,
     val activity: String,
     val windowId: Int,
+    /** No tree or package could be read for the window in front, or no window was listed. */
     val rootless: Boolean = false,
 )
 

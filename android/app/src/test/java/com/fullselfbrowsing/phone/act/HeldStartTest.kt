@@ -17,6 +17,7 @@ class HeldStartTest {
         """{"id":"held","type":"mcp:execute-action","payload":{"tool":"$tool","params":$params}}"""
 
     private val click = held("click", """{"ref":"e4"}""")
+    private val reads = ActionExecutor.WINDOW_READS * ActionExecutor.WINDOW_READ_WAIT_MS
     private val hold = held("cdpClickAndHold", """{"x":10,"y":20,"holdMs":10000}""")
 
     @Test
@@ -60,7 +61,8 @@ class HeldStartTest {
 
     @Test
     fun aHoldCountsAtItsCapAndOneThatCouldNoLongerAnswerDoesNotStart() {
-        val run = ActionExecutor.MAX_HOLD_MS + ActionExecutor.BADGE_INPUT_WAIT_MS + PlatformGestureSink.GESTURE_GRACE_MS
+        val run = ActionExecutor.MAX_HOLD_MS + ActionExecutor.BADGE_INPUT_WAIT_MS + reads +
+            PlatformGestureSink.GESTURE_GRACE_MS
         assertEquals(run, ActionExecutor.longestRunMs(hold))
         // The caller chose a short hold, and it still counts at the cap.
         assertEquals(run, ActionExecutor.longestRunMs(held("cdpClickAndHold", """{"x":10,"y":20,"holdMs":600}""")))
@@ -80,8 +82,12 @@ class HeldStartTest {
         assertEquals(edge, ActionExecutor.longestRunMs(held("scrollToTop", """{"ref":"e2"}""")))
         assertTrue(tap < scroll && scroll < edge)
         val grace = PlatformGestureSink.GESTURE_GRACE_MS
-        assertEquals(ScrollPaths.MAX_SWIPES * (tap - grace) + grace, scroll)
-        assertEquals(PlatformGestureSink.EDGE_STEPS * (tap - grace + PlatformGestureSink.EDGE_PAUSE_MS) + grace, edge)
+        // The waits for an unreadable window count once a call, not once a swipe.
+        assertEquals(ScrollPaths.MAX_SWIPES * (tap - reads - grace) + reads + grace, scroll)
+        assertEquals(
+            PlatformGestureSink.EDGE_STEPS * (tap - reads - grace + PlatformGestureSink.EDGE_PAUSE_MS) + reads + grace,
+            edge,
+        )
         // Even the longest still has a moment to be approved in.
         assertTrue(HeldStart.cutoffMs(held("scrollToBottom", """{"ref":"e2"}""")) > 0)
     }
@@ -116,6 +122,10 @@ class HeldStartTest {
         // The service waits for the foreground with this constant, not a number of its own.
         val service = repoFile("$main/PhoneAccessibilityService.kt").readText()
         assertTrue(service.contains("SystemClock.elapsedRealtime() + HeldStart.FOREGROUND_WAIT_MS"))
+        // One wait for a window with no tree yet, private to the service (re-review CR-01 of quick task 261216-pn4).
+        fun constant(name: String): Long =
+            Regex("""private const val $name = (\d+)L?\n""").find(service)?.groupValues?.get(1)?.toLong() ?: 0L
+        assertEquals(ActionExecutor.WINDOW_READ_WAIT_MS, constant("ROOTLESS_RETRIES") * constant("ROOTLESS_WAIT_MS"))
     }
 
     private fun repoFile(relative: String): File {

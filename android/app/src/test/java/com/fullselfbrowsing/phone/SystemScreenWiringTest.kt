@@ -18,21 +18,42 @@ class SystemScreenWiringTest {
         val source = repoFile("$phone/safety/SafetySupervisor.kt").readText()
         assertTrue("no screenEffect", source.contains("private fun screenEffect("))
         val body = source.substringAfter("private fun screenEffect(").substringBefore("\n\n")
-        assertTrue(body, body.contains("action.frameType == \"mcp:execute-action\""))
-        assertTrue(body, body.contains("EffectClassifier.systemScreen(action.packageName)"))
+        assertTrue(body, body.contains("if (touchesScreen(action)) EffectClassifier.systemScreen(action.packageName)"))
+        val touches = source.substringAfter("fun touchesScreen(action: PhoneAction): Boolean =").substringBefore("\n\n")
+        assertTrue(touches, touches.contains("action.frameType == \"mcp:execute-action\""))
     }
 
     @Test fun theSinkBackstopIsTheApprovedScreenRule() {
         // Review CR-02: the backstop is ShownWindows.touchRefused (ShownWindowsTouchTest), keyed on the screen the
-        // owner approved, never on the window in front at gesture time.
+        // owner approved, never on the window in front at gesture time. Re-review CR-01: it reads the windows once
+        // the one at the point can be read, after the same brief wait the service gives a window in front.
         val source = repoFile("$phone/PhoneAccessibilityService.kt").readText()
         val marker = "platformSink.pointRefused = { x, y ->"
         assertTrue("no pointRefused", source.contains(marker))
         val body = source.substringAfter(marker).substringBefore("\n        }\n")
         assertEquals(
-            "ShownWindows.touchRefused(shownWindows(), x, y, AppAccess::answer, platformSink.approvedScreen)",
+            "ShownWindows.touchRefused(settledWindows(x, y), x, y, AppAccess::answer, platformSink.approvedScreen)",
             body.trim(),
         )
+        assertTrue(source.contains("unreadableAt = { x, y -> ShownWindows.unreadableAt(settledWindows(x, y), x, y) },"))
+        val settled = source.substringAfter("private fun settledWindows(x: Int, y: Int): List<ShownWindow> =")
+            .substringBefore("\n\n")
+        assertTrue(settled, settled.contains("ShownWindows.settled({ shownWindows() }, x, y, ROOTLESS_RETRIES) {"))
+        assertTrue(settled, settled.contains("if (Looper.myLooper() == Looper.getMainLooper()) {"))
+        assertTrue(settled, settled.contains("SystemClock.sleep(ROOTLESS_WAIT_MS)"))
+    }
+
+    @Test fun anUnreadableWindowInFrontIsNeverFsbsOwnApp() {
+        // Re-review CR-01: the window in front with no tree falls back to FSB's own package for display only. The
+        // executor waits for it and is told it is unreadable; the bridge is told it is no app.
+        val source = repoFile("$phone/PhoneAccessibilityService.kt").readText()
+        val env = source.substringAfter("environment = {").substringBefore("\n            },")
+        assertTrue(env, env.contains("val info = settledForeground()"))
+        assertTrue(env, env.contains("packageName = info.packageName.takeUnless { info.rootless },"))
+        assertTrue(env, env.contains("unreadable = info.rootless,"))
+        val front = source.substringAfter("private fun foregroundInfo(): Foreground {").substringBefore("\n    }\n")
+        assertTrue(front, front.contains("Foreground(packageName, \"Phone\", \".Service\", 0, rootless = true)"))
+        assertTrue(front, front.contains("val rootless = root?.packageName.isNullOrEmpty()"))
     }
 
     @Test fun theStartIsCheckedAgainOnceThePillHasStoodAside() {
@@ -53,8 +74,9 @@ class SystemScreenWiringTest {
         // Review WR-01: BridgeSystemScreenTest covers the rule; the service must hand it both apps.
         val source = repoFile("$phone/PhoneAccessibilityService.kt").readText()
         val body = source.substringAfter("private fun actionContext(raw: String)").substringBefore("\n    }\n")
-        assertTrue(body, body.contains("packageName = liveTree.packageOf(ref) ?: info.packageName,"))
-        assertTrue(body, body.contains("foreground = info.packageName,"))
+        assertTrue(body, body.contains("val front = info.packageName.takeUnless { info.rootless }"))
+        assertTrue(body, body.contains("packageName = liveTree.packageOf(ref) ?: front,"))
+        assertTrue(body, body.contains("foreground = front,"))
     }
 
     private fun repoFile(relative: String): File {

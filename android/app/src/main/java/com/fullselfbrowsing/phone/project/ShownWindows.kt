@@ -78,7 +78,8 @@ object ShownWindows {
      * (EffectClassifier.systemScreen) other than [approvedScreen], the one screen the owner approved the action being
      * dispatched for. So a ref's fallback tap, a scroll's swipe, or a touch decided for another app never lands on the
      * permission screen or the package installer without the owner's approval, whether that screen is in front or not
-     * (quick task 261216-pn4, review CR-01 and CR-02). A point in no readable window is not refused here.
+     * (quick task 261216-pn4, review CR-01 and CR-02). A window that cannot be read ([unreadableAt]) is refused too,
+     * since it may be either screen (the re-review's CR-01).
      */
     fun touchRefused(
         windows: List<ShownWindow>,
@@ -87,8 +88,39 @@ object ShownWindows {
         answer: (String) -> String?,
         approvedScreen: String?,
     ): Boolean {
+        if (unreadableAt(windows, x, y)) return true
         val pkg = at(windows, x, y)?.pkg ?: return false
         return answer(pkg) != null || (EffectClassifier.systemScreen(pkg) != null && pkg != approvedScreen)
+    }
+
+    /**
+     * Whether a touch at ([x], [y]) would reach a window the phone cannot read: an application window whose tree is
+     * not there yet, as a dialog's is right after it opens, or a screen whose windows could not be listed at all. That
+     * window may be the permission screen, the package installer or an app that is not Auto, so no touch may start
+     * there. A window whose root can be read is readable, even with nothing under it, as a game's or a canvas's may
+     * be. A point outside every listed window, or on a system window such as the status bar, is not refused here.
+     */
+    fun unreadableAt(windows: List<ShownWindow>, x: Int, y: Int): Boolean {
+        if (windows.isEmpty()) return true
+        val window = at(windows, x, y) ?: return false
+        return window.pkg == null && window.type == AccessibilityWindowInfo.TYPE_APPLICATION
+    }
+
+    /**
+     * The windows once the one at ([x], [y]) can be read. [read] lists them again after each [pause], at most
+     * [retries] times, while that window is unreadable ([unreadableAt]). [pause] answers false when it may not wait,
+     * as on the main thread, and the last windows read are returned as they are. The service waits here as it does
+     * for a window in front with no tree yet, so a dialog that has just opened is read before a touch is decided on
+     * it (quick task 261216-pn4, the re-review's CR-01).
+     */
+    fun settled(read: () -> List<ShownWindow>, x: Int, y: Int, retries: Int, pause: () -> Boolean): List<ShownWindow> {
+        var windows = read()
+        var tries = 0
+        while (unreadableAt(windows, x, y) && tries < retries && pause()) {
+            windows = read()
+            tries += 1
+        }
+        return windows
     }
 
     /** The first point that lands in a window whose app answers non-null, as that app and its code; null when none does. */
