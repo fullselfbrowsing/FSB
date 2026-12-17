@@ -109,44 +109,55 @@ class RulesCopyTest {
         assertEquals(listOf("Off", "Ask", "Auto"), RulesCopy.modes)
 
         val (permissions, installer) = RulesCopy.systemRows
+        val google = setOf("com.google.android.permissioncontroller")
+        val aosp = setOf("com.android.permissioncontroller")
         // Auto out of the box, and not covered by the default: neither screen is a launcher app.
-        assertEquals(AppAccess.Mode.Auto, RulesCopy.systemMode(permissions, AppAccess.Policy(), emptySet()))
-        assertEquals(AppAccess.Mode.Auto, RulesCopy.systemMode(installer, AppAccess.Policy(), emptySet()))
+        assertEquals(AppAccess.Mode.Auto, RulesCopy.systemMode(permissions, AppAccess.Policy(), google))
         assertEquals(
             AppAccess.Mode.Auto,
-            RulesCopy.systemMode(permissions, AppAccess.Policy(default = AppAccess.Mode.Off), emptySet()),
+            RulesCopy.systemMode(installer, AppAccess.Policy(), setOf("com.google.android.packageinstaller")),
+        )
+        assertEquals(
+            AppAccess.Mode.Auto,
+            RulesCopy.systemMode(permissions, AppAccess.Policy(default = AppAccess.Mode.Off), google),
         )
         // Review IN-03: nothing to show until the installed names are read.
         assertNull(RulesCopy.systemMode(permissions, AppAccess.Policy(), null))
         // A choice on the row writes both names.
         val off = AppAccess.Policy(modes = permissions.packages.associateWith { AppAccess.Mode.Off })
-        assertEquals(AppAccess.Mode.Off, RulesCopy.systemMode(permissions, off, emptySet()))
-        assertEquals(AppAccess.Mode.Off, RulesCopy.systemMode(permissions, off, setOf("com.android.permissioncontroller")))
+        assertEquals(AppAccess.Mode.Off, RulesCopy.systemMode(permissions, off, google))
+        assertEquals(AppAccess.Mode.Off, RulesCopy.systemMode(permissions, off, aosp))
+        // Re-review WR-02: with neither name on the phone, as where the screen has its maker's own name, the row is
+        // hidden, whatever is stored. The screen there answers Auto, so a stored Off or Ask must not be shown.
+        assertNull(RulesCopy.systemMode(permissions, off, emptySet()))
+        assertNull(RulesCopy.systemMode(permissions, AppAccess.Policy(), emptySet()))
+        assertNull(RulesCopy.systemMode(installer, off, setOf("com.samsung.android.packageinstaller")))
         // A Grant from an Ask request writes only the name that asked, so the installed name wins.
         val split = AppAccess.Policy(modes = mapOf(
             "com.google.android.permissioncontroller" to AppAccess.Mode.Ask,
             "com.android.permissioncontroller" to AppAccess.Mode.Auto,
         ))
-        assertEquals(AppAccess.Mode.Auto, RulesCopy.systemMode(permissions, split, setOf("com.android.permissioncontroller")))
-        assertEquals(AppAccess.Mode.Ask, RulesCopy.systemMode(permissions, split, setOf("com.google.android.permissioncontroller")))
-        // Review WR-01: with neither name installed, stored names that disagree show Auto; both installed and
-        // disagreeing show the more open one.
-        assertEquals(AppAccess.Mode.Auto, RulesCopy.systemMode(permissions, split, emptySet()))
+        assertEquals(AppAccess.Mode.Auto, RulesCopy.systemMode(permissions, split, aosp))
+        assertEquals(AppAccess.Mode.Ask, RulesCopy.systemMode(permissions, split, google))
+        // Review WR-01: both installed and disagreeing show the more open one.
         assertEquals(AppAccess.Mode.Auto, RulesCopy.systemMode(permissions, split, permissions.packages.toSet()))
         // Only the other name stored: the installed name is not stored, so it answers Auto, and the row says so.
         val one = AppAccess.Policy(modes = mapOf("com.android.packageinstaller" to AppAccess.Mode.Ask))
         assertEquals(AppAccess.Mode.Auto, RulesCopy.systemMode(installer, one, setOf("com.google.android.packageinstaller")))
-        assertEquals(AppAccess.Mode.Ask, RulesCopy.systemMode(installer, one, emptySet()))
-        // Never Off or Ask for a row whose installed names include one that answers Auto, whatever is stored.
+        assertNull(RulesCopy.systemMode(installer, one, emptySet()))
+        // A row is shown only with one of its names installed, and then never Off or Ask when one of them answers
+        // Auto, whatever is stored.
         val modes = listOf(null) + AppAccess.Mode.values().toList()
         for (row in RulesCopy.systemRows) for (a in modes) for (b in modes) {
             val policy = AppAccess.Policy(
                 default = AppAccess.Mode.Off,
                 modes = listOfNotNull(a?.let { row.packages[0] to it }, b?.let { row.packages[1] to it }).toMap(),
             )
-            for (installedNames in listOf(setOf(row.packages[0]), setOf(row.packages[1]), row.packages.toSet())) {
+            val sets = listOf(emptySet<String>(), setOf(row.packages[0]), setOf(row.packages[1]), row.packages.toSet())
+            for (installedNames in sets) {
                 val anyAuto = installedNames.any { AppAccess.refusal(it, policy, launchable = false) == null }
                 val shown = RulesCopy.systemMode(row, policy, installedNames)
+                assertEquals("$a $b $installedNames", installedNames.isEmpty(), shown == null)
                 if (anyAuto) assertEquals("$a $b $installedNames", AppAccess.Mode.Auto, shown)
             }
         }

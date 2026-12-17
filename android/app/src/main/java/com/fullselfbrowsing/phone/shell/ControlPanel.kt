@@ -388,7 +388,8 @@ private fun RulesLoaded(access: AppAccessStore) {
         }
     }
     // The system rows' package names that are on this phone, so each row shows the mode of the one it has. Null until
-    // read: a system row waits for it rather than show a mode it then corrects (review IN-03).
+    // read: a system row waits for it rather than show a mode it then corrects (review IN-03). A row none of whose
+    // names the phone has is not shown (re-review WR-02).
     val installedSystem by produceState<Set<String>?>(null) {
         value = withContext(Dispatchers.IO) {
             RulesCopy.systemRows.flatMap { it.packages }.filter { pkg ->

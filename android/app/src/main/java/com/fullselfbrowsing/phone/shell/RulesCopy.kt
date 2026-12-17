@@ -99,18 +99,18 @@ internal object RulesCopy {
     fun badge(pkg: String): String? = if (AppAccess.sensitive(pkg)) "Sensitive" else null
 
     /**
-     * The mode a system row shows, or null until [installed], the row's names this phone has, is read. Access is
-     * answered per package name, so the row shows what the phone applies to the name or names it has: each one's
-     * stored mode, or Auto. Two installed names that disagree, after a Grant that wrote only the name that asked, show
-     * the more open of the two, so the row never shows Off or Ask for a screen that answers Auto. With none of the
-     * row's names on this phone, the row shows the stored mode when every stored name agrees, else Auto. These
-     * screens are not launcher apps, so the default never covers them (review WR-01 and IN-03).
+     * The mode a system row shows, or null when the row is not shown: until [installed], the row's names this phone
+     * has, is read, and when the phone has none of them. Access is answered per package name, so the row shows what
+     * the phone applies to the name or names it has: each one's stored mode, or Auto. Two installed names that
+     * disagree, after a Grant that wrote only the name that asked, show the more open of the two, so the row never
+     * shows Off or Ask for a screen that answers Auto. A phone whose screen has its maker's own name has neither name,
+     * and the row is hidden: a choice there would write names the phone does not use, while its screen answers Auto
+     * and still asks for approval on every tap. These screens are not launcher apps, so the default never covers them
+     * (review WR-01 and IN-03, and the re-review's WR-02).
      */
     fun systemMode(row: SystemRow, policy: AppAccess.Policy, installed: Set<String>?): AppAccess.Mode? {
         if (installed == null) return null
-        val present = row.packages.filter { it in installed }
-        if (present.isNotEmpty()) return present.maxOf { AppAccess.modeOf(it, policy, launchable = false) }
-        return row.packages.mapNotNull { policy.modes[it] }.distinct().singleOrNull() ?: AppAccess.Mode.Auto
+        return row.packages.filter { it in installed }.maxOfOrNull { AppAccess.modeOf(it, policy, launchable = false) }
     }
 
     private val blank = Regex("[\\s\\p{Z}\\p{Cc}\\p{Cf}]+")
