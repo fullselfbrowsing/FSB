@@ -26,11 +26,11 @@ internal class AndroidKeyguardUnlock(private val service: PhoneAccessibilityServ
                 !LockPinVault.breakerTripped(service)
         }
 
-    override fun attempt(): KeyguardAttempt {
+    override fun attempt(onAttempt: () -> Unit): KeyguardAttempt {
         if (!enabled) return KeyguardAttempt.UNAVAILABLE
         var outcome = KeyguardAttempt.NOT_READY
         LockPinVault.use(service) { pin ->
-            outcome = KeyguardAutoUnlock.attempt(service, pin)
+            outcome = KeyguardAutoUnlock.attempt(service, pin, onAttempt)
             outcome == KeyguardAttempt.SUBMITTED
         }
         return outcome

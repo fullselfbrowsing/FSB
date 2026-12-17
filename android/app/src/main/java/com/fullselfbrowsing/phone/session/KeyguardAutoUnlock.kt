@@ -52,24 +52,33 @@ internal object KeyguardAutoUnlock {
     private const val SETTLE_MS = 600L
     private const val GESTURE_WAIT_MS = 1_200L
 
-    /** One attempt on the bouncer for this frame. See [KeyguardAttempt]. The caller never retries a SUBMITTED wake. */
-    fun attempt(service: PhoneAccessibilityService, pin: CharArray): KeyguardAttempt {
+    /**
+     * One attempt on the bouncer for this frame. See [KeyguardAttempt]. The caller never retries a SUBMITTED wake.
+     * [onAttempt] is invoked once, synchronously, the instant the first real digit is about to be pressed, so the
+     * caller latches "a PIN was attempted this wake" before the physical key lands (tr0 BL-02).
+     */
+    fun attempt(service: PhoneAccessibilityService, pin: CharArray, onAttempt: () -> Unit): KeyguardAttempt {
         if (!BuildConfig.DEBUG) return KeyguardAttempt.UNAVAILABLE
         if (service.supervisor.selfDisabled) return KeyguardAttempt.NOT_READY
         val keyguard = service.getSystemService(KeyguardManager::class.java) ?: return KeyguardAttempt.NOT_READY
         val windows = runCatching { service.windows }.getOrNull() ?: return KeyguardAttempt.NOT_READY
         try {
+            // Review WR-01: there are several com.android.systemui windows (status bar, nav bar, the keyguard host) and
+            // service.windows order is not guaranteed to put the bouncer first. A NOT_READY on one systemui window does
+            // NOT mean the keypad is absent — the bouncer may be a later window — so keep looking; only SUBMITTED stops.
             for (window in windows) {
                 // The bouncer may be a system window, not TYPE_APPLICATION, so select by package, not type.
                 val root = window.root ?: continue
                 try {
                     if (root.packageName?.toString() != BOUNCER) continue
-                    return enter(service, keyguard, window, root, pin)
+                    if (enter(service, keyguard, window, root, pin, onAttempt) == KeyguardAttempt.SUBMITTED) {
+                        return KeyguardAttempt.SUBMITTED
+                    }
                 } finally {
                     root.recycle()
                 }
             }
-            // No bouncer window this frame: normal in the first frames after wake. Retry.
+            // No systemui window held the full keypad this frame: normal in the first frames after wake. Retry.
             return KeyguardAttempt.NOT_READY
         } finally {
             windows.forEach { it.recycle() }
@@ -82,6 +91,7 @@ internal object KeyguardAutoUnlock {
         window: AccessibilityWindowInfo,
         root: AccessibilityNodeInfo,
         pin: CharArray,
+        onAttempt: () -> Unit,
     ): KeyguardAttempt {
         val keypad = Keypad.find(root)
         try {
@@ -95,6 +105,10 @@ internal object KeyguardAutoUnlock {
 
             // Clear-first: empty any partial entry before the first digit (mirror AutoLogin's delete-before-press).
             clearEntry(clear, MAX_ENTRY)
+
+            // tr0 BL-02: latch "a real PIN is being entered this wake" BEFORE the first physical digit, so a screen-off,
+            // stop or interruption that races the press still trips the breaker. The clear presses above do not count.
+            onAttempt()
 
             // Enter the digits; on any per-digit failure, clean up the partial entry and abort without submitting.
             var entered = 0

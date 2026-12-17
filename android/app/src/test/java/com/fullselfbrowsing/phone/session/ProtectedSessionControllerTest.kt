@@ -1187,6 +1187,91 @@ class ProtectedSessionControllerTest {
         assertEquals(0, keyguard.submissionFailures)
     }
 
+    /** A wake that pressed a PIN, then lost the socket mid-wait: the breaker must trip, not just on the timeout (BL-01). */
+    @Test
+    fun aSubmittedPinThenConnectionLossTripsTheBreakerOnce() {
+        val keyguard = FakeKeyguard(script = mutableListOf(KeyguardAttempt.SUBMITTED), unlocksOnSubmit = false)
+        val session = securelyLocked(keyguard = keyguard)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS * 2)
+        assertEquals(1, keyguard.attemptTimes.size)
+        assertEquals(State.AWAITING_AUTHENTICATION, session.state)
+        // The agent's socket drops well before the 20 s timeout. Without the fix the breaker never trips and the next
+        // wake retries the still-wrong PIN — toward the permanent lock.
+        session.connectionLost()
+        assertEquals(1, keyguard.submissionFailures)
+        assertTrue("the woken call never ran", outlet.replays.isEmpty())
+    }
+
+    /** A wake that pressed a PIN, then a direct interrupt mid-wait: the breaker must trip (BL-01). */
+    @Test
+    fun aSubmittedPinThenInterruptTripsTheBreakerOnce() {
+        val keyguard = FakeKeyguard(script = mutableListOf(KeyguardAttempt.SUBMITTED), unlocksOnSubmit = false)
+        val session = securelyLocked(keyguard = keyguard)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS * 2)
+        assertEquals(1, keyguard.attemptTimes.size)
+        session.interrupt(Reason.ANOTHER_AGENT)
+        assertEquals(1, keyguard.submissionFailures)
+        assertTrue(outlet.replays.isEmpty())
+    }
+
+    /** A wake that pressed a PIN, then the screen goes off mid-wait: the breaker must trip (BL-01). */
+    @Test
+    fun aSubmittedPinThenScreenOffTripsTheBreakerOnce() {
+        val keyguard = FakeKeyguard(script = mutableListOf(KeyguardAttempt.SUBMITTED), unlocksOnSubmit = false)
+        val session = securelyLocked(keyguard = keyguard)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS * 2)
+        assertEquals(1, keyguard.attemptTimes.size)
+        // The S24 bouncer self-dims / the owner presses power during the ~0.6 s settle window: the screen goes off.
+        device.interactive = false
+        session.screenOff()
+        assertEquals(1, keyguard.submissionFailures)
+        assertTrue(outlet.replays.isEmpty())
+    }
+
+    /** A wake that pressed a PIN, then a stop (a no-go app, a lock, the volume chord) mid-wait: the breaker must trip (BL-01). */
+    @Test
+    fun aSubmittedPinThenStopTripsTheBreakerOnce() {
+        val keyguard = FakeKeyguard(script = mutableListOf(KeyguardAttempt.SUBMITTED), unlocksOnSubmit = false)
+        val session = securelyLocked(keyguard = keyguard)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS * 2)
+        assertEquals(1, keyguard.attemptTimes.size)
+        session.stop()
+        assertEquals(1, keyguard.submissionFailures)
+        assertEquals(State.STOPPED, session.state)
+    }
+
+    /** The unlock path (the PIN worked, or the owner unlocked) never trips: a success resets Android's attempt counter. */
+    @Test
+    fun aSubmittedPinThatUnlockedNeverTripsTheBreaker() {
+        val keyguard = FakeKeyguard(script = mutableListOf(KeyguardAttempt.SUBMITTED), unlocksOnSubmit = true)
+        val session = securelyLocked(keyguard = keyguard)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS * 3)
+        assertEquals(State.ACTIVE, session.state)
+        assertEquals("reaching ACTIVE never trips", 0, keyguard.submissionFailures)
+        // A screen-off AFTER the unlock (now an active session) still does not trip the PIN breaker.
+        device.interactive = false
+        session.screenOff()
+        assertEquals(0, keyguard.submissionFailures)
+    }
+
+    /** A tripped breaker (modelled as enabled=false) makes the next wake enter no real PIN at all (WR-03/WR-01-B). */
+    @Test
+    fun aTrippedBreakerStopsTheNextWakeFromAttempting() {
+        val keyguard = FakeKeyguard(enabled = false, script = mutableListOf(KeyguardAttempt.SUBMITTED))
+        val session = securelyLocked(keyguard = keyguard)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.AUTH_WAIT_MS + ProtectedSessionController.POLL_MS * 2)
+        assertEquals("no real PIN is entered when the gate is off", 0, keyguard.attemptTimes.size)
+        assertEquals(0, keyguard.submissionFailures)
+        assertEquals("authentication_timeout", outlet.answers.single().third.errorCode)
+        assertEquals(State.IDLE, session.state)
+    }
+
     // Harness.
 
     private fun controller(
@@ -1443,13 +1528,19 @@ class ProtectedSessionControllerTest {
         var submissionFailures = 0
             private set
 
-        override fun attempt(): KeyguardAttempt {
+        override fun attempt(onAttempt: () -> Unit): KeyguardAttempt {
             log += "attempt"
             attemptTimes += clock.now
             val outcome = if (script.isEmpty()) KeyguardAttempt.NOT_READY else script.removeAt(0)
-            if (outcome == KeyguardAttempt.SUBMITTED && unlocksOnSubmit) {
-                device.locked = false
-                device.keyguard = false
+            // A SUBMITTED outcome means the real keypad was found and digits were pressed: fire the pre-press latch the
+            // instant before the (modelled) submission, as KeyguardAutoUnlock does on the phone (tr0 BL-02). NOT_READY
+            // (keypad not ready) and UNAVAILABLE press nothing, so they never latch.
+            if (outcome == KeyguardAttempt.SUBMITTED) {
+                onAttempt()
+                if (unlocksOnSubmit) {
+                    device.locked = false
+                    device.keyguard = false
+                }
             }
             return outcome
         }

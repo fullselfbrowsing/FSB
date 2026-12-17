@@ -21,8 +21,16 @@ internal interface KeyguardUnlock {
     /** True when auto-unlock may be tried: debug build, the switch and wake switch on, a PIN stored, breaker not tripped. */
     val enabled: Boolean
 
-    /** One attempt for this frame. See [KeyguardAttempt]. Never submits more than one full PIN per wake. */
-    fun attempt(): KeyguardAttempt
+    /**
+     * One attempt for this frame. See [KeyguardAttempt]. Never submits more than one full PIN per wake.
+     *
+     * [onAttempt] is invoked synchronously the instant the first real digit is about to be pressed — after the field
+     * is cleared, before any physical key lands — so the controller can latch "a PIN was attempted this wake" BEFORE
+     * the submission, not after it. A screen-off, stop or interruption that races the in-flight press must still trip
+     * the breaker (tr0 BL-02); latching after the press loses that race. It is NOT invoked when nothing is pressed (a
+     * NOT_READY that returns before the first digit, or UNAVAILABLE). Treat "about to press" as "attempted": fail-closed.
+     */
+    fun attempt(onAttempt: () -> Unit): KeyguardAttempt
 
     /**
      * Called by the controller when a wake that submitted a full PIN ended without unlocking, so the port can trip the
@@ -34,7 +42,7 @@ internal interface KeyguardUnlock {
         /** No auto-unlock: never enabled, every attempt is [KeyguardAttempt.UNAVAILABLE], and a failure does nothing. */
         val OFF: KeyguardUnlock = object : KeyguardUnlock {
             override val enabled: Boolean = false
-            override fun attempt(): KeyguardAttempt = KeyguardAttempt.UNAVAILABLE
+            override fun attempt(onAttempt: () -> Unit): KeyguardAttempt = KeyguardAttempt.UNAVAILABLE
             override fun submissionFailed() = Unit
         }
     }
