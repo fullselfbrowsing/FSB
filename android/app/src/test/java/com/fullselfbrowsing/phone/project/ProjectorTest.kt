@@ -1,5 +1,8 @@
 package com.fullselfbrowsing.phone.project
 
+import com.fullselfbrowsing.phone.safety.AppAccess
+import com.fullselfbrowsing.phone.safety.AppAccessStore
+import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -12,7 +15,13 @@ class ProjectorTest {
         val broad = WindowMapper.CaptureBudget()
         assertTrue(broad.includeRoot("com.example.notes", 1))
         repeat(MAX_SCREEN_NODES - 1) { broad.visit(1) }
-        assertFalse(broad.includeRoot("com.android.permissioncontroller", 1))
+        // A refused app's window is left out without spending the budget: since 261216-pn4 that is an app set to Off.
+        AppAccess.use(AppAccessStore(MemoryPrefs()).apply { setMode("com.example.off", AppAccess.Mode.Off) })
+        try {
+            assertFalse(broad.includeRoot("com.example.off", 1))
+        } finally {
+            AppAccess.use(null)
+        }
         assertFalse(broad.includeRoot("com.example.overlay", android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY))
         org.junit.Assert.assertThrows(WindowMapper.CaptureLimit::class.java) { broad.visit(1) }
         org.junit.Assert.assertThrows(WindowMapper.CaptureLimit::class.java) { WindowMapper.CaptureBudget().visit(129) }

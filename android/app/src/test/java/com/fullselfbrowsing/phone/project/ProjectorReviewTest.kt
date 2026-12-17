@@ -1,5 +1,8 @@
 package com.fullselfbrowsing.phone.project
 
+import com.fullselfbrowsing.phone.safety.AppAccess
+import com.fullselfbrowsing.phone.safety.AppAccessStore
+import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -155,11 +158,17 @@ class ProjectorReviewTest {
 
     @Test
     fun aViewFromARefusedAppInsideAnotherAppIsNotShown() {
-        val embedded = UiNode(windowId = 1, className = "android.widget.Button", text = "Approve payment", clickable = true,
-            packageName = "com.paypal.android.p2pmobile")
-        val out = body(root(text("Checkout", 0), embedded))
-        assertTrue(out, out.contains("Checkout"))
-        assertFalse(out, out.contains("Approve payment"))
+        // Since 261216-pn4 a refused app is one the owner set to Off; out of the box PayPal is Auto.
+        AppAccess.use(AppAccessStore(MemoryPrefs()).apply { setMode("com.paypal.android.p2pmobile", AppAccess.Mode.Off) })
+        try {
+            val embedded = UiNode(windowId = 1, className = "android.widget.Button", text = "Approve payment", clickable = true,
+                packageName = "com.paypal.android.p2pmobile")
+            val out = body(root(text("Checkout", 0), embedded))
+            assertTrue(out, out.contains("Checkout"))
+            assertFalse(out, out.contains("Approve payment"))
+        } finally {
+            AppAccess.use(null)
+        }
     }
 
     @Test

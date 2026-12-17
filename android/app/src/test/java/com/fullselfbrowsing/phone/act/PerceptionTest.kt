@@ -4,6 +4,9 @@ import com.fullselfbrowsing.phone.project.Fixture
 import com.fullselfbrowsing.phone.project.Projector
 import com.fullselfbrowsing.phone.project.RefTable
 import com.fullselfbrowsing.phone.project.UiNode
+import com.fullselfbrowsing.phone.safety.AppAccess
+import com.fullselfbrowsing.phone.safety.AppAccessStore
+import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,9 +64,14 @@ class PerceptionTest {
         open.handle(frame("mcp:capture-screenshot", "capture_screenshot", "{}"))
         assertEquals(0, open.captures)
         open.secure = false
-        open.packageName = "com.google.android.youtube.kids"
-        open.handle(frame("mcp:capture-screenshot", "capture_screenshot", "{}"))
-        assertEquals(0, open.captures)
+        AppAccess.use(AppAccessStore(MemoryPrefs()).apply { setMode("com.example.off", AppAccess.Mode.Off) })
+        try {
+            open.packageName = "com.example.off"
+            open.handle(frame("mcp:capture-screenshot", "capture_screenshot", "{}"))
+            assertEquals(0, open.captures)
+        } finally {
+            AppAccess.use(null)
+        }
     }
 
     @Test

@@ -311,10 +311,9 @@ class PhoneAccessibilityService : AccessibilityService() {
                 UsageMeter.current?.resultSent(id, result.success, json, result.payload["image"] as? String)
             }
             client.onRefusal = { code ->
-                if (code == "locked" || code == "pairing_lost" || code == "no_go" || code == "advanced_protection") {
+                if (code == "locked" || code == "pairing_lost" || code == "advanced_protection") {
                     stopAgent(when (code) {
                         "locked" -> "The phone was locked."
-                        "no_go" -> "A blocked app came to the front."
                         "advanced_protection" -> "Advanced Protection is enabled."
                         else -> "The pairing connection was lost."
                     })
@@ -651,14 +650,6 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = foregroundInfo().packageName
             badge.suppress(pkg == packageName || gateVisible || ConfirmationActivity.isShowing() || locked())
-            // FSB's own permission asks: the camera's, and the notification ask, which can outlive its checks.
-            if ((PairScanActivity.awaitingCameraPermission || ConsentActivity.awaitingNotificationPermission) &&
-                pkg.endsWith(".permissioncontroller")) return
-            if (AppAccess.answer(pkg) == AppAccess.NO_GO) {
-                supervisor.selfDisabled = true
-                stopAgent("A blocked app came to the front.")
-                return
-            }
         }
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
             // The status pill's own clock ticks every second and is not a change to the screen being driven.
@@ -1079,7 +1070,7 @@ class PhoneAccessibilityService : AccessibilityService() {
      */
     private fun diagnostics(raw: String): HandleResult? {
         if (EnvelopeCodec.field(raw, "type") != Diagnostics.TYPE) return null
-        // Read once: the app that is checked against the blocked list is the app that is named.
+        // Read once: the app that is checked against the owner's modes is the app that is named.
         val foreground = foregroundInfo()
         if (recordingBlocked(foreground.packageName)) return HandleResult(false, "observation_unavailable")
         // An Ask app in front is not named until the owner grants it.
@@ -1179,11 +1170,10 @@ class PhoneAccessibilityService : AccessibilityService() {
         val pkg = foregroundInfo().packageName
         if (supervisor.selfDisabled) return HandleResult(false, "self_disabled")
         val answer = AppAccess.answer(pkg)
-        if (locked() || bridge.dropped || answer == AppAccess.NO_GO) {
+        if (locked() || bridge.dropped) {
             val reason = when {
                 locked() -> "The phone was locked."
-                bridge.dropped -> "The pairing connection was lost."
-                else -> "A blocked app came to the front."
+                else -> "The pairing connection was lost."
             }
             mainExecutor.execute { stopAgent(reason) }
             return HandleResult(false, "observation_unavailable")

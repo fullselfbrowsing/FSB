@@ -77,23 +77,24 @@ class SafetySupervisorTest {
     }
 
     @Test
-    fun noGoPackagesRefuseIncludingKids() {
+    fun outOfTheBoxNoAppIsRefusedOrStopsTheAgent() {
+        // Quick task 261216-pn4 (D-01): with no store every app is Auto, sensitive or not.
+        AppAccess.use(null)
         val supervisor = SafetySupervisor()
         val sink = CountingSink()
         for (pkg in listOf(
-            "com.android.permissioncontroller",
-            "com.google.android.packageinstaller",
             "com.google.android.youtube.kids",
             "com.google.android.apps.kids.familylink",
+            "com.google.android.gm",
+            "com.example.bankapp",
         )) {
             val decision = supervisor.decide(PhoneAction(tool = "click", packageName = pkg), sink::tap)
-            assertEquals("no_go", decision.code)
-            assertTrue(supervisor.selfDisabled)
-            supervisor.selfDisabled = false
+            assertTrue("$pkg: ${decision.code}", decision.success)
+            assertFalse(pkg, supervisor.selfDisabled)
         }
-        assertEquals(0, sink.count)
-        assertFalse(NoGoList.refuses("com.whatsapp"))
-        assertFalse(NoGoList.refuses("com.google.android.calendar"))
+        assertEquals(4, sink.count)
+        assertFalse(AppAccess.sensitive("com.whatsapp"))
+        assertFalse(AppAccess.sensitive("com.google.android.calendar"))
     }
 
     @Test
@@ -196,12 +197,13 @@ class SafetySupervisorTest {
         assertEquals(0, sink.count)
     }
 
-    // Quick task 261216-600: the owner's Off and Ask are plain refusals; only no_go stops the agent.
+    // Quick task 261216-600: the owner's Off and Ask are plain refusals. Since 261216-pn4 no access answer stops the
+    // agent, and Gmail here is a sensitive app the owner set to Off.
     private val offAndAsk: (String) -> String? = { pkg ->
         when (pkg) {
             "com.example.off" -> AppAccess.APP_OFF
             "com.example.ask" -> AppAccess.APP_ASK
-            "com.google.android.gm" -> AppAccess.NO_GO
+            "com.google.android.gm" -> AppAccess.APP_OFF
             else -> null
         }
     }
@@ -231,10 +233,10 @@ class SafetySupervisorTest {
     }
 
     @Test
-    fun theAgentCanLeaveAnOffOrAskAppButNotANoGoOne() {
+    fun theAgentCanLeaveAnOffOrAskApp() {
         val leave = listOf("open_tab", "navigate", "switch_tab", "close_tab", "back", "go_back")
         val supervisor = SafetySupervisor(access = offAndAsk, onRefusal = { _, _, _, _ -> })
-        for (pkg in listOf("com.example.off", "com.example.ask")) {
+        for (pkg in listOf("com.example.off", "com.example.ask", "com.google.android.gm")) {
             for (tool in leave) {
                 val decision = supervisor.decide(PhoneAction(tool = tool, packageName = pkg))
                 assertTrue("$tool in $pkg: ${decision.code}", decision.success)
@@ -243,12 +245,6 @@ class SafetySupervisorTest {
             assertFalse(supervisor.decide(PhoneAction(tool = "back", packageName = pkg, ref = "e1")).success)
         }
         assertFalse(supervisor.selfDisabled)
-        for (tool in leave) {
-            val decision = supervisor.decide(PhoneAction(tool = tool, packageName = "com.google.android.gm"))
-            assertEquals(tool, "no_go", decision.code)
-            assertTrue(supervisor.selfDisabled)
-            supervisor.selfDisabled = false
-        }
     }
 
     @Test
@@ -276,15 +272,43 @@ class SafetySupervisorTest {
     }
 
     @Test
-    fun aSwitchedNoGoAppFollowsItsModeAndTheLockedOnesNeverDo() {
+    fun aSensitiveAppOrASystemScreenSetToOffIsAPlainRefusal() {
+        // Quick task 261216-pn4 (D-03): Off answers app_off before any sheet, and never stops the agent.
         val policy = AppAccess.Policy(
-            modes = mapOf("com.google.android.gm" to AppAccess.Mode.Auto, "com.android.permissioncontroller" to AppAccess.Mode.Auto),
+            modes = mapOf("com.google.android.gm" to AppAccess.Mode.Off, "com.android.permissioncontroller" to AppAccess.Mode.Off),
         )
         val supervisor = SafetySupervisor(access = { AppAccess.refusal(it, policy) }, onRefusal = { _, _, _, _ -> })
-        assertTrue(supervisor.decide(PhoneAction(tool = "click", packageName = "com.google.android.gm")).success)
-        val locked = supervisor.decide(PhoneAction(tool = "click", packageName = "com.android.permissioncontroller"))
-        assertEquals("no_go", locked.code)
-        assertTrue(supervisor.selfDisabled)
+        for (pkg in listOf("com.google.android.gm", "com.android.permissioncontroller")) {
+            val decision = supervisor.decide(PhoneAction(tool = "click", frameType = EXECUTE, packageName = pkg))
+            assertEquals(pkg, "app_off", decision.code)
+            assertFalse(pkg, supervisor.selfDisabled)
+            assertFalse(pkg, supervisor.gate.isPending)
+        }
+    }
+
+    @Test
+    fun anyAccessCodeIsAPlainRefusal() {
+        // An injected no_go, as an older answer would be, refuses the call and no longer stops the agent.
+        val supervisor = SafetySupervisor(access = { "no_go" }, onRefusal = { _, _, _, _ -> })
+        val decision = supervisor.decide(PhoneAction(tool = "click", packageName = "com.example.mail"))
+        assertEquals("no_go", decision.code)
+        assertFalse(decision.success)
+        assertFalse(supervisor.selfDisabled)
+    }
+
+    @Test
+    fun anOffAppThroughTheInstalledStoreNeverStopsTheAgent() {
+        val gmail = "com.google.android.gm"
+        AppAccess.use(AppAccessStore(MemoryPrefs()).apply { setMode(gmail, AppAccess.Mode.Off) })
+        try {
+            val supervisor = SafetySupervisor()
+            assertEquals("app_off", supervisor.decide(PhoneAction(tool = "click", packageName = gmail)).code)
+            assertEquals("app_off", supervisor.decide(PhoneAction(tool = "get_page_snapshot", packageName = gmail)).code)
+            assertTrue(supervisor.decide(PhoneAction(tool = "back", packageName = gmail)).success)
+            assertFalse(supervisor.selfDisabled)
+        } finally {
+            AppAccess.use(null)
+        }
     }
 
     @Test

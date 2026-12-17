@@ -3,7 +3,10 @@ package com.fullselfbrowsing.phone.act
 import com.fullselfbrowsing.phone.indicator.OverlayBadge
 import com.fullselfbrowsing.phone.project.RefTable
 import com.fullselfbrowsing.phone.project.UiNode
+import com.fullselfbrowsing.phone.safety.AppAccess
+import com.fullselfbrowsing.phone.safety.AppAccessStore
 import com.fullselfbrowsing.phone.safety.MaskNode
+import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -53,11 +56,16 @@ class ActionReviewTest {
         assertEquals("not-ready", result.errorCode)
         // The stuck check and the before-sample, and nothing after the dispatch.
         assertEquals(before + 2, rig.samples)
-        val refused = Rig()
-        val sent = refused.samples
-        val noGo = refused.executor.execute(frame("navigate", """{"url":"com.android.permissioncontroller"}"""))
-        assertEquals("no_go", noGo.errorCode)
-        assertEquals(sent + 2, refused.samples)
+        AppAccess.use(AppAccessStore(MemoryPrefs()).apply { setMode("com.example.off", AppAccess.Mode.Off) })
+        try {
+            val refused = Rig()
+            val sent = refused.samples
+            val off = refused.executor.execute(frame("navigate", """{"url":"com.example.off"}"""))
+            assertEquals("app_off", off.errorCode)
+            assertEquals(sent + 2, refused.samples)
+        } finally {
+            AppAccess.use(null)
+        }
     }
 
     @Test

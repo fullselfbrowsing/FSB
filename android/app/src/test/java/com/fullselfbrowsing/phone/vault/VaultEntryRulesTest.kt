@@ -48,12 +48,14 @@ class VaultEntryRulesTest {
         hasCvv = true, modified = 1000L)
 
     @Test fun aNewLoginNeedsAnAllowedAppFirst() {
-        for (app in listOf("", " ", "not a package", "com.example.bank", "com.fullselfbrowsing.phone")) {
+        for (app in listOf("", " ", "not a package", "com.fullselfbrowsing.phone")) {
             assertEquals(app, VaultCopy.CHOOSE_APP, refused(login(app = app)))
             // The app comes before the content, as FSB's website does.
             assertEquals(app, VaultCopy.CHOOSE_APP, refused(login(app = app, username = "", password = "")))
         }
         assertEquals(APP, ok(login()).app)
+        // Quick task 261216-pn4 (A-01): a banking app can hold a saved login.
+        assertEquals("com.example.bank", ok(login(app = "com.example.bank")).app)
     }
 
     @Test fun anEditKeepsItsAppsAndAddsAPickedOne() {
@@ -61,7 +63,8 @@ class VaultEntryRulesTest {
         assertNull(ok(login(app = "", draft = loginDraft(emptyList()))).app)
         assertNull(ok(login(app = "", draft = loginDraft())).app)
         assertEquals("com.example.other", ok(login(app = "com.example.other", draft = loginDraft())).app)
-        assertEquals(VaultCopy.CHOOSE_APP, refused(login(app = "com.example.bank", draft = loginDraft())))
+        assertEquals("com.example.bank", ok(login(app = "com.example.bank", draft = loginDraft())).app)
+        assertEquals(VaultCopy.CHOOSE_APP, refused(login(app = "not a package", draft = loginDraft())))
     }
 
     @Test fun aNewLoginNeedsAPasswordOrAUsername() {
@@ -186,9 +189,10 @@ class VaultEntryRulesTest {
     }
 
     @Test fun aNewCardNeedsAnAppItsNumberExpiryAndHolderInFsbsOrder() {
-        for (app in listOf("", "not a package", "com.example.wallet")) {
+        for (app in listOf("", "not a package", "com.fullselfbrowsing.phone")) {
             assertEquals(app, VaultCopy.CHOOSE_APP, refused(card(app = app)))
         }
+        assertTrue(card(app = "com.example.wallet") is FormCheck.Ok)
         assertEquals(VaultCopy.CARD_REQUIRED, refused(card(number = "")))
         assertEquals(VaultCopy.CARD_REQUIRED, refused(card(holder = " ")))
         assertEquals(VaultCopy.CARD_REQUIRED, refused(card(month = "")))

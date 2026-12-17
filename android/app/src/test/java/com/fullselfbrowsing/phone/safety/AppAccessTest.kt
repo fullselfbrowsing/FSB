@@ -24,37 +24,71 @@ class AppAccessTest {
     }
 
     @Test
-    fun lockedPackagesAreAlwaysNoGoAndCannotBeSwitched() {
-        for (pkg in listOf("com.android.permissioncontroller", "com.google.android.packageinstaller")) {
-            assertFalse(store.setMode(pkg, AppAccess.Mode.Auto))
-            assertEquals(AppAccess.NO_GO, store.answer(pkg))
-            assertEquals(AppAccess.NO_GO, store.answerTarget(pkg))
-            assertEquals(AppAccess.NO_GO, AppAccess.refusal(pkg, AppAccess.Policy(modes = mapOf(pkg to AppAccess.Mode.Auto))))
-            assertTrue(AppAccess.locked(pkg))
-            assertFalse(AppAccess.sensitive(pkg))
+    fun theTwoSystemScreensArePlainAutoRows() {
+        // Quick task 261216-pn4 (D-02): the permission controller and the package installer are Auto out of the box
+        // and switchable like any app. Every agent touch in them still asks the owner first (EffectClassifier).
+        for (pkg in listOf(
+            "com.android.permissioncontroller",
+            "com.google.android.permissioncontroller",
+            "com.android.packageinstaller",
+            "com.google.android.packageinstaller",
+        )) {
+            assertNull(pkg, store.answer(pkg))
+            assertNull(pkg, store.answerTarget(pkg))
+            assertNull(pkg, AppAccess.refusal(pkg, AppAccess.Policy()))
+            assertFalse(pkg, AppAccess.sensitive(pkg))
+            assertTrue(pkg, store.setMode(pkg, AppAccess.Mode.Off))
+            assertEquals(pkg, AppAccess.APP_OFF, store.answer(pkg))
+            assertTrue(pkg, store.setMode(pkg, AppAccess.Mode.Ask))
+            assertEquals(pkg, AppAccess.APP_ASK, store.answer(pkg))
+            assertTrue(pkg, store.setMode(pkg, AppAccess.Mode.Auto))
+            assertNull(pkg, store.answer(pkg))
+            assertTrue(pkg, store.setMode(pkg, AppAccess.Mode.Off))
+            // The stored mode is read back by a new store over the same prefs.
+            assertEquals(pkg, AppAccess.APP_OFF, AppAccessStore(prefs).answer(pkg))
         }
-        assertFalse(prefs.all.keys.any { it.startsWith(AppAccess.MODE_PREFIX) })
+        // They have no launcher entry, so an Off default never covers them.
+        val launcherOnly = AppAccessStore(MemoryPrefs(), { false }) { now }
+        launcherOnly.setLaunchable(setOf("com.example.mail"))
+        launcherOnly.setDefault(AppAccess.Mode.Off)
+        assertEquals(AppAccess.APP_OFF, launcherOnly.answer("com.example.mail"))
+        assertNull(launcherOnly.answer("com.android.permissioncontroller"))
+        assertNull(launcherOnly.answer("com.google.android.permissioncontroller"))
     }
 
     @Test
-    fun aNoGoAppIsNoGoUntilTheOwnerSwitchesIt() {
-        val gmail = "com.google.android.gm"
-        assertTrue(AppAccess.sensitive(gmail))
-        for (default in AppAccess.Mode.entries) {
-            assertEquals(AppAccess.NO_GO, AppAccess.refusal(gmail, AppAccess.Policy(default = default)))
+    fun sensitiveAppsAreAutoOutOfTheBoxAndOffIsAPlainRefusal() {
+        // Quick task 261216-pn4 (D-01, D-03): Sensitive is a badge only. Off answers app_off, never no_go.
+        for (pkg in listOf("com.google.android.gm", "com.google.android.apps.messaging", "com.example.bankapp")) {
+            assertTrue(pkg, AppAccess.sensitive(pkg))
+            assertNull(pkg, AppAccess.refusal(pkg, AppAccess.Policy()))
+            assertNull(pkg, store.answer(pkg))
+            val expected = mapOf(
+                AppAccess.Mode.Off to AppAccess.APP_OFF,
+                AppAccess.Mode.Ask to AppAccess.APP_ASK,
+                AppAccess.Mode.Auto to null,
+            )
+            for ((default, code) in expected) {
+                assertEquals("$pkg at $default", code, AppAccess.refusal(pkg, AppAccess.Policy(default = default)))
+            }
+            for ((mode, code) in expected) {
+                assertTrue("$pkg set to $mode", store.setMode(pkg, mode))
+                assertEquals("$pkg set to $mode", code, store.answer(pkg))
+                assertTrue("$pkg set to $mode", store.answer(pkg) != AppAccess.NO_GO)
+            }
         }
-        assertEquals(AppAccess.NO_GO, store.answer(gmail))
-        assertTrue(store.setMode(gmail, AppAccess.Mode.Auto))
-        assertNull(store.answer(gmail))
-        assertTrue(store.setMode(gmail, AppAccess.Mode.Ask))
-        assertEquals(AppAccess.APP_ASK, store.answer(gmail))
-        assertTrue(store.setMode(gmail, AppAccess.Mode.Off))
-        assertEquals(AppAccess.NO_GO, store.answer(gmail))
+    }
+
+    @Test
+    fun aModeStoredBeforeThisTaskIsKept() {
+        // D-01: a mode stored before 261216-pn4, such as an Off tapped while Gmail showed Off by default, is kept.
+        prefs.edit().putString(AppAccess.MODE_PREFIX + "com.google.android.gm", "Off").apply()
+        assertEquals(AppAccess.APP_OFF, AppAccessStore(prefs) { now }.answer("com.google.android.gm"))
     }
 
     @Test
     fun aStoreThatAnswersAutoIsNotOverruledByTheDefaultPolicy() {
-        // Review: a granted Gmail must not turn back into no_go through a fallback to the default policy.
+        // Review: a granted Gmail must not turn back into a refusal through a fallback to the default policy.
         val gmail = "com.google.android.gm"
         store.setMode(gmail, AppAccess.Mode.Auto)
         AppAccess.use(store)
@@ -349,7 +383,7 @@ class AppAccessTest {
     }
 
     @Test
-    fun withNoStoreTheAnswerIsTheFixedList() {
+    fun withNoStoreEveryAppIsAuto() {
         AppAccess.use(null)
         for (pkg in listOf(
             "com.google.android.gm",
@@ -360,17 +394,24 @@ class AppAccessTest {
             "com.google.android.calendar",
             "com.example.mail",
         )) {
-            assertEquals(pkg, NoGoList.refuses(pkg), AppAccess.answer(pkg) == AppAccess.NO_GO)
-            assertEquals(pkg, NoGoList.refuses(pkg), AppAccess.answer(pkg) != null)
-            assertEquals(pkg, NoGoList.refuses(pkg), AppAccess.answerTarget(pkg) != null)
+            assertNull(pkg, AppAccess.answer(pkg))
+            assertNull(pkg, AppAccess.answerTarget(pkg))
+        }
+        for (pkg in listOf("com.google.android.gm", "com.example.bankapp", "com.google.android.youtube.kids")) {
+            assertTrue(pkg, AppAccess.sensitive(pkg))
+        }
+        for (pkg in listOf("com.android.permissioncontroller", "com.whatsapp", "com.google.android.calendar", "com.example.mail")) {
+            assertFalse(pkg, AppAccess.sensitive(pkg))
         }
     }
 
     @Test
-    fun hiddenCoversNoGoAndOffButNotAsk() {
+    fun hiddenCoversOffOnly() {
         store.setMode("com.example.off", AppAccess.Mode.Off)
         store.setMode("com.example.ask", AppAccess.Mode.Ask)
         AppAccess.use(store)
+        assertFalse(AppAccess.hidden("com.google.android.gm"))
+        store.setMode("com.google.android.gm", AppAccess.Mode.Off)
         assertTrue(AppAccess.hidden("com.google.android.gm"))
         assertTrue(AppAccess.hidden("com.example.off"))
         assertFalse(AppAccess.hidden("com.example.ask"))

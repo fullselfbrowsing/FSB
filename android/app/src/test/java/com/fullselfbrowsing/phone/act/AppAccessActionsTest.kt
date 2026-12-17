@@ -6,6 +6,7 @@ import com.fullselfbrowsing.phone.project.UiNode
 import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.AppAccessStore
 import com.fullselfbrowsing.phone.safety.AuditLog
+import com.fullselfbrowsing.phone.safety.Effect
 import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import org.junit.After
@@ -232,6 +233,17 @@ class AppAccessActionsTest {
         assertEquals(0, sink.strokes)
         assertEquals(0, sink.drags)
         assertFalse(supervisor.gate.isPending)
+        assertFalse(supervisor.selfDisabled)
+    }
+
+    @Test
+    fun aTouchOnASystemScreenInFrontAsksTheOwner() {
+        // Quick task 261216-pn4: the permission dialog is the app in front. Before this task the same call answered
+        // no_go; now the screen is reachable only through the owner's sheet.
+        front = "com.google.android.permissioncontroller"
+        assertEquals("confirmation_pending", run("cdpClickAt", """{"x":50,"y":2100}""").errorCode)
+        assertEquals(Effect.PermissionGrant, supervisor.gate.pendingEffect)
+        assertEquals(0, sink.strokes)
         assertFalse(supervisor.selfDisabled)
     }
 

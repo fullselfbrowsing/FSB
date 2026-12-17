@@ -23,7 +23,8 @@ class NotificationAskTest {
 
     @Test
     fun theSettingsSwitchAsksOnlyWhenThePermissionWasNeverAsked() {
-        // Quick task 261216-hhy: the open-ask exemption covers this ask, so the service may be on.
+        // Quick task 261216-hhy: the service may be on. Since 261216-pn4 the dialog no longer stops the agent, and
+        // agent requests are refused while the ask is open.
         assertTrue(NotificationAsk.askFromSettings(33, granted = false, askedBefore = false))
         assertTrue(NotificationAsk.askFromSettings(36, granted = false, askedBefore = false))
         assertFalse(NotificationAsk.askFromSettings(32, granted = false, askedBefore = false))
@@ -147,11 +148,10 @@ class NotificationAskTest {
         val flag = consent.substringAfter("internal val awaitingNotificationPermission: Boolean").substringBefore("\n    }\n")
         assertTrue(flag.contains("get() = NotificationAsk.open(notificationAskOpenedAt, SystemClock.elapsedRealtime())"))
         assertTrue(consent.contains("@Volatile private var notificationAskOpenedAt = 0L"))
-        // The service exempts the permission controller only while one of FSB's own asks is open, and counts the
-        // ask as a device screen, so the agent cannot act on the dialog.
+        // The service counts FSB's own asks as a device screen, so the agent cannot act on the dialog. Since quick
+        // task 261216-pn4 the dialog no longer stops the agent, so it needs no exemption.
         val service = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt")
-        assertTrue(service.contains("if ((PairScanActivity.awaitingCameraPermission || ConsentActivity.awaitingNotificationPermission) &&\n" +
-            "                pkg.endsWith(\".permissioncontroller\")) return"))
+        assertFalse(service.contains("pkg.endsWith(\".permissioncontroller\")"))
         val visible = service.substringAfter("private fun deviceUiVisible(): Boolean =").substringBefore("\n\n")
         assertTrue(visible.contains("ConsentActivity.awaitingNotificationPermission"))
         assertTrue(visible.contains("PairScanActivity.awaitingCameraPermission"))
@@ -162,7 +162,7 @@ class NotificationAskTest {
         val consent = repoFile("$shell/ConsentActivity.kt")
         val ask = consent.substringAfter("internal fun askForNotificationsFromSettings() {").substringBefore("\n    }\n")
         assertTrue(ask.contains("getSharedPreferences(NotificationAsk.PREFS, MODE_PRIVATE)"))
-        // The flag, then the ask marked open, then the dialog: the exemption covers it before it can show.
+        // The flag, then the ask marked open, then the dialog: the service refuses agent requests before it can show.
         val asked = ask.indexOf("putBoolean(NotificationAsk.ASKED_KEY, true)")
         val answered = ask.indexOf("notificationAnswered = false")
         val open = ask.indexOf("notificationAskOpenedAt = SystemClock.elapsedRealtime()")

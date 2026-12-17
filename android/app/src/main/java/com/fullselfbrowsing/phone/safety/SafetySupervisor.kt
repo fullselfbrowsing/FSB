@@ -3,7 +3,7 @@ package com.fullselfbrowsing.phone.safety
 class SafetySupervisor(
     val gate: ConfirmationGate = ConfirmationGate(),
     val latch: PauseLatch = PauseLatch(),
-    /** The app's access answer: no_go, app_off, app_ask, or null for Auto. */
+    /** The app's access answer: app_off, app_ask, or null for Auto. Any code is a plain refusal; none stops the agent. */
     private val access: (String) -> String? = AppAccess::answer,
     /** Every access refusal: package, tool, code and effect kind. An app_ask queues a request. */
     private val onRefusal: (String, String, String, String) -> Unit = AppAccess::noteRefusal,
@@ -54,12 +54,6 @@ class SafetySupervisor(
             }
             val approvedPackage = action.packageName
             val approvedCode = approvedPackage?.let(access)
-            if (approvedPackage != null && approvedCode == AppAccess.NO_GO) {
-                onRefusal(approvedPackage, action.tool, approvedCode, effectName(action))
-                gate.clearApproval()
-                selfDisabled = true
-                return Decision.refuse("no_go")
-            }
             if (approvedPackage != null && approvedCode != null && !leaves(action)) {
                 gate.clearApproval()
                 onRefusal(approvedPackage, action.tool, approvedCode, effectName(action))
@@ -76,11 +70,6 @@ class SafetySupervisor(
         }
         val packageName = action.packageName
         val code = packageName?.let(access)
-        if (packageName != null && code == AppAccess.NO_GO) {
-            onRefusal(packageName, action.tool, code, effectName(action))
-            selfDisabled = true
-            return Decision.refuse("no_go")
-        }
         if (action.params["advancedProtection"] == true) {
             selfDisabled = true
             return Decision.refuse("advanced_protection")

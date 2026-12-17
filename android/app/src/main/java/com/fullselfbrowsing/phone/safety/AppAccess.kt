@@ -15,14 +15,15 @@ import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Quick task 261216-600: the owner sets each app to Off, Ask or Auto, the way FSB's consent policy sets each
- * origin. A package's answer is one of the three codes below, or null when the agent may use it.
+ * Quick task 261216-600 gave each app a mode, Off, Ask or Auto, the way FSB's consent policy sets each origin, and
+ * quick task 261216-pn4 made every app Auto out of the box. A package's answer is app_off, app_ask, or null when
+ * the agent may use it.
  *
- * The permission controller and the package installer are locked: always no_go, never switchable. A NoGoList
- * app with no override is Off whatever the default says, and Off for it is still no_go, which stops the agent.
- * A plain app at Off answers app_off and one at Ask answers app_ask. Those two are refusals with words; they
- * never stop the agent. The default covers launcher apps only, so System UI, the home screen and the keyboard
- * are never caught by it.
+ * Off answers app_off and Ask answers app_ask for every app, sensitive or not. Those two are refusals with words;
+ * neither stops the agent. no_go is no longer produced here. The default covers launcher apps only, so System UI,
+ * the home screen, the keyboards, the permission controller and the package installer are never caught by it. The
+ * last two are Auto unless the owner sets them, and every agent touch in them asks the owner first, through
+ * EffectClassifier.systemScreen.
  */
 object AppAccess {
     enum class Mode { Off, Ask, Auto }
@@ -41,6 +42,7 @@ object AppAccess {
         override fun toString(): String = apps.toString()
     }
 
+    /** No longer produced by app access since 261216-pn4; kept as ResultWords words it and old audit rows hold it. */
     const val NO_GO = "no_go"
     const val APP_OFF = "app_off"
     const val APP_ASK = "app_ask"
@@ -79,7 +81,6 @@ object AppAccess {
 
     fun modeOf(pkg: String, policy: Policy, launchable: Boolean = true): Mode =
         policy.modes[pkg] ?: when {
-            NoGoList.refuses(pkg) -> Mode.Off
             launchable -> policy.default
             else -> Mode.Auto
         }
@@ -87,11 +88,10 @@ object AppAccess {
     /** Pure: the refusal code for [pkg] under [policy], or null when the agent may use it. */
     fun refusal(pkg: String, policy: Policy, launchable: Boolean = true): String? {
         if (pkg.isEmpty() || pkg == WindowFilter.OWN_PACKAGE) return null
-        if (locked(pkg)) return NO_GO
         return when (modeOf(pkg, policy, launchable)) {
             Mode.Auto -> null
             Mode.Ask -> APP_ASK
-            Mode.Off -> if (NoGoList.refuses(pkg)) NO_GO else APP_OFF
+            Mode.Off -> APP_OFF
         }
     }
 
@@ -199,8 +199,8 @@ object AppAccess {
     }
 
     /**
-     * The answer for an app on screen. With no store this is the fixed NoGoList. A store that answers null means
-     * Auto and must stay null: it never falls back to the default policy.
+     * The answer for an app on screen. With no store every app is Auto, so this is null. A store that answers null
+     * means Auto and must stay null: it never falls back to the default policy.
      */
     fun answer(pkg: String): String? {
         val s = current
@@ -213,11 +213,8 @@ object AppAccess {
         return if (s != null) s.answerTarget(pkg) else refusal(pkg, Policy(), true)
     }
 
-    /** Hidden from listings: no_go and app_off. An Ask app stays listed so its refusal can queue a request. */
-    fun hidden(pkg: String): Boolean {
-        val code = answer(pkg)
-        return code == NO_GO || code == APP_OFF
-    }
+    /** Hidden from listings: an app set to Off. An Ask app stays listed so its refusal can queue a request. */
+    fun hidden(pkg: String): Boolean = answer(pkg) == APP_OFF
 
     /** Grant from the notification or the Rules tab: only while pending, the app goes to Auto. */
     fun grant(context: Context, pkg: String): Boolean =
@@ -317,11 +314,11 @@ class AppAccessStore(
     fun mode(pkg: String): AppAccess.Mode = AppAccess.modeOf(pkg, policy, true)
 
     /**
-     * False for an invalid package, this app, or a locked one. Choosing Ask again keeps a pending request and its
-     * notification; any other mode clears them (review WR-08).
+     * False for an invalid package or this app. Choosing Ask again keeps a pending request and its notification;
+     * any other mode clears them (review WR-08).
      */
     fun setMode(pkg: String, mode: AppAccess.Mode): Boolean {
-        if (!valid(pkg) || AppAccess.locked(pkg)) return false
+        if (!valid(pkg)) return false
         val cleared = synchronized(this) {
             policy = policy.copy(modes = policy.modes + (pkg to mode))
             val gone = save(live(clock())) { putString(AppAccess.MODE_PREFIX + pkg, mode.name) }
@@ -452,7 +449,8 @@ class AppAccessStore(
             if (!key.startsWith(AppAccess.MODE_PREFIX)) continue
             val pkg = key.removePrefix(AppAccess.MODE_PREFIX)
             val mode = modeNamed(value) ?: continue
-            if (valid(pkg) && !AppAccess.locked(pkg)) modes[pkg] = mode
+            // A mode stored for any valid package is read back as it was, never migrated (quick task 261216-pn4).
+            if (valid(pkg)) modes[pkg] = mode
         }
         return AppAccess.Policy(default, modes)
     }

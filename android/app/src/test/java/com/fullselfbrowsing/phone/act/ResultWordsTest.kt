@@ -28,7 +28,7 @@ class ResultWordsTest {
     fun everyCodeTheAppSendsHasItsOwnWords() {
         val sent = sentCodes()
         // The scan has to see the app's refusals, or this test would pass on an empty set.
-        listOf("observation_unavailable", "confirmation_pending", "not-ready", "no_go", "vault_empty", "trigger_cap")
+        listOf("observation_unavailable", "confirmation_pending", "not-ready", "otp_refused", "vault_empty", "trigger_cap")
             .forEach { assertTrue("the scan missed $it", it in sent) }
         val unworded = sent - ResultWords.codes
         assertTrue("codes without words: $unworded", unworded.isEmpty())
