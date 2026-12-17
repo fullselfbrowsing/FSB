@@ -251,3 +251,10 @@ This verification ran at `01773a8`. After it, the re-review (REVIEW-2) was fixed
 These fixes tighten the must-haves and remove none of them. The fixer ran both full suites at `74a46a6`: Gradle 101 suites, 1055 tests, 0 failures, 1 skipped; the server 465/465, with `tsc` clean. The orchestrator re-runs both suites on the combined tree before landing. DEVICE-GAP checks 18 and 19 cover the new behaviour on a phone.
 
 WR-02 is recorded and not fixed: a bare `UnrecoverableKeyException` on the old biometric key still counts as invalidated, as 261216-cvu chose. The status stays human_needed.
+
+### Combined tree after the rebase onto 261216-pn4 (orchestrator, 2026-12-16)
+
+- The rebase conflicted only in `android/DEVICE-GAP.md` (both sections kept, pn4 first) and in `act/ResultWords.kt`'s `vault_unavailable` entry (pn4's face-unlock clause and pn6's ending on the owner's step, merged into one reason).
+- `b01f14d` removed the vault's dead `no_go` mapping: `VaultController.accessCode` now returns `AppAccess.answer(app)` as it is.
+- At `b01f14d`: `./gradlew :app:testDebugUnitTest :app:assembleDebug --rerun-tasks` passed with 105 suites, 1098 tests, 0 failures, 1 skipped (`LanInteropTest`), and a clean forbidden scan. `node --import tsx --test test/*.test.ts` passed 466/466 and `npx tsc --noEmit -p .` is clean.
+- Across `e65dc51..b01f14d` no commit carries a trailer, no added line holds the forbidden foreground-service word or adds QUERY_ALL_PACKAGES outside rule text, and `OverlayBadge.kt` is untouched.
