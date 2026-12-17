@@ -462,3 +462,34 @@ The second round of review fixes, made the same day, adds these checks. None was
 The third round of review fixes, made the same day, adds this check. It was not run on a phone.
 
 21. Have the agent `navigate` to an app and call `scroll` straight after, and touch the screen while the scroll's first swipe waits for the new app's window. No swipe lands after the touch, and the call does not answer success. Repeat it with the Kill switch's volume chord instead of a touch: the agent stops and nothing is touched after the stop.
+
+On 2026-12-16, quick task 261216-pn6 made the phone vault fill as FSB's extension does, with a fingerprint asked only at the Vault tab. The approval sheet keeps only Decline and its confirm button (Allow, Send or Fill card); the Stop in its corner is gone, and the Kill Switch, the notification's Kill and the volume chord still stop the agent. The vault file's key is now wrapped by one of two Keystore keys, and a version field in the stored JSON says which, never the keys that happen to exist: no `"v"` means the old key, `fsb.phone.vault.aes`, which needs a strong biometric for every use; `"v":2` means the new key, `fsb.phone.vault.key`, AES-GCM-256 with `setUnlockedDeviceRequired(true)` and no user authentication, which works only while the phone is unlocked. A brand-new vault starts on the new key. An existing vault is updated once, in the unlocked Vault tab, behind one fingerprint prompt titled "Update the vault to work without a fingerprint": the key is unwrapped with the old key, wrapped with the new one, checked by unwrapping it again, and committed in one write before anything is deleted, and a failed write puts the old wrap back. Dismissing the prompt leaves a card in the tab that offers the update again. On an updated vault, `fill_credential` fills with no prompt, `use_payment_method` fills with no fingerprint once the owner taps Fill card on its sheet, and the tab's Show, Add, Edit, Delete, Import, Export and Load groups ask for no fingerprint; Export still asks for the PIN. Until the update, fills answer `vault_update_pending`, before any card sheet opens. The new key is made and used only while `KeyguardManager.isDeviceSecure()` is true: with no screen lock, fills answer `vault_needs_screen_lock`, the tab says to set a screen lock, and nothing falls back to a key that works while the phone is locked. A locked phone answers `vault_unavailable` and never offers a new vault. `VaultActivity`, the screen that showed the agent's fingerprint prompt, is removed with its manifest entry. The old key stays on the phone while any readable entry of the earlier per-entry vault is left, and a sweep deletes it once none is. No phone or emulator was used, and `adb` was not run.
+
+Superseded by this task. Once a vault is updated, the prompts these name are gone; on a vault not yet updated, each still asks as before.
+
+- 261216-4ct: the "Not checked" bullets "One fingerprint per fill, add, remove and move write, and no second prompt from the Keystore after the first." and "`KeyPermanentlyInvalidatedException` after a new fingerprint enrollment: a fill should answer `vault_key_invalidated`...", and checks 3, 4 and 5. Fills no longer send `vault_key_invalidated`: a vault still on the old key answers `vault_update_pending` first. Check 6 now applies only to a vault not yet updated.
+- 261216-cvu: the opening paragraph's "every value still needs one biometric"; check 9's save step ("one to save"), while each moved entry still takes one fingerprint; checks 12, 13 and 17, with the Task 2 paragraph's Show and Edit "behind one biometric"; and the Task 3b paragraph's "behind one biometric", for the import and for the export's file. Checks 10 and 36 now apply only to a vault not yet updated. Check 4 now covers the update prompt and the move's per-entry prompts.
+
+Not checked:
+
+- Any phone. The S24 Ultra, a Pixel and a Samsung were not used.
+- Android 11's handling of an unlocked-device-required key. It is not documented (RESEARCH assumption A1); the screen-lock check and the wrap-and-unwrap test of a fresh key cover either outcome.
+- Samsung or Android 17 quirks for the flag. None were found (RESEARCH assumption A3).
+- Whether the update prompt stops the control panel's activity on One UI (cvu RESEARCH assumption A7). If it does, the tab locks behind the prompt.
+- On Android 12 to 14, removing the screen lock deletes the new key, so an updated vault is lost with it, and a Class 2 face unlock does not re-authorize the key, so fills fail until a PIN, pattern, password or fingerprint unlock. Android 15 and later fixed both.
+- Which exception a locked Android 11 or 12 phone raises for the new key. Below API 33 the Keystore's error code is not public, so a lock error other than `UserNotAuthenticatedException` reads as unreadable there, not locked. It never reads as a lost key.
+
+The checks to make by hand, after installing a debug APK built from this source:
+
+1. The approval sheet shows only Decline and its confirm button (Allow, Send or Fill card), with no Stop.
+2. `fill_credential` fills with no prompt.
+3. `use_payment_method` shows "Fill your card?", then fills with no fingerprint.
+4. An existing vault asks for one fingerprint once in the tab, "Update the vault to work without a fingerprint", then never again. Dismissing it leaves the update card, whose Update vault works.
+5. Locking the phone makes fills refuse, with `vault_unavailable`.
+6. After the update, enrolling a new fingerprint no longer affects fills or the tab's operations. The tab's own fingerprint unlock still turns off, as before.
+7. Legacy entries left before the update can still be moved, one fingerprint each and none to save, and the old key goes only after that.
+8. With no screen lock, the tab says to set one, and fills answer `vault_needs_screen_lock`.
+9. Export asks for the PIN and no fingerprint. Show, Add, Edit, Delete, Import and Load groups ask for none after the update.
+10. A touch on the update prompt during a live agent session does not pause the agent.
+
+`VaultRewrapTest` checks the update's order on fakes, the version field, when the old key may go, the put-back after a failed write, and the new key's spec from its source. `VaultSafetyTest` checks that fills make no prompt, that both new codes answer before the sheet, and that every failure has a tab sentence and a fill code. `ConfirmationGateTest` checks that the sheet has no Stop. The server's `phone-refusal-words` and `phone-surface` tests check the two codes' words and that no phone tool description says biometric.
