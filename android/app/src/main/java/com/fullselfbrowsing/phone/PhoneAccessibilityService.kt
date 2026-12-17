@@ -532,6 +532,9 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
         catalog.refresh(packageManager, SystemClock.elapsedRealtime())
         feedLaunchable()
+        // A saved binding this build does not dial, such as one an earlier build made with
+        // the relay, is deleted before anything reads it: the recovery below asks whether a pairing is left.
+        TokenStore(filesDir).forgetDisallowed()
         // A session the last instance left unlocked is locked before anything dials or answers (D-03, OQ2).
         protectedSession.recover(TokenStore(filesDir).let { it.readDeviceId() != null && it.readSecret() != null })
         try {
@@ -546,9 +549,6 @@ class PhoneAccessibilityService : AccessibilityService() {
         volumeKill.apply(PhoneSettings.read(this).volumeKill)
         PhoneSettings.prefs(this).registerOnSharedPreferenceChangeListener(settingsListener)
         val client = bridge
-        // A saved binding this build does not dial, such as one an earlier build made with
-        // the relay, is deleted before anything reads it.
-        TokenStore(filesDir).forgetDisallowed()
         val pending = PendingPair.take(filesDir)
         if (pending != null) {
             beginPair(pending.token, pending.dial, pending.purpose, pending.fingerprint)

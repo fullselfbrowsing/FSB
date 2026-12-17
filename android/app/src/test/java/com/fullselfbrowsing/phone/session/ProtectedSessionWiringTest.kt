@@ -98,6 +98,10 @@ class ProtectedSessionWiringTest {
         val dial = connected.indexOf("client.openAuth(id, secret)")
         assertTrue(thread >= 0 && recover > thread && probe > recover && dial > probe)
         assertEquals(1, Regex("""protectedSession\.recover\(""").findAll(service).count())
+        // Review A-IN-06: a binding this build does not dial is gone before the recovery asks whether one is left.
+        val forget = connected.indexOf("TokenStore(filesDir).forgetDisallowed()")
+        assertTrue(forget in thread until recover)
+        assertEquals(1, Regex("""forgetDisallowed\(\)""").findAll(service).count())
     }
 
     // Gestures, approvals and touches.
