@@ -120,6 +120,8 @@ const FAULTS = [
   { id: 'stop-drops-unread', file: BACKGROUND, find: '        ...(unread.length ? { unread } : {})\n', replace: '' },
   { id: 'steered-password-refused', file: CORE, find: '    state.given.push(words);\n', replace: '' },
   { id: 'earlier-task-password-refused', file: CORE, find: 'state.given.push(...earlierTasks(state.earlier));', replace: 'void 0;' },
+  { id: 'execute-js-shared-text', file: TOOLS, find: 'const description = (own.description || plainText(t.description))', replace: 'const description = (plainText(t.description))' },
+  { id: 'execute-js-first', file: TOOLS, find: 'const ordered = shared.filter((t) => !LOOP_TEXT[t.name]).concat(fallbacks, vaultTools());', replace: 'const ordered = shared.concat(vaultTools());' },
   { id: 'given-text-ignored', file: TOOLS, find: '[session.task].concat(run.given || [])', replace: '[session.task]' },
   { id: 'hook-fault-read-as-provider', file: CORE, find: 'try { return await work(...args); } catch (error) { run.internal = run.internal || error; run.agent.abort(); return fallback; }', replace: 'return work(...args);' },
   { id: 'internal-error-not-raised', file: CORE, find: '    for (;;) {\n      if (run.internal) throw run.internal;\n', replace: '    for (;;) {\n' },

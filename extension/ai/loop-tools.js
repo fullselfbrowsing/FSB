@@ -67,6 +67,18 @@
     complete_task: 'Not when the page refused any part of the task (an invalid code, an option it does not offer, an error message): end with partial_task or fail_task then, even if your summary reports the refusal.'
   };
 
+  // Text this loop's model reads in place of the shared text. The shared
+  // execute_js text is for MCP clients: "PRIMARY INTERACTION TOOL: try
+  // execute_js FIRST". Found live: this loop's model did, passed snapshot refs
+  // such as e25 to querySelector and re-enabled a disabled button. For this
+  // loop it is a fallback, listed after the page tools (project).
+  const LOOP_TEXT = {
+    execute_js: {
+      description: 'Run JavaScript in the page. A fallback: use it only when a page tool cannot do the job (read_page or get_page_snapshot to read, click, type_text, select_option or check_box to act). Refs such as e12 come from get_page_snapshot and are not CSS selectors, so querySelector cannot find them. The code runs as a function body: use return to send a value back. Promises are not awaited. Its effect is not checked, so read the page afterwards. Never use it to submit a form or to force a disabled control: meet the page\'s precondition, or report the block.',
+      fields: { code: 'JavaScript to run as a function body, for example "return location.href;".' }
+    }
+  };
+
   // Tool text as this loop's model should read it: no multi-agent tail, no
   // sentence about a field or tool the loop does not offer.
   const plainText = (text) => String(text || '')
@@ -78,20 +90,26 @@
 
   /**
    * The tools declared to the model: the registry minus NOT_DECLARED, without
-   * the MCP-only fields, then the two vault card tools, then the two
-   * capability tools unless switched off. 57 - 8 + 2 + 2 = 53.
+   * the MCP-only fields, with execute_js moved after the other registry tools,
+   * then the two vault card tools, then the two capability tools unless
+   * switched off. 57 - 8 + 2 + 2 = 53.
    */
   function project(options) {
-    const tools = registry().concat(vaultTools()).filter((t) => NOT_DECLARED.indexOf(t.name) < 0).map((t) => {
+    const shared = registry();
+    const fallbacks = shared.filter((t) => LOOP_TEXT[t.name]);
+    const ordered = shared.filter((t) => !LOOP_TEXT[t.name]).concat(fallbacks, vaultTools());
+    const tools = ordered.filter((t) => NOT_DECLARED.indexOf(t.name) < 0).map((t) => {
+      const own = LOOP_TEXT[t.name] || {};
       const schema = t.inputSchema || { type: 'object', properties: {} };
       const properties = {};
       for (const key of Object.keys(schema.properties || {})) {
         if (HIDDEN_FIELDS.indexOf(key) >= 0) continue;
         const field = schema.properties[key];
-        properties[key] = field && typeof field.description === 'string' ? Object.assign({}, field, { description: plainText(field.description) }) : field;
+        const text = own.fields && own.fields[key] ? own.fields[key] : (field && typeof field.description === 'string' ? plainText(field.description) : null);
+        properties[key] = text === null ? field : Object.assign({}, field, { description: text });
       }
       const required = (schema.required || []).filter((key) => HIDDEN_FIELDS.indexOf(key) < 0);
-      const description = plainText(t.description) + (LOOP_NOTES[t.name] ? ' ' + LOOP_NOTES[t.name] : '');
+      const description = (own.description || plainText(t.description)) + (LOOP_NOTES[t.name] ? ' ' + LOOP_NOTES[t.name] : '');
       return { name: t.name, description, inputSchema: Object.assign({}, schema, { properties, required }) };
     });
     return (options && options.capabilities === false) ? tools : tools.concat(CAPABILITY_TOOLS);

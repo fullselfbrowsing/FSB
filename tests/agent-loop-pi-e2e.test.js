@@ -1389,6 +1389,8 @@ scenario('the model is asked for once, and each call has its own port, closed af
   t.eq(options.map((o) => Object.keys(o).filter((key) => /signal|onPayload|fetch/.test(key))), [[], []], 'nothing that cannot cross a port is sent');
   const system = world.model.requests[0].body.messages[0];
   t.eq([system.role, (system.toolsAdded || []).length, system.toolsAdded.some((tool) => tool.name === 'complete_task')], ['system', 53, true], 'the 53 tools are declared, the three closing tools among them');
+  const js = system.toolsAdded.find((tool) => tool.name === 'execute_js');
+  t.eq([system.toolsAdded[48].name, /FIRST/.test(js.description), js.description.includes('are not CSS selectors')], ['execute_js', false, true], 'execute_js is a fallback, after the page tools, as in the next loop');
 });
 
 scenario('the window the offscreen document knows for the model wins', { wires: ['xai'], piContextWindow: 64000 }, async (t, world) => {

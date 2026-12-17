@@ -681,6 +681,12 @@ scenario('53 tools are declared, without the MCP-only fields', { checks: { syste
   // Found live: a model that quoted the page's refusal still closed with complete_task.
   const refusal = 'end with partial_task or fail_task then, even if your summary reports the refusal.';
   t.eq([tools.includes(refusal), world.get('TOOL_REGISTRY').find((tool) => tool.name === 'complete_task').description.includes(refusal)], [true, false], 'complete_task tells this loop\'s model that a refusal is not done; MCP callers\' text is unchanged');
+  // Found live: the shared text, "try execute_js FIRST", reached this loop's model, which passed snapshot refs to querySelector.
+  const js = world.get('TOOL_REGISTRY').find((tool) => tool.name === 'execute_js');
+  t.eq([names.slice(-5, -4), names.indexOf('execute_js') > names.indexOf('upload_file')], [['execute_js'], true], 'execute_js comes after every page tool');
+  t.eq(['try execute_js FIRST', 'PRIMARY INTERACTION TOOL', "querySelector('button').click()"].filter((words) => tools.includes(words)), [], 'nothing tells this loop\'s model to act with execute_js first');
+  t.eq(['are not CSS selectors', 'read the page afterwards', 'to force a disabled control'].filter((words) => !tools.includes(words)), [], 'its own text calls it a fallback, says refs are not selectors and its effect is not checked');
+  t.eq([js.description.includes('try execute_js FIRST'), world.get('TOOL_REGISTRY')[0].name], [true, 'execute_js'], 'MCP callers\' text and order are unchanged');
   await world.chrome.storage.local.set({ fsbLoopCapabilityTools: false });
   world.go({ sessionId: 'session_plain', task: 'Second' });
   await world.run();
