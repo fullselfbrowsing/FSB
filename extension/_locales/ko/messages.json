@@ -326,6 +326,29 @@
   "shell_steer_unread_returned": {
     "message": "작업이 메시지를 읽기 전에 끝났습니다. 메시지가 입력창으로 돌아왔습니다."
   },
+  "shell_voice_first_use": {
+    "message": "음성 입력은 각 녹음을 FSB 서버로 보내고, 서버는 OpenRouter를 통해 이를 텍스트로 변환합니다. FSB는 오디오와 텍스트를 모두 보관하지 않습니다."
+  },
+  "shell_voice_used_up": {
+    "message": "이번 달 무료 FSB 음성 변환을 모두 사용했습니다. 이제 마이크는 브라우저의 음성 인식을 사용합니다."
+  },
+  "shell_voice_paused": {
+    "message": "FSB 음성 변환이 다음 달까지 일시 중지되었습니다. 이제 마이크는 브라우저의 음성 인식을 사용합니다."
+  },
+  "shell_voice_network_limit": {
+    "message": "오늘은 이 네트워크에서 FSB 음성 변환에 새 사용자를 추가할 수 없습니다. 내일까지 마이크는 브라우저의 음성 인식을 사용합니다."
+  },
+  "shell_voice_unavailable": {
+    "message": "지금은 FSB 음성 변환을 사용할 수 없습니다. 당분간 마이크는 브라우저의 음성 인식을 사용합니다."
+  },
+  "shell_voice_dictate_again": {
+    "message": "$NOTICE$ 다시 받아쓰려면 마이크를 누르세요.",
+    "placeholders": {
+      "notice": {
+        "content": "$1"
+      }
+    }
+  },
   "shell_connecting": {
     "message": "페이지에 연결하는 중..."
   },

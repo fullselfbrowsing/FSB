@@ -326,6 +326,29 @@
   "shell_steer_unread_returned": {
     "message": "Die Aufgabe wurde beendet, bevor sie deine Nachricht gelesen hat. Sie ist wieder im Eingabefeld."
   },
+  "shell_voice_first_use": {
+    "message": "Die Spracheingabe sendet jede Aufnahme an den FSB-Server, der sie von OpenRouter transkribieren lässt. FSB speichert weder die Audiodaten noch den Text."
+  },
+  "shell_voice_used_up": {
+    "message": "Deine kostenlose FSB-Transkription für diesen Monat ist aufgebraucht. Das Mikrofon nutzt jetzt die Spracherkennung deines Browsers."
+  },
+  "shell_voice_paused": {
+    "message": "Die FSB-Transkription ist bis zum nächsten Monat pausiert. Das Mikrofon nutzt jetzt die Spracherkennung deines Browsers."
+  },
+  "shell_voice_network_limit": {
+    "message": "Die FSB-Transkription kann heute keine neuen Nutzer aus diesem Netzwerk aufnehmen. Bis morgen nutzt das Mikrofon die Spracherkennung deines Browsers."
+  },
+  "shell_voice_unavailable": {
+    "message": "Die FSB-Transkription ist gerade nicht verfügbar. Das Mikrofon nutzt vorerst die Spracherkennung deines Browsers."
+  },
+  "shell_voice_dictate_again": {
+    "message": "$NOTICE$ Drück auf das Mikrofon, um erneut zu diktieren.",
+    "placeholders": {
+      "notice": {
+        "content": "$1"
+      }
+    }
+  },
   "shell_connecting": {
     "message": "Verbindung zur Seite wird hergestellt..."
   },

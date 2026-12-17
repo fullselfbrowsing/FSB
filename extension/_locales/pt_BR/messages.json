@@ -326,6 +326,29 @@
   "shell_steer_unread_returned": {
     "message": "A tarefa terminou antes de ler sua mensagem. Ela voltou para a caixa de mensagem."
   },
+  "shell_voice_first_use": {
+    "message": "A entrada por voz envia cada gravação ao servidor do FSB, que pede ao OpenRouter para transcrevê-la. O FSB não guarda o áudio nem o texto."
+  },
+  "shell_voice_used_up": {
+    "message": "Sua transcrição gratuita do FSB deste mês acabou. O microfone agora usa o reconhecimento de fala do seu navegador."
+  },
+  "shell_voice_paused": {
+    "message": "A transcrição do FSB está pausada até o próximo mês. O microfone agora usa o reconhecimento de fala do seu navegador."
+  },
+  "shell_voice_network_limit": {
+    "message": "A transcrição do FSB não pode adicionar novos usuários desta rede hoje. Até amanhã, o microfone usa o reconhecimento de fala do seu navegador."
+  },
+  "shell_voice_unavailable": {
+    "message": "A transcrição do FSB está indisponível no momento. Por enquanto, o microfone usa o reconhecimento de fala do seu navegador."
+  },
+  "shell_voice_dictate_again": {
+    "message": "$NOTICE$ Toque no microfone para ditar de novo.",
+    "placeholders": {
+      "notice": {
+        "content": "$1"
+      }
+    }
+  },
   "shell_connecting": {
     "message": "Conectando à página..."
   },

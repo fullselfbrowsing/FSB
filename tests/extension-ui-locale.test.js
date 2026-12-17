@@ -2245,6 +2245,46 @@ async function asyncChecks() {
       'replayed system messages and legacy progress follow another language change without rewriting history');
   }
 
+  // FSB transcription notices: speech-to-text.js passes a FsbTranscription
+  // NOTICES code to showVoiceNotice. Every code has catalogued words in every
+  // locale, a refusal after a recording adds the dictate-again line, and an
+  // unknown code throws so the first-use notice stays due.
+  {
+    const transcription = require('../extension/utils/fsb-transcription.js');
+    const sidepanelSource = fs.readFileSync(path.join(root, 'extension/ui/sidepanel.js'), 'utf8');
+    const noticesStart = sidepanelSource.indexOf('const VOICE_NOTICES = Object.freeze({');
+    const noticesEnd = sidepanelSource.indexOf('});', noticesStart) + 3;
+    check(noticesStart !== -1 && noticesEnd > noticesStart, 'the side panel holds the voice notice words');
+    check(sidepanelSource.includes('new FSBSpeechToText(chatInput, micBtn, sendBtn, { onNotice: showVoiceNotice });'),
+      'the side panel hands voice notices to showVoiceNotice');
+    for (const code of locale.PUBLIC_LOCALES) {
+      const api = freshLocale().fsbUiLocale;
+      api.setOverride(code);
+      const { context, log, storage } = sidepanelMessageContext(api);
+      vm.runInContext(sidepanelSource.slice(noticesStart, noticesEnd) + '\n'
+        + extractNamedFunction(sidepanelSource, 'showVoiceNotice'), context);
+      const cat = shippedCatalogs[code];
+      const expected = [];
+      for (const notice of Object.values(transcription.NOTICES)) {
+        const key = 'shell_voice_' + notice;
+        check(typeof cat[key] === 'string' && cat[key].length > 0, `${code} catalogs ${key}`);
+        context.showVoiceNotice(notice, { recordingLost: false });
+        expected.push(cat[key]);
+        if (notice !== transcription.NOTICES.firstUse) {
+          context.showVoiceNotice(notice, { recordingLost: true });
+          expected.push(cat.shell_voice_dictate_again.replace('$NOTICE$', () => cat[key]));
+        }
+      }
+      let threw = false;
+      try { context.showVoiceNotice('not_a_notice', {}); } catch (_error) { threw = true; }
+      check(threw, `${code} an unknown voice notice throws`);
+      await context._flushMessageLog('visible-conversation');
+      const rows = log.getMessages(storage[log.STORAGE_KEY], 'visible-conversation');
+      check(rows.length === expected.length && rows.every((row, i) => row.content === expected[i]),
+        `${code} voice notices show their catalogued words, with the dictate-again line after a lost recording`);
+    }
+  }
+
   const failureCases = [
     ['provider_error', '$NAME$ reported an error before completing this task. Raw provider output was not retained.'],
     ['daemon_restart_lost_run', 'The previous agent process was stopped and was not reattached. Start a new task when the local service is ready.'],

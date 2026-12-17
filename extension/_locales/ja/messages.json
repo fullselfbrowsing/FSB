@@ -326,6 +326,29 @@
   "shell_steer_unread_returned": {
     "message": "タスクがメッセージを読む前に終了しました。メッセージ欄に戻しました。"
   },
+  "shell_voice_first_use": {
+    "message": "音声入力では、各録音を FSB サーバーに送信し、サーバーが OpenRouter で文字起こしします。FSB は音声もテキストも保存しません。"
+  },
+  "shell_voice_used_up": {
+    "message": "今月の FSB の無料文字起こしを使い切りました。マイクはこれからブラウザの音声認識を使います。"
+  },
+  "shell_voice_paused": {
+    "message": "FSB の文字起こしは来月まで一時停止しています。マイクはこれからブラウザの音声認識を使います。"
+  },
+  "shell_voice_network_limit": {
+    "message": "FSB の文字起こしは、今日はこのネットワークから新しいユーザーを追加できません。明日まではマイクがブラウザの音声認識を使います。"
+  },
+  "shell_voice_unavailable": {
+    "message": "FSB の文字起こしは現在利用できません。当面はマイクがブラウザの音声認識を使います。"
+  },
+  "shell_voice_dictate_again": {
+    "message": "$NOTICE$もう一度音声入力するには、マイクを押してください。",
+    "placeholders": {
+      "notice": {
+        "content": "$1"
+      }
+    }
+  },
   "shell_connecting": {
     "message": "ページに接続しています..."
   },

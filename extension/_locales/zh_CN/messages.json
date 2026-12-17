@@ -326,6 +326,29 @@
   "shell_steer_unread_returned": {
     "message": "任务在读取你的消息之前已结束。消息已放回输入框。"
   },
+  "shell_voice_first_use": {
+    "message": "语音输入会将每段录音发送到 FSB 服务器，由服务器通过 OpenRouter 转写。FSB 不保留音频或文本。"
+  },
+  "shell_voice_used_up": {
+    "message": "你本月的 FSB 免费转写额度已用完。麦克风现在改用浏览器自带的语音识别。"
+  },
+  "shell_voice_paused": {
+    "message": "FSB 转写已暂停，下个月恢复。麦克风现在改用浏览器自带的语音识别。"
+  },
+  "shell_voice_network_limit": {
+    "message": "今天 FSB 转写无法再添加来自此网络的新用户。明天之前，麦克风使用浏览器自带的语音识别。"
+  },
+  "shell_voice_unavailable": {
+    "message": "FSB 转写暂时不可用。麦克风目前改用浏览器自带的语音识别。"
+  },
+  "shell_voice_dictate_again": {
+    "message": "$NOTICE$请按麦克风重新听写。",
+    "placeholders": {
+      "notice": {
+        "content": "$1"
+      }
+    }
+  },
   "shell_connecting": {
     "message": "正在连接页面..."
   },

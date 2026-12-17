@@ -4190,7 +4190,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Initialize speech-to-text for microphone button
   if (micBtn && typeof FSBSpeechToText !== 'undefined') {
-    new FSBSpeechToText(chatInput, micBtn, sendBtn);
+    new FSBSpeechToText(chatInput, micBtn, sendBtn, { onNotice: showVoiceNotice });
   }
 
   // The unified active-tab synchronization above owns conversation and
@@ -5440,6 +5440,32 @@ function renderPersistedMessage(content, role, kind, uiMessage) {
     }
   }
   chatMessages.appendChild(messageDiv);
+}
+
+// Notices from FSB's hosted voice transcription. speech-to-text.js passes a
+// FsbTranscription.NOTICES code and the words live here, localized through
+// ui-locale.js. An unknown code throws, so speech-to-text.js treats the
+// notice as not shown and keeps the first recording off the server.
+const VOICE_NOTICES = Object.freeze({
+  first_use: 'Voice input sends each recording to the FSB server, which has OpenRouter transcribe it. FSB keeps neither the audio nor the text.',
+  used_up: 'Your free FSB transcription for this month is used up. The mic now uses your browser\'s speech recognition.',
+  paused: 'FSB transcription is paused until next month. The mic now uses your browser\'s speech recognition.',
+  network_limit: 'FSB transcription can\'t add new users from this network today. The mic uses your browser\'s speech recognition until tomorrow.',
+  unavailable: 'FSB transcription is unavailable right now. The mic uses your browser\'s speech recognition for now.',
+});
+
+function showVoiceNotice(code, detail) {
+  if (!Object.prototype.hasOwnProperty.call(VOICE_NOTICES, code)) {
+    throw new TypeError('unknown_voice_notice');
+  }
+  const english = VOICE_NOTICES[code];
+  // After a refusal the clip is gone: the browser's recognition cannot
+  // transcribe a recording, so the user dictates again.
+  if (detail && detail.recordingLost) {
+    addMessage('$NOTICE$ Press the mic to dictate again.', 'system', undefined, { notice: { english } });
+  } else {
+    addMessage(english, 'system');
+  }
 }
 
 // Add message to chat with modern bubble styling

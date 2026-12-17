@@ -326,6 +326,29 @@
   "shell_steer_unread_returned": {
     "message": "任務在讀取你的訊息之前已結束。訊息已放回輸入框。"
   },
+  "shell_voice_first_use": {
+    "message": "語音輸入會將每段錄音傳送到 FSB 伺服器，由伺服器透過 OpenRouter 轉寫。FSB 不會保留音訊或文字。"
+  },
+  "shell_voice_used_up": {
+    "message": "你本月的 FSB 免費轉寫額度已用完。麥克風現在改用瀏覽器內建的語音辨識。"
+  },
+  "shell_voice_paused": {
+    "message": "FSB 轉寫已暫停，下個月恢復。麥克風現在改用瀏覽器內建的語音辨識。"
+  },
+  "shell_voice_network_limit": {
+    "message": "今天 FSB 轉寫無法再新增來自此網路的新使用者。明天之前，麥克風會使用瀏覽器內建的語音辨識。"
+  },
+  "shell_voice_unavailable": {
+    "message": "FSB 轉寫暫時無法使用。麥克風目前改用瀏覽器內建的語音辨識。"
+  },
+  "shell_voice_dictate_again": {
+    "message": "$NOTICE$請按麥克風重新聽寫。",
+    "placeholders": {
+      "notice": {
+        "content": "$1"
+      }
+    }
+  },
   "shell_connecting": {
     "message": "正在連線到頁面..."
   },

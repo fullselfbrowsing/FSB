@@ -326,6 +326,29 @@
   "shell_steer_unread_returned": {
     "message": "Tugas berakhir sebelum membaca pesan Anda. Pesan itu kembali ke kotak pesan."
   },
+  "shell_voice_first_use": {
+    "message": "Input suara mengirim setiap rekaman ke server FSB, yang meminta OpenRouter mentranskripsikannya. FSB tidak menyimpan audio maupun teksnya."
+  },
+  "shell_voice_used_up": {
+    "message": "Transkripsi FSB gratis Anda untuk bulan ini sudah habis. Mikrofon sekarang memakai pengenalan suara browser Anda."
+  },
+  "shell_voice_paused": {
+    "message": "Transkripsi FSB dijeda hingga bulan depan. Mikrofon sekarang memakai pengenalan suara browser Anda."
+  },
+  "shell_voice_network_limit": {
+    "message": "Transkripsi FSB tidak dapat menambah pengguna baru dari jaringan ini hari ini. Hingga besok, mikrofon memakai pengenalan suara browser Anda."
+  },
+  "shell_voice_unavailable": {
+    "message": "Transkripsi FSB sedang tidak tersedia. Untuk sementara, mikrofon memakai pengenalan suara browser Anda."
+  },
+  "shell_voice_dictate_again": {
+    "message": "$NOTICE$ Tekan mikrofon untuk mendikte lagi.",
+    "placeholders": {
+      "notice": {
+        "content": "$1"
+      }
+    }
+  },
   "shell_connecting": {
     "message": "Menghubungkan ke halaman..."
   },
