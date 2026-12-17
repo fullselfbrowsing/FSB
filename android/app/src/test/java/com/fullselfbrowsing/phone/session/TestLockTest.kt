@@ -175,6 +175,12 @@ class TestLockTest {
         assertEquals("Digit ", TestLockActivity.DIGIT)
         assertEquals("Unlock", TestLockActivity.UNLOCK)
         val screen = main("session/TestLockActivity.kt")
+        // Review B-IN-05: the screen reads the PIN again after each write, so one that opened before the first save's
+        // commit was done does not refuse every entry, Auto-Login's included.
+        val content = between(screen, "setContent {", "Surface(Modifier.fillMaxSize()) {")
+        assertTrue(content.contains("val written by TestLockPin.written.collectAsState()"))
+        assertTrue(content.contains("val read by produceState<Pair<Boolean, String?>>(false to null, written) {"))
+        assertTrue(content.contains("withContext(Dispatchers.IO) { TestLockPin.read(applicationContext) }"))
         assertTrue(screen.contains("Key(digit.toString(), TestLockActivity.DIGIT + digit) { press(digit) }"))
         assertTrue(screen.contains("Key(\"0\", TestLockActivity.DIGIT + \"0\") { press('0') }"))
         assertTrue(screen.contains(".semantics { contentDescription = TestLockActivity.UNLOCK }"))

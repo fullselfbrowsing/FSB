@@ -29,6 +29,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -87,7 +88,10 @@ internal class TestLockActivity : ComponentActivity() {
         setContent {
             FsbProductTheme {
                 // Read off the main thread. Until it is read, no key is shown, so Auto-Login waits and tries again.
-                val read by produceState<Pair<Boolean, String?>>(false to null) {
+                // Read again after each write of the PIN: a screen that opened before the first save's commit was done
+                // read none, and takes the PIN once it is stored (review B-IN-05).
+                val written by TestLockPin.written.collectAsState()
+                val read by produceState<Pair<Boolean, String?>>(false to null, written) {
                     value = true to withContext(Dispatchers.IO) { TestLockPin.read(applicationContext) }
                 }
                 Surface(Modifier.fillMaxSize()) {
