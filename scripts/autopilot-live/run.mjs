@@ -25,7 +25,7 @@
 //
 //   node scripts/autopilot-live/run.mjs --tasks scripts/autopilot-live/tasks.json \
 //     --proxy-port 18777 --model nvidia/nemotron-3-ultra-550b-a55b:free \
-//     --out .context/live/batch-1 [--loops next] [--repeat 3] [--only id,id]
+//     --out .context/live/batch-1 [--loops next,pi] [--repeat 3] [--only id,id]
 //     [--headful] [--max-iterations 30] [--detach-worker] [--extension-src <dir>] [--commit <sha>]
 //
 // --detach-worker (next loop only) leaves the worker without a debugger while
@@ -47,6 +47,7 @@ function arg(name, fallback) {
   return at > 0 && process.argv[at + 1] !== undefined ? process.argv[at + 1] : fallback;
 }
 const flag = (name) => process.argv.includes('--' + name);
+const PI_HOST_BUNDLE = 'dist/offscreen/pi-host.js';
 
 const CHROME = [process.env.FSB_CHROME_BIN,
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -72,6 +73,9 @@ export function prepareExtension(targetDir, proxyPort, sourceDir = join(ROOT, 'e
   for (const file of ['offscreen/lattice-host.js', 'dist/offscreen/lattice-host.js', 'ai/universal-provider.js', 'ai/model-discovery.js']) {
     patch(file, 'https://openrouter.ai/api/v1', proxy);
   }
+  // The pi engine's provider calls, with pi-ai's OpenRouter model table, are
+  // bundled here. Trees from before the pi engine have no such file.
+  if (existsSync(join(targetDir, PI_HOST_BUNDLE))) patch(PI_HOST_BUNDLE, 'https://openrouter.ai/api/v1', proxy);
   patch('utils/telemetry-collector.js', "'https://full-selfbrowsing.com/api/telemetry/events'", "'http://127.0.0.1:9/telemetry-off'");
   // The copy is not the shipped build, so its manifest says so.
   const manifestPath = join(targetDir, 'manifest.json');
@@ -403,6 +407,9 @@ async function main() {
   const extensionSrc = resolve(arg('extension-src', join(ROOT, 'extension')));
   if (loops.includes('legacy') && !existsSync(join(extensionSrc, 'ai/agent-loop.js'))) {
     throw new Error(`${extensionSrc} has no old loop (ai/agent-loop.js); pass --extension-src of a tree from a067da0a7 or earlier`);
+  }
+  if (loops.includes('pi') && !existsSync(join(extensionSrc, PI_HOST_BUNDLE))) {
+    throw new Error(`${extensionSrc} has no pi engine (${PI_HOST_BUNDLE}); pass --extension-src of a tree that has it`);
   }
   mkdirSync(outDir, { recursive: true });
   const status = await (await fetch(`http://127.0.0.1:${proxyPort}/__status`)).json();
