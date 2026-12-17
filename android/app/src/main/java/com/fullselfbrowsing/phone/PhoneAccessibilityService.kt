@@ -1223,6 +1223,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             node = node,
             locked = locked(),
             pairingLost = bridge.dropped,
+            foreground = info.packageName,
         )
     }
 

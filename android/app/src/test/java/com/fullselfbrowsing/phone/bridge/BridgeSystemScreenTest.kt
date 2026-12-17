@@ -36,4 +36,41 @@ class BridgeSystemScreenTest {
         assertTrue(enter.hold)
         assertEquals(Effect.PermissionGrant, supervisor.gate.pendingEffect)
     }
+
+    @Test
+    fun aRefOnASystemScreenThatIsNotInFrontIsRefusedBeforeAnySheet() {
+        // Review WR-01: in split screen the ref's own app is the permission controller, and mail is in front.
+        val supervisor = SafetySupervisor(access = { null }, onRefusal = { _, _, _, _ -> })
+        val client = client(supervisor, ActionContext(packageName = permissions, foreground = "com.example.mail"))
+        val asked = mutableListOf<String>()
+        client.onConfirmation = { asked += it }
+        val result = client.handle(frame("click", """{"ref":"e4"}"""))
+        assertEquals("system_screen_not_in_front", result.errorCode)
+        assertFalse(result.hold)
+        assertFalse(supervisor.gate.isPending)
+        assertTrue(asked.isEmpty())
+        // A read of that ref, or leaving, opens no sheet, so it is not refused by this rule.
+        assertEquals("not-ready", client.handle(frame("getText", """{"ref":"e4"}""")).errorCode)
+        assertEquals("not-ready", client.handle(frame("back", """{"ref":"e4"}""")).errorCode)
+        // With the screen in front, the same tap asks the owner.
+        val front = client(supervisor, ActionContext(packageName = permissions, foreground = permissions))
+        assertEquals("confirmation_pending", front.handle(frame("click", """{"ref":"e4"}""")).errorCode)
+        assertEquals(Effect.PermissionGrant, supervisor.gate.pendingEffect)
+    }
+
+    @Test
+    fun aLockedPhoneOrALostPairingStillStopsTheAgent() {
+        for ((context, code) in listOf(
+            ActionContext(packageName = permissions, foreground = "com.example.mail", locked = true) to "locked",
+            ActionContext(packageName = permissions, foreground = "com.example.mail", pairingLost = true) to "pairing_lost",
+        )) {
+            val supervisor = SafetySupervisor(access = { null }, onRefusal = { _, _, _, _ -> })
+            val client = client(supervisor, context)
+            val stops = mutableListOf<String>()
+            client.onRefusal = { stops += it }
+            assertEquals(code, client.handle(frame("click", """{"ref":"e4"}""")).errorCode)
+            assertEquals(listOf(code), stops)
+            assertTrue(supervisor.selfDisabled)
+        }
+    }
 }

@@ -41,6 +41,14 @@ class SystemScreenWiringTest {
         )
     }
 
+    @Test fun theBridgeIsToldTheAppInFrontBesideTheRefsOwnApp() {
+        // Review WR-01: BridgeSystemScreenTest covers the rule; the service must hand it both apps.
+        val source = repoFile("$phone/PhoneAccessibilityService.kt").readText()
+        val body = source.substringAfter("private fun actionContext(raw: String)").substringBefore("\n    }\n")
+        assertTrue(body, body.contains("packageName = liveTree.packageOf(ref) ?: info.packageName,"))
+        assertTrue(body, body.contains("foreground = info.packageName,"))
+    }
+
     private fun repoFile(relative: String): File {
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
         return File(root, relative)

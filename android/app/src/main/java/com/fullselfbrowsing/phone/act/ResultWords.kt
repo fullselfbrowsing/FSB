@@ -178,7 +178,7 @@ object ResultWords {
             "Ask the user to open FSB on the phone and, under Rules, tap Grant for this app or set it to Auto, then retry the call once. Do not retry in a loop before they do.",
         ),
         "system_screen_not_in_front" to Words(
-            "That point is on Android's permission screen or package installer, which is not the app in front, so the phone did not touch it. A tap there needs the owner's approval, and the phone asks for it only while that screen is the app in front.",
+            "That point or element is on Android's permission screen or package installer, which is not the app in front, so the phone did not touch it. A tap there needs the owner's approval, and the phone asks for it only while that screen is the app in front.",
             "Call get_page_snapshot. If that screen should get the tap, ask the user to bring it to the front, then send the tap again; the owner approves it on the phone.",
         ),
         "otp_refused" to Words(

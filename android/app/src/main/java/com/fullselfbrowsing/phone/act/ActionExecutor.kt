@@ -97,26 +97,28 @@ class ActionExecutor(
         val disconnected = ActionResult(false, "device_disconnected", tool)
         var approved = false
         val permission = whileConnected connected@{
-            // A locked or unpaired phone goes on to decide, so its stop still fires.
-            if (!env.locked && !env.pairingLost && systemScreenBehind(tool, raw, packageName)) {
-                return@connected ActionResult(success = false, errorCode = "system_screen_not_in_front", tool = tool)
-            }
-            val decision = supervisor.decide(
-                PhoneAction(
-                    tool = tool,
-                    frameType = "mcp:execute-action",
-                    packageName = packageName,
-                    nodeLabel = looked?.text?.ifBlank { looked.contentDescription },
-                    node = looked,
-                    ref = ref,
-                    params = mapOf(
-                        "text" to (EnvelopeCodec.field(raw, "text") ?: ""),
-                        "key" to EnvelopeCodec.field(raw, "key"),
-                        "locked" to env.locked,
-                        "pairingLost" to env.pairingLost,
-                    ),
+            val action = PhoneAction(
+                tool = tool,
+                frameType = "mcp:execute-action",
+                packageName = packageName,
+                nodeLabel = looked?.text?.ifBlank { looked.contentDescription },
+                node = looked,
+                ref = ref,
+                params = mapOf(
+                    "text" to (EnvelopeCodec.field(raw, "text") ?: ""),
+                    "key" to EnvelopeCodec.field(raw, "key"),
+                    "locked" to env.locked,
+                    "pairingLost" to env.pairingLost,
                 ),
             )
+            // A coordinate point, or a ref, on a system screen that is not the app in front (review WR-01 for the
+            // ref). A locked or unpaired phone goes on to decide, so its stop still fires.
+            if (!env.locked && !env.pairingLost && (systemScreenBehind(tool, raw, packageName) ||
+                    packageName != env.packageName && supervisor.holdsForScreen(action))
+            ) {
+                return@connected ActionResult(success = false, errorCode = "system_screen_not_in_front", tool = tool)
+            }
+            val decision = supervisor.decide(action)
             approved = decision.approved
             if (!decision.success) ActionResult(false, decision.code, tool)
             else pointRefusal(tool, raw, looked) ?: ActionResult(true, null, tool)

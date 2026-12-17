@@ -21,6 +21,8 @@ class ActionContext(
     val node: com.fullselfbrowsing.phone.safety.MaskNode? = null,
     val locked: Boolean = false,
     val pairingLost: Boolean = false,
+    /** The app in front. [packageName] is the ref's own app, which in split screen or a pop-up window may differ. */
+    val foreground: String? = packageName,
 )
 
 class BridgeClient(
@@ -170,10 +172,10 @@ class BridgeClient(
     private fun handleAction(raw: String, tool: String?, generation: Long): HandleResult {
         val disconnected = HandleResult(false, "device_disconnected")
         val context = contextProvider(raw)
-        val permission = withSession(generation) {
+        val permission = withSession(generation) session@{
             supervisorSawActionBeforeResult = true
             val wasPending = supervisor.gate.refresh()
-            val decision = supervisor.decide(PhoneAction(
+            val action = PhoneAction(
                 tool = tool.orEmpty(),
                 frameType = "mcp:execute-action",
                 packageName = context.packageName,
@@ -186,7 +188,15 @@ class BridgeClient(
                     "locked" to context.locked,
                     "pairingLost" to context.pairingLost,
                 ),
-            ))
+            )
+            // A ref in Android's permission screen or package installer while that screen is not the app in front,
+            // in split screen or a pop-up window: the approved run needs the screen in front, so its sheet could never
+            // run. It is refused before any sheet opens. A locked phone and a lost pairing go on to decide, so their
+            // stops still fire (review WR-01).
+            if (!context.locked && !context.pairingLost && context.packageName != context.foreground &&
+                supervisor.holdsForScreen(action)
+            ) return@session HandleResult(false, "system_screen_not_in_front")
+            val decision = supervisor.decide(action)
             if (decision.success) {
                 lastActionId = EnvelopeCodec.field(raw, "id")
                 HandleResult(true, null)

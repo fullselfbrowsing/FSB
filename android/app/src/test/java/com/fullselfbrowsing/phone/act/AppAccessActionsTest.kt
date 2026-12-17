@@ -25,6 +25,8 @@ class AppAccessActionsTest {
     private val store = AppAccessStore(MemoryPrefs()) { now }
     private val asked = mutableListOf<String>()
     private var front: String? = "com.example.mail"
+    /** The app a ref's node belongs to, when it is not the app in front (split screen or a pop-up window). */
+    private var refPackage: String? = null
     private var handlers: List<String> = emptyList()
     private val missing = mutableSetOf<String>()
     private val sink = AccessSink()
@@ -37,7 +39,7 @@ class AppAccessActionsTest {
         badge = OverlayBadge(),
         sdk = 33,
         tree = { "tree" },
-        packageLookup = { front },
+        packageLookup = { ref -> refPackage?.takeIf { !ref.isNullOrBlank() } ?: front },
         environment = { ActionEnvironment(packageName = front) },
         windowPackage = { id ->
             when (id) {
@@ -237,6 +239,23 @@ class AppAccessActionsTest {
         assertEquals(0, sink.drags)
         assertFalse(supervisor.gate.isPending)
         assertFalse(supervisor.selfDisabled)
+    }
+
+    @Test
+    fun aRefOnASystemScreenThatIsNotInFrontIsRefused() {
+        // Review WR-01: the held run would need the screen in front, so no sheet opens for a ref in it.
+        refPackage = "com.google.android.permissioncontroller"
+        refs.assign(UiNode(windowId = 1, resourceId = "a", className = "android.widget.Button", text = "Allow"))
+        assertEquals("system_screen_not_in_front", run("click", """{"ref":"e1"}""").errorCode)
+        assertEquals("system_screen_not_in_front", run("type", """{"ref":"e1","text":"x"}""").errorCode)
+        assertFalse(supervisor.gate.isPending)
+        assertFalse(supervisor.selfDisabled)
+        // Leaving with a ref there touches nothing, so it is not refused.
+        assertTrue(run("back", """{"ref":"e1"}""").success)
+        // With that screen in front, the tap asks the owner.
+        front = "com.google.android.permissioncontroller"
+        assertEquals("confirmation_pending", run("click", """{"ref":"e1"}""").errorCode)
+        assertEquals(Effect.PermissionGrant, supervisor.gate.pendingEffect)
     }
 
     @Test

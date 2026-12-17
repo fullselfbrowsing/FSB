@@ -113,6 +113,13 @@ class SafetySupervisor(
 
     fun exposesConfirmedParameter(): Boolean = false
 
+    /**
+     * Whether [action] would wait for the owner's approval because it touches one of Android's two system screens
+     * (screenEffect). The bridge and the executor refuse such an action on a screen that is not the app in front
+     * before decide, as system_screen_not_in_front, since its sheet could never run (review WR-01).
+     */
+    fun holdsForScreen(action: PhoneAction): Boolean = screenEffect(action) != null
+
     private fun isFill(tool: String): Boolean = tool in FILLS
 
     private fun isMutating(tool: String): Boolean = tool !in READS
