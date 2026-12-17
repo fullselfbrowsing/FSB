@@ -15769,46 +15769,25 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(fs.existsSync(awsExtPath) ? readSource(awsExtPath) === awsSrc : true,
       'extension/catalog/handlers/aws.js matches catalog/handlers/aws.js when present');
 
-    const awsHtml = '<!doctype html>'
-      + '<meta name="awsc-session-data" content="{&quot;accountId&quot;:&quot;123456789012&quot;,&quot;displayName&quot;:&quot;FSB Role&quot;,&quot;sessionARN&quot;:&quot;arn:aws:sts::123456789012:assumed-role/Fsb/Test&quot;,&quot;infrastructureRegion&quot;:&quot;us-east-1&quot;}">'
-      + '<meta name="awsc-mezz-region" content="us-west-2">'
-      + '<meta name="awsc-mezz-data" content="{&quot;regions&quot;:[{&quot;id&quot;:&quot;us-east-1&quot;,&quot;name&quot;:&quot;United States&quot;,&quot;location&quot;:&quot;N. Virginia&quot;,&quot;optIn&quot;:true}]}">';
-    function makeAwsCtx(options) {
-      const opts = options || {};
+    for (const [action, origin, tabId] of [
+      ['get_current_user', 'https://console.aws.amazon.com', 292],
+      ['list_regions', 'https://us-west-2.console.aws.amazon.com', 293]
+    ]) {
       const calls = [];
-      return {
-        calls: calls,
-        tabId: opts.tabId || 291,
-        currentUrl: opts.currentUrl || 'https://console.aws.amazon.com/ec2/home?region=us-west-2#Instances:',
-        async executeBoundSpec(spec, tabId) {
-          calls.push({ spec: spec, tabId: tabId });
-          return { success: true, status: 200, data: opts.html || awsHtml };
+      const fixture = { success: true, data: { example: action } };
+      const out = await aws['aws.' + action].handle({}, {
+        origin,
+        tabId,
+        async executeBoundPageRead(request, target) {
+          calls.push({ request, target });
+          return fixture;
         }
-      };
+      });
+      check(out === fixture && calls.length === 1 && calls[0].target === tabId
+        && calls[0].request.origin === origin && calls[0].request.namespace === 'aws'
+        && calls[0].request.action === action && Object.keys(calls[0].request.args).length === 0,
+        'aws.' + action + ' uses the selected console document read');
     }
-
-    const awsUserCtx = makeAwsCtx({ tabId: 292 });
-    const awsUser = await aws['aws.get_current_user'].handle({}, awsUserCtx);
-    check(awsUser && awsUser.success === true
-      && awsUser.data.user.account_id === '123456789012'
-      && awsUser.data.user.username === 'FSB Role'
-      && awsUser.data.user.session_arn.indexOf('assumed-role/Fsb/Test') !== -1
-      && awsUserCtx.calls.length === 1
-      && awsUserCtx.calls[0].tabId === 292
-      && awsUserCtx.calls[0].spec.url === awsUserCtx.currentUrl
-      && awsUserCtx.calls[0].spec.origin === 'https://console.aws.amazon.com'
-      && awsUserCtx.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && awsUserCtx.calls[0].spec.extract === '@',
-      'aws.get_current_user reads same-origin console metadata and maps identity fields');
-
-    const awsRegionsCtx = makeAwsCtx({ tabId: 293 });
-    const awsRegions = await aws['aws.list_regions'].handle({}, awsRegionsCtx);
-    check(awsRegions && awsRegions.success === true
-      && awsRegions.data.current_region === 'us-west-2'
-      && awsRegions.data.regions[0].id === 'us-east-1'
-      && awsRegions.data.regions[0].opt_in === true
-      && awsRegionsCtx.calls.length === 1,
-      'aws.list_regions maps console region metadata from the same-origin page');
 
     const awsReadCalls = [];
     const awsReadFallback = await aws['aws.list_instances'].handle({}, {

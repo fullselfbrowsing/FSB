@@ -48,15 +48,6 @@ function perseus(data) {
     '</script></body></html>';
 }
 
-function homeHtml() {
-  return [
-    '<html><head><title>Fiverr Fixture</title></head><body>',
-    '<script>initialData.FiverrContext={"userId":42,"currency":"USD","countryCode":"US","locale":"en-US","isPro":true};</script>',
-    '<script>initialData.UserActivationMessage={"username":"buyer_user"};</script>',
-    '</body></html>'
-  ].join('');
-}
-
 function makeCtx(responses) {
   const calls = [];
   return {
@@ -234,26 +225,24 @@ function makeCtx(responses) {
       && conversationOut.data.conversation.messages[0].attachment_count === 1,
     'Fiverr inbox reads map conversation summaries and messages');
 
-  const page = makeCtx({ '/': homeHtml() });
-  const contextOut = await handlers['fiverr.get_current_page_context'].handle({}, page.ctx);
-  const draftOut = await handlers['fiverr.draft_message'].handle({
-    recipient_username: '/seller',
-    body: '  Hello there  '
-  }, page.ctx);
-  check(page.calls.length === 2
-      && page.calls.every((call) => call.spec.url === ORIGIN + '/'),
-    'Fiverr context and draft reads use the first-party home page context');
-  check(contextOut && contextOut.success === true
-      && contextOut.data.username === 'buyer_user'
-      && contextOut.data.user_id === 42
-      && contextOut.data.current_url === ORIGIN + '/fixture',
-    'fiverr.get_current_page_context maps account and tab context');
-  check(draftOut && draftOut.success === true
-      && draftOut.data.from === 'buyer_user'
-      && draftOut.data.recipient_username === 'seller'
-      && draftOut.data.char_count === 11
-      && draftOut.data.ready_to_send === true,
-    'fiverr.draft_message validates and previews without sending');
+  for (const [action, args] of [
+    ['get_current_page_context', {}],
+    ['draft_message', { recipient_username: '/seller', body: '  Hello there  ' }]
+  ]) {
+    const calls = [];
+    const fixture = { success: true, data: { example: action } };
+    const out = await handlers['fiverr.' + action].handle(args, {
+      tabId: 517,
+      async executeBoundPageRead(request, tabId) {
+        calls.push({ request, tabId });
+        return fixture;
+      }
+    });
+    check(out === fixture && calls.length === 1 && calls[0].tabId === 517
+        && calls[0].request.origin === ORIGIN && calls[0].request.namespace === 'fiverr'
+        && calls[0].request.action === action && calls[0].request.args === args,
+      'fiverr.' + action + ' calls the selected page reader');
+  }
 
   const invalid = makeCtx({});
   const invalidOut = await handlers['fiverr.search_gigs'].handle({ query: '   ' }, invalid.ctx);

@@ -1597,6 +1597,10 @@
           || recipe.endpoint !== '/' || pageRead.action !== 'get_file_content')) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-bitbucket-page-read' });
       }
+      if (pageRead.namespace === 'fiverr' && (recipe.origin !== 'https://www.fiverr.com'
+          || !['get_current_page_context', 'draft_message'].includes(pageRead.action))) {
+        return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-fiverr-page-read' });
+      }
       if (pageRead.namespace === 'figma' && (recipe.origin !== 'https://www.figma.com'
           || !['get_current_user', 'get_team_info', 'list_files', 'list_recent_files', 'list_teams'].includes(pageRead.action))) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-figma-page-read' });
@@ -1623,6 +1627,16 @@
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-snowflake-page-read' });
       }
       var pageOrigin = recipe.origin;
+      if (pageRead.namespace === 'aws') {
+        var consoleRead = global.FsbHandlerAws?.[recipe.id];
+        if (recipe.origin !== 'https://console.aws.amazon.com' || typeof consoleRead?.matchesConsoleOrigin !== 'function') {
+          return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-aws-console-read' });
+        }
+        if (!consoleRead.matchesConsoleOrigin(opts.tabOrigin)) {
+          return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'aws-console-origin' });
+        }
+        pageOrigin = opts.tabOrigin;
+      }
       if (pageRead.namespace === 'grafana') {
         var grafanaHandlers = global.FsbHandlerGrafana;
         var grafanaRead = grafanaHandlers && owns(grafanaHandlers, recipe.id) && grafanaHandlers[recipe.id];

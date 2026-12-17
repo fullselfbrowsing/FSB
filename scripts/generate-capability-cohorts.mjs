@@ -1334,12 +1334,14 @@ export function pageReadCohortCases() {
   const apps = {
     airbnb: ['get_listing_from_page', 'get_search_results'],
     airtable: ['list_workspaces'],
+    aws: ['get_current_user', 'list_regions'],
     azure: null,
     bitbucket: ['get_file_content'],
     clickhouse: null,
     cockroachdb: null,
     dockerhub: null,
     figma: ['get_current_user', 'get_team_info', 'list_files', 'list_recent_files', 'list_teams'],
+    fiverr: ['draft_message', 'get_current_page_context'],
     ganalytics: ['check_compatibility', 'get_active_property', 'get_current_user', 'get_metadata',
       'list_accounts', 'run_batch_report', 'run_realtime_report', 'run_report'],
     gcal: null,
@@ -1359,11 +1361,12 @@ export function pageReadCohortCases() {
     twitch: null,
     whatsapp: null
   };
+  const tabOrigins = { aws: 'https://us-west-2.console.aws.amazon.com', grafana: 'https://fixturestack.grafana.net' };
   return Object.entries(apps).flatMap(([app, actions]) => Object.entries(require('../catalog/handlers/' + app + '.js'))
     .filter(([slug, handler]) => handler.sideEffectClass === 'read' && (!actions || actions.includes(slug.slice(app.length + 1))))
     .map(([slug, handler]) => ({
       slug, handler, sampleArgs: analyticsPageSamples[slug],
-      ...(app === 'grafana' ? { tabOrigin: 'https://fixturestack.grafana.net' } : {})
+      tabOrigin: tabOrigins[app]
     })));
 }
 

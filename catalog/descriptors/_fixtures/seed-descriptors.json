@@ -1038,7 +1038,7 @@
       "get current user in aws",
       "get the authenticated aws user profile in aws"
     ],
-    "description": "Get the currently authenticated AWS user profile including account ID, username, ARN, and current region. Reads from console session data and cookies — does not make an AWS API call.",
+    "description": "Get the AWS account ID, display name, session ARN, sign-in type, and current region from the selected AWS Management Console page.",
     "actionVerb": "get",
     "sideEffectClass": "read",
     "backing": "dom"
@@ -10276,7 +10276,7 @@
       "get current page context in fiverr",
       "identify the logged-in user and current page in fiverr"
     ],
-    "description": "Get the logged-in Fiverr account identity and the page currently open in the browser tab. Returns the username, numeric user ID, account currency/country/locale, Pro status, and the current page URL and title. Use this to confirm who is logged in and what they are looking at before taking further actions. Reads page state only — makes no network request.",
+    "description": "Get the account and page currently open in the selected Fiverr tab. Returns the username, user ID, currency, country, locale, Pro status, page title, and the page's origin and path.",
     "actionVerb": "get",
     "sideEffectClass": "read",
     "backing": "handler"

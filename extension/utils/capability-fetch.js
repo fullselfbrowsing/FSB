@@ -1475,6 +1475,116 @@
   // is intentionally narrow: it supports only hardcoded read operations and returns
   // typed fallbacks for unsupported actions or missing app modules.
 
+  function readSelectedPageMetadataInPage(request) {
+    function failure(code, reason) {
+      return { success: false, code: code, errorCode: code, error: code, reason: reason,
+        fellBackToDom: code === 'RECIPE_DOM_FALLBACK_PENDING' };
+    }
+
+    function unavailable(reason) {
+      return failure('RECIPE_DOM_FALLBACK_PENDING', reason);
+    }
+
+    function success(data) {
+      return { success: true, status: 200, data: data };
+    }
+
+    function text(value, limit) {
+      return typeof value === 'string' && value.length <= limit ? value : '';
+    }
+
+    function meta(name, limit) {
+      return text(document.head?.querySelector('meta[name="' + name + '"]')?.content, limit);
+    }
+
+    function metaJson(name, limit) {
+      var value = meta(name, limit);
+      if (!value) { return null; }
+      try { return JSON.parse(value); } catch (_err) { return null; }
+    }
+
+    function awsRead(action) {
+      if (action === 'get_current_user') {
+        var session = metaJson('awsc-session-data', 64 * 1024);
+        var account = session?.accountId;
+        var accountId = typeof account === 'number' ? String(account) : text(account, 12);
+        if (!/^\d{12}$/.test(accountId)) { return unavailable('aws-console-session-metadata-unavailable'); }
+        var sessionArn = text(session.sessionARN, 2048);
+        if (sessionArn && /^arn:aws(?:-[a-z]+)*:(?:iam|sts)::(\d{12}):\S+$/.exec(sessionArn)?.[1] !== accountId) {
+          return unavailable('aws-console-session-account-mismatch');
+        }
+        return success({ user: {
+          account_id: accountId,
+          username: text(session.displayName, 512),
+          arn: '',
+          session_arn: sessionArn,
+          region: meta('awsc-mezz-region', 64) || text(session.infrastructureRegion, 64),
+          signin_type: text(session.signinType, 64)
+        } });
+      }
+
+      if (action === 'list_regions') {
+        var rows = metaJson('awsc-mezz-data', 2 * 1024 * 1024)?.regions;
+        if (!Array.isArray(rows) || !rows.length || rows.length > 500) {
+          return unavailable('aws-console-region-metadata-unavailable');
+        }
+        var regions = [];
+        var seen = new Set();
+        for (var row of rows) {
+          var regionId = text(row?.id, 64) || text(row?.region, 64);
+          if (!/^[a-z][a-z0-9-]*$/.test(regionId) || seen.has(regionId)) {
+            return unavailable('aws-console-region-shape-mismatch');
+          }
+          seen.add(regionId);
+          regions.push({ id: regionId, name: text(row.name, 256),
+            location: text(row.location, 256) || text(row.geography, 256),
+            opt_in: row.optIn === true || row.optInStatus === 'opted-in' });
+        }
+        return success({ current_region: meta('awsc-mezz-region', 64), regions: regions });
+      }
+      return failure('RECIPE_SCHEMA_INVALID', 'unreviewed-aws-console-read');
+    }
+
+    function fiverrRead(action, pageUrl) {
+      if (action !== 'get_current_page_context' && action !== 'draft_message') {
+        return failure('RECIPE_SCHEMA_INVALID', 'unreviewed-fiverr-page-read');
+      }
+      var initial = globalThis.initialData;
+      var account = initial?.FiverrContext;
+      var userId = account?.userId;
+      if (typeof userId === 'string' && /^\d{1,16}$/.test(userId)) { userId = Number(userId); }
+      if (!Number.isSafeInteger(userId) || userId < 1) { return unavailable('fiverr-auth-context-missing'); }
+      var username = text(initial.UserActivationMessage?.username, 256).trim()
+        || text(initial.FloatingChat?.currentUsername, 256).trim() || text(account.username, 256).trim();
+      if (action === 'draft_message') {
+        return username ? success({ username: username }) : unavailable('fiverr-draft-sender-unavailable');
+      }
+      return success({
+        username: username, user_id: userId, currency: text(account.currency, 16) || 'USD',
+        country_code: text(account.countryCode, 16) || text(account.country_code, 16),
+        locale: text(account.locale, 64), is_pro: account.isPro === true,
+        current_url: pageUrl.origin + pageUrl.pathname, page_title: text(document.title, 1024)
+      });
+    }
+
+    var aws = request.namespace === 'aws';
+    var origin = request.origin;
+    var allowed = aws ? /^https:\/\/(?:(?:global|[a-z]{2}(?:-[a-z][a-z0-9]*)+-\d+)\.)?console\.aws\.amazon\.com$/.test(origin)
+      : request.namespace === 'fiverr' && origin === 'https://www.fiverr.com';
+    if (!allowed || globalThis.location?.origin !== origin) {
+      return failure('RECIPE_ORIGIN_MISMATCH', 'selected-page-origin');
+    }
+    var pageUrl = new URL(globalThis.location.href);
+    pageUrl.hash = '';
+    if (pageUrl.href !== request.tabUrl || pageUrl.username || pageUrl.password) {
+      return failure('RECIPE_ORIGIN_MISMATCH', 'selected-page-document-changed');
+    }
+    if (Object.keys(request.args || {}).length) {
+      return failure('RECIPE_SCHEMA_INVALID', 'unexpected-page-metadata-arguments');
+    }
+    return aws ? awsRead(request.action) : fiverrRead(request.action, pageUrl);
+  }
+
   function capabilityPageReadInPage(request) {
     return (async function () {
       function typedError(code, extra) {
@@ -8351,6 +8461,39 @@
     }
   }
 
+  async function executeSelectedPageRead(c, request, tab, tabId) {
+    var tabUrl = ownedContextDocument(tab, request.origin);
+    if (!tabUrl) {
+      return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'selected-page-document-unavailable' });
+    }
+    var draft = request.namespace === 'fiverr' && request.action === 'draft_message';
+    var recipient;
+    var body;
+    if (draft) {
+      var args = request.args || {};
+      if (typeof args.recipient_username !== 'string' || typeof args.body !== 'string'
+          || Object.keys(args).some(function(key) { return key !== 'recipient_username' && key !== 'body'; })) {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-fiverr-draft-arguments' });
+      }
+      recipient = args.recipient_username.trim().replace(/^[@/]+/, '');
+      body = args.body.trim();
+      if (!recipient || recipient.includes('/') || !body) {
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-fiverr-draft-arguments' });
+      }
+    }
+
+    var world = request.namespace === 'aws' ? 'ISOLATED' : 'MAIN';
+    // Only the sender lookup runs in the page. The draft is composed in the worker.
+    var bound = { origin: request.origin, namespace: request.namespace, action: request.action,
+      tabUrl: tabUrl, args: draft ? {} : request.args };
+    var result = await executePageReadScript(c, bound, tabId, world, readSelectedPageMetadataInPage);
+    if (!draft || result.success !== true) { return result; }
+    return { success: true, status: result.status, data: {
+      from: result.data.username, recipient_username: recipient, body: body,
+      char_count: body.length, ready_to_send: true
+    } };
+  }
+
   async function executeBoundPageRead(request, tabId) {
     var c = _getChrome();
     var tab = null;
@@ -8380,6 +8523,9 @@
       });
     }
 
+    if (request.namespace === 'aws' || request.namespace === 'fiverr') {
+      return executeSelectedPageRead(c, request, tab, tabId);
+    }
     if (request.namespace === 'stackoverflow') { return executeStackExchangeSearch(c, request, tabId); }
 
     if (request.namespace === 'grafana') {

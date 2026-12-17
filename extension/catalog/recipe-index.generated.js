@@ -1643,6 +1643,40 @@
     },
     {
       "schemaVersion": 3,
+      "id": "aws.get_current_user",
+      "origin": "https://console.aws.amazon.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "aws",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "aws.list_regions",
+      "origin": "https://console.aws.amazon.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "aws",
+        "action": "list_regions"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "azure.get_current_user",
       "origin": "https://portal.azure.com",
       "endpoint": "/",
@@ -9230,6 +9264,55 @@
       "pageRead": {
         "namespace": "figma",
         "action": "list_teams"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "fiverr.draft_message",
+      "origin": "https://www.fiverr.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "recipient_username": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Username of the person the message would be sent to"
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Message text to compose"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "recipient_username",
+          "body"
+        ]
+      },
+      "pageRead": {
+        "namespace": "fiverr",
+        "action": "draft_message"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "fiverr.get_current_page_context",
+      "origin": "https://www.fiverr.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "fiverr",
+        "action": "get_current_page_context"
       }
     },
     {
@@ -34068,7 +34151,7 @@
         "get current user in aws",
         "get the authenticated aws user profile in aws"
       ],
-      "description": "Get the currently authenticated AWS user profile including account ID, username, ARN, and current region. Reads from console session data and cookies — does not make an AWS API call.",
+      "description": "Get the AWS account ID, display name, session ARN, sign-in type, and current region from the selected AWS Management Console page.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -60922,7 +61005,7 @@
         "get current page context in fiverr",
         "identify the logged-in user and current page in fiverr"
       ],
-      "description": "Get the logged-in Fiverr account identity and the page currently open in the browser tab. Returns the username, numeric user ID, account currency/country/locale, Pro status, and the current page URL and title. Use this to confirm who is logged in and what they are looking at before taking further actions. Reads page state only — makes no network request.",
+      "description": "Get the account and page currently open in the selected Fiverr tab. Returns the username, user ID, currency, country, locale, Pro status, page title, and the page's origin and path.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -134796,6 +134879,14 @@
         ]
       },
       {
+        "id": "aws-console-metadata",
+        "enabled": true,
+        "operations": [
+          "aws.get_current_user",
+          "aws.list_regions"
+        ]
+      },
+      {
         "id": "instacart-reads",
         "enabled": true,
         "operations": [
@@ -135932,6 +136023,8 @@
         "id": "fiverr-reads",
         "enabled": true,
         "operations": [
+          "fiverr.draft_message",
+          "fiverr.get_current_page_context",
           "fiverr.list_conversations",
           "fiverr.search_gigs"
         ]

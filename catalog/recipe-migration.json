@@ -41,6 +41,14 @@
       ]
     },
     {
+      "id": "aws-console-metadata",
+      "enabled": true,
+      "operations": [
+        "aws.get_current_user",
+        "aws.list_regions"
+      ]
+    },
+    {
       "id": "instacart-reads",
       "enabled": true,
       "operations": [
@@ -1177,6 +1185,8 @@
       "id": "fiverr-reads",
       "enabled": true,
       "operations": [
+        "fiverr.draft_message",
+        "fiverr.get_current_page_context",
         "fiverr.list_conversations",
         "fiverr.search_gigs"
       ]

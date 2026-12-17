@@ -4,9 +4,8 @@
   /**
    * Fiverr same-origin marketplace/message READ head plus guarded messaging write.
    *
-   * Search, gig, seller, context, and inbox reads stay on first-party
-   * www.fiverr.com bound specs. The message-send write is registered but guarded
-   * fail-closed until live mutation-body UAT records and approves the request.
+   * Search, gig, seller, and inbox requests use the selected www.fiverr.com origin.
+   * Account context and draft previews use the account on the selected page.
    */
 
   var FIVERR_ORIGIN = 'https://www.fiverr.com';
@@ -232,36 +231,6 @@
     } catch (_err) {
       return { error: fallback(slug, 'fiverr-perseus-props-unparseable') };
     }
-  }
-
-  function scriptObject(text, name) {
-    var escaped = String(name || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    var patterns = [
-      new RegExp(escaped + '\\s*=\\s*(\\{[\\s\\S]*?\\});', 'i'),
-      new RegExp("[\"']" + escaped + "[\"']\\s*:\\s*(\\{[\\s\\S]*?\\})\\s*[,}]", 'i')
-    ];
-    for (var i = 0; i < patterns.length; i++) {
-      var match = patterns[i].exec(text || '');
-      if (!match || !match[1]) { continue; }
-      try { return JSON.parse(match[1]); } catch (_err) { /* keep scanning */ }
-    }
-    return null;
-  }
-
-  function extractInitialContext(text) {
-    var fiverrContext = scriptObject(text, 'initialData.FiverrContext') || scriptObject(text, 'FiverrContext') || {};
-    var activation = scriptObject(text, 'initialData.UserActivationMessage') || scriptObject(text, 'UserActivationMessage') || {};
-    var chat = scriptObject(text, 'initialData.FloatingChat') || scriptObject(text, 'FloatingChat') || {};
-    var userId = num(fiverrContext.userId);
-    return {
-      username: firstString([activation.username, chat.currentUsername, fiverrContext.username]),
-      user_id: userId,
-      currency: firstString([fiverrContext.currency, 'USD']),
-      country_code: firstString([fiverrContext.countryCode, fiverrContext.country_code]),
-      locale: firstString([fiverrContext.locale]),
-      is_pro: bool(fiverrContext.isPro),
-      authenticated: userId > 0
-    };
   }
 
   function normalizeUsername(value) {
@@ -510,33 +479,18 @@
     });
   }
 
-  var handlers = {
-    'fiverr.get_current_page_context': makeHandler(
-      'fiverr.get_current_page_context',
-      EMPTY_PARAMS,
-      'read',
-      async function (_args, ctx) {
-        var got = await executeHtml('fiverr.get_current_page_context', htmlSpec('/'), ctx);
-        if (got.error) { return got.error; }
-        var account = extractInitialContext(got.text);
-        if (!account.authenticated) {
-          return fallback('fiverr.get_current_page_context', 'fiverr-auth-context-missing');
-        }
-        return {
-          success: true,
-          data: {
-            username: account.username,
-            user_id: account.user_id,
-            currency: account.currency,
-            country_code: account.country_code,
-            locale: account.locale,
-            is_pro: account.is_pro,
-            current_url: firstString([ctx && ctx.url, FIVERR_ORIGIN + '/']),
-            page_title: firstString([ctx && ctx.title])
-          }
-        };
+  function selectedPageRead(action, params) {
+    var slug = 'fiverr.' + action;
+    return makeHandler(slug, params, 'read', async function (args, ctx) {
+      if (typeof ctx?.executeBoundPageRead !== 'function') {
+        return fallback(slug, 'fiverr-page-read-primitive-unavailable');
       }
-    ),
+      return ctx.executeBoundPageRead({ origin: FIVERR_ORIGIN, namespace: 'fiverr', action: action, args: args }, ctx.tabId);
+    });
+  }
+
+  var handlers = {
+    'fiverr.get_current_page_context': selectedPageRead('get_current_page_context', EMPTY_PARAMS),
     'fiverr.search_gigs': makeStorefrontHandler(searchGigsSlug, SEARCH_PARAMS, searchGigsRead, 'fiverr-invalid-query'),
     'fiverr.get_gig_details': makeHandler(
       'fiverr.get_gig_details',
@@ -592,31 +546,7 @@
         return { success: true, data: { conversation: mapConversation(got.data) } };
       }
     ),
-    'fiverr.draft_message': makeHandler(
-      'fiverr.draft_message',
-      DRAFT_PARAMS,
-      'read',
-      async function (args, ctx) {
-        var recipient = normalizeUsername(args.recipient_username);
-        var body = str(args.body).trim();
-        if (!recipient) { return fallback('fiverr.draft_message', 'fiverr-invalid-recipient'); }
-        if (!body) { return fallback('fiverr.draft_message', 'fiverr-empty-body'); }
-        var got = await executeHtml('fiverr.draft_message', htmlSpec('/'), ctx);
-        if (got.error) { return got.error; }
-        var account = extractInitialContext(got.text);
-        if (!account.authenticated) { return fallback('fiverr.draft_message', 'fiverr-auth-context-missing'); }
-        return {
-          success: true,
-          data: {
-            from: account.username,
-            recipient_username: recipient,
-            body: body,
-            char_count: body.length,
-            ready_to_send: recipient.length > 0 && body.length > 0
-          }
-        };
-      }
-    ),
+    'fiverr.draft_message': selectedPageRead('draft_message', DRAFT_PARAMS),
     'fiverr.send_message': guarded('fiverr.send_message', SEND_PARAMS, 'unverified-fiverr-send-message-mutation')
   };
 

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "fiverr.draft_message",
+  "origin": "https://www.fiverr.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "recipient_username": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Username of the person the message would be sent to"
+      },
+      "body": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Message text to compose"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "recipient_username",
+      "body"
+    ]
+  },
+  "pageRead": {
+    "namespace": "fiverr",
+    "action": "draft_message"
+  }
+}

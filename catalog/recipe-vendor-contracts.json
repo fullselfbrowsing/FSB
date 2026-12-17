@@ -23,6 +23,11 @@
       "path": "catalog/handlers/amplitude.js",
       "note": "The reviewed browser route, operation selector, organization header, and GraphQL documents are replayed against synthetic fixtures. OpenTabs source is pinned at 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/amplitude/src/amplitude-api.ts and src/tools/. Amplitude’s public API directory at https://amplitude.com/docs/apis documents the public API hosts."
     },
+    "aws-console-metadata": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/aws.js",
+      "note": "OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/aws-console/src/aws-api.ts and tools/get-current-user.ts and tools/list-regions.ts, pins the awsc-session-data, awsc-mezz-data, and awsc-mezz-region metadata fields on the loaded page. Both tiers project account and region data in the selected console document. AWS documents regional console origins at https://docs.aws.amazon.com/general/latest/gr/mgmt-console.html and global console DNS at https://docs.aws.amazon.com/awsconsolehelpdocs/latest/gsg/dns-configuration-console-signin.html."
+    },
     "instacart-web": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/instacart.js",
@@ -427,6 +432,11 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/fiverr.js",
       "note": "OpenTabs snapshot 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/fiverr/src/fiverr-api.ts and tools/list-conversations.ts, tools/search-gigs.ts, and tools/schemas.ts pin the selected-session inbox GET, storefront HTML query, and response projections. The public OAuth inbox API uses a different host, path, and response envelope: https://www.fiverr.com/docs/inbox/list-conversations."
+    },
+    "fiverr-selected-page": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/fiverr.js",
+      "note": "OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/fiverr/src/fiverr-api.ts and tools/get-current-page-context.ts and tools/draft-message.ts, pins selected-page initialData.FiverrContext and the display username lookups. Both tiers return only projected account and document metadata. Draft previews look up the sender in the page and compose caller text in the extension service worker."
     },
     "starbucks-storefront": {
       "kind": "reviewed-handler",
@@ -1502,6 +1512,28 @@
         "teams.any",
         "text"
       ]
+    },
+    "aws.get_current_user": {
+      "origin": "https://console.aws.amazon.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "aws-console-metadata",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "aws",
+        "action": "get_current_user"
+      }
+    },
+    "aws.list_regions": {
+      "origin": "https://console.aws.amazon.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "aws-console-metadata",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "aws",
+        "action": "list_regions"
+      }
     },
     "azure.get_current_user": {
       "origin": "https://portal.azure.com",
@@ -4456,6 +4488,28 @@
       "pageRead": {
         "namespace": "figma",
         "action": "list_teams"
+      }
+    },
+    "fiverr.draft_message": {
+      "origin": "https://www.fiverr.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "fiverr-selected-page",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "fiverr",
+        "action": "draft_message"
+      }
+    },
+    "fiverr.get_current_page_context": {
+      "origin": "https://www.fiverr.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "fiverr-selected-page",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "fiverr",
+        "action": "get_current_page_context"
       }
     },
     "fiverr.list_conversations": {

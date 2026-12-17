@@ -3612,6 +3612,213 @@ test('Grafana dashboard recipes resolve folders and pin both tiers to the select
   }
 });
 
+test('AWS and Fiverr page reads bind the selected document and keep drafts in the worker', async () => {
+  await compiler;
+  const { runInNewContext } = require('node:vm');
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  require('../extension/catalog/handlers/aws.js');
+  require('../extension/catalog/handlers/fiverr.js');
+  const migration = structuredClone(bundle.migration);
+  const cohorts = migration.cohorts.filter(row => ['aws-console-metadata', 'fiverr-reads'].includes(row.id));
+  assert.equal(cohorts.length, 2);
+  const aws = 'https://console.aws.amazon.com';
+  const regional = 'https://us-west-2.console.aws.amazon.com';
+  const fiverr = 'https://www.fiverr.com';
+  const identity = 'aws.get_current_user';
+  const regions = 'aws.list_regions';
+  const context = 'fiverr.get_current_page_context';
+  const draft = 'fiverr.draft_message';
+  const tabId = 7;
+  const session = {
+    accountId: '123456789012', displayName: 'Fixture Operator',
+    sessionARN: 'arn:aws:sts::123456789012:assumed-role/Engineering/Fixture',
+    infrastructureRegion: 'us-east-1', signinType: 'federated', extra: 'fixture-private-session'
+  };
+  const regionRows = [
+    { id: 'us-east-1', name: 'US East', location: 'N. Virginia', optIn: false, extra: 'fixture-private-region' },
+    { region: 'ap-east-1', name: 'Asia Pacific', geography: 'Hong Kong', optInStatus: 'opted-in' }
+  ];
+  const metadata = {
+    'awsc-session-data': JSON.stringify(session),
+    'awsc-mezz-region': 'us-west-2',
+    'awsc-mezz-data': JSON.stringify({ regions: regionRows, extra: 'fixture-private-services' })
+  };
+  const initialData = {
+    FiverrContext: { userId: 42, currency: 'EUR', countryCode: 'FR', locale: 'fr-FR', isPro: true,
+      extra: 'fixture-private-account' },
+    UserActivationMessage: { username: 'fixture_buyer' },
+    FloatingChat: { currentUsername: 'fixture_alternate' }
+  };
+  const saved = Object.fromEntries(['chrome', 'fetch', 'FsbRecipeIndex', 'FsbConsentPolicyStore']
+    .map(name => [name, globalThis[name]]));
+
+  async function run(slug, args = {}, options = {}) {
+    const isAws = slug.startsWith('aws.');
+    const origin = options.origin ?? (isAws ? regional : fiverr);
+    const path = isAws ? '/console/home?region=us-west-2' : '/inbox/fixture?context=fixture-private-query';
+    const tabUrl = options.tabUrl ?? origin + path + '#fixture-private-fragment';
+    const location = new URL(options.loadedUrl ?? tabUrl);
+    const meta = options.metadata ?? metadata;
+    const pageReads = [];
+    const injections = [];
+    const networkAttempts = [];
+    const noNetwork = (...input) => {
+      networkAttempts.push(input[0]);
+      throw new Error('Unexpected network call from page read');
+    };
+    globalThis.fetch = noNetwork;
+    globalThis.FsbConsentPolicyStore = {
+      readPolicies: async () => ({}), getConsentForOrigin: () => ({ mode: options.mode ?? 'auto' })
+    };
+    globalThis.chrome = {
+      tabs: { get: async id => ({ id, url: tabUrl }) },
+      scripting: { executeScript: async ({ world, target, func, args: [request] }) => {
+        const page = {
+          title: 'Fixture inbox',
+          head: { querySelector: selector => {
+            pageReads.push(selector);
+            const name = /^meta\[name="([^"]+)"\]$/.exec(selector)?.[1];
+            return Object.hasOwn(meta, name) ? { content: meta[name] } : null;
+          } }
+        };
+        const result = structuredClone(runInNewContext('(' + func.toString() + ')(request)', {
+          location, URL, request: structuredClone(request), document: page, fetch: noNetwork,
+          get initialData() {
+            pageReads.push('initialData');
+            return options.state ?? initialData;
+          }
+        }, { timeout: 1000 }));
+        injections.push({ world, target, request, result });
+        assert.doesNotMatch(JSON.stringify(result), /fixture-private-/);
+        return [{ result }];
+      } }
+    };
+    const result = await invoke(slug, args, { origin, tabId, url: origin + path });
+    assert.deepEqual(networkAttempts, []);
+    assert.doesNotMatch(JSON.stringify(result), /fixture-private-/);
+    return { result, injections, pageReads };
+  }
+
+  try {
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    for (const enabled of [true, false]) {
+      for (const cohort of cohorts) cohort.enabled = enabled;
+      const tier = enabled ? 'T1b' : 'T1a';
+      for (const origin of [aws, regional, 'https://global.console.aws.amazon.com']) {
+        const user = await run(identity, {}, { origin });
+        assert.equal(user.result.tier, tier, JSON.stringify(user.result));
+        assert.deepEqual(user.result.data.user, {
+          account_id: session.accountId, username: session.displayName, arn: '', session_arn: session.sessionARN,
+          region: 'us-west-2', signin_type: 'federated'
+        });
+        assert.deepEqual(user.pageReads, ['meta[name="awsc-session-data"]', 'meta[name="awsc-mezz-region"]']);
+        assert.equal(user.injections.length, 1);
+        assert.equal(user.injections[0].world, 'ISOLATED');
+        assert.deepEqual(user.injections[0].target, { tabId });
+        assert.equal(user.injections[0].request.tabUrl, origin + '/console/home?region=us-west-2');
+      }
+      const list = await run(regions);
+      assert.equal(list.result.tier, tier);
+      assert.equal(list.injections[0].world, 'ISOLATED');
+      assert.deepEqual(list.result.data, { current_region: 'us-west-2', regions: [
+        { id: 'us-east-1', name: 'US East', location: 'N. Virginia', opt_in: false },
+        { id: 'ap-east-1', name: 'Asia Pacific', location: 'Hong Kong', opt_in: true }
+      ] });
+      assert.deepEqual(list.pageReads, ['meta[name="awsc-mezz-data"]', 'meta[name="awsc-mezz-region"]']);
+
+      const viewer = await run(context);
+      assert.equal(viewer.result.tier, tier);
+      assert.deepEqual(viewer.result.data, {
+        username: 'fixture_buyer', user_id: 42, currency: 'EUR', country_code: 'FR', locale: 'fr-FR', is_pro: true,
+        current_url: fiverr + '/inbox/fixture', page_title: 'Fixture inbox'
+      });
+      assert.equal(viewer.injections[0].world, 'MAIN');
+      assert.deepEqual(viewer.injections[0].target, { tabId });
+
+      const preview = await run(draft, { recipient_username: ' @fixture_seller ', body: '  Draft text  ' });
+      assert.equal(preview.result.tier, tier);
+      assert.deepEqual(preview.result.data, {
+        from: 'fixture_buyer', recipient_username: 'fixture_seller', body: 'Draft text',
+        char_count: 10, ready_to_send: true
+      });
+      assert.deepEqual(preview.injections[0].request.args, {});
+      assert.deepEqual(preview.injections[0].result.data, { username: 'fixture_buyer' });
+
+      for (const [slug, options] of [
+        [identity, { origin: regional + '.example.test' }],
+        [identity, { origin: 'https://signin.aws.amazon.com' }],
+        [identity, { tabUrl: aws + '/console/home' }],
+        [identity, { mode: 'off' }],
+        [context, { origin: 'https://fiverr.com' }],
+        [context, { mode: 'off' }]
+      ]) {
+        const denied = await run(slug, {}, options);
+        assert.equal(denied.result.success, false);
+        assert.deepEqual(denied.injections, []);
+      }
+    }
+
+    for (const cohort of cohorts) cohort.enabled = true;
+    const switched = await run(identity, {}, { loadedUrl: regional + '/console/home?region=us-east-1' });
+    assert.equal(switched.result.code, 'RECIPE_ORIGIN_MISMATCH');
+    assert.deepEqual(switched.pageReads, []);
+    const navigated = await run(context, {}, { loadedUrl: 'https://other.example/inbox/fixture' });
+    assert.equal(navigated.result.code, 'RECIPE_ORIGIN_MISMATCH');
+    assert.deepEqual(navigated.pageReads, []);
+    for (const [slug, input] of [
+      [identity, { 'awsc-session-data': '{' }],
+      [identity, { 'awsc-session-data': JSON.stringify({ ...session, accountId: '999999999999' }) }],
+      [regions, { 'awsc-mezz-data': JSON.stringify({ regions: [regionRows[0], regionRows[0]] }) }],
+      [regions, { 'awsc-mezz-data': JSON.stringify({ regions: [] }) }]
+    ]) {
+      const denied = await run(slug, {}, { metadata: input });
+      assert.equal(denied.result.code, 'RECIPE_DOM_FALLBACK_PENDING');
+      assert.equal(denied.result.data, undefined);
+    }
+    const fallbackRegion = await run(identity, {}, { metadata: { 'awsc-session-data': JSON.stringify(session) } });
+    assert.equal(fallbackRegion.result.data.user.region, session.infrastructureRegion);
+
+    const signedOut = await run(context, {}, { state: { ...initialData, FiverrContext: { userId: 0 } } });
+    assert.equal(signedOut.result.reason, 'fiverr-auth-context-missing');
+    const switchedUser = await run(context, {}, { state: {
+      FiverrContext: { userId: '51', country_code: 'GB' },
+      FloatingChat: { currentUsername: 'switched_user' }
+    } });
+    assert.equal(switchedUser.result.data.user_id, 51);
+    assert.equal(switchedUser.result.data.username, 'switched_user');
+    assert.equal(switchedUser.result.data.currency, 'USD');
+    assert.equal(switchedUser.result.data.country_code, 'GB');
+    const unknownSender = await run(draft, { recipient_username: 'seller', body: 'Preview' }, {
+      state: { FiverrContext: { userId: 51 } }
+    });
+    assert.equal(unknownSender.result.reason, 'fiverr-draft-sender-unavailable');
+    for (const args of [{ recipient_username: 'buyer/seller', body: 'Preview' }, { recipient_username: 'seller', body: '   ' }]) {
+      const denied = await run(draft, args);
+      assert.equal(denied.result.code, 'RECIPE_SCHEMA_INVALID');
+      assert.deepEqual(denied.injections, []);
+    }
+
+    const awsRecipe = catalog.resolve(identity, aws).recipe;
+    const options = { trustedProvenance: 'bundled', tabOrigin: regional };
+    assert.equal(interpretRecipe({ ...awsRecipe, id: 'aws.list_instances', pageRead: {
+      namespace: 'aws', action: 'list_instances'
+    } }, {}, options).success, false);
+    const fiverrRecipe = catalog.resolve(context, fiverr).recipe;
+    assert.equal(interpretRecipe({ ...fiverrRecipe, id: 'fiverr.send_message', pageRead: {
+      namespace: 'fiverr', action: 'send_message'
+    } }, {}, { ...options, tabOrigin: fiverr }).success, false);
+    assert.equal(catalog.resolve('fiverr.send_message', fiverr).tier, 'T1a');
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});
+
 test('each page-read recipe preserves its existing bound action and result', async () => {
   const { compilePageReadCandidate } = await compiler;
   const { pageReadCohortCases } = await cohortGuide;

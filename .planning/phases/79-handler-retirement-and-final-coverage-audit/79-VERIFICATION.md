@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 875 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 291 replacements across 64 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 879 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 287 replacements across 63 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,9 +15,9 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 875 |
+| Recipe active with fixture parity | 879 |
 | Candidate needs response and vendor contract review | 9 |
-| Existing read needs a different recipe binding | 236 |
+| Existing read needs a different recipe binding | 232 |
 | Unavailable under current policy or transport support | 46 |
 
 The report includes the compiler reason for each unmigrated operation. Keep the pinned denominator and review GET candidates for response parity before widening account-backed bindings.
@@ -151,6 +151,12 @@ Terraform resolves the requested workspace ID to its workspace and organization 
 Stack Overflow's advanced search and similar-question search now call the two public Stack Exchange endpoints from the selected Stack Overflow tab with credentials omitted. The recipes and fallbacks enforce all requested tags while keeping the API's page boundaries and quota. Both tiers honor backoff independently for each method. Fixtures cover two pages, empty results, response scope and size, redirects, and deferred calls after throttling. Stack Overflow now has recipe coverage for every read in the pinned baseline. [Advanced search](https://api.stackexchange.com/docs/advanced-search) · [Similar questions](https://api.stackexchange.com/docs/similar) · [Rate limits](https://api.stackexchange.com/docs/throttle)
 
 The 875-contract build passed deterministic recipe compilation, extension validation, archive integrity, and 143 focused Node 20.20.2 checks.
+
+AWS account identity and the region list now use metadata from the selected Console document in both tiers. The reads support the primary, global, and regional Console hosts under `console.aws.amazon.com`. Fixtures verify the selected origin and document, account IDs and session ARNs, region opt-in fields, and malformed metadata. AWS now has recipe coverage for both reads in the pinned baseline. [Console endpoints](https://docs.aws.amazon.com/general/latest/gr/mgmt-console.html) · [AWS account identifiers](https://docs.aws.amazon.com/accounts/latest/reference/manage-acct-identifiers.html)
+
+Fiverr page context returns the selected account, page origin and path, and title. Draft previews use that account as the sender and keep the recipient and body in the extension worker. Fixtures cover signed-out state, a changed document, invalid drafts, consent, and rollback. [Pinned page context tool](../../../vendor/opentabs-snapshot/plugins/fiverr/src/tools/get-current-page-context.ts) · [Pinned draft preview tool](../../../vendor/opentabs-snapshot/plugins/fiverr/src/tools/draft-message.ts)
+
+The 879-contract build passed deterministic recipe compilation, extension validation, archive integrity, and 148 focused Node 20.20.2 checks.
 
 ## Final browser verification
 
