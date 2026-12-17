@@ -173,6 +173,31 @@ class ConfirmationGateTest {
         assertTrue(vault.contains("if (error == \"vault_timed_out\") ConfirmationGate.TIMEOUT else ConfirmationGate.CANCELLED"))
     }
 
+    /**
+     * D-01: the approval sheet answers the prompt and nothing else. It has Decline and its confirm button (Allow, Send
+     * or Fill card) only, no Stop, and never ends the pairing; the Kill Switch, the notification's Kill and the volume
+     * chord stay where they are. D-06: a card's line no longer promises a fingerprint, and the sheet keeps its arm.
+     */
+    @Test
+    fun theApprovalSheetOffersOnlyDeclineAndItsConfirm() {
+        val sheet = source("shell/ConfirmationActivity.kt")
+        for (gone in listOf("stopAgent", "onStop", "TextButton(", "\"Stop\"")) assertFalse(gone, sheet.contains(gone))
+        assertEquals(2, Regex("\\bButton\\(").findAll(sheet).count())
+        assertTrue(sheet.contains("Button(onDismiss,"))
+        assertTrue(sheet.contains("Button(onConfirm,"))
+        assertTrue(sheet.contains("Text(\"Decline\")"))
+        assertTrue(sheet.contains("\"FSB fills the saved card on this phone. You decide whether to pay.\""))
+        assertFalse(sheet.contains("biometric", ignoreCase = true))
+        for (label in listOf("\"Fill card\"", "\"Send\"", "\"Allow\"")) assertTrue(label, sheet.contains(label))
+        // Fill card, Send and Allow still arm after 700 ms, and a back press is still a decline.
+        assertTrue(sheet.contains("val armAt = SystemClock.elapsedRealtime() + 700"))
+        assertTrue(sheet.contains("LaunchedEffect(Unit) { delay(700); armed = true }"))
+        assertTrue(sheet.contains("enabled = armed"))
+        assertTrue(sheet.substringAfter("override fun handleOnBackPressed() {").substringBefore("}").contains("answer(false)"))
+        // The Kill Switch still ends the pairing from the control panel.
+        assertTrue(source("shell/ConsentActivity.kt").contains("stopAgent()"))
+    }
+
     private fun source(relative: String): String {
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
         return File(root, "android/app/src/main/java/com/fullselfbrowsing/phone/$relative").readText()

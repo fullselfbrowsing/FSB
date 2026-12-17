@@ -62,7 +62,6 @@ class ConfirmationActivity : ComponentActivity() {
                     payment = ConfirmationGate.process.pendingTool == "use_payment_method",
                     details = ConfirmationGate.process.pendingDetails,
                     onConfirm = { answer(true) },
-                    onStop = { service.stopAgent(); finish() },
                     onDismiss = { answer(false) },
                 )
             }
@@ -97,7 +96,6 @@ private fun ConfirmationSheet(
     payment: Boolean,
     details: String?,
     onConfirm: () -> Unit,
-    onStop: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var armed by remember { mutableStateOf(false) }
@@ -116,12 +114,11 @@ private fun ConfirmationSheet(
                         contentDescription = "FSB", tint = Color.White)
                     Text(HandsetState.agent.collectAsState().value.uppercase(), Modifier.weight(1f).padding(start = 10.dp),
                         fontFamily = mono, fontSize = 10.sp, color = Color(0xFF94A3B8))
-                    TextButton(onStop) { Text("Stop", color = Color.White) }
                 }
                 Text(title, fontSize = 18.sp)
                 packageName?.let { Text(it, fontFamily = mono, color = Color(0xFF94A3B8)) }
                 details?.takeUnless { it == title }?.let { Text(it) }
-                if (payment) Text("FSB fills the saved number after biometric approval. You decide whether to pay.")
+                if (payment) Text("FSB fills the saved card on this phone. You decide whether to pay.")
                 if (!payment && details == null) Text("The agent is waiting for your approval.")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onDismiss, Modifier.weight(1f).heightIn(min = 44.dp), shape = shape,
