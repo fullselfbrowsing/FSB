@@ -56,6 +56,9 @@ internal class AndroidProtectedSession(
         lost = { interrupt(Reason.PROTECTION_UNAVAILABLE) },
     )
 
+    /** Serializes the Overview's interrupted flag, so the last state written is the controller's latest. */
+    private val flagLock = Any()
+
     private val controller: ProtectedSessionController = ProtectedSessionController(
         device = object : Device {
             override fun interactive(): Boolean = power?.isInteractive == true
@@ -136,7 +139,9 @@ internal class AndroidProtectedSession(
         // No power manager or keyguard to read: the switch reads off, and a lock stops the agent as before.
         enabledSetting = { power != null && keyguard != null && PhoneSettings.read(service).wakeForAgent },
         onState = { state, reason ->
-            HandsetState.interrupted.value = state == State.INTERRUPTED
+            // The state read under the controller's lock, not the one passed in: two ends that race could otherwise
+            // leave Resume agent on the Overview for a stopped session (review A-IN-11).
+            synchronized(flagLock) { HandsetState.interrupted.value = controller.state == State.INTERRUPTED }
             Log.i("FsbProtectedSession", state.name + " " + (reason?.wire ?: "-"))
         },
     )

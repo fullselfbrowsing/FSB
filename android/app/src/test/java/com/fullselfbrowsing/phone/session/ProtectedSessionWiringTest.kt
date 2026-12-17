@@ -309,7 +309,9 @@ class ProtectedSessionWiringTest {
         assertTrue(rest.indexOf("Primary(OverviewCopy.RECONNECT)") >= 0)
         assertTrue(rest.indexOf("Secondary(\"Pause agent\")") >= 0)
         assertTrue(main("shell/HandsetState.kt").contains("val interrupted = MutableStateFlow(false)"))
-        assertTrue(adapter.contains("HandsetState.interrupted.value = state == State.INTERRUPTED"))
+        assertTrue(adapter.contains("synchronized(flagLock) { HandsetState.interrupted.value = controller.state == State.INTERRUPTED }"))
+        assertFalse(adapter.contains("HandsetState.interrupted.value = state == State.INTERRUPTED"))
+        assertTrue(adapter.indexOf("private val flagLock = Any()") in 0 until adapter.indexOf("private val controller: ProtectedSessionController"))
         assertTrue(com.fullselfbrowsing.phone.shell.OverviewCopy.INTERRUPTED.contains("Resume agent"))
     }
 
