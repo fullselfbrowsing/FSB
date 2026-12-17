@@ -49,10 +49,17 @@ class ActionExecutor(
      */
     private val windowPackageAt: (Int, Int) -> String? = { _, _ -> null },
     /**
-     * Whether a touch at a point would reach a window the phone cannot read, after a brief wait for it
-     * (ShownWindows.unreadableAt). A coordinate tool's point there is refused (quick task 261216-pn4, re-review CR-01).
+     * Whether a touch at a point would reach a window the phone cannot read (ShownWindows.unreadableAt), after a brief
+     * wait for it when the last argument is true. A coordinate tool's point there is refused (quick task 261216-pn4,
+     * re-review CR-01). Only a stroke's start is waited for; a drag's end is read once (round 3, IN-02).
      */
-    private val unreadableAt: (Int, Int) -> Boolean = { _, _ -> false },
+    private val unreadableAt: (Int, Int, Boolean) -> Boolean = { _, _, _ -> false },
+    /**
+     * The screen as [tree] reads it, with no wait for a window in front that has no tree yet. The reads before the
+     * gesture use it, since [environment] has just waited for that window: one call waits for it once (round 3,
+     * IN-02). The settle wait after the gesture still uses [tree].
+     */
+    private val treeNow: () -> String = tree,
     /**
      * Whether a package the agent names in an app:// address is installed. One that is not is refused as not-ready
      * before any request is queued or audit row written, so made-up names flood neither (review WR-02).
@@ -146,13 +153,13 @@ class ActionExecutor(
         // Leaving an app that is not Auto: its screen reads as nothing each time, which is not the same screen
         // again, so a run of Back out of its back stack is never stuck (review WR-01).
         val leaving = tool in AppAccess.LEAVE_TOOLS && ref.isNullOrBlank() && env.packageName?.let(AppAccess::answer) != null
-        val stuck = if (leaving) null else watch.note(tree())
+        val stuck = if (leaving) null else watch.note(treeNow())
         if (stuck == "force-stop" || stuck == "stuck") {
             return ActionResult(success = false, errorCode = stuck, tool = tool)
         }
         // The highlight is drawing only: a lookup that fails leaves the action unhighlighted, never failed.
         badge.setActing(ref?.takeIf { it.isNotBlank() }?.let { runCatching { targetLookup(it) }.getOrNull() })
-        val before = tree()
+        val before = treeNow()
         // Only the action the owner approved on one of Android's two system screens may touch that screen. The sink's
         // backstop refuses every other touch in a system-screen window, in front or not (review CR-02).
         val screen = packageName?.takeIf { approved && EffectClassifier.systemScreen(it) != null }
@@ -301,16 +308,19 @@ class ActionExecutor(
         }
 
     /**
-     * Whether the touch would reach a window the phone cannot read even after a brief wait, as a dialog's is right
-     * after it opens. Such a window may be the permission screen, the package installer or an app that is not Auto,
-     * so the touch is refused as system_screen_not_in_front, never let through as FSB's own app (quick task
-     * 261216-pn4, re-review CR-01). A coordinate tool is checked at its points, whatever is in front. Any other touch
-     * (SafetySupervisor.touchesScreen) with no ref of its own is checked against the app in front. Leaving, reading
-     * and a list's scroll are never refused here; a scroll's swipe meets the gesture sink's backstop.
+     * Whether the touch would reach a window the phone cannot read, at its start even after a brief wait, as a
+     * dialog's is right after it opens. Such a window may be the permission screen, the package installer or an app
+     * that is not Auto, so the touch is refused as system_screen_not_in_front, never let through as FSB's own app
+     * (quick task 261216-pn4, re-review CR-01). A coordinate tool is checked at its points, whatever is in front.
+     * Any other touch (SafetySupervisor.touchesScreen) with no ref of its own is checked against the app in front.
+     * Leaving, reading and a list's scroll are never refused here; a scroll's swipe meets the gesture sink's backstop.
      */
     private fun unreadableTarget(tool: String, raw: String, action: PhoneAction, env: ActionEnvironment): Boolean {
         val points = points(tool, raw)
-        if (points.isNotEmpty()) return points.any { (x, y) -> unreadableAt(x, y) }
+        // The start is waited for, since it takes the stroke; a drag's end is read once.
+        if (points.isNotEmpty()) {
+            return points.withIndex().any { (index, point) -> unreadableAt(point.first, point.second, index == 0) }
+        }
         return env.unreadable && action.packageName == null && supervisor.touchesScreen(action)
     }
 
@@ -481,13 +491,14 @@ class ActionExecutor(
         internal const val WINDOW_READ_WAIT_MS = 300L
 
         /**
-         * The reads one call may wait in (quick task 261216-pn4, re-review CR-01 and WR-01): the app in front, and a
-         * coordinate tool's point or a drag's start and end, before the call is decided; then the window under a
-         * gesture's start before the pill stands aside and again after. Each counts once a call, not once a gesture.
-         * A wait ends as soon as its window can be read, and a window still unreadable after it refuses the touch,
-         * which ends the call's gestures.
+         * The reads one call may wait in (quick task 261216-pn4, re-review CR-01, round 3 IN-02): the app in front,
+         * once, in [environment]; a coordinate tool's point or a drag's start, before the call is decided; and the
+         * window under a gesture's start, in the sink's first check. Nothing else waits for a window: the reads before
+         * the gesture use [treeNow], a drag's end and the sink's check just before the send read once, and a window
+         * unreadable there is refused. Each counts once a call, not once a gesture. A wait ends as soon as its window
+         * can be read, and a window still unreadable after it refuses the touch, which ends the call's gestures.
          */
-        internal const val WINDOW_READS = 5
+        internal const val WINDOW_READS = 3
 
         /**
          * The longest one call may run on the phone, from the reads that decide it to its result and before the

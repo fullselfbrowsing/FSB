@@ -18,6 +18,8 @@ class HeldStartTest {
 
     private val click = held("click", """{"ref":"e4"}""")
     private val reads = ActionExecutor.WINDOW_READS * ActionExecutor.WINDOW_READ_WAIT_MS
+    // The sink's first check comes after the prompt; the other waits can come before it.
+    private val waitOnce = ActionExecutor.WINDOW_READ_WAIT_MS
     private val hold = held("cdpClickAndHold", """{"x":10,"y":20,"holdMs":10000}""")
 
     @Test
@@ -55,6 +57,9 @@ class HeldStartTest {
         )) {
             for (seconds in PhoneSettings.APPROVAL_CHOICES) {
                 assertFalse("$raw at $seconds s", HeldStart.late(0L, open + seconds * 1000L, raw))
+                // Round 3 IN-02: the executor's own waits before it opens the prompt, for the window in front and the
+                // start, come out of that second first, and the approval still starts.
+                assertFalse("$raw at $seconds s", HeldStart.late(0L, open + (reads - waitOnce) + seconds * 1000L, raw))
             }
         }
     }
@@ -126,6 +131,8 @@ class HeldStartTest {
         fun constant(name: String): Long =
             Regex("""private const val $name = (\d+)L?\n""").find(service)?.groupValues?.get(1)?.toLong() ?: 0L
         assertEquals(ActionExecutor.WINDOW_READ_WAIT_MS, constant("ROOTLESS_RETRIES") * constant("ROOTLESS_WAIT_MS"))
+        // Round 3 IN-02: three waits a call, the window in front, a point's start and the sink's first check.
+        assertEquals(3, ActionExecutor.WINDOW_READS)
     }
 
     private fun repoFile(relative: String): File {

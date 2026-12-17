@@ -352,7 +352,10 @@ class PhoneAccessibilityService : AccessibilityService() {
             targetLookup = { ref -> liveTree.highlight(ref)?.let { (bounds, editable) -> OverlayBadge.Target(bounds, editable) } },
             urlHandlers = { UrlHandlers.of(packageManager, it) },
             windowPackageAt = { x, y -> ShownWindows.at(shownWindows(), x, y)?.pkg },
-            unreadableAt = { x, y -> ShownWindows.unreadableAt(settledWindows(x, y), x, y) },
+            unreadableAt = { x, y, wait ->
+                ShownWindows.unreadableAt(if (wait) settledWindows(x, y) else shownWindows(), x, y)
+            },
+            treeNow = { snapshotText(settle = false) },
             installed = { pkg -> runCatching { packageManager.getPackageInfo(pkg, 0) }.isSuccess },
         )
     }
@@ -728,10 +731,12 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     /**
      * The snapshot of the screen. Only the agent's own call, [note] true, queues an Ask or writes an audit row for an
-     * app in front that is not Auto. The executor's reads around an action pass false (review WR-01).
+     * app in front that is not Auto. The executor's reads around an action pass false (review WR-01). With [settle]
+     * false, a window in front with no tree yet is read as it is: the executor's reads before a gesture, which come
+     * right after its own wait for that window (round 3, IN-02).
      */
-    private fun projectSnapshot(note: Boolean = true): HandleResult {
-        val info = settledForeground()
+    private fun projectSnapshot(note: Boolean = true, settle: Boolean = true): HandleResult {
+        val info = if (settle) settledForeground() else foregroundInfo()
         AppAccess.answer(info.packageName)?.let { code ->
             if (note) AppAccess.noteRefusal(info.packageName, "get_page_snapshot", code, "read")
             return HandleResult(false, code)
@@ -762,8 +767,9 @@ class PhoneAccessibilityService : AccessibilityService() {
         )
     }
 
-    private fun snapshotText(): String {
-        return projectSnapshot(note = false).payload["snapshot"]?.toString() ?: ""
+    /** The screen as text. With [settle] false, a window in front with no tree yet is not waited for (round 3). */
+    private fun snapshotText(settle: Boolean = true): String {
+        return projectSnapshot(note = false, settle = settle).payload["snapshot"]?.toString() ?: ""
     }
 
     private fun currentFixture(): Fixture {

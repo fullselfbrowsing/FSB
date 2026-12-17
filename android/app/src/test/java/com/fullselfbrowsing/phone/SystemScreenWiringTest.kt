@@ -36,7 +36,11 @@ class SystemScreenWiringTest {
             "ShownWindows.touchRefused(settledWindows(x, y), x, y, AppAccess::answer, platformSink.approvedScreen)",
             body.trim(),
         )
-        assertTrue(source.contains("unreadableAt = { x, y -> ShownWindows.unreadableAt(settledWindows(x, y), x, y) },"))
+        val unreadable = source.substringAfter("unreadableAt = { x, y, wait ->").substringBefore("\n            },")
+        assertEquals(
+            "ShownWindows.unreadableAt(if (wait) settledWindows(x, y) else shownWindows(), x, y)",
+            unreadable.trim(),
+        )
         val settled = source.substringAfter("private fun settledWindows(x: Int, y: Int): List<ShownWindow> =")
             .substringBefore("\n\n")
         assertTrue(settled, settled.contains("ShownWindows.settled({ shownWindows() }, x, y, ROOTLESS_RETRIES) {"))

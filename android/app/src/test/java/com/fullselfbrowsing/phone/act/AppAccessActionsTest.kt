@@ -27,6 +27,8 @@ class AppAccessActionsTest {
     private var front: String? = "com.example.mail"
     /** The window in front could not be read even after the wait; the service then passes no package for it. */
     private var frontUnreadable = false
+    /** The points the executor waited for, so a drag's end is seen to be read once (round 3, IN-02). */
+    private val waits = mutableListOf<Pair<Int, Int>>()
     /** The app a ref's node belongs to, when it is not the app in front (split screen or a pop-up window). */
     private var refPackage: String? = null
     private var handlers: List<String> = emptyList()
@@ -66,7 +68,10 @@ class AppAccessActionsTest {
             }
         },
         installed = { it !in missing },
-        unreadableAt = { x, y -> x in 300 until 400 && y >= 2000 },
+        unreadableAt = { x, y, wait ->
+            waits += if (wait) listOf(x to y) else emptyList()
+            x in 300 until 400 && y >= 2000
+        },
     )
 
     @Before
@@ -169,8 +174,12 @@ class AppAccessActionsTest {
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
         val service = java.io.File(root, "android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt").readText()
         assertTrue(service.contains("client.snapshotProvider = { projectSnapshot() }"))
-        assertTrue(service.contains("return projectSnapshot(note = false).payload[\"snapshot\"]?.toString() ?: \"\""))
+        val text = "return projectSnapshot(note = false, settle = settle).payload[\"snapshot\"]?.toString() ?: \"\""
+        assertTrue(service.contains(text))
         assertTrue(service.contains("tree = { snapshotText() }"))
+        // Round 3 IN-02: the reads before a gesture do not wait again for the window in front.
+        assertTrue(service.contains("treeNow = { snapshotText(settle = false) },"))
+        assertTrue(service.contains("val info = if (settle) settledForeground() else foregroundInfo()"))
         assertTrue(service.contains("if (note) AppAccess.noteRefusal(info.packageName, \"get_page_snapshot\", code, \"read\")"))
     }
 
@@ -256,6 +265,8 @@ class AppAccessActionsTest {
             "system_screen_not_in_front",
             run("cdpDrag", """{"startX":500,"startY":600,"endX":350,"endY":2100}""").errorCode,
         )
+        // Round 3 IN-02: only a stroke's start is waited for; the drag's end was read once, and refused.
+        assertEquals(listOf(350 to 2100, 350 to 2100, 500 to 600), waits)
         assertEquals(0, sink.strokes)
         assertEquals(0, sink.drags)
         assertFalse(supervisor.gate.isPending)
