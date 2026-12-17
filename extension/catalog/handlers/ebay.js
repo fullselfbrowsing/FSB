@@ -248,19 +248,6 @@
     };
   }
 
-  function parseGhpre(text) {
-    var userId = regexText(text, [
-      /["']userId["']\s*:\s*["']([^"']+)["']/i,
-      /GHpre\.userId\s*=\s*["']([^"']+)["']/i
-    ]);
-    var firstName = regexText(text, [
-      /["']fn["']\s*:\s*["']([^"']*)["']/i,
-      /["']firstName["']\s*:\s*["']([^"']*)["']/i,
-      /GHpre\.fn\s*=\s*["']([^"']*)["']/i
-    ]);
-    return userId ? { user_id: userId, first_name: firstName } : null;
-  }
-
   function parseResultCount(text) {
     var match = /(\d[\d,]*)\+?\s*results/i.exec(text || '');
     return match && match[1] ? Number.parseInt(match[1].replace(/,/g, ''), 10) : 0;
@@ -519,12 +506,13 @@
 
   var handlers = {
     'ebay.get_current_user': makeHandler('ebay.get_current_user', EMPTY_PARAMS, 'read',
-      async function (_args, ctx) {
-        var res = await execute('ebay.get_current_user', htmlSpec('/'), ctx, 'html');
-        if (res.error) { return res.error; }
-        var user = parseGhpre(res.text);
-        if (!user) { return fallback('ebay.get_current_user', 'ebay-auth-shape-missing'); }
-        return { success: true, data: { user: user } };
+      async function (args, ctx) {
+        if (typeof ctx?.executeBoundPageRead !== 'function') {
+          return fallback('ebay.get_current_user', 'ebay-page-read-primitive-unavailable');
+        }
+        return ctx.executeBoundPageRead({
+          origin: EBAY_ORIGIN, namespace: 'ebay', action: 'get_current_user', args: args
+        }, ctx.tabId);
       }
     ),
 

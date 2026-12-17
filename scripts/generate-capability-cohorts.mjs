@@ -1340,6 +1340,8 @@ export function pageReadCohortCases() {
     clickhouse: null,
     cockroachdb: null,
     dockerhub: null,
+    ebay: ['get_current_user'],
+    facebook: ['get_current_user'],
     figma: ['get_current_user', 'get_team_info', 'list_files', 'list_recent_files', 'list_teams'],
     fiverr: ['draft_message', 'get_current_page_context'],
     ganalytics: ['check_compatibility', 'get_active_property', 'get_current_user', 'get_metadata',

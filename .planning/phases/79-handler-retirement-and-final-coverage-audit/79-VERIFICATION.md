@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 879 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 287 replacements across 63 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 881 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 285 replacements across 61 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,9 +15,9 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 879 |
+| Recipe active with fixture parity | 881 |
 | Candidate needs response and vendor contract review | 9 |
-| Existing read needs a different recipe binding | 232 |
+| Existing read needs a different recipe binding | 230 |
 | Unavailable under current policy or transport support | 46 |
 
 The report includes the compiler reason for each unmigrated operation. Keep the pinned denominator and review GET candidates for response parity before widening account-backed bindings.
@@ -157,6 +157,10 @@ AWS account identity and the region list now use metadata from the selected Cons
 Fiverr page context returns the selected account, page origin and path, and title. Draft previews use that account as the sender and keep the recipient and body in the extension worker. Fixtures cover signed-out state, a changed document, invalid drafts, consent, and rollback. [Pinned page context tool](../../../vendor/opentabs-snapshot/plugins/fiverr/src/tools/get-current-page-context.ts) · [Pinned draft preview tool](../../../vendor/opentabs-snapshot/plugins/fiverr/src/tools/draft-message.ts)
 
 The 879-contract build passed deterministic recipe compilation, extension validation, archive integrity, and 148 focused Node 20.20.2 checks.
+
+eBay and Facebook now project the signed-in account identity from the selected document in both execution tiers. The fixtures cover a document change, signed-out state, consent denial, and field projection. Both apps have recipe coverage for all their pinned reads. [eBay account identity](https://www.ebay.com/help/account/changing-account-settings/changing-your-username?id=4198) · [Pinned Facebook profile tool](../../../vendor/opentabs-snapshot/plugins/facebook/src/tools/get-current-user.ts)
+
+The 881-contract build passed extension validation, archive integrity, and 134 focused Node 20 checks.
 
 ## Final browser verification
 

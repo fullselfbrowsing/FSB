@@ -80,6 +80,11 @@
       "reviewedSnapshot": "fetched 2026-12-01",
       "note": "The public spec documents the shared API path and query contract. The authenticated dashboard uses its own first-party host and prefix, whose browser behavior remains unverified."
     },
+    "ebay-page-identity": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/ebay.js",
+      "note": "OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9 pins the GHpre.userId and GHpre.fn properties in vendor/opentabs-snapshot/plugins/ebay/src/ebay-api.ts. The selected document supplies the existing two-field user projection."
+    },
     "ebay-storefront": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/ebay.js",
@@ -325,6 +330,11 @@
       "kind": "reviewed-handler",
       "path": "catalog/handlers/claude.js",
       "note": "The shipped handler pins the browser session endpoint and the fields exposed from its response. Fixture replay covers the vendor envelope and resulting data shape."
+    },
+    "facebook-page-identity": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/facebook.js",
+      "note": "OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9 pins CurrentUserInitialData in vendor/opentabs-snapshot/plugins/facebook/src/facebook-api.ts. The selected document supplies the identity module and only its ID, name, and short name are projected."
     },
     "facebook-marketplace": {
       "kind": "reviewed-handler",
@@ -4336,6 +4346,17 @@
       "accept": "text/html",
       "maxBytes": 2097152
     },
+    "ebay.get_current_user": {
+      "origin": "https://www.ebay.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ebay-page-identity",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "ebay",
+        "action": "get_current_user"
+      }
+    },
     "ebay.get_seller_profile": {
       "origin": "https://www.ebay.com",
       "method": "GET",
@@ -4388,6 +4409,17 @@
       "responseDecoder": "storefront-get",
       "accept": "application/json",
       "maxBytes": 262144
+    },
+    "facebook.get_current_user": {
+      "origin": "https://www.facebook.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "facebook-page-identity",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "facebook",
+        "action": "get_current_user"
+      }
     },
     "facebook.search_marketplace": {
       "origin": "https://www.facebook.com",

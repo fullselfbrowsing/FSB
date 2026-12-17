@@ -8800,6 +8800,23 @@
     },
     {
       "schemaVersion": 3,
+      "id": "ebay.get_current_user",
+      "origin": "https://www.ebay.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "ebay",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "ebay.get_deals",
       "origin": "https://www.ebay.com",
       "endpoint": "/deals",
@@ -8981,6 +8998,23 @@
       },
       "responseDecoder": "storefront-get",
       "maxBytes": 262144
+    },
+    {
+      "schemaVersion": 3,
+      "id": "facebook.get_current_user",
+      "origin": "https://www.facebook.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "facebook",
+        "action": "get_current_user"
+      }
     },
     {
       "schemaVersion": 3,
@@ -135719,6 +135753,7 @@
         "id": "facebook-marketplace-reads",
         "enabled": true,
         "operations": [
+          "facebook.get_current_user",
           "facebook.search_marketplace"
         ]
       },
@@ -136033,6 +136068,7 @@
         "id": "ebay-reads",
         "enabled": true,
         "operations": [
+          "ebay.get_current_user",
           "ebay.get_deals",
           "ebay.get_seller_profile",
           "ebay.get_watchlist",

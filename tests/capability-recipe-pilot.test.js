@@ -3612,20 +3612,25 @@ test('Grafana dashboard recipes resolve folders and pin both tiers to the select
   }
 });
 
-test('AWS and Fiverr page reads bind the selected document and keep drafts in the worker', async () => {
+test('Account page reads bind the selected document and keep Fiverr drafts in the worker', async () => {
   await compiler;
   const { runInNewContext } = require('node:vm');
   const catalog = require('../extension/utils/capability-catalog.js');
   const { invoke } = require('../extension/utils/capability-router.js');
   const bundle = require('../extension/catalog/recipe-index.generated.js');
   require('../extension/catalog/handlers/aws.js');
+  require('../catalog/handlers/ebay.js');
+  require('../catalog/handlers/facebook.js');
   require('../extension/catalog/handlers/fiverr.js');
   const migration = structuredClone(bundle.migration);
-  const cohorts = migration.cohorts.filter(row => ['aws-console-metadata', 'fiverr-reads'].includes(row.id));
-  assert.equal(cohorts.length, 2);
+  const cohorts = migration.cohorts.filter(row =>
+    ['aws-console-metadata', 'ebay-reads', 'facebook-marketplace-reads', 'fiverr-reads'].includes(row.id));
+  assert.equal(cohorts.length, 4);
   const aws = 'https://console.aws.amazon.com';
   const regional = 'https://us-west-2.console.aws.amazon.com';
   const fiverr = 'https://www.fiverr.com';
+  const ebay = 'https://www.ebay.com';
+  const facebook = 'https://www.facebook.com';
   const identity = 'aws.get_current_user';
   const regions = 'aws.list_regions';
   const context = 'fiverr.get_current_page_context';
@@ -3685,6 +3690,15 @@ test('AWS and Fiverr page reads bind the selected document and keep drafts in th
         };
         const result = structuredClone(runInNewContext('(' + func.toString() + ')(request)', {
           location, URL, request: structuredClone(request), document: page, fetch: noNetwork,
+          get GHpre() {
+            pageReads.push('GHpre');
+            return options.ebayProfile;
+          },
+          require: name => {
+            pageReads.push(name);
+            assert.equal(name, 'CurrentUserInitialData');
+            return options.facebookProfile;
+          },
           get initialData() {
             pageReads.push('initialData');
             return options.state ?? initialData;
@@ -3707,6 +3721,34 @@ test('AWS and Fiverr page reads bind the selected document and keep drafts in th
     for (const enabled of [true, false]) {
       for (const cohort of cohorts) cohort.enabled = enabled;
       const tier = enabled ? 'T1b' : 'T1a';
+      for (const entry of [
+        {
+          origin: ebay, slug: 'ebay.get_current_user',
+          fixture: { ebayProfile: { userId: 'fixture-buyer', fn: 'Fixture', extra: 'fixture-private-ebay' } },
+          reads: ['GHpre'], user: { user_id: 'fixture-buyer', first_name: 'Fixture' }
+        },
+        {
+          origin: facebook, slug: 'facebook.get_current_user',
+          fixture: { facebookProfile: { USER_ID: '9007199254740999', NAME: 'Fixture User', extra: 'fixture-private-facebook' } },
+          reads: ['CurrentUserInitialData'], user: { id: '9007199254740999', name: 'Fixture User', short_name: 'Fixture' }
+        }
+      ]) {
+        const options = { origin: entry.origin, ...entry.fixture };
+        const read = await run(entry.slug, {}, options);
+        assert.equal(read.result.tier, tier, JSON.stringify(read.result));
+        assert.deepEqual(read.result.data, { user: entry.user });
+        assert.deepEqual(read.pageReads, entry.reads);
+        assert.equal(read.injections[0].world, 'MAIN');
+        const changed = await run(entry.slug, {}, { ...options, loadedUrl: entry.origin + '/different-page' });
+        assert.equal(changed.result.code, 'RECIPE_ORIGIN_MISMATCH');
+        assert.deepEqual(changed.pageReads, []);
+        const blocked = await run(entry.slug, {}, { ...options, mode: 'off' });
+        assert.deepEqual(blocked.injections, []);
+        assert.equal(blocked.result.success, false);
+        const missing = await run(entry.slug, {}, { origin: entry.origin, facebookProfile: { USER_ID: '0', NAME: 'Guest' } });
+        assert.equal(missing.result.code, 'RECIPE_DOM_FALLBACK_PENDING');
+        assert.equal(missing.result.data, undefined);
+      }
       for (const origin of [aws, regional, 'https://global.console.aws.amazon.com']) {
         const user = await run(identity, {}, { origin });
         assert.equal(user.result.tier, tier, JSON.stringify(user.result));
@@ -6212,7 +6254,7 @@ test('eBay storefront reads replay first-party requests and projected results th
       assert.equal(request.url, origin + path, slug);
       assert.equal(request.redirect, 'manual', slug);
     }
-    assert.equal(catalog.resolve('ebay.get_current_user', origin).tier, 'T1a');
+    assert.equal(catalog.resolve('ebay.get_current_user', origin).tier, 'T1b');
     const watchlist = catalog.resolve('ebay.get_watchlist', origin);
     const malformed = await replayPair(watchlist.recipe, watchlist.legacyHandler.handler, {}, null, origin,
       { invoke, body: '<html>Sign in</html>', headers: { 'Content-Type': 'text/html' } });

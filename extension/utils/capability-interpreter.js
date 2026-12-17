@@ -1601,6 +1601,10 @@
           || !['get_current_page_context', 'draft_message'].includes(pageRead.action))) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-fiverr-page-read' });
       }
+      if (['ebay', 'facebook'].includes(pageRead.namespace)
+          && (recipe.origin !== 'https://www.' + pageRead.namespace + '.com' || pageRead.action !== 'get_current_user')) {
+        return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-account-read' });
+      }
       if (pageRead.namespace === 'figma' && (recipe.origin !== 'https://www.figma.com'
           || !['get_current_user', 'get_team_info', 'list_files', 'list_recent_files', 'list_teams'].includes(pageRead.action))) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-figma-page-read' });

@@ -7088,23 +7088,19 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/console\.\w+\([^)]*\b(token|cookie|csrf|authorization|bearer|fb_dtsg|lsd)\b/i.test(fbSrc),
       'facebook.js does NOT console-log secret-bearing values');
 
-    const fbCurrent = makeCtx('https://www.facebook.com', 144);
-    const fbCurrentOut = await fb['facebook.get_current_user'].handle({}, fbCurrent.ctx);
-    check(fbCurrent.calls.length === 1
-      && fbCurrent.calls[0].spec.method === 'GET'
-      && fbCurrent.calls[0].spec.url === 'https://www.facebook.com/'
-      && fbCurrent.calls[0].spec.origin === 'https://www.facebook.com'
-      && fbCurrent.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && fbCurrent.calls[0].spec.headers.Accept === 'text/html',
-      'facebook.get_current_user builds one same-origin HTML GET spec to facebook.com/');
-    check(fbCurrentOut && fbCurrentOut.success === true
-      && fbCurrentOut.data.user.id === '123456789'
-      && fbCurrentOut.data.user.name === 'Test User'
-      && fbCurrentOut.data.user.short_name === 'Test',
-      'facebook.get_current_user extracts only current-user identity fields');
-    check(JSON.stringify(fbCurrentOut.data).indexOf('TOKEN_SHOULD_NOT_LEAK') === -1
-      && JSON.stringify(fbCurrentOut.data).indexOf('LSD_SHOULD_NOT_LEAK') === -1,
-      'facebook.get_current_user does not return CSRF-shaped fixture values');
+    const fbCalls = [];
+    const fbFixture = { success: true, data: { user: { id: '123456789', name: 'Test User', short_name: 'Test' } } };
+    const fbCurrentOut = await fb['facebook.get_current_user'].handle({}, {
+      tabId: 144,
+      async executeBoundPageRead(request, tabId) {
+        fbCalls.push({ request, tabId });
+        return fbFixture;
+      }
+    });
+    check(fbCurrentOut === fbFixture && fbCalls.length === 1 && fbCalls[0].tabId === 144
+      && fbCalls[0].request.origin === 'https://www.facebook.com' && fbCalls[0].request.namespace === 'facebook'
+      && fbCalls[0].request.action === 'get_current_user',
+      'facebook.get_current_user delegates to the selected Facebook page');
 
     const fbMarketplace = makeCtx('https://www.facebook.com', 145);
     const fbMarketplaceOut = await fb['facebook.search_marketplace'].handle({ query: 'desk lamp' }, fbMarketplace.ctx);
@@ -7120,15 +7116,6 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && fbMarketplaceOut.data.listings[0].price === '$80'
       && fbMarketplaceOut.data.listings[0].location === 'Louisville, KY',
       'facebook.search_marketplace parses Marketplace SSR listing fields');
-
-    const fbBadShape = makeCtx('https://www.facebook.com', 146, {
-      facebookText: '<html><head><title>Facebook</title></head><body></body></html>'
-    });
-    const fbBadShapeOut = await fb['facebook.get_current_user'].handle({}, fbBadShape.ctx);
-    check(fbBadShapeOut && fbBadShapeOut.success === false
-      && fbBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && fbBadShapeOut.reason === 'facebook-public-html-shape-mismatch',
-      'facebook.get_current_user fails closed on missing current-user HTML shape');
 
     const fbGuardCalls = [];
     const fbGuardCtx = {

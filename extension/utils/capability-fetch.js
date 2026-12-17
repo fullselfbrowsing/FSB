@@ -1567,10 +1567,33 @@
       });
     }
 
+    function accountRead(namespace, action) {
+      if (action !== 'get_current_user') { return failure('RECIPE_SCHEMA_INVALID', 'unreviewed-account-read'); }
+      if (namespace === 'ebay') {
+        var profile = globalThis.GHpre;
+        var userId = text(profile?.userId, 256).trim();
+        return userId ? success({ user: { user_id: userId, first_name: text(profile.fn, 256) } })
+          : unavailable('ebay-auth-shape-missing');
+      }
+
+      var identity;
+      try {
+        identity = globalThis.require?.('CurrentUserInitialData');
+      } catch (_err) {
+        return unavailable('facebook-current-user-unavailable');
+      }
+      var id = text(identity?.USER_ID, 32);
+      var name = text(identity?.NAME, 512).trim();
+      if (!/^[1-9]\d*$/.test(id) || !name) { return unavailable('facebook-current-user-unavailable'); }
+      return success({ user: { id: id, name: name,
+        short_name: text(identity.SHORT_NAME, 256).trim() || name.split(/\s+/, 1)[0] } });
+    }
+
     var aws = request.namespace === 'aws';
     var origin = request.origin;
+    var accountOrigins = { ebay: 'https://www.ebay.com', facebook: 'https://www.facebook.com', fiverr: 'https://www.fiverr.com' };
     var allowed = aws ? /^https:\/\/(?:(?:global|[a-z]{2}(?:-[a-z][a-z0-9]*)+-\d+)\.)?console\.aws\.amazon\.com$/.test(origin)
-      : request.namespace === 'fiverr' && origin === 'https://www.fiverr.com';
+      : Object.hasOwn(accountOrigins, request.namespace) && origin === accountOrigins[request.namespace];
     if (!allowed || globalThis.location?.origin !== origin) {
       return failure('RECIPE_ORIGIN_MISMATCH', 'selected-page-origin');
     }
@@ -1582,7 +1605,9 @@
     if (Object.keys(request.args || {}).length) {
       return failure('RECIPE_SCHEMA_INVALID', 'unexpected-page-metadata-arguments');
     }
-    return aws ? awsRead(request.action) : fiverrRead(request.action, pageUrl);
+    if (aws) { return awsRead(request.action); }
+    if (request.namespace === 'fiverr') { return fiverrRead(request.action, pageUrl); }
+    return accountRead(request.namespace, request.action);
   }
 
   function capabilityPageReadInPage(request) {
@@ -8523,7 +8548,7 @@
       });
     }
 
-    if (request.namespace === 'aws' || request.namespace === 'fiverr') {
+    if (['aws', 'ebay', 'facebook', 'fiverr'].includes(request.namespace)) {
       return executeSelectedPageRead(c, request, tab, tabId);
     }
     if (request.namespace === 'stackoverflow') { return executeStackExchangeSearch(c, request, tabId); }

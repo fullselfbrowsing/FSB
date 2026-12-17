@@ -4,9 +4,8 @@
   /**
    * Facebook conservative same-origin READ head.
    *
-   * Activates only reviewed first-party HTML reads. Relay GraphQL rows and
-   * friend/reaction mutations stay out of the executable path until live request
-   * shape evidence exists.
+   * Account identity comes from the selected page. Marketplace search uses
+   * first-party HTML.
    */
 
   var ORIGIN = 'https://www.facebook.com';
@@ -107,49 +106,11 @@
     });
   }
 
-  function stripTags(value) {
-    return htmlDecode(String(value || '').replace(/<[^>]+>/g, ' '))
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
   function attrValue(attrs, name) {
     var quoted = new RegExp('\\b' + name + '\\s*=\\s*([\'"])([\\s\\S]*?)\\1', 'i').exec(attrs || '');
     if (quoted) { return htmlDecode(quoted[2]); }
     var bare = new RegExp('\\b' + name + '\\s*=\\s*([^\\s>]+)', 'i').exec(attrs || '');
     return bare ? htmlDecode(bare[1]) : '';
-  }
-
-  function metaContent(html, key, value) {
-    var re = /<meta\b([^>]*)>/gi;
-    var m;
-    while ((m = re.exec(String(html || ''))) !== null) {
-      var attrs = m[1] || '';
-      var prop = attrValue(attrs, key);
-      if (prop && prop.toLowerCase() === String(value || '').toLowerCase()) {
-        return attrValue(attrs, 'content');
-      }
-    }
-    return '';
-  }
-
-  function titleText(html) {
-    var m = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(String(html || ''));
-    return m ? stripTags(m[1]) : '';
-  }
-
-  function cleanTitle(value) {
-    return stripTags(value)
-      .replace(/\s*\|\s*Facebook\s*$/i, '')
-      .replace(/\s*-\s*Facebook\s*$/i, '')
-      .trim();
-  }
-
-  function jsonStringValue(html, key) {
-    var re = new RegExp('"' + key + '"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)"', 'i');
-    var m = re.exec(String(html || ''));
-    if (!m) { return ''; }
-    try { return JSON.parse('"' + m[1] + '"'); } catch (e) { return htmlDecode(m[1]); }
   }
 
   function guardHtml(result, slug) {
@@ -162,22 +123,6 @@
       return fallback(slug, 'facebook-public-html-shape-mismatch');
     }
     return { success: true, text: result.text, status: result.status, finalUrl: result.finalUrl, redirected: result.redirected };
-  }
-
-  function parseCurrentUser(html) {
-    var id = jsonStringValue(html, 'USER_ID');
-    if (id === '0') { id = ''; }
-    var name = jsonStringValue(html, 'NAME') ||
-      cleanTitle(metaContent(html, 'property', 'og:title') || titleText(html));
-    var shortName = jsonStringValue(html, 'SHORT_NAME') || String(name || '').split(/\s+/)[0] || '';
-    if (!id || !name) { return null; }
-    return {
-      user: {
-        id: id,
-        name: name,
-        short_name: shortName
-      }
-    };
   }
 
   function scriptJsonBodies(html) {
@@ -357,9 +302,20 @@
   }
 
   var handlers = {
-    'facebook.get_current_user': htmlHandler('facebook.get_current_user', EMPTY_PARAMS, function() {
-      return '/';
-    }, parseCurrentUser),
+    'facebook.get_current_user': {
+      tier: 'T1a',
+      origin: ORIGIN,
+      sideEffectClass: 'read',
+      params: EMPTY_PARAMS,
+      async handle(args, ctx) {
+        if (typeof ctx?.executeBoundPageRead !== 'function') {
+          return fallback('facebook.get_current_user', 'facebook-page-read-primitive-unavailable');
+        }
+        return ctx.executeBoundPageRead({
+          origin: ORIGIN, namespace: 'facebook', action: 'get_current_user', args: args
+        }, ctx.tabId);
+      }
+    },
     'facebook.search_marketplace': htmlHandler('facebook.search_marketplace', MARKETPLACE_SEARCH_PARAMS, marketplacePath, parseMarketplace),
     'facebook.confirm_friend_request': guarded(
       'facebook.confirm_friend_request',
