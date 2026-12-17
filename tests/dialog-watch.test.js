@@ -1389,3 +1389,18 @@ test('Safari puts the guard in the main frame of an agent tab, once per document
   const refused = guardInstaller({ fail: true });
   assert.equal(await refused.ensure(7), false, 'a page that refuses scripts');
 });
+
+// On device (1000000.3) the agent read the page between the dismissed confirm
+// and press_key Enter, and the read's dialog check let the confirm go, so
+// Enter armed nothing. Reads keep it; only another action lets it go.
+test('Safari: reading the page before press_key Enter keeps the dismissed dialog', async () => {
+  const { watch } = makeBrowser();
+  watch.noteAnswered(7, [SAFARI_CONFIRM]);
+  for (const tool of ['get_text', 'read_page', 'get_dom_snapshot', 'capture_screenshot']) {
+    assert.equal(watch.refusal(7, tool), null, `${tool} is not refused`);
+  }
+  const step = watch.stepFor(7, 'press_key', ENTER);
+  assert.equal(step && step.arm && step.arm.accept, true, 'Enter after the reads still arms');
+  await watch.carryOut(7, 'press_key', step);
+  assert.deepEqual(plain(watch.takeArmed(7)), { accept: true });
+});

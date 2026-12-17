@@ -23,7 +23,8 @@
  * very next call is press_key Enter or press_enter, stepFor answers it with
  * { arm }: carryOut presses nothing and arms the next dialog on the tab to be
  * accepted, and takeArmed hands that to the next action (insert_text before
- * it sets a prompt's reply). Any other call lets the dismissed dialog go.
+ * it sets a prompt's reply). Any other action lets the dismissed dialog go;
+ * reads (refusal) keep it.
  */
 (function initDialogWatch(root) {
   'use strict';
@@ -171,7 +172,8 @@
     const dialog = told(tabId);
     if (!dialog) {
       closedUnanswered.delete(tabId);
-      dismissed.delete(tabId);
+      // A read does not let a dismissed Safari dialog go: an agent reads the
+      // page before it decides to accept (stepFor's dismissedStep).
       return null;
     }
     const blocked = reason || `${tool} cannot run until it is answered`;
@@ -228,7 +230,8 @@
 
   // Safari: what the call right after a dismissed confirm or prompt does.
   // press_key Enter or press_enter arms the next dialog to be accepted, and
-  // insert_text keeps a prompt's reply for it; any other call lets it go.
+  // insert_text keeps a prompt's reply for it; any other action lets it go.
+  // Reads never come here, so reading the page first keeps it.
   function dismissedStep(tabId, tool, p) {
     const entry = dismissed.get(tabId);
     if (!entry) return null;
