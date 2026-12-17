@@ -252,8 +252,9 @@ internal fun VaultTab() {
     val lock by VaultLock.state.collectAsState()
     val unlocked = lock == LockState.Unlocked
     // A new set of operations each time the tab unlocks. Locking closes the old one: its prompt is cancelled and
-    // no move or save it started asks again.
-    val ops = remember(activity, unlocked) { VaultScreenOps(activity) }
+    // no move or save it started asks again. It keeps the lock generation it opened in, since a lock in onStop moves
+    // that at once while the close waits for the activity to start again (review 2 WR-03).
+    val ops = remember(activity, unlocked) { VaultScreenOps(activity, VaultLock.generation) }
     DisposableEffect(ops) { onDispose { ops.close() } }
     var version by remember { mutableIntStateOf(0) }
     // The loader never throws; the catch is for anything around it, so nothing escapes this effect. A failed load

@@ -666,18 +666,18 @@ class VaultSafetyTest {
         val wait = screen.substringAfter("private fun whenGapAllows(").substringBefore("\n    }\n")
         assertTrue(wait.contains("PromptGap.ready(activity.hasWindowFocus(), since)"))
         // A tab that locked, or a closing screen, stops the move rather than waiting on it.
-        assertTrue(wait.contains("closed || activity.isFinishing || activity.isDestroyed"))
-        assertTrue(move.contains("closed || activity.isFinishing || activity.isDestroyed"))
+        assertTrue(wait.contains("stale() || activity.isFinishing || activity.isDestroyed"))
+        assertTrue(move.contains("stale() || activity.isFinishing || activity.isDestroyed"))
         assertTrue(move.contains("return finish(\"The screen closed, so nothing was moved.\")"))
         // Closed operations start no prompt at all.
         val operate = screen.substringAfter("fun <T : Any> operate(").substringBefore("\n    }\n")
-        assertTrue(operate.substringAfter(") {\n").trimStart().startsWith("if (closed) return done("))
-        assertTrue(operate.indexOf("if (closed) return done(") < operate.indexOf("VaultStore.operationCipher(activity, write, allowPrompt = true)"))
+        assertTrue(operate.substringAfter(") {\n").trimStart().startsWith("if (stale()) return done("))
+        assertTrue(operate.indexOf("if (stale()) return done(") < operate.indexOf("VaultStore.operationCipher(activity, write, allowPrompt = true)"))
         // The cipher reads the prefs and the file and asks the Keystore, so it is made off the main thread, and the
         // prompt opens back on main only while the screen is still open.
         assertTrue(operate.indexOf("offMain {") in 0 until operate.indexOf("VaultStore.operationCipher(activity, write, allowPrompt = true)"))
         val prompted = screen.substringAfter("private fun <T : Any> prompted(").substringBefore("\n    }\n")
-        assertTrue(prompted.indexOf("closed || activity.isFinishing || activity.isDestroyed") in 0 until prompted.indexOf("authenticateVault("))
+        assertTrue(prompted.indexOf("stale() || activity.isFinishing || activity.isDestroyed") in 0 until prompted.indexOf("authenticateVault("))
         assertTrue(screen.contains("Thread(task, \"fsb-vault-screen\")"))
         // The earlier vault's reads and the app labels are made on that thread too.
         for (call in listOf("decryptOperation(entry)", "vault.use(entry, authenticated)", "associateWith(::appLabel)")) {
@@ -700,7 +700,7 @@ class VaultSafetyTest {
         // A success that lands after close() reads and writes nothing.
         // Checked before a cancel too, so a prompt the lock cancelled says the screen closed (review IN-09).
         val answered = prompted.substringAfter("{ authenticated ->")
-        assertTrue(answered.indexOf("if (closed) return@authenticateVault finish(null, closedSentence(verb))") in
+        assertTrue(answered.indexOf("if (stale()) return@authenticateVault finish(null, closedSentence(verb))") in
             0 until answered.indexOf("if (authenticated == null)"))
         assertTrue(answered.indexOf("if (authenticated == null)") in 0 until answered.indexOf("VaultStore.run("))
         assertTrue(move.indexOf("if (gone()) {", move.indexOf("authenticateVault(")) in 0 until move.indexOf("vault.use(entry, authenticated)"))
@@ -712,6 +712,40 @@ class VaultSafetyTest {
         val close = screen.substringAfter("fun close() {").substringBefore("\n    }\n")
         assertTrue(close.contains("closed = true"))
         assertTrue(close.contains("cancel?.cancel()"))
+    }
+
+    /**
+     * Review 2 WR-03: a lock in onStop or at screen-off moves the lock generation at once, but close() runs only at the
+     * first recomposition after ON_START, since Compose does not recompose a stopped activity. So every gate on a
+     * prompt's answer or a run's start reads the generation the operations opened in, as FingerprintUnlock and the
+     * reveal path do, and none reads closed alone; the old closed-only gates fail here.
+     */
+    @Test
+    fun theOperationsStopOnTheLockGenerationNotOnlyOnClose() {
+        val screen = mainSource("shell/VaultScreenOps.kt")
+        assertTrue(screen.contains("internal class VaultScreenOps(private val activity: ComponentActivity, private val openedIn: Int) {"))
+        assertTrue(screen.contains("private fun stale(): Boolean = closed || VaultLock.generation != openedIn"))
+        // closed is read in stale() only: never as a gate of its own.
+        assertEquals(1, Regex("""(?<![A-Za-z_.])closed(?! = )(?=\s*(\)|\|\||$))""", RegexOption.MULTILINE).findAll(screen).count())
+        assertFalse(screen.contains("if (closed"))
+        assertEquals(1, screen.split("= closed ||").size - 1)
+        // Every gate the review names reads stale(): each prompt's answer, each run's start, the gap and the move.
+        val prompted = screen.substringAfter("private fun <T : Any> prompted(").substringBefore("\n    }\n")
+        val update = screen.substringAfter("private fun promptUpdate(").substringBefore("\n    }\n")
+        val unprompted = screen.substringAfter("private fun <T : Any> unprompted(").substringBefore("\n    }\n")
+        val gap = screen.substringAfter("private fun whenGapAllows(").substringBefore("\n    }\n")
+        for ((name, body) in listOf("prompted" to prompted, "promptUpdate" to update, "unprompted" to unprompted, "whenGapAllows" to gap)) {
+            assertTrue(name, body.contains("stale()"))
+        }
+        assertTrue(prompted.substringAfter("{ authenticated ->").contains("if (stale()) return@authenticateVault"))
+        assertTrue(update.substringAfter("{ authenticated ->").contains("if (stale()) return@authenticateVault"))
+        assertTrue(screen.contains("private fun gone(): Boolean = stale() || activity.isFinishing || activity.isDestroyed"))
+        for (start in listOf("fun updateKey(done: (String) -> Unit) {", "fun moveLegacy(done: (String) -> Unit) {")) {
+            assertTrue(start, screen.substringAfter(start).trimStart().startsWith("if (stale()) return done("))
+        }
+        // The tab opens each set of operations at the generation current then.
+        val tab = mainSource("shell/VaultTab.kt")
+        assertTrue(tab.contains("val ops = remember(activity, unlocked) { VaultScreenOps(activity, VaultLock.generation) }"))
     }
 
     @Test
@@ -754,7 +788,7 @@ class VaultSafetyTest {
         val run = unprompted.indexOf("VaultStore.run(activity, step, step.cipher, op)")
         assertTrue(run >= 0)
         // A tab that locked while the cipher was made runs nothing.
-        assertTrue(unprompted.indexOf("if (closed || activity.isFinishing || activity.isDestroyed) return finish(null, closedSentence(verb))") in 0 until run)
+        assertTrue(unprompted.indexOf("if (stale() || activity.isFinishing || activity.isDestroyed) return finish(null, closedSentence(verb))") in 0 until run)
         assertTrue(unprompted.contains("is Outcome.Failed -> finish(null, stopped(outcome.failure, verb))"))
         // The prompted path still holds the one prompt of a vault not yet updated (A-06).
         val prompted = screen.substringAfter("private fun <T : Any> prompted(").substringBefore("\n    }\n")

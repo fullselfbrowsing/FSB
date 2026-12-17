@@ -19,6 +19,7 @@ import com.fullselfbrowsing.phone.vault.PhoneVault
 import com.fullselfbrowsing.phone.vault.PromptGap
 import com.fullselfbrowsing.phone.vault.VaultFailure
 import com.fullselfbrowsing.phone.vault.VaultKeyLostException
+import com.fullselfbrowsing.phone.vault.VaultLock
 import com.fullselfbrowsing.phone.vault.VaultMigration
 import com.fullselfbrowsing.phone.vault.VaultRewrap
 import com.fullselfbrowsing.phone.vault.VaultStore
@@ -36,9 +37,10 @@ import javax.crypto.Cipher
  * On a vault not yet updated (version 1) each still opens one biometric prompt, until the owner runs updateKey, the
  * one-time update behind one prompt. One instance lives while the tab is unlocked: close() runs when the tab locks or
  * leaves the screen, cancels the prompt in flight, and keeps any further prompt or operation from starting, so a move
- * or a save started while unlocked stops there.
+ * or a save started while unlocked stops there. A lock stops them as soon as it moves the lock generation, before
+ * close() can run (stale).
  */
-internal class VaultScreenOps(private val activity: ComponentActivity) {
+internal class VaultScreenOps(private val activity: ComponentActivity, private val openedIn: Int) {
     private val main = Handler(Looper.getMainLooper())
     private var cancel: CancellationSignal? = null
 
@@ -53,6 +55,15 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
         cancel?.cancel()
         cancel = null
     }
+
+    /**
+     * True once nothing more may start or finish here: close() ran, or the tab locked after these operations opened
+     * at lock generation [openedIn] (review 2 WR-03). Every lock that cancels a prompt comes from the activity's
+     * onStop or a screen-off, and moves VaultLock.generation at once; close() runs only at the first recomposition
+     * after ON_START, since Compose does not recompose a stopped activity. A prompt's answer that arrives in between,
+     * a cancel, a dismissal or a success, reads the generation, as FingerprintUnlock and the reveal path do.
+     */
+    private fun stale(): Boolean = closed || VaultLock.generation != openedIn
 
     /**
      * One vault operation: the cipher (a first write wraps a new key), then the operation on the vault thread. On an
@@ -71,7 +82,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
         op: (KeePassDatabase) -> OpResult<T>,
         done: (T?, String?) -> Unit,
     ) {
-        if (closed) return done(null, closedSentence(verb))
+        if (stale()) return done(null, closedSentence(verb))
         // Two taps in one frame: the first owns the operation, and its prompt's cancel signal, on a vault not yet
         // updated, stays the one close() cancels.
         if (busy) return done(null, "Another vault operation is still running, so nothing was $verb.")
@@ -104,7 +115,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
         op: (KeePassDatabase) -> OpResult<T>,
         finish: (T?, String?) -> Unit,
     ) {
-        if (closed || activity.isFinishing || activity.isDestroyed) return finish(null, closedSentence(verb))
+        if (stale() || activity.isFinishing || activity.isDestroyed) return finish(null, closedSentence(verb))
         VaultStore.run(activity, step, step.cipher, op) { outcome ->
             when (outcome) {
                 is Outcome.Done -> finish(outcome.value, null)
@@ -136,7 +147,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
             })
         }
         // The tab locked while the cipher was made: no prompt opens.
-        if (closed || activity.isFinishing || activity.isDestroyed) return finish(null, closedSentence(verb))
+        if (stale() || activity.isFinishing || activity.isDestroyed) return finish(null, closedSentence(verb))
         when (step) {
             KeyStep.Refused -> return finish(null, stopped(VaultFailure.NoKey, verb))
             is KeyStep.Blocked -> return finish(null, stopped(step.failure, verb))
@@ -149,9 +160,10 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
                 shown()
                 promptClosedAt = SystemClock.uptimeMillis()
                 if (cancel === signal) cancel = null
-                // The tab locked: a success already queued reads and writes nothing, and a prompt the lock cancelled
-                // says the screen closed, not that it was dismissed (review IN-09).
-                if (closed) return@authenticateVault finish(null, closedSentence(verb))
+                // The tab locked, even with the activity stopped and close() not yet run: a success already queued reads
+                // and writes nothing, and a prompt the lock cancelled says the screen closed, not that it was
+                // dismissed (review IN-09, review 2 WR-03).
+                if (stale()) return@authenticateVault finish(null, closedSentence(verb))
                 if (authenticated == null) return@authenticateVault finish(null, "Not unlocked, so nothing was $verb.")
                 VaultStore.run(activity, step, authenticated, op) { outcome ->
                     when (outcome) {
@@ -175,7 +187,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
      * gets the sentence the tab shows.
      */
     fun updateKey(done: (String) -> Unit) {
-        if (closed) return done(closedSentence("updated"))
+        if (stale()) return done(closedSentence("updated"))
         if (busy) return done("Another vault operation is still running, so nothing was updated.")
         val finish = { sentence: String -> busy = false; done(sentence) }
         busy = true
@@ -205,7 +217,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
             })
         } ?: return finish(VaultCopy.updateResult(VaultRewrap.Result.NotPending))
         // The tab locked while the cipher was made: no prompt opens.
-        if (closed || activity.isFinishing || activity.isDestroyed) return finish(closedSentence("updated"))
+        if (stale() || activity.isFinishing || activity.isDestroyed) return finish(closedSentence("updated"))
         val signal = CancellationSignal().also { cancel = it }
         val shown = VaultSurface.promptOpened()
         try {
@@ -213,9 +225,10 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
                 shown()
                 promptClosedAt = SystemClock.uptimeMillis()
                 if (cancel === signal) cancel = null
-                // The tab locked: a success already queued updates nothing, and a prompt the lock cancelled leaves no
-                // offer of the update on the Locked tab (review IN-09).
-                if (closed) return@authenticateVault finish(closedSentence("updated"))
+                // The tab locked, even with the activity stopped and close() not yet run: a success already queued
+                // updates nothing, and a prompt the lock cancelled leaves no offer of the update on the Locked tab
+                // (review IN-09, review 2 WR-03).
+                if (stale()) return@authenticateVault finish(closedSentence("updated"))
                 if (authenticated == null) return@authenticateVault finish(VaultCopy.UPDATE_CANCELLED)
                 VaultStore.updateKey(activity, authenticated) { result -> finish(VaultCopy.updateResult(result)) }
             }
@@ -235,7 +248,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
      * prompts run on it.
      */
     fun moveLegacy(done: (String) -> Unit) {
-        if (closed) return done(closedSentence("moved"))
+        if (stale()) return done(closedSentence("moved"))
         if (busy) return done("Another vault operation is still running, so nothing was moved.")
         busy = true
         LegacyMove(done).start()
@@ -255,7 +268,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
             done(sentence)
         }
 
-        private fun gone(): Boolean = closed || activity.isFinishing || activity.isDestroyed
+        private fun gone(): Boolean = stale() || activity.isFinishing || activity.isDestroyed
 
         fun start() {
             offMain {
@@ -381,7 +394,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
         val check = object : Runnable {
             override fun run() {
                 val since = SystemClock.uptimeMillis() - closedAt
-                if (closed || activity.isFinishing || activity.isDestroyed || PromptGap.ready(activity.hasWindowFocus(), since)) next()
+                if (stale() || activity.isFinishing || activity.isDestroyed || PromptGap.ready(activity.hasWindowFocus(), since)) next()
                 else main.postDelayed(this, PromptGap.POLL_MS)
             }
         }
@@ -393,7 +406,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
      * it. False while closed or while another prompt or operation is in flight. release() gives it back.
      */
     fun claim(): Boolean {
-        if (closed || busy) return false
+        if (stale() || busy) return false
         busy = true
         return true
     }
