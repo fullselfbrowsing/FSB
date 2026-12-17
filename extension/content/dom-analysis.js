@@ -1864,20 +1864,23 @@
       prioritizeViewport = true,
       taskType = 'general',
       guideSelectors = null,
-      viewportComplete = false
+      viewportComplete = false,
+      shadowRoots = false
     } = options;
 
     // Stage 1: Get potentially relevant elements
-    const candidates = document.querySelectorAll(
+    const candidateSelector =
       'button, a, input, select, textarea, ' +
       '[role="button"], [role="link"], [role="textbox"], [role="checkbox"], [role="radio"], ' +
       '[role="combobox"], [role="listbox"], [role="menuitem"], [role="tab"], [role="switch"], ' +
       '[onclick], [tabindex]:not([tabindex="-1"]), ' +
-      'label, [contenteditable="true"], summary, details'
-    );
+      'label, [contenteditable="true"], summary, details';
+    const candidates = document.querySelectorAll(candidateSelector);
 
     // Stage 1b: Inject canvas-based editor elements
     const candidateArray = Array.from(candidates);
+    // The page snapshot also lists controls inside open shadow roots (see renderedChildren).
+    if (shadowRoots) candidateArray.push(...inOpenShadowRoots(candidateSelector));
     // Access isCanvasBasedEditor via FSB namespace (defined in messaging.js)
     if (FSB.isCanvasBasedEditor && FSB.isCanvasBasedEditor()) {
       const canvasEditorSelectors = [
@@ -2161,8 +2164,9 @@
       // getComputedStyle can fail for detached nodes
     }
 
-    // Skip zero-dimension elements (but allow zero-size inline elements like <br>)
-    if (tag !== 'br' && tag !== 'hr') {
+    // Skip zero-dimension elements (but allow zero-size inline elements like <br>,
+    // and a <slot>, which draws no box of its own while the nodes it shows do)
+    if (tag !== 'br' && tag !== 'hr' && tag !== 'slot') {
       try {
         const rect = node.getBoundingClientRect();
         if (rect.width === 0 && rect.height === 0 && node.children.length === 0) return false;
@@ -2172,6 +2176,46 @@
     }
 
     return true;
+  }
+
+  /**
+   * The children a page walker visits, as the page shows them: an open shadow
+   * root's content stands in for the element's own children, and a <slot>
+   * gives the nodes assigned to it, else its fallback content. Closed roots
+   * stay out, and so do FSB's own overlays.
+   * Found live: a terms checkbox inside a custom element's open shadow root
+   * never reached the snapshot or read_page, so the model could not tick it
+   * and the order button stayed disabled.
+   * @param {Node} node
+   * @returns {ArrayLike<Node>}
+   */
+  function renderedChildren(node) {
+    if (node.shadowRoot && !isFsbElement(node)) return node.shadowRoot.childNodes;
+    if (node.localName === 'slot' && typeof node.assignedNodes === 'function') {
+      const assigned = node.assignedNodes({ flatten: true });
+      if (assigned.length) return assigned;
+    }
+    return node.childNodes;
+  }
+
+  /**
+   * Elements matching a selector inside the page's open shadow roots, nested
+   * roots included. document.querySelectorAll never looks inside them.
+   * @param {string} selector
+   * @returns {Element[]}
+   */
+  function inOpenShadowRoots(selector) {
+    const found = [];
+    const search = (root) => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      for (let el = walker.nextNode(); el; el = walker.nextNode()) {
+        if (!el.shadowRoot || isFsbElement(el)) continue;
+        found.push(...el.shadowRoot.querySelectorAll(selector));
+        search(el.shadowRoot);
+      }
+    };
+    if (document.documentElement) search(document.documentElement);
+    return found;
   }
 
   /**
@@ -2408,7 +2452,7 @@
           currentLine += refStr;
         }
         if (containsOtherInteractive(node)) {
-          for (const child of node.childNodes) {
+          for (const child of renderedChildren(node)) {
             visit(child);
           }
         }
@@ -2511,7 +2555,7 @@
       if (tag === 'ul' || tag === 'ol') listDepth++;
 
       // Recurse children
-      for (const child of node.childNodes) {
+      for (const child of renderedChildren(node)) {
         visit(child);
       }
 
@@ -2593,7 +2637,8 @@
       viewportComplete: true,
       prioritizeViewport: true,
       taskType: 'general',
-      guideSelectors
+      guideSelectors,
+      shadowRoots: true
     });
 
     // c. Build interactiveSet and register each in refMap
@@ -2603,7 +2648,10 @@
     for (const el of elements) {
       const sels = generateSelectors(el);
       const cssSelector = sels.find(s => typeof s === 'string' ? !s.startsWith('//') : !s.selector?.startsWith('//'));
-      const primarySelector = typeof cssSelector === 'string' ? cssSelector : (cssSelector?.selector || sels[0]?.selector || sels[0] || '');
+      // Inside a shadow root a plain selector finds nothing from the document; a
+      // ">>>" path does, so a stale ref still resolves (querySelectorWithShadow).
+      const primarySelector = isInShadowDOM(el) ? getShadowPath(el)
+        : (typeof cssSelector === 'string' ? cssSelector : (cssSelector?.selector || sels[0]?.selector || sels[0] || ''));
       const role = getImplicitRole(el) || el.tagName.toLowerCase();
       const accName = computeAccessibleName(el);
       const nameStr = accName?.name || '';
@@ -2959,7 +3007,7 @@
       if (tag === 'ul' || tag === 'ol') listDepth++;
 
       // Recurse
-      for (const child of node.childNodes) {
+      for (const child of renderedChildren(node)) {
         visit(child);
       }
 

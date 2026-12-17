@@ -125,6 +125,43 @@ beforeEach(async () => {
   assert.fail('fixture and content scripts did not load');
 });
 
+// Found live: a terms checkbox inside a custom element's open shadow root never
+// reached the snapshot or read_page, so the model could not tick it and the
+// order button stayed disabled.
+test('controls and text inside an open shadow root are in the snapshot and read_page, and their refs work', { skip: !chrome }, async () => {
+  await evaluate(`(() => {
+    const host = document.createElement('fsb-test-terms');
+    host.id = 'terms-host';
+    host.textContent = 'Read them first.';
+    document.body.appendChild(host);
+    host.attachShadow({ mode: 'open' }).innerHTML =
+      '<label><input type="checkbox" id="accept"> I accept the terms of sale</label> <em><slot></slot></em>';
+    const closed = document.createElement('div');
+    document.body.appendChild(closed);
+    closed.attachShadow({ mode: 'closed' }).innerHTML = '<button>Inside a closed root</button>';
+    return true;
+  })()`);
+  const markdown = await snapshot();
+  const ref = refFor(markdown, 'checkbox "I accept the terms of sale" \\[unchecked\\]');
+  assert.ok(ref, markdown);
+  assert.match(markdown, /Read them first\./, 'text the page puts into a slot is read where the page shows it');
+  assert.doesNotMatch(markdown, /Inside a closed root/, 'a closed root stays closed');
+  // A stale ref falls back to its selector, which must cross the shadow root.
+  assert.equal(await evaluate(`(() => {
+    const selector = FSB.refMap.getInfo(${JSON.stringify(ref)}).selector;
+    const [outer, inner] = selector.split('>>>').map((part) => part.trim());
+    return !!inner && document.querySelector(outer).shadowRoot.querySelector(inner) === document.querySelector('#terms-host').shadowRoot.querySelector('#accept');
+  })()`), true, 'the ref keeps a ">>>" path to the checkbox');
+  const ticked = await fsbSend({ action: 'executeAction', tool: 'toggleCheckbox', params: { selector: ref } });
+  assert.equal(ticked.success, true, JSON.stringify(ticked));
+  assert.equal(await evaluate(`document.querySelector('#terms-host').shadowRoot.querySelector('#accept').checked`), true);
+  assert.ok(refFor(await snapshot(), 'checkbox "I accept the terms of sale" \\[checked\\]'), 'the snapshot shows it ticked');
+  const read = await fsbSend({ action: 'readPage', params: { full: true } });
+  assert.match(read.text, /I accept the terms of sale/, read.text);
+  assert.match(read.text, /Read them first\./, read.text);
+  assert.doesNotMatch(read.text, /Inside a closed root/);
+});
+
 test('#157 snapshot lists the fields wrapped in their labels', { skip: !chrome }, async () => {
   const markdown = await snapshot();
   assert.ok(refFor(markdown, 'textbox "Your name"'), markdown);
