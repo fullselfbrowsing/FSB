@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.vault
 
+import com.fullselfbrowsing.phone.act.ResultWords
 import com.fullselfbrowsing.phone.bridge.BridgeClient
 import com.fullselfbrowsing.phone.bridge.HandleResult
 import com.fullselfbrowsing.phone.bridge.TokenStore
@@ -242,6 +243,23 @@ class VaultSafetyTest {
         // A fill with no wrapped key is refused, never wrapped.
         assertTrue(source.contains("VaultStore.operationCipher(service, write = false, allowPrompt = true)"))
         assertFalse(source.contains("write = true"))
+    }
+
+    @Test
+    fun theUpdateAndScreenLockRefusalsEndWithTheOwnersStep() {
+        // The server prints a vault code's reason and replaces its hint with its own next step, so the owner's step
+        // has to end the reason, where the agent reads it.
+        val update = ResultWords.wordsFor("vault_update_pending")
+        val screenLock = ResultWords.wordsFor("vault_needs_screen_lock")
+        assertTrue(update.why.endsWith("Ask the owner to open the Vault tab in the FSB app on the phone and follow what it shows."))
+        assertTrue(screenLock.why.endsWith(
+            "Ask the owner to set a screen lock, a PIN, pattern or password, in the phone's Android settings."))
+        for (words in listOf(update, screenLock)) {
+            assertTrue(words.why.contains("so nothing was filled"))
+            assertTrue(words.next.endsWith("Never ask for a saved value in chat."))
+        }
+        assertTrue("vault_update_pending" in ResultWords.codes)
+        assertTrue("vault_needs_screen_lock" in ResultWords.codes)
     }
 
     @Test

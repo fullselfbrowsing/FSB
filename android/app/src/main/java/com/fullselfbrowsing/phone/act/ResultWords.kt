@@ -299,6 +299,14 @@ object ResultWords {
             "A new fingerprint enrollment locked the vault on this phone, and the phone can no longer unlock it, so nothing was filled.",
             "Tell the user. The owner can start a new vault in the FSB app on the phone, which deletes its saved entries. Do not retry the fill.",
         ),
+        "vault_update_pending" to Words(
+            "The phone's vault needs a one-time update before an agent can fill from it, so nothing was filled. Ask the owner to open the Vault tab in the FSB app on the phone and follow what it shows.",
+            "Ask the owner to open the Vault tab in the FSB app on the phone and follow what it shows, then try the fill again. Never ask for a saved value in chat.",
+        ),
+        "vault_needs_screen_lock" to Words(
+            "The phone has no screen lock, and its vault works only behind one, so nothing was filled. Ask the owner to set a screen lock, a PIN, pattern or password, in the phone's Android settings.",
+            "Ask the owner to set a screen lock, a PIN, pattern or password, in the phone's Android settings, then try the fill again. Never ask for a saved value in chat.",
+        ),
         "vault_field_empty" to Words(
             "The saved login or card has no value for a field the agent asked to fill, so nothing was filled. The empty fields are listed in unfilled.",
             "Fill only the fields the entry has, or ask the owner to enter the rest on the phone. Never ask for a saved value in chat.",

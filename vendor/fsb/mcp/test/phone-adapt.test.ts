@@ -401,6 +401,21 @@ describe('the phone adapter: tools the phone serves under upstream\'s names', ()
       assert.equal(tail.errorCode, 'vault_field_empty');
       assert.deepEqual(tail.unfilled, unfilled);
     }
+
+    // A vault not yet updated and a phone with no screen lock: refusals the phone answers before any sheet, which
+    // the server shows as errors that name their code (quick task 261216-pn6).
+    for (const code of ['vault_update_pending', 'vault_needs_screen_lock']) {
+      const shown = mapFSBError({ success: false, errorCode: code, status: null });
+      assert.equal(shown.isError, true, code);
+      const text = shown.content[0].text;
+      const at = text.lastIndexOf('\n\n');
+      if (at >= 0) {
+        const tail = JSON.parse(text.slice(at + 2));
+        assert.equal(tail.errorCode, code);
+      } else {
+        assert.ok(text.includes(code), `${code}: ${text}`);
+      }
+    }
   });
 
   test('the two vault lists pass with no arguments and their own timeout', () => {
