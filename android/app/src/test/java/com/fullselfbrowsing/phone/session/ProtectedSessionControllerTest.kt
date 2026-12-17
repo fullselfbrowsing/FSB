@@ -413,6 +413,25 @@ class ProtectedSessionControllerTest {
         controller().recover(paired = false)
         assertNull(store.kept())
         assertFalse(log.contains("requestLock"))
+
+        // Review A-IN-05: a lock that is not confirmed leaves what FSB owes for the next start to lock again.
+        reset()
+        store.owe(Owed(AGENT, 3L, RUN, 1_000L))
+        store.keep(SessionEnd(Reason.UNEXPECTED_TOUCH, true, 5L, AGENT))
+        unlockedAndAwake()
+        platform.lockWorks = false
+        val unsure = controller()
+        unsure.recover(paired = false)
+        clock.advance(ProtectedSessionController.VERIFY_MS + ProtectedSessionController.POLL_MS * 2)
+        assertEquals(State.IDLE, unsure.state)
+        assertNotNull("still owed", store.owed())
+        assertNull(store.kept())
+        assertFalse(states.any { it.first == State.INTERRUPTED })
+        assertFalse(log.contains("frame"))
+        log.clear()
+        controller().recover(paired = false)
+        clock.advance(0)
+        assertEquals("the next start locks again", 1, log.count { it == "requestLock" })
     }
 
     @Test

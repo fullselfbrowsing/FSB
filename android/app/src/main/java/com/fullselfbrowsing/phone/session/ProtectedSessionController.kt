@@ -451,8 +451,9 @@ internal class ProtectedSessionController(
 
     private fun recovered(mine: Long, owed: Owed, paired: Boolean, verified: Boolean) {
         if (!paired) {
-            // OQ2: no pairing is left, as after a Kill: nobody is owed an interruption.
-            ledger.settle()
+            // OQ2: no pairing is left, as after a Kill: nobody is owed an interruption. What FSB owes the phone is still
+            // cleared only after a lock it confirmed (D-03, review A-IN-05), so the next start locks it again.
+            if (verified) ledger.settle()
             ledger.release()
             synchronized(lock) {
                 if (epoch != mine || current != State.RELOCKING) return
