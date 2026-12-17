@@ -2692,6 +2692,48 @@ describe('a phone interruption', { concurrency: false }, () => {
     });
   });
 
+  // Review B-WR-01: the kept interruption is taken before the agent's place is
+  // looked up. A phone that comes back on a new socket has given its agents'
+  // places back, and the agent's next call still names its old id: taken after
+  // the place, the alert would be answered AGENT_NOT_REGISTERED instead, and
+  // the id the agent registers next would never match it.
+  test('an interruption kept for an agent whose place went with the phone\'s old socket answers that agent\'s next call', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const first = await hub.attach(record);
+      const key = keyOf(hub, record);
+      const agentId = await register(hub, key);
+
+      // The phone comes back on a new socket and sends its kept alert again.
+      const second = await hub.attach(record);
+      await first.whenClosed();
+      second.send({ id: 'interruption-4', type: 'device:interruption', payload: interruption(agentId, { reason: 'connection_lost' }) });
+      assert.equal(await until(() => hasInterruption(record.deviceId, agentId)), true);
+
+      const owed = await hub.bridge.sendAndWait(
+        { type: 'mcp:get-tabs', payload: { agentId, windowId: 6 }, browser: key },
+        { timeout: 2_000 },
+      );
+      assert.equal(owed.success, false);
+      assert.equal(owed.errorCode, 'connection_lost');
+      assert.equal(owed.status, 'interrupted');
+      assert.equal(owed.resume_required, true);
+      assert.equal(hasInterruption(record.deviceId, agentId), false);
+      await second.settle();
+      assert.equal(second.frames.some((frame) => frame.type === 'mcp:get-tabs'), false);
+
+      // The place really went with the old socket: the call after that is told to register again.
+      const after = await hub.bridge.sendAndWait(
+        { type: 'mcp:get-tabs', payload: { agentId, windowId: 7 }, browser: key },
+        { timeout: 2_000 },
+      );
+      assert.equal(after.errorCode, 'AGENT_NOT_REGISTERED');
+      await second.settle();
+      assert.equal(second.frames.some((frame) => frame.type === 'mcp:get-tabs'), false);
+    });
+  });
+
   test('a locked status or a malformed frame is kept by nobody, and the frame\'s id settles no pending call', async () => {
     const record = device();
     seedForSends([record]);
