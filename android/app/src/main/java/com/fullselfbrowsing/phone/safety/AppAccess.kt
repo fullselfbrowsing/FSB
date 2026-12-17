@@ -22,7 +22,7 @@ import java.util.concurrent.ConcurrentHashMap
  * Off answers app_off and Ask answers app_ask for every app, sensitive or not. Those two are refusals with words;
  * neither stops the agent. no_go is no longer produced here. The default covers launcher apps only, so System UI,
  * the home screen, the keyboards, the permission controller and the package installer are never caught by it. The
- * last two are Auto unless the owner sets them, and every agent touch in them asks the owner first, through
+ * last two are Auto unless the owner sets them, and every tap the agent makes in them asks the owner first, through
  * EffectClassifier.systemScreen.
  */
 object AppAccess {
