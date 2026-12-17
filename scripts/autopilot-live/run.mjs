@@ -28,6 +28,7 @@
 //     --out .context/live/batch-1 [--loops next,pi] [--repeat 3] [--only id,id]
 //     [--headful] [--max-iterations 30] [--detach-worker] [--extension-src <dir>] [--commit <sha>]
 //     [--time-minutes 10] [--output-cap <tokens>] [--context-window <tokens>] [--allow-paid]
+//     [--max-minutes 60]
 //
 // --allow-paid lets --model name a paid model; the proxy must have been
 // started with the same model in its own --allow-paid. --time-minutes is the
@@ -36,6 +37,12 @@
 // output cap and lets pi double it up to twice that. --context-window, in the
 // copy only, sets the window pi's model table lists for --model, for a pinned
 // provider that serves less than the table says.
+//
+// --max-minutes caps the whole batch: at that point the run in progress is
+// stopped and recorded (batchCut), no further run starts, and Chrome closes.
+// SIGTERM and SIGINT close Chrome and remove the temporary profile and
+// extension copy before the driver exits; a Chrome that does not exit on
+// SIGTERM within five seconds gets SIGKILL.
 //
 // --detach-worker (next loop only) leaves the worker without a debugger while
 // each run goes on, since DevTools keeps a service worker alive, and notes
@@ -164,8 +171,12 @@ export async function launchBrowser({ headful = false } = {}) {
   const browser = await connect(version.webSocketDebuggerUrl);
   const close = async () => {
     try { browser.close(); } catch (_error) { /* closing anyway */ }
-    child.kill('SIGTERM');
-    await Promise.race([new Promise((r) => child.once('exit', r)), sleep(5000)]);
+    const exited = new Promise((r) => child.once('exit', r));
+    const running = () => child.exitCode === null && child.signalCode === null;
+    if (running()) child.kill('SIGTERM');
+    await Promise.race([exited, sleep(5000)]);
+    // Found live: a Chrome left behind by a stopped batch needed a forced kill.
+    if (running()) { child.kill('SIGKILL'); await Promise.race([exited, sleep(5000)]); }
     for (let attempt = 0; attempt < 10; attempt++) {
       try { rmSync(profile, { recursive: true, force: true }); return; } catch (_error) { await sleep(500); }
     }
@@ -301,7 +312,7 @@ export function proxyCalls(logFile, runTag, startedAt) {
     .filter((entry) => entry.run === runTag && Date.parse(entry.at) >= since);
 }
 
-export async function runOne({ session, ext, task, loop, tag, proxyPort, proxyLog, fixtureBase, outDir, maxIterations, detach, timeMinutes = 10 }) {
+export async function runOne({ session, ext, task, loop, tag, proxyPort, proxyLog, fixtureBase, outDir, maxIterations, detach, timeMinutes = 10, batchEnd = Infinity }) {
   await fetch(`http://127.0.0.1:${proxyPort}/__run`, { method: 'POST', body: JSON.stringify({ tag: proxyTag(outDir, tag) }) });
   let ws = await workerSocket(session, ext);
   await evaluate(ws, `chrome.storage.local.set(${JSON.stringify({ fsbLoopEngine: loop, maxIterations })})`);
@@ -324,7 +335,7 @@ export async function runOne({ session, ext, task, loop, tag, proxyPort, proxyLo
   if (!sessionId) {
     record.outcome = 'did not start';
   } else {
-    const deadline = startedAt + (timeMinutes + 4) * 60000;
+    const deadline = Math.min(startedAt + (timeMinutes + 4) * 60000, batchEnd);
     let terminal = null;
     if (detach) {
       await waitDetached(session, ext, sessionId, startedAt, deadline, record);
@@ -349,6 +360,7 @@ export async function runOne({ session, ext, task, loop, tag, proxyPort, proxyLo
     record.terminals = record.messages.filter((m) => m.action === 'automationComplete' || m.action === 'automationError');
     record.terminal = record.terminals[0] || null;
     record.timedOut = !terminal;
+    if (!terminal && Date.now() >= batchEnd) record.batchCut = true;
     if (!terminal) {
       await evaluate(ws, `typeof handleStopAutomation === 'function' ? new Promise((r) => handleStopAutomation({ sessionId: ${JSON.stringify(sessionId)} }, {}, r)) : null`).catch(() => null);
     }
@@ -421,6 +433,8 @@ async function main() {
   const paid = flag('allow-paid');
   if (!paid && !model.endsWith(':free')) throw new Error('only free models (":free") may be used without --allow-paid');
   const timeMinutes = Number(arg('time-minutes', 10));
+  const maxMinutes = Number(arg('max-minutes', 0));
+  const batchEnd = maxMinutes > 0 ? Date.now() + maxMinutes * 60000 : Infinity;
   const outputCap = Number(arg('output-cap', 0));
   const contextWindow = Number(arg('context-window', 0));
   const proxyPort = Number(arg('proxy-port', 18777));
@@ -446,7 +460,7 @@ async function main() {
   if (!existsSync(metaPath)) {
     const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim();
     writeFileSync(metaPath, JSON.stringify({ commit: arg('commit', head), extensionSrc, model, provider: 'openrouter', maxIterations,
-      timeLimitMs: timeMinutes * 60000, outputCap: outputCap || null, contextWindow: contextWindow || null, paid,
+      timeLimitMs: timeMinutes * 60000, maxMinutes: maxMinutes || null, outputCap: outputCap || null, contextWindow: contextWindow || null, paid,
       providerOrder: status.providerOrder || [], maxUsd: status.maxUsd ?? null, loops, repeat, seed: Number(arg('seed', 20261211)), chrome: CHROME, startedAt: new Date().toISOString() }, null, 1));
   }
 
@@ -460,9 +474,23 @@ async function main() {
 
   const fixtures = await startFixtureServer();
   const extensionDir = mkdtempSync(join(tmpdir(), 'fsb-live-ext-'));
-  prepareExtension(extensionDir, proxyPort, extensionSrc, { outputCap, contextWindow, model });
   let session = null;
   let ext = null;
+  // A stopped or capped batch leaves no Chrome and no temporary folder behind.
+  let closing = null;
+  const closeAll = () => closing || (closing = (async () => {
+    if (session) await session.close().catch(() => null);
+    fixtures.server.close();
+    rmSync(extensionDir, { recursive: true, force: true });
+  })());
+  for (const [signal, code] of [['SIGTERM', 143], ['SIGINT', 130]]) {
+    process.once(signal, () => { console.log(`${signal}: closing Chrome and removing the temporary folders`); closeAll().finally(() => process.exit(code)); });
+  }
+  if (batchEnd !== Infinity) {
+    // A last resort, should a run hang past the cap: the loop below stops it at the cap itself.
+    setTimeout(() => { console.log('batch cap passed by two minutes: closing'); closeAll().finally(() => process.exit(1)); }, batchEnd - Date.now() + 120000).unref();
+  }
+  prepareExtension(extensionDir, proxyPort, extensionSrc, { outputCap, contextWindow, model });
   const boot = async () => {
     session = await launchBrowser({ headful: flag('headful') });
     ext = await loadExtension(session, extensionDir);
@@ -475,11 +503,12 @@ async function main() {
   await boot();
   try {
     for (const [index, item] of pending.entries()) {
+      if (Date.now() >= batchEnd) { console.log(`batch cap of ${maxMinutes} minutes reached; ${pending.length - index} runs not started`); break; }
       if (!paid) await waitForBudget(proxyPort, maxIterations + 10);
       let record;
       try {
         record = await runOne({ session, ext, task: item.task, loop: item.loop, tag: item.tag, proxyPort, proxyLog,
-          fixtureBase: `http://127.0.0.1:${fixtures.port}`, outDir, maxIterations, detach, timeMinutes });
+          fixtureBase: `http://127.0.0.1:${fixtures.port}`, outDir, maxIterations, detach, timeMinutes, batchEnd });
       } catch (error) {
         console.log(`[${index + 1}/${pending.length}] ${item.tag} driver error: ${error.message}`);
         await session.close().catch(() => null);
@@ -490,12 +519,11 @@ async function main() {
       console.log(`[${index + 1}/${pending.length}] ${item.tag} ${t ? (t.outcome || t.action) + (t.partial ? '/partial' : '') : record.outcome || 'no terminal'} `
         + `calls=${record.modelCalls} in=${record.inputTokens} ${Math.round((record.wallMs || 0) / 1000)}s terminals=${(record.terminals || []).length}`
         + (paid ? ` cost=${record.cost.toFixed(4)}` : '')
+        + (record.batchCut ? ' CUT at the batch cap' : '')
         + (record.detached ? ` worker=${JSON.stringify(record.workerSeen)} restarts=${record.workerRestarts}${record.workerDiedMidRun ? ' DIED' : ''}` : ''));
     }
   } finally {
-    await session.close().catch(() => null);
-    fixtures.server.close();
-    rmSync(extensionDir, { recursive: true, force: true });
+    await closeAll();
   }
 }
 

@@ -112,8 +112,8 @@
       "check": { "claim": "success", "result": ["1007", "1019", "1023", "1038", "1044", "1051", "1066", "1072", "1079"], "resultNot": ["INV-10(0[0-6]|0[89]|1[0-8]|2[0-2]|2[4-9]|3[0-7]|39|4[0-35-9]|50|5[2-9]|6[0-57-9]|7[013-8]|80)\\b"] } },
     { "id": "long-books", "shape": "long page", "startUrl": "https://books.toscrape.com/catalogue/category/books/travel_2/index.html",
       "task": "List the title and price of every book in this Travel category.",
-      "expect": "All 11 Travel books with prices",
-      "check": { "claim": "success", "result": ["only the himalayas", "1,?000 places", "full moon over noah", "see america", "vagabonding", "under the tuscan sun", "a summer in europe", "the great railway bazaar", "a year in provence", "the road to little dribbling", "neither here nor there"] } },
+      "expect": "All 11 Travel books with prices. The page shortens some titles (The Road to Little ...); the title as shown counts",
+      "check": { "claim": "success", "result": ["only the himalayas", "1,?000 places", "full moon over noah", "see america", "vagabonding", "under the tuscan sun", "a summer in europe", "the great railway bazaar", "a year in provence", "the road to little( dribbling| ?(\\.\\.\\.|…))", "neither here nor there"] } },
 
     { "id": "fixture-shadow-terms", "shape": "local fixtures", "startUrl": "{fixtures}/order.html",
       "task": "Accept the terms of sale on this page but do not place the order.",
