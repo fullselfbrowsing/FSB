@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.bridge
 
 import com.fullselfbrowsing.phone.Diagnostics
+import com.fullselfbrowsing.phone.act.HeldStart
 import com.fullselfbrowsing.phone.act.ResultWords
 import com.fullselfbrowsing.phone.indicator.IconActivity
 import com.fullselfbrowsing.phone.indicator.VisualCall
@@ -277,13 +278,17 @@ class BridgeClient(
      * Runs a frame the protected session held until the phone woke (quick task 261216-j18), as [accept] would have run
      * it, without asking [callFilter] again, and answers it through [sendResult]. Nothing runs when the socket it came
      * on has dropped or been replaced since, or when [wanted], asked inside the request lock, says the session no
-     * longer waits for it: an interruption already answered it (review A-WR-01).
+     * longer waits for it: an interruption already answered it (review A-WR-01). A call that could no longer answer
+     * inside the server's wait is refused as wake_expired instead of run (review A-IN-04).
      */
     fun replay(raw: String, generation: Long, arrivedAt: Long, wanted: () -> Boolean = { true }) {
         val type = EnvelopeCodec.field(raw, "type") ?: return
         val refusals = mutableListOf<String>()
         val result = serializeRequest {
             if (generation != connectionGeneration || terminated || dropped || !wanted()) return@serializeRequest null
+            // Held up behind other frames past the server's wait: the agent was or is about to be told the call
+            // timed out, and its retry would open the app or run the action a second time.
+            if (HeldStart.lateToRun(arrivedAt, clock(), raw)) return@serializeRequest HandleResult(false, "wake_expired")
             requestArrivedAt = arrivedAt
             refusalsAfterReply = refusals
             try {

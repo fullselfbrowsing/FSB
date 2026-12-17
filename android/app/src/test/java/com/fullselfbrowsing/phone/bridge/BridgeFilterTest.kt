@@ -1,6 +1,8 @@
 package com.fullselfbrowsing.phone.bridge
 
 import com.fullselfbrowsing.phone.Diagnostics
+import com.fullselfbrowsing.phone.act.HeldStart
+import com.fullselfbrowsing.phone.act.ResultWords
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import okhttp3.Request
 import okhttp3.WebSocket
@@ -20,7 +22,9 @@ import java.nio.file.Files
  */
 class BridgeFilterTest {
     private val sockets = Sockets()
-    private val client = BridgeClient(TokenStore(Files.createTempDirectory("fsb-filter").toFile()), SafetySupervisor(), sockets)
+    /** The bridge's clock, on which a replay's arrival is read. */
+    private var now = 10_000L
+    private val client = BridgeClient(TokenStore(Files.createTempDirectory("fsb-filter").toFile()), SafetySupervisor(), sockets, clock = { now })
 
     @Test
     fun theCallFilterRunsAfterPingAndBeforeTheOwnScreenCheck() {
@@ -178,6 +182,33 @@ class BridgeFilterTest {
             client.replay(SNAPSHOT, client.connectionGeneration, 1L) { true }
             assertEquals(1, runs)
             assertEquals("s1", JSONObject(socket.sent.single()).getString("id"))
+        } finally {
+            client.shutDown()
+        }
+    }
+
+    @Test
+    fun aReplayTooLateToAnswerInsideTheServersWaitDoesNotRun() {
+        // Review A-IN-04: the replay can be held up behind other frames after the phone woke.
+        var runs = 0
+        client.snapshotProvider = {
+            runs += 1
+            HandleResult(true, null, mapOf("text" to "screen"))
+        }
+        now = 100_000L
+        val edge = HeldStart.serverWaitMs(SNAPSHOT) - (HeldStart.budgetMs(SNAPSHOT) - HeldStart.FOREGROUND_WAIT_MS)
+        try {
+            val socket = open()
+            client.replay(SNAPSHOT, client.connectionGeneration, now - edge)
+            assertEquals("just in time, it runs", 1, runs)
+            client.replay(SNAPSHOT, client.connectionGeneration, now - edge - 1)
+            assertEquals("too late, it does not", 1, runs)
+            assertEquals(2, socket.sent.size)
+            val late = payloadOf(socket.sent.last())
+            assertFalse(late.getBoolean("success"))
+            assertEquals("wake_expired", late.getString("errorCode"))
+            assertEquals(ResultWords.wordsFor("wake_expired").why, late.getString("error"))
+            assertEquals(ResultWords.wordsFor("wake_expired").next, late.getString("recoveryHint"))
         } finally {
             client.shutDown()
         }

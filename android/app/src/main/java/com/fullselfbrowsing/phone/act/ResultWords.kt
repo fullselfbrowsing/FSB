@@ -377,6 +377,10 @@ object ResultWords {
             "The agent marked its task failed while this call was still waiting for its answer, so FSB ended the protected session, locked the phone and dropped this call's answer. It may or may not have run.",
             "If there is more to do, call get_page_snapshot first: FSB wakes the phone for it if the setting allows, and the owner may need to unlock it.",
         ),
+        "wake_expired" to Words(
+            "The phone woke for this call, but too late for the call to run and answer before the server stopped waiting for it, so it did not run.",
+            "Send the call again once: the phone is awake now.",
+        ),
         "authentication_timeout" to Words(
             "Nobody unlocked the phone within 20 seconds, so FSB locked it again and the call did not run.",
             "Ask the user to unlock the phone or to be ready to, then send the call again. Do not retry in a loop.",

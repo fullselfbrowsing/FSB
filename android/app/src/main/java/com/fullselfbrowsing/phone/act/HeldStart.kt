@@ -56,4 +56,12 @@ internal object HeldStart {
         "mcp:get-page-snapshot", "mcp:read-page", "mcp:capture-screenshot" -> LONG_SERVER_WAIT_MS
         else -> SERVER_WAIT_MS
     }
+
+    /**
+     * As [late], for a call a protected session held while the phone woke, which has already waited up to
+     * [FOREGROUND_WAIT_MS] for FSB's own screen to leave the front, against the server's wait for its type (quick task
+     * 261216-j18, review A-IN-04).
+     */
+    fun lateToRun(arrivedAt: Long, now: Long, raw: String): Boolean =
+        now - arrivedAt > serverWaitMs(raw) - (budgetMs(raw) - FOREGROUND_WAIT_MS)
 }
