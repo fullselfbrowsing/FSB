@@ -36,6 +36,11 @@ internal data class PhoneSettings(
     val autoLogin: Boolean = false,
     /** Test lock screen: FSB's own lock screen, with a synthetic PIN, follows each wake. Debug builds only. */
     val testLock: Boolean = false,
+    /**
+     * Let the agent unlock with the saved PIN: FSB enters the phone's real PIN on the system lock screen when it wakes
+     * a securely-locked phone (quick task 261216-tr0). Debug builds only, and effective only with [wakeForAgent] on.
+     */
+    val autoUnlock: Boolean = false,
 ) {
     /** [retentionDays] in milliseconds. */
     val retentionMs: Long get() = retentionDays * DAY_MS
@@ -57,6 +62,7 @@ internal data class PhoneSettings(
             .putBoolean(WAKE_FOR_AGENT, wakeForAgent)
             .putBoolean(AUTO_LOGIN, autoLogin)
             .putBoolean(TEST_LOCK, testLock)
+            .putBoolean(AUTO_UNLOCK, autoUnlock)
             .apply()
     }
 
@@ -71,6 +77,7 @@ internal data class PhoneSettings(
         const val WAKE_FOR_AGENT = "wakeForAgent"
         const val AUTO_LOGIN = "autoLogin"
         const val TEST_LOCK = "testLock"
+        const val AUTO_UNLOCK = "autoUnlock"
 
         val RETENTION_CHOICES = listOf(7, 30, 90)
         val STORAGE_CHOICES = listOf(128, 256, 512)
@@ -86,8 +93,8 @@ internal data class PhoneSettings(
          * so does a value stored as another type: Android's prefs throw ClassCastException for one, and the service
          * reads these on its start path and in the socket's close callback (review A-WR-03).
          *
-         * The protected-session switches read as stored only in a debug build ([debug]); a release build reads all
-         * three as off, whatever is stored (quick task 261216-j18, D-01).
+         * The protected-session switches read as stored only in a debug build ([debug]); a release build reads them
+         * all as off, whatever is stored (quick task 261216-j18, D-01; auto-unlock added by 261216-tr0).
          */
         fun read(context: Context, debug: Boolean = BuildConfig.DEBUG): PhoneSettings = with(prefs(context)) {
             val d = PhoneSettings()
@@ -105,6 +112,7 @@ internal data class PhoneSettings(
                 wakeForAgent = debug && orDefault(d.wakeForAgent) { getBoolean(WAKE_FOR_AGENT, d.wakeForAgent) },
                 autoLogin = debug && orDefault(d.autoLogin) { getBoolean(AUTO_LOGIN, d.autoLogin) },
                 testLock = debug && orDefault(d.testLock) { getBoolean(TEST_LOCK, d.testLock) },
+                autoUnlock = debug && orDefault(d.autoUnlock) { getBoolean(AUTO_UNLOCK, d.autoUnlock) },
             )
         }
 
