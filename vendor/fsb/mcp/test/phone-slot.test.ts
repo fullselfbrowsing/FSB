@@ -2773,12 +2773,47 @@ describe('a phone interruption', { concurrency: false }, () => {
       assert.deepEqual(await call, { success: true, tabs: [] });
 
       // A socket that never authenticated is not a phone's slot: its frame is kept by nobody.
+      // It is dropped before the phone's handler reads it; the next test is the slot check itself.
       const stranger = hub.dial(record.deviceId);
       assert.equal(await stranger.opened, true);
       stranger.send({ id: 'interruption-3', type: 'device:interruption', payload: interruption(agentId) });
       await stranger.whenClosed().catch(() => undefined);
       await phone.settle();
       assert.equal(hasInterruption(record.deviceId, agentId), false);
+    });
+  });
+
+  // Review B-IN-03: the frame is taken only from the socket the phone's slot
+  // holds now. The phone's own old socket authenticated as that device and is
+  // still open after the same device came back, and its frame is kept by nobody.
+  test('a frame from the phone\'s replaced socket, still open, is kept by nobody, and the same frame from the socket its slot holds is kept', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const first = await hub.attach(record);
+      const key = keyOf(hub, record);
+      const agentId = await register(hub, key);
+      // The hub's side of the first socket. A listener added now runs after
+      // the hub's own, so once it hears the frame the hub has handled it.
+      const old = slotSocket(hub.bridge, key);
+      const handled = new Promise<void>((resolve) => {
+        old.on('message', (data) => {
+          if (String(data).includes('"device:interruption"')) resolve();
+        });
+      });
+      // The phone's side never reads the hub's close, so it stays open and can still send.
+      stopReading(first.socket);
+      const second = await hub.attach(record);
+      assert.equal(old.readyState, WebSocket.CLOSING, 'the old socket is still closing');
+      assert.equal(first.socket.readyState, WebSocket.OPEN);
+
+      const sent = interruption(agentId);
+      first.send({ id: 'interruption-5', type: 'device:interruption', payload: sent });
+      await handled;
+      assert.equal(hasInterruption(record.deviceId, agentId), false);
+
+      second.send({ id: 'interruption-5', type: 'device:interruption', payload: sent });
+      assert.equal(await until(() => hasInterruption(record.deviceId, agentId)), true);
     });
   });
 });
