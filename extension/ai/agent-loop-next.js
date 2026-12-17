@@ -232,16 +232,21 @@
   // ---- counters: notes for the model, never a stop --------------------------
   // `failures` is the run of failed calls in a row; any ok ends it. `tally` is
   // kept per page address: how often each exact call went out with no
-  // confirmed effect. A confirmed effect clears that call's entry.
-  function count(run, call, outcome) {
+  // confirmed effect. A confirmed effect clears that call's entry. A call
+  // that succeeds and keeps returning the same thing is counted as well
+  // (Context.sameResult).
+  function count(run, call, outcome, text) {
     const steps = Context.LIMITS.noteSteps;
     const last = steps[steps.length - 1];
     const label = Context.toolLabel(call.name, call.args);
     const bucket = run.tally[run.lastUrl] || (run.tally[run.lastUrl] = {});
     const key = call.name + ' ' + Context.clip(JSON.stringify(call.args || {}), 200);
+    const same = Context.sameResult(run, run.lastUrl, call, text);
     if (outcome.kind === 'ok') {
       run.failures = 0;
       if (outcome !== Tools.OUTCOME.unchecked) delete bucket[key];
+      if (same.note) run.notes.push(same.note);
+      if (same.count === last) log('warn', 'would_stop', { sessionId: run.sessionId, counter: 'same_result', count: same.count, step: run.step, action: label, url: run.lastUrl });
       return;
     }
     const entry = bucket[key] || (bucket[key] = { count: 0, label });
@@ -337,7 +342,7 @@
       const result = await Tools.execute(run, call);
       if (result.stopped) return false;
       results.push(result);
-      count(run, call, result.outcome);
+      count(run, call, result.outcome, result.text);
       const kind = result.outcome.kind;
       if (kind === 'ok' && PAGE_READS[call.name] && run.debt) { run.debt = null; paid = true; }
       if (kind === 'sent' || kind === 'unknown') run.debt = '"' + Context.toolLabel(call.name, call.args) + '" was sent and its effect was not seen.';

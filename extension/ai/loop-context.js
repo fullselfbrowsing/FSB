@@ -19,7 +19,7 @@
     readExcerpt: 1200,      // characters of a shortened read that stay
     trimWorth: 400,         // a result is shortened only when that removes more than this many characters
     overlayChars: 120,
-    noteSteps: [3, 5, 8]    // counter values that add a note; the last also logs would_stop
+    noteSteps: [3, 5, 8]    // counter values that add a note; the last also logs would_stop, and the same-result count adds one at every multiple of it after
   };
 
   const CAPABILITY_RULE = '- Two capability tools act on signed-in first-party sites without using the page: search_capabilities finds capabilities for the current site (each with a readinessStatus), and invoke_capability runs one by slug. Prefer a t1-ready capability over clicking through the page. If invoke_capability returns RECIPE_DOM_FALLBACK_PENDING, RECIPE_LEARN_PENDING or RECIPE_EXPIRED, that capability is not available right now: do the same task with the page tools instead.';
@@ -106,6 +106,7 @@
   const NOTES = {
     failures: (n) => 'Note: the last ' + n + ' actions failed. Take a new get_page_snapshot before retrying, try a different element or approach, or end with partial_task or fail_task if this cannot be done.' + (n >= 8 ? ' Repeating the same action is very unlikely to work now.' : ''),
     repeats: (n, what) => 'Note: ' + what + ' has now been sent ' + n + ' times on this page without a confirmed effect. Read the page before sending it again.' + (n >= 8 ? ' Change approach, or end with partial_task and say what blocked you.' : ''),
+    sameResult: (n, what) => 'Note: ' + what + ' has returned the same result ' + n + ' times in a row on this page. Sending it again will not change anything. Use what you already have, change approach, or end with partial_task and say what blocked you.',
     redirect: (url) => 'Note: the page address changed to ' + url + ' since your last action. Refs from earlier snapshots no longer apply.',
     newTab: (tab) => 'Note: a new tab opened (tab ' + tab.id + ': ' + (tab.url || 'unknown') + '). Use switch_tab with tabId ' + tab.id + ' to work in it.',
     textOnly: 'Note: that reply had no tool call, so nothing happened. Continue with a tool call, or end the run with complete_task, partial_task or fail_task.',
@@ -122,6 +123,36 @@
     wrapUp: (limit) => 'The ' + limit + ' limit for this run has been reached. Do not call any more tools. Reply with a short report for the user: what was completed, what was not, and what they should do next.',
     trimmed: (tried) => 'Note: older tool results were shortened to fit the context window. Their first lines are kept.' + (tried.length ? ' Already tried without a confirmed effect: ' + tried.join('; ') + '.' : '')
   };
+
+  // ---- the same result, again ---------------------------------------------
+  // A short fingerprint of a text, so a result need not be kept whole.
+  function fingerprint(text) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < text.length; i += 1) { hash ^= text.charCodeAt(i); hash = Math.imul(hash, 0x01000193) >>> 0; }
+    return text.length + ':' + hash;
+  }
+
+  /**
+   * How many times in a row this exact call has returned this exact result on
+   * this page address, and the note that count calls for: at the noteSteps
+   * values, then at every multiple of the last one. Both engines call it for
+   * every result; they send the note only for a call that succeeded, since a
+   * failed or unconfirmed one has its own counter. Found live: one execute_js
+   * went out 770 times with the same answer and drew no note, because a call
+   * that succeeds was never counted. Kept on run.sameResults.
+   */
+  function sameResult(run, address, call, text) {
+    const book = run.sameResults || (run.sameResults = {});
+    const page = book[address] || (book[address] = {});
+    const key = call.name + ' ' + fingerprint(JSON.stringify(call.args || {}));
+    const hash = fingerprint(String(text === null || text === undefined ? '' : text));
+    const entry = page[key];
+    if (!entry || entry.hash !== hash) { page[key] = { hash, count: 1 }; return { count: 1, note: null }; }
+    entry.count += 1;
+    const last = LIMITS.noteSteps[LIMITS.noteSteps.length - 1];
+    const due = LIMITS.noteSteps.indexOf(entry.count) >= 0 || (entry.count > last && entry.count % last === 0);
+    return { count: entry.count, note: due ? NOTES.sameResult(entry.count, '"' + toolLabel(call.name, call.args) + '"') : null };
+  }
 
   // ---- size and trim -------------------------------------------------------
   function estimateTokens(value) {
@@ -306,7 +337,7 @@
     return 'Stopped at the ' + limit + ' limit after ' + steps + ' step' + (steps === 1 ? '' : 's') + '.' + (lastAction ? ' The last action was: ' + lastAction + '.' : '') + ' Check the page to see what was finished.';
   }
 
-  const api = { LIMITS, NOTES, systemPrompt, firstMessage, earlierBlock, clip, estimateTokens, budget, withoutReasoning, trim, toolLabel, overlayLine, restartText, endingFor, resultText, reportFromCalls, refusalHold, fallbackReport };
+  const api = { LIMITS, NOTES, systemPrompt, firstMessage, earlierBlock, clip, estimateTokens, budget, withoutReasoning, sameResult, trim, toolLabel, overlayLine, restartText, endingFor, resultText, reportFromCalls, refusalHold, fallbackReport };
   root.FsbLoopContext = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

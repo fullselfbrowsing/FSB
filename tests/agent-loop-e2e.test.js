@@ -386,8 +386,52 @@ scenario('#157: a type_text that keeps failing gets notes and no stop', {}, asyn
   const noted = [];
   for (let i = 1; i <= 8; i += 1) if (/Note: "Typing #name" has now been sent \d+ times/.test(said(world, i).split('\n').pop())) noted.push(i);
   t.eq(noted, [3, 5, 8], 'notes at 3, 5 and 8');
+  t.eq(/has returned the same result/.test(said(world, 8)), false, 'a failing call gets its own notes, not the same-result ones');
   t.eq(wouldStops(world).sort(), ['failures:8', 'repeats:8'], 'both counters log what the old stops would have done');
   t.eq([world.actions(tab.id).length, only(t, world, id).outcome], [8, 'partial'], 'all eight ran and the model ended the run');
+});
+
+// Found live: one execute_js went out 770 times with the same answer and drew no note.
+scenario('a call that keeps returning the same result gets notes at 3, 5 and 8, then every 8 more, and no stop', {}, async (t, world) => {
+  const tab = world.addTab();
+  for (let i = 0; i < 17; i += 1) world.model.push(turn('', [call('execute_js', { code: 'return 1' })]));
+  world.model.push(turn('', [call('partial_task', { summary: 'Ran the script', blocker: 'Nothing changed' })]));
+  const id = world.go({});
+  await world.run();
+  const noted = [];
+  for (let i = 1; i <= 17; i += 1) if (/Note: "Running a script" has returned the same result \d+ times in a row on this page\. Sending it again will not change anything\./.test(((i) => said(world, i).split('\n').pop())(i))) noted.push(i);
+  t.eq(noted, [3, 5, 8, 16], 'notes at 3, 5, 8 and 16');
+  t.eq(wouldStops(world), ['same_result:8'], 'the eighth logs what a stop would have done');
+  t.eq([world.page(tab.id).log.length, only(t, world, id).outcome], [0, 'partial'], 'all seventeen ran (as scripts, not page actions) and the model ended the run');
+});
+
+scenario('two calls that take turns are counted apart', {}, async (t, world) => {
+  world.addTab();
+  for (let i = 0; i < 5; i += 1) world.model.push(turn('', [call('execute_js', { code: i % 2 ? 'return 2' : 'return 1' })]));
+  world.model.push(turn('', [call('partial_task', { summary: 'Ran two scripts', blocker: 'Nothing changed' })]));
+  world.go({});
+  await world.run();
+  const noted = [];
+  for (let i = 1; i <= 5; i += 1) if (/has returned the same result/.test(said(world, i).split('\n').pop())) noted.push(i);
+  t.eq(noted, [5], 'the first script\'s third return is the first note, though every answer read the same');
+});
+
+scenario('the same-result count is per address and in a row, and covers reads and a navigation that lands where it was', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://app.test/a' });
+  let reads = 0;
+  tab.page.on.readPage = () => { reads += 1; return { success: true, text: reads >= 4 ? 'Changed text' : 'Same text' }; };
+  tab.page.onNavigate = (moved) => { if (moved.url === 'https://app.test/c') moved.url = 'https://app.test/b'; };   // bounced back, as a sign-in wall does
+  const read = () => turn('', [call('read_page', {})]);
+  const go = (url) => turn('', [call('navigate', { url })]);
+  world.model.push(read(), read(), go('https://app.test/b'), read(), read(), read(), read(), go('https://app.test/c'), go('https://app.test/c'), go('https://app.test/c'));
+  world.model.push(turn('', [call('partial_task', { summary: 'Read the page', blocker: 'The page sends me back' })]));
+  world.go({});
+  await world.run();
+  const same = (i) => /has returned the same result/.test(((i) => said(world, i).split('\n').pop())(i));
+  t.eq([1, 2, 3, 4, 5, 6].map(same), [false, false, false, false, false, false], 'two reads on one address and one on the next are not three in a row; a new result starts again');
+  t.ok(/Note: "Reading the page" has returned the same result 3 times in a row/.test(((i) => said(world, i).split('\n').pop())(7)), 'three of the same read on one address get a note');
+  t.eq([same(8), same(9)], [false, false], 'none before the third bounce');
+  t.ok(/Note: "Opening a page https:\/\/app\.test\/c" has returned the same result 3 times in a row/.test(((i) => said(world, i).split('\n').pop())(10)), 'a navigation that keeps landing on the same address gets one');
 });
 
 // ---- limits -------------------------------------------------------------------
