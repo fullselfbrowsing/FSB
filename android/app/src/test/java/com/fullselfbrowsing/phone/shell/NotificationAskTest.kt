@@ -152,6 +152,12 @@ class NotificationAskTest {
         // task 261216-pn4 the dialog no longer stops the agent, so it needs no exemption.
         val service = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt")
         assertFalse(service.contains("pkg.endsWith(\".permissioncontroller\")"))
+        // Review B IN-08: whatever its spelling, nothing in the window-state block stops the agent or names the screen.
+        val windowState = service.substringAfter("if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {")
+            .substringBefore("\n        }\n")
+        for (gone in listOf("stopAgent(", "selfDisabled", "systemScreen(", "permissioncontroller")) {
+            assertFalse(gone, windowState.contains(gone))
+        }
         val visible = service.substringAfter("private fun deviceUiVisible(): Boolean =").substringBefore("\n\n")
         assertTrue(visible.contains("ConsentActivity.awaitingNotificationPermission"))
         assertTrue(visible.contains("PairScanActivity.awaitingCameraPermission"))

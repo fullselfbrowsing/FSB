@@ -8,10 +8,10 @@ package com.fullselfbrowsing.phone.shell
  * agent, as any touch outside FSB's own screens does, and Resume agent continues it.
  *
  * The permission dialog belongs to the permission controller. Since quick task 261216-pn4 that is an ordinary app
- * for the agent: it no longer stops the agent when it comes to the front, and every agent touch there waits for the
- * owner's approval on the phone. The pairing page's check counts the service as on when it is connected, and also
- * when it is only enabled in Accessibility settings: right after a cold start the service can be enabled before
- * `onServiceConnected` runs.
+ * for the agent: it no longer stops the agent when it comes to the front, and every tap the agent makes there waits
+ * for the owner's approval on the phone. The pairing page's check counts the service as on when it is connected,
+ * and also when it is only enabled in Accessibility settings: right after a cold start the service can be enabled
+ * before `onServiceConnected` runs.
  *
  * Those checks run just before the dialog opens, and the dialog can outlive them: the owner can leave it unanswered,
  * turn FSB on and come back to it. So while FSB's own ask is open ([ConsentActivity.awaitingNotificationPermission]),
