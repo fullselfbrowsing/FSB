@@ -256,6 +256,24 @@ class AppAccessActionsTest {
     }
 
     @Test
+    fun backHomeAndOpeningTheInstallerAreNotHeldButEnterIs() {
+        // Review IN-04: the executor hands the key to the supervisor, and opening a system screen opens no sheet that
+        // could never run.
+        front = "com.google.android.permissioncontroller"
+        assertTrue(run("keyPress", """{"key":"back"}""").success)
+        assertTrue(run("keyPress", """{"key":"home"}""").success)
+        assertFalse(supervisor.gate.isPending)
+        assertEquals("confirmation_pending", run("keyPress", """{"key":"enter"}""").errorCode)
+        assertEquals(Effect.PermissionGrant, supervisor.gate.pendingEffect)
+        supervisor.gate.resolve(false)
+        front = "com.example.mail"
+        val opened = run("navigate", """{"url":"app://com.google.android.packageinstaller"}""")
+        assertTrue(opened.errorCode, opened.success)
+        assertEquals("com.google.android.packageinstaller", sink.launchedPackage)
+        assertFalse(supervisor.gate.isPending)
+    }
+
+    @Test
     fun onlyTheApprovedDispatchMayTouchItsSystemScreen() {
         // Review CR-02: the sink's backstop lets a touch onto a system screen only while the executor dispatches the
         // action the owner approved there, and the screen is cleared once that dispatch is over.

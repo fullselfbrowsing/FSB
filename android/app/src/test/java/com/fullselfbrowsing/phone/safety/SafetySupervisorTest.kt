@@ -369,6 +369,35 @@ class SafetySupervisorTest {
     }
 
     @Test
+    fun leavingIsNeverHeldButKeysThatPressAndUnknownToolsAre() {
+        // Review IN-04: the leave tools touch nothing whatever their ref, and Back, Home and Recents only leave.
+        val pkg = "com.google.android.packageinstaller"
+        val supervisor = SafetySupervisor(access = { null }, onRefusal = { _, _, _, _ -> })
+        for (tool in AppAccess.LEAVE_TOOLS) {
+            for (ref in listOf(null, "e3")) {
+                val decision = supervisor.decide(PhoneAction(tool = tool, frameType = EXECUTE, packageName = pkg, ref = ref))
+                assertTrue("$tool $ref: ${decision.code}", decision.success)
+                assertFalse("$tool $ref", supervisor.gate.isPending)
+            }
+        }
+        for (key in listOf("back", "Home", "recents", "KEYCODE_BACK", "keycode_home", "keycode_app_switch")) {
+            val decision = supervisor.decide(PhoneAction(tool = "keyPress", frameType = EXECUTE, packageName = pkg, params = mapOf("key" to key)))
+            assertTrue("$key: ${decision.code}", decision.success)
+            assertFalse(key, supervisor.gate.isPending)
+        }
+        // A key that can press a control, a key named by its number, no key, and a tool the phone does not know.
+        val held = listOf("enter", "space", "keycode_23", "66", null).map { key ->
+            PhoneAction(tool = "keyPress", frameType = EXECUTE, packageName = pkg, params = mapOf("key" to key))
+        } + listOf("madeUpTool", "").map { PhoneAction(tool = it, frameType = EXECUTE, packageName = pkg) }
+        for (action in held) {
+            val fresh = SafetySupervisor(access = { null }, onRefusal = { _, _, _, _ -> })
+            val name = "${action.tool} ${action.params["key"]}"
+            assertEquals(name, "confirmation_pending", fresh.decide(action).code)
+            assertEquals(name, Effect.Install, fresh.gate.pendingEffect)
+        }
+    }
+
+    @Test
     fun onlyAnExecutedActionIsHeldInASystemScreen() {
         // A vault_fill from VaultController and Perception's screenshot carry no execute-action frame, so neither
         // opens a sheet that no held run could follow.

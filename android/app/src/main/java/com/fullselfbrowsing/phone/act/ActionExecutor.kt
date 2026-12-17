@@ -111,6 +111,7 @@ class ActionExecutor(
                     ref = ref,
                     params = mapOf(
                         "text" to (EnvelopeCodec.field(raw, "text") ?: ""),
+                        "key" to EnvelopeCodec.field(raw, "key"),
                         "locked" to env.locked,
                         "pairingLost" to env.pairingLost,
                     ),
@@ -352,7 +353,10 @@ class ActionExecutor(
                 return ActionResult(success = false, errorCode = code, tool = tool)
             }
         }
-        if (effect != Effect.Ordinary) {
+        // Opening Android's permission screen or package installer touches nothing there, and a tap inside it asks the
+        // owner, so the word "install" in its name opens no sheet. That sheet could never run: its held run needs the
+        // screen already in front (review IN-04).
+        if (effect != Effect.Ordinary && EffectClassifier.systemScreen(packageName) == null) {
             supervisor.gate.open(tool, packageName, effect = effect)
             return ActionResult(success = false, errorCode = "confirmation_pending", tool = tool)
         }

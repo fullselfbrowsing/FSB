@@ -182,6 +182,7 @@ class BridgeClient(
                 params = mapOf(
                     "confirmed" to EnvelopeCodec.field(raw, "confirmed"),
                     "text" to EnvelopeCodec.field(raw, "text"),
+                    "key" to EnvelopeCodec.field(raw, "key"),
                     "locked" to context.locked,
                     "pairingLost" to context.pairingLost,
                 ),

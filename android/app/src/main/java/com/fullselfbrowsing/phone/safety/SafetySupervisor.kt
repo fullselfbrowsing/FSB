@@ -127,17 +127,23 @@ class SafetySupervisor(
      *   vault_fill from VaultController, Perception's screenshot and guardRead's reads carry other frame types and
      *   have no held run behind them, so none of them opens a sheet here;
      * - the tool is mutating. A read only looks at the screen;
-     * - the tool does not only leave the app. Back, and navigate or open_tab with no ref, go away from the screen
-     *   without touching it, and the agent must always be able to leave;
+     * - the tool does not leave the screen. The leave tools (AppAccess.LEAVE_TOOLS) touch nothing there whatever their
+     *   ref, and nor does a key press of Back, Home or Recents. The agent must always be able to leave. A key that can
+     *   press a control (Enter, Space, the centre of the direction pad or any other) is held, and so is a tool the
+     *   phone does not know, failing closed (review IN-04);
      * - the tool is not in SCREEN_QUIET, which never sends a touch, and not a list scroll (SCREEN_SCROLLS), whose
      *   only touch the gesture sink refuses on a screen the owner did not approve. A coordinate scroll (cdpScrollAt)
      *   is a stroke that starts where the agent chooses, and a short one inside a button presses it, so it is held
      *   like a tap (review CR-01).
      */
     private fun screenEffect(action: PhoneAction): Effect? =
-        if (action.frameType == "mcp:execute-action" && isMutating(action.tool) && !leaves(action) &&
-            action.tool !in SCREEN_QUIET && action.tool !in SCREEN_SCROLLS
+        if (action.frameType == "mcp:execute-action" && isMutating(action.tool) && action.tool !in AppAccess.LEAVE_TOOLS &&
+            !leavingKey(action) && action.tool !in SCREEN_QUIET && action.tool !in SCREEN_SCROLLS
         ) EffectClassifier.systemScreen(action.packageName) else null
+
+    /** A key press that only leaves the screen: Back, Home or Recents, by the names PlatformGestureSink.key sends. */
+    private fun leavingKey(action: PhoneAction): Boolean =
+        action.tool == "keyPress" && (action.params["key"] as? String)?.lowercase() in LEAVE_KEYS
 
     /** Only the kind of effect, never the label it was read from. */
     private fun effectName(action: PhoneAction): String =
@@ -163,6 +169,9 @@ class SafetySupervisor(
          * and never presses a button (review CR-01).
          */
         private val SCREEN_SCROLLS = setOf("scroll", "scrollToTop", "scrollToBottom")
+
+        /** The key names PlatformGestureSink.key turns into the Back, Home and Recents global actions. */
+        private val LEAVE_KEYS = setOf("back", "keycode_back", "home", "keycode_home", "recents", "keycode_app_switch")
         val ABSENT_TOOLS = setOf(
             "hover",
             "drop_file",
