@@ -55,6 +55,25 @@ internal fun commitWrappedKeyIfStill(prefs: SharedPreferences, old: String, blob
 }
 
 /**
+ * Stores blob as a first write's wrapped key only while no key is stored, in one commit. Atomic: only the vault
+ * thread writes the vault's prefs. As in commitWrappedKeyIfStill, a commit that answers false, or throws after memory
+ * changed, takes blob back out of memory while memory still holds it, so no key stays in memory that never reached
+ * the disk (review 2 IN-02). Otherwise the next write in this process would save the file under that key, and a
+ * process death would leave a file on disk with no key for it.
+ */
+internal fun commitFirstWrappedKey(prefs: SharedPreferences, blob: String): Boolean {
+    if (prefs.contains(VaultIndex.KEY)) return false
+    val committed = try {
+        prefs.edit().putString(VaultIndex.KEY, blob).commit()
+    } catch (_: Exception) {
+        false
+    }
+    if (committed) return true
+    runCatching { if (prefs.getString(VaultIndex.KEY, null) == blob) prefs.edit().remove(VaultIndex.KEY).commit() }
+    return false
+}
+
+/**
  * Why a step over the unlocked-device key stopped, from what it threw (VaultStore.classified). Only a key that is
  * gone is KeyLost: VaultKeyLostException, which getKey finding no key under the alias gives, and
  * KeyPermanentlyInvalidatedException. A UserNotAuthenticatedException, or an InvalidKeyException that locked says
@@ -617,11 +636,8 @@ internal object VaultStore {
                 if (!prefs.contains(VaultIndex.KEY)) VaultKeyWrap.deleteUnlockedKey()
             }
 
-            // Atomic: only this thread writes the vault's prefs.
-            override fun commitKeyIfAbsent(blob: String): Boolean {
-                if (prefs.contains(VaultIndex.KEY)) return false
-                return prefs.edit().putString(VaultIndex.KEY, blob).commit()
-            }
+            // Atomic: only this thread writes the vault's prefs. A failed commit leaves no key in memory.
+            override fun commitKeyIfAbsent(blob: String): Boolean = commitFirstWrappedKey(prefs, blob)
 
             override fun readFile(): ByteArray? {
                 if (!file.exists()) return null

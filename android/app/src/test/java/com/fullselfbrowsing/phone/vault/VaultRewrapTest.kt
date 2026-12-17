@@ -348,6 +348,35 @@ class VaultRewrapTest {
         assertEquals(2, prefs.commits)
     }
 
+    /**
+     * Review 2 IN-02: a first write's commit changes memory before it writes the disk, as the update's does. One that
+     * answers false, or throws after memory changed, takes the key back out of memory, so the next write in this
+     * process cannot save the file under a key the disk never held.
+     */
+    @Test fun aFirstWritesCommitThatFailsOrThrowsLeavesNoKeyInMemory() {
+        val fresh = DiskPrefs(MemoryPrefs(), failFirst = false)
+        assertTrue(commitFirstWrappedKey(fresh, V2))
+        assertEquals(V2, fresh.getString(VaultIndex.KEY, null))
+        assertEquals(1, fresh.commits)
+
+        // A key already stored: nothing is written over it.
+        val held = holding(V2)
+        assertFalse(commitFirstWrappedKey(held, OTHER_V1))
+        assertEquals(V2, held.getString(VaultIndex.KEY, null))
+        assertEquals(0, held.commits)
+
+        for ((fails, throws) in listOf(true to false, false to true)) {
+            val prefs = DiskPrefs(MemoryPrefs(), failFirst = fails, throwFirst = throws)
+            assertFalse(commitFirstWrappedKey(prefs, V2))
+            assertFalse("fails=$fails throws=$throws", prefs.contains(VaultIndex.KEY))
+            assertNull(prefs.getString(VaultIndex.KEY, null))
+            assertEquals(2, prefs.commits)
+        }
+        val store = source("vault/VaultStore.kt")
+        assertTrue(store.contains("override fun commitKeyIfAbsent(blob: String): Boolean = commitFirstWrappedKey(prefs, blob)"))
+        assertTrue(store.indexOf("internal fun commitFirstWrappedKey(") in 0 until store.indexOf("internal object VaultStore {"))
+    }
+
     @Test fun theWrapIsVersionTwoAndOpensOnlyUnderItsAad() {
         val secret = SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, secret) }

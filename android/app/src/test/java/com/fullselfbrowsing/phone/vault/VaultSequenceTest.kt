@@ -649,7 +649,9 @@ class VaultSequenceTest {
         assertTrue(store.contains("\"fsb-vault\""))
         assertTrue(store.contains("VaultSequence.run("))
         assertTrue(store.contains("VaultFile.save("))
-        val commit = store.substringAfter("override fun commitKeyIfAbsent(").substringBefore("\n            }\n")
+        // The port's commit is commitFirstWrappedKey, which checks first and takes a failed commit back out of memory.
+        assertTrue(store.contains("override fun commitKeyIfAbsent(blob: String): Boolean = commitFirstWrappedKey(prefs, blob)"))
+        val commit = store.substringAfter("internal fun commitFirstWrappedKey(").substringBefore("\n}\n")
         val contains = commit.indexOf("contains(VaultIndex.KEY)")
         assertTrue(contains >= 0)
         assertTrue(contains < commit.indexOf("putString(VaultIndex.KEY"))
