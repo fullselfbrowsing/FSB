@@ -79,11 +79,29 @@ export function phoneClientLabel(clientInfo: unknown): string | null {
  * A frame for a phone with the hub's client label at the top level. Any
  * top-level `client` the caller put there is removed first, so the only label
  * a phone reads there is one the hub took from agent:register. With no label
- * the frame carries no `client` at all. Nothing else is changed.
+ * the frame carries no `client` at all.
+ *
+ * `agentId` is the agent the hub found a place for against the phone (quick
+ * task 261216-j18, review B-CR-01). It goes at the top level too, where the
+ * phone reads it first: phoneWirePayload keeps only a phone-only tool's
+ * declared arguments, so the payload's own `agentId` never reaches the phone
+ * for those tools, and the phone's protected session could not otherwise tell
+ * the session's agent from another one. A top-level `agentId` the caller put
+ * there is removed the same way, so the only one a phone reads there is one
+ * the hub checked. With no agent the frame carries none. Nothing else is
+ * changed.
  */
-export function stampPhoneClient<T extends Record<string, unknown>>(frame: T, client: string | null): T {
-  const { client: _supplied, ...rest } = frame as Record<string, unknown>;
-  return (client === null ? rest : { ...rest, client }) as T;
+export function stampPhoneClient<T extends Record<string, unknown>>(
+  frame: T,
+  client: string | null,
+  agentId: string | null = null,
+): T {
+  const { client: _supplied, agentId: _claimed, ...rest } = frame as Record<string, unknown>;
+  return {
+    ...rest,
+    ...(client === null ? {} : { client }),
+    ...(agentId === null ? {} : { agentId }),
+  } as T;
 }
 
 const NOT_ON_PHONE = 'TOOL_NOT_ON_PHONE';

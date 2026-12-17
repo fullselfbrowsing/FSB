@@ -2408,6 +2408,70 @@ describe('sends to a phone', { concurrency: false }, () => {
     }
   });
 
+  // Quick task 261216-j18, review B-CR-01. The phone's protected session binds to one agent and reads the
+  // caller from the frame. A phone-only tool's payload is narrowed to its declared arguments, which drops the
+  // agentId the server added, so the hub puts the agent it checked at the frame's top level, where the phone
+  // reads it first. A caller's own top-level agentId is never what the phone reads.
+  test('a phone-only call reaches the phone naming, at the top level, the agent the hub checked', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const key = keyOf(hub, record);
+      const agentId = mintAgentId();
+      await hub.bridge.sendAndWait({ type: 'agent:register', payload: { agentId }, browser: key }, { timeout: 2_000 });
+
+      const call = hub.bridge.sendAndWait(
+        {
+          type: 'mcp:search-memory',
+          payload: { query: 'milk', agentId, recordingCallId: 'call-1', recordingRunId: 'run-1' },
+          browser: key,
+        },
+        { timeout: 2_000 },
+      );
+      call.catch(() => {});
+      const frame = await phone.take((candidate) => candidate.type === 'mcp:search-memory');
+      assert.deepEqual(frame.payload, { query: 'milk' });
+      assert.equal(frame.agentId, agentId);
+      assert.equal(frame.device, record.deviceId);
+      phone.send({ id: frame.id, type: 'mcp:result', payload: { success: true, results: [] } });
+      assert.deepEqual(await call, { success: true, results: [] });
+
+      // An action keeps its payload's own id and names the same agent at the top level.
+      const action = hub.bridge.sendAndWait(
+        { type: 'mcp:execute-action', payload: { tool: 'click', params: { selector: 'e5' }, agentId }, browser: key, agentId: 'forged' },
+        { timeout: 2_000 },
+      );
+      action.catch(() => {});
+      const acted = await phone.take((candidate) => candidate.type === 'mcp:execute-action');
+      assert.equal(acted.agentId, agentId);
+      assert.equal((acted.payload as Frame).agentId, agentId);
+      phone.send({ id: acted.id, type: 'mcp:result', payload: { success: true } });
+      await action;
+    });
+  });
+
+  test('a frame that names no agent in its payload reaches the phone with no top-level agent, whatever the caller put there', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const key = keyOf(hub, record);
+
+      // A resource read or a log list names no agent; a top-level one is the caller's own and is dropped.
+      const call = hub.bridge.sendAndWait(
+        { type: 'mcp:get-dom', payload: { maxElements: 10 }, browser: key, agentId: 'forged' },
+        { timeout: 2_000 },
+      );
+      call.catch(() => {});
+      const frame = await phone.take((candidate) => candidate.type === 'mcp:get-dom');
+      assert.equal(Object.prototype.hasOwnProperty.call(frame, 'agentId'), false);
+      assert.equal(JSON.stringify(frame).includes('forged'), false);
+      phone.send({ id: frame.id, type: 'mcp:result', payload: { success: true } });
+      assert.deepEqual(await call, { success: true });
+    });
+  });
+
   test('a vault fill reaches the phone with the tool\'s own arguments and nothing the server added', async () => {
     const record = device();
     seedForSends([record]);

@@ -979,4 +979,23 @@ describe('the client label the hub stamps on a phone frame', () => {
     // The frame passed in is not changed.
     assert.deepEqual(frame, { id: 'f1', type: 'mcp:get-tabs', payload, client: 'Codex', device: 'dev' });
   });
+
+  test('the stamp puts the agent the hub checked at the top level, and only that one (261216-j18, B-CR-01)', () => {
+    // A phone-only tool's payload is narrowed to its declared arguments, so its own agentId is gone by now.
+    const payload = { query: 'milk' };
+    const frame = { id: 'f2', type: 'mcp:search-memory', payload, agentId: 'forged', device: 'dev' };
+
+    const stamped = stampPhoneClient(frame, 'Claude', 'agent-1');
+    assert.deepEqual(stamped, { id: 'f2', type: 'mcp:search-memory', payload, device: 'dev', client: 'Claude', agentId: 'agent-1' });
+    assert.equal(stamped.payload, payload, 'the payload is the same object');
+
+    // No agent: a caller's own top-level agentId never reaches the phone.
+    const bare = stampPhoneClient(frame, null, null);
+    assert.deepEqual(bare, { id: 'f2', type: 'mcp:search-memory', payload, device: 'dev' });
+    assert.equal(Object.prototype.hasOwnProperty.call(bare, 'agentId'), false);
+    assert.deepEqual(stampPhoneClient(frame, null), bare);
+    assert.deepEqual(stampPhoneClient({ type: 'mcp:get-tabs', payload: {} }, null, 'agent-2'), { type: 'mcp:get-tabs', payload: {}, agentId: 'agent-2' });
+    // The frame passed in is not changed.
+    assert.deepEqual(frame, { id: 'f2', type: 'mcp:search-memory', payload, agentId: 'forged', device: 'dev' });
+  });
 });

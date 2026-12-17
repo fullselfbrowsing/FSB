@@ -2716,7 +2716,7 @@ export class WebSocketBridge {
     return {
       outcome: 'send',
       frame: stampDevice(
-        stampPhoneClient({ ...frame, payload: phoneWirePayload(frame.type, frame.payload) }, client),
+        stampPhoneClient({ ...frame, payload: phoneWirePayload(frame.type, frame.payload) }, client, carried),
         deviceId,
       ),
     };
