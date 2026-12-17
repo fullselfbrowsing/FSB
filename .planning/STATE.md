@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.4.0
 milestone_name: Verified App APIs
 status: verifying
-last_updated: "2026-12-17T16:33:00Z"
+last_updated: "2026-12-17T16:41:28Z"
 last_activity: 2026-12-17
 progress:
   total_phases: 8
@@ -30,9 +30,9 @@ progress:
 Phase: 79 of 79 — Handler retirement and final coverage audit
 Plan: 79-01
 Status: Offline migration and coverage audit in progress. Browser tests deferred by request.
-Last activity: 2026-12-17. Migrated eBay and Facebook account identity reads.
+Last activity: 2026-12-17. Migrated Gemini account identity and Home Depot store context.
 
-The migration audit reports 881 fixture-parity routes among 1,166 baseline reads. The remaining 285 reads span 61 apps. It identifies 9 candidates needing contract review, 230 reads needing a different binding, and 46 unavailable reads. Final live evidence and retirement remain open.
+The migration audit reports 883 fixture-parity routes among 1,166 baseline reads. The remaining 283 reads span 61 apps. It identifies 9 candidates needing contract review, 228 reads needing a different binding, and 46 unavailable reads. Final live evidence and retirement remain open.
 
 ## Milestone Continuity
 
@@ -423,7 +423,7 @@ v2 deferred (see REQUIREMENTS.md v0.9.91 v2 section): CHAT-FUTURE-01/02 (chat-mo
 ## Session Continuity
 
 Last session: 2026-12-17
-Stopped at: Phase 79 audit with 881 reads migrated toward full coverage and the final browser pass deferred
+Stopped at: Phase 79 audit with 883 reads migrated toward full coverage and the final browser pass deferred
 Resume file: None
 
 ## Next Actions

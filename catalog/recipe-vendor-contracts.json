@@ -1,6 +1,16 @@
 {
   "schemaVersion": 1,
   "sources": {
+    "homedepot-page-context": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/homedepot.js",
+      "note": "OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/homedepot/src/tools/get-store-context.ts, pins the loaded page experience context and its four store and delivery fields. Home Depot documents the active store at https://www.homedepot.com/c/FAQ."
+    },
+    "gemini-page-context": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/gemini.js",
+      "note": "OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/gemini/src/gemini-api.ts, pins two identity fields in the loaded Gemini app. Both tiers bind the selected app document and project its email and user ID."
+    },
     "airtable-web": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/airtable.js",
@@ -669,6 +679,28 @@
     }
   },
   "contracts": {
+    "homedepot.get_store_context": {
+      "origin": "https://www.homedepot.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "homedepot-page-context",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "homedepot",
+        "action": "get_store_context"
+      }
+    },
+    "gemini.get_current_user": {
+      "origin": "https://gemini.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gemini-page-context",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gemini",
+        "action": "get_current_user"
+      }
+    },
     "airbnb.get_current_user": {
       "origin": "https://www.airbnb.com",
       "method": "GET",

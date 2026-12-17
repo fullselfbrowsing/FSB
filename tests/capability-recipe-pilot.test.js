@@ -3612,7 +3612,7 @@ test('Grafana dashboard recipes resolve folders and pin both tiers to the select
   }
 });
 
-test('Account page reads bind the selected document and keep Fiverr drafts in the worker', async () => {
+test('Page context reads bind the selected document and keep Fiverr drafts in the worker', async () => {
   await compiler;
   const { runInNewContext } = require('node:vm');
   const catalog = require('../extension/utils/capability-catalog.js');
@@ -3622,10 +3622,13 @@ test('Account page reads bind the selected document and keep Fiverr drafts in th
   require('../catalog/handlers/ebay.js');
   require('../catalog/handlers/facebook.js');
   require('../extension/catalog/handlers/fiverr.js');
+  require('../catalog/handlers/gemini.js');
+  require('../catalog/handlers/homedepot.js');
   const migration = structuredClone(bundle.migration);
   const cohorts = migration.cohorts.filter(row =>
-    ['aws-console-metadata', 'ebay-reads', 'facebook-marketplace-reads', 'fiverr-reads'].includes(row.id));
-  assert.equal(cohorts.length, 4);
+    ['aws-console-metadata', 'ebay-reads', 'facebook-marketplace-reads', 'fiverr-reads',
+      'gemini-page-context', 'homedepot-page-context'].includes(row.id));
+  assert.equal(cohorts.length, 6);
   const aws = 'https://console.aws.amazon.com';
   const regional = 'https://us-west-2.console.aws.amazon.com';
   const fiverr = 'https://www.fiverr.com';
@@ -3662,7 +3665,7 @@ test('Account page reads bind the selected document and keep Fiverr drafts in th
   async function run(slug, args = {}, options = {}) {
     const isAws = slug.startsWith('aws.');
     const origin = options.origin ?? (isAws ? regional : fiverr);
-    const path = isAws ? '/console/home?region=us-west-2' : '/inbox/fixture?context=fixture-private-query';
+    const path = options.path ?? (isAws ? '/console/home?region=us-west-2' : '/inbox/fixture?context=fixture-private-query');
     const tabUrl = options.tabUrl ?? origin + path + '#fixture-private-fragment';
     const location = new URL(options.loadedUrl ?? tabUrl);
     const meta = options.metadata ?? metadata;
@@ -3694,6 +3697,14 @@ test('Account page reads bind the selected document and keep Fiverr drafts in th
             pageReads.push('GHpre');
             return options.ebayProfile;
           },
+          get WIZ_global_data() {
+            pageReads.push('WIZ_global_data');
+            return options.geminiIdentity;
+          },
+          get __EXPERIENCE_CONTEXT__() {
+            pageReads.push('__EXPERIENCE_CONTEXT__');
+            return options.storeContext;
+          },
           require: name => {
             pageReads.push(name);
             assert.equal(name, 'CurrentUserInitialData');
@@ -3721,6 +3732,30 @@ test('Account page reads bind the selected document and keep Fiverr drafts in th
     for (const enabled of [true, false]) {
       for (const cohort of cohorts) cohort.enabled = enabled;
       const tier = enabled ? 'T1b' : 'T1a';
+      for (const [slug, origin, path, state, readField, expected] of [
+        ['gemini.get_current_user', 'https://gemini.google.com', '/u/1/app/fixture?authuser=1',
+          { geminiIdentity: { oPEP7c: 'viewer@example.test', S06Grb: 'viewer-id', extra: 'fixture-private-google' } },
+          'WIZ_global_data', { user: { email: 'viewer@example.test', user_id: 'viewer-id' } }],
+        ['homedepot.get_store_context', 'https://www.homedepot.com', '/p/fixture',
+          { storeContext: { store: { storeId: 121, storeName: 'Fixture Store', storeZip: '02108' },
+            deliveryZip: '02109', extra: 'fixture-private-store' } },
+          '__EXPERIENCE_CONTEXT__', { store_id: '121', store_name: 'Fixture Store', store_zip: '02108', delivery_zip: '02109' }]
+      ]) {
+        const options = { origin, path, ...state };
+        const selected = await run(slug, {}, options);
+        assert.equal(selected.result.tier, tier, JSON.stringify(selected.result));
+        assert.deepEqual(selected.result.data, expected);
+        assert.deepEqual(selected.pageReads, [readField]);
+        assert.equal(selected.injections[0].world, 'MAIN');
+        const missing = await run(slug, {}, { origin, path });
+        assert.equal(missing.result.code, 'RECIPE_DOM_FALLBACK_PENDING');
+        const moved = await run(slug, {}, { ...options, loadedUrl: origin + path + (path.includes('?') ? '&changed=true' : '?changed=true') });
+        assert.equal(moved.result.code, 'RECIPE_ORIGIN_MISMATCH');
+        assert.deepEqual(moved.pageReads, []);
+        const blocked = await run(slug, {}, { ...options, mode: 'off' });
+        assert.equal(blocked.result.success, false);
+        assert.deepEqual(blocked.injections, []);
+      }
       for (const entry of [
         {
           origin: ebay, slug: 'ebay.get_current_user',

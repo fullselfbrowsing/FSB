@@ -197,59 +197,10 @@
     };
   }
 
-  function bootstrapSpec(ctx) {
-    return {
-      url: HOMEDEPOT_ORIGIN + '/',
-      method: 'GET',
-      headers: { 'Accept': 'text/html,application/xhtml+xml,application/json' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: HOMEDEPOT_ORIGIN,
-      extract: '@'
-    };
-  }
-
-  function textFromResult(result) {
-    if (!result) { return ''; }
-    if (typeof result.text === 'string') { return result.text; }
-    if (typeof result.body === 'string') { return result.body; }
-    if (typeof result.data === 'string') { return result.data; }
-    return '';
-  }
-
   function parseJsonText(text) {
     var s = str(text).trim();
     if (!s || (s.charAt(0) !== '{' && s.charAt(0) !== '[')) { return null; }
     try { return JSON.parse(s); } catch (e) { return null; }
-  }
-
-  function readJsonObjectAfter(text, marker) {
-    var idx = str(text).indexOf(marker);
-    if (idx === -1) { return null; }
-    var start = text.indexOf('{', idx);
-    if (start === -1) { return null; }
-    var depth = 0;
-    var inString = false;
-    var escaped = false;
-    for (var i = start; i < text.length; i++) {
-      var ch = text.charAt(i);
-      if (inString) {
-        if (escaped) { escaped = false; }
-        else if (ch === '\\') { escaped = true; }
-        else if (ch === '"') { inString = false; }
-        continue;
-      }
-      if (ch === '"') { inString = true; }
-      else if (ch === '{') { depth++; }
-      else if (ch === '}') {
-        depth--;
-        if (depth === 0) {
-          return parseJsonText(text.slice(start, i + 1));
-        }
-      }
-    }
-    return null;
   }
 
   function failedHttp(result, slug, reason) {
@@ -454,35 +405,12 @@
   }
 
   async function getStoreContext(args, ctx) {
-    var slug = 'homedepot.get_store_context';
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'homedepot-execute-bound-spec-unavailable');
+    if (typeof ctx?.executeBoundPageRead !== 'function') {
+      return fallback('homedepot.get_store_context', 'homedepot-page-read-primitive-unavailable');
     }
-    var res = await ctx.executeBoundSpec(bootstrapSpec(ctx), ctx.tabId);
-    var failed = failedHttp(res, slug, 'homedepot-store-context-http-error');
-    if (failed) { return failed; }
-    var payload = isObject(res.data) ? res.data : null;
-    var context = payload && (payload.__EXPERIENCE_CONTEXT__ || payload.experienceContext || payload);
-    if (!isObject(context)) {
-      var text = textFromResult(res);
-      context = readJsonObjectAfter(text, '__EXPERIENCE_CONTEXT__') ||
-        readJsonObjectAfter(text, 'experienceContext');
-    }
-    if (!isObject(context)) { return fallback(slug, 'homedepot-store-context-shape-mismatch'); }
-    var store = context.store || {};
-    if (!store.storeId && !context.deliveryZip) {
-      return fallback(slug, 'homedepot-store-context-shape-mismatch');
-    }
-    return {
-      success: true,
-      status: res.status,
-      data: {
-        store_id: str(store.storeId),
-        store_name: str(store.storeName),
-        delivery_zip: str(context.deliveryZip),
-        store_zip: str(store.storeZip)
-      }
-    };
+    return ctx.executeBoundPageRead({
+      origin: HOMEDEPOT_ORIGIN, namespace: 'homedepot', action: 'get_store_context', args: args
+    }, ctx.tabId);
   }
 
   var handlers = {

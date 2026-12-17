@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 881 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 285 replacements across 61 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 883 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 283 replacements across 61 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,9 +15,9 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 881 |
+| Recipe active with fixture parity | 883 |
 | Candidate needs response and vendor contract review | 9 |
-| Existing read needs a different recipe binding | 230 |
+| Existing read needs a different recipe binding | 228 |
 | Unavailable under current policy or transport support | 46 |
 
 The report includes the compiler reason for each unmigrated operation. Keep the pinned denominator and review GET candidates for response parity before widening account-backed bindings.
@@ -161,6 +161,10 @@ The 879-contract build passed deterministic recipe compilation, extension valida
 eBay and Facebook now project the signed-in account identity from the selected document in both execution tiers. The fixtures cover a document change, signed-out state, consent denial, and field projection. Both apps have recipe coverage for all their pinned reads. [eBay account identity](https://www.ebay.com/help/account/changing-account-settings/changing-your-username?id=4198) · [Pinned Facebook profile tool](../../../vendor/opentabs-snapshot/plugins/facebook/src/tools/get-current-user.ts)
 
 The 881-contract build passed extension validation, archive integrity, and 134 focused Node 20 checks.
+
+Gemini projects the email and user ID from the selected Gemini app document, including account-indexed URLs. Home Depot reads store and ZIP selections from the experience context on the open storefront page. Both execution tiers use the selected document, and fixtures exercise absent state, changed documents, consent, and rollback. [Gemini web app](https://support.google.com/gemini/answer/13275745) · [Home Depot store settings](https://www.homedepot.com/c/FAQ)
+
+The 883-contract build passed extension validation, archive integrity, and 133 focused Node 20 checks.
 
 ## Final browser verification
 

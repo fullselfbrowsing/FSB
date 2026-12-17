@@ -10460,19 +10460,19 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && hdSavedOut.data.items[0].name === 'Saved Fixture Drill',
       'homedepot.get_saved_items maps saved item fields');
 
-    const hdContext = makeCtx('https://www.homedepot.com', 194);
-    const hdContextOut = await hd['homedepot.get_store_context'].handle({}, hdContext.ctx);
-    check(hdContext.calls.length === 1
-      && hdContext.calls[0].spec.method === 'GET'
-      && hdContext.calls[0].spec.url === 'https://www.homedepot.com/'
-      && hdContext.calls[0].spec.origin === 'https://www.homedepot.com'
-      && hdContext.calls[0].spec.authStrategy === 'same-origin-cookie',
-      'homedepot.get_store_context reads the first-party bootstrap page');
-    check(hdContextOut && hdContextOut.success === true
-      && hdContextOut.data.store_id === '121'
-      && hdContextOut.data.store_name === 'Fixture Home Depot'
-      && hdContextOut.data.delivery_zip === '40203',
-      'homedepot.get_store_context maps bootstrap store context');
+    const pageFixture = { success: true, data: { selected: true } };
+    const pageCalls = [];
+    const pageResult = await hd['homedepot.get_store_context'].handle({}, {
+      tabId: 194,
+      async executeBoundPageRead(request, tabId) {
+        pageCalls.push({ request, tabId });
+        return pageFixture;
+      }
+    });
+    check(pageResult === pageFixture && pageCalls.length === 1 && pageCalls[0].tabId === 194
+      && pageCalls[0].request.origin === 'https://www.homedepot.com'
+      && pageCalls[0].request.namespace === 'homedepot' && pageCalls[0].request.action === 'get_store_context',
+      'homedepot.get_store_context uses the selected page reader');
 
     const hdWrite = makeCtx('https://www.homedepot.com', 195);
     const hdWriteOut = await hd['homedepot.add_to_cart'].handle({ item_id: '312610058', quantity: 1 }, hdWrite.ctx);
@@ -15237,17 +15237,19 @@ async function checkUnavailableCommerceReads(app, handlers) {
       };
     }
 
-    const geminiUserCtx = makeGeminiCtx({ tabId: 276 });
-    const geminiUser = await gemini['gemini.get_current_user'].handle({}, geminiUserCtx);
-    check(geminiUser && geminiUser.success === true
-      && geminiUser.data.user.email === 'ada@example.com'
-      && geminiUser.data.user.user_id === 'user-1'
-      && geminiUserCtx.calls.length === 1
-      && geminiUserCtx.calls[0].spec.url === 'https://gemini.google.com/app'
-      && geminiUserCtx.calls[0].spec.method === 'GET'
-      && geminiUserCtx.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && geminiUserCtx.calls[0].spec.origin === 'https://gemini.google.com',
-      'gemini.get_current_user reads same-origin bootstrap state and maps the user identity');
+    const pageFixture = { success: true, data: { selected: true } };
+    const pageCalls = [];
+    const pageResult = await gemini['gemini.get_current_user'].handle({}, {
+      tabId: 276,
+      async executeBoundPageRead(request, tabId) {
+        pageCalls.push({ request, tabId });
+        return pageFixture;
+      }
+    });
+    check(pageResult === pageFixture && pageCalls.length === 1 && pageCalls[0].tabId === 276
+      && pageCalls[0].request.origin === 'https://gemini.google.com'
+      && pageCalls[0].request.namespace === 'gemini' && pageCalls[0].request.action === 'get_current_user',
+      'gemini.get_current_user uses the selected page reader');
 
     const geminiModelsCtx = makeGeminiCtx({ tabId: 277 });
     const geminiModels = await gemini['gemini.list_models'].handle({}, geminiModelsCtx);

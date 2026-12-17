@@ -209,9 +209,7 @@
     return {
       atToken: extractWizValue(html, 'SNlM0e'),
       bl: extractWizValue(html, 'cfb2h'),
-      fsid: extractWizValue(html, 'FdrFJe'),
-      email: extractWizValue(html, 'oPEP7c'),
-      userId: extractWizValue(html, 'S06Grb')
+      fsid: extractWizValue(html, 'FdrFJe')
     };
   }
 
@@ -340,15 +338,11 @@
   }
 
   var handlers = {
-    'gemini.get_current_user': readHandler('gemini.get_current_user', EMPTY_PARAMS, async function(_args, ctx, slug) {
-      var auth = await bootstrap(slug, ctx);
-      if (auth.error) { return auth.error; }
-      if (!auth.email && !auth.userId) { return fallback(slug, 'gemini-current-user-missing'); }
-      return {
-        success: true,
-        status: auth.result.status,
-        data: { user: { email: auth.email, user_id: auth.userId } }
-      };
+    'gemini.get_current_user': readHandler('gemini.get_current_user', EMPTY_PARAMS, async function(args, ctx, slug) {
+      if (typeof ctx?.executeBoundPageRead !== 'function') {
+        return fallback(slug, 'gemini-page-read-primitive-unavailable');
+      }
+      return ctx.executeBoundPageRead({ origin: ORIGIN, namespace: 'gemini', action: 'get_current_user', args: args }, ctx.tabId);
     }),
     'gemini.list_models': readHandler('gemini.list_models', EMPTY_PARAMS, async function(_args, ctx, slug) {
       var auth = await bootstrap(slug, ctx);

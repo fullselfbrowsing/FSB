@@ -10677,6 +10677,23 @@
     },
     {
       "schemaVersion": 3,
+      "id": "gemini.get_current_user",
+      "origin": "https://gemini.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gemini",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "gitlab.get_file_content",
       "origin": "https://gitlab.com",
       "endpoint": "/api/v4/projects/{{project}}/repository/files/{{file_path}}",
@@ -12870,6 +12887,23 @@
         }
       },
       "responseDecoder": "hackernews-html"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "homedepot.get_store_context",
+      "origin": "https://www.homedepot.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "homedepot",
+        "action": "get_store_context"
+      }
     },
     {
       "schemaVersion": 3,
@@ -134873,6 +134907,20 @@
   "migration": {
     "schemaVersion": 1,
     "cohorts": [
+      {
+        "id": "homedepot-page-context",
+        "enabled": true,
+        "operations": [
+          "homedepot.get_store_context"
+        ]
+      },
+      {
+        "id": "gemini-page-context",
+        "enabled": true,
+        "operations": [
+          "gemini.get_current_user"
+        ]
+      },
       {
         "id": "airtable-reads",
         "enabled": true,

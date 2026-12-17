@@ -1575,6 +1575,13 @@
         return userId ? success({ user: { user_id: userId, first_name: text(profile.fn, 256) } })
           : unavailable('ebay-auth-shape-missing');
       }
+      if (namespace === 'gemini') {
+        var info = globalThis.WIZ_global_data;
+        var email = text(info?.oPEP7c, 320).trim();
+        var googleId = text(info?.S06Grb, 128).trim();
+        return email || googleId ? success({ user: { email: email, user_id: googleId } })
+          : unavailable('gemini-current-user-missing');
+      }
 
       var identity;
       try {
@@ -1589,11 +1596,24 @@
         short_name: text(identity.SHORT_NAME, 256).trim() || name.split(/\s+/, 1)[0] } });
     }
 
+    function homeDepotRead(action) {
+      if (action !== 'get_store_context') { return failure('RECIPE_SCHEMA_INVALID', 'unreviewed-store-context-read'); }
+      var context = globalThis.__EXPERIENCE_CONTEXT__;
+      var store = context?.store;
+      var id = store?.storeId;
+      var storeId = Number.isSafeInteger(id) && id > 0 ? String(id) : text(id, 32).trim();
+      var deliveryZip = text(context?.deliveryZip, 16).trim();
+      if (!storeId && !deliveryZip) { return unavailable('homedepot-store-context-shape-mismatch'); }
+      return success({ store_id: storeId, store_name: text(store?.storeName, 256),
+        delivery_zip: deliveryZip, store_zip: text(store?.storeZip, 16).trim() });
+    }
+
     var aws = request.namespace === 'aws';
     var origin = request.origin;
-    var accountOrigins = { ebay: 'https://www.ebay.com', facebook: 'https://www.facebook.com', fiverr: 'https://www.fiverr.com' };
+    var pageOrigins = { ebay: 'https://www.ebay.com', facebook: 'https://www.facebook.com',
+      fiverr: 'https://www.fiverr.com', gemini: 'https://gemini.google.com', homedepot: 'https://www.homedepot.com' };
     var allowed = aws ? /^https:\/\/(?:(?:global|[a-z]{2}(?:-[a-z][a-z0-9]*)+-\d+)\.)?console\.aws\.amazon\.com$/.test(origin)
-      : Object.hasOwn(accountOrigins, request.namespace) && origin === accountOrigins[request.namespace];
+      : Object.hasOwn(pageOrigins, request.namespace) && origin === pageOrigins[request.namespace];
     if (!allowed || globalThis.location?.origin !== origin) {
       return failure('RECIPE_ORIGIN_MISMATCH', 'selected-page-origin');
     }
@@ -1605,8 +1625,12 @@
     if (Object.keys(request.args || {}).length) {
       return failure('RECIPE_SCHEMA_INVALID', 'unexpected-page-metadata-arguments');
     }
+    if (request.namespace === 'gemini' && !/^\/(?:u\/\d+\/)?app(?:\/[\w-]+)?\/?$/.test(pageUrl.pathname)) {
+      return unavailable('gemini-open-app-page');
+    }
     if (aws) { return awsRead(request.action); }
     if (request.namespace === 'fiverr') { return fiverrRead(request.action, pageUrl); }
+    if (request.namespace === 'homedepot') { return homeDepotRead(request.action); }
     return accountRead(request.namespace, request.action);
   }
 
@@ -8548,7 +8572,8 @@
       });
     }
 
-    if (['aws', 'ebay', 'facebook', 'fiverr'].includes(request.namespace)) {
+    if (['aws', 'ebay', 'facebook', 'fiverr', 'homedepot'].includes(request.namespace)
+        || (request.namespace === 'gemini' && request.action === 'get_current_user')) {
       return executeSelectedPageRead(c, request, tab, tabId);
     }
     if (request.namespace === 'stackoverflow') { return executeStackExchangeSearch(c, request, tabId); }

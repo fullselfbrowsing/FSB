@@ -1605,6 +1605,13 @@
           && (recipe.origin !== 'https://www.' + pageRead.namespace + '.com' || pageRead.action !== 'get_current_user')) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-account-read' });
       }
+      if (pageRead.namespace === 'gemini' && (recipe.origin !== 'https://gemini.google.com' || pageRead.action !== 'get_current_user')) {
+        return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-gemini-page-read' });
+      }
+      if (pageRead.namespace === 'homedepot'
+          && (recipe.origin !== 'https://www.homedepot.com' || pageRead.action !== 'get_store_context')) {
+        return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-store-context-read' });
+      }
       if (pageRead.namespace === 'figma' && (recipe.origin !== 'https://www.figma.com'
           || !['get_current_user', 'get_team_info', 'list_files', 'list_recent_files', 'list_teams'].includes(pageRead.action))) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-figma-page-read' });

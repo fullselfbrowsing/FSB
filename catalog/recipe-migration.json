@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "cohorts": [
     {
+      "id": "homedepot-page-context",
+      "enabled": true,
+      "operations": [
+        "homedepot.get_store_context"
+      ]
+    },
+    {
+      "id": "gemini-page-context",
+      "enabled": true,
+      "operations": [
+        "gemini.get_current_user"
+      ]
+    },
+    {
       "id": "airtable-reads",
       "enabled": true,
       "operations": [
