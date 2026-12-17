@@ -35,7 +35,7 @@ The rewrite supersedes three invariants from `.planning/milestones/v0.10.0-REQUI
 
 | Item | Decision | Why |
 |---|---|---|
-| Stuck stops | All off. Two counters add notes for the model at 3, 5 and 8 and log `would_stop`. No code path ends a run for being stuck | The owner's call. Step and time limits are the only harness stops |
+| Stuck stops | All off. Two counters add notes for the model at 3, 5 and 8 and log `would_stop`; since 2026-12-16 a third counts a call that keeps returning the same result on one page, with notes at 3, 5, 8 and every 8 after. No code path ends a run for being stuck | The owner's call. Step and time limits are the only harness stops |
 | Capability tools | Declared in the new loop's own tool list as `search_capabilities{query}` and `invoke_capability{slug, params}`, with a switch to turn them off for comparison runs. The prompt keeps its four pinned phrases and drops `run_task` | See the findings above |
 | Trigger tools (4) | Not declared | Arming returns at once, nothing in the loop reacts to a fire, and the extension sends no notification. They only suit an MCP caller that waits |
 | `report_progress` | Not declared. The overlay shows the first line of the model's own reply text, else a per-tool label | Its text reached only the overlay; the side panel and MCP never showed it |
@@ -47,6 +47,8 @@ The rewrite supersedes three invariants from `.planning/milestones/v0.10.0-REQUI
 | Memory | None in the new loop | Its extractor is an extra model call per run outside the bridge |
 | Follow-ups | The first user message gains an "Earlier in this conversation" block (previous task and result, capped at 1,500 characters, omitted on any read failure) | Today a follow-up starts with no context |
 | Engine switch | `fsbLoopEngine` in storage only: `legacy` (default) or `next` | Experimental; no settings screen at this stage |
+| Reasoning (pi engine, 2026-12-16) | A model pi-ai lists as reasoning runs at its provider's default: no reasoning or thinking field goes out. Gemini models are marked as not reasoning so no thinking config is sent; their own thought signatures still go back with their replies, as Anthropic's signed thinking and OpenRouter's reasoning details do | pi switched reasoning off (`effort: "none"`, `thinkingBudget: 0`), so a reasoning model ran without its reasoning. Nemotron 3.5 Lightning did badly that way |
+| Replies with nothing to act on (2026-12-16) | Both engines count them in a row: an empty reply, or one cut off at the output limit. At 3 the history is trimmed hard once. At 5 the run ends with an error saying the model returned nothing, read as a provider failure. A reply with text or a call sets the count back to 0 | Once the context window was full, a model sent 163 one-token replies and each was sent back without bound. Not a stuck stop: the model is not acting at all |
 
 Declared tools: the registry's 57, minus 8 (`get_dom_snapshot`, `close_tab`, `report_progress`, `search_memory`, four triggers), plus the 2 capability tools = **51**. Since 2026-12-11 also the 2 saved-card tools (`list_payment_methods`, `fill_payment_method`) the old loop gained in v0.9.99 = **53**.
 
