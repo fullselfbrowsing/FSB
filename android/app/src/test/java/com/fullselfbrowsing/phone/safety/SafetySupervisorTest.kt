@@ -286,6 +286,95 @@ class SafetySupervisorTest {
         assertEquals("no_go", locked.code)
         assertTrue(supervisor.selfDisabled)
     }
+
+    @Test
+    fun aTouchInEitherSystemScreenAsksTheOwner() {
+        // Quick task 261216-pn4 (A-03): the screen is the effect, so a button that names none still asks first.
+        val permission = Effect.PermissionGrant to "Allow this permission change?"
+        val install = Effect.Install to "Allow this install, update or uninstall?"
+        val cases = buildList {
+            for (pkg in listOf("com.google.android.permissioncontroller", "com.android.permissioncontroller")) {
+                for (label in listOf("While using the app", "Only this time", "Allow", "Don't allow")) {
+                    add(Triple(PhoneAction(tool = "click", frameType = EXECUTE, packageName = pkg, nodeLabel = label), permission, "$pkg $label"))
+                }
+            }
+            for (pkg in listOf("com.google.android.packageinstaller", "com.android.packageinstaller")) {
+                for (label in listOf("Update", "Update anyway", "OK", "Install")) {
+                    add(Triple(PhoneAction(tool = "click", frameType = EXECUTE, packageName = pkg, nodeLabel = label), install, "$pkg $label"))
+                }
+            }
+            for (tool in listOf("cdpClickAt", "type", "keyPress")) {
+                add(Triple(PhoneAction(tool = tool, frameType = EXECUTE, packageName = "com.google.android.permissioncontroller"), permission, tool))
+            }
+        }
+        for ((action, expected, name) in cases) {
+            val supervisor = SafetySupervisor(access = { null }, onRefusal = { _, _, _, _ -> })
+            val sink = CountingSink()
+            val decision = supervisor.decide(action, sink::tap)
+            assertEquals(name, "confirmation_pending", decision.code)
+            assertEquals(name, expected.first, supervisor.gate.pendingEffect)
+            assertEquals(name, expected.second, supervisor.gate.pendingDetails)
+            assertFalse(name, supervisor.selfDisabled)
+            assertEquals(name, 0, sink.count)
+        }
+    }
+
+    @Test
+    fun readsScrollsAndLeavingAreNotHeldInASystemScreen() {
+        val screens = listOf(
+            "com.google.android.permissioncontroller",
+            "com.android.permissioncontroller",
+            "com.google.android.packageinstaller",
+            "com.android.packageinstaller",
+        )
+        for (pkg in screens) {
+            val supervisor = SafetySupervisor(access = { null }, onRefusal = { _, _, _, _ -> })
+            for (tool in listOf("get_page_snapshot", "capture_screenshot", "scroll", "scrollToTop", "focus", "back", "navigate")) {
+                val decision = supervisor.decide(PhoneAction(tool = tool, frameType = EXECUTE, packageName = pkg))
+                assertTrue("$pkg $tool: ${decision.code}", decision.success)
+                assertFalse("$pkg $tool", supervisor.gate.isPending)
+            }
+            assertFalse(pkg, supervisor.selfDisabled)
+        }
+    }
+
+    @Test
+    fun onlyAnExecutedActionIsHeldInASystemScreen() {
+        // A vault_fill from VaultController and Perception's screenshot carry no execute-action frame, so neither
+        // opens a sheet that no held run could follow.
+        val supervisor = SafetySupervisor(access = { null }, onRefusal = { _, _, _, _ -> })
+        val pkg = "com.google.android.permissioncontroller"
+        assertTrue(supervisor.decide(PhoneAction(tool = "vault_fill", packageName = pkg)).success)
+        assertFalse(supervisor.gate.isPending)
+        assertTrue(supervisor.decide(PhoneAction(tool = "capture_screenshot", packageName = pkg)).success)
+        assertFalse(supervisor.gate.isPending)
+    }
+
+    @Test
+    fun anApprovedSystemScreenTouchRunsOnce() {
+        val supervisor = SafetySupervisor(access = { null }, onRefusal = { _, _, _, _ -> })
+        val sink = CountingSink()
+        fun touch() = supervisor.decide(
+            PhoneAction(
+                tool = "click",
+                frameType = EXECUTE,
+                packageName = "com.google.android.permissioncontroller",
+                nodeLabel = "While using the app",
+            ),
+            sink::tap,
+        )
+        assertEquals("confirmation_pending", touch().code)
+        supervisor.gate.resolve(true)
+        assertTrue(touch().success)
+        assertEquals(1, sink.count)
+        assertEquals("confirmation_pending", touch().code)
+        assertEquals(1, sink.count)
+        assertFalse(supervisor.selfDisabled)
+    }
+
+    private companion object {
+        const val EXECUTE = "mcp:execute-action"
+    }
 }
 
 class CountingSink {

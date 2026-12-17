@@ -50,6 +50,8 @@ class AppAccessActionsTest {
         // picture-in-picture window at the bottom right.
         windowPackageAt = { x, y ->
             when {
+                // A permission dialog's window in the bottom left, not the app in front (quick task 261216-pn4).
+                x < 100 && y >= 2000 -> "com.google.android.permissioncontroller"
                 x >= 700 && y >= 2000 -> "com.example.ask"
                 y < 1180 -> "com.example.mail"
                 y >= 1200 -> "com.example.off"
@@ -211,6 +213,26 @@ class AppAccessActionsTest {
         assertEquals(0, sink.drags)
         assertTrue(run("cdpDrag", """{"startX":500,"startY":600,"endX":500,"endY":900}""").success)
         assertEquals(1, sink.drags)
+    }
+
+    @Test
+    fun aTouchOnASystemScreenThatIsNotInFrontIsRefused() {
+        // Quick task 261216-pn4: a sheet for a window that is not in front could never run, so the point is refused
+        // before decide. The app in front is mail; the permission dialog's window is at the bottom left.
+        assertEquals("system_screen_not_in_front", run("cdpClickAt", """{"x":50,"y":2100}""").errorCode)
+        assertEquals("system_screen_not_in_front", run("cdpClickAndHold", """{"x":50,"y":2100}""").errorCode)
+        assertEquals(
+            "system_screen_not_in_front",
+            run("cdpDrag", """{"startX":500,"startY":600,"endX":50,"endY":2100}""").errorCode,
+        )
+        assertEquals(
+            "system_screen_not_in_front",
+            run("cdpDragVariableSpeed", """{"startX":50,"startY":2100,"endX":500,"endY":600,"steps":5}""").errorCode,
+        )
+        assertEquals(0, sink.strokes)
+        assertEquals(0, sink.drags)
+        assertFalse(supervisor.gate.isPending)
+        assertFalse(supervisor.selfDisabled)
     }
 
     @Test

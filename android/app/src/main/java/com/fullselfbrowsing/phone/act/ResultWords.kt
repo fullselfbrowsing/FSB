@@ -177,6 +177,10 @@ object ResultWords {
             "The phone's owner set this app to Ask in FSB on the phone, so the agent may use it only after the owner grants it. A request may be waiting on the phone, but there is none for a while after the owner denies one.",
             "Ask the user to open FSB on the phone and, under Rules, tap Grant for this app or set it to Auto, then retry the call once. Do not retry in a loop before they do.",
         ),
+        "system_screen_not_in_front" to Words(
+            "That point is on Android's permission screen or package installer, which is not the app in front, so the phone did not touch it. A tap there needs the owner's approval, and the phone asks for it only while that screen is the app in front.",
+            "Call get_page_snapshot. If that screen should get the tap, ask the user to bring it to the front, then send the tap again; the owner approves it on the phone.",
+        ),
         "otp_refused" to Words(
             "That field takes a one-time code, and the agent may not fill one-time codes.",
             "Ask the owner to type the code on the phone, then call get_page_snapshot and go on. Never ask for the code in chat.",

@@ -95,7 +95,11 @@ class ActionExecutor(
         val env = environment()
         val packageName = packageLookup(ref) ?: env.packageName
         val disconnected = ActionResult(false, "device_disconnected", tool)
-        val permission = whileConnected {
+        val permission = whileConnected connected@{
+            // A locked or unpaired phone goes on to decide, so its stop still fires.
+            if (!env.locked && !env.pairingLost && systemScreenBehind(tool, raw, packageName)) {
+                return@connected ActionResult(success = false, errorCode = "system_screen_not_in_front", tool = tool)
+            }
             val decision = supervisor.decide(
                 PhoneAction(
                     tool = tool,
@@ -255,6 +259,23 @@ class ActionExecutor(
         val effect = EffectClassifier.classify(looked?.text?.ifBlank { looked.contentDescription }, tool)
         AppAccess.noteRefusal(pkg, tool, code, effect.name.lowercase())
         return ActionResult(false, code, tool)
+    }
+
+    /**
+     * Whether a coordinate tool's point, or a drag's start or end, lands in a window of Android's permission screen or
+     * package installer (EffectClassifier.systemScreen) that is not [active], the app the action is decided for. That
+     * happens in split screen or a pop-up window. The approval sheet could not help: the approved run starts only while
+     * the foreground is the gate's package (PhoneAccessibilityService's held run), so a sheet for a window that is not
+     * in front could never run. The point is refused before decide instead, failing closed without asking the owner
+     * for nothing. cdpScrollAt is skipped, as SafetySupervisor's SCREEN_QUIET passes it; the sink's pointRefused
+     * backstop still refuses that scroll's start on such a window, so it is not performed either.
+     */
+    private fun systemScreenBehind(tool: String, raw: String, active: String?): Boolean {
+        if (tool == "cdpScrollAt") return false
+        return points(tool, raw).any { (x, y) ->
+            val pkg = windowPackageAt(x, y)
+            pkg != null && EffectClassifier.systemScreen(pkg) != null && pkg != active
+        }
     }
 
     /** The screen points a coordinate tool touches: its point, or a drag's start and end. None for any other tool. */

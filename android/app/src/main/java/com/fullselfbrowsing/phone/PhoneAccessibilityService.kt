@@ -401,7 +401,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             supervisor.selfDisabled || deviceUiVisible()
         }
         platformSink.pointRefused = { x, y ->
-            ShownWindows.at(shownWindows(), x, y)?.pkg?.let(AppAccess::answer) != null
+            ShownWindows.at(shownWindows(), x, y)?.pkg?.let { AppAccess.answer(it) != null || (EffectClassifier.systemScreen(it) != null && it != foregroundInfo().packageName) } == true
         }
         perception.screenGuard = { fixture -> screenRefusal(fixture.nodes) }
         platformSink.feedback = { bounds, x, y, tapped ->

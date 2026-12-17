@@ -40,4 +40,21 @@ object EffectClassifier {
             else -> Effect.AccountChange
         }
     }
+
+    /**
+     * The effect of touching one of Android's two system screens, or null for any other app. Since quick task
+     * 261216-pn4 the permission controller and the package installer are open to the agent. Their buttons ("While
+     * using the app", "Only this time", "Update", "Update anyway", the uninstall "OK") do not all name an effect, so
+     * the screen itself is the effect: PermissionGrant for a package whose name ends in .permissioncontroller, and
+     * Install for one ending in .packageinstaller. The suffixes keep their dot, so the com.android, com.google.android
+     * and OEM variants match and a bare word or a longer name does not. The check ignores case.
+     */
+    fun systemScreen(packageName: String?): Effect? {
+        val name = packageName?.lowercase() ?: return null
+        return when {
+            name.endsWith(".permissioncontroller") -> Effect.PermissionGrant
+            name.endsWith(".packageinstaller") -> Effect.Install
+            else -> null
+        }
+    }
 }

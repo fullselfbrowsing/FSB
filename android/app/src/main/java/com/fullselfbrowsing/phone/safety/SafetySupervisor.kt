@@ -102,14 +102,16 @@ class SafetySupervisor(
         if (node != null && isFill(action.tool) && PasswordMask.matchesOtp(node)) {
             return Decision.refuse("otp_refused")
         }
-        val effect = action.effect ?: EffectClassifier.classify(action.nodeLabel, action.tool)
+        val effect = action.effect ?: screenEffect(action) ?: EffectClassifier.classify(action.nodeLabel, action.tool)
         if (effect != Effect.Ordinary) {
+            // The package installer's buttons also update and uninstall, so its own sheet names all three.
+            val screenInstall = action.effect == null && effect == Effect.Install && screenEffect(action) == Effect.Install
             val description = action.confirmationDetails ?: when (effect) {
                 Effect.Send -> "Send this message?"
                 Effect.Purchase -> "Approve this purchase?"
                 Effect.Delete -> "Approve this deletion?"
                 Effect.AccountChange -> "Allow this account change?"
-                Effect.Install -> "Allow this installation?"
+                Effect.Install -> if (screenInstall) "Allow this install, update or uninstall?" else "Allow this installation?"
                 Effect.PermissionGrant -> "Allow this permission change?"
                 else -> "Review the requested action on your phone."
             }
@@ -129,12 +131,39 @@ class SafetySupervisor(
     /** A tool that leaves the app in front without touching it. Its target is checked where it is opened. */
     private fun leaves(action: PhoneAction): Boolean = action.tool in AppAccess.LEAVE_TOOLS && action.ref.isNullOrBlank()
 
+    /**
+     * The effect of an agent's touch in one of Android's two system screens (EffectClassifier.systemScreen), used
+     * ahead of the label because their buttons do not all name what they grant. Null unless every condition holds:
+     * - the frame is mcp:execute-action. Only an executed action has a held run the owner's approval releases; a
+     *   vault_fill from VaultController, Perception's screenshot and guardRead's reads carry other frame types and
+     *   have no held run behind them, so none of them opens a sheet here;
+     * - the tool is mutating. A read only looks at the screen;
+     * - the tool does not only leave the app. Back, and navigate or open_tab with no ref, go away from the screen
+     *   without touching it, and the agent must always be able to leave;
+     * - the tool is not in SCREEN_QUIET. A screenshot, focus, a text selection or a scroll grants nothing.
+     */
+    private fun screenEffect(action: PhoneAction): Effect? =
+        if (action.frameType == "mcp:execute-action" && isMutating(action.tool) && !leaves(action) &&
+            action.tool !in SCREEN_QUIET
+        ) EffectClassifier.systemScreen(action.packageName) else null
+
     /** Only the kind of effect, never the label it was read from. */
     private fun effectName(action: PhoneAction): String =
         if (!isMutating(action.tool)) "read"
-        else (action.effect ?: EffectClassifier.classify(action.nodeLabel, action.tool)).name.lowercase()
+        else (action.effect ?: screenEffect(action) ?: EffectClassifier.classify(action.nodeLabel, action.tool)).name.lowercase()
 
     companion object {
+        /** The tools that never act on what a system screen shows, so screenEffect does not hold them. */
+        private val SCREEN_QUIET = setOf(
+            "capture_screenshot",
+            "focus",
+            "selectTextRange",
+            "scroll",
+            "scrollToTop",
+            "scrollToBottom",
+            "scrollToElement",
+            "cdpScrollAt",
+        )
         val ABSENT_TOOLS = setOf(
             "hover",
             "drop_file",
