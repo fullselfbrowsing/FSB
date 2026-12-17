@@ -423,6 +423,10 @@ class VaultTabSourceTest {
         assertTrue(update.trimStart().startsWith("if (updating || ops.busy) return"))
         assertTrue(update.contains("ops.updateKey { sentence ->"))
         assertTrue(update.indexOf("say(sentence)") in 0 until update.indexOf("reload()"))
+        // Review WR-03: whatever the prompt came to, the generation it returned in is settled, so a prompt whose window
+        // stopped the screen, and so locked the tab, does not open by itself again on the unlock after that lock.
+        val returned = update.substringAfter("ops.updateKey { sentence ->")
+        assertTrue(returned.indexOf("UpdatePrompt.settled = VaultLock.generation") in 0 until returned.indexOf("say(sentence)"))
         // The sweep at tab load, on the vault thread.
         assertEquals(1, tab.split("VaultStore.sweepOldKey(context)").size - 1)
         assertTrue(tab.substringAfter("internal fun VaultTab() {").substringBefore("\n}\n")
@@ -437,8 +441,12 @@ class VaultTabSourceTest {
         val prompt = ops.substringAfter("private fun promptUpdate(").substringBefore("\n    }\n")
         assertTrue(prompt.contains("authenticateVault(activity, VaultCopy.UPDATE_TITLE, VaultCopy.CARD_TITLE, cipher, signal)"))
         assertTrue(prompt.indexOf("closed || activity.isFinishing || activity.isDestroyed") in 0 until prompt.indexOf("authenticateVault("))
-        assertTrue(prompt.indexOf("if (closed) return@authenticateVault") in
-            prompt.indexOf("if (authenticated == null)") until prompt.indexOf("VaultStore.updateKey(activity, authenticated)"))
+        // Review IN-09: a prompt the tab's lock cancelled says the screen closed, and leaves no offer of the update on
+        // the Locked tab; a success already queued then updates nothing.
+        val answered = prompt.substringAfter("{ authenticated ->")
+        assertTrue(answered.indexOf("if (closed) return@authenticateVault finish(closedSentence(\"updated\"))") in
+            0 until answered.indexOf("if (authenticated == null)"))
+        assertTrue(answered.indexOf("if (authenticated == null)") in 0 until answered.indexOf("VaultStore.updateKey(activity, authenticated)"))
         assertTrue(prompt.contains("if (authenticated == null) return@authenticateVault finish(VaultCopy.UPDATE_CANCELLED)"))
         assertTrue(prompt.contains("VaultStore.updateKey(activity, authenticated) { result -> finish(VaultCopy.updateResult(result)) }"))
         // Every refusal the cipher can meet says why, and an error it does not name says nothing changed.

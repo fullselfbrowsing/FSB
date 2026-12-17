@@ -514,8 +514,10 @@ private object TabPrompt {
 }
 
 /**
- * The update card's own prompt, for the whole process: settled is the lock generation whose update prompt already
- * opened by itself, so it opens once per unlock, and after a cancel only from the card's button.
+ * The update card's own prompt, for the whole process: settled is the lock generation whose update prompt needs no
+ * opening by itself any more: one already opened for it, or one came back while it was current. So it opens once per
+ * unlock, and after a cancel only from the card's button. A prompt that stopped the screen made a new lock, and its
+ * return settles that one too, so the unlock after it shows the button, not the prompt again (review WR-03).
  */
 private object UpdatePrompt {
     @Volatile var settled = -1
@@ -809,10 +811,12 @@ private fun UnlockedState(
 /**
  * The one-time update of a vault not yet updated (D-04, A-06): a card in FSB's nudge style that opens its one prompt
  * by itself once per unlock, after the tab's own prompt has had its gap (through ops), and again from its button after
- * a cancel. It stays until the vault is updated. A vault whose key is gone shows the recovery panel instead, with no
- * screen-lock line either: on Android 12 to 14 removing the lock already deleted the key, and setting one again does
- * not bring it back (review IN-06). A stored key this version cannot read gets one line saying so (review IN-02).
- * With no screen lock, it says to set one, since the updated vault's key needs it (A-03).
+ * a cancel. A prompt whose own window stopped the screen, and so locked the tab, does not open by itself again on the
+ * unlock after that lock: the button does (review WR-03). Any later lock opens it once more. It stays until the vault
+ * is updated. A vault whose key is gone shows the recovery panel instead, with no screen-lock line either: on Android
+ * 12 to 14 removing the lock already deleted the key, and setting one again does not bring it back (review IN-06). A
+ * stored key this version cannot read gets one line saying so (review IN-02). With no screen lock, it says to set one,
+ * since the updated vault's key needs it (A-03).
  */
 @Composable
 private fun KeyUpdate(status: VaultStatus, ops: VaultScreenOps, say: (String) -> Unit, reload: () -> Unit) {
@@ -835,6 +839,10 @@ private fun KeyUpdate(status: VaultStatus, ops: VaultScreenOps, say: (String) ->
         say("")
         ops.updateKey { sentence ->
             updating = false
+            // As FingerprintUnlock does: if the prompt stopped the screen (RESEARCH A7, unverified on a phone), that
+            // stop locked the tab, and the next unlock would open the prompt again, and again. Whatever it came to, the
+            // generation it returned in is settled, so the owner reaches the tab and the button still opens it.
+            UpdatePrompt.settled = VaultLock.generation
             say(sentence)
             reload()
         }

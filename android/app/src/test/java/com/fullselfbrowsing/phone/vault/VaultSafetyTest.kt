@@ -695,8 +695,11 @@ class VaultSafetyTest {
         val moveStart = screen.substringAfter("fun moveLegacy(").substringBefore("\n    }\n")
         assertTrue(moveStart.indexOf("if (busy) return done(") in 0 until moveStart.indexOf("busy = true"))
         // A success that lands after close() reads and writes nothing.
-        assertTrue(prompted.indexOf("if (closed) return@authenticateVault finish(null, closedSentence(verb))") in
-            prompted.indexOf("if (authenticated == null)") until prompted.indexOf("VaultStore.run("))
+        // Checked before a cancel too, so a prompt the lock cancelled says the screen closed (review IN-09).
+        val answered = prompted.substringAfter("{ authenticated ->")
+        assertTrue(answered.indexOf("if (closed) return@authenticateVault finish(null, closedSentence(verb))") in
+            0 until answered.indexOf("if (authenticated == null)"))
+        assertTrue(answered.indexOf("if (authenticated == null)") in 0 until answered.indexOf("VaultStore.run("))
         assertTrue(move.indexOf("if (gone()) {", move.indexOf("authenticateVault(")) in 0 until move.indexOf("vault.use(entry, authenticated)"))
         // The card handlers read busy when tapped, not the value captured when the row was drawn.
         val cards = mainSource("shell/VaultCards.kt")

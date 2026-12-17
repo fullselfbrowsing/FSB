@@ -145,9 +145,10 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
                 shown()
                 promptClosedAt = SystemClock.uptimeMillis()
                 if (cancel === signal) cancel = null
-                if (authenticated == null) return@authenticateVault finish(null, "Not unlocked, so nothing was $verb.")
-                // A success already queued when the tab locked: nothing is read or written after the lock.
+                // The tab locked: a success already queued reads and writes nothing, and a prompt the lock cancelled
+                // says the screen closed, not that it was dismissed (review IN-09).
                 if (closed) return@authenticateVault finish(null, closedSentence(verb))
+                if (authenticated == null) return@authenticateVault finish(null, "Not unlocked, so nothing was $verb.")
                 VaultStore.run(activity, step, authenticated, op) { outcome ->
                     when (outcome) {
                         is Outcome.Done -> finish(outcome.value, null)
@@ -206,9 +207,10 @@ internal class VaultScreenOps(private val activity: ComponentActivity) {
                 shown()
                 promptClosedAt = SystemClock.uptimeMillis()
                 if (cancel === signal) cancel = null
-                if (authenticated == null) return@authenticateVault finish(VaultCopy.UPDATE_CANCELLED)
-                // A success already queued when the tab locked updates nothing.
+                // The tab locked: a success already queued updates nothing, and a prompt the lock cancelled leaves no
+                // offer of the update on the Locked tab (review IN-09).
                 if (closed) return@authenticateVault finish(closedSentence("updated"))
+                if (authenticated == null) return@authenticateVault finish(VaultCopy.UPDATE_CANCELLED)
                 VaultStore.updateKey(activity, authenticated) { result -> finish(VaultCopy.updateResult(result)) }
             }
         } catch (_: Exception) {
