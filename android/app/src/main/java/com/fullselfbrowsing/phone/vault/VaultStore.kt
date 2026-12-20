@@ -733,10 +733,11 @@ internal object VaultStore {
             }
 
             // The one reconcile of the locked-usable copy (quick task 261216-tr0, P-04), on this thread. Only a debug
-            // build reads a PIN out of db; a release build only ever clears. A db whose entries cannot be read clears
-            // too. The digits are zeroed here, and LockPinVault.sync never throws.
+            // build reads a PIN out of db, decrypting that one entry's Password and nothing else (review 2A WR-07); a
+            // release build decrypts nothing and only ever clears. A db whose entries cannot be read clears too. The
+            // digits are zeroed here, and LockPinVault.sync never throws.
             override fun syncDevicePin(db: KeePassDatabase, ownerSaved: Boolean) {
-                val pin = runCatching { DevicePinEntry.pinFor(BuildConfig.DEBUG, VaultFile.views(db)) }.getOrNull()
+                val pin = runCatching { DevicePinEntry.pinFor(BuildConfig.DEBUG, db) }.getOrNull()
                 try {
                     LockPinVault.sync(context, pin, ownerSaved)
                 } finally {

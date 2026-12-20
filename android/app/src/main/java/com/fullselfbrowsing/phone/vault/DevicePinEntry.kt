@@ -35,42 +35,76 @@ internal object DevicePinEntry {
     fun isMarked(customData: Map<String, String>): Boolean =
         VaultModel.customDataValue(customData, VaultModel.CustomData.DEVICE_PIN) == "1"
 
-    fun isMarked(entry: Entry): Boolean = isMarked(entry.customData.mapValues { it.value.value })
+    /** The same test on a kotpass entry, reading only its customData: no protected value is decrypted. */
+    fun isMarked(entry: Entry): Boolean =
+        VaultModel.jsTrim(entry.customData[VaultModel.CustomData.DEVICE_PIN]?.value.orEmpty()) == "1"
 
     /** 4 to 16 characters, each an ASCII digit. Nothing is trimmed. */
     fun valid(pin: CharSequence): Boolean = pin.length in MIN_DIGITS..MAX_DIGITS && pin.all { it in '0'..'9' }
 
     fun valid(pin: CharArray): Boolean = pin.size in MIN_DIGITS..MAX_DIGITS && pin.all { it in '0'..'9' }
 
-    /** The ids of the live marked entries, outside the Recycle Bin, in file order. */
+    /** The ids of the live marked entries, outside the Recycle Bin, in file order, from views the caller already has. */
     fun ids(views: List<EntryView>): List<String> =
         views.filter { !it.inRecycleBin && isMarked(it.customData) }.map { it.id }
 
-    /** Every marked id, the Recycle Bin's included. */
-    fun markedIds(views: List<EntryView>): Set<String> =
-        views.filter { isMarked(it.customData) }.mapTo(LinkedHashSet()) { it.id }
+    /**
+     * The ids of the live marked entries of db, outside the Recycle Bin, in file order. Found from customData and ids
+     * alone, so nothing in the file is decrypted (review 2A WR-07, 2B WR-01).
+     */
+    fun ids(db: KeePassDatabase): List<String> = marked(db).filter { !it.binned }.map { it.entry.uuid.toString() }
 
-    /** Whether index lists an entry the file marks, as an index an older build wrote would. */
-    fun indexListsMarked(index: VaultIndex, views: List<EntryView>): Boolean {
-        val marked = markedIds(views)
+    /** Every marked id of db, the Recycle Bin's included. Nothing is decrypted. */
+    fun markedIds(db: KeePassDatabase): Set<String> = marked(db).mapTo(LinkedHashSet()) { it.entry.uuid.toString() }
+
+    /** Whether index lists an entry db marks, as an index an older build wrote would. Nothing is decrypted. */
+    fun indexListsMarked(index: VaultIndex, db: KeePassDatabase): Boolean {
+        if (index.entries.isEmpty()) return false
+        val marked = markedIds(db)
         if (marked.isEmpty()) return false
         return index.entries.any { it.id in marked }
     }
 
     /**
-     * The digits of the one live marked entry, when there is exactly one and its Password is valid; null for none,
-     * two or more, or a value that is not 4 to 16 ASCII digits. The caller zeroes the array.
+     * The digits of the one live marked entry of db, when there is exactly one and its Password is valid; null for
+     * none, two or more, or a value that is not 4 to 16 ASCII digits. Only that one entry's Password is decrypted, and
+     * only once exactly one live marked entry is found: no other value in the file is read (review 2A WR-07, 2B
+     * WR-01). kotpass hands a protected value out only as a String, so that one String is left to the garbage
+     * collector; the caller zeroes the array.
      */
-    fun pinOf(views: List<EntryView>): CharArray? {
-        val live = views.filter { !it.inRecycleBin && isMarked(it.customData) }
+    fun pinOf(db: KeePassDatabase): CharArray? {
+        val live = marked(db).filter { !it.binned }
         if (live.size != 1) return null
-        val pin = live[0].fields[VaultModel.Fields.PASSWORD] ?: return null
-        if (!valid(pin)) return null
-        return pin.toCharArray()
+        val value = live[0].entry.fields[VaultModel.Fields.PASSWORD] ?: return null
+        if (value.isEmpty()) return null
+        val text = value.content
+        if (!valid(text)) return null
+        return text.toCharArray()
     }
 
-    /** pinOf in a debug build; null otherwise, so a release build only ever clears what it keeps. */
-    fun pinFor(debug: Boolean, views: List<EntryView>): CharArray? = if (debug) pinOf(views) else null
+    /** pinOf in a debug build; null otherwise, with nothing decrypted, so a release build only ever clears. */
+    fun pinFor(debug: Boolean, db: KeePassDatabase): CharArray? = if (debug) pinOf(db) else null
+
+    /** One marked entry of a file, and whether it sits in the Recycle Bin. */
+    private class Marked(val entry: Entry, val binned: Boolean)
+
+    /**
+     * Every marked entry of db in file order, the Recycle Bin's included, by VaultModel.viewsOf's walk and its Recycle
+     * Bin rule (a group in the bin's chain), without recursion. Only customData is read.
+     */
+    private fun marked(db: KeePassDatabase): List<Marked> {
+        val bin = VaultModel.recycleBinOf(db)
+        val out = ArrayList<Marked>()
+        val stack = ArrayDeque<Pair<Group, Boolean>>()
+        val root = db.content.group
+        stack.addLast(root to (bin != null && root.uuid == bin))
+        while (stack.isNotEmpty()) {
+            val (group, binned) = stack.removeLast()
+            for (entry in group.entries) if (isMarked(entry)) out += Marked(entry, binned)
+            for (child in group.groups.asReversed()) stack.addLast(child to (binned || (bin != null && child.uuid == bin)))
+        }
+        return out
+    }
 
     /**
      * The Vault tab's save of the entry. id null adds one to FSB's save group, Conflict when a live one is already
@@ -83,7 +117,8 @@ internal object DevicePinEntry {
      */
     fun save(db: KeePassDatabase, id: String?, pin: String): Pair<EditResult, KeePassDatabase?> {
         if (!valid(pin)) throw VaultInvalid("pin")
-        val live = ids(VaultModel.viewsOf(db))
+        // The live marked ids, from customData: no value in the file is decrypted to find them.
+        val live = ids(db)
         val now = Instant.now()
         if (id == null) {
             if (live.isNotEmpty()) return EditResult.Conflict to null

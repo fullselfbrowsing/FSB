@@ -341,7 +341,7 @@ class LockPinVaultTest {
         val store = main("vault/VaultStore.kt")
         val ports = store.substringAfter("private fun ports(context: Context, cipher: Cipher): VaultPorts {").substringBefore("\n    }\n")
         assertTrue(ports.contains("override fun syncDevicePin(db: KeePassDatabase, ownerSaved: Boolean) {"))
-        assertTrue(ports.contains("DevicePinEntry.pinFor(BuildConfig.DEBUG, VaultFile.views(db))"))
+        assertTrue(ports.contains("DevicePinEntry.pinFor(BuildConfig.DEBUG, db)"))
         assertTrue(ports.contains("pin?.fill('\\u0000')"))
         assertTrue(ports.indexOf("LockPinVault.sync(context, pin, ownerSaved)") in 0 until ports.indexOf("pin?.fill('\\u0000')"))
         // The reset's one commit takes the copy with the key and the index.

@@ -155,7 +155,7 @@ class VaultSequenceTest {
         var syncThrows = false
 
         override fun syncDevicePin(db: KeePassDatabase, ownerSaved: Boolean) {
-            val pin = DevicePinEntry.pinOf(VaultFile.views(db))
+            val pin = DevicePinEntry.pinOf(db)
             syncs += pin?.let { String(it) } to ownerSaved
             pin?.fill('\u0000')
             if (syncThrows) throw IllegalStateException("keystore")

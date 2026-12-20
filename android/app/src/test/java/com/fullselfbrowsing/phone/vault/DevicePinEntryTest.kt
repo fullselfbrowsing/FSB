@@ -45,7 +45,7 @@ class DevicePinEntryTest {
         val (result, next) = DevicePinEntry.save(db, null, pin)
         assertEquals(EditResult.Updated, result)
         val changed = checkNotNull(next)
-        return changed to DevicePinEntry.ids(VaultFile.views(changed)).single()
+        return changed to DevicePinEntry.ids(changed).single()
     }
 
     private fun entriesOf(root: Group): List<Entry> = root.entries + root.groups.flatMap(::entriesOf)
@@ -113,7 +113,7 @@ class DevicePinEntryTest {
         assertEquals("FSB_DevicePin", VaultModel.CustomData.DEVICE_PIN)
         assertTrue(written.history.isEmpty())
         assertTrue(DevicePinEntry.isMarked(written))
-        assertArrayEquals(PIN.toCharArray(), DevicePinEntry.pinOf(VaultFile.views(db)))
+        assertArrayEquals(PIN.toCharArray(), DevicePinEntry.pinOf(db))
         // The view agents' code reads: binned no, hidden yes.
         val view = VaultFile.views(db).single { it.id == id }
         assertFalse(VaultModel.isAgentVisible(view))
@@ -159,7 +159,7 @@ class DevicePinEntryTest {
         assertEquals("true", after.customData.getValue(VaultModel.HIDE_ENTRY_KEY).value)
         assertEquals("1", after.customData.getValue(VaultModel.CustomData.DEVICE_PIN).value)
         assertTrue("no earlier PIN stays in the file", after.history.isEmpty())
-        assertArrayEquals("90210".toCharArray(), DevicePinEntry.pinOf(VaultFile.views(next)))
+        assertArrayEquals("90210".toCharArray(), DevicePinEntry.pinOf(next))
 
         // A blank title is filled with the entry's name.
         val untitled = rewrite(next, id) { it.copy(fields = it.fields + (VaultModel.Fields.TITLE to EntryValue.Plain(" "))) }
@@ -182,14 +182,14 @@ class DevicePinEntryTest {
         val (withBin, bin) = withBin(vault.db)
         val (binned, binnedId) = marked(withBin, "2468", group = bin)
         assertEquals(EditResult.Gone to null, DevicePinEntry.save(binned, binnedId, "1111"))
-        assertEquals(listOf(binnedId), DevicePinEntry.markedIds(VaultFile.views(binned)).toList())
-        assertTrue(DevicePinEntry.ids(VaultFile.views(binned)).isEmpty())
+        assertEquals(listOf(binnedId), DevicePinEntry.markedIds(binned).toList())
+        assertTrue(DevicePinEntry.ids(binned).isEmpty())
         // ...so it does not block an add.
         val (result, added) = DevicePinEntry.save(binned, null, "1111")
         assertEquals(EditResult.Updated, result)
-        assertArrayEquals("1111".toCharArray(), DevicePinEntry.pinOf(VaultFile.views(checkNotNull(added))))
+        assertArrayEquals("1111".toCharArray(), DevicePinEntry.pinOf(checkNotNull(added)))
         // The first database is unchanged by every refusal.
-        assertEquals(listOf(id), DevicePinEntry.ids(VaultFile.views(db)))
+        assertEquals(listOf(id), DevicePinEntry.ids(db))
     }
 
     // ---- (d) The PIN rule ---------------------------------------------------
@@ -214,24 +214,68 @@ class DevicePinEntryTest {
 
     @Test fun pinOfAnswersOnlyForExactlyOneLiveMarkedEntryWithAValidPin() {
         val vault = vault()
-        assertNull("none", DevicePinEntry.pinOf(VaultFile.views(vault.db)))
+        assertNull("none", DevicePinEntry.pinOf(vault.db))
         val (one, _) = saved(vault.db)
-        assertArrayEquals(PIN.toCharArray(), DevicePinEntry.pinOf(VaultFile.views(one)))
+        assertArrayEquals(PIN.toCharArray(), DevicePinEntry.pinOf(one))
         // Two live entries: FSB never guesses which to type.
         val (two, _) = marked(one, "1357")
-        assertEquals(2, DevicePinEntry.ids(VaultFile.views(two)).size)
-        assertNull("two live", DevicePinEntry.pinOf(VaultFile.views(two)))
+        assertEquals(2, DevicePinEntry.ids(two).size)
+        assertNull("two live", DevicePinEntry.pinOf(two))
         // One in the Recycle Bin and one live: the live one.
         val (withBin, bin) = withBin(vault.db)
         val (binned, _) = marked(withBin, "2468", group = bin)
         val (both, _) = marked(binned, "1357")
-        assertArrayEquals("1357".toCharArray(), DevicePinEntry.pinOf(VaultFile.views(both)))
+        assertArrayEquals("1357".toCharArray(), DevicePinEntry.pinOf(both))
         // A value that is not 4 to 16 ASCII digits, as an imported file may hold.
         val (letters, _) = marked(vault.db, "12ab")
-        assertNull("12ab", DevicePinEntry.pinOf(VaultFile.views(letters)))
+        assertNull("12ab", DevicePinEntry.pinOf(letters))
         // A release build never answers one.
-        assertNull(DevicePinEntry.pinFor(false, VaultFile.views(one)))
-        assertArrayEquals(PIN.toCharArray(), DevicePinEntry.pinFor(true, VaultFile.views(one)))
+        assertNull(DevicePinEntry.pinFor(false, one))
+        assertArrayEquals(PIN.toCharArray(), DevicePinEntry.pinFor(true, one))
+    }
+
+    /**
+     * Review 2A WR-07, 2B WR-01: the readers find the marked entries from customData and ids alone, by the views' own
+     * Recycle Bin rule, and decrypt only the one live marked entry's Password. A nested bin and a group inside it
+     * count as binned, as viewsOf says.
+     */
+    @Test fun theReadersAgreeWithTheViewsAndDecryptOnlyTheOnePin() {
+        val vault = vault()
+        val (withBin, bin) = withBin(vault.db)
+        val inner = Group(uuid = UUID.randomUUID(), name = "Old")
+        val nested = GroupTree.rewrite(withBin, bin) { it.copy(groups = it.groups + inner) }
+        val (deep, deepId) = marked(nested, "2468", group = inner.uuid)
+        val (top, topId) = marked(deep, "1357")
+        val views = VaultFile.views(top)
+        assertEquals(DevicePinEntry.ids(views), DevicePinEntry.ids(top))
+        assertEquals(listOf(topId), DevicePinEntry.ids(top))
+        assertEquals(setOf(deepId, topId), DevicePinEntry.markedIds(top))
+        assertEquals(views.filter { DevicePinEntry.isMarked(it.customData) }.map { it.id }.toSet(), DevicePinEntry.markedIds(top))
+        assertArrayEquals("1357".toCharArray(), DevicePinEntry.pinOf(top))
+        // The Entry overload reads the same marker, trimmed.
+        for (entry in entriesOf(top.content.group)) {
+            assertEquals(DevicePinEntry.isMarked(entry.customData.mapValues { it.value.value }), DevicePinEntry.isMarked(entry))
+        }
+
+        // Structurally: no reader builds views or turns fields into text, and pinOf reads one value, once.
+        val text = source("vault/DevicePinEntry.kt")
+        val readers = text.substringAfter("    fun ids(db: KeePassDatabase)").substringBefore("    fun save(")
+            .lines().filterNot { Regex("""^\s*(\*|//|/\*)""").containsMatchIn(it) }.joinToString("\n")
+        for (never in listOf("viewsOf", "views(", "textOf", "VaultFile.")) assertFalse(never, readers.contains(never))
+        // db.content is the file's tree; any other .content decrypts a value.
+        assertEquals(1, Regex("""(?<!db)\.content\b""").findAll(readers).count())
+        val pinOf = readers.substringAfter("    fun pinOf(db: KeePassDatabase): CharArray? {").substringBefore("\n    }\n")
+        assertTrue(pinOf.indexOf("if (live.size != 1) return null") in 0 until pinOf.indexOf(".content"))
+        // The save finds the live entries the same way.
+        val save = text.substringAfter("    fun save(").substringBefore("\n    }\n")
+        assertFalse(save.contains("viewsOf"))
+        assertTrue(save.contains("val live = ids(db)"))
+        // A release build decrypts nothing: the gate is checked before pinOf is called.
+        assertTrue(text.contains("fun pinFor(debug: Boolean, db: KeePassDatabase): CharArray? = if (debug) pinOf(db) else null"))
+        // The run's stale-index check and the store's reconcile read the database, never its views.
+        val sequence = source("vault/VaultSequence.kt")
+        assertTrue(sequence.contains("DevicePinEntry.indexListsMarked(stored, opened)"))
+        assertFalse(sequence.contains("indexListsMarked(stored, VaultFile.views("))
     }
 
     // ---- (f) Agents never reach it ------------------------------------------
@@ -327,7 +371,7 @@ class DevicePinEntryTest {
         assertNotNull(added.changed)
         assertTrue(added.devicePinSaved)
         val db = checkNotNull(added.changed)
-        val id = DevicePinEntry.ids(VaultFile.views(db)).single()
+        val id = DevicePinEntry.ids(db).single()
         val changed = VaultOps.saveDevicePin(id, "1234")(db)
         assertTrue(changed.devicePinSaved)
         assertNotNull(changed.changed)
