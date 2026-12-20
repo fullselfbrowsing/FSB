@@ -162,6 +162,73 @@ test('controls and text inside an open shadow root are in the snapshot and read_
   assert.doesNotMatch(read.text, /Inside a closed root/);
 });
 
+// Found live: on a long results page the last match sat thousands of pixels
+// down. A click by text scrolled to it, past the one the user could see, and
+// then failed because the text match could not be looked up after the scroll.
+const addCards = (cards) => evaluate(`(() => {
+  window.cardClicks = [];
+  const list = document.createElement('div');
+  list.style.cssText = 'position:absolute;left:0;top:0;width:400px;z-index:1000;background:#fff';
+  for (const [id, top, text] of ${JSON.stringify(cards)}) {
+    const card = document.createElement('div');
+    card.style.cssText = 'position:absolute;left:0;width:300px;height:40px;top:' + top + 'px';
+    card.innerHTML = '<a href="#' + id + '" id="' + id + '"><span>' + text + '</span></a>';
+    card.querySelector('a').addEventListener('click', (event) => { event.preventDefault(); window.cardClicks.push(id); card.append(' Now playing ' + text); });
+    list.append(card);
+  }
+  document.body.append(list);
+  document.body.style.minHeight = '12000px';
+  return window.innerHeight;
+})()`);
+const clickText = (text) => fsbSend({ action: 'executeAction', tool: 'click', params: { text } });
+
+test('a click by text takes the match on screen, not the last or the first one on the page', { skip: !chrome }, async () => {
+  const height = await addCards([['above', 40, 'Sunflower, official video'], ['seen', 3100, 'Sunflower, with lyrics'], ['below', 9000, 'Sunflower, one hour']]);
+  await evaluate('window.scrollTo({ top: 3000, behavior: "instant" })');
+  assert.ok(height < 5000, 'the last card is off screen');
+  const result = await clickText('sunflower');
+  assert.equal(result.success, true, JSON.stringify(result));
+  assert.deepEqual(await evaluate('[window.cardClicks, window.scrollY]'), [['seen'], 3000], 'the card on screen is clicked and the page does not scroll');
+});
+
+test('a click by text with no match on screen takes the first one, however far the page scrolls to it', { skip: !chrome }, async () => {
+  await addCards([['first', 8000, 'Sunflower, official video'], ['second', 11000, 'Sunflower, one hour']]);
+  const result = await clickText('Sunflower');
+  assert.equal(result.success, true, JSON.stringify(result));
+  assert.deepEqual(await evaluate('[window.cardClicks, window.scrollY > 7000]'), [['first'], true], 'the click survives the scroll');
+});
+
+// Found live: YouTube's closed search box keeps the suggestions for the words
+// just searched, so it matched before any result did and took the click.
+test('a click by text ignores text the page hides, and finds text Chrome has not laid out yet', { skip: !chrome }, async () => {
+  await addCards([['result', 400, 'Sunflower, official video']]);
+  await evaluate(`(() => {
+    const box = document.createElement('div');
+    box.style.cssText = 'position:absolute;left:0;top:0;width:300px;height:40px;z-index:1001;background:#eee';
+    box.innerHTML = '<ul style="display:none"><li>sunflower</li></ul><i style="visibility:hidden">sunflower</i>';
+    box.addEventListener('click', () => window.cardClicks.push('search box'));
+    document.body.prepend(box);
+    const later = document.createElement('section');
+    later.style.cssText = 'position:absolute;left:0;top:9000px;width:300px;content-visibility:auto;contain-intrinsic-size:300px 60px';
+    later.innerHTML = '<button type="button">Tulip, one hour</button>';
+    later.firstChild.addEventListener('click', () => { window.cardClicks.push('later'); later.append(' Now playing Tulip'); });
+    document.body.append(later);
+  })()`);
+  const shown = await clickText('sunflower');
+  assert.equal(shown.success, true, JSON.stringify(shown));
+  const later = await clickText('Tulip');
+  assert.equal(later.success, true, JSON.stringify(later));
+  assert.deepEqual(await evaluate('window.cardClicks'), ['result', 'later']);
+});
+
+test('a click finishes in a page that gets no animation frames', { skip: !chrome }, async () => {
+  await addCards([['far', 3000, 'Sunflower, official video']]);
+  await evaluate('window.requestAnimationFrame = () => 0; true');
+  const result = await Promise.race([clickText('Sunflower'), sleep(8000).then(() => 'still waiting after 8 s')]);
+  assert.equal(result.success, true, JSON.stringify(result));
+  assert.deepEqual(await evaluate('window.cardClicks'), ['far']);
+});
+
 test('#157 snapshot lists the fields wrapped in their labels', { skip: !chrome }, async () => {
   const markdown = await snapshot();
   assert.ok(refFor(markdown, 'textbox "Your name"'), markdown);
