@@ -220,6 +220,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/page-recorder-content.test.js',
   'node tests/page-recorder-host.test.js',
   'node tests/page-recorder-wiring.test.js',
+  'node tests/page-recorder-burst.test.mjs',
   'node tests/recording-player.test.js',
   'node tests/settings-schema.test.js',
   'node tests/settings-panel-sync.test.js',

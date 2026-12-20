@@ -4014,6 +4014,8 @@
     }
     function sendMutationDiffs(diffs, options) {
       var chunk = [];
+      var envelopeBytes = wireByteLength(mutationPayloadForBudget([], options));
+      var chunkBytes = envelopeBytes;
       for (var i = 0; i < diffs.length; i++) {
         var originalDiff = diffs[i];
         var diff = boundMutationDiffForBudget(originalDiff, options);
@@ -4025,19 +4027,21 @@
           }
           continue;
         }
-        var singlePayload = mutationPayloadForBudget([diff], options);
-        if (wireByteLength(singlePayload) > messageLimitBytes) {
+        var singleBytes = wireByteLength(mutationPayloadForBudget([diff], options));
+        if (singleBytes > messageLimitBytes) {
           logger.warn("[DOM Stream] mutation diff dropped over budget", {
             op: diff && diff.op ? diff.op : ""
           });
           continue;
         }
-        var nextChunk = chunk.concat([diff]);
-        if (chunk.length && wireByteLength(mutationPayloadForBudget(nextChunk, options)) > messageLimitBytes) {
+        var addedBytes = singleBytes - envelopeBytes + (chunk.length ? 1 : 0);
+        if (chunk.length && chunkBytes + addedBytes > messageLimitBytes) {
           safeSend(STREAM.MUTATIONS, mutationPayloadForBudget(chunk, options));
           chunk = [diff];
+          chunkBytes = singleBytes;
         } else {
-          chunk = nextChunk;
+          chunk.push(diff);
+          chunkBytes += addedBytes;
         }
       }
       if (chunk.length) {

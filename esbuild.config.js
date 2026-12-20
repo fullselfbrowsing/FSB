@@ -175,6 +175,7 @@ const ENTRIES = [
     // the tabs an automation session acts on; never listed in the always-on
     // content-script set.
     name: 'content-page-recorder',
+    plugins: [require('./scripts/page-recorder-capture-build.cjs')],
     entryPoints: [path.join(SRC_ROOT, 'content', 'page-recorder-entry.js')],
     outfile: path.join(OUT_ROOT, 'content', 'page-recorder-capture.js'),
     format: 'iife',
@@ -276,9 +277,13 @@ async function buildAll() {
   console.log('[esbuild] done');
 }
 
-buildAll().catch((err) => {
-  console.error('[esbuild] build failed:', err && err.message ? err.message : err);
-  process.exit(1);
-});
+// Builds when run (npm run build). tests/page-recorder-burst.test.mjs requires
+// this file for one entry's settings, which must not rebuild extension/dist.
+if (require.main === module) {
+  buildAll().catch((err) => {
+    console.error('[esbuild] build failed:', err && err.message ? err.message : err);
+    process.exit(1);
+  });
+}
 
 module.exports = { ENTRIES, resolveEntries, buildAll };
