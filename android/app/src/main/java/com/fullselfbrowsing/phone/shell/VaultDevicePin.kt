@@ -81,7 +81,7 @@ internal fun DevicePinSection(
         say("")
         shown = null
         val generation = VaultLock.generation
-        ops.operate(VaultCopy.SHOW_DEVICE_PIN, VaultCopy.DEVICE_PIN_TITLE, "shown", write = false, op = VaultOps.reveal(id)) { found, stop ->
+        ops.operate(VaultCopy.SHOW_DEVICE_PIN, VaultCopy.DEVICE_PIN_TITLE, "shown", write = false, op = VaultOps.revealDevicePin(id)) { found, stop ->
             settle()
             val value = found?.value
             when {

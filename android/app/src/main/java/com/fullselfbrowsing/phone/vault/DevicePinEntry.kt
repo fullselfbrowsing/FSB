@@ -149,6 +149,16 @@ internal object DevicePinEntry {
         }
     }
 
+    /**
+     * What the Vault tab's Show PIN displays (review 2B IN-07): the Password of the live marked entry id, and of no
+     * other entry; null when id names none, or names one in the Recycle Bin. Only that one value is decrypted. Unlike
+     * pinOf it answers whatever the value is, and with more than one entry, so the owner can see what to fix.
+     */
+    fun shown(db: KeePassDatabase, id: String): String? {
+        val found = marked(db).firstOrNull { !it.binned && it.entry.uuid.toString() == id } ?: return null
+        return found.entry.fields[VaultModel.Fields.PASSWORD]?.content.orEmpty()
+    }
+
     private fun protect(text: String): EntryValue = EntryValue.Encrypted(EncryptedValue.fromString(text))
 
     private fun marks(): Map<String, CustomDataValue> = mapOf(

@@ -277,12 +277,14 @@ class VaultTabSourceTest {
             "LaunchedEffect(ids, shown) { if (shown?.first?.let { it !in ids } == true) shown = null }",
             "ops.closed || VaultLock.generation != generation || VaultLock.state.value != LockState.Unlocked -> Unit",
             "ops.afterPromptCloses { cooling = false }",
-            "VaultOps.reveal(id)",
+            "VaultOps.revealDevicePin(id)",
             "VaultOps.delete(id)",
             "Text(VaultCopy.DEVICE_PIN_DELETE_BODY)",
             "Text(VaultCopy.DEVICE_PIN_MANY, color = warningHue())",
             "StatusBadge(VaultCopy.HIDDEN_FROM_AGENTS, warningHue())",
         )) assertTrue(expression, pin.contains(expression))
+        // Show reads through the PIN's own op, never the saved entries' (review 2B IN-07).
+        assertFalse(pin.contains("VaultOps.reveal("))
         // Show reads only; Delete writes.
         assertTrue(pin.contains("\"shown\", write = false"))
         assertTrue(pin.contains("\"deleted\", write = true"))

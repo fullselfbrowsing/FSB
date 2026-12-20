@@ -351,6 +351,43 @@ class DevicePinEntryTest {
         assertFalse(DevicePinEntry.indexListsMarked(index, db))
     }
 
+    /**
+     * Review 2B IN-07: the saved entries' draft, edit and Show refuse the Lock screen PIN entry even when its id reaches
+     * them, and even with its hide flag removed, so that path never reads, rewrites or historises the PIN. Its own Show
+     * reads only a live marked entry.
+     */
+    @Test fun theLoginPathsRefuseTheMarkedEntryAndItsOwnShowReadsOnlyIt() {
+        val vault = vault()
+        val (withBin, bin) = withBin(vault.db)
+        val (binned, binnedId) = marked(withBin, "2468", group = bin)
+        val (db, id) = marked(binned, PIN, hide = false, app = APP)
+        assertNull(VaultEdits.draftOf(db, id))
+        assertNull(VaultEdits.secretOf(db, id))
+        assertEquals(EditResult.Gone to null, VaultEdits.edit(db, id, LoginInput(password = "0000"), null, null, null))
+        assertNull(VaultOps.draft(id)(db).value.value)
+        assertNull(VaultOps.reveal(id)(db).value.value)
+        val edited = VaultOps.edit(id, LoginInput(password = "0000"), null, null, null)(db)
+        assertEquals(EditResult.Gone, edited.value)
+        assertNull(edited.changed)
+        // The login beside it is still drafted, shown and edited as before.
+        assertEquals("pw-ada", VaultEdits.secretOf(db, vault.login))
+        assertNotNull(VaultEdits.draftOf(db, vault.login))
+        // The PIN's own Show: the marked entry's value, nothing for a login, a binned entry or an unknown id.
+        assertEquals(PIN, VaultOps.revealDevicePin(id)(db).value.value)
+        assertEquals(PIN, DevicePinEntry.shown(db, id))
+        assertNull(DevicePinEntry.shown(db, vault.login))
+        assertNull(DevicePinEntry.shown(db, binnedId))
+        assertNull(DevicePinEntry.shown(db, UUID.randomUUID().toString()))
+        assertNull(DevicePinEntry.shown(db, "not-a-uuid"))
+        assertEquals(DevicePinAction.None, VaultOps.revealDevicePin(id)(db).devicePin)
+        assertNull(VaultOps.revealDevicePin(id)(db).changed)
+        // It finds the entry by its marker and decrypts that one value, never the file's views.
+        val shown = source("vault/DevicePinEntry.kt").substringAfter("    fun shown(").substringBefore("\n    }\n")
+        assertEquals(1, Regex("""(?<!db)\.content\b""").findAll(shown).count())
+        assertFalse(shown.contains("views"))
+        assertTrue(shown.contains("marked(db).firstOrNull { !it.binned && it.entry.uuid.toString() == id } ?: return null"))
+    }
+
     // ---- (g) The index keeps only ids ---------------------------------------
 
     @Test fun theIndexJsonKeepsTheDevicePinIdsAndAnIndexWithoutThemHasNoSuchKey() {

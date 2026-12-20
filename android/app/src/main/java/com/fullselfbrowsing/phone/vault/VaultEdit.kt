@@ -60,6 +60,11 @@ internal class Found<out T>(val value: T?) {
  * updateCard). An edit keeps the entry where it is and its UUID, pushes the old copy into its history as FSB's
  * pushHistory does, and moves it when its group changes. kotpass's modifyEntry is never used, since it moves the
  * entry to the end of its group and resets its times, nor removeGroup, which overwrites the deleted objects.
+ *
+ * None of them reaches the Lock screen PIN entry (DevicePinEntry, quick task 261216-tr0, review 2B IN-07). The index
+ * never lists it, so the tab never hands its id here; should an id reach them anyway, the draft and Show's value are
+ * null and the edit is Gone, so this path never reads that PIN, never rewrites it, and never pushes it into a
+ * history. Its own section reads it through DevicePinEntry.shown and writes it through DevicePinEntry.save.
  */
 internal object VaultEdits {
     /** One entry, the groups from the root down to its parent, and whether it is in the Recycle Bin. */
@@ -70,6 +75,10 @@ internal object VaultEdits {
     }
 
     private fun uuidOf(id: String): UUID? = runCatching { UUID.fromString(id) }.getOrNull()
+
+    /** The entry id outside the Recycle Bin, and never the Lock screen PIN entry; null otherwise. */
+    private fun ordinary(db: KeePassDatabase, id: String): Located? =
+        locate(db, id)?.takeUnless { it.binned || DevicePinEntry.isMarked(it.entry) }
 
     private fun locate(db: KeePassDatabase, id: String): Located? {
         val uuid = uuidOf(id) ?: return null
@@ -104,9 +113,12 @@ internal object VaultEdits {
     fun usableGroup(db: KeePassDatabase, id: String): UUID? =
         groupOf(db, id)?.takeUnless { it.second }?.first?.uuid
 
-    /** The form's starting values for a login or card outside the Recycle Bin; null for anything else. */
+    /**
+     * The form's starting values for a login or card outside the Recycle Bin; null for anything else, the Lock screen
+     * PIN entry included.
+     */
     fun draftOf(db: KeePassDatabase, id: String): EntryDraft? {
-        val found = locate(db, id)?.takeUnless { it.binned } ?: return null
+        val found = ordinary(db, id) ?: return null
         val view = found.view
         val fields = view.fields
         val common = EntryDraft(
@@ -152,7 +164,8 @@ internal object VaultEdits {
 
     /**
      * Edits a login (login) or a card (card), exactly one of them, and moves it to groupId when that names another
-     * group. Gone: no such entry outside the Recycle Bin, or one of the other kind. Conflict: expectedModified is
+     * group. Gone: no such entry outside the Recycle Bin, one of the other kind, or the Lock screen PIN entry.
+     * Conflict: expectedModified is
      * not the entry's time now, or groupId names no group, or one in the Recycle Bin. Nothing changes unless the
      * answer is Updated, with the new database. A refused input throws VaultInvalid, as the writers do.
      */
@@ -165,7 +178,7 @@ internal object VaultEdits {
         expectedModified: Long?,
     ): Pair<EditResult, KeePassDatabase?> {
         require((login == null) != (card == null)) { "one input" }
-        val found = locate(db, id)?.takeUnless { it.binned } ?: return EditResult.Gone to null
+        val found = ordinary(db, id) ?: return EditResult.Gone to null
         val view = found.view
         val kind = VaultModel.classify(view.fields, view.customData)
         if (kind != (if (login != null) VaultKind.Login else VaultKind.Card)) return EditResult.Gone to null
@@ -195,9 +208,12 @@ internal object VaultEdits {
         return EditResult.Updated to next
     }
 
-    /** What Show displays: a login's password, or a card's number; null when the entry is gone or binned. */
+    /**
+     * What Show displays: a login's password, or a card's number; null when the entry is gone or binned, and for the
+     * Lock screen PIN entry, whose Show is DevicePinEntry.shown.
+     */
     fun secretOf(db: KeePassDatabase, id: String): String? {
-        val found = locate(db, id)?.takeUnless { it.binned } ?: return null
+        val found = ordinary(db, id) ?: return null
         val view = found.view
         return when (VaultModel.classify(view.fields, view.customData)) {
             VaultKind.Login -> view.fields[VaultModel.Fields.PASSWORD].orEmpty()

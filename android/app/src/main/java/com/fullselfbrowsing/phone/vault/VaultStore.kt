@@ -870,9 +870,17 @@ internal object VaultOps {
         OpResult(result, changed)
     }
 
-    /** Show's value, read only: a login's password or a card's number. */
+    /** Show's value, read only: a login's password or a card's number. Never the Lock screen PIN entry's. */
     fun reveal(id: String): (KeePassDatabase) -> OpResult<Found<String>> = { db ->
         OpResult(Found(VaultEdits.secretOf(db, id)))
+    }
+
+    /**
+     * Show PIN's value, read only: the Lock screen PIN entry's, and only for an id that names one (DevicePinEntry.shown,
+     * review 2B IN-07). The Lock screen PIN section's one read.
+     */
+    fun revealDevicePin(id: String): (KeePassDatabase) -> OpResult<Found<String>> = { db ->
+        OpResult(Found(DevicePinEntry.shown(db, id)))
     }
 
     /**
