@@ -171,6 +171,10 @@ internal object VaultFile {
      * same entries, by id and kind, and the same groups as db. Only then is it renamed over dir/NAME. A crash, or a
      * save that does not reopen as written, leaves the old file as it was: on any failure the temp file goes and
      * the error is thrown. Returns the SHA-256 of the bytes on disk. The reopen takes its own key copy from copies.
+     *
+     * The rename is the last step that can fail: the digest is taken before it, so a save that throws always left the
+     * old file, and one that returns always placed db (quick task 261216-tr0, review 2A WR-01). The run's reconcile
+     * of the Lock screen PIN's copy relies on that.
      */
     fun save(
         db: KeePassDatabase,
@@ -191,9 +195,10 @@ internal object VaultFile {
             }
             val written = temp.readBytes()
             verify(written, key, copies, db)
+            val sum = digest(written)
             if (!temp.renameTo(File(dir, NAME))) throw IOException("the vault file could not be renamed into place")
             placed = true
-            return digest(written)
+            return sum
         } finally {
             if (!placed) temp.delete()
         }

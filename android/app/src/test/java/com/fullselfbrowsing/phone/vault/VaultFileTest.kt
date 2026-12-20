@@ -204,6 +204,28 @@ class VaultFileTest {
         assertEquals(VaultFile.digest(vault.file.readBytes()), digest)
     }
 
+    /**
+     * Quick task 261216-tr0, review 2A WR-01: the digest is taken before the rename, and nothing that can throw runs
+     * after it, so a save that throws left the old file and one that returns placed the new one. The run's reconcile
+     * of the Lock screen PIN's copy reads which database the file holds from that.
+     */
+    @Test fun nothingThatCanThrowRunsAfterTheRename() {
+        val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
+        val source = File(root, "android/app/src/main/java/com/fullselfbrowsing/phone/vault/VaultFile.kt").readText()
+        val save = source.substringAfter("    fun save(").substringBefore("\n    }\n")
+        val body = save.substringAfter("verify(written, key, copies, db)").substringBefore("} finally {")
+            .lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("//") }
+        assertEquals(
+            listOf(
+                "val sum = digest(written)",
+                "if (!temp.renameTo(File(dir, NAME))) throw IOException(\"the vault file could not be renamed into place\")",
+                "placed = true",
+                "return sum",
+            ),
+            body,
+        )
+    }
+
     @Test fun aKeePassXcRoundTripKeepsWhatFsbReads() {
         val bytes = resource("/kdbx/keepassxc/keepassxc-password.kdbx")
         val original = VaultFile.decode(bytes, Credentials.from(EncryptedValue.fromString("fsb-fixture-password")), own = false)
