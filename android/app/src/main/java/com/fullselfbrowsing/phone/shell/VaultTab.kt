@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.fullselfbrowsing.phone.BuildConfig
 import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.vault.BackupNudge
 import com.fullselfbrowsing.phone.vault.EditResult
@@ -113,6 +114,11 @@ internal data class VaultStatus(
     val wrapKind: WrapKind = WrapKind.None,
     /** Whether the phone has a secure screen lock, which the updated vault's key needs (A-03). */
     val screenLock: Boolean = true,
+    /**
+     * The live Lock screen PIN entries' ids, from the same index (VaultIndex.devicePins, quick task 261216-tr0): ids
+     * only, never a value. Empty for an index from before they were kept, until the next open rebuilds it.
+     */
+    val devicePins: List<String> = emptyList(),
 )
 
 /**
@@ -195,6 +201,7 @@ internal fun loadVaultStatus(readers: StatusReaders, last: VaultStatus?): VaultS
         },
         wrapKind = read(last?.wrapKind ?: WrapKind.None) { readers.wrapKind() },
         screenLock = read(last?.screenLock ?: true) { readers.screenLock() },
+        devicePins = index?.devicePins ?: last?.devicePins.orEmpty(),
         unreadable = failed,
     )
 }
@@ -209,6 +216,9 @@ private sealed interface EntryMode {
     data object AddCard : EntryMode
     data class Edit(val draft: EntryDraft) : EntryMode
     data object Groups : EntryMode
+
+    /** The Lock screen PIN form, debug builds only: id is the entry it changes, null to add one. */
+    data class DevicePin(val id: String?) : EntryMode
 }
 
 /**
@@ -273,6 +283,9 @@ internal fun VaultTab() {
     // unlocked" does not outlive the unlock it reported.
     var said by remember { mutableStateOf(Said("", VaultLock.generation)) }
     val reload: () -> Unit = { version++ }
+    // Quick task 261216-tr0, plan 2 (P-09): each unlock of a debug build opens the vault file once, with no prompt and
+    // no change, so the locked-usable copy of the Lock screen PIN follows the file and a stale index is rebuilt.
+    LaunchedEffect(unlocked) { if (unlocked && BuildConfig.DEBUG) VaultStore.reconcileDevicePin(context) { reload() } }
     val say = { text: String -> said = Said(text, VaultLock.generation) }
     DisposableEffect(activity) {
         // A lock while already Locked (a leave) changes no state, so nothing recomposes: a return drops the old line.
@@ -1130,8 +1143,9 @@ private fun LegacyMoveRow(status: VaultStatus, ops: VaultScreenOps, reload: () -
 }
 
 /**
- * The saved logins and cards (EntryList), a login or card form in their place, or Groups agents can use. Every
- * finished operation reloads the status. On an updated vault a save or an edit asks for nothing; on a vault not yet
+ * The saved logins and cards (EntryList), a login or card form in their place, or Groups agents can use. A debug
+ * build draws the Lock screen PIN section above the list, and its form in the list's place (quick task 261216-tr0,
+ * plan 2); a release build draws neither. Every finished operation reloads the status. On an updated vault a save or an edit asks for nothing; on a vault not yet
  * updated a save takes one biometric, and an edit took one to read the entry and takes one more to save it. A save
  * that did not happen keeps the form open with its sentence; a conflict or a gone entry closes it with FSB's copy.
  */
@@ -1162,9 +1176,13 @@ private fun EntrySection(
         reload()
     }
     when (val current = mode) {
-        EntryMode.List -> EntryList(status, ops, kind, { kind = it }, say, reload,
-            onAdd = { setMode(if (it == VaultKind.Login) EntryMode.AddLogin else EntryMode.AddCard) },
-            onEdit = { setMode(EntryMode.Edit(it)) })
+        EntryMode.List -> {
+            if (BuildConfig.DEBUG) DevicePinSection(status.devicePins, ops, say, reload,
+                onAdd = { setMode(EntryMode.DevicePin(null)) }, onChange = { setMode(EntryMode.DevicePin(it)) })
+            EntryList(status, ops, kind, { kind = it }, say, reload,
+                onAdd = { setMode(if (it == VaultKind.Login) EntryMode.AddLogin else EntryMode.AddCard) },
+                onEdit = { setMode(EntryMode.Edit(it)) })
+        }
         EntryMode.AddLogin -> LoginForm(null, status.groups, ops.busy, formError, onSave = { ok, groupId ->
             formError = ""
             val input = ok.value
@@ -1212,5 +1230,14 @@ private fun EntrySection(
         }
         EntryMode.Groups -> GroupsScreen(status.groups, status.denied, status.total > 0 || status.entries.isNotEmpty(), ops, say,
             reload, onDone = back)
+        // The form opens blank and the saved PIN is never read into it. Only this save tells the copy it was the
+        // owner's own, which turns auto-unlock back on after a failed unlock.
+        is EntryMode.DevicePin -> DevicePinForm(current.id != null, ops.busy, formError, onSave = { pin ->
+            formError = ""
+            ops.operate(VaultCopy.SAVE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, if (current.id == null) "saved" else "updated", write = true,
+                op = VaultOps.saveDevicePin(current.id, pin)) { result, stop ->
+                edited(result, stop, VaultCopy.DEVICE_PIN_SAVED, kind)
+            }
+        }, onCancel = back)
     }
 }

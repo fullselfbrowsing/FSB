@@ -193,11 +193,113 @@ class VaultTabSourceTest {
         assertTrue(secret.contains("if (visible && value.isNotEmpty()) {"))
         assertTrue(secret.contains("Text(value, Modifier.padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = heard },"))
         assertEquals(1, secret.split("Text(value").size - 1)
-        // Each of the three secret fields says which value is shown, never the value.
-        for (heard in listOf("VaultCopy.PASSWORD_SHOWN,", "VaultCopy.CARD_NUMBER_SHOWN,", "VaultCopy.CODE_SHOWN,")) {
+        // Each of the four secret fields says which value is shown, never the value: the password, the card number,
+        // the security code, and the Lock screen PIN (quick task 261216-tr0, plan 2).
+        for (heard in listOf("VaultCopy.PASSWORD_SHOWN,", "VaultCopy.CARD_NUMBER_SHOWN,", "VaultCopy.CODE_SHOWN,",
+            "VaultCopy.DEVICE_PIN_SHOWN,")) {
             assertTrue(heard, forms.contains(heard))
         }
-        assertEquals(3, Regex("(?<!fun )SecretField\\(").findAll(forms).count())
+        assertEquals(4, Regex("(?<!fun )SecretField\\(").findAll(forms).count())
+    }
+
+    /**
+     * Quick task 261216-tr0, plan 2: the Lock screen PIN is a vault entry the owner adds, shows, changes and deletes in
+     * the Vault tab, behind the tab's own door and its window-wide capture block, in a debug build only. Show is the
+     * saved entries' Show, the form opens blank, and each unlock reconciles the locked-usable copy once.
+     */
+    @Test fun theLockScreenPinSectionIsDebugOnlyAndShowsItsPinAsTheListDoes() {
+        val tab = source("shell/VaultTab.kt")
+        val section = tab.substringAfter("private fun EntrySection(").substringBefore("\n}\n")
+        val list = section.substringAfter("EntryMode.List -> {").substringBefore("EntryMode.AddLogin ->")
+        // Above the saved entries, and only in a debug build.
+        assertTrue(list.contains("if (BuildConfig.DEBUG) DevicePinSection(status.devicePins, ops, say, reload,"))
+        assertTrue(list.indexOf("if (BuildConfig.DEBUG) DevicePinSection(") in 0 until list.indexOf("EntryList("))
+        assertTrue(list.contains("onAdd = { setMode(EntryMode.DevicePin(null)) }, onChange = { setMode(EntryMode.DevicePin(it)) })"))
+        assertEquals(1, Regex("DevicePinSection\\(").findAll(tab).count())
+        // The form's save is the one op that tells the copy it was the owner's own.
+        val form = section.substringAfter("is EntryMode.DevicePin -> ")
+        for (expression in listOf(
+            "DevicePinForm(current.id != null, ops.busy, formError, onSave = { pin ->",
+            "ops.operate(VaultCopy.SAVE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, if (current.id == null) \"saved\" else \"updated\", write = true,",
+            "op = VaultOps.saveDevicePin(current.id, pin)) { result, stop ->",
+            "edited(result, stop, VaultCopy.DEVICE_PIN_SAVED, kind)",
+            "onCancel = back)",
+        )) assertTrue(expression, form.contains(expression))
+        assertEquals(1, Regex("VaultOps\\.saveDevicePin\\(").findAll(tab).count())
+        assertTrue(tab.contains("data class DevicePin(val id: String?) : EntryMode"))
+        // The status takes the ids from the same index read, and keeps the last ones when that read fails.
+        assertTrue(tab.contains("devicePins = index?.devicePins ?: last?.devicePins.orEmpty(),"))
+        // Each unlock of a debug build opens the file once, unprompted, so the copy follows the file.
+        assertTrue(tab.contains(
+            "LaunchedEffect(unlocked) { if (unlocked && BuildConfig.DEBUG) VaultStore.reconcileDevicePin(context) { reload() } }"))
+        assertEquals(1, Regex("VaultStore\\.reconcileDevicePin\\(").findAll(tab).count())
+        assertTrue(tab.indexOf("val reload: () -> Unit = { version++ }") in 0 until tab.indexOf("VaultStore.reconcileDevicePin("))
+
+        val pin = source("shell/VaultDevicePin.kt")
+        for (expression in listOf(
+            "var shown by remember { mutableStateOf<Pair<String, String>?>(null) }",
+            "delay(10_000)",
+            "LaunchedEffect(lock) { if (lock != LockState.Unlocked) shown = null }",
+            "DisposableEffect(Unit) { onDispose { shown = null } }",
+            "LaunchedEffect(ids, shown) { if (shown?.first?.let { it !in ids } == true) shown = null }",
+            "ops.closed || VaultLock.generation != generation || VaultLock.state.value != LockState.Unlocked -> Unit",
+            "ops.afterPromptCloses { cooling = false }",
+            "VaultOps.reveal(id)",
+            "VaultOps.delete(id)",
+            "Text(VaultCopy.DEVICE_PIN_DELETE_BODY)",
+            "Text(VaultCopy.DEVICE_PIN_MANY, color = warningHue())",
+            "StatusBadge(VaultCopy.HIDDEN_FROM_AGENTS, warningHue())",
+        )) assertTrue(expression, pin.contains(expression))
+        // Show reads only; Delete writes.
+        assertTrue(pin.contains("\"shown\", write = false"))
+        assertTrue(pin.contains("\"deleted\", write = true"))
+        assertFalse(pin.contains("\"shown\", write = true"))
+        // The shown PIN never reaches semantics: its only accessibility text is the label (B-CR-01).
+        assertTrue(pin.contains(
+            "Text(value, Modifier.clearAndSetSemantics { contentDescription = VaultCopy.DEVICE_PIN_SHOWN }, fontFamily = mono"))
+        assertEquals(1, Regex("Text\\(value\\b").findAll(pin).count())
+        // Change reads nothing: it only opens the blank form.
+        assertTrue(pin.contains("onChange(id)"))
+        assertEquals(1, Regex("VaultOps\\.").findAll(pin.substringAfter("fun reveal(id: String)").substringBefore("Panel {")).count())
+        // The tab's window-wide block covers the section, which adds none and never names the copy's keeper.
+        for (never in listOf("FLAG_SECURE", "LockPinVault", "lockpin", "prefs", "putString", "Intent(", "SharedPreferences",
+            "rememberSaveable", "SelectionContainer", "Clipboard", "Log.", "println")) {
+            assertFalse("VaultDevicePin.kt names $never", pin.contains(never))
+        }
+        for (name in listOf("VaultTab.kt", "VaultForms.kt")) {
+            assertFalse("$name names LockPinVault", source("shell/$name").contains("LockPinVault"))
+        }
+
+        val forms = source("shell/VaultForms.kt")
+        val pinForm = forms.substringAfter("internal fun DevicePinForm(").substringBefore("\n}\n")
+        for (expression in listOf(
+            "VaultEntryRules.devicePinForm(",
+            "VaultCopy.DEVICE_PIN_SHOWN,",
+            "keyboard = KeyboardType.NumberPassword",
+            "kept = null",
+            "pin = typed.filter { it in '0'..'9' }.take(DevicePinEntry.MAX_DIGITS)",
+            "onSave(check.value)",
+            "var pin by remember { mutableStateOf(\"\") }",
+            "onDispose {",
+        )) assertTrue(expression, pinForm.contains(expression))
+        // The typed PIN is dropped after the save hands it on.
+        assertTrue(pinForm.indexOf("onSave(check.value)") in 0 until pinForm.lastIndexOf("pin = \"\""))
+        // The edit opens blank: the form takes no saved value at all.
+        assertFalse(pinForm.substringBefore(") {").contains("draft"))
+
+        // I5: no label carries a digit; only the rule names its lengths.
+        for (label in listOf(VaultCopy.DEVICE_PIN_TITLE, VaultCopy.ADD_DEVICE_PIN, VaultCopy.CHANGE_DEVICE_PIN,
+            VaultCopy.DEVICE_PIN_FIELD, VaultCopy.SHOW_DEVICE_PIN, VaultCopy.HIDE_DEVICE_PIN, VaultCopy.DEVICE_PIN_SHOWN,
+            VaultCopy.DEVICE_PIN_SAVED_LINE)) {
+            assertFalse(label, label.any { it.isDigit() })
+        }
+        assertEquals("Enter 4 to 16 digits.", VaultCopy.DEVICE_PIN_RULE)
+        // W2: the owner is told to change it here whenever they change it on the phone.
+        assertTrue(VaultCopy.DEVICE_PIN_INTRO.contains("change it here too"))
+        // One owner-facing name.
+        assertEquals("Lock screen PIN", VaultCopy.DEVICE_PIN_TITLE)
+        assertTrue(VaultCopy.DEVICE_PIN_SAVED.startsWith("Lock screen PIN"))
+        assertTrue(VaultCopy.DEVICE_PIN_DELETED.startsWith("Lock screen PIN"))
     }
 
     @Test fun rowsSayFsbsWordsAndSearchTitlesUsernamesAndApps() {

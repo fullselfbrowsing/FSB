@@ -48,6 +48,7 @@ import com.fullselfbrowsing.phone.act.AppCatalog
 import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.AppAccessStore
 import com.fullselfbrowsing.phone.vault.CardInput
+import com.fullselfbrowsing.phone.vault.DevicePinEntry
 import com.fullselfbrowsing.phone.vault.EntryDraft
 import com.fullselfbrowsing.phone.vault.FormCheck
 import com.fullselfbrowsing.phone.vault.IndexGroup
@@ -233,6 +234,54 @@ internal fun CardForm(
                     onSave(check, groupId)
                     number = ""
                     cvv = ""
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The Lock screen PIN form (quick task 261216-tr0, plan 2), inline in a debug build's Vault tab: one secret field for
+ * the phone's own PIN, then Cancel and Save. changing says whether a saved entry is being changed; either way the form
+ * opens blank, since the saved PIN is never read into it. The field keeps ASCII digits only, at most
+ * DevicePinEntry.MAX_DIGITS of them. Save runs VaultEntryRules.devicePinForm; only an Ok reaches onSave. error is the
+ * last save's sentence from the tab.
+ *
+ * Known limit, carried from plan 1: a Compose text field keeps the typed String, and one more String per keystroke, in
+ * heap state nothing can zero before garbage collection. The form drops its state after each save and when it closes,
+ * the state is plain remember state that is never saved with the screen, and the save hands the value straight to
+ * kotpass's protected value.
+ */
+@Composable
+internal fun DevicePinForm(
+    changing: Boolean,
+    busy: Boolean,
+    error: String,
+    onSave: (String) -> Unit,
+    onCancel: () -> Unit,
+) {
+    var pin by remember { mutableStateOf("") }
+    var problem by remember { mutableStateOf("") }
+    DisposableEffect(Unit) {
+        onDispose {
+            pin = ""
+            problem = ""
+        }
+    }
+    Panel {
+        Text(if (changing) VaultCopy.CHANGE_DEVICE_PIN else VaultCopy.ADD_DEVICE_PIN, fontWeight = FontWeight.SemiBold)
+        SecretField(pin, VaultCopy.DEVICE_PIN_FIELD, VaultCopy.SHOW_DEVICE_PIN, VaultCopy.HIDE_DEVICE_PIN, VaultCopy.DEVICE_PIN_SHOWN,
+            kept = null, keyboard = KeyboardType.NumberPassword, enabled = !busy) { typed ->
+            pin = typed.filter { it in '0'..'9' }.take(DevicePinEntry.MAX_DIGITS)
+        }
+        FormEnd(problem.ifEmpty { error }, VaultCopy.SAVE, saveEnabled = !busy, cancelEnabled = !busy, onCancel = onCancel) {
+            when (val check = VaultEntryRules.devicePinForm(pin)) {
+                is FormCheck.Refused -> problem = check.message
+                is FormCheck.Ok -> {
+                    problem = ""
+                    onSave(check.value)
+                    // The typed PIN leaves the form with every save.
+                    pin = ""
                 }
             }
         }

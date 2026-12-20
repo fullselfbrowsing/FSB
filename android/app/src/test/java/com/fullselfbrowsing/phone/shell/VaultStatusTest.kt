@@ -113,6 +113,32 @@ class VaultStatusTest {
         assertEquals(0, emptied.total)
     }
 
+    /**
+     * Quick task 261216-tr0, plan 2: the Lock screen PIN section reads its entries' ids from the same index read as the
+     * list, ids only, and keeps the last ones when that read fails.
+     */
+    @Test fun theLockScreenPinIdsComeFromTheIndexAndFallBackToTheLastStatus() {
+        val pin = "0b6f3c2e-5d7a-4e11-9a0c-3f2b1d4e5a6b"
+        val withPin = VaultIndex("digest", listOf(entry), total = 4, groups = listOf(group), devicePins = listOf(pin))
+        val status = loadVaultStatus(Readers(index = withPin), last = null)
+        assertEquals(listOf(pin), status.devicePins)
+        // The marked entry is not in the list, and still counts in total.
+        assertEquals(listOf(entry), status.entries)
+        assertEquals(4, status.total)
+        assertFalse(status.unreadable)
+        // An index read that fails keeps the last status's ids.
+        val failed = loadVaultStatus(Readers(setOf("index"), withPin), last = status)
+        assertTrue(failed.unreadable)
+        assertEquals(listOf(pin), failed.devicePins)
+        // With no last status, none.
+        assertEquals(emptyList<String>(), loadVaultStatus(Readers(setOf("index"), withPin), last = null).devicePins)
+        // An index that answers with none, as after the entry was deleted, replaces the last ids.
+        val deleted = loadVaultStatus(Readers(index = fullIndex()), last = status)
+        assertEquals(emptyList<String>(), deleted.devicePins)
+        // An index from before the ids were kept has none.
+        assertEquals(emptyList<String>(), VaultIndex("digest", listOf(entry)).devicePins)
+    }
+
     @Test fun aMissingIndexBesideTheFileCountsNothingSoTheConfirmsSayEverySavedEntry() {
         // The index from the file: its count stands, and the file is not even asked about.
         val counted = loadVaultStatus(Readers(setOf("hasFile"), fullIndex()), last = null)

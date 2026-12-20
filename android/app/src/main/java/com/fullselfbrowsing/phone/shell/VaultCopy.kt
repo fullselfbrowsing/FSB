@@ -240,6 +240,27 @@ internal object VaultCopy {
     /** The Lock screen PIN form's one rule (quick task 261216-tr0). */
     const val DEVICE_PIN_RULE = "Enter 4 to 16 digits."
 
+    // The Lock screen PIN section and its form, debug builds only (quick task 261216-tr0, plan 2). The owner-facing
+    // name is "Lock screen PIN" everywhere. The labels carry no digit; the rule above may.
+    const val DEVICE_PIN_TITLE = "Lock screen PIN"
+    const val DEVICE_PIN_INTRO = "Debug only. When a protected session wakes your locked phone, FSB enters this PIN on " +
+        "the lock screen itself. Agents never see it, and FSB on your computer hides it from agents after an export. " +
+        "If you change your phone’s PIN, change it here too."
+    const val ADD_DEVICE_PIN = "Add lock screen PIN"
+    const val CHANGE_DEVICE_PIN = "Change lock screen PIN"
+    const val DEVICE_PIN_FIELD = "Your phone’s PIN"
+    const val SHOW_DEVICE_PIN = "Show PIN"
+    const val HIDE_DEVICE_PIN = "Hide PIN"
+
+    /** What accessibility hears for a shown or typed Lock screen PIN, in place of the digits (B-CR-01). */
+    const val DEVICE_PIN_SHOWN = "PIN shown"
+    const val DEVICE_PIN_SAVED_LINE = "Saved"
+    const val DEVICE_PIN_SAVED = "Lock screen PIN saved"
+    const val DEVICE_PIN_DELETED = "Lock screen PIN deleted"
+    const val DEVICE_PIN_DELETE_BODY = "Delete the saved lock screen PIN? FSB stops unlocking the phone for the agent " +
+        "until you add it again."
+    const val DEVICE_PIN_MANY = "More than one lock screen PIN is saved, so FSB uses none. Delete the extra ones."
+
     fun numberKept(last4: String): String = "Saved number ends in $last4. Leave blank to keep it."
 
     // Groups agents can use.
