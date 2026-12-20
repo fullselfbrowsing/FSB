@@ -330,6 +330,27 @@ class DevicePinEntryTest {
         assertFalse(handle.contains("VaultStore.run("))
     }
 
+    /**
+     * Review 2B IN-08: a marked entry in the Recycle Bin, even one with its hide flag removed and an app named, is in
+     * neither the index's entries nor its devicePins; only the live one is listed, as the PIN; and the stale-index check
+     * finds a binned marked entry an older index listed.
+     */
+    @Test fun aBinnedMarkedEntryIsListedNowhereAndALiveOneOnlyAsThePin() {
+        val vault = vault()
+        val (withBin, bin) = withBin(vault.db)
+        val (binned, binnedId) = marked(withBin, "2468", hide = false, app = APP, group = bin)
+        val (db, liveId) = marked(binned, "1357")
+        val index = VaultIndex.build(VaultFile.views(db), "digest", VaultIndex.groupsOf(db))
+        assertEquals(listOf(vault.login), index.entries.map { it.id })
+        assertFalse(index.ownerEntries().any { it.id == binnedId || it.id == liveId })
+        assertEquals(listOf(liveId), index.devicePins)
+        for (kind in VaultKind.entries) assertTrue(index.agentEntries(APP, kind, emptySet()).none { it.id == binnedId })
+        // An index an older build wrote, listing the binned one, is stale.
+        val older = index.copy(entries = index.entries + index.entries.single().copy(id = binnedId))
+        assertTrue(DevicePinEntry.indexListsMarked(older, db))
+        assertFalse(DevicePinEntry.indexListsMarked(index, db))
+    }
+
     // ---- (g) The index keeps only ids ---------------------------------------
 
     @Test fun theIndexJsonKeepsTheDevicePinIdsAndAnIndexWithoutThemHasNoSuchKey() {
