@@ -207,6 +207,38 @@ class VaultTabSourceTest {
      * the Vault tab, behind the tab's own door and its window-wide capture block, in a debug build only. Show is the
      * saved entries' Show, the form opens blank, and each unlock reconciles the locked-usable copy once.
      */
+    /**
+     * Quick task 261216-tr0, review 2 fix pass 1 (D3): a save the circuit breaker kept off, the PIN that failed or one
+     * FSB cannot compare, asks before FSB uses it again. Use it anyway is a read-only run, the only reset besides a save
+     * of a different PIN, and every sentence names no digit.
+     */
+    @Test fun aSaveTheBreakerKeptAsksBeforeUseItAnyway() {
+        val tab = source("shell/VaultTab.kt")
+        val section = tab.substringAfter("private fun EntrySection(").substringBefore("\n}\n")
+        for (expression in listOf(
+            "var keptOff by remember { mutableStateOf<PinArm?>(null) }",
+            "if (stop == null && saved?.result == EditResult.Updated && saved.arm in KEPT_OFF) keptOff = saved.arm",
+            "text = { Text(if (kept == PinArm.FailedBefore) VaultCopy.DEVICE_PIN_FAILED_BEFORE else VaultCopy.DEVICE_PIN_CANNOT_TELL) },",
+            "ops.operate(VaultCopy.SAVE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, \"changed\", write = false,",
+            "op = VaultOps.useDevicePinAnyway()) { arm, stop ->",
+            "say(stop ?: if (arm == PinArm.Armed) VaultCopy.DEVICE_PIN_IN_USE else VaultCopy.DEVICE_PIN_STILL_OFF)",
+            "}, enabled = !ops.busy) { Text(VaultCopy.USE_DEVICE_PIN_ANYWAY) }",
+            "dismissButton = { TextButton({ keptOff = null }) { Text(VaultCopy.CANCEL) } },",
+        )) assertTrue(expression, section.contains(expression))
+        assertTrue(tab.contains("private val KEPT_OFF = setOf(PinArm.FailedBefore, PinArm.Tripped)"))
+        assertEquals(1, Regex("VaultOps\\.useDevicePinAnyway\\(").findAll(tab).count())
+        assertTrue(VaultCopy.DEVICE_PIN_FAILED_BEFORE.startsWith("This is the PIN that failed"))
+        for (text in listOf(VaultCopy.DEVICE_PIN_FAILED_BEFORE, VaultCopy.DEVICE_PIN_CANNOT_TELL)) {
+            assertTrue(text, text.contains("Check it matches your lock screen PIN"))
+        }
+        assertEquals("Use it anyway", VaultCopy.USE_DEVICE_PIN_ANYWAY)
+        for (text in listOf(VaultCopy.DEVICE_PIN_FAILED_BEFORE, VaultCopy.DEVICE_PIN_CANNOT_TELL, VaultCopy.USE_DEVICE_PIN_ANYWAY,
+            VaultCopy.DEVICE_PIN_IN_USE, VaultCopy.DEVICE_PIN_STILL_OFF)) {
+            assertFalse(text, text.any { it.isDigit() })
+            assertTrue(text, text.first().isUpperCase())
+        }
+    }
+
     @Test fun theLockScreenPinSectionIsDebugOnlyAndShowsItsPinAsTheListDoes() {
         val tab = source("shell/VaultTab.kt")
         val section = tab.substringAfter("private fun EntrySection(").substringBefore("\n}\n")

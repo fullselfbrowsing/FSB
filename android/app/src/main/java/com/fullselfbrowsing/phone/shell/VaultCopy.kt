@@ -261,6 +261,17 @@ internal object VaultCopy {
         "until you add it again."
     const val DEVICE_PIN_MANY = "More than one lock screen PIN is saved, so FSB uses none. Delete the extra ones."
 
+    // After a failed unlock (quick task 261216-tr0, review 2 fix pass 1, D3): a save turns auto-unlock back on only for
+    // a different PIN. The same one, or one FSB cannot compare, asks first. None of these names a digit.
+    const val DEVICE_PIN_FAILED_BEFORE = "This is the PIN that failed to unlock your phone last time, so auto-unlock " +
+        "stays off. Check it matches your lock screen PIN before you use it again."
+    const val DEVICE_PIN_CANNOT_TELL = "Auto-unlock is off after a failed unlock, and FSB can’t tell whether this is " +
+        "the PIN that failed. Check it matches your lock screen PIN before you use it."
+    const val USE_DEVICE_PIN_ANYWAY = "Use it anyway"
+    const val DEVICE_PIN_IN_USE = "Auto-unlock will use the saved lock screen PIN again"
+    const val DEVICE_PIN_STILL_OFF = "Auto-unlock is still off. Check that Let the agent unlock with the saved PIN is " +
+        "on in Settings, then save the PIN again."
+
     fun numberKept(last4: String): String = "Saved number ends in $last4. Leave blank to keep it."
 
     // Groups agents can use.

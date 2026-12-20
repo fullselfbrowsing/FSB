@@ -56,6 +56,7 @@ import com.fullselfbrowsing.phone.vault.IndexEntry
 import com.fullselfbrowsing.phone.vault.IndexGroup
 import com.fullselfbrowsing.phone.vault.LockState
 import com.fullselfbrowsing.phone.vault.PhoneVault
+import com.fullselfbrowsing.phone.vault.PinArm
 import com.fullselfbrowsing.phone.vault.PinResult
 import com.fullselfbrowsing.phone.vault.PromptGap
 import com.fullselfbrowsing.phone.vault.VaultFile
@@ -1160,6 +1161,8 @@ private fun EntrySection(
 ) {
     var kind by remember { mutableStateOf(VaultKind.Login) }
     var formError by remember(mode) { mutableStateOf("") }
+    // Quick task 261216-tr0, D3: a Lock screen PIN save the circuit breaker kept off, until the owner answers.
+    var keptOff by remember { mutableStateOf<PinArm?>(null) }
     val back = { setMode(EntryMode.List) }
     fun done(sentence: String, savedKind: VaultKind) {
         say(sentence)
@@ -1231,13 +1234,38 @@ private fun EntrySection(
         EntryMode.Groups -> GroupsScreen(status.groups, status.denied, status.total > 0 || status.entries.isNotEmpty(), ops, say,
             reload, onDone = back)
         // The form opens blank and the saved PIN is never read into it. Only this save tells the copy it was the
-        // owner's own, which turns auto-unlock back on after a failed unlock.
+        // owner's own. After a failed unlock it turns auto-unlock back on only for a different PIN; the same one, or one
+        // FSB cannot compare, asks first (D3).
         is EntryMode.DevicePin -> DevicePinForm(current.id != null, ops.busy, formError, onSave = { pin ->
             formError = ""
             ops.operate(VaultCopy.SAVE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, if (current.id == null) "saved" else "updated", write = true,
                 op = VaultOps.saveDevicePin(current.id, pin)) { saved, stop ->
                 edited(saved?.result, stop, VaultCopy.DEVICE_PIN_SAVED, kind)
+                if (stop == null && saved?.result == EditResult.Updated && saved.arm in KEPT_OFF) keptOff = saved.arm
             }
         }, onCancel = back)
     }
+
+    // D3: the breaker stays on until the owner, having checked the PIN, chooses Use it anyway. The answer names no digit.
+    val kept = keptOff
+    if (kept != null) {
+        AlertDialog(
+            onDismissRequest = { keptOff = null },
+            text = { Text(if (kept == PinArm.FailedBefore) VaultCopy.DEVICE_PIN_FAILED_BEFORE else VaultCopy.DEVICE_PIN_CANNOT_TELL) },
+            confirmButton = {
+                TextButton({
+                    keptOff = null
+                    ops.operate(VaultCopy.SAVE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, "changed", write = false,
+                        op = VaultOps.useDevicePinAnyway()) { arm, stop ->
+                        say(stop ?: if (arm == PinArm.Armed) VaultCopy.DEVICE_PIN_IN_USE else VaultCopy.DEVICE_PIN_STILL_OFF)
+                        reload()
+                    }
+                }, enabled = !ops.busy) { Text(VaultCopy.USE_DEVICE_PIN_ANYWAY) }
+            },
+            dismissButton = { TextButton({ keptOff = null }) { Text(VaultCopy.CANCEL) } },
+        )
+    }
 }
+
+/** What a Lock screen PIN save can come to with the circuit breaker kept on (D3). */
+private val KEPT_OFF = setOf(PinArm.FailedBefore, PinArm.Tripped)
