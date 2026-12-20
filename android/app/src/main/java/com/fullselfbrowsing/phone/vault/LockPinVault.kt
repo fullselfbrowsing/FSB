@@ -7,6 +7,7 @@ import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import org.json.JSONObject
 import java.security.KeyStore
+import java.security.MessageDigest
 import java.security.UnrecoverableKeyException
 import java.util.Base64
 import javax.crypto.Cipher
@@ -15,22 +16,29 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * The phone's real lock-screen PIN at rest (quick task 261216-tr0, TR0-PIN-AT-REST), so a protected agent session
- * can enter it on the system bouncer when it wakes a securely-locked phone. Debug-only, opt-in, off by default.
+ * The one locked-usable copy of the vault's Lock screen PIN entry (quick task 261216-tr0, revision R2), so a protected
+ * agent session can enter the PIN on the system bouncer when it wakes a securely-locked phone. Debug-only, opt-in, off
+ * by default. The source of truth is the hidden, marked entry in the vault file ([DevicePinEntry]); the vault file
+ * opens only while the phone is unlocked, and this copy is what the wake path reads while it is locked.
+ *
+ * Only the vault store's reconcile writes it ([sync], through VaultPorts.syncDevicePin at the end of every
+ * VaultSequence.run that opened the file), on the fsb-vault thread. It holds the digits of exactly one live marked
+ * entry, or nothing: a new vault, Forgot PIN and Delete vault remove it in the vault reset's own commit, a lost vault
+ * key clears it ([clear]), and a write that fails removes it, so it never keeps an older PIN than the entry.
  *
  * The ciphertext lives in the vault's own prefs ([PhoneVault.PREFS]) under the reserved key [LOCKPIN], a dotted,
  * no-dash key that [VaultMigration.legacyKeys] never counts, so [PhoneVault.entries], fillCheck and list_credentials
- * never read it: it is agent-invisible by construction, and the prefs file is already out of backup and transfer.
+ * never read it, and the prefs file is already out of backup and transfer.
  *
- * Its Keystore key is a DEDICATED alias, [KEY_ALIAS], not the vault's biometric key: AES-256/GCM with
+ * Its Keystore key is a DEDICATED alias, [KEY_ALIAS], not the vault's key: AES-256/GCM with
  * `setUserAuthenticationRequired(false)` and NO unlocked-device-required opt-in, so the wake path decrypts it with
  * no one present, including while the phone is locked. The owner accepted the trade (anything driving the FSB process
  * could unlock unattended); it is a conscious, debug-only deviation from the CLAUDE.md "Keystore plus biometric"
- * wording, recorded in the summary. The agent still never sees the PIN.
+ * wording, recorded in the summary, and it is scoped to this copy alone. The agent still never sees the PIN.
  *
  * A cross-wake circuit breaker ([TRIPPED]) disables auto-unlock after a submitted PIN failed to unlock, bounding
- * wrong attempts across wakes; storing a corrected PIN resets it. This object writes nothing to a log, the bridge, the
- * audit log, the recording or the usage meter: it is the quiet PIN-at-rest file.
+ * wrong attempts across wakes; only the owner's own Vault-tab save of the entry resets it, in the same commit as the
+ * copy. This object writes nothing to a log, the bridge, the audit log, the recording or the usage meter.
  */
 internal object LockPinVault {
     private const val KEY_ALIAS = "fsb.phone.lockpin.aes"
@@ -47,29 +55,30 @@ internal object LockPinVault {
     private const val PIN_AAD = "fsb.phone.lockpin\nv1"
 
     /**
-     * Android device PINs are [MIN_PIN]..[MAX_PIN] digits. A stored PIN shorter than the minimum is never valid, and one
-     * longer than the real device PIN (or >16) can never match and would burn an irreplaceable attempt, so the length is
-     * validated on save (IN-03).
+     * Android device PINs are [MIN_PIN]..[MAX_PIN] digits, the entry's own rule ([DevicePinEntry.valid]). A PIN shorter
+     * than the minimum is never valid, and one longer than the real one (or >16) can never match and would burn an
+     * irreplaceable attempt, so [sync] writes no copy of a value outside it (IN-03).
      */
-    const val MIN_PIN = 4
-    const val MAX_PIN = 16
+    const val MIN_PIN = DevicePinEntry.MIN_DIGITS
+    const val MAX_PIN = DevicePinEntry.MAX_DIGITS
 
-    /** Guards the get-or-create of [KEY_ALIAS] so two concurrent stores cannot both generate and orphan a ciphertext (IN-02). */
+    /** Guards the get-or-create of [KEY_ALIAS] so two concurrent writers cannot both generate and orphan a ciphertext (IN-02). */
     private val keyLock = Any()
 
     /**
-     * Encrypts the owner's real PIN under the no-auth key and keeps it agent-invisibly; resets the breaker on success.
-     * The PIN is a [CharArray] end-to-end on the store side so the vault layer never holds a long-lived immutable String
-     * copy of it (WR-02-B); the caller owns zeroing the array after the call. A PIN outside [MIN_PIN]..[MAX_PIN], or one
-     * with a non-digit, is refused and stores nothing (IN-03).
+     * Brings the copy in line with the vault file's Lock screen PIN entry: [pin] is its digits (null when the file holds
+     * no single valid entry, and always null in a release build), and [ownerSaved] says the run wrote the owner's own
+     * Vault-tab save of that entry. Called only by the vault store's reconcile, on the fsb-vault thread; the caller owns
+     * zeroing [pin]. False when the copy could not be brought in line, which then leaves no copy rather than an old one.
+     * Never throws.
      */
-    fun store(context: Context, pin: CharArray): Boolean =
-        runCatching { store(prefs(context), key(create = true), pin) }.getOrDefault(false)
+    fun sync(context: Context, pin: CharArray?, ownerSaved: Boolean): Boolean =
+        runCatching { sync(prefs(context), { key(create = true) }, pin, ownerSaved) }.getOrDefault(false)
 
     /** True when a PIN is stored AND decrypts under the no-auth key; a corrupt or key-mismatched value reads as not set (IN-01). */
     fun has(context: Context): Boolean = runCatching { has(prefs(context), key(create = false)) }.getOrDefault(false)
 
-    /** Removes the stored PIN. The breaker is left as it is; a fresh store resets it. */
+    /** Removes the stored PIN. The breaker is left as it is; only the owner's Vault-tab save resets it. */
     fun clear(context: Context): Boolean = runCatching { clear(prefs(context)) }.getOrDefault(false)
 
     /**
@@ -79,7 +88,7 @@ internal object LockPinVault {
     fun use(context: Context, block: (CharArray) -> Boolean): Boolean =
         runCatching { use(prefs(context), key(create = false), block) }.getOrDefault(false)
 
-    /** Disables auto-unlock until the owner saves a corrected PIN (TR0-CIRCUIT-BREAKER). */
+    /** Disables auto-unlock until the owner saves the Lock screen PIN entry again (TR0-CIRCUIT-BREAKER). */
     fun tripBreaker(context: Context) {
         runCatching { tripBreaker(prefs(context)) }
     }
@@ -87,28 +96,56 @@ internal object LockPinVault {
     /** True while auto-unlock is latched off by a submitted PIN that failed to unlock. */
     fun breakerTripped(context: Context): Boolean = runCatching { breakerTripped(prefs(context)) }.getOrDefault(false)
 
-    /** Clears the breaker, re-enabling auto-unlock. */
-    fun resetBreaker(context: Context) {
-        runCatching { resetBreaker(prefs(context)) }
-    }
-
-    // The prefs-level operations, so storage, the breaker and the round-trip are unit-testable with MemoryPrefs and a
+    // The prefs-level operations, so the copy, the breaker and the round-trip are unit-testable with MemoryPrefs and a
     // plain JCE AES key (AndroidKeyStore is not available in a unit test).
 
-    internal fun store(prefs: SharedPreferences, key: SecretKey, pin: CharArray): Boolean {
-        // IN-03: validate on save. A wrong length or a non-digit can never match a numeric bouncer, so refuse it here
-        // rather than store a value that would burn a real attempt on the next wake.
-        if (pin.size !in MIN_PIN..MAX_PIN) return false
-        if (pin.any { it !in '0'..'9' }) return false
+    /**
+     * [sync]'s work. An absent or invalid [pin] removes the copy in one commit when there is one, leaves [TRIPPED] alone,
+     * and asks [key] nothing. A valid one is compared with the copy, which counts as different when it will not
+     * decrypt; one editor then writes the new ciphertext only when it differs or is absent, and removes [TRIPPED] when
+     * [ownerSaved], and commits only when it changes something.
+     *
+     * Fail closed (W1, I-d): when [key] or [encode] throws, or the commit answers false (Android's commit keeps the
+     * change in memory when its disk write fails), the copy is removed in its own commit and the answer is false, so the
+     * copy either holds this PIN or is absent, never an older one. [TRIPPED] is left as it is then. The digits' byte
+     * copy is zeroed whatever happens.
+     */
+    internal fun sync(prefs: SharedPreferences, key: () -> SecretKey, pin: CharArray?, ownerSaved: Boolean): Boolean {
+        if (pin == null || !DevicePinEntry.valid(pin)) {
+            return if (has(prefs)) prefs.edit().remove(LOCKPIN).commit() else true
+        }
         val plain = ByteArray(pin.size) { pin[it].code.toByte() }
-        val text = try {
-            encode(key, plain)
+        // True once the stored copy is known to hold plain; otherwise the finally removes it.
+        var held = false
+        try {
+            val secret = key()
+            val same = holds(prefs, secret, plain)
+            held = same
+            val reset = ownerSaved && runCatching { prefs.contains(TRIPPED) }.getOrDefault(true)
+            if (same && !reset) return true
+            val edit = prefs.edit()
+            if (!same) edit.putString(LOCKPIN, encode(secret, plain))
+            if (reset) edit.remove(TRIPPED)
+            val committed = edit.commit()
+            if (committed) held = true
+            return committed
+        } catch (_: Exception) {
+            return false
         } finally {
             plain.fill(0)
+            if (!held) runCatching { prefs.edit().remove(LOCKPIN).commit() }
         }
-        val ok = prefs.edit().putString(LOCKPIN, text).commit()
-        if (ok) resetBreaker(prefs)
-        return ok
+    }
+
+    /** Whether the stored copy decrypts under key to plain. A copy that will not decrypt holds nothing; zeroed after. */
+    private fun holds(prefs: SharedPreferences, key: SecretKey, plain: ByteArray): Boolean {
+        val text = runCatching { prefs.getString(LOCKPIN, null) }.getOrNull() ?: return false
+        val current = runCatching { decode(key, text) }.getOrNull() ?: return false
+        return try {
+            MessageDigest.isEqual(current, plain)
+        } finally {
+            current.fill(0)
+        }
     }
 
     /** Presence only: a value is stored under the reserved key. See the key-taking overload for present-AND-valid (IN-01). */
@@ -174,16 +211,17 @@ internal object LockPinVault {
     }
 
     /**
-     * The no-auth Keystore key, made on first store. AES-256/GCM, `setUserAuthenticationRequired(false)`, and it
-     * deliberately omits the unlocked-device-required opt-in, which would re-lock the key while the phone is locked and
-     * defeat the wake-while-locked decrypt. TEE-backed; no StrongBox. A new biometric enrolment does not invalidate a
-     * no-auth key, but [UnrecoverableKeyException] / [KeyPermanentlyInvalidatedException] are caught defensively so a
-     * read of a broken key reads as "no PIN" rather than a crash.
+     * The no-auth Keystore key, made on the first sync that writes a copy. AES-256/GCM,
+     * `setUserAuthenticationRequired(false)`, and it deliberately omits the unlocked-device-required opt-in, which would
+     * re-lock the key while the phone is locked and defeat the wake-while-locked decrypt. TEE-backed; no StrongBox. A
+     * new biometric enrolment does not invalidate a no-auth key, but [UnrecoverableKeyException] /
+     * [KeyPermanentlyInvalidatedException] are caught defensively so a read of a broken key reads as "no PIN" rather
+     * than a crash.
      */
     internal fun key(create: Boolean): SecretKey {
         loadKey()?.let { return it }
         check(create)
-        // IN-02: synchronize the get-or-create so two concurrent stores cannot both generateKey() and orphan the first
+        // IN-02: synchronize the get-or-create so two concurrent writers cannot both generateKey() and orphan the first
         // ciphertext (which would then read back as "no PIN"). Re-check inside the lock in case a peer just created it.
         synchronized(keyLock) {
             loadKey()?.let { return it }

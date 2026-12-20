@@ -1278,6 +1278,10 @@ class VaultImportTest {
             turnOn?.writes { stored[it] as? String }?.let(stored::putAll)
             return true
         }
+
+        // The locked-usable copy of the Lock screen PIN is VaultSequenceTest's; kept out of calls, so the import's
+        // ordering reads as it did.
+        override fun syncDevicePin(db: KeePassDatabase, ownerSaved: Boolean) = Unit
     }
 
     /** kotpass's writer with a DOCTYPE, and an ENTITY in it, ahead of the root element. */

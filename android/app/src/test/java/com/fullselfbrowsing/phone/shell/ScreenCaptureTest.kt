@@ -1,14 +1,16 @@
 package com.fullselfbrowsing.phone.shell
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 /**
  * The phone's owner can take a screenshot of every screen in the app but the vault, the debug test lock screen and
- * Settings' test PIN while it is shown. The agent still cannot: its capture is refused in the accessibility service,
- * and the recent apps card is blank.
+ * Settings' test PIN while it is shown. The Lock screen PIN is typed and shown only in the Vault tab, under its block;
+ * Settings shows only its status (quick task 261216-tr0, plan 2). The agent still cannot capture: its capture is
+ * refused in the accessibility service, and the recent apps card is blank.
  */
 class ScreenCaptureTest {
     private val shell = "android/app/src/main/java/com/fullselfbrowsing/phone/shell"
@@ -34,11 +36,13 @@ class ScreenCaptureTest {
     fun theVaultAndTheTestLockAreTheOnlyScreensTheOwnerCannotCapture() {
         val main = repoFile("android/app/src/main/java")
         val secure = main.walk().filter { it.isFile && it.readText().contains(secureFlag) }.map { it.name }.toList()
-        // Quick task 261216-tr0 adds LockPinRow: the real device PIN is typed under the same block, like the test PIN.
-        assertEquals(listOf("LockPinRow.kt", "TestLockActivity.kt", "TestPinRow.kt", "VaultTab.kt"), secure.sorted())
+        // Quick task 261216-tr0, plan 2 (P-10): the Lock screen PIN is typed and shown in the Vault tab, under its
+        // block. Settings' row only reads its status, so it takes no digits, needs no block, and writes no copy.
+        assertEquals(listOf("TestLockActivity.kt", "TestPinRow.kt", "VaultTab.kt"), secure.sorted())
         val lockPin = repoFile("$shell/LockPinRow.kt").readText()
-        assertTrue(lockPin.contains("activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)"))
-        assertTrue(lockPin.contains("onDispose { activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }"))
+        for (never in listOf("FLAG_SECURE", "OutlinedTextField", "LockPinVault.sync(", "LockPinVault.clear(")) {
+            assertFalse(never, lockPin.contains(never))
+        }
         // The Vault tab blocks capture while it is shown and lifts the block when it leaves the screen.
         val tab = repoFile("$shell/VaultTab.kt").readText()
         assertTrue(tab.contains("activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)"))

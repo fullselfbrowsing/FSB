@@ -46,6 +46,13 @@ internal interface VaultPorts {
      * is null, in one commit. False when nothing was stored, more than VaultStore.MAX_DENIED groups included.
      */
     fun commitChoices(denied: Set<String>, turnOn: TurnOnOnce?): Boolean
+    /**
+     * Reconciles the locked-usable copy of the Lock screen PIN with db, the database the file holds when the run ends:
+     * the copy holds the PIN of its one valid marked entry, or nothing (quick task 261216-tr0, R2). ownerSaved is true
+     * only when the run wrote the owner's own Vault-tab save of that entry. Never throws. Called once for every run that
+     * opened the file, and never by a run that did not.
+     */
+    fun syncDevicePin(db: KeePassDatabase, ownerSaved: Boolean)
 }
 
 /**
@@ -108,6 +115,12 @@ internal object VaultSequence {
      * KeyRefused, with nothing committed and the unlocked-device key dropped, since an earlier try may have left one
      * that nothing tested (review IN-03); a wrap that throws drops it too (review 2 IN-01). When the run ends, however it ends, the database is dropped, and the key
      * array and every copy of it handed to kotpass (copies: the open's, and the save's reopen) are zeroed.
+     *
+     * Before that, a run that opened the file reconciles the locked-usable copy of the Lock screen PIN, once, with the
+     * database the file then holds (quick task 261216-tr0, P-04): the changed one once writeFile returned, else the
+     * opened one, so a failed write, a throwing operation and a read all reconcile from the file as it is. Only a
+     * written save of that entry by the owner passes ownerSaved. A run that never opened the file has nothing true to
+     * reconcile from and leaves the copy alone. The reconcile never changes how the run ends.
      */
     fun <T> run(
         ports: VaultPorts,
@@ -117,6 +130,9 @@ internal object VaultSequence {
     ): Outcome<T> {
         // The database, the answer and the key are this call's locals: nothing of them outlives the run.
         var key: ByteArray? = null
+        // The database the file holds, once it opened, and whether the owner's save of the Lock screen PIN is in it.
+        var held: KeePassDatabase? = null
+        var ownerSaved = false
         try {
             if (wrapping) {
                 if (ports.hasKey()) return Outcome.Failed(VaultFailure.KeyRace)
@@ -161,6 +177,7 @@ internal object VaultSequence {
                 // A file nested deeper than the reader's stack holds: unreadable here, and the process lives.
                 return Outcome.Failed(VaultFailure.Unreadable)
             }
+            held = opened
             val digest = bytes?.let(VaultFile::digest).orEmpty()
             val stored = ports.readIndex()
             // An index from another file, one written before it kept the group tree (every index built from a file
@@ -211,6 +228,9 @@ internal object VaultSequence {
                     before?.let { keep(ports, it, null) }
                     return Outcome.Failed(VaultFailure.OpError)
                 }
+                // The file now holds the change, so the reconcile reads it, and the owner's save counts only from here.
+                held = changed
+                ownerSaved = answer.devicePinSaved
                 if (choices != null) keep(ports, choices.denied, choices.turnOn)
                 // The file is the truth, and it now holds the change: the operation happened. An index that did
                 // not commit is stale, and the next run rebuilds it from the file's digest. Saying nothing was
@@ -241,9 +261,27 @@ internal object VaultSequence {
             }
             return Outcome.Done(answer.value)
         } finally {
+            // First, while the database is still whole: the one reconcile of the run, from the file as it now is.
+            held?.let { sync(ports, it, ownerSaved) }
             // After the save and its reopen: the databases are this call's locals and are dropped here.
             key?.fill(0)
             copies.close()
+        }
+    }
+
+    /**
+     * ports.syncDevicePin, with every throw swallowed, OutOfMemoryError and StackOverflowError included: the
+     * locked-usable copy never changes how a run ends.
+     */
+    private fun sync(ports: VaultPorts, db: KeePassDatabase, ownerSaved: Boolean) {
+        try {
+            ports.syncDevicePin(db, ownerSaved)
+        } catch (_: Exception) {
+            // The run's outcome stands; the next run that opens the file reconciles again.
+        } catch (_: OutOfMemoryError) {
+            // As above.
+        } catch (_: StackOverflowError) {
+            // As above.
         }
     }
 

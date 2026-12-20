@@ -230,6 +230,35 @@ class SettingsCopyTest {
         }
     }
 
+    /**
+     * Quick task 261216-tr0, plan 2 (R3, W2, I-e): Settings shows the Lock screen PIN's status only. Its line sends the
+     * owner to the Vault tab to add the PIN, or, after a failed unlock, to check it before saving it there again.
+     */
+    @Test
+    fun theLockScreenPinRowShowsItsStatusAndSendsTheOwnerToTheVaultTab() {
+        assertEquals(SettingsCopy.LOCK_PIN_ADD to false, SettingsCopy.lockPinLine(saved = false, tripped = false))
+        assertEquals(SettingsCopy.LOCK_PIN_ADD to false, SettingsCopy.lockPinLine(saved = false, tripped = true))
+        assertEquals(SettingsCopy.LOCK_PIN_DISABLED to true, SettingsCopy.lockPinLine(saved = true, tripped = true))
+        assertEquals(null, SettingsCopy.lockPinLine(saved = true, tripped = false))
+        assertEquals("Lock screen PIN", SettingsCopy.LOCK_PIN)
+        assertEquals("Not saved", SettingsCopy.LOCK_PIN_NOT_SAVED)
+        assertTrue(SettingsCopy.LOCK_PIN_ADD.contains("Vault tab"))
+        assertTrue(SettingsCopy.LOCK_PIN_DISABLED.contains("matches your current lock screen PIN"))
+        assertTrue(SettingsCopy.LOCK_PIN_DISABLED.contains("Vault tab"))
+        assertTrue(SettingsCopy.LOCK_PIN_HINT.contains("hidden from agents"))
+        assertTrue(SettingsCopy.AUTO_UNLOCK_HINT.contains("FSB enters your lock screen PIN"))
+        assertFalse(SettingsCopy.AUTO_UNLOCK_HINT.contains("real device PIN"))
+        // The row only reads: no field, no save, no clear, nothing written.
+        val row = repoFile("$shell/LockPinRow.kt")
+        assertTrue(row.contains("SettingsCopy.lockPinLine(status.saved, status.tripped)?.let { (text, warn) -> Hint(text, warn = warn) }"))
+        assertTrue(row.contains("Hint(SettingsCopy.LOCK_PIN_HINT)"))
+        assertTrue(row.contains("withContext(Dispatchers.IO)"))
+        for (never in listOf("OutlinedTextField", "TextButton", ".edit()", "LockPinVault.sync(", "LockPinVault.clear(",
+            "rememberCoroutineScope", "LocalActivity")) {
+            assertFalse(never, row.contains(never))
+        }
+    }
+
     @Test
     fun theHintsSayWhatTheOwnerWasPromised() {
         assertTrue(SettingsCopy.SCREENSHOT_HINT.contains("about twice the tokens on models that read high-resolution images"))
@@ -360,7 +389,7 @@ class SettingsCopyTest {
             "Toggle(SettingsCopy.AUTO_LOGIN, phone.autoLogin) { set(phone.copy(autoLogin = it)) }",
             "Hint(SettingsCopy.AUTO_LOGIN_HINT)",
             "TestPinRow()",
-            // Quick task 261216-tr0: the real lock-screen auto-unlock switch and the device PIN's row follow.
+            // Quick task 261216-tr0: the real lock-screen auto-unlock switch and the Lock screen PIN's status row follow.
             "Toggle(SettingsCopy.AUTO_UNLOCK, phone.autoUnlock) { set(phone.copy(autoUnlock = it)) }",
             "Hint(SettingsCopy.AUTO_UNLOCK_HINT)",
             "LockPinRow()",

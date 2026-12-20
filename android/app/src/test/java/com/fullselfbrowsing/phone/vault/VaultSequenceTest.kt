@@ -146,6 +146,20 @@ class VaultSequenceTest {
             calls += "commitChoices"
             return true
         }
+
+        /**
+         * Each reconcile of the locked-usable copy: the PIN the database it was given holds (DevicePinEntry.pinOf), and
+         * ownerSaved. Kept out of calls, so every ordering assertion above reads as it did before plan 2.
+         */
+        val syncs = mutableListOf<Pair<String?, Boolean>>()
+        var syncThrows = false
+
+        override fun syncDevicePin(db: KeePassDatabase, ownerSaved: Boolean) {
+            val pin = DevicePinEntry.pinOf(VaultFile.views(db))
+            syncs += pin?.let { String(it) } to ownerSaved
+            pin?.fill('\u0000')
+            if (syncThrows) throw IllegalStateException("keystore")
+        }
     }
 
     private fun ports() = FakePorts(temp.newFolder())
@@ -158,7 +172,19 @@ class VaultSequenceTest {
         val id = (VaultSequence.run(ports, wrapping = true, login()) as Outcome.Done).value
         ports.calls.clear()
         ports.handed.clear()
+        ports.syncs.clear()
         return id
+    }
+
+    /** seeded, then the Vault tab's add of the Lock screen PIN "428913". Returns the PIN entry's id. */
+    private fun withPin(ports: FakePorts): String {
+        seeded(ports)
+        assertEquals(EditResult.Updated,
+            (VaultSequence.run(ports, wrapping = false, VaultOps.saveDevicePin(null, "428913")) as Outcome.Done).value)
+        ports.calls.clear()
+        ports.handed.clear()
+        ports.syncs.clear()
+        return ports.index.devicePins.single()
     }
 
     private fun fill(id: String, username: Boolean = false): (KeePassDatabase) -> OpResult<FillCheck> = { db ->
@@ -592,6 +618,152 @@ class VaultSequenceTest {
         ports.calls.clear()
         VaultSequence.run(ports, wrapping = false, op = { OpResult(Unit) })
         assertFalse("commitIndex" in ports.calls)
+    }
+
+    private fun synced(vararg pairs: Pair<String?, Boolean>): List<Pair<String?, Boolean>> = pairs.toList()
+
+    /**
+     * Quick task 261216-tr0, plan 2 (P-04): every run that opened the file reconciles the locked-usable copy once, from
+     * the database the file holds when the run ends, and only the owner's written save passes ownerSaved.
+     */
+    @Test fun aWriteAndAReadEachReconcileTheCopyOnce() {
+        val ports = ports()
+        // (1) A first write, then a later add.
+        VaultSequence.run(ports, wrapping = true, login())
+        assertEquals(synced(null to false), ports.syncs)
+        ports.syncs.clear()
+        VaultSequence.run(ports, wrapping = false, login(username = "bob"))
+        assertEquals(synced(null to false), ports.syncs)
+        // (2) A read.
+        ports.syncs.clear()
+        assertEquals(Outcome.Done(2), VaultSequence.run(ports, wrapping = false, op = { db -> OpResult(VaultFile.views(db).size) }))
+        assertEquals(synced(null to false), ports.syncs)
+        // The reconcile is not a port call the ordering tests count.
+        assertFalse(ports.calls.any { it.contains("sync", ignoreCase = true) })
+        // The key and every copy are still zeroed after it.
+        assertZeroed(ports)
+    }
+
+    @Test fun theOwnersSaveOfThePinReconcilesItWithTheBreakerResetAndADeleteClearsIt() {
+        val ports = ports()
+        seeded(ports)
+        // (6) The tab's add of the PIN: written, so the copy takes it and the breaker resets.
+        VaultSequence.run(ports, wrapping = false, VaultOps.saveDevicePin(null, "428913"))
+        assertEquals(synced("428913" to true), ports.syncs)
+        val id = ports.index.devicePins.single()
+        // Its change by id is the owner's save too.
+        ports.syncs.clear()
+        VaultSequence.run(ports, wrapping = false, VaultOps.saveDevicePin(id, "55667788"))
+        assertEquals(synced("55667788" to true), ports.syncs)
+        // A second add is a Conflict that changes nothing: the file's PIN, and never the owner's save.
+        ports.syncs.clear()
+        assertEquals(EditResult.Conflict,
+            (VaultSequence.run(ports, wrapping = false, VaultOps.saveDevicePin(null, "111222")) as Outcome.Done).value)
+        assertEquals(synced("55667788" to false), ports.syncs)
+        // Any other write, and a read, keep the PIN without resetting the breaker.
+        ports.syncs.clear()
+        VaultSequence.run(ports, wrapping = false, login(username = "cy"))
+        VaultSequence.run(ports, wrapping = false, op = { OpResult(Unit) })
+        assertEquals(synced("55667788" to false, "55667788" to false), ports.syncs)
+        // (7) Deleting the entry clears the copy.
+        ports.syncs.clear()
+        assertEquals(Outcome.Done(true), VaultSequence.run(ports, wrapping = false, VaultOps.delete(id)))
+        assertEquals(synced(null to false), ports.syncs)
+    }
+
+    @Test fun aFailedOperationOrWriteReconcilesFromTheFileAsItIs() {
+        // (3) An operation that throws after the open: the opened database.
+        val throwing = ports()
+        withPin(throwing)
+        assertEquals(Outcome.Failed(VaultFailure.OpError),
+            VaultSequence.run<Int>(throwing, wrapping = false, op = { throw IllegalStateException("op") }))
+        assertEquals(synced("428913" to false), throwing.syncs)
+        // A refused writer is the same.
+        throwing.syncs.clear()
+        assertEquals(Outcome.Failed(VaultFailure.OpError),
+            VaultSequence.run(throwing, wrapping = false, VaultOps.saveDevicePin(null, "12a4")))
+        assertEquals(synced("428913" to false), throwing.syncs)
+
+        // (4) A write that fails: the OLD database, and never the owner's save, even for the tab's own save of the PIN.
+        val failing = ports()
+        val id = withPin(failing)
+        failing.writeFails = true
+        assertEquals(Outcome.Failed(VaultFailure.OpError),
+            VaultSequence.run(failing, wrapping = false, VaultOps.saveDevicePin(id, "999000")))
+        assertEquals(synced("428913" to false), failing.syncs)
+        failing.syncs.clear()
+        assertEquals(Outcome.Failed(VaultFailure.OpError), VaultSequence.run(failing, wrapping = false, VaultOps.delete(id)))
+        assertEquals(synced("428913" to false), failing.syncs)
+        // So does one that runs out of heap.
+        failing.writeFails = false
+        failing.writeRunsOut = true
+        failing.syncs.clear()
+        assertEquals(Outcome.Failed(VaultFailure.OpError),
+            VaultSequence.run(failing, wrapping = false, VaultOps.saveDevicePin(id, "999000")))
+        assertEquals(synced("428913" to false), failing.syncs)
+    }
+
+    @Test fun aRunThatNeverOpenedTheFileLeavesTheCopyAlone() {
+        // (5) An unreadable file.
+        val unreadable = ports()
+        withPin(unreadable)
+        unreadable.file.writeBytes(ByteArray(64) { 1 })
+        assertEquals(Outcome.Failed(VaultFailure.Unreadable), VaultSequence.run(unreadable, wrapping = false, op = { OpResult(Unit) }))
+        // One that runs out of heap as it opens.
+        val heavy = ports()
+        withPin(heavy)
+        heavy.readRunsOut = true
+        assertEquals(Outcome.Failed(VaultFailure.Unreadable), VaultSequence.run(heavy, wrapping = false, op = { OpResult(Unit) }))
+        // An unwrap that fails.
+        val unwrap = ports()
+        withPin(unwrap)
+        unwrap.unwrapFails = true
+        assertEquals(Outcome.Failed(VaultFailure.Unreadable), VaultSequence.run(unwrap, wrapping = false, op = { OpResult(Unit) }))
+        // No key at all.
+        val none = ports()
+        assertEquals(Outcome.Failed(VaultFailure.Unreadable), VaultSequence.run(none, wrapping = false, op = { OpResult(Unit) }))
+        // A first write that finds a key, and one that loses the race to commit its own.
+        val race = ports()
+        withPin(race)
+        assertEquals(Outcome.Failed(VaultFailure.KeyRace), VaultSequence.run(race, wrapping = true, login()))
+        val lost = ports()
+        lost.raceOnCommit = true
+        assertEquals(Outcome.Failed(VaultFailure.KeyRace), VaultSequence.run(lost, wrapping = true, login()))
+        // A first write whose wrap does not open, and one whose wrap throws.
+        val refused = ports()
+        refused.wrapOpens = false
+        assertEquals(Outcome.Failed(VaultFailure.KeyRefused), VaultSequence.run(refused, wrapping = true, login()))
+        val thrown = ports()
+        thrown.wrapThrows = true
+        assertEquals(Outcome.Failed(VaultFailure.OpError), VaultSequence.run(thrown, wrapping = true, login()))
+        for (ports in listOf(unreadable, heavy, unwrap, none, race, lost, refused, thrown)) {
+            assertTrue("a run that never opened the file reconciled", ports.syncs.isEmpty())
+        }
+    }
+
+    @Test fun aReconcileThatThrowsNeverChangesHowTheRunEnds() {
+        // (8) Done stays Done, with the file written and the index committed.
+        val ports = ports()
+        seeded(ports)
+        ports.syncThrows = true
+        val outcome = VaultSequence.run(ports, wrapping = false, VaultOps.saveDevicePin(null, "428913"))
+        assertEquals(Outcome.Done(EditResult.Updated), outcome)
+        assertEquals(synced("428913" to true), ports.syncs)
+        assertEquals(1, ports.index.devicePins.size)
+        assertEquals(Outcome.Done(Unit), VaultSequence.run(ports, wrapping = false, op = { OpResult(Unit) }))
+        // A failure stays the same failure, and the key is still zeroed.
+        assertEquals(Outcome.Failed(VaultFailure.OpError),
+            VaultSequence.run<Int>(ports, wrapping = false, op = { throw IllegalStateException("op") }))
+        assertZeroed(ports)
+    }
+
+    @Test fun aKeyWithNoFileReconcilesAnEmptyVault() {
+        // (9) The empty vault a key with no file opens holds no PIN, so the copy is cleared.
+        val ports = ports()
+        ports.storedKey = ByteArray(VaultFile.KEY_BYTES) { 3 }
+        assertEquals(Outcome.Done(0), VaultSequence.run(ports, wrapping = false, op = { db -> OpResult(VaultFile.views(db).size) }))
+        assertEquals(synced(null to false), ports.syncs)
+        assertFalse(ports.file.exists())
     }
 
     @Test fun anIndexLeftWithoutItsFileIsEmptied() {

@@ -162,21 +162,35 @@ internal object SettingsCopy {
     // Real lock-screen auto-unlock (quick task 261216-tr0), in debug builds only.
     const val AUTO_UNLOCK = "Let the agent unlock with the saved PIN"
 
-    /** Phone wording: the real device PIN, never seen by the agent, and gated on Allow agent to wake phone. */
-    const val AUTO_UNLOCK_HINT = "Debug only. When a protected session wakes a locked phone, FSB enters your real " +
-        "device PIN on the lock screen itself. The agent never sees it. It works only with Allow agent to wake phone on."
-    const val LOCK_PIN = "Device PIN"
-    const val LOCK_PIN_SAVED = "Saved"
-    const val LOCK_PIN_NOT_SET = "Not set"
-    const val LOCK_PIN_FIELD = "Your phone’s PIN"
-    const val LOCK_PIN_SAVE = "Save PIN"
-    const val LOCK_PIN_CLEAR = "Clear PIN"
+    /** Phone wording: the lock screen PIN, never seen by the agent, and gated on Allow agent to wake phone (I-e). */
+    const val AUTO_UNLOCK_HINT = "Debug only. When a protected session wakes a locked phone, " +
+        "FSB enters your lock screen PIN on the lock screen itself. The agent never sees it. " +
+        "It works only with Allow agent to wake phone on."
 
-    /** The circuit breaker tripped: a submitted PIN did not unlock, so auto-unlock stays off until a corrected PIN is saved. */
-    const val LOCK_PIN_DISABLED =
-        "Auto-unlock is off: the saved PIN did not unlock the phone. Save a corrected PIN to turn it back on."
-    const val LOCK_PIN_HINT =
-        "Stored encrypted on this phone only, under a key that never leaves it, and never sent to the agent or over the bridge."
+    // The Lock screen PIN's status row (revision R3): the PIN itself is saved in the Vault tab, never here.
+    const val LOCK_PIN = "Lock screen PIN"
+    const val LOCK_PIN_SAVED = "Saved"
+    const val LOCK_PIN_NOT_SAVED = "Not saved"
+    const val LOCK_PIN_ADD = "Add your lock screen PIN in the Vault tab."
+
+    /**
+     * The circuit breaker tripped: a submitted PIN did not unlock, so auto-unlock stays off until the owner saves the
+     * Lock screen PIN in the Vault tab again. It asks for a check first, never for the same digits again (W2).
+     */
+    const val LOCK_PIN_DISABLED = "Turned off after a failed unlock. Check it matches your current lock screen PIN, " +
+        "then save it in the Vault tab."
+    const val LOCK_PIN_HINT = "Kept in the vault as an entry hidden from agents, with one encrypted copy on this " +
+        "phone that works while it is locked. Never sent to the agent or over the bridge."
+
+    /**
+     * The status row's line under Saved or Not saved, and whether it is a warning: where to add the PIN while there is
+     * no copy, the breaker's line while there is one and auto-unlock is off, and nothing otherwise.
+     */
+    fun lockPinLine(saved: Boolean, tripped: Boolean): Pair<String, Boolean>? = when {
+        !saved -> LOCK_PIN_ADD to false
+        tripped -> LOCK_PIN_DISABLED to true
+        else -> null
+    }
 
     // Data and about.
     const val RESET_USAGE = "Reset usage metrics"

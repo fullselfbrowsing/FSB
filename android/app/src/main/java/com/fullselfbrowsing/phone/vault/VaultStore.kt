@@ -10,6 +10,7 @@ import android.security.keystore.UserNotAuthenticatedException
 import app.keemobile.kotpass.database.KeePassDatabase
 import app.keemobile.kotpass.database.modifiers.removeEntry
 import app.keemobile.kotpass.models.Entry
+import com.fullselfbrowsing.phone.BuildConfig
 import com.fullselfbrowsing.phone.project.WindowFilter
 import com.fullselfbrowsing.phone.shell.VaultCopy
 import org.json.JSONArray
@@ -91,6 +92,26 @@ internal fun keyFailure(error: Exception, locked: (InvalidKeyException) -> Boole
 }
 
 /**
+ * Whether a key step says the version-2 vault key is gone, so the locked-usable copy of the Lock screen PIN is cleared
+ * (quick task 261216-tr0, P-05): only Blocked(KeyLost). A locked phone is DeviceLocked, and a Keystore that did not
+ * answer is Unreadable, so neither ever clears it.
+ */
+internal fun lostKeyForgetsCopy(step: KeyStep): Boolean = step is KeyStep.Blocked && step.failure == VaultFailure.KeyLost
+
+/** Whether the tab's recovery read says the vault key is lost, version 1 or 2: any step but None clears the copy. */
+internal fun lostRecoveryForgetsCopy(step: VaultRecovery.Step): Boolean = step != VaultRecovery.Step.None
+
+/** Whether a fill's probe says the version-1 vault key is gone or invalidated: only vault_key_invalidated clears the copy. */
+internal fun lostFillForgetsCopy(code: String?): Boolean = code == "vault_key_invalidated"
+
+/**
+ * Whether the Vault tab's unlock-time open found no vault key at all (NoKey, the key step's Refused): with nothing
+ * stored that could ever open a file, no entry can back the copy, so it is cleared. No Keystore call decides this, so a
+ * locked phone never does.
+ */
+internal fun noVaultForgetsCopy(outcome: Outcome<*>): Boolean = outcome == Outcome.Failed(VaultFailure.NoKey)
+
+/**
  * The one owner of the vault file, its wrapped key and its index, for the whole process. Every operation, from
  * the service's fills and from the settings screen, runs VaultSequence on the one fsb-vault thread, so no two
  * read-modify-writes overlap and a first write's key is committed only while none is stored.
@@ -155,7 +176,8 @@ internal object VaultStore {
      * - A fill with no key, or a file with no key, is refused. A blob of an unknown version is Blocked(UnknownVersion):
      *   nothing opens it here.
      * The unlocked-device key's steps go through classified: no screen lock, a lost key, a refused key and a locked
-     * phone each come back as Blocked, never as an exception.
+     * phone each come back as Blocked, never as an exception. A Blocked(KeyLost) also clears the locked-usable copy of
+     * the Lock screen PIN on the vault thread (forgetDevicePin); a locked phone never does.
      */
     fun operationCipher(context: Context, write: Boolean, allowPrompt: Boolean): KeyStep {
         val prefs = prefs(context)
@@ -164,7 +186,7 @@ internal object VaultStore {
             File(context.filesDir, VaultFile.NAME).exists(),
             write,
         )
-        return when (choice) {
+        val step = when (choice) {
             VaultSequence.KeyChoice.Unwrap -> when (VaultKeyWrap.kind(prefs)) {
                 WrapKind.Biometric ->
                     if (!allowPrompt) {
@@ -190,6 +212,9 @@ internal object VaultStore {
             }
             VaultSequence.KeyChoice.Refused -> KeyStep.Refused
         }
+        // Quick task 261216-tr0, P-05: a version-2 key that is gone takes the locked-usable copy of the PIN with it.
+        if (lostKeyForgetsCopy(step)) forgetDevicePin(context)
+        return step
     }
 
     /**
@@ -229,13 +254,24 @@ internal object VaultStore {
 
     /**
      * What a lost key leaves the settings screen to do (VaultRecovery.step), for the key the stored blob names.
-     * Asks for no fingerprint.
+     * Asks for no fingerprint. Any step but None is a lost key, version 1 included, and clears the locked-usable copy
+     * of the Lock screen PIN on the vault thread (quick task 261216-tr0, P-05).
      */
     fun recoveryStep(context: Context): VaultRecovery.Step = VaultRecovery.step(
         VaultKeyWrap.invalidated(prefs(context)),
         prefs(context).contains(VaultIndex.KEY),
         File(context.filesDir, VaultFile.NAME).exists(),
-    )
+    ).also { if (lostRecoveryForgetsCopy(it)) forgetDevicePin(context) }
+
+    /**
+     * Clears the locked-usable copy of the Lock screen PIN once the vault key is lost (quick task 261216-tr0, P-05).
+     * Posted to the vault thread, where every write of the copy runs, so it never overlaps a reconcile. The breaker is
+     * left as it is. Never throws.
+     */
+    private fun forgetDevicePin(context: Context) {
+        val app = context.applicationContext
+        runCatching { executor.execute { runCatching { LockPinVault.clear(app) } } }
+    }
 
     /** Whether the earlier vault's entries are unreadable for good: the Keystore key they were under is gone. */
     fun legacyLost(context: Context): Boolean =
@@ -396,6 +432,8 @@ internal object VaultStore {
                 .remove(VaultIndex.AGENT_CARDS)
                 .remove(VaultIndex.BACKUP_AT)
                 .remove(VaultIndex.BACKUP_CHANGES)
+                // Quick task 261216-tr0, P-05: the vault's Lock screen PIN goes with it; the breaker stays.
+                .remove(LockPinVault.LOCKPIN)
                 .commit()
 
             override fun replaceKey() = this@VaultStore.retireKeys(context)
@@ -403,11 +441,11 @@ internal object VaultStore {
     }
 
     /**
-     * Forgot PIN and Delete vault: deletes the vault file, its wrapped key, index, denied groups, switches and
-     * backup record, and every entry of the earlier vault (VaultRecovery.reset). It asks for no fingerprint. Once
-     * the wipe succeeded, the unlocked-device key is deleted, so a new vault's first write makes and tests a fresh
-     * one and never reuses a key nothing tested, and the earlier vault's key is swept. On the vault thread, so no
-     * operation overlaps it; done runs on main.
+     * Forgot PIN and Delete vault: deletes the vault file, its wrapped key, index, denied groups, switches, backup
+     * record and the locked-usable copy of the Lock screen PIN, and every entry of the earlier vault
+     * (VaultRecovery.reset). It asks for no fingerprint. Once the wipe succeeded, the unlocked-device key is deleted,
+     * so a new vault's first write makes and tests a fresh one and never reuses a key nothing tested, and the earlier
+     * vault's key is swept. On the vault thread, so no operation overlaps it; done runs on main.
      */
     fun resetVault(context: Context, done: (Boolean) -> Unit) {
         val app = context.applicationContext
@@ -559,6 +597,21 @@ internal object VaultStore {
     }
 
     /**
+     * Opens the vault file once, with no prompt and no change, so the reconcile at the end of VaultSequence.run brings
+     * the locked-usable copy of the Lock screen PIN in line with the file, and a stale index is rebuilt on the way (quick
+     * task 261216-tr0, P-09). The Vault tab runs it on each unlock of a debug build. It bypasses the tab's busy flag and
+     * never prompts: a version-1 vault answers UpdatePending and is left alone. No vault key at all (NoKey) means no
+     * entry can back a copy, so the copy is cleared (noVaultForgetsCopy). done runs on main whatever the outcome.
+     */
+    fun reconcileDevicePin(context: Context, done: () -> Unit) {
+        val app = context.applicationContext
+        runUnprompted(app, write = false, op = { OpResult(Unit) }) { outcome ->
+            if (noVaultForgetsCopy(outcome)) forgetDevicePin(app)
+            done()
+        }
+    }
+
+    /**
      * The fill's pre-sheet probe (probeCode, review WR-02), on the vault thread, so it waits behind any operation in
      * flight and never asks the Keystore on main. An updated vault takes a fill's own key step with no prompt,
      * operationCipher, which checks the screen lock, finds the key and initializes its DECRYPT cipher. There is no
@@ -584,6 +637,8 @@ internal object VaultStore {
             } catch (_: Exception) {
                 fillCode(VaultFailure.Unreadable)
             }
+            // W3: a version-1 key that is gone or invalidated takes the locked-usable copy of the PIN with it.
+            if (lostFillForgetsCopy(code)) forgetDevicePin(app)
             main.post { done(code) }
         }
     }
@@ -675,6 +730,18 @@ internal object VaultStore {
                     }
                 }
                 return edit.commit()
+            }
+
+            // The one reconcile of the locked-usable copy (quick task 261216-tr0, P-04), on this thread. Only a debug
+            // build reads a PIN out of db; a release build only ever clears. A db whose entries cannot be read clears
+            // too. The digits are zeroed here, and LockPinVault.sync never throws.
+            override fun syncDevicePin(db: KeePassDatabase, ownerSaved: Boolean) {
+                val pin = runCatching { DevicePinEntry.pinFor(BuildConfig.DEBUG, VaultFile.views(db)) }.getOrNull()
+                try {
+                    LockPinVault.sync(context, pin, ownerSaved)
+                } finally {
+                    pin?.fill('\u0000')
+                }
             }
         }
     }
