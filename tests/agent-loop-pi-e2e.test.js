@@ -650,14 +650,64 @@ scenario('a page with no receiver is "not delivered", never a success', {}, asyn
   t.eq(saved.actionHistory.map((a) => [a.tool, a.result.success, a.result.error]), [['click', false, 'error: not delivered']], 'session history records it as a failure too');
 });
 
-scenario('the overlay shows the model\'s own first line, else what the call does', {}, async (t, world) => {
+// visual_reason, as over MCP: the action says what it is for, a read keeps the last reason given.
+const because = (reason, name, args) => call(name || 'click', Object.assign({ visual_reason: reason }, args || { selector: '#buy' }));
+scenario('the status line is the call\'s reason, else the last reason, else the model\'s first line, else what the call does', {}, async (t, world) => {
   world.addTab();
-  world.model.push(turn('Looking for the buy button\nIt should be near the cart.', [click('#buy')]), turn('', [call('type_text', { selector: '#q', text: 'shoes' })]), done());
+  world.model.push(turn('', [call('read_page', {})]), turn('Looking for the buy button\nIt should be near the cart.', [call('read_page', {})]),
+    turn('I see it', [because('Adding the mug to the basket')]), turn('Checking the page', [call('read_page', {})]),
+    turn('', [because('Opening the basket'), because('Starting the checkout')]), done());
   world.go({ maxIterations: 40 });
   await world.run();
   const lines = world.overlay.map((o) => o.statusText);
-  t.eq(lines, ['Step 1/40: Planning the next step', 'Step 1/40: Looking for the buy button', 'Step 2/40: Looking for the buy button', 'Step 2/40: Typing #q', 'Step 3/40: Typing #q'], 'overlay lines in order');
-  t.eq(world.overlay.map((o) => o.phase), ['thinking', 'acting', 'thinking', 'acting', 'thinking'], 'phases');
+  t.eq(lines, ['Step 1/40: Planning the next step', 'Step 1/40: Reading the page', 'Step 2/40: Reading the page', 'Step 2/40: Looking for the buy button',
+    'Step 3/40: Looking for the buy button', 'Step 3/40: Adding the mug to the basket', 'Step 4/40: Adding the mug to the basket', 'Step 4/40: Adding the mug to the basket',
+    'Step 5/40: Adding the mug to the basket', 'Step 5/40: Opening the basket', 'Step 5/40: Starting the checkout', 'Step 6/40: Starting the checkout'], 'overlay lines in order');
+  t.eq(world.overlay.map((o) => 'Step ' + o.iteration + '/40: ' + o.visualReason), lines, 'the pill gets each line as a reason, which it shows as written');
+  t.eq(world.overlay.map((o) => o.phase), ['thinking', 'acting', 'thinking', 'acting', 'thinking', 'acting', 'thinking', 'acting', 'thinking', 'acting', 'acting', 'thinking'], 'phases');
+});
+
+scenario('the visual session keeps the reason and leaves the pill to the loop', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab();
+  const ticks = [];
+  world.setGlobal('MCPVisualSessionLifecycleUtils', { recordVisualSessionTick: async (tabId, agentId, fields) => { ticks.push([tabId, agentId, JSON.parse(JSON.stringify(fields))]); return { ok: true }; } });
+  world.model.push(turn('', [call('read_page', {})]), turn('', [because('Adding the mug to the basket')]), turn('', [call('read_page', {})]), done());
+  world.go({ agentId: 'agent_1', allowedTabs: [tab.id] });
+  await world.run();
+  t.eq(ticks.map((tick) => tick[2].visualReason), ['Reading the page', 'Adding the mug to the basket', 'Adding the mug to the basket'], 'the real reason, never a tool dispatch name');
+  t.eq(ticks.map(([tabId, agentId, f]) => [tabId, agentId, f.client, f.driver, f.isFinal, f.broadcast]), ticks.map(() => [tab.id, 'agent_1', 'Autopilot', 'autopilot', false, false]), 'one sender for the pill: the tick broadcasts nothing');
+});
+
+scenario('visual_reason stays with the harness: the page and the history never get it', {}, async (t, world) => {
+  const tab = world.addTab();
+  world.model.push(turn('', [because('Adding the mug to the basket')]), done());
+  world.go({});
+  await world.run();
+  t.eq(tab.page.log.map((entry) => [entry.params.selector, 'visual_reason' in entry.params]), [['#buy', false]], 'the page gets the click without it');
+  t.eq(world.logs.find((entry) => entry.level === 'saveSession').args[1].actionHistory.map((a) => a.params), [{ selector: '#buy' }], 'and so does the session history');
+});
+
+scenario('an action with no visual_reason is refused, as over MCP', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab();
+  world.model.push(turn('', [because(undefined), because('Never reached')]), turn('', [because('  ')]), turn('', [because('Adding the mug to the basket')]), done());
+  world.go({});
+  await world.run();
+  t.ok(/visual_reason/.test(answers(world, 1)[0]) && /^skipped:/.test(answers(world, 1)[1]), 'pi\'s argument check refuses the call and the rest of the reply is skipped');
+  t.ok(/^error: visual_reason is missing\. Send the call again/.test(answers(world, 2)[0]), 'a blank one is refused too');
+  t.eq([world.actions(tab.id).length, answers(world, 3)[0].split('\n')[0]], [1, 'ok · page changed'], 'only the call that gave a reason reached the page');
+});
+
+scenario('a reworded reason does not hide a repeated call', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://app.test/a' });
+  tab.page.on.click = PAGE.noEffect;
+  for (const reason of ['Opening the menu', 'Trying the menu again', 'Opening the menu once more']) world.model.push(turn('', [because(reason, 'click', { selector: '#menu' })]));
+  world.model.push(turn('', [call('navigate', { url: 'https://app.test/b' })]));
+  for (const reason of ['Counting the rows', 'Counting them again', 'One more count']) world.model.push(turn('', [because(reason, 'execute_js', { code: 'return 7' })]));
+  world.model.push(turn('', [call('partial_task', { summary: 'Counted the rows', blocker: 'The menu does not open' })]));
+  world.go({});
+  await world.run();
+  t.ok(/Note: "Clicking #menu" has now been sent 3 times on this page/.test(latest(world, 3)), 'three sends without effect are counted together');
+  t.ok(/Note: "[^"]+" has returned the same result 3 times in a row/.test(latest(world, 7)), 'and so are three identical results');
 });
 
 // ---- context --------------------------------------------------------------------------
@@ -1086,15 +1136,16 @@ scenario('filled secrets are hidden from results and from the request', { wires:
   const scrubbed = [];
   const hide = (value) => JSON.parse(JSON.stringify(value).split('481516').join('[hidden]'));
   world.setGlobal('fsbSecretRegistry', {
-    scrub: (tabId, value) => { scrubbed.push(tabId); return hide(value); },
+    scrub: (tabId, value) => { scrubbed.push(JSON.stringify(value).includes('# Verify') ? tabId : 'other'); return hide(value); },
     scrubRequest: (body) => { scrubbed.push('request'); return hide(body); }
   });
-  world.model.push(turn('', [call('type_text', { selector: '#code', text: '481516' })]), turn('', [call('get_page_snapshot', {})]), done());
+  world.model.push(turn('', [because('Checking 481516', 'type_text', { selector: '#code', text: '481516' })]), turn('', [call('get_page_snapshot', {})]), done());
   world.go({ task: 'Type the code 481516 and check the field' });
   await world.run();
   t.ok(answers(world, 2)[0].includes('value "[hidden]"'), 'a snapshot the loop reads itself is scrubbed for its tab');
   t.eq(world.model.requests.slice(1).some((r) => JSON.stringify(r.body.messages.slice(2)).includes('481516')), false, 'the code never reaches the model, not even in the model\'s own call');
-  t.ok(scrubbed.includes(tab.id), 'results are scrubbed for the tab the call ran on');
+  t.ok(scrubbed.includes(tab.id), 'the snapshot itself is scrubbed, for the tab the call ran on');
+  t.eq([world.overlay.some((o) => o.visualReason === 'Checking [hidden]'), world.overlay.some((o) => (o.statusText + o.visualReason).includes('481516'))], [true, false], 'nor the status line on the page');
   t.eq(scrubbed.filter((x) => x === 'request').length, world.model.requests.length, 'and every request once more as it leaves');
   t.eq(world.model.requests.map((r) => r.body.messages[0].role), world.model.requests.map(() => 'system'), 'the system message goes out as it is');
 });
@@ -1133,15 +1184,15 @@ scenario('each action is marked in the page recording, which ends with the run',
   const tab = world.addTab();
   const marks = [];
   world.setGlobal('FsbPageRecorderHost', {
-    noteActionStart: async (input) => { marks.push(['start', input.driver, input.sessionId, input.tabId, input.tool]); },
+    noteActionStart: async (input) => { marks.push(['start', input.driver, input.sessionId, input.tabId, input.tool, input.reason]); },
     noteActionEnd: async (input) => { marks.push(['end', input.tabId, input.tool, input.success]); },
     finalizeAutopilotSession: async (sessionId) => { marks.push(['final', sessionId]); }
   });
   tab.page.on.click = PAGE.notFound;
-  world.model.push(turn('', [call('read_page', {}), click('#missing')]), done());
+  world.model.push(turn('', [call('read_page', {}), because('Adding the mug to the basket', 'click', { selector: '#missing' })]), done());
   const id = world.go({});
   await world.run();
-  t.eq(marks, [['start', 'autopilot', id, tab.id, 'read_page'], ['end', tab.id, 'read_page', true], ['start', 'autopilot', id, tab.id, 'click'], ['end', tab.id, 'click', false], ['final', id]], 'start and end per call, then the end of the recording');
+  t.eq(marks, [['start', 'autopilot', id, tab.id, 'read_page', 'Reading the page'], ['end', tab.id, 'read_page', true], ['start', 'autopilot', id, tab.id, 'click', 'Adding the mug to the basket'], ['end', tab.id, 'click', false], ['final', id]], 'start and end per call, then the end of the recording');
 });
 
 scenario('a tab the run\'s own click opened is announced and can be entered', {}, async (t, world) => {
@@ -1543,6 +1594,7 @@ scenario('the model is asked for once, and each call has its own port, closed af
   const system = world.model.requests[0].body.messages[0];
   t.eq([system.role, (system.toolsAdded || []).length, system.toolsAdded.some((tool) => tool.name === 'complete_task')], ['system', 53, true], 'the 53 tools are declared, the three closing tools among them');
   const js = system.toolsAdded.find((tool) => tool.name === 'execute_js');
+  t.eq([system.toolsAdded.filter((tool) => tool.parameters.required && tool.parameters.required.includes('visual_reason')).length, ['session_token', '"tab_id"', '"is_final"', '"client"'].filter((word) => JSON.stringify(system.toolsAdded).includes(word))], [36, []], 'the 36 actions require visual_reason; the other MCP fields are not declared');
   t.eq([system.toolsAdded[48].name, /FIRST/.test(js.description), js.description.includes('are not CSS selectors')], ['execute_js', false, true], 'execute_js is a fallback, after the page tools, as in the next loop');
 });
 

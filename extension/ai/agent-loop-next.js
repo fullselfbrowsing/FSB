@@ -67,7 +67,7 @@
       deadline: now + settings.timeLimitMs - reserve,   // normal steps stop here; the report may run to hardDeadline
       resultChars: budget.resultChars, outputCap: settings.outputCap, tokenScale: 1,
       history: [], step: 0, shots: [], knownTabs: new Set(), notes: [],
-      failures: 0, tally: {}, debt: null, refusalAsked: false, lastUrl: '', lastLine: '', persistedTab: session.tabId,
+      failures: 0, tally: {}, debt: null, refusalAsked: false, lastUrl: '', lastLine: '', reason: '', persistedTab: session.tabId,
       usage: { input: 0, output: 0, cost: 0 }, tries: { rate: 0, network: 0 }, ended: false
     };
     run.stopped = () => controller.signal.aborted || session.status !== 'running' || options.activeSessions.get(sessionId) !== session;
@@ -108,7 +108,7 @@
     try {
       Promise.resolve(options.sendSessionStatus(session.tabId, {
         sessionId: run.sessionId, phase, taskName: session.task, taskSummary: session.taskSummary || null,
-        iteration: step, maxIterations: settings.maxSteps, statusText: 'Step ' + step + '/' + settings.maxSteps + ': ' + detail,
+        iteration: step, maxIterations: settings.maxSteps, statusText: 'Step ' + step + '/' + settings.maxSteps + ': ' + detail, visualReason: detail,
         animatedHighlights: session.animatedActionHighlights,
         progress: { mode: 'indeterminate', label: phase === 'thinking' ? 'Planning' : null, eta: null }
       })).catch(() => {});
@@ -239,7 +239,7 @@
     const last = steps[steps.length - 1];
     const label = Context.toolLabel(call.name, call.args);
     const bucket = run.tally[run.lastUrl] || (run.tally[run.lastUrl] = {});
-    const key = call.name + ' ' + Context.clip(JSON.stringify(call.args || {}), 200);
+    const key = call.name + ' ' + Context.clip(JSON.stringify(Context.bare(call.args)), 200);
     const same = Context.sameResult(run, run.lastUrl, call, text);
     if (outcome.kind === 'ok') {
       run.failures = 0;
@@ -311,8 +311,7 @@
     const { reply, response } = asked;
     const { providerKey } = run.settings;
     const notes = Context.NOTES;
-    run.lastLine = Context.overlayLine(reply.text, reply.calls);
-    run.session.lastAiReasoning = run.lastLine;
+    run.session.lastAiReasoning = Tools.statusLine(run, reply.text, reply.calls);
     const kept = Context.keepAnswer(run, reply.text, reply.calls.length, reply.cutOff);
     if (reply.refused) return finalize(run, { outcome: 'error', reason: 'model_refused', error: 'The model declined to continue with this task.' + (reply.text ? ' It said: ' + Context.clip(reply.text, 300) : '') });
     const blank = Context.blankReply(run, reply.cutOff || (reply.calls.length === 0 && !reply.text));
@@ -344,7 +343,7 @@
       }
       if (run.stopped()) return false;
       if (Date.now() >= run.deadline) { halted = notes.outOfTime; results.push({ id: call.id, name: call.name, text: halted, isError: true }); continue; }
-      overlay(run, 'acting', reply.text ? run.lastLine : Context.toolLabel(call.name, call.args));
+      overlay(run, 'acting', Tools.statusLine(run, reply.text, [call]));
       const result = await Tools.execute(run, call);
       if (result.stopped) return false;
       results.push(result);

@@ -149,7 +149,12 @@ function installVirtualDate(scope, clock) {
 // --------------------------------------------------------------------------
 const turn = (text, calls, extra) => Object.assign({ kind: 'turn', text: text || '', calls: calls || [] }, extra || {});
 const say = (text, extra) => turn(text, [], extra);
-const call = (name, args, id) => ({ name, args: args || {}, id });
+// A model gives visual_reason with every action, so call() fills one in for the
+// tools that require it. Name the field in `args` to choose it, undefined to leave it out.
+const REASON = 'Working on the task';
+const needsReason = new Set(require('../../extension/ai/tool-definitions.js').TOOL_REGISTRY
+  .filter((tool) => (tool.inputSchema.required || []).includes('visual_reason')).map((tool) => tool.name));
+const call = (name, args, id) => ({ name, args: Object.assign(needsReason.has(name) ? { visual_reason: REASON } : {}, args), id });
 // fail(status, body) is an HTTP error with that response body; fail(undefined, text) is a failed fetch.
 const fail = (status, message, extra) => Object.assign({ kind: 'error', status, message: message === undefined ? (typeof status === 'number' ? '' : 'Failed to fetch') : message }, extra || {});
 const hang = () => ({ kind: 'hang' });

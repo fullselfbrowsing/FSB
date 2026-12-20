@@ -127,7 +127,7 @@
       resultChars: budget.resultChars, outputCap: settings.outputCap, tokenScale: 1,
       history: [],   // Tools.signIn writes its note here; each turn hands it to pi
       step: 0, shots: [], knownTabs: new Set(), notes: [],
-      failures: 0, tally: {}, debt: null, refusalAsked: false, lastUrl: '', lastLine: '', persistedTab: session.tabId,
+      failures: 0, tally: {}, debt: null, refusalAsked: false, lastUrl: '', lastLine: '', reason: '', persistedTab: session.tabId,
       usage: { input: 0, output: 0, cost: 0 }, ended: false,
       agent: null, batch: null, ending: null, limit: null, wrapping: null, report: '',
       // The side-panel conversation this run continues; MCP run_task runs have none.
@@ -177,7 +177,7 @@
     try {
       Promise.resolve(options.sendSessionStatus(session.tabId, {
         sessionId: run.sessionId, phase, taskName: session.task, taskSummary: session.taskSummary || null,
-        iteration: step, maxIterations: settings.maxSteps, statusText: 'Step ' + step + '/' + settings.maxSteps + ': ' + detail,
+        iteration: step, maxIterations: settings.maxSteps, statusText: 'Step ' + step + '/' + settings.maxSteps + ': ' + detail, visualReason: detail,
         animatedHighlights: session.animatedActionHighlights,
         progress: { mode: 'indeterminate', label: phase === 'thinking' ? 'Planning' : null, eta: null }
       })).catch(() => {});
@@ -373,7 +373,7 @@
     const last = steps[steps.length - 1];
     const label = Context.toolLabel(call.name, call.args);
     const bucket = run.tally[run.lastUrl] || (run.tally[run.lastUrl] = {});
-    const key = call.name + ' ' + Context.clip(JSON.stringify(call.args || {}), 200);
+    const key = call.name + ' ' + Context.clip(JSON.stringify(Context.bare(call.args)), 200);
     const same = Context.sameResult(run, run.lastUrl, call, text);
     if (outcome.kind === 'ok') {
       run.failures = 0;
@@ -442,7 +442,7 @@
     }
     if (run.stopped()) { batch.halted = notes.skipped; return { block: true, reason: notes.skipped }; }
     if (Date.now() >= run.deadline) { batch.halted = notes.outOfTime; return { block: true, reason: notes.outOfTime }; }
-    overlay(run, 'acting', textOf(hook.assistantMessage) ? run.lastLine : Context.toolLabel(call.name, call.args));
+    overlay(run, 'acting', Tools.statusLine(run, textOf(hook.assistantMessage), [call]));
     return undefined;
   }
 
@@ -456,8 +456,7 @@
       stream(run, message, true);
       // A reply cut off at the output limit runs none of its calls: pi fails them itself, and finishTurn words their results.
       run.batch = { owed: !!run.debt, paid: false, halted: null };
-      run.lastLine = Context.overlayLine(textOf(message), callsOf(message));
-      run.session.lastAiReasoning = run.lastLine;
+      run.session.lastAiReasoning = Tools.statusLine(run, textOf(message), callsOf(message));
       const u = message.usage || {};
       const input = (u.input || 0) + (u.cacheRead || 0) + (u.cacheWrite || 0);
       // Tokens are estimated from characters. The provider's own count corrects the estimate (images aside).

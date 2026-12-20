@@ -30,7 +30,9 @@
   function firstSentence(text) {
     if (!text) return '';
     var str = String(text).trim();
-    var match = str.match(/^[^.!?]+[.!?]/);
+    // A sentence ends at a mark with a space or nothing after it, so a name
+    // like youtube.com or version 1.2 stays whole.
+    var match = str.match(/^[\s\S]*?[^.!?\s][.!?]+(?=\s|$)/);
     var sentence = match ? match[0].trim() : str;
     if (sentence.length > 60) {
       sentence = sentence.substring(0, 57) + '...';
@@ -196,6 +198,12 @@
     var rawTitle = display.title;
     var rawSubtitle = display.subtitle;
     var rawDetail = display.detail;
+    // visual_reason: what the agent says the action is for. It is shown as
+    // written; only other text goes through sanitizeActionText, which turns a
+    // line that starts with a tool's name into a stock phrase.
+    var reason = rawDetail === undefined && statusData && typeof statusData.visualReason === 'string'
+      ? statusData.visualReason.trim()
+      : '';
 
     if (rawTitle === undefined) {
       rawTitle = (statusData && statusData.taskSummary)
@@ -211,7 +219,9 @@
       rawSubtitle = (taskSummary && taskName && taskSummary !== taskName) ? taskName : '';
     }
 
-    if (rawDetail === undefined) {
+    if (reason) {
+      rawDetail = reason;
+    } else if (rawDetail === undefined) {
       // D-08: Prefer _lastActionSummary (AI-generated human text) over statusText
       var sessionSummary = (session && session._lastActionSummary) || null;
       rawDetail = sessionSummary
@@ -219,10 +229,11 @@
         || getDefaultDetail(normalizedPhase, result);
     }
 
+    var sentence = firstSentence(sanitizeOverlayText(rawDetail, 120));
     return {
       title: sanitizeOverlayText(rawTitle, 50) || 'FSB Automating',
       subtitle: sanitizeOverlayText(rawSubtitle, 60),
-      detail: sanitizeActionText(firstSentence(sanitizeOverlayText(rawDetail, 120))) || getDefaultDetail(normalizedPhase, result)
+      detail: (reason ? sentence : sanitizeActionText(sentence)) || getDefaultDetail(normalizedPhase, result)
     };
   }
 

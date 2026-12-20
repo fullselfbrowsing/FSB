@@ -706,11 +706,11 @@ scenario('the first request: a fixed system prompt, the task as the first user m
   for (const phrase of ['search_capabilities', 'invoke_capability', 'RECIPE_DOM_FALLBACK_PENDING', 'RECIPE_EXPIRED']) t.ok(first.system.includes(phrase), 'the prompt names ' + phrase);
   t.eq(/run_task|report_progress/.test(first.system), false, 'and no tool that this loop does not have');
   const named = Array.from(new Set(first.system.match(/\b[a-z]+(?:_[a-z]+)+\b/g) || []));
-  t.eq(named.filter((name) => !first.toolNames.includes(name)), [], 'every tool the prompt names is declared (' + named.length + ' named)');
+  t.eq(named.filter((name) => !first.toolNames.includes(name)), ['visual_reason'], 'every tool the prompt names is declared (' + named.length + ' named); the one other name is the field every action takes');
   for (const word of ['ok · page changed', 'ok · value set', 'ok · not checked', 'sent · no change seen', 'error: delivery unknown', 'error: not delivered']) t.ok(first.system.includes(word), 'the prompt explains "' + word + '"');
 });
 
-scenario('53 tools are declared, without the MCP-only fields', { checks: { system: false } }, async (t, world) => {
+scenario('53 tools are declared, visual_reason on each action, without the other MCP-only fields', { checks: { system: false } }, async (t, world) => {
   world.addTab();
   world.model.push(done(), done());
   world.go({});
@@ -721,7 +721,13 @@ scenario('53 tools are declared, without the MCP-only fields', { checks: { syste
   t.eq(['get_dom_snapshot', 'close_tab', 'report_progress', 'search_memory', 'trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'].filter((name) => names.includes(name)), [], 'the eight are not offered');
   t.eq(names.slice(-2), ['search_capabilities', 'invoke_capability'], 'the two capability tools come last');
   const tools = sent(world, 0);
-  t.eq(['visual_reason', 'session_token', '"tab_id"', '"is_final"', 'TAB_NOT_OWNED', 'get_dom_snapshot'].filter((word) => tools.includes(word)), [], 'nothing meant for MCP callers is sent');
+  t.eq(['session_token', '"tab_id"', '"is_final"', 'Accepted: Claude', 'TAB_NOT_OWNED', 'get_dom_snapshot'].filter((word) => tools.includes(word)), [], 'nothing meant only for MCP callers is sent');
+  const projected = world.get('FsbLoopTools').project();
+  const shared = world.get('TOOL_REGISTRY');
+  const carries = (tool) => !!(tool.inputSchema.properties || {}).visual_reason;
+  t.eq([projected.filter(carries).map((tool) => tool.name).sort(), occurrences(tools, '"visual_reason":{')], [shared.filter((tool) => carries(tool) && tool.name !== 'close_tab').map((tool) => tool.name).sort(), 36], 'the 36 actions take visual_reason and the reads do not, as over MCP');
+  t.eq(projected.filter((tool) => carries(tool) && (!tool.inputSchema.required.includes('visual_reason') || tool.inputSchema.properties.visual_reason.description !== shared[0].inputSchema.properties.visual_reason.description)).map((tool) => tool.name), [], 'it is required, with the registry\'s own description');
+  t.eq(projected.filter((tool) => ['client', 'is_final', 'session_token', 'tab_id'].some((field) => field in (tool.inputSchema.properties || {}) || (tool.inputSchema.required || []).includes(field))).map((tool) => tool.name), [], 'the other four stay with the harness');
   t.eq(world.get('TOOL_REGISTRY').length, 57, 'the shared registry is untouched');
   t.eq(world.get('TOOL_REGISTRY').some((tool) => /capabilit/.test(tool.name)), false, 'and still has no capability tool');
   // Found live: a model that quoted the page's refusal still closed with complete_task.
@@ -789,16 +795,66 @@ scenario('an undeclared tool and broken arguments are answered, not run', { wire
   t.eq(stored.tool_calls[0].function.arguments, '{}', 'the broken arguments are stored as an empty object');
 });
 
-scenario('the overlay shows the model\'s own first line, else what the call does', {}, async (t, world) => {
+// visual_reason, as over MCP: the action says what it is for, a read keeps the last reason given.
+const because = (reason, name, args) => call(name || 'click', Object.assign({ visual_reason: reason }, args || { selector: '#buy' }));
+scenario('the status line is the call\'s reason, else the last reason, else the model\'s first line, else what the call does', {}, async (t, world) => {
   world.addTab();
-  world.model.push(turn('Looking for the buy button\nIt should be near the cart.', [click('#buy')]), turn('', [call('type_text', { selector: '#q', text: 'shoes' })]), done());
+  world.model.push(turn('', [call('read_page', {})]), turn('Looking for the buy button\nIt should be near the cart.', [call('read_page', {})]),
+    turn('I see it', [because('Adding the mug to the basket')]), turn('Checking the page', [call('read_page', {})]),
+    turn('', [because('Opening the basket'), because('Starting the checkout')]), done());
   world.go({ maxIterations: 40 });
   await world.run();
   const lines = world.overlay.map((o) => o.statusText);
-  t.eq(lines, ['Step 1/40: Planning the next step', 'Step 1/40: Looking for the buy button', 'Step 2/40: Looking for the buy button', 'Step 2/40: Typing #q', 'Step 3/40: Typing #q'], 'overlay lines in order');
+  t.eq(lines, ['Step 1/40: Planning the next step', 'Step 1/40: Reading the page', 'Step 2/40: Reading the page', 'Step 2/40: Looking for the buy button',
+    'Step 3/40: Looking for the buy button', 'Step 3/40: Adding the mug to the basket', 'Step 4/40: Adding the mug to the basket', 'Step 4/40: Adding the mug to the basket',
+    'Step 5/40: Adding the mug to the basket', 'Step 5/40: Opening the basket', 'Step 5/40: Starting the checkout', 'Step 6/40: Starting the checkout'], 'overlay lines in order');
+  t.eq(world.overlay.map((o) => 'Step ' + o.iteration + '/40: ' + o.visualReason), lines, 'the pill gets each line as a reason, which it shows as written');
+  t.eq(world.overlay.map((o) => o.phase), ['thinking', 'acting', 'thinking', 'acting', 'thinking', 'acting', 'thinking', 'acting', 'thinking', 'acting', 'acting', 'thinking'], 'phases');
   const label = world.get('FsbLoopContext').toolLabel;
   t.eq([label('type_text', { selector: '#pw', text: 'hunter2' }), label('insert_text', { text: 'hunter2' }), label('click', { text: 'Sign in' })], ['Typing #pw', 'Typing text', 'Clicking Sign in'], 'a label never carries typed text');
-  t.eq(world.overlay.map((o) => o.phase), ['thinking', 'acting', 'thinking', 'acting', 'thinking'], 'phases');
+});
+
+scenario('the visual session keeps the reason and leaves the pill to the loop', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab();
+  const ticks = [];
+  world.setGlobal('MCPVisualSessionLifecycleUtils', { recordVisualSessionTick: async (tabId, agentId, fields) => { ticks.push([tabId, agentId, JSON.parse(JSON.stringify(fields))]); return { ok: true }; } });
+  world.model.push(turn('', [call('read_page', {})]), turn('', [because('Adding the mug to the basket')]), turn('', [call('read_page', {})]), done());
+  world.go({ agentId: 'agent_1', allowedTabs: [tab.id] });
+  await world.run();
+  t.eq(ticks.map((tick) => tick[2].visualReason), ['Reading the page', 'Adding the mug to the basket', 'Adding the mug to the basket'], 'the real reason, never a tool dispatch name');
+  t.eq(ticks.map(([tabId, agentId, f]) => [tabId, agentId, f.client, f.driver, f.isFinal, f.broadcast]), ticks.map(() => [tab.id, 'agent_1', 'Autopilot', 'autopilot', false, false]), 'one sender for the pill: the tick broadcasts nothing');
+});
+
+scenario('visual_reason stays with the harness: the page and the history never get it', {}, async (t, world) => {
+  const tab = world.addTab();
+  world.model.push(turn('', [because('Adding the mug to the basket')]), done());
+  world.go({});
+  await world.run();
+  t.eq(tab.page.log.map((entry) => [entry.params.selector, 'visual_reason' in entry.params]), [['#buy', false]], 'the page gets the click without it');
+  t.eq(world.logs.find((entry) => entry.level === 'saveSession').args[1].actionHistory.map((a) => a.params), [{ selector: '#buy' }], 'and so does the session history');
+});
+
+scenario('an action with no visual_reason is refused, as over MCP', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab();
+  world.model.push(turn('', [because(undefined), because('Never reached')]), turn('', [because('  ')]), turn('', [because('Adding the mug to the basket')]), done());
+  world.go({});
+  await world.run();
+  t.ok(/^error: visual_reason is missing\. Send the call again/.test(answers(world, 1)[0]) && /^skipped:/.test(answers(world, 1)[1]), 'the call is refused and the rest of the reply skipped');
+  t.ok(/^error: visual_reason is missing\. Send the call again/.test(answers(world, 2)[0]), 'a blank one is refused too');
+  t.eq([world.actions(tab.id).length, answers(world, 3)[0].split('\n')[0]], [1, 'ok · page changed'], 'only the call that gave a reason reached the page');
+});
+
+scenario('a reworded reason does not hide a repeated call', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://app.test/a' });
+  tab.page.on.click = PAGE.noEffect;
+  for (const reason of ['Opening the menu', 'Trying the menu again', 'Opening the menu once more']) world.model.push(turn('', [because(reason, 'click', { selector: '#menu' })]));
+  world.model.push(turn('', [call('navigate', { url: 'https://app.test/b' })]));
+  for (const reason of ['Counting the rows', 'Counting them again', 'One more count']) world.model.push(turn('', [because(reason, 'execute_js', { code: 'return 7' })]));
+  world.model.push(turn('', [call('partial_task', { summary: 'Counted the rows', blocker: 'The menu does not open' })]));
+  world.go({});
+  await world.run();
+  t.ok(/Note: "Clicking #menu" has now been sent 3 times on this page/.test(said(world, 3)), 'three sends without effect are counted together');
+  t.ok(/Note: "[^"]+" has returned the same result 3 times in a row/.test(said(world, 7)), 'and so are three identical results');
 });
 
 // ---- context --------------------------------------------------------------------------
@@ -984,7 +1040,7 @@ const thinking = (n, calls) => H.raw({
 scenario('reasoning blocks are replayed as they came, until a trim drops them', { wires: ['anthropic'] }, async (t, world) => {
   await world.chrome.storage.local.set({ fsbDiscoveryCache: smallWindow(world, 32000) });
   const tab = world.addTab();
-  tab.page.on.readPage = () => ({ success: true, text: 'lorem ipsum '.repeat(750) });
+  tab.page.on.readPage = () => ({ success: true, text: 'lorem ipsum '.repeat(700) });
   for (let n = 1; n <= 7; n += 1) world.model.push(thinking(n, [call('read_page', {})]));
   world.model.push(done());
   world.go({});
@@ -1237,15 +1293,16 @@ scenario('filled secrets are hidden from results and from the request', { wires:
   const scrubbed = [];
   const hide = (value) => JSON.parse(JSON.stringify(value).split('481516').join('[hidden]'));
   world.setGlobal('fsbSecretRegistry', {
-    scrub: (tabId, value) => { scrubbed.push(tabId); return hide(value); },
+    scrub: (tabId, value) => { scrubbed.push(JSON.stringify(value).includes('# Verify') ? tabId : 'other'); return hide(value); },
     scrubRequest: (body) => { scrubbed.push('request'); return hide(body); }
   });
-  world.model.push(turn('', [call('get_page_snapshot', {})]), done());
+  world.model.push(turn('', [call('get_page_snapshot', {})]), turn('', [because('Checking 481516')]), done());
   world.go({ task: 'Check the code field' });
   await world.run();
   t.ok(answers(world, 1)[0].includes('value "[hidden]"'), 'a snapshot the loop reads itself is scrubbed for its tab');
   t.eq(world.model.requests.some((r) => JSON.stringify(r.body).includes('481516')), false, 'the code never reaches the model');
-  t.ok(scrubbed.includes(tab.id), 'results are scrubbed for the tab the call ran on');
+  t.ok(scrubbed.includes(tab.id), 'the snapshot itself is scrubbed, for the tab the call ran on');
+  t.eq([world.overlay.some((o) => o.visualReason === 'Checking [hidden]'), world.overlay.some((o) => (o.statusText + o.visualReason).includes('481516'))], [true, false], 'nor the status line on the page');
   t.eq(scrubbed.filter((x) => x === 'request').length, world.model.requests.length, 'and every request once more as it leaves');
 });
 
@@ -1280,15 +1337,15 @@ scenario('each action is marked in the page recording, which ends with the run',
   const tab = world.addTab();
   const marks = [];
   world.setGlobal('FsbPageRecorderHost', {
-    noteActionStart: async (input) => { marks.push(['start', input.driver, input.sessionId, input.tabId, input.tool]); },
+    noteActionStart: async (input) => { marks.push(['start', input.driver, input.sessionId, input.tabId, input.tool, input.reason]); },
     noteActionEnd: async (input) => { marks.push(['end', input.tabId, input.tool, input.success]); },
     finalizeAutopilotSession: async (sessionId) => { marks.push(['final', sessionId]); }
   });
   tab.page.on.click = PAGE.notFound;
-  world.model.push(turn('', [call('read_page', {}), click('#missing')]), done());
+  world.model.push(turn('', [call('read_page', {}), because('Adding the mug to the basket', 'click', { selector: '#missing' })]), done());
   const id = world.go({});
   await world.run();
-  t.eq(marks, [['start', 'autopilot', id, tab.id, 'read_page'], ['end', tab.id, 'read_page', true], ['start', 'autopilot', id, tab.id, 'click'], ['end', tab.id, 'click', false], ['final', id]], 'start and end per call, then the end of the recording');
+  t.eq(marks, [['start', 'autopilot', id, tab.id, 'read_page', 'Reading the page'], ['end', tab.id, 'read_page', true], ['start', 'autopilot', id, tab.id, 'click', 'Adding the mug to the basket'], ['end', tab.id, 'click', false], ['final', id]], 'start and end per call, then the end of the recording');
   t.ok(world.cleanups.length === 1 && world.cleanups[0].sessionId === id, 'the recording closes before the session is cleaned up');
 });
 

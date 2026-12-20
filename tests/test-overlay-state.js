@@ -474,6 +474,24 @@ assertEqual(guardedCapabilityState.capability.readinessLabel, 'Guarded', 'guarde
 assertEqual(guardedCapabilityState.capability.readinessClass, 'guarded', 'guarded capability state: readinessClass defaults to guarded');
 assertEqual(guardedCapabilityState.capability.noteText, 'Blocked — nothing was created. Needs your approval to run write actions.', 'guarded capability state: noteText round-trips');
 
+console.log('\n--- a visual_reason is shown as written ---');
+
+const detailOf = (status) => overlayStateUtils.buildOverlayState(Object.assign({ phase: 'acting', taskName: 'Play sunflower on YouTube' }, status), null).display.detail;
+for (const reason of ['Click the first result', 'Scroll down to the reviews', 'Type the search words', 'Opening youtube.com to search', 'Reading the v1.2 notes']) {
+  assertEqual(detailOf({ statusText: 'Step 3/40: ' + reason, visualReason: reason }), reason, 'the reason "' + reason + '" is shown as written');
+}
+assertEqual(detailOf({ statusText: 'click #submit-btn' }), 'Clicking element', 'command text with no reason is still mapped');
+assertEqual(detailOf({ statusText: 'Working', visualReason: '  ' }), 'Working', 'a blank reason falls back to the status text');
+assertEqual(detailOf({ visualReason: 'Click the first result', display: { detail: 'click #a' } }), 'Clicking element', 'a detail the caller sets wins, and is mapped');
+assertEqual(detailOf({ visualReason: 'Opening the **first** result. Then I will play it.' }), 'Opening the first result.', 'markdown goes and the first sentence stays');
+assertEqual(overlayStateUtils.buildOverlayState({ phase: 'acting', taskName: 'Play sunflower on YouTube', visualReason: 'Opening the first result' }, null).display.title, 'Play sunflower on YouTube', 'the title stays the task');
+assertEqual(overlayStateUtils.firstSentence('Loading... please wait'), 'Loading...', 'an ellipsis ends a sentence');
+
+const mcpStatus = require('../extension/utils/mcp-visual-session.js').buildMcpVisualSessionStatus;
+const mcpSession = { sessionToken: 'lifecycle:t', version: 1, clientLabel: 'Claude', task: 'Click the first result', visualReason: 'Click the first result', statusText: 'Click the first result', phase: 'planning', lifecycle: 'running' };
+assertEqual(detailOf(mcpStatus(mcpSession, {})), 'Click the first result', 'an MCP agent\'s reason is shown as written too');
+assertEqual(detailOf(mcpStatus(mcpSession, { statusText: 'Waiting for the next call' })), 'Waiting for the next call', 'a status the host sets is not replaced by the old reason');
+
 console.log('\n--- capability-call overlay: absence/default backward-compatibility ---');
 
 const ordinaryState = overlayStateUtils.buildOverlayState({ phase: 'acting' }, null);

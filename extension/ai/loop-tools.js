@@ -34,11 +34,12 @@
 
   // ---- the tool list -----------------------------------------------------
   // Registry tools the loop does not offer: the raw DOM dump, closing tabs,
-  // narration (the overlay shows the model's own words), memory, and the four
-  // trigger tools, which only suit a caller that waits for a fire.
+  // narration (the overlay shows each action's visual_reason), memory, and the
+  // four trigger tools, which only suit a caller that waits for a fire.
   const NOT_DECLARED = ['get_dom_snapshot', 'close_tab', 'report_progress', 'search_memory', 'trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'];
-  // Fields that exist for MCP callers. The loop owns the tab and the overlay.
-  const HIDDEN_FIELDS = ['visual_reason', 'client', 'is_final', 'session_token', 'tab_id'];
+  // Fields that exist for MCP callers. The loop owns the tab and the visual
+  // session; the model gives visual_reason with each action, as they do.
+  const HIDDEN_FIELDS = ['client', 'is_final', 'session_token', 'tab_id'];
   const TERMINAL = { complete_task: 1, partial_task: 1, fail_task: 1 };
   const NAVIGATION = { navigate: 1, go_back: 1, go_forward: 1, refresh: 1, search: 1, open_tab: 1, switch_tab: 1 };
   const VALUE_TOOLS = { type_text: 1, select_option: 1, check_box: 1 };
@@ -329,7 +330,8 @@
     if (!recorder || typeof recorder.noteActionStart !== 'function') return Promise.resolve(false);
     return Promise.resolve().then(() => recorder.noteActionStart({
       driver: 'autopilot', sessionId: run.sessionId, agentId: run.session.agentId || null, tabId,
-      actionId: call.id || null, tool: call.name, reason: call.name
+      actionId: call.id || null, tool: call.name,
+      reason: scrub(tabId, Context.reasonOf(call) || Context.toolLabel(call.name, call.args))
     })).then(() => true, () => true);
   }
 
@@ -381,7 +383,7 @@
     const success = outcome.kind === 'ok';
     try {
       if (!Array.isArray(session.actionHistory)) session.actionHistory = [];
-      session.actionHistory.push({ tool: call.name, params: call.args, result: { success, hadEffect: outcome === OUTCOME.changed || outcome === OUTCOME.value, error: success ? null : outcome.label }, timestamp: Date.now(), iteration: run.step });
+      session.actionHistory.push({ tool: call.name, params: Context.bare(call.args), result: { success, hadEffect: outcome === OUTCOME.changed || outcome === OUTCOME.value, error: success ? null : outcome.label }, timestamp: Date.now(), iteration: run.step });
       const recorder = root.fsbMcpMetricsRecorder;
       if (recorder && typeof recorder.recordDispatch === 'function') {
         recorder.recordDispatch({
@@ -393,11 +395,20 @@
     } catch (_error) { /* bookkeeping never fails a call */ }
   }
 
+  // The status line for a reply, or for one of its calls (Context.overlayLine),
+  // with filled secrets hidden as in a result. Kept on run.lastLine.
+  function statusLine(run, text, calls) {
+    run.lastLine = scrub(run.session.tabId, Context.overlayLine(text, calls, run.reason));
+    return run.lastLine;
+  }
+
+  // Keeps the tab's visual session alive. The loop sends the pill its status
+  // itself, so the tick does not (broadcast: false).
   function signalActivity(run, call) {
     try {
       const utils = (typeof MCPVisualSessionLifecycleUtils !== 'undefined') ? MCPVisualSessionLifecycleUtils : null;
       if (utils && typeof utils.recordVisualSessionTick === 'function') {
-        utils.recordVisualSessionTick(run.session.tabId, run.session.agentId, { client: 'Autopilot', visualReason: 'autopilot-tool-dispatch:' + call.name, driver: 'autopilot', isFinal: false });
+        utils.recordVisualSessionTick(run.session.tabId, run.session.agentId, { client: 'Autopilot', visualReason: run.reason || Context.toolLabel(call.name, call.args), driver: 'autopilot', isFinal: false, broadcast: false });
       }
       const icon = root.fsbActionIcon;
       const classifyIcon = defs ? defs.resolveIconActivity : root.resolveIconActivity;
@@ -413,7 +424,7 @@
 
   async function dispatch(run, call, tabId, wanted) {
     const session = run.session;
-    const args = call.args || {};
+    const args = Context.bare(call.args);   // visual_reason is for the user, not for the page
     if (call.name === 'get_page_snapshot') {
       const reply = await chrome.tabs.sendMessage(tabId, { action: 'getMarkdownSnapshot', options: { charBudget: 12000, maxElements: 80 } }, { frameId: 0 });
       return reply && reply.success && reply.markdownSnapshot
@@ -516,6 +527,13 @@
     const session = run.session;
     const tabId = session.tabId;
     const def = definition(call.name);
+    // Refused as over MCP. On the pi engine its own argument check answers a
+    // missing field first; a blank one gets here.
+    const reason = Context.reasonOf(call);
+    if (!reason && def && ((def.inputSchema && def.inputSchema.required) || []).indexOf('visual_reason') >= 0) {
+      return done(failed('visual_reason is missing. Send the call again with a few words on what it is for, for example "Opening the first result".'));
+    }
+    if (reason) run.reason = scrub(tabId, reason);
     const acts = !isRead(call.name);
     const before = await tabInfo(tabId);
     if (acts) run.setInFlight({ phase: 'tool', tool: call.name, label: Context.toolLabel(call.name, call.args) });
@@ -567,7 +585,7 @@
     return done(outcome, movedBefore + detail(call.name, raw, outcome, facts));
   }
 
-  const api = { LIMITS, NOT_DECLARED, HIDDEN_FIELDS, CAPABILITY_TOOLS, OUTCOME, project, definition, isRead, isTerminal, bounded, pause, settle, scope, newTabs, tabInfo, classify, detail, scrub, endRecording, signIn, execute };
+  const api = { LIMITS, NOT_DECLARED, HIDDEN_FIELDS, CAPABILITY_TOOLS, OUTCOME, project, definition, isRead, isTerminal, bounded, pause, settle, scope, newTabs, tabInfo, classify, detail, scrub, endRecording, signIn, statusLine, execute };
   root.FsbLoopTools = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

@@ -198,6 +198,32 @@ const REC = require(REC_PATH);
   ok(result2 && result2.entry && result2.entry.version === 1,
     'Part 2.7 -- new lifecycle entry starts at version 1');
 
+  // --- Part 2b: a tick that leaves the pill alone (6 PASS) --------
+  // The autopilot's loop sends the pill its own status, so its ticks keep the
+  // entry and the death timer and send the page nothing.
+  console.log('\n--- Part 2b: broadcast: false ---');
+  var sent2b = [];
+  var origSend2b = global.sendSessionStatus;
+  global.sendSessionStatus = async function(tabId, status) { sent2b.push([tabId, status]); };
+  var quiet = await LC.recordVisualSessionTick(124, 'agent_test_p2b', {
+    client: 'Autopilot', visualReason: 'Opening the first result', driver: 'autopilot', broadcast: false
+  });
+  var quietStored = (await chromeMock.storage.session.get('mcpVisualSession:124'))['mcpVisualSession:124'];
+  ok(quiet && quiet.ok === true && quietStored && quietStored.visualReason === 'Opening the first result',
+    'Part 2b.1 -- a broadcast: false tick stores the entry with its reason');
+  ok(quietStored && quietStored.broadcast === undefined,
+    'Part 2b.2 -- the option is not stored with the entry');
+  ok(chromeMock.alarms._all().some(function(a) { return a.name === 'mcpVisualDeath:124'; }),
+    'Part 2b.3 -- and arms the death-timer alarm');
+  ok(sent2b.length === 0,
+    'Part 2b.4 -- and sends the page nothing');
+  await LC.recordVisualSessionTick(125, 'agent_test_p2b_mcp', { client: 'Claude', visualReason: 'Click the first result' });
+  ok(sent2b.length === 1 && sent2b[0][0] === 125,
+    'Part 2b.5 -- an MCP tick still sends the status itself');
+  ok(sent2b.length === 1 && sent2b[0][1].visualReason === 'Click the first result' && sent2b[0][1].statusText === 'Click the first result',
+    'Part 2b.6 -- marked as the agent\'s reason, so the pill shows it as written');
+  global.sendSessionStatus = origSend2b;
+
   // --- Part 3: Restore-on-wake backward compat (3 PASS) -----------
   console.log('\n--- Part 3: Restore-path backward compat (FINT-16) ---');
   // Pre-seed a pre-Phase-10-shape entry (no driver field) at tab 456.

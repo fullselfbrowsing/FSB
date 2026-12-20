@@ -38,6 +38,7 @@
       '- End the run with exactly one of these: complete_task when the whole task is done and you have seen evidence of it, partial_task when useful work is done but something blocks the rest, fail_task when nothing useful could be done. A reply with no tool call does not end the run.',
       '- The summary of complete_task is what the user reads. Put the answer itself there, the values, names or numbers the task asks for, not a description of it.',
       '- Work on your own. Do not ask the user questions.',
+      '- Every action takes visual_reason, which the user sees on the page while it runs. Say in a few words what the action is for, such as "Opening the first result", not which tool or selector you use.',
       '',
       'Reading the page',
       '- read_page returns the text of the page. Use it to read content and to confirm results.',
@@ -67,6 +68,21 @@
     ];
     if (!options || options.capabilities !== false) lines.push(CAPABILITY_RULE);
     return lines.join('\n');
+  }
+
+  // ---- visual_reason --------------------------------------------------------
+  // What an action is for, in the model's words. The user sees it; the page
+  // and the counters never do, so a reworded reason does not make a repeated
+  // call look like a new one.
+  function bare(args) {
+    const rest = Object.assign({}, args);
+    delete rest.visual_reason;
+    return rest;
+  }
+
+  function reasonOf(call) {
+    const reason = call && call.args && call.args.visual_reason;
+    return typeof reason === 'string' ? clip(reason.replace(/\s+/g, ' ').trim(), LIMITS.overlayChars) : '';
   }
 
   function clip(text, max) {
@@ -149,7 +165,7 @@
   function sameResult(run, address, call, text) {
     const book = run.sameResults || (run.sameResults = {});
     const page = book[address] || (book[address] = {});
-    const key = call.name + ' ' + fingerprint(JSON.stringify(call.args || {}));
+    const key = call.name + ' ' + fingerprint(JSON.stringify(bare(call.args)));
     const hash = fingerprint(String(text === null || text === undefined ? '' : text));
     const entry = page[key];
     if (!entry || entry.hash !== hash) { page[key] = { hash, count: 1 }; return { count: 1, note: null }; }
@@ -329,8 +345,12 @@
     return target ? base + ' ' + clip(String(target), 40) : base;
   }
 
-  // The first line of the model's own words, else what its first call does.
-  function overlayLine(text, calls) {
+  // The line the page's status pill shows: the reason the call gives, else the
+  // last reason given (a read has none of its own and keeps it, as over MCP),
+  // else the first line of the model's words, else what its first call does.
+  function overlayLine(text, calls, last) {
+    const reason = (calls || []).map(reasonOf).find(Boolean) || last;
+    if (reason) return reason;
     const line = String(text || '').split('\n').map((s) => s.trim()).find((s) => s.length > 0);
     if (line) return clip(line, LIMITS.overlayChars);
     const first = (calls || []).find((c) => c.name !== 'complete_task' && c.name !== 'partial_task' && c.name !== 'fail_task') || (calls || [])[0];
@@ -400,7 +420,7 @@
     return 'Stopped at the ' + limit + ' limit after ' + steps + ' step' + (steps === 1 ? '' : 's') + '.' + (lastAction ? ' The last action was: ' + lastAction + '.' : '') + ' Check the page to see what was finished.';
   }
 
-  const api = { LIMITS, NOTES, systemPrompt, firstMessage, earlierBlock, clip, estimateTokens, budget, withoutReasoning, sameResult, trim, blankReply, keepAnswer, toolLabel, overlayLine, restartText, endingFor, resultText, reportFromCalls, refusalHold, fallbackReport };
+  const api = { LIMITS, NOTES, systemPrompt, firstMessage, earlierBlock, clip, estimateTokens, budget, withoutReasoning, sameResult, trim, blankReply, keepAnswer, bare, reasonOf, toolLabel, overlayLine, restartText, endingFor, resultText, reportFromCalls, refusalHold, fallbackReport };
   root.FsbLoopContext = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);
