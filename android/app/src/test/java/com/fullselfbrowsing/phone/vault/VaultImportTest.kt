@@ -1030,6 +1030,85 @@ class VaultImportTest {
         assertFalse(ports.file.exists())
     }
 
+    /**
+     * Quick task 261216-tr0, review 2B WR-06 and 2A IN-04: an import treats the Lock screen PIN entry as never an agent's
+     * login, even with its hide flag removed and an app named; never suggests or maps an app to it; keeps no PIN history
+     * on it; and the rebuilt index lists it only as the PIN.
+     */
+    @Test fun anImportNeverCountsMapsOrKeepsHistoryForTheLockScreenPinEntry() {
+        val id = UUID.randomUUID()
+        val now = Instant.now()
+        fun pinEntry(pin: String, at: Instant, marked: Boolean = true, history: List<Entry> = emptyList()): Entry {
+            val blank = Entry(uuid = id)
+            return blank.copy(
+                fields = blank.fields + ("Title" to EntryValue.Plain(DevicePinEntry.TITLE)) +
+                    ("Password" to EntryValue.Encrypted(EncryptedValue.fromString(pin))),
+                // A desktop removed the hide flag: only the marker, if that, is left.
+                customData = if (marked) mapOf(VaultModel.CustomData.DEVICE_PIN to CustomDataValue("1")) else emptyMap(),
+                times = TimeData.create(at).copy(lastModificationTime = at),
+                history = history,
+            )
+        }
+        fun fileWith(entry: Entry): KeePassDatabase {
+            val db = VaultFile.create(newKey(), KeyCopies())
+            return db.modifyContent { copy(group = group.copy(entries = group.entries + entry)) }
+        }
+        val older = pinEntry("1111", now.minusSeconds(3_600))
+        val source = fileWith(pinEntry("2222", now, history = listOf(older)))
+
+        // The preview counts it toward no agent's logins and asks for no app, and offers no app for it, even one whose
+        // label is its title.
+        val apps = listOf(Launchable("com.example.android", DevicePinEntry.TITLE))
+        val preview = Preview.of(source, EMPTY_OWN.copy(launchables = apps), { true })
+        assertTrue(preview.groups.all { it.logins == 0 && it.cards == 0 })
+        assertEquals(0, preview.noApp)
+        assertEquals(emptyList<AppSuggestion>(), preview.suggestions)
+        assertEquals(emptyList<AppSuggestion>(), suggestApps(VaultFile.views(source), apps, { true }))
+
+        // A Merge into an empty vault: no app mapped onto it, no history, and it turns on no agent switch.
+        val empty = VaultFile.create(newKey(), KeyCopies())
+        val (merged, _) = ImportMerge.merge(empty, source, mapOf(id.toString() to "com.example.android")) { true }
+        val added = entry(merged, id)
+        assertEquals(emptyList<String>(), VaultModel.appsOf(VaultModel.textOf(added.fields)))
+        assertEquals(emptyList<Entry>(), added.history)
+        assertEquals("2222", password(added))
+        assertNull(TurnOnOnce.of(empty, merged, emptySet()))
+        // The index lists it only as the PIN.
+        val index = VaultIndex.build(VaultFile.views(merged), "digest", VaultIndex.groupsOf(merged))
+        assertEquals(emptyList<IndexEntry>(), index.entries)
+        assertEquals(listOf(id.toString()), index.devicePins)
+
+        // A later Merge with a newer copy, and one whose copy lost its marker on a desktop: still no earlier PIN kept.
+        val (newer, _) = ImportMerge.merge(merged, fileWith(pinEntry("3333", now.plusSeconds(60), history = listOf(older))))
+        assertEquals("3333", password(entry(newer, id)))
+        assertEquals(emptyList<Entry>(), entry(newer, id).history)
+        val (unmarked, _) = ImportMerge.merge(newer, fileWith(pinEntry("4444", now.plusSeconds(120), marked = false)))
+        assertEquals(emptyList<Entry>(), entry(unmarked, id).history)
+        // A file older than the vault's copy keeps the vault's, with no history either.
+        val (kept, _) = ImportMerge.merge(newer, fileWith(pinEntry("5555", now.minusSeconds(60))))
+        assertEquals("3333", password(entry(kept, id)))
+        assertEquals(emptyList<Entry>(), entry(kept, id).history)
+    }
+
+    /** Review 2 fix pass 1, D1: an import through the run never sets the locked-usable copy, and drops one it changes. */
+    @Test fun anImportThroughTheRunNeverSetsTheLockScreenPinCopy() {
+        val pinned = VaultFile.create(newKey(), KeyCopies())
+        val withPin = checkNotNull(DevicePinEntry.save(pinned, null, "428913").second)
+        // No copy: the Merge brings the PIN entry in, and the run writes no copy (ChoicePorts' arm would fail the test).
+        val fresh = ChoicePorts(temp.newFolder())
+        assertTrue(VaultSequence.run(fresh, wrapping = false, VaultOps.merge(withPin, emptyMap(), ImportChoices(emptySet()))) is Outcome.Done)
+        assertNull(fresh.pinCopy)
+        assertEquals(listOf<String?>("428913"), fresh.pinSyncs)
+        // A copy of another PIN: dropped before the write.
+        val other = ChoicePorts(temp.newFolder()).apply { pinCopy = "55667788" }
+        assertTrue(VaultSequence.run(other, wrapping = false, VaultOps.replace(withPin, emptyMap(), ImportChoices(emptySet()))) is Outcome.Done)
+        assertNull(other.pinCopy)
+        // A copy of the very PIN the import brings: kept, never rewritten.
+        val same = ChoicePorts(temp.newFolder()).apply { pinCopy = "428913" }
+        assertTrue(VaultSequence.run(same, wrapping = false, VaultOps.merge(withPin, emptyMap(), ImportChoices(emptySet()))) is Outcome.Done)
+        assertEquals("428913", same.pinCopy)
+    }
+
     @Test fun aMergeStoresItsChoicesInTheSameRunTheStricterSetFirst() {
         val before = "a".repeat(32)
         val after = "b".repeat(32)

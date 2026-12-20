@@ -1085,6 +1085,9 @@ internal data class Preview(
                     null -> other += 1
                 }
                 if (kind == null) continue
+                // The Lock screen PIN entry (quick task 261216-tr0) is never an agent's login, whatever its hide flag or
+                // apps say, and needs no app: it counts toward neither (review 2B WR-06).
+                if (DevicePinEntry.isMarked(view.customData)) continue
                 if (VaultModel.appsOf(view.fields).isEmpty()) noApp += 1
                 if (VaultModel.isAgentVisible(view)) {
                     val row = perGroup.getOrPut(view.groupId) { IntArray(2) }
@@ -1309,12 +1312,15 @@ internal data class TurnOnOnce(
             return TurnOnOnce(VaultModel.hexId(merged.content.group.uuid), after.first, after.second, before.first, before.second)
         }
 
-        /** Whether db holds an agent-visible login, and a card, that counts. */
+        /**
+         * Whether db holds an agent-visible login, and a card, that counts. The Lock screen PIN entry never does, so it
+         * never turns an agent switch on (quick task 261216-tr0, review 2B WR-06).
+         */
         private fun kinds(db: KeePassDatabase, counts: (EntryView) -> Boolean): Pair<Boolean, Boolean> {
             var logins = false
             var cards = false
             for (view in VaultModel.viewsOf(db)) {
-                if (!VaultModel.isAgentVisible(view) || !counts(view)) continue
+                if (!VaultModel.isAgentVisible(view) || DevicePinEntry.isMarked(view.customData) || !counts(view)) continue
                 when (VaultModel.classify(view.fields, view.customData)) {
                     VaultKind.Login -> logins = true
                     VaultKind.Card -> cards = true
@@ -1336,7 +1342,8 @@ private val SECOND_LEVEL = setOf("co", "com", "net", "org", "gov", "edu", "ac", 
  * A launcher app for each login or card, outside the Recycle Bin, that names no app: the one app whose label equals
  * the entry's title, ignoring case, or else the one app whose package contains the registrable label of the
  * entry's first web address (netflix.com and com.netflix.mediaclient). Only apps allowed passes (the save rule,
- * VaultEntryRules.appAllowed) are offered, and an entry two apps match equally gets none. Each starts unticked.
+ * VaultEntryRules.appAllowed) are offered, and an entry two apps match equally gets none. Each starts unticked. The
+ * Lock screen PIN entry never gets one (quick task 261216-tr0, review 2B WR-06).
  */
 internal fun suggestApps(
     entries: List<EntryView>,
@@ -1347,7 +1354,7 @@ internal fun suggestApps(
     if (apps.isEmpty()) return emptyList()
     val out = ArrayList<AppSuggestion>()
     for (view in entries) {
-        if (view.inRecycleBin) continue
+        if (view.inRecycleBin || DevicePinEntry.isMarked(view.customData)) continue
         val kind = VaultModel.classify(view.fields, view.customData) ?: continue
         if (VaultModel.appsOf(view.fields).isNotEmpty()) continue
         val title = VaultModel.fieldText(view.fields, VaultModel.Fields.TITLE)
@@ -1569,7 +1576,9 @@ internal object ImportMerge {
                     node.entries[index] = merged
                     if (newer) updated += 1 else unchanged += 1
                 } else {
-                    into.entries += entry.copy(history = entry.history.map { it.copy(history = emptyList()) })
+                    // The Lock screen PIN entry comes in with no history, so no earlier PIN stays in the file (IN-04).
+                    val history = if (DevicePinEntry.isMarked(entry)) emptyList() else entry.history.map { it.copy(history = emptyList()) }
+                    into.entries += entry.copy(history = history)
                     entryAt[entry.uuid] = into
                     node = into
                     added += 1
@@ -1593,6 +1602,8 @@ internal object ImportMerge {
             val index = node.entries.indexOfFirst { it.uuid == uuid }
             if (index < 0) continue
             val entry = node.entries[index]
+            // The Lock screen PIN entry never takes an app, whatever the map asks (review 2B WR-06).
+            if (DevicePinEntry.isMarked(entry)) continue
             val fields = VaultModel.textOf(entry.fields)
             if (VaultModel.appsOf(fields).isNotEmpty()) continue
             val written = when (VaultModel.classify(fields, entry.customData.mapValues { it.value.value })) {
@@ -1626,7 +1637,9 @@ internal object ImportMerge {
     /**
      * FSB's mergeEntry: of two copies of one entry, the newer (by modification time, whole seconds) becomes the
      * entry and the older goes into its history unless a copy with its time is already there; then the history is
-     * trimmed to max (-1 keeps it all). The second value is true when the file's copy won.
+     * trimmed to max (-1 keeps it all). The second value is true when the file's copy won. When either copy is the
+     * Lock screen PIN entry, the result keeps no history at all, so no earlier PIN stays in the file or in an export
+     * (quick task 261216-tr0, review 2A IN-04, 2B WR-06).
      */
     private fun mergeEntry(held: Entry, incoming: Entry, max: Int): Pair<Entry, Boolean> {
         val local = modTime(held)
@@ -1638,6 +1651,7 @@ internal object ImportMerge {
             val remoteHistory = if (remote < local) incoming.history + incoming.copy(history = emptyList()) else incoming.history
             held.copy(history = mergeHistories(held.history, remoteHistory)) to false
         }
+        if (DevicePinEntry.isMarked(held) || DevicePinEntry.isMarked(incoming)) return result.copy(history = emptyList()) to newer
         val trimmed = if (max >= 0 && result.history.size > max) result.copy(history = result.history.takeLast(max)) else result
         return trimmed to newer
     }
