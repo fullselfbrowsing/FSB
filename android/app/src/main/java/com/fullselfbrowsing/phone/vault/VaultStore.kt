@@ -718,6 +718,15 @@ internal object VaultOps {
     }
 
     /**
+     * The Vault tab's add (id null) or change of the Lock screen PIN entry (DevicePinEntry.save). devicePinSaved is
+     * set only when the database changed, so only a save the run then writes counts as the owner's own.
+     */
+    fun saveDevicePin(id: String?, pin: String): (KeePassDatabase) -> OpResult<EditResult> = { db ->
+        val (result, next) = DevicePinEntry.save(db, id, pin)
+        OpResult(result, next, devicePinSaved = next != null)
+    }
+
+    /**
      * Export (D-07), read only: the vault as a KeePass file under password at iterations (VaultExport.write). The
      * vault file is not changed.
      */
@@ -973,6 +982,10 @@ internal object VaultEntryRules {
         }
         return if (writes { VaultModel.writeCard(it, input) }) FormCheck.Ok(input) else FormCheck.Refused(VaultCopy.NOT_SAVED)
     }
+
+    /** The Lock screen PIN form: 4 to 16 ASCII digits, nothing trimmed (DevicePinEntry.valid). */
+    fun devicePinForm(pin: String): FormCheck<String> =
+        if (DevicePinEntry.valid(pin)) FormCheck.Ok(pin) else FormCheck.Refused(VaultCopy.DEVICE_PIN_RULE)
 
     /** Whether the writer takes the input, tried on a blank entry so nothing is touched. */
     private fun writes(write: (Entry) -> Entry): Boolean = try {

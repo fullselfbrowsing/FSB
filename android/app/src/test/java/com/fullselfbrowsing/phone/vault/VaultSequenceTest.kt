@@ -560,6 +560,40 @@ class VaultSequenceTest {
         assertFalse("commitIndex" in ports.calls)
     }
 
+    /**
+     * Quick task 261216-tr0, plan 2: an index an older build wrote, with the file's digest and groups but listing the
+     * Lock screen PIN entry, is stale, so the next run rebuilds it without that entry; a matching one is left alone.
+     */
+    @Test fun anIndexListingTheLockScreenPinEntryIsRebuiltWithoutIt() {
+        val ports = ports()
+        val login = seeded(ports)
+        assertEquals(EditResult.Updated,
+            (VaultSequence.run(ports, wrapping = false, VaultOps.saveDevicePin(null, "428913")) as Outcome.Done).value)
+        val pin = ports.index.devicePins.single()
+        assertFalse(ports.index.entries.any { it.id == pin })
+        val save = ports.index.groups.single { it.save }
+        val listed = IndexEntry(id = pin, apps = listOf(APP), kind = VaultKind.Login, title = "Lock screen PIN",
+            username = "", group = save.name, groupId = save.id, groupIds = listOf(ports.index.groups.first().id, save.id),
+            hidden = false)
+        val older = ports.index.copy(entries = ports.index.entries + listed)
+        assertEquals(ports.index.digest, older.digest)
+        assertEquals(ports.index.groups, older.groups)
+        ports.index = older
+        ports.calls.clear()
+
+        assertEquals(Unit, (VaultSequence.run(ports, wrapping = false, op = { OpResult(Unit) }) as Outcome.Done).value)
+        assertTrue("commitIndex" in ports.calls)
+        assertFalse("writeFile" in ports.calls)
+        assertFalse(ports.index.entries.any { it.id == pin })
+        assertEquals(listOf(login), ports.index.entries.map { it.id })
+        assertEquals(listOf(pin), ports.index.devicePins)
+
+        // Once rebuilt it matches, and is not committed again.
+        ports.calls.clear()
+        VaultSequence.run(ports, wrapping = false, op = { OpResult(Unit) })
+        assertFalse("commitIndex" in ports.calls)
+    }
+
     @Test fun anIndexLeftWithoutItsFileIsEmptied() {
         val ports = ports()
         seeded(ports)

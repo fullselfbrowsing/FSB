@@ -69,8 +69,8 @@ internal data class IndexEntry(
  * One group of the vault file as the index keeps it, for "Groups agents can use" and the forms' group select (FSB's
  * groupTree). id is FSB's hexId; parentId is null for the root, whose depth is 0. binned marks the Recycle Bin and
  * every group inside it, which the tab never lists; save marks FSB's save group. entries counts the entries
- * directly in the group, every kind, for FSB's "Entries: N". A group's name is not a secret: the index already
- * holds group paths.
+ * directly in the group, every kind but the Lock screen PIN entry, for FSB's "Entries: N". A group's name is not a
+ * secret: the index already holds group paths.
  */
 internal data class IndexGroup(
     val id: String,
@@ -89,12 +89,18 @@ internal data class IndexGroup(
  * FSB's summarize counts them; 0 for an index written before it was kept. groups is the file's group tree, root
  * first, each group before its subgroups; empty for an index written before it was kept, which the next vault
  * operation rebuilds (VaultSequence).
+ *
+ * The phone's Lock screen PIN entry (DevicePinEntry) is never in entries, so neither the owner's list nor an agent ever
+ * sees it, and groups' counts leave it out; devicePins keeps only its id, never a value. total still counts it, since
+ * total feeds the Delete vault confirmation and the backup nudge, which count everything the file holds.
  */
 internal data class VaultIndex(
     val digest: String,
     val entries: List<IndexEntry>,
     val total: Int = 0,
     val groups: List<IndexGroup> = emptyList(),
+    /** The live Lock screen PIN entries' ids, in file order (DevicePinEntry.ids); empty for an older index. */
+    val devicePins: List<String> = emptyList(),
 ) {
     /** The entries the owner's list shows: every login and card but those in the Recycle Bin. */
     fun ownerEntries(): List<IndexEntry> = entries.filterNot { it.binned }
@@ -143,8 +149,10 @@ internal data class VaultIndex(
                     .put("entries", group.entries),
             )
         }
-        return JSONObject().put("v", VERSION).put("digest", digest).put("total", total).put("entries", list)
-            .put("groups", tree).toString()
+        val root = JSONObject().put("v", VERSION).put("digest", digest).put("total", total).put("entries", list)
+            .put("groups", tree)
+        if (devicePins.isNotEmpty()) root.put("devicePins", JSONArray(devicePins))
+        return root.toString()
     }
 
     companion object {
@@ -165,11 +173,11 @@ internal data class VaultIndex(
         val EMPTY = VaultIndex("", emptyList())
 
         /**
-         * Logins and cards (FSB's "other" entries are left out), with or without an app; total counts every view.
-         * groups is the same database's groupsOf.
+         * Logins and cards (FSB's "other" entries and the Lock screen PIN entry are left out), with or without an app;
+         * total counts every view, that entry included. groups is the same database's groupsOf.
          */
         fun build(views: List<EntryView>, digest: String, groups: List<IndexGroup> = emptyList()): VaultIndex =
-            VaultIndex(digest, views.mapNotNull(::entryOf), views.size, groups)
+            VaultIndex(digest, views.mapNotNull(::entryOf), views.size, groups, DevicePinEntry.ids(views))
 
         /**
          * FSB's groupTree over the whole file: depth first from the root, without recursion, so a deeply nested
@@ -196,7 +204,7 @@ internal data class VaultIndex(
                     depth = depth,
                     binned = inBin,
                     save = group.uuid == save,
-                    entries = group.entries.size,
+                    entries = group.entries.count { !DevicePinEntry.isMarked(it) },
                 )
                 for (child in group.groups.asReversed()) stack.addLast(Triple(child, id, depth + 1))
             }
@@ -204,6 +212,7 @@ internal data class VaultIndex(
         }
 
         private fun entryOf(view: EntryView): IndexEntry? {
+            if (DevicePinEntry.isMarked(view.customData)) return null
             val kind = VaultModel.classify(view.fields, view.customData) ?: return null
             val apps = VaultModel.appsOf(view.fields)
             val hidden = !VaultModel.isAgentVisible(view)
@@ -244,7 +253,8 @@ internal data class VaultIndex(
                 val entries = (0 until list.length()).map { readEntry(list.getJSONObject(it)) }
                 val tree = root.optJSONArray("groups")
                 val groups = if (tree == null) emptyList() else (0 until tree.length()).map { readGroup(tree.getJSONObject(it)) }
-                VaultIndex(root.getString("digest"), entries, root.optInt("total", 0).coerceAtLeast(0), groups)
+                val pins = root.optJSONArray("devicePins")?.let(::strings).orEmpty()
+                VaultIndex(root.getString("digest"), entries, root.optInt("total", 0).coerceAtLeast(0), groups, pins)
             } catch (error: Exception) {
                 EMPTY
             }

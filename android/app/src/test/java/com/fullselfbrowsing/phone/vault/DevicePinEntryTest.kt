@@ -1,0 +1,374 @@
+package com.fullselfbrowsing.phone.vault
+
+import app.keemobile.kotpass.cryptography.EncryptedValue
+import app.keemobile.kotpass.database.Credentials
+import app.keemobile.kotpass.database.KeePassDatabase
+import app.keemobile.kotpass.database.modifiers.modifyMeta
+import app.keemobile.kotpass.database.modifiers.modifyParentGroup
+import app.keemobile.kotpass.models.CustomDataValue
+import app.keemobile.kotpass.models.Entry
+import app.keemobile.kotpass.models.EntryValue
+import app.keemobile.kotpass.models.Group
+import app.keemobile.kotpass.models.TimeData
+import com.fullselfbrowsing.phone.shell.VaultCopy
+import org.json.JSONObject
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.io.File
+import java.time.Instant
+import java.util.UUID
+
+/**
+ * The phone's Lock screen PIN as a hidden, marked entry of the vault file (quick task 261216-tr0, plan 2, R1): what
+ * the Vault tab's save writes, the one PIN FSB would ever use, and the three layers that keep it from agents (the
+ * hide flag, the index, and fillCheck), on real kotpass databases.
+ */
+class DevicePinEntryTest {
+    private val key = ByteArray(VaultFile.KEY_BYTES) { 7 }
+
+    /** A vault with one login for APP in FSB's save group. */
+    private class Vault(val db: KeePassDatabase, val login: String)
+
+    private fun vault(): Vault {
+        val created = VaultModel.createLogin(VaultFile.create(key, KeyCopies()),
+            LoginInput(title = "Mail", username = "ada", password = "pw-ada", app = APP))
+        return Vault(created.db, created.id)
+    }
+
+    private fun saved(db: KeePassDatabase, pin: String = PIN): Pair<KeePassDatabase, String> {
+        val (result, next) = DevicePinEntry.save(db, null, pin)
+        assertEquals(EditResult.Updated, result)
+        val changed = checkNotNull(next)
+        return changed to DevicePinEntry.ids(VaultFile.views(changed)).single()
+    }
+
+    private fun entriesOf(root: Group): List<Entry> = root.entries + root.groups.flatMap(::entriesOf)
+
+    private fun entry(db: KeePassDatabase, id: String): Entry = entriesOf(db.content.group).single { it.uuid.toString() == id }
+
+    private fun saveGroup(db: KeePassDatabase): Group = checkNotNull(VaultModel.findSaveGroup(db))
+
+    /** db with the entry id, which sits in FSB's save group, replaced by change(it) in place. */
+    private fun rewrite(db: KeePassDatabase, id: String, change: (Entry) -> Entry): KeePassDatabase =
+        GroupTree.rewrite(db, saveGroup(db).uuid) { group ->
+            group.copy(entries = group.entries.map { if (it.uuid.toString() == id) change(it) else it })
+        }
+
+    /** A marked entry written by hand, as another app or an older file might hold it; group null is the save group. */
+    private fun marked(
+        db: KeePassDatabase,
+        pin: String,
+        hide: Boolean = true,
+        app: String? = null,
+        group: UUID? = null,
+    ): Pair<KeePassDatabase, String> {
+        val blank = Entry(uuid = UUID.randomUUID())
+        var fields = blank.fields + (VaultModel.Fields.TITLE to EntryValue.Plain(DevicePinEntry.TITLE)) +
+            (VaultModel.Fields.PASSWORD to EntryValue.Encrypted(EncryptedValue.fromString(pin)))
+        if (app != null) fields = fields + (VaultModel.Fields.URL to EntryValue.Plain(VaultModel.ANDROID_APP_SCHEME + app))
+        val custom = buildMap {
+            put(VaultModel.CustomData.DEVICE_PIN, CustomDataValue("1"))
+            if (hide) put(VaultModel.HIDE_ENTRY_KEY, CustomDataValue("true"))
+        }
+        val entry = blank.copy(fields = fields, customData = custom, times = TimeData.create(Instant.now()))
+        val (withGroup, parent) = if (group != null) db to group else VaultModel.saveGroup(db)
+        return GroupTree.rewrite(withGroup, parent) { it.copy(entries = it.entries + entry) } to entry.uuid.toString()
+    }
+
+    /** db with a Recycle Bin under the root, and that bin's UUID. */
+    private fun withBin(db: KeePassDatabase): Pair<KeePassDatabase, UUID> {
+        val bin = Group(uuid = UUID.randomUUID(), name = "Recycle Bin")
+        return db.modifyParentGroup { copy(groups = groups + bin) }.modifyMeta { copy(recycleBinUuid = bin.uuid) } to bin.uuid
+    }
+
+    private fun assertInvalidPin(pin: String, db: KeePassDatabase) {
+        try {
+            DevicePinEntry.save(db, null, pin)
+            fail("\"$pin\" was saved")
+        } catch (error: VaultInvalid) {
+            assertEquals("pin", error.field)
+        }
+    }
+
+    // ---- (a) The tab's save -------------------------------------------------
+
+    @Test fun theSaveWritesOneHiddenMarkedEntryInTheSaveGroupWithAProtectedPinAndNoHistory() {
+        val vault = vault()
+        val (db, id) = saved(vault.db)
+        val group = saveGroup(db)
+        assertEquals(listOf(vault.login, id), group.entries.map { it.uuid.toString() })
+        val written = entry(db, id)
+        assertEquals("Lock screen PIN", written.fields.getValue(VaultModel.Fields.TITLE).content)
+        val password = written.fields.getValue(VaultModel.Fields.PASSWORD)
+        assertTrue("the PIN is a protected value", password is EntryValue.Encrypted)
+        assertEquals(PIN, password.content)
+        assertEquals("true", written.customData.getValue(VaultModel.HIDE_ENTRY_KEY).value)
+        assertEquals("1", written.customData.getValue(VaultModel.CustomData.DEVICE_PIN).value)
+        assertEquals("FSB_DevicePin", VaultModel.CustomData.DEVICE_PIN)
+        assertTrue(written.history.isEmpty())
+        assertTrue(DevicePinEntry.isMarked(written))
+        assertArrayEquals(PIN.toCharArray(), DevicePinEntry.pinOf(VaultFile.views(db)))
+        // The view agents' code reads: binned no, hidden yes.
+        val view = VaultFile.views(db).single { it.id == id }
+        assertFalse(VaultModel.isAgentVisible(view))
+    }
+
+    // ---- (b) The tab's change -----------------------------------------------
+
+    @Test fun anEditByIdReplacesOnlyThePinKeepsTheUuidAndPlaceEmptiesTheHistoryAndHidesItAgain() {
+        val vault = vault()
+        var (db, id) = saved(vault.db)
+        // A login after it, so its place in the group is checked, not merely last.
+        db = VaultModel.createLogin(db, LoginInput(title = "Shop", username = "bo", password = "pw-bo", app = APP)).db
+        // As another KeePass app might leave it: an older copy in its history, the hide flag removed, a renamed title
+        // and a note.
+        db = rewrite(db, id) { old ->
+            old.copy(
+                fields = old.fields + (VaultModel.Fields.TITLE to EntryValue.Plain("Phone PIN")) +
+                    (VaultModel.Fields.NOTES to EntryValue.Plain("kept")),
+                customData = old.customData - VaultModel.HIDE_ENTRY_KEY,
+                history = listOf(old.copy(history = emptyList())),
+            )
+        }
+        val before = entry(db, id)
+        val place = saveGroup(db).entries.indexOfFirst { it.uuid.toString() == id }
+        assertEquals(1, place)
+        assertEquals(1, before.history.size)
+
+        val (result, next) = DevicePinEntry.save(db, id, "90210")
+        assertEquals(EditResult.Updated, result)
+        val after = entry(checkNotNull(next), id)
+        assertEquals(before.uuid, after.uuid)
+        assertEquals(place, saveGroup(next).entries.indexOfFirst { it.uuid.toString() == id })
+        assertEquals(3, saveGroup(next).entries.size)
+        val password = after.fields.getValue(VaultModel.Fields.PASSWORD)
+        assertTrue(password is EntryValue.Encrypted)
+        assertEquals("90210", password.content)
+        // Only the PIN changed: a title that is not blank and every other field stay.
+        assertEquals(before.fields.keys, after.fields.keys)
+        for (name in before.fields.keys - VaultModel.Fields.PASSWORD) {
+            assertEquals(name, before.fields.getValue(name).content, after.fields.getValue(name).content)
+        }
+        assertEquals("Phone PIN", after.fields.getValue(VaultModel.Fields.TITLE).content)
+        assertEquals("true", after.customData.getValue(VaultModel.HIDE_ENTRY_KEY).value)
+        assertEquals("1", after.customData.getValue(VaultModel.CustomData.DEVICE_PIN).value)
+        assertTrue("no earlier PIN stays in the file", after.history.isEmpty())
+        assertArrayEquals("90210".toCharArray(), DevicePinEntry.pinOf(VaultFile.views(next)))
+
+        // A blank title is filled with the entry's name.
+        val untitled = rewrite(next, id) { it.copy(fields = it.fields + (VaultModel.Fields.TITLE to EntryValue.Plain(" "))) }
+        val (_, titled) = DevicePinEntry.save(untitled, id, "1234")
+        assertEquals("Lock screen PIN", entry(checkNotNull(titled), id).fields.getValue(VaultModel.Fields.TITLE).content)
+    }
+
+    // ---- (c) Conflict and Gone ----------------------------------------------
+
+    @Test fun aSecondAddIsAConflictAndAnIdThatIsNotALiveMarkedEntryIsGone() {
+        val vault = vault()
+        val (db, id) = saved(vault.db)
+        assertEquals(EditResult.Conflict to null, DevicePinEntry.save(db, null, "1111"))
+        // An id the file does not hold, and one that is not a uuid.
+        assertEquals(EditResult.Gone to null, DevicePinEntry.save(db, UUID.randomUUID().toString(), "1111"))
+        assertEquals(EditResult.Gone to null, DevicePinEntry.save(db, "not-a-uuid", "1111"))
+        // An unmarked login is never rewritten as the PIN.
+        assertEquals(EditResult.Gone to null, DevicePinEntry.save(db, vault.login, "1111"))
+        // A marked entry in the Recycle Bin is not live.
+        val (withBin, bin) = withBin(vault.db)
+        val (binned, binnedId) = marked(withBin, "2468", group = bin)
+        assertEquals(EditResult.Gone to null, DevicePinEntry.save(binned, binnedId, "1111"))
+        assertEquals(listOf(binnedId), DevicePinEntry.markedIds(VaultFile.views(binned)).toList())
+        assertTrue(DevicePinEntry.ids(VaultFile.views(binned)).isEmpty())
+        // ...so it does not block an add.
+        val (result, added) = DevicePinEntry.save(binned, null, "1111")
+        assertEquals(EditResult.Updated, result)
+        assertArrayEquals("1111".toCharArray(), DevicePinEntry.pinOf(VaultFile.views(checkNotNull(added))))
+        // The first database is unchanged by every refusal.
+        assertEquals(listOf(id), DevicePinEntry.ids(VaultFile.views(db)))
+    }
+
+    // ---- (d) The PIN rule ---------------------------------------------------
+
+    @Test fun onlyFourToSixteenAsciiDigitsAreAPin() {
+        val db = vault().db
+        for (pin in listOf("123", "1".repeat(17), "12a4", " 1234", "1234 ", "", "１２３４", "١٢٣٤")) {
+            assertFalse(pin, DevicePinEntry.valid(pin))
+            assertFalse(pin, DevicePinEntry.valid(pin.toCharArray()))
+            assertInvalidPin(pin, db)
+        }
+        for (pin in listOf("1234", "0".repeat(16), "0123456789012345")) {
+            assertTrue(pin, DevicePinEntry.valid(pin))
+            assertTrue(pin, DevicePinEntry.valid(pin.toCharArray()))
+            assertEquals(EditResult.Updated, DevicePinEntry.save(db, null, pin).first)
+        }
+        assertEquals(4, DevicePinEntry.MIN_DIGITS)
+        assertEquals(16, DevicePinEntry.MAX_DIGITS)
+    }
+
+    // ---- (e) The one PIN ----------------------------------------------------
+
+    @Test fun pinOfAnswersOnlyForExactlyOneLiveMarkedEntryWithAValidPin() {
+        val vault = vault()
+        assertNull("none", DevicePinEntry.pinOf(VaultFile.views(vault.db)))
+        val (one, _) = saved(vault.db)
+        assertArrayEquals(PIN.toCharArray(), DevicePinEntry.pinOf(VaultFile.views(one)))
+        // Two live entries: FSB never guesses which to type.
+        val (two, _) = marked(one, "1357")
+        assertEquals(2, DevicePinEntry.ids(VaultFile.views(two)).size)
+        assertNull("two live", DevicePinEntry.pinOf(VaultFile.views(two)))
+        // One in the Recycle Bin and one live: the live one.
+        val (withBin, bin) = withBin(vault.db)
+        val (binned, _) = marked(withBin, "2468", group = bin)
+        val (both, _) = marked(binned, "1357")
+        assertArrayEquals("1357".toCharArray(), DevicePinEntry.pinOf(VaultFile.views(both)))
+        // A value that is not 4 to 16 ASCII digits, as an imported file may hold.
+        val (letters, _) = marked(vault.db, "12ab")
+        assertNull("12ab", DevicePinEntry.pinOf(VaultFile.views(letters)))
+        // A release build never answers one.
+        assertNull(DevicePinEntry.pinFor(false, VaultFile.views(one)))
+        assertArrayEquals(PIN.toCharArray(), DevicePinEntry.pinFor(true, VaultFile.views(one)))
+    }
+
+    // ---- (f) Agents never reach it ------------------------------------------
+
+    @Test fun neitherTheIndexNorAFillEverReachesAMarkedEntryEvenOneNamingTheAppWithItsHideFlagRemoved() {
+        val vault = vault()
+        val (tab, id) = saved(vault.db)
+        // The variant: it names the foreground app and its BrowserHideEntry was removed elsewhere.
+        val exposed = rewrite(tab, id) { old ->
+            old.copy(
+                fields = old.fields + (VaultModel.Fields.URL to EntryValue.Plain(VaultModel.ANDROID_APP_SCHEME + APP)),
+                customData = old.customData - VaultModel.HIDE_ENTRY_KEY,
+            )
+        }
+        val exposedView = VaultFile.views(exposed).single { it.id == id }
+        assertTrue("the variant would be agent-visible by the hide flag alone", VaultModel.isAgentVisible(exposedView))
+        assertTrue(APP in VaultModel.appsOf(exposedView.fields))
+
+        for ((name, db) in listOf("tab" to tab, "exposed" to exposed)) {
+            val views = VaultFile.views(db)
+            val index = VaultIndex.build(views, "digest", VaultIndex.groupsOf(db))
+            assertFalse(name, index.ownerEntries().any { it.id == id })
+            assertFalse(name, index.entries.any { it.id == id })
+            val agent = index.agentEntries(APP, VaultKind.Login, emptySet())
+            assertFalse(name, agent.any { it.id == id })
+            assertEquals(name, listOf(vault.login), agent.map { it.id })
+            assertEquals(name, listOf(id), index.devicePins)
+            // The save group's "Entries: N" leaves it out; total counts everything the file holds.
+            assertEquals(name, 1, index.groups.single { it.save }.entries)
+            assertEquals(name, 2, index.total)
+            assertEquals(name, FillCheck.Missing,
+                fillCheck(views, id, VaultKind.Login, APP, emptySet(), VaultSwitches(), wantUsername = false))
+            // The login beside it still fills.
+            assertTrue(name, fillCheck(views, vault.login, VaultKind.Login, APP, emptySet(), VaultSwitches(), wantUsername = false)
+                is FillCheck.Ready)
+        }
+
+        // Without the marker the same entry would fill: the marker is what refuses it.
+        val unmarked = rewrite(exposed, id) { it.copy(customData = it.customData - VaultModel.CustomData.DEVICE_PIN) }
+        assertTrue(fillCheck(VaultFile.views(unmarked), id, VaultKind.Login, APP, emptySet(), VaultSwitches(), wantUsername = false)
+            is FillCheck.Ready)
+
+        // The fill resolves its id among the index's agent entries and refuses any other before the file is opened.
+        val controller = source("vault/VaultController.kt")
+        val handle = controller.substringAfter("fun handle(raw: String)").substringBefore("\n    }\n")
+        val choices = handle.indexOf("val choices = VaultStore.index(service).agentEntries(target.app, kind, VaultStore.denied(service))")
+        val refused = handle.indexOf("val entry = choices.find { it.id == input.entryId } ?: return failure(\"vault_entry_unavailable\")")
+        val probe = handle.indexOf("VaultStore.probeFill(")
+        assertTrue(choices >= 0)
+        assertTrue(refused > choices)
+        assertTrue(probe > refused)
+        assertFalse(handle.contains("VaultStore.run("))
+    }
+
+    // ---- (g) The index keeps only ids ---------------------------------------
+
+    @Test fun theIndexJsonKeepsTheDevicePinIdsAndAnIndexWithoutThemHasNoSuchKey() {
+        val (db, id) = saved(vault().db)
+        val index = VaultIndex.build(VaultFile.views(db), "digest", VaultIndex.groupsOf(db))
+        val json = index.toJson()
+        assertEquals(listOf(id), VaultIndex.fromJson(json).devicePins)
+        assertEquals(index, VaultIndex.fromJson(json))
+        assertEquals(id, JSONObject(json).getJSONArray("devicePins").getString(0))
+        assertFalse("no value", json.contains(PIN))
+        val other = vault().db
+        val plain = VaultIndex.build(VaultFile.views(other), "digest", VaultIndex.groupsOf(other))
+        assertFalse(JSONObject(plain.toJson()).has("devicePins"))
+        assertTrue(VaultIndex.fromJson(plain.toJson()).devicePins.isEmpty())
+    }
+
+    // ---- (h) Export ---------------------------------------------------------
+
+    @Test fun anExportKeepsTheHideFlagTheMarkerAndAProtectedPin() {
+        val (db, id) = saved(vault().db)
+        val file = VaultExport.write(db, PASSWORD, ExportKdf.MIN_ITERATIONS)
+        val reopened = VaultFile.decode(file.bytes, Credentials.from(EncryptedValue.fromString(PASSWORD)), own = false)
+        val exported = entry(reopened, id)
+        assertEquals("true", exported.customData.getValue(VaultModel.HIDE_ENTRY_KEY).value)
+        assertEquals("1", exported.customData.getValue(VaultModel.CustomData.DEVICE_PIN).value)
+        val password = exported.fields.getValue(VaultModel.Fields.PASSWORD)
+        assertTrue(password is EntryValue.Encrypted)
+        assertEquals(PIN, password.content)
+        assertFalse(VaultModel.isAgentVisible(VaultFile.views(reopened).single { it.id == id }))
+        file.bytes.fill(0)
+    }
+
+    // ---- (i) Only a change is the owner's save -------------------------------
+
+    @Test fun saveDevicePinSetsDevicePinSavedOnlyWhenItChangedTheDatabase() {
+        val vault = vault()
+        val added = VaultOps.saveDevicePin(null, PIN)(vault.db)
+        assertEquals(EditResult.Updated, added.value)
+        assertNotNull(added.changed)
+        assertTrue(added.devicePinSaved)
+        val db = checkNotNull(added.changed)
+        val id = DevicePinEntry.ids(VaultFile.views(db)).single()
+        val changed = VaultOps.saveDevicePin(id, "1234")(db)
+        assertTrue(changed.devicePinSaved)
+        assertNotNull(changed.changed)
+        for (refused in listOf(VaultOps.saveDevicePin(null, "1234")(db), VaultOps.saveDevicePin(vault.login, "1234")(db))) {
+            assertNull(refused.changed)
+            assertFalse(refused.devicePinSaved)
+        }
+        // Every other operation leaves it false.
+        assertFalse(VaultOps.reveal(id)(db).devicePinSaved)
+        assertFalse(VaultOps.delete(id)(db).devicePinSaved)
+        assertFalse(VaultOps.addLogin(LoginInput(title = "X", username = "x", password = "pw-x", app = APP))(db).devicePinSaved)
+    }
+
+    // ---- (j) The form -------------------------------------------------------
+
+    @Test fun theFormRefusesWithTheRuleAndAcceptsFourToSixteenDigits() {
+        assertEquals("Enter 4 to 16 digits.", VaultCopy.DEVICE_PIN_RULE)
+        for (pin in listOf("123", "12a4", "", " 1234", "1".repeat(17))) {
+            assertEquals(pin, FormCheck.Refused(VaultCopy.DEVICE_PIN_RULE), VaultEntryRules.devicePinForm(pin))
+        }
+        for (pin in listOf("1234", "1".repeat(16))) {
+            assertEquals(FormCheck.Ok(pin), VaultEntryRules.devicePinForm(pin))
+        }
+    }
+
+    // ---- (k) The model writes nothing down ----------------------------------
+
+    @Test fun theEntryModelNamesNoLoggerNoBridgeAndNotTheLockedCopy() {
+        val text = source("vault/DevicePinEntry.kt")
+        for (needle in listOf("Log.", "println", "AuditLog", "EnvelopeCodec", "UsageMeter", "LockPinVault", "lockpin")) {
+            assertFalse("DevicePinEntry.kt names $needle", text.contains(needle))
+        }
+        assertFalse(text.contains("import android."))
+    }
+
+    private fun source(name: String): String =
+        File(System.getProperty("fsb.repo.root"), "android/app/src/main/java/com/fullselfbrowsing/phone/$name").readText()
+
+    private companion object {
+        const val APP = "com.example.mail"
+        const val PIN = "428913"
+        const val PASSWORD = "export test passphrase"
+    }
+}

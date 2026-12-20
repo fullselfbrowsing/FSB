@@ -57,6 +57,11 @@ internal data class OpResult<T>(
     val changed: KeePassDatabase? = null,
     val legacyIds: List<String> = emptyList(),
     val choices: ImportChoices? = null,
+    /**
+     * True only for the Vault tab's save of the Lock screen PIN entry (VaultOps.saveDevicePin), and honoured only once
+     * that save is written.
+     */
+    val devicePinSaved: Boolean = false,
 )
 
 /**
@@ -159,8 +164,11 @@ internal object VaultSequence {
             val digest = bytes?.let(VaultFile::digest).orEmpty()
             val stored = ports.readIndex()
             // An index from another file, one written before it kept the group tree (every index built from a file
-            // holds at least the root), or one left listing entries after the file went, is rebuilt.
-            val stale = if (bytes != null) stored.digest != digest || stored.groups.isEmpty() else stored != VaultIndex.EMPTY
+            // holds at least the root), or one left listing entries after the file went, is rebuilt. So is one that
+            // lists an entry the file marks as the Lock screen PIN, as an older build wrote it; that check can never
+            // fail the run.
+            val stale = (if (bytes != null) stored.digest != digest || stored.groups.isEmpty() else stored != VaultIndex.EMPTY) ||
+                runCatching { DevicePinEntry.indexListsMarked(stored, VaultFile.views(opened)) }.getOrDefault(false)
 
             val answer = try {
                 op(opened)

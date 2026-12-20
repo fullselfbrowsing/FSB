@@ -177,6 +177,8 @@ internal object VaultModel {
         const val LEGACY_KEY = "FSB_LegacyKey"
         const val SAVE_GROUP = "FSB_SaveGroup"
         const val FIELDS = "FSB_Fields"
+        /** Marks the phone's Lock screen PIN entry, "1" as FSB_SaveGroup is (quick task 261216-tr0). */
+        const val DEVICE_PIN = "FSB_DevicePin"
     }
 
     /** Names a login's extra field may never take (FSB's RESERVED_EXACT and RESERVED_PREFIXES). */

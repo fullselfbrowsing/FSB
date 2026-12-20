@@ -41,6 +41,7 @@ internal fun fillCheck(
     wanted: Set<CardField> = emptySet(),
 ): FillCheck {
     val view = views.find { it.id == id } ?: return FillCheck.Missing
+    if (DevicePinEntry.isMarked(view.customData)) return FillCheck.Missing
     if (VaultModel.classify(view.fields, view.customData) != kind) return FillCheck.Missing
     if (app !in VaultModel.appsOf(view.fields)) return FillCheck.Missing
     if (!VaultModel.isAgentVisible(view) || VaultModel.inDeniedGroup(view.groupIds, denied)) return FillCheck.Missing

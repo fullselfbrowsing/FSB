@@ -237,6 +237,9 @@ internal object VaultCopy {
     const val BAD_EXPIRY = "Card is expired or expiry is invalid"
     const val BAD_CVV = "The security code must be 3 or 4 digits"
 
+    /** The Lock screen PIN form's one rule (quick task 261216-tr0). */
+    const val DEVICE_PIN_RULE = "Enter 4 to 16 digits."
+
     fun numberKept(last4: String): String = "Saved number ends in $last4. Leave blank to keep it."
 
     // Groups agents can use.
