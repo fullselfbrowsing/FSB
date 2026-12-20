@@ -56,6 +56,7 @@ import com.fullselfbrowsing.phone.bridge.TokenStore
 import com.fullselfbrowsing.phone.indicator.AgentNotifier
 import com.fullselfbrowsing.phone.record.UsageMeter
 import com.fullselfbrowsing.phone.session.TestLockPin
+import com.fullselfbrowsing.phone.vault.VaultStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -75,12 +76,23 @@ internal data class SettingsDraft(val look: PhoneAppearance, val phone: PhoneSet
     /**
      * Each store fires its listeners only for values that changed, so saving the same values is quiet. The first save
      * with Test lock screen on makes the test PIN, which is kept after that (quick task 261216-j18, D-07).
+     *
+     * Let the agent unlock with the saved PIN (quick task 261216-tr0, D1, D2): a save with it off clears the Lock screen
+     * PIN's locked-usable copy at once, and one that turns it on writes the copy from the vault's one valid entry, the
+     * only way besides the Vault tab's own save that one is written. Turning it off and on never resets the breaker.
+     * [switched] is VaultStore.autoUnlockSwitched, which a test replaces.
      */
-    fun save(context: Context) {
+    fun save(
+        context: Context,
+        switched: (Context, Boolean) -> Unit = { into, on -> VaultStore.autoUnlockSwitched(into, on) },
+    ) {
+        val wasOn = PhoneSettings.read(context).autoUnlock
         look.save(context)
         phone.save(context)
         if (phone.testLock) TestLockPin.ensure(context)
         if (priceAsRead) UsageMeter.savePriceAs(context, priceAs)
+        if (!phone.autoUnlock) switched(context, false)
+        else if (!wasOn) switched(context, true)
     }
 }
 

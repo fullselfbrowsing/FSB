@@ -179,16 +179,21 @@ internal object SettingsCopy {
      */
     const val LOCK_PIN_DISABLED = "Turned off after a failed unlock. Check it matches your current lock screen PIN, " +
         "then save it in the Vault tab."
+
+    /** The switch is off, so FSB keeps no copy of the PIN (review 2 fix pass 1, D2). */
+    const val LOCK_PIN_OFF = "While this is off, FSB keeps no copy of the PIN that works while the phone is locked."
     const val LOCK_PIN_HINT = "Kept in the vault as an entry hidden from agents, with one encrypted copy on this " +
         "phone that works while it is locked. Never sent to the agent or over the bridge."
 
     /**
-     * The status row's line under Saved or Not saved, and whether it is a warning: where to add the PIN while there is
-     * no copy, the breaker's line while there is one and auto-unlock is off, and nothing otherwise.
+     * The status row's line under Saved or Not saved, and whether it is a warning. The breaker's line comes first,
+     * whether a copy is there or not, so a failed unlock is never hidden behind Not saved (review 2A IN-02). Then, with
+     * the switch off, that FSB keeps no copy; then where to add the PIN while there is no copy; nothing otherwise.
      */
-    fun lockPinLine(saved: Boolean, tripped: Boolean): Pair<String, Boolean>? = when {
-        !saved -> LOCK_PIN_ADD to false
+    fun lockPinLine(saved: Boolean, tripped: Boolean, on: Boolean): Pair<String, Boolean>? = when {
         tripped -> LOCK_PIN_DISABLED to true
+        !on -> LOCK_PIN_OFF to false
+        !saved -> LOCK_PIN_ADD to false
         else -> null
     }
 

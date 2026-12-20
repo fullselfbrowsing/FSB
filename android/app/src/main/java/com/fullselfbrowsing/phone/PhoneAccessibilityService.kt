@@ -99,6 +99,7 @@ import com.fullselfbrowsing.phone.shell.VaultSurface
 import com.fullselfbrowsing.phone.trigger.LiveTriggers
 import com.fullselfbrowsing.phone.vault.VaultController
 import com.fullselfbrowsing.phone.vault.VaultForeground
+import com.fullselfbrowsing.phone.vault.VaultStore
 import com.fullselfbrowsing.phone.shell.HandsetState
 import com.fullselfbrowsing.phone.shell.PhoneAppearance
 import com.fullselfbrowsing.phone.shell.PhoneSettings
@@ -400,6 +401,9 @@ class PhoneAccessibilityService : AccessibilityService() {
         // load is still running, so it is in place before any event or agent call is handled (review IN-02).
         observationHandler.post { AppAccess.install(this) }
         observationHandler.post { UsageMeter.install(this) }
+        // Quick task 261216-tr0 (D2, D5, D6): the Lock screen PIN's locked-usable copy is dropped at start when the
+        // switch is off, the phone has no secure lock, or an older build wrote it. On the vault thread; no vault opens.
+        VaultStore.tidyDevicePin(this)
         runCatching {
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_PACKAGE_ADDED)

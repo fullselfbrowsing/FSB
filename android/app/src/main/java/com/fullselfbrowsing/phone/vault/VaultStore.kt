@@ -25,6 +25,8 @@ import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import javax.crypto.Cipher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * The cipher for one operation, or why there is none. Ready's prompt says whether a fingerprint must release the
@@ -303,20 +305,28 @@ internal object VaultStore {
         runCatching { VaultKeyWrap.secure(context) }.getOrDefault(false)
 
     /**
+     * Moves each time Settings' switch has changed the copy (autoUnlockSwitched), so its status line reads it again.
+     * Main thread only.
+     */
+    private val devicePinMoves = MutableStateFlow(0)
+    val devicePinChanged: StateFlow<Int> = devicePinMoves
+
+    /**
      * Turning Let the agent unlock with the saved PIN off or on, from Settings' save (quick task 261216-tr0, D1, D2).
      * Off clears the copy at once on the calling thread, and again on the vault thread behind any run in flight, so no
      * reconcile that read the switch before it changed can leave one; no vault is opened. On opens the vault file once
      * with no prompt, which the phone allows only while it is unlocked, and writes the copy from its one valid entry,
-     * or none; the breaker stays as it is (D3). done runs on main.
+     * or none; the breaker stays as it is (D3). Either way devicePinChanged then moves, on main.
      */
-    fun autoUnlockSwitched(context: Context, on: Boolean, done: () -> Unit = {}) {
+    fun autoUnlockSwitched(context: Context, on: Boolean) {
         val app = context.applicationContext
+        val moved = { devicePinMoves.value += 1 }
         if (!on) {
             dropCopy(app)
-            runCatching { executor.execute { dropCopy(app); main.post { done() } } }
+            runCatching { executor.execute { dropCopy(app); main.post { moved() } } }
             return
         }
-        runUnprompted(app, write = false, op = { OpResult(Unit, devicePin = DevicePinAction.Arm) }) { done() }
+        runUnprompted(app, write = false, op = { OpResult(Unit, devicePin = DevicePinAction.Arm) }) { moved() }
     }
 
     /**

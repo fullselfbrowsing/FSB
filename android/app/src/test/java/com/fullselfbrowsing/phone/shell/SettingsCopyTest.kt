@@ -141,12 +141,12 @@ class SettingsCopyTest {
             val usage = context.getSharedPreferences(UsageMeter.PREFS, 0)
             usage.edit().putString(UsageMeter.PRICE_AS, "claude-opus-5-5").apply()
             val unread = SettingsDraft(PhoneAppearance(), PhoneSettings(reconnect = false), null, priceAsRead = false)
-            unread.save(context)
+            unread.save(context) { _, _ -> }
             assertEquals("claude-opus-5-5", usage.getString(UsageMeter.PRICE_AS, null))
             // The rest of the draft is saved all the same.
             assertFalse(PhoneSettings.read(context).reconnect)
             // Once read, the draft's model is the one saved, a cleared one included.
-            unread.copy(priceAsRead = true).save(context)
+            unread.copy(priceAsRead = true).save(context) { _, _ -> }
             assertEquals(null, usage.getString(UsageMeter.PRICE_AS, null))
             assertTrue(SettingsDraft(PhoneAppearance(), PhoneSettings(), null).priceAsRead)
         } finally {
@@ -236,10 +236,17 @@ class SettingsCopyTest {
      */
     @Test
     fun theLockScreenPinRowShowsItsStatusAndSendsTheOwnerToTheVaultTab() {
-        assertEquals(SettingsCopy.LOCK_PIN_ADD to false, SettingsCopy.lockPinLine(saved = false, tripped = false))
-        assertEquals(SettingsCopy.LOCK_PIN_ADD to false, SettingsCopy.lockPinLine(saved = false, tripped = true))
-        assertEquals(SettingsCopy.LOCK_PIN_DISABLED to true, SettingsCopy.lockPinLine(saved = true, tripped = true))
-        assertEquals(null, SettingsCopy.lockPinLine(saved = true, tripped = false))
+        assertEquals(SettingsCopy.LOCK_PIN_ADD to false, SettingsCopy.lockPinLine(saved = false, tripped = false, on = true))
+        // Review 2A IN-02: the breaker's line comes first, even with no copy, and even with the switch off.
+        for (saved in listOf(true, false)) for (on in listOf(true, false)) {
+            assertEquals(SettingsCopy.LOCK_PIN_DISABLED to true, SettingsCopy.lockPinLine(saved = saved, tripped = true, on = on))
+        }
+        assertEquals(null, SettingsCopy.lockPinLine(saved = true, tripped = false, on = true))
+        // D2: with the switch off FSB keeps no copy, and says so rather than asking for one.
+        for (saved in listOf(true, false)) {
+            assertEquals(SettingsCopy.LOCK_PIN_OFF to false, SettingsCopy.lockPinLine(saved = saved, tripped = false, on = false))
+        }
+        assertTrue(SettingsCopy.LOCK_PIN_OFF.contains("keeps no copy"))
         assertEquals("Lock screen PIN", SettingsCopy.LOCK_PIN)
         assertEquals("Not saved", SettingsCopy.LOCK_PIN_NOT_SAVED)
         assertTrue(SettingsCopy.LOCK_PIN_ADD.contains("Vault tab"))
@@ -248,15 +255,67 @@ class SettingsCopyTest {
         assertTrue(SettingsCopy.LOCK_PIN_HINT.contains("hidden from agents"))
         assertTrue(SettingsCopy.AUTO_UNLOCK_HINT.contains("FSB enters your lock screen PIN"))
         assertFalse(SettingsCopy.AUTO_UNLOCK_HINT.contains("real device PIN"))
-        // The row only reads: no field, no save, no clear, nothing written.
+        // The row only reads, on the vault thread behind anything queued before it: no field, no save, no clear, nothing
+        // written. It reads again when the saved switch moves the copy, and each time the app comes back.
         val row = repoFile("$shell/LockPinRow.kt")
-        assertTrue(row.contains("SettingsCopy.lockPinLine(status.saved, status.tripped)?.let { (text, warn) -> Hint(text, warn = warn) }"))
+        assertTrue(row.contains("SettingsCopy.lockPinLine(status.saved, status.tripped, on)?.let { (text, warn) -> Hint(text, warn = warn) }"))
         assertTrue(row.contains("Hint(SettingsCopy.LOCK_PIN_HINT)"))
-        assertTrue(row.contains("withContext(Dispatchers.IO)"))
-        for (never in listOf("OutlinedTextField", "TextButton", ".edit()", "LockPinVault.sync(", "LockPinVault.clear(",
+        assertTrue(row.contains("val on = phoneSettings().autoUnlock"))
+        assertTrue(row.contains("val moved by VaultStore.devicePinChanged.collectAsState()"))
+        assertTrue(row.contains("LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }"))
+        assertTrue(row.contains("DisposableEffect(on, moved, resumes) {"))
+        assertTrue(row.contains("VaultStore.devicePinStatus(context) { saved, tripped -> if (live) state = LockPinState(saved, tripped) }"))
+        for (never in listOf("OutlinedTextField", "TextButton", ".edit()", "LockPinVault", "autoUnlockSwitched",
             "rememberCoroutineScope", "LocalActivity")) {
             assertFalse(never, row.contains(never))
         }
+    }
+
+    /**
+     * Review 2 fix pass 1, D1 and D2: Settings' save is where the switch acts on the Lock screen PIN's locked-usable
+     * copy. Off clears it at once, with no vault opened, and again behind any run in flight; turning it on opens the
+     * vault once, unprompted, as an Arm. The status line reads it again after either.
+     */
+    @Test
+    fun theSwitchClearsTheCopyWhenOffAndWritesItOnlyWhenTurnedOn() {
+        val tab = repoFile("$shell/SettingsTab.kt")
+        val save = tab.substringAfter("    fun save(\n        context: Context,").substringBefore("\n    }\n")
+        assertTrue(save.contains("switched: (Context, Boolean) -> Unit = { into, on -> VaultStore.autoUnlockSwitched(into, on) },"))
+        assertTrue(save.indexOf("val wasOn = PhoneSettings.read(context).autoUnlock") in 0 until save.indexOf("phone.save(context)"))
+        assertTrue(save.indexOf("phone.save(context)") < save.indexOf("switched(context, false)"))
+
+        // Behaviourally: every save with it off clears, only a save that turns it on writes, and one that keeps it on
+        // does nothing.
+        val files = HashMap<String, MemoryPrefs>()
+        val context = object : ContextWrapper(null) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = files.getOrPut(name) { MemoryPrefs() }
+        }
+        val calls = mutableListOf<Boolean>()
+        fun saved(on: Boolean) = SettingsDraft(PhoneAppearance(), PhoneSettings(autoUnlock = on), null, priceAsRead = false)
+            .save(context) { _, turned -> calls += turned }
+        saved(false)
+        assertEquals(listOf(false), calls)
+        saved(true)
+        assertEquals(listOf(false, true), calls)
+        saved(true)
+        assertEquals("kept on: nothing", listOf(false, true), calls)
+        saved(false)
+        saved(false)
+        assertEquals(listOf(false, true, false, false), calls)
+
+        val store = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/vault/VaultStore.kt")
+        val switched = store.substringAfter("    fun autoUnlockSwitched(context: Context, on: Boolean) {").substringBefore("\n    }\n")
+        val off = switched.substringAfter("if (!on) {").substringBefore("return")
+        assertTrue(off.indexOf("dropCopy(app)") in 0 until off.indexOf("executor.execute"))
+        assertTrue(off.contains("executor.execute { dropCopy(app); main.post { moved() } }"))
+        assertFalse("turning it off opens no vault", off.contains("runUnprompted"))
+        assertTrue(switched.contains("runUnprompted(app, write = false, op = { OpResult(Unit, devicePin = DevicePinAction.Arm) }) { moved() }"))
+        // The service's start drops a copy the switch, the screen lock or its version no longer allows (D2, D5, D6).
+        val service = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt")
+        val connected = service.substringAfter("override fun onServiceConnected() {").substringBefore("\n    }\n")
+        assertTrue(connected.contains("VaultStore.tidyDevicePin(this)"))
+        val tidy = store.substringAfter("    fun tidyDevicePin(context: Context) {").substringBefore("\n    }\n")
+        assertTrue(tidy.contains("executor.execute { LockPinVault.tidy(app, copyAllowed(app)) }"))
     }
 
     @Test
@@ -406,7 +465,7 @@ class SettingsCopyTest {
 
         // The PIN is made on the first save with Test lock screen on, after the switch itself is stored, and only there.
         assertEquals(1, Regex(Regex.escape("TestLockPin.ensure(context)")).findAll(tab).count())
-        val save = tab.substringAfter("    fun save(context: Context) {").substringBefore("\n    }\n")
+        val save = tab.substringAfter("    fun save(\n        context: Context,").substringBefore("\n    }\n")
         assertTrue(save.indexOf("phone.save(context)") in 0 until save.indexOf("if (phone.testLock) TestLockPin.ensure(context)"))
         // The row reads it off the main thread, once, and never makes one.
         val row = repoFile("$shell/TestPinRow.kt")
@@ -455,17 +514,17 @@ class SettingsCopyTest {
         }
         val pinFile = com.fullselfbrowsing.phone.session.TestLockPin.PREFS
         // Off: no PIN is made.
-        SettingsDraft(PhoneAppearance(), PhoneSettings(), null, priceAsRead = false).save(context)
+        SettingsDraft(PhoneAppearance(), PhoneSettings(), null, priceAsRead = false).save(context) { _, _ -> }
         assertEquals(null, files[pinFile]?.getString("pin", null))
         // On: one is made, after the switch is stored, and the row is told.
         val before = com.fullselfbrowsing.phone.session.TestLockPin.written.value
-        SettingsDraft(PhoneAppearance(), PhoneSettings(testLock = true), null, priceAsRead = false).save(context)
+        SettingsDraft(PhoneAppearance(), PhoneSettings(testLock = true), null, priceAsRead = false).save(context) { _, _ -> }
         val pin = files.getValue(pinFile).getString("pin", null)
         assertTrue("$pin", pin != null && Regex("[0-9]{6}").matches(pin))
         assertEquals(before + 1, com.fullselfbrowsing.phone.session.TestLockPin.written.value)
         // Kept on every later save, with the switch on or off.
-        SettingsDraft(PhoneAppearance(), PhoneSettings(testLock = true, autoLogin = true), null, priceAsRead = false).save(context)
-        SettingsDraft(PhoneAppearance(), PhoneSettings(), null, priceAsRead = false).save(context)
+        SettingsDraft(PhoneAppearance(), PhoneSettings(testLock = true, autoLogin = true), null, priceAsRead = false).save(context) { _, _ -> }
+        SettingsDraft(PhoneAppearance(), PhoneSettings(), null, priceAsRead = false).save(context) { _, _ -> }
         assertEquals(pin, files.getValue(pinFile).getString("pin", null))
         assertEquals(pin, com.fullselfbrowsing.phone.session.TestLockPin.read(context))
     }

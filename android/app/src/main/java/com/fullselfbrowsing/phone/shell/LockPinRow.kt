@@ -7,15 +7,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.fullselfbrowsing.phone.vault.LockPinVault
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.fullselfbrowsing.phone.vault.VaultStore
 
 /**
  * The Lock screen PIN's status in Settings (quick task 261216-tr0, revision R3), under Let the agent unlock with the
@@ -23,16 +28,24 @@ import kotlinx.coroutines.withContext
  *
  * The PIN lives in the Vault tab, as an entry hidden from agents, and is added, shown, changed and deleted there,
  * behind the tab's own PIN or fingerprint. This row only reads whether the one locked-usable copy is there and
- * whether auto-unlock was turned off after a failed unlock, off the main thread, and writes nothing. It draws no
- * digits and takes none, so it needs no capture block of its own.
+ * whether auto-unlock was turned off after a failed unlock, on the vault thread behind anything queued before it, and
+ * writes nothing. It reads again when the saved switch changes the copy and each time the app comes back, so a trip
+ * that happened while it was away shows (review 2B IN-06). It draws no digits and takes none, so it needs no capture
+ * block of its own.
  */
 @Composable
 internal fun LockPinRow() {
     val context = LocalContext.current
-    val state by produceState<LockPinState?>(null) {
-        value = withContext(Dispatchers.IO) {
-            LockPinState(saved = LockPinVault.has(context), tripped = LockPinVault.breakerTripped(context))
-        }
+    // The switch as saved, which is what keeps or drops the copy (D2), not the draft's.
+    val on = phoneSettings().autoUnlock
+    val moved by VaultStore.devicePinChanged.collectAsState()
+    var resumes by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }
+    var state by remember { mutableStateOf<LockPinState?>(null) }
+    DisposableEffect(on, moved, resumes) {
+        var live = true
+        VaultStore.devicePinStatus(context) { saved, tripped -> if (live) state = LockPinState(saved, tripped) }
+        onDispose { live = false }
     }
     val status = state ?: return
 
@@ -41,7 +54,7 @@ internal fun LockPinRow() {
         Text(SettingsCopy.LOCK_PIN, Modifier.weight(1f), color = colors.onSurfaceVariant)
         Text(if (status.saved) SettingsCopy.LOCK_PIN_SAVED else SettingsCopy.LOCK_PIN_NOT_SAVED, fontFamily = mono)
     }
-    SettingsCopy.lockPinLine(status.saved, status.tripped)?.let { (text, warn) -> Hint(text, warn = warn) }
+    SettingsCopy.lockPinLine(status.saved, status.tripped, on)?.let { (text, warn) -> Hint(text, warn = warn) }
     Hint(SettingsCopy.LOCK_PIN_HINT)
 }
 
