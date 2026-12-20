@@ -50,7 +50,6 @@ import com.fullselfbrowsing.phone.vault.VaultLock
 import com.fullselfbrowsing.phone.vault.VaultModel
 import com.fullselfbrowsing.phone.vault.VaultOps
 import com.fullselfbrowsing.phone.vault.VaultStore
-import kotlinx.coroutines.delay
 
 /** The rows listed before Show more, in the lists and the groups screen. */
 private const val LIST_ROWS = 30
@@ -110,8 +109,9 @@ private fun Chip(label: String) {
  * its group, "Hidden from agents" when agents cannot use it (BrowserHideEntry, or a group they may not use), and
  * "No app"; a card adds its brand, last four, expiry and holder.
  *
- * Show reads one value and displays it for 10 s, one at a time, in monospace: never selectable, never copied, and
- * dropped on leaving the tab, on a lock, when the lock's generation moves, and when its row is no longer drawn. Edit
+ * Show reads one value and displays it for SHOW_MS, 10 s, one at a time, in monospace: never selectable, never copied.
+ * A value whose read finished after the tab locked, or locked and opened again, is never drawn; once drawn it is
+ * dropped on leaving the tab, on a lock, and when its row is no longer drawn (review 2B IN-09). Edit
  * reads the entry and opens the form, and its save writes it back. Delete asks FSB's confirm first. Once the vault is
  * updated (2026-12-16, quick task 261216-pn6) none of them asks for a fingerprint; on a vault not yet updated each
  * read, save and delete asks for one biometric. No two prompts run back to back: each operation's end waits for its
@@ -134,12 +134,8 @@ internal fun EntryList(
     var target by remember { mutableStateOf<IndexEntry?>(null) }
     var cooling by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf<Pair<String, String>?>(null) }
-    LaunchedEffect(shown) {
-        if (shown != null) {
-            delay(10_000)
-            shown = null
-        }
-    }
+    // SHOW_MS, the one Show time (review 2B IN-10), restarted by each new value and cancelled with the list.
+    LaunchedEffect(shown) { if (shown != null) ShowRules.hideAfter { shown = null } }
     val lock by VaultLock.state.collectAsState()
     LaunchedEffect(lock) { if (lock != LockState.Unlocked) shown = null }
     DisposableEffect(Unit) { onDispose { shown = null } }

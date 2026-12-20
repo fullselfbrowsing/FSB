@@ -29,7 +29,6 @@ import com.fullselfbrowsing.phone.vault.DevicePinUse
 import com.fullselfbrowsing.phone.vault.LockState
 import com.fullselfbrowsing.phone.vault.VaultLock
 import com.fullselfbrowsing.phone.vault.VaultOps
-import kotlinx.coroutines.delay
 
 /**
  * The Vault tab's Lock screen PIN section (quick task 261216-tr0, plan 2, revision R1), drawn above the saved logins
@@ -46,10 +45,13 @@ import kotlinx.coroutines.delay
  * - Each entry: Saved only when it is the one PIN FSB would type, else Not used; Hidden from agents; then Show PIN,
  *   Change lock screen PIN and Delete.
  *
- * Show reads the PIN through the tab's operations and displays it for 10 s, as the saved entries show a password: in
- * monospace, never selectable or copied, its only semantics the label, and dropped on leaving the tab, on a lock, when
- * the lock's generation moves, and when its entry leaves ids. Change opens the form blank and reads nothing. Delete
- * asks first. The tab's window keeps every capture out while this shows, so the section adds no block of its own, and
+ * Show reads the PIN through the tab's operations (VaultOps.revealDevicePin) and displays it for SHOW_MS, 10 s, as the
+ * saved entries show a password: in monospace, never selectable or copied, its only semantics the label. A value
+ * whose read finished after the tab locked, or locked and opened again, is never drawn. Once drawn it is dropped when
+ * the time is up, when the section leaves the screen (leaving the tab or the app, or opening the form), and, checked
+ * each time the lock state, ids or the value moves, on a lock, on a lock generation other than the one it was read in,
+ * and when its entry leaves ids (ShowRules, review 2B IN-08, IN-09). Change opens the form blank and reads nothing.
+ * Delete asks first. The tab's window keeps every capture out while this shows, so the section adds no block of its own, and
  * it logs nothing. The copy the lock screen uses is kept by the vault store, never by this screen.
  */
 @Composable
@@ -65,18 +67,14 @@ internal fun DevicePinSection(
 ) {
     var cooling by remember { mutableStateOf(false) }
     var doomed by remember { mutableStateOf<String?>(null) }
-    var shown by remember { mutableStateOf<Pair<String, String>?>(null) }
-    LaunchedEffect(shown) {
-        if (shown != null) {
-            delay(10_000)
-            shown = null
-        }
-    }
+    var shown by remember { mutableStateOf<Shown?>(null) }
+    // Restarted by each new value, and cancelled with the section, so each Show gets its own full time.
+    LaunchedEffect(shown) { if (shown != null) ShowRules.hideAfter { shown = null } }
     val lock by VaultLock.state.collectAsState()
-    LaunchedEffect(lock) { if (lock != LockState.Unlocked) shown = null }
+    // A lock, a lock and an unlock, or the entry leaving ids (a delete, an import, a reload that no longer lists it)
+    // drops a shown PIN.
+    LaunchedEffect(lock, ids, shown) { if (shown != null && !ShowRules.stays(shown, lock, VaultLock.generation, ids)) shown = null }
     DisposableEffect(Unit) { onDispose { shown = null } }
-    // A shown PIN leaves with its entry: a delete, an import or a reload that no longer lists it drops it.
-    LaunchedEffect(ids, shown) { if (shown?.first?.let { it !in ids } == true) shown = null }
     val idle = !ops.busy && !cooling
 
     // After an operation, the next waits for its prompt to close (PromptGap).
@@ -99,7 +97,7 @@ internal fun DevicePinSection(
                 value == null -> say(VaultCopy.GONE)
                 // The tab locked, or locked and opened again, while the PIN was read: it is dropped unseen.
                 ops.closed || VaultLock.generation != generation || VaultLock.state.value != LockState.Unlocked -> Unit
-                else -> shown = id to value
+                else -> shown = Shown(id, value, generation)
             }
             // A read can rebuild a stale index, so the section follows the file.
             reload()
@@ -120,7 +118,7 @@ internal fun DevicePinSection(
         val usedLine = if (DevicePinStatus.saved(held, use.copy)) VaultCopy.DEVICE_PIN_SAVED_LINE else VaultCopy.DEVICE_PIN_NOT_USED
         ids.forEachIndexed { index, id ->
             if (index > 0) HorizontalDivider(color = colors.outlineVariant)
-            val value = shown?.takeIf { it.first == id }?.second
+            val value = shown?.takeIf { it.id == id }?.value
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     // Plain text: no selection, no copy. Its semantics are only the label, so the digits reach no
@@ -153,7 +151,7 @@ internal fun DevicePinSection(
             confirmButton = {
                 TextButton({
                     doomed = null
-                    if (shown?.first == id) shown = null
+                    if (shown?.id == id) shown = null
                     ops.operate(VaultCopy.DELETE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, "deleted", write = true, op = VaultOps.delete(id)) { gone, stop ->
                         settle()
                         say(stop ?: if (gone == true) VaultCopy.DEVICE_PIN_DELETED else VaultCopy.GONE)

@@ -124,7 +124,8 @@ class VaultTabSourceTest {
         val cards = source("shell/VaultCards.kt")
         for (expression in listOf(
             "var shown by remember { mutableStateOf<Pair<String, String>?>(null) }",
-            "delay(10_000)",
+            // SHOW_MS, the one Show time (review 2B IN-10); ShowRulesTest runs the hold.
+            "LaunchedEffect(shown) { if (shown != null) ShowRules.hideAfter { shown = null } }",
             "LaunchedEffect(lock) { if (lock != LockState.Unlocked) shown = null }",
             "DisposableEffect(Unit) { onDispose { shown = null } }",
             "LaunchedEffect(visibleIds, shown) { if (shown?.first?.let { it !in visibleIds } == true) shown = null }",
@@ -279,11 +280,11 @@ class VaultTabSourceTest {
 
         val pin = source("shell/VaultDevicePin.kt")
         for (expression in listOf(
-            "var shown by remember { mutableStateOf<Pair<String, String>?>(null) }",
-            "delay(10_000)",
-            "LaunchedEffect(lock) { if (lock != LockState.Unlocked) shown = null }",
+            // Review 2B IN-08, IN-09: the hold and the drops are ShowRules', which ShowRulesTest runs.
+            "var shown by remember { mutableStateOf<Shown?>(null) }",
+            "LaunchedEffect(shown) { if (shown != null) ShowRules.hideAfter { shown = null } }",
+            "LaunchedEffect(lock, ids, shown) { if (shown != null && !ShowRules.stays(shown, lock, VaultLock.generation, ids)) shown = null }",
             "DisposableEffect(Unit) { onDispose { shown = null } }",
-            "LaunchedEffect(ids, shown) { if (shown?.first?.let { it !in ids } == true) shown = null }",
             "ops.closed || VaultLock.generation != generation || VaultLock.state.value != LockState.Unlocked -> Unit",
             "ops.afterPromptCloses { cooling = false }",
             "VaultOps.revealDevicePin(id)",
