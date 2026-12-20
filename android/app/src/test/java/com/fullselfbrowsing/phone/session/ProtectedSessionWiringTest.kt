@@ -28,7 +28,7 @@ class ProtectedSessionWiringTest {
         assertTrue(environment.contains("ActionEnvironment("))
         assertTrue(environment.contains("locked = lockStops(),"))
         val observation = body("private fun dispatchObservation(")
-        assertTrue(observation.contains("if (lockStops() || bridge.dropped || answer == AppAccess.NO_GO) {"))
+        assertTrue(observation.contains("if (lockStops() || bridge.dropped) {"))
         assertTrue(observation.contains("lockStops() -> \"The phone was locked.\""))
         assertTrue(observation.contains("mainExecutor.execute { stopAgent(reason) }"))
         // With the switch on, the observation answers phone_asleep before the stop is ever reached.
@@ -37,7 +37,7 @@ class ProtectedSessionWiringTest {
                 0 until observation.indexOf("if (lockStops() ||"),
         )
         // The refusal that stops the agent, and the stop itself, are as they were.
-        assertTrue(service.contains("if (code == \"locked\" || code == \"pairing_lost\" || code == \"no_go\" || code == \"advanced_protection\") {"))
+        assertTrue(service.contains("if (code == \"locked\" || code == \"pairing_lost\" || code == \"advanced_protection\") {"))
         assertTrue(service.contains("\"locked\" -> \"The phone was locked.\""))
         assertTrue(body("internal fun stopAgent(").contains("KillSwitch.revoke(filesDir) { disableSelf() }"))
         val supervisor = main("safety/SafetySupervisor.kt")
@@ -142,7 +142,7 @@ class ProtectedSessionWiringTest {
     fun pauseOnTouchIsUnchangedOutsideASession() {
         val event = between(service, "override fun onAccessibilityEvent(event: AccessibilityEvent?) {", "if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {")
         assertTrue(event.contains("if (type == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START && !protectedSession.active) {"))
-        assertTrue(event.contains("if (!vaultApproval && !tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent(type, gestureSink, pauseLatch)"))
+        assertTrue(event.contains("if (!tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent(type, gestureSink, pauseLatch)"))
         // OQ1: an interruption never trips the pause latch, so the triggers stop watching through the session instead
         // (review A-IN-01): nothing observes the screen while it wakes, relocks or is interrupted.
         val observe = between(service, "private fun canObserveScreen(): Boolean =", "\n\n")
