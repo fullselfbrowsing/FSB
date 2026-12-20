@@ -420,12 +420,70 @@ class DevicePinEntryTest {
 
     @Test fun theFormRefusesWithTheRuleAndAcceptsFourToSixteenDigits() {
         assertEquals("Enter 4 to 16 digits.", VaultCopy.DEVICE_PIN_RULE)
-        for (pin in listOf("123", "12a4", "", " 1234", "1".repeat(17))) {
-            assertEquals(pin, FormCheck.Refused(VaultCopy.DEVICE_PIN_RULE), VaultEntryRules.devicePinForm(pin))
+        for (pin in listOf("123", "12a4", "", " 1234", "1".repeat(17), "1234 5678", "\u0661\u0662\u0663\u0664")) {
+            assertEquals(pin.length.toString(), FormCheck.Refused(VaultCopy.DEVICE_PIN_RULE), VaultEntryRules.devicePinForm(pin, pin))
         }
         for (pin in listOf("1234", "1".repeat(16))) {
-            assertEquals(FormCheck.Ok(pin), VaultEntryRules.devicePinForm(pin))
+            assertEquals(FormCheck.Ok(pin), VaultEntryRules.devicePinForm(pin, pin))
         }
+    }
+
+    /**
+     * Review 2A WR-03, 2B IN-05: the PIN is typed twice, and only two equal entries save. A typo is caught here, before
+     * FSB ever spends a real lock-screen attempt on it.
+     */
+    @Test fun theFormTakesThePinTwiceAndAMismatchSavesNothing() {
+        assertEquals("PINs do not match", VaultCopy.PINS_DIFFER)
+        for ((pin, again) in listOf(PIN to "428914", PIN to "", PIN to "42891", PIN to "4289130", "1234" to "4321")) {
+            assertEquals(again.length.toString(), FormCheck.Refused(VaultCopy.PINS_DIFFER), VaultEntryRules.devicePinForm(pin, again))
+        }
+        // The first entry's rule is said before any comparison.
+        assertEquals(FormCheck.Refused(VaultCopy.DEVICE_PIN_RULE), VaultEntryRules.devicePinForm("12", "12"))
+        assertEquals(FormCheck.Ok(PIN), VaultEntryRules.devicePinForm(PIN, PIN))
+    }
+
+    /**
+     * Review 2A IN-07: the fields keep exactly what was typed or pasted, so the form says what is wrong as it is typed,
+     * rather than quietly saving a different PIN: the rule for a non-digit, a space or a 17th digit in either field,
+     * the mismatch once the second entry can no longer become the first, and nothing while it still can.
+     */
+    @Test fun whileTypingTheFormSaysTheRuleOrTheMismatchAndNeverRewritesTheEntry() {
+        val rule = VaultCopy.DEVICE_PIN_RULE
+        val differ = VaultCopy.PINS_DIFFER
+        val cases = listOf(
+            Triple("", "", null),
+            Triple("4", "", null),
+            Triple(PIN, "", null),
+            Triple(PIN, "4", null),
+            Triple(PIN, "42891", null),
+            Triple(PIN, PIN, null),
+            Triple("1".repeat(16), "1".repeat(16), null),
+            Triple(PIN, "5", differ),
+            Triple(PIN, "428914", differ),
+            Triple(PIN, "4289130", differ),
+            Triple("1234", "12", null),
+            Triple("1234 5678", "", rule),
+            Triple("12a4", "12a4", rule),
+            Triple("1".repeat(17), "", rule),
+            Triple(PIN, "4289 13", rule),
+            Triple("", "1".repeat(17), rule),
+            Triple("123", "123", rule),
+        )
+        for ((pin, again, said) in cases) {
+            assertEquals("${pin.length}/${again.length}", said, VaultEntryRules.devicePinTyping(pin, again))
+        }
+        // Nothing the form can say names a digit.
+        for (text in listOf(differ)) assertFalse(text, text.any { it.isDigit() })
+        // The form keeps the raw entry: no filter, no cut, two fields, and Save only once both match.
+        val forms = File(System.getProperty("fsb.repo.root"), "android/app/src/main/java/com/fullselfbrowsing/phone/shell/VaultForms.kt").readText()
+        val form = forms.substringAfter("internal fun DevicePinForm(").substringBefore("\n}\n")
+        assertFalse(form.contains(".filter"))
+        assertFalse(form.contains(".take("))
+        assertTrue(form.contains("pin = typed\n"))
+        assertTrue(form.contains("again = typed\n"))
+        assertTrue(form.contains("saveEnabled = !busy && ready"))
+        assertTrue(form.contains("val ready = VaultEntryRules.devicePinForm(pin, again) is FormCheck.Ok"))
+        assertTrue(form.contains("problem.ifEmpty { typing ?: error }"))
     }
 
     // ---- (k) The model writes nothing down ----------------------------------

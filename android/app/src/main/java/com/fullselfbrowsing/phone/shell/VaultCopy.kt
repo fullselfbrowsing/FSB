@@ -249,6 +249,9 @@ internal object VaultCopy {
     const val ADD_DEVICE_PIN = "Add lock screen PIN"
     const val CHANGE_DEVICE_PIN = "Change lock screen PIN"
     const val DEVICE_PIN_FIELD = "Your phone’s PIN"
+
+    /** The form's second field: the same PIN again, so a typo is caught before FSB ever types it (review 2A WR-03). */
+    const val DEVICE_PIN_AGAIN = "Enter it again"
     const val SHOW_DEVICE_PIN = "Show PIN"
     const val HIDE_DEVICE_PIN = "Hide PIN"
 

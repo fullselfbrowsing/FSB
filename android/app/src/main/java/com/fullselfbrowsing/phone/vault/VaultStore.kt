@@ -1158,9 +1158,34 @@ internal object VaultEntryRules {
         return if (writes { VaultModel.writeCard(it, input) }) FormCheck.Ok(input) else FormCheck.Refused(VaultCopy.NOT_SAVED)
     }
 
-    /** The Lock screen PIN form: 4 to 16 ASCII digits, nothing trimmed (DevicePinEntry.valid). */
-    fun devicePinForm(pin: String): FormCheck<String> =
-        if (DevicePinEntry.valid(pin)) FormCheck.Ok(pin) else FormCheck.Refused(VaultCopy.DEVICE_PIN_RULE)
+    /**
+     * The Lock screen PIN form, which takes the PIN twice (review 2A WR-03, 2B IN-05): pin must be 4 to 16 ASCII
+     * digits, nothing trimmed (DevicePinEntry.valid), and again must be the same. A mismatch is refused, so nothing is
+     * saved and no attempt on the real lock screen is spent on a typo.
+     */
+    fun devicePinForm(pin: String, again: String): FormCheck<String> = when {
+        !DevicePinEntry.valid(pin) -> FormCheck.Refused(VaultCopy.DEVICE_PIN_RULE)
+        again != pin -> FormCheck.Refused(VaultCopy.PINS_DIFFER)
+        else -> FormCheck.Ok(pin)
+    }
+
+    /**
+     * What the Lock screen PIN form says while the owner types, before any save (review 2A IN-07). The fields keep
+     * exactly what was typed or pasted, so this is where a wrong entry is caught: the rule as soon as either field
+     * holds anything but ASCII digits or more than DevicePinEntry.MAX_DIGITS of them; that the two differ once the
+     * second can no longer become the first; and the rule again for two equal entries too short to be a PIN. null
+     * while nothing is wrong yet. Names no digit.
+     */
+    fun devicePinTyping(pin: String, again: String): String? {
+        fun broken(text: String) = text.length > DevicePinEntry.MAX_DIGITS || text.any { it !in '0'..'9' }
+        return when {
+            broken(pin) || broken(again) -> VaultCopy.DEVICE_PIN_RULE
+            again.isEmpty() -> null
+            again != pin && (again.length >= pin.length || !pin.startsWith(again)) -> VaultCopy.PINS_DIFFER
+            again == pin && !DevicePinEntry.valid(pin) -> VaultCopy.DEVICE_PIN_RULE
+            else -> null
+        }
+    }
 
     /** Whether the writer takes the input, tried on a blank entry so nothing is touched. */
     private fun writes(write: (Entry) -> Entry): Boolean = try {

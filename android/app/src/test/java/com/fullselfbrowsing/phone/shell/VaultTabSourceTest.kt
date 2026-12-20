@@ -199,7 +199,8 @@ class VaultTabSourceTest {
             "VaultCopy.DEVICE_PIN_SHOWN,")) {
             assertTrue(heard, forms.contains(heard))
         }
-        assertEquals(4, Regex("(?<!fun )SecretField\\(").findAll(forms).count())
+        // Five uses: the password, the card number, the security code, and the Lock screen PIN twice (review 2A WR-03).
+        assertEquals(5, Regex("(?<!fun )SecretField\\(").findAll(forms).count())
     }
 
     /**
@@ -305,24 +306,37 @@ class VaultTabSourceTest {
         val forms = source("shell/VaultForms.kt")
         val pinForm = forms.substringAfter("internal fun DevicePinForm(").substringBefore("\n}\n")
         for (expression in listOf(
-            "VaultEntryRules.devicePinForm(",
+            "VaultEntryRules.devicePinForm(pin, again)",
+            "VaultEntryRules.devicePinTyping(pin, again)",
             "VaultCopy.DEVICE_PIN_SHOWN,",
+            "VaultCopy.DEVICE_PIN_AGAIN,",
             "keyboard = KeyboardType.NumberPassword",
             "kept = null",
-            "pin = typed.filter { it in '0'..'9' }.take(DevicePinEntry.MAX_DIGITS)",
+            "pin = typed\n",
+            "again = typed\n",
+            "saveEnabled = !busy && ready",
             "onSave(check.value)",
             "var pin by remember { mutableStateOf(\"\") }",
+            "var again by remember { mutableStateOf(\"\") }",
             "onDispose {",
         )) assertTrue(expression, pinForm.contains(expression))
-        // The typed PIN is dropped after the save hands it on.
+        // Review 2A WR-03, IN-07: the PIN is typed twice, and neither field filters or cuts what was typed or pasted.
+        assertEquals(2, Regex("(?<!fun )SecretField\\(").findAll(pinForm).count())
+        assertFalse(pinForm.contains(".filter"))
+        assertFalse(pinForm.contains(".take("))
+        // Both typed values are dropped after the save hands the PIN on, and both when the form closes.
         assertTrue(pinForm.indexOf("onSave(check.value)") in 0 until pinForm.lastIndexOf("pin = \"\""))
+        assertTrue(pinForm.indexOf("onSave(check.value)") in 0 until pinForm.lastIndexOf("again = \"\""))
+        val closing = pinForm.substringAfter("onDispose {").substringBefore("}")
+        assertTrue(closing.contains("pin = \"\""))
+        assertTrue(closing.contains("again = \"\""))
         // The edit opens blank: the form takes no saved value at all.
         assertFalse(pinForm.substringBefore(") {").contains("draft"))
 
         // I5: no label carries a digit; only the rule names its lengths.
         for (label in listOf(VaultCopy.DEVICE_PIN_TITLE, VaultCopy.ADD_DEVICE_PIN, VaultCopy.CHANGE_DEVICE_PIN,
-            VaultCopy.DEVICE_PIN_FIELD, VaultCopy.SHOW_DEVICE_PIN, VaultCopy.HIDE_DEVICE_PIN, VaultCopy.DEVICE_PIN_SHOWN,
-            VaultCopy.DEVICE_PIN_SAVED_LINE)) {
+            VaultCopy.DEVICE_PIN_FIELD, VaultCopy.DEVICE_PIN_AGAIN, VaultCopy.SHOW_DEVICE_PIN, VaultCopy.HIDE_DEVICE_PIN,
+            VaultCopy.DEVICE_PIN_SHOWN, VaultCopy.DEVICE_PIN_SAVED_LINE)) {
             assertFalse(label, label.any { it.isDigit() })
         }
         assertEquals("Enter 4 to 16 digits.", VaultCopy.DEVICE_PIN_RULE)

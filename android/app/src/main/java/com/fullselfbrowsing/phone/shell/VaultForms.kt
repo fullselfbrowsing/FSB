@@ -48,7 +48,6 @@ import com.fullselfbrowsing.phone.act.AppCatalog
 import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.AppAccessStore
 import com.fullselfbrowsing.phone.vault.CardInput
-import com.fullselfbrowsing.phone.vault.DevicePinEntry
 import com.fullselfbrowsing.phone.vault.EntryDraft
 import com.fullselfbrowsing.phone.vault.FormCheck
 import com.fullselfbrowsing.phone.vault.IndexGroup
@@ -241,16 +240,20 @@ internal fun CardForm(
 }
 
 /**
- * The Lock screen PIN form (quick task 261216-tr0, plan 2), inline in a debug build's Vault tab: one secret field for
- * the phone's own PIN, then Cancel and Save. changing says whether a saved entry is being changed; either way the form
- * opens blank, since the saved PIN is never read into it. The field keeps ASCII digits only, at most
- * DevicePinEntry.MAX_DIGITS of them. Save runs VaultEntryRules.devicePinForm; only an Ok reaches onSave. error is the
- * last save's sentence from the tab.
+ * The Lock screen PIN form (quick task 261216-tr0, plan 2), inline in a debug build's Vault tab: the phone's own PIN
+ * in one secret field and again in a second, then Cancel and Save. changing says whether a saved entry is being
+ * changed; either way the form opens blank, since the saved PIN is never read into it.
+ *
+ * Each field keeps exactly what was typed or pasted: nothing is filtered or cut, so the PIN saved is the PIN entered
+ * (review 2A IN-07). While the owner types, VaultEntryRules.devicePinTyping says the rule ("Enter 4 to 16 digits.") for
+ * anything but ASCII digits or more than 16 of them, and says so when the two entries differ. Save is enabled only
+ * once both hold the same 4 to 16 ASCII digits (review 2A WR-03, 2B IN-05), and runs VaultEntryRules.devicePinForm
+ * again; only an Ok reaches onSave, so a mismatch saves nothing. error is the last save's sentence from the tab.
  *
  * Known limit, carried from plan 1: a Compose text field keeps the typed String, and one more String per keystroke, in
- * heap state nothing can zero before garbage collection. The form drops its state after each save and when it closes,
- * the state is plain remember state that is never saved with the screen, and the save hands the value straight to
- * kotpass's protected value.
+ * heap state nothing can zero before garbage collection. The form drops both fields' state after each save and when
+ * it closes, the state is plain remember state that is never saved with the screen, and the save hands the value
+ * straight to kotpass's protected value.
  */
 @Composable
 internal fun DevicePinForm(
@@ -261,27 +264,40 @@ internal fun DevicePinForm(
     onCancel: () -> Unit,
 ) {
     var pin by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
     var problem by remember { mutableStateOf("") }
     DisposableEffect(Unit) {
         onDispose {
             pin = ""
+            again = ""
             problem = ""
         }
     }
+    // Read from what is typed, on every change: the rule or the mismatch, and whether Save may run at all.
+    val typing = VaultEntryRules.devicePinTyping(pin, again)
+    val ready = VaultEntryRules.devicePinForm(pin, again) is FormCheck.Ok
     Panel {
         Text(if (changing) VaultCopy.CHANGE_DEVICE_PIN else VaultCopy.ADD_DEVICE_PIN, fontWeight = FontWeight.SemiBold)
         SecretField(pin, VaultCopy.DEVICE_PIN_FIELD, VaultCopy.SHOW_DEVICE_PIN, VaultCopy.HIDE_DEVICE_PIN, VaultCopy.DEVICE_PIN_SHOWN,
             kept = null, keyboard = KeyboardType.NumberPassword, enabled = !busy) { typed ->
-            pin = typed.filter { it in '0'..'9' }.take(DevicePinEntry.MAX_DIGITS)
+            pin = typed
+            problem = ""
         }
-        FormEnd(problem.ifEmpty { error }, VaultCopy.SAVE, saveEnabled = !busy, cancelEnabled = !busy, onCancel = onCancel) {
-            when (val check = VaultEntryRules.devicePinForm(pin)) {
+        SecretField(again, VaultCopy.DEVICE_PIN_AGAIN, VaultCopy.SHOW_DEVICE_PIN, VaultCopy.HIDE_DEVICE_PIN, VaultCopy.DEVICE_PIN_SHOWN,
+            kept = null, keyboard = KeyboardType.NumberPassword, enabled = !busy) { typed ->
+            again = typed
+            problem = ""
+        }
+        FormEnd(problem.ifEmpty { typing ?: error }, VaultCopy.SAVE, saveEnabled = !busy && ready, cancelEnabled = !busy,
+            onCancel = onCancel) {
+            when (val check = VaultEntryRules.devicePinForm(pin, again)) {
                 is FormCheck.Refused -> problem = check.message
                 is FormCheck.Ok -> {
                     problem = ""
                     onSave(check.value)
-                    // The typed PIN leaves the form with every save.
+                    // Both typed values leave the form with every save.
                     pin = ""
+                    again = ""
                 }
             }
         }
