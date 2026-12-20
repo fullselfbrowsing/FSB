@@ -23,8 +23,9 @@
  * very next call is press_key Enter or press_enter, stepFor answers it with
  * { arm }: carryOut presses nothing and arms the next dialog on the tab to be
  * accepted, and takeArmed hands that to the next action (insert_text before
- * it sets a prompt's reply). Any other action lets the dismissed dialog go;
- * reads (refusal) keep it.
+ * it sets a prompt's reply). Any other action lets the dismissed dialog go,
+ * invoke_capability with a capability that writes among them
+ * (forgetDismissed); reads (refusal) keep it, a capability that reads too.
  */
 (function initDialogWatch(root) {
   'use strict';
@@ -174,6 +175,8 @@
       closedUnanswered.delete(tabId);
       // A read does not let a dismissed Safari dialog go: an agent reads the
       // page before it decides to accept (stepFor's dismissedStep).
+      // invoke_capability checks here too, for a capability that reads or
+      // writes; one that writes lets the dialog go itself (forgetDismissed).
       return null;
     }
     const blocked = reason || `${tool} cannot run until it is answered`;
@@ -263,6 +266,13 @@
     const shown = { type: last.type, message: clip(last.message) };
     if (last.type === 'prompt') shown.defaultPrompt = clip(last.defaultPrompt);
     dismissed.set(tabId, { dialog: shown });
+  }
+
+  // Safari: an action that does not come through stepFor, invoke_capability
+  // with a capability that writes, lets a dismissed dialog go as any other
+  // action does, so a later press_key Enter is pressed on the page.
+  function forgetDismissed(tabId) {
+    dismissed.delete(tabId);
   }
 
   // Safari: the accept an agent asked for, for the next action on the tab to
@@ -479,6 +489,7 @@
     handleEvent,
     forget,
     noteAnswered,
+    forgetDismissed,
     takeArmed
   };
   root.FsbDialogWatch = api;

@@ -4369,6 +4369,13 @@ async function handleCapabilitiesInvokeMessageRoute({ payload, client }) {
   if (sheetRefusal) return sheetRefusal;
   const blockedByDialog = dialogRefusal(tabId, 'invoke_capability');
   if (blockedByDialog) return blockedByDialog;
+  // Safari: a capability that writes is an action, so it lets a dialog the
+  // page guard dismissed go, as any other action does; one that reads keeps
+  // it. An unknown capability counts as a write, as the replay record does.
+  if (tabId !== null && replayCatalogEntry?.descriptor?.sideEffectClass !== 'read') {
+    const watch = typeof globalThis !== 'undefined' ? globalThis.FsbDialogWatch : null;
+    if (watch && typeof watch.forgetDismissed === 'function') watch.forgetDismissed(tabId);
+  }
   // Capability-call overlay treatment: emit a distinct "calling" status
   // before dispatch and a "guarded" status on a typed pending/blocked
   // result, so the on-page overlay shows something other than the generic

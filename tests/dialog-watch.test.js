@@ -28,7 +28,8 @@
 // Part 5 covers Safari, which has no debugger: the page guard in
 // background.js answers each dialog at once, Enter right after a dismissed
 // one arms the next to be accepted, and the next action carries the arm.
-// The guard is turned off once no agent owns the tab.
+// The guard is turned off once no agent owns the tab, and a capability that
+// writes lets a dismissed dialog go as any other action does.
 //
 // Node 20 compatible; binds no port.
 
@@ -1538,4 +1539,42 @@ test('Safari: reading the page before press_key Enter keeps the dismissed dialog
   assert.equal(step && step.arm && step.arm.accept, true, 'Enter after the reads still arms');
   await watch.carryOut(7, 'press_key', step);
   assert.deepEqual(plain(watch.takeArmed(7)), { accept: true });
+});
+
+// The review of a1b80902b: refusal() stopped letting a dismissed dialog go,
+// since only reads were thought to call it, but invoke_capability does too.
+test('Safari: forgetDismissed lets a dismissed dialog go', () => {
+  const { watch } = makeBrowser();
+  watch.noteAnswered(7, [SAFARI_CONFIRM]);
+  watch.forgetDismissed(7);
+  assert.equal(watch.stepFor(7, 'press_key', ENTER), null, 'Enter is pressed on the page');
+  assert.equal(watch.takeArmed(7), null);
+});
+
+test('Safari: a capability that writes lets a dismissed dialog go, one that reads keeps it', async () => {
+  const type = 'mcp:capabilities-invoke';
+  let invoked = 0;
+  global.resolveAgentTabOrError = async () => ({ success: true, tabId: 7, skipGate: true });
+  global.FsbCapabilityRouter = { async invoke() { invoked++; return { success: true, data: [] }; } };
+  try {
+    for (const [name, entry, kept] of [
+      ['write', { tier: 'T1a', descriptor: { sideEffectClass: 'write', service: 'shop' } }, false],
+      ['unknown', null, false],
+      ['read', { tier: 'T1a', descriptor: { sideEffectClass: 'read', service: 'shop' } }, true],
+    ]) {
+      const b = makeBrowser();
+      global.FsbCapabilityCatalog = { resolve: () => entry };
+      b.watch.noteAnswered(7, [SAFARI_CONFIRM]);
+      const payload = { agentId: 'agent-1', slug: 'shop.orders.cancel', params: {} };
+      const result = await messageRoutes[type].handler({ type, payload, client: null });
+      assert.equal(result.success, true, name);
+      const step = b.watch.stepFor(7, 'press_key', ENTER);
+      assert.equal(!!(step && step.arm && step.arm.accept), kept, `${name}: Enter ${kept ? 'arms the accept' : 'is pressed on the page'}`);
+    }
+    assert.equal(invoked, 3);
+  } finally {
+    delete global.resolveAgentTabOrError;
+    delete global.FsbCapabilityRouter;
+    delete global.FsbCapabilityCatalog;
+  }
 });
