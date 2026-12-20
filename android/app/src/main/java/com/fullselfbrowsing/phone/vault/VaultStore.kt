@@ -963,7 +963,15 @@ internal data class DevicePinSaved(val result: EditResult, val arm: PinArm)
 
 /** A form's answer: the input to save, or FSB's sentence for what to fix. Nothing is asked for before Ok. */
 internal sealed interface FormCheck<out T> {
-    data class Ok<T>(val value: T) : FormCheck<T>
+    /**
+     * value can be a secret: the Lock screen PIN form's is the phone's real PIN as a plain String. So toString names
+     * no value, as every other type that carries a vault secret does (review 2B WR-02): a log line, a crash report or
+     * a test's failure message that prints an Ok prints only "Ok".
+     */
+    data class Ok<T>(val value: T) : FormCheck<T> {
+        override fun toString(): String = "Ok"
+    }
+
     data class Refused(val message: String) : FormCheck<Nothing>
 }
 

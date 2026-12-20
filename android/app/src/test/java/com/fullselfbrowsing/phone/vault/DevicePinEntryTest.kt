@@ -429,6 +429,26 @@ class DevicePinEntryTest {
     }
 
     /**
+     * Review 2B WR-02: the form's answer carries the real PIN as a String, so its toString, and so any log line, crash
+     * report or assertion message that prints it, names no digit of it. The login and card answers are the same.
+     */
+    @Test fun theFormsAnswerNeverPrintsThePin() {
+        val check = VaultEntryRules.devicePinForm(PIN, PIN)
+        assertTrue(check is FormCheck.Ok)
+        assertEquals("Ok", check.toString())
+        assertFalse("$check".contains(PIN))
+        assertFalse(listOf(check).toString().contains(PIN))
+        assertFalse(FormCheck.Ok(PIN).toString().contains(PIN))
+        // Equality still compares the value, so a test can assert it without printing it.
+        assertEquals(FormCheck.Ok(PIN), check)
+        assertFalse(FormCheck.Ok("1234") == check)
+        val login = FormCheck.Ok(LoginInput(title = "Mail", username = "ada", password = "pw-ada", app = APP))
+        assertFalse(login.toString().contains("pw-ada"))
+        // Refused carries only the form's sentence.
+        assertFalse(VaultEntryRules.devicePinForm(PIN, "428914").toString().contains(PIN))
+    }
+
+    /**
      * Review 2A WR-03, 2B IN-05: the PIN is typed twice, and only two equal entries save. A typo is caught here, before
      * FSB ever spends a real lock-screen attempt on it.
      */
