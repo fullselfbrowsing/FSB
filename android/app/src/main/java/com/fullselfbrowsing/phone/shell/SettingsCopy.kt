@@ -193,8 +193,8 @@ internal object SettingsCopy {
     const val LOCK_PIN_UNUSABLE = "The lock screen PIN in the Vault tab isn’t 4 to 16 digits, so FSB can’t use it. " +
         "Change it there."
     const val LOCK_PIN_NOT_IN_USE = "Not in use yet. To use it, save it again in the Vault tab."
-    const val LOCK_PIN_HINT = "Kept in the vault as an entry hidden from agents, with one encrypted copy on this " +
-        "phone that works while it is locked. Never sent to the agent or over the bridge."
+    const val LOCK_PIN_HINT = "Kept in the vault as an entry hidden from agents. While this is on, FSB also keeps one " +
+        "encrypted copy on this phone that works while it is locked. Never sent to the agent or over the bridge."
 
     /**
      * Saved or Not saved (R3), from the same answer the Vault tab's entry shows (DevicePinStatus.saved): Saved when the

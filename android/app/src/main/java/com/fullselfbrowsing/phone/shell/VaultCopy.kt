@@ -244,9 +244,10 @@ internal object VaultCopy {
     // The Lock screen PIN section and its form, debug builds only (quick task 261216-tr0, plan 2). The owner-facing
     // name is "Lock screen PIN" everywhere. The labels carry no digit; the rule above may.
     const val DEVICE_PIN_TITLE = "Lock screen PIN"
+    /** Says when FSB types it: only with Settings' switch on (review 2B IN-03). */
     const val DEVICE_PIN_INTRO = "Debug only. When a protected session wakes your locked phone, FSB enters this PIN on " +
-        "the lock screen itself. Agents never see it, and FSB on your computer hides it from agents after an export. " +
-        "If you change your phone’s PIN, change it here too."
+        "the lock screen itself, if Let the agent unlock with the saved PIN is on in Settings. Agents never see it, and " +
+        "FSB on your computer hides it from agents after an export. If you change your phone’s PIN, change it here too."
     const val ADD_DEVICE_PIN = "Add lock screen PIN"
     const val CHANGE_DEVICE_PIN = "Change lock screen PIN"
     const val DEVICE_PIN_FIELD = "Your phone’s PIN"

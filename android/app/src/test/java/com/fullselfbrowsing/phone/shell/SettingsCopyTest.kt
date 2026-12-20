@@ -272,6 +272,8 @@ class SettingsCopyTest {
         assertTrue(SettingsCopy.LOCK_PIN_DISABLED.contains("matches your current lock screen PIN"))
         assertTrue(SettingsCopy.LOCK_PIN_DISABLED.contains("Vault tab"))
         assertTrue(SettingsCopy.LOCK_PIN_HINT.contains("hidden from agents"))
+        // D2: the copy that works while locked exists only while the switch is on, and the hint says so.
+        assertTrue(SettingsCopy.LOCK_PIN_HINT.contains("While this is on, FSB also keeps one encrypted copy"))
         assertTrue(SettingsCopy.AUTO_UNLOCK_HINT.contains("FSB enters your lock screen PIN"))
         assertFalse(SettingsCopy.AUTO_UNLOCK_HINT.contains("real device PIN"))
         // The row only reads, on the vault thread behind anything queued before it: no field, no save, no clear, nothing

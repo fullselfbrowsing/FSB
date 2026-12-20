@@ -361,6 +361,8 @@ class VaultTabSourceTest {
         assertEquals("Enter 4 to 16 digits.", VaultCopy.DEVICE_PIN_RULE)
         // W2: the owner is told to change it here whenever they change it on the phone.
         assertTrue(VaultCopy.DEVICE_PIN_INTRO.contains("change it here too"))
+        // Review 2B IN-03: FSB types it only with Settings' switch on, and the intro says so.
+        assertTrue(VaultCopy.DEVICE_PIN_INTRO.contains("if Let the agent unlock with the saved PIN is on in Settings"))
         // One owner-facing name.
         assertEquals("Lock screen PIN", VaultCopy.DEVICE_PIN_TITLE)
         assertTrue(VaultCopy.DEVICE_PIN_SAVED.startsWith("Lock screen PIN"))
