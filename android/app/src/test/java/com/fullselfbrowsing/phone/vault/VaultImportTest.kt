@@ -1279,9 +1279,31 @@ class VaultImportTest {
             return true
         }
 
-        // The locked-usable copy of the Lock screen PIN is VaultSequenceTest's; kept out of calls, so the import's
-        // ordering reads as it did.
-        override fun syncDevicePin(db: KeePassDatabase, ownerSaved: Boolean) = Unit
+        // The locked-usable copy of the Lock screen PIN, kept out of calls, so the import's ordering reads as it did.
+        // pinCopy is a plain model of it: the PIN it holds, or null. Before a write it is kept only when the database
+        // about to be written holds that PIN, and the finally keeps or clears it, as VaultStore's ports do over
+        // LockPinVault. Nothing here ever sets it: an import is never the owner's action (D1).
+        var pinCopy: String? = null
+        val pinSyncs = mutableListOf<String?>()
+
+        private fun pinOf(db: KeePassDatabase): String? = DevicePinEntry.pinOf(db)?.let { String(it).also { _ -> it.fill('\u0000') } }
+
+        override fun syncDevicePin(db: KeePassDatabase) {
+            val pin = pinOf(db)
+            pinSyncs += pin
+            if (pinCopy != null && pinCopy != pin) pinCopy = null
+        }
+
+        override fun dropDevicePinBefore(changed: KeePassDatabase): PinBefore {
+            val had = pinCopy
+            val same = had != null && had == pinOf(changed)
+            if (!same) pinCopy = null
+            return PinBefore(known = had != null, same = same, trips = 0)
+        }
+
+        override fun armDevicePin(db: KeePassDatabase, action: DevicePinAction, before: PinBefore?): PinArm {
+            throw AssertionError("an import is never the owner's action on the Lock screen PIN")
+        }
     }
 
     /** kotpass's writer with a DOCTYPE, and an ENTITY in it, ahead of the root element. */

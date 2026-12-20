@@ -333,7 +333,8 @@ class VaultSafetyTest {
         assertTrue(mainSource("vault/VaultImport.kt").contains("Thread(null, task, \"fsb-vault-import\", VAULT_THREAD_STACK_BYTES)"))
         assertTrue(mainSource("vault/VaultStore.kt").contains("Thread(null, task, \"fsb-vault\", VAULT_THREAD_STACK_BYTES)"))
         // The import thread's check, open and key file; kotpass's decode; the vault's run and its unprompted twin; and
-        // its open, op and write, and the reconcile of the Lock screen PIN's copy (quick task 261216-tr0, plan 2).
+        // its open, op and write, and the Lock screen PIN copy's reconcile, write-ahead drop and owner's arm (quick task
+        // 261216-tr0, plan 2 and review 2 fix pass 1).
         val catches = Regex("catch \\(_: StackOverflowError\\)")
         assertEquals(3, catches.findAll(mainSource("vault/VaultImport.kt")).count())
         assertEquals(1, catches.findAll(mainSource("vault/VaultFile.kt")).count())
@@ -341,7 +342,7 @@ class VaultSafetyTest {
         for (name in listOf("    fun <T> run(", "    fun <T> runUnprompted(")) {
             assertTrue(name, catches.containsMatchIn(mainSource("vault/VaultStore.kt").substringAfter(name).substringBefore("\n    }\n")))
         }
-        assertEquals(4, catches.findAll(mainSource("vault/VaultSequence.kt")).count())
+        assertEquals(6, catches.findAll(mainSource("vault/VaultSequence.kt")).count())
         // checkXml, which the database's XML and every XML key file pass through, ends with the nesting scan.
         val check = mainSource("vault/VaultImport.kt").substringAfter("internal fun checkXml(").substringBefore("\n        }\n")
         assertTrue(check.trimEnd().endsWith("scanElements(bytes, reason, maxItems)"))

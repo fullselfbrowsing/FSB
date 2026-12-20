@@ -696,23 +696,31 @@ class VaultLockTest {
         VaultSurface.leave()
     }
 
-    @Test fun aResetDeletesTheFileThenTheStateThenTheLegacyEntries() {
+    /**
+     * The locked-usable copy of the Lock screen PIN goes first, in its own commit, before the file (quick task
+     * 261216-tr0, review 2A CR-01); a copy that will not go stops the reset with the vault left as it was.
+     */
+    @Test fun aResetDropsThePinCopyThenDeletesTheFileThenTheStateThenTheLegacyEntries() {
         val calls = mutableListOf<String>()
-        fun ports(file: Boolean = true, state: Boolean = true, legacy: Boolean = true) = object : VaultRecovery.WipePorts {
+        fun ports(pin: Boolean = true, file: Boolean = true, state: Boolean = true, legacy: Boolean = true) = object : VaultRecovery.WipePorts {
+            override fun dropDevicePin(): Boolean = pin.also { calls += "dropDevicePin" }
             override fun deleteFile(): Boolean = file.also { calls += "deleteFile" }
             override fun clearState(): Boolean = state.also { calls += "clearState" }
             override fun removeLegacy(): Boolean = legacy.also { calls += "removeLegacy" }
         }
         assertTrue(VaultRecovery.reset(ports()))
-        assertEquals(listOf("deleteFile", "clearState", "removeLegacy"), calls)
+        assertEquals(listOf("dropDevicePin", "deleteFile", "clearState", "removeLegacy"), calls)
+        calls.clear()
+        assertFalse(VaultRecovery.reset(ports(pin = false)))
+        assertEquals(listOf("dropDevicePin"), calls)
         calls.clear()
         assertFalse(VaultRecovery.reset(ports(file = false)))
-        assertEquals(listOf("deleteFile"), calls)
+        assertEquals(listOf("dropDevicePin", "deleteFile"), calls)
         calls.clear()
         assertFalse(VaultRecovery.reset(ports(state = false)))
-        assertEquals(listOf("deleteFile", "clearState"), calls)
+        assertEquals(listOf("dropDevicePin", "deleteFile", "clearState"), calls)
         calls.clear()
         assertFalse(VaultRecovery.reset(ports(legacy = false)))
-        assertEquals(listOf("deleteFile", "clearState", "removeLegacy"), calls)
+        assertEquals(listOf("dropDevicePin", "deleteFile", "clearState", "removeLegacy"), calls)
     }
 }

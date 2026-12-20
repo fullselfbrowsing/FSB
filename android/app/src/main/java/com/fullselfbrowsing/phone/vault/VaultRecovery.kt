@@ -44,6 +44,12 @@ internal object VaultRecovery {
         fun keyInvalidated(): Boolean
         fun hasKey(): Boolean
         fun hasFile(): Boolean
+        /**
+         * Removes the locked-usable copy of the Lock screen PIN in its own commit; true when it is gone. It runs before
+         * the file or the key is deleted, so no interruption leaves the copy behind a deleted vault (quick task
+         * 261216-tr0, review 2A CR-01).
+         */
+        fun dropDevicePin(): Boolean
         /** Deletes the vault file and its temp file; true when neither is left. */
         fun deleteFile(): Boolean
         /**
@@ -61,12 +67,14 @@ internal object VaultRecovery {
 
     /**
      * "Start a new vault", after the owner confirmed it. It runs only in Step.OfferNewVault, so a vault the key
-     * still opens is never deleted. The file goes first, then the wrapped key and the rest, and the Keystore keys
-     * last. An interruption leaves a state this recovers from: a wrapped key with no file is offered a new vault
-     * again, and no key with no file makes a fresh Keystore key on the next save.
+     * still opens is never deleted. The locked-usable copy of the Lock screen PIN goes first, then the file, then the
+     * wrapped key and the rest, and the Keystore keys last. An interruption leaves a state this recovers from: a
+     * wrapped key with no file is offered a new vault again, and no key with no file makes a fresh Keystore key on the
+     * next save. A copy that will not go stops it, with the vault left as it was.
      */
     fun startNew(ports: ResetPorts): Boolean {
         if (step(ports.keyInvalidated(), ports.hasKey(), ports.hasFile()) != Step.OfferNewVault) return false
+        if (!ports.dropDevicePin()) return false
         if (!ports.deleteFile()) return false
         if (!ports.clearState()) return false
         ports.replaceKey()
@@ -75,6 +83,8 @@ internal object VaultRecovery {
 
     /** What Forgot PIN and Delete vault wipe, so the order runs on fakes in a JVM test. */
     interface WipePorts {
+        /** As ResetPorts.dropDevicePin: first, before the file goes (CR-01). */
+        fun dropDevicePin(): Boolean
         /** Deletes the vault file and its temp file; true when neither is left. */
         fun deleteFile(): Boolean
         /** As ResetPorts.clearState. */
@@ -84,13 +94,15 @@ internal object VaultRecovery {
     }
 
     /**
-     * Forgot PIN and Delete vault, after the owner confirmed them: the file, then the wrapped key, index and the
-     * rest, then the earlier vault's entries, stopping at the first that fails. Unlike startNew it runs whatever
+     * Forgot PIN and Delete vault, after the owner confirmed them: the locked-usable copy of the Lock screen PIN, the
+     * file, then the wrapped key, index and the rest, then the earlier vault's entries, stopping at the first that
+     * fails. Unlike startNew it runs whatever
      * the step, since the owner may always delete their own vault. The Keystore keys are not touched here: once this
      * answers true, VaultStore deletes the unlocked-device key, so a new vault never reuses a key nothing tested,
      * and sweeps the earlier vault's key.
      */
     fun reset(ports: WipePorts): Boolean {
+        if (!ports.dropDevicePin()) return false
         if (!ports.deleteFile()) return false
         if (!ports.clearState()) return false
         return ports.removeLegacy()

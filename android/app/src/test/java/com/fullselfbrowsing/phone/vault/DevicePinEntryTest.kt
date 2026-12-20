@@ -364,25 +364,35 @@ class DevicePinEntryTest {
 
     // ---- (i) Only a change is the owner's save -------------------------------
 
-    @Test fun saveDevicePinSetsDevicePinSavedOnlyWhenItChangedTheDatabase() {
+    @Test fun saveDevicePinIsTheOwnersSaveOnlyWhenItChangedTheDatabase() {
         val vault = vault()
         val added = VaultOps.saveDevicePin(null, PIN)(vault.db)
-        assertEquals(EditResult.Updated, added.value)
+        assertEquals(DevicePinSaved(EditResult.Updated, PinArm.NotArmed), added.value)
         assertNotNull(added.changed)
-        assertTrue(added.devicePinSaved)
+        assertEquals(DevicePinAction.Save, added.devicePin)
+        // The run hands what the save came to back through withArm.
+        assertEquals(DevicePinSaved(EditResult.Updated, PinArm.FailedBefore), checkNotNull(added.withArm)(PinArm.FailedBefore))
         val db = checkNotNull(added.changed)
         val id = DevicePinEntry.ids(db).single()
         val changed = VaultOps.saveDevicePin(id, "1234")(db)
-        assertTrue(changed.devicePinSaved)
+        assertEquals(DevicePinAction.Save, changed.devicePin)
         assertNotNull(changed.changed)
         for (refused in listOf(VaultOps.saveDevicePin(null, "1234")(db), VaultOps.saveDevicePin(vault.login, "1234")(db))) {
             assertNull(refused.changed)
-            assertFalse(refused.devicePinSaved)
+            assertEquals(DevicePinAction.None, refused.devicePin)
         }
-        // Every other operation leaves it false.
-        assertFalse(VaultOps.reveal(id)(db).devicePinSaved)
-        assertFalse(VaultOps.delete(id)(db).devicePinSaved)
-        assertFalse(VaultOps.addLogin(LoginInput(title = "X", username = "x", password = "pw-x", app = APP))(db).devicePinSaved)
+        // Use it anyway is read only, and the one Confirm.
+        val anyway = VaultOps.useDevicePinAnyway()(db)
+        assertNull(anyway.changed)
+        assertEquals(DevicePinAction.Confirm, anyway.devicePin)
+        // Every other operation is None: it only ever keeps or clears the copy (D1).
+        assertEquals(DevicePinAction.None, VaultOps.reveal(id)(db).devicePin)
+        assertEquals(DevicePinAction.None, VaultOps.delete(id)(db).devicePin)
+        assertEquals(DevicePinAction.None, VaultOps.addLogin(LoginInput(title = "X", username = "x", password = "pw-x", app = APP))(db).devicePin)
+        // The only ops in main that name an owner's action are the save, Use it anyway and the switch's open.
+        val store = source("vault/VaultStore.kt")
+        val actions = Regex("""devicePin = (if \(next != null\) )?DevicePinAction\.(Save|Arm|Confirm)""").findAll(store).map { it.groupValues[2] }.toList()
+        assertEquals(listOf("Save", "Confirm", "Arm").sorted(), actions.sorted())
     }
 
     // ---- (j) The form -------------------------------------------------------

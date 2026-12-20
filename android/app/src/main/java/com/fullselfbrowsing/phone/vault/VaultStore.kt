@@ -12,6 +12,7 @@ import app.keemobile.kotpass.database.modifiers.removeEntry
 import app.keemobile.kotpass.models.Entry
 import com.fullselfbrowsing.phone.BuildConfig
 import com.fullselfbrowsing.phone.project.WindowFilter
+import com.fullselfbrowsing.phone.shell.PhoneSettings
 import com.fullselfbrowsing.phone.shell.VaultCopy
 import org.json.JSONArray
 import java.io.File
@@ -92,17 +93,22 @@ internal fun keyFailure(error: Exception, locked: (InvalidKeyException) -> Boole
 }
 
 /**
- * Whether a key step says the version-2 vault key is gone, so the locked-usable copy of the Lock screen PIN is cleared
- * (quick task 261216-tr0, P-05): only Blocked(KeyLost). A locked phone is DeviceLocked, and a Keystore that did not
- * answer is Unreadable, so neither ever clears it.
+ * Whether a key step says the version-2 vault key is gone, or the phone has no secure screen lock, so the locked-usable
+ * copy of the Lock screen PIN is cleared (quick task 261216-tr0, P-05, review 2 fix pass 1 D5): Blocked(KeyLost) or
+ * Blocked(NoScreenLock). A phone with no secure lock has no lock screen PIN, and it is never a locked phone. A locked
+ * phone is DeviceLocked, and a Keystore that did not answer is Unreadable, so neither ever clears it.
  */
-internal fun lostKeyForgetsCopy(step: KeyStep): Boolean = step is KeyStep.Blocked && step.failure == VaultFailure.KeyLost
+internal fun lostKeyForgetsCopy(step: KeyStep): Boolean = step is KeyStep.Blocked &&
+    (step.failure == VaultFailure.KeyLost || step.failure == VaultFailure.NoScreenLock)
 
 /** Whether the tab's recovery read says the vault key is lost, version 1 or 2: any step but None clears the copy. */
 internal fun lostRecoveryForgetsCopy(step: VaultRecovery.Step): Boolean = step != VaultRecovery.Step.None
 
-/** Whether a fill's probe says the version-1 vault key is gone or invalidated: only vault_key_invalidated clears the copy. */
-internal fun lostFillForgetsCopy(code: String?): Boolean = code == "vault_key_invalidated"
+/**
+ * Whether a fill's probe says the version-1 vault key is gone or invalidated, or the phone has no secure screen lock
+ * (D5): vault_key_invalidated and vault_needs_screen_lock clear the copy.
+ */
+internal fun lostFillForgetsCopy(code: String?): Boolean = code == "vault_key_invalidated" || code == "vault_needs_screen_lock"
 
 /**
  * Whether the Vault tab's unlock-time open found no vault key at all (NoKey, the key step's Refused): with nothing
@@ -160,8 +166,12 @@ internal object VaultStore {
     /** Which key wraps the stored vault key (VaultRewrap.kindOf). Reads the prefs only. */
     fun wrapKind(context: Context): WrapKind = VaultKeyWrap.kind(prefs(context))
 
-    /** Whether the phone has a secure screen lock, which the unlocked-device key needs. */
-    fun screenLock(context: Context): Boolean = VaultKeyWrap.secure(context)
+    /**
+     * Whether the phone has a secure screen lock, which the unlocked-device key needs. Every answer of false clears the
+     * locked-usable copy of the Lock screen PIN (quick task 261216-tr0, D5): with no secure lock there is no lock screen
+     * PIN, so the copy cannot be right when a lock is set again. A throw is not an answer and clears nothing.
+     */
+    fun screenLock(context: Context): Boolean = VaultKeyWrap.secure(context).also { if (!it) forgetDevicePin(context) }
 
     /**
      * The cipher for one operation. allowPrompt has no default, so every caller says whether a prompt may follow.
@@ -176,8 +186,8 @@ internal object VaultStore {
      * - A fill with no key, or a file with no key, is refused. A blob of an unknown version is Blocked(UnknownVersion):
      *   nothing opens it here.
      * The unlocked-device key's steps go through classified: no screen lock, a lost key, a refused key and a locked
-     * phone each come back as Blocked, never as an exception. A Blocked(KeyLost) also clears the locked-usable copy of
-     * the Lock screen PIN on the vault thread (forgetDevicePin); a locked phone never does.
+     * phone each come back as Blocked, never as an exception. A Blocked(KeyLost) or Blocked(NoScreenLock) also clears
+     * the locked-usable copy of the Lock screen PIN (forgetDevicePin); a locked phone never does.
      */
     fun operationCipher(context: Context, write: Boolean, allowPrompt: Boolean): KeyStep {
         val prefs = prefs(context)
@@ -212,7 +222,8 @@ internal object VaultStore {
             }
             VaultSequence.KeyChoice.Refused -> KeyStep.Refused
         }
-        // Quick task 261216-tr0, P-05: a version-2 key that is gone takes the locked-usable copy of the PIN with it.
+        // Quick task 261216-tr0, P-05 and D5: a version-2 key that is gone, or no secure screen lock, takes the
+        // locked-usable copy of the PIN with it.
         if (lostKeyForgetsCopy(step)) forgetDevicePin(context)
         return step
     }
@@ -264,13 +275,73 @@ internal object VaultStore {
     ).also { if (lostRecoveryForgetsCopy(it)) forgetDevicePin(context) }
 
     /**
-     * Clears the locked-usable copy of the Lock screen PIN once the vault key is lost (quick task 261216-tr0, P-05).
-     * Posted to the vault thread, where every write of the copy runs, so it never overlaps a reconcile. The breaker is
-     * left as it is. Never throws.
+     * Clears the locked-usable copy of the Lock screen PIN once the vault key is lost or the phone has no secure screen
+     * lock (quick task 261216-tr0, P-05, D5). On the vault thread it clears at once, before anything queued behind it
+     * (review 2A WR-06). Elsewhere it is queued there with the owner generation it read, and clears only when no
+     * owner's action wrote the copy since, so a stale removal never wipes a copy the owner saved after it was decided
+     * (an owner's write checks the screen lock itself). The breaker is left as it is. Never throws.
      */
     private fun forgetDevicePin(context: Context) {
         val app = context.applicationContext
-        runCatching { executor.execute { runCatching { LockPinVault.clear(app) } } }
+        if (Thread.currentThread() === vaultThread) {
+            dropCopy(app)
+            return
+        }
+        val seen = LockPinVault.ownerGeneration()
+        runCatching { executor.execute { LockPinVault.clearUnlessOwnerWroteSince(app, seen) } }
+    }
+
+    /** The copy removed now, on the calling thread; true when it is gone. The breaker is left as it is. Never throws. */
+    private fun dropCopy(context: Context): Boolean = LockPinVault.clear(context)
+
+    /**
+     * Whether the locked-usable copy may exist at all (D2, D5): a debug build, Let the agent unlock with the saved PIN
+     * on, and a secure screen lock. Anything it cannot read counts as no. Asks the Keystore nothing.
+     */
+    private fun copyAllowed(context: Context): Boolean = BuildConfig.DEBUG &&
+        runCatching { PhoneSettings.read(context).autoUnlock }.getOrDefault(false) &&
+        runCatching { VaultKeyWrap.secure(context) }.getOrDefault(false)
+
+    /**
+     * Turning Let the agent unlock with the saved PIN off or on, from Settings' save (quick task 261216-tr0, D1, D2).
+     * Off clears the copy at once on the calling thread, and again on the vault thread behind any run in flight, so no
+     * reconcile that read the switch before it changed can leave one; no vault is opened. On opens the vault file once
+     * with no prompt, which the phone allows only while it is unlocked, and writes the copy from its one valid entry,
+     * or none; the breaker stays as it is (D3). done runs on main.
+     */
+    fun autoUnlockSwitched(context: Context, on: Boolean, done: () -> Unit = {}) {
+        val app = context.applicationContext
+        if (!on) {
+            dropCopy(app)
+            runCatching { executor.execute { dropCopy(app); main.post { done() } } }
+            return
+        }
+        runUnprompted(app, write = false, op = { OpResult(Unit, devicePin = DevicePinAction.Arm) }) { done() }
+    }
+
+    /**
+     * The locked-usable copy's housekeeping at the accessibility service's start (D2, D5, D6), on the vault thread
+     * with no vault opened: a copy is removed unless the switch is on in a debug build with a secure screen lock, and a
+     * copy an older build wrote, which names no version, is removed whatever they say.
+     */
+    fun tidyDevicePin(context: Context) {
+        val app = context.applicationContext
+        runCatching { executor.execute { LockPinVault.tidy(app, copyAllowed(app)) } }
+    }
+
+    /**
+     * Whether a copy of this version is there, and whether the breaker is on, read on the vault thread behind any run
+     * or removal queued before it, for Settings' status line. done runs on main.
+     */
+    fun devicePinStatus(context: Context, done: (saved: Boolean, tripped: Boolean) -> Unit) {
+        val app = context.applicationContext
+        runCatching {
+            executor.execute {
+                val saved = LockPinVault.has(app)
+                val tripped = LockPinVault.breakerTripped(app)
+                main.post { done(saved, tripped) }
+            }
+        }
     }
 
     /** Whether the earlier vault's entries are unreadable for good: the Keystore key they were under is gone. */
@@ -421,6 +492,9 @@ internal object VaultStore {
             override fun hasKey(): Boolean = prefs.contains(VaultIndex.KEY)
             override fun hasFile(): Boolean = File(dir, VaultFile.NAME).exists()
 
+            // CR-01: the copy goes before the file or the key does, in its own commit.
+            override fun dropDevicePin(): Boolean = dropCopy(context)
+
             override fun deleteFile(): Boolean =
                 listOf(VaultFile.NAME, VaultFile.TEMP_NAME).map { File(dir, it) }.all { !it.exists() || it.delete() }
 
@@ -467,6 +541,7 @@ internal object VaultStore {
         val reset = resetPorts(context)
         val prefs = prefs(context)
         return object : VaultRecovery.WipePorts {
+            override fun dropDevicePin(): Boolean = reset.dropDevicePin()
             override fun deleteFile(): Boolean = reset.deleteFile()
             override fun clearState(): Boolean = reset.clearState()
 
@@ -567,6 +642,7 @@ internal object VaultStore {
         context: Context,
         write: Boolean,
         op: (KeePassDatabase) -> OpResult<T>,
+        settle: (Outcome<T>) -> Unit = {},
         done: (Outcome<T>) -> Unit,
     ) {
         val app = context.applicationContext
@@ -592,23 +668,26 @@ internal object VaultStore {
                 Outcome.Failed(VaultFailure.Unreadable)
             }
             if (outcome is Outcome.Done && changed) countChange(prefs(app))
+            // On the vault thread still, before anything queued behind this run (review 2A WR-06).
+            runCatching { settle(outcome) }
             main.post { done(outcome) }
         }
     }
 
     /**
-     * Opens the vault file once, with no prompt and no change, so the reconcile at the end of VaultSequence.run brings
-     * the locked-usable copy of the Lock screen PIN in line with the file, and a stale index is rebuilt on the way (quick
-     * task 261216-tr0, P-09). The Vault tab runs it on each unlock of a debug build. It bypasses the tab's busy flag and
-     * never prompts: a version-1 vault answers UpdatePending and is left alone. No vault key at all (NoKey) means no
-     * entry can back a copy, so the copy is cleared (noVaultForgetsCopy). done runs on main whatever the outcome.
+     * Opens the vault file once, with no prompt and no change, so the reconcile at the end of VaultSequence.run keeps or
+     * clears the locked-usable copy of the Lock screen PIN (it never sets one, D1), and a stale index is rebuilt on the
+     * way (quick task 261216-tr0, P-09). The Vault tab runs it on each unlock of a debug build. It bypasses the tab's
+     * busy flag and never prompts: a version-1 vault answers UpdatePending and is left alone. No vault key at all
+     * (NoKey) means no entry can back a copy, so the copy is cleared (noVaultForgetsCopy), decided and done on the vault
+     * thread, so an owner's save queued behind it is never wiped by it (review 2A WR-06). done runs on main whatever the
+     * outcome.
      */
     fun reconcileDevicePin(context: Context, done: () -> Unit) {
         val app = context.applicationContext
-        runUnprompted(app, write = false, op = { OpResult(Unit) }) { outcome ->
+        runUnprompted(app, write = false, op = { OpResult(Unit) }, settle = { outcome ->
             if (noVaultForgetsCopy(outcome)) forgetDevicePin(app)
-            done()
-        }
+        }) { done() }
     }
 
     /**
@@ -732,18 +811,19 @@ internal object VaultStore {
                 return edit.commit()
             }
 
-            // The one reconcile of the locked-usable copy (quick task 261216-tr0, P-04), on this thread. Only a debug
-            // build reads a PIN out of db, decrypting that one entry's Password and nothing else (review 2A WR-07); a
-            // release build decrypts nothing and only ever clears. A db whose entries cannot be read clears too. The
-            // digits are zeroed here, and LockPinVault.sync never throws.
-            override fun syncDevicePin(db: KeePassDatabase, ownerSaved: Boolean) {
-                val pin = runCatching { DevicePinEntry.pinFor(BuildConfig.DEBUG, db) }.getOrNull()
-                try {
-                    LockPinVault.sync(context, pin, ownerSaved)
-                } finally {
-                    pin?.fill('\u0000')
-                }
+            // The locked-usable copy (quick task 261216-tr0, P-04, review 2 fix pass 1), on this thread. Only a debug
+            // build reads a PIN out of db, decrypting that one entry's Password and nothing else, and only when there is
+            // a copy to compare or the owner's action writes one (review 2A WR-07); a release build decrypts nothing and
+            // only ever clears. LockPinVault zeroes the digits and never throws.
+            override fun syncDevicePin(db: KeePassDatabase) {
+                LockPinVault.keepOrClear(context, copyAllowed(context)) { DevicePinEntry.pinFor(BuildConfig.DEBUG, db) }
             }
+
+            override fun dropDevicePinBefore(changed: KeePassDatabase): PinBefore? =
+                LockPinVault.before(context, copyAllowed(context)) { DevicePinEntry.pinFor(BuildConfig.DEBUG, changed) }
+
+            override fun armDevicePin(db: KeePassDatabase, action: DevicePinAction, before: PinBefore?): PinArm =
+                LockPinVault.arm(context, copyAllowed(context), action, before) { DevicePinEntry.pinFor(BuildConfig.DEBUG, db) }
         }
     }
 }
@@ -786,12 +866,26 @@ internal object VaultOps {
     }
 
     /**
-     * The Vault tab's add (id null) or change of the Lock screen PIN entry (DevicePinEntry.save). devicePinSaved is
-     * set only when the database changed, so only a save the run then writes counts as the owner's own.
+     * The Vault tab's add (id null) or change of the Lock screen PIN entry (DevicePinEntry.save). It is the owner's own
+     * Save only when the database changed, so only a save the run then writes sets the locked-usable copy, and the
+     * answer then says what that came to (D1, D3).
      */
-    fun saveDevicePin(id: String?, pin: String): (KeePassDatabase) -> OpResult<EditResult> = { db ->
+    fun saveDevicePin(id: String?, pin: String): (KeePassDatabase) -> OpResult<DevicePinSaved> = { db ->
         val (result, next) = DevicePinEntry.save(db, id, pin)
-        OpResult(result, next, devicePinSaved = next != null)
+        OpResult(
+            DevicePinSaved(result, PinArm.NotArmed),
+            next,
+            devicePin = if (next != null) DevicePinAction.Save else DevicePinAction.None,
+            withArm = { arm -> DevicePinSaved(result, arm) },
+        )
+    }
+
+    /**
+     * Use it anyway (D3): after a save the breaker kept, the owner's explicit choice to let FSB use the saved PIN. Read
+     * only; it resets the breaker only while the copy already holds the file's one valid entry, and writes no copy.
+     */
+    fun useDevicePinAnyway(): (KeePassDatabase) -> OpResult<PinArm> = {
+        OpResult(PinArm.NotArmed, devicePin = DevicePinAction.Confirm, withArm = { arm -> arm })
     }
 
     /**
@@ -853,6 +947,9 @@ internal object VaultOps {
         )
     }
 }
+
+/** The Vault tab's save of the Lock screen PIN: the edit's result, and what it came to for the locked-usable copy. */
+internal data class DevicePinSaved(val result: EditResult, val arm: PinArm)
 
 /** A form's answer: the input to save, or FSB's sentence for what to fix. Nothing is asked for before Ok. */
 internal sealed interface FormCheck<out T> {

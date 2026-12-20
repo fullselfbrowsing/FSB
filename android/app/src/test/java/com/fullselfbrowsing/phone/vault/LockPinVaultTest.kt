@@ -6,6 +6,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -17,17 +18,31 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
 /**
- * Quick task 261216-tr0, TR0-PIN-AT-REST + TR0-CIRCUIT-BREAKER, and plan 2's revision R2: the one locked-usable copy of
- * the vault's Lock screen PIN entry. The codec is exercised on the JVM with a plain JCE AES key, since AndroidKeyStore
- * is not available in a unit test; the reconcile (sync), the breaker and agent-invisibility are exercised with
- * MemoryPrefs; the copy's one writer, its clears and the alias spec are checked against the source, over code lines
- * only. How the session enters the PIN is KeyguardUnlockTest's; this is the key, the copy and the breaker.
+ * Quick task 261216-tr0, TR0-PIN-AT-REST + TR0-CIRCUIT-BREAKER, plan 2's revision R2 and review 2's fix pass 1 (D1 to
+ * D6): the one locked-usable copy of the vault's Lock screen PIN entry. The codec is exercised on the JVM with a plain
+ * JCE AES key, since AndroidKeyStore is not available in a unit test; the keep-or-clear, the write-ahead drop, the
+ * owner's arm, the breaker and their generations are exercised with MemoryPrefs; the copy's one writer, its clears and
+ * the alias spec are checked against the source, over code lines only. How the session enters the PIN is
+ * KeyguardUnlockTest's; this is the key, the copy and the breaker.
  */
 class LockPinVaultTest {
     private fun aesKey(): SecretKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
 
-    private fun sync(prefs: SharedPreferences, key: SecretKey, pin: String?, ownerSaved: Boolean = false): Boolean =
-        LockPinVault.sync(prefs, { key }, pin?.toCharArray(), ownerSaved)
+    /** The owner's Save of pin (D1), the switch on, with what the copy held before the write. */
+    private fun save(
+        prefs: SharedPreferences,
+        key: SecretKey,
+        pin: String?,
+        gen: LockPinVault.Generation = LockPinVault.Generation(),
+        allowed: Boolean = true,
+    ): PinArm {
+        val before = LockPinVault.before(prefs, { key }, allowed, { pin?.toCharArray() }, gen)
+        checkNotNull(before)
+        return LockPinVault.arm(prefs, { key }, allowed, DevicePinAction.Save, before, { pin?.toCharArray() }, gen)
+    }
+
+    private fun keep(prefs: SharedPreferences, key: SecretKey, pin: String?, allowed: Boolean = true): Boolean =
+        LockPinVault.keepOrClear(prefs, { key }, allowed, { pin?.toCharArray() }, LockPinVault.Generation())
 
     private fun stored(prefs: SharedPreferences): String? = prefs.getString(LockPinVault.LOCKPIN, null)
 
@@ -37,18 +52,34 @@ class LockPinVaultTest {
         return seen
     }
 
+    /** A copy as plan 1's writer left it: {iv, data} with no version, under the "v1" AAD. */
+    private fun planOneCopy(key: SecretKey, pin: String): String {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key) }
+        cipher.updateAAD("fsb.phone.lockpin\nv1".encodeToByteArray())
+        val data = cipher.doFinal(pin.toByteArray(Charsets.US_ASCII))
+        return JSONObject()
+            .put("iv", Base64.getEncoder().encodeToString(cipher.iv))
+            .put("data", Base64.getEncoder().encodeToString(data))
+            .toString()
+    }
+
     @Test
-    fun theCodecRoundTripsAsciiDigitsAndHidesThem() {
+    fun theCodecRoundTripsAsciiDigitsMarksItsVersionAndHidesThem() {
         val key = aesKey()
         val pin = "013472"
         val text = LockPinVault.encode(key, pin.toByteArray(Charsets.US_ASCII))
-        // The stored form is {iv, data} and the base64 never carries the digits in the clear.
+        // The stored form is {v, iv, data}, v being this build's version, and the base64 never carries the digits.
         val json = JSONObject(text)
         assertTrue(json.has("iv") && json.has("data"))
+        assertEquals(2, json.getInt("v"))
+        assertEquals(LockPinVault.VERSION, json.getInt("v"))
         assertFalse(text.contains(pin))
         assertEquals(pin, LockPinVault.decode(key, text).toString(Charsets.US_ASCII))
         // A fresh encode of the same PIN differs: the GCM IV is random each time.
         assertFalse(text == LockPinVault.encode(key, pin.toByteArray(Charsets.US_ASCII)))
+        // The version is bound into the ciphertext too: claiming it on a plan-1 copy does not make it decrypt.
+        val forged = JSONObject(planOneCopy(key, pin)).put("v", 2).toString()
+        assertTrue(runCatching { LockPinVault.decode(key, forged) }.isFailure)
     }
 
     @Test
@@ -58,69 +89,134 @@ class LockPinVaultTest {
         val json = JSONObject(text)
         val data = Base64.getDecoder().decode(json.getString("data"))
         data[0] = (data[0].toInt() xor 0x01).toByte()
-        val tampered = JSONObject()
-            .put("iv", json.getString("iv"))
-            .put("data", Base64.getEncoder().encodeToString(data))
-            .toString()
+        val tampered = JSONObject(text).put("data", Base64.getEncoder().encodeToString(data)).toString()
         val thrown = runCatching { LockPinVault.decode(key, tampered) }.exceptionOrNull()
         assertTrue("expected a bad tag, got $thrown", thrown is AEADBadTagException || thrown is BadPaddingException)
     }
 
     @Test
-    fun aValidPinWritesAnEncryptedCopyThatUseReadsBackAndClearRemoves() {
+    fun theOwnersSaveWritesAnEncryptedCopyThatUseReadsBackAndClearRemoves() {
         val key = aesKey()
         val prefs = MemoryPrefs()
         assertFalse(LockPinVault.has(prefs))
-        assertTrue(sync(prefs, key, "428913"))
+        assertEquals(PinArm.Armed, save(prefs, key, "428913"))
         assertTrue(LockPinVault.has(prefs))
         val raw = stored(prefs)!!
-        val json = JSONObject(raw)
-        assertTrue(json.has("iv") && json.has("data"))
         assertFalse("the digits are never stored in the clear", raw.contains("428913"))
-        // use() decrypts and hands the digits to the block.
         assertEquals("428913", pinIn(prefs, key))
-        // clear() removes it, and a later use() reads no PIN.
-        assertTrue(LockPinVault.clear(prefs))
+        assertTrue(LockPinVault.clear(prefs, LockPinVault.Generation()))
         assertFalse(LockPinVault.has(prefs))
         assertFalse(LockPinVault.use(prefs, key) { true })
     }
 
+    /** D1: an automatic reconcile keeps a copy that equals the entry, clears any other, and never writes one. */
     @Test
-    fun theSamePinLeavesTheCopyAsItIsAndADifferentOneRewritesIt() {
+    fun anAutomaticReconcileOnlyKeepsOrClearsAndNeverWrites() {
         val key = aesKey()
+        // No copy: nothing is written, whatever the file holds, and the entry is not even read.
+        val none = MemoryPrefs()
+        var read = 0
+        assertTrue(LockPinVault.keepOrClear(none, { key }, true, { read++; "428913".toCharArray() }, LockPinVault.Generation()))
+        assertFalse(LockPinVault.has(none))
+        assertEquals("nothing to compare, nothing decrypted", 0, read)
+        // The same PIN: the very same ciphertext is kept.
         val prefs = MemoryPrefs()
-        assertTrue(sync(prefs, key, "428913"))
+        assertEquals(PinArm.Armed, save(prefs, key, "428913"))
         val first = stored(prefs)
-        // The same digits: nothing is written, so the ciphertext (with its random IV) is the very same string.
-        assertTrue(sync(prefs, key, "428913"))
+        assertTrue(keep(prefs, key, "428913"))
         assertEquals(first, stored(prefs))
-        // Different digits: a new ciphertext, which reads back as them.
-        assertTrue(sync(prefs, key, "55667788"))
-        assertNotEquals(first, stored(prefs))
-        assertEquals("55667788", pinIn(prefs, key))
-        // The caller's array is the caller's to zero; sync leaves it as it was.
-        val pin = "123456".toCharArray()
-        assertTrue(LockPinVault.sync(prefs, { key }, pin, false))
-        assertEquals("123456", String(pin))
+        // A different PIN, none, two entries (null) or an invalid one: the copy goes, never rewritten to it.
+        for (pin in listOf("55667788", null, "12a4", "123")) {
+            val other = MemoryPrefs()
+            assertEquals(PinArm.Armed, save(other, key, "428913"))
+            LockPinVault.tripBreaker(other, LockPinVault.Generation())
+            assertTrue("$pin", keep(other, key, pin))
+            assertFalse("$pin leaves no copy", LockPinVault.has(other))
+            assertTrue("$pin leaves the breaker", LockPinVault.breakerTripped(other))
+        }
+        // The switch off, a release build or no secure lock (allowed false): the copy goes, the key and entry unasked.
+        val off = MemoryPrefs()
+        assertEquals(PinArm.Armed, save(off, key, "428913"))
+        var asked = 0
+        assertTrue(LockPinVault.keepOrClear(off, { asked++; key }, false, { asked++; "428913".toCharArray() }, LockPinVault.Generation()))
+        assertFalse(LockPinVault.has(off))
+        assertEquals(0, asked)
+        // A key that cannot be had: the copy cannot be proven to hold the PIN, so it goes.
+        val broken = MemoryPrefs()
+        assertEquals(PinArm.Armed, save(broken, key, "428913"))
+        assertTrue(LockPinVault.keepOrClear(broken, { throw IllegalStateException("keystore") }, true, { "428913".toCharArray() }, LockPinVault.Generation()))
+        assertFalse(LockPinVault.has(broken))
     }
 
+    /** D6, review 2A IN-01: a copy an older build wrote is never used and goes at the first reconcile, or at service start. */
     @Test
-    fun anAbsentOrInvalidPinClearsTheCopyAndNeverTouchesTheBreakerOrTheKey() {
+    fun anUnversionedCopyIsNeverUsedAndIsCleared() {
         val key = aesKey()
-        for (pin in listOf(null, "123", "1".repeat(DevicePinEntry.MAX_DIGITS + 1), "12a4", " 1234", "")) {
+        for (how in listOf("keep", "before", "tidy", "arm")) {
             val prefs = MemoryPrefs()
-            assertTrue(sync(prefs, key, "428913"))
-            LockPinVault.tripBreaker(prefs)
-            var asked = 0
-            assertTrue("$pin", LockPinVault.sync(prefs, { asked++; key }, pin?.toCharArray(), false))
-            assertFalse("$pin leaves no copy", LockPinVault.has(prefs))
-            assertTrue("$pin leaves the breaker", LockPinVault.breakerTripped(prefs))
-            assertEquals("$pin asks the key nothing", 0, asked)
-            // With no copy there is nothing to clear, and still nothing is asked.
-            assertTrue(LockPinVault.sync(prefs, { asked++; key }, pin?.toCharArray(), true))
-            assertEquals(0, asked)
-            assertTrue("an owner's save with no valid PIN keeps the breaker", LockPinVault.breakerTripped(prefs))
+            prefs.edit().putString(LockPinVault.LOCKPIN, planOneCopy(key, "428913")).commit()
+            assertTrue(LockPinVault.has(prefs))
+            // The wake path's reads see no PIN.
+            assertFalse(LockPinVault.has(prefs, key))
+            assertFalse(LockPinVault.use(prefs, key) { true })
+            when (how) {
+                "keep" -> assertTrue(keep(prefs, key, "428913"))
+                "before" -> assertEquals(PinBefore(known = false, same = false, trips = 0),
+                    LockPinVault.before(prefs, { key }, true, { "428913".toCharArray() }, LockPinVault.Generation()))
+                "tidy" -> assertTrue(LockPinVault.tidy(prefs, true, LockPinVault.Generation()))
+                // An owner's action replaces it with this version's copy.
+                "arm" -> assertEquals(PinArm.Armed, LockPinVault.arm(prefs, { key }, true, DevicePinAction.Arm, null,
+                    { "428913".toCharArray() }, LockPinVault.Generation()))
+            }
+            if (how == "arm") {
+                assertEquals(LockPinVault.VERSION, JSONObject(stored(prefs)!!).getInt("v"))
+                assertEquals("428913", pinIn(prefs, key))
+            } else {
+                assertFalse("$how leaves no copy", LockPinVault.has(prefs))
+            }
         }
+        // tidy keeps a copy of this version only while it is allowed (D2, D5).
+        val prefs = MemoryPrefs()
+        assertEquals(PinArm.Armed, save(prefs, key, "428913"))
+        assertTrue(LockPinVault.tidy(prefs, true, LockPinVault.Generation()))
+        assertTrue(LockPinVault.has(prefs))
+        assertTrue(LockPinVault.tidy(prefs, false, LockPinVault.Generation()))
+        assertFalse(LockPinVault.has(prefs))
+    }
+
+    /** CR-01: before a write, a copy that does not hold the PIN being written goes in its own commit. */
+    @Test
+    fun beforeAWriteTheCopyStaysOnlyWhenItHoldsThePinBeingWritten() {
+        val key = aesKey()
+        val gen = LockPinVault.Generation()
+        // No copy.
+        assertEquals(PinBefore(known = false, same = false, trips = 0),
+            LockPinVault.before(MemoryPrefs(), { key }, true, { "428913".toCharArray() }, gen))
+        // The same PIN: kept.
+        val prefs = MemoryPrefs()
+        assertEquals(PinArm.Armed, save(prefs, key, "428913"))
+        val first = stored(prefs)
+        assertEquals(PinBefore(known = true, same = true, trips = 0),
+            LockPinVault.before(prefs, { key }, true, { "428913".toCharArray() }, gen))
+        assertEquals(first, stored(prefs))
+        // A different PIN, or none (a delete): gone, and known.
+        for (pin in listOf("55667788", null)) {
+            val other = MemoryPrefs()
+            assertEquals(PinArm.Armed, save(other, key, "428913"))
+            assertEquals(PinBefore(known = true, same = false, trips = 0),
+                LockPinVault.before(other, { key }, true, { pin?.toCharArray() }, gen))
+            assertFalse(LockPinVault.has(other))
+        }
+        // A copy that cannot be read: gone, and not known.
+        val broken = MemoryPrefs()
+        broken.edit().putString(LockPinVault.LOCKPIN, "not json").commit()
+        assertEquals(PinBefore(known = false, same = false, trips = 0),
+            LockPinVault.before(broken, { key }, true, { "428913".toCharArray() }, gen))
+        assertFalse(LockPinVault.has(broken))
+        // A removal that does not commit: null, so the caller writes nothing.
+        val failing = FirstCommitFails()
+        failing.inner.edit().putString(LockPinVault.LOCKPIN, LockPinVault.encode(key, "428913".toByteArray(Charsets.US_ASCII))).commit()
+        assertNull(LockPinVault.before(failing, { key }, true, { "55667788".toCharArray() }, gen))
     }
 
     @Test
@@ -129,54 +225,125 @@ class LockPinVaultTest {
         val prefs = MemoryPrefs()
         assertEquals(DevicePinEntry.MIN_DIGITS, LockPinVault.MIN_PIN)
         assertEquals(DevicePinEntry.MAX_DIGITS, LockPinVault.MAX_PIN)
-        assertTrue(sync(prefs, key, "1".repeat(LockPinVault.MIN_PIN)))
+        assertEquals(PinArm.Armed, save(prefs, key, "1".repeat(LockPinVault.MIN_PIN)))
         assertEquals("1".repeat(LockPinVault.MIN_PIN), pinIn(prefs, key))
-        assertTrue(sync(prefs, key, "1".repeat(LockPinVault.MAX_PIN)))
+        assertEquals(PinArm.Armed, save(prefs, key, "1".repeat(LockPinVault.MAX_PIN)))
         assertEquals("1".repeat(LockPinVault.MAX_PIN), pinIn(prefs, key))
-        // Fullwidth digits are not ASCII digits: no copy.
-        assertTrue(sync(prefs, key, "１２３４"))
-        assertFalse(LockPinVault.has(prefs))
+        // Out of the rule, fullwidth digits included: no copy, and NotArmed.
+        for (pin in listOf("１２３４", "123", "1".repeat(LockPinVault.MAX_PIN + 1), "12a4", " 1234", "")) {
+            assertEquals(pin, PinArm.NotArmed, save(prefs, key, pin))
+            assertFalse(pin, LockPinVault.has(prefs))
+        }
     }
 
+    /**
+     * D3: only the Vault tab resets the breaker. A save of a different PIN does, in the same commit as the copy; a save
+     * of the PIN that failed does not (FailedBefore); a save with no copy to compare does not (Tripped); turning the
+     * switch on never does; Use it anyway does, for the copy as it is. A trip keeps the copy.
+     */
     @Test
-    fun theCircuitBreakerTripsReadsAndResets() {
-        val prefs = MemoryPrefs()
-        assertFalse(LockPinVault.breakerTripped(prefs))
-        assertTrue(LockPinVault.tripBreaker(prefs))
-        assertTrue(LockPinVault.breakerTripped(prefs))
-        assertTrue(LockPinVault.resetBreaker(prefs))
-        assertFalse(LockPinVault.breakerTripped(prefs))
-    }
-
-    @Test
-    fun onlyTheOwnersSaveWithAValidPinResetsTheBreaker() {
+    fun theBreakerResetsOnlyForADifferentPinOrUseItAnyway() {
         val key = aesKey()
+        val gen = LockPinVault.Generation()
         val prefs = MemoryPrefs()
-        assertTrue(sync(prefs, key, "246810"))
-        LockPinVault.tripBreaker(prefs)
-        // A reconcile that is not the owner's save keeps it, the copy unchanged.
-        val before = stored(prefs)
-        assertTrue(sync(prefs, key, "246810", ownerSaved = false))
-        assertTrue(LockPinVault.breakerTripped(prefs))
-        assertTrue(sync(prefs, key, "13579", ownerSaved = false))
-        assertTrue(LockPinVault.breakerTripped(prefs))
-        // The owner's save resets it, even when the PIN is the one already kept, and keeps that ciphertext.
-        assertTrue(sync(prefs, key, "246810", ownerSaved = false))
+        assertEquals(PinArm.Armed, save(prefs, key, "246810", gen))
         val kept = stored(prefs)
-        assertNotEquals(before, kept)
-        assertTrue(sync(prefs, key, "246810", ownerSaved = true))
-        assertFalse("the owner's save resets the breaker", LockPinVault.breakerTripped(prefs))
+        assertTrue(LockPinVault.tripBreaker(prefs, gen))
+        assertEquals("a trip keeps the copy", kept, stored(prefs))
+        // The same digits: kept off, and the copy is the very same.
+        assertEquals(PinArm.FailedBefore, save(prefs, key, "246810", gen))
+        assertTrue(LockPinVault.breakerTripped(prefs))
         assertEquals(kept, stored(prefs))
-        // And with a changed PIN, in the same commit as the copy.
-        LockPinVault.tripBreaker(prefs)
-        assertTrue(sync(prefs, key, "97531", ownerSaved = true))
+        // An automatic reconcile never resets it.
+        assertTrue(keep(prefs, key, "246810"))
+        assertTrue(LockPinVault.breakerTripped(prefs))
+        // Turning the switch on never resets it.
+        assertEquals(PinArm.Tripped, LockPinVault.arm(prefs, { key }, true, DevicePinAction.Arm, null, { "246810".toCharArray() }, gen))
+        assertTrue(LockPinVault.breakerTripped(prefs))
+        // Use it anyway does, and writes nothing.
+        assertEquals(PinArm.Armed, LockPinVault.arm(prefs, { key }, true, DevicePinAction.Confirm, null, { "246810".toCharArray() }, gen))
+        assertFalse(LockPinVault.breakerTripped(prefs))
+        assertEquals(kept, stored(prefs))
+        // A different PIN after a trip resets it with the copy.
+        LockPinVault.tripBreaker(prefs, gen)
+        assertEquals(PinArm.Armed, save(prefs, key, "97531", gen))
         assertFalse(LockPinVault.breakerTripped(prefs))
         assertEquals("97531", pinIn(prefs, key))
-        // The owner's save with no valid PIN keeps it, and clears the copy.
-        LockPinVault.tripBreaker(prefs)
-        assertTrue(sync(prefs, key, null, ownerSaved = true))
+        // With no copy to compare (the switch was off, or the entry deleted): the copy is written and the breaker kept.
+        LockPinVault.tripBreaker(prefs, gen)
+        LockPinVault.clear(prefs, gen)
+        assertEquals(PinArm.Tripped, save(prefs, key, "13579", gen))
         assertTrue(LockPinVault.breakerTripped(prefs))
+        assertEquals("13579", pinIn(prefs, key))
+        // Use it anyway never writes a copy, and resets nothing without one; nor for a copy that is not the entry's.
+        LockPinVault.clear(prefs, gen)
+        assertEquals(PinArm.NotArmed, LockPinVault.arm(prefs, { key }, true, DevicePinAction.Confirm, null, { "13579".toCharArray() }, gen))
         assertFalse(LockPinVault.has(prefs))
+        assertTrue(LockPinVault.breakerTripped(prefs))
+        assertEquals(PinArm.Tripped, LockPinVault.arm(prefs, { key }, true, DevicePinAction.Arm, null, { "13579".toCharArray() }, gen))
+        assertEquals(PinArm.NotArmed, LockPinVault.arm(prefs, { key }, true, DevicePinAction.Confirm, null, { "24680".toCharArray() }, gen))
+        assertFalse("a copy that is not the entry's goes", LockPinVault.has(prefs))
+        assertTrue(LockPinVault.breakerTripped(prefs))
+        // An owner's action with the switch off, or no valid PIN, writes nothing, clears the copy and keeps the breaker.
+        assertEquals(PinArm.Tripped, LockPinVault.arm(prefs, { key }, true, DevicePinAction.Arm, null, { "13579".toCharArray() }, gen))
+        assertEquals(PinArm.NotArmed, save(prefs, key, "24680", gen, allowed = false))
+        assertFalse(LockPinVault.has(prefs))
+        assertTrue(LockPinVault.breakerTripped(prefs))
+        assertEquals(PinArm.NotArmed, LockPinVault.arm(prefs, { key }, true, DevicePinAction.Arm, null, { null }, gen))
+        assertFalse(LockPinVault.has(prefs))
+    }
+
+    /**
+     * Review 2A IN-06: a trip that lands while an owner's save is in flight, between its read of the copy and its
+     * commit, is never reset by it, whatever PIN it writes; nothing interleaves into an armed PIN that just failed.
+     */
+    @Test
+    fun aTripDuringAnOwnersSaveIsNeverResetByIt() {
+        val key = aesKey()
+        for (next in listOf("246810", "97531")) {
+            val gen = LockPinVault.Generation()
+            val prefs = MemoryPrefs()
+            assertEquals(PinArm.Armed, save(prefs, key, "246810", gen))
+            val before = checkNotNull(LockPinVault.before(prefs, { key }, true, { next.toCharArray() }, gen))
+            // The wake that was typing the old copy fails now.
+            LockPinVault.tripBreaker(prefs, gen)
+            val arm = LockPinVault.arm(prefs, { key }, true, DevicePinAction.Save, before, { next.toCharArray() }, gen)
+            assertEquals(next, if (next == "246810") PinArm.FailedBefore else PinArm.Tripped, arm)
+            assertTrue(next, LockPinVault.breakerTripped(prefs))
+            assertEquals(next, pinIn(prefs, key))
+        }
+        // A trip already there when the save read the copy is the one the compare is about: a different PIN resets it.
+        val gen = LockPinVault.Generation()
+        val prefs = MemoryPrefs()
+        assertEquals(PinArm.Armed, save(prefs, key, "246810", gen))
+        LockPinVault.tripBreaker(prefs, gen)
+        assertEquals(PinArm.Armed, save(prefs, key, "97531", gen))
+        assertFalse(LockPinVault.breakerTripped(prefs))
+    }
+
+    /** Review 2A WR-06: a removal queued before an owner's write never wipes that write; one queued after it does. */
+    @Test
+    fun aQueuedRemovalNeverWipesACopyTheOwnerWroteAfterIt() {
+        val key = aesKey()
+        val gen = LockPinVault.Generation()
+        val prefs = MemoryPrefs()
+        val queued = gen.owner
+        assertEquals(PinArm.Armed, save(prefs, key, "428913", gen))
+        assertTrue(gen.owner > queued)
+        assertTrue(LockPinVault.clearUnlessOwnerWroteSince(prefs, queued, gen))
+        assertEquals("428913", pinIn(prefs, key))
+        // A keep, a trip or a removal does not move the owner generation: a removal read after the write still runs.
+        val now = gen.owner
+        assertTrue(keep(prefs, key, "428913"))
+        LockPinVault.tripBreaker(prefs, gen)
+        assertEquals(now, gen.owner)
+        assertTrue(LockPinVault.clearUnlessOwnerWroteSince(prefs, now, gen))
+        assertFalse(LockPinVault.has(prefs))
+        // The same PIN saved again writes nothing, so it moves nothing either.
+        assertEquals(PinArm.Tripped, save(prefs, key, "428913", gen))
+        val after = gen.owner
+        assertEquals(PinArm.FailedBefore, save(prefs, key, "428913", gen))
+        assertEquals(after, gen.owner)
     }
 
     @Test
@@ -186,7 +353,7 @@ class LockPinVaultTest {
         // Absent: not present.
         assertFalse(LockPinVault.has(prefs, key))
         // Present and valid.
-        assertTrue(sync(prefs, key, "428913"))
+        assertEquals(PinArm.Armed, save(prefs, key, "428913"))
         assertTrue(LockPinVault.has(prefs, key))
         // Present but undecryptable: reads as NOT set, so Settings never shows "Saved" for a dead PIN (IN-01).
         prefs.edit().putString(LockPinVault.LOCKPIN, "not json").commit()
@@ -203,12 +370,9 @@ class LockPinVaultTest {
     fun anAbsentCorruptOrWrongTypeValueReadsAsNoPin() {
         val key = aesKey()
         val prefs = MemoryPrefs()
-        // Absent.
         assertFalse(LockPinVault.use(prefs, key) { true })
-        // Present but not JSON: unreadable, so use() is false and never throws.
         prefs.edit().putString(LockPinVault.LOCKPIN, "not json").commit()
         assertFalse(LockPinVault.use(prefs, key) { true })
-        // Valid JSON but wrong key / tampered: still false.
         val other = aesKey()
         prefs.edit().putString(LockPinVault.LOCKPIN, LockPinVault.encode(other, "111111".toByteArray(Charsets.US_ASCII))).commit()
         assertFalse(LockPinVault.use(prefs, key) { true })
@@ -218,23 +382,21 @@ class LockPinVaultTest {
     @Test
     fun aKeyThatThrowsLeavesNoCopy() {
         val key = aesKey()
-        val prefs = MemoryPrefs()
-        assertTrue(sync(prefs, key, "428913"))
-        LockPinVault.tripBreaker(prefs)
-        for (ownerSaved in listOf(false, true)) {
-            assertTrue(sync(prefs, key, "428913"))
-            assertFalse(LockPinVault.sync(prefs, { throw IllegalStateException("keystore") }, "55667788".toCharArray(), ownerSaved))
-            assertFalse(LockPinVault.has(prefs))
-            assertTrue(LockPinVault.breakerTripped(prefs))
-            // Even the same PIN cannot be proven to be held without the key, so it goes too.
-            assertTrue(sync(prefs, key, "428913"))
-            assertFalse(LockPinVault.sync(prefs, { throw IllegalStateException("keystore") }, "428913".toCharArray(), ownerSaved))
-            assertFalse(LockPinVault.has(prefs))
-            assertTrue(LockPinVault.breakerTripped(prefs))
+        val gen = LockPinVault.Generation()
+        for (action in listOf(DevicePinAction.Save, DevicePinAction.Arm, DevicePinAction.Confirm)) {
+            for (pin in listOf("55667788", "428913")) {
+                val prefs = MemoryPrefs()
+                assertEquals(PinArm.Armed, save(prefs, key, "428913", gen))
+                LockPinVault.tripBreaker(prefs, gen)
+                assertEquals("$action $pin", PinArm.NotArmed,
+                    LockPinVault.arm(prefs, { throw IllegalStateException("keystore") }, true, action, null, { pin.toCharArray() }, gen))
+                assertFalse("$action $pin", LockPinVault.has(prefs))
+                assertTrue(LockPinVault.breakerTripped(prefs))
+            }
         }
     }
 
-    /** W1: a copy that will not decrypt is never kept: replaced when the key works, removed when it throws. */
+    /** W1: a copy that will not decrypt is never kept: replaced by an owner's write, removed by a reconcile. */
     @Test
     fun aCorruptCopyIsReplacedOrRemovedNeverKept() {
         val key = aesKey()
@@ -242,37 +404,43 @@ class LockPinVaultTest {
         for (bad in corrupt) {
             val works = MemoryPrefs()
             works.edit().putString(LockPinVault.LOCKPIN, bad).commit()
-            assertTrue(sync(works, key, "428913"))
+            assertEquals(PinArm.Armed, save(works, key, "428913"))
             assertNotEquals(bad, stored(works))
             assertEquals("428913", pinIn(works, key))
 
-            val throws = MemoryPrefs()
-            throws.edit().putString(LockPinVault.LOCKPIN, bad).commit()
-            assertFalse(LockPinVault.sync(throws, { throw IllegalStateException("keystore") }, "428913".toCharArray(), false))
-            assertFalse(LockPinVault.has(throws))
+            val reconciled = MemoryPrefs()
+            reconciled.edit().putString(LockPinVault.LOCKPIN, bad).commit()
+            assertTrue(keep(reconciled, key, "428913"))
+            assertFalse(LockPinVault.has(reconciled))
         }
     }
 
     /**
-     * I-d: Android's commit changes the prefs in memory and keeps the change when its disk write fails, answering false.
-     * A changed PIN whose commit answers that leaves no copy, removed in its own commit, and sync says false.
+     * I-d, WR-08: Android's commit changes the prefs in memory and keeps the change when its disk write fails, answering
+     * false. An owner's write whose commit answers that leaves no copy, removed in its own commit, and a breaker it
+     * reset in that commit is put back.
      */
     @Test
-    fun aCommitThatFailsLeavesNoCopy() {
+    fun aCommitThatFailsLeavesNoCopyAndKeepsTheBreaker() {
         val key = aesKey()
         // No copy before.
         val fresh = FirstCommitFails()
-        assertFalse(LockPinVault.sync(fresh, { key }, "428913".toCharArray(), false))
+        assertEquals(PinArm.NotArmed, LockPinVault.arm(fresh, { key }, true, DevicePinAction.Save,
+            PinBefore(known = false, same = false, trips = 0), { "428913".toCharArray() }, LockPinVault.Generation()))
         assertFalse(LockPinVault.has(fresh))
-        assertEquals(2, fresh.commits)
-        // An older copy before: it does not survive either.
-        val older = FirstCommitFails()
-        older.inner.edit().putString(LockPinVault.LOCKPIN, LockPinVault.encode(key, "111111".toByteArray(Charsets.US_ASCII))).commit()
-        older.inner.edit().putBoolean(LockPinVault.TRIPPED, true).commit()
-        assertFalse(LockPinVault.sync(older, { key }, "428913".toCharArray(), false))
-        assertFalse(LockPinVault.has(older))
-        assertTrue(LockPinVault.breakerTripped(older))
-        assertEquals(2, older.commits)
+        // An older copy and a tripped breaker before, and an owner's save of a different PIN: neither survives wrong.
+        for (ownerSaved in listOf(false, true)) {
+            val older = FirstCommitFails()
+            older.inner.edit().putString(LockPinVault.LOCKPIN, LockPinVault.encode(key, "111111".toByteArray(Charsets.US_ASCII))).commit()
+            older.inner.edit().putBoolean(LockPinVault.TRIPPED, true).commit()
+            val gen = LockPinVault.Generation()
+            val before = if (ownerSaved) PinBefore(known = true, same = false, trips = 0) else null
+            val action = if (ownerSaved) DevicePinAction.Save else DevicePinAction.Arm
+            assertEquals(PinArm.NotArmed, LockPinVault.arm(older, { key }, true, action, before, { "428913".toCharArray() }, gen))
+            assertFalse(LockPinVault.has(older))
+            assertTrue("ownerSaved=$ownerSaved keeps the breaker", LockPinVault.breakerTripped(older))
+            assertEquals(0L, gen.owner)
+        }
     }
 
     @Test
@@ -312,89 +480,130 @@ class LockPinVaultTest {
         assertFalse(source.contains("setUnlockedDeviceRequired"))
         // The PIN ciphertext lives in the vault prefs, which are already out of backup and transfer; no new store.
         assertTrue(source.contains("PhoneVault.PREFS"))
+        // The ciphertext is bound to its version.
+        assertTrue(source.contains("private const val PIN_AAD = \"fsb.phone.lockpin\\nv2\""))
     }
 
     /**
-     * I4, W-G: the copy has one writer, reached only from the run's reconcile, and its clears are the ones P-05 names.
-     * Every count is of code lines, comment lines excluded.
+     * I4, W-G, review 2 fix pass 1: the copy has one writer, reached only from an owner's action, and only the Vault tab
+     * resets the breaker. Every count is of code lines, comment lines excluded.
      */
     @Test
-    fun theCopyHasOneWriterReachedOnlyFromTheRunsReconcile() {
+    fun theCopyHasOneWriterReachedOnlyFromAnOwnersAction() {
         val pinFile = codeLines(main("vault/LockPinVault.kt"))
-        assertTrue(pinFile.none { it.contains("fun store(") })
-        assertFalse(pinFile.any { it.contains("fun resetBreaker(context: Context)") })
+        assertTrue(pinFile.none { it.contains("fun store(") || it.contains("fun sync(") })
+        // IN-03: no unguarded reset, anywhere in main.
+        assertTrue(pinFile.none { it.contains("fun resetBreaker(") })
         assertEquals(1, pinFile.count { it.contains("putString(LOCKPIN") })
-        assertTrue(pinFile.any { it.contains("fun sync(context: Context, pin: CharArray?, ownerSaved: Boolean): Boolean") })
         assertTrue(pinFile.any { it.contains("MessageDigest.isEqual(") })
+        // The breaker comes off in two places only, both in the owner's arm: Use it anyway, and a save's reset.
+        assertEquals(2, pinFile.count { it.contains("remove(TRIPPED)") })
+        val armHeld = main("vault/LockPinVault.kt").substringAfter("    private fun armHeld(").substringBefore("\n    }\n")
+        assertEquals(2, Regex(Regex.escape("remove(TRIPPED)")).findAll(armHeld).count())
+        assertTrue(armHeld.contains("if (!same) edit.putString(LOCKPIN, encode(secret, plain))"))
+        assertTrue(armHeld.contains("val reset = action == DevicePinAction.Save && tripped && before != null && before.known &&"))
+        assertTrue(armHeld.contains("!before.same && gen.trips == before.trips"))
+        // The trip keeps the copy and moves the trip generation, under the same lock.
+        val trip = main("vault/LockPinVault.kt").substringAfter("internal fun tripBreaker(prefs: SharedPreferences, gen: Generation): Boolean {")
+            .substringBefore("\n    }\n")
+        assertTrue(trip.contains("synchronized(gen)"))
+        assertTrue(trip.contains("gen.trips += 1"))
+        assertFalse(trip.contains("LOCKPIN"))
 
-        // Across main: one writer of the copy, one sync call and one clear call, both in VaultStore.kt.
+        // Across main: one writer of the copy, and every call of the copy's operations in VaultStore.kt.
         val mainCode = mainFiles().associate { it.name to codeLines(it.readText()) }
         val writers = mainCode.filterValues { lines -> lines.any { Regex("""putString\([^)]*LOCKPIN""").containsMatchIn(it) } }.keys
         assertEquals(setOf("LockPinVault.kt"), writers)
-        for (call in listOf("LockPinVault.sync(", "LockPinVault.clear(")) {
+        assertTrue(mainCode.values.none { lines -> lines.any { it.contains("resetBreaker(") } })
+        for (call in listOf("LockPinVault.arm(", "LockPinVault.before(", "LockPinVault.keepOrClear(", "LockPinVault.clear(",
+            "LockPinVault.clearUnlessOwnerWroteSince(", "LockPinVault.tidy(")) {
             val at = mainCode.flatMap { (name, lines) -> lines.filter { it.contains(call) }.map { name } }
             assertEquals(call, listOf("VaultStore.kt"), at)
         }
         assertEquals(1, mainCode.values.sumOf { lines -> lines.count { it.contains("VaultFile.save(") } })
 
-        // The ports: only a debug build reads a PIN out of db, and its digits are zeroed.
+        // The ports: only a debug build reads a PIN out of db, and only an owner's action can write the copy.
         val store = main("vault/VaultStore.kt")
         val ports = store.substringAfter("private fun ports(context: Context, cipher: Cipher): VaultPorts {").substringBefore("\n    }\n")
-        assertTrue(ports.contains("override fun syncDevicePin(db: KeePassDatabase, ownerSaved: Boolean) {"))
-        assertTrue(ports.contains("DevicePinEntry.pinFor(BuildConfig.DEBUG, db)"))
-        assertTrue(ports.contains("pin?.fill('\\u0000')"))
-        assertTrue(ports.indexOf("LockPinVault.sync(context, pin, ownerSaved)") in 0 until ports.indexOf("pin?.fill('\\u0000')"))
-        // The reset's one commit takes the copy with the key and the index.
+        assertTrue(ports.contains("override fun syncDevicePin(db: KeePassDatabase) {"))
+        assertTrue(ports.contains("LockPinVault.keepOrClear(context, copyAllowed(context)) { DevicePinEntry.pinFor(BuildConfig.DEBUG, db) }"))
+        assertTrue(ports.contains("LockPinVault.before(context, copyAllowed(context)) { DevicePinEntry.pinFor(BuildConfig.DEBUG, changed) }"))
+        assertTrue(ports.contains("LockPinVault.arm(context, copyAllowed(context), action, before) { DevicePinEntry.pinFor(BuildConfig.DEBUG, db) }"))
+        // The copy may exist only in a debug build, with the switch on and a secure screen lock (D2, D5).
+        val allowed = store.substringAfter("private fun copyAllowed(context: Context): Boolean =").substringBefore("\n\n")
+        for (part in listOf("BuildConfig.DEBUG", "PhoneSettings.read(context).autoUnlock", "VaultKeyWrap.secure(context)")) {
+            assertTrue(part, allowed.contains(part))
+        }
+        // The reset drops the copy before the file, and its one commit takes the copy again with the key and the index.
+        val reset = store.substringAfter("private fun resetPorts(context: Context): VaultRecovery.ResetPorts {").substringBefore("\n    }\n")
+        assertTrue(reset.contains("override fun dropDevicePin(): Boolean = dropCopy(context)"))
         val clear = store.substringAfter("override fun clearState(): Boolean = prefs.edit()").substringBefore(".commit()")
         assertTrue(clear.contains(".remove(VaultIndex.KEY)"))
         assertTrue(clear.contains(".remove(LockPinVault.LOCKPIN)"))
         assertFalse(clear.contains("TRIPPED"))
-        // A lost key clears it, on the vault thread: the key step, the tab's recovery read and a fill's probe.
+        // A lost key or no secure lock clears it: the key step, the screen-lock read, the tab's recovery read and a
+        // fill's probe; on the vault thread at once, elsewhere queued behind the owner generation (WR-06).
         val op = store.substringAfter("fun operationCipher(context: Context, write: Boolean, allowPrompt: Boolean)").substringBefore("\n    }\n")
-        assertTrue(op.contains("val step = when (choice) {"))
         assertTrue(op.indexOf("if (lostKeyForgetsCopy(step)) forgetDevicePin(context)") in 0 until op.indexOf("return step"))
+        assertTrue(store.contains("fun screenLock(context: Context): Boolean = VaultKeyWrap.secure(context).also { if (!it) forgetDevicePin(context) }"))
         val recovery = store.substringAfter("fun recoveryStep(context: Context): VaultRecovery.Step").substringBefore("\n\n")
         assertTrue(recovery.contains(".also { if (lostRecoveryForgetsCopy(it)) forgetDevicePin(context) }"))
         val probe = store.substringAfter("fun probeFill(context: Context, done: (String?) -> Unit) {").substringBefore("\n    }\n")
         val forget = probe.indexOf("if (lostFillForgetsCopy(code)) forgetDevicePin(app)")
         assertTrue(forget in probe.indexOf("probeCode(") until probe.indexOf("main.post { done(code) }"))
         val forgets = store.substringAfter("private fun forgetDevicePin(context: Context) {").substringBefore("\n    }\n")
-        assertTrue(forgets.contains("executor.execute"))
-        assertTrue(forgets.contains("LockPinVault.clear(app)"))
-        assertEquals(4, codeLines(store).count { it.contains("forgetDevicePin(") && !it.contains("private fun forgetDevicePin(") })
-        // The tab's unlock-time open: no prompt, no change, and no vault at all clears the copy.
+        assertTrue(forgets.indexOf("if (Thread.currentThread() === vaultThread) {") in 0 until forgets.indexOf("dropCopy(app)"))
+        assertTrue(forgets.indexOf("val seen = LockPinVault.ownerGeneration()") in 0 until forgets.indexOf("executor.execute"))
+        assertTrue(forgets.contains("executor.execute { LockPinVault.clearUnlessOwnerWroteSince(app, seen) }"))
+        assertEquals(5, codeLines(store).count { it.contains("forgetDevicePin(") && !it.contains("private fun forgetDevicePin(") })
+        // The tab's unlock-time open: no prompt, no change, and no vault at all clears the copy on the vault thread,
+        // before main hears of it (WR-06).
         val reconcile = store.substringAfter("fun reconcileDevicePin(context: Context, done: () -> Unit) {").substringBefore("\n    }\n")
-        assertTrue(reconcile.contains("runUnprompted(app, write = false, op = { OpResult(Unit) })"))
+        assertTrue(reconcile.contains("runUnprompted(app, write = false, op = { OpResult(Unit) }, settle = { outcome ->"))
         assertTrue(reconcile.contains("if (noVaultForgetsCopy(outcome)) forgetDevicePin(app)"))
-        assertTrue(reconcile.indexOf("forgetDevicePin(app)") < reconcile.indexOf("done()"))
+        val unprompted = store.substringAfter("    fun <T> runUnprompted(").substringBefore("\n    }\n")
+        assertTrue(unprompted.indexOf("runCatching { settle(outcome) }") in 0 until unprompted.indexOf("main.post { done(outcome) }"))
 
-        // The run: one reconcile, first in its finally, from the database the file holds.
+        // The run: the copy dropped before the write, set right after it by an owner's save only, and one keep-or-clear
+        // first in its finally.
         val sequence = main("vault/VaultSequence.kt")
         val code = codeLines(sequence)
         assertEquals(1, code.count { it.contains("ports.syncDevicePin(") })
+        assertEquals(1, code.count { it.contains("ports.dropDevicePinBefore(") })
+        assertEquals(1, code.count { it.contains("ports.armDevicePin(") })
         assertEquals(1, code.count { it.contains("ports.writeFile(") })
         assertEquals(1, code.count { it.contains("sync(ports, ") })
         assertEquals(1, code.count { it.contains("held = opened") })
         assertEquals(1, code.count { it.contains("held = changed") })
-        assertEquals(1, code.count { it.contains("ownerSaved = answer.devicePinSaved") })
         val run = sequence.substringAfter("    fun <T> run(").substringBefore("\n    }\n")
-        assertTrue(run.indexOf("held = changed") > run.indexOf("ports.writeFile("))
-        assertTrue(run.indexOf("ownerSaved = answer.devicePinSaved") > run.indexOf("ports.writeFile("))
+        val drop = run.indexOf("val pinBefore = dropBefore(ports, changed)")
+        val write = run.indexOf("ports.writeFile(")
+        val save = run.indexOf("if (action == DevicePinAction.Save) armed = arm(ports, changed, action, pinBefore)")
+        assertTrue(drop in 0 until write)
+        assertTrue(run.indexOf("if (pinBefore == null) {") in drop until write)
+        assertTrue(save > run.indexOf("held = changed"))
+        assertTrue(save < run.indexOf("if (choices != null) keep(ports, choices.denied, choices.turnOn)"))
+        assertTrue(save < run.indexOf("ports.commitIndex(VaultIndex.build(VaultFile.views(changed)"))
+        assertTrue(run.contains("if (action == DevicePinAction.Arm || action == DevicePinAction.Confirm) armed = arm(ports, opened, action, null)"))
         val end = run.substringAfter("} finally {").lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("//") }
-        assertEquals(listOf("held?.let { sync(ports, it, ownerSaved) }", "key?.fill(0)", "copies.close()", "}"), end)
-        val swallow = sequence.substringAfter("private fun sync(ports: VaultPorts, db: KeePassDatabase, ownerSaved: Boolean) {")
-            .substringBefore("\n    }\n")
-        for (caught in listOf("catch (_: Exception)", "catch (_: OutOfMemoryError)", "catch (_: StackOverflowError)")) {
-            assertTrue(caught, swallow.contains(caught))
+        assertEquals(listOf("held?.let { sync(ports, it) }", "key?.fill(0)", "copies.close()", "}"), end)
+        for (wrapper in listOf("private fun sync(ports: VaultPorts, db: KeePassDatabase) {",
+            "private fun dropBefore(ports: VaultPorts, changed: KeePassDatabase): PinBefore? = try {",
+            "private fun arm(ports: VaultPorts, db: KeePassDatabase, action: DevicePinAction, before: PinBefore?): PinArm = try {")) {
+            val body = sequence.substringAfter(wrapper).substringBefore("\n    }\n")
+            for (caught in listOf("catch (_: Exception)", "catch (_: OutOfMemoryError)", "catch (_: StackOverflowError)")) {
+                assertTrue("$wrapper $caught", body.contains(caught))
+            }
         }
     }
 
-    /** P-05: only a lost key clears the copy; a locked phone, or a Keystore that did not answer, never does. */
+    /** P-05 and D5: a lost key or no secure screen lock clears the copy; a locked phone, or a Keystore that did not answer, never does. */
     @Test
-    fun onlyALostKeyClearsTheCopy() {
+    fun onlyALostKeyOrNoScreenLockClearsTheCopy() {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         for (failure in VaultFailure.entries) {
-            assertEquals("$failure", failure == VaultFailure.KeyLost, lostKeyForgetsCopy(KeyStep.Blocked(failure)))
+            assertEquals("$failure", failure == VaultFailure.KeyLost || failure == VaultFailure.NoScreenLock,
+                lostKeyForgetsCopy(KeyStep.Blocked(failure)))
         }
         assertFalse(lostKeyForgetsCopy(KeyStep.Blocked(VaultFailure.DeviceLocked)))
         assertFalse(lostKeyForgetsCopy(KeyStep.Refused))
@@ -407,11 +616,14 @@ class LockPinVaultTest {
         }
 
         assertTrue(lostFillForgetsCopy("vault_key_invalidated"))
-        for (code in listOf("vault_unavailable", "vault_unreadable", "vault_update_pending", "vault_needs_screen_lock", null)) {
+        assertTrue(lostFillForgetsCopy("vault_needs_screen_lock"))
+        for (code in listOf("vault_unavailable", "vault_unreadable", "vault_update_pending", null)) {
             assertFalse("$code", lostFillForgetsCopy(code))
         }
-        // No fill failure's own code is the lost version-1 key, a locked phone's least of all.
-        for (failure in VaultFailure.entries) assertFalse("$failure", lostFillForgetsCopy(fillCode(failure)))
+        // A fill failure's own code clears the copy only for no screen lock, never for a locked phone.
+        for (failure in VaultFailure.entries) {
+            assertEquals("$failure", failure == VaultFailure.NoScreenLock, lostFillForgetsCopy(fillCode(failure)))
+        }
 
         // The tab's unlock-time open clears it only when there is no vault key at all.
         for (failure in VaultFailure.entries) {

@@ -1235,8 +1235,8 @@ private fun EntrySection(
         is EntryMode.DevicePin -> DevicePinForm(current.id != null, ops.busy, formError, onSave = { pin ->
             formError = ""
             ops.operate(VaultCopy.SAVE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, if (current.id == null) "saved" else "updated", write = true,
-                op = VaultOps.saveDevicePin(current.id, pin)) { result, stop ->
-                edited(result, stop, VaultCopy.DEVICE_PIN_SAVED, kind)
+                op = VaultOps.saveDevicePin(current.id, pin)) { saved, stop ->
+                edited(saved?.result, stop, VaultCopy.DEVICE_PIN_SAVED, kind)
             }
         }, onCancel = back)
     }

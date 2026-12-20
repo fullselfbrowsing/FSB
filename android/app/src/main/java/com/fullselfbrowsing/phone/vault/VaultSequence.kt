@@ -47,13 +47,68 @@ internal interface VaultPorts {
      */
     fun commitChoices(denied: Set<String>, turnOn: TurnOnOnce?): Boolean
     /**
-     * Reconciles the locked-usable copy of the Lock screen PIN with db, the database the file holds when the run ends:
-     * the copy holds the PIN of its one valid marked entry, or nothing (quick task 261216-tr0, R2). ownerSaved is true
-     * only when the run wrote the owner's own Vault-tab save of that entry. Never throws. Called once for every run that
-     * opened the file, and never by a run that did not.
+     * Reconciles the locked-usable copy of the Lock screen PIN with db, the database the file holds when the run ends
+     * (quick task 261216-tr0, R2): the copy is kept only when it already holds the PIN of db's one valid marked entry,
+     * else cleared. It never sets or changes the copy (D1). Never throws. Called once for every run that opened the
+     * file, in its finally, and never by a run that did not.
      */
-    fun syncDevicePin(db: KeePassDatabase, ownerSaved: Boolean)
+    fun syncDevicePin(db: KeePassDatabase)
+
+    /**
+     * Before writeFile writes changed (review 2A CR-01): the copy is kept only when it already holds changed's PIN,
+     * else cleared in its own commit, so the file can never come to hold a PIN the copy disagrees with. What the copy
+     * held, for an owner's save after the write (D3); null when a copy that had to go could not be cleared, and then the
+     * file is not written. Never throws.
+     */
+    fun dropDevicePinBefore(changed: KeePassDatabase): PinBefore?
+
+    /**
+     * The owner's own action on the Lock screen PIN (D1, D3), once db is what the file holds: right after writeFile
+     * returned for a save, or after the operation for a read-only action. The only port that writes the copy. Never
+     * throws.
+     */
+    fun armDevicePin(db: KeePassDatabase, action: DevicePinAction, before: PinBefore?): PinArm
 }
+
+/**
+ * The owner's own action on the Lock screen PIN that a run carries out (quick task 261216-tr0, review 2 fix pass 1, D1).
+ * Only these set or change the locked-usable copy; every other run only keeps or clears it.
+ */
+internal enum class DevicePinAction {
+    /** Every other run: the copy is kept only when it holds the file's PIN, else cleared. */
+    None,
+
+    /** The Vault tab's save of the entry, honoured only once written: the copy takes it, and the breaker may reset (D3). */
+    Save,
+
+    /** Let the agent unlock with the saved PIN turned on: the copy takes the one valid entry's PIN; the breaker stays (D3). */
+    Arm,
+
+    /** Use it anyway, after a save the breaker kept: the breaker resets for the copy as it is; no copy is written (D3). */
+    Confirm,
+}
+
+/** What an owner's action on the Lock screen PIN came to (D1, D3). */
+internal enum class PinArm {
+    /** The copy holds the entry's PIN and the breaker is off. */
+    Armed,
+
+    /** The copy holds the entry's PIN, which is the one that failed last time, so the breaker stays on (D3). */
+    FailedBefore,
+
+    /** The copy holds the entry's PIN, and the breaker stays on: FSB cannot tell it from the one that failed (D3). */
+    Tripped,
+
+    /** No copy: the switch is off, a release build, no secure screen lock, no single valid entry, or a failed write. */
+    NotArmed,
+}
+
+/**
+ * What the locked-usable copy held just before a write (dropDevicePinBefore), for an owner's save after it: known, a
+ * copy this build wrote was there and read back; same, it held the PIN being written, so it was kept; trips, the
+ * breaker's generation then, so a trip that lands during the save is never reset by it (D3, review 2A IN-06).
+ */
+internal data class PinBefore(val known: Boolean, val same: Boolean, val trips: Long)
 
 /**
  * An operation's answer: value, the database to save when it changed, legacy entries now safe to delete, and an
@@ -65,10 +120,13 @@ internal data class OpResult<T>(
     val legacyIds: List<String> = emptyList(),
     val choices: ImportChoices? = null,
     /**
-     * True only for the Vault tab's save of the Lock screen PIN entry (VaultOps.saveDevicePin), and honoured only once
-     * that save is written.
+     * The owner's own action on the Lock screen PIN this run carries out: Save only for the Vault tab's save of that
+     * entry (VaultOps.saveDevicePin), honoured only once written; Arm and Confirm only for the read-only runs that turn
+     * the switch on and Use it anyway. None for every other run, which never sets or changes the copy (D1).
      */
-    val devicePinSaved: Boolean = false,
+    val devicePin: DevicePinAction = DevicePinAction.None,
+    /** For an owner's action: the answer, given what it came to. Used in place of value only when devicePin is not None. */
+    val withArm: ((PinArm) -> T)? = null,
 )
 
 /**
@@ -116,11 +174,15 @@ internal object VaultSequence {
      * that nothing tested (review IN-03); a wrap that throws drops it too (review 2 IN-01). When the run ends, however it ends, the database is dropped, and the key
      * array and every copy of it handed to kotpass (copies: the open's, and the save's reopen) are zeroed.
      *
-     * Before that, a run that opened the file reconciles the locked-usable copy of the Lock screen PIN, once, with the
-     * database the file then holds (quick task 261216-tr0, P-04): the changed one once writeFile returned, else the
-     * opened one, so a failed write, a throwing operation and a read all reconcile from the file as it is. Only a
-     * written save of that entry by the owner passes ownerSaved. A run that never opened the file has nothing true to
-     * reconcile from and leaves the copy alone. The reconcile never changes how the run ends.
+     * The locked-usable copy of the Lock screen PIN follows the file (quick task 261216-tr0, P-04, review 2 fix pass 1):
+     * - before writeFile, the copy is kept only when it already holds the PIN being written, else cleared in its own
+     *   commit (CR-01); a copy that could not be cleared stops the write, so no process death can leave the file and
+     *   the copy disagreeing;
+     * - right after writeFile returns, an owner's save sets the copy (armDevicePin), before the choices, the index and
+     *   the legacy entries; a read-only owner's action does so after its operation;
+     * - in the finally, every run that opened the file keeps or clears the copy once, from the database the file then
+     *   holds: the changed one once writeFile returned, else the opened one. A run that never opened the file has
+     *   nothing true to reconcile from and leaves the copy alone. That reconcile never changes how the run ends.
      */
     fun <T> run(
         ports: VaultPorts,
@@ -130,9 +192,8 @@ internal object VaultSequence {
     ): Outcome<T> {
         // The database, the answer and the key are this call's locals: nothing of them outlives the run.
         var key: ByteArray? = null
-        // The database the file holds, once it opened, and whether the owner's save of the Lock screen PIN is in it.
+        // The database the file holds, once it opened.
         var held: KeePassDatabase? = null
-        var ownerSaved = false
         try {
             if (wrapping) {
                 if (ports.hasKey()) return Outcome.Failed(VaultFailure.KeyRace)
@@ -212,8 +273,17 @@ internal object VaultSequence {
 
             var indexed = true
             val changed = answer.changed
+            val action = answer.devicePin
+            // What an owner's action on the Lock screen PIN came to; NotArmed for every other run.
+            var armed = PinArm.NotArmed
             if (changed == null && choices != null) keep(ports, choices.denied, choices.turnOn)
             if (changed != null) {
+                // CR-01: before the file can change, the copy is kept only when it already holds the PIN being written.
+                val pinBefore = dropBefore(ports, changed)
+                if (pinBefore == null) {
+                    before?.let { keep(ports, it, null) }
+                    return Outcome.Failed(VaultFailure.OpError)
+                }
                 val written = try {
                     ports.writeFile(changed, unlocked, copies)
                 } catch (_: Exception) {
@@ -228,9 +298,10 @@ internal object VaultSequence {
                     before?.let { keep(ports, it, null) }
                     return Outcome.Failed(VaultFailure.OpError)
                 }
-                // The file now holds the change, so the reconcile reads it, and the owner's save counts only from here.
+                // The file now holds the change, so the reconcile reads it, and the owner's save counts only from here:
+                // its copy is written at once, before anything else this run commits (CR-01).
                 held = changed
-                ownerSaved = answer.devicePinSaved
+                if (action == DevicePinAction.Save) armed = arm(ports, changed, action, pinBefore)
                 if (choices != null) keep(ports, choices.denied, choices.turnOn)
                 // The file is the truth, and it now holds the change: the operation happened. An index that did
                 // not commit is stale, and the next run rebuilds it from the file's digest. Saying nothing was
@@ -240,13 +311,17 @@ internal object VaultSequence {
                 } catch (_: Exception) {
                     false
                 }
-            } else if (stale) {
-                indexed = try {
-                    // With no file there is nothing to list, so the index is EMPTY again, groups included.
-                    val groups = if (bytes != null) VaultIndex.groupsOf(opened) else emptyList()
-                    ports.commitIndex(VaultIndex.build(VaultFile.views(opened), digest, groups))
-                } catch (_: Exception) {
-                    false
+            } else {
+                // A read-only owner's action: turning the switch on, or Use it anyway. A save that wrote nothing is not one.
+                if (action == DevicePinAction.Arm || action == DevicePinAction.Confirm) armed = arm(ports, opened, action, null)
+                if (stale) {
+                    indexed = try {
+                        // With no file there is nothing to list, so the index is EMPTY again, groups included.
+                        val groups = if (bytes != null) VaultIndex.groupsOf(opened) else emptyList()
+                        ports.commitIndex(VaultIndex.build(VaultFile.views(opened), digest, groups))
+                    } catch (_: Exception) {
+                        false
+                    }
                 }
             }
 
@@ -259,10 +334,12 @@ internal object VaultSequence {
                     // The keys stay; a later move finds the entries in the file and deletes them then.
                 }
             }
-            return Outcome.Done(answer.value)
+            val withArm = answer.withArm
+            return Outcome.Done(if (withArm != null && action != DevicePinAction.None) withArm(armed) else answer.value)
         } finally {
-            // First, while the database is still whole: the one reconcile of the run, from the file as it now is.
-            held?.let { sync(ports, it, ownerSaved) }
+            // First, while the database is still whole: the one reconcile of the run, from the file as it now is. It
+            // only keeps or clears the copy (D1).
+            held?.let { sync(ports, it) }
             // After the save and its reopen: the databases are this call's locals and are dropped here.
             key?.fill(0)
             copies.close()
@@ -273,9 +350,9 @@ internal object VaultSequence {
      * ports.syncDevicePin, with every throw swallowed, OutOfMemoryError and StackOverflowError included: the
      * locked-usable copy never changes how a run ends.
      */
-    private fun sync(ports: VaultPorts, db: KeePassDatabase, ownerSaved: Boolean) {
+    private fun sync(ports: VaultPorts, db: KeePassDatabase) {
         try {
-            ports.syncDevicePin(db, ownerSaved)
+            ports.syncDevicePin(db)
         } catch (_: Exception) {
             // The run's outcome stands; the next run that opens the file reconciles again.
         } catch (_: OutOfMemoryError) {
@@ -283,6 +360,31 @@ internal object VaultSequence {
         } catch (_: StackOverflowError) {
             // As above.
         }
+    }
+
+    /**
+     * ports.dropDevicePinBefore, with every throw read as a copy that could not be cleared: null, so the write does not
+     * happen. Failing closed costs a save, never a PIN the copy and the file disagree on (CR-01).
+     */
+    private fun dropBefore(ports: VaultPorts, changed: KeePassDatabase): PinBefore? = try {
+        ports.dropDevicePinBefore(changed)
+    } catch (_: Exception) {
+        null
+    } catch (_: OutOfMemoryError) {
+        null
+    } catch (_: StackOverflowError) {
+        null
+    }
+
+    /** ports.armDevicePin, with every throw read as no copy written: NotArmed. */
+    private fun arm(ports: VaultPorts, db: KeePassDatabase, action: DevicePinAction, before: PinBefore?): PinArm = try {
+        ports.armDevicePin(db, action, before)
+    } catch (_: Exception) {
+        PinArm.NotArmed
+    } catch (_: OutOfMemoryError) {
+        PinArm.NotArmed
+    } catch (_: StackOverflowError) {
+        PinArm.NotArmed
     }
 
     /** Whether a first write's blob unwraps to key. The copy unwrapNew returned is zeroed before this answers. */

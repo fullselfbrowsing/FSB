@@ -66,11 +66,17 @@ class VaultRecoveryTest {
         var key: Boolean = true,
         var file: Boolean = true,
         val fileDeletes: Boolean = true,
+        val pinDrops: Boolean = true,
     ) : VaultRecovery.ResetPorts {
         val calls = mutableListOf<String>()
         override fun keyInvalidated(): Boolean = invalidated
         override fun hasKey(): Boolean = key
         override fun hasFile(): Boolean = file
+
+        override fun dropDevicePin(): Boolean {
+            calls += "dropDevicePin"
+            return pinDrops
+        }
 
         override fun deleteFile(): Boolean {
             calls += "deleteFile"
@@ -90,16 +96,23 @@ class VaultRecoveryTest {
         }
     }
 
-    @Test fun aNewVaultDeletesTheFileThenTheStateThenReplacesTheKey() {
+    @Test fun aNewVaultDropsThePinCopyThenDeletesTheFileThenTheStateThenReplacesTheKey() {
         val reset = FakeReset()
         assertTrue(VaultRecovery.startNew(reset))
-        assertEquals(listOf("deleteFile", "clearState", "replaceKey"), reset.calls)
+        // Quick task 261216-tr0, review 2A CR-01: the Lock screen PIN's locked-usable copy goes before the file.
+        assertEquals(listOf("dropDevicePin", "deleteFile", "clearState", "replaceKey"), reset.calls)
         assertEquals(VaultRecovery.Step.None, VaultRecovery.step(reset.invalidated, reset.key, reset.file))
 
         // A wrapped key whose file never got written is offered and reset the same way.
         val keyOnly = FakeReset(file = false)
         assertTrue(VaultRecovery.startNew(keyOnly))
-        assertEquals(listOf("deleteFile", "clearState", "replaceKey"), keyOnly.calls)
+        assertEquals(listOf("dropDevicePin", "deleteFile", "clearState", "replaceKey"), keyOnly.calls)
+
+        // A copy that will not go stops it, with the file, the key and the state as they were.
+        val stuck = FakeReset(pinDrops = false)
+        assertFalse(VaultRecovery.startNew(stuck))
+        assertEquals(listOf("dropDevicePin"), stuck.calls)
+        assertTrue(stuck.key && stuck.file)
     }
 
     @Test fun aVaultTheKeyStillOpensIsNeverDeleted() {
@@ -115,7 +128,7 @@ class VaultRecoveryTest {
     @Test fun aFileThatWillNotGoStopsTheResetWithTheKeyAndStateKept() {
         val stuck = FakeReset(fileDeletes = false)
         assertFalse(VaultRecovery.startNew(stuck))
-        assertEquals(listOf("deleteFile"), stuck.calls)
+        assertEquals(listOf("dropDevicePin", "deleteFile"), stuck.calls)
         assertTrue(stuck.key)
         // The screen still offers it.
         assertEquals(VaultRecovery.Step.OfferNewVault, VaultRecovery.step(stuck.invalidated, stuck.key, stuck.file))
