@@ -94,3 +94,47 @@ No Co-Authored-By trailer, ever (project CLAUDE.md). Planning docs are committed
 - j18 context/plan: `.planning/quick/261216-j18-protected-agent-sessions-wake-the-phone-/`
 - Project CLAUDE.md constraints (vault, Keystore, no bridge secrets, no trailer)
 </canonical_refs>
+
+<decisions_revision date="2026-12-19">
+## Revised decisions (owner, 2026-12-19) — supersede "PIN storage location" above
+
+Context: the branch was rebased onto bilbao `2ea94e4`, which carries quick tasks 261216-pn4 and 261216-pn6.
+Since pn6 the vault key `fsb.phone.vault.key` has `setUnlockedDeviceRequired(true)` and no user auth: fills
+need no prompt, the fingerprint or tab PIN guards only the Vault tab, and the `.kdbx` opens only while the
+phone is unlocked. `VaultActivity` is gone.
+
+### R1 — The device PIN is a vault entry
+The owner rejected the reserved prefs slot (`vault.lockpin` as the source of truth). The owner's model, in
+their words: a fingerprint or lock is needed only to modify or view passwords; with an auto toggle on
+(auto-login, autosave, autofill cards, auto-unlock), the agent uses the vault with no authentication.
+- The lock-screen PIN is an ordinary `.kdbx` entry. The owner adds, views, edits and deletes it in the Vault
+  tab, behind the tab's PIN or fingerprint, like any entry.
+- The entry carries KeePassXC's `BrowserHideEntry` = `true` (`VaultModel.HIDE_ENTRY_KEY`), so
+  `isAgentVisible` is false: it is never in `list_credentials`, never filled by `fill_credential`, and FSB on
+  the desktop hides it from its agents too after an export.
+- It is found by its own marker in the entry's customData (one FSB-namespaced key), not by its title.
+
+### R2 — One copy that works while the phone is locked
+The vault file opens only while the phone is unlocked, and auto-unlock needs the PIN while the phone is locked.
+So FSB keeps one copy of the PIN under tr0's existing key `fsb.phone.lockpin.aes` (no user auth, no
+unlocked-device requirement), in the `fsb-phone-vault` prefs that backup and transfer already exclude.
+- The wake path reads only the copy.
+- The copy is written or cleared whenever FSB opens the vault file while unlocked and reads the marked entry:
+  after every vault write FSB commits (tab add, edit, delete, move, import), when the Vault tab opens the file,
+  and on a fill's unprompted open. Present and valid entry: copy updated. No entry: copy cleared.
+- Starting a new vault, resetting it, or losing its key clears the copy.
+- Saving or editing the entry resets the circuit breaker (`vault.lockpin.tripped`, unchanged).
+- This is the one owner-approved key that works while the phone is locked (memory: phone-vault-is-kdbx).
+
+### R3 — Settings keeps the toggle only
+`LockPinRow`'s PIN field moves out of Settings. The PIN is entered in the Vault tab. Settings keeps "Let the
+agent unlock with the saved PIN" with a status line: saved / not saved, add it in the Vault tab / turned off
+after a failed unlock, re-save it in the Vault tab. Auto-unlock's `enabled` keeps its gate
+(debug && wakeForAgent && autoUnlock && a valid copy && !tripped).
+
+### Unchanged
+All lockout safety (one submission per wake, the breaker on every non-unlock exit, clear-before-press, strict
+digit gating, settle before confirm), the no-auth copy key's spec, PIN secrecy (bridge, logcat, recording,
+audit log, usage meter), debug-only, off by default. The deviation "reserved-prefs storage path" is withdrawn;
+the deviation "no-auth key" stands, now scoped to the copy.
+</decisions_revision>
