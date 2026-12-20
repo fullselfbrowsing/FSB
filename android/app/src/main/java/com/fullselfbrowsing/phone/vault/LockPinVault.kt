@@ -126,8 +126,8 @@ internal object LockPinVault {
             .getOrElse { runCatching { clear(prefs(context), generation) }; PinArm.NotArmed }
 
     /**
-     * Removes the copy, at service start or a reconcile with no vault open (D2, D5, D6), when [allowed] is false or the
-     * copy is not this version's. Never throws.
+     * Removes the copy at the accessibility service's start, with no vault open (D2, D5, D6), when [allowed] is false or
+     * the copy is not this version's. Never throws.
      */
     fun tidy(context: Context, allowed: Boolean): Boolean = guarded(context) { tidy(it, allowed, generation) }
 
