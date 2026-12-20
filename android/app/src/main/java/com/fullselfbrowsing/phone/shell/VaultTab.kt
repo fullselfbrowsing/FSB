@@ -50,6 +50,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.fullselfbrowsing.phone.BuildConfig
 import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.vault.BackupNudge
+import com.fullselfbrowsing.phone.vault.DevicePinStatus
+import com.fullselfbrowsing.phone.vault.DevicePinUse
 import com.fullselfbrowsing.phone.vault.EditResult
 import com.fullselfbrowsing.phone.vault.EntryDraft
 import com.fullselfbrowsing.phone.vault.IndexEntry
@@ -120,6 +122,10 @@ internal data class VaultStatus(
      * only, never a value. Empty for an index from before they were kept, until the next open rebuilds it.
      */
     val devicePins: List<String> = emptyList(),
+    /** The same index's one Boolean: whether FSB can use the one entry (VaultIndex.devicePinUsable), never its value. */
+    val devicePinUsable: Boolean? = null,
+    /** The locked-usable copy's side, debug builds only (VaultStore.devicePinUse): whether FSB would type it now. */
+    val devicePinUse: DevicePinUse = DevicePinUse(),
 )
 
 /**
@@ -141,6 +147,9 @@ internal interface StatusReaders {
     fun hasFile(): Boolean
     fun wrapKind(): WrapKind
     fun screenLock(): Boolean
+
+    /** The Lock screen PIN copy's side (quick task 261216-tr0, review 2B WR-05); nothing in a release build. */
+    fun devicePinUse(): DevicePinUse = DevicePinUse()
 }
 
 /** The phone's readers: the plaintext index and the prefs, the earlier vault, and the two Keystore keys. */
@@ -159,6 +168,7 @@ internal fun statusReaders(context: Context): StatusReaders = object : StatusRea
     override fun hasFile(): Boolean = File(context.filesDir, VaultFile.NAME).exists()
     override fun wrapKind(): WrapKind = VaultStore.wrapKind(context)
     override fun screenLock(): Boolean = VaultStore.screenLock(context)
+    override fun devicePinUse(): DevicePinUse = if (BuildConfig.DEBUG) VaultStore.devicePinUse(context) else DevicePinUse()
 }
 
 /**
@@ -203,6 +213,8 @@ internal fun loadVaultStatus(readers: StatusReaders, last: VaultStatus?): VaultS
         wrapKind = read(last?.wrapKind ?: WrapKind.None) { readers.wrapKind() },
         screenLock = read(last?.screenLock ?: true) { readers.screenLock() },
         devicePins = index?.devicePins ?: last?.devicePins.orEmpty(),
+        devicePinUsable = if (index != null) index.devicePinUsable else last?.devicePinUsable,
+        devicePinUse = read(last?.devicePinUse ?: DevicePinUse()) { readers.devicePinUse() },
         unreadable = failed,
     )
 }
@@ -1169,18 +1181,20 @@ private fun EntrySection(
         kind = savedKind
         setMode(EntryMode.List)
     }
-    fun edited(result: EditResult?, stop: String?, updated: String, savedKind: VaultKind) {
+    fun edited(result: EditResult?, stop: String?, updated: String, savedKind: VaultKind, conflict: String = VaultCopy.CONFLICT) {
         when {
             stop != null -> formError = stop
             result == EditResult.Updated -> done(updated, savedKind)
-            result == EditResult.Conflict -> done(VaultCopy.CONFLICT, savedKind)
+            result == EditResult.Conflict -> done(conflict, savedKind)
             else -> done(VaultCopy.GONE, savedKind)
         }
         reload()
     }
     when (val current = mode) {
         EntryMode.List -> {
-            if (BuildConfig.DEBUG) DevicePinSection(status.devicePins, ops, say, reload,
+            // Not while the vault's key is lost: that vault can no longer be opened, so nothing in it is used.
+            if (BuildConfig.DEBUG && status.recovery != VaultRecovery.Step.OfferNewVault) DevicePinSection(status.devicePins,
+                DevicePinStatus.held(status.devicePins, status.devicePinUsable), status.devicePinUse, ops, say, reload,
                 onAdd = { setMode(EntryMode.DevicePin(null)) }, onChange = { setMode(EntryMode.DevicePin(it)) })
             EntryList(status, ops, kind, { kind = it }, say, reload,
                 onAdd = { setMode(if (it == VaultKind.Login) EntryMode.AddLogin else EntryMode.AddCard) },
@@ -1240,7 +1254,8 @@ private fun EntrySection(
             formError = ""
             ops.operate(VaultCopy.SAVE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, if (current.id == null) "saved" else "updated", write = true,
                 op = VaultOps.saveDevicePin(current.id, pin)) { saved, stop ->
-                edited(saved?.result, stop, VaultCopy.DEVICE_PIN_SAVED, kind)
+                // An Add that finds a PIN already saved says so, never that an item changed (review 2B IN-04).
+                edited(saved?.result, stop, VaultCopy.DEVICE_PIN_SAVED, kind, conflict = VaultCopy.DEVICE_PIN_EXISTS)
                 if (stop == null && saved?.result == EditResult.Updated && saved.arm in KEPT_OFF) keptOff = saved.arm
             }
         }, onCancel = back)

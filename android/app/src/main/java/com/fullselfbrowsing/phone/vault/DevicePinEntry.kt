@@ -49,6 +49,17 @@ internal object DevicePinEntry {
         views.filter { !it.inRecycleBin && isMarked(it.customData) }.map { it.id }
 
     /**
+     * Whether FSB would use the Lock screen PIN these views hold: true for exactly one live marked entry whose Password
+     * is valid, false for one that is not or for more than one, null for none. From views the index build already
+     * has, so nothing more is decrypted; the answer is one Boolean, never the value (review 2B WR-05).
+     */
+    fun usable(views: List<EntryView>): Boolean? {
+        val live = views.filter { !it.inRecycleBin && isMarked(it.customData) }
+        if (live.isEmpty()) return null
+        return live.size == 1 && valid(live[0].fields[VaultModel.Fields.PASSWORD].orEmpty())
+    }
+
+    /**
      * The ids of the live marked entries of db, outside the Recycle Bin, in file order. Found from customData and ids
      * alone, so nothing in the file is decrypted (review 2A WR-07, 2B WR-01).
      */

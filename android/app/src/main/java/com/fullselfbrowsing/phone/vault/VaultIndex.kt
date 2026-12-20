@@ -91,8 +91,9 @@ internal data class IndexGroup(
  * operation rebuilds (VaultSequence).
  *
  * The phone's Lock screen PIN entry (DevicePinEntry) is never in entries, so neither the owner's list nor an agent ever
- * sees it, and groups' counts leave it out; devicePins keeps only its id, never a value. total still counts it, since
- * total feeds the Delete vault confirmation and the backup nudge, which count everything the file holds.
+ * sees it, and groups' counts leave it out; devicePins keeps only its id, never a value, and devicePinUsable one
+ * Boolean, so the Vault tab and Settings can say when FSB would not type it (review 2B WR-05). total still counts it,
+ * since total feeds the Delete vault confirmation and the backup nudge, which count everything the file holds.
  */
 internal data class VaultIndex(
     val digest: String,
@@ -101,7 +102,18 @@ internal data class VaultIndex(
     val groups: List<IndexGroup> = emptyList(),
     /** The live Lock screen PIN entries' ids, in file order (DevicePinEntry.ids); empty for an older index. */
     val devicePins: List<String> = emptyList(),
+    /**
+     * Whether exactly one live Lock screen PIN entry holds 4 to 16 ASCII digits (DevicePinEntry.usable): a Boolean, never
+     * the value. null with no such entry, and for an index written before it was kept, which the next open rebuilds.
+     */
+    val devicePinUsable: Boolean? = null,
 ) {
+    /** What the vault holds as the Lock screen PIN, by this index (DevicePinStatus.held). */
+    fun devicePinHeld(): DevicePinHeld = DevicePinStatus.held(devicePins, devicePinUsable)
+
+    /** An index that lists a Lock screen PIN but not whether FSB can use it, as one written before it was kept. */
+    fun devicePinUnknown(): Boolean = devicePins.isNotEmpty() && devicePinUsable == null
+
     /** The entries the owner's list shows: every login and card but those in the Recycle Bin. */
     fun ownerEntries(): List<IndexEntry> = entries.filterNot { it.binned }
 
@@ -151,7 +163,10 @@ internal data class VaultIndex(
         }
         val root = JSONObject().put("v", VERSION).put("digest", digest).put("total", total).put("entries", list)
             .put("groups", tree)
-        if (devicePins.isNotEmpty()) root.put("devicePins", JSONArray(devicePins))
+        if (devicePins.isNotEmpty()) {
+            root.put("devicePins", JSONArray(devicePins))
+            devicePinUsable?.let { root.put("devicePinUsable", it) }
+        }
         return root.toString()
     }
 
@@ -177,7 +192,8 @@ internal data class VaultIndex(
          * total counts every view, that entry included. groups is the same database's groupsOf.
          */
         fun build(views: List<EntryView>, digest: String, groups: List<IndexGroup> = emptyList()): VaultIndex =
-            VaultIndex(digest, views.mapNotNull(::entryOf), views.size, groups, DevicePinEntry.ids(views))
+            VaultIndex(digest, views.mapNotNull(::entryOf), views.size, groups, DevicePinEntry.ids(views),
+                DevicePinEntry.usable(views))
 
         /**
          * FSB's groupTree over the whole file: depth first from the root, without recursion, so a deeply nested
@@ -254,7 +270,8 @@ internal data class VaultIndex(
                 val tree = root.optJSONArray("groups")
                 val groups = if (tree == null) emptyList() else (0 until tree.length()).map { readGroup(tree.getJSONObject(it)) }
                 val pins = root.optJSONArray("devicePins")?.let(::strings).orEmpty()
-                VaultIndex(root.getString("digest"), entries, root.optInt("total", 0).coerceAtLeast(0), groups, pins)
+                val usable = if (pins.isNotEmpty() && root.has("devicePinUsable")) root.getBoolean("devicePinUsable") else null
+                VaultIndex(root.getString("digest"), entries, root.optInt("total", 0).coerceAtLeast(0), groups, pins, usable)
             } catch (error: Exception) {
                 EMPTY
             }

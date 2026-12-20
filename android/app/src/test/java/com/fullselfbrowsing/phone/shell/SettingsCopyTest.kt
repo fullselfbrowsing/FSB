@@ -6,6 +6,8 @@ import com.fullselfbrowsing.phone.bridge.PairingPayload
 import com.fullselfbrowsing.phone.record.RecordingStore
 import com.fullselfbrowsing.phone.record.UsageMeter
 import com.fullselfbrowsing.phone.safety.MemoryPrefs
+import com.fullselfbrowsing.phone.vault.DevicePinHeld
+import com.fullselfbrowsing.phone.vault.DevicePinUse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -236,17 +238,34 @@ class SettingsCopyTest {
      */
     @Test
     fun theLockScreenPinRowShowsItsStatusAndSendsTheOwnerToTheVaultTab() {
-        assertEquals(SettingsCopy.LOCK_PIN_ADD to false, SettingsCopy.lockPinLine(saved = false, tripped = false, on = true))
-        // Review 2A IN-02: the breaker's line comes first, even with no copy, and even with the switch off.
-        for (saved in listOf(true, false)) for (on in listOf(true, false)) {
-            assertEquals(SettingsCopy.LOCK_PIN_DISABLED to true, SettingsCopy.lockPinLine(saved = saved, tripped = true, on = on))
+        val none = DevicePinHeld.None
+        val usable = DevicePinHeld.Usable
+        fun use(copy: Boolean, tripped: Boolean = false) = DevicePinUse(copy = copy, tripped = tripped)
+        assertEquals(SettingsCopy.LOCK_PIN_ADD to false, SettingsCopy.lockPinLine(none, use(copy = false), on = true))
+        // Review 2A IN-02: the breaker's line comes first, whatever the vault holds, the copy and the switch say.
+        for (held in DevicePinHeld.entries) for (copy in listOf(true, false)) for (on in listOf(true, false)) {
+            assertEquals(SettingsCopy.LOCK_PIN_DISABLED to true, SettingsCopy.lockPinLine(held, use(copy, tripped = true), on))
         }
-        assertEquals(null, SettingsCopy.lockPinLine(saved = true, tripped = false, on = true))
+        assertEquals(null, SettingsCopy.lockPinLine(usable, use(copy = true), on = true))
         // D2: with the switch off FSB keeps no copy, and says so rather than asking for one.
-        for (saved in listOf(true, false)) {
-            assertEquals(SettingsCopy.LOCK_PIN_OFF to false, SettingsCopy.lockPinLine(saved = saved, tripped = false, on = false))
+        for (held in DevicePinHeld.entries) for (copy in listOf(true, false)) {
+            assertEquals(SettingsCopy.LOCK_PIN_OFF to false, SettingsCopy.lockPinLine(held, use(copy), on = false))
         }
         assertTrue(SettingsCopy.LOCK_PIN_OFF.contains("keeps no copy"))
+        // Review 2B WR-05: an entry FSB would not type says why, and never sends the owner to add one they have.
+        assertEquals(SettingsCopy.LOCK_PIN_MANY to true, SettingsCopy.lockPinLine(DevicePinHeld.Many, use(copy = false), on = true))
+        assertEquals(SettingsCopy.LOCK_PIN_UNUSABLE to true, SettingsCopy.lockPinLine(DevicePinHeld.Unusable, use(copy = false), on = true))
+        // D1: a usable entry no owner's action armed (an import, a desktop edit, a fail-closed removal) is not in use yet.
+        assertEquals(SettingsCopy.LOCK_PIN_NOT_IN_USE to true, SettingsCopy.lockPinLine(usable, use(copy = false), on = true))
+        assertTrue(SettingsCopy.LOCK_PIN_NOT_IN_USE.contains("save it again in the Vault tab"))
+        assertTrue(SettingsCopy.LOCK_PIN_UNUSABLE.contains("4 to 16 digits"))
+        // Saved is the vault's one usable PIN, as the Vault tab's entry says Saved; not one it would not type.
+        assertTrue(SettingsCopy.lockPinSaved(usable, use(copy = false)))
+        assertTrue(SettingsCopy.lockPinSaved(usable, use(copy = true)))
+        for (held in listOf(DevicePinHeld.Many, DevicePinHeld.Unusable)) for (copy in listOf(true, false)) {
+            assertFalse(SettingsCopy.lockPinSaved(held, use(copy)))
+        }
+        assertFalse(SettingsCopy.lockPinSaved(none, use(copy = false)))
         assertEquals("Lock screen PIN", SettingsCopy.LOCK_PIN)
         assertEquals("Not saved", SettingsCopy.LOCK_PIN_NOT_SAVED)
         assertTrue(SettingsCopy.LOCK_PIN_ADD.contains("Vault tab"))
@@ -258,13 +277,14 @@ class SettingsCopyTest {
         // The row only reads, on the vault thread behind anything queued before it: no field, no save, no clear, nothing
         // written. It reads again when the saved switch moves the copy, and each time the app comes back.
         val row = repoFile("$shell/LockPinRow.kt")
-        assertTrue(row.contains("SettingsCopy.lockPinLine(status.saved, status.tripped, on)?.let { (text, warn) -> Hint(text, warn = warn) }"))
+        assertTrue(row.contains("SettingsCopy.lockPinLine(status.held, status.use, on)?.let { (text, warn) -> Hint(text, warn = warn) }"))
+        assertTrue(row.contains("if (SettingsCopy.lockPinSaved(status.held, status.use)) SettingsCopy.LOCK_PIN_SAVED else SettingsCopy.LOCK_PIN_NOT_SAVED"))
         assertTrue(row.contains("Hint(SettingsCopy.LOCK_PIN_HINT)"))
         assertTrue(row.contains("val on = phoneSettings().autoUnlock"))
         assertTrue(row.contains("val moved by VaultStore.devicePinChanged.collectAsState()"))
         assertTrue(row.contains("LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }"))
         assertTrue(row.contains("DisposableEffect(on, moved, resumes) {"))
-        assertTrue(row.contains("VaultStore.devicePinStatus(context) { saved, tripped -> if (live) state = LockPinState(saved, tripped) }"))
+        assertTrue(row.contains("VaultStore.devicePinStatus(context) { held, use -> if (live) state = LockPinState(held, use) }"))
         for (never in listOf("OutlinedTextField", "TextButton", ".edit()", "LockPinVault", "autoUnlockSwitched",
             "rememberCoroutineScope", "LocalActivity")) {
             assertFalse(never, row.contains(never))

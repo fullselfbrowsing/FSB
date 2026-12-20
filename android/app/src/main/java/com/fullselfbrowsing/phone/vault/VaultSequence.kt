@@ -244,9 +244,11 @@ internal object VaultSequence {
             // An index from another file, one written before it kept the group tree (every index built from a file
             // holds at least the root), or one left listing entries after the file went, is rebuilt. So is one that
             // lists an entry the file marks as the Lock screen PIN, as an older build wrote it; that check reads only
-            // the entries' ids and markers, never a value (review 2A WR-07), and can never fail the run.
+            // the entries' ids and markers, never a value (review 2A WR-07), and can never fail the run. So is one that
+            // lists a Lock screen PIN without saying whether FSB can use it (review 2B WR-05).
             val stale = (if (bytes != null) stored.digest != digest || stored.groups.isEmpty() else stored != VaultIndex.EMPTY) ||
-                runCatching { DevicePinEntry.indexListsMarked(stored, opened) }.getOrDefault(false)
+                runCatching { DevicePinEntry.indexListsMarked(stored, opened) }.getOrDefault(false) ||
+                stored.devicePinUnknown()
 
             val answer = try {
                 op(opened)

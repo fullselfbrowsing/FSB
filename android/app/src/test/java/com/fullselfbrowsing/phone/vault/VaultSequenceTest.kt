@@ -697,6 +697,47 @@ class VaultSequenceTest {
     }
 
     /**
+     * Review 2B WR-05: the index says whether FSB can use the one Lock screen PIN, as one Boolean written with every
+     * index. One written before it was kept (it lists the PIN and says nothing) is stale, so the next run, such as the
+     * tab's unlock-time open, rebuilds it with the Boolean; then it is left alone.
+     */
+    @Test fun theIndexSaysWhetherTheLockScreenPinIsUsableAndAnOlderIndexIsRebuiltToSaySo() {
+        val ports = ports()
+        seeded(ports)
+        VaultSequence.run(ports, wrapping = false, VaultOps.saveDevicePin(null, "428913"))
+        assertEquals(true, ports.index.devicePinUsable)
+        assertEquals(DevicePinHeld.Usable, ports.index.devicePinHeld())
+        val older = ports.index.copy(devicePinUsable = null)
+        assertTrue(older.devicePinUnknown())
+        ports.index = older
+        ports.calls.clear()
+
+        VaultSequence.run(ports, wrapping = false, op = { OpResult(Unit) })
+        assertTrue("commitIndex" in ports.calls)
+        assertFalse("writeFile" in ports.calls)
+        assertEquals(true, ports.index.devicePinUsable)
+        assertFalse(ports.index.devicePinUnknown())
+        ports.calls.clear()
+        VaultSequence.run(ports, wrapping = false, op = { OpResult(Unit) })
+        assertFalse("commitIndex" in ports.calls)
+
+        // A second entry makes the vault hold Many, and the Boolean false: FSB types neither.
+        VaultSequence.run(ports, wrapping = false, op = { db ->
+            val created = VaultModel.createLogin(db, LoginInput(title = "Lock screen PIN", password = "5678", app = APP))
+            val id = UUID.fromString(created.id)
+            val parent = checkNotNull(VaultModel.findSaveGroup(created.db)).uuid
+            OpResult(Unit, GroupTree.rewrite(created.db, parent) { group ->
+                group.copy(entries = group.entries.map {
+                    if (it.uuid == id) it.copy(customData = it.customData + (VaultModel.CustomData.DEVICE_PIN to CustomDataValue("1"))) else it
+                })
+            })
+        })
+        assertEquals(2, ports.index.devicePins.size)
+        assertEquals(false, ports.index.devicePinUsable)
+        assertEquals(DevicePinHeld.Many, ports.index.devicePinHeld())
+    }
+
+    /**
      * Quick task 261216-tr0, plan 2 (P-04) and review 2 fix pass 1: every run that opened the file keeps or clears the
      * copy once, in its finally, from the database the file then holds, and a write first drops a copy that does not
      * hold the PIN being written. Neither ever sets the copy (D1).

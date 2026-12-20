@@ -1,6 +1,10 @@
 package com.fullselfbrowsing.phone.shell
 
 import com.fullselfbrowsing.phone.bridge.PairingPayload
+import com.fullselfbrowsing.phone.vault.DevicePinBlock
+import com.fullselfbrowsing.phone.vault.DevicePinHeld
+import com.fullselfbrowsing.phone.vault.DevicePinStatus
+import com.fullselfbrowsing.phone.vault.DevicePinUse
 import java.time.ZoneId
 import java.util.Locale
 
@@ -182,20 +186,41 @@ internal object SettingsCopy {
 
     /** The switch is off, so FSB keeps no copy of the PIN (review 2 fix pass 1, D2). */
     const val LOCK_PIN_OFF = "While this is off, FSB keeps no copy of the PIN that works while the phone is locked."
+
+    // Review 2B WR-05, 2A IN-05: the Vault tab's entry says the same, in its own words (VaultCopy.devicePinLine).
+    const val LOCK_PIN_MANY = "More than one lock screen PIN is in the Vault tab, so FSB uses none. Delete the extra " +
+        "ones there."
+    const val LOCK_PIN_UNUSABLE = "The lock screen PIN in the Vault tab isn’t 4 to 16 digits, so FSB can’t use it. " +
+        "Change it there."
+    const val LOCK_PIN_NOT_IN_USE = "Not in use yet. To use it, save it again in the Vault tab."
     const val LOCK_PIN_HINT = "Kept in the vault as an entry hidden from agents, with one encrypted copy on this " +
         "phone that works while it is locked. Never sent to the agent or over the bridge."
 
     /**
-     * The status row's line under Saved or Not saved, and whether it is a warning. The breaker's line comes first,
-     * whether a copy is there or not, so a failed unlock is never hidden behind Not saved (review 2A IN-02). Then, with
-     * the switch off, that FSB keeps no copy; then where to add the PIN while there is no copy; nothing otherwise.
+     * Saved or Not saved (R3), from the same answer the Vault tab's entry shows (DevicePinStatus.saved): Saved when the
+     * vault holds the one PIN FSB would type, as the tab's entry says Saved (review 2B WR-05). Whether FSB will type it
+     * now is the line under it.
      */
-    fun lockPinLine(saved: Boolean, tripped: Boolean, on: Boolean): Pair<String, Boolean>? = when {
-        tripped -> LOCK_PIN_DISABLED to true
-        !on -> LOCK_PIN_OFF to false
-        !saved -> LOCK_PIN_ADD to false
-        else -> null
-    }
+    fun lockPinSaved(held: DevicePinHeld, use: DevicePinUse): Boolean = DevicePinStatus.saved(held, use.copy)
+
+    /**
+     * The status row's line under Saved or Not saved, and whether it is a warning: the first reason FSB will not type
+     * the PIN (DevicePinStatus.blocks), the one the Vault tab's entry also shows. The breaker's line comes first,
+     * whatever the copy and the switch say, so a failed unlock is never hidden behind Not saved (review 2A IN-02). Then,
+     * with the switch off, that FSB keeps no copy; then what is wrong with the PIN in the Vault tab, or where to add
+     * one; then that a saved PIN is not in use yet. on is the switch as saved, the one that keeps or drops the copy;
+     * nothing when FSB will type it.
+     */
+    fun lockPinLine(held: DevicePinHeld, use: DevicePinUse, on: Boolean): Pair<String, Boolean>? =
+        when (DevicePinStatus.blocks(held, use.copy(on = on)).firstOrNull()) {
+            DevicePinBlock.Tripped -> LOCK_PIN_DISABLED to true
+            DevicePinBlock.SwitchOff -> LOCK_PIN_OFF to false
+            DevicePinBlock.Many -> LOCK_PIN_MANY to true
+            DevicePinBlock.Unusable -> LOCK_PIN_UNUSABLE to true
+            DevicePinBlock.NoPin -> LOCK_PIN_ADD to false
+            DevicePinBlock.NotInUse -> LOCK_PIN_NOT_IN_USE to true
+            null -> null
+        }
 
     // Data and about.
     const val RESET_USAGE = "Reset usage metrics"

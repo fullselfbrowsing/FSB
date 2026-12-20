@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.shell
 
+import com.fullselfbrowsing.phone.vault.DevicePinUse
 import com.fullselfbrowsing.phone.vault.IndexEntry
 import com.fullselfbrowsing.phone.vault.IndexGroup
 import com.fullselfbrowsing.phone.vault.VaultIndex
@@ -58,6 +59,31 @@ class VaultStatusTest {
         "backupChanges", "pinLength", "biometric", "biometricAvailable", "hasFile", "wrapKind", "screenLock")
 
     private fun fullIndex() = VaultIndex("digest", listOf(entry), total = 3, groups = listOf(group))
+
+    /**
+     * Quick task 261216-tr0, review 2B WR-05: the Lock screen PIN's status comes from the same index read (its ids and
+     * one Boolean) and the copy's own reader, and a reader that fails keeps the last answer, as every part does.
+     */
+    @Test fun theLockScreenPinStatusComesFromTheIndexAndTheCopysReaderAndKeepsTheLastWhenOneFails() {
+        val index = fullIndex().copy(devicePins = listOf("p"), devicePinUsable = false)
+        val use = DevicePinUse(copy = true, tripped = true, on = true)
+        val status = loadVaultStatus(object : StatusReaders by Readers(index = index) {
+            override fun devicePinUse(): DevicePinUse = use
+        }, last = null)
+        assertEquals(listOf("p"), status.devicePins)
+        assertEquals(false, status.devicePinUsable)
+        assertEquals(use, status.devicePinUse)
+        assertFalse(status.unreadable)
+        val kept = loadVaultStatus(object : StatusReaders by Readers(failing = setOf("index"), index = index) {
+            override fun devicePinUse(): DevicePinUse = throw IllegalStateException("use")
+        }, last = status)
+        assertEquals(listOf("p"), kept.devicePins)
+        assertEquals(false, kept.devicePinUsable)
+        assertEquals(use, kept.devicePinUse)
+        assertTrue(kept.unreadable)
+        // Readers that do not read the copy, as a release build's, answer that there is none.
+        assertEquals(DevicePinUse(), loadVaultStatus(Readers(index = index), last = null).devicePinUse)
+    }
 
     @Test fun everyReaderAnsweringGivesTheWholeStatusFromOneIndexRead() {
         var reads = 0

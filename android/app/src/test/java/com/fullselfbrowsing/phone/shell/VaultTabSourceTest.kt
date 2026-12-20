@@ -245,8 +245,9 @@ class VaultTabSourceTest {
         val section = tab.substringAfter("private fun EntrySection(").substringBefore("\n}\n")
         val list = section.substringAfter("EntryMode.List -> {").substringBefore("EntryMode.AddLogin ->")
         // Above the saved entries, and only in a debug build.
-        assertTrue(list.contains("if (BuildConfig.DEBUG) DevicePinSection(status.devicePins, ops, say, reload,"))
-        assertTrue(list.indexOf("if (BuildConfig.DEBUG) DevicePinSection(") in 0 until list.indexOf("EntryList("))
+        assertTrue(list.contains("if (BuildConfig.DEBUG && status.recovery != VaultRecovery.Step.OfferNewVault) DevicePinSection(status.devicePins,"))
+        assertTrue(list.contains("DevicePinStatus.held(status.devicePins, status.devicePinUsable), status.devicePinUse, ops, say, reload,"))
+        assertTrue(list.indexOf("DevicePinSection(") in 0 until list.indexOf("EntryList("))
         assertTrue(list.contains("onAdd = { setMode(EntryMode.DevicePin(null)) }, onChange = { setMode(EntryMode.DevicePin(it)) })"))
         assertEquals(1, Regex("DevicePinSection\\(").findAll(tab).count())
         // The form's save is the one op that tells the copy it was the owner's own.
@@ -255,13 +256,21 @@ class VaultTabSourceTest {
             "DevicePinForm(current.id != null, ops.busy, formError, onSave = { pin ->",
             "ops.operate(VaultCopy.SAVE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, if (current.id == null) \"saved\" else \"updated\", write = true,",
             "op = VaultOps.saveDevicePin(current.id, pin)) { saved, stop ->",
-            "edited(saved?.result, stop, VaultCopy.DEVICE_PIN_SAVED, kind)",
+            "edited(saved?.result, stop, VaultCopy.DEVICE_PIN_SAVED, kind, conflict = VaultCopy.DEVICE_PIN_EXISTS)",
             "onCancel = back)",
         )) assertTrue(expression, form.contains(expression))
         assertEquals(1, Regex("VaultOps\\.saveDevicePin\\(").findAll(tab).count())
         assertTrue(tab.contains("data class DevicePin(val id: String?) : EntryMode"))
-        // The status takes the ids from the same index read, and keeps the last ones when that read fails.
+        // The status takes the ids and the one Boolean from the same index read, and keeps the last ones when that read
+        // fails; the copy's side is read only in a debug build (review 2B WR-05).
         assertTrue(tab.contains("devicePins = index?.devicePins ?: last?.devicePins.orEmpty(),"))
+        assertTrue(tab.contains("devicePinUsable = if (index != null) index.devicePinUsable else last?.devicePinUsable,"))
+        assertTrue(tab.contains("devicePinUse = read(last?.devicePinUse ?: DevicePinUse()) { readers.devicePinUse() },"))
+        assertTrue(tab.contains(
+            "override fun devicePinUse(): DevicePinUse = if (BuildConfig.DEBUG) VaultStore.devicePinUse(context) else DevicePinUse()"))
+        // Every other result of the saved entries' forms keeps FSB's conflict sentence.
+        assertTrue(section.contains("result == EditResult.Conflict -> done(conflict, savedKind)"))
+        assertTrue(section.contains("conflict: String = VaultCopy.CONFLICT"))
         // Each unlock of a debug build opens the file once, unprompted, so the copy follows the file.
         assertTrue(tab.contains(
             "LaunchedEffect(unlocked) { if (unlocked && BuildConfig.DEBUG) VaultStore.reconcileDevicePin(context) { reload() } }"))
@@ -280,7 +289,14 @@ class VaultTabSourceTest {
             "VaultOps.revealDevicePin(id)",
             "VaultOps.delete(id)",
             "Text(VaultCopy.DEVICE_PIN_DELETE_BODY)",
-            "Text(VaultCopy.DEVICE_PIN_MANY, color = warningHue())",
+            // Review 2B WR-05, IN-04: why Add is hidden, each reason FSB will not type the PIN, and Saved only for the
+            // one PIN it would type.
+            "} else if (held != DevicePinHeld.Many) {",
+            "Text(VaultCopy.DEVICE_PIN_ONE, fontSize = 13.sp, color = colors.onSurfaceVariant)",
+            "for (block in DevicePinStatus.blocks(held, use)) {",
+            "VaultCopy.devicePinLine(block)?.let { (text, warn) -> Text(text, color = if (warn) warningHue() else colors.onSurfaceVariant) }",
+            "val usedLine = if (DevicePinStatus.saved(held, use.copy)) VaultCopy.DEVICE_PIN_SAVED_LINE else VaultCopy.DEVICE_PIN_NOT_USED",
+            "Text(usedLine, fontFamily = mono",
             "StatusBadge(VaultCopy.HIDDEN_FROM_AGENTS, warningHue())",
         )) assertTrue(expression, pin.contains(expression))
         // Show reads through the PIN's own op, never the saved entries' (review 2B IN-07).
@@ -338,7 +354,7 @@ class VaultTabSourceTest {
         // I5: no label carries a digit; only the rule names its lengths.
         for (label in listOf(VaultCopy.DEVICE_PIN_TITLE, VaultCopy.ADD_DEVICE_PIN, VaultCopy.CHANGE_DEVICE_PIN,
             VaultCopy.DEVICE_PIN_FIELD, VaultCopy.DEVICE_PIN_AGAIN, VaultCopy.SHOW_DEVICE_PIN, VaultCopy.HIDE_DEVICE_PIN,
-            VaultCopy.DEVICE_PIN_SHOWN, VaultCopy.DEVICE_PIN_SAVED_LINE)) {
+            VaultCopy.DEVICE_PIN_SHOWN, VaultCopy.DEVICE_PIN_SAVED_LINE, VaultCopy.DEVICE_PIN_NOT_USED)) {
             assertFalse(label, label.any { it.isDigit() })
         }
         assertEquals("Enter 4 to 16 digits.", VaultCopy.DEVICE_PIN_RULE)

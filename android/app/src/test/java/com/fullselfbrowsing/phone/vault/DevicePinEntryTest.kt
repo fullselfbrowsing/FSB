@@ -402,6 +402,47 @@ class DevicePinEntryTest {
         val plain = VaultIndex.build(VaultFile.views(other), "digest", VaultIndex.groupsOf(other))
         assertFalse(JSONObject(plain.toJson()).has("devicePins"))
         assertTrue(VaultIndex.fromJson(plain.toJson()).devicePins.isEmpty())
+        // Review 2B WR-05: one Boolean says whether FSB can use it, never the value, and none without an entry.
+        assertEquals(true, index.devicePinUsable)
+        assertTrue(JSONObject(json).getBoolean("devicePinUsable"))
+        assertEquals(DevicePinHeld.Usable, VaultIndex.fromJson(json).devicePinHeld())
+        assertNull(plain.devicePinUsable)
+        assertFalse(JSONObject(plain.toJson()).has("devicePinUsable"))
+        assertEquals(DevicePinHeld.None, plain.devicePinHeld())
+        // An index written before the Boolean was kept lists the entry and says nothing: the next open rebuilds it.
+        val older = JSONObject(json).apply { remove("devicePinUsable") }.toString()
+        assertNull(VaultIndex.fromJson(older).devicePinUsable)
+        assertTrue(VaultIndex.fromJson(older).devicePinUnknown())
+        assertFalse(VaultIndex.fromJson(json).devicePinUnknown())
+        assertFalse(plain.devicePinUnknown())
+    }
+
+    /**
+     * Review 2B WR-05: the index's Boolean is true only for exactly one live marked entry of 4 to 16 ASCII digits, as
+     * pinOf would type it; an entry imported or edited elsewhere with anything else, or a second one, is false, so the
+     * tab and Settings say FSB would not use it rather than Saved.
+     */
+    @Test fun theIndexSaysTheEntryIsUsableOnlyWhenPinOfWouldTypeIt() {
+        val base = vault().db
+        for (value in listOf("1234 ", "12ab", "123", "1".repeat(17), "")) {
+            val (db, _) = marked(base, value)
+            val index = VaultIndex.build(VaultFile.views(db), "digest", VaultIndex.groupsOf(db))
+            assertEquals(value.length.toString(), false, index.devicePinUsable)
+            assertEquals(DevicePinHeld.Unusable, index.devicePinHeld())
+            assertNull(DevicePinEntry.pinOf(db))
+            if (value == "12ab") assertFalse("no value", index.toJson().contains(value))
+        }
+        val (one, _) = marked(base, PIN)
+        assertEquals(true, DevicePinEntry.usable(VaultFile.views(one)))
+        assertEquals(DevicePinEntry.pinOf(one) != null, DevicePinEntry.usable(VaultFile.views(one)))
+        val (two, _) = marked(one, "1357")
+        assertEquals(false, DevicePinEntry.usable(VaultFile.views(two)))
+        assertEquals(DevicePinHeld.Many, VaultIndex.build(VaultFile.views(two), "digest", VaultIndex.groupsOf(two)).devicePinHeld())
+        // A binned one does not count.
+        val (withBin, bin) = withBin(one)
+        val (binned, _) = marked(withBin, "1357", group = bin)
+        assertEquals(true, DevicePinEntry.usable(VaultFile.views(binned)))
+        assertNull(DevicePinEntry.usable(VaultFile.views(base)))
     }
 
     // ---- (h) Export ---------------------------------------------------------

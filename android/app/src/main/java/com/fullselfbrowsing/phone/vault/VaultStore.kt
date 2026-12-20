@@ -340,18 +340,37 @@ internal object VaultStore {
     }
 
     /**
-     * Whether a copy of this version is there, and whether the breaker is on, read on the vault thread behind any run
-     * or removal queued before it, for Settings' status line. done runs on main.
+     * The Lock screen PIN as Settings' status row reads it (review 2B WR-05): what the vault holds, from the plaintext
+     * index (none while the vault's key is lost, since that vault can no longer be opened), and the copy's side
+     * (devicePinUse). Read on the vault thread behind any run or removal queued before it; done runs on main. Opens no
+     * vault and writes nothing.
      */
-    fun devicePinStatus(context: Context, done: (saved: Boolean, tripped: Boolean) -> Unit) {
+    fun devicePinStatus(context: Context, done: (held: DevicePinHeld, use: DevicePinUse) -> Unit) {
         val app = context.applicationContext
         runCatching {
             executor.execute {
-                val saved = LockPinVault.has(app)
-                val tripped = LockPinVault.breakerTripped(app)
-                main.post { done(saved, tripped) }
+                val held = runCatching {
+                    if (recoveryStep(app) == VaultRecovery.Step.OfferNewVault) DevicePinHeld.None else index(app).devicePinHeld()
+                }.getOrDefault(DevicePinHeld.None)
+                val use = devicePinUse(app)
+                main.post { done(held, use) }
             }
         }
+    }
+
+    /**
+     * The copy's side of the Lock screen PIN, for the Vault tab's section and Settings' row alike (review 2B WR-05):
+     * whether a copy of this version is there, whether the breaker is on, and whether Let the agent unlock with the
+     * saved PIN is on as saved. Reads only, on the calling thread: no vault is opened and nothing is written. Anything
+     * it cannot read counts as no. Never throws.
+     */
+    fun devicePinUse(context: Context): DevicePinUse {
+        val app = context.applicationContext
+        return DevicePinUse(
+            copy = LockPinVault.has(app),
+            tripped = LockPinVault.breakerTripped(app),
+            on = runCatching { PhoneSettings.read(app).autoUnlock }.getOrDefault(false),
+        )
     }
 
     /** Whether the earlier vault's entries are unreadable for good: the Keystore key they were under is gone. */

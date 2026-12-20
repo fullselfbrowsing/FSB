@@ -23,6 +23,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.fullselfbrowsing.phone.vault.DevicePinHeld
+import com.fullselfbrowsing.phone.vault.DevicePinStatus
+import com.fullselfbrowsing.phone.vault.DevicePinUse
 import com.fullselfbrowsing.phone.vault.LockState
 import com.fullselfbrowsing.phone.vault.VaultLock
 import com.fullselfbrowsing.phone.vault.VaultOps
@@ -35,8 +38,13 @@ import kotlinx.coroutines.delay
  * index lists (VaultIndex.devicePins): ids only, never a value.
  *
  * - No entry: Add lock screen PIN.
- * - More than one: a warning that FSB uses none until the extras are deleted.
- * - Each entry: Saved, Hidden from agents, then Show PIN, Change lock screen PIN and Delete.
+ * - One entry: why there is no Add, since FSB keeps one PIN and a different one is a change.
+ * - Then each reason FSB will not type the PIN at the next wake (DevicePinStatus.blocks over held, from the index, and
+ *   use, the copy's side): a failed unlock, the switch off in Settings, more than one entry, an entry that is not 4 to
+ *   16 digits, or a saved PIN not in use yet. Settings' row words the first of the same reasons, so the two agree
+ *   (review 2B WR-05, 2A IN-05).
+ * - Each entry: Saved only when it is the one PIN FSB would type, else Not used; Hidden from agents; then Show PIN,
+ *   Change lock screen PIN and Delete.
  *
  * Show reads the PIN through the tab's operations and displays it for 10 s, as the saved entries show a password: in
  * monospace, never selectable or copied, its only semantics the label, and dropped on leaving the tab, on a lock, when
@@ -47,6 +55,8 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun DevicePinSection(
     ids: List<String>,
+    held: DevicePinHeld,
+    use: DevicePinUse,
     ops: VaultScreenOps,
     say: (String) -> Unit,
     reload: () -> Unit,
@@ -99,8 +109,15 @@ internal fun DevicePinSection(
     Panel {
         Text(VaultCopy.DEVICE_PIN_TITLE, fontWeight = FontWeight.SemiBold)
         Text(VaultCopy.DEVICE_PIN_INTRO, fontSize = 13.sp, color = colors.onSurfaceVariant)
-        if (ids.isEmpty()) Secondary(VaultCopy.ADD_DEVICE_PIN) { if (!ops.busy && !cooling) onAdd() }
-        if (ids.size > 1) Text(VaultCopy.DEVICE_PIN_MANY, color = warningHue())
+        if (ids.isEmpty()) {
+            Secondary(VaultCopy.ADD_DEVICE_PIN) { if (!ops.busy && !cooling) onAdd() }
+        } else if (held != DevicePinHeld.Many) {
+            Text(VaultCopy.DEVICE_PIN_ONE, fontSize = 13.sp, color = colors.onSurfaceVariant)
+        }
+        for (block in DevicePinStatus.blocks(held, use)) {
+            VaultCopy.devicePinLine(block)?.let { (text, warn) -> Text(text, color = if (warn) warningHue() else colors.onSurfaceVariant) }
+        }
+        val usedLine = if (DevicePinStatus.saved(held, use.copy)) VaultCopy.DEVICE_PIN_SAVED_LINE else VaultCopy.DEVICE_PIN_NOT_USED
         ids.forEachIndexed { index, id ->
             if (index > 0) HorizontalDivider(color = colors.outlineVariant)
             val value = shown?.takeIf { it.first == id }?.second
@@ -111,7 +128,7 @@ internal fun DevicePinSection(
                     if (value != null) {
                         Text(value, Modifier.clearAndSetSemantics { contentDescription = VaultCopy.DEVICE_PIN_SHOWN }, fontFamily = mono, fontSize = 16.sp)
                     } else {
-                        Text(VaultCopy.DEVICE_PIN_SAVED_LINE, fontFamily = mono, fontSize = 13.sp, color = colors.onSurfaceVariant)
+                        Text(usedLine, fontFamily = mono, fontSize = 13.sp, color = colors.onSurfaceVariant)
                     }
                     StatusBadge(VaultCopy.HIDDEN_FROM_AGENTS, warningHue())
                 }

@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.shell
 
+import com.fullselfbrowsing.phone.vault.DevicePinBlock
 import com.fullselfbrowsing.phone.vault.VaultRewrap
 
 /**
@@ -257,12 +258,45 @@ internal object VaultCopy {
 
     /** What accessibility hears for a shown or typed Lock screen PIN, in place of the digits (B-CR-01). */
     const val DEVICE_PIN_SHOWN = "PIN shown"
+
+    /** The entry's line when it is the one PIN FSB would type (DevicePinStatus.saved); Settings says Saved for the same. */
     const val DEVICE_PIN_SAVED_LINE = "Saved"
+
+    /** The entry's line when FSB would not type it: it is not 4 to 16 digits, or more than one is saved. */
+    const val DEVICE_PIN_NOT_USED = "Not used"
     const val DEVICE_PIN_SAVED = "Lock screen PIN saved"
     const val DEVICE_PIN_DELETED = "Lock screen PIN deleted"
     const val DEVICE_PIN_DELETE_BODY = "Delete the saved lock screen PIN? FSB stops unlocking the phone for the agent " +
         "until you add it again."
     const val DEVICE_PIN_MANY = "More than one lock screen PIN is saved, so FSB uses none. Delete the extra ones."
+
+    // Review 2B WR-05, IN-04, 2A IN-05: what the section says beside the entry, from the same answer Settings words
+    // (DevicePinStatus), so the two agree. None names a digit but the rule's lengths.
+    const val DEVICE_PIN_UNUSABLE = "FSB can’t use this PIN. Change it to 4 to 16 digits."
+    const val DEVICE_PIN_TRIPPED = "Auto-unlock is off after a failed unlock. Check the PIN saved here matches your " +
+        "lock screen PIN, then save it again."
+    const val DEVICE_PIN_SWITCH_OFF = "Not in use while Let the agent unlock with the saved PIN is off in Settings."
+    const val DEVICE_PIN_NOT_IN_USE = "Not in use yet. To use it, save it again with Change lock screen PIN."
+
+    /** Why there is no Add while a PIN is saved (review 2B IN-04). */
+    const val DEVICE_PIN_ONE = "FSB keeps one lock screen PIN, so Add is hidden while one is saved. To use a different " +
+        "PIN, change this one."
+
+    /** An Add that found a PIN already saved, as an index not yet rebuilt can let happen (review 2B IN-04). */
+    const val DEVICE_PIN_EXISTS = "A lock screen PIN is already saved. To use a different one, change it."
+
+    /**
+     * The section's line for one reason FSB will not type the PIN, and whether it is a warning; null for NoPin, which
+     * the Add button already answers.
+     */
+    fun devicePinLine(block: DevicePinBlock): Pair<String, Boolean>? = when (block) {
+        DevicePinBlock.Tripped -> DEVICE_PIN_TRIPPED to true
+        DevicePinBlock.SwitchOff -> DEVICE_PIN_SWITCH_OFF to false
+        DevicePinBlock.Many -> DEVICE_PIN_MANY to true
+        DevicePinBlock.Unusable -> DEVICE_PIN_UNUSABLE to true
+        DevicePinBlock.NoPin -> null
+        DevicePinBlock.NotInUse -> DEVICE_PIN_NOT_IN_USE to true
+    }
 
     // After a failed unlock (quick task 261216-tr0, review 2 fix pass 1, D3): a save turns auto-unlock back on only for
     // a different PIN. The same one, or one FSB cannot compare, asks first. None of these names a digit.
