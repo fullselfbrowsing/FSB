@@ -375,3 +375,107 @@ Nothing was run on a phone. No app was run, nothing was installed, and no emulat
 1. After installing this build over a plan-1 or plan-2 build, Settings reads Not saved until the PIN is saved in the Vault tab, or the switch is turned on.
 2. Turning the switch off reads Not saved with the "keeps no copy" line.
 3. After a forced failed unlock, re-saving the same PIN shows the Use it anyway dialog, and auto-unlock stays off until the owner chooses it.
+
+## Review 2 fixes, pass 2
+
+Pass 2 of 2 (2026-12-19) fixed the PIN form, the secrecy hygiene, the status wording and the docs. Pass 1's copy rules are untouched: one writer of the copy, one hook, D1 to D6, the write-ahead drop, the unchanged wake path, and pn6's vault key and fill code. `git diff 100c84a -- android/app/src/main/java/com/fullselfbrowsing/phone/session` and the same diff of `VaultFillCheck.kt`, `VaultKeyWrap.kt`, `LockPinVault.kt` and `VaultController.kt` are empty. The status stays `incomplete`: the verification pass and the on-device test still follow.
+
+### Commits
+
+| Commit | What it fixed |
+|---|---|
+| `fa1c507` | 2A WR-03, 2A IN-07, 2B IN-05: the form takes the PIN twice and never rewrites a paste |
+| `238090d` | 2B WR-02: `FormCheck.Ok` names no value |
+| `ca7f172` | 2B IN-07: the saved logins' draft, edit and Show refuse the marked entry |
+| `e09e6f6` | 2B WR-05, 2B IN-04, 2A IN-05: one status answer for the tab and Settings, why Add is hidden, the Add-conflict sentence |
+| `1498b3c` | 2B IN-08, IN-09, IN-10: one Show time, Show's rules as pure functions with a runtime test, the KDoc corrected |
+| `77086cf` | 2B IN-03, and Settings' hint for D2 |
+| `675365e` | 2B WR-04, IN-01, IN-02: `docs/phone-capabilities.md`, the README and DEVICE-GAP |
+| `d818779` | The two review artifacts, REVIEW-2A.md and REVIEW-2B.md |
+
+No commit carries a Co-Authored-By trailer.
+
+### Review 2A (the copy), the findings pass 1 deferred
+
+- **WR-03, fixed** (`fa1c507`). The form has a second masked field, "Enter it again". Save is enabled only while `VaultEntryRules.devicePinForm(pin, again)` is Ok: both hold the same 4 to 16 ASCII digits. A mismatch says "PINs do not match" (`VaultCopy.PINS_DIFFER`) and saves nothing; the save runs the same check again. Both fields are cleared after each save and in `onDispose`.
+- **IN-05, fixed** (`e09e6f6`), with 2B WR-05 below.
+- **IN-07, fixed** (`fa1c507`). Neither field filters or cuts what was typed or pasted. `VaultEntryRules.devicePinTyping(pin, again)` says the rule, "Enter 4 to 16 digits.", for anything but ASCII digits or more than 16 of them in either field, "PINs do not match" once the second entry can no longer become the first, and the rule again for two equal entries too short to be a PIN. Tested as a table in `DevicePinEntryTest`, including a paste with a space and Arabic-Indic digits.
+
+### Review 2B (invisibility, secrecy, the tab)
+
+- **WR-02, fixed** (`238090d`). `FormCheck.Ok.toString()` is "Ok" for every payload, so the form's PIN, and a login's or card's input, never prints in a log line, a crash report or an assertion message. Equality still compares the value. The other new type that can hold the PIN, `Shown` (below), also names no value. `PinBefore` and `DevicePinSaved` hold no PIN. Tested in `DevicePinEntryTest.theFormsAnswerNeverPrintsThePin`.
+- **WR-04, fixed** (`675365e`). `docs/phone-capabilities.md#protected-sessions` names the fourth switch and no longer says FSB never types into the lock screen. A new block describes auto-unlock: debug only and off by default, the PIN in the Vault tab and hidden from agents, the one locked-usable copy kept only while the switch is on, owner-only arming, one attempt per wake, and the breaker with Use it anyway. It links DEVICE-GAP's tr0 section.
+- **WR-05, fixed** (`e09e6f6`).
+  - The index keeps one Boolean, `devicePinUsable`: true only for exactly one live marked entry of 4 to 16 ASCII digits, as `pinOf` would type it. It is computed from the views the index build already has, so nothing more is decrypted, and it is never a value. An index that lists a PIN without it, as every earlier plan-2 index does, is stale, so the next vault open rebuilds it. That clause is the only change to `VaultSequence.kt`.
+  - `DevicePinStatus` (new, pure) turns the index's ids and Boolean into `DevicePinHeld` (None, Usable, Unusable, Many) and, with the copy's side (`DevicePinUse`: copy, breaker, switch), lists every reason FSB will not type the PIN, most urgent first: Tripped, SwitchOff, Many, Unusable, NoPin, NotInUse.
+  - The Vault tab's entry reads Saved only for Usable, else "Not used", and the section shows each reason in its own words: "FSB can’t use this PIN. Change it to 4 to 16 digits.", the more-than-one warning, the breaker, the switch off in Settings, or "Not in use yet". The section is hidden while the vault's key is lost.
+  - Settings reads Saved for the same state the tab's entry reads Saved, and its line is the first of the same reasons, worded for Settings. It never says "Add your lock screen PIN" while the vault holds one.
+  - `DevicePinStatusTest` walks every combination of held, copy, breaker and switch, and asserts that Settings' line is the first reason, that the tab shows the same reason, and that the two Saved words agree.
+- **IN-01, fixed in the docs** (`675365e`). DEVICE-GAP's known limits say debug builds are `debuggable`: anything on the paired Mac that can run `adb`, the agent's terminal included, can read the vault's prefs and file with `run-as` or attach a debugger, and the copy's key decrypts with no one present, so "agents never reach the entry" holds for the MCP tools and the bridge only. The build is not changed: the feature exists only in debug builds, by the owner's choice.
+- **IN-02, fixed** (`675365e`). DEVICE-GAP now says Android 11 (API 30) is unchecked; every way a release build's entry can be removed (Delete vault, Forgot PIN, Start a new vault, a Replace import without it, an edited export); that a release build's export still carries the PIN entry; that the unlock-time open can rebuild the index and keep or clear the copy; and that an older index is rebuilt only at the next open, while `list_credentials` stays safe through the hide flag and the fill check.
+- **IN-03, fixed** (`77086cf`). The tab's intro says FSB types the PIN "if Let the agent unlock with the saved PIN is on in Settings". Settings' `LOCK_PIN_HINT` says the copy that works while locked is kept only while the switch is on (D2).
+- **IN-04, fixed** (`e09e6f6`). An Add answering Conflict says "A lock screen PIN is already saved. To use a different one, change it." (`VaultCopy.DEVICE_PIN_EXISTS`), through a `conflict` parameter of the tab's `edited`; every other form keeps `VaultCopy.CONFLICT`. While one PIN is saved, the section says "FSB keeps one lock screen PIN, so Add is hidden while one is saved. To use a different PIN, change this one."
+- **IN-05, fixed** (`fa1c507`), as 2A WR-03.
+- **IN-06**: fixed in pass 1. This pass keeps the row's re-reads on resume, on the saved switch and on `devicePinChanged`. The row now also reads the index's held state on the vault thread.
+- **IN-07, fixed** (`ca7f172`). `VaultEdits.draftOf`, `edit` and `secretOf` treat a marked entry as gone, even with its hide flag removed, so that path never reads, rewrites or historises the PIN. The section reads the PIN through a new `VaultOps.revealDevicePin(id)` → `DevicePinEntry.shown(db, id)`, which answers only for a live marked entry and decrypts that one Password. **Delete is not refused** in `VaultOps.delete`. It is the section's own delete. Deleting the entry only stops auto-unlock, since the write-ahead drop removes the copy, and never reads or arms a PIN. Refusing it there would also re-route pass 1's CR-01 death-point tests, which delete the entry through it.
+- **IN-08, fixed as far as the JVM allows** (`1498b3c`). Show's hold and drops are pure: `ShowRules.hideAfter` (wait `SHOW_MS`, then hide) and `ShowRules.stays` (Unlocked, in the generation the value was read in, and still listed). `ShowRulesTest` runs them on the JVM:
+  - the hold asks for exactly 10 000 ms and then hides;
+  - a hold cancelled first, as a composable effect is on a new value or on leaving, never hides;
+  - the real `delay` path is still holding after 200 ms;
+  - a lock, a lock followed by an unlock, and the entry leaving the list each drop the value;
+  - the section's sequence step by step.
+
+  What stays source-pinned is the Compose wiring that calls them: `LaunchedEffect(shown)`, `LaunchedEffect(lock, ids, shown)` and `DisposableEffect(Unit) { onDispose { shown = null } }`. It needs a Compose runtime test, and neither Robolectric nor a Compose UI test is in the stack.
+- **IN-09, fixed** (`1498b3c`). The section's drop effect now checks the lock generation the value was read in, whenever the lock state, the ids or the value move, and the KDoc says exactly when a value is dropped. The list's KDoc no longer claims a generation drop while a value is shown.
+- **IN-10, fixed** (`1498b3c`). One `internal const val SHOW_MS = 10_000L` in `shell/VaultShow.kt`, used by the list and the section through `ShowRules.hideAfter`. A test checks it is 10 000 ms, and that no shell file holds `delay(10_000)` or a second `SHOW_MS`.
+
+### Decisions this pass made
+
+- **Settings' Saved follows the vault, not the copy.** R3's words are kept: Saved, Not saved, add it in the Vault tab, turned off after a failed unlock. Saved now means the vault holds the one PIN FSB would type. That is the same state the tab's entry calls Saved, so the two never contradict each other. Whether the copy is there, and why not, is the line under it.
+
+  This changes what pass 1's on-device items 1 and 2 show:
+  - After an update over a plan-2 build, Settings reads Saved with "Not in use yet. To use it, save it again in the Vault tab."
+  - With the switch off, Settings reads Saved with the "keeps no copy" line.
+
+  Over a plan-1 build, which has no entry, Settings still reads Not saved. DEVICE-GAP checks 11 and 14 say this.
+- **The copy's side is read for the tab off the vault thread.** The tab reads it on its status load, on the IO thread like every other status reader, and only in a debug build. Every operation's reload and the unlock-time reconcile's reload read it again. Settings still reads it on the vault thread.
+
+### Known limits this pass adds
+
+- An index that does not list the PIN yet, beside a copy that is there, reads Saved in Settings while the tab still draws Add. This happens only after an index commit failed, and the next vault open, the tab's unlock included, rebuilds the index.
+- The tab's "Not in use yet" can trail a run in flight by one reload, because the tab reads the copy on its own status load.
+- Settings now asks the vault's recovery read once per status read. On a lost key that read clears the copy, as every other recovery read has since plan 2.
+
+### Test results
+
+- `cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug checkForbidden --rerun-tasks`: **BUILD SUCCESSFUL**. 1290 tests, 0 failures, 0 errors, 1 skipped (the pre-existing `LanInteropTest`). The debug APK builds, and the forbidden scan is clean (12 needles).
+- Classes this pass added or touched:
+
+| Class | Passed |
+|---|---|
+| `DevicePinEntryTest` | 18/18 |
+| `DevicePinStatusTest` (new) | 4/4 |
+| `ShowRulesTest` (new) | 6/6 |
+| `VaultSequenceTest` | 47/47 |
+| `VaultStatusTest` | 7/7 |
+| `VaultTabSourceTest` | 25/25 |
+| `SettingsCopyTest` | 16/16 |
+| `VaultEditTest` | 13/13 |
+| `LockPinVaultTest` | 21/21 |
+| `VaultImportTest` | 54/54 |
+| `VaultSafetyTest` | 31/31 |
+| `ScreenCaptureTest` | 5/5 |
+| `KeyguardUnlockTest` | 14/14 |
+
+### On-device
+
+Nothing was run on a phone. No app was run, nothing was installed, and no emulator or `adb` was used. DEVICE-GAP's tr0 section now lists 15 hand checks. Check 1, the owner watching the first real-bouncer run on the S24 Ultra, is still the gate. These checks are new or changed in this pass:
+
+- check 2: the type-twice field, a pasted space, and Show dropping on a lock;
+- check 5: the D3 dialog;
+- check 9: an import never arms;
+- check 10: an unusable entry;
+- check 11: the switch, D2;
+- check 13: no screen lock, D5;
+- check 14: an older build's copy, D6;
+- check 15: why Add is hidden, and a release build's export.
