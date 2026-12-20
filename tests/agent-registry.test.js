@@ -619,6 +619,36 @@ const UUID_PATTERN = /^agent_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
   }
   console.log('  PASS: releaseAgent writes through to chrome.storage.session');
 
+  // Safari: a tab an agent let go must not keep the page's dialog guard
+  // (background.js fsbReleaseUnownedDialogGuards).
+  console.log('--- releasing an agent asks Safari to turn off the dialog guards of tabs no agent owns ---');
+  {
+    setupChromeMock();
+    setupDiagnosticCapture();
+    const seen = [];
+    let registry = null;
+    globalThis.fsbReleaseUnownedDialogGuards = async function() {
+      seen.push(registry ? registry.getOwner(100) : undefined);
+    };
+    try {
+      const fresh = freshRequireRegistry();
+      registry = new fresh.AgentRegistry();
+      const A = (await registry.registerAgent()).agentId;
+      await registry.bindTab(A, 100);
+      assert.strictEqual(registry.getOwner(100), A);
+      const before = seen.length;
+      await registry.releaseAgent(A, 'test');
+      const after = seen.slice(before);
+      assert.ok(after.length > 0, 'the release calls the sweep');
+      assert.strictEqual(after[after.length - 1], null, 'the last sweep sees the tab with no owner');
+    } finally {
+      delete globalThis.fsbReleaseUnownedDialogGuards;
+      teardownDiagnosticCapture();
+      teardownChromeMock();
+    }
+  }
+  console.log('  PASS: releasing an agent calls fsbReleaseUnownedDialogGuards');
+
   console.log('--- Plan 02 / Test 5: empty registry removes the storage key ---');
   {
     const mock = setupChromeMock();

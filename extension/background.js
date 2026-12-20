@@ -5308,7 +5308,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   contentScriptReadyStatus.delete(tabId);
   contentScriptHealth.delete(tabId);
   contentScriptAbsentTabs.delete(tabId);
-  FSB_DIALOG_GUARD_TABS.delete(tabId);
+  fsbDropDialogGuardTabs([tabId]).catch(() => {});
   // A closed tab cannot still be acting or watching; drop its icon claims so
   // they cannot outrank a live one.
   try { if (globalThis.fsbActionIcon) globalThis.fsbActionIcon.dropTab(tabId); } catch (_e) { /* icon is presentation-only */ }
@@ -10411,9 +10411,16 @@ async function fsbCallContentScriptDirectly(tabId, message) {
   return result;
 }
 
-// Tabs whose current document holds the dialog guard. A main-frame commit
-// and the tab's removal clear a tab.
+// Tabs whose current document holds the dialog guard. A main-frame commit,
+// the tab's removal and turning the guard off clear a tab. Memory only: it
+// saves an injection per action.
 const FSB_DIALOG_GUARD_TABS = new Set();
+// Tabs that may hold a guard, kept in chrome.storage.session. Safari ends an
+// idle worker within a minute, and an agent is often released long after its
+// last action, so the release looks here for the guards to turn off.
+const FSB_DIALOG_GUARD_NOTED_KEY = 'fsbDialogGuardTabs';
+const FSB_DIALOG_GUARD_NOTED_LIMIT = 200;
+let fsbDialogGuardNoted = null;
 // An action waits this long at most for the guard; a page that does not
 // answer by then is left to the action's own deadline.
 const FSB_DIALOG_GUARD_INSTALL_MS = 2000;
@@ -10431,10 +10438,23 @@ const FSB_DIALOG_GUARD_INSTALL_MS = 2000;
 // content/messaging.js puts it on the action's answer. Not covered: dialogs
 // in subframes, "Leave site?", one opened before FSB first reaches the
 // document, and a page that kept its own reference to window.confirm.
+//
+// The guard is on only while an agent owns the tab. When no agent does any
+// more, fsbReleaseUnownedDialogGuards sends an fsb-dialog-guard event 'off':
+// each dialog then goes to the page's own function, as the user expects, and
+// an armed accept is dropped. An agent that takes the tab later installs the
+// guard again, which sends 'on' to the one already in the document.
 function fsbDialogGuardInPage() {
   const marker = '__fsbDialogGuard';
-  if (window[marker]) return { installed: false, url: location.href };
+  if (window[marker]) {
+    try {
+      document.dispatchEvent(new CustomEvent('fsb-dialog-guard', { detail: 'on' }));
+    } catch (_) { /* the next install tries again */ }
+    return { installed: false, url: location.href };
+  }
   Object.defineProperty(window, marker, { value: true });
+  const own = { alert: window.alert, confirm: window.confirm, prompt: window.prompt };
+  let on = true;
   const clip = (value) => {
     const text = String(value === undefined || value === null ? '' : value).replace(/\s+/g, ' ').trim();
     return text.length > 200 ? text.slice(0, 199) + '\u2026' : text;
@@ -10461,15 +10481,25 @@ function fsbDialogGuardInPage() {
       };
     } catch (_) { armed = null; }
   });
+  document.addEventListener('fsb-dialog-guard', (event) => {
+    if (event.detail === 'on') on = true;
+    if (event.detail === 'off') {
+      on = false;
+      armed = null;
+    }
+  });
   window.alert = function alert(message) {
+    if (!on) return own.alert.apply(window, arguments);
     report('alert', message, undefined, 'closed');
   };
   window.confirm = function confirm(message) {
+    if (!on) return own.confirm.apply(window, arguments);
     const accepted = !!takeArmed();
     report('confirm', message, undefined, accepted ? 'accepted' : 'dismissed');
     return accepted;
   };
   window.prompt = function prompt(message, defaultValue) {
+    if (!on) return own.prompt.apply(window, arguments);
     const policy = takeArmed();
     report('prompt', message, defaultValue, policy ? 'accepted' : 'dismissed');
     if (!policy) return null;
@@ -10479,24 +10509,103 @@ function fsbDialogGuardInPage() {
   return { installed: true, url: location.href };
 }
 
+// Turns the guard of the current document off (see fsbDialogGuardInPage). A
+// document without one ignores the event.
+function fsbDialogGuardOffInPage() {
+  document.dispatchEvent(new CustomEvent('fsb-dialog-guard', { detail: 'off' }));
+  return true;
+}
+
+// The tabs that may hold a guard, read from chrome.storage.session once per
+// worker life. Safari only.
+function fsbDialogGuardNotedTabs() {
+  if (!fsbDialogGuardNoted) {
+    fsbDialogGuardNoted = (async () => {
+      const noted = new Set();
+      try {
+        const stored = await chrome.storage.session.get(FSB_DIALOG_GUARD_NOTED_KEY);
+        const ids = stored ? stored[FSB_DIALOG_GUARD_NOTED_KEY] : null;
+        if (Array.isArray(ids)) {
+          for (const id of ids.slice(-FSB_DIALOG_GUARD_NOTED_LIMIT)) if (Number.isFinite(id)) noted.add(id);
+        }
+      } catch (_) { /* start empty */ }
+      return noted;
+    })();
+  }
+  return fsbDialogGuardNoted;
+}
+
+async function fsbSaveDialogGuardTabs(noted) {
+  try {
+    await chrome.storage.session.set({ [FSB_DIALOG_GUARD_NOTED_KEY]: [...noted] });
+  } catch (_) { /* memory still has it until the worker ends */ }
+}
+
+async function fsbNoteDialogGuardTab(tabId) {
+  const noted = await fsbDialogGuardNotedTabs();
+  if (noted.has(tabId)) return;
+  noted.add(tabId);
+  // The oldest go first.
+  while (noted.size > FSB_DIALOG_GUARD_NOTED_LIMIT) noted.delete(noted.values().next().value);
+  await fsbSaveDialogGuardTabs(noted);
+}
+
+// Drops tabs from both sets; the guard itself is left to the caller.
+async function fsbDropDialogGuardTabs(tabIds) {
+  for (const tabId of tabIds) FSB_DIALOG_GUARD_TABS.delete(tabId);
+  if (globalThis.FsbPlatform?.caps?.cdp !== false) return;
+  const noted = await fsbDialogGuardNotedTabs();
+  let changed = false;
+  for (const tabId of tabIds) changed = noted.delete(tabId) || changed;
+  if (changed) await fsbSaveDialogGuardTabs(noted);
+}
+
+// Best effort: a closed tab or a page that refuses scripts has nothing to
+// turn off.
+async function fsbTurnDialogGuardOff(tabId) {
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId, frameIds: [0] },
+      world: 'MAIN',
+      injectImmediately: true,
+      func: fsbDialogGuardOffInPage
+    });
+  } catch (error) {
+    globalThis.automationLogger?.debug('Dialog guard not turned off', { tabId, error: error && error.message });
+  }
+}
+
 // Installs fsbDialogGuardInPage in the main frame of a Safari tab an agent
 // owns, once per document. At a commit (committedUrl) only a fresh install
 // at that URL counts, since the injection may reach the old document; the
 // next action checks again otherwise. Best effort: false when nothing was
-// installed, or the page took longer than FSB_DIALOG_GUARD_INSTALL_MS.
+// installed, or the page took longer than FSB_DIALOG_GUARD_INSTALL_MS. An
+// install that lands after the agent let the tab go, even a late one, turns
+// itself off.
 async function fsbEnsureDialogGuard(tabId, committedUrl) {
   if (globalThis.FsbPlatform?.caps?.cdp !== false || !Number.isFinite(tabId)) return false;
   if (FSB_DIALOG_GUARD_TABS.has(tabId)) return true;
-  if (!globalThis.fsbAgentRegistryInstance?.getOwner?.(tabId)) return false;
+  const owned = () => !!globalThis.fsbAgentRegistryInstance?.getOwner?.(tabId);
+  if (!owned()) return false;
+  // Not awaited: the install at a commit should reach the page first.
+  fsbNoteDialogGuardTab(tabId).catch(() => {});
   let timer = null;
   try {
+    const installing = chrome.scripting.executeScript({
+      target: { tabId, frameIds: [0] },
+      world: 'MAIN',
+      injectImmediately: true,
+      func: fsbDialogGuardInPage
+    }).then((results) => {
+      if (owned()) return results;
+      fsbDropDialogGuardTabs([tabId]).catch(() => {});
+      fsbTurnDialogGuardOff(tabId).catch(() => {});
+      return null;
+    });
+    // A late install still turns itself off; its failure is not reported.
+    installing.catch(() => {});
     const results = await Promise.race([
-      chrome.scripting.executeScript({
-        target: { tabId, frameIds: [0] },
-        world: 'MAIN',
-        injectImmediately: true,
-        func: fsbDialogGuardInPage
-      }),
+      installing,
       new Promise((resolve) => { timer = setTimeout(() => resolve(null), FSB_DIALOG_GUARD_INSTALL_MS); })
     ]);
     const answer = Array.isArray(results) && results[0] ? results[0].result : null;
@@ -10511,6 +10620,24 @@ async function fsbEnsureDialogGuard(tabId, committedUrl) {
     clearTimeout(timer);
   }
 }
+
+// Turns the guard off in each tab that may hold one and no agent owns, so
+// the user's own dialogs there reach the page again. The agent registry
+// calls it after every change of ownership. Safari only.
+async function fsbReleaseUnownedDialogGuards() {
+  if (globalThis.FsbPlatform?.caps?.cdp !== false) return;
+  const registry = globalThis.fsbAgentRegistryInstance;
+  if (!registry || typeof registry.getOwner !== 'function') return;
+  const noted = await fsbDialogGuardNotedTabs();
+  // The memory set too, for a tab the cap pushed out of the noted ones.
+  const candidates = new Set([...noted, ...FSB_DIALOG_GUARD_TABS]);
+  const unowned = [...candidates].filter((tabId) => !registry.getOwner(tabId));
+  if (unowned.length === 0) return;
+  await fsbDropDialogGuardTabs(unowned);
+  await Promise.all(unowned.map((tabId) => fsbTurnDialogGuardOff(tabId)));
+}
+
+globalThis.fsbReleaseUnownedDialogGuards = fsbReleaseUnownedDialogGuards;
 
 // Alternative action strategies for failed operations
 async function tryAlternativeAction(sessionId, originalAction, originalError) {

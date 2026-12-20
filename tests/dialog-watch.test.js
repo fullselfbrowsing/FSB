@@ -28,6 +28,7 @@
 // Part 5 covers Safari, which has no debugger: the page guard in
 // background.js answers each dialog at once, Enter right after a dismissed
 // one arms the next to be accepted, and the next action carries the arm.
+// The guard is turned off once no agent owns the tab.
 //
 // Node 20 compatible; binds no port.
 
@@ -1287,14 +1288,21 @@ function guardPage({ href = CART } = {}) {
   const document = new EventTarget();
   const answered = [];
   document.addEventListener('fsb-dialog-answered', (e) => answered.push(JSON.parse(e.detail)));
-  const window = {};
+  // The page's own dialogs, as the user would answer them: OK and "typed".
+  const shown = [];
+  const window = {
+    alert(message) { shown.push(['alert', message, this === window]); },
+    confirm(message) { shown.push(['confirm', message, this === window]); return true; },
+    prompt(message, defaultValue) { shown.push(['prompt', message, defaultValue, this === window]); return 'typed'; },
+  };
   const context = vm.createContext({
     window, document, location: { href }, CustomEvent, JSON, Object, String, Number, Math,
     Date: { now: () => clock.now },
   });
-  const install = vm.runInContext(`${GUARD_SOURCE}\nfsbDialogGuardInPage`, context);
+  const { install, off } = vm.runInContext(
+    `${GUARD_SOURCE}\n({ install: fsbDialogGuardInPage, off: fsbDialogGuardOffInPage })`, context);
   const arm = (policy) => document.dispatchEvent(new CustomEvent('fsb-dialog-arm', { detail: JSON.stringify(policy) }));
-  return { window, install, answered, arm, clock };
+  return { window, install, off, answered, shown, arm, clock };
 }
 
 test('the page guard answers alert, confirm and prompt at once, and reports each', () => {
@@ -1334,30 +1342,56 @@ test('the page guard accepts the next dialog once when armed, with the armed rep
   assert.equal(page.answered.filter((d) => d.answer === 'accepted').length, 5);
 });
 
-function guardInstaller({ safari = true, owned = true, url = CART, installed = true, fail = false, hang = false } = {}) {
+// stored is what chrome.storage.session holds from an earlier worker. owners
+// sets a tab's owner (null for none); other tabs follow owned. hooks.inject
+// runs as each script reaches the page, and pending[i]() answers the i-th
+// install that hangs.
+function guardInstaller({
+  safari = true, owned = true, url = CART, installed = true, fail = false, hang = false,
+  stored = null, registry = true,
+} = {}) {
   const injections = [];
   const timers = [];
+  const owners = new Map();
+  const hooks = {};
+  const pending = [];
+  const session = { data: stored ? { fsbDialogGuardTabs: stored } : {}, reads: 0, writes: 0 };
+  const getOwner = (tabId) => (owners.has(tabId) ? owners.get(tabId) : (owned ? `agent-for-${tabId}` : null));
   const context = vm.createContext({
     Set, Array, Number, Error, Promise,
     // The install bound fires at once, as if the page took that long.
     setTimeout: (fn, ms) => { timers.push(ms); if (hang) fn(); return timers.length; },
     clearTimeout() {},
     FsbPlatform: safari ? { id: 'safari', caps: { cdp: false } } : { id: 'chrome', caps: { cdp: true } },
-    fsbAgentRegistryInstance: { getOwner: (tabId) => (owned ? `agent-for-${tabId}` : null) },
+    fsbAgentRegistryInstance: registry ? { getOwner } : undefined,
     chrome: {
+      storage: {
+        session: {
+          async get(key) {
+            session.reads++;
+            return key in session.data ? { [key]: plain(session.data[key]) } : {};
+          },
+          async set(values) { session.writes++; Object.assign(session.data, plain(values)); },
+        },
+      },
       scripting: {
         async executeScript(options) {
-          injections.push({ ...options, func: options.func.name });
+          const func = options.func.name;
+          injections.push({ ...options, func });
+          if (hooks.inject) hooks.inject(func, options.target.tabId);
           if (fail) throw new Error('Cannot access contents of the page');
-          if (hang) return new Promise(() => {});
+          if (func === 'fsbDialogGuardOffInPage') return [{ result: true }];
+          if (hang) return new Promise((resolve) => { pending.push(() => resolve([{ result: { installed, url } }])); });
           return [{ result: { installed, url } }];
         },
       },
     },
   });
   context.globalThis = context;
-  const ensure = vm.runInContext(`${GUARD_SOURCE}\nfsbEnsureDialogGuard`, context);
-  return { ensure, injections, timers };
+  const { ensure, sweep } = vm.runInContext(
+    `${GUARD_SOURCE}\n({ ensure: fsbEnsureDialogGuard, sweep: fsbReleaseUnownedDialogGuards })`, context);
+  const injected = () => injections.map((i) => [i.target.tabId, i.func]);
+  return { ensure, sweep, injections, injected, timers, owners, hooks, pending, session, context };
 }
 
 test('Safari puts the guard in the main frame of an agent tab, once per document', async () => {
@@ -1385,9 +1419,110 @@ test('Safari puts the guard in the main frame of an agent tab, once per document
     const other = guardInstaller(options);
     assert.equal(await other.ensure(7), false, name);
     assert.deepEqual(other.injections, [], name);
+    await tick();
+    assert.equal(other.session.reads + other.session.writes, 0, `${name}: storage untouched`);
   }
   const refused = guardInstaller({ fail: true });
   assert.equal(await refused.ensure(7), false, 'a page that refuses scripts');
+});
+
+// The review of e01cb63bc: nothing switched the guard off when the agent let
+// the tab go, so the user's own confirm() there kept answering Cancel until
+// the page reloaded.
+test('turned off, the page guard hands each dialog to the page and reports nothing', () => {
+  const page = guardPage();
+  page.install();
+  assert.equal(page.off(), true);
+  assert.equal(page.window.alert('Saved.'), undefined);
+  assert.equal(page.window.confirm('Delete?'), true, 'the answer the user gave');
+  assert.equal(page.window.prompt('Name?', 'Guest'), 'typed');
+  assert.deepEqual(page.shown, [
+    ['alert', 'Saved.', true],
+    ['confirm', 'Delete?', true],
+    ['prompt', 'Name?', 'Guest', true],
+  ], 'each with the page as this and its own arguments');
+  assert.deepEqual(page.answered, [], 'nothing reported');
+});
+
+test('a second install switches a guard that was turned off back on', () => {
+  const page = guardPage();
+  page.install();
+  page.off();
+  assert.deepEqual(plain(page.install()), { installed: false, url: CART });
+  assert.equal(page.window.confirm('Delete?'), false, 'answered at once again');
+  assert.deepEqual(page.shown, []);
+  assert.deepEqual(page.answered, [{ type: 'confirm', message: 'Delete?', answer: 'dismissed' }]);
+});
+
+test('turning the guard off drops an armed accept', () => {
+  const page = guardPage();
+  page.install();
+  page.arm({ ttlMs: 60000 });
+  page.off();
+  page.install();
+  assert.equal(page.window.confirm('Delete?'), false, 'the accept did not outlive the agent');
+});
+
+test('Safari notes each guarded tab in storage and turns the guard off where no agent owns the tab', async () => {
+  const safari = guardInstaller();
+  assert.equal(await safari.ensure(7), true);
+  assert.equal(await safari.ensure(8), true);
+  await tick();
+  assert.deepEqual(safari.session.data, { fsbDialogGuardTabs: [7, 8] });
+
+  await safari.sweep();
+  assert.equal(safari.injections.length, 2, 'both tabs still owned: nothing turned off');
+
+  safari.owners.set(7, null);
+  await safari.sweep();
+  assert.deepEqual(safari.injected(), [[7, 'fsbDialogGuardInPage'], [8, 'fsbDialogGuardInPage'], [7, 'fsbDialogGuardOffInPage']]);
+  assert.deepEqual(plain(safari.injections[2]),
+    { target: { tabId: 7, frameIds: [0] }, world: 'MAIN', injectImmediately: true, func: 'fsbDialogGuardOffInPage' });
+  assert.deepEqual(safari.session.data, { fsbDialogGuardTabs: [8] });
+  await safari.sweep();
+  assert.equal(safari.injections.length, 3, 'turned off once');
+
+  safari.owners.set(7, 'agent-2');
+  assert.equal(await safari.ensure(7), true);
+  assert.deepEqual(safari.injected()[3], [7, 'fsbDialogGuardInPage'], 'a new owner installs it again');
+  await tick();
+  assert.deepEqual(safari.session.data, { fsbDialogGuardTabs: [8, 7] });
+  assert.equal(safari.session.reads, 1, 'storage is read once per worker life');
+});
+
+test('a restarted worker finds the guarded tabs in storage', async () => {
+  const restarted = guardInstaller({ stored: [7, 9] });
+  restarted.owners.set(7, null);
+  await restarted.sweep();
+  assert.deepEqual(restarted.injected(), [[7, 'fsbDialogGuardOffInPage']]);
+  assert.deepEqual(restarted.session.data, { fsbDialogGuardTabs: [9] });
+});
+
+test('the guard sweep does nothing on Chrome or without the agent registry', async () => {
+  for (const [name, options] of [['Chrome', { safari: false, stored: [7] }], ['no registry', { registry: false, stored: [7] }]]) {
+    const other = guardInstaller(options);
+    other.owners.set(7, null);
+    await other.sweep();
+    assert.deepEqual(other.injections, [], name);
+    assert.equal(other.session.reads + other.session.writes, 0, name);
+  }
+});
+
+test('an install that lands after the agent let the tab go turns itself off', async () => {
+  const late = guardInstaller();
+  late.hooks.inject = (func, tabId) => { if (func === 'fsbDialogGuardInPage') late.owners.set(tabId, null); };
+  assert.equal(await late.ensure(7), false);
+  await tick();
+  assert.deepEqual(late.injected(), [[7, 'fsbDialogGuardInPage'], [7, 'fsbDialogGuardOffInPage']]);
+  assert.deepEqual(late.session.data, { fsbDialogGuardTabs: [] });
+
+  // One that lands after the install bound too.
+  const slow = guardInstaller({ hang: true });
+  assert.equal(await slow.ensure(7), false, 'the page took too long');
+  slow.owners.set(7, null);
+  slow.pending[0]();
+  await tick();
+  assert.deepEqual(slow.injected(), [[7, 'fsbDialogGuardInPage'], [7, 'fsbDialogGuardOffInPage']]);
 });
 
 // On device (1000000.3) the agent read the page between the dismissed confirm

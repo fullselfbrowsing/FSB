@@ -1092,6 +1092,10 @@
     if (typeof globalThis !== 'undefined' && globalThis.FsbDebuggerSessions) {
       globalThis.FsbDebuggerSessions.releaseUnowned().catch(() => {});
     }
+    // Safari: a tab no agent owns lets the user's own dialogs through again.
+    if (typeof globalThis !== 'undefined' && typeof globalThis.fsbReleaseUnownedDialogGuards === 'function') {
+      globalThis.fsbReleaseUnownedDialogGuards().catch(function() {});
+    }
   };
 
   function canonicalOwnedTabs(value) {
@@ -3301,6 +3305,10 @@
     if (typeof globalThis !== 'undefined' && globalThis.FsbDebuggerSessions) {
       // Do not hold the registry mutex while waiting for an in-flight CDP operation.
       globalThis.FsbDebuggerSessions.releaseUnowned().catch(() => {});
+    }
+    // Safari: a tab no agent owns lets the user's own dialogs through again.
+    if (typeof globalThis !== 'undefined' && typeof globalThis.fsbReleaseUnownedDialogGuards === 'function') {
+      globalThis.fsbReleaseUnownedDialogGuards().catch(function() {});
     }
   };
 
