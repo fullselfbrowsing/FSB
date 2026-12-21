@@ -11,60 +11,115 @@
   </a>
 </h1>
 
+**FSB for Android gives your AI agent tools to use the Android phone next to you.**
+
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-for_Android-000000?style=for-the-badge" alt="FSB for Android"></a>
-  <a href="android/app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Android 11 or later, API 30"></a>
-  <a href="docs/android-distribution.md"><img src="https://img.shields.io/badge/Install-ADB-0078D4?style=for-the-badge" alt="Install over ADB"></a>
-  <a href="vendor/fsb/mcp"><img src="https://img.shields.io/badge/MCP-fsb--mcp--server-ff6b35?style=for-the-badge" alt="The fsb-mcp-server this repository builds"></a>
+  <a href="android/app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Android 11 or later"></a>
+  <a href="#usb-debugging"><img src="https://img.shields.io/badge/Pair_over-Wi--Fi_or_USB-0078D4?style=for-the-badge" alt="Pair over Wi-Fi or USB"></a>
+  <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/badge/MCP-fsb--mcp--server-ff6b35?style=for-the-badge" alt="The fsb-mcp-server package"></a>
 </p>
 <p align="center">
+  <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/npm/dm/fsb-mcp-server?style=flat-square&amp;logo=npm&amp;label=npm%20downloads" alt="Monthly npm downloads of fsb-mcp-server"></a>
   <a href="https://github.com/fullselfbrowsing/FSB-for-Android"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Stars" alt="Stars on GitHub"></a>
   <a href="https://github.com/fullselfbrowsing/FSB-for-Android/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Forks" alt="Forks"></a>
   <a href="https://github.com/fullselfbrowsing/FSB-for-Android/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Issues" alt="Issues"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android/commits"><img src="https://img.shields.io/github/last-commit/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Last%20Commit" alt="Last commit"></a>
 </p>
 
-**FSB for Android lets your AI agent use the Android phone next to you, with the same tools it uses in your browser.**
+<!-- readme-languages:start -->
+<p align="center">
+  The app and this README are available in 14 languages.<br>
+  <strong>English</strong> |
+  <a href="README.es.md">Español</a> |
+  <a href="README.de.md">Deutsch</a> |
+  <a href="README.fr.md">Français</a> |
+  <a href="README.pt-BR.md">Português (Brasil)</a> |
+  <a href="README.id.md">Bahasa Indonesia</a> |
+  <a href="README.vi.md">Tiếng Việt</a> |
+  <a href="README.ru.md">Русский</a> |
+  <a href="README.he.md">עברית</a> |
+  <a href="README.ar.md">العربية</a> |
+  <a href="README.ja.md">日本語</a> |
+  <a href="README.ko.md">한국어</a> |
+  <a href="README.zh-CN.md">简体中文</a> |
+  <a href="README.zh-TW.md">繁體中文</a>
+</p>
+<!-- readme-languages:end -->
 
-[Connect your agent](#connect-your-agent) · [Install on your phone](#put-fsb-on-your-phone) · [First task](#try-it-in-your-agent) · [Architecture](#architecture) · [Safety](#safety) · [Status](#status)
+<a id="screenshots"></a>
+<a href="docs/assets/screenshots">
+  <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-screens-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-screens-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-screens-dark.webp">
+    <img src="docs/assets/readme-screens-light.webp" alt="FSB for Android, three phones at a time: the agent at work in Settings, the Overview tab and an approval, then Sessions, the player and Safeguard, then pairing, the Vault and Settings." width="100%">
+  </picture>
+</a>
+
+[What is it?](#what-is-fsb-for-android) · [Connect your agent](#connect-your-agent) · [Install on your phone](#put-fsb-on-your-phone) · [Do I need USB debugging?](#usb-debugging) · [First task](#try-it-in-your-agent) · [Architecture](#architecture) · [Safety](#safety) · [Status](#status)
 
 </div>
 
-FSB for Android is the phone twin of [Full Self Browsing](https://github.com/fullselfbrowsing/FSB). The agent reads the phone as it reads a tab: a text snapshot of the screen with `eN` refs, and the same tool names. The phone is one more entry in `list_browsers`, reached over the USB cable or the same Wi-Fi. It is an Android accessibility service app plus a phone backend in `fsb-mcp-server`, not a second agent protocol.
+<a id="what-is-fsb-for-android"></a>
+
+## What is FSB for Android?
+
+**Your agent uses your phone the way you do: it reads the screen, taps, types and scrolls.**
+
+AI agents like Claude Code, Codex and Cursor can work with your files and your code, and with [Full Self Browsing](https://github.com/fullselfbrowsing/FSB) they can work in your browser. Plenty of things only happen in a phone app. FSB for Android gives your agent that phone, your own, with the apps you’re already signed in to. It uses the same tool names as in the browser, and the phone is one more entry in `list_browsers`.
+
+**What you can hand it**
+
+- **Testing an app.** The agent walks through your build on a real phone, fills the forms and reports what broke and where.
+- **Errands that live in an app.** It checks an order, a ticket or a delivery in an app that has no website.
+- **Waiting.** It watches one line on a screen and can report when it changes.
+- **Signing in.** It fills a saved login from the phone’s vault and never sees the password.
+
+**Why your own phone**
+
+- **No cable needed.** The phone pairs over Wi-Fi, with [no USB or wireless debugging](#usb-debugging).
+- **You can watch, and stop it.** The phone shows a pill and a glow while the agent works. Touch the screen and it pauses.
+- **Your secrets stay put.** Saved passwords and card numbers are never sent to your computer or your agent.
+- **Any agent.** It works with any app that speaks MCP, the open standard AI apps use to plug in tools.
+
+**How it fits together:** the app on your phone does the reading and tapping. A small helper on your computer, `fsb-mcp-server`, connects it to your agent. It is the same helper FSB uses for your browser, so one entry in your agent serves both.
+
+<a id="connect-your-agent"></a>
 
 ## Connect your agent
 
-The phone needs the server built from this repository. `npx fsb-mcp-server@latest` does not carry the phone work yet. Use Node.js 24. From the repository root:
-
-```sh
-npm ci --prefix vendor/fsb/mcp
-npm run build --prefix vendor/fsb/mcp
-```
-
-Then point your client at `vendor/fsb/mcp/build/index.js` over stdio, with no flag. Replace `/absolute/path/to/FSB-for-Android` with where you cloned this repository.
+You need Node.js 18.20 or later on the computer your agent runs on. If your agent already has FSB for the browser, run the command again: phone support came with version 1.0.0.
 
 <details open>
-<summary><strong>Choose your client</strong></summary>
+<summary><strong>One command. Pick your agent.</strong><br>
+  <picture>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-dark.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg#still">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-dark.svg#still">
+    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-light.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-dark.svg">
+    <source media="(max-width: 560px)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="vendor/fsb/mcp/docs/assets/install-picker-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="vendor/fsb/mcp/docs/assets/install-picker-light.svg">
+    <img src="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg" alt="The install command cycles through Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode, and Cline.">
+  </picture>
+</summary>
 
 <details>
 <summary><strong>Claude Code</strong></summary>
 
 ```sh
-claude mcp add --scope user fsb -- node /absolute/path/to/FSB-for-Android/vendor/fsb/mcp/build/index.js
+npx -y fsb-mcp-server@latest install --claude-code
 ```
 
-Open `/mcp` and look for `fsb`.
+Restart Claude Code, open `/mcp`, and look for `fsb`.
 
 </details>
 <details>
 <summary><strong>Codex</strong></summary>
 
-Add this to `~/.codex/config.toml`:
-
-```toml
-[mcp_servers.fsb]
-command = "node"
-args = ["/absolute/path/to/FSB-for-Android/vendor/fsb/mcp/build/index.js"]
+```sh
+npx -y fsb-mcp-server@latest install --codex
 ```
 
 Start a fresh Codex session. In the CLI, open `/mcp` and find `fsb`.
@@ -73,93 +128,152 @@ Start a fresh Codex session. In the CLI, open `/mcp` and find `fsb`.
 <details>
 <summary><strong>Cursor</strong></summary>
 
-Add this to `~/.cursor/mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "fsb": {
-      "command": "node",
-      "args": ["/absolute/path/to/FSB-for-Android/vendor/fsb/mcp/build/index.js"]
-    }
-  }
-}
+```sh
+npx -y fsb-mcp-server@latest install --cursor
 ```
 
 Reload Cursor and open MCP tools in Cursor Settings.
 
 </details>
 <details>
-<summary><strong>More clients</strong> · Claude Desktop, VS Code, and other stdio hosts</summary>
+<summary><strong>More clients</strong> · VS Code, Claude Desktop, Antigravity, OpenCode, Cline, and OpenClaw</summary>
 
-**Claude Desktop** and most JSON-based clients take the Cursor block above.
+**Claude Desktop**
 
-**VS Code** uses the `servers` root key and `type: "stdio"`:
-
-```json
-{
-  "servers": {
-    "fsb": {
-      "type": "stdio",
-      "command": "node",
-      "args": ["/absolute/path/to/FSB-for-Android/vendor/fsb/mcp/build/index.js"]
-    }
-  }
-}
+```sh
+npx -y fsb-mcp-server@latest install --claude-desktop
 ```
 
-**Any other host:** add `node /absolute/path/to/FSB-for-Android/vendor/fsb/mcp/build/index.js` as a stdio MCP server command.
+**VS Code**
+
+```sh
+npx -y fsb-mcp-server@latest install --vscode
+```
+
+**Antigravity**
+
+```sh
+npx -y fsb-mcp-server@latest install --antigravity
+```
+
+**OpenCode**
+
+```sh
+npx -y fsb-mcp-server@latest install --opencode
+```
+
+**Cline**
+
+```sh
+npx -y fsb-mcp-server@latest install --cline
+```
+
+**OpenClaw**
+
+Add the following as a stdio MCP server command in your host configuration.
+
+```sh
+npx -y fsb-mcp-server@latest
+```
+
+**All supported clients**
+
+```sh
+npx -y fsb-mcp-server@latest install --all
+```
 
 </details>
 </details>
 
-This build also serves your browser, and the FSB extension keeps working beside the phone. If your client already has an `fsb` entry from FSB, replace it with this one rather than adding a second. Once the client reloads, look for `fsb` and `pair_phone` in its MCP tools. [Client config formats](vendor/fsb/mcp/docs/clients.md)
+Once the client reloads, look for `fsb` and `pair_phone` in its MCP tools. [All client configurations](vendor/fsb/mcp/docs/clients.md)
+
+<details>
+<summary><strong>Run the server from this repository instead</strong></summary>
+
+This repository carries a copy of the server in `vendor/fsb/mcp`, for working on it. Use Node.js 24. From the repository root:
+
+```sh
+npm ci --prefix vendor/fsb/mcp
+npm run build --prefix vendor/fsb/mcp
+```
+
+Then point your client at `node /absolute/path/to/FSB-for-Android/vendor/fsb/mcp/build/index.js` over stdio, in place of the `npx` command.
+
+</details>
+
+<a id="put-fsb-on-your-phone"></a>
 
 ## Put FSB on your phone
 
-You need a phone on Android 11 or later with USB debugging on, `adb` from Android SDK Platform Tools on your PATH, and JDK 17 with the Android SDK to build the app. There is no published APK yet, so build it from this repository. Keep your agent running, because its server opens the listener the phone dials. Plug the phone in and accept its **Allow USB debugging** dialog. From the repository root:
+<a id="usb-debugging"></a>
+
+### Do I need USB debugging or wireless debugging?
+
+**No, not to pair or use FSB over Wi-Fi.** The phone and the computer talk to each other directly, so Developer options can stay off. Debugging only matters if you choose the cable, or install with `adb`:
+
+| What you want to do | USB debugging | Wireless debugging |
+| --- | --- | --- |
+| **Pair and use FSB over Wi-Fi** | **Not needed** | **Not needed** |
+| Install by opening the APK on the phone | Not needed | Not needed |
+| Install with `adb` from the computer | Either one | Either one |
+| Pair and use FSB over the USB cable | Needed | Not needed |
+
+### Install and pair
+
+You need Android 11 or later.
+
+**1. Get the APK.** There is no download yet, so build it from this repository with JDK 17 and the Android SDK. No phone has to be connected.
 
 ```sh
 (cd android && ./gradlew :app:assembleDebug)
-node vendor/fsb/mcp/build/index.js install --phone
 ```
 
-The installer installs `android/app/build/outputs/apk/debug/app-debug.apk` and sets up the cable mapping. It then prints a pairing QR that works once and expires after 60 seconds. With more than one device attached, add `--serial` with a serial from `adb devices`. Use `--apk` to name another APK.
+The file is `android/app/build/outputs/apk/debug/app-debug.apk`.
 
-On the phone, open FSB for Android and choose **Scan pairing QR**. The review screen names this computer’s address for a Wi-Fi code. Check it, then choose **Allow pairing**. Turn on Full Self Browsing under **Settings → Accessibility**, and review its consent screen. If Android blocks it, open **Settings → Apps → Full Self Browsing → App info → ⋮ → Allow restricted settings** first. [Android Help](https://support.google.com/android/answer/12623953)
+**2. Install it, either way:**
 
-A pairing lasts 60 days, or until you stop the agent or remove the pairing.
+- **On the phone, without debugging.** Copy the APK to the phone, open it, and allow the install when Android asks. Google Play Protect can warn about it, and in some countries it can block an app opened this way. Use `adb` there.
+- **From the computer, with `adb`.** Turn on USB or wireless debugging, connect the phone, and run:
+  ```sh
+  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  ```
 
-The app’s own screens are portrait only and stay upright when you turn the phone. The approval sheet shown over another app leaves that app’s orientation alone.
+**3. Turn on the service.** Open FSB on the phone, tap **Accessibility settings**, and turn on Full Self Browsing. If Android blocks it, open **Settings → Apps → Full Self Browsing → App info → ⋮ → Allow restricted settings** first. [Android Help](https://support.google.com/android/answer/12623953)
 
-<details>
-<summary><strong>Pair over Wi-Fi</strong> · the default for a phone</summary>
-
-The QR from `install --phone` is a Wi-Fi code when the phone and this computer are on the same network. After pairing, unplug the cable. For a fresh code later, run:
+**4. Pair over Wi-Fi.** Put the phone and the computer on the same network and keep your agent open. Ask it to pair your phone, or print the code yourself:
 
 ```sh
-node vendor/fsb/mcp/build/index.js pair --phone
+npx -y fsb-mcp-server@latest pair --phone
 ```
 
-The phone connects to the listener on port 7227 over TLS, and accepts only the certificate whose fingerprint the QR carries. The listener takes private network addresses only. Add `--host 192.168.1.23` when a VPN hides the Wi-Fi address. Guest and corporate Wi-Fi often block traffic between devices, so use the cable there. [Wi-Fi pairing and troubleshooting](docs/android-distribution.md#pair-over-wi-fi)
+On the phone, choose **Scan pairing QR**, check that the address shown is your computer’s, then choose **Allow pairing**. A code works once and expires after 60 seconds. A pairing lasts 60 days, or until you stop the agent or remove it.
+
+<details>
+<summary><strong>The phone can’t reach the computer</strong> · Wi-Fi troubleshooting</summary>
+
+- **Same network.** Both have to be on it whenever you use FSB, not only to pair.
+- **Guest and office Wi-Fi** often keep devices apart. Use your own network, or the cable.
+- **Firewall.** Allow `node` to accept connections on port 7227 if your computer asks.
+- **VPN.** Add `--host 192.168.1.23`, with your computer’s own Wi-Fi address.
+- **The address changed.** Pair again with a fresh code.
+
+The connection is encrypted, and the phone accepts only the certificate whose fingerprint the code carries. [More on Wi-Fi pairing](docs/android-distribution.md#pair-over-wi-fi)
 
 </details>
 <details>
-<summary><strong>Pair over the USB cable</strong> · <code>--usb</code></summary>
+<summary><strong>Use the USB cable instead</strong> · needs USB debugging</summary>
+
+Turn on USB debugging, plug the phone in, accept **Allow USB debugging**, and put `adb` from the Android SDK Platform Tools on your PATH. Then run:
 
 ```sh
-node vendor/fsb/mcp/build/index.js pair --phone --usb
+npx -y fsb-mcp-server@latest pair --phone --usb
 ```
 
-The phone dials its own port 7225, and `adb reverse tcp:7225 tcp:7228` carries that to the cable listener on this computer. Do not map the phone to port 7225 on this computer by hand. That is the browser hub, and any app on the phone could reach it. Check the mapping with `adb reverse --list`. [Cable details](docs/android-distribution.md#install-over-adb)
+Or ask your agent to call `pair_phone` with `mode: "usb"`. Don’t map the phone to port 7225 on the computer by hand: that is the browser hub, and any app on the phone could reach it. [Cable details](docs/android-distribution.md#install-over-adb)
 
 </details>
-<details>
-<summary><strong>Pair from your agent’s chat</strong> · <code>pair_phone</code></summary>
 
-Ask your agent to pair a phone. `pair_phone` returns the QR as an image and as text in the conversation. It takes `mode: "wifi"` or `mode: "usb"`, and the code still works once and expires after 60 seconds. The phone still asks you to choose **Allow pairing**. [Pair from chat](docs/android-distribution.md#pair-from-chat)
-
-</details>
+<a id="try-it-in-your-agent"></a>
 
 ## Try it in your agent
 
@@ -195,7 +309,7 @@ On a phone, apps are tabs. `app://` and a package name opens an app. Naming `bro
 
 The snapshot is the phone’s accessibility tree in FSB’s markdown grammar. Text from the app is wrapped in untrusted-content markers. Abridged:
 
-```text
+```markdown
 <<untrusted-content>># Settings
 > App: com.android.settings (Settings) | Activity: .FrameLayout | Scroll: scrollable | Keyboard: hidden | Viewport: unknown | Focus: none
 
@@ -216,6 +330,8 @@ A ref from the snapshot works as the selector. One more snapshot reads the versi
 ```
 
 </details>
+
+<a id="what-else-can-i-ask-my-agent-to-do"></a>
 
 ### What else can I ask my agent to do?
 
@@ -247,112 +363,97 @@ A phone refuses `hover`, `execute_js`, `upload_file`, `drop_file`, `set_attribut
 
 </details>
 
+<a id="architecture"></a>
+
 ## Architecture
 
-Your agent chooses the action. The local MCP server routes it to the phone, through the cable listener behind `adb reverse` or the Wi-Fi listener over pinned TLS. The phone speaks the same `{id, type, payload}` envelope as the browser extension. On the phone, the FSB accessibility service projects the screen into a snapshot, or performs the gesture. The screen text and the action result travel back to the same conversation.
+Your agent chooses the action. The local MCP server routes it to the phone over Wi-Fi or the cable. On the phone, FSB’s accessibility service turns the screen into text, or performs the gesture, and the result travels back to the same conversation.
 
 ```mermaid
-flowchart LR
-    accTitle: FSB for Android connection
-    accDescr: The agent starts fsb-mcp-server over stdio. The server reaches the browser extension on its loopback hub, and the phone through the cable listener behind adb reverse or the Wi-Fi listener over pinned TLS. The phone's accessibility service reads and acts in the app on screen.
-    AGENT["Your agent<br/>Claude Code / Codex / Cursor"] -->|stdio| SRV["fsb-mcp-server<br/>vendor/fsb/mcp"]
-    SRV <-->|"hub 127.0.0.1:7225"| EXT["FSB extension<br/>your browser"]
-    SRV <-->|"cable :7228 via adb reverse"| APP["FSB for Android<br/>accessibility service"]
-    SRV <-->|"Wi-Fi :7227, pinned TLS"| APP
-    APP <--> SCREEN["The app on screen"]
-    classDef phone fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
-    class APP phone
+flowchart TB
+    accTitle: How FSB for Android connects your agent to your phone
+    accDescr: Your AI agent calls the local fsb-mcp-server over stdio. The server reaches the FSB app on the phone over encrypted Wi-Fi or the USB cable. The app’s accessibility service reads and acts in the app on screen. The same server reaches the FSB extension in your browser.
+    subgraph Agent["Your AI agent"]
+        Client["Claude Code · Codex · Cursor<br/>VS Code · any MCP client"]
+    end
+    subgraph Computer["Your computer"]
+        Server["fsb-mcp-server<br/>local MCP server"]
+        Browser["FSB extension<br/>your browser"]
+    end
+    subgraph Phone["Your Android phone"]
+        direction LR
+        App["FSB for Android<br/>accessibility service"]
+        Screen["The app on screen<br/>your signed-in apps"]
+        App <--> Screen
+    end
+    Client <-->|"stdio"| Server
+    Server <-->|"localhost"| Browser
+    Server <-->|"Wi-Fi, encrypted"| Phone
+    Server <-->|"USB cable, through adb"| Phone
+    classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
+    class Server,App fsb
 ```
 
 <details>
-<summary><strong>Inside the app</strong> · snapshot, actions, overlay, and vault</summary>
+<summary><strong>Inside the app</strong> · snapshot, actions, overlay, vault and recordings</summary>
 
-- **Snapshot.** The service reads the phone’s windows and writes them in FSB’s grammar: region headings, and one line with an `eN` ref per element. Password fields and one-time codes are masked from the first snapshot, and text the agent typed into such a field is masked wherever it shows.
-- **Actions.** Taps, typing, scrolls, and Back are accessibility actions and gestures. Before one that sends, buys, deletes, installs, grants a permission, or changes an account, the phone asks you.
-- **Overlay.** While the agent works, the phone shows the extension’s status pill, edge glow, and action highlight.
-- **Vault.** Logins and cards are kept in one KeePass (.kdbx) file in FSB’s format, managed from the app’s Vault tab.
-  - *Locking.* A 6-digit PIN locks the tab whenever you leave the app or the screen goes off; it never protects a key. You can also turn on fingerprint unlock of the tab, a strong (Class 3) biometric only. The PIN stays the fallback, and Change PIN and export still ask for it. The vault’s key works only while the phone is unlocked and has a screen lock.
-  - *What agents get.* An agent sees ids, titles, usernames and apps, and a card’s brand, last four, holder and expiry. It never sees a password, card number or security code. It fills a login with no prompt, and a card only after you approve its sheet. It can use every saved login and card. Your lock screen PIN, kept in the same file, is never listed to it and never filled.
-  - *Editing.* The tab has FSB’s login and card forms, with an app picker, the card’s type shown as you type, and FSB’s own checks. **Scan card** reads a card’s number, expiry and name with the camera, on the phone; no picture is kept, the security code is never read, and nothing is saved until you tap **Save Card**. Show displays a password or card number for 10 seconds. Edit keeps the old copy in the entry’s history.
-  - *Import and export.* **Import .kdbx** opens a KeePass database with its password and an optional key file, shows what agents could use after it, and merges it into the vault or replaces it. Entries marked hidden and the recycle bin are left out. **Export .kdbx** asks for the PIN again and saves a KDBX 4.0 file with Argon2d, under a generated password of six groups of four characters or your own of at least 14; FSB and KeePass apps open it. The tab asks for a backup once entries changed since the last export.
-  - *Older vaults.* A vault saved by an early build asks for one fingerprint once, in the tab, to update. Until you update it, each Show, Add, Edit, Delete, Import and Export asks for one too.
-- **Recordings.** When “Record sessions” is on, the phone keeps stills and a timeline of each session for playback on the phone. FSB sends none of it anywhere. **Save to gallery** in the player makes an MP4 in `Movies/FSB`, which is outside FSB’s private storage: other apps you let read videos can read it. Swipe a session left to delete it, with 6 seconds to undo.
-- **Languages.** The app reads in English and 13 more languages, chosen in Settings. What the agent receives, the audit log’s codes and the debug log stay in English.
-
-</details>
-<details>
-<summary><strong>Settings</strong> · appearance, connection, recordings, safety, privacy, and help</summary>
-
-- **Appearance.** Theme, language, where the status pill docks, animated action highlights and tap ripples.
-- **Connection.** The name the terminal lists this phone under, how it is paired, its address, when the binding expires, Reconnect automatically, and Unpair this agent. Unpair never turns FSB on or off in Accessibility, and keeps the recordings, saved logins and app memory. Remove the phone on the terminal with `pair --phone --forget`.
-- **Session replay.** Record sessions, stills 720 or 1080 px wide, keep recordings for 7, 30 or 90 days, a 128, 256 or 512 MB limit, and Delete all recordings.
-- **Agent and safety.** Volume down ×3 kills the agent, an approval timeout of 10, 15 or 20 seconds (card payments and capabilities keep their own limits), Allow agent to wake phone, Action change reports, Standard or Sharper agent screenshots, up to 720 or 1080 px on the short edge, and Price as, the model that usage is priced at.
-- **Privacy and developer.** Send anonymous usage data and Share failure diagnostics, both on until you turn them off, your install ID, and Debug mode, off until you turn it on. [What is sent](#telemetry)
-- **App and data.** Notifications, Accessibility settings, Reset usage metrics and Clear app memory.
-- **Help and legal.** Guides, the project’s pages, FSB’s privacy policy, open-source licences and the version.
-
-Debug mode keeps a log of tool names, results, timings and connection events, up to 1 MB, and **Export logs** saves it where you choose. It holds no screen text, app names, typed text or secrets, and turning Debug mode off deletes it.
-
-The agent reads every one of these choices but the language and Price as, and your app rules, with the `settings` tool. It can change only the theme, the pill’s place, highlights, ripples and the screenshot size.
-
-Choices wait for Save, except the Notifications switch, which asks for the permission or opens Android’s notification settings at once. Unpair, Delete all recordings, Clear app memory and Reset usage metrics ask once, then run at once.
+- **Snapshot.** The screen as text, one line with an `eN` ref per element. Password fields and one-time codes are masked.
+- **Actions.** Taps, typing, scrolls and Back are accessibility actions and gestures.
+- **Overlay.** The status pill, edge glow and action highlight you see while the agent works.
+- **Vault.** Logins and cards in one encrypted KeePass (.kdbx) file, behind a PIN. The agent sees titles, usernames and a card’s last four digits, never a password or a full number. [The vault](docs/phone-capabilities.md#the-vault)
+- **Recordings.** The Sessions tab plays back what the agent did. Recordings stay on the phone unless you save one to your gallery. [Session playback](docs/phone-capabilities.md#session-playback)
+- **Settings.** Theme, 14 languages, retention, approval time, privacy switches and more. [Every setting](docs/phone-capabilities.md#settings-in-the-app)
 
 </details>
 <details>
 <summary><strong>Follow a call through the server</strong> · ports, sessions, and several agents</summary>
 
-The server uses four ports on this computer:
-- 7225 is the loopback hub that browser extensions dial;
-- 7226 is the HTTP mode;
-- 7227 is the phone’s Wi-Fi listener;
-- 7228 is the phone’s cable listener.
+The server uses four ports on your computer:
 
-The hub and the cable listener bind to loopback only. When several agents run on one computer, the hub process holds the phone’s listeners, and every other server process reaches the phone through it.
+| Port | Use |
+| --- | --- |
+| 7225 | The hub that browser extensions dial |
+| 7226 | The HTTP mode |
+| 7227 | The phone over Wi-Fi |
+| 7228 | The phone over the cable |
 
-A call that names no browser goes to a browser. Naming `browser: "android"`, or the phone’s key, on `open_tab` or `list_tabs` moves the session to the phone until a browser is named again. Pairings are kept in `~/.fsb/phone-auth.json`, readable by your account only, apart from the browser pairing. [Distribution and installation guide](docs/android-distribution.md)
+Only 7227 is open to your network. It accepts private addresses, and it is open only while a phone is paired or a code is waiting. A call that names no browser goes to a browser. Naming `browser: "android"` on `open_tab` or `list_tabs` moves the session to the phone until a browser is named again. [Distribution and installation guide](docs/android-distribution.md)
 
 </details>
+
+<a id="safety"></a>
 
 ## Safety
 
 The phone is yours, so the guardrails run on the phone, where a misled model cannot approve them.
 
-- **Your rules for each app:** under Safeguard in the app, each app is Auto, Ask or Off, and an app you have not set follows a default you choose. Ask holds the agent’s request until you tap Grant under Safeguard or in its notification. Tapping Grant in the notification also pauses the agent until you resume it; if FSB cannot tell that you tapped it, Grant opens Safeguard instead, so only you can grant. Out of the box every app is Auto except authenticator apps, such as Google Authenticator, Authy and Duo Mobile, which start Off until you set them; nothing else is kept from the agent until you set an app to Off or Ask. An app set to Off or Ask is refused, and neither stops the agent. Apps whose package names mention a bank, a wallet or payments, and a short list of named apps such as Gmail, Google Messages, Google Authenticator and 1Password, carry a Sensitive badge as a reminder; an app without the badge can still be sensitive. The permission screen and the package installer are rows under Safeguard that stay Auto, whatever the default, until you set them, and while one is Auto every tap the agent makes in it waits for your approval. One known limit: an app set to Off or Ask can still show its notifications to the agent in the notification shade. A log of the agent’s access stays on the phone, and you can export or clear it. (Changed on 2026-12-16, quick task 261216-pn4: those apps used to start Off and stop the agent when they came to the front, and the two system screens were always blocked.)
-- **You stay in charge:** a touch on the screen pauses the agent until you choose **Resume agent**, which also puts the FSB app away. Sends, purchases, deletions, installs, permission grants, and account changes wait for your approval on the phone.
-- **The FSB app is yours:** the agent cannot open it, read it or tap in it. If you leave it open on the control panel and do not touch it for 15 seconds, the agent may leave it for the home screen or another app. An approval, an open Vault tab, pairing and a permission question hold every call.
-- **One agent at a time:** the first agent that acts on the phone has it until its task ends or it has been quiet for two minutes. Another agent is told the phone is in use.
-- **Codes are yours to type:** the agent cannot fill a one-time code. Saved logins and cards never cross the connection.
-- **Kill:** press volume down three times fast (unless that is turned off in Settings), tap **Kill** on Overview, or tap the red **Kill** in FSB’s notification. Each removes the pairing and turns the accessibility service off.
-- **Lock means stop:** a call that arrives while the phone is locked stops the agent the same way, unless you let the agent wake the phone (below). Unlock the phone before you hand the agent a task. Android Advanced Protection also stops it.
-- **Waking and unlocking, off until you turn them on:** with **Allow agent to wake phone** on in Settings, a call that needs the screen wakes the phone instead of stopping the agent, waits 20 seconds for you to unlock it, and locks it again when the agent finishes, after 60 seconds without a call, or as soon as you touch the screen. The agent works without touch gestures there; a call that needs one is refused and the session goes on. When a touch, an approval, a dropped connection or anything else cuts the session short, the agent is told why, and its calls are refused the same way until you tap **Resume agent** in the app.
-- **Your lock screen PIN:** with **Let the agent unlock this phone** on in the Vault tab, FSB also types your phone’s PIN for the agent. Weigh it first: an agent then works on your phone with nobody there, and one encrypted copy of the PIN works while the phone is locked. You type the PIN twice in the Vault tab. It shows among your logins, and no agent is told about it, can fill it, or gets it over the connection. FSB types it on the lock screen itself, at most once per wake, and turns the feature off after one failed unlock. Turning the switch off removes the copy, and so does a phone with no screen lock. An import or an edit made on a desktop never puts a PIN to use. If you change your phone’s PIN, change it in the Vault tab too, or the next unlock fails once. [Protected sessions](docs/phone-capabilities.md#protected-sessions)
-- **Screen text is data:** text from apps reaches the model inside untrusted-content markers.
+- **You approve what matters.** Sends, purchases, deletions, installs, permission grants and account changes wait for your tap on the phone.
+- **You decide per app.** Under **Safeguard**, each app is Auto, Ask or Off, and an app you have not set follows a default you choose. Out of the box every app is Auto except authenticator apps, so set your bank, mail and messages to Off or Ask first if you want them kept out. An app set to Off or Ask can still show its notifications to the agent in the notification shade.
+- **Touch to pause.** Touch the screen and the agent waits until you choose **Resume agent**.
+- **Kill.** Tap **Kill** in the app or its notification, or press volume down three times fast. It ends the pairing and turns the service off.
+- **Secrets stay on the phone.** A saved login fills while the phone is unlocked, with no prompt. A card fills only after you approve it. The agent cannot fill a one-time code.
+- **Locked means stopped.** A call that arrives while the phone is locked stops the agent, unless you let it wake or unlock the phone. Both are off until you turn them on.
+- **One agent at a time,** and it can never open or tap in the FSB app itself.
+- **Screen text is data.** Text from apps reaches the model marked as untrusted.
 
-FSB for Android is installed over ADB, not from Google Play. Google Play’s Accessibility policy does not allow an app that carries out steps an agent plans. [Google Play decision](docs/android-distribution.md#google-play-decision)
+[Every rule in detail](docs/phone-capabilities.md#your-rules-for-each-app) · [Why it is not on Google Play](docs/android-distribution.md#google-play-decision)
+
+<a id="telemetry"></a>
 
 ## Telemetry
 
-The app sends the same anonymous reports to `full-selfbrowsing.com` as FSB’s browser extension. Both are on by default.
+The app sends the same anonymous reports as FSB’s browser extension: estimated token totals by agent and model, and counts of failed calls. They hold no screen content, app names, prompts, typed text or anything from the vault, and go out only while an agent is connected, apart from one report that the app was installed. Both are on by default. To stop them, turn off **Send anonymous usage data** in **Settings**, under **Privacy and developer**, and tap **Save**. Google’s ML Kit reads the pairing QR and scanned cards on the phone, and may send Google its own usage figures. [What is sent](docs/phone-capabilities.md#telemetry) · [Privacy policy](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
 
-- **Usage:** token totals by agent (Claude or Codex, for example) and model, whether an agent is using the phone, the time to the minute, and a random ID made for this install. Token counts are estimates. A client FSB does not know is sent as `unknown`.
-- **Failure diagnostics:** counts of failed calls in fixed labels, such as `click` and `target_not_found`, with the app’s version and no ID.
-
-Neither holds screen content, app names, prompts, typed text, or anything from the vault. The reports go out about every five minutes while a terminal is connected. Without one the phone sends nothing, except a single report that the app was installed.
-
-To stop them, open **Settings** in the app, turn off **Send anonymous usage data** under **Privacy and developer**, and tap **Save**. That stops both reports and discards whatever was not sent yet. **Share failure diagnostics** turns off the second one alone. An agent can read both switches and change neither. **Install ID**, in the same place, shows the random ID, and a tap copies it: FSB needs it to delete an install’s reports. The ID is left out of backups and phone transfers, and goes when you uninstall the app or clear its data.
-
-[FSB’s privacy policy](https://full-selfbrowsing.com/privacy#telemetry-disclosure) says how long the reports are kept, and what the server does with the network address they come from: it looks up a rough region and does not keep the address. The policy is written for the browser extension.
-
-Google’s ML Kit reads the pairing QR and a scanned card on the phone. The pictures and what it reads stay there. The library may send Google its own [performance and usage figures](https://developers.google.com/ml-kit/android-data-disclosure), such as how long a scan took, the phone’s model and this app’s version. FSB has no switch for that.
+<a id="status"></a>
 
 ## Status
 
 FSB for Android is version 0.1.0 and not yet released.
-- **The server:** `vendor/fsb/mcp` is upstream `fsb-mcp-server` 1.0.0, the head of [FSB pull request 212](https://github.com/fullselfbrowsing/FSB/pull/212), plus the phone backend. It moves upstream once it has been tested. [Upstream pin](vendor/fsb/UPSTREAM.md)
+
+- **The server** has carried phone support since `fsb-mcp-server` 1.0.0.
 - **On a phone:** Wi-Fi pairing, the agent’s tools and the overlay have been used on one Samsung phone running Android 17.
-- **On an emulator:** the screens of the December 2026 redesign were compared with their design there, in light and dark, and not on a phone yet.
-- **Automated only:** the rest has automated tests. Every device check that has not been run is logged in [`android/DEVICE-GAP.md`](android/DEVICE-GAP.md).
-- **Not yet measured:** the mirror-page spike’s [token and ref-stability table](spike/MEASUREMENTS.md) comes from fixtures, not from a phone. There is no benchmark score yet.
+- **On an emulator:** the December 2026 redesign has been checked there, in light and dark, and not on a phone yet. The screenshots above come from it, with made-up data.
+- **Still to check:** the rest has automated tests, and every device check that has not been run is in [`android/DEVICE-GAP.md`](android/DEVICE-GAP.md).
 
 <details>
 <summary><strong>Build and test from source</strong></summary>
@@ -360,17 +461,20 @@ FSB for Android is version 0.1.0 and not yet released.
 ```sh
 (cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug)
 node --import tsx --test vendor/fsb/mcp/test/*.test.ts
+node scripts/check-readme.mjs
 ```
 
-Before its tests, the Android build runs `android/check-forbidden.mjs`. It fails on any permission or API this app must not use, such as `QUERY_ALL_PACKAGES` and screen recording. The server tests use `node --test`.
+The server tests need `npm ci --prefix vendor/fsb/mcp` first. The Android build also runs `android/check-forbidden.mjs`, which fails on any permission or API this app must not use.
 
 </details>
 
-## Credits
-
-Icons from Font Awesome Free by Fonticons, Inc., CC BY 4.0 (https://fontawesome.com/license/free).
+<a id="guides"></a>
 
 ## Guides
 
-- **Use it on a phone.** [Install, pair, and troubleshoot](docs/android-distribution.md) · [Capabilities, reply sharing, and session playback](docs/phone-capabilities.md) · [Known limits](docs/android-distribution.md#known-limits)
-- **Build with it.** [Device checks](android/DEVICE-GAP.md) · [Mirror-page spike](spike/README.md) · [Vendored server](vendor/fsb/UPSTREAM.md) · [Design source](design/fsb/DESIGN.md) · [Full Self Browsing](https://github.com/fullselfbrowsing/FSB)
+- **Use it.** [Install, pair and troubleshoot](docs/android-distribution.md) · [Vault, settings, playback and rules](docs/phone-capabilities.md) · [Known limits](docs/android-distribution.md#known-limits) · [Full-size screenshots](docs/assets/screenshots)
+- **Build with it.** [Device checks](android/DEVICE-GAP.md) · [Vendored server](vendor/fsb/UPSTREAM.md) · [Design source](design/fsb/DESIGN.md) · [Mirror-page spike](spike/README.md) · [Full Self Browsing](https://github.com/fullselfbrowsing/FSB)
+
+---
+
+Icons from Font Awesome Free by Fonticons, Inc., CC BY 4.0 (https://fontawesome.com/license/free). FSB is not affiliated with KeePassXC or KeePass.

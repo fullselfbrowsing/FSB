@@ -1,8 +1,23 @@
 # Android distribution
 
-The default is ADB installation from an explicitly chosen connected device. The signed APK is the artifact prepared for GitHub Releases.
+There is no published APK yet, so build it from this repository. Install it by [opening it on the phone](#install-without-usb-debugging), with no debugging, or [over ADB](#install-over-adb).
 
-There is one server. The vendored `fsb-mcp-server` in `vendor/fsb/mcp` serves browsers and phones from the same process, and it takes no phone flag. A paired phone is one of the browsers `list_browsers` shows.
+There is one server. `fsb-mcp-server` serves browsers and phones from the same process, and it takes no phone flag. A paired phone is one of the browsers `list_browsers` shows.
+
+The published package has carried phone support since 1.0.0, so `npx -y fsb-mcp-server@latest` works wherever this guide says `node vendor/fsb/mcp/build/index.js`, the copy built from this repository. One option differs: the published `install --phone` needs `--apk` with the path of the APK.
+
+## Install without USB debugging
+
+A phone needs neither USB debugging nor wireless debugging to pair or to be used over Wi-Fi: it dials the computer itself, and `adb` takes no part. Debugging is for the cable, which runs through `adb reverse`, and for installing with `adb`.
+
+1. Build the APK from the repository root with `(cd android && ./gradlew :app:assembleDebug)`. No phone has to be connected.
+2. Copy `android/app/build/outputs/apk/debug/app-debug.apk` to the phone and open it there. Android asks whether the app you opened it from, such as Files, may install apps. Allow it.
+3. Open FSB, tap **Accessibility settings**, and turn on Full Self Browsing. An app installed this way usually meets Android's restricted settings first. Open **Settings → Apps → Full Self Browsing → App info → ⋮ → Allow restricted settings**, and try again.
+4. [Pair over Wi-Fi](#pair-over-wi-fi).
+
+Google Play Protect can warn about an app opened this way, and in some countries it can block one that asks for sensitive permissions. See [Distribution and verification](#distribution-and-verification). Installing with `adb` is the way round it.
+
+A newer APK installs over an older one, and keeps the pairing and the vault, only when both were signed with the same key. A debug build is signed with the key of the computer that built it.
 
 ## Install over ADB
 
@@ -80,7 +95,7 @@ As of 2026-12-11 the Wi-Fi path is covered by automated tests and by `node --imp
 
 ## Pair from chat
 
-The server has a tool, `pair_phone`, so an agent can show the pairing code in the conversation. Ask the agent to pair a phone. The pairing screen in the app names both ways: the `fsb-mcp-server pair --phone` command and asking your agent. The screen names the command as the published package will run it once the phone work is merged upstream. Until then, run it from this repository as `node vendor/fsb/mcp/build/index.js pair --phone`: a stock `fsb-mcp-server` on the path ignores `--phone` and prints the browser's diagnostic code instead.
+The server has a tool, `pair_phone`, so an agent can show the pairing code in the conversation. Ask the agent to pair a phone. The pairing screen in the app names both ways: the `fsb-mcp-server pair --phone` command and asking your agent. A published server from before 1.0.0 ignores `--phone` and prints the browser's diagnostic code instead.
 
 `pair_phone` takes one optional argument, `mode`, which is `wifi` or `usb`. Left out, it is Wi-Fi when this computer has a local network address and USB otherwise. It needs no browser and no phone to be connected.
 
@@ -147,6 +162,8 @@ The tool descriptions are upstream's and describe a browser. An agent learns the
 The details in the phone's entry come from the app. An app build from before this change does not answer the question, and is listed with `deviceName`, `appVersion`, `foregroundApp`, and `windows` as null. It also answers `press_key` with `recents` with `key_unavailable`. A current build answers the question without reading the screen, so asking it never trips the app's screen guard and never stops the agent. It is listed without the details while the phone is locked, while one of the app's own consent, pairing, or vault screens is open, while it is carrying out a capability, a recording, or an action you approved on the phone, or while an app you set to Off is in front. While one set to Ask is in front it is listed without that app's name. A phone whose agent is stopped has closed its connection and is listed under `otherDevices` as `not_connected`. Since 2026-12-16 (quick task 261216-pn4) no app in front stops the agent; before, a blocked app did. The answer carries no text from a window.
 
 ## Known limits
+
+In this section a stock FSB server is a published one from before 1.0.0, without phone support.
 
 - A stock FSB server that owns port 7225 refuses a phone's socket there. The cable no longer goes to that port: it ends at this build's cable listener on port 7228, so with a stock server owning port 7225 a phone on the cable can now pair, as a phone on Wi-Fi can. This has not been verified by a run.
 - A stock FSB server attached to this build's hub as a second process does not list the phone. It sees its browsers as before.

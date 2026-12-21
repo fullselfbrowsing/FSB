@@ -1,5 +1,7 @@
 # Android capabilities
 
+[Reply actions](#sharing-a-reply-action) · [Playback](#session-playback) · [Agent settings](#the-fsb-app-and-its-settings) · [Tools](#how-the-browsers-tools-act-on-a-phone) · [One agent](#one-agent-at-a-time) · [Protected sessions](#protected-sessions) · [Rules](#your-rules-for-each-app) · [Pausing and stopping](#pausing-stopping-and-locking) · [Vault](#the-vault) · [Settings](#settings-in-the-app) · [Telemetry](#telemetry)
+
 Use `search_capabilities` to find a capability for an installed Android package. The phone supports opening Wi-Fi and display settings and searching for a place in Google Maps when the named app resolves the intent. With Android shortcut-host access, it can also offer app shortcuts visible to that host. Each invocation asks for approval on the phone.
 
 ## Sharing a reply action
@@ -133,3 +135,74 @@ With Let the agent unlock this phone on, FSB enters your phone's own PIN on Andr
 The first run on a real phone is meant to be watched. The checks, and what was not tested, are in the tr0 section of [DEVICE-GAP.md](../android/DEVICE-GAP.md).
 
 No still is kept while the phone wakes, waits for the unlock or locks again. No touch position, lock-screen content or PIN digit reaches the agent, a log line, a recording, the audit log, Debug mode's log or the usage meter. FSB's log names the session's state and reason only.
+
+## Your rules for each app
+
+Under Safeguard in the app, each app is Auto, Ask or Off, and an app you have not set follows a default you choose.
+
+Ask holds the agent’s request until you tap Grant under Safeguard or in its notification. Tapping Grant in the notification also pauses the agent until you resume it; if FSB cannot tell that you tapped it, Grant opens Safeguard instead, so only you can grant.
+
+Out of the box every app is Auto except authenticator apps, such as Google Authenticator, Authy and Duo Mobile, which start Off until you set them; nothing else is kept from the agent until you set an app to Off or Ask.
+
+An app set to Off or Ask is refused, and neither stops the agent.
+
+Apps whose package names mention a bank, a wallet or payments, and a short list of named apps such as Gmail, Google Messages, Google Authenticator and 1Password, carry a Sensitive badge as a reminder; an app without the badge can still be sensitive.
+
+The permission screen and the package installer are rows under Safeguard that stay Auto, whatever the default, until you set them, and while one is Auto every tap the agent makes in it waits for your approval.
+
+One known limit: an app set to Off or Ask can still show its notifications to the agent in the notification shade.
+
+A log of the agent’s access stays on the phone, and you can export or clear it. (Changed on 2026-12-16, quick task 261216-pn4: those apps used to start Off and stop the agent when they came to the front, and the two system screens were always blocked.)
+
+## Pausing, stopping and locking
+
+- **You stay in charge:** a touch on the screen pauses the agent until you choose **Resume agent**, which also puts the FSB app away. Sends, purchases, deletions, installs, permission grants, and account changes wait for your approval on the phone.
+- **Kill:** press volume down three times fast (unless that is turned off in Settings), tap **Kill** on Overview, or tap the red **Kill** in FSB’s notification. Each removes the pairing and turns the accessibility service off.
+- **Lock means stop:** a call that arrives while the phone is locked stops the agent the same way, unless you let the agent wake the phone (below). Unlock the phone before you hand the agent a task. Android Advanced Protection also stops it.
+- **The FSB app is yours:** the agent cannot open it, read it or tap in it. If you leave it open on the control panel and do not touch it for 15 seconds, the agent may leave it for the home screen or another app. An approval, an open Vault tab, pairing and a permission question hold every call.
+- **Codes are yours to type:** the agent cannot fill a one-time code. Saved logins and cards never cross the connection.
+- **Waking and unlocking, off until you turn them on:** with **Allow agent to wake phone** on in Settings, a call that needs the screen wakes the phone instead of stopping the agent, waits 20 seconds for you to unlock it, and locks it again when the agent finishes, after 60 seconds without a call, or as soon as you touch the screen. The agent works without touch gestures there; a call that needs one is refused and the session goes on. When a touch, an approval, a dropped connection or anything else cuts the session short, the agent is told why, and its calls are refused the same way until you tap **Resume agent** in the app.
+- **Your lock screen PIN:** with **Let the agent unlock this phone** on in the Vault tab, FSB also types your phone’s PIN for the agent. Weigh it first: an agent then works on your phone with nobody there, and one encrypted copy of the PIN works while the phone is locked. You type the PIN twice in the Vault tab. It shows among your logins, and no agent is told about it, can fill it, or gets it over the connection. FSB types it on the lock screen itself, at most once per wake, and turns the feature off after one failed unlock. Turning the switch off removes the copy, and so does a phone with no screen lock. An import or an edit made on a desktop never puts a PIN to use. If you change your phone’s PIN, change it in the Vault tab too, or the next unlock fails once. [Protected sessions](#protected-sessions)
+
+## The vault
+
+Logins and cards are kept in one KeePass (.kdbx) file in FSB’s format, managed from the app’s Vault tab.
+
+- *Locking.* A 6-digit PIN locks the tab whenever you leave the app or the screen goes off; it never protects a key. You can also turn on fingerprint unlock of the tab, a strong (Class 3) biometric only. The PIN stays the fallback, and Change PIN and export still ask for it. The vault’s key works only while the phone is unlocked and has a screen lock.
+- *What agents get.* An agent sees ids, titles, usernames and apps, and a card’s brand, last four, holder and expiry. It never sees a password, card number or security code. It fills a login with no prompt, and a card only after you approve its sheet. It can use every saved login and card. Your lock screen PIN, kept in the same file, is never listed to it and never filled.
+- *Editing.* The tab has FSB’s login and card forms, with an app picker, the card’s type shown as you type, and FSB’s own checks. **Scan card** reads a card’s number, expiry and name with the camera, on the phone; no picture is kept, the security code is never read, and nothing is saved until you tap **Save Card**. Show displays a password or card number for 10 seconds. Edit keeps the old copy in the entry’s history.
+- *Import and export.* **Import .kdbx** opens a KeePass database with its password and an optional key file, shows what agents could use after it, and merges it into the vault or replaces it. Entries marked hidden and the recycle bin are left out. **Export .kdbx** asks for the PIN again and saves a KDBX 4.0 file with Argon2d, under a generated password of six groups of four characters or your own of at least 14; FSB and KeePass apps open it. The tab asks for a backup once entries changed since the last export.
+- *Older vaults.* A vault saved by an early build asks for one fingerprint once, in the tab, to update. Until you update it, each Show, Add, Edit, Delete, Import and Export asks for one too.
+
+## Settings in the app
+
+- **Appearance.** Theme, language, where the status pill docks, animated action highlights and tap ripples.
+- **Connection.** The name the terminal lists this phone under, how it is paired, its address, when the binding expires, Reconnect automatically, and Unpair this agent. Unpair never turns FSB on or off in Accessibility, and keeps the recordings, saved logins and app memory. Remove the phone on the terminal with `pair --phone --forget`.
+- **Session replay.** Record sessions, stills 720 or 1080 px wide, keep recordings for 7, 30 or 90 days, a 128, 256 or 512 MB limit, and Delete all recordings.
+- **Agent and safety.** Volume down ×3 kills the agent, an approval timeout of 10, 15 or 20 seconds (card payments and capabilities keep their own limits), Allow agent to wake phone, Action change reports, Standard or Sharper agent screenshots, up to 720 or 1080 px on the short edge, and Price as, the model that usage is priced at.
+- **Privacy and developer.** Send anonymous usage data and Share failure diagnostics, both on until you turn them off, your install ID, and Debug mode, off until you turn it on. [What is sent](#telemetry)
+- **App and data.** Notifications, Accessibility settings, Reset usage metrics and Clear app memory.
+- **Help and legal.** Guides, the project’s pages, FSB’s privacy policy, open-source licences and the version.
+
+Debug mode keeps a log of tool names, results, timings and connection events, up to 1 MB, and **Export logs** saves it where you choose. It holds no screen text, app names, typed text or secrets, and turning Debug mode off deletes it.
+
+The agent reads every one of these choices but the language and Price as, and your app rules, with the `settings` tool. It can change only the theme, the pill’s place, highlights, ripples and the screenshot size.
+
+Choices wait for Save, except the Notifications switch, which asks for the permission or opens Android’s notification settings at once. Unpair, Delete all recordings, Clear app memory and Reset usage metrics ask once, then run at once.
+
+The app reads in English and 13 more languages, chosen in Settings. What the agent receives, the audit log’s codes and the debug log stay in English. The app’s own screens are portrait only and stay upright when you turn the phone. The approval sheet shown over another app leaves that app’s orientation alone.
+
+## Telemetry
+
+The app sends the same anonymous reports to `full-selfbrowsing.com` as FSB’s browser extension. Both are on by default.
+
+- **Usage:** token totals by agent (Claude or Codex, for example) and model, whether an agent is using the phone, the time to the minute, and a random ID made for this install. Token counts are estimates. A client FSB does not know is sent as `unknown`.
+- **Failure diagnostics:** counts of failed calls in fixed labels, such as `click` and `target_not_found`, with the app’s version and no ID.
+
+Neither holds screen content, app names, prompts, typed text, or anything from the vault. The reports go out about every five minutes while a terminal is connected. Without one the phone sends nothing, except a single report that the app was installed.
+
+To stop them, open **Settings** in the app, turn off **Send anonymous usage data** under **Privacy and developer**, and tap **Save**. That stops both reports and discards whatever was not sent yet. **Share failure diagnostics** turns off the second one alone. An agent can read both switches and change neither. **Install ID**, in the same place, shows the random ID, and a tap copies it: FSB needs it to delete an install’s reports. The ID is left out of backups and phone transfers, and goes when you uninstall the app or clear its data.
+
+[FSB’s privacy policy](https://full-selfbrowsing.com/privacy#telemetry-disclosure) says how long the reports are kept, and what the server does with the network address they come from: it looks up a rough region and does not keep the address. The policy is written for the browser extension.
+
+Google’s ML Kit reads the pairing QR and a scanned card on the phone. The pictures and what it reads stay there. The library may send Google its own [performance and usage figures](https://developers.google.com/ml-kit/android-data-disclosure), such as how long a scan took, the phone’s model and this app’s version. FSB has no switch for that.
