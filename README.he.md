@@ -376,13 +376,13 @@ flowchart TB
     accTitle: איך FSB for Android מחבר את הסוכן לטלפון
     accDescr: סוכן הבינה המלאכותית קורא ל־fsb-mcp-server המקומי דרך stdio. השרת מגיע לאפליקציית FSB בטלפון דרך Wi-Fi מוצפן או כבל USB. שירות הנגישות של האפליקציה קורא ופועל באפליקציה שעל המסך. אותו שרת מגיע לתוסף FSB בדפדפן.
     subgraph Agent["סוכן הבינה המלאכותית שלך"]
-        Client["Claude Code · Codex · Cursor<br/>VS Code · כל לקוח MCP"]
+        Client["Claude Code · Codex · Cursor<br/>VS Code · MCP"]
     end
     subgraph Computer["המחשב שלך"]
-        Server["fsb-mcp-server<br/>שרת MCP מקומי"]
-        Browser["התוסף FSB<br/>הדפדפן שלך"]
+        Server["fsb-mcp-server<br/>שרת מקומי"]
+        Browser["FSB<br/>התוסף בדפדפן שלך"]
     end
-    subgraph Phone["טלפון ה־Android שלך"]
+    subgraph Phone["הטלפון שלך"]
         direction LR
         App["FSB for Android<br/>שירות נגישות"]
         Screen["האפליקציה שעל המסך<br/>שכבר התחברת אליה"]
@@ -391,7 +391,7 @@ flowchart TB
     Client <-->|"stdio"| Server
     Server <-->|"localhost"| Browser
     Server <-->|"Wi-Fi, מוצפן"| Phone
-    Server <-->|"כבל USB, דרך adb"| Phone
+    Server <-->|"USB · adb"| Phone
     classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
     class Server,App fsb
 ```

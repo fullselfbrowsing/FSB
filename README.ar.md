@@ -376,13 +376,13 @@ flowchart TB
     accTitle: كيف يصل FSB for Android وكيلك بهاتفك
     accDescr: يستدعي وكيل الذكاء الاصطناعي خادم fsb-mcp-server المحلي عبر stdio. يصل الخادم إلى تطبيق FSB على الهاتف عبر Wi-Fi مشفّر أو كابل USB. تقرأ خدمة إمكانية الوصول في التطبيق محتوى التطبيق المعروض على الشاشة وتعمل فيه. ويصل الخادم نفسه إلى إضافة FSB في متصفحك.
     subgraph Agent["وكيل الذكاء الاصطناعي"]
-        Client["Claude Code · Codex · Cursor<br/>VS Code · أي عميل MCP"]
+        Client["Claude Code · Codex · Cursor<br/>VS Code · MCP"]
     end
     subgraph Computer["جهاز الكمبيوتر"]
-        Server["fsb-mcp-server<br/>خادم MCP محلي"]
-        Browser["إضافة FSB<br/>متصفحك"]
+        Server["fsb-mcp-server<br/>خادم محلي"]
+        Browser["FSB<br/>الإضافة في متصفحك"]
     end
-    subgraph Phone["هاتف Android"]
+    subgraph Phone["هاتفك"]
         direction LR
         App["FSB for Android<br/>خدمة إمكانية الوصول"]
         Screen["التطبيق على الشاشة<br/>سجّلت الدخول إليه مسبقًا"]
@@ -391,7 +391,7 @@ flowchart TB
     Client <-->|"stdio"| Server
     Server <-->|"localhost"| Browser
     Server <-->|"Wi-Fi، مشفّر"| Phone
-    Server <-->|"كابل USB عبر adb"| Phone
+    Server <-->|"USB · adb"| Phone
     classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
     class Server,App fsb
 ```
