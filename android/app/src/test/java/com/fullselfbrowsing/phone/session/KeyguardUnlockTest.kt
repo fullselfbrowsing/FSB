@@ -106,7 +106,11 @@ class KeyguardUnlockTest {
         assertTrue("non-empty after clear is abandoned before latching", enter.contains("if (baseline != null && baseline != 0) return KeyguardAttempt.NOT_READY"))
         assertTrue("each press must grow the count by one", enter.contains("if (baseline != null && progressOf(keypad.entry) != baseline + entered)"))
         assertTrue("a failed-to-advance press clears and aborts", enter.contains("clearEntry(clear, MAX_ENTRY)"))
-        assertTrue("confirm only on a still-full entry", enter.contains("baseline == null || progressOf(keypad.entry) == baseline + pin.size"))
+        // CR-01: confirm/OK is pressed only on a POSITIVELY-confirmed full entry; a null progress count is not proof.
+        assertTrue("confirm gated on a confirmed full entry", enter.contains("entryHoldsFullPin(keypad.entry, baseline, pin.size)"))
+        assertTrue("the re-scan OK is gated on the fresh tree's full entry", enter.contains("entryHoldsFullPin(after.entry, baseline, pin.size)"))
+        assertTrue("a null count is never treated as a full entry", walker.contains("baseline != null && progressOf(entry) == baseline + size"))
+        assertFalse("the vacuous null-count branch is gone", walker.contains("baseline == null || progressOf"))
         // progressOf reads a FRESH node and returns a count only, never the entered value.
         assertTrue(walker.contains("runCatching { entry.refresh() }"))
     }

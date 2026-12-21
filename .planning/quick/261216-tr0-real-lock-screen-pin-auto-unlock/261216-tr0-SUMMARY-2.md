@@ -479,3 +479,15 @@ Nothing was run on a phone. No app was run, nothing was installed, and no emulat
 - check 13: no screen lock, D5;
 - check 14: an older build's copy, D6;
 - check 15: why Add is hidden, and a release build's export.
+
+## Review 3 fixes (device-fix review, 2026-12-21)
+- CR-01 (blocker): the OK/confirm key is now pressed only when the entry field POSITIVELY reports the full-length PIN
+  (new `entryHoldsFullPin`: requires a non-null progress count equal to baseline+size). A masked field exposing no
+  count no longer submits blind — such a device falls back to a manual unlock. On the S24 the field exposes a count
+  (six dots), so the earlier successful run was genuinely verified and its behaviour is unchanged.
+- WR-01 (secrecy): the widened debug dump now logs only the resource id and node metadata (class/role/bounds/
+  clickable/enabled), never a label/text/contentDescription, so a masked entry's length and private lock-screen text
+  (notifications, contacts) can no longer reach logcat. `safeLabel` removed.
+- WR-03/IN-01/IN-02: the entry-time matcher's safety rests on ten-distinct + clickable + exactly-one-enclosed-digit,
+  independent of the progress count; the per-digit count check remains a secondary net where a count is exposed.
+- Full suite after the fixes: 1291 tests, 0 failures, 1 pre-existing skip; APK builds; checkForbidden clean.
