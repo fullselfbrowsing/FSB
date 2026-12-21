@@ -6,7 +6,7 @@ import com.fullselfbrowsing.phone.shell.PhoneSettings
 import com.fullselfbrowsing.phone.vault.LockPinVault
 
 /**
- * The keyguard auto-unlock port on Android (quick task 261216-tr0), analogous to [TestLockScreen]. It reads the
+ * The keyguard auto-unlock port on Android (quick task 261216-tr0). It reads the
  * switches and the circuit breaker, decrypts the PIN on-device through [LockPinVault.use], and hands the plaintext
  * digits to [KeyguardAutoUnlock], which presses them on the real bouncer; the plaintext is zeroed by `use` after
  * the attempt.

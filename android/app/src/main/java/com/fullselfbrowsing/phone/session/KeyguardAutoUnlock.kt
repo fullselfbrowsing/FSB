@@ -16,8 +16,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Enters the phone's REAL PIN on the system lock-screen bouncer (quick task 261216-tr0), modelled on
- * [AutoLogin] but retargeted from FSB's own test window to the `com.android.systemui` bouncer. The agent's
+ * Enters the phone's REAL PIN on the system lock-screen bouncer, `com.android.systemui` (quick task 261216-tr0). The agent's
  * normal capture filters SystemUI out, so this walks `service.windows` directly and acts on the live nodes;
  * it never routes through the agent's live-tree capture, its gesture sink, or its window filter, which would
  * drop the bouncer.
@@ -41,7 +40,7 @@ internal object KeyguardAutoUnlock {
     private const val TAG = "FsbKeyguardUnlock"
     private const val BOUNCER = "com.android.systemui"
 
-    /** The bouncer is a shallow tree; this reuses AutoLogin's bounded-walk discipline with headroom for One UI. */
+    /** The bouncer is a shallow tree; the walk is bounded, with headroom for One UI. */
     private const val MAX_NODES = 600
 
     /** A full entry to clear before the first digit. A longer field is rare; extra backspaces on an empty field no-op. */
@@ -109,7 +108,7 @@ internal object KeyguardAutoUnlock {
             val presses = pin.map { keypad.digit(it) }
             if (presses.any { it == null }) return KeyguardAttempt.NOT_READY
 
-            // Clear-first: empty any partial entry before the first digit (mirror AutoLogin's delete-before-press).
+            // Clear-first: empty any partial entry before the first digit.
             clearEntry(clear, MAX_ENTRY)
 
             // tr0 BL-03: where the bouncer exposes entry progress to accessibility, read a baseline AFTER the clear. If

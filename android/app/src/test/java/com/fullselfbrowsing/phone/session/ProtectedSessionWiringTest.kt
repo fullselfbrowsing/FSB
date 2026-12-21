@@ -264,7 +264,7 @@ class ProtectedSessionWiringTest {
     fun ownScreensRefuseCapturesGesturesAndRecording() {
         val visible = between(service, "private fun deviceUiVisible(): Boolean =", "\n\n")
         assertTrue(visible.contains("|| protectedSession.ownScreenShowing"))
-        assertTrue(adapter.contains("val ownScreenShowing: Boolean get() = WakeActivity.showing || testLock.showing"))
+        assertTrue(adapter.contains("val ownScreenShowing: Boolean get() = WakeActivity.showing\n"))
         val still = body("private fun stillRefusal(")
         assertTrue(still.contains("if (locked()) return RecordingTimeline.LOCKED\n        if (protectedSession.recordingBlocked) return RecordingTimeline.LOCKED\n"))
     }
@@ -337,7 +337,7 @@ class ProtectedSessionWiringTest {
         val destroy = body("override fun onDestroy(")
         val close = destroy.indexOf("if (protectedSessionLazy.isInitialized()) protectedSession.close()")
         assertTrue(close > destroy.indexOf("bridge.shutDown()"))
-        assertTrue(service.contains("private val protectedSessionLazy = lazy { AndroidProtectedSession(this, TestLockScreen(this)) }"))
+        assertTrue(service.contains("private val protectedSessionLazy = lazy { AndroidProtectedSession(this) }"))
         assertTrue(service.contains("internal val protectedSession by protectedSessionLazy"))
         // A service going away mid-session locks once on its way out, then stops the receiver, the layer and threads.
         val closing = between(adapter, "fun close() {", "\n    }\n")
@@ -359,7 +359,7 @@ class ProtectedSessionWiringTest {
         )) {
             val source = main("session/$name")
             if (name != "AndroidProtectedSession.kt") assertEquals(name, 0, logs.findAll(source).count())
-            for (needle in listOf("TestLockPin", "readSecret", "EnvelopeCodec.field(raw, \"text\")", "println(")) {
+            for (needle in listOf("readSecret", "EnvelopeCodec.field(raw, \"text\")", "println(")) {
                 assertFalse("$name: $needle", source.contains(needle))
             }
         }

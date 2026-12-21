@@ -30,36 +30,6 @@ internal interface Platform {
     fun cancelInFlight()
 }
 
-/**
- * FSB's own debug test lock screen (D-07). [passed] can be left over from an earlier wake: the controller counts it
- * only once a poll in this wake has seen the test lock up and not passed (review A-WR-04). The real port also resets
- * it in [show] and [dismiss].
- */
-internal interface TestLockPort {
-    val armed: Boolean
-    val autoLogin: Boolean
-    val showing: Boolean
-    val passed: Boolean
-    fun show()
-
-    /** Fills and submits the test PIN by node actions. False when the keypad is not there yet; true is not a pass. */
-    fun autoFill(): Boolean
-    fun dismiss()
-
-    companion object {
-        /** No test lock: never armed, and every call does nothing. */
-        val OFF: TestLockPort = object : TestLockPort {
-            override val armed: Boolean = false
-            override val autoLogin: Boolean = false
-            override val showing: Boolean = false
-            override val passed: Boolean = false
-            override fun show() = Unit
-            override fun autoFill(): Boolean = false
-            override fun dismiss() = Unit
-        }
-    }
-}
-
 /** A call held while the phone wakes, run again once it is unlocked. [arrivedAt] is on the bridge's clock. */
 internal data class HeldCall(
     val id: String,
@@ -112,8 +82,8 @@ internal interface ProtectedSession {
     val active: Boolean
 
     /**
-     * True while nothing may be recorded: the wake, the unlock, the relock, an interruption, or the test lock in front
-     * (D-06). An interrupted phone may be unlocked in the owner's hands, a lock that was not confirmed included.
+     * True while nothing may be recorded: the wake, the unlock, the relock, or an interruption (D-06). An interrupted
+     * phone may be unlocked in the owner's hands, a lock that was not confirmed included.
      */
     val recordingBlocked: Boolean
 
@@ -144,8 +114,8 @@ internal interface ProtectedSession {
  * with CONTEXT.md D-03 and D-04 and the decisions after research, C2 and C5 to C11, OQ1 and OQ2.
  *
  * With Allow agent to wake phone on and the phone asleep or locked, a call that needs the screen ([CallClass.WAKE]) is
- * held: FSB records that it owes a lock, wakes the phone, and waits up to [AUTH_WAIT_MS] for the owner's unlock and,
- * when armed, the test lock. It then clears the refs, puts the touch-to-lock layer up, and runs the held call. Any
+ * held: FSB records that it owes a lock, wakes the phone, and waits up to [AUTH_WAIT_MS] for the owner's unlock. It
+ * then clears the refs, puts the touch-to-lock layer up, and runs the held call. Any
  * interruption, and any clean end, cancels what is running, takes the layer down, locks the phone and checks that it
  * locked before it answers. Only a confirmed lock clears what FSB owes.
  *
@@ -155,7 +125,6 @@ internal interface ProtectedSession {
 internal class ProtectedSessionController(
     private val device: Device,
     private val platform: Platform,
-    private val testLock: TestLockPort,
     private val outlet: Outlet,
     private val ledger: Ledger,
     private val scheduler: Scheduler,
@@ -211,11 +180,6 @@ internal class ProtectedSessionController(
     private val closed = LinkedHashSet<String>()
     private var lastCallAt = 0L
     private var interruption: SessionEnd? = null
-    private var shownThisWake = false
-
-    /** This wake has seen its test lock up and not passed, so a pass from now on is this wake's own. */
-    private var sawUnpassedThisWake = false
-    private var lastFillAt: Long? = null
 
     /** A full PIN was submitted once this wake (or auto-unlock was found unavailable): no more tries this wake (tr0). */
     private var submittedThisWake = false
@@ -242,7 +206,7 @@ internal class ProtectedSessionController(
             val now = state
             // Review A-IN-02: INTERRUPTED too, where the phone may be unlocked and in the owner's hands.
             return now == State.WAKING || now == State.AWAITING_AUTHENTICATION || now == State.RELOCKING ||
-                now == State.INTERRUPTED || testLock.showing
+                now == State.INTERRUPTED
         }
 
     override fun screenUnsafe(): Boolean = state in UNSAFE
@@ -299,9 +263,6 @@ internal class ProtectedSessionController(
                 agent = caller
                 this.generation = generation
                 run = callerRun
-                shownThisWake = false
-                sawUnpassedThisWake = false
-                lastFillAt = null
                 submittedThisWake = false
                 pinAttemptedThisWake = false
                 lastUnlockAt = null
@@ -557,12 +518,11 @@ internal class ProtectedSessionController(
         if (live) {
             platform.hideLayer()
             platform.finishWake()
-            testLock.dismiss()
             platform.requestLock()
         }
     }
 
-    /** The wake's poll: the screen on, then the owner's unlock, then the test lock when armed. */
+    /** The wake's poll: the screen on, then the owner's unlock. */
     private fun poll(wake: Long, delayMs: Long) {
         scheduler.post(delayMs) { step(wake) }
     }
@@ -594,42 +554,7 @@ internal class ProtectedSessionController(
         val unlocked = !device.keyguardLocked() && (!device.deviceSecure() || !device.deviceLocked())
         // tr0: a secure, still-locked phone (not a swipe keyguard) is the only case auto-unlock enters the real PIN.
         if (!unlocked && device.deviceLocked()) tryKeyguardUnlock(wake, now, call.arrivedAt + AUTH_WAIT_MS)
-        var authenticated = unlocked
-        if (unlocked && testLock.armed) {
-            val first = synchronized(lock) {
-                if (epoch != wake) return
-                val first = !shownThisWake
-                shownThisWake = true
-                first
-            }
-            if (first) {
-                testLock.show()
-                // Review A-WR-02: as for the wake screen, a stop or an end meanwhile has dismissed it already.
-                if (synchronized(lock) { epoch != wake }) {
-                    testLock.dismiss()
-                    return
-                }
-            }
-            // Before the fill, so a pass the fill makes in this poll is already this wake's own.
-            if (testLock.showing && !testLock.passed) synchronized(lock) { if (epoch == wake) sawUnpassedThisWake = true }
-            if (testLock.autoLogin && testLock.showing && !testLock.passed) {
-                val due = synchronized(lock) {
-                    if (epoch != wake) return
-                    val last = lastFillAt
-                    val due = last == null || now - last >= FILL_RETRY_MS
-                    if (due) lastFillAt = now
-                    due
-                }
-                // The keypad arrives some frames after the screen, and an Unlock pressed is not an entry that passed:
-                // a dropped key press, or a screen that had no PIN to compare yet, leaves the test lock up. So the fill
-                // is tried again every FILL_RETRY_MS until the test lock passes or the wait ends (review B-IN-05).
-                if (due) testLock.autoFill()
-            }
-            // Review A-WR-04: a pass counts only after this wake saw the test lock up and not passed, so a pass left
-            // from an earlier wake is not this one, whatever the port's show forgets.
-            authenticated = synchronized(lock) { sawUnpassedThisWake } && testLock.passed
-        }
-        if (!authenticated) {
+        if (!unlocked) {
             poll(wake, POLL_MS)
             return
         }
@@ -653,7 +578,7 @@ internal class ProtectedSessionController(
             // way at most one full PIN is pressed per wake.
             if (submittedThisWake || pinAttemptedThisWake) return
             val last = lastUnlockAt
-            val due = last == null || now - last >= FILL_RETRY_MS
+            val due = last == null || now - last >= UNLOCK_RETRY_MS
             if (due) lastUnlockAt = now
             due
         }
@@ -676,7 +601,6 @@ internal class ProtectedSessionController(
 
     private fun activate(wake: Long, call: HeldCall) {
         platform.finishWake()
-        testLock.dismiss()
         // The refs named the screen before the lock: an old ref reads stale on the new one.
         platform.clearRefs()
         if (!platform.showLayer()) {
@@ -751,7 +675,6 @@ internal class ProtectedSessionController(
             if (!relocking(ending.epoch)) return@post
             platform.hideLayer()
             platform.finishWake()
-            testLock.dismiss()
             platform.requestLock()
             verify(ending.epoch, clock() + VERIFY_MS) { verified -> finish(ending, verified) }
         }
@@ -878,8 +801,8 @@ internal class ProtectedSessionController(
         const val VERIFY_MS = 5_000L
         const val POLL_MS = 100L
 
-        /** How often Auto-Login fills the test lock again until it passes. */
-        const val FILL_RETRY_MS = 500L
+        /** How often FSB looks for the lock screen's keypad again until the PIN is in. */
+        const val UNLOCK_RETRY_MS = 500L
 
         /** Headroom a real-PIN auto-unlock attempt needs for its settle before the auth-wait deadline (tr0 IN-01). */
         const val KEYGUARD_ATTEMPT_BUDGET_MS = 1_000L

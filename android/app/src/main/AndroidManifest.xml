@@ -78,15 +78,6 @@
             android:excludeFromRecents="true"
             android:exported="false" />
 
-        <!-- The protected session's test lock screen (quick task 261216-j18), debug builds only: FSB's own PIN keypad
-             with a synthetic PIN, shown after a wake when Test lock screen is on. It is FLAG_SECURE. -->
-        <activity
-            android:name="com.fullselfbrowsing.phone.session.TestLockActivity"
-            android:taskAffinity="com.fullselfbrowsing.phone.testlock"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:screenOrientation="portrait" />
-
         <activity
             android:name="com.fullselfbrowsing.phone.shell.ReplyGrantActivity"
             android:exported="true"

@@ -503,18 +503,13 @@ class SettingsCopyTest {
         assertTrue(agent.indexOf("PriceAsRow(") in 0 until agent.indexOf(call))
         assertEquals(1, Regex(Regex.escape("ProtectedSessions(draft.phone)")).findAll(tab).count())
         assertEquals(1, Regex(Regex.escape("BuildConfig.DEBUG")).findAll(tab).count())
-        // The three switches in order, each through the draft and each with its hint, then the PIN's row.
+        // Both switches in order, each through the draft and each with its hint, then the PIN's row.
         val block = tab.substringAfter("private fun ProtectedSessions(phone: PhoneSettings, set: (PhoneSettings) -> Unit) {")
             .substringBefore("\n}\n")
         val steps = listOf(
             "Text(SettingsCopy.PROTECTED)",
             "Toggle(SettingsCopy.WAKE, phone.wakeForAgent) { set(phone.copy(wakeForAgent = it)) }",
             "Hint(SettingsCopy.WAKE_HINT)",
-            "Toggle(SettingsCopy.TEST_LOCK, phone.testLock) { set(phone.copy(testLock = it)) }",
-            "Hint(SettingsCopy.TEST_LOCK_HINT)",
-            "Toggle(SettingsCopy.AUTO_LOGIN, phone.autoLogin) { set(phone.copy(autoLogin = it)) }",
-            "Hint(SettingsCopy.AUTO_LOGIN_HINT)",
-            "TestPinRow()",
             // Quick task 261216-tr0: the real lock-screen auto-unlock switch and the Lock screen PIN's status row follow.
             "Toggle(SettingsCopy.AUTO_UNLOCK, phone.autoUnlock) { set(phone.copy(autoUnlock = it)) }",
             "Hint(SettingsCopy.AUTO_UNLOCK_HINT)",
@@ -523,77 +518,18 @@ class SettingsCopyTest {
         val at = steps.map { block.indexOf(it) }
         assertTrue("$at", at.all { it >= 0 })
         assertEquals(at.sorted(), at)
-        assertEquals(4, Regex(Regex.escape("Toggle(")).findAll(block).count())
+        assertEquals(2, Regex(Regex.escape("Toggle(")).findAll(block).count())
         assertFalse(block.contains("startActivity("))
         assertFalse(block.contains("Group("))
         // The groups and the one guarded page open.
         assertEquals(6, Regex(Regex.escape("Group(SettingsCopy.")).findAll(tab).count())
         assertEquals(1, Regex(Regex.escape("startActivity(")).findAll(tab).count())
 
-        // The PIN is made on the first save with Test lock screen on, after the switch itself is stored, and only there.
-        assertEquals(1, Regex(Regex.escape("TestLockPin.ensure(context)")).findAll(tab).count())
-        val save = tab.substringAfter("    fun save(\n        context: Context,").substringBefore("\n    }\n")
-        assertTrue(save.indexOf("phone.save(context)") in 0 until save.indexOf("if (phone.testLock) TestLockPin.ensure(context)"))
-        // The row reads it off the main thread, once, and never makes one.
-        val row = repoFile("$shell/TestPinRow.kt")
-        assertEquals(1, Regex(Regex.escape("withContext(Dispatchers.IO) { TestLockPin.read(context) }")).findAll(row).count())
-        assertFalse(row.contains("ensure"))
-        // Plan check W-H: it reads again on the saved switch and after every write of the PIN, which the save makes
-        // after it stores the switch.
-        assertTrue(row.contains("val testLock = phoneSettings().testLock"))
-        assertTrue(row.contains("val written by TestLockPin.written.collectAsState()"))
-        assertTrue(row.contains("produceState<Pair<Boolean, String?>>(false to null, testLock, written)"))
-        val ensure = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/session/TestLockPin.kt")
-            .substringAfter("fun ensure(context: Context): String {").substringBefore("\n    }\n")
-        assertTrue(ensure.indexOf("ensure(prefs(context))") in 0 until ensure.indexOf("writes.value = writes.value + 1"))
-        // No PIN: the hint only. A PIN: the digits only while shown, and only once the window is FLAG_SECURE.
-        assertTrue(row.contains("Hint(SettingsCopy.NO_PIN)"))
-        assertTrue(row.contains("Toggle(SettingsCopy.SHOW_PIN, shown) { shown = it }"))
-        assertTrue(row.contains("var shown by remember { mutableStateOf(false) }"))
-        assertFalse(row.contains("rememberSaveable"))
-        // True only while the flag is on: set after the flag is added, and cleared before it goes (review B-IN-04).
-        assertTrue(row.contains("var secured by remember { mutableStateOf(false) }"))
-        assertTrue(row.indexOf("secured = false") in 0 until row.indexOf("activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)"))
-        assertTrue(row.indexOf("secured = true") > row.indexOf("activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)"))
-        assertTrue(row.contains("if (shown && secured) {"))
-        assertTrue(row.contains("Text(stored, fontFamily = mono"))
-
         assertEquals("Protected sessions", SettingsCopy.PROTECTED)
         assertEquals("Allow agent to wake phone", SettingsCopy.WAKE)
-        assertEquals("Test lock screen", SettingsCopy.TEST_LOCK)
-        assertEquals("Enable Auto-Login", SettingsCopy.AUTO_LOGIN)
-        assertTrue(SettingsCopy.AUTO_LOGIN_HINT.startsWith("When enabled, FSB will detect"))
-        assertTrue(SettingsCopy.AUTO_LOGIN_HINT.endsWith("It never fills your phone’s real lock screen."))
-        // Review B-IN-06: Auto-Login fills only the test lock, so it does nothing with Test lock screen off.
-        assertTrue(SettingsCopy.AUTO_LOGIN_HINT.contains("It works only with Test lock screen on."))
         assertTrue(SettingsCopy.WAKE_HINT.contains("waits 20 seconds"))
         assertTrue(SettingsCopy.WAKE_HINT.contains("after 60 seconds without a call"))
         assertTrue(SettingsCopy.WAKE_HINT.endsWith("Off, a call on a locked phone stops the agent and removes its pairing."))
-        assertTrue(SettingsCopy.TEST_LOCK_HINT.endsWith("Saving with this on creates the test PIN."))
-        assertEquals("Save with Test lock screen on to create the test PIN.", SettingsCopy.NO_PIN)
-    }
-
-    @Test
-    fun aSaveWithTheTestLockOnMakesThePinOnceAndKeepsIt() {
-        val files = HashMap<String, MemoryPrefs>()
-        val context = object : ContextWrapper(null) {
-            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = files.getOrPut(name) { MemoryPrefs() }
-        }
-        val pinFile = com.fullselfbrowsing.phone.session.TestLockPin.PREFS
-        // Off: no PIN is made.
-        SettingsDraft(PhoneAppearance(), PhoneSettings(), null, priceAsRead = false).save(context) { _, _ -> }
-        assertEquals(null, files[pinFile]?.getString("pin", null))
-        // On: one is made, after the switch is stored, and the row is told.
-        val before = com.fullselfbrowsing.phone.session.TestLockPin.written.value
-        SettingsDraft(PhoneAppearance(), PhoneSettings(testLock = true), null, priceAsRead = false).save(context) { _, _ -> }
-        val pin = files.getValue(pinFile).getString("pin", null)
-        assertTrue("$pin", pin != null && Regex("[0-9]{6}").matches(pin))
-        assertEquals(before + 1, com.fullselfbrowsing.phone.session.TestLockPin.written.value)
-        // Kept on every later save, with the switch on or off.
-        SettingsDraft(PhoneAppearance(), PhoneSettings(testLock = true, autoLogin = true), null, priceAsRead = false).save(context) { _, _ -> }
-        SettingsDraft(PhoneAppearance(), PhoneSettings(), null, priceAsRead = false).save(context) { _, _ -> }
-        assertEquals(pin, files.getValue(pinFile).getString("pin", null))
-        assertEquals(pin, com.fullselfbrowsing.phone.session.TestLockPin.read(context))
     }
 
     /** Pictographs, symbols and dingbats, and the emoji presentation selector, built from code points. */

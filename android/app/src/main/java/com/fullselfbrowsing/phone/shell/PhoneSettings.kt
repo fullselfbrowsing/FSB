@@ -33,10 +33,6 @@ internal data class PhoneSettings(
      * instead of stopping the agent (quick task 261216-j18). Debug builds only; a release build reads it as off.
      */
     val wakeForAgent: Boolean = false,
-    /** Enable Auto-Login: FSB fills its own test lock screen with the test PIN by itself. Debug builds only. */
-    val autoLogin: Boolean = false,
-    /** Test lock screen: FSB's own lock screen, with a synthetic PIN, follows each wake. Debug builds only. */
-    val testLock: Boolean = false,
     /**
      * Let the agent unlock with the saved PIN: FSB enters the phone's real PIN on the system lock screen when it wakes
      * a securely-locked phone (quick task 261216-tr0). Debug builds only, and effective only with [wakeForAgent] on.
@@ -65,8 +61,6 @@ internal data class PhoneSettings(
             .putInt(APPROVAL_SECONDS, approvalSeconds)
             .putInt(SCREENSHOT_PX, screenshotPx)
             .putBoolean(WAKE_FOR_AGENT, wakeForAgent)
-            .putBoolean(AUTO_LOGIN, autoLogin)
-            .putBoolean(TEST_LOCK, testLock)
             .putBoolean(AUTO_UNLOCK, autoUnlock)
             .putBoolean(USAGE_REPORTS, usageReports)
             .putBoolean(FAILURE_REPORTS, failureReports)
@@ -82,8 +76,6 @@ internal data class PhoneSettings(
         const val APPROVAL_SECONDS = "approvalSeconds"
         const val SCREENSHOT_PX = "screenshotPx"
         const val WAKE_FOR_AGENT = "wakeForAgent"
-        const val AUTO_LOGIN = "autoLogin"
-        const val TEST_LOCK = "testLock"
         const val AUTO_UNLOCK = "autoUnlock"
         const val USAGE_REPORTS = "usageReports"
         const val FAILURE_REPORTS = "failureReports"
@@ -119,8 +111,6 @@ internal data class PhoneSettings(
                 screenshotPx = orDefault(d.screenshotPx) { getInt(SCREENSHOT_PX, d.screenshotPx) }
                     .takeIf { it in SCREENSHOT_CHOICES } ?: d.screenshotPx,
                 wakeForAgent = debug && orDefault(d.wakeForAgent) { getBoolean(WAKE_FOR_AGENT, d.wakeForAgent) },
-                autoLogin = debug && orDefault(d.autoLogin) { getBoolean(AUTO_LOGIN, d.autoLogin) },
-                testLock = debug && orDefault(d.testLock) { getBoolean(TEST_LOCK, d.testLock) },
                 autoUnlock = debug && orDefault(d.autoUnlock) { getBoolean(AUTO_UNLOCK, d.autoUnlock) },
                 usageReports = orDefault(false) { getBoolean(USAGE_REPORTS, d.usageReports) },
                 failureReports = orDefault(false) { getBoolean(FAILURE_REPORTS, d.failureReports) },

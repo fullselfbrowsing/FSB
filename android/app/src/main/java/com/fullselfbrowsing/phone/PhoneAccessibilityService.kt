@@ -96,7 +96,6 @@ import com.fullselfbrowsing.phone.safety.TypedSecrets
 import com.fullselfbrowsing.phone.session.AndroidProtectedSession
 import com.fullselfbrowsing.phone.session.ProtectedSessionController
 import com.fullselfbrowsing.phone.session.Reason
-import com.fullselfbrowsing.phone.session.TestLockScreen
 import com.fullselfbrowsing.phone.shell.AgentSettings
 import com.fullselfbrowsing.phone.shell.ConfirmationActivity
 import com.fullselfbrowsing.phone.shell.ConsentActivity
@@ -244,7 +243,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     @Volatile private var approvedAction: PendingAction? = null
     @Volatile private var gateVisible = false
     /** Wakes a locked phone for the agent and locks it again (quick task 261216-j18). Off unless the owner allows it. */
-    private val protectedSessionLazy = lazy { AndroidProtectedSession(this, TestLockScreen(this)) }
+    private val protectedSessionLazy = lazy { AndroidProtectedSession(this) }
     internal val protectedSession by protectedSessionLazy
     private lateinit var notifier: AgentNotifier
     /** The volume chord's MediaSession, which exists only while Volume down x3 is on in Settings. */

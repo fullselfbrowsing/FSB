@@ -40,7 +40,6 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 internal class AndroidProtectedSession(
     private val service: PhoneAccessibilityService,
-    private val testLock: TestLockPort,
 ) : ProtectedSession {
     private val thread = HandlerThread("fsb-protected-session").apply { start() }
     private val handler = Handler(thread.looper)
@@ -108,14 +107,13 @@ internal class AndroidProtectedSession(
 
             override fun cancelInFlight(): Unit = service.gestureSink.cancelInFlight()
         },
-        testLock = testLock,
         outlet = object : Outlet {
             override fun answer(id: String, generation: Long, result: HandleResult): Boolean =
                 service.bridge.sendResult(id, result, generation, filtered = false)
 
             override fun replay(call: HeldCall, wanted: () -> Boolean) {
                 replays.execute {
-                    // FSB's own wake screen and test lock leave the front first, as an approved action waits.
+                    // FSB's own wake screen leaves the front first, as an approved action waits.
                     val deadline = SystemClock.elapsedRealtime() + HeldStart.FOREGROUND_WAIT_MS
                     while (wanted() && (ownScreenShowing || ownWindowInFront()) && SystemClock.elapsedRealtime() < deadline) {
                         SystemClock.sleep(REPLAY_POLL_MS)
@@ -144,7 +142,7 @@ internal class AndroidProtectedSession(
             synchronized(flagLock) { HandsetState.interrupted.value = controller.state == State.INTERRUPTED }
             Log.i("FsbProtectedSession", state.name + " " + (reason?.wire ?: "-"))
         },
-        // tr0: the real lock-screen auto-unlock port. Reads its own switches + breaker; off by default and in release.
+        // tr0: the real lock-screen auto-unlock port. Reads its own switches and breaker; off by default.
         keyguard = AndroidKeyguardUnlock(service),
     )
 
@@ -161,8 +159,8 @@ internal class AndroidProtectedSession(
         ContextCompat.registerReceiver(service, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
     }.isSuccess
 
-    /** FSB's own wake screen or test lock screen is up. */
-    val ownScreenShowing: Boolean get() = WakeActivity.showing || testLock.showing
+    /** FSB's own wake screen is up. */
+    val ownScreenShowing: Boolean get() = WakeActivity.showing
 
     /** The touch-to-lock layer is on the screen. */
     val layerShown: Boolean get() = layer.shown

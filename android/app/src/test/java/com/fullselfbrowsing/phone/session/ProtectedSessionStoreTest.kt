@@ -136,7 +136,7 @@ class ProtectedSessionStoreTest {
 /**
  * A SharedPreferences that counts how its edits end: [commits] for `commit()`, [applies] for `apply()`. Every editor
  * call returns this wrapper, so a chained `edit().putString(...).commit()` is counted too. MemoryPrefs is final and its
- * editor private, so this wraps it by delegation. Quick task 261216-j18's TestLockTest uses it as well.
+ * editor private, so this wraps it by delegation.
  */
 internal class CountingPrefs(private val inner: SharedPreferences = MemoryPrefs()) : SharedPreferences by inner {
     var commits = 0

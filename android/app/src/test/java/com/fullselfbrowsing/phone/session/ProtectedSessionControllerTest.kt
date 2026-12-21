@@ -134,102 +134,6 @@ class ProtectedSessionControllerTest {
     }
 
     @Test
-    fun withAutoLoginOnTheTestLockIsFilledByItselfAndTheCallRuns() {
-        val testLock = FakeTestLock(autoLogin = true, fills = mutableListOf(true))
-        val session = asleepWithoutALock(testLock)
-        assertTrue(session.send(snapshot("s1"))!!.hold)
-        clock.advance(ProtectedSessionController.POLL_MS * 3)
-        assertEquals(listOf("show", "autoFill", "dismiss", "replay:s1"), order("show", "autoFill", "dismiss", "replay"))
-        assertEquals(State.ACTIVE, session.state)
-        assertFalse(testLock.showing)
-    }
-
-    @Test
-    fun autoLoginRetriesUntilTheKeypadIsThere() {
-        val testLock = FakeTestLock(autoLogin = true, fills = mutableListOf(false, false, true))
-        val session = asleepWithoutALock(testLock)
-        assertTrue(session.send(snapshot("s1"))!!.hold)
-        clock.advance(ProtectedSessionController.FILL_RETRY_MS * 4)
-        assertEquals(3, testLock.fillTimes.size)
-        testLock.fillTimes.zipWithNext().forEach { (first, second) ->
-            assertTrue("$first then $second", second - first >= ProtectedSessionController.FILL_RETRY_MS)
-        }
-        assertEquals(1, log.count { it == "show" })
-        assertEquals("s1", outlet.replays.single().id)
-        assertTrue(log.indexOf("replay:s1") > log.lastIndexOf("autoFill"))
-        assertEquals(State.ACTIVE, session.state)
-    }
-
-    @Test
-    fun autoLoginFillsAgainWhenUnlockWasPressedButTheEntryDidNotPass() {
-        // Review B-IN-05: an Unlock pressed is not a pass. A dropped key press, or a screen that read no PIN yet, leaves
-        // the test lock up, and the fill is tried again rather than waiting out the 20 s.
-        val testLock = FakeTestLock(autoLogin = true, fills = mutableListOf(true, true, true), rejects = 2)
-        val session = asleepWithoutALock(testLock)
-        assertTrue(session.send(snapshot("s1"))!!.hold)
-        clock.advance(ProtectedSessionController.FILL_RETRY_MS * 6)
-        assertEquals(3, testLock.fillTimes.size)
-        testLock.fillTimes.zipWithNext().forEach { (first, second) ->
-            assertTrue("$first then $second", second - first >= ProtectedSessionController.FILL_RETRY_MS)
-        }
-        assertEquals(1, log.count { it == "show" })
-        assertEquals("s1", outlet.replays.single().id)
-        assertEquals(State.ACTIVE, session.state)
-        // Once it passed, nothing fills it again.
-        clock.advance(ProtectedSessionController.FILL_RETRY_MS * 4)
-        assertEquals(3, testLock.fillTimes.size)
-    }
-
-    @Test
-    fun aPassFromAnEarlierSessionDoesNotSkipTheTestLock() {
-        // Review A-WR-04: a port whose show forgets nothing. The pass left over never counts, and the wait runs out.
-        val testLock = FakeTestLock(autoLogin = false, passed = true, resetOnShow = false)
-        val session = asleepWithoutALock(testLock)
-        assertTrue(session.send(snapshot("s1"))!!.hold)
-        clock.advance(ProtectedSessionController.POLL_MS * 3)
-        assertEquals(1, log.count { it == "show" })
-        assertTrue(testLock.showing)
-        assertEquals(State.AWAITING_AUTHENTICATION, session.state)
-        clock.advance(ProtectedSessionController.AUTH_WAIT_MS)
-        assertTrue(outlet.replays.isEmpty())
-        assertEquals("authentication_timeout", outlet.answers.single().third.errorCode)
-        assertEquals(State.IDLE, session.state)
-        assertFalse(testLock.showing)
-
-        // A pass made in this wake, after the test lock was seen up and not passed, counts.
-        reset()
-        val fresh = FakeTestLock(autoLogin = false, passed = true, resetOnShow = false)
-        val again = asleepWithoutALock(fresh)
-        assertTrue(again.send(snapshot("s2"))!!.hold)
-        clock.advance(ProtectedSessionController.POLL_MS)
-        assertEquals(State.AWAITING_AUTHENTICATION, again.state)
-        fresh.passed = false
-        clock.advance(ProtectedSessionController.POLL_MS)
-        assertEquals(State.AWAITING_AUTHENTICATION, again.state)
-        fresh.passed = true
-        clock.advance(ProtectedSessionController.POLL_MS)
-        assertEquals(State.ACTIVE, again.state)
-        assertEquals("s2", outlet.replays.single().id)
-    }
-
-    @Test
-    fun withAutoLoginOffNothingFillsTheTestLock() {
-        val testLock = FakeTestLock(autoLogin = false, fills = mutableListOf(true, true, true))
-        val session = asleepWithoutALock(testLock)
-        assertTrue(session.send(snapshot("s1"))!!.hold)
-        clock.advance(ProtectedSessionController.AUTH_WAIT_MS + ProtectedSessionController.POLL_MS * 2)
-        assertEquals(1, log.count { it == "show" })
-        assertFalse(log.contains("autoFill"))
-        assertTrue(outlet.replays.isEmpty())
-        val result = outlet.answers.single().third
-        assertEquals("authentication_timeout", result.errorCode)
-        assertEquals(true, result.payload["device_locked"])
-        assertEquals(false, result.payload["resume_required"])
-        assertFalse(testLock.showing)
-        assertEquals(State.IDLE, session.state)
-    }
-
-    @Test
     fun aTouchOnTheLayerLocksVerifiesAndAnswersTheHeldCall() {
         val session = active()
         log.clear()
@@ -876,22 +780,6 @@ class ProtectedSessionControllerTest {
     }
 
     @Test
-    fun aStopBetweenTheUnlockAndTheTestLockDismissesTheTestLockItShowed() {
-        lateinit var session: ProtectedSessionController
-        val testLock = FakeTestLock(autoLogin = false, beforeShow = { session.stop() })
-        session = asleepWithoutALock(testLock)
-        assertTrue(session.send(snapshot("s1"))!!.hold)
-        clock.advance(ProtectedSessionController.POLL_MS)
-        assertEquals(State.STOPPED, session.state)
-        assertEquals(listOf("dismiss", "show", "dismiss"), order("show", "dismiss"))
-        assertFalse(testLock.showing)
-        clock.advance(ProtectedSessionController.AUTH_WAIT_MS)
-        assertFalse(testLock.showing)
-        assertTrue(outlet.replays.isEmpty())
-        assertEquals(1, log.count { it == "show" })
-    }
-
-    @Test
     fun aRefActionOnAnAsleepPhoneAnswersPhoneAsleepWithoutAStop() {
         val session = asleepWithoutALock()
         for (raw in listOf(click("c1"), frame("b1", "mcp:go-back"), frame("f1", "mcp:fill-credential"), frame("u1", "mcp:use-payment-method"), frame("i1", "mcp:capabilities-invoke"))) {
@@ -1018,8 +906,7 @@ class ProtectedSessionControllerTest {
 
     @Test
     fun nothingIsRecordedWhileWakingAuthenticatingOrRelocking() {
-        val testLock = FakeTestLock(autoLogin = false)
-        val session = securelyLocked(testLock)
+        val session = securelyLocked()
         assertFalse(session.recordingBlocked)
         session.send(snapshot("s1"))
         assertEquals(State.WAKING, session.state)
@@ -1031,12 +918,7 @@ class ProtectedSessionControllerTest {
         device.keyguard = false
         device.locked = false
         clock.advance(ProtectedSessionController.POLL_MS)
-        assertTrue(testLock.showing)
-        assertTrue(session.recordingBlocked)
-        testLock.passed = true
-        clock.advance(ProtectedSessionController.POLL_MS)
         assertEquals(State.ACTIVE, session.state)
-        assertFalse(testLock.showing)
         assertFalse(session.recordingBlocked)
         assertFalse(session.screenUnsafe())
         session.interrupt(Reason.UNEXPECTED_TOUCH)
@@ -1050,9 +932,6 @@ class ProtectedSessionControllerTest {
         clock.advance(0)
         assertEquals(State.IDLE, session.state)
         assertFalse(session.recordingBlocked)
-        // The test lock in front blocks recording in any state.
-        testLock.showing = true
-        assertTrue(session.recordingBlocked)
     }
 
     @Test
@@ -1163,16 +1042,16 @@ class ProtectedSessionControllerTest {
         )
         val session = securelyLocked(keyguard = keyguard)
         assertTrue(session.send(snapshot("s1"))!!.hold)
-        clock.advance(ProtectedSessionController.FILL_RETRY_MS * 3)
+        clock.advance(ProtectedSessionController.UNLOCK_RETRY_MS * 3)
         // Exactly three attempts, each at least FILL_RETRY_MS apart, then the submission unlocks and the call runs.
         assertEquals(3, keyguard.attemptTimes.size)
         keyguard.attemptTimes.zipWithNext().forEach { (first, second) ->
-            assertTrue("$first then $second", second - first >= ProtectedSessionController.FILL_RETRY_MS)
+            assertTrue("$first then $second", second - first >= ProtectedSessionController.UNLOCK_RETRY_MS)
         }
         assertEquals(State.ACTIVE, session.state)
         assertEquals("s1", outlet.replays.single().id)
         // Once submitted, nothing attempts again this wake.
-        clock.advance(ProtectedSessionController.FILL_RETRY_MS * 3)
+        clock.advance(ProtectedSessionController.UNLOCK_RETRY_MS * 3)
         assertEquals(3, keyguard.attemptTimes.size)
     }
 
@@ -1317,10 +1196,9 @@ class ProtectedSessionControllerTest {
 
     private fun controller(
         enabled: Boolean = true,
-        testLock: TestLockPort = TestLockPort.OFF,
         keyguard: KeyguardUnlock = KeyguardUnlock.OFF,
     ) = ProtectedSessionController(
-        device, platform, testLock, outlet, ledger, clock.scheduler,
+        device, platform, outlet, ledger, clock.scheduler,
         clock = { clock.now },
         wallClock = { WALL + clock.now },
         enabledSetting = { enabled },
@@ -1336,7 +1214,6 @@ class ProtectedSessionControllerTest {
 
     /** Asleep, behind a swipe keyguard the wake dismisses. */
     private fun asleepWithoutALock(
-        testLock: TestLockPort = TestLockPort.OFF,
         keyguard: KeyguardUnlock = KeyguardUnlock.OFF,
     ): ProtectedSessionController {
         device.interactive = false
@@ -1344,12 +1221,11 @@ class ProtectedSessionControllerTest {
         device.secure = false
         device.locked = false
         platform.wakeDismisses = true
-        return controller(testLock = testLock, keyguard = keyguard)
+        return controller(keyguard = keyguard)
     }
 
     /** Asleep behind a secure lock that has locked: the owner has to unlock. */
     private fun securelyLocked(
-        testLock: TestLockPort = TestLockPort.OFF,
         keyguard: KeyguardUnlock = KeyguardUnlock.OFF,
     ): ProtectedSessionController {
         device.interactive = false
@@ -1357,7 +1233,7 @@ class ProtectedSessionControllerTest {
         device.secure = true
         device.locked = true
         platform.wakeDismisses = false
-        return controller(testLock = testLock, keyguard = keyguard)
+        return controller(keyguard = keyguard)
     }
 
     private fun unlockedAndAwake() {
@@ -1368,8 +1244,8 @@ class ProtectedSessionControllerTest {
     }
 
     /** A live session whose woken call, s1, is in flight. */
-    private fun active(testLock: TestLockPort = TestLockPort.OFF): ProtectedSessionController {
-        val session = asleepWithoutALock(testLock)
+    private fun active(): ProtectedSessionController {
+        val session = asleepWithoutALock()
         assertTrue(session.send(snapshot("s1"))!!.hold)
         clock.advance(ProtectedSessionController.POLL_MS)
         assertEquals(State.ACTIVE, session.state)
@@ -1518,40 +1394,6 @@ class ProtectedSessionControllerTest {
 
         override fun cancelInFlight() {
             log += "cancelInFlight"
-        }
-    }
-
-    private inner class FakeTestLock(
-        override val autoLogin: Boolean,
-        override var passed: Boolean = false,
-        private val resetOnShow: Boolean = true,
-        private val fills: MutableList<Boolean> = mutableListOf(),
-        private val beforeShow: () -> Unit = {},
-        /** How many fills press Unlock on an entry the screen does not take, as a dropped key press does. */
-        private var rejects: Int = 0,
-    ) : TestLockPort {
-        override val armed: Boolean = true
-        override var showing: Boolean = false
-        val fillTimes = ArrayList<Long>()
-
-        override fun show() {
-            beforeShow()
-            log += "show"
-            showing = true
-            if (resetOnShow) passed = false
-        }
-
-        override fun autoFill(): Boolean {
-            log += "autoFill"
-            fillTimes += clock.now
-            val filled = if (fills.isEmpty()) false else fills.removeAt(0)
-            if (filled && rejects > 0) rejects -= 1 else if (filled) passed = true
-            return filled
-        }
-
-        override fun dismiss() {
-            log += "dismiss"
-            showing = false
         }
     }
 

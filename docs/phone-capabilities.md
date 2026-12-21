@@ -47,7 +47,7 @@ The agent cannot open the FSB app: `open_tab`, `navigate` and `switch_tab` on it
 | `screenshotPx` | `720`, `1080` | Yes |
 | `recording`, `reconnect`, `volumeKill` | `true`, `false` | No |
 | `retentionDays`, `storageMb`, `approvalSeconds` | The choices in Settings | No |
-| `wakeForAgent`, `autoUnlock`, `autoLogin`, `testLock` | `true`, `false`; always `false` in a release build | No |
+| `wakeForAgent`, `autoUnlock` | `true`, `false`; always `false` in a release build | No |
 | `usageReports`, `failureReports` | `true`, `false`; nothing is sent while `usageReports` is `false` | No |
 | `appRules` | The default, and each app whose rule is another one | No |
 

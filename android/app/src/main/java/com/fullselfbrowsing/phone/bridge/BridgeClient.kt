@@ -186,7 +186,7 @@ class BridgeClient(
         if (filtered && lease.refuses(type, tool, EnvelopeCodec.field(raw, "agentId"), clock())) {
             return HandleResult(false, "phone_in_use")
         }
-        // Before the own-screen check: the wake screen and the test lock are FSB's own, and a call meanwhile is the
+        // Before the own-screen check: the wake screen is FSB's own, and a call meanwhile is the
         // session's to answer.
         if (filtered) callFilter?.invoke(raw, type, generation, requestArrivedAt)?.let { return it }
         // As the extension's router does before its switch: whatever the frame's outcome.

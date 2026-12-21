@@ -33,12 +33,12 @@ class ScreenCaptureTest {
     }
 
     @Test
-    fun theVaultAndTheTestLockAreTheOnlyScreensTheOwnerCannotCapture() {
+    fun theVaultIsTheOnlyScreenTheOwnerCannotCapture() {
         val main = repoFile("android/app/src/main/java")
         val secure = main.walk().filter { it.isFile && it.readText().contains(secureFlag) }.map { it.name }.toList()
         // Quick task 261216-tr0, plan 2 (P-10): the Lock screen PIN is typed and shown in the Vault tab, under its
         // block. Settings' row only reads its status, so it takes no digits, needs no block, and writes no copy.
-        assertEquals(listOf("TestLockActivity.kt", "TestPinRow.kt", "VaultTab.kt"), secure.sorted())
+        assertEquals(listOf("VaultTab.kt"), secure)
         val lockPin = repoFile("$shell/LockPinRow.kt").readText()
         for (never in listOf("FLAG_SECURE", "OutlinedTextField", "LockPinVault.sync(", "LockPinVault.clear(")) {
             assertFalse(never, lockPin.contains(never))
@@ -47,27 +47,6 @@ class ScreenCaptureTest {
         val tab = repoFile("$shell/VaultTab.kt").readText()
         assertTrue(tab.contains("activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)"))
         assertTrue(tab.contains("onDispose { activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }"))
-        // Quick task 261216-j18: the debug test lock screen, and Settings' test PIN while it is shown, do the same.
-        val testLock = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/session/TestLockActivity.kt").readText()
-        assertTrue(testLock.contains("window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)"))
-        val pin = repoFile("$shell/TestPinRow.kt").readText()
-        assertTrue(pin.contains("activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)"))
-        assertEquals(1, Regex(Regex.escape("DisposableEffect(")).findAll(pin).count())
-        assertTrue(pin.indexOf("if (shown || held) {") in 0 until pin.indexOf("DisposableEffect("))
-        // The flag goes when the effect leaves, and the digits stop waiting on it first.
-        val dispose = pin.substringAfter("onDispose {\n").substringBefore("\n            }\n")
-        assertEquals(
-            listOf("secured = false", "activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)"),
-            dispose.lines().map { it.trim() },
-        )
-        // Review B-IN-04: turning Show test PIN off removes the digits at once and keeps the effect, and so the flag,
-        // for two more frames, so a frame without the digits is drawn before the flag goes.
-        val hold = pin.substringAfter("LaunchedEffect(shown) {").substringBefore("\n    }\n")
-        assertTrue(hold.contains("if (shown) {\n            held = true"))
-        val late = hold.substringAfter("} else if (held) {")
-        assertEquals(2, Regex(Regex.escape("withFrameNanos {}")).findAll(late).count())
-        assertTrue(late.lastIndexOf("withFrameNanos {}") in 0 until late.indexOf("held = false"))
-        assertTrue(pin.contains("if (shown && secured) {"))
         for (screen in listOf("ConsentActivity", "PairScanActivity", "ConfirmationActivity", "ReplyGrantActivity")) {
             assertTrue(screen, repoFile("$shell/$screen.kt").readText().contains(recentsCall))
         }

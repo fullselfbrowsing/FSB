@@ -152,18 +152,6 @@ internal object SettingsCopy {
     const val WAKE_HINT = "When a call needs the screen, FSB wakes the phone, waits 20 seconds for you to unlock it, " +
         "and locks it again when the agent finishes, after 60 seconds without a call, or when you touch the screen. " +
         "Off, a call on a locked phone stops the agent and removes its pairing."
-    const val TEST_LOCK = "Test lock screen"
-    const val TEST_LOCK_HINT = "After each wake, FSB shows its own lock screen, so a protected session can be tried " +
-        "without your real lock. Saving with this on creates the test PIN."
-    const val AUTO_LOGIN = "Enable Auto-Login"
-
-    /** Chrome FSB's Auto-Login sentence, kept to FSB's own test lock screen and the test PIN (D-01). */
-    const val AUTO_LOGIN_HINT = "When enabled, FSB will detect its test lock screen and sign in automatically using " +
-        "the test PIN. It works only with Test lock screen on. It never fills your phone’s real lock screen."
-    const val SHOW_PIN = "Show test PIN"
-    const val TEST_PIN = "Test PIN"
-    const val NO_PIN = "Save with Test lock screen on to create the test PIN."
-
     // Real lock-screen auto-unlock (quick task 261216-tr0), in debug builds only.
     const val AUTO_UNLOCK = "Let the agent unlock with the saved PIN"
 

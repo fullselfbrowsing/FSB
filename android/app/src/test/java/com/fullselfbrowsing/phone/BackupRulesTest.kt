@@ -28,7 +28,6 @@ class BackupRulesTest {
         "file" to AuditLog.TEMP,
         "sharedpref" to com.fullselfbrowsing.phone.shell.PhoneSettings.PREFS + ".xml",
         "sharedpref" to com.fullselfbrowsing.phone.session.ProtectedSessionStore.PREFS + ".xml",
-        "sharedpref" to com.fullselfbrowsing.phone.session.TestLockPin.PREFS + ".xml",
         "sharedpref" to com.fullselfbrowsing.phone.telemetry.TelemetryStore.PREFS + ".xml",
     ).map { (domain, name) -> "<exclude domain=\"$domain\" path=\"$name\" />" }
 

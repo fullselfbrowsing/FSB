@@ -8,7 +8,7 @@ import java.io.File
 
 /**
  * Quick task 261216-tr0: real lock-screen PIN entry on the system bouncer. The node walk and the port act on live
- * Android nodes a JVM cannot run, so this is source-discipline in TestLockTest's idiom: the clear-before-press and
+ * Android nodes a JVM cannot run, so this is source-discipline: the clear-before-press and
  * settle-before-confirm order, the mid-sequence cleanup, PIN-free diagnostics, the silent PIN holder, the screen-on
  * fix, and the secret-discipline allow-list. The controller wiring and lockout guard are ProtectedSessionControllerTest's.
  */
@@ -207,7 +207,7 @@ class KeyguardUnlockTest {
         assertEquals(emptySet<String>(), naming - allowed)
     }
 
-    /** Every Log call in [source], from its name to its closing parenthesis (mirror TestLockTest.textCalls). */
+    /** Every Log call in [source], from its name to its closing parenthesis. */
     private fun logCalls(source: String): List<String> =
         Regex("""\bLog\.[a-z]+\s*\(""").findAll(source).map { match ->
             var depth = 0

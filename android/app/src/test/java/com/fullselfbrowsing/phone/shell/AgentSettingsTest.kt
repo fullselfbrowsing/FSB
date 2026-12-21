@@ -30,7 +30,7 @@ class AgentSettingsTest {
     private val writable = listOf("theme", "pillPosition", "highlights", "ripples", "screenshotPx")
     private val owners = listOf(
         "recording", "reconnect", "retentionDays", "storageMb", "volumeKill", "approvalSeconds", "wakeForAgent",
-        "autoUnlock", "autoLogin", "testLock", "usageReports", "failureReports", "appRules",
+        "autoUnlock", "usageReports", "failureReports", "appRules",
     )
 
     @Test

@@ -58,7 +58,6 @@ import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.bridge.TokenStore
 import com.fullselfbrowsing.phone.indicator.AgentNotifier
 import com.fullselfbrowsing.phone.record.UsageMeter
-import com.fullselfbrowsing.phone.session.TestLockPin
 import com.fullselfbrowsing.phone.telemetry.InstallIdentity
 import com.fullselfbrowsing.phone.telemetry.TelemetryGate
 import com.fullselfbrowsing.phone.vault.VaultStore
@@ -79,8 +78,7 @@ import java.time.ZoneId
 internal data class SettingsDraft(val look: PhoneAppearance, val phone: PhoneSettings, val priceAs: String?,
     val priceAsRead: Boolean = true) {
     /**
-     * Each store fires its listeners only for values that changed, so saving the same values is quiet. The first save
-     * with Test lock screen on makes the test PIN, which is kept after that (quick task 261216-j18, D-07).
+     * Each store fires its listeners only for values that changed, so saving the same values is quiet.
      *
      * Let the agent unlock with the saved PIN (quick task 261216-tr0, D1, D2): a save with it off clears the Lock screen
      * PIN's locked-usable copy at once, and one that turns it on writes the copy from the vault's one valid entry, the
@@ -98,7 +96,6 @@ internal data class SettingsDraft(val look: PhoneAppearance, val phone: PhoneSet
         look.save(context)
         phone.save(context)
         runCatching { TelemetryGate.of(context).check() }
-        if (phone.testLock) TestLockPin.ensure(context)
         if (priceAsRead) UsageMeter.savePriceAs(context, priceAs)
         if (!phone.autoUnlock) switched(context, false)
         else if (!wasOn) switched(context, true)
@@ -328,9 +325,9 @@ internal fun Hint(text: String, warn: Boolean = false) {
 }
 
 /**
- * Protected sessions (quick task 261216-j18, D-01), shown in debug builds only: Allow agent to wake phone, Test lock
- * screen and Enable Auto-Login, each off by default and saved through the draft, then the test PIN's row. A release
- * build reads all three as off whatever is stored.
+ * Protected sessions (quick task 261216-j18, D-01), shown in debug builds only: Allow agent to wake phone and Let the
+ * agent unlock with the saved PIN, each off by default and saved through the draft. A release build reads both as off
+ * whatever is stored.
  */
 @Composable
 private fun ProtectedSessions(phone: PhoneSettings, set: (PhoneSettings) -> Unit) {
@@ -338,11 +335,6 @@ private fun ProtectedSessions(phone: PhoneSettings, set: (PhoneSettings) -> Unit
     Text(SettingsCopy.PROTECTED)
     Toggle(SettingsCopy.WAKE, phone.wakeForAgent) { set(phone.copy(wakeForAgent = it)) }
     Hint(SettingsCopy.WAKE_HINT)
-    Toggle(SettingsCopy.TEST_LOCK, phone.testLock) { set(phone.copy(testLock = it)) }
-    Hint(SettingsCopy.TEST_LOCK_HINT)
-    Toggle(SettingsCopy.AUTO_LOGIN, phone.autoLogin) { set(phone.copy(autoLogin = it)) }
-    Hint(SettingsCopy.AUTO_LOGIN_HINT)
-    TestPinRow()
     Toggle(SettingsCopy.AUTO_UNLOCK, phone.autoUnlock) { set(phone.copy(autoUnlock = it)) }
     Hint(SettingsCopy.AUTO_UNLOCK_HINT)
     LockPinRow()
