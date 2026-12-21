@@ -129,18 +129,6 @@ class RecordingPlayerTest {
         assertTrue(panel.indexOf("UndoTime(bin)") < panel.indexOf("RecordingPlayer(open)"))
     }
 
-    @Test fun safeguardSaysHowLongRecordingsAreKept() {
-        // Quick task 261216-hhy: the line names the retention chosen in Settings, 30 days by default.
-        val panel = repoFile("$shell/SafeguardTab.kt").readText()
-        assertTrue(panel.contains("PlaybackCopy.kept(phoneSettings().retentionDays)"))
-        assertFalse(panel.contains("kept on this phone for 30 days"))
-        assertEquals("Screenshots of each agent action are kept on this phone for 30 days. Turn off Record sessions in Settings to stop.",
-            PlaybackCopy.kept(30))
-        assertTrue(PlaybackCopy.kept(7).contains("kept on this phone for 7 days."))
-        assertTrue(PlaybackCopy.kept(90).contains("kept on this phone for 90 days."))
-        assertFalse(panel.contains("Replays ask you first"))
-    }
-
     @Test fun theFullScreensControlsHideOnlyWhilePlayingAndNeverUnderTalkBack() {
         val full = repoFile("$shell/RecordingPlayer.kt").readText().substringAfter("private fun FullScreen(").substringBefore("\n}\n")
         assertTrue(full.contains("if (!playback.playing) controls = true"))

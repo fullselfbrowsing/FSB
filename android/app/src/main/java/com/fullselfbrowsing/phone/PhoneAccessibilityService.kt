@@ -171,7 +171,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
     private val memory by lazy { PackageMemory(File(filesDir, PackageMemory.FILE)) }
     private val triggers = LiveTriggers(refs, secrets)
-    /** The settings tool. The app rules it reads cover every app with a launcher icon, as the Rules tab does. */
+    /** The settings tool. The app rules it reads cover every app with a launcher icon, as the Safeguard tab does. */
     private val agentSettings by lazy {
         AgentSettings(this, rules = {
             catalog.refreshIfOlder(packageManager, SystemClock.elapsedRealtime())
@@ -664,7 +664,7 @@ class PhoneAccessibilityService : AccessibilityService() {
      * Grant or Deny from a request notification. Only the access store, the audit log and the notification are
      * touched: never the bridge's frames, the badge or the approval gate. Deny acts at once; a Deny the agent
      * sends only clears its own request. A Grant grants only with no live agent session or a tripped pause
-     * latch, which only a real touch trips. Otherwise it grants nothing and opens Rules, where the agent cannot
+     * latch, which only a real touch trips. Otherwise it grants nothing and opens Safeguard, where the agent cannot
      * act, so a Grant there is the owner's.
      */
     private fun answerRequest(intent: Intent) {
@@ -708,7 +708,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                     ),
             )
         }
-        // The shade would hide the Rules tab behind it.
+        // The shade would hide the Safeguard tab behind it.
         if (Build.VERSION.SDK_INT >= 31 && active === this) {
             performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
         }
@@ -793,7 +793,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (active === this) {
             active = null
             HandsetState.bound.value = false
-            // The pending rows stay, and the Rules tab still offers Grant. An instance started only for a Grant or
+            // The pending rows stay, and the Safeguard tab still offers Grant. An instance started only for a Grant or
             // a Deny leaves the other requests' notifications alone.
             RequestNotifier.cancelAll(this)
         }
@@ -1490,7 +1490,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         capabilities.disconnect()
         badge.endSession()
         badge.hide()
-        // The pending rows stay, and the Rules tab still offers Grant.
+        // The pending rows stay, and the Safeguard tab still offers Grant.
         RequestNotifier.cancelAll(this)
         KillSwitch.revoke(filesDir) { disableSelf() }
         stopForeground(STOP_FOREGROUND_REMOVE)

@@ -33,7 +33,7 @@ import java.text.DateFormat
 import java.util.Date
 
 /**
- * The owner's rules: the kept facts, the default for apps the owner has not set, the pending Ask requests, each
+ * The owner's safeguards: the default for apps the owner has not set, the pending Ask requests, each
  * launcher app's mode, and the audit log. Labels and icons are read from the package manager off the main thread and
  * never stored.
  * The agent cannot act while this screen shows, so Grant and Deny here need no guard.
@@ -45,7 +45,7 @@ internal fun Safeguard() {
     val loaded by produceState(AppAccess.current) { value = withContext(Dispatchers.IO) { AppAccess.install(context) } }
     val access = loaded
     if (access == null) {
-        Text("Loading rules.", color = colors.onSurfaceVariant)
+        Text("Loading safeguards.", color = colors.onSurfaceVariant)
         return
     }
     RulesLoaded(access)
@@ -100,10 +100,6 @@ private fun RulesLoaded(access: AppAccessStore) {
     val icons = remember { mutableStateMapOf<String, ImageBitmap>() }
     LaunchedEffect(shown) { loadIcons(context, shown.map { it.pkg }, icons) }
 
-    Facts("Always asks you" to "Sends, purchases, deletions, account changes, installs and permission grants.",
-        "On phone" to "You type one-time codes yourself.",
-        "Session playback" to PlaybackCopy.kept(phoneSettings().retentionDays))
-
     Panel {
         Text(RulesCopy.DEFAULT_TITLE, fontWeight = FontWeight.SemiBold)
         Text(RulesCopy.DEFAULT_BODY)
@@ -119,7 +115,6 @@ private fun RulesLoaded(access: AppAccessStore) {
 
     Panel {
         Text(RulesCopy.APPS_TITLE, fontWeight = FontWeight.SemiBold)
-        Text(RulesCopy.APPS_BODY)
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search apps") },
             singleLine = true, shape = shape)
         val warning = warningHue()

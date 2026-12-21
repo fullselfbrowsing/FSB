@@ -7,7 +7,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 
 /**
- * The Rules tab's copy and its pure helpers. Rows carry a package so the tab can read its icon and mode, and a
+ * The Safeguard tab's copy and its pure helpers. Rows carry a package so the tab can read its icon and mode, and a
  * label to show and search. The tab never shows or searches a package name.
  */
 internal object RulesCopy {
@@ -29,9 +29,6 @@ internal object RulesCopy {
     /** Said when a Grant or Deny meets a request that expired or was already answered. */
     const val NO_LONGER_PENDING = "Request no longer pending"
     const val APPS_TITLE = "Apps"
-    const val APPS_BODY = "Every app follows the default above unless you set it here. The permission controller " +
-        "and the package installer, where this phone has them, do not: they stay Auto until you set them. Authenticator " +
-        "apps do not either: they stay Off until you set them."
 
     /** Under the row of an authenticator app the owner has not set (quick task 261221-5q5). */
     const val AUTHENTICATOR_HINT = "Authenticator apps start Off, because their codes sign in to your other accounts. Set " +

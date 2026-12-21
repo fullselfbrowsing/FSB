@@ -5,7 +5,7 @@ internal enum class ShellScreen { Stopped, Review, Panel, Pairing }
 
 /**
  * Which screen the shell shows. A stop reason shows Stopped, unless a scanned QR is under review. A QR under review
- * shows Review. Otherwise a bound phone, or a request for the panel, shows the control panel, so its Rules tab opens
+ * shows Review. Otherwise a bound phone, or a request for the panel, shows the control panel, so its Safeguard tab opens
  * without a pairing. Anything else shows the pairing page.
  */
 internal fun shellScreen(stopped: Boolean, qrUnderReview: Boolean, bound: Boolean, panelRequested: Boolean): ShellScreen = when {
@@ -18,11 +18,11 @@ internal fun shellScreen(stopped: Boolean, qrUnderReview: Boolean, bound: Boolea
 /**
  * Whether the shell holds the control panel open for an unbound phone ([panel], the `panelRequested` of
  * [shellScreen]), and the last count of Unpairs it has taken in ([unpairsSeen]). ConsentActivity's `Shell()` runs
- * its three effects through these, in the order it declares them: a Rules request, a change of binding, then a new
+ * its three effects through these, in the order it declares them: a Safeguard request, a change of binding, then a new
  * Unpair count (answer 12, amendment 16).
  */
 internal data class PanelHold(val panel: Boolean, val unpairsSeen: Long) {
-    /** A request to open the Rules tab opens the panel, bound or not. */
+    /** A request to open the Safeguard tab opens the panel, bound or not. */
     fun onRulesRequest(requests: Int): PanelHold = if (requests > 0) copy(panel = true) else this
 
     /**
@@ -32,7 +32,7 @@ internal data class PanelHold(val panel: Boolean, val unpairsSeen: Long) {
     fun onBound(bound: Boolean): PanelHold = if (bound) copy(panel = false) else this
 
     /**
-     * Each Unpair lets go of the panel, even after a Rules request opened it while bound, and with FSB off in
+     * Each Unpair lets go of the panel, even after a Safeguard request opened it while bound, and with FSB off in
      * Accessibility, where the phone was never bound. The count is taken in every time, so a count no higher than
      * the last one seen, as when a new process starts it again from zero, is taken in without routing.
      */

@@ -51,7 +51,7 @@ class ConsentActivity : ComponentActivity() {
         get() = review.status
         set(value) { review.status = value }
 
-    /** Counts the requests to open the Rules tab: a request notification, or a Grant the service turned away. */
+    /** Counts the requests to open the Safeguard tab: a request notification, or a Grant the service turned away. */
     private var rulesRequest by mutableIntStateOf(0)
 
     private val openScanner = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -146,9 +146,9 @@ class ConsentActivity : ComponentActivity() {
         // The Unpair counter lives as long as the process; the last one seen is saved with the screen.
         val unpairs by HandsetState.unpairs.collectAsState()
         var unpairsSeen by rememberSaveable { mutableStateOf(HandsetState.unpairs.value) }
-        // Each effect runs PanelHold, which ShellScreenTest drives through every case: a Rules request opens the
+        // Each effect runs PanelHold, which ShellScreenTest drives through every case: a Safeguard request opens the
         // panel; a binding lets go of a panel opened before pairing, so losing it lands on the pairing page; and each
-        // Unpair lands there too, even after a Rules request and with FSB off (amendment 16).
+        // Unpair lands there too, even after a Safeguard request and with FSB off (amendment 16).
         fun hold(change: PanelHold.() -> PanelHold) {
             val next = PanelHold(panel, unpairsSeen).change()
             panel = next.panel

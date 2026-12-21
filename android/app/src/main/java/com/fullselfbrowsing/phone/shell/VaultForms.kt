@@ -305,7 +305,7 @@ internal fun DevicePinForm(
 }
 
 /**
- * The per-app access store, loaded off the main thread as the Rules tab loads it, so the save rule reads the owner's
+ * The per-app access store, loaded off the main thread as the Safeguard tab loads it, so the save rule reads the owner's
  * own modes. Null until it is loaded; the forms do not save before then.
  */
 @Composable

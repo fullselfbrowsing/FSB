@@ -126,7 +126,7 @@ class AuditLog(
         }
     }
 
-    /** Called with the lock held, by a reader such as the Rules tab, which reads off the main thread. */
+    /** Called with the lock held, by a reader such as the Safeguard tab, which reads off the main thread. */
     private fun loaded(): ArrayList<Entry> = ring ?: merged(read()).also { ring = it }
 
     private fun read(): ArrayList<Entry> {

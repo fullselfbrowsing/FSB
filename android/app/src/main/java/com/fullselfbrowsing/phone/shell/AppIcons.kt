@@ -37,7 +37,7 @@ internal suspend fun loadIcons(context: Context, packages: List<String>, icons: 
     }
 }
 
-/** The Rules tab and the vault's app picker show this many app rows until Show all apps or Show more. */
+/** The Safeguard tab and the vault's app picker show this many app rows until Show all apps or Show more. */
 internal const val APP_ROWS = 30
 
 /** An app's icon at 40 dp, or a plain tile until it loads, and for the system screens that have none to show. */

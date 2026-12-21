@@ -1,7 +1,7 @@
 package com.fullselfbrowsing.phone.safety
 
 /**
- * The apps the Rules tab marks Sensitive: a hint only (quick task 261216-pn4). Each follows its mode like any other
+ * The apps the Safeguard tab marks Sensitive: a hint only (quick task 261216-pn4). Each follows its mode like any other
  * app. The authenticator apps are the one exception: they start Off (quick task 261221-5q5).
  */
 object SensitiveApps {

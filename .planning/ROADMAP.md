@@ -408,7 +408,7 @@ RD-LONGACTION and RD-FCM stay open and are not in this phase. (2026-12-15: both 
 | 8. Wi-Fi pairing | 3/3 | Complete    | 2026-12-11 |
 | 9. Session playback | 3/3 | Complete    | 2026-12-11 |
 | 10. One server | 7/7 | In Progress | - |
-| 11. Redesign | 5/12 | In Progress | - |
+| 11. Redesign | 6/12 | In Progress | - |
 
 Split work, not a second mapping: The separate listener for TS-LAN is proven in Phase 2; that ID closes in Phase 8, when the listener starts in production and the phone dials it. TS-REPO closes in Phase 2 and is re-checked in Phase 1 and Phase 7. The server half of TS-QR and TS-NEARBY is proven in Phase 2; those IDs close in Phase 3. TOOL-A16, TOOL-A17, and TOOL-A18 stay unadvertised in Phase 3, and were closed on 2026-12-15 as refusals on every phone. RD-DESIGN closes in Phase 3; later surfaces reuse those tokens.
 
@@ -435,7 +435,7 @@ Plans:
 - [x] 11-03-PLAN.md — Overview and its graphs
 - [x] 11-04-PLAN.md — Sessions and the player
 - [x] 11-05-PLAN.md — Save to gallery
-- [ ] 11-06-PLAN.md — Safeguard
+- [x] 11-06-PLAN.md — Safeguard
 - [ ] 11-07-PLAN.md — Settings and Help
 - [ ] 11-08-PLAN.md — Vault
 - [ ] 11-09-PLAN.md — Card types and the card scan
@@ -460,4 +460,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 8. Wi-Fi pairing | 3/3 | Complete | 2026-12-11 |
 | 9. Session playback | 3/3 | Complete | 2026-12-11 |
 | 10. One server | 7/7 | In Progress | - |
-| 11. Redesign | 5/12 | In Progress | - |
+| 11. Redesign | 6/12 | In Progress | - |

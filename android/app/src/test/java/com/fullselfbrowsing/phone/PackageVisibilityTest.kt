@@ -44,7 +44,7 @@ class PackageVisibilityTest {
     }
 
     @Test fun theTwoSystemScreensAreVisibleByName() {
-        // Quick task 261216-pn4 (A-02): the Rules tab's system rows read whether each name is installed, through
+        // Quick task 261216-pn4 (A-02): the Safeguard tab's system rows read whether each name is installed, through
         // four explicit package entries, never the permission that sees every package.
         val queries = manifest.substringAfter("<queries>").substringBefore("</queries>")
         for (pkg in listOf(

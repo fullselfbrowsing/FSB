@@ -72,7 +72,7 @@ object AppAccess {
     const val ACTION_GRANT = "com.fullselfbrowsing.phone.GRANT"
     const val ACTION_DENY = "com.fullselfbrowsing.phone.DENY"
 
-    /** Opens FSB on the Rules tab. */
+    /** Opens FSB on the Safeguard tab. */
     const val EXTRA_OPEN_RULES = "com.fullselfbrowsing.phone.OPEN_RULES"
 
     /** Tools that leave the app in front. Without a ref they pass an Off or Ask app in front; their target is checked. */
@@ -85,7 +85,7 @@ object AppAccess {
      */
     val NEVER_DEFAULT = setOf("com.android.systemui", "android", "com.android.intentresolver")
 
-    /** On the Sensitive list: the Rules tab shows a Sensitive badge, a hint only. It follows its mode like any app. */
+    /** On the Sensitive list: the Safeguard tab shows a Sensitive badge, a hint only. It follows its mode like any app. */
     fun sensitive(pkg: String): Boolean = SensitiveApps.matches(pkg)
 
     /** The owner's own mode for [pkg]; without one, Off for an [authenticator] and [policy]'s default for the rest. */
@@ -162,7 +162,7 @@ object AppAccess {
     /**
      * Pure: whether a Grant from the notification may grant. The agent can open the shade and click Grant like any
      * other node, and its gestures never trip the pause latch, while a real touch does. So with a live agent
-     * session only a tripped latch shows the owner tapped it; otherwise the Grant opens Rules instead.
+     * session only a tripped latch shows the owner tapped it; otherwise the Grant opens Safeguard instead.
      */
     fun grantNow(sessionLive: Boolean, ownerTouched: Boolean): Boolean = !sessionLive || ownerTouched
 
@@ -172,7 +172,7 @@ object AppAccess {
     /**
      * Pure: the routing of a Grant or Deny from a request notification (review WR-06). Anything but those two
      * actions with a package is ignored. A request no longer pending is stale, whichever was tapped. Deny clears it.
-     * A Grant grants only when [grantNow] says the owner tapped it, and otherwise opens Rules, where the agent
+     * A Grant grants only when [grantNow] says the owner tapped it, and otherwise opens Safeguard, where the agent
      * cannot act.
      */
     fun routeRequest(action: String?, pkg: String?, pending: Boolean, sessionLive: Boolean, ownerTouched: Boolean): RequestAnswer =
@@ -197,7 +197,7 @@ object AppAccess {
 
     /**
      * The process's one store, over the application context's prefs. A newly queued Ask posts its notification,
-     * and a request that clears takes its notification away. The Rules tab changes modes while the service may
+     * and a request that clears takes its notification away. The Safeguard tab changes modes while the service may
      * not be running, so neither depends on the service.
      */
     @Synchronized
@@ -259,11 +259,11 @@ object AppAccess {
     /** Hidden from listings: an app set to Off. An Ask app stays listed so its refusal can queue a request. */
     fun hidden(pkg: String): Boolean = answer(pkg) == APP_OFF
 
-    /** Grant from the notification or the Rules tab: only while pending, the app goes to Auto. */
+    /** Grant from the notification or the Safeguard tab: only while pending, the app goes to Auto. */
     fun grant(context: Context, pkg: String): Boolean =
         resolve(install(context), AuditLog.install(context.filesDir), pkg, grant = true)
 
-    /** Deny from the notification or the Rules tab: only while pending, the request clears. */
+    /** Deny from the notification or the Safeguard tab: only while pending, the request clears. */
     fun deny(context: Context, pkg: String): Boolean =
         resolve(install(context), AuditLog.install(context.filesDir), pkg, grant = false)
 
@@ -353,7 +353,7 @@ class AppAccessStore(
 
     /**
      * Whether [pkg] is an authenticator app: by its package, or by a launcher name that says so. Names count only for
-     * an app the default covers, which has a row under Rules, so the owner can always change what a name decided. A
+     * an app the default covers, which has a row under Safeguard, so the owner can always change what a name decided. A
      * package missing from the set is asked for its launcher names once, and again after the set is fed again; a
      * package with no name to read is not kept, so it is asked again.
      */

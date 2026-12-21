@@ -44,7 +44,7 @@ class ShellScreenTest {
 
     @Test
     fun theRulesTabIsReachableWithoutAPairing() {
-        // 600's deferred IN-01: a Rules request opens the panel even when the phone is not bound.
+        // 600's deferred IN-01: a Safeguard request opens the panel even when the phone is not bound.
         assertEquals(ShellScreen.Panel, shellScreen(stopped = false, qrUnderReview = false, bound = false, panelRequested = true))
     }
 
@@ -236,7 +236,7 @@ class ShellScreenTest {
 
     @Test
     fun anUnpairAfterARulesRequestLandsOnThePairingPage() {
-        // Amendment 16: a Rules request while bound holds the panel open, and bound going false alone keeps it.
+        // Amendment 16: a Safeguard request while bound holds the panel open, and bound going false alone keeps it.
         var hold = PanelHold(panel = false, unpairsSeen = 0).compose(rulesRequest = 0, bound = true, unpairs = 0)
         hold = hold.onRulesRequest(1)
         assertTrue(hold.panel)
@@ -277,7 +277,7 @@ class ShellScreenTest {
     @Test
     fun aBindingLetsGoOfAPanelOpenedBeforePairing() {
         // Bound and Rules-requested on the first composition: the request's effect runs first and the binding's
-        // lets go of it, and the panel shows because the phone is bound; ControlPanel opens its Rules tab itself.
+        // lets go of it, and the panel shows because the phone is bound; ControlPanel opens its Safeguard tab itself.
         val first = PanelHold(panel = false, unpairsSeen = 0).compose(rulesRequest = 1, bound = true, unpairs = 0)
         assertEquals(PanelHold(panel = false, unpairsSeen = 0), first)
         assertEquals(ShellScreen.Panel, screen(first, bound = true))
@@ -323,7 +323,7 @@ class ShellScreenTest {
         assertTrue(overview.contains("val waiting by HandsetState.waiting.collectAsState()"))
         assertTrue(overview.substringAfter("OverviewCard.Disconnected -> {")
             .contains("Primary(OverviewCopy.RECONNECT) { PhoneAccessibilityService.active?.reconnectNow() }"))
-        // The Settings tab's link went with the move; the Rules tab's pending card keeps its own.
+        // The Settings tab's link went with the move; the Safeguard tab's pending card keeps its own.
         assertFalse(panel.contains("Enable agent notifications"))
         assertTrue(repoFile("$shell/SafeguardTab.kt").substringAfter("private fun PendingCard(").contains("Enable agent notifications"))
         assertTrue(panel.contains("internal fun Toggle(label: String, checked: Boolean, enabled: Boolean = true, change: (Boolean) -> Unit)"))

@@ -170,7 +170,7 @@ class AppAccessTest {
         repeat(2) {
             assertEquals(AppAccess.APP_OFF, checking.answer("com.example.newcodes"))
             assertNull(checking.answer("com.example.newmail"))
-            // No launcher entry means no row under Rules, so a name never sets such a package to Off. The home app and
+            // No launcher entry means no row under Safeguard, so a name never sets such a package to Off. The home app and
             // System UI are never asked either.
             assertNull(checking.answer("com.example.service"))
             assertNull(checking.answer("com.example.home"))

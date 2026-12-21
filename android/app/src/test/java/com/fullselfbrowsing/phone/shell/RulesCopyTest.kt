@@ -167,7 +167,7 @@ class RulesCopyTest {
         val titles = listOf(RulesCopy.DEFAULT_TITLE, RulesCopy.PENDING_TITLE, RulesCopy.APPS_TITLE, RulesCopy.AUDIT_TITLE,
             RulesCopy.CLEAR_TITLE)
         val sentences = listOf(RulesCopy.DEFAULT_BODY, RulesCopy.DEFAULT_HINT, RulesCopy.PENDING_BODY,
-            RulesCopy.PENDING_EMPTY, RulesCopy.APPS_BODY, RulesCopy.AUTHENTICATOR_HINT, RulesCopy.SYSTEM_HINT, RulesCopy.AUDIT_BODY,
+            RulesCopy.PENDING_EMPTY, RulesCopy.AUTHENTICATOR_HINT, RulesCopy.SYSTEM_HINT, RulesCopy.AUDIT_BODY,
             RulesCopy.AUDIT_EMPTY, RulesCopy.CLEAR_BODY)
         // Review IN-08: the default covers every app with no mode of its own, not only new ones.
         assertEquals("Default for apps you have not set", RulesCopy.DEFAULT_TITLE)
@@ -183,16 +183,12 @@ class RulesCopyTest {
         assertTrue(RulesCopy.AUDIT_BODY.contains("never holds what was typed"))
         // Quick task 261216-pn4 (D-07): nothing is blocked. Quick task 261221-5q5: only authenticator apps start Off.
         assertTrue(RulesCopy.DEFAULT_HINT.contains("Authenticator apps do not follow it: they start Off until you set them below."))
-        assertTrue(RulesCopy.APPS_BODY.contains("Authenticator apps do not either: they stay Off until you set them."))
         assertTrue(RulesCopy.AUTHENTICATOR_HINT.contains("start Off"))
         assertFalse(RulesCopy.DEFAULT_HINT.contains("always blocked"))
         assertTrue(RulesCopy.DEFAULT_HINT.contains("Off or Ask"))
         // Review B WR-03 and IN-02: the two system rows never follow the default, and the sheet is promised only
         // while a row is Auto.
-        // Round 3 IN-05: a row whose names the phone does not have is hidden, so the sentence names the screens only
-        // where they are.
-        val apps = "The permission controller and the package installer, where this phone has them, do not"
-        assertTrue(RulesCopy.APPS_BODY.contains(apps))
+        // Plan 11-06: each system row says so itself, so a phone without the screen has no sentence about it either.
         assertTrue(RulesCopy.SYSTEM_HINT.contains("does not follow the default"))
         assertTrue(RulesCopy.SYSTEM_HINT.contains("While it is Auto, every tap"))
         assertFalse(RulesCopy.SYSTEM_HINT.contains("no app icon"))
@@ -233,6 +229,23 @@ class RulesCopyTest {
         for (gone in listOf("AppAccess.locked", "lockedRows", "BLOCKED_HINT", "\"Blocked\"")) {
             assertFalse(gone, panel.contains(gone))
         }
+    }
+
+    @Test fun peopleAndTheAgentReadSafeguardAndNeverRules() {
+        // Plan 11-06: the tab was called Rules. Names in the code keep it; words on screen, in notices and in the
+        // agent's answers do not.
+        val root = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone")
+        val quoted = Regex("\"(?:[^\"\\\\\n]|\\\\.)*\"")
+        val left = root.walk().filter { it.extension == "kt" }.flatMap { file ->
+            file.readLines().filter { !it.trim().startsWith("*") && !it.trim().startsWith("/") }
+                .flatMap { line -> quoted.findAll(line.substringBefore(" // ")).map { it.value } }
+                .filter { Regex("""\bRules\b""").containsMatchIn(it) }.map { file.name + ": " + it }
+        }.toList()
+        assertEquals(emptyList<String>(), left)
+        val tab = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/SafeguardTab.kt").readText()
+        assertTrue(tab.contains("Loading safeguards."))
+        // The facts card went with the redesign: the approvals themselves are unchanged.
+        assertFalse(tab.contains("Facts("))
     }
 
     private fun repoFile(relative: String): File {

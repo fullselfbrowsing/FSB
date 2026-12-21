@@ -30,7 +30,7 @@ class RulesLoadTest {
 
     @Test
     fun theVaultFormsLoadTheStoreOffTheMainThreadBeforeTheyCheckAnApp() {
-        // The forms load it themselves, as the Rules tab does; until then the save rule would read only the fixed
+        // The forms load it themselves, as the Safeguard tab does; until then the save rule would read only the fixed
         // no-go list.
         val forms = file("$root/shell/VaultForms.kt")
         assertTrue(forms.contains("produceState(AppAccess.current) { value = withContext(Dispatchers.IO) { AppAccess.install(context) } }"))

@@ -87,7 +87,7 @@ internal class AgentSettings(
     private fun write(entry: Entry, raw: Any?): HandleResult {
         val save = entry.write ?: return HandleResult(false, "SETTING_READ_ONLY", mapOf(
             "error" to "${entry.key} can be changed only by the phone's owner.",
-            "recoveryHint" to "Ask the user to change it in the FSB app on the phone, under ${if (entry.key == APP_RULES) "Rules" else "Settings"}.",
+            "recoveryHint" to "Ask the user to change it in the FSB app on the phone, under ${if (entry.key == APP_RULES) "Safeguard" else "Settings"}.",
         ))
         val value = parse(entry, raw) ?: return HandleResult(false, "SETTING_VALUE_INVALID", mapOf(
             "error" to "That value does not fit ${entry.key}. Allowed: ${allowed(entry)}.",

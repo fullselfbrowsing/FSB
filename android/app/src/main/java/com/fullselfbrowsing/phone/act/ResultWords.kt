@@ -246,7 +246,7 @@ object ResultWords {
         ),
         "app_ask" to Words(
             "The phone's owner set this app to Ask in FSB on the phone, so the agent may use it only after the owner grants it. A request may be waiting on the phone, but there is none for a while after the owner denies one.",
-            "Ask the user to open FSB on the phone and, under Rules, tap Grant for this app or set it to Auto, then retry the call once. Do not retry in a loop before they do.",
+            "Ask the user to open FSB on the phone and, under Safeguard, tap Grant for this app or set it to Auto, then retry the call once. Do not retry in a loop before they do.",
         ),
         // FSB's own app, its settings, and one agent at a time (quick task 261221-5vr).
         "own_app" to Words(

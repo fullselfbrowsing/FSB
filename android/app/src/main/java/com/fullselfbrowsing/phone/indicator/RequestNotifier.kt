@@ -65,7 +65,7 @@ object RequestNotifier {
                     .setStyle(
                         Notification.BigTextStyle().bigText(
                             "Grant lets the agent use it. Deny clears the request. Tapping Grant pauses the agent " +
-                                "until you resume it. If FSB cannot tell that you tapped it, Grant opens Rules instead.",
+                                "until you resume it. If FSB cannot tell that you tapped it, Grant opens Safeguard instead.",
                         ),
                     )
                     .setContentIntent(openRules(context))
@@ -84,7 +84,7 @@ object RequestNotifier {
         runCatching { context.getSystemService(NotificationManager::class.java)?.cancel(pkg, ID) }
     }
 
-    /** Every request notification, each by its package tag. The pending rows stay in the Rules tab. */
+    /** Every request notification, each by its package tag. The pending rows stay in the Safeguard tab. */
     fun cancelAll(context: Context) {
         runCatching {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return

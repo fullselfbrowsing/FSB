@@ -23,11 +23,6 @@ internal object PlaybackCopy {
     const val SAVED = "Saved to gallery"
     val speeds = listOf("0.5×", "1×", "2×", "4×")
 
-    /** The Rules tab's Session playback line, naming the retention chosen in Settings. */
-    fun kept(days: Int): String =
-        "Screenshots of each agent action are kept on this phone for ${if (days == 1) "1 day" else "$days days"}. " +
-            "Turn off Record sessions in Settings to stop."
-
     /** What a slate says in place of a picture that was not kept. */
     fun slate(reason: String?): String = "Nothing was recorded here: " + when (reason) {
         RecordingTimeline.SECRET -> "a password or code was on screen"

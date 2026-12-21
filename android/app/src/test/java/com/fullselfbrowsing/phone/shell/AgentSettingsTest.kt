@@ -122,7 +122,7 @@ class AgentSettingsTest {
                 assertTrue((refused.payload["error"] as String).startsWith("$key can be changed only"))
             }
         }
-        assertTrue((write("appRules").payload["recoveryHint"] as String).endsWith("under Rules."))
+        assertTrue((write("appRules").payload["recoveryHint"] as String).endsWith("under Safeguard."))
         assertTrue((write("wakeForAgent").payload["recoveryHint"] as String).endsWith("under Settings."))
         assertTrue("nothing was stored", files.values.all { it.all.isEmpty() })
     }
