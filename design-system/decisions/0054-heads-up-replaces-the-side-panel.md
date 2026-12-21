@@ -37,7 +37,7 @@ The surface is called "Heads up" in the code and the docs. It is a name, so it s
 - **Voice input is out for now.** Its code, settings and strings stay, and the settings card is hidden. The boards show no microphone.
 - **Safari** keeps the MCP-only contract ([0029](0029-chrome-mcp-only-until-autopilot-returns.md)): the pill, its new place and the Stop button, and no text box. The Safari build leaves the two frames out.
 - **The toolbar icon learns the color scheme from fewer places.** The side panel and the popup used to pass the system's light or dark setting to the worker, which cannot read it. Only the Control Panel does now, so with System chosen the icon follows a switch of the system's setting while the Control Panel is open, or the next time it opens.
-- The `sidePanel` permission stays in the manifest until a check in Chrome shows that an updated install no longer opens an empty panel without it. The worker turns open-on-click off at every start.
+- **The `sidePanel` permission is gone.** Chrome keeps an install's "open the panel on icon click" setting across updates. Checked in Chrome 159 with that setting saved: once the manifest names no panel, a click on the icon opens the bar, on pages that were open before the update too.
 
 ## Evidence
 

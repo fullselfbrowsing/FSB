@@ -92,9 +92,10 @@ test('the manifest has no side panel, and the APIs the worker needs', () => {
   const manifest = JSON.parse(source('manifest.json'));
   assert.equal(manifest.side_panel, undefined);
   assert.equal(manifest.action.default_popup, undefined, 'a click on the toolbar icon reaches the worker');
-  // sidePanel: the worker turns off the open-on-click setting Chrome saved for
-  // earlier versions. offscreen: the Lattice host seals and verifies replays.
-  assert.ok(manifest.permissions.includes('sidePanel'));
+  // Without a panel in the manifest, the open-on-click setting Chrome saved for
+  // earlier versions does nothing (checked in Chrome 159).
+  assert.ok(!manifest.permissions.includes('sidePanel') && !/chrome\.sidePanel/.test(background));
+  // offscreen: the Lattice host seals and verifies replays.
   assert.ok(manifest.permissions.includes('offscreen'));
   const imports = background.match(/^importScripts\('([^']+)'\);$/gm);
   assert.equal(imports[0], "importScripts('utils/install-identity.js');");
@@ -121,7 +122,7 @@ test('the toolbar opens one Control Panel tab across clicks, section links and w
       get: async id => pages.find(page => page.id === id) || null
     },
     windows: { update: async (id, change) => focus.push([id, Object.keys(change).join(',')]) }
-    // No sidePanel and no storage: a click that reached them would throw.
+    // No storage: a click that reached it would throw.
   };
   chrome.tabs.onRemoved = { addListener() {} };
   // The worker's own wiring of the bar, with the ask box off.
@@ -197,21 +198,6 @@ test('Incognito and regular clicks share the regular panel, including with only 
   assert.equal(fromPrivate.id, fromRegular.id);
   assert.equal(pages.filter(page => page.url === url).length, 1);
   assert.deepEqual(focused, [2, 2]);
-});
-
-test('every worker start turns off the open-on-click setting an earlier version saved', async () => {
-  const calls = [];
-  for (const builtInAI of [false, true]) {
-    const ctx = context({ sidePanel: { setPanelBehavior: async options => { calls.push(plain(options)); } } }, 'chrome', {}, { builtInAI });
-    vm.runInContext(cut(background, 'async function fsbTurnOffSidePanel() {'), ctx);
-    await ctx.fsbTurnOffSidePanel();
-  }
-  assert.deepEqual(calls, [{ openPanelOnActionClick: false }, { openPanelOnActionClick: false }]);
-  const safari = context({}, 'safari');
-  vm.runInContext(cut(background, 'async function fsbTurnOffSidePanel() {'), safari);
-  await safari.fsbTurnOffSidePanel();
-  assert.ok(background.includes('\nfsbTurnOffSidePanel();\n'), 'it runs at every worker start');
-  assert.ok(!/openPanelOnActionClick: true/.test(background), 'and nothing turns it back on');
 });
 
 test('the worker refuses local, delegated and MCP tasks before touching a tab or stored sessions', async () => {

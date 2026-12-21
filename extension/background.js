@@ -14710,17 +14710,6 @@ async function applyFsbTranscriptionDefault() {
   }
 }
 
-// FSB had a side panel until the bar took its place. Chrome keeps each
-// install's "open the panel on icon click" setting across updates, and while
-// it is on, a click on the icon never reaches chrome.action.onClicked. So it
-// is turned off on every worker start.
-async function fsbTurnOffSidePanel() {
-  try {
-    await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
-  } catch (_error) { /* no side panel API */ }
-}
-fsbTurnOffSidePanel();
-
 async function seedUsageTelemetryIdentity() {
   await globalThis.FsbEnterpriseMode.ready;
   if (globalThis.FsbEnterpriseMode.current?.values.fsbTelemetryOptOut !== false) return;

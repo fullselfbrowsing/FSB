@@ -132,8 +132,7 @@
       "storage",
       "system.memory",
       "tabs",
-      "windows",
-      "sidePanel"
+      "windows"
     ],
     "host_permissions": [
       "<all_urls>"

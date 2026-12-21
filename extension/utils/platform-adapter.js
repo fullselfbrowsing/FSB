@@ -148,7 +148,6 @@
       builtInAI: isChrome && CHROME_BUILT_IN_AI === true,
       cdp: isChrome,
       trustedInput: isChrome,
-      sidePanel: isChrome,
       offscreen: isChrome,
       systemMemory: isChrome,
       networkBodies: isChrome,

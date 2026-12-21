@@ -36,7 +36,6 @@ const PERMISSIONS_KEEP = [
 ];
 
 const PERMISSIONS_DROP = [
-  'sidePanel',      // Safari opens the control panel in a tab.
   'debugger',       // No CDP in Safari at all; the adapter installs a rejecting shim.
   'offscreen',      // The Safari worker has no built-in AI host.
   'system.memory'   // Chrome-proprietary.

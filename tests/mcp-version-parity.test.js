@@ -45,9 +45,10 @@ const prePhase61ExtensionPermissions = [
   'sidePanel', 'debugger', 'webNavigation', 'alarms', 'clipboardWrite',
   'offscreen', 'system.memory',
 ];
+// Without 'sidePanel' since the bar on the page took the side panel's place.
 const phase63ExtensionPermissions = [
   'activeTab', 'scripting', 'storage', 'unlimitedStorage', 'tabs', 'windows',
-  'sidePanel', 'debugger', 'webNavigation', 'alarms', 'clipboardWrite',
+  'debugger', 'webNavigation', 'alarms', 'clipboardWrite',
   'offscreen', 'nativeMessaging', 'system.memory',
 ];
 const phase63ExactProductionDependencies = Object.freeze({
@@ -713,7 +714,7 @@ async function run() {
   );
   assert(
     JSON.stringify(manifest.permissions) === JSON.stringify(phase63ExtensionPermissions),
-    'Phase 63 permission roster is the established ordered roster plus nativeMessaging',
+    'the permission roster is the established ordered one, with nativeMessaging and without sidePanel',
   );
   assert(
     JSON.stringify(manifest.host_permissions) === JSON.stringify(['<all_urls>']),
