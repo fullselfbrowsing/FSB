@@ -5203,6 +5203,14 @@
       }
     }
   },
+  "headsup_no_key": {
+    "message": "FSB がタスクを開始するには、$NAME$ の API キーが必要です。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_locked_other": {
     "message": "別のエージェントがこのタブを使用中です"
   },

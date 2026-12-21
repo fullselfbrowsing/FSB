@@ -394,6 +394,10 @@ assertEqual(detailOf({ visualReason: 'Opening the **first** result. Then I will 
 assertEqual(overlayStateUtils.buildOverlayState({ phase: 'acting', taskName: 'Play sunflower on YouTube', visualReason: 'Opening the first result' }, null).display.title, 'Play sunflower on YouTube', 'the title stays the task');
 assertEqual(overlayStateUtils.firstSentence('Loading... please wait'), 'Loading...', 'an ellipsis ends a sentence');
 
+const adjusting = 'Got it. Adjusting the plan';
+assertEqual(detailOf({ statusText: adjusting, whole: true }), adjusting, 'a line of FSB\'s own keeps both sentences');
+assertEqual(detailOf({ statusText: adjusting }), 'Got it.', 'any other status is cut to its first sentence');
+
 const mcpStatus = require('../extension/utils/mcp-visual-session.js').buildMcpVisualSessionStatus;
 const mcpSession = { sessionToken: 'lifecycle:t', version: 1, clientLabel: 'Claude', task: 'Click the first result', visualReason: 'Click the first result', statusText: 'Click the first result', phase: 'planning', lifecycle: 'running' };
 assertEqual(detailOf(mcpStatus(mcpSession, {})), 'Click the first result', 'an MCP agent\'s reason is shown as written too');

@@ -5203,6 +5203,14 @@
       }
     }
   },
+  "headsup_no_key": {
+    "message": "FSB braucht einen API-Schlüssel für $NAME$, bevor eine Aufgabe starten kann.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_locked_other": {
     "message": "Ein anderer Agent verwendet diesen Tab"
   },

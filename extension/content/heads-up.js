@@ -30,6 +30,7 @@
 
   const FOCUS_AFTER_MS = 320;   // the box has opened by then
   const MAX_HELLOS = 10;
+  const FRAME_LATE_MS = 3000;   // a frame that says nothing for this long cannot run here
   const CARD_WIDTH = 320;
   const CARD_WIDE = 480;
 
@@ -65,31 +66,36 @@
     .hu-orb svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .hu-orb svg .solid { fill: currentColor; stroke: none; }
 
-    .hu-card {
-      position: absolute; bottom: calc(100% + 8px); left: 50%; translate: -50% 0; overflow: hidden; border-radius: 18px;
+    /* The card is above the pill and its shadow below: the browser counts even
+       the pill's soft shadow as covering a card, whose approve buttons then
+       never wake (ui/heads-up.js). */
+    .hu-card { z-index: 2; overflow: hidden; background: #000000; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22); }
+    .hu-shade { box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4); }
+    .hu-card, .hu-shade {
+      position: absolute; bottom: calc(100% + 8px); left: 50%; translate: -50% 0; border-radius: 18px;
       width: min(var(--hu-card-width, ${CARD_WIDTH}px), 100cqw);
       height: var(--hu-card-height, 0px);
       max-height: calc(100dvh - var(--pill-top) - var(--pill-bottom) - var(--pill-lift) - var(--pill-height, 44px) - 8px);
-      background: #000000; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.22);
       opacity: 0; visibility: hidden; transform: translateY(8px) scale(0.96); transform-origin: 50% 100%; filter: blur(4px);
       transition: opacity 0.2s ease-in, transform 0.26s ease-in, filter 0.2s ease-in, visibility 0s linear 0.26s;
     }
-    .hu-card.show {
-      opacity: 1; visibility: inherit; transform: none; filter: none; pointer-events: var(--fsb-pill-hit, auto);
+    .hu-card.show { pointer-events: var(--fsb-pill-hit, auto); }
+    .hu-card.show, .hu-shade.show {
+      opacity: 1; visibility: inherit; transform: none; filter: none;
       transition: opacity 0.24s ease, transform 0.46s cubic-bezier(0.5, 0, 0.15, 1.22), filter 0.24s ease, visibility 0s;
     }
     .hu-card iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: dark; }
-    .pill-dock[data-edge="top"] .hu-card { top: calc(100% + 8px); bottom: auto; transform-origin: 50% 0; }
-    .pill-dock[data-edge="top"] .hu-card:not(.show) { transform: translateY(-8px) scale(0.96); }
-    .pill-dock[data-side="left"] .hu-card { left: 0; translate: none; }
-    .pill-dock[data-side="right"] .hu-card { left: auto; right: 0; translate: none; }
+    .pill-dock[data-edge="top"] :is(.hu-card, .hu-shade) { top: calc(100% + 8px); bottom: auto; transform-origin: 50% 0; }
+    .pill-dock[data-edge="top"] :is(.hu-card, .hu-shade):not(.show) { transform: translateY(-8px) scale(0.96); }
+    .pill-dock[data-side="left"] :is(.hu-card, .hu-shade) { left: 0; translate: none; }
+    .pill-dock[data-side="right"] :is(.hu-card, .hu-shade) { left: auto; right: 0; translate: none; }
 
     @media (prefers-reduced-motion: reduce) {
-      .hu-orb, .hu-orb.out, .hu-card, .hu-card.show { transition: none; }
+      .hu-orb, .hu-orb.out, .hu-card, .hu-card.show, .hu-shade, .hu-shade.show { transition: none; }
     }
   `;
 
-  const EMPTY = { open: null, field: false, locked: false, running: false, own: false, steerable: false, card: false, list: false, result: null, canAsk: true };
+  const EMPTY = { open: null, field: false, locked: false, running: false, own: false, steerable: false, card: false, list: false, waits: false, result: null, canAsk: true };
   let state = EMPTY;
   let parts = null;          // what is drawn on the current pill
   let shownEnd = '';         // the result the pill already shows
@@ -128,6 +134,11 @@
     };
     node.addEventListener('load', frame.hello);
     frame.origin = origin;
+    // A sandboxed page sandboxes its frames too: no text box, so the worker
+    // opens the control panel instead.
+    if (role === 'field') setTimeout(() => {
+      if (!frame.up && parts?.field === frame && state.open === 'ask') tell('blocked');
+    }, FRAME_LATE_MS);
     return frame;
   }
 
@@ -141,11 +152,14 @@
 
   function fromFrame(frame, message) {
     if (!parts || (frame !== parts.field && frame !== parts.card)) return;
+    frame.up = true;
     if (message.type === 'size') {
       const height = Math.max(0, Math.min(4000, Math.round(Number(message.height) || 0)));
       if (frame.role === 'field') return FSB.progressOverlay.setFieldHeight(height);
-      parts.cardBox.style.setProperty('--hu-card-height', height + 'px');
-      parts.cardBox.style.setProperty('--hu-card-width', (message.wide === true ? CARD_WIDE : CARD_WIDTH) + 'px');
+      for (const node of [parts.cardBox, parts.shade]) {
+        node.style.setProperty('--hu-card-height', height + 'px');
+        node.style.setProperty('--hu-card-width', (message.wide === true ? CARD_WIDE : CARD_WIDTH) + 'px');
+      }
       cardReady = height > 0;
       drawCard();
     } else if (frame.role !== 'field') {
@@ -209,7 +223,9 @@
     };
     parts.cardBox = document.createElement('div');
     parts.cardBox.className = 'hu-part hu-card';
-    parts.dock.append(...Object.values(parts.orbs), parts.cardBox);
+    parts.shade = document.createElement('div');
+    parts.shade.className = 'hu-part hu-shade';
+    parts.dock.append(...Object.values(parts.orbs), parts.shade, parts.cardBox);
   }
 
   function forget() {
@@ -279,7 +295,7 @@
       parts.card = makeFrame('card', ov('headsup_card', 'FSB answer'));
       parts.cardBox.append(parts.card.node);
     }
-    parts.cardBox.classList.toggle('show', state.card && cardReady);
+    for (const node of [parts.cardBox, parts.shade]) node.classList.toggle('show', state.card && cardReady);
   }
 
   function drawField() {
@@ -290,6 +306,7 @@
 
   // ---- the worker's state -------------------------------------------------------
 
+  /** Draws a state. False when this page has no room for the bar at all. */
   function apply(next) {
     const was = state;
     state = Object.assign({}, EMPTY, next);
@@ -313,6 +330,7 @@
         pill.showEnd(state.result.tone === 'failed' ? 'error' : state.result.tone, state.result.ms);
       }
       if (stopped) state.result = null;   // shown once
+      if (state.waits && !was.waits && !live) pill.showEnd('waiting');
       if (state.open && !was.open) pill.show();
       drawField();
       if (!leaves) pill.setBar(state.open === 'ask' ? 'ask' : state.open === 'steer' && state.field ? 'steer' : null);
@@ -324,6 +342,7 @@
       // A frame whose worker went to sleep connects again for what changed.
       for (const frame of [parts.field, parts.card]) frame?.port?.postMessage({ type: 'wake' });
     }
+    return !!parts || !(state.open || state.card);
   }
 
   // The extension was reloaded or removed: nothing here can reach it any more.
@@ -367,7 +386,12 @@
     },
     /** Another agent starts work in this tab: its pill takes the place of an old answer. */
     yield(overlayState) {
-      if (!state.result || state.running || overlayState?.lifecycle !== 'running') return;
+      if (state.running || overlayState?.lifecycle !== 'running') return;
+      if (state.waits) {   // the question stays; the line on the pill is the agent's now
+        state = Object.assign({}, state, { waits: false });
+        FSB.progressOverlay.reset();
+      }
+      if (!state.result) return;
       state = Object.assign({}, state, { result: null, card: false });
       shownEnd = '';
       cardReady = false;

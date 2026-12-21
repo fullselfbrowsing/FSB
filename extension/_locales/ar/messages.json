@@ -5203,6 +5203,14 @@
       }
     }
   },
+  "headsup_no_key": {
+    "message": "يحتاج FSB إلى مفتاح API لـ $NAME$ قبل أن يبدأ أي مهمة.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_locked_other": {
     "message": "يستخدم وكيل آخر علامة التبويب هذه"
   },

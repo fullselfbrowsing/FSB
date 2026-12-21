@@ -5203,6 +5203,14 @@
       }
     }
   },
+  "headsup_no_key": {
+    "message": "FSB cần khoá API của $NAME$ trước khi có thể bắt đầu tác vụ.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_locked_other": {
     "message": "Một tác nhân khác đang dùng thẻ này"
   },

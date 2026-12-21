@@ -1522,9 +1522,12 @@
           sendResponse({ ok: false });
           break;
         }
-        if (request.focus === true) FSB.headsUp.refocus();
-        else FSB.headsUp.apply(request.state);
-        sendResponse({ ok: true });
+        if (request.focus === true) {
+          FSB.headsUp.refocus();
+          sendResponse({ ok: true });
+        } else {
+          sendResponse({ ok: FSB.headsUp.apply(request.state) });
+        }
         break;
 
       case 'sessionStatus':

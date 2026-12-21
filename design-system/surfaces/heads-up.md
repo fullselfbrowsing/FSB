@@ -18,7 +18,9 @@ The name is for the code and the docs. It stays English in every locale and appe
 - **How it opens.** The toolbar icon (`onIcon`): it opens the bar, and closes it when it is open. A press on the pill does the same (`tap`). On a page Chrome keeps extensions off, the icon opens the [control panel](control-panel.md).
 - **The page never gets the text.** Keys typed in a page's own document reach its listeners, shadow roots included ([0009](../decisions/0009-secret-input-in-extension-frame.md)). So the box and the card are extension frames. A frame shows nothing until the worker accepts its token, which the content script gets for the frame it made and hands over on a private message port. A page that embeds the file gets an empty frame.
 - **The page cannot press anything.** The shadow root is closed, a click the page makes up is ignored (`isTrusted`), and buttons that approve something wait until the card has been in plain sight for 400ms (`ARM_MS`).
-- **State outlives the page.** A navigation ends the frames, so the worker keeps the draft, the answer and the conversation and sends them to the next page. When a run moves to another tab, the bar goes with it.
+- **State outlives the page.** A navigation ends the frames, so the worker keeps the draft, the answer and the conversation and sends them to the next page as soon as it begins to load (`restore`). When a run moves to another tab, the bar goes with it, and its pill leaves the old tab.
+- **A link can turn out to be a download.** Then the page stays, so an open bar or answer goes only with the page itself (`FSB.headsUp.up` in the `beforeunload` listener). A page left that way loads again on Back.
+- **A page's modal dialog takes the bar in.** It makes everything outside it dead to the mouse and paints over it. While one is open under the pill, the pill's host lives inside it (`reach` in [`pill-placement.js`](../../extension/content/pill-placement.js)), moved with `moveBefore` so its frames keep running. Before Chrome 133 the frames load again.
 - **Who gets what.** A run started here can be steered and stopped. An outside agent's run (Claude Code and others, over MCP) gets Stop only. In Safari, which is MCP-only, there is no text box.
 
 Boards: "Autopilot redesign" in [sources.md](../sources.md).
@@ -55,20 +57,21 @@ The overlay family, `--fsb-ov-*` in [`overlay.css`](../tokens/overlay.css). Neve
 | Stop (square) | while a run works | stops it |
 
   At a center position, control panel and history are on the left, and send and stop on the right. In a corner all of them are on the inner side.
-- **The card** (`.hu-card`), 8px above the pill, or below it at a top position. It is 320px wide, or 480px for an answer with a table, code, a chart or a diagram. The list grows to 356px, the others to 440px, then the card scrolls. It has the pill's look with radius 18.
+- **The card** (`.hu-card`), 8px above the pill, or below it at a top position. It is 320px wide, or 480px for an answer with a table, code, a chart or a diagram. The list grows to 356px, the others to 440px, then the card scrolls. It has the pill's look with radius 18. The card is above the pill and its soft shadow is an element of its own below it (`.hu-shade`): Chrome counts even another element's shadow as covering the card, and the approve buttons would never wake.
 
 | Card | Holds |
 |---|---|
-| Result | the answer as Markdown, steps and time; for a partial or failed run, what to do next and Try again |
+| Result | the answer as Markdown, steps and time; for a partial or failed run, Try again, and Open settings when the provider refused |
 | Conversations | this tab's conversations, then "earlier" ones; a dot in the outcome's colour, title, age, outcome, steps |
 | Conversation | the messages, the last run's steps folded, and New chat, Watch, Replay, Delete |
-| Not started | why a task could not start, with Try again and Open settings, or a command to copy |
+| Not started | why a task could not start, such as a provider without its key, with Try again and Open settings, or a command to copy |
 | Permission | "Let $NAME$ control this browser?" for a task handed to a coding agent |
 | An agent's run | its last calls and Stop |
 | Tab in use | which agent holds the tab, and Take control |
 | Replay | what a replay would do, and Approve replay; or a step whose outcome is unclear, with Retry, Skip and Stop |
 
   Every card has a close button except the list, Tab in use, a live agent's run and a paused replay. The last one needs an answer.
+- **A card goes with what it belongs to** (`cardUp`): a run, an answer or the open bar. A card with only the bar behind it, such as an opened conversation, Permission or Not started, hides when the bar closes and is back when it opens. A request that came on its own stays until it is answered: an MCP client's replay, or a replay that paused. With no run beside it, the pill says "Waiting".
 
 ## States
 
@@ -78,6 +81,7 @@ The overlay family, `--fsb-ov-*` in [`overlay.css`](../tokens/overlay.css). Neve
 | Ask | the box and the round buttons; the placeholder says what to do | text is sent, Escape, a click elsewhere, or the icon. The draft stays |
 | Running | the pill as in [overlays](overlays.md#states) | the run ends, or the pill is pressed |
 | Steer | the status line, the box, Steer and Stop | as Ask |
+| Waiting | the pill says "Waiting" with no time, under a request that came on its own | the request is answered |
 | Done, partial, failed | the pill shows the outcome, the time and one line; the Result card stays | the card is closed. A press on the pill asks a follow-up |
 | Stopped | "Task stopped" | 3 seconds pass |
 | Locked | the box is read-only and names the agent that uses the tab; the Tab in use card is up | Take control, or that agent ends |
@@ -130,17 +134,16 @@ The overshoot is the recorded exception in [0054](../decisions/0054-heads-up-rep
 - [`heads-up-bar.test.js`](../../tests/heads-up-bar.test.js): the bar on the real pill: buttons per state and position, real clicks only, closing, answers that stay, giving way to another agent.
 - [`heads-up-stores.test.js`](../../tests/heads-up-stores.test.js): saved conversations and which tab is in which.
 - [`delegation-tab-follow.test.js`](../../tests/delegation-tab-follow.test.js): a handed-off run that changes tabs.
-- [`browser-editing-actions.test.mjs`](../../tests/browser-editing-actions.test.mjs), run by `pretest` in a headless Chrome: a press opens the bar, and its buttons are in view and clear of it at all six positions and in a 480px window.
+- [`browser-editing-actions.test.mjs`](../../tests/browser-editing-actions.test.mjs), run by `pretest` in a headless Chrome: a press opens the bar, and its buttons are in view and clear of it at all six positions and in a 480px window; a page's modal dialog leaves it usable.
 - [`action-icon-behavior.test.js`](../../tests/action-icon-behavior.test.js), [`chrome-mcp-only.test.js`](../../tests/chrome-mcp-only.test.js): what the toolbar icon does in both builds.
 - Gates: `checkOverlayTokens`, the style-literal ratchet and the copy gate.
 
 ## Known issues
 
-1. **A page's modal dialog blocks it.** While a page shows a modal `<dialog>`, everything outside it takes no input, the bar included. Not yet checked in Chrome.
-2. **A tab that is still loading waits.** The bar needs FSB's content script, and FSB waits up to 5s for a loading page before it adds it.
-3. **No start from a new tab.** Chrome keeps extensions off its own pages, so the icon opens the control panel there.
-4. **No microphone.** Voice input left with the side panel and is meant to come back here.
-5. **Clear all is only in the control panel.** The card deletes one conversation at a time.
+1. **No start from a new tab.** Chrome keeps extensions off its own pages, so the icon opens the control panel there. It does the same on two kinds of page that cannot hold the bar: an XML document, and a page whose sandbox stops the frame's script (`blocked`).
+2. **No microphone.** Voice input left with the side panel and is meant to come back here.
+3. **Clear all is only in the control panel.** The card deletes one conversation at a time.
+4. **A replay's own lines are English.** "Next: …" and "Replay needs a decision" come from the worker as sentences and have no catalog entry.
 
 ## Sources
 

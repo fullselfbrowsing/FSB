@@ -79,6 +79,7 @@ function harness(options = {}) {
     },
     deliver: async (tabId, message, opts) => { w.pushes.push({ tabId, message: structuredClone(message), opts }); return w.canDeliver; },
     status: (tabId, data) => w.statuses.push({ tabId, data }),
+    missingKey: async () => w.missingKey || '',
     restricted: (url) => !/^https?:/.test(String(url || '')),
     sheetOpen: (tabId) => w.sheetOn === tabId,
     openPanel: (tab, section) => { w.panels.push(section || true); return true; },
@@ -243,6 +244,52 @@ test('a start that fails puts the text back and says why', async () => {
   assert.deepStrictEqual([w.state().open, card.last('card').view, card.last('card').text], ['ask', 'error', 'No API key is set']);
 });
 
+test('a provider without its key: the text goes back and the card names the provider', async () => {
+  const w = harness();
+  w.missingKey = 'xAI';
+  const field = await w.frame('field');
+  const card = await w.frame('card');
+  await w.hu.openBar(TAB);
+  await field.say({ type: 'send', text: 'find the price' });
+  await tick();
+  assert.strictEqual(field.last('draft').text, 'find the price');
+  assert.deepStrictEqual([w.state().open, card.last('card').view, card.last('card').needsKey], ['ask', 'error', 'xAI']);
+  assert.ok(!w.calls.some((call) => call.action === 'startAutomation'), 'nothing is started');
+  w.missingKey = '';
+  await card.say({ type: 'retry' });
+  await tick();
+  assert.strictEqual(w.state().running, true);
+});
+
+test('only a failure of the provider points at the settings', async () => {
+  for (const [reason, settings] of [['error', true], ['fail_task', false], ['model_refused', false]]) {
+    const w = harness();
+    await w.hu.start(TAB, 'delete the project');
+    await w.end({ action: 'automationError', outcome: 'error', reason, error: 'No.' });
+    const result = w.hu.at(TAB).result;
+    assert.deepStrictEqual([result.tone, result.settings], ['failed', settings], reason);
+  }
+});
+
+test('a page that keeps the text box from running gets the Control Panel instead', async () => {
+  const w = harness();
+  assert.deepStrictEqual(await w.hu.onPage({ action: 'headsUp', do: 'blocked' }, pageSender()), { ok: false });
+  await w.hu.openBar(TAB);
+  assert.deepStrictEqual(await w.hu.onPage({ action: 'headsUp', do: 'blocked' }, pageSender()), { ok: true });
+  assert.deepStrictEqual([w.state().open, w.panels], [null, [true]]);
+});
+
+test('a new document gets the scripts only when there is something to show', async () => {
+  const w = harness();
+  await w.hu.restore(TAB, { inject: true });
+  assert.strictEqual(w.pushes.length, 0, 'a tab the user never opened the bar in is left alone');
+  await w.hu.openBar(TAB);
+  w.pushes.length = 0;
+  await w.hu.restore(TAB, { inject: true });
+  await w.hu.restore(TAB);
+  assert.deepStrictEqual(w.pushes.map((one) => one.opts.inject), [true, false]);
+});
+
 test('a message during a run steers it; one it no longer takes is the next task', async () => {
   const w = harness();
   const field = await w.frame('field');
@@ -327,6 +374,7 @@ test('the bar follows a run that goes to another tab', async () => {
   w.hu.follow(9, 'session_1');
   await w.hu.idle();
   assert.deepStrictEqual([w.state(TAB).running, w.state(TAB).open], [false, null]);
+  assert.deepStrictEqual(w.statuses.filter((one) => one.data.phase === 'ended').map((one) => one.tabId), [TAB], 'the pill goes from the old tab only');
   assert.deepStrictEqual([w.state(9).running, w.state(9).open, w.hu.at(9).draft], [true, 'steer', 'typing']);
   await w.end({ tabId: 9 });
   assert.strictEqual(w.state(9).result.tone, 'done');
@@ -461,6 +509,7 @@ test('a task for a coding agent asks first, then shows its feed and its answer',
   await tick();
   assert.deepStrictEqual([card.last('card').view, card.last('card').agent, w.state().running], ['consent', 'Claude Code', false]);
   assert.ok(!w.calls.some((c) => c.type === 'FSB_DELEGATION_START'));
+  assert.strictEqual(w.state().open, 'ask', 'the box under the question holds the task');
   w.delegations.d1 = snapshotOf('starting');
   await card.say({ type: 'consent', allow: true, trust: true });
   assert.deepStrictEqual(w.calls.find((c) => c.type === 'FSB_DELEGATION_SET_TRUST'), { type: 'FSB_DELEGATION_SET_TRUST', challengeId: 'ch1', providerId: 'claude-code', trusted: true });
@@ -469,13 +518,20 @@ test('a task for a coding agent asks first, then shows its feed and its answer',
   assert.deepStrictEqual([w.state().running, w.state().steerable, card.last('card').run.state, w.hu.at(TAB).draft], [true, false, 'starting', '']);
   const call = (n, status) => ({ kind: 'tool-call', title: 'step ' + n, tool: { name: 'click', status } });
   w.delegations.d1 = snapshotOf('running', { provider: { id: 'claude-code', label: 'Claude Code' }, entries: [{ kind: 'init' }].concat(...Array.from({ length: 900 }, (_, n) => [call(n, 'running'), call(n, n === 899 ? 'failed' : 'succeeded')])) });
+  const last = () => w.statuses[w.statuses.length - 1].data;
+  assert.strictEqual(last().statusText, 'Starting agent');
   await w.hu.onDelegation(snapshotOf('running'));
+  assert.strictEqual(last().statusText, 'Working');
+  const told = w.statuses.length;
+  await w.hu.onDelegation(snapshotOf('running'));
+  assert.strictEqual(w.statuses.length, told, 'its steps are in the card, not on the pill');
   await tick();
   const shown = card.last('card').run;
   assert.deepStrictEqual([shown.name, shown.calls, shown.recent.length, shown.recent[5]], ['Claude Code', 901, 6, { text: 'step 899', failed: true }], 'a call and its result are one row');
   assert.ok(JSON.stringify(card.last('card')).length < 1000, 'the card gets the last steps, not the whole run');
   await w.hu.onDelegation(snapshotOf('completed', { terminal: { answer: 'All tidy.' } }));
   await tick();
+  assert.deepStrictEqual(last(), { phase: 'ended', reason: 'completed' }, 'the page puts out its glow');
   assert.deepStrictEqual([card.last('card').view, card.last('card').result.text, w.state().running], ['result', 'All tidy.', false]);
   assert.deepStrictEqual(w.messages(w.hu.at(TAB).seen[0]), ['user: tidy my inbox', 'assistant: All tidy.']);
 });
@@ -567,12 +623,35 @@ test('an MCP client\'s replay waits for the user on the page', async () => {
   await tick();
   await tick();
   assert.strictEqual(w.hu.at(TAB).card.requestId, 'q1', 'it comes up with the next bar');
+  await w.hu.closeBar(TAB);
+  assert.deepStrictEqual([w.state().card, w.state().waits], [true, true], 'and stays when the bar closes: someone waits for the answer');
   const card = await w.frame('card');
   await card.say({ type: 'replay-go' });
   assert.deepStrictEqual(w.calls.filter((c) => c.action === 'approveMcpReplay').map((c) => [c.requestId, c.manifestHash]), [['q1', 'hash1']]);
   await w.hu.offerReplay(TAB, approval);
   await card.say({ type: 'close' });
   assert.strictEqual(w.calls.filter((c) => c.action === 'cancelMcpReplay').length, 1, 'closing the card is a no');
+});
+
+test('a card with only the bar behind it hides with the bar and comes back with it', async () => {
+  const w = harness({ replies: {
+    FSB_DELEGATION_PREFLIGHT: () => provider,
+    FSB_DELEGATION_CONSENT: () => ({ ok: true, trusted: false, challengeId: 'ch1', providerId: 'claude-code' })
+  } });
+  const card = await w.frame('card');
+  await w.hu.start(TAB, 'tidy my inbox');
+  assert.deepStrictEqual([w.state().card, w.state().waits], [true, false]);
+  await w.hu.closeBar(TAB);
+  assert.deepStrictEqual([w.state().card, w.state().open], [false, null]);
+  const pushes = w.pushes.length;
+  await w.hu.restore(TAB, { inject: true });
+  assert.strictEqual(w.pushes.length, pushes, 'a new page gets no scripts for a card nobody sees');
+  await w.hu.openBar(TAB);
+  assert.deepStrictEqual([w.state().card, w.hu.at(TAB).card.view, w.hu.at(TAB).draft], [true, 'consent', 'tidy my inbox']);
+  await card.say({ type: 'open', id: 'c1', kind: 'conversation' });
+  await w.hu.closeBar(TAB);
+  assert.strictEqual(w.state().card, false);
+  assert.strictEqual(await w.hu.offerReplay(TAB, { requestId: 'q1', sessionId: 's', manifestHash: 'h', preview: recording() }), true, 'a hidden card is not in the way of a request');
 });
 
 test('a replay that may have written already asks before it goes on', async () => {

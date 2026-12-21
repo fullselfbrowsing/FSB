@@ -1,5 +1,5 @@
 // Docking lives outside the animated pill. The same wrapper positions the vault
-// sheet without ever moving its iframe to another DOM parent.
+// sheet, whose iframe changes its DOM parent only for a page's modal dialog.
 (function () {
   'use strict';
   if (window.__FSB_SKIP_INIT__) return;
@@ -8,6 +8,7 @@
   const placements = new Set();
   const obstacles = new Map();
   const GAP = 8;
+  const REACH_MS = 250;   // how often the pill looks for a modal dialog over it
 
   const CSS = `
     .pill-area {
@@ -83,6 +84,20 @@
     placements.forEach(placement => placement.refresh());
   }
 
+  // The page's topmost open modal dialog at a point, through open shadow roots.
+  function modalAt(x, y) {
+    let hit = document.elementFromPoint(x, y);
+    while (hit?.shadowRoot) {
+      const inner = hit.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === hit) break;
+      hit = inner;
+    }
+    for (let node = hit; node; node = node.parentElement || node.getRootNode().host) {
+      if (node.localName === 'dialog' && node.matches(':modal')) return node;
+    }
+    return null;
+  }
+
   class PillPlacement {
     // onTap: called for a press that was no drag. A placement without one stays put.
     constructor(shadow, pill, onTap = null) {
@@ -123,12 +138,34 @@
           });
         }
       }
+      this.host = shadow.host;
+      this.modal = null;
+      this.reaching = setInterval(() => this.reach(), REACH_MS);
       placements.add(this);
       observer.observe(this.area);
       observer.observe(this.dock);
       this.unsubscribe = preference.subscribe(position => {
         if (!this.drag) this.place(position);
       });
+    }
+
+    // A page's modal dialog makes everything outside it dead to the mouse, and
+    // paints over it: Stop could not be pressed. So while one is open the pill's
+    // host lives in it. moveBefore keeps the frames in the pill as they are;
+    // before Chrome 133 they load again and connect again.
+    reach() {
+      const host = this.host;
+      if (this.drag || window.__fsbPagePointerInputs > 0 || (!host.isConnected && !this.modal)) return;
+      const { left, top, width, height } = this.dock.getBoundingClientRect();
+      let modal = width && height ? modalAt(left + width / 2, top + height / 2) : null;
+      if (!modal && this.modal?.isConnected && this.modal.matches(':modal') && host.isConnected) modal = this.modal;
+      if (modal === this.modal && host.isConnected) return;
+      this.modal = modal;
+      const home = modal || document.documentElement;
+      try { home.moveBefore(host, null); } catch (_error) { home.appendChild(host); }
+      if (!host.hasAttribute('popover')) return;
+      try { host.hidePopover(); } catch (_error) { /* the move closed it */ }
+      try { host.showPopover(); } catch (_error) { /* the z-index stands in */ }
     }
 
     place(position, from) {
@@ -243,6 +280,7 @@
     }
 
     destroy() {
+      clearInterval(this.reaching);
       this.finish(false);
       this.snap?.cancel();
       this.unsubscribe();

@@ -73,6 +73,7 @@ async function testStopOutsideAgent() {
       getTokenForTab: (tabId) => (pills.has(tabId) ? 'pill_' + tabId : null),
       getSession: (token) => pills.get(Number(token.slice(5)))
     },
+    MCPVisualSessionLifecycleUtils: { async clearVisualSession(tabId, { reason }) { events.push('kept pill ' + tabId + ' ' + reason); await globalThis.chrome.storage.session.remove('mcpVisualSession:' + tabId); } },
     async clearMcpVisualSession(token) { events.push('pill'); pills.delete(Number(token.slice(5))); },
     async fsbHandleDelegationCommand(command) { events.push(command.type + ' ' + command.delegationId); return { ok: context.delegationStops === true }; },
     handleStopAutomation(request, sender, respond) {
@@ -84,7 +85,7 @@ async function testStopOutsideAgent() {
   };
   context.globalThis = context;
   vm.createContext(context);
-  ['fsbStopLocalAutomationForTakeControl', 'fsbDelegationOwning', 'fsbStopOutsideAgent', 'fsbHeadsUpForeignOwner']
+  ['fsbStopLocalAutomationForTakeControl', 'fsbDelegationOwning', 'fsbStopOutsideAgent', 'fsbOutsidePill', 'fsbHeadsUpForeignOwner']
     .forEach((name) => vm.runInContext(extractNamedFunction(backgroundSource, name), context));
   const release = registry.releaseTab.bind(registry);
   registry.releaseTab = async (tabId) => { events.push('release'); return release(tabId); };
@@ -111,6 +112,18 @@ async function testStopOutsideAgent() {
   await registry.getOrRegisterLegacyAgent('headsup');
   await registry.bindTab('legacy:headsup', 22);
   assert.strictEqual(await foreign(22), null);
+
+  // Most clients open no session of their own: FSB keeps one between their calls.
+  const kept = (tabId, over) => globalThis.chrome.storage.session.set({ ['mcpVisualSession:' + tabId]: Object.assign({ tabId, agentId: A, client: 'Codex', driver: 'mcp', isFinal: false, deadlineAt: Date.now() + 60000 }, over) });
+  await kept(21);
+  assert.deepStrictEqual(await foreign(21), { agentId: A, label: 'Claude', working: true, delegationId: null });
+  await kept(21, { deadlineAt: Date.now() - 1 });
+  assert.strictEqual((await foreign(21)).working, false, 'an agent that has gone quiet is not at work');
+  await kept(21);
+  assert.strictEqual(await context.fsbStopOutsideAgent(21), true);
+  assert.deepStrictEqual(said(), ['release', 'kept pill 21 user_stopped']);
+  await kept(22, { agentId: 'legacy:headsup', driver: 'autopilot' });
+  assert.strictEqual(await foreign(22), null, 'the session FSB keeps for its own run is not another agent');
 
   // An agent whose autopilot run works in the tab: the run ends first.
   const B = (await registry.registerAgent()).agentId;

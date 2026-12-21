@@ -5203,6 +5203,14 @@
       }
     }
   },
+  "headsup_no_key": {
+    "message": "O FSB precisa de uma chave de API do $NAME$ para iniciar uma tarefa.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_locked_other": {
     "message": "Outro agente está usando esta guia"
   },

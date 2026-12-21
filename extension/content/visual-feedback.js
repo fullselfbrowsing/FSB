@@ -43,7 +43,7 @@
     'Reading the page': 'headsup_status_reading', 'Got it. Adjusting the plan': 'headsup_status_adjusting',
     'Queued for when this task ends': 'headsup_status_queued', 'Waiting while you type': 'headsup_status_typing',
     'Starting agent': 'shell_starting_agent', 'Checking local agent service': 'shell_checking_local',
-    'Stopping automation': 'shell_stopping_plain'
+    'Stopping automation': 'shell_stopping_plain', 'Stop is not confirmed. Press Stop again.': 'headsup_stop_unsure'
   };
   // Active phases arrive as "Acting…"; translate the label and keep the ellipsis.
   function overlayLabel(english) {
@@ -412,7 +412,7 @@
   const PILL_FINAL_HOLD_MS = 3000;
   const PILL_TONES = Object.freeze(['thinking', 'acting', 'watching', 'calling', 'guarded', 'waiting', 'done', 'error', 'partial', 'stopped']);
   const PILL_ENDED = Object.freeze({ done: true, error: true, partial: true, stopped: true });
-  const PILL_END_LINES = Object.freeze({ done: 'Done', error: 'Task ended with an error', partial: 'Task partially completed', stopped: 'Task stopped' });
+  const PILL_END_LINES = Object.freeze({ done: 'Done', error: 'Task ended with an error', partial: 'Task partially completed', stopped: 'Task stopped', waiting: 'Waiting' });
   const PILL_QUICK_EXIT_MS = 300;
   const PILL_ACTING_PHASES = Object.freeze({ acting: true, writing: true, switching_tab: true });
   const PILL_STATUS_FONT = "500 12.5px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
@@ -532,16 +532,17 @@
       .pl-host.k-guard .pl-note { display: block; }
 
       /* The bar's text box, an extension frame (content/heads-up.js). It fills
-         the ask bar, and sits in a box of its own under a run's status. */
-      .pl-field { position: absolute; left: 16px; right: 14px; top: 0; bottom: 0; opacity: 0; visibility: hidden; transition: opacity 0.14s ease, transform 0.2s ease, visibility 0s linear 0.14s; }
+         the ask bar, and sits in a box of its own under a run's status. It has
+         the open bar's width from the start, so its text never wraps anew while
+         the pill grows. */
+      .pl-field { position: absolute; left: 16px; width: calc(var(--pill-bar, ${PILL_BAR_W}px) - 30px); top: 0; bottom: 0; opacity: 0; visibility: hidden; transition: opacity 0.14s ease, transform 0.2s ease, visibility 0s linear 0.14s; }
       .pl-field iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: dark; pointer-events: var(--fsb-pill-hit, auto); }
       .pl-host.ask .pl-field, .pl-host.steer .pl-field { opacity: 1; visibility: visible; transition: opacity 0.3s ease 0.2s, transform 0.5s var(--morph) 0.14s, visibility 0s; }
-      .pl-host.ask .pl-row, .pl-host.ask .pl-text, .pl-host.ask .pl-more, .pl-host.ask .pl-track { opacity: 0; transition: opacity 0.14s ease; }
-      .pl-field.box { left: 8px; right: 8px; bottom: 8px; top: auto; height: var(--pill-field, ${PILL_FIELD_HEIGHT}px); border-radius: 12px; overflow: hidden; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+      .pl-host.ask .pl-row, .pl-host.ask .pl-text, .pl-host.ask .pl-more { opacity: 0; transition: opacity 0.14s ease; }
+      .pl-field.box { left: 8px; width: calc(var(--pill-bar, ${PILL_BAR_W}px) - 16px); bottom: 8px; top: auto; height: var(--pill-field, ${PILL_FIELD_HEIGHT}px); border-radius: 12px; overflow: hidden; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
       .pl-host:not(.steer) .pl-field.box { transform: translateY(6px); }
       .pl-host.typing .pl-field.box { box-shadow: inset 0 0 0 1px rgba(255, 140, 0, 0.6); }
       .pl-host.steer .pl-in, .pl-host.steer .pl-out { -webkit-line-clamp: 1; }
-      .pl-host.steer .pl-track { opacity: 0; }
       /* A click on the pill opens the bar; this is the same for the keyboard. */
       .pl-open { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 18px; background: none; pointer-events: none; }
       .pl-open:focus-visible { outline: 2px solid #ffb45c; outline-offset: 2px; }
@@ -550,7 +551,7 @@
          one clock by script: sweep on the track, orbit and ring on the border,
          breathe on the wordmark. */
       .pl-track { position: absolute; left: 12px; right: 14px; bottom: 4px; height: 2px; border-radius: 1px; overflow: hidden; background: rgba(255, 255, 255, 0.1); opacity: 0; transition: opacity 0.3s ease; }
-      .pl-host.track .pl-track { opacity: 1; }
+      .pl-host.track:not(.ask):not(.steer) .pl-track { opacity: 1; }
       .pl-fill { display: block; width: 38%; height: 100%; border-radius: 1px; background: linear-gradient(90deg, #ff8c00, #ff6600); }
       .pl-host.det .pl-fill { width: 100%; transform-origin: 0 50%; transition: transform 0.3s ease-out; }
       .pl-host.done .pl-fill, .pl-host.error .pl-fill, .pl-host.partial .pl-fill, .pl-host.stopped .pl-fill { width: 100%; transform: none !important; }
@@ -891,7 +892,8 @@
         : pillMotionFrame(form, p);
 
       var sweep = form === 'sweep' && v.percent === null;
-      c.classList.toggle('track', ended || v.percent !== null || sweep);
+      // Under an answer the pill is done and still: the check and the ring say so.
+      c.classList.toggle('track', (ended && !this._pinned) || v.percent !== null || sweep);
       if (sweep) {
         pillSetStyle(q.fill, q.last, 'fill', 'transform', 'translateX(' + m.sweepX.toFixed(1) + '%)');
       } else if (q.last.fill && q.last.fill.indexOf('translateX') === 0) {
@@ -967,6 +969,7 @@
       var h = seed || head ? PILL_ROW_HEIGHT : fullH;
       if (bar) {
         w = this._barWidth();
+        c.style.setProperty('--pill-bar', w + 'px');
         h = bar === 'ask' ? this._fieldH : PILL_ROW_HEIGHT + 5 + 17 + PILL_FIELD_GAPS.above + this._fieldH + PILL_FIELD_GAPS.below;
       }
       var area = w * h;
@@ -1063,14 +1066,14 @@
       if (!this.container) return;
       this._revive();
       var v = this._view;
-      v.phaseTone = v.tone = PILL_ENDED[tone] ? tone : 'done';
+      v.phaseTone = v.tone = PILL_END_LINES[tone] ? tone : 'done';
       v.kind = null;
       v.percent = null;
       if (v.name) this._setName('');
       v.agentId = '';
       this._frozen = true;
       this._stopTimerLoop();
-      this._setTime(this._formatElapsed(Math.max(0, Number(elapsedMs) || 0)));
+      this._setTime(tone === 'waiting' ? '' : this._formatElapsed(Math.max(0, Number(elapsedMs) || 0)));
       this._lastDetail = PILL_END_LINES[v.tone];
       this._scheduleTextWrite({ detail: this._lastDetail, count: '' }, true);
       if (!this._pinned) {
@@ -1189,6 +1192,10 @@
 
       // Create host element
       this.host = markOverlayElement(document.createElement('div'), 'progress-host');
+      if (!this.host.style) {   // an XML document has no HTML elements to draw with
+        this.host = null;
+        return;
+      }
       this.host.id = 'fsb-progress-host';
       // Reset all inherited styles and position at top of stacking context
       // z-index is kept as fallback for browsers without Popover API support
@@ -3832,7 +3839,9 @@
       viewportGlow.destroy();
       actionGlowOverlay.destroy();
       highlightManager.cleanup();
-      progressOverlay.destroy();
+      // The page may stay after all (a download, a "leave this page?" question),
+      // so an open bar or answer goes only with the page itself.
+      if (!FSB.headsUp?.up()) progressOverlay.destroy();
       replayPlayerOverlay.destroy();
       elementInspector.disable();
       FSB.overlayState = null;

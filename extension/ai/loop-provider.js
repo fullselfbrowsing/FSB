@@ -84,6 +84,16 @@
     };
   }
 
+  const NAMES = { xai: 'xAI', openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Gemini', openrouter: 'OpenRouter' };
+
+  /** The chosen provider's name while its key is not set, else ''. Local and custom endpoints can do without one. */
+  async function missingKey() {
+    const stored = (await chrome.storage.local.get(SETTING_KEYS)) || {};
+    const providerKey = stored.modelProvider || stored.provider || 'xai';
+    const { keyField } = providerConfigs()[providerKey] || {};
+    return NAMES[providerKey] && keyField && !stored[keyField] ? NAMES[providerKey] : '';
+  }
+
   // Counts one model step: tokens, cost, the analytics the control panel
   // reads, and the session fields the heartbeat and the dashboard read. A
   // model call that is not a step of the run (the summary before a trim) passes
@@ -115,7 +125,7 @@
     return !!error && error.status === 400 && /signature/i.test(detail) && /thinking/i.test(detail);
   }
 
-  const api = { LIMITS, WINDOW_BY_PREFIX, SETTING_KEYS, contextWindow, loadSettings, recordUsage, userMessage, imageRejection, reasoningRejection };
+  const api = { LIMITS, WINDOW_BY_PREFIX, SETTING_KEYS, contextWindow, loadSettings, missingKey, recordUsage, userMessage, imageRejection, reasoningRejection };
   root.FsbLoopProvider = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

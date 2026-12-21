@@ -5203,6 +5203,14 @@
       }
     }
   },
+  "headsup_no_key": {
+    "message": "FSB 需要 $NAME$ 的 API 金鑰才能開始任務。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_locked_other": {
     "message": "另一個代理正在使用此分頁"
   },

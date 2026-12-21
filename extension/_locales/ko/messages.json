@@ -5203,6 +5203,14 @@
       }
     }
   },
+  "headsup_no_key": {
+    "message": "FSB가 작업을 시작하려면 $NAME$ API 키가 필요합니다.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_locked_other": {
     "message": "다른 에이전트가 이 탭을 사용 중입니다"
   },

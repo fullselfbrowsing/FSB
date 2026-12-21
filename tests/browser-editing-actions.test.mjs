@@ -2092,6 +2092,38 @@ test('the live pill docks at six positions, opens into the bar and saves only co
     await mouse('mouseReleased', 5, 300);
     assert.deepEqual(await evaluate(ws, 'messages'), ['open', 'stop', 'close']);
 
+    // A page's modal dialog makes everything outside it dead to the mouse, so
+    // the bar moves into it, with its frames as they were, and back out again.
+    const pressStop = async () => {
+      const one = (await buttons()).find(({ name }) => name === 'stop');
+      await mouse('mousePressed', one.x + 22, one.y + 22);
+      await mouse('mouseReleased', one.x + 22, one.y + 22);
+    };
+    await evaluate(ws, `
+      messages.length = 0;
+      const frame = pill.shadow.querySelector('iframe');
+      let loads = 0;
+      frame.addEventListener('load', () => loads++);
+      const modal = document.body.appendChild(document.createElement('dialog'));
+      modal.append('Sign in');
+      modal.showModal();
+    `);
+    await sleep(700);
+    assert.equal(await evaluate(ws, 'pill.host.parentNode === modal'), true, 'the bar is in the dialog');
+    await pressStop();
+    assert.deepEqual(await evaluate(ws, 'messages'), ['stop'], 'Stop works over a modal dialog');
+    assert.equal(await evaluate(ws, "loads === 0 || !('moveBefore' in Element.prototype)"), true, 'the text box is not loaded again');
+    await evaluate(ws, 'modal.close()');
+    await sleep(700);
+    assert.equal(await evaluate(ws, 'pill.host.parentNode === document.documentElement'), true, 'and it goes back');
+    await evaluate(ws, 'modal.showModal()');
+    await sleep(700);
+    await evaluate(ws, 'modal.remove()');
+    await sleep(700);
+    assert.equal(await evaluate(ws, 'pill.host.parentNode === document.documentElement'), true, 'a dialog that goes does not take the bar with it');
+    await pressStop();
+    assert.deepEqual(await evaluate(ws, 'messages'), ['stop', 'stop']);
+
     await cdp(ws, 'Emulation.setDeviceMetricsOverride', { width: 480, height: 600, deviceScaleFactor: 1, mobile: false });
     for (const position of ['bottom-center', 'bottom-right']) {
       await evaluate(ws, `choose(${JSON.stringify(position)}); pill._render();`);

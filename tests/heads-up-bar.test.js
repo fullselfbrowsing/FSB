@@ -283,6 +283,12 @@ test('a result stays with its check mark until its card is closed', async () => 
   assert.ok(w.part('card').classList.contains('show'));
   assert.strictEqual(w.part('card').style.getPropertyValue('--hu-card-height'), '210px');
   assert.strictEqual(w.part('card').style.getPropertyValue('--hu-card-width'), '320px');
+  // The shadow is an element of its own under the pill, and the card is above
+  // it: a pill whose shadow falls on the card keeps the approve buttons asleep.
+  const shade = w.part('shade');
+  assert.ok(shade.classList.contains('show') && shade.style.getPropertyValue('--hu-card-height') === '210px');
+  const css = SOURCES.find(([file]) => file === 'content/heads-up.js')[1];
+  assert.match(css, /\.hu-card \{ z-index: 2;[^}]*box-shadow: 0 0 0 1px rgba\(255, 255, 255, 0\.22\); \}/);
   card.say({ type: 'size', height: 300, wide: true });
   assert.strictEqual(w.part('card').style.getPropertyValue('--hu-card-width'), '480px');
   w.pill.hide();
@@ -292,6 +298,40 @@ test('a result stays with its check mark until its card is closed', async () => 
   await w.apply({ canAsk: true });
   w.after(3000);
   assert.strictEqual(w.pill.host, null);
+});
+
+test('the progress line shows while a run works, and not beside the box or under an answer', async () => {
+  const w = makePage();
+  await w.apply(RUNNING);
+  w.pill.create();
+  w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Reading' }, progress: { mode: 'determinate', percent: 40 } });
+  assert.ok(w.has('track'));
+  assert.match(w.root.querySelectorAll('style').map((one) => one.textContent).join(''), /\.pl-host\.track:not\(\.ask\):not\(\.steer\) \.pl-track \{ opacity: 1; \}/);
+  await w.apply(done('done'));
+  assert.ok(w.has('done') && !w.has('track'));
+});
+
+test('a text box that never answers is reported once; one that answers is not', async () => {
+  const blocked = makePage();
+  await blocked.apply(ASK);
+  blocked.after(2900);
+  assert.deepStrictEqual(blocked.asked, []);
+  blocked.after(200);
+  assert.deepStrictEqual(blocked.asked, ['blocked']);
+  const fine = makePage();
+  await fine.apply(ASK);
+  (await fine.load('field')).say({ type: 'size', height: 44 });
+  fine.after(5000);
+  assert.deepStrictEqual(fine.asked, []);
+});
+
+test('the worker hears whether this page can show the bar', async () => {
+  const w = makePage();
+  assert.strictEqual(w.FSB.headsUp.apply(structuredClone(ASK)), true);
+  const xml = makePage();
+  xml.pill.create = () => {};   // an XML document has no HTML elements to draw with
+  assert.strictEqual(xml.FSB.headsUp.apply(structuredClone(ASK)), false);
+  assert.strictEqual(xml.FSB.headsUp.apply({ canAsk: true }), true, 'nothing to show is no failure');
 });
 
 test('a stopped run says so and leaves after three seconds', async () => {
@@ -406,6 +446,36 @@ test("another agent's run takes the place of an old answer", async () => {
   assert.deepStrictEqual(busy.asked, [], 'a run of its own is left alone');
 });
 
+test('a request that came on its own: the pill waits, and another agent may use its line', async () => {
+  const w = makePage();
+  const WAITS = { open: null, card: true, waits: true, canAsk: true };
+  await w.apply(WAITS);
+  (await w.load('card')).say({ type: 'size', height: 100 });
+  assert.ok(w.has('waiting') && w.line() === 'Waiting');
+  assert.strictEqual(w.pill.container.querySelector('.pl-time').textContent, '', 'nothing runs, so no time');
+  w.after(60000);
+  assert.ok(w.pill.host, 'it stays until it is answered');
+  w.FSB.headsUp.yield({ lifecycle: 'running' });
+  w.pill.update({ lifecycle: 'running', phase: 'acting', clientLabel: 'Codex', display: { detail: 'Reading' } });
+  w.after(1000);
+  assert.ok(!w.has('waiting') && w.part('card').classList.contains('show'));
+  assert.deepStrictEqual(w.asked, [], 'the question is still open');
+  const other = makePage();
+  await other.apply(WAITS);
+  await other.apply({ canAsk: true });
+  other.after(3000);
+  assert.strictEqual(other.pill.host, null, 'answered: it goes');
+});
+
+test('the text box has the width of the open bar before the pill has grown', async () => {
+  const w = makePage();
+  await w.apply(ASK);
+  assert.strictEqual(w.pill.container.style.getPropertyValue('--pill-bar'), '320px');
+  const css = SOURCES.find(([file]) => file === 'content/visual-feedback.js')[1];
+  assert.match(css, /\.pl-field \{[^}]*width: calc\(var\(--pill-bar/);
+  assert.match(css, /\.pl-field\.box \{[^}]*width: calc\(var\(--pill-bar/);
+});
+
 test('a frame that lost its token gets another, a page that asks gets none', async () => {
   const w = makePage();
   await w.apply(ASK);
@@ -429,6 +499,17 @@ test('a sleeping worker is woken by both frames after each change', async () => 
   const card = await w.load('card');
   await w.apply(done('done', { open: 'ask', field: true, list: true }));
   assert.ok(field.port.sent.some((m) => m.type === 'wake') && card.port.sent.some((m) => m.type === 'wake'));
+});
+
+test('a page that may be left keeps an open answer; a pill alone goes', async () => {
+  const w = makePage();
+  await w.apply(done('done'));
+  w.fire('beforeunload', {});
+  assert.ok(w.pill.host, 'a download asks to leave the page too');
+  const alone = makePage();
+  alone.pill.create();
+  alone.fire('beforeunload', {});
+  assert.strictEqual(alone.pill.host, null);
 });
 
 test('a page back from the cache asks what it missed', async () => {

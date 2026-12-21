@@ -288,12 +288,17 @@ test('a result: how it went, how long, and Try again when it did not finish', as
   assert.strictEqual(done.button('Try again'), undefined);
   done.button('Close').click();
   assert.strictEqual(done.last().type, 'close');
-  const partial = card({ view: 'result', returned: 'unread', result: { tone: 'partial', text: 'Half', steps: 1, ms: 61000, nextStep: 'Sign in first' } });
-  assert.match(partial.says(), /Partial result1 step · 1:01.*Half.*Sign in first.*It is back in the message box/);
+  const partial = card({ view: 'result', returned: 'unread', result: { tone: 'partial', text: 'Half', steps: 1, ms: 61000 } });
+  assert.match(partial.says(), /Partial result1 step · 1:01.*Half.*It is back in the message box/);
   partial.button('Try again').click();
   assert.strictEqual(partial.last().type, 'retry');
   assert.match(card({ view: 'result', result: { tone: 'failed', text: '' } }).says(), /Not finished.*The agent stopped before the task was complete/);
   assert.strictEqual(card({ view: 'result', busy: true, result: { tone: 'failed', text: 'x' } }).button('Try again').disabled, true);
+  const provider = card({ view: 'result', result: { tone: 'failed', text: 'Your credits ran out.', settings: true } });
+  provider.button('Open settings').click();
+  assert.deepStrictEqual(provider.last(), { type: 'settings', section: 'api-config' });
+  assert.strictEqual(card({ view: 'result', result: { tone: 'failed', text: 'Only the owner can delete it.' } }).button('Open settings'), undefined);
+  assert.match(card({ view: 'result', result: { tone: 'done', text: 'x', ms: 10900 } }).says(), /0:10/, 'seconds as the pill counts them');
   const used = (usage) => card({ view: 'result', result: { tone: 'done', text: 'x', usage } }).says();
   assert.match(used({ tokens: 1200, billing: 'included' }), /1,200 tokens · Included in your subscription/);
   assert.match(used({ tokens: null, billing: 'usd', usd: 0.12 }), /\$0\.1200 USD/);
@@ -353,6 +358,12 @@ test('why a task did not start, with the command to copy', async () => {
   const error = card({ view: 'error', text: 'No API key.' });
   error.button('Open settings').click();
   assert.deepStrictEqual(error.last(), { type: 'settings', section: 'api-config' });
+  const key = card({ view: 'error', needsKey: 'xAI' });
+  assert.match(key.says(), /Not started.*FSB needs an API key for xAI before it can start a task\./);
+  assert.deepStrictEqual(key.missing, []);
+  assert.ok(key.button('Open settings').classList.contains('go') && !key.button('Try again').classList.contains('go'), 'the settings come first');
+  key.button('Open settings').click();
+  assert.deepStrictEqual(key.last(), { type: 'settings', section: 'api-config' });
 });
 
 test('Allow waits until the card has been in plain sight for a moment', async () => {

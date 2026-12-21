@@ -4635,6 +4635,9 @@ chrome.webNavigation.onCommitted.addListener((details) => {
     }
   } catch (_e) { /* swallow -- diagnostic is best-effort */ }
 
+  // The bar, a run's pill or an open answer goes on in the new document.
+  globalThis.fsbHeadsUp?.restore(tabId, { inject: true }).catch(() => {});
+
   automationLogger.logComm(null, 'nav', 'state_cleared', true, {
     tabId,
     transitionType: details.transitionType,
@@ -5190,10 +5193,38 @@ async function collectMcpDiagnosticsSnapshot() {
 
 // Enhanced content script injection with retry logic and page load checks
 const contentScriptInjectionFlights = new Map();
-async function ensureContentScriptInjected(tabId, maxRetries = 3) {
+async function injectContentScripts(tabId) {
+  // Clear re-injection guards so content scripts re-initialize with fresh extension context.
+  // After extension reload, old content scripts have invalidated chrome.runtime contexts.
+  // This lets the new injection create scripts with valid chrome.runtime.id.
+  await chrome.scripting.executeScript({
+    target: { tabId, frameIds: [0] },
+    world: 'ISOLATED',
+    injectImmediately: true,
+    func: () => {
+      globalThis.__FSB_AUTOMATION_LOGGER_LOADED__ = false;
+      if (window.FSB) window.FSB = undefined;
+      window.__FSB_SKIP_INIT__ = false;
+      // A page that has only just begun to load has no body yet.
+      if (!document.body) return new Promise((resolve) => document.addEventListener('DOMContentLoaded', () => resolve(), { once: true }));
+    }
+  });
+
+  await chrome.scripting.executeScript({
+    target: { tabId, frameIds: [0] },  // frameIds: [0] = main frame only
+    files: CONTENT_SCRIPT_FILES,
+    world: 'ISOLATED',  // Explicitly specify isolated world
+    injectImmediately: true  // Don't wait for document_idle
+  });
+  // The document now holds a content script.
+  contentScriptAbsentTabs.delete(tabId);
+}
+
+// `absent`: the caller just heard from Chrome that nothing listens on the page.
+async function ensureContentScriptInjected(tabId, maxRetries = 3, { absent = false } = {}) {
   let flight = contentScriptInjectionFlights.get(tabId);
   if (!flight) {
-    flight = ensureContentScriptInjectedUnlocked(tabId, maxRetries);
+    flight = ensureContentScriptInjectedUnlocked(tabId, maxRetries, absent);
     contentScriptInjectionFlights.set(tabId, flight);
     flight.finally(() => {
       if (contentScriptInjectionFlights.get(tabId) === flight) contentScriptInjectionFlights.delete(tabId);
@@ -5210,9 +5241,16 @@ async function ensureContentScriptInjected(tabId, maxRetries = 3) {
     }, 12000))]);
 }
 
-async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
+async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3, absent = false) {
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
+      // Nothing to probe or wait for: the user clicked and waits for the bar.
+      if (absent && attempt === 1) {
+        automationLogger.logComm(null, 'send', 'inject', true, { tabId, attempt, source: 'absent' });
+        await injectContentScripts(tabId);
+        return true;
+      }
+
       // Wait for page to be fully loaded before health check
       const tab = await chrome.tabs.get(tabId);
       if (tab.status === 'loading') {
@@ -5310,28 +5348,7 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
       // then messaging/lifecycle last (they depend on all above).
       automationLogger.logComm(null, 'send', 'inject', true, { tabId, attempt });
 
-      // Clear re-injection guards so content scripts re-initialize with fresh extension context.
-      // After extension reload, old content scripts have invalidated chrome.runtime contexts.
-      // This lets the new injection create scripts with valid chrome.runtime.id.
-      await chrome.scripting.executeScript({
-        target: { tabId, frameIds: [0] },
-        world: 'ISOLATED',
-        injectImmediately: true,
-        func: () => {
-          globalThis.__FSB_AUTOMATION_LOGGER_LOADED__ = false;
-          if (window.FSB) window.FSB = undefined;
-          window.__FSB_SKIP_INIT__ = false;
-        }
-      });
-
-      await chrome.scripting.executeScript({
-        target: { tabId, frameIds: [0] },  // frameIds: [0] = main frame only
-        files: CONTENT_SCRIPT_FILES,
-        world: 'ISOLATED',  // Explicitly specify isolated world
-        injectImmediately: true  // Don't wait for document_idle
-      });
-      // The document now holds a content script.
-      contentScriptAbsentTabs.delete(tabId);
+      await injectContentScripts(tabId);
 
       // Wait for ready signal or timeout
       automationLogger.logComm(null, 'receive', 'ready_signal', true, { tabId, status: 'waiting' });
@@ -10306,8 +10323,8 @@ async function fsbStopLocalAutomationForTakeControl(tabId, ownerAgentId) {
 async function fsbStopOutsideAgent(tabId) {
   const registry = globalThis.fsbAgentRegistryInstance;
   const owner = registry && typeof registry.getOwner === 'function' ? registry.getOwner(tabId) : null;
-  const pillToken = mcpVisualSessionManager ? mcpVisualSessionManager.getTokenForTab(tabId) : null;
-  if (!owner && !pillToken) return false;
+  const pill = await fsbOutsidePill(tabId);
+  if (!owner && !pill) return false;
   if (owner && !owner.startsWith('legacy:')) {
     const delegationId = fsbDelegationOwning(tabId, owner);
     if (delegationId) {
@@ -10319,8 +10336,30 @@ async function fsbStopOutsideAgent(tabId) {
       if (registry.getOwner(tabId) === owner) return false;
     }
   }
-  if (pillToken) await clearMcpVisualSession(pillToken, { reason: 'user_stopped' });
+  if (pill) await pill.clear();
   return true;
+}
+
+// What another program's pill in a tab stands for, or null: a session its
+// client opened (start_visual_session), or the one FSB keeps between its calls
+// (utils/mcp-visual-session-lifecycle.js). FSB's own runs keep one of those too.
+async function fsbOutsidePill(tabId) {
+  const token = mcpVisualSessionManager ? mcpVisualSessionManager.getTokenForTab(tabId) : null;
+  const session = token ? mcpVisualSessionManager.getSession(token) : null;
+  if (session) {
+    return {
+      label: session.clientLabel, working: session.lifecycle !== 'final',
+      clear: () => clearMcpVisualSession(token, { reason: 'user_stopped' })
+    };
+  }
+  const key = 'mcpVisualSession:' + tabId;
+  let entry = null;
+  try { entry = (await chrome.storage.session.get(key))[key]; } catch (_error) { /* no pill */ }
+  if (!entry || entry.driver === 'autopilot') return null;
+  return {
+    label: entry.client, working: entry.isFinal !== true && Date.now() < entry.deadlineAt,
+    clear: () => MCPVisualSessionLifecycleUtils.clearVisualSession(tabId, { reason: 'user_stopped' })
+  };
 }
 
 // The delegated run whose agent holds a tab, or null.
@@ -14291,13 +14330,17 @@ function fsbHeadsUpDispatch(request) {
 // To the tab's top frame. False when the page has no content script and none
 // could be put in, as on the Chrome Web Store.
 async function fsbHeadsUpDeliver(tabId, message, { inject = false } = {}) {
+  let absent = false;
   const send = () => Promise.race([
     chrome.tabs.sendMessage(tabId, message, { frameId: 0 }),
     new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 1000))
-  ]).then((reply) => reply?.ok === true, () => false);
+  ]).then((reply) => reply?.ok === true, (error) => {
+    absent = /Receiving end does not exist/i.test(error?.message || '');
+    return false;
+  });
   if (await send()) return true;
   if (!inject) return false;
-  try { await ensureContentScriptInjected(tabId, 1); } catch (_error) { return false; }
+  try { await ensureContentScriptInjected(tabId, 1, { absent }); } catch (_error) { return false; }
   return send();
 }
 
@@ -14305,15 +14348,14 @@ async function fsbHeadsUpForeignOwner(tabId) {
   if (globalThis.fsbAgentRegistryReady) await globalThis.fsbAgentRegistryReady;
   const registry = globalThis.fsbAgentRegistryInstance;
   const owner = registry && typeof registry.getOwner === 'function' ? registry.getOwner(tabId) : null;
-  const pillToken = mcpVisualSessionManager ? mcpVisualSessionManager.getTokenForTab(tabId) : null;
-  const pill = pillToken ? mcpVisualSessionManager.getSession(pillToken) : null;
+  const pill = await fsbOutsidePill(tabId);
   if (!pill && (!owner || owner.startsWith('legacy:'))) return null;
   let labels = null;
   try { labels = (await chrome.storage.session.get('fsbAgentClientLabels')).fsbAgentClientLabels; } catch (_error) { /* no name */ }
   return {
     agentId: owner || '',
-    label: (labels && typeof labels[owner] === 'string' && labels[owner]) || pill?.clientLabel || '',
-    working: !!pill && pill.lifecycle !== 'final',
+    label: (labels && typeof labels[owner] === 'string' && labels[owner]) || pill?.label || '',
+    working: pill?.working === true,
     delegationId: owner ? fsbDelegationOwning(tabId, owner) : null
   };
 }
@@ -14335,6 +14377,7 @@ const fsbHeadsUp = FsbHeadsUp.createHeadsUp({
   dispatch: fsbHeadsUpDispatch,
   deliver: fsbHeadsUpDeliver,
   status: (tabId, data) => { sendSessionStatus(tabId, data).catch(() => {}); },
+  missingKey: () => FsbLoopProvider.missingKey(),
   restricted: isRestrictedURL,
   sheetOpen: (tabId) => globalThis.fsbVaultFill?.sheetOpenOn(tabId) === true,
   openPanel: fsbHeadsUpOpenPanel,

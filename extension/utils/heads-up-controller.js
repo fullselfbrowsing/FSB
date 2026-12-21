@@ -47,6 +47,7 @@
  *                     the extension would call it;
  *   deliver(tabId, message, { inject })  sends to the tab's top frame;
  *   status(tabId, data)                  the status pill's line;
+ *   missingKey()             the AI provider that still needs a key, or '';
  *   restricted(url), openPanel(tab, section), openTab(url);
  *   liveSession(tabId)       the FSB session working in a tab, or null;
  *   sessionInfo(sessionId)   { steps } while the run is known, else null;
@@ -196,11 +197,20 @@
 
     // ---- what the page and the frames see --------------------------------------
 
+    // A card goes with what it belongs to: a run, an answer or the open bar.
+    // One with only the bar behind it, such as a conversation or a question,
+    // hides when the bar closes and is back when it opens. A request that came
+    // on its own (`asks`) stays until it is answered.
+    function cardUp(st) {
+      return !!st.card && !!(st.open || st.run || st.starting || st.result || st.card.asks);
+    }
+
     // For the content script: which buttons and frames to show. No text the
     // user typed and no answer crosses here.
     function pageState(tabId) {
       const st = at(tabId);
       const running = !!st.run || !!st.starting;
+      const card = cardUp(st);
       const steerable = !!st.run && st.run.steerable === true;
       return {
         canAsk,
@@ -210,8 +220,9 @@
         running,
         own: !!st.run || !!st.starting,
         steerable,
-        card: !!st.card,
-        list: !!st.card && st.card.view === 'list',
+        card,
+        list: card && st.card.view === 'list',
+        waits: card && !!st.card.asks && !st.open && !running && !st.result,   // the pill has nothing else to say
         result: st.result && !running
           ? { tone: st.result.tone, ms: st.result.ms || 0, id: st.result.id || st.result.sessionId || '' }
           : null
@@ -474,6 +485,7 @@
       noteSeen(st, run.conversationId);
       Object.assign(old, { run: null, draft: '', queue: '', returned: null, card: null, open: null });
       if (run.conversationId) setConversation(to, run.conversationId);
+      deps.status(from, { phase: 'ended', reason: 'tab_switch' });   // its pill goes from the old page
       push(from);
       push(to);
     }
@@ -615,6 +627,9 @@
       if (!checked || checked.ok !== true || checked.kind !== 'api') {
         return failStart(tabId, text, setupCard(checked));
       }
+      const missing = await deps.missingKey();
+      if (!current()) return false;
+      if (missing) return failStart(tabId, text, { view: 'error', needsKey: plainText(missing, 60) });
 
       const conversationId = await conversationFor(tabId);
       const agent = await deps.dispatch({ action: 'ensureLegacyAgent', surface: 'headsup' }).catch(() => null);
@@ -663,7 +678,7 @@
         view: 'consent', task, agent: plainText(provider.providerLabel, 60),
         providerId: provider.providerId, challengeId: consent.challengeId, failed: null
       };
-      st.open = null;
+      st.open = 'ask';
       setDraft(tabId, joinText(task, st.draft));
       deps.status(tabId, { phase: 'ended', reason: 'not_started' });
       push(tabId);
@@ -756,13 +771,18 @@
       if (tabId === null) return;
       const st = at(tabId);
       const run = st.run;
+      const began = run.state !== 'running' && snapshot.state === 'running';
       run.state = snapshot.state;
       if (!AGENT_ENDED[snapshot.state]) {
+        // Its steps are in the card. The pill only stops saying that it starts.
+        if (began) deps.status(tabId, { phase: 'acting', taskName: run.task, statusText: 'Working' });
         if (st.card && st.card.view === 'agent') post(tabId, 'card', await cardState(tabId));
         save();
         return;
       }
       st.run = null;
+      // No one else tells the page: its glow and its track would go on.
+      deps.status(tabId, { phase: 'ended', reason: snapshot.state });
       const terminal = snapshot.terminal || {};
       const answer = plainText(terminal.answer, 200000);
       if (snapshot.state === 'stopped') {
@@ -813,7 +833,7 @@
 
     function decisionCard(request) {
       return {
-        view: 'replay-decision', sessionId: request.sessionId, stepNumber: request.stepNumber,
+        view: 'replay-decision', asks: true, sessionId: request.sessionId, stepNumber: request.stepNumber,
         label: plainText(deps.replayLabel({ tool: request.tool }), 160), error: plainText(request.error, 500)
       };
     }
@@ -886,10 +906,10 @@
     async function offerReplay(tabId, approval) {
       await ready();
       const st = at(tabId);
-      if (st.run || st.starting || (st.card && st.card.view !== 'list')) return false;
+      if (st.run || st.starting || (cardUp(st) && st.card.view !== 'list')) return false;
       const before = st.card;
       st.card = {
-        view: 'replay', id: approval.sessionId, requestId: approval.requestId,
+        view: 'replay', asks: true, id: approval.sessionId, requestId: approval.requestId,
         manifestHash: approval.manifestHash, preview: replayView(approval.preview || {})
       };
       if (await push(tabId, { inject: true })) return true;
@@ -929,7 +949,7 @@
         if (reply && reply.success === true) {
           await append(run.conversationId, 'user', words);
           await closeBar(tabId);
-          deps.status(tabId, { phase: 'planning', taskName: run.task, statusText: 'Got it. Adjusting the plan' });
+          deps.status(tabId, { phase: 'planning', taskName: run.task, statusText: 'Got it. Adjusting the plan', whole: true });
           return true;
         }
       }
@@ -1033,7 +1053,7 @@
         text, task: run.task, sessionId: detail.sessionId, id: detail.sessionId,
         steps: Number.isFinite(info.steps) ? info.steps : null,
         ms: now() - (run.startedAt || now()),
-        nextStep: plainText(detail.nextStep, 1000)
+        settings: failed && detail.reason === 'error'   // the provider's failure, not the task's
       });
     }
 
@@ -1053,7 +1073,7 @@
         if (reply && reply.snapshot) await onDelegation(reply.snapshot);
         const stopped = !!(reply && reply.ok);
         // Still ours, so Stop stays on the page until the agent is known to be gone.
-        if (!stopped && at(tabId).run) deps.status(tabId, { phase: 'planning', taskName: run.task, statusText: 'Stop is not confirmed. Press Stop again.' });
+        if (!stopped && at(tabId).run) deps.status(tabId, { phase: 'planning', taskName: run.task, statusText: 'Stop is not confirmed. Press Stop again.', whole: true });
         return stopped;
       }
       const live = run || deps.liveSession(tabId);
@@ -1108,6 +1128,11 @@
           await push(tabId);
           return { ok: true };
         case 'panel':
+          deps.openPanel(sender.tab);
+          return { ok: true };
+        case 'blocked':   // the page keeps the text box from running
+          if (st.open !== 'ask') return { ok: false };
+          await closeBar(tabId);
           deps.openPanel(sender.tab);
           return { ok: true };
         case 'stop':
@@ -1300,12 +1325,15 @@
       });
     }
 
-    /** The page is back after a navigation, or its content scripts are new. */
-    async function restore(tabId) {
+    /**
+     * The page is back after a navigation, or its content scripts are new.
+     * `inject`: a new document, which has none yet.
+     */
+    async function restore(tabId, { inject = false } = {}) {
       await ready();
       const st = tabs.get(tabId);
-      if (!st || !(st.open || st.card || st.run || st.starting || st.result)) return;
-      await push(tabId);
+      if (!st || !(st.open || cardUp(st) || st.run || st.starting || st.result)) return;
+      await push(tabId, { inject });
     }
 
     async function onTabRemoved(tabId) {

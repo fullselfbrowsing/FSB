@@ -1107,7 +1107,7 @@ function checkCardFrame() {
   }
   {
     const cardRules = CSS.split('\n').filter((line) => /^\.cx-(card|brand|cards|pick)/.test(line));
-    check(cardRules.length === 8 && cardRules.every((line) => !/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(line)),
+    check(cardRules.length === 9 && cardRules.every((line) => !/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(line)),
       'the card rows add layout only, no colour of their own');
     check(/\.cx-cards \{[^}]*max-height: 252px; overflow-y: auto;/.test(CSS) && /\.cx-pick \{[^}]*flex: none;/.test(CSS),
       'a long list scrolls inside the sheet, each row keeping its 44px');

@@ -303,7 +303,9 @@ test('an injection that never settles does not pin the tab past its timeout', as
 function unlockedInjection({ absent, failFirstInjection = false }) {
   const start = background.indexOf('async function ensureContentScriptInjectedUnlocked(');
   const end = background.indexOf('\nfunction fsbTriggerObserveWatchdogName(', start);
-  const source = background.slice(start, end).replace('1000 * Math.pow(2, attempt - 1)', '5');
+  const inject = background.indexOf('async function injectContentScripts(');
+  const source = background.slice(inject, background.indexOf('\n}\n', inject) + 3)
+    + background.slice(start, end).replace('1000 * Math.pow(2, attempt - 1)', '5');
   const events = [];
   let fileInjections = 0;
   const context = {
@@ -346,6 +348,12 @@ test('a document that may already hold a content script is still probed before i
   const { ensure, events } = unlockedInjection({ absent: false });
   assert.equal(await ensure(9, 1), true);
   assert.deepEqual(events, ['probe', 'inject', 'probe']);
+});
+
+test('a caller that heard nothing listens gets the scripts at once, on a loading page too', async () => {
+  const { ensure, events } = unlockedInjection({ absent: false });
+  assert.equal(await ensure(9, 1, true), true);
+  assert.deepEqual(events, ['inject'], 'no wait for the page, no probe before or after');
 });
 
 test('only the first attempt skips the probe after a failed injection', async () => {

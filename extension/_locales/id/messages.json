@@ -5203,6 +5203,14 @@
       }
     }
   },
+  "headsup_no_key": {
+    "message": "FSB memerlukan kunci API $NAME$ sebelum dapat memulai tugas.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_locked_other": {
     "message": "Agen lain sedang memakai tab ini"
   },

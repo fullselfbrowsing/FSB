@@ -60,7 +60,7 @@
   }
 
   function clock(ms) {
-    const seconds = Math.max(0, Math.round((ms || 0) / 1000));
+    const seconds = Math.max(0, Math.floor((ms || 0) / 1000));   // as the pill counts
     return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   }
 
@@ -220,6 +220,14 @@
       tellBar({ type: 'text', has });
     }
   }
+
+  // Another width wraps the text anew: the page got narrower, say.
+  let fitWidth = 0;
+  window.addEventListener('resize', () => {
+    if (role !== 'field' || window.innerWidth === fitWidth) return;
+    fitWidth = window.innerWidth;
+    fit();
+  });
 
   function submit(queue) {
     const text = box.value;
@@ -401,11 +409,10 @@
     const failed = result.tone === 'failed';
     const nodes = [cap(heads[result.tone] || say('headsup_result', 'Result'), meta, { tone: result.tone })];
     nodes.push(answer(result.text || (failed ? line('$NAME$ stopped before the task was complete.', { name: { english: 'The agent' } }) : line('Completed')), failed));
-    if (result.nextStep) nodes.push(el('p', 'say soft', result.nextStep));
     const used = usage(result.usage);
     if (used) nodes.push(el('p', 'say soft', used));
     nodes.push(returnedNote());
-    if (failed || result.tone === 'partial') nodes.push(actions(again()));
+    if (failed || result.tone === 'partial') nodes.push(actions(again(), result.settings ? settings(say('headsup_settings', 'Open settings')) : null));
     return nodes;
   }
 
@@ -540,6 +547,13 @@
   }
 
   function drawError() {
+    if (view.needsKey) {
+      return [
+        cap(say('headsup_not_started', 'Not started'), '', { tone: 'partial' }),
+        el('p', 'say', say('headsup_no_key', 'FSB needs an API key for $NAME$ before it can start a task.', { name: view.needsKey })),
+        actions(button(say('headsup_settings', 'Open settings'), () => send({ type: 'settings', section: 'api-config' }), { go: true }), again({ go: false }))
+      ];
+    }
     return [
       cap(say('headsup_not_started', 'Not started'), '', { tone: 'failed' }),
       el('p', 'say bad', view.text || say('headsup_start_failed', 'FSB could not start this task.')),

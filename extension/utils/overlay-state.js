@@ -229,7 +229,9 @@
         || getDefaultDetail(normalizedPhase, result);
     }
 
-    var sentence = firstSentence(sanitizeOverlayText(rawDetail, 120));
+    // FSB's own lines come whole; an agent's or a model's is cut to one sentence.
+    var words = sanitizeOverlayText(rawDetail, 120);
+    var sentence = statusData && statusData.whole === true ? words : firstSentence(words);
     return {
       title: sanitizeOverlayText(rawTitle, 50) || 'FSB Automating',
       subtitle: sanitizeOverlayText(rawSubtitle, 60),

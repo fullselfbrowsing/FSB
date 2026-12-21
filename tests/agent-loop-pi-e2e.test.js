@@ -2081,6 +2081,16 @@ scenario('context window: discovery value, then model prefix, then a default', {
   t.eq([size('xai', 'something-new', {}), size('lmstudio', 'qwen3', {}), size('custom', 'my-model', {})], [128000, 32000, 32000], 'defaults');
 });
 
+scenario('a provider without its key is named before a task starts; one that needs none is not', { wires: ['xai'], checks: { terminals: false } }, async (t, world) => {
+  const missing = world.get('FsbLoopProvider').missingKey;
+  const said = [];
+  for (const [modelProvider, keys] of [['openai', { openaiApiKey: '' }], ['openai', { openaiApiKey: 'sk-test' }], ['lmstudio', {}], ['custom', { customApiKey: '' }]]) {
+    await world.chrome.storage.local.set(Object.assign({ modelProvider }, keys));
+    said.push(await missing());
+  }
+  t.eq(said, ['OpenAI', '', '', ''], 'the provider\'s name, or nothing');
+});
+
 scenario('the window the offscreen document knows for the model wins', { wires: ['xai'], piContextWindow: 64000 }, async (t, world) => {
   world.addTab();
   world.model.push(done());

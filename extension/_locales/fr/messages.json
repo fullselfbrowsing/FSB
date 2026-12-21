@@ -5203,6 +5203,14 @@
       }
     }
   },
+  "headsup_no_key": {
+    "message": "FSB a besoin d'une clé API pour $NAME$ avant de pouvoir lancer une tâche.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_locked_other": {
     "message": "Un autre agent utilise cet onglet"
   },

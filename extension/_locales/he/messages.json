@@ -5203,6 +5203,14 @@
       }
     }
   },
+  "headsup_no_key": {
+    "message": "ל-FSB נדרש מפתח API של $NAME$ לפני שאפשר להתחיל משימה.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_locked_other": {
     "message": "סוכן אחר משתמש בכרטיסייה הזו"
   },
