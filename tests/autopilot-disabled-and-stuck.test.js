@@ -124,7 +124,7 @@ test('#156 quick readiness fast path considers disabled ancestors', () => {
 
 // --- #157 ---------------------------------------------------------------------
 // The stuck detector these tests drove left with the old loop (ai/agent-loop.js).
-// The new loop has no stuck stops; tests/agent-loop-e2e.test.js covers its notes.
+// The new loop has no stuck stops; tests/agent-loop-pi-e2e.test.js covers its notes.
 // What stays is the scroll position report the CDP wheel tool still makes.
 
 test('#157 the scroll_at tool asks cdpScrollAt for the position; other CDP tools do not', async () => {

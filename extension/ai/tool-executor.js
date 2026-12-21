@@ -429,7 +429,7 @@ async function executeContentTool(tool, params, tabId) {
     // Read-only tools (read_page, get_text, get_attribute, read_sheet) must
     // report hadEffect=false even on success -- otherwise the autopilot reads
     // them as a confirmed effect and clears its repeat counter (see count in
-    // ai/agent-loop-next.js), and MCP clients see an effect that never happened.
+    // ai/agent-loop-pi.js), and MCP clients see an effect that never happened.
     const success = response && response.success !== false;
     const hadEffect = success && tool._readOnly !== true;
     return makeResult({

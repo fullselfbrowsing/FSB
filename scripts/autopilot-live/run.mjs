@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 
 // Runs autopilot tasks on the real extension in a throwaway Chrome profile,
-// against free OpenRouter models through free-proxy.mjs. The old loop is gone
-// from extension/, so `--loops legacy` needs --extension-src of a tree that
-// still has ai/agent-loop.js (a `git archive` of a067da0a7, say).
+// against free OpenRouter models through free-proxy.mjs. The extension has one
+// loop, pi. To compare it with an older one, pass --extension-src of a tree that
+// still has it (a `git archive`) and name it in --loops: `next` needs
+// ai/agent-loop-next.js, `legacy` needs ai/agent-loop.js (a067da0a7 or earlier).
 // Stage 2 and stage 3 of the harness rewrite use it
 // (.planning/research/autopilot-harness/BASELINE-PROTOCOL.md).
 //
@@ -14,8 +15,8 @@
 // - starts Chrome with a temporary profile and loads the copy over CDP
 //   (Extensions.loadUnpacked). The user's own Chrome is never touched;
 // - stores the provider settings in that profile with a dummy key (the proxy
-//   holds the real one) and sets fsbLoopEngine per run, which only a tree
-//   with the old loop reads;
+//   holds the real one) and sets fsbLoopEngine per run, which only an older
+//   tree reads;
 // - starts each task the way the bar on the page does (handleStartAutomation),
 //   waits for the terminal message, then records it, every lifecycle message
 //   for the session, the proxy's calls for the run, the session's log
@@ -25,7 +26,7 @@
 //
 //   node scripts/autopilot-live/run.mjs --tasks scripts/autopilot-live/tasks.json \
 //     --proxy-port 18777 --model nvidia/nemotron-3-ultra-550b-a55b:free \
-//     --out .context/live/batch-1 [--loops next,pi] [--repeat 3] [--only id,id]
+//     --out .context/live/batch-1 [--loops pi] [--repeat 3] [--only id,id]
 //     [--headful] [--max-iterations 30] [--detach-worker] [--extension-src <dir>] [--commit <sha>]
 //     [--time-minutes 10] [--output-cap <tokens>] [--context-window <tokens>] [--allow-paid]
 //     [--max-minutes 60]
@@ -86,11 +87,11 @@ export function prepareExtension(targetDir, proxyPort, sourceDir = join(ROOT, 'e
     patch('utils/platform-adapter.js', 'var CHROME_BUILT_IN_AI = false;', 'var CHROME_BUILT_IN_AI = true;');
   }
   const proxy = `http://127.0.0.1:${proxyPort}/api/v1`;
-  for (const file of ['offscreen/lattice-host.js', 'dist/offscreen/lattice-host.js', 'ai/universal-provider.js', 'ai/model-discovery.js']) {
+  for (const file of ['dist/offscreen/lattice-host.js', 'ai/universal-provider.js', 'ai/model-discovery.js']) {
     patch(file, 'https://openrouter.ai/api/v1', proxy);
   }
-  // The pi engine's provider calls, with pi-ai's OpenRouter model table, are
-  // bundled here. Trees from before the pi engine have no such file.
+  // The loop's provider calls, with pi-ai's OpenRouter model table, are bundled
+  // here. Trees from before pi have no such file.
   if (existsSync(join(targetDir, PI_HOST_BUNDLE))) patch(PI_HOST_BUNDLE, 'https://openrouter.ai/api/v1', proxy);
   if (outputCap > 0) {
     patch('ai/loop-provider.js', 'outputCap: 4096,', `outputCap: ${outputCap},`);
@@ -427,7 +428,7 @@ function shuffle(list, seed) {
 async function main() {
   const tasks = JSON.parse(readFileSync(resolve(arg('tasks', 'scripts/autopilot-live/tasks.json')), 'utf8')).tasks;
   const only = arg('only', '') ? arg('only', '').split(',') : null;
-  const loops = arg('loops', 'next').split(',');
+  const loops = arg('loops', 'pi').split(',');
   const repeat = Number(arg('repeat', 1));
   const model = arg('model', 'nvidia/nemotron-3-ultra-550b-a55b:free');
   const paid = flag('allow-paid');
@@ -449,8 +450,11 @@ async function main() {
   if (loops.includes('legacy') && !existsSync(join(extensionSrc, 'ai/agent-loop.js'))) {
     throw new Error(`${extensionSrc} has no old loop (ai/agent-loop.js); pass --extension-src of a tree from a067da0a7 or earlier`);
   }
+  if (loops.includes('next') && !existsSync(join(extensionSrc, 'ai/agent-loop-next.js'))) {
+    throw new Error(`${extensionSrc} has no next loop (ai/agent-loop-next.js); pass --extension-src of a tree from 56fb906a9 or earlier`);
+  }
   if (loops.includes('pi') && !existsSync(join(extensionSrc, PI_HOST_BUNDLE))) {
-    throw new Error(`${extensionSrc} has no pi engine (${PI_HOST_BUNDLE}); pass --extension-src of a tree that has it`);
+    throw new Error(`${extensionSrc} has no pi loop (${PI_HOST_BUNDLE}); pass --extension-src of a tree that has it`);
   }
   mkdirSync(outDir, { recursive: true });
   const status = await (await fetch(`http://127.0.0.1:${proxyPort}/__status`)).json();

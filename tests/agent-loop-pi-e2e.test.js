@@ -1,18 +1,16 @@
 'use strict';
 
 /**
- * End-to-end scenarios for the autopilot's pi engine (extension/ai/agent-loop-pi.js,
+ * End-to-end scenarios for the autopilot's agent loop (extension/ai/agent-loop-pi.js,
  * pi-agent-core bundled in extension/dist/pi/agent.js), run against a scripted
  * model with tests/fixtures/loop-harness.js. Each model call goes over the
  * same chrome.runtime port the offscreen document answers in Chrome; here a
  * scripted host answers it and streams the reply through pi-ai's faux provider.
  *
- * The behaviour scenarios are those of tests/agent-loop-e2e.test.js: endings,
- * holds, notes, limits, stop, scrub, cards, sign-in, recording, the restart
- * marker. Scenarios about a request's wire shape are not ported: pi-ai builds
- * the three wire formats now (tests/pi-bundles.test.mjs sends each one to a
- * local server). Retries of a 429 or a dropped connection are pi-ai's too, so
- * here one failed call is final; the options that ask pi-ai for them are checked.
+ * What a request looks like on the wire is not covered here: pi-ai builds the
+ * three wire formats (tests/pi-bundles.test.mjs sends each one to a local
+ * server). Retries of a 429 or a dropped connection are pi-ai's too, so here
+ * one failed call is final; the options that ask pi-ai for them are checked.
  *
  * Every scenario runs under both loaders and, unless it says otherwise, with an
  * xAI and an Anthropic setting (Anthropic keeps screenshots in the history).
@@ -143,7 +141,6 @@ scenario('a click then complete_task ends as success', {}, async (t, world) => {
   const saved = (world.logs.find((entry) => entry.level === 'saveSession') || { args: [] }).args;
   t.eq([saved[0], saved[1] && saved[1].status, saved[1] && saved[1].outcome, saved[1] && saved[1].iterationCount], [id, 'completed', 'success', 2], 'the saved session has the outcome and the step count');
   t.ok(saved[1] && saved[1].totalInputTokens > 0 && saved[1].totalOutputTokens > 0, 'and the usage pi-ai reported');
-  t.eq(saved[1] && saved[1]._loopEngine, 'pi', 'and says which engine ran it');
   t.eq(saved[1] && saved[1].actionHistory.map((a) => [a.tool, a.result.success, a.result.hadEffect, a.iteration]), [['click', true, true, 1]], 'and the action, as it was classified');
   t.eq(world.logs.find((entry) => entry.level === 'logSessionEnd').args.slice(0, 3), [id, 'completed', 1], 'the session end is logged');
   t.eq(world.persisted.map((entry) => entry.status), ['completed'], 'the final status is persisted');
@@ -208,6 +205,15 @@ scenario('a completion claim beside a failed click is not accepted', {}, async (
   t.ok(/^skipped: an earlier call in this reply did not succeed/.test(claimed), 'the claim is skipped');
   t.eq(world.model.normalized()[1].turns.slice(-2).map((x) => x.results[0].isError), [true, true], 'both results are marked as errors');
   t.eq(only(t, world, id).outcome, 'error', 'the run ends the way the model then decides');
+});
+
+scenario('a completion claim without its summary is not accepted', { wires: ['xai'] }, async (t, world) => {
+  world.addTab();
+  world.model.push(turn('', [call('complete_task', {})]), done('All done'));
+  const id = world.go({});
+  await world.run();
+  t.ok(/summary/.test(answers(world, 1)[0]), 'it is answered, and the answer names what is missing');
+  t.eq([world.model.requests.length, only(t, world, id).result], [2, 'All done'], 'and the run ends on the next, complete claim');
 });
 
 scenario('a failure before the first step still sends a terminal message', { wires: ['lmstudio'], model: '' }, async (t, world) => {
@@ -637,6 +643,20 @@ scenario('a rejected reasoning block is dropped and the call is sent again', { c
   t.eq(only(t, world, id).result, 'Carried on', 'the run goes on');
 });
 
+scenario('reasoning is replayed as it came, until a trim drops it', { wires: ['anthropic'], piContextWindow: 32000 }, async (t, world) => {
+  const tab = world.addTab();
+  tab.page.on.readPage = () => ({ success: true, text: 'lorem ipsum '.repeat(700) });
+  for (let n = 1; n <= 7; n += 1) world.model.push(turn('', [call('read_page', {})], { thinking: 'thought ' + n + '.' }));
+  world.model.push(done());
+  world.go({});
+  await world.run();
+  const firstTrim = world.model.requests.findIndex((r) => JSON.stringify(r.body).includes(TRIM_NOTE));
+  t.ok(firstTrim > 2, 'a later request is trimmed');
+  t.ok(sent(world, 2).includes('"thinking":"thought 1."'), 'before the trim a reasoning block goes back');
+  t.eq(sent(world, firstTrim).includes('"type":"thinking"'), false, 'the trimmed request carries none');
+  t.ok(sent(world, firstTrim + 1).includes('thought ' + (firstTrim + 1) + '.') && !sent(world, firstTrim + 1).includes('thought 1.'), 'reasoning written after the trim is replayed again');
+});
+
 // ---- delivery -----------------------------------------------------------------------
 scenario('a page with no receiver is "not delivered", never a success', {}, async (t, world) => {
   const tab = world.addTab({ url: 'https://app.test/inbox' });
@@ -648,6 +668,55 @@ scenario('a page with no receiver is "not delivered", never a success', {}, asyn
   t.eq(only(t, world, id).outcome, 'error', 'and the claim in the same reply is not accepted');
   const saved = world.logs.find((entry) => entry.level === 'saveSession').args[1];
   t.eq(saved.actionHistory.map((a) => [a.tool, a.result.success, a.result.error]), [['click', false, 'error: not delivered']], 'session history records it as a failure too');
+});
+
+scenario('a typed value read back is "value set"; CDP and scripts are "not checked"', {}, async (t, world) => {
+  const tab = world.addTab();
+  world.model.push(turn('', [call('type_text', { selector: '#q', text: 'shoes' }), call('click_at', { x: 10, y: 20 }), call('execute_js', { code: 'document.title' }), call('scroll', { direction: 'down' })]), done());
+  world.go({});
+  await world.run();
+  const [typed, clickedAt, script, scrolled] = answers(world, 1);
+  t.eq(typed, 'ok · value set\nfield now holds: "shoes"', 'typed value read back');
+  t.eq([clickedAt.split('\n')[0], script, scrolled.split('\n')[0]], ['ok · not checked', 'ok · not checked\nreturned: ok', 'ok · not checked'], 'unverified actions say so');
+  t.eq(world.cdpCalls, [{ tool: 'cdpClickAt', params: { x: 10, y: 20 }, tabId: tab.id }], 'the CDP handler gets ({ tool, params }, tabId)');
+});
+
+scenario('a blocked debugger is "not delivered"', { cdp: () => ({ success: false, error: 'The debugger for tab 100 is busy. Retry the operation.', code: 'SCREENSHOT_DEBUGGER_BUSY', retryable: true }) }, async (t, world) => {
+  world.addTab();
+  world.model.push(turn('', [call('click_at', { x: 1, y: 1 })]), turn('', [call('fail_task', { reason: 'debugger busy' })]));
+  world.go({});
+  await world.run();
+  t.eq(answers(world, 1)[0], 'error: not delivered\nThe debugger for tab 100 is busy. Retry the operation.', 'reported as not delivered with the reason');
+});
+
+scenario('the outcome table', { wires: ['xai'], checks: { terminals: false } }, async (t, world) => {
+  const classify = world.get('FsbLoopTools').classify;
+  const ok = (result, extra) => Object.assign({ success: true, hadEffect: true, error: null, navigationTriggered: false, result }, extra);
+  const bad = (error, result) => ({ success: false, hadEffect: false, error, navigationTriggered: false, result: result || null });
+  const rows = [
+    ['ok · page changed', 'click', ok({}), { urlBefore: 'https://a.test/1', urlAfter: 'https://a.test/2' }],
+    ['ok · page changed', 'navigate', ok({ navigatingTo: 'https://a.test/' }, { navigationTriggered: true }), {}],
+    ['ok · page changed', 'click', ok({ verification: { changes: { ariaExpandedChanged: true } } }), {}],
+    ['ok · value set', 'type_text', ok({ actualValue: 'x' }), {}],
+    ['ok · value set', 'select_option', ok({ verification: { changes: { selectedIndexChanged: true } } }), {}],
+    ['ok · value set', 'check_box', ok({ checked: true }), {}],
+    ['ok · not checked', 'click', ok({ verification: { changes: { contentChanged: true, focusChanged: true, elementCountChanged: true } } }), {}],
+    ['ok · not checked', 'click_at', ok({}), {}],
+    ['ok · not checked', 'execute_js', ok({ result: '1' }), {}],
+    ['ok · not checked', 'invoke_capability', ok({ success: true, data: {} }), {}],
+    ['sent · no change seen', 'click', bad('Click was dispatched but its effect could not be confirmed.', { mayHaveExecuted: true, outcome: 'unknown' }), {}],
+    ['sent · no change seen', 'press_enter', ok({ hadEffect: false }), {}],
+    ['error: delivery unknown', 'click', null, { left: { expired: true } }],
+    ['error: delivery unknown', 'click', bad('The message port closed before a response was received.'), {}],
+    ['error: not delivered', 'click', ok({ bfCacheDetected: true }, { navigationTriggered: true }), {}],
+    ['error: not delivered', 'click_at', bad('busy', { code: 'TAB_NOT_FOREGROUND' }), {}],
+    ['error: not delivered', 'invoke_capability', bad('RECIPE_EXPIRED', { code: 'RECIPE_EXPIRED' }), {}],
+    ['error: Type action had no effect with any available selector', 'type_text', bad('Type action had no effect with any available selector'), {}],
+    ['ok', 'read_page', ok({ text: 'x' }, { hadEffect: false }), {}],
+    ['error: the element did not appear in time', 'wait_for_element', bad(null, { success: false, found: false, selector: '#x', waitTime: 5000 }), {}]
+  ];
+  for (const [label, name, raw, facts] of rows) t.eq(classify(name, raw, facts).label, label, name + ' -> ' + label);
+  t.eq(classify('click', bad('x', { mayHaveExecuted: true }), { urlBefore: 'https://a.test/1', urlAfter: 'https://a.test/2' }).label, 'ok · page changed', 'an address change settles an unconfirmed click');
 });
 
 // visual_reason, as over MCP: the action says what it is for, a read keeps the last reason given.
@@ -873,7 +942,7 @@ scenario('one oversized result is cut to fit a small window', {}, async (t, worl
 // run's: world.model.summaries holds it, world.model.pushSummary scripts its reply.
 const SUMMARY = '<earlier-steps>\n';
 const NO_SUMMARY = 'Pi loop trims without a summary';
-const summaryAsk = (world, index) => H.normalizePiRequest(world.model.summaries[index].body);
+const summaryAsk = (world, index) => H.normalizeRequest(world.model.summaries[index].body);
 const summaryText = (world, index) => summaryAsk(world, index).turns.map((x) => x.text).join('\n');
 const saidWhy = (world) => world.logs.filter((entry) => entry.args[0] === NO_SUMMARY).map((entry) => entry.args[1].reason);
 const firstTrimOf = (world) => world.model.requests.findIndex((r) => JSON.stringify(r.body).includes(TRIM_NOTE));
@@ -1338,6 +1407,19 @@ scenario('a missing option is not reported as a removed element', {}, async (t, 
   t.eq(answers(world, 2)[0], 'error: Element not found\nhint: ' + removed, 'a missing element keeps the hint');
 });
 
+scenario('after a navigation the page script is put back before the next call', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://a.test/' });
+  const ensured = [];
+  // A new document has no FSB script until one is injected.
+  tab.page.onNavigate = (page) => { page.page.receiver = false; };
+  world.setGlobal('ensureContentScriptInjected', async (tabId, retries) => { ensured.push([tabId, retries]); await waitOnClock(world, 2500); world.page(tabId).receiver = true; return true; });
+  world.model.push(turn('', [call('navigate', { url: 'https://b.test/' }), call('read_page', {})]), done());
+  world.go({});
+  await world.run();
+  t.eq(ensured, [[tab.id, 1]], 'the injection routine is called once for the tab');
+  t.eq(answers(world, 1).map((text) => text.split('\n')[0]), ['ok · page changed', 'ok'], 'the read in the same reply reaches the new page');
+});
+
 scenario('after a click that moves the page, the page script is put back before the next call', {}, async (t, world) => {
   const tab = world.addTab({ url: 'https://a.test/results' });
   const ensured = [];
@@ -1359,6 +1441,31 @@ scenario('an address change between steps is pointed out', {}, async (t, world) 
   await world.run();
   t.ok(/Note: the page address changed to https:\/\/a\.test\/thanks since your last action/.test(said(world, 2)), 'a change seen before a model call becomes a note');
   t.ok(/^ok\nThe page address had already changed to https:\/\/a\.test\/receipt when this call ran/.test(answers(world, 3)[0]), 'a change during a model call is said with the next result');
+});
+
+scenario('capability calls reach the router', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://github.com/notifications' });
+  const invoked = [];
+  world.setGlobal('FsbCapabilitySearch', { search: (query, origin, limit) => [{ slug: 'github.notifications.list', readinessStatus: 't1-ready', query, origin, limit }] });
+  world.setGlobal('FsbCapabilityRouter', { invoke: async (slug, params, context) => { invoked.push({ slug, params, context }); return slug === 'github.star' ? { success: false, code: 'RECIPE_DOM_FALLBACK_PENDING', error: 'RECIPE_DOM_FALLBACK_PENDING' } : { success: true, data: { unread: 3 } }; } });
+  world.model.push(turn('', [call('search_capabilities', { query: 'list notifications' })]), turn('', [call('invoke_capability', { slug: 'github.notifications.list', params: { all: false } })]), turn('', [call('invoke_capability', { slug: 'github.star' })]), done('3 unread'));
+  world.go({});
+  await world.run();
+  t.ok(/^ok\n.*"slug":"github\.notifications\.list".*"origin":"https:\/\/github\.com","limit":5/.test(answers(world, 1)[0]), 'the search ran against the tab\'s site');
+  t.eq(invoked[0], { slug: 'github.notifications.list', params: { all: false }, context: { origin: 'https://github.com', tabId: tab.id, url: 'https://github.com/notifications', source: 'autopilot' } }, 'the router got the slug, the params and the tab');
+  t.ok(/^ok · not checked\n.*"unread":3/.test(answers(world, 2)[0]), 'a successful capability is "not checked" and returns its data');
+  t.eq(answers(world, 3)[0], 'error: not delivered\nThis capability is not available right now (RECIPE_DOM_FALLBACK_PENDING). Do the same task with the page tools.', 'a typed fallback says to use the page');
+});
+
+scenario('an unset attribute says so and points to the snapshot', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab();
+  tab.page.on.getAttribute = (p) => ({ success: true, attribute: p.attribute, value: p.attribute === 'href' ? '/next' : null });
+  world.model.push(turn('', [call('get_attribute', { selector: '#name', attribute: 'value' })]), turn('', [call('get_attribute', { selector: 'a', attribute: 'href' })]), turn('', [call('get_attribute', { selector: 'a', attribute: 'title' })]), done());
+  world.go({});
+  await world.run();
+  t.eq(answers(world, 1)[0], 'ok\nThe element has no "value" attribute. What a field holds now, and whether a box is ticked, is not an attribute: get_page_snapshot shows it.', 'a typed value is not an attribute');
+  t.eq(answers(world, 2)[0], 'ok\nvalue: /next', 'a set attribute reads back as its value');
+  t.eq(answers(world, 3)[0], 'ok\nThe element has no "title" attribute.', 'any other unset attribute is just unset');
 });
 
 scenario('a closing call keeps the answer written beside it', {}, async (t, world) => {
@@ -1519,6 +1626,17 @@ scenario('a tab the run\'s own click opened is announced and can be entered', {}
   t.ok(/^error: Tab \d+ is not one of this task's tabs/.test(answers(world, 2)[0]), 'a tab outside the task is refused');
   t.eq(world.actions(555), ['click'], 'after switch_tab the click goes to the new tab');
   t.eq(only(t, world, id).tabId, 555, 'and the run ends there');
+});
+
+scenario('a tab that cannot be reserved is closed again and the run stays put', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/' });
+  world.setGlobal('fsbAgentRegistryInstance', { getAgentTabs: () => [tab.id], findAgentByTabId: () => 'agent_1', bindTab: async () => ({ success: false, error: 'This agent has reached its tab limit' }), stampAgentNavigation: () => {} });
+  world.model.push(turn('', [call('open_tab', { url: 'https://docs.test/' })]), turn('', [click('#here')]), done());
+  const id = world.go({ agentId: 'agent_1', allowedTabs: [tab.id] });
+  await world.run();
+  t.eq(answers(world, 1)[0].split('\n')[0], 'error: This agent has reached its tab limit', 'the model is told why');
+  t.eq(Array.from(world.tabs.values()).some((x) => x.url === 'https://docs.test/'), false, 'the tab that could not be reserved is closed');
+  t.eq([world.actions(tab.id), only(t, world, id).tabId], [['click'], tab.id], 'the run carries on in its own tab');
 });
 
 // ---- screenshots ------------------------------------------------------------------------
@@ -1693,10 +1811,8 @@ scenario('background.js passes a message to the running task only from an extens
   t.eq(ask({ id: 'ext_self', tab: { id: 4 } }, 'session_live', engine), { success: false }, 'a content script is refused');
   t.eq(ask({ id: 'ext_other' }, 'session_live', engine), { success: false }, 'another extension is refused');
   t.eq(ask(null, 'session_live', engine), { success: false }, 'no sender, no message');
-  t.eq(ask({ id: 'ext_self' }, 'session_live', undefined), { success: false }, 'with no pi engine loaded the answer is no');
+  t.eq(ask({ id: 'ext_self' }, 'session_live', undefined), { success: false }, 'with no loop loaded the answer is no');
   t.eq(steered, [['session_live', 'Use the blue button.'], ['session_other', 'Use the blue button.']], 'refused senders never reach the engine');
-  const start = source.slice(source.indexOf('async function handleStartAutomation('), source.indexOf('async function handleStopAutomation('));
-  t.ok(/sendResponse\(\{[^}]*steerable: loopEngine !== FsbLoop\s*\}\)/.test(start), 'the start reply says that the bar can steer a pi run only');
 });
 
 scenario('background.js takes the unread messages of a stop before it cleans the run up', { wires: ['xai'], standalone: true }, async (t, env) => {
@@ -1781,9 +1897,69 @@ scenario('the model is asked for once, and each call has its own port, closed af
   t.eq(options.map((o) => Object.keys(o).filter((key) => /signal|onPayload|fetch/.test(key))), [[], []], 'nothing that cannot cross a port is sent');
   const system = world.model.requests[0].body.messages[0];
   t.eq([system.role, (system.toolsAdded || []).length, system.toolsAdded.some((tool) => tool.name === 'complete_task')], ['system', 53, true], 'the 53 tools are declared, the three closing tools among them');
-  const js = system.toolsAdded.find((tool) => tool.name === 'execute_js');
-  t.eq([system.toolsAdded.filter((tool) => tool.parameters.required && tool.parameters.required.includes('visual_reason')).length, ['session_token', '"tab_id"', '"is_final"', '"client"'].filter((word) => JSON.stringify(system.toolsAdded).includes(word))], [36, []], 'the 36 actions require visual_reason; the other MCP fields are not declared');
-  t.eq([system.toolsAdded[48].name, /FIRST/.test(js.description), js.description.includes('are not CSS selectors')], ['execute_js', false, true], 'execute_js is a fallback, after the page tools, as in the next loop');
+});
+
+scenario('the first request: a fixed system prompt, the task as the first user message', {}, async (t, world) => {
+  world.addTab({ url: 'https://news.test/front', title: 'Front page' });
+  world.model.push(done(), done());
+  world.go({ task: 'Find the top headline' });
+  await world.run();
+  world.addTab({ id: 7, url: 'https://other.test/' });
+  world.go({ task: 'A different task', sessionId: 'session_other', tabId: 7 });
+  await world.run();
+  const [first, second] = world.model.normalized();
+  t.eq(first.turns.map((x) => [x.role, x.text]), [['user', 'Task: Find the top headline\n\nCurrent page: Front page (https://news.test/front)']], 'the task and the page are the first user message');
+  t.eq(/Find the top headline|news\.test/.test(first.system), false, 'and are not in the system prompt');
+  t.eq(first.system, second.system, 'two different tasks share one system prompt');
+  for (const phrase of ['search_capabilities', 'invoke_capability', 'RECIPE_DOM_FALLBACK_PENDING', 'RECIPE_EXPIRED']) t.ok(first.system.includes(phrase), 'the prompt names ' + phrase);
+  t.eq(/run_task|report_progress/.test(first.system), false, 'and no tool that the loop does not have');
+  const named = Array.from(new Set(first.system.match(/\b[a-z]+(?:_[a-z]+)+\b/g) || []));
+  t.eq(named.filter((name) => !first.toolNames.includes(name)), ['visual_reason'], 'every tool the prompt names is declared (' + named.length + ' named); the one other name is the field every action takes');
+  for (const word of ['ok · page changed', 'ok · value set', 'ok · not checked', 'sent · no change seen', 'error: delivery unknown', 'error: not delivered']) t.ok(first.system.includes(word), 'the prompt explains "' + word + '"');
+});
+
+scenario('53 tools are declared, visual_reason on each action, without the other MCP-only fields', { checks: { system: false } }, async (t, world) => {
+  world.addTab();
+  world.model.push(done(), done());
+  world.go({});
+  await world.run();
+  const names = world.model.normalized()[0].toolNames;
+  t.eq(names.length, 53, 'the registry\'s 57, minus 8, plus the 2 card tools and the 2 capability tools');
+  t.eq(names.slice(-4, -2), ['list_payment_methods', 'fill_payment_method'], 'the two card tools come before the capability tools');
+  t.eq(['get_dom_snapshot', 'close_tab', 'report_progress', 'search_memory', 'trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'].filter((name) => names.includes(name)), [], 'the eight are not offered');
+  t.eq(names.slice(-2), ['search_capabilities', 'invoke_capability'], 'the two capability tools come last');
+  const tools = sent(world, 0);
+  t.eq(['session_token', '"tab_id"', '"is_final"', 'Accepted: Claude', 'TAB_NOT_OWNED', 'get_dom_snapshot'].filter((word) => tools.includes(word)), [], 'nothing meant only for MCP callers is sent');
+  const projected = world.get('FsbLoopTools').project();
+  const shared = world.get('TOOL_REGISTRY');
+  const carries = (tool) => !!(tool.inputSchema.properties || {}).visual_reason;
+  t.eq([projected.filter(carries).map((tool) => tool.name).sort(), occurrences(tools, '"visual_reason":{')], [shared.filter((tool) => carries(tool) && tool.name !== 'close_tab').map((tool) => tool.name).sort(), 36], 'the 36 actions take visual_reason and the reads do not, as over MCP');
+  t.eq(projected.filter((tool) => carries(tool) && (!tool.inputSchema.required.includes('visual_reason') || tool.inputSchema.properties.visual_reason.description !== shared[0].inputSchema.properties.visual_reason.description)).map((tool) => tool.name), [], 'it is required, with the registry\'s own description');
+  t.eq(projected.filter((tool) => ['client', 'is_final', 'session_token', 'tab_id'].some((field) => field in (tool.inputSchema.properties || {}) || (tool.inputSchema.required || []).includes(field))).map((tool) => tool.name), [], 'the other four stay with the harness');
+  t.eq(world.get('TOOL_REGISTRY').length, 57, 'the shared registry is untouched');
+  t.eq(world.get('TOOL_REGISTRY').some((tool) => /capabilit/.test(tool.name)), false, 'and still has no capability tool');
+  // Found live: a model that quoted the page's refusal still closed with complete_task.
+  const refusal = 'end with partial_task or fail_task then, even if your summary reports the refusal.';
+  t.eq([tools.includes(refusal), world.get('TOOL_REGISTRY').find((tool) => tool.name === 'complete_task').description.includes(refusal)], [true, false], 'complete_task tells the autopilot\'s model that a refusal is not done; MCP callers\' text is unchanged');
+  // Found live: the shared text, "try execute_js FIRST", reached the autopilot's model, which passed snapshot refs to querySelector.
+  const js = world.get('TOOL_REGISTRY').find((tool) => tool.name === 'execute_js');
+  t.eq([names.slice(-5, -4), names.indexOf('execute_js') > names.indexOf('upload_file')], [['execute_js'], true], 'execute_js comes after every page tool');
+  t.eq(['try execute_js FIRST', 'PRIMARY INTERACTION TOOL', "querySelector('button').click()"].filter((words) => tools.includes(words)), [], 'nothing tells the autopilot\'s model to act with execute_js first');
+  t.eq(['are not CSS selectors', 'read the page afterwards', 'to force a disabled control'].filter((words) => !tools.includes(words)), [], 'its own text calls it a fallback, says refs are not selectors and its effect is not checked');
+  t.eq([js.description.includes('try execute_js FIRST'), world.get('TOOL_REGISTRY')[0].name], [true, 'execute_js'], 'MCP callers\' text and order are unchanged');
+  await world.chrome.storage.local.set({ fsbLoopCapabilityTools: false });
+  world.go({ sessionId: 'session_plain', task: 'Second' });
+  await world.run();
+  const plain = world.model.normalized()[1];
+  t.eq([plain.toolNames.length, plain.toolNames.some((name) => /capabilit/.test(name)), /search_capabilities/.test(plain.system)], [51, false, false], 'the switch removes both tools and their prompt line');
+});
+
+scenario('context window: discovery value, then model prefix, then a default', { wires: ['xai'], checks: { terminals: false } }, async (t, world) => {
+  const size = world.get('FsbLoopProvider').contextWindow;
+  const cache = { 'openrouter:fnv1a_1': { result: { ok: true, models: [{ id: 'vendor/model-x', contextWindow: 65536 }] } }, 'anthropic:fnv1a_2': { result: { ok: true, models: [{ id: 'claude-next', raw: { max_input_tokens: 1000000 } }] } } };
+  t.eq([size('openrouter', 'vendor/model-x', cache), size('anthropic', 'claude-next', cache)], [65536, 1000000], 'discovery cache');
+  t.eq([size('xai', 'grok-4-1-fast', {}), size('anthropic', 'claude-sonnet-4-6', null), size('gemini', 'gemini-2.5-flash', {}), size('openrouter', 'openai/gpt-4o', {})], [2000000, 200000, 1000000, 128000], 'prefix table');
+  t.eq([size('xai', 'something-new', {}), size('lmstudio', 'qwen3', {}), size('custom', 'my-model', {})], [128000, 32000, 32000], 'defaults');
 });
 
 scenario('the window the offscreen document knows for the model wins', { wires: ['xai'], piContextWindow: 64000 }, async (t, world) => {
@@ -1799,7 +1975,7 @@ scenario('OpenAI\'s reasoning models get no temperature', { wires: ['openai'], m
   world.model.push(done());
   world.go({});
   await world.run();
-  t.eq('temperature' in world.model.requests[0].options, false, 'gpt-5 models refuse one, as the next loop knows');
+  t.eq('temperature' in world.model.requests[0].options, false, 'gpt-5 models refuse one');
 });
 
 scenario('a fault in a hook ends the run as an internal error, not as a provider error', {
@@ -1946,23 +2122,18 @@ scenario('a second run on a busy tab is refused and the first is undisturbed', {
   t.eq(world.overlayEnds.filter((entry) => entry.at < world.terminals(first)[0].at).length, 0, 'the first run\'s overlay was not cleared by the second');
 });
 
-scenario('the two engines see each other\'s tasks as busy', { wires: ['xai'], files: H.BASE_FILES.concat([H.NEXT_LOOP_FILE, H.PI_LOOP_FILE]), checks: { shape: false } }, async (t, world) => {
-  const tab = world.addTab();
-  world.model.push(after(5000, done('Next finished')));
-  const next = world.startNext({ task: 'Next loop task' });
-  let pi = null;
-  world.clock.setTimeout(() => { pi = world.go({ sessionId: 'session_pi', task: 'Pi task', tabId: tab.id }); }, 1000);
+scenario('a run in another tab does not make this tab busy', {}, async (t, world) => {
+  const one = world.addTab({ url: 'https://one.test/' });
+  const two = world.addTab({ url: 'https://two.test/' });
+  world.model.push(after(5000, done('First finished')), after(1000, done('Second finished')));
+  const first = world.go({ task: 'First', tabId: one.id });
+  let second = null;
+  world.clock.setTimeout(() => { second = world.go({ task: 'Second', sessionId: 'session_two', tabId: two.id }); }, 1000);
   await world.run();
-  t.eq([only(t, world, pi).reason, only(t, world, next).result], ['tab_busy', 'Next finished'], 'a pi run on the next loop\'s tab is refused');
-  world.model.push(after(5000, done('Pi finished')));
-  const pi2 = world.go({ sessionId: 'session_pi2', task: 'Pi again', tabId: tab.id });
-  let next2 = null;
-  world.clock.setTimeout(() => { next2 = world.startNext({ sessionId: 'session_next2', task: 'Next again', tabId: tab.id }); }, 1000);
-  await world.run();
-  t.eq([only(t, world, next2).reason, only(t, world, pi2).result], ['tab_busy', 'Pi finished'], 'and the other way round');
+  t.eq([only(t, world, first).result, only(t, world, second).result], ['First finished', 'Second finished'], 'both run to the end');
   const busy = world.get('FsbPiLoop').tabBusy;
-  const sessions = new Map([['a', { status: 'running', tabId: 5, _nextLoop: true }], ['b', { status: 'completed', tabId: 6, _nextLoop: true }], ['c', { status: 'running', tabId: 7 }], ['d', { status: 'running', tabId: 8, agentState: {} }]]);
-  t.eq([busy(sessions, 5), busy(sessions, 5, 'a'), busy(sessions, 6), busy(sessions, 7), busy(sessions, 8)], [true, false, false, false, true], 'busy means what it means to the next loop');
+  const sessions = new Map([['a', { status: 'running', tabId: 5, _loopStarted: true }], ['b', { status: 'completed', tabId: 6, _loopStarted: true }], ['c', { status: 'running', tabId: 7 }]]);
+  t.eq([busy(sessions, 5), busy(sessions, 5, 'a'), busy(sessions, 6), busy(sessions, 7), busy(sessions, 8)], [true, false, false, false, false], 'busy means: another session, running, in this tab, whose loop has started');
 });
 
 // ---- the restart marker ------------------------------------------------------------------------
@@ -1984,7 +2155,29 @@ scenario('a marker in session storage says what the run is doing', {}, async (t,
 const IN_FLIGHT = { phase: 'tool', tool: 'click', label: 'Clicking #pay' };
 const RESTART_TEXT = 'The browser restarted the extension while "Clicking #pay" was in progress, so this run could not continue. That action may or may not have finished. Check the page before running the task again.';
 
+const OLD_RESTART_TEXT = 'Session interrupted by service worker restart. Automation cannot resume.';
+
+// Runs background.js's own restoreSessionsFromStorage against `sessionStorage`,
+// as a freshly started service worker would.
+async function restartWorker(env, sessionStorage) {
+  const world = env.make({ files: ['utils/mcp-task-store.js'].concat(H.PI_FILES), session: sessionStorage });
+  try {
+    const stubs = {
+      activeSessions: world.activeSessions, conversationSessions: new Map(), persistSession: world.persistSession,
+      removePersistedSession: async (id) => world.chrome.storage.session.remove('session_' + id),
+      restoreConversationSessions: async () => {}, restorePersistedMcpVisualSessions: async () => {}
+    };
+    for (const name of Object.keys(stubs)) world.setGlobal(name, stubs[name]);
+    world.setGlobal('fsbPersistTerminalMessageToConversation', world.cut('fsbPersistTerminalMessageToConversation'));
+    world.setGlobal('fsbRecordInterruptedRun', world.cut('fsbRecordInterruptedRun'));
+    await world.cut('restoreSessionsFromStorage')();
+    await world.run();
+    return { lifecycle: world.lifecycle, session: H.clone(world.chrome.storage.session.data), local: H.clone(world.chrome.storage.local.data) };
+  } finally { world.dispose(); }
+}
+
 scenario('after a worker restart the message names the action that was in flight', { wires: ['xai'], standalone: true }, async (t, env) => {
+  // A run that is cut off in the middle of a click. Keep what session storage held at that moment.
   const first = env.make({ files: H.PI_FILES });
   let stored = null;
   let id = null;
@@ -1998,45 +2191,83 @@ scenario('after a worker restart the message names the action that was in flight
     await first.run();
   } finally { first.dispose(); }
   t.eq(stored['fsb_run_' + id].action, IN_FLIGHT, 'the marker names the click');
-  const world = env.make({ files: ['utils/mcp-task-store.js'].concat(H.PI_FILES), session: stored });
-  try {
-    const stubs = {
-      activeSessions: world.activeSessions, conversationSessions: new Map(), persistSession: world.persistSession,
-      removePersistedSession: async (sessionId) => world.chrome.storage.session.remove('session_' + sessionId),
-      restoreConversationSessions: async () => {}, restorePersistedMcpVisualSessions: async () => {}
-    };
-    for (const name of Object.keys(stubs)) world.setGlobal(name, stubs[name]);
-    world.setGlobal('fsbPersistTerminalMessageToConversation', world.cut('fsbPersistTerminalMessageToConversation'));
-    world.setGlobal('fsbRecordInterruptedRun', world.cut('fsbRecordInterruptedRun'));
-    await world.cut('restoreSessionsFromStorage')();
-    await world.run();
-    t.eq(world.lifecycle.map((m) => [m.action, m.sessionId, m.reason, m.result]), [['automationComplete', id, 'service_worker_restart', RESTART_TEXT]], 'one terminal message, naming the click');
-    t.eq(Object.keys(world.chrome.storage.session.data).filter((key) => key.indexOf('fsb_run_') === 0), [], 'the marker is removed');
-  } finally { world.dispose(); }
+  // The MCP heartbeat had written a snapshot for this run, under the session id.
+  stored.fsbRunTaskRegistry = { v: 1, records: { [id]: { task_id: id, agent_id: 'agent_7', status: 'in_progress', started_at: 1, last_heartbeat_at: 2, originating_mcp_call_id: 'mcp_1', target_tab_id: 100, current_step: 1, ai_cycle_count: 1, last_dom_hash: null, in_flight_action: null } } };
+  const after = await restartWorker(env, stored);
+  t.eq(after.lifecycle.map((m) => [m.action, m.sessionId, m.reason, m.stopped, m.result]), [['automationComplete', id, 'service_worker_restart', true, RESTART_TEXT]], 'one terminal message, naming the click');
+  t.eq(after.local.fsbConversationMessages.byConv.conv_r.messages.map((m) => [m.role, m.content, m.sessionId, m.terminal]), [['assistant', RESTART_TEXT, id, true]], 'the same text is in the conversation log');
+  const snapshot = after.session.fsbRunTaskRegistry.records[id];
+  t.eq([snapshot.status, snapshot.in_flight_action, snapshot.agent_id, snapshot.final_result.sw_evicted, snapshot.final_result.message], ['partial', IN_FLIGHT, 'agent_7', true, RESTART_TEXT], 'the MCP task snapshot says what was in flight');
+  t.eq(Object.keys(after.session).filter((key) => key.indexOf('fsb_run_') === 0), [], 'the marker is removed');
+  t.eq(after.session['session_' + id].status, 'stopped', 'the session is stored as stopped, so the next wake says nothing');
+});
+
+scenario('without a marker the restart message names no action', { wires: ['xai'], standalone: true }, async (t, env) => {
+  const stored = { session_old_1: { sessionId: 'old_1', task: 'A task', tabId: 100, status: 'running', startTime: 1, conversationId: 'conv_o', commandCount: 1 } };
+  const after = await restartWorker(env, stored);
+  t.eq(after.lifecycle.map((m) => [m.reason, m.result, m.outcomeDetails.summary]), [['service_worker_restart', OLD_RESTART_TEXT, OLD_RESTART_TEXT]], 'the plain text');
+  t.eq(after.local.fsbConversationMessages, undefined, 'and nothing is written to the conversation log');
+});
+
+scenario('the MCP task snapshot is written by session id and found by agent id', { wires: ['xai'], standalone: true }, async (t, env) => {
+  if (env.loader !== loaders[0]) return;   // does not depend on the loader
+  const clock = H.createClock();
+  const area = () => { const data = {}; return { data, get: async (keys) => { const out = {}; for (const key of [].concat(keys === null || keys === undefined ? Object.keys(data) : keys)) if (key in data) out[key] = H.clone(data[key]); return out; }, set: async (items) => { Object.assign(data, H.clone(items)); }, remove: async (keys) => { for (const key of [].concat(keys)) delete data[key]; } }; };
+  const chrome = { runtime: { id: 'fsb-test', lastError: null, onMessage: { addListener() {}, removeListener() {} } }, storage: { session: area(), local: area() }, alarms: { create: async () => {}, clear: async () => true, getAll: async () => [] } };
+  const activeSessions = new Map([['session_42', { iterationCount: 3, tabId: 5, _inFlightAction: IN_FLIGHT }]]);
+  const context = vm.createContext({
+    chrome, activeSessions, console: { log() {}, warn() {}, error() {}, info() {}, debug() {} }, EventTarget, CustomEvent, Promise, Math,
+    Date: class extends Date { static now() { return clock.now(); } },
+    WebSocket: class { constructor() { this.readyState = 0; } send() {} close() {} },
+    setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout, setInterval: clock.setInterval, clearInterval: clock.clearInterval,
+    fsbAutomationLifecycleBus: new EventTarget(),
+    dispatchMcpMessageRoute: async () => ({ success: true, sessionId: 'session_42', agentId: 'agent_7' })
+  });
+  vm.runInContext(H.readExtension('utils/mcp-task-store.js'), context);
+  vm.runInContext(H.readExtension('ws/mcp-bridge-client.js', fault) + '\nthis.__client = mcpBridgeClient;', context);
+  const client = context.__client;
+  client._send = () => {};
+  const flush = async () => { for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
+  const record = () => (chrome.storage.session.data.fsbRunTaskRegistry || { records: {} }).records.session_42;
+  const pending = client._handleStartAutomation({ task: 'Pay the invoice' }, 'mcp_1');
+  await flush();
+  t.eq([record().task_id, record().agent_id, record().status, record().in_flight_action], ['session_42', 'agent_7', 'in_progress', null], 'the first snapshot is keyed by session id and names the agent');
+  clock.fireNext();   // the 30 s heartbeat
+  await flush();
+  t.eq([clock.now() % 60000, record().in_flight_action, record().current_step], [30000, IN_FLIGHT, 3], 'a heartbeat records the action in flight');
+  const found = await client._handleGetTaskSnapshot({ agentId: 'agent_7' });
+  t.eq([found.success, found.snapshot && found.snapshot.task_id, found.in_flight_action], [true, 'session_42', IN_FLIGHT], 'a lookup by agent id finds it, with the action in flight');
+  t.eq((await client._handleGetTaskSnapshot({ agentId: 'agent_other' })).snapshot, null, 'another agent finds nothing');
+  context.fsbAutomationLifecycleBus.dispatchEvent(new CustomEvent('automationComplete', { detail: { action: 'automationComplete', sessionId: 'session_42', outcome: 'success', result: 'Paid' } }));
+  const settled = await pending;
+  await flush();
+  t.eq([settled.status, record().status, record().in_flight_action, record().agent_id], ['success', 'complete', null, 'agent_7'], 'the terminal snapshot clears it');
+  t.eq((await client._handleGetTaskSnapshot({ agentId: 'agent_7' })).snapshot, null, 'a finished task is not returned for a later lookup by agent id');
 });
 
 // ---- wiring and loading --------------------------------------------------------------------------
-scenario('background.js loads the pi engine beside the next loop and runs it only when asked', { wires: ['xai'], standalone: true }, async (t, env) => {
+scenario('background.js runs every task on this loop', { wires: ['xai'], standalone: true }, async (t, env) => {
   if (env.loader !== loaders[0]) return;   // reads source text only
   const source = H.readExtension('background.js', fault);
-  t.ok(source.includes("try { importScripts('ai/agent-loop-next.js'); } catch (e) {") && source.includes("\ntry { importScripts('ai/agent-loop-pi.js'); } catch (e) {"), 'both loops load inside a try');
-  t.eq(H.importOrder(H.BASE_FILES.concat([H.NEXT_LOOP_FILE, H.PI_LOOP_FILE])).slice(-3), ['ai/tool-executor.js', 'ai/agent-loop-next.js', 'ai/agent-loop-pi.js'], 'the pi engine loads after the next loop');
+  t.ok(source.includes("importScripts('ai/tool-executor.js');\ntry { importScripts('ai/agent-loop-pi.js'); } catch (e) {"), 'the loop is loaded after the tool executor, inside a try');
+  t.eq(H.importOrder(H.PI_FILES).slice(-2), ['ai/tool-executor.js', 'ai/agent-loop-pi.js'], 'load order');
   const start = source.slice(source.indexOf('async function handleStartAutomation('), source.indexOf('async function handleStopAutomation('));
-  t.ok(start.includes("'prioritizeViewport', 'fsbLoopEngine'],") && start.includes("prioritizeViewport: true, fsbLoopEngine: 'next' }"), 'the engine setting is read, the next loop by default');
-  t.ok(start.includes("const loopEngine = storedSettings.fsbLoopEngine === 'pi' ? (typeof FsbPiLoop === 'undefined' ? null : FsbPiLoop) : FsbLoop;"), 'pi runs only when the setting says so');
-  t.ok(/if \(!loopEngine \|\| typeof loopEngine\.run !== 'function'\) \{\s+throw new Error\('The pi engine did not load/.test(start), 'a pi engine that did not load is refused, not swapped for the other loop');
-  const guard = start.indexOf("if (typeof FsbLoop.tabBusy === 'function' && FsbLoop.tabBusy(activeSessions, targetTabId)) {");
-  t.ok(guard > start.indexOf('const loopEngine') && guard < start.indexOf('const sessionData = {'), 'one busy check for both engines, before a session is created');
-  t.ok(/source: source \|\| null\s+\};\s+Promise\.resolve\(loopEngine\.run\(sessionId, loopOptions\)\)/.test(start), 'the chosen engine runs the task');
+  t.ok(/if \(typeof FsbPiLoop === 'undefined' \|\| !FsbPiLoop \|\| typeof FsbPiLoop\.run !== 'function'\) \{\s+throw new Error\('The autopilot did not load/.test(start), 'a loop that did not load is refused, not replaced');
+  const guard = start.indexOf('if (FsbPiLoop.tabBusy(activeSessions, targetTabId)) {\n      throw new Error(FsbPiLoop.BUSY_TEXT);');
+  t.ok(guard > 0 && guard < start.indexOf('const sessionData = {'), 'a busy tab is refused before a session is created');
+  t.ok(/source: source \|\| null\s+\};\s+Promise\.resolve\(FsbPiLoop\.run\(sessionId, loopOptions\)\)/.test(start), 'every task runs the loop, told whether an MCP call waits on it');
+  t.eq([/\bFsbLoop\b/.test(source), /extractCompaniesFromTask/.test(start), start.includes('fsbLoopEngine')], [false, false, false], 'there is no other loop, no setting that picks one, and no task is rewritten before the loop sees it');
+  t.eq([source.includes("const RETIRED_LOOP_STORAGE_KEYS = ['fsbLoopEngine', 'fsbLoopDriver'];"), source.includes('  await clearRetiredLoopSettings();\n')], [true, true], 'the two settings that picked one are deleted on install and update');
+  t.eq([source.includes("importScripts('ai/ai-integration.js');"), H.readExtension('ai/ai-integration.js').includes("importScripts('ai/ai-providers.js');"), H.readExtension('ai/ai-providers.js').includes("importScripts('ai/universal-provider.js');")], [true, true, true], 'the provider table the loop reads arrives through ai-integration.js, as the harness assumes');
   t.ok(H.readExtension('offscreen/lattice-host.html').includes('<script src="../dist/offscreen/pi-host.js"></script>'), 'the offscreen page loads the pi host');
 });
 
-scenario('a pi module that fails to load leaves no half-defined engine', { wires: ['xai'], standalone: true }, async (t, env) => {
+scenario('a module that fails to load leaves no half-defined loop', { wires: ['xai'], standalone: true }, async (t, env) => {
   for (const file of [PI_FILE, 'dist/pi/agent.js']) {
     const broken = env.make({ files: H.PI_FILES, overrides: { [file]: (source) => 'throw new Error("planted load fault");\n' + source } });
     try {
       t.eq([broken.loadErrors.length, /planted load fault/.test(String(broken.loadErrors[0]))], [1, true], file + ': the guarded load failed');
-      t.eq(broken.get('FsbPiLoop'), undefined, file + ': FsbPiLoop is not defined, so background.js refuses a pi task');
+      t.eq(broken.get('FsbPiLoop'), undefined, file + ': FsbPiLoop is not defined, so background.js refuses the task');
       t.eq(typeof broken.get('executeTool'), 'function', file + ': and the rest of the worker still loaded');
     } finally { broken.dispose(); }
   }

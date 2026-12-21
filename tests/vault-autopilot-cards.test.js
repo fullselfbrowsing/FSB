@@ -281,7 +281,7 @@ async function registryBoundary() {
       && /only through this tool and fill_payment_method/.test(tail[0].description) && /approve the fill/.test(tail[1].description),
     'the declared card tools say saved cards come only through them, approved each time');
   // A card approval that arrives after the run moved on fills nothing
-  // (tests/agent-loop-e2e.test.js runs this).
+  // (tests/agent-loop-pi-e2e.test.js runs this).
   check(LOOP_SOURCE.includes('stillRunning: () => !run.stopped() && (!wanted || wanted()),')
       && LOOP_SOURCE.includes('asking: (open) => asking(run, open)'),
     'the agent loop tells the tools whether the original run is still active, and hears when a sheet is open');

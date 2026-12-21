@@ -140,7 +140,7 @@ console.log('\n--- failed read_page reports hadEffect: false ---');
 // The detectStuck and checkSafetyBreakers checks that followed drove the old
 // loop's stuck detector (ai/agent-loop.js). That loop is gone; the new loop
 // has no stuck stops, and the classified outcome it records is covered by
-// tests/agent-loop-e2e.test.js.
+// tests/agent-loop-pi-e2e.test.js.
 
 // -----------------------------------------------------------------------
 // Flush promises and report

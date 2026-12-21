@@ -34,7 +34,6 @@ const mcpPath = path.resolve(__dirname, '..', 'mcp', 'ai', 'tool-definitions.cjs
 
 const TRIGGER_TOOL_NAMES = ['trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'];
 const TRIGGER_COMPANION_TOOL_NAMES = ['stop_trigger', 'get_trigger_status', 'list_triggers'];
-const PROVIDER_KEYS = ['xai', 'openai', 'anthropic', 'gemini', 'openrouter', 'lmstudio', 'custom'];
 const EXPECTED_NON_TRIGGER_TOOL_NAMES = [
   'execute_js', 'navigate', 'search', 'go_back', 'go_forward', 'refresh',
   'click', 'type_text', 'press_enter', 'press_key', 'select_option',
@@ -71,17 +70,6 @@ function registryHash(tools) {
 
 function countRegistryName(registry, name) {
   return registry.filter(function(tool) { return tool.name === name; }).length;
-}
-
-function formattedToolNames(formatted, provider) {
-  if (provider === 'gemini') {
-    return ((formatted[0] && formatted[0].functionDeclarations) || [])
-      .map(function(decl) { return decl.name; });
-  }
-  if (provider === 'anthropic') {
-    return formatted.map(function(tool) { return tool.name; });
-  }
-  return formatted.map(function(tool) { return tool.function && tool.function.name; });
 }
 
 // Test 1: both files exist
@@ -121,7 +109,6 @@ if (Buffer.compare(extBuf, mcpBuf) !== 0) {
 const td = require('../mcp/ai/tool-definitions.cjs');
 // The autopilot's own tool list (replaced getPublicTools in ai/agent-loop.js).
 const loopTools = require('../extension/ai/loop-tools.js');
-const { formatToolsForProvider } = require('../extension/ai/tool-use-adapter.js');
 
 // Test 3a: Phase 18 trigger registry additivity and provider visibility.
 EXPECTED_NON_TRIGGER_TOOL_NAMES.forEach(function(name) {
@@ -182,19 +169,9 @@ if (listTriggersTool) {
     'list_triggers status enum has no duplicate values');
 }
 
-// Every provider can format the trigger tools from the shared registry. The
-// autopilot does not declare them: arming returns at once and nothing in its
-// loop reacts to a fire (the autopilot harness decision record), so they stay
-// an MCP surface.
-const registryTools = require('../extension/ai/tool-definitions.js').TOOL_REGISTRY;
-PROVIDER_KEYS.forEach(function(provider) {
-  const formatted = formatToolsForProvider(registryTools, provider);
-  const names = formattedToolNames(formatted, provider);
-  TRIGGER_TOOL_NAMES.forEach(function(name) {
-    check(names.indexOf(name) >= 0,
-      provider + ' formatted tool envelope exposes ' + name);
-  });
-});
+// The autopilot does not declare the trigger tools: arming returns at once and
+// nothing in its loop reacts to a fire (the autopilot harness decision record),
+// so they stay an MCP surface.
 const autopilotNames = loopTools.project({ capabilities: true }).map(function(tool) { return tool.name; });
 TRIGGER_TOOL_NAMES.forEach(function(name) {
   check(autopilotNames.indexOf(name) === -1, 'the autopilot does not declare ' + name);

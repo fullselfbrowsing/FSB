@@ -3,7 +3,7 @@
 /**
  * Scripted end-to-end harness for the autopilot agent loop.
  *
- * It runs a real loop (the extension's own source files) against a scripted
+ * It runs the real loop (the extension's own source files) against a scripted
  * model, a fake `chrome`, a fake page and a virtual clock, so a whole run
  * finishes in milliseconds and every request the loop sends can be inspected.
  *
@@ -15,13 +15,13 @@
  * The scripted model is strict: an unexpected request or an unused reply fails
  * the scenario. A reply sees only the request it answers, never loop state.
  *
- * The pi engine (ai/agent-loop-pi.js, files: PI_FILES) sends its model calls
+ * The loop (ai/agent-loop-pi.js) sends its model calls
  * over a chrome.runtime port to the offscreen document. Here the far end of
  * that port is a scripted host: it answers the model question itself and
  * streams each scripted reply through pi-ai's faux provider, so the loop reads
- * real deltas. Call loadPi() once before the first pi world.
+ * real deltas. Call loadPi() once before the first world.
  *
- * Before a trim the pi engine asks the model for a summary. That request is
+ * Before a trim the loop asks the model for a summary. That request is
  * not a step of the run, so it has a queue (model.pushSummary) and a record
  * (model.summaries) of its own. One that was not scripted gets a provider
  * error, and the run then trims without a summary.
@@ -33,29 +33,26 @@ const vm = require('vm');
 
 const EXTENSION_ROOT = path.join(__dirname, '..', '..', 'extension');
 const LOADERS = ['worker', 'require'];
-const WIRES = { openai: 'xai', anthropic: 'anthropic', gemini: 'gemini' };
 const KEY_FIELDS = { xai: 'apiKey', openai: 'openaiApiKey', anthropic: 'anthropicApiKey', gemini: 'geminiApiKey', openrouter: 'openrouterApiKey', custom: 'customApiKey' };
 const realImmediate = setImmediate;
 const scriptCache = new Map();
 
 // The files the autopilot loop needs, in the order background.js loads them.
 // The order is read from background.js so the harness follows the real one.
-// The old loop (ai/agent-loop.js) and the modules only it used are gone.
-// The loop's provider calls universal-provider.js. background.js gets it
-// through ai-integration.js and ai-providers.js; the worker loader loads it
-// directly (PROVIDER_FILE), and under require loop-provider.js requires it.
-const NEXT_LOOP_FILE = 'ai/agent-loop-next.js';
+// ai/loop-provider.js reads the provider table of universal-provider.js.
+// background.js gets that file through ai-integration.js and ai-providers.js;
+// the worker loader loads it directly (PROVIDER_FILE), and under require
+// loop-provider.js requires it.
 const PI_LOOP_FILE = 'ai/agent-loop-pi.js';
-const GUARDED = [NEXT_LOOP_FILE, PI_LOOP_FILE];   // background.js loads these inside a try
+const GUARDED = [PI_LOOP_FILE];   // background.js loads it inside a try
 const PROVIDER_FILE = 'ai/universal-provider.js';
 const BASE_FILES = [
   'ai/lattice-provider-bridge.js', 'ai/lattice-step-emitter.js', 'ai/lattice-runtime-adapter.js', 'ai/tool-definitions.js', 'ai/engine-config.js', 'ai/cost-tracker.js',
-  'ai/session-schema.js', 'ai/tool-use-adapter.js', 'ai/screenshot-attachments.js', 'ai/tool-executor.js'
+  'ai/session-schema.js', 'ai/screenshot-attachments.js', 'ai/tool-executor.js'
 ];
-const NEXT_FILES = BASE_FILES.concat([NEXT_LOOP_FILE]);
 const PI_FILES = BASE_FILES.concat([PI_LOOP_FILE]);
 
-// pi-ai is ESM; its faux provider plays the model for the pi engine.
+// pi-ai is ESM; its faux provider plays the model.
 let faux = null;
 async function loadPi() {
   if (!faux) faux = await import('@earendil-works/pi-ai/providers/faux');
@@ -152,8 +149,8 @@ function installVirtualDate(scope, clock) {
 }
 
 // --------------------------------------------------------------------------
-// Reply builders. A turn is provider-neutral; the model converts it to the
-// wire shape of the provider under test when it answers.
+// Reply builders. A turn is provider-neutral; piStep turns it into the message
+// pi-ai's faux provider plays.
 // --------------------------------------------------------------------------
 const turn = (text, calls, extra) => Object.assign({ kind: 'turn', text: text || '', calls: calls || [] }, extra || {});
 const say = (text, extra) => turn(text, [], extra);
@@ -163,90 +160,14 @@ const REASON = 'Working on the task';
 const needsReason = new Set(require('../../extension/ai/tool-definitions.js').TOOL_REGISTRY
   .filter((tool) => (tool.inputSchema.required || []).includes('visual_reason')).map((tool) => tool.name));
 const call = (name, args, id) => ({ name, args: Object.assign(needsReason.has(name) ? { visual_reason: REASON } : {}, args), id });
-// fail(status, body) is an HTTP error with that response body; fail(undefined, text) is a failed fetch.
+// fail(status, body) is an HTTP error with that text; fail(undefined, text) is a failed fetch.
 const fail = (status, message, extra) => Object.assign({ kind: 'error', status, message: message === undefined ? (typeof status === 'number' ? '' : 'Failed to fetch') : message }, extra || {});
 const hang = () => ({ kind: 'hang' });
 const after = (ms, reply) => ({ kind: 'after', ms, reply });
-const raw = (body) => ({ kind: 'raw', body });
 
-function toWire(provider, t, n) {
-  const calls = t.calls.map((c, i) => ({ id: c.id || ('call_' + n + '_' + (i + 1)), name: c.name, args: c.args, rawArguments: c.rawArguments }));
-  const usage = t.usage || { input: 1000 + n, output: 50 };
-  if (provider === 'anthropic') {
-    const content = [];
-    if (t.text) content.push({ type: 'text', text: t.text });
-    for (const c of calls) content.push({ type: 'tool_use', id: c.id, name: c.name, input: c.args });
-    return { id: 'msg_' + n, type: 'message', role: 'assistant', content, stop_reason: t.stop || (calls.length ? 'tool_use' : 'end_turn'), usage: { input_tokens: usage.input, output_tokens: usage.output } };
-  }
-  if (provider === 'gemini') {
-    const parts = [];
-    if (t.text) parts.push({ text: t.text });
-    for (const c of calls) parts.push({ functionCall: Object.assign({ name: c.name, args: c.args }, t.geminiIds ? { id: c.id } : {}) });
-    return { candidates: [{ content: { role: 'model', parts }, finishReason: t.stop || 'STOP' }], usageMetadata: { promptTokenCount: usage.input, candidatesTokenCount: usage.output } };
-  }
-  const message = { role: 'assistant', content: t.text || null };
-  if (calls.length) {
-    message.tool_calls = calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.rawArguments !== undefined ? c.rawArguments : JSON.stringify(c.args) } }));
-  }
-  return { id: 'chatcmpl_' + n, choices: [{ index: 0, finish_reason: t.stop || (calls.length ? 'tool_calls' : 'stop'), message }], usage: Object.assign({ prompt_tokens: usage.input, completion_tokens: usage.output }, usage.cached !== undefined ? { prompt_tokens_details: { cached_tokens: usage.cached } } : {}) };
-}
-
-// One request body, any wire shape, as a flat list a test can read.
-function normalizeRequest(provider, body) {
-  const out = { system: '', turns: [], toolNames: [], maxOutput: null };
-  const text = (v) => (typeof v === 'string' ? v : (v === null || v === undefined ? '' : JSON.stringify(v)));
-  if (provider === 'anthropic') {
-    out.system = (body.system || []).map((b) => b.text || '').join('\n');
-    out.toolNames = (body.tools || []).map((t) => t.name);
-    out.maxOutput = body.max_tokens;
-    for (const m of body.messages || []) {
-      const blocks = Array.isArray(m.content) ? m.content : [{ type: 'text', text: m.content }];
-      out.turns.push({
-        role: m.role,
-        text: blocks.filter((b) => b.type === 'text').map((b) => b.text).join('\n'),
-        calls: blocks.filter((b) => b.type === 'tool_use').map((b) => ({ id: b.id, name: b.name, args: b.input })),
-        results: blocks.filter((b) => b.type === 'tool_result').map((b) => ({ id: b.tool_use_id, content: text(Array.isArray(b.content) ? b.content.filter((x) => x.type === 'text').map((x) => x.text).join('\n') : b.content) })),
-        images: blocks.reduce((n, b) => n + (b.type === 'image' ? 1 : 0) + (Array.isArray(b.content) ? b.content.filter((x) => x.type === 'image').length : 0), 0)
-      });
-    }
-    return out;
-  }
-  if (provider === 'gemini') {
-    out.system = body.systemInstruction ? body.systemInstruction.parts.map((p) => p.text || '').join('\n') : '';
-    out.toolNames = ((body.tools || [])[0] || { functionDeclarations: [] }).functionDeclarations.map((t) => t.name);
-    out.maxOutput = body.generationConfig ? body.generationConfig.maxOutputTokens : null;
-    let n = 0;
-    for (const c of body.contents || []) {
-      const parts = c.parts || [];
-      out.turns.push({
-        role: c.role === 'model' ? 'assistant' : 'user',
-        text: parts.filter((p) => typeof p.text === 'string').map((p) => p.text).join('\n'),
-        calls: parts.filter((p) => p.functionCall).map((p) => ({ id: p.functionCall.id || ('gemini_' + (++n)), name: p.functionCall.name, args: p.functionCall.args })),
-        results: parts.filter((p) => p.functionResponse).map((p) => ({ id: p.functionResponse.id || null, name: p.functionResponse.name, content: text(p.functionResponse.response) })),
-        images: parts.filter((p) => p.inlineData).length + parts.reduce((k, p) => k + ((p.functionResponse && p.functionResponse.parts) || []).length, 0)
-      });
-    }
-    return out;
-  }
-  out.toolNames = (body.tools || []).map((t) => t.function.name);
-  out.maxOutput = body.max_completion_tokens !== undefined ? body.max_completion_tokens : body.max_tokens;
-  for (const m of body.messages || []) {
-    if (m.role === 'system') { out.system += (out.system ? '\n' : '') + text(m.content); continue; }
-    const parts = Array.isArray(m.content) ? m.content : null;
-    out.turns.push({
-      role: m.role === 'tool' ? 'user' : m.role,
-      text: m.role === 'tool' ? '' : (parts ? parts.filter((p) => p.type === 'text').map((p) => p.text).join('\n') : text(m.content)),
-      calls: (m.tool_calls || []).map((c) => ({ id: c.id, name: c.function.name, args: c.function.arguments })),
-      results: m.role === 'tool' ? [{ id: m.tool_call_id, name: m.name, content: text(m.content) }] : [],
-      images: parts ? parts.filter((p) => p.type === 'image_url').length : 0
-    });
-  }
-  return out;
-}
-
-// One pi request (the context the pi engine sent over the port) in the same
-// flat form. A tool result reads as a user turn, as in the chat shape.
-function normalizePiRequest(context) {
+// One request (the context the loop sent over the port) as a flat list a test
+// can read. A tool result reads as a user turn.
+function normalizeRequest(context) {
   const out = { system: '', turns: [], toolNames: [], maxOutput: null };
   const blocks = (m) => (Array.isArray(m.content) ? m.content : [{ type: 'text', text: String(m.content === undefined ? '' : m.content) }]);
   const text = (m) => blocks(m).filter((b) => b && b.type === 'text').map((b) => b.text).join('\n');
@@ -268,7 +189,7 @@ function normalizePiRequest(context) {
   return out;
 }
 
-// The request the pi engine makes before a trim, told by its own system prompt (loop-context.js SUMMARY_SYSTEM).
+// The request the loop makes before a trim, told by its own system prompt (loop-context.js SUMMARY_SYSTEM).
 function isSummaryRequest(context) {
   const first = ((context && context.messages) || [])[0];
   return !!first && first.role === 'system' && /^You are a context summarization assistant\./.test(String(first.content));
@@ -352,7 +273,7 @@ function listeners() {
 }
 
 function createWorld(options) {
-  const opts = Object.assign({ loader: 'worker', provider: 'xai', model: 'grok-4-1-fast', files: NEXT_FILES }, options || {});
+  const opts = Object.assign({ loader: 'worker', provider: 'xai', model: 'grok-4-1-fast', files: PI_FILES }, options || {});
   if (!LOADERS.includes(opts.loader)) throw new Error('unknown loader "' + opts.loader + '" (use ' + LOADERS.join(' or ') + ')');
   const clock = createClock(opts.now);
   const world = {
@@ -361,50 +282,27 @@ function createWorld(options) {
     logs: [], usage: [], console: [], tabs: new Map(), nextTabId: 100, keepAliveStarts: 0, disposers: [], loadErrors: [], sessions: [], injections: [],
     ports: [], piMessages: [], modelAsks: []
   };
-  if (opts.files.includes(PI_LOOP_FILE) && !faux) throw new Error('call loadPi() before creating a pi world');
+  if (opts.files.includes(PI_LOOP_FILE) && !faux) throw new Error('call loadPi() before creating a world');
 
   // ---- scripted model --------------------------------------------------
   const queue = [];
   const summaryQueue = [];
   const model = world.model = {
     requests: [],
-    summaries: [],   // the pi engine's summary requests, in order; `before` is how many requests the run had made
+    summaries: [],   // the summary requests, in order; `before` is how many requests the run had made
     push(...replies) { queue.push(...replies); return model; },
     pushSummary(...replies) { summaryQueue.push(...replies); return model; },
     remaining: () => queue.length,
     bodies: () => model.requests.map((r) => r.body),
-    normalized: () => model.requests.map((r) => (r.pi ? normalizePiRequest(r.body) : normalizeRequest(r.provider, r.body)))
+    normalized: () => model.requests.map((r) => normalizeRequest(r.body))
   };
-  function answer(spec, request, n) {
-    if (typeof spec === 'function') return answer(spec(clone(request.body), n), request, n);
-    if (spec.kind === 'after') return new Promise((resolve) => clock.setTimeout(() => resolve(answer(spec.reply, request, n)), spec.ms));
-    if (spec.kind === 'hang') return new Promise(() => {});
-    if (spec.kind === 'error') {
-      // The shape extension/offscreen/lattice-host.js sends for a failed fetch.
-      const http = typeof spec.status === 'number';
-      const message = http ? request.provider + ' provider failed with ' + spec.status + (spec.message ? ': ' + spec.message : '') : spec.message;
-      return Promise.resolve({ ok: false, error: { kind: spec.errorKind || 'fetch_error', message, status: http ? spec.status : undefined, providerError: http && spec.message ? spec.message : undefined } });
-    }
-    if (spec.kind === 'raw') return Promise.resolve({ ok: true, response: { rawResponse: clone(spec.body) } });
-    return Promise.resolve({ ok: true, response: { rawResponse: toWire(request.provider, spec, n) } });
-  }
-  function handleModelRequest(envelope) {
-    const request = { provider: envelope.provider, config: clone(envelope.config), body: clone(envelope.requestBody), mode: envelope.mode, at: clock.now(), requestId: envelope.requestId };
-    model.requests.push(request);
-    if (queue.length === 0) {
-      world.violations.push('unexpected model request #' + model.requests.length);
-      return Promise.resolve({ ok: false, error: { kind: 'adapter_error', message: 'scripted model: no reply left', status: 599 } });
-    }
-    return answer(queue.shift(), request, model.requests.length);
-  }
-
-  // ---- the pi engine's offscreen host, scripted ------------------------
+  // ---- the offscreen host, scripted --------------------------------------
   // A reply spec as the faux provider's step: turn, error, hang, after, or a
   // function of the request. `extra.pi` sets fields of the reply message
   // itself (stopReason, rawStopReason, errorMessage).
   // `seen.usage` takes a reply's own `usage`. Faux puts its own estimate on
-  // every message; streamPi writes the scripted count over it, by default the
-  // same small count the scripted model of the next loop reports.
+  // every message; streamPi writes the scripted count over it, by default a
+  // small one.
   function piStep(spec, request, n, seen) {
     const F = faux;
     if (typeof spec === 'function') return piStep(spec(clone(request.body), n), request, n, seen);
@@ -425,7 +323,7 @@ function createWorld(options) {
     return Object.assign(message, spec.pi || {});
   }
   async function streamPi(port, message, signal) {
-    const request = { provider: opts.provider, pi: true, model: message.model, body: message.context, options: message.options, at: clock.now() };
+    const request = { provider: opts.provider, model: message.model, body: message.context, options: message.options, at: clock.now() };
     const summary = isSummaryRequest(message.context);
     const replies = summary ? summaryQueue : queue;
     if (summary) model.summaries.push(Object.assign(request, { before: model.requests.length })); else model.requests.push(request);
@@ -525,7 +423,6 @@ function createWorld(options) {
       id: 'fsb-harness', lastError: undefined, onMessage: listeners(),
       getPlatformInfo: (cb) => { if (cb) cb({ os: 'mac' }); },
       sendMessage(message) {
-        if (message && message.type === 'lattice-provider-execute') return handleModelRequest(message);
         world.runtimeMessages.push(clone(message));
         return Promise.resolve(undefined);
       },
@@ -715,12 +612,6 @@ function createWorld(options) {
     startKeepAlive: () => { world.keepAliveStarts += 1; }, executeCDPToolDirect: world.executeCDPToolDirect,
     handleDataTool: null, signInOnLoginPage: async () => null
   }, extra || {});
-  world.startNext = (spec) => {
-    const sessionId = world.newSession(spec);
-    const options = world.loopOptions(sessionId, Object.assign({ source: (spec && spec.source) || undefined }, spec && spec.options));
-    world.started = Promise.resolve(world.get('FsbLoop').run(sessionId, options));
-    return sessionId;
-  };
   world.startPi = (spec) => {
     const sessionId = world.newSession(spec);
     const options = world.loopOptions(sessionId, Object.assign({ source: (spec && spec.source) || undefined }, spec && spec.options));
@@ -732,7 +623,7 @@ function createWorld(options) {
     const sess = activeSessions.get(sessionId);
     if (!sess) return false;
     sess.status = 'stopped';
-    // The pi engine's unread messages go back with the stop's terminal message.
+    // The loop's unread messages go back with the stop's terminal message.
     const pi = world.get('FsbPiLoop');
     const unread = pi && typeof pi.takeUnread === 'function' ? pi.takeUnread(sessionId) : [];
     await world.endSessionOverlays(sess, 'stopped');
@@ -760,6 +651,6 @@ function createWorld(options) {
 }
 
 module.exports = {
-  EXTENSION_ROOT, LOADERS, WIRES, BASE_FILES, NEXT_LOOP_FILE, NEXT_FILES, PI_LOOP_FILE, PI_FILES, createWorld, createClock, cutFunction, readExtension, importOrder,
-  normalizeRequest, normalizePiRequest, portPair, loadPi, toWire, clone, turn, say, call, fail, hang, after, raw
+  EXTENSION_ROOT, LOADERS, BASE_FILES, PI_LOOP_FILE, PI_FILES, createWorld, createClock, cutFunction, readExtension, importOrder,
+  normalizeRequest, portPair, loadPi, clone, turn, say, call, fail, hang, after
 };

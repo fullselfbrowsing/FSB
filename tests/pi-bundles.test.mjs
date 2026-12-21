@@ -1,4 +1,4 @@
-// The two pi bundles of the autopilot's pi engine (esbuild.config.js):
+// The two pi bundles of the autopilot's agent loop (esbuild.config.js):
 // extension/dist/pi/agent.js for the service worker and
 // extension/dist/offscreen/pi-host.js for the offscreen document.
 //
@@ -354,10 +354,10 @@ test('a history from another model reaches the new one without that model\'s rea
 });
 
 // Found live: pi's agent runs at thinking level "off", and pi-ai sent that as
-// an explicit off (OpenRouter's reasoning effort "none"), so a reasoning model
-// that reasoned on every call of the next loop reasoned on none of pi's. The
-// next loop sends no reasoning setting, and neither does pi now. The model's
-// own reasoning still goes back with its replies.
+// an explicit off (OpenRouter's reasoning effort "none"), so a model that
+// reasons when nothing is said about it never did. The host now sends no
+// reasoning setting. The model's own reasoning still goes back with its
+// replies.
 // Gemini replays only a signature that is base64 (pi-ai google-shared.js).
 const GEMINI_SIGNATURE = Buffer.from('OWN-SIGNATURE').toString('base64');
 function reasoningProvider() {

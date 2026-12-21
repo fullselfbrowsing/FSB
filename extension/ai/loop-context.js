@@ -1,11 +1,11 @@
 /**
- * Loop context for the next agent loop (ai/agent-loop-next.js).
+ * Loop context for the autopilot's agent loop (ai/agent-loop-pi.js).
  *
  * Everything the loop says to the model or to the user that is not a tool
  * result lives here: the system prompt, the first user message, the harness
- * notes, the history trim, the summary a trim is preceded by on the pi engine,
- * the overlay line and the restart text. Pure functions, no chrome access, one
- * global: FsbLoopContext.
+ * notes, the history trim, the summary a trim is preceded by, the overlay line
+ * and the restart text. Pure functions, no chrome access, one global:
+ * FsbLoopContext.
  */
 (function initLoopContext(root) {
   'use strict';
@@ -161,8 +161,8 @@
   /**
    * How many times in a row this exact call has returned this exact result on
    * this page address, and the note that count calls for: at the noteSteps
-   * values, then at every multiple of the last one. Both engines call it for
-   * every result; they send the note only for a call that succeeded, since a
+   * values, then at every multiple of the last one. The loop calls it for
+   * every result; it sends the note only for a call that succeeded, since a
    * failed or unconfirmed one has its own counter. Found live: one execute_js
    * went out 770 times with the same answer and drew no note, because a call
    * that succeeds was never counted. Kept on run.sameResults.
@@ -207,31 +207,17 @@
 
   const SNAPSHOT_TOOLS = { get_page_snapshot: 1 };
   const READ_TOOLS = { read_page: 1, get_text: 1, get_attribute: 1, read_sheet: 1, get_site_guide: 1, search_capabilities: 1, list_tabs: 1 };
-  const isAssistant = (m) => m && (m.role === 'assistant' || m.role === 'model');
+  const isAssistant = (m) => m && m.role === 'assistant';
 
-  // Every tool result in the history as { at, name, get, set }, in any wire shape,
-  // and in pi's message list (ai/agent-loop-pi.js), where a result's text is
+  // Every tool result in the history as { name, get, set }. A result's text is
   // its first text block.
   function resultSlots(history, until) {
-    const names = {};
     const slots = [];
     for (let i = 0; i < until; i += 1) {
       const m = history[i];
-      if (isAssistant(m) && Array.isArray(m.content)) for (const b of m.content) if (b && b.type === 'tool_use') names[b.id] = b.name;
-      if (m.role === 'tool') slots.push({ name: m.name, get: () => m.content, set: (t) => { m.content = t; } });
-      if (m.role === 'toolResult' && Array.isArray(m.content)) {
-        const block = m.content.find((b) => b && b.type === 'text' && typeof b.text === 'string');
-        if (block) slots.push({ name: m.toolName, get: () => block.text, set: (t) => { block.text = t; } });
-      }
-      if (m.role === 'user' && Array.isArray(m.content)) {
-        for (const b of m.content) if (b && b.type === 'tool_result' && typeof b.content === 'string') slots.push({ name: names[b.tool_use_id], get: () => b.content, set: (t) => { b.content = t; } });
-      }
-      if (m.role === 'user' && Array.isArray(m.parts)) {
-        for (const p of m.parts) {
-          const fr = p && p.functionResponse;
-          if (fr && fr.response && typeof fr.response.result === 'string') slots.push({ name: fr.name, get: () => fr.response.result, set: (t) => { fr.response.result = t; } });
-        }
-      }
+      if (m.role !== 'toolResult' || !Array.isArray(m.content)) continue;
+      const block = m.content.find((b) => b && b.type === 'text' && typeof b.text === 'string');
+      if (block) slots.push({ name: m.toolName, get: () => block.text, set: (t) => { block.text = t; } });
     }
     return slots;
   }
@@ -304,8 +290,8 @@
     return { history: kept, changed: true, removed };
   }
 
-  // ---- the summary before a trim (pi engine) ---------------------------------
-  // A trim drops page text for good. Before one does, the pi engine asks the
+  // ---- the summary before a trim ---------------------------------------------
+  // A trim drops page text for good. Before one does, the loop asks the
   // model to write down what the run still needs from it, and the trim note
   // carries that summary.
   //
@@ -514,7 +500,7 @@
    * the output limit before their calls could run. Found live: with the
    * window full, a provider answered 163 times in a row with one token cut
    * off at the limit, and each was sent again with a longer history. At
-   * blankTrim the engine shortens the history hard, once; at blankEnd the run
+   * blankTrim the loop shortens the history hard, once; at blankEnd the run
    * ends as a provider failure. Any other reply starts the count again.
    */
   function blankReply(run, blank) {

@@ -39,23 +39,6 @@ function assertReasoningRequest(body, expectedLimit, label) {
   }
 }
 
-let bridgeCalls = [];
-global.executeViaBridge = async function(provider, config, requestBody, options) {
-  bridgeCalls.push({ provider, config, requestBody, options });
-  return {
-    id: 'chatcmpl-openai-request-test',
-    model: requestBody.model,
-    choices: [{
-      index: 0,
-      message: { role: 'assistant', content: 'Done' },
-      finish_reason: 'stop'
-    }]
-  };
-};
-
-// The autopilot's provider call, which replaced the one in ai/agent-loop.js.
-const { callProviderWithTools } = require('../extension/ai/loop-provider.js');
-
 (async function run() {
   const nanoRequest = makeRequest();
   const normalizedNano = normalizeProviderChatRequest('openai', 'gpt-5-nano', nanoRequest);
@@ -131,62 +114,6 @@ const { callProviderWithTools } = require('../extension/ai/loop-provider.js');
   };
   await transportProvider.sendRequest(makeRequest({ max_tokens: 1234 }));
   assertReasoningRequest(wireBody, 1234, 'UniversalProvider wire request');
-
-  const tools = [{
-    name: 'report_progress',
-    description: 'Report progress',
-    inputSchema: {
-      type: 'object',
-      properties: { message: { type: 'string' } },
-      required: ['message']
-    }
-  }];
-  const messages = [
-    { role: 'system', content: 'Use tools.' },
-    { role: 'user', content: 'Begin.' }
-  ];
-
-  const openaiAgentProvider = new UniversalProvider({
-    modelProvider: 'openai',
-    modelName: 'gpt-5-nano',
-    openaiApiKey: 'test-key'
-  });
-  await callProviderWithTools(
-    openaiAgentProvider,
-    openaiAgentProvider.model,
-    'test-key',
-    messages,
-    tools,
-    'openai'
-  );
-  const openaiBridgeCall = bridgeCalls.at(-1);
-  assert.strictEqual(openaiBridgeCall.provider, 'openai', 'agent request uses the OpenAI bridge');
-  assertReasoningRequest(openaiBridgeCall.requestBody, 4096, 'agent-loop OpenAI bridge request');
-  assert.deepStrictEqual(openaiBridgeCall.requestBody.messages, messages, 'agent-loop messages are retained');
-  assert.strictEqual(openaiBridgeCall.requestBody.tools.length, 1, 'agent-loop tools are retained');
-
-  const xaiAgentProvider = new UniversalProvider({
-    modelProvider: 'xai',
-    modelName: 'grok-4-1-fast',
-    apiKey: 'test-key'
-  });
-  await callProviderWithTools(
-    xaiAgentProvider,
-    xaiAgentProvider.model,
-    'test-key',
-    messages,
-    tools,
-    'xai'
-  );
-  const xaiBridgeCall = bridgeCalls.at(-1);
-  assert.strictEqual(xaiBridgeCall.provider, 'xai', 'agent request uses the xAI bridge');
-  assert.strictEqual(xaiBridgeCall.requestBody.max_tokens, 4096, 'xAI agent request retains max_tokens');
-  assert.strictEqual(xaiBridgeCall.requestBody.temperature, 0, 'xAI agent request retains temperature');
-  assertAbsent(
-    xaiBridgeCall.requestBody,
-    'max_completion_tokens',
-    'xAI agent request does not gain max_completion_tokens'
-  );
 
   console.log('PASS openai-agent-request.test.js');
 })().catch((error) => {

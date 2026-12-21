@@ -4,8 +4,7 @@
  * Phase 239 plan 01 -- regression coverage for the 5 D-08 cleanup-exit paths.
  *
  * One named test per path, plus one source-grep gate that asserts the
- * autopilot loop (ai/agent-loop-next.js, which replaced agent-loop.js) sends
- * its terminal message through fsbBroadcastAutomationLifecycle.
+ * autopilot loop (ai/agent-loop-pi.js) sends its terminal message through fsbBroadcastAutomationLifecycle.
  *
  * Wave 0 RED: paths 1, 2, 3, 5 fail (NOT YET WIRED). Path 4 (tab_close) passes
  * as the control. The agent_loop_uses_helper grep gate fails until Task 1 lands.
@@ -26,7 +25,7 @@ const {
   simulateCleanupExit
 } = harness;
 
-const AGENT_LOOP_PATH = path.resolve(__dirname, '..', 'extension', 'ai', 'agent-loop-next.js');
+const AGENT_LOOP_PATH = path.resolve(__dirname, '..', 'extension', 'ai', 'agent-loop-pi.js');
 
 // Plan 01 GREEN flag: when true, regression tests dispatch via the same helper
 // that notifySidepanel + handleStopAutomation use AFTER Tasks 1+2 land.
@@ -164,10 +163,9 @@ runTest('handle_stop', () => {
 runTest('agent_loop_uses_helper', () => {
   const src = fs.readFileSync(AGENT_LOOP_PATH, 'utf8');
   const helperMatches = src.match(/fsbBroadcastAutomationLifecycle\s*\(/g) || [];
-  assert.ok(helperMatches.length >= 1, 'expected at least 1 fsbBroadcastAutomationLifecycle( call in agent-loop-next.js (got ' + helperMatches.length + ')');
+  assert.ok(helperMatches.length >= 1, 'expected at least 1 fsbBroadcastAutomationLifecycle( call in agent-loop-pi.js (got ' + helperMatches.length + ')');
 
-  // The old loop's notifySidepanel is gone. The loop that replaced it sends
-  // nothing to the side panel directly: every ending goes through the helper.
+  // The loop messages no page itself: every ending goes through the helper.
   const direct = (src.match(/chrome\.runtime\.sendMessage\s*\(/g) || []).length;
   assert.strictEqual(direct, 0, 'the autopilot loop must NOT call chrome.runtime.sendMessage itself (got ' + direct + ' calls)');
 });

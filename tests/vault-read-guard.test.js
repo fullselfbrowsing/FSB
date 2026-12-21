@@ -605,7 +605,7 @@ function checkRegistryLifetime() {
   check(!/chrome\.storage|localStorage|indexedDB|console\.|sendMessage\(|postMessage/.test(REGISTRY_SOURCE),
     'the record lives in memory only: no storage, no log line, no message carries it');
   const readers = ['extension/background.js', 'extension/ws/mcp-bridge-client.js', 'extension/ws/mcp-tool-dispatcher.js',
-    'extension/ai/agent-loop-next.js', 'extension/ai/agent-loop-pi.js', 'extension/ai/loop-context.js', 'extension/ai/loop-provider.js', 'extension/ai/loop-tools.js', 'extension/ai/tool-executor.js', 'extension/utils/screenshot-capture.js', 'extension/vault/vault-fill.js']
+    'extension/ai/agent-loop-pi.js', 'extension/ai/loop-context.js', 'extension/ai/loop-provider.js', 'extension/ai/loop-tools.js', 'extension/ai/tool-executor.js', 'extension/utils/screenshot-capture.js', 'extension/vault/vault-fill.js']
     .filter((rel) => read(rel).includes('valuesForPage'));
   check(readers.length === 0, 'nothing outside the record reads its values (valuesForPage is for its own page calls and tests)');
 }
@@ -776,19 +776,14 @@ async function checkEgressPaths() {
         && EXECUTOR.includes('return autopilotScrubbedResult(tabId, await executeCapabilityToolForAutopilot('),
     'every route out of the executor goes through it (content, CDP, background, capabilities)');
   }
-  // The autopilot loop that replaced ai/agent-loop.js: its tool layer scrubs
-  // each result, its provider call scrubs the request.
+  // The autopilot loop: its tool layer scrubs each result, and its model call
+  // scrubs the request.
   const LOOP = read('extension/ai/loop-tools.js');
   const pushAt = LOOP.indexOf('    raw = scrub(tabId, raw);');
   check(pushAt > 0 && LOOP.indexOf('const outcome = classify(call.name, raw, facts);') > pushAt
       && LOOP.indexOf('return done(outcome, movedBefore + detail(call.name, raw, outcome, facts));') > pushAt
       && LOOP.includes("return secrets && typeof secrets.scrub === 'function' ? secrets.scrub(typeof tabId === 'number' ? tabId : null, value) : value;"),
   'autopilot: a tool result is scrubbed for its tab before it joins the conversation');
-  const LOOP_PROVIDER = read('extension/ai/loop-provider.js');
-  const bodyAt = LOOP_PROVIDER.indexOf('    const requestBody = scrubRequest(buildRequestBody(model, messages, tools, providerKey, extra));');
-  check(bodyAt > LOOP_PROVIDER.indexOf('async function callProviderWithTools(') && bodyAt < LOOP_PROVIDER.indexOf('const response = await executeViaBridge(')
-      && LOOP_PROVIDER.includes("if (secrets && typeof secrets.scrubRequest === 'function') return secrets.scrubRequest(body);"),
-  'autopilot: the request\'s conversation is scrubbed again, with every live value, before it is sent (scrubRequest)');
   const PROVIDER = read('extension/ai/universal-provider.js');
   const sendAt = PROVIDER.indexOf('  async sendRequest(requestBody, options = {}) {');
   const providerScrub = "if (secretRegistry && typeof secretRegistry.scrubRequest === 'function') requestBody = secretRegistry.scrubRequest(requestBody);";
@@ -796,18 +791,22 @@ async function checkEgressPaths() {
       && PROVIDER.indexOf(providerScrub, sendAt) < PROVIDER.indexOf('this.fetchWithTimeout(', sendAt),
   'the older provider path scrubs its request before it is sent too');
   const loopProbe = require('child_process').spawnSync(process.execPath, ['-e', `
-    let body = null;
-    globalThis.chrome = { runtime: { id: 't', sendMessage: async (e) => { if (e && e.type === 'lattice-provider-execute') { body = e.requestBody; return { ok: true, response: { rawResponse: {} } }; } } } };
-    const R = require('./extension/vault/secret-registry.js');
+    const H = require('./tests/fixtures/loop-harness.js');
+    require('./extension/vault/secret-registry.js');
     globalThis.fsbSecretRegistry.note(41, ${JSON.stringify(PASSWORD)});
-    require('./extension/ai/lattice-provider-bridge.js');
-    const { callProviderWithTools } = require('./extension/ai/loop-provider.js');
-    callProviderWithTools({ config: { keyField: 'apiKey' }, settings: { apiKey: 'k' }, model: 'm' }, 'm', null,
-      [{ role: 'system', content: 'task' }, { role: 'user', content: 'page says ${PASSWORD}' }], [], 'openai')
-      .then(() => { console.log(JSON.stringify(body)); process.exit(0); }, (e) => { console.log('ERR ' + e.message); process.exit(0); });
+    (async () => {
+      await H.loadPi();
+      const world = H.createWorld({ loader: 'worker', provider: 'openai', model: 'm', globals: { fsbSecretRegistry: globalThis.fsbSecretRegistry } });
+      world.addTab();
+      world.model.push(H.turn('', [H.call('complete_task', { summary: 'ok' })]));
+      world.startPi({ task: 'page says ${PASSWORD}' });
+      await world.run();
+      console.log(JSON.stringify(world.model.normalized()[0].turns) + (JSON.stringify(world.model.bodies()).includes(${JSON.stringify(PASSWORD)}) ? ' LEAK' : ''));
+      process.exit(0);
+    })().catch((e) => { console.log('ERR ' + e.stack); process.exit(0); });
   `], { cwd: path.join(__dirname, '..'), encoding: 'utf8', timeout: 20000 });
   const sentBody = String(loopProbe.stdout || '').trim().split('\n').pop();
-  check(/page says \[hidden\]/.test(sentBody) && !sentBody.includes(PASSWORD), 'autopilot: what reaches the provider holds no filled value');
+  check(/page says \[hidden\]/.test(sentBody) && !sentBody.includes(PASSWORD) && !sentBody.endsWith('LEAK'), 'autopilot: what reaches the provider holds no filled value, with the real record');
 
   // Stored copies: the session recorder, the logger, the diagnostics ring.
   global.fsbSecretRegistry = registry;

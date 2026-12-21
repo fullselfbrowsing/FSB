@@ -29,9 +29,10 @@
  *            its feed in the card;
  *   outside  another agent, over MCP: Stop only. Nothing is stored for it.
  *
- * Text a run never read. A message sent to a run that ended first comes back
- * into the text box and never runs on its own; a queued follow-up runs when
- * the task ends, or comes back after a stop.
+ * Text a run never read. A message a run took but ended before reading comes
+ * back into the text box and never runs on its own. One that reaches a run
+ * after it ended is the next task. A queued follow-up runs when the task ends,
+ * or comes back after a stop.
  *
  * Typing hold. While the user types in the steer box, a call of the run that
  * needs the keyboard waits (`hold`): FSB's keys and the user's would mix. It
@@ -634,7 +635,7 @@
       }
       setRun(tabId, {
         kind: 'api', sessionId: reply.sessionId, task: text, startedAt: now(),
-        steerable: reply.steerable !== false, conversationId
+        steerable: true, conversationId
       });
       push(tabId);
       return true;
@@ -736,7 +737,6 @@
 
     const AGENT_ENDED = { completed: true, failed: true, stopped: true, restart_lost: true };
 
-    /** The worker's word on a delegated run: its snapshot after a change. */
     // What a coding agent's run used, as it reported it.
     function usageOf(snapshot) {
       const summary = snapshot.summary;
@@ -748,6 +748,7 @@
       return { tokens: Number.isFinite(summary.totalTokens) ? summary.totalTokens : null, billing, usd: billing === 'usd' ? summary.usd : null };
     }
 
+    /** The worker's word on a delegated run: its snapshot after a change. */
     async function onDelegation(snapshot) {
       await ready();
       if (!snapshot) return;

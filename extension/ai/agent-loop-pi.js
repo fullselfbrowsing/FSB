@@ -1,6 +1,5 @@
 /**
- * The autopilot's pi engine. background.js runs it in place of
- * ai/agent-loop-next.js when the fsbLoopEngine setting is 'pi'.
+ * The autopilot's agent loop, built on pi. background.js runs it for every task.
  *
  * The turns are pi's (@earendil-works/pi-agent-core, bundled into
  * dist/pi/agent.js): ask the model, run the calls one at a time, send the
@@ -8,8 +7,8 @@
  * (offscreen/pi-host.js, pi-ai) and streams back over a port. Retries, the
  * three wire formats, cache marks and reasoning replay are pi-ai's.
  *
- * FSB's rules sit on pi's hooks, so a run ends the way a run of the next loop
- * does: one terminal message, the same session fields, the same MCP snapshot.
+ * FSB's rules sit on pi's hooks. A run ends with one terminal message, the
+ * session fields the dashboard and the heartbeat read, and the MCP snapshot.
  *   beforeToolCall  after a call that is not "ok" the rest of the reply is
  *                   skipped; a completion claim can be held; no call starts
  *                   after the time limit
@@ -298,7 +297,7 @@
       signal, maxTokens,
       maxRetries: LIMITS.retries, maxRetryDelayMs: LIMITS.retryDelayMaxMs, timeoutMs: providerKey === 'lmstudio' ? LIMITS.callLocalMs : LIMITS.callMs
     };
-    // Temperature 0, as the next loop sends it, except where OpenAI's reasoning models refuse one.
+    // Temperature 0, except where OpenAI's reasoning models refuse one.
     if (!(providerKey === 'openai' && /^(gpt-5(?:$|[.-])|o\d+(?:$|[.-]))/i.test(String(model)))) options.temperature = 0;
     return options;
   }
@@ -452,7 +451,7 @@
   const tried = (run) => Object.keys(run.tally[run.lastUrl] || {}).map((key) => run.tally[run.lastUrl][key]).filter((entry) => entry.count > 1).map((entry) => entry.label + ' (' + entry.count + ' times)');
 
   // ---- the hooks -------------------------------------------------------------
-  // One page tool, run the way the next loop runs it.
+  // One page tool.
   async function act(run, call) {
     const batch = run.batch;
     // While the user types in the bar on the page, a call that types waits: the
@@ -718,13 +717,13 @@
   // A tab runs one task at a time. True when another session is already working in this tab.
   function tabBusy(activeSessions, tabId, exceptId) {
     return Array.from(activeSessions).some(([id, other]) => id !== exceptId && other && other.status === 'running'
-      && other.tabId === tabId && (other._nextLoop === true || !!other.agentState));
+      && other.tabId === tabId && other._loopStarted === true);
   }
 
   /**
-   * Entry point, called from handleStartAutomation when the engine is 'pi'.
+   * Entry point, called from handleStartAutomation.
    * @param {string} sessionId
-   * @param {Object} options - The options FsbLoop.run takes, `source` ('mcp' for run_task) among them
+   * @param {Object} options - What the loop needs from background.js, and `source`: 'mcp' for run_task
    */
   async function run(sessionId, options) {
     const session = options && options.activeSessions ? options.activeSessions.get(sessionId) : null;
@@ -732,8 +731,7 @@
     // handleStartAutomation checks this before it creates the session. Checked
     // again here before the first await, so of two runs started together exactly one wins.
     const busy = tabBusy(options.activeSessions, session.tabId, sessionId);
-    session._nextLoop = true;   // the busy check of both engines reads this
-    session._loopEngine = 'pi';
+    session._loopStarted = true;   // tabBusy reads this
     let settings = null, model = null, failure = null;
     try {
       settings = await Provider.loadSettings(session, Object.assign({ sessionId }, options));

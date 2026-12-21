@@ -6,23 +6,15 @@
  * DOM-fallback DECISION is equivalent across ALL 7 universal-provider.js targets
  * (the existing PROVIDER_KEYS: xai/openai/anthropic/gemini/openrouter/lmstudio/
  * custom). The router sits BELOW the provider layer and never branches on provider,
- * so a stubbed broken result must yield the byte-identical typed reason regardless
- * of which provider's formatted tools are in play.
+ * so a stubbed broken result must yield the byte-identical typed reason for each.
  *
- * WAVE 0 split (the correct Wave 0 state):
- *   - The FORMAT half (each provider formats the public tools without error; the two
- *     out-of-registry capability tools never appear) can pass TODAY -- INV-01 holds
- *     by construction (the autopilot's ai/loop-tools.js maps the registry plus the
- *     autopilot-only AUTOPILOT_VAULT_TOOLS, and adds the two capability tools
- *     only to its own list).
- *   - The FALLBACK-DECISION half depends on the Plan 03 router emit + Plan 04 wiring;
- *     it RED-s until the phase is complete. Both halves are kept so the suite reds
- *     until the milestone gate (HEAL-05) is fully green.
+ *   - The DECLARATION half: the two capability tools stay out of the shared
+ *     registry (INV-01). The autopilot's ai/loop-tools.js adds them to its own
+ *     list. One list goes to every provider; pi-ai turns it into each provider's
+ *     format (tests/pi-bundles.test.mjs).
+ *   - The FALLBACK-DECISION half drives the real router (HEAL-05).
  *
- * Harness pieces reused VERBATIM from tests/tool-definitions-parity.test.js
- * (PROVIDER_KEYS :37, formatToolsForProvider + the tool-list requires
- * :120-122, formattedToolNames :75-84) and the router-invoke spy idiom from
- * tests/capability-autopilot-parity.test.js:127-137.
+ * The router-invoke idiom is from tests/capability-autopilot-parity.test.js.
  *
  * Zero-framework FSB convention: module-level passed/failed counters,
  * check(cond,msg), process.exit(failed>0?1:0). ASCII-only, NO emojis.
@@ -36,8 +28,7 @@ const vm = require('vm');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 
-// The 7 providers -- copied verbatim from tool-definitions-parity.test.js:37
-// (confirmed against universal-provider.js PROVIDER_CONFIGS).
+// The 7 providers (universal-provider.js PROVIDER_CONFIGS).
 const PROVIDER_KEYS = ['xai', 'openai', 'anthropic', 'gemini', 'openrouter', 'lmstudio', 'custom'];
 const SHIPPED_AGENT_IDS = ['claude-code', 'grok-build'];
 const SECTION_ARGUMENT_INDEX = process.argv.indexOf('--section');
@@ -50,7 +41,7 @@ if (SECTION_ARGUMENT_INDEX !== -1 && !SELECTED_SECTION) {
 }
 
 // The two capability tools that MUST stay out-of-registry (INV-01) and therefore
-// can never appear in any provider's formatted tool envelope.
+// never appear in the registry half of the autopilot's tool list.
 const CAPABILITY_TOOL_NAMES = ['invoke_capability', 'search_capabilities'];
 
 let passed = 0;
@@ -73,21 +64,6 @@ function sourceBetween(source, start, end) {
   return endIndex < 0 ? source.slice(startIndex) : source.slice(startIndex, endIndex);
 }
 
-// formattedToolNames -- copied verbatim from tool-definitions-parity.test.js:75-84.
-// Handles the gemini functionDeclarations / anthropic flat / OpenAI function.name
-// shape differences.
-function formattedToolNames(formatted, provider) {
-  if (provider === 'gemini') {
-    return ((formatted[0] && formatted[0].functionDeclarations) || [])
-      .map(function (decl) { return decl.name; });
-  }
-  if (provider === 'anthropic') {
-    return formatted.map(function (tool) { return tool.name; });
-  }
-  return formatted.map(function (tool) { return tool.function && tool.function.name; });
-}
-
-const { formatToolsForProvider } = require(path.join(REPO_ROOT, 'extension', 'ai', 'tool-use-adapter.js'));
 // The autopilot's tool list and prompt (ai/loop-tools.js, ai/loop-context.js)
 // replaced getPublicTools and buildSystemPrompt in ai/agent-loop.js.
 const loopTools = require(path.join(REPO_ROOT, 'extension', 'ai', 'loop-tools.js'));
@@ -416,13 +392,10 @@ async function run() {
     'background diverts only authoritative agent kind while API start ordering remains intact');
 
   // -------------------------------------------------------------------------
-  // (a) FORMAT half (INV-01) -- the capability surface is provider-independent.
-  // For each of the 7 providers the public tools format without error and NEITHER
-  // capability tool appears in the formatted envelope (they are out-of-registry;
-  // getPublicTools maps the registry plus AUTOPILOT_VAULT_TOOLS). This half can
-  // pass TODAY.
+  // (a) DECLARATION half (INV-01) -- the two capability tools are out of the
+  // registry, and the autopilot adds them to its own list.
   // -------------------------------------------------------------------------
-  console.log('\n--- (a) capability surface is provider-independent: 7 providers format + capability tools absent (INV-01) ---');
+  console.log('\n--- (a) the capability tools stay out of the registry (INV-01) ---');
 
   // The registry tools the autopilot declares, without the two capability
   // tools it adds on its own (the autopilot harness decision record: they are
@@ -443,21 +416,9 @@ async function run() {
       && systemPrompt.indexOf('RECIPE_EXPIRED') !== -1,
     'the autopilot prompt preserves capability rot fallback reasons for DOM recovery');
 
-  PROVIDER_KEYS.forEach(function (provider) {
-    let formatted = null;
-    let threw = null;
-    try {
-      formatted = formatToolsForProvider(publicTools, provider);
-    } catch (err) {
-      threw = err;
-    }
-    check(!threw && formatted,
-      provider + ': formatToolsForProvider(publicTools) succeeds without error');
-    const names = threw ? [] : formattedToolNames(formatted, provider);
-    CAPABILITY_TOOL_NAMES.forEach(function (capName) {
-      check(names.indexOf(capName) === -1,
-        provider + ': ' + capName + ' is ABSENT from the formatted tool envelope (out-of-registry, INV-01)');
-    });
+  CAPABILITY_TOOL_NAMES.forEach(function (capName) {
+    check(!publicTools.some(function (tool) { return tool.name === capName; }),
+      capName + ' is ABSENT from the registry tools (INV-01)');
   });
 
   // -------------------------------------------------------------------------
@@ -467,8 +428,7 @@ async function run() {
   // and make the suite self-fulfilling), feeding it a synthetic BROKEN
   // executeBoundSpec result (an HTTP 404) via a stubbed fetch primitive + catalog.
   // The router sits BELOW the provider layer and never branches on provider, so the
-  // typed reason MUST be byte-identical regardless of which provider's formatted
-  // tools are in play.
+  // typed reason MUST be byte-identical for each of them.
   //
   // RED TODAY (the correct Wave 0 state): the real router has NO post-executeBoundSpec
   // classify hook yet (Plan 03 adds classifyRecipeBroken in _runDeclarativeTier), so a
@@ -525,15 +485,10 @@ async function run() {
     }
   };
 
-  // Drive the REAL router once PER provider. The provider's formatted tools are the
-  // "context"; the router result must be provider-independent. We assert the router
-  // emits the typed RECIPE_DOM_FALLBACK_PENDING reason on the broken fetch.
+  // Drive the REAL router once PER provider. The result must be the same for each:
+  // the typed RECIPE_DOM_FALLBACK_PENDING reason on the broken fetch.
   const reasonsByProvider = {};
   for (const provider of PROVIDER_KEYS) {
-    // Format this provider's tools (proves the provider context is exercised) -- the
-    // formatting must not alter the downstream fallback decision.
-    try { formatToolsForProvider(publicTools, provider); } catch (_e) { /* RED-tracked above */ }
-
     let surfacedReason = null;
     if (ROUTER && typeof ROUTER.invoke === 'function') {
       try {

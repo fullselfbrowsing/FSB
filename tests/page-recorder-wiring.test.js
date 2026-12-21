@@ -13,8 +13,8 @@ const vm = require('node:vm');
 const root = path.join(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const bridge = read('extension/ws/mcp-bridge-client.js');
-// The autopilot loop that replaced ai/agent-loop.js: its core and its tool layer.
-const agentLoop = read('extension/ai/agent-loop-next.js');
+// The autopilot loop: its core and its tool layer.
+const agentLoop = read('extension/ai/agent-loop-pi.js');
 const loopTools = read('extension/ai/loop-tools.js');
 const background = read('extension/background.js');
 
@@ -317,7 +317,7 @@ test('cleanup waits for an in-flight storage write and revokes queued ticks', as
 });
 
 test('the Autopilot loop notes each tool call around execution and finalizes after the last frame', () => {
-  // tests/agent-loop-e2e.test.js runs this ("each action is marked in the page
+  // tests/agent-loop-pi-e2e.test.js runs this ("each action is marked in the page
   // recording, which ends with the run"); these pins keep the order readable.
   const startAt = loopTools.indexOf('const recording = await recordStart(run, call, tabId);');
   const executeAt = loopTools.indexOf('left = await bounded(run, () => dispatch(run, call, tabId, () => waiting, open.signal), LIMITS.callMs);');

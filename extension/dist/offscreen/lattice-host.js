@@ -15177,58 +15177,6 @@ var _inflightAborts = /* @__PURE__ */ new Map();
 function _trim(s) {
   return typeof s === "string" ? s.trim() : "";
 }
-function computeUrl(providerKey, config) {
-  switch (providerKey) {
-    case "xai":
-      return "https://api.x.ai/v1/chat/completions";
-    case "openai":
-      return "https://api.openai.com/v1/chat/completions";
-    // baseUrl ignored (see WR-03 note above)
-    case "anthropic":
-      return "https://api.anthropic.com/v1/messages";
-    case "gemini": {
-      const apiKey = encodeURIComponent(_trim(config && config.apiKey));
-      const model = config && config.model || "gemini-1.5-flash";
-      return "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + apiKey;
-    }
-    case "openrouter":
-      return "https://openrouter.ai/api/v1/chat/completions";
-    case "lmstudio": {
-      const base = (config && config.baseUrl || "http://localhost:1234/v1").replace(/\/+$/, "");
-      return base + "/chat/completions";
-    }
-    case "custom": {
-      const ep = (config && config.baseUrl || "").replace(/\/+$/, "");
-      return ep.endsWith("/chat/completions") ? ep : ep + "/chat/completions";
-    }
-    default:
-      throw new Error("computeUrl: unknown provider " + providerKey);
-  }
-}
-function computeHeaders(providerKey, config) {
-  const headers = { "Content-Type": "application/json" };
-  const apiKey = _trim(config && config.apiKey);
-  switch (providerKey) {
-    case "xai":
-    case "openai":
-    case "openrouter":
-    case "custom":
-      headers["Authorization"] = "Bearer " + apiKey;
-      return headers;
-    case "anthropic":
-      headers["x-api-key"] = apiKey;
-      headers["anthropic-version"] = "2023-06-01";
-      return headers;
-    case "gemini":
-      return headers;
-    // auth via ?key= query
-    case "lmstudio":
-      return headers;
-    // no auth by convention
-    default:
-      throw new Error("computeHeaders: unknown provider " + providerKey);
-  }
-}
 console.log(HOST_TAG, "boot: Plan 05-04 offscreen Lattice host loaded");
 var survivability = createNoopSurvivabilityAdapter({ id: "fsb-offscreen-noop" });
 console.log(HOST_TAG, "survivability adapter id:", survivability.id, "kind:", survivability.kind);
@@ -15691,8 +15639,6 @@ if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage)
     const requestId = String(message.requestId || "");
     const providerKey = String(message.provider || "");
     const config = message.config || {};
-    const requestBody = message.requestBody || {};
-    const mode = message.mode || "autopilot";
     if (!requestId) {
       sendResponse({
         ok: false,
@@ -15712,53 +15658,25 @@ if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage)
     _inflightAborts.set(requestId, controller);
     (async () => {
       try {
-        if (mode === "test-connection") {
-          const adapter = factory({
-            apiKey: _trim(config.apiKey),
-            model: config.model,
-            baseUrl: config.baseUrl
-          });
-          const response = await adapter.execute({
-            task: "Test connection.",
-            artifacts: [],
-            outputs: ["text"]
-          }, { signal: controller.signal });
-          sendResponse({ ok: true, response });
-        } else {
-          factory({
-            apiKey: _trim(config.apiKey),
-            model: config.model,
-            baseUrl: config.baseUrl
-          });
-          const url = computeUrl(providerKey, config);
-          const headers = computeHeaders(providerKey, config);
-          const fetchResp = await fetch(url, {
-            method: "POST",
-            headers,
-            body: JSON.stringify(requestBody),
-            signal: controller.signal
-          });
-          if (!fetchResp.ok) {
-            const status = fetchResp.status;
-            let text = "";
-            try {
-              text = await fetchResp.text();
-            } catch (_e) {
-            }
-            const err = new Error(providerKey + " provider failed with " + status + (text ? ": " + text : ""));
-            err.status = status;
-            err.providerError = text;
-            throw err;
-          }
-          const json = await fetchResp.json();
-          sendResponse({ ok: true, response: { rawResponse: json } });
-        }
+        const adapter = factory({
+          apiKey: _trim(config.apiKey),
+          model: config.model,
+          baseUrl: config.baseUrl
+        });
+        const response = await adapter.execute({
+          task: "Test connection.",
+          artifacts: [],
+          outputs: ["text"],
+          signal: controller.signal
+          // Lattice reads it from the request
+        });
+        sendResponse({ ok: true, response });
       } catch (err) {
         const isAbort = err && (err.name === "AbortError" || /abort/i.test(String(err && err.message || "")));
         sendResponse({
           ok: false,
           error: {
-            kind: isAbort ? "aborted" : mode === "autopilot" ? "fetch_error" : "adapter_error",
+            kind: isAbort ? "aborted" : "adapter_error",
             message: String(err && err.message ? err.message : err),
             status: err && typeof err.status === "number" ? err.status : void 0,
             providerError: err && err.providerError ? err.providerError : void 0

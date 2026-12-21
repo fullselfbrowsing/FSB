@@ -2,11 +2,10 @@
  * FSB v0.10.0-attempt-2 Phase 6 Plan 06-03 -- Lattice provider bridge shim.
  *
  * SW-side counterpart to the offscreen `lattice-provider-execute` handler
- * shipped in Plan 06-01 (extension/offscreen/lattice-host.js). This module
- * wraps chrome.runtime.sendMessage to that handler and unwraps the response
- * envelope into the legacy raw HTTP body shape that the autopilot's
- * consumers in tool-use-adapter.js expect (extension/ai/loop-provider.js
- * calls it; per RESEARCH Section 2).
+ * (extension/offscreen/lattice-host.js), which runs the control panel's Test
+ * connection. This module wraps chrome.runtime.sendMessage to that handler and
+ * unwraps the response envelope. The autopilot's model calls do not come through
+ * here: they go over a port to offscreen/pi-host.js.
  *
  * Locked decisions (CONTEXT.md):
  *   Q1: handler uses return true + sendResponse (request-response); bridge
@@ -14,22 +13,12 @@
  *   Q2: per-call crypto.randomUUID requestId; AbortSignal -> companion
  *       {type:'lattice-provider-abort', requestId} message.
  *   Q3: handler instantiates adapter per call (no caching).
- *   Phase 7 (FINT-09): the feature flag was removed; the bridge is
- *       unconditional. universal-provider.js stays on disk for
- *       providerInstance metadata (Strategy B per Phase 7 CONTEXT.md);
- *       physical archive deferred to v0.11.0+.
  *
- * Error envelope shape (RESEARCH Section 6 + 7):
+ * Envelope shape:
  *   success: {ok: true, response: ProviderRunResponse}
- *     - autopilot path: response.rawResponse is the raw HTTP body JSON
- *     - test-connection path: response is Lattice's ProviderRunResponse
- *   error: {ok: false, error: {kind, message, providerError?}}
+ *   error: {ok: false, error: {kind, message, status?, providerError?}}
  *     kind in: 'aborted' | 'adapter_error' | 'host_unreachable' |
- *              'invalid_provider' | 'fetch_error'
- *
- * INV-04 (setTimeout-chained iterator PATTERN at agent-loop.js)
- * UNAFFECTED: bridge timeouts live in this helper instead of adding timers to
- * the iterator itself.
+ *              'invalid_provider'
  *
  * SECURITY: NEVER log config.apiKey. The error message + providerError
  * fields may contain xAI's masked echo (e.g. 'xa***cy') but the full key
@@ -98,13 +87,11 @@
    *
    * @param {string} providerKey - xai|openai|anthropic|gemini|openrouter|lmstudio|custom
    * @param {Object} config - { apiKey, model, baseUrl?, headers? }
-   * @param {Object} requestBody - autopilot: provider-formatted HTTP body;
-   *                               test-connection: ignored
-   * @param {Object} opts - { signal?: AbortSignal, timeoutMs?: number, mode?: 'autopilot' | 'test-connection', ensureOffscreen?: Function }
-   * @returns {Promise<Object>} Raw HTTP body (autopilot) OR ProviderRunResponse (test-connection)
-   * @throws Error with .code in {'aborted','adapter_error','host_unreachable','invalid_provider','fetch_error'}
+   * @param {Object} opts - { signal?: AbortSignal, timeoutMs?: number, ensureOffscreen?: Function }
+   * @returns {Promise<Object>} Lattice's ProviderRunResponse
+   * @throws Error with .code in {'aborted','timeout','adapter_error','host_unreachable','invalid_provider'}
    */
-  async function executeViaBridge(providerKey, config, requestBody, opts) {
+  async function executeViaBridge(providerKey, config, opts) {
     // MCP-only builds have no built-in AI. The offscreen host stays up for
     // session replay, so provider calls are refused here instead.
     const platform = globalScope.FsbPlatform;
@@ -113,7 +100,6 @@
     }
     opts = opts || {};
     const callerSignal = opts.signal;
-    const mode = opts.mode || 'autopilot';
     const timeoutMs = finitePositiveMs(opts.timeoutMs);
     const timeoutState = { value: false };
     const ensureOffscreen = (typeof opts.ensureOffscreen === 'function')
@@ -164,9 +150,7 @@
           type: 'lattice-provider-execute',
           requestId: requestId,
           provider: providerKey,
-          config: config,
-          requestBody: requestBody,
-          mode: mode
+          config: config
         }, signal, timeoutState, timeoutMs);
       } catch (sendErr) {
         if (sendErr && (sendErr.code === 'aborted' || sendErr.code === 'timeout')) {
@@ -218,39 +202,20 @@
       }
 
       if (envelope.ok === true) {
-        // Autopilot: response.rawResponse IS the raw HTTP body JSON (matches
-        //   what universalProvider.sendRequest returns today). Tool-use-adapter
-        //   reads this shape unchanged.
-        // Test-connection: response is Lattice's ProviderRunResponse; caller
-        //   (options.js checkApiConnection) handles either by inspecting truthiness.
-        //
-        // Phase 6 WR-02 -- defend against ok:true envelopes that omit response.
-        // The offscreen handler today always sets response (rawResponse for
-        // autopilot, ProviderRunResponse for test-connection) so this is
-        // forward-defensive. Without this guard a malformed success envelope
-        // would silently return undefined, surface as a "Connected" UI in
-        // checkApiConnection without an observed provider response, and crash
-        // deeper in tool-use-adapter for autopilot. Treat the asymmetry
-        // (missing envelope = host_unreachable throw; missing response =
-        // silent undefined) by throwing adapter_error here.
+        // Phase 6 WR-02 -- an ok:true envelope without a response is an error, not
+        // an undefined result that would read as "Connected" in Test connection.
         const r = envelope.response;
         if (r === undefined || r === null) {
           const err = new Error('Offscreen Lattice host returned empty response in success envelope');
           err.code = 'adapter_error';
           throw err;
         }
-        return (r && r.rawResponse) ? r.rawResponse : r;
+        return r;
       }
 
       // ok: false -- typed error envelope
       //
-      // Phase 6 WR-04 -- propagate error.status from the envelope onto the
-      // thrown Error so the agent-loop catch (extension/ai/agent-loop.js
-      // handleProviderError) can branch on .status === 401|403|400|429 for
-      // immediate terminal classification. Without this propagation every
-      // provider-returned auth/bad-request failure would fall through to
-      // the generic network-retry path and surface a worse error than
-      // pre-Phase-6.
+      // Phase 6 WR-04 -- error.status goes from the envelope onto the thrown Error.
       const errObj = envelope.error || {};
       const timedOutAbort = errObj.kind === 'aborted' && timeoutState.value === true;
       const err = new Error(timedOutAbort ? ('API request timed out after ' + timeoutMs + 'ms') : (errObj.message || 'bridge call failed'));

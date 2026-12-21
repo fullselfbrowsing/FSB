@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Plants one fault at a time in the autopilot's pi engine and checks that its
+ * Plants one fault at a time in the autopilot's agent loop and checks that its
  * tests notice. Every fault must be caught.
  *
  *   node tests/tools/agent-loop-pi-faults.js            run every fault
@@ -146,7 +146,7 @@ const FAULTS = [
   // ---- stop, closing, busy -----------------------------------------------------
   { id: 'stop-does-not-abort', file: CORE, find: "run.signal.addEventListener('abort', () => run.agent.abort(), { once: true });", replace: 'void 0;' },
   { id: 'closed-session-unreported', file: CORE, find: "if (!state.ended && (session.status === 'running' || !(await state.terminalFromElsewhere(LIMITS.outsideEndMs)))) {", replace: 'if (false) {' },
-  { id: 'busy-ignores-loops', file: CORE, find: '(other._nextLoop === true || !!other.agentState)', replace: '(!!other.agentState)' },
+  { id: 'busy-ignores-loops', file: CORE, find: 'other._loopStarted === true', replace: 'false' },
   { id: 'busy-not-checked', file: CORE, find: 'const busy = tabBusy(options.activeSessions, session.tabId, sessionId);', replace: 'const busy = false;' },
   { id: 'steer-takes-anything', file: CORE, find: 'if (!state || !state.agent || state.ended || state.stopped() || !words) return false;', replace: 'if (!state || !state.agent) return false;' },
   { id: 'steer-during-report', file: CORE, find: 'if (state.ending || state.wrapping || state.limit) return false;', replace: 'void 0;' },
@@ -228,15 +228,14 @@ const FAULTS = [
   // ---- messages while it works: background.js ------------------------------------
   { id: 'steer-from-content-script', file: BACKGROUND, find: 'const fromExtensionPage = !!sender && sender.id === chrome.runtime.id && !sender.tab;', replace: 'const fromExtensionPage = !!sender && sender.id === chrome.runtime.id;' },
   { id: 'steer-from-any-extension', file: BACKGROUND, find: 'const fromExtensionPage = !!sender && sender.id === chrome.runtime.id && !sender.tab;', replace: 'const fromExtensionPage = !!sender && !sender.tab;' },
-  { id: 'composer-never-live', file: BACKGROUND, find: 'steerable: loopEngine !== FsbLoop', replace: 'steerable: false' },
   // ---- the worker half of the port (the bundle) ---------------------------------
   { id: 'port-drops-tool-choice', file: PORT, find: '    "identity",\n    "toolChoice"\n', replace: '    "identity"\n' },
   { id: 'port-skips-prepare', file: PORT, find: 'request = settings.prepare(request);', replace: 'void 0;' },
   { id: 'port-left-open', file: PORT, find: 'if (event.type === "done" || event.type === "error") end(null);', replace: 'if (event.type === "done" || event.type === "error") { over = true; stream.end(); }' },
   // ---- background.js ------------------------------------------------------------
-  { id: 'engine-setting-ignored', file: BACKGROUND, find: "const loopEngine = storedSettings.fsbLoopEngine === 'pi' ?", replace: 'const loopEngine = false ?' },
-  { id: 'missing-engine-falls-back', file: BACKGROUND, find: "(typeof FsbPiLoop === 'undefined' ? null : FsbPiLoop)", replace: "(typeof FsbPiLoop === 'undefined' ? FsbLoop : FsbPiLoop)" },
-  { id: 'pi-engine-not-loaded', file: BACKGROUND, find: "\ntry { importScripts('ai/agent-loop-pi.js'); }", replace: "\ntry { void 'ai/agent-loop-pi.js'; }" },
+  { id: 'busy-tab-gets-a-session', file: BACKGROUND, find: 'if (FsbPiLoop.tabBusy(activeSessions, targetTabId)) {', replace: 'if (false) {' },
+  { id: 'missing-loop-unnoticed', file: BACKGROUND, find: "if (typeof FsbPiLoop === 'undefined' || !FsbPiLoop || typeof FsbPiLoop.run !== 'function') {", replace: 'if (false) {' },
+  { id: 'loop-not-loaded', file: BACKGROUND, find: "\ntry { importScripts('ai/agent-loop-pi.js'); }", replace: "\ntry { void 'ai/agent-loop-pi.js'; }" },
   // ---- the offscreen host (the bundle, run by pi-bundles.test.mjs) ---------------
   { id: 'host-serves-strangers', file: HOST, suite: BUNDLES, find: 'if (!port.sender || port.sender.id !== runtime.id)', replace: 'if (false)' },
   { id: 'host-keeps-call-on-close', file: HOST, suite: BUNDLES, find: 'port.onDisconnect.addListener(() => controller.abort());', replace: 'void 0;' },

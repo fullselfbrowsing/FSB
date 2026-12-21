@@ -101,12 +101,9 @@ import {
 // Phase 6 Plan 06-01 (FINT-07) -- Lattice provider-factory imports.
 // ==========================================================================
 //
-// The 7 Lattice provider factories are imported at the top of the offscreen
-// module (sibling to the Phase 5 Lattice import block above) so the
-// "consumption of Lattice adapters" contract (INV-03) holds at the
-// factory-dispatch level even when the autopilot path bypasses
-// adapter.execute() for its own fetch() per Strategy A (CONTEXT.md
-// post-research amendment + RESEARCH Section 16).
+// The 7 Lattice provider factories run one request each: the control panel's
+// Test connection. The autopilot's model calls and the task title do not come
+// through here (offscreen/pi-host.js, ai/universal-provider.js).
 //
 // FSB-key -> Lattice-factory normalisations (RESEARCH Section 4):
 //   - FSB 'xai'        -> createXaiProvider           (camelCase Xai, NOT XAI)
@@ -128,30 +125,6 @@ import {
 
 const HOST_TAG = "[FSB lattice-host]";
 
-// ==========================================================================
-// Phase 6 Plan 06-01 (FINT-07) -- PROVIDER_FACTORIES dispatch + Strategy A
-//                                  helpers (computeUrl + computeHeaders).
-// ==========================================================================
-//
-// Strategy A (CONTEXT.md post-research amendment + RESEARCH Section 16):
-//   - autopilot mode: handler does its own fetch() using FSB's pre-built
-//     requestBody (preserves multi-turn messages + tools + provider-specific
-//     cache_control / systemInstruction / generationConfig). Lattice factory
-//     is still instantiated per call so INV-03 holds at factory-dispatch
-//     level (the consumption-of-Lattice-adapters contract is honored
-//     architecturally even on the autopilot path).
-//   - test-connection mode: handler calls adapter.execute({task, artifacts,
-//     outputs}, {signal}) natively (single-shot fits Lattice's contract).
-//
-// Why Strategy A: Lattice adapter .execute(request) accepts only
-//   {task, artifacts, outputs} and builds a single-user-message HTTP body
-//   internally [VERIFIED: lattice/packages/lattice/src/providers/adapters.ts
-//   :55-107]. It CANNOT carry FSB's autopilot tool-use payload. Passing
-//   our requestBody to it would silently drop tools[] / cache_control /
-//   systemInstruction / generationConfig. Strategy B (refactor agent-loop
-//   to Lattice's shape) would violate INV-04 + INV-06. Strategy A
-//   preserves both.
-
 const PROVIDER_FACTORIES = {
   xai:        createXaiProvider,
   openai:     createOpenAIProvider,
@@ -169,81 +142,6 @@ const PROVIDER_FACTORIES = {
 const _inflightAborts = new Map();
 
 function _trim(s) { return typeof s === "string" ? s.trim() : ""; }
-
-/**
- * Compute the provider HTTP endpoint URL given an FSB provider key + config.
- * Mirrors PROVIDER_CONFIGS.endpoint from extension/ai/universal-provider.js
- * (the legacy fallback path) so the autopilot fetch reaches the same
- * endpoint Lattice's adapter would.
- *
- * @param {string} providerKey -- FSB key: xai|openai|anthropic|gemini|openrouter|lmstudio|custom
- * @param {Object} config -- {apiKey?, model?, baseUrl?}
- * @returns {string} HTTPS URL
- */
-function computeUrl(providerKey, config) {
-  // Phase 6 WR-03 -- baseUrl is honored ONLY by 'lmstudio' and 'custom'
-  // branches; the first-party provider branches (xai, openai, anthropic,
-  // gemini, openrouter) hardcode their endpoints and intentionally ignore
-  // config.baseUrl. The agent-loop bridge call (extension/ai/agent-loop.js
-  // executeViaBridge invocation) correspondingly only sends a baseUrl for
-  // 'custom' and 'lmstudio'. Mirrors PROVIDER_CONFIGS.endpoint hardcoding
-  // in extension/ai/universal-provider.js (the legacy fallback). If
-  // openai/xai/anthropic/gemini/openrouter proxy support is needed
-  // (Azure shim, llm-proxy, internal deployment), it must be added here
-  // AND at the agent-loop call site in the same patch.
-  switch (providerKey) {
-    case "xai":        return "https://api.x.ai/v1/chat/completions";
-    case "openai":     return "https://api.openai.com/v1/chat/completions";  // baseUrl ignored (see WR-03 note above)
-    case "anthropic":  return "https://api.anthropic.com/v1/messages";
-    case "gemini": {
-      const apiKey = encodeURIComponent(_trim(config && config.apiKey));
-      const model = (config && config.model) || "gemini-1.5-flash";
-      return "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + apiKey;
-    }
-    case "openrouter": return "https://openrouter.ai/api/v1/chat/completions";
-    case "lmstudio": {
-      const base = ((config && config.baseUrl) || "http://localhost:1234/v1").replace(/\/+$/, "");
-      return base + "/chat/completions";
-    }
-    case "custom": {
-      const ep = ((config && config.baseUrl) || "").replace(/\/+$/, "");
-      return ep.endsWith("/chat/completions") ? ep : ep + "/chat/completions";
-    }
-    default: throw new Error("computeUrl: unknown provider " + providerKey);
-  }
-}
-
-/**
- * Compute the provider auth + content headers given an FSB provider key +
- * config. Mirrors getHeaders() in extension/ai/universal-provider.js so the
- * autopilot fetch passes the same headers Lattice's adapter would.
- *
- * API-key is NEVER returned in plaintext via any code path; it is only
- * embedded in the constructed Authorization / x-api-key header value here.
- *
- * @param {string} providerKey
- * @param {Object} config -- {apiKey?, ...}
- * @returns {Object<string,string>} headers
- */
-function computeHeaders(providerKey, config) {
-  const headers = { "Content-Type": "application/json" };
-  const apiKey = _trim(config && config.apiKey);
-  switch (providerKey) {
-    case "xai":
-    case "openai":
-    case "openrouter":
-    case "custom":
-      headers["Authorization"] = "Bearer " + apiKey;
-      return headers;
-    case "anthropic":
-      headers["x-api-key"] = apiKey;
-      headers["anthropic-version"] = "2023-06-01";
-      return headers;
-    case "gemini":   return headers;  // auth via ?key= query
-    case "lmstudio": return headers;  // no auth by convention
-    default: throw new Error("computeHeaders: unknown provider " + providerKey);
-  }
-}
 
 console.log(HOST_TAG, "boot: Plan 05-04 offscreen Lattice host loaded");
 
@@ -785,17 +683,14 @@ if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage)
 //       requestId: string,      // crypto.randomUUID() generated SW-side
 //       provider: string,       // FSB key: xai|openai|anthropic|gemini|openrouter|lmstudio|custom
 //       config: { apiKey?, model?, baseUrl? },
-//       requestBody: object,    // FSB's pre-built provider-formatted body (autopilot mode only)
-//       mode: 'autopilot' | 'test-connection',
 //     })
 //
 //   offscreen -> SW (sendResponse envelope):
-//     success: { ok: true, response: { rawResponse: <HTTP body JSON> } }    (autopilot)
-//     success: { ok: true, response: <ProviderRunResponse> }                (test-connection)
-//     error:   { ok: false, error: { kind, message, providerError? } }
+//     success: { ok: true, response: <ProviderRunResponse> }
+//     error:   { ok: false, error: { kind, message, status?, providerError? } }
 //
 //   Error.kind in {'aborted', 'adapter_error', 'host_unreachable',
-//                   'invalid_provider', 'fetch_error'}.
+//                   'invalid_provider'}.
 //
 //   SW -> offscreen (fire-and-forget; cancels an in-flight execute):
 //     chrome.runtime.sendMessage({
@@ -824,8 +719,6 @@ if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage)
     const requestId = String(message.requestId || "");
     const providerKey = String(message.provider || "");
     const config = message.config || {};
-    const requestBody = message.requestBody || {};
-    const mode = message.mode || "autopilot";
 
     // Phase 6 WR-01 -- empty requestId rejection (trust-boundary defense).
     // Production traffic always synthesizes a UUID via crypto.randomUUID()
@@ -859,69 +752,26 @@ if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage)
 
     (async () => {
       try {
-        if (mode === "test-connection") {
-          // Strategy A: test-connection uses Lattice adapter natively.
-          // Single-shot single-user-message fits Lattice's
-          // ProviderRunRequest contract.
-          const adapter = factory({
-            apiKey: _trim(config.apiKey),
-            model: config.model,
-            baseUrl: config.baseUrl,
-          });
-          const response = await adapter.execute({
-            task: "Test connection.",
-            artifacts: [],
-            outputs: ["text"],
-          }, { signal: controller.signal });
-          sendResponse({ ok: true, response: response });
-        } else {
-          // Strategy A: autopilot uses our own fetch() with the pre-built
-          // requestBody. The factory is still instantiated per call so
-          // INV-03 holds at the dispatch level (consumption-of-Lattice-
-          // adapters contract honored architecturally; runtime fetch
-          // bypasses Lattice's body builder because adapter.execute()
-          // cannot carry FSB's tools[]/messages[] payload).
-          factory({
-            apiKey: _trim(config.apiKey),
-            model: config.model,
-            baseUrl: config.baseUrl,
-          });
-          const url = computeUrl(providerKey, config);
-          const headers = computeHeaders(providerKey, config);
-          const fetchResp = await fetch(url, {
-            method: "POST",
-            headers,
-            body: JSON.stringify(requestBody),
-            signal: controller.signal,
-          });
-          if (!fetchResp.ok) {
-            const status = fetchResp.status;
-            let text = "";
-            try { text = await fetchResp.text(); } catch (_e) { /* ignore */ }
-            const err = new Error(providerKey + " provider failed with " + status + (text ? ": " + text : ""));
-            err.status = status;
-            err.providerError = text;
-            throw err;
-          }
-          const json = await fetchResp.json();
-          sendResponse({ ok: true, response: { rawResponse: json } });
-        }
+        const adapter = factory({
+          apiKey: _trim(config.apiKey),
+          model: config.model,
+          baseUrl: config.baseUrl,
+        });
+        const response = await adapter.execute({
+          task: "Test connection.",
+          artifacts: [],
+          outputs: ["text"],
+          signal: controller.signal,   // Lattice reads it from the request
+        });
+        sendResponse({ ok: true, response: response });
       } catch (err) {
         const isAbort = err && (err.name === "AbortError" || /abort/i.test(String(err && err.message || "")));
-        // Phase 6 WR-04 -- surface the underlying HTTP status (401/403/400/
-        // 429/etc.) into the error envelope so the bridge can propagate it
-        // onto the thrown Error.status. The agent-loop catch (extension/ai/
-        // agent-loop.js handleProviderError) branches on error.status to
-        // choose terminal (401/403/400) vs retry-once-after-5s (429) vs
-        // retry-once-after-2s (network/timeout). Without status the
-        // provider-returned auth-failure would always take the network
-        // path and the user would see a generic 'API call failed' on the
-        // second iteration instead of the immediate 'API key invalid or
-        // expired' UX of pre-Phase-6.
+        // Phase 6 WR-04 -- the HTTP status goes into the error envelope, and the
+        // bridge puts it on the Error it throws.
         sendResponse({
           ok: false,
           error: {
-            kind: isAbort ? "aborted" : (mode === "autopilot" ? "fetch_error" : "adapter_error"),
+            kind: isAbort ? "aborted" : "adapter_error",
             message: String(err && err.message ? err.message : err),
             status: (err && typeof err.status === "number") ? err.status : undefined,
             providerError: err && err.providerError ? err.providerError : undefined,

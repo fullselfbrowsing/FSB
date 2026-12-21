@@ -13,12 +13,13 @@ const VALIDATION_PATH = `${PHASE_DIR}/61-VALIDATION.md`;
 // retired and their commands left the root chain, and again when the old
 // autopilot loop (ai/agent-loop.js) was deleted with the ten suites that tested
 // only it or its modules, and again when the side panel and the popup made way
-// for the bar on the page, with the suites that tested only those two.
-const PRE_PHASE61_ROOT_TEST_HASH = '69b5e0267f5b994f3d3729d2338562001cf18931d0d795504ba783b91354db6c';
+// for the bar on the page, with the suites that tested only those two, and again
+// when pi became the only loop and the older one left with its suites.
+const PRE_PHASE61_ROOT_TEST_HASH = 'f294702ee8486625a35323d3f3ed40446536fb06e99ab06188abc424b25a6141';
 const PHASE62_DIR = '.planning/milestones/v0.9.91-phases/62-ci-drift-smoke-gate-doctor-extensions';
 const PHASE62_VALIDATION_PATH = `${PHASE62_DIR}/62-VALIDATION.md`;
 const PHASE62_UAT_PATH = `${PHASE62_DIR}/62-HUMAN-UAT.md`;
-const PRE_PHASE62_ROOT_TEST_HASH = '6aa3f8a85f3ee931c9aeea2c5025031f14d07afb102ec81dc9c79911cd3bd6d9';
+const PRE_PHASE62_ROOT_TEST_HASH = '7b441a5374513bf43e2eda1c8569ddca1a2b5638f9e9d229789e6a0d2f39abfb';
 const PHASE63_DIR = '.planning/milestones/v0.9.91-phases/63-native-messaging-host';
 const PHASE63_UAT_PATH = `${PHASE63_DIR}/63-HUMAN-UAT.md`;
 const PHASE63_VALIDATION_PATH = `${PHASE63_DIR}/63-VALIDATION.md`;
@@ -137,7 +138,6 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/server-session-tokens.test.js',
   'node tests/mcp-bridge-events.test.js',
   'node tests/mcp-agent-connection-test.test.js',
-  'node tests/lmstudio-agent-request.test.js',
   'node tests/lmstudio-startup-preflight.test.js',
   'node tests/lmstudio-settings-persistence.test.js',
   'node tests/onboarding-lmstudio.test.js',
@@ -193,8 +193,6 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/stt-gateway-router.test.js',
   'node tests/server-stt-gateway-boot.test.js',
   'node tests/fsb-transcription.test.js',
-  'node tests/agent-loop-e2e.test.js',
-  'node tests/check-provider-cache.test.mjs',
   'node tests/pi-bundles.test.mjs',
   'node tests/loop-session-store.test.js',
   'node tests/openrouter-sign-in.test.js',

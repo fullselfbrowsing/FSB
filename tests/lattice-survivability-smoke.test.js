@@ -370,7 +370,7 @@ function createChromeStorageSessionMock() {
     // 6.0.3-6.0.9 read the source of ai/agent-loop.js, where the autopilot
     // logged the adapter's resume verdict and wrote snapshots. That loop is
     // gone. Nothing read those snapshots or acted on the verdict; the loop that
-    // replaced it keeps its own restart marker (tests/agent-loop-e2e.test.js).
+    // replaced it keeps its own restart marker (tests/agent-loop-pi-e2e.test.js).
   })();
 
   // ============================================================

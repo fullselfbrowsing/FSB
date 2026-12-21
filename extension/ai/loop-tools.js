@@ -1,5 +1,5 @@
 /**
- * Loop tools for the next agent loop (ai/agent-loop-next.js).
+ * Loop tools for the autopilot's agent loop (ai/agent-loop-pi.js).
  *
  * The tool list the model is given, one bounded dispatch per call through the
  * shared executor (ai/tool-executor.js), and the classification of what came
@@ -482,9 +482,9 @@
     }
     // Found in stage 3: stuck at a sign-in, the model typed made-up passwords.
     // Text the user did not give goes out marked, and a password field then
-    // refuses it (content/actions.js type). The user gives text in the task;
-    // on the pi engine also in a message sent while the task works or in an
-    // earlier task of the conversation (run.given). Saved sign-ins are FSB's to fill.
+    // refuses it (content/actions.js type). The user gives text in the task, in
+    // a message sent while the task works, or in an earlier task of the
+    // conversation (run.given). Saved sign-ins are FSB's to fill.
     const typed = String(args.text || '');
     const given = [session.task].concat(run.given || []).some((text) => String(text || '').includes(typed));
     const marked = call.name === 'type_text' && !given ? Object.assign({}, args, { refuseSecret: true }) : args;
@@ -545,7 +545,7 @@
 
   /**
    * Runs one tool call and reports it in the loop's vocabulary.
-   * @param {Object} run - The run state from ai/agent-loop-next.js
+   * @param {Object} run - The run state from ai/agent-loop-pi.js
    * @param {{id: string, name: string, args: Object, argsParseError?: string}} call
    * @returns {Promise<{id: string, name: string, text: string, isError: boolean, outcome: Object, stopped: boolean}>}
    */
@@ -564,8 +564,8 @@
     const session = run.session;
     const tabId = session.tabId;
     const def = definition(call.name);
-    // Refused as over MCP. On the pi engine its own argument check answers a
-    // missing field first; a blank one gets here.
+    // Refused as over MCP. Pi's own argument check answers a missing field
+    // first; a blank one gets here.
     const reason = Context.reasonOf(call);
     if (!reason && def && ((def.inputSchema && def.inputSchema.required) || []).indexOf('visual_reason') >= 0) {
       return done(failed('visual_reason is missing. Send the call again with a few words on what it is for, for example "Opening the first result".'));
@@ -597,7 +597,7 @@
     let raw = left.error ? local(false, null, left.error.message || String(left.error)) : (left.value || null);
     if (call.name === 'capture_screenshot') raw = keepScreenshot(run, call, raw);
     await bounded(run, () => followTab(run, call, raw), LIMITS.followMs);
-    raw = scrub(tabId, raw);   // for the tab the call started on, as the old loop did
+    raw = scrub(tabId, raw);   // for the tab the call started on
     // The end is noted on the tab the call started on; open_tab and switch_tab have moved the run by now.
     if (recording) recordEnd(run, call, tabId, raw);
     const landed = session.tabId;

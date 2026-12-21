@@ -428,11 +428,7 @@ function loopRun(worker, source) {
 async function agentLoop() {
   console.log('\n--- the agent loop signs in before it asks the model ---');
   check((BACKGROUND.match(/signInOnLoginPage: fsbAutopilotSignIn,/g) || []).length === 1, 'background.js passes the step to every autopilot run');
-  for (const engine of ['agent-loop-next.js', 'agent-loop-pi.js']) {
-    const file = path.join(ROOT, 'extension/ai', engine);
-    if (!require('fs').existsSync(file)) continue;
-    check(/await Tools\.signIn\(run\)/.test(read('extension/ai/' + engine)), engine + ' runs it');
-  }
+  check(/await Tools\.signIn\(run\)/.test(read('extension/ai/agent-loop-pi.js')), 'agent-loop-pi.js runs it');
 
   for (const source of ['headsup', 'mcp']) {
     const worker = await withLogin();

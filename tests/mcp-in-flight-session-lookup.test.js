@@ -197,7 +197,7 @@ async function runStopTaskNoSessionCase() {
 }
 
 // The late-model-response cases ran ai/agent-loop.js runAgentIteration with a
-// held provider reply. That loop is gone; tests/agent-loop-e2e.test.js covers
+// held provider reply. That loop is gone; tests/agent-loop-pi-e2e.test.js covers
 // the same for the loop that replaced it ("a reply that arrives while a stop
 // is in progress is dropped").
 

@@ -59,7 +59,7 @@ function harness(options = {}) {
     live: new Map(), owner: null, delegations: {}, canDeliver: true, replies: Object.assign({
       FSB_DELEGATION_PREFLIGHT: () => ({ ok: true, kind: 'api' }),
       ensureLegacyAgent: () => ({ success: true, agentId: 'legacy:headsup', ownershipToken: null }),
-      startAutomation: (r) => { w.live.set('session_1', { tabId: r.tabId, steps: 0 }); return { success: true, sessionId: 'session_1', steerable: true }; },
+      startAutomation: (r) => { w.live.set('session_1', { tabId: r.tabId, steps: 0 }); return { success: true, sessionId: 'session_1' }; },
       steerAutomation: () => ({ success: true }),
       stopAutomation: () => ({ success: true }),
       deleteSessionHistory: () => ({ success: true })
@@ -312,7 +312,7 @@ test('stopping during the start undoes it', async () => {
   while (!go) await tick();
   await w.hu.stop(TAB);
   assert.strictEqual(w.hu.at(TAB).draft, 'find the price');
-  go({ success: true, sessionId: 'session_1', steerable: true });
+  go({ success: true, sessionId: 'session_1' });
   assert.strictEqual(await starting, false);
   assert.deepStrictEqual(w.calls.pop(), { action: 'stopAutomation', sessionId: 'session_1' });
   assert.strictEqual(w.state().running, false);

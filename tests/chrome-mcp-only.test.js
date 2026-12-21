@@ -328,7 +328,7 @@ test('saved provider settings cannot start discovery, model calls or memory enri
   assert.throws(() => vm.runInContext('new UniversalProvider({ modelProvider: "lmstudio" })', ctx), /capability_unavailable/);
   assert.deepEqual(plain(await vm.runInContext('new MemoryExtractor().extract({ task: "x" })', ctx)), []);
   assert.equal(await vm.runInContext('new MemoryExtractor().enrich({ type: "fact", text: "x" })', ctx), null);
-  await assert.rejects(ctx.executeViaBridge('xai', { apiKey: 'k', model: 'm' }, {}, { mode: 'autopilot' }),
+  await assert.rejects(ctx.executeViaBridge('xai', { apiKey: 'k', model: 'm' }, {}),
     error => error.code === 'capability_unavailable');
 });
 

@@ -161,7 +161,7 @@ function thresholds(summary) {
   return rows.map(([check, value, pass]) => ({ check, value, pass }));
 }
 
-// Pi against the next loop, task by task: how many runs of each ended right.
+// Pi against the next loop (an older tree's), task by task: how many runs of each ended right.
 export function engines(summary) {
   if (!summary.perLoop.pi || !summary.perLoop.next) return [];
   const right = (taskId, loop) => summary.runs.filter((r) => r.taskId === taskId && r.loop === loop && r.end === 'right').length;

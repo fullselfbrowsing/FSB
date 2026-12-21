@@ -1,6 +1,5 @@
 /**
- * Saved histories of the autopilot's pi engine, one per
- * conversation (ai/agent-loop-pi.js). A follow-up task in the same
+ * Saved histories of the autopilot, one per conversation (ai/agent-loop-pi.js). A follow-up task in the same
  * conversation starts from the history the last run left, so the model sees
  * what it did and read, not a summary of it.
  *

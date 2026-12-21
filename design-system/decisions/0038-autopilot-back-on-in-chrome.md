@@ -7,7 +7,7 @@ Supersedes 0029. Its gates stay, and Safari keeps the MCP-only contract it descr
 
 ## Context and problem statement
 
-Decision 0029 switched Chrome to MCP-only while the autopilot was rewritten. The rewrite is done: the new loop (`extension/ai/agent-loop-next.js` and its three modules) replaced the old one, which is deleted, and on real pages it got 83 of 84 runs right against the old loop's 63, with one false success against 16. It met seven of the eight comparison thresholds and missed zero false successes by that one run (`.planning/research/autopilot-harness/STAGE-3-RESULTS.md`). People should meet the autopilot again in the side panel, the popup chat and `run_task`.
+Decision 0029 switched Chrome to MCP-only while the autopilot was rewritten. The rewrite is done: the new loop (`extension/ai/agent-loop-next.js` and its three modules, itself replaced by `agent-loop-pi.js` in [0041](0041-heads-up-replaces-the-side-panel.md)) replaced the old one, which is deleted, and on real pages it got 83 of 84 runs right against the old loop's 63, with one false success against 16. It met seven of the eight comparison thresholds and missed zero false successes by that one run (`.planning/research/autopilot-harness/STAGE-3-RESULTS.md`). People should meet the autopilot again in the side panel, the popup chat and `run_task`.
 
 ## Considered options
 

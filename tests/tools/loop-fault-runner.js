@@ -1,8 +1,7 @@
 'use strict';
 
 /**
- * Shared runner for the loop fault tools (agent-loop-next-faults.js and
- * agent-loop-pi-faults.js).
+ * Runner for the loop fault tool (agent-loop-pi-faults.js).
  *
  * A fault is a one-site edit applied to the source text as the harness loads
  * it; nothing on disk changes. The runner first requires every suite it will
@@ -42,7 +41,7 @@ function overridesFor(faults, id) {
  * @param {string} options.suite - Suite path, relative to the repository root
  * @param {Array<Object>} options.faults - { id, file, find, replace, env?, suite? }
  * @param {string} options.faultVariable - Environment variable that names the fault to the suite
- * @param {Object} options.env - Environment for every run (loader, driver)
+ * @param {Object} options.env - Environment for every run (loader)
  * @param {string[]} ids - Fault ids to run; empty runs them all
  */
 function runFaults(options, ids) {

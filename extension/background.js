@@ -829,18 +829,15 @@ importScripts('site-guides/gaming/humble-bundle.js');
 importScripts('site-guides/productivity/google-sheets.js');
 importScripts('site-guides/productivity/google-docs.js');
 
-// The autopilot: its tool execution and its loop (ai/agent-loop-next.js, which
-// loads loop-context.js, loop-provider.js and loop-tools.js). The pi engine
-// (ai/agent-loop-pi.js, with pi bundled in dist/pi/agent.js) runs instead when
-// the fsbLoopEngine setting is 'pi'. engine-config.js holds the named execution
-// modes the delegation contract refers to.
+// The autopilot: its tool execution and its loop (ai/agent-loop-pi.js, with pi
+// bundled in dist/pi/agent.js; it loads loop-context.js, loop-provider.js,
+// loop-tools.js and loop-session-store.js). engine-config.js holds the named
+// execution modes the delegation contract refers to.
 importScripts('ai/engine-config.js');
 importScripts('ai/cost-tracker.js');
 importScripts('ai/session-schema.js');
-importScripts('ai/tool-use-adapter.js');
 importScripts('ai/screenshot-attachments.js');
 importScripts('ai/tool-executor.js');
-try { importScripts('ai/agent-loop-next.js'); } catch (e) { console.error('[FSB] Failed to load agent-loop-next.js:', e.message); }
 try { importScripts('ai/agent-loop-pi.js'); } catch (e) { console.error('[FSB] Failed to load agent-loop-pi.js:', e.message); }
 importScripts('ai/model-discovery.js');
 
@@ -4654,10 +4651,10 @@ async function removePersistedSession(sessionId) {
   }
 }
 
-// A run of the next agent loop (ai/agent-loop-next.js) that a worker restart cut
-// short. Writes what was in flight to the conversation log and to the MCP task
-// snapshot, then drops the run's marker. Best-effort: a failure here never
-// blocks session restore.
+// An autopilot run (ai/agent-loop-pi.js) that a worker restart cut short. Writes
+// what was in flight to the conversation log and to the MCP task snapshot, then
+// drops the run's marker. Best-effort: a failure here never blocks session
+// restore.
 async function fsbRecordInterruptedRun(persistedSession, runMarker, text) {
   const sessionId = persistedSession.sessionId;
   const inFlightAction = (runMarker && runMarker.action) || null;
@@ -12038,8 +12035,8 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
 
     case 'steerAutomation': {
       // A message typed in the bar for the task running in its tab.
-      // The pi engine hands it to the model after the calls in progress. Only
-      // an extension page may send one: never a content script.
+      // The loop hands it to the model after the calls in progress. Only an
+      // extension page may send one: never a content script.
       const fromExtensionPage = !!sender && sender.id === chrome.runtime.id && !sender.tab;
       const taken = fromExtensionPage && typeof FsbPiLoop !== 'undefined' && typeof FsbPiLoop.steer === 'function'
         && FsbPiLoop.steer(request.sessionId, request.text);
@@ -12462,8 +12459,7 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
           await executeViaBridge(
             provider,
             request.config,
-            { __testConnection: true },
-            { mode: 'test-connection', timeoutMs: timeoutMs }
+            { timeoutMs: timeoutMs }
           );
           if (typeof automationLogger !== 'undefined') {
             automationLogger.debug('Provider connection test completed', {
@@ -12699,25 +12695,19 @@ async function handleStartAutomation(request, sender, sendResponse) {
 
     // Read settings from storage before creating session
     const storedSettings = await getStorageWithTimeout(
-      ['maxIterations', 'animatedActionHighlights', 'domOptimization', 'maxDOMElements', 'prioritizeViewport', 'fsbLoopEngine'],
+      ['maxIterations', 'animatedActionHighlights', 'domOptimization', 'maxDOMElements', 'prioritizeViewport'],
       3000,
-      { maxIterations: 100, animatedActionHighlights: true, domOptimization: true, maxDOMElements: 2000, prioritizeViewport: true, fsbLoopEngine: 'next' }
+      { maxIterations: 100, animatedActionHighlights: true, domOptimization: true, maxDOMElements: 2000, prioritizeViewport: true }
     );
     const userMaxIterations = parseInt(storedSettings.maxIterations) || 100;
-    // The autopilot loop is ai/agent-loop-next.js, or the pi engine
-    // (ai/agent-loop-pi.js) when fsbLoopEngine is 'pi'. Either runs one task per
-    // tab, and both mark their sessions the same way, so one check refuses a
-    // busy tab here, before a session exists and before the overlay or the page
-    // state of the running task is touched.
-    if (typeof FsbLoop === 'undefined' || !FsbLoop || typeof FsbLoop.run !== 'function') {
+    // The autopilot runs one task per tab. A busy tab is refused here, before a
+    // session exists and before the overlay or the page state of the running
+    // task is touched.
+    if (typeof FsbPiLoop === 'undefined' || !FsbPiLoop || typeof FsbPiLoop.run !== 'function') {
       throw new Error('The autopilot did not load. Reload FSB and try again.');
     }
-    const loopEngine = storedSettings.fsbLoopEngine === 'pi' ? (typeof FsbPiLoop === 'undefined' ? null : FsbPiLoop) : FsbLoop;
-    if (!loopEngine || typeof loopEngine.run !== 'function') {
-      throw new Error('The pi engine did not load. Reload FSB, or set the autopilot engine back to the default.');
-    }
-    if (typeof FsbLoop.tabBusy === 'function' && FsbLoop.tabBusy(activeSessions, targetTabId)) {
-      throw new Error(FsbLoop.BUSY_TEXT);
+    if (FsbPiLoop.tabBusy(activeSessions, targetTabId)) {
+      throw new Error(FsbPiLoop.BUSY_TEXT);
     }
 
     // Browser-native sessions retain their current-window tab pool. A real
@@ -12858,9 +12848,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
       message: navigationMessage || 'Automation started',
       navigationPerformed: navigationPerformed,
       agentId: resolvedAgentId || undefined,
-      ownershipToken: (bindResult && bindResult.ownershipToken) || undefined,
-      // The pi engine takes messages while it works (steerAutomation).
-      steerable: loopEngine !== FsbLoop
+      ownershipToken: (bindResult && bindResult.ownershipToken) || undefined
     });
 
     // EASY WIN #10: Start keep-alive when automation begins
@@ -12966,7 +12954,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
       signInOnLoginPage: fsbAutopilotSignIn,
       source: source || null
     };
-    Promise.resolve(loopEngine.run(sessionId, loopOptions)).catch((loopError) => {
+    Promise.resolve(FsbPiLoop.run(sessionId, loopOptions)).catch((loopError) => {
       automationLogger.error('Autopilot loop rejected', { sessionId, error: loopError && loopError.message });
     });
 
@@ -19807,6 +19795,19 @@ async function clearRetiredSiteMapData() {
   }
 }
 
+// The older agent loop was removed when the pi engine became the only one. The
+// two hidden settings that chose the loop and its driver are deleted on install
+// and update.
+const RETIRED_LOOP_STORAGE_KEYS = ['fsbLoopEngine', 'fsbLoopDriver'];
+
+async function clearRetiredLoopSettings() {
+  try {
+    await chrome.storage.local.remove(RETIRED_LOOP_STORAGE_KEYS);
+  } catch (error) {
+    console.warn('[FSB BG] Retired loop setting cleanup failed:', error && error.message);
+  }
+}
+
 // The optional 2Captcha solver was removed in v0.9.99: autopilot no longer
 // sends CAPTCHAs to 2captcha.com, and FSB hands them to the user instead. A
 // saved 2Captcha API key and the solver switch are deleted on install and
@@ -19929,6 +19930,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   await applyVoiceInputDefaultOff();
   await applyFsbTranscriptionDefault();
   await clearRetiredCaptchaSettings();
+  await clearRetiredLoopSettings();
 
   // Connect to local MCP bridge (auto-reconnects if server not running yet)
   armMcpBridge('runtime.onInstalled');

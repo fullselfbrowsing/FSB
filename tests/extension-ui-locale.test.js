@@ -737,14 +737,12 @@ function extractNamedFunction(source, name) {
   check(background.includes("|| 'Ready to begin'") && visualSession.includes("label: 'Waiting'"),
     'MCP visual session fallbacks are still the mapped English labels');
   for (const label of ['Working', 'Ready to begin', 'Waiting']) built.add(label);
-  // The autopilot loop's own fixed labels: the progress pill while it plans
-  // (in the next loop and the pi engine), and the line shown when a reply has
-  // neither text nor a call. Its step detail ("Step 3/20: ...") carries the
+  // The autopilot loop's own fixed labels: the progress pill while it plans,
+  // and the line shown when a reply has neither text nor a call. Its step detail ("Step 3/20: ...") carries the
   // model's words and is shown as sent.
-  const loopCore = fs.readFileSync(path.join(root, 'extension/ai/agent-loop-next.js'), 'utf8');
-  const piCore = fs.readFileSync(path.join(root, 'extension/ai/agent-loop-pi.js'), 'utf8');
+  const loopCore = fs.readFileSync(path.join(root, 'extension/ai/agent-loop-pi.js'), 'utf8');
   const loopContext = fs.readFileSync(path.join(root, 'extension/ai/loop-context.js'), 'utf8');
-  const markerBlock = [loopCore.match(/label: phase === 'thinking' \? '([^']+)' : null/), piCore.match(/label: phase === 'thinking' \? '([^']+)' : null/), loopContext.match(/toolLabel\(first\.name, first\.args\) : '([^']+)';/)];
+  const markerBlock = [loopCore.match(/label: phase === 'thinking' \? '([^']+)' : null/), loopContext.match(/toolLabel\(first\.name, first\.args\) : '([^']+)';/)];
   for (const match of markerBlock) if (match) built.add(match[1]);
   const unmapped = [...built].filter((label) => !Object.prototype.hasOwnProperty.call(overlay.OVERLAY_LABELS, label));
   check(markerBlock.every(Boolean) && built.size > 25 && unmapped.length === 0,

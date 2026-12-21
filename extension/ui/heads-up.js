@@ -257,10 +257,8 @@
   let hidden = false;        // it was in plain sight, and now something covers it
   let asking = false;        // "Delete this?" is up
 
-  const ICONS = {
-    close: '<path d="M6 6l12 12M18 6L6 18"></path>',
-    back: '<path d="M14.5 5.5L8 12l6.5 6.5"></path>'
-  };
+  const SVG = 'http://www.w3.org/2000/svg';
+  const ICONS = { close: 'M6,6l12,12M18,6L6,18', back: 'M14.5,5.5L8,12l6.5,6.5' };
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -273,7 +271,13 @@
     const button = el('button', 'icon');
     button.type = 'button';
     button.setAttribute('aria-label', label);
-    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + '</svg>';
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const line = document.createElementNS(SVG, 'path');
+    line.setAttribute('d', ICONS[name]);
+    svg.appendChild(line);
+    button.appendChild(svg);
     button.dataset.does = name;
     button.addEventListener('click', () => send(message));
     return button;

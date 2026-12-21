@@ -326,8 +326,8 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // 7 PASSes (one per provider) -- for each FSB provider key, wire a
   // mock fetch returning a provider-shape body, dispatch a
   // lattice-provider-execute message through the captured handler, and
-  // assert the response envelope round-trips the raw HTTP body via
-  // envelope.response.rawResponse.
+  // assert that one request went to that provider and the envelope carries
+  // the adapter's response.
   console.log('\n--- Part 2: per-provider message-bus round-trip ---');
 
   const PER_PROVIDER_FAKE_BODY = {
@@ -338,6 +338,11 @@ async function loadOffscreenHandlerSource(chromeMock) {
     openrouter: { id: 'or-1',   choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1 } },
     lmstudio:   { id: 'lms-1',  choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1 } },
     custom:     { id: 'cus-1',  choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1 } },
+  };
+
+  const PER_PROVIDER_HOST = {
+    xai: 'api.x.ai', openai: 'api.openai.com', anthropic: 'api.anthropic.com', gemini: 'generativelanguage.googleapis.com',
+    openrouter: 'openrouter.ai', lmstudio: 'localhost:1234', custom: 'example.com',
   };
 
   // Builds a fake fetch that resolves with the provider-shape body.
@@ -358,7 +363,9 @@ async function loadOffscreenHandlerSource(chromeMock) {
   const validSender = { id: 'fsb-test-extension-id' };
 
   for (const providerKey of ['xai','openai','anthropic','gemini','openrouter','lmstudio','custom']) {
-    globalThis.fetch = makeFakeFetch(PER_PROVIDER_FAKE_BODY[providerKey], 200);
+    const fakeFetch = makeFakeFetch(PER_PROVIDER_FAKE_BODY[providerKey], 200);
+    const urls = [];
+    globalThis.fetch = (url, opts) => { urls.push(String(url)); return fakeFetch(url, opts); };
     let envelope = null;
     await new Promise((resolve) => {
       handler(
@@ -371,24 +378,19 @@ async function loadOffscreenHandlerSource(chromeMock) {
             model: 'm',
             baseUrl: providerKey === 'custom' ? 'http://example.com/v1' : undefined,
           },
-          requestBody: { messages: [{ role: 'user', content: 'hi' }] },
-          mode: 'autopilot',
         },
         validSender,
         (env) => { envelope = env; resolve(); }
       );
     });
     passAssert(envelope && envelope.ok === true, providerKey + ': envelope.ok === true');
-    passAssertEqual(
-      JSON.stringify(envelope && envelope.response && envelope.response.rawResponse),
-      JSON.stringify(PER_PROVIDER_FAKE_BODY[providerKey]),
-      providerKey + ': rawResponse round-trips'
-    );
+    passAssert(envelope && envelope.response && typeof envelope.response === 'object', providerKey + ': the envelope carries the adapter\'s response');
+    passAssert(urls.length === 1 && urls[0].includes(PER_PROVIDER_HOST[providerKey]), providerKey + ': one request, to ' + PER_PROVIDER_HOST[providerKey] + ' (got ' + urls.join(', ') + ')');
   }
 
   // ---- Part 3: Error envelope shape (Plan 06-01 fill) ----
   // 3 PASSes:
-  //   (a) fetch throws -> envelope.error.kind === 'fetch_error'
+  //   (a) fetch throws -> envelope.error.kind === 'adapter_error'
   //   (b) unknown provider -> envelope.error.kind === 'invalid_provider'
   //   (c) non-2xx fetch response -> envelope.error.message surfaces the status
   // The host_unreachable case is exercised by Plan 06-03 via the bridge
@@ -396,23 +398,23 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // host_unreachable detection is the bridge's concern).
   console.log('\n--- Part 3: error envelope shape ---');
 
-  // (a) fetch_error: network throws synchronously inside fetch
+  // (a) adapter_error: network throws synchronously inside fetch
   globalThis.fetch = async () => { throw new Error('network down'); };
   let env3a = null;
   await new Promise((resolve) => {
     handler(
-      { type: 'lattice-provider-execute', requestId: 'r3a', provider: 'xai', config: { apiKey: 'k', model: 'm' }, requestBody: {}, mode: 'autopilot' },
+      { type: 'lattice-provider-execute', requestId: 'r3a', provider: 'xai', config: { apiKey: 'k', model: 'm' } },
       validSender,
       (e) => { env3a = e; resolve(); }
     );
   });
   passAssertEqual(env3a && env3a.ok, false, 'fetch failure -> ok:false');
-  passAssertEqual(env3a && env3a.error && env3a.error.kind, 'fetch_error', 'fetch failure -> kind:fetch_error');
+  passAssertEqual(env3a && env3a.error && env3a.error.kind, 'adapter_error', 'fetch failure -> kind:adapter_error');
 
   // (b) invalid_provider: synchronous envelope before any factory call
   let env3b = null;
   handler(
-    { type: 'lattice-provider-execute', requestId: 'r3b', provider: 'xyzzy', config: {}, requestBody: {}, mode: 'autopilot' },
+    { type: 'lattice-provider-execute', requestId: 'r3b', provider: 'xyzzy', config: {} },
     validSender,
     (e) => { env3b = e; }
   );
@@ -423,7 +425,7 @@ async function loadOffscreenHandlerSource(chromeMock) {
   let env3c = null;
   await new Promise((resolve) => {
     handler(
-      { type: 'lattice-provider-execute', requestId: 'r3c', provider: 'xai', config: { apiKey: 'k', model: 'm' }, requestBody: {}, mode: 'autopilot' },
+      { type: 'lattice-provider-execute', requestId: 'r3c', provider: 'xai', config: { apiKey: 'k', model: 'm' } },
       validSender,
       (e) => { env3c = e; resolve(); }
     );
@@ -438,7 +440,7 @@ async function loadOffscreenHandlerSource(chromeMock) {
   globalThis.chrome = noListenerChrome;
   let thrown3d = null;
   try {
-    await bridgeMod.executeViaBridge('xai', { apiKey: 'k', model: 'm' }, {}, { mode: 'autopilot' });
+    await bridgeMod.executeViaBridge('xai', { apiKey: 'k', model: 'm' }, {});
   } catch (e) { thrown3d = e; }
   passAssertEqual(thrown3d && thrown3d.code, 'host_unreachable', 'sendMessage reject -> err.code:host_unreachable');
 
@@ -448,7 +450,7 @@ async function loadOffscreenHandlerSource(chromeMock) {
   globalThis.chrome = undefinedChrome;
   let thrown3e = null;
   try {
-    await bridgeMod.executeViaBridge('xai', { apiKey: 'k', model: 'm' }, {}, { mode: 'autopilot' });
+    await bridgeMod.executeViaBridge('xai', { apiKey: 'k', model: 'm' }, {});
   } catch (e) { thrown3e = e; }
   passAssertEqual(thrown3e && thrown3e.code, 'host_unreachable', 'sendMessage resolves undefined -> err.code:host_unreachable');
 
@@ -457,7 +459,7 @@ async function loadOffscreenHandlerSource(chromeMock) {
   ac.abort();
   let thrown3f = null;
   try {
-    await bridgeMod.executeViaBridge('xai', { apiKey: 'k', model: 'm' }, {}, { mode: 'autopilot', signal: ac.signal });
+    await bridgeMod.executeViaBridge('xai', { apiKey: 'k', model: 'm' }, { signal: ac.signal });
   } catch (e) { thrown3f = e; }
   passAssertEqual(thrown3f && thrown3f.code, 'aborted', 'pre-aborted signal throws synchronously with code:aborted');
 
@@ -475,7 +477,7 @@ async function loadOffscreenHandlerSource(chromeMock) {
   globalThis.chrome = timeoutChrome;
   let thrown3g = null;
   try {
-    await bridgeMod.executeViaBridge('xai', { apiKey: 'k', model: 'm' }, {}, { mode: 'autopilot', timeoutMs: 5 });
+    await bridgeMod.executeViaBridge('xai', { apiKey: 'k', model: 'm' }, { timeoutMs: 5 });
   } catch (e) { thrown3g = e; }
   passAssertEqual(thrown3g && thrown3g.code, 'timeout', 'timeoutMs rejects hung provider bridge call with code:timeout');
   passAssert(timeoutMessages.some(m => m && m.type === 'lattice-provider-abort'), 'timeoutMs sends lattice-provider-abort companion message');
@@ -491,13 +493,12 @@ async function loadOffscreenHandlerSource(chromeMock) {
         if (sendCalls === 1 && message && message.type === 'lattice-provider-execute') {
           return Promise.reject(new Error('Could not establish connection. Receiving end does not exist.'));
         }
-        return Promise.resolve({ ok: true, response: { rawResponse: { recovered: true } } });
+        return Promise.resolve({ ok: true, response: { recovered: true } });
       }
     }
   };
   globalThis.chrome = recoverChrome;
-  const recovered = await bridgeMod.executeViaBridge('xai', { apiKey: 'k', model: 'm' }, {}, {
-    mode: 'autopilot',
+  const recovered = await bridgeMod.executeViaBridge('xai', { apiKey: 'k', model: 'm' }, {
     ensureOffscreen: async function () { ensureCalls++; }
   });
   passAssertEqual(recovered && recovered.recovered, true, 'host_unreachable retry returns recovered provider response');
@@ -528,7 +529,7 @@ async function loadOffscreenHandlerSource(chromeMock) {
   const reqId4a = 'r4a';
   const p4a = new Promise((resolve) => {
     handler(
-      { type: 'lattice-provider-execute', requestId: reqId4a, provider: 'xai', config: { apiKey: 'k', model: 'm' }, requestBody: {}, mode: 'autopilot' },
+      { type: 'lattice-provider-execute', requestId: reqId4a, provider: 'xai', config: { apiKey: 'k', model: 'm' } },
       validSender,
       (e) => { env4a = e; resolve(); }
     );
@@ -652,9 +653,11 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // history, permission context and three hooks) and one comment that named
   // importScripts -> 316. The guarded load of the pi engine
   // (ai/agent-loop-pi.js) adds one -> 317. The bar on the page loads its stores
-  // and its controller (utils/heads-up-controller.js) in one call -> 318.
+  // and its controller (utils/heads-up-controller.js) in one call -> 318. The
+  // loop before pi leaves with its format adapter (agent-loop-next.js,
+  // tool-use-adapter.js), two loads -> 316.
   const importScriptsCount = (bgSource.match(/importScripts/g) || []).length;
-  passAssertEqual(importScriptsCount, 318, 'background.js importScripts count with the bar on the page');
+  passAssertEqual(importScriptsCount, 316, 'background.js importScripts count with pi as the only loop');
   // Companion call-site-only count (regex requires open paren): Phase 5 baseline
   // was 150 actual importScripts() calls; Phase 6 adds 1 -> 151; Phase 8 adds 1 -> 152;
   // Phase 14 adds 2 (trigger-store + trigger-lifecycle) -> 154; Phase 15 adds 2
@@ -709,9 +712,10 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // adds one -> 326. Removing the site crawler's five loads -> 321. The
   // platform adapter's load -> 322. The guarded load of the next agent loop
   // -> 323. Retiring the old autopilot loop removes its nine loads -> 314.
-  // The guarded load of the pi engine -> 315. The bar on the page -> 316.
+  // The guarded load of the pi engine -> 315. The bar on the page -> 316. The
+  // loop before pi and its format adapter leave -> 314.
   const importScriptsCallSites = (bgSource.match(/importScripts\(/g) || []).length;
-  passAssertEqual(importScriptsCallSites, 316, 'background.js importScripts() call sites with the bar on the page');
+  passAssertEqual(importScriptsCallSites, 314, 'background.js importScripts() call sites with pi as the only loop');
   passAssertEqual((bgSource.match(/importScripts\(['"]utils\/debugger-sessions\.js['"]\)/g) || []).length, 1,
     'debugger session manager is loaded exactly once');
   const lineLease = bgLines.findIndex(line => /importScripts\(['"]utils\/cdp-lease\.js['"]\)/.test(line));
@@ -781,15 +785,12 @@ async function loadOffscreenHandlerSource(chromeMock) {
   await simulatedHelper();
   passAssertEqual(offscreenMock._createCount(), 1, 'hasDocument guard makes ensureLatticeOffscreen idempotent (3 calls -> 1 createDocument)');
 
-  // Plan 07-01 fill (Phase 7 FINT-09): the FSB_LATTICE_PROVIDER_BRIDGE_ENABLED
-  // feature flag was removed from agent-loop.js and its bridge call made
-  // unconditional, with no providerInstance.sendRequest fallback. That loop is
-  // gone; its provider call now lives in ai/loop-provider.js, held to the same.
-  const alSource = require('fs').readFileSync('extension/ai/loop-provider.js', 'utf8');
-  passAssertEqual((alSource.match(/FSB_LATTICE_PROVIDER_BRIDGE_ENABLED/g) || []).length, 0, 'loop-provider.js has no FSB_LATTICE_PROVIDER_BRIDGE_ENABLED flag');
-  passAssertEqual((alSource.match(/executeViaBridge\(/g) || []).length, 1, 'loop-provider.js has exactly 1 executeViaBridge invocation');
-  passAssertEqual((alSource.match(/\.sendRequest\(/g) || []).length, 0, 'loop-provider.js has no providerInstance.sendRequest fallback');
-  passAssert(/const bridgeOptions = \{ mode: 'autopilot', timeoutMs \};/.test(alSource), 'loop-provider.js passes a bounded timeoutMs into executeViaBridge');
+  // The bridge has one caller, the control panel's Test connection. The
+  // autopilot's model calls go over a port to offscreen/pi-host.js.
+  for (const file of ['agent-loop-pi.js', 'loop-provider.js', 'loop-tools.js']) {
+    passAssert(!/executeViaBridge/.test(fs.readFileSync('extension/ai/' + file, 'utf8')), file + ' does not call the bridge');
+  }
+  passAssertEqual((bgSource.match(/executeViaBridge\(/g) || []).length, 1, 'background.js has exactly 1 executeViaBridge call');
 
   const bridgeSource = require('fs').readFileSync('extension/ai/lattice-provider-bridge.js', 'utf8');
   passAssert(/crypto\.randomUUID/.test(bridgeSource), 'bridge uses crypto.randomUUID for requestId');
@@ -847,16 +848,14 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // directly. The bridge global is SW-only (lattice-provider-bridge.js); options.js
   // now SW-bounces via chrome.runtime.sendMessage({action:'lattice-test-connection'})
   // routed through background.js master switch case (action field per FSB convention,
-  // not the type field that the standalone listener variant briefly used). The mode +
-  // __testConnection markers are passed by the SW-side handler, not by options.js.
+  // not the type field that the standalone listener variant briefly used).
   passAssertEqual((checkBody.match(/executeViaBridge\(/g) || []).length, 0, 'checkApiConnection body does NOT call executeViaBridge directly (SW-bounce contract per UAT-08 prep)');
   passAssert(/lattice-test-connection/.test(checkBody), "checkApiConnection sends 'lattice-test-connection' SW-bounce message");
   passAssert(/chrome\.runtime\.sendMessage/.test(checkBody), 'checkApiConnection uses chrome.runtime.sendMessage for SW-bounce');
   // Verify SW-side listener in background.js carries the bridge call markers.
   const backgroundSrc = fs.readFileSync('extension/background.js', 'utf8');
   passAssert(/lattice-test-connection/.test(backgroundSrc), "background.js handles 'lattice-test-connection' SW-bounce");
-  passAssert(/mode:\s*['"]test-connection['"]/.test(backgroundSrc), "background.js SW handler passes {mode: 'test-connection'} to executeViaBridge");
-  passAssert(/__testConnection:\s*true/.test(backgroundSrc), 'background.js SW handler passes {__testConnection: true} as requestBody marker');
+  passAssert(/await executeViaBridge\(\s*provider,\s*request\.config,\s*\{ timeoutMs: timeoutMs \}\s*\)/.test(backgroundSrc), 'background.js SW handler runs the test with a bounded timeout');
   passAssert(/elements\.apiKey\?\.value/.test(checkBody) || /document\.getElementById\(['"]apiKey['"]\)\?\.value/.test(checkBody), 'checkApiConnection reads xai apiKey from input field (not chrome.storage)');
   passAssert(/\.value.*\.trim\(\)/.test(checkBody), 'checkApiConnection trims input values (defense-in-depth + P1 closure)');
 

@@ -1,5 +1,5 @@
 /**
- * The offscreen half of pi: the provider calls of the autopilot's pi engine.
+ * The offscreen half of pi: the provider calls of the autopilot's agent loop.
  *
  * The service worker runs pi's agent loop (dist/pi/agent.js). Each model call
  * comes here over a chrome.runtime port named "fsb-pi" and runs through
@@ -51,13 +51,12 @@ const PROVIDERS = {
 const FREE = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
 /**
- * A listed model, set to reason as its provider does by default. That is what
- * the next loop gets, since it sends no reasoning setting at all. Pi's agent
+ * A listed model, set to reason as its provider does by default. Pi's agent
  * runs at thinking level "off", which pi-ai sends as an explicit off:
  * OpenRouter's reasoning effort "none", Anthropic's disabled thinking. Found
- * live: the same model on the same task reasoned on every call of the next
- * loop and on none of pi's. An "off" mapped to null makes pi-ai leave the
- * field out. Gemini has no such switch, so a Gemini model is described as one
+ * live: the same model on the same task reasoned on every call when no
+ * reasoning setting was sent, and on none of pi's. An "off" mapped to null
+ * makes pi-ai leave the field out. Gemini has no such switch, so a Gemini model is described as one
  * that does not reason, and no thinkingConfig goes out. The replay of a
  * model's own reasoning (OpenRouter's reasoning_details, Anthropic's signed
  * thinking, Gemini's thought signatures) does not depend on either.
