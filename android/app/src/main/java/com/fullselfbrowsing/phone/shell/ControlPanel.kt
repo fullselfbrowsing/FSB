@@ -120,14 +120,25 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
     val over = cover.content
     // Under a cover the panel is out of reach, for TalkBack too.
     CompositionLocalProvider(LocalPanelCover provides cover) { Surface(Modifier.fillMaxSize().then(if (over != null) Modifier.clearAndSetSemantics {} else Modifier), color = colors.background) {
+        // Over the foot of a page, which can be scrolled out from under it. The Overview cannot, and makes room for it.
+        // It is moved between the two, so that changing tabs does not start its time again or have it read out twice.
+        val message = remember(bin) { movableContentOf { at: Modifier ->
+            val foot = at.padding(horizontal = 16.dp, vertical = 12.dp)
+            if (bin.waiting != null) MessageBar(SessionBin.DELETED, foot, SessionBin.UNDO) { bin.undo() }
+            // A video goes on being saved after the player is closed.
+            else SaveMessage(foot)
+        } }
         Column(Modifier.safeDrawingPadding()) {
             Box(Modifier.weight(1f)) {
-                Column(Modifier.fillMaxSize().verticalScroll(places.getValue(if (helping) HELP else tab)).padding(24.dp),
+                // The Overview is one screen: what shows how the phone is doing, and stops the agent, is never below the fold.
+                if (tab == "Overview") OneScreen(places.getValue(tab), { Header(status) }) {
+                    Overview(bound, paused, reconnecting, pairFailed, unreachable, agent, pairingStatus,
+                        binding, pairedButOff, now, scan, stop)
+                }
+                else Column(Modifier.fillMaxSize().verticalScroll(places.getValue(if (helping) HELP else tab)).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Header(status)
                     when (tab) {
-                        "Overview" -> Overview(bound, paused, reconnecting, pairFailed, unreachable, agent, pairingStatus,
-                            binding, pairedButOff, now, scan, stop)
                         "Sessions" -> Sessions(bin) { watching = it }
                         "Safeguard" -> Safeguard()
                         "Vault" -> VaultTab()
@@ -135,11 +146,9 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
                             else SettingsTab(draft, binding, now, { helping = true }) { draft = it }
                     }
                 }
-                val foot = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 12.dp)
-                if (bin.waiting != null) MessageBar(SessionBin.DELETED, foot, SessionBin.UNDO) { bin.undo() }
-                // A video goes on being saved after the player is closed.
-                else SaveMessage(foot)
+                if (tab != "Overview") message(Modifier.align(Alignment.BottomCenter))
             }
+            if (tab == "Overview") message(Modifier)
             if (draft != saved) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(ShellCopy.UNSAVED, Modifier.weight(1f))
                 TextButton({ draft = saved }) { Text(ShellCopy.DISCARD) }

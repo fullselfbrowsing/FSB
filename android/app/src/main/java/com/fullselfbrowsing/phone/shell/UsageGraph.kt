@@ -157,11 +157,16 @@ internal class UsageGraph private constructor(
     }
 }
 
-/** Where a graph's points and words go, in dp within a plot [width] wide: the design's own places on its 304 dp. */
-internal class GraphPlot(private val graph: UsageGraph, val width: Float, val left: Float) {
+/**
+ * Where a graph's points and words go, in dp within a plot [width] wide and [height] high, with [head] of that over the
+ * graph for the figure on its peak and [foot] under the axis for its words: the design's own places on its 304 by 156 dp,
+ * or on what the page has room for.
+ */
+internal class GraphPlot(private val graph: UsageGraph, val width: Float, val left: Float, height: Float = 156f, head: Float = 18f, foot: Float = 22f) {
     val right = width - 6f
-    val top = 18f
-    val bottom = 134f
+    val top = head
+    val bottom = height - foot
+    val middle = (top + bottom) / 2
 
     /** Bars sit in the middle of their share of the axis. A line runs from edge to edge, a week's a little inside them. */
     private val bars = graph.kind == GraphKind.Cost
@@ -177,6 +182,16 @@ internal class GraphPlot(private val graph: UsageGraph, val width: Float, val le
 
     fun y(value: Double): Float =
         (bottom - (bottom - top) * ((value - graph.low) / (graph.high - graph.low)).coerceIn(0.0, 1.0)).toFloat()
+
+    /**
+     * Where the figure beside the marked point starts, for one [high] whose letters stand on [baseline]: over a peak, and
+     * under a dip. Where the axis is too near a dip for that, it goes over the line instead of into the words below.
+     */
+    fun figureTop(value: Double, high: Float, baseline: Float): Float {
+        val dip = graph.kind == GraphKind.Success
+        val under = y(value) + 5f
+        return if (dip && under + high <= bottom) under else maxOf(0f, (if (dip) top else y(value)) - 8f - baseline)
+    }
 
     /** The point nearest a touch at [px], or null for a graph with none. */
     fun nearest(px: Float): Int? = graph.points.indices.minByOrNull { abs(x(it) - px) }

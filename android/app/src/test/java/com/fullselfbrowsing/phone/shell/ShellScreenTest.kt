@@ -203,13 +203,27 @@ class ShellScreenTest {
     @Test
     fun theUsageFiguresShrinkToFitRatherThanEndInAnEllipsis() {
         // Review WR-07: the figure is the content. Three columns only where every figure fits; else two to a row, and
-        // a figure shrinks from 24 sp to 10 sp.
+        // a figure shrinks from 24 sp to 10 sp. OneScreenTest holds the columns.
         val overview = repoFile("$shell/OverviewTab.kt")
         val cell = overview.substringAfter("private fun FigureCell(").substringBefore("\n}\n")
         assertTrue(cell.contains("autoSize = TextAutoSize.StepBased(minFontSize = figureMinSize, maxFontSize = 24.sp)"))
         assertTrue(overview.contains("private val figureMinSize = 10.sp"))
-        assertTrue(overview.contains("val three = gap >= 8.dp && width(tokens) + 8.dp <= first + gap + second + gap"))
-        assertTrue(overview.contains("row.forEach { FigureCell(it, Modifier.weight(1f), shrink = true) }"))
+        assertTrue(overview.contains("for (figure in listOf(tokens, cost, success, bindingLeft, replay)) FigureCell(figure)"))
+    }
+
+    @Test
+    fun theOverviewIsTheOneTabThatDoesNotScroll() {
+        // Quick task 261221-i94: the owner wants all of it, Kill included, in view at once on any phone.
+        val panel = repoFile("$shell/ControlPanel.kt")
+        assertTrue(panel.contains("if (tab == \"Overview\") OneScreen(places.getValue(tab), { Header(status) }) {"))
+        assertTrue(panel.contains("else Column(Modifier.fillMaxSize().verticalScroll(places.getValue(if (helping) HELP else tab)).padding(24.dp),"))
+        // A message, which can stay for as long as a video takes to save, goes under it and not over Kill. It is the same one on every tab.
+        assertTrue(panel.contains("val message = remember(bin) { movableContentOf { at: Modifier ->"))
+        assertTrue(panel.contains("if (tab != \"Overview\") message(Modifier.align(Alignment.BottomCenter))\n            }\n            if (tab == \"Overview\") message(Modifier)\n"))
+        // The page asks its parts how high they would be. The first four throw when they are asked. The others can answer
+        // for another width than the one they are then given, and a label or a chip then runs into what is under it.
+        for (file in listOf("OverviewTab.kt", "UsageGraphCard.kt")) for (name in listOf("BoxWithConstraints", "LazyColumn", "LazyRow", "SubcomposeLayout",
+            "FlowRow", "Choice(", ".weight(")) assertFalse("$file: $name", repoFile("$shell/$file").contains(name))
     }
 
     @Test

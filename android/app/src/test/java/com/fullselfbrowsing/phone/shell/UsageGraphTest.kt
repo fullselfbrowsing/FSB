@@ -51,6 +51,44 @@ class UsageGraphTest {
     }
 
     @Test
+    fun aGraphFillsTheHeightItIsGiven() {
+        // Quick task 261221-i94: shorter where the page is, and taller on a tall phone, with the words under it as they were.
+        val graph = graph(GraphKind.Tokens, UsageRange.Month, month())
+        val design = GraphPlot(graph, 304f, 36f)
+        for (height in listOf(84f, 120f, 156f, 240f)) {
+            val plot = GraphPlot(graph, 304f, 36f, height)
+            assertEquals(18f, plot.top, 0f)
+            assertEquals(height - 22f, plot.bottom, 0f)
+            assertEquals(plot.bottom, plot.y(0.0), 0f)
+            assertEquals(plot.middle, plot.y(20_000.0), .01f)
+            assertEquals(plot.top, plot.y(40_000.0), .01f)
+            for (day in 0..29) assertEquals(design.x(day), plot.x(day), 0f)
+        }
+        // A large font takes its room, over the peak and under the axis, from the graph between them.
+        val large = GraphPlot(graph, 304f, 36f, 156f, head = 28f, foot = 35f)
+        assertEquals(listOf(28f, 121f), listOf(large.top, large.bottom))
+    }
+
+    @Test
+    fun theFigureOnTheGraphStaysOutOfTheWordsUnderIt() {
+        // Quick task 261221-i94. A figure is 13 dp high and stands 10.5 down in that.
+        fun rate(lowest: Int) = graph(GraphKind.Success, UsageRange.Month,
+            days(30) { i -> UsagePoint(today.minusDays(29L - i).atStartOfDay(), 100, 0.0, 100, if (i == 11) lowest.toLong() else 100) })
+        // In the design it is under the dip. On a short graph the axis is too near one for that, so it goes over the line.
+        assertEquals(GraphPlot(rate(92), 304f, 36f).y(92.0) + 5f, GraphPlot(rate(92), 304f, 36f).figureTop(92.0, 13f, 10.5f), 0f)
+        assertEquals(0f, GraphPlot(rate(92), 304f, 36f, 84f).figureTop(92.0, 13f, 10.5f), 0f)
+        for (lowest in 0..99) for (height in 84..240 step 3) {
+            val plot = GraphPlot(rate(lowest), 304f, 36f, height.toFloat())
+            val top = plot.figureTop(lowest.toDouble(), 13f, 10.5f)
+            assertTrue("$lowest $height", top >= 0f && top + 13f <= plot.bottom)
+        }
+        // Over a peak, wherever the peak is.
+        val tokens = GraphPlot(graph(GraphKind.Tokens, UsageRange.Month, month()), 304f, 36f, 84f)
+        assertEquals(tokens.y(30_000.0) - 18.5f, tokens.figureTop(30_000.0, 13f, 10.5f), .01f)
+        assertEquals(0f, tokens.figureTop(40_000.0, 13f, 10.5f), 0f)
+    }
+
+    @Test
     fun aWeekNamesItsDaysAndDotsThem() {
         val graph = graph(GraphKind.Tokens, UsageRange.Week, month().takeLast(7))
         assertEquals(listOf("Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Today"), graph.words())
