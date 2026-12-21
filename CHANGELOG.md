@@ -33,6 +33,7 @@ The extension, showcase, skill, documentation, and store metadata align at `1.0.
 
 ### Changed
 
+- **The status pill starts at the bottom center.** It used to start at the top right. The first update to this version moves the pill there for everyone, once, including people who had chosen another position. To move it back, drag the pill during a run or choose a position in Advanced Settings; that choice stays through later updates. Vault prompts follow the pill.
 - **Page recordings store repeated HTML and CSS once.** The long strings in a recording's snapshots, such as the page markup and the stylesheets every keyframe repeats, are cut into pieces kept in a new `parts` store, each piece once per recording, so a recording of a page that changes little between keyframes takes a fraction of the space. A recording's Size, its cap and the storage budget all count what is stored. Recordings made earlier play as they are. The page recordings database moves to version 3, which older builds cannot open.
 
 ### Performance

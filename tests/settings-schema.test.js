@@ -102,7 +102,7 @@ const EXPECTED_ENTRIES = [
   { key: 'fsbTelemetryOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
   { key: 'fsbFailureDiagnosticsOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
   { key: 'fsbBackgroundRenderingEnabled', type: 'boolean', cls: 'writable', default: true },
-  { key: 'fsbPillPosition', type: 'enum', cls: 'writable', default: 'top-right',
+  { key: 'fsbPillPosition', type: 'enum', cls: 'writable', default: 'bottom-center',
     values: ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'] },
   { key: 'fsbUiLocale', type: 'enum', cls: 'writable', default: 'auto',
     values: ['auto', 'en', 'es', 'de', 'fr', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'], unset: 'auto' },
@@ -292,9 +292,9 @@ checkDeep(Object.keys(defaults.settings), EXPECTED_KEYS, 'projectAll settings ke
 checkDeep(defaults.readOnly, EXPECTED_READ_ONLY, 'projectAll readOnly lists the read-only keys');
 check(defaults.settings.showSidepanelProgress === true, 'showSidepanelProgress defaults to true (effective)');
 check(defaults.settings.fsbUiLocale === 'auto', 'fsbUiLocale defaults to auto (follow the browser)');
-check(defaults.settings.fsbPillPosition === 'top-right' &&
-  schema.projectValue('fsbPillPosition', { fsbPillPosition: 'unknown' }) === 'top-right',
-  'an unset or invalid pill position reads as top-right');
+check(defaults.settings.fsbPillPosition === 'bottom-center' &&
+  schema.projectValue('fsbPillPosition', { fsbPillPosition: 'unknown' }) === 'bottom-center',
+  'an unset or invalid pill position reads as bottom-center');
 check(ONEWAY_KEYS.every((key) => !defaults.readOnly.includes(key)), 'no oneway key is listed as read-only');
 check(defaults.settings.lmstudioBaseUrl === 'http://localhost:1234', 'lmstudioBaseUrl defaults to http://localhost:1234');
 check(defaults.settings.customEndpoint === '', 'customEndpoint defaults to empty');
@@ -2059,6 +2059,62 @@ async function runAsyncChecks() {
   check((background.match(/await clearRetiredCaptchaSettings\(\);/g) || []).length === 1
       && siteMapAt !== -1 && listener.indexOf('await clearRetiredCaptchaSettings();') > siteMapAt,
     'onInstalled clears the 2Captcha settings on every install and update, after the site-map cleanup');
+
+  // The pill's first position moved to the bottom center in 1.0.0, and every
+  // install drops its saved position once.
+  const resetStart = background.indexOf("const PILL_POSITION_RESET_MARKER = 'pillPositionBottomCenterApplied';");
+  const resetEnd = resetStart === -1 ? -1
+    : background.indexOf('\n}\n', background.indexOf('async function applyPillPositionReset() {', resetStart));
+  check(resetStart !== -1 && resetEnd !== -1, 'background.js defines the pill position reset after its marker key');
+  if (resetStart !== -1 && resetEnd !== -1) {
+    const runReset = async (store, failing) => {
+      const warnings = [];
+      let writes = 0;
+      const ctx = {
+        chrome: { storage: { local: {
+          get: async (key) => {
+            if (failing === 'get') throw new Error('storage unavailable');
+            return key in store ? { [key]: store[key] } : {};
+          },
+          set: async (values) => {
+            if (failing === 'set') throw new Error('storage unavailable');
+            writes += 1;
+            Object.assign(store, values);
+          },
+        } } },
+        console: { warn: (...args) => warnings.push(args.join(' ')) },
+      };
+      vm.createContext(ctx);
+      vm.runInContext(background.slice(resetStart, resetEnd + 3) + '\nthis.__reset = applyPillPositionReset;', ctx);
+      await ctx.__reset();
+      return { warnings, writes };
+    };
+    const reset = { fsbPillPosition: 'bottom-center', pillPositionBottomCenterApplied: true };
+    for (const saved of ['top-left', 'top-right']) {
+      const store = { fsbPillPosition: saved, fsbTriggerCap: 4 };
+      const first = await runReset(store);
+      checkDeep(store, { fsbTriggerCap: 4, ...reset }, `an update moves a saved ${saved} to bottom-center`);
+      check(first.writes === 1, `the position and its marker are written together (${saved})`);
+      store.fsbPillPosition = saved;
+      const second = await runReset(store);
+      check(store.fsbPillPosition === saved && second.writes === 0, `${saved} chosen after the reset is kept`);
+    }
+    const fresh = {};
+    await runReset(fresh);
+    checkDeep(fresh, reset, 'a new install gets the marker, so a later update keeps its choice');
+    for (const failing of ['get', 'set']) {
+      const store = { fsbPillPosition: 'top-left' };
+      const { warnings } = await runReset(store, failing);
+      check(warnings.length === 1, `a failed storage ${failing} during the reset is logged, not thrown`);
+      checkDeep(store, { fsbPillPosition: 'top-left' }, `a failed ${failing} leaves no marker, so the next update tries again`);
+    }
+    check(schema.get('fsbPillPosition').default === reset.fsbPillPosition, 'the reset and the default name the same position');
+  }
+  // Two spaces of indent: a call at the listener's top level, outside the
+  // update-only block.
+  check((background.match(/await applyPillPositionReset\(\);/g) || []).length === 1
+      && listener.includes('\n  await applyPillPositionReset();'),
+    'onInstalled resets the pill position on installs and updates alike');
 }
 
 runAsyncChecks().then(() => {

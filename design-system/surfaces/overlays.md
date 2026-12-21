@@ -44,7 +44,7 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
 | Overlay | Host | Where and size | Shadow root | Pointer events |
 |---|---|---|---|---|
 | Highlight | none; inline `!important` styles on the element | 3px solid outline, three-layer glow, `z-index: 2147483646`, `position: relative` if static | none | the element's own |
-| Status pill | `#fsb-progress-host` | at the saved edge position with a 16px minimum inset, up to 248px wide (`PILL_MAX_W`) | open | drag the pill body, click Stop |
+| Status pill | `#fsb-progress-host` | at the saved edge position, bottom center until one is saved, with a 16px minimum inset, up to 248px wide (`PILL_MAX_W`) | open | drag the pill body, click Stop |
 | Replay player | `#fsb-replay-player-host` | bottom centre at `max(16px, env(safe-area-inset-bottom))`, `min(560px, calc(100vw - 32px))` | open | `.fsb-replay-shell` takes clicks; none while collapsed or fading |
 | Viewport glow | `#fsb-viewport-glow-host` | full viewport; four 6.5px edge bars over an inset ambient glow | closed | none |
 | Trigger badge | `#fsb-trigger-badge-host` | `.badge-root` pill 14px from bottom and right | closed | none |

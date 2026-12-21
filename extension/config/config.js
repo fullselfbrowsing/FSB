@@ -433,7 +433,9 @@ if (typeof module !== 'undefined' && module.exports) {
     // Keeps the tabs an agent works in rendering while hidden
     // (utils/visibility-lease.js). Saved the moment its switch changes.
     { key: 'fsbBackgroundRenderingEnabled', type: 'boolean', cls: 'writable', default: true },
-    { key: 'fsbPillPosition', type: 'enum', cls: 'writable', default: 'top-right',
+    // Bottom center since 1.0.0; background.js applyPillPositionReset moves a
+    // saved position there once per install.
+    { key: 'fsbPillPosition', type: 'enum', cls: 'writable', default: 'bottom-center',
       values: ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'] },
     // The interface language (utils/ui-locale.js). 'auto' follows the browser
     // and is stored as no key at all, so writing it removes the key. Keep the

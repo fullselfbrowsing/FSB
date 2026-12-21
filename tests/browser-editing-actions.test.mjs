@@ -2001,8 +2001,9 @@ test('the live pill docks at six positions and saves only completed user drags',
     assert.ok(Math.abs(centered.left + centered.width / 2 - viewportWidth / 2) < 1, 'uneven safe insets keep the viewport midpoint');
     await evaluate(ws, "area.style.removeProperty('--pill-left');");
     await evaluate(ws, "choose('broken');");
-    assert.equal(await evaluate(ws, 'pill.placement.position'), 'top-right');
+    assert.equal(await evaluate(ws, 'pill.placement.position'), 'bottom-center');
 
+    await evaluate(ws, "choose('top-right');");
     const r = await rect();
     const x = r.x + 12, y = r.y + 16;
     await mouse('mousePressed', x, y);

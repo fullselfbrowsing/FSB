@@ -21624,6 +21624,22 @@ async function applyVoiceInputDefaultOff() {
   }
 }
 
+// The status pill started at the top right until 1.0.0. The owner moved it to
+// the bottom center for everyone, so each install drops a saved position once;
+// a position chosen after that is kept. New installs get the marker too, so a
+// later update leaves their choice alone.
+const PILL_POSITION_RESET_MARKER = 'pillPositionBottomCenterApplied';
+
+async function applyPillPositionReset() {
+  try {
+    const stored = await chrome.storage.local.get(PILL_POSITION_RESET_MARKER);
+    if (stored && stored[PILL_POSITION_RESET_MARKER] === true) return;
+    await chrome.storage.local.set({ fsbPillPosition: 'bottom-center', [PILL_POSITION_RESET_MARKER]: true });
+  } catch (error) {
+    console.warn('[FSB BG] Pill position reset failed:', error && error.message);
+  }
+}
+
 // The side panel exists only while the built-in autopilot does
 // (FsbPlatform.caps.builtInAI). Chrome keeps each install's "open the panel
 // on icon click" setting across updates, and while it is on the toolbar click
@@ -21698,6 +21714,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   await clearRetiredSiteMapData();
   await applyVoiceInputDefaultOff();
   await clearRetiredCaptchaSettings();
+  await applyPillPositionReset();
 
   // Connect to local MCP bridge (auto-reconnects if server not running yet)
   armMcpBridge('runtime.onInstalled');
