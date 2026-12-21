@@ -149,6 +149,12 @@
   transform: translateX(-2px);
 }
 
+/* The back arrow is flipped on a right-to-left page (styles.scss), so its nudge keeps the
+   flip and moves right. */
+:host-context([dir='rtl']) .bgb-back a:hover i {
+  transform: translateX(2px) scaleX(-1);
+}
+
 .bgb-kicker {
   margin: 32px 0 14px;
   color: var(--bgb-label);
@@ -275,16 +281,16 @@
 .bgb-score-cell {
   min-width: 0;
   padding: 2px 28px 0;
-  border-left: 1px solid var(--border-color);
+  border-inline-start: 1px solid var(--border-color);
 }
 
 .bgb-score-cell:first-child {
-  padding-left: 0;
-  border-left: 0;
+  padding-inline-start: 0;
+  border-inline-start: 0;
 }
 
 .bgb-score-cell:last-child {
-  padding-right: 0;
+  padding-inline-end: 0;
 }
 
 .bgb-score-label {
@@ -324,6 +330,11 @@
 
 .bgb-score-bar-native {
   background: linear-gradient(var(--bgb-native-bar), var(--bgb-native-bar)) no-repeat 0 0 / var(--bgb-w) 100%, var(--bgb-track);
+}
+
+/* A share of the whole fills from the reading start, the right on a right-to-left page. */
+:host-context([dir='rtl']) .bgb-score-bar {
+  background-position: 100% 0;
 }
 
 .bgb-score-vs {
@@ -378,7 +389,7 @@
 
 .bgb-toc {
   margin-top: 14px;
-  border-left: 1px solid var(--border-color);
+  border-inline-start: 1px solid var(--border-color);
   list-style: none;
 }
 
@@ -387,9 +398,10 @@
   align-items: center;
   min-width: 44px;
   min-height: 44px;
-  margin-left: -1px;
-  padding: 6px 0 6px 16px;
-  border-left: 2px solid transparent;
+  margin-inline-start: -1px;
+  padding-block: 6px;
+  padding-inline: 16px 0;
+  border-inline-start: 2px solid transparent;
   color: var(--text-muted);
   font-size: 0.85rem;
   line-height: 1.4;
@@ -402,7 +414,7 @@
 }
 
 .bgb-toc a.is-active {
-  border-left-color: var(--bgb-fsb);
+  border-inline-start-color: var(--bgb-fsb);
   color: var(--text-primary);
 }
 
@@ -476,8 +488,8 @@
 /* ---------- The short version ---------- */
 
 .bgb-short {
-  padding-left: 24px;
-  border-left: 3px solid var(--bgb-fsb);
+  padding-inline-start: 24px;
+  border-inline-start: 3px solid var(--bgb-fsb);
 }
 
 .bgb-short > h2 {
@@ -732,6 +744,19 @@
   color: var(--bgb-label);
 }
 
+/* The plots are charts: values sit at offsets the component computes (--bgb-at, --bgb-lo,
+   --bgb-hi and the .is-left/.is-right labels), on gridlines that start at the left, and the
+   copy places the gap column "on the right". Their rows, axes and value columns stay left
+   to right on a right-to-left page; the keys and captions around them follow the page. */
+:host-context([dir='rtl']) .bgb-gaps,
+:host-context([dir='rtl']) .bgb-axis-row,
+:host-context([dir='rtl']) .bgb-spread,
+:host-context([dir='rtl']) .bgb-steps,
+:host-context([dir='rtl']) .bgb-stack,
+:host-context([dir='rtl']) .bgb-passes {
+  direction: ltr;
+}
+
 /* Gridlines every --bgb-grid, with the closing line drawn by the inset shadow. */
 .bgb-gap-track,
 .bgb-spread-track,
@@ -762,7 +787,7 @@
 }
 
 .bgb-strip-group + .bgb-strip-group .bgb-strip-cell:first-child {
-  margin-left: 8px;
+  margin-inline-start: 8px;
 }
 
 .bgb-strip-fsb .bgb-strip-cell {
@@ -801,7 +826,7 @@
   color: var(--bgb-label);
 }
 
-/* A one-task group is narrower than its label; let the label run back to the left. */
+/* A one-task group is narrower than its label; let the label run back toward the start. */
 .bgb-strip-label-native {
   justify-content: flex-end;
 }
@@ -1284,6 +1309,11 @@
   clip-path: inset(-24px -24px -24px -24px);
 }
 
+/* The outcome squares follow the page, so on a right-to-left page they appear from the right. */
+:host-context([dir='rtl']) .bgb-pending:not(.is-in) .bgb-strip.bgb-reveal {
+  clip-path: inset(-24px -24px -24px 100%);
+}
+
 .bgb-gap .bgb-reveal,
 .bgb-spread-row .bgb-reveal,
 .bgb-steps-row .bgb-reveal,
@@ -1364,7 +1394,7 @@
   .bgb-score-cell:last-child {
     padding: 20px 0 0;
     border-top: 1px solid var(--border-color);
-    border-left: 0;
+    border-inline-start: 0;
   }
 
   .bgb-score-cell:first-child {
@@ -1401,7 +1431,7 @@
   }
 
   .bgb-short {
-    padding-left: 18px;
+    padding-inline-start: 18px;
   }
 
   .bgb-strip,
@@ -1414,7 +1444,7 @@
   }
 
   .bgb-strip-group + .bgb-strip-group .bgb-strip-cell:first-child {
-    margin-left: 6px;
+    margin-inline-start: 6px;
   }
 
   /* Too narrow to sit under their groups: the labels become a wrapping legend. */

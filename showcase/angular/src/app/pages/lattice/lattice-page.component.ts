@@ -20,7 +20,6 @@ import { APP_VERSION } from '../../core/seo/version';
 import { pageSchema } from '../../core/seo/page-schema';
 import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
-import { FOOTER_POSTS } from '../../core/blog/blog-posts';
 import { LanguagePickerComponent } from '../../layout/language-picker/language-picker.component';
 import { SectionNavigation } from '../../core/section-navigation';
 type PackageManager = 'pnpm' | 'npm';
@@ -105,7 +104,6 @@ export class LatticePageComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly resolveCodeHtml = RESOLVE_CODE_HTML;
   readonly cliCodeHtml = CLI_CODE_HTML;
   readonly appVersion = APP_VERSION;
-  readonly footerPosts = FOOTER_POSTS;
 
   pkg: PackageManager = 'pnpm';
   activeSection: LatticeSection = 'install';

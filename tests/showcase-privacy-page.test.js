@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
-const { readFileSync } = require('node:fs');
+const { existsSync, readFileSync } = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 
@@ -45,12 +45,22 @@ test('the short current policy has navigable sections and stable public bookmark
   assert.ok(history);
   const body = html.slice(0, history.index);
   const wordCount = prose(body.replace(/<!--[\s\S]*?-->/g, '')).split(/\s+/).length;
-  assert.ok(wordCount >= 800 && wordCount <= 1200, 'current policy length: ' + wordCount);
+  // Room for the diagnostics retention and hosting disclosure, and for the Safari app and its erase steps.
+  assert.ok(wordCount >= 800 && wordCount <= 1400, 'current policy length: ' + wordCount);
   assert.match(html, /class="privacy-callout"[^>]*>\s*<h2[^>]*>TL;DR<\/h2>\s*<p[^>]*i18n="@@privacy\.current\.overview"/);
   assert.match(current('overview'), /encrypted vault stays in your browser/i);
   assert.match(current('overview'), /never uploads your browsing history or saved session logs to its servers/i);
   assert.match(current('overview'), /provider or connected agent.*screenshots/i);
   assert.match(current('overview'), /by default.*Advanced Settings/);
+});
+
+test('failure diagnostics disclose scope, controls, retention and the hosting boundary', () => {
+  const counts = live.get('privacy.failures.counts');
+  assert.match(counts, /on by default.*Advanced Settings.*usage reporting also stops diagnostics/);
+  assert.match(counts, /daily counts for 90 days/);
+  assert.match(counts, /excludes.*tool inputs.*raw errors and identifiers/);
+  assert.match(live.get('privacy.failures.hosting'), /Fly\.io.*client IP addresses.*sampled troubleshooting traces for up to 60 days/);
+  assert.match(html, /href="https:\/\/fly\.io\/legal\/security-questionnaire\/"/);
 });
 
 test('task data, memory, and microphone disclosures name the recipients', () => {
@@ -62,10 +72,14 @@ test('task data, memory, and microphone disclosures name the recipients', () => 
   assert.match(agents, /tool results it requests.*its model provider/);
   assert.match(agents, /delegate.*Claude Code.*Grok Build.*vendor.*signed-in account/);
   assert.match(agents, /provider is responsible.*privacy policy.*enterprise agreement/i);
+  // Since December 21 the Safari paragraph describes the shipped Mac app; the planned-extension
+  // wording it replaced is pinned in the December 2 archive below.
   const safari = current('safari');
-  assert.match(safari, /planned Safari extension at launch/);
-  assert.match(safari, /all tasks.*agent you connect/);
-  assert.match(safari, /Autopilot and the side panel.*Chrome extension/);
+  assert.match(safari, /Safari, FSB comes as a Mac app that contains the extension.*covers both/);
+  assert.match(safari, /every task through the agent you connect/);
+  assert.match(safari, /MCP client starts the local service.*between the extension and that service on your Mac/);
+  assert.match(safari, /app itself collects nothing.*reads no files on your Mac/);
+  assert.match(safari, /Autopilot, the side panel, and voice input.*Chrome extension/);
   assert.match(current('voice'), /microphone permission.*Chrome may send audio.*OpenAI Whisper.*directly to OpenAI/);
   assert.match(current('storage'), /encrypts.*API keys.*provider.*memories.*clear/i);
 });
@@ -108,9 +122,12 @@ test('usage reports disclose the installation ID, coarse region, public totals, 
     assert.ok(excluded.includes(field), 'Missing usage exclusion: ' + field);
   }
   assert.match(current('region'), /IP address.*city, state or province, and country.*DB-IP.*hash salted daily.*discards the address.*five installations/);
-  assert.match(current('retention'), /7 days.*365 days.*indefinitely/);
+  assert.match(current('retention'), /Raw events expire after 7 days\./);
+  assert.match(current('retention'), /daily totals for each installation.*approximate region.*indefinitely unless you request erasure/i);
+  assert.match(current('retention'), /Public totals across installations are kept indefinitely/);
   assert.match(current('optout'), /Control Panel.*Advanced Settings.*Send anonymous usage data/);
   assert.match(current('erase'), /Chrome DevTools.*local storage.*fsbInstallUuid.*<your-uuid>/);
+  assert.match(current('erase'), /In Safari.*Web Inspector on the Control Panel.*browser\.storage\.local\.get\('fsbInstallUuid'\).*<your-uuid>/);
   const command = [...live].find(([id]) => id.startsWith('PRIVACY_TELEMETRY_ERASE_CURL'))[1]
     .replace(/\{\{\s*'([{}])'\s*\}\}/g, '$1');
   assert.match(command, /^curl -X POST.*Content-Type: application\/json/);
@@ -147,9 +164,13 @@ const snapshot = messages(november).filter(([id]) => id !== 'privacy.archive.nov
 const hashes = {
   es: '1026b1b1e75fa8bd2ef00ddc4664fb389f70f70b950322b074845ceed09aec90',
   de: 'e5d22ba39ac857a7ee9731e037da1c74fa5da17125ff272c4b3f7484ac7eebf4',
+  fr: '03b6b6d054eb8020fce55ff3ae8f666302219dd6b1cd837dcc4e77620c7dab1b',
   'pt-BR': '2cf4d927f65e650a59cdb93b3e25417c03f21e033c076f626ed4b0521cb2ae17',
   id: '027dd7e4409492123e26fc73d189430dbf51742113772223760b918a2e3ff29c',
+  vi: '21f8a8126a9ea829bc9130d6e63af7ec89a4f9c4d41f8c14e1c73b795d2a4674',
   ru: '2af21b34942ab74bc7b64f93ec4498889c55d2d51a07bcf3586c9dcc8b920a88',
+  he: '3abdc8d3668d741bca294500792e54bbc1868221396f2bd9d64f3c5296481cd3',
+  ar: '6d0419e6b17e9681d5324757b54bf3b6ca4a56ba63d6cdc1b52563cb7e713481',
   ja: 'aec9ba28d6676289e5fdf73f3b1d090b31286b7cf7bfc12375454d3efc7d6f99',
   ko: 'e9eb633a4a4e2e3da751e47c3fe9313a629e0524fd022d9aa4d2688b128f0a13',
   'zh-CN': '674dd17e5ded6770fc04a6728e6bc8d8e2689128f8d4e2093c4b994a351cbbce',
@@ -174,7 +195,52 @@ for (const [locale, expected] of Object.entries(hashes)) {
     const translated = snapshot.map(([id]) => [id, targets.get(id)
       .replace(/<x\b[^>]*\bid="([^"]+)"[^>]*\/>/g, '{$1}').replace(/\s+/g, ' ').trim()]);
     assert.equal(digest(translated), expected);
-    const extension = JSON.parse(read('extension/_locales/' + locale.replace('-', '_') + '/messages.json'));
+    // The site can carry a language before a released extension does. Compare the switch once both have it.
+    const extensionCatalog = 'extension/_locales/' + locale.replace('-', '_') + '/messages.json';
+    if (!existsSync(path.join(root, extensionCatalog))) return;
+    const extension = JSON.parse(read(extensionCatalog));
     assert.ok(prose(targets.get('privacy.current.optout')).includes(extension.panel_451d787c00.message));
+  });
+}
+
+// These fingerprints pin the December 2 policy, archived on December 21 when the policy began to
+// cover the Safari app, and its translations, which are the December 2 wording copied unchanged.
+const december = archive.match(/<details\b[^>]*>\s*<summary i18n="@@privacy\.archive\.december2\.summary"[\s\S]*?<\/details>/)[0];
+const decemberSnapshot = messages(december).filter(([id]) => id !== 'privacy.archive.december2.note');
+const decemberHashes = {
+  es: '1dcab1c351b5cb5dac17bb874586b72a577041e037696e5bf1fb4196de0dd158',
+  de: 'f80a3a4a87aad441ab49db690210d9f0477f4ef35db7be7960831d99cd761433',
+  fr: 'b6a3e800d1ed5811e5cc7839408ed2afb2f7069047a097d51832fabd421bae40',
+  'pt-BR': '9d75ba498108421dd65d6aeb1f6c75571572cd044216d914b594e0fbbc5872bc',
+  id: '212107434be805734ac50b0819047241a882fd7d1453bd61681881d73ed3d53c',
+  vi: 'd85ec440c3d3a66dd7568e9aaa539c72202fb22693b2f82e08435bd5e0e8ae3a',
+  ru: '96da10ffc604fe515fc5d9c07ddcb60daf5f4263820d18df9116dfbc417d46e3',
+  he: 'fe492696b972ce42bb852cbd7a044d617da96103cb6c8a344cff5f8a0ecb9ec5',
+  ar: '5935e33b69e035e44f61fc0ced72205b7ad9452fdf846aa3a7483b5d6bd0b83a',
+  ja: '30b1caa27f2d53ae8ebd18420087e175b05c051a391862f92a28478d0abec57b',
+  ko: '5b836a2c722ff08f7d21dca99cb1b75d814177f344fae057f81755a68a10b422',
+  'zh-CN': 'b566e5fd67a344b8a714b70fde5cbb2393599c42c6c1b7b0eac0c11d48edfbcb',
+  'zh-TW': '163ae54e30681910404f19ef4a54a331a9561665905bb7f65a375465de5463a2',
+};
+
+test('the complete December 2 policy is archived first, with its own bookmarks', () => {
+  assert.equal(digest(decemberSnapshot), 'deb089c10511442376a87441853914ad511e455e600b278a56f4bdb478a53a5d');
+  const versions = [...archive.matchAll(/i18n="@@privacy\.archive\.(\w+)\.summary"/g)].map((m) => m[1]);
+  assert.deepEqual(versions.slice(0, 2), ['december2', 'november30']);
+  assert.match(december, /December 2, 2026.*?<\/summary>[\s\S]*?replaced on December 21, 2026/);
+  const archived = new Map(decemberSnapshot);
+  assert.match(archived.get('privacy.archive.december2.safari'), /planned Safari extension at launch/);
+  assert.doesNotMatch(archived.get('privacy.archive.december2.erase'), /Safari/);
+  for (const [, id] of december.matchAll(/ id="([^"]+)"/g)) assert.match(id, /^december-2-/);
+});
+
+for (const [locale, expected] of Object.entries(decemberHashes)) {
+  test(locale + ' retains the December 2 archive', () => {
+    const xlf = read(angular + '/src/locale/messages.' + locale + '.xlf');
+    const targets = new Map([...xlf.matchAll(/<trans-unit id="([^"]+)"[^>]*>([\s\S]*?)<\/trans-unit>/g)]
+      .map((m) => [m[1], m[2].match(/<target[^>]*>([\s\S]*?)<\/target>/)[1]]));
+    const translated = decemberSnapshot.map(([id]) => [id, targets.get(id)
+      .replace(/<x\b[^>]*\bid="([^"]+)"[^>]*\/>/g, '{$1}').replace(/\s+/g, ' ').trim()]);
+    assert.equal(digest(translated), expected);
   });
 }
