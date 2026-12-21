@@ -2,6 +2,7 @@ package com.fullselfbrowsing.phone.act
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -48,6 +49,25 @@ class RecentAppsTest {
             block.lines(),
         )
         assertEquals("", AppCatalog.block(emptyList()))
+    }
+
+    @Test
+    fun anAppsLabelIsItsFirstNameOnOneLine() {
+        val catalog = AppCatalog(
+            listOf(
+                Launchable("com.whatsapp", "WhatsApp"),
+                Launchable("com.example.camera", "  camera\napp "),
+                Launchable("com.example.dialer", " "),
+                Launchable("com.example.dialer", "Phone"),
+                Launchable("com.example.dialer", "Contacts"),
+                Launchable("com.example.blank", " \u200b"),
+            ),
+        )
+        assertEquals("WhatsApp", catalog.label("com.whatsapp"))
+        assertEquals("camera app", catalog.label("com.example.camera"))
+        assertEquals("Phone", catalog.label("com.example.dialer"))
+        assertNull(catalog.label("com.example.blank"))
+        assertNull(catalog.label("com.example.unknown"))
     }
 
     @Test

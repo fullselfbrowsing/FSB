@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.act
 
 import com.fullselfbrowsing.phone.indicator.OverlayBadge
+import com.fullselfbrowsing.phone.indicator.VisualSession
 import com.fullselfbrowsing.phone.project.RefTable
 import com.fullselfbrowsing.phone.project.UiNode
 import com.fullselfbrowsing.phone.safety.AppAccess
@@ -69,6 +70,19 @@ class AdaptedToolsTest {
         val switched = harness.executor.execute(frame("switch_tab", """{"tabId":19}"""))
         assertTrue(switched.success)
         assertEquals("com.example.mail", harness.sink.launchedPackage)
+    }
+
+    @Test
+    fun thePillNamesTheAppTheAgentOpensByPackage() {
+        val harness = harness()
+        val opened = harness.executor.execute(
+            """{"id":"1","type":"mcp:execute-action","payload":{"tool":"open_tab","params":{"url":"app://com.example.mail"},""" +
+                """"visualSession":{"visualReason":"Opening com.example.mail","client":"Claude"}}}""",
+        )
+        assertTrue(opened.success)
+        assertEquals("com.example.mail", harness.sink.launchedPackage)
+        val session = OverlayBadge::class.java.getDeclaredField("session").apply { isAccessible = true }
+        assertEquals("Opening Mail", (session.get(harness.badge) as VisualSession).view().status)
     }
 
     @Test

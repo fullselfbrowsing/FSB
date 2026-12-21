@@ -15,6 +15,11 @@ class AppCatalog(
 
     fun list(): List<Launchable> = activities
 
+    /** The app's first launcher name on one line, or null for a package that has none. */
+    fun label(packageName: String): String? =
+        activities.asSequence().filter { it.packageName == packageName }.map { oneLine(it.label) }
+            .firstOrNull { it.isNotEmpty() }
+
     /** Reads the launchable apps again. [now] is elapsed time, used only to judge the list's age. */
     fun refresh(packageManager: PackageManager, now: Long) {
         activities = query(packageManager)
@@ -49,11 +54,13 @@ class AppCatalog(
         fun block(apps: List<Launchable>): String =
             apps.groupBy { it.packageName }
                 .map { (pkg, entries) ->
-                    val names = entries.map { it.label.replace(blank, " ").trim() }.filter { it.isNotEmpty() }.distinct()
+                    val names = entries.map { oneLine(it.label) }.filter { it.isNotEmpty() }.distinct()
                     names.joinToString(" / ").ifEmpty { pkg } to pkg
                 }
                 .sortedWith(compareBy({ it.first.lowercase() }, { it.second }))
                 .joinToString("\n") { (label, pkg) -> "$label  app://$pkg" }
+
+        private fun oneLine(label: String): String = label.replace(blank, " ").trim()
 
         private val blank = Regex("[\\s\\p{Z}\\p{Cc}\\p{Cf}]+")
     }

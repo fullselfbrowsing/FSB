@@ -157,7 +157,7 @@ class IndicatorTest {
         assertTrue(draw.trimStart().startsWith("val current = drawn ?: return"))
         assertTrue(draw.contains("postInvalidateOnAnimation()"))
         val executor = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/act/ActionExecutor.kt").readText()
-        assertTrue(executor.contains("VisualCall.of(raw)"))
+        assertTrue(executor.contains("VisualCall.of(raw)?.named(catalog::label)"))
         assertTrue(executor.contains("badge.clearActing(final = call?.isFinal == true)"))
     }
 

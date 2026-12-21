@@ -72,15 +72,16 @@ class ActionExecutor(
 
     /**
      * Runs one action. A call that carries visual_reason and client ticks the overlay's visual
-     * session first, as the extension does once its ownership gate passes. The overlay shows the
-     * action while it runs, and a call marked is_final ends the session once the action is over.
+     * session first, as the extension does once its ownership gate passes. A package in the reason
+     * shows as the app's name. The overlay shows the action while it runs, and a call marked
+     * is_final ends the session once the action is over.
      */
     fun execute(
         raw: String,
         onDispatched: (ActionResult) -> Unit = {},
         whileConnected: (() -> ActionResult) -> ActionResult? = { it() },
     ): ActionResult {
-        val call = VisualCall.of(raw)
+        val call = VisualCall.of(raw)?.named(catalog::label)
         if (call != null) badge.tick(call)
         try {
             return run(raw, onDispatched, whileConnected)

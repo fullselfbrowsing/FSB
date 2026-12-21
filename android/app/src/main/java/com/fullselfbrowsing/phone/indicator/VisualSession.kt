@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.indicator
 
+import com.fullselfbrowsing.phone.record.PackageMemory
 import org.json.JSONObject
 import java.util.Locale
 
@@ -9,10 +10,29 @@ import java.util.Locale
  * and the Chrome extension reads the same three fields to drive its status pill.
  */
 internal data class VisualCall(val reason: String, val client: String, val isFinal: Boolean) {
+    /**
+     * This call with each app's package in its reason shown as the name [label] gives. Agents open apps by package,
+     * and some write it in the reason too. A package with no name stays as written.
+     */
+    fun named(label: (String) -> String?): VisualCall {
+        val names = LinkedHashSet<String>()
+        var text = APP.replace(reason) { app -> label(app.groupValues[1])?.also { names.add(it) } ?: app.value }
+        // "WhatsApp (com.whatsapp)" already had the name: say it once.
+        for (name in names) text = text.replace("$name ($name)", name, ignoreCase = true)
+        return copy(reason = text.take(MAX_REASON))
+    }
+
     companion object {
         const val MAX_REASON = 300
         const val MAX_CLIENT = 64
         private val SPACE = Regex("\\s+")
+
+        /**
+         * A package, alone or in the app:// address the phone reports, and never part of a web address. The letters
+         * are spelled out because `\w` takes every alphabet on Android but only ASCII in a JVM test.
+         */
+        private val APP =
+            Regex("""(?<![A-Za-z0-9_./=])(?:app://)?(${PackageMemory.packagePattern.pattern})(?:/\.[A-Za-z0-9_]+)?""")
 
         /** The sidecar of one frame, or null when the call carried none. Read-only tools never carry one. */
         fun of(raw: String): VisualCall? {

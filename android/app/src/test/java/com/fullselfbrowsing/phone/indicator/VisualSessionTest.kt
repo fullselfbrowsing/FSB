@@ -355,6 +355,56 @@ class VisualSessionTest {
         assertNull(VisualCall.of("not json"))
     }
 
+    /** The reason as the pill shows it on a phone with these apps. */
+    private fun shown(reason: String): String = call(reason).named(
+        mapOf(
+            "com.whatsapp" to "WhatsApp",
+            "com.whatsapp.w4b" to "WhatsApp Business",
+            "com.android.settings" to "Settings",
+        )::get,
+    ).reason
+
+    @Test
+    fun aPackageInTheReasonShowsAsTheAppsName() {
+        assertEquals("UAT: opening WhatsApp", shown("UAT: opening com.whatsapp"))
+        assertEquals("Switching to Settings", shown("Switching to app://com.android.settings"))
+        // The address the phone itself reports for the app in front.
+        assertEquals("Leaving Settings for WhatsApp", shown("Leaving app://com.android.settings/.FrameLayout for com.whatsapp"))
+        // One package can start with another: each keeps its own name.
+        assertEquals("Copying from WhatsApp to WhatsApp Business", shown("Copying from com.whatsapp to com.whatsapp.w4b"))
+        assertEquals("Opening \"WhatsApp\".", shown("Opening \"com.whatsapp\"."))
+        // No spaces around it, as in Chinese. `\w` would take these letters as part of the package on Android.
+        assertEquals("\u6253\u5f00WhatsApp\u53d1\u6d88\u606f", shown("\u6253\u5f00com.whatsapp\u53d1\u6d88\u606f"))
+    }
+
+    @Test
+    fun aNameTheAgentAlreadyGaveIsSaidOnce() {
+        assertEquals("Opening WhatsApp to reply", shown("Opening WhatsApp (com.whatsapp) to reply"))
+        assertEquals("Opening WhatsApp", shown("Opening whatsapp (app://com.whatsapp)"))
+        assertEquals("Opening WhatsApp", shown("Opening com.whatsapp (WhatsApp)"))
+    }
+
+    @Test
+    fun aWebAddressAnUnknownPackageAndPlainWordsStayAsWritten() {
+        for (reason in listOf(
+            "Opening WhatsApp to reply to Rory",
+            "Opening https://play.google.com/store/apps/details?id=com.whatsapp",
+            "Opening https://example.com/com.whatsapp",
+            "Opening com.does.not.exist",
+            "Finding a room on booking.com",
+        )) {
+            assertEquals(reason, shown(reason))
+        }
+    }
+
+    @Test
+    fun aLongNameStaysWithinTheLimitAndTheRestOfTheCallIsKept() {
+        val named = VisualCall("Opening com.whatsapp", "Claude", true).named { "n".repeat(VisualCall.MAX_REASON) }
+        assertEquals(VisualCall.MAX_REASON, named.reason.length)
+        assertEquals("Claude", named.client)
+        assertTrue(named.isFinal)
+    }
+
     @Test
     fun longFieldsAreCut() {
         val reason = "r".repeat(VisualCall.MAX_REASON + 50)
