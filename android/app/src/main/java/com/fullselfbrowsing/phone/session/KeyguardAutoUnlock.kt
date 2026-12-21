@@ -145,10 +145,32 @@ internal object KeyguardAutoUnlock {
             // pressed on a field that already auto-submitted and cleared (WR-02). An auto-submit keypad needs no confirm.
             if (keyguard.isDeviceLocked) {
                 SystemClock.sleep(SETTLE_MS)
-                val confirm = keypad.confirm
                 val stillEntered = baseline == null || progressOf(keypad.entry) == baseline + pin.size
-                if (keyguard.isDeviceLocked && stillEntered && confirm != null && confirm.isEnabled) {
-                    press(service, confirm)
+                if (keyguard.isDeviceLocked && stillEntered) {
+                    val upfront = keypad.confirm?.takeIf { it.isEnabled }
+                    if (upfront != null) {
+                        press(service, upfront)
+                    } else {
+                        // Device finding 1: Samsung reveals the OK/confirm key only AFTER input, so the up-front scan
+                        // missed it. Re-scan a FRESH view of the same bouncer window and press it, re-checking that the
+                        // field still holds the full-length entry on that fresh tree first. An auto-submit keypad has no
+                        // confirm key and needs none, so a still-null confirm just means nothing to press.
+                        val freshRoot = runCatching { window.root }.getOrNull()
+                        if (freshRoot != null) {
+                            val after = Keypad.find(freshRoot)
+                            try {
+                                dump(window, after)
+                                val confirm = after.confirm
+                                val fullOnFresh = baseline == null || progressOf(after.entry) == baseline + pin.size
+                                if (keyguard.isDeviceLocked && fullOnFresh && confirm != null && confirm.isEnabled) {
+                                    press(service, confirm)
+                                }
+                            } finally {
+                                after.recycle()
+                                freshRoot.recycle()
+                            }
+                        }
+                    }
                 }
             }
             return KeyguardAttempt.SUBMITTED
@@ -321,20 +343,23 @@ internal object KeyguardAutoUnlock {
                             kept = true
                         }
                     }
-                    // Diagnostics (debug only): shape every kept node AND every rejected single-digit-looking node, so
-                    // step-0 can see e.g. the clock being correctly rejected. Class/role/bounds/clickable/enabled only —
-                    // never the digit value or any entered text.
-                    if (shapes.size < MAX_SHAPES && (kept || looksNumeric(desc, text))) {
+                    // Diagnostics (debug only): shape every kept node, every clickable node, and every rejected
+                    // single-digit-looking node, so step-0 can see e.g. the clock being correctly rejected AND the
+                    // identity of a key the strict gate missed (device finding 1: the Samsung OK/confirm key). The id
+                    // and a safe label (letters only, no digit, <=24 chars) are logged — never a digit glyph, the
+                    // entered value or the PIN. A masked entry is dots, so it never passes safeLabel either.
+                    if (shapes.size < MAX_SHAPES && (kept || clickable || looksNumeric(desc, text))) {
                         val bounds = Rect().also(node::getBoundsInScreen)
                         val role = roleOf(digit, clear === node, confirm === node, entry === node)
-                        shapes += "node cls=$cls role=$role bounds=$bounds clickable=$clickable enabled=${node.isEnabled} kept=$kept"
+                        shapes += "node cls=$cls id=$id label=${safeLabel(desc, text)} role=$role " +
+                            "bounds=$bounds clickable=$clickable enabled=${node.isEnabled} kept=$kept"
                     }
                     if (!kept) node.recycle()
                 }
                 return Keypad(digits, clear, confirm, entry, shapes)
             }
 
-            private const val MAX_SHAPES = 24
+            private const val MAX_SHAPES = 48
 
             private fun roleOf(digit: Char?, isClear: Boolean, isConfirm: Boolean, isEntry: Boolean): String = when {
                 digit != null -> "key"
@@ -389,6 +414,21 @@ internal object KeyguardAutoUnlock {
 
             /** A node whose trimmed description/text is a single digit: a candidate worth shaping for step-0, kept or not. */
             private fun looksNumeric(desc: String?, text: String?): Boolean = digitOf(desc, text) != null
+
+            /**
+             * A diagnostics-only label for a shaped node: the trimmed description or text, but ONLY when it is safe to
+             * log — it holds no digit (so never a digit glyph or a numeric PIN) and is short. A masked entry (dots) and
+             * anything with a digit return null. Used to reveal a non-digit key's wording, e.g. the Samsung OK button.
+             */
+            private fun safeLabel(desc: String?, text: String?): String? {
+                for (source in listOf(desc, text)) {
+                    val s = source?.trim().orEmpty()
+                    if (s.isEmpty() || s.length > 24) continue
+                    if (s.any { it.isDigit() }) continue
+                    return s
+                }
+                return null
+            }
 
             /** The backspace/delete key: an exact word match on description or text, or a known delete resource id. */
             private fun isClear(desc: String?, text: String?, id: String?): Boolean {

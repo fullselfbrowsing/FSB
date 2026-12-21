@@ -48,3 +48,24 @@ Add a JVM fixture built from the exact nodes above (ViewGroup cells with single-
 children, the ImageButton clear, the EditText entry, no confirm) and assert the matcher now finds
 all ten digits, maps each to its clickable cell, and still rejects a layout where a single-digit
 TextView lies outside any clickable cell (the clock).
+
+## Update 2026-12-21 — auto-unlock confirmed working on the S24
+
+After the keypad fix, two more on-device gaps were found and fixed, then a full watched run succeeded.
+
+- The Samsung keypad has auto-confirm OFF: the PIN pad does not auto-submit, it needs an explicit OK tap.
+- The OK key is NOT present when the keypad is first drawn. It appears only AFTER digits are entered. The up-front
+  single scan therefore saw `confirm=false` and never pressed it, so the PIN sat entered but unsubmitted (no OK tap =
+  no credential check = no failed attempt burned; verified by strongAuthRequired=0x0 after each miss).
+- The OK key's identity (captured by the widened dump): `cls=android.widget.TextView
+  id=com.android.systemui:id/key_enter_text`, text "OK" (contentDescription "OK, Button"), clickable, role=confirm.
+  It matched `isConfirm` via its exact "OK" text once present.
+
+Fix (KeyguardAutoUnlock.enter): after entering the digits and the settle, if the up-front confirm was null, RE-SCAN a
+fresh view of the same bouncer window for the confirm key (which Samsung has now revealed), re-check the field still
+holds the full-length entry on that fresh tree, and press it once. A post-entry dump is emitted so a future miss is
+explainable. Auto-submit keypads still need no confirm (a still-null confirm presses nothing).
+
+Successful run 00:15:06-08: WAKING -> AWAITING_AUTHENTICATION -> ACTIVE in ~1.8s; first poll keypad not drawn
+(found=0), second found=10 confirm=false, re-scan found=10 confirm=true -> OK pressed -> isKeyguardShowing=false,
+deviceLocked=0, the touch-to-lock layer up, breaker not tripped, the agent read the home screen under the layer.
