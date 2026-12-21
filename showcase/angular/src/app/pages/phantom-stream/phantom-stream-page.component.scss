@@ -149,7 +149,13 @@
   margin-top: 28px;
   max-width: 440px;
   min-width: 0;
-  padding: 12px 12px 12px 16px;
+  padding-block: 12px;
+  padding-inline: 16px 12px;
+}
+
+/* A command line: prompt, command and copy button read left to right on every page. */
+:host-context([dir='rtl']) .ps-cmdbar {
+  direction: ltr;
 }
 
 .ps-cmdbar i.pfx {
@@ -239,6 +245,13 @@
   max-width: 430px;
   position: relative;
   width: 100%;
+}
+
+/* The mirror illustration is a drawing of two browser windows with packets flying from
+   the source (bottom left) to the mirror (top right) along fixed vectors, so it keeps
+   its left-to-right geometry on a right-to-left page. */
+:host-context([dir='rtl']) .ps-mirror {
+  direction: ltr;
 }
 
 .ps-frame {
@@ -706,7 +719,7 @@
 }
 
 .ps-side-link {
-  border-left: 2px solid transparent;
+  border-inline-start: 2px solid transparent;
   color: var(--text-secondary);
   display: block;
   font-size: 0.86rem;
@@ -721,7 +734,7 @@
 
 .ps-side-link.on {
   background: rgba(59, 130, 246, 0.07);
-  border-left-color: var(--primary);
+  border-inline-start-color: var(--primary);
   color: var(--primary);
 }
 
@@ -1244,11 +1257,12 @@
 }
 
 .ps-toc a {
-  border-left: 2px solid var(--border-color);
+  border-inline-start: 2px solid var(--border-color);
   color: var(--text-muted);
   display: block;
   line-height: 1.4;
-  padding: 5px 0 5px 12px;
+  padding-block: 5px;
+  padding-inline: 12px 0;
   transition: color var(--transition-fast), border-color var(--transition-fast);
 }
 
@@ -1257,7 +1271,7 @@
 }
 
 .ps-toc a.on {
-  border-left-color: var(--primary);
+  border-inline-start-color: var(--primary);
   color: var(--primary);
 }
 
@@ -1580,7 +1594,7 @@
   }
 
   .ps-cmp-col3 {
-    border-left: 2px solid var(--primary);
+    border-inline-start: 2px solid var(--primary);
   }
 
   .ps-tabs {
@@ -1700,7 +1714,7 @@
   }
 
   .ps-side-link {
-    border-left: none;
+    border-inline-start: none;
     border-radius: 999px;
     flex-shrink: 0;
     padding: 8px 14px;

@@ -1,4 +1,4 @@
-# 0034. The rewritten autopilot is back on in Chrome
+# 0038. The rewritten autopilot is back on in Chrome
 
 - Status: Accepted
 - Date: 2026-12-11

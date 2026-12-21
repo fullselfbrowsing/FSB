@@ -95,7 +95,8 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 14px 7px 10px;
+  padding-block: 7px;
+  padding-inline: 10px 14px;
   margin-bottom: 26px;
   border: 1px solid var(--border-color);
   border-radius: 999px;
@@ -140,7 +141,7 @@
 .agents-hero-morph {
   display: inline-block;
   min-width: 6.2em;
-  text-align: left;
+  text-align: start;
   font-variant-numeric: tabular-nums;
 }
 
@@ -262,6 +263,12 @@
   to { background-position: 10px 0; }
 }
 
+/* A right-to-left page reads the strip from the right, so each wire turns round as a
+   whole: its arrowhead and the run of its dashes both point left. */
+:host-context([dir='rtl']) .ag-wire {
+  transform: scaleX(-1);
+}
+
 .ag-node-core .fsb-highlight-wordmark {
   font-size: 1.6rem;
 }
@@ -299,6 +306,11 @@
   transform: scaleX(0);
   transform-origin: left;
   transition: transform 320ms ease;
+}
+
+/* The underline grows from the reading start. */
+:host-context([dir='rtl']) .ag-agent::after {
+  transform-origin: right;
 }
 
 .ag-agent:hover {
@@ -449,12 +461,20 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 14px 14px 18px;
+  padding-block: 14px;
+  padding-inline: 18px 14px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-color);
   border-radius: 14px;
   box-shadow: var(--shadow-md), 0 0 30px var(--primary-faint);
   transition: border-color var(--transition-base), box-shadow var(--transition-base);
+}
+
+/* The bar is a command line: it, and the fan of clients that opens from its copy
+   button (whose offsets come from the component), stay left to right on a
+   right-to-left page. */
+:host-context([dir='rtl']) .install-bar {
+  direction: ltr;
 }
 
 .install-bar:hover {
@@ -620,7 +640,8 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 14px 8px 9px;
+  padding-block: 8px;
+  padding-inline: 9px 14px;
   background: color-mix(in srgb, var(--bg-elevated) 78%, transparent);
   backdrop-filter: blur(16px) saturate(1.3);
   -webkit-backdrop-filter: blur(16px) saturate(1.3);
@@ -711,6 +732,14 @@
   background: var(--bg-body);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
+}
+
+/* The bars are a chart: they grow from the left and the axis ticks are placed from the
+   template ([style.left.%]), so the rows and the axis stay left to right on a
+   right-to-left page while the title and notes around them follow the page. */
+:host-context([dir='rtl']) .lb-rows,
+:host-context([dir='rtl']) .lb-axis {
+  direction: ltr;
 }
 
 .lb-head {
@@ -1019,7 +1048,7 @@
 }
 
 .fsb-tag i {
-  margin-right: 4px;
+  margin-inline-end: 4px;
 }
 
 .fsb-highlight-desc {
@@ -1136,6 +1165,12 @@
   mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
 }
 
+/* The loop is decoration, and it is built to slide left: on a right-to-left page it
+   keeps the left-to-right layout it is measured for. */
+:host-context([dir='rtl']) .cap-marquee {
+  direction: ltr;
+}
+
 .cap-marquee-row {
   display: flex;
   overflow: hidden;
@@ -1146,7 +1181,7 @@
   gap: 12px;
   flex-shrink: 0;
   width: max-content;
-  padding-right: 12px;
+  padding-inline-end: 12px;
   animation: capMarq 60s linear infinite;
 }
 
@@ -1504,7 +1539,8 @@
 
   .install-bar {
     gap: 8px;
-    padding: 12px 12px 12px 14px;
+    padding-block: 12px;
+    padding-inline: 14px 12px;
   }
 
   .install-fan {

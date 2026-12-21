@@ -1,4 +1,4 @@
-# 0036. Voice input uses FSB's hosted transcription by default
+# 0040. Voice input uses FSB's hosted transcription by default
 
 - Status: Accepted
 - Date: 2026-12-16

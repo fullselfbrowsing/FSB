@@ -248,7 +248,7 @@ Rules: `@design-system/foundations/voice-and-copy.md`.
 FSB has no component library. The design tool's prototyping kit lives in `design-system/components/` for canvases only. `@design-system/components/README.md` maps each prototype to the shipped CSS class or Angular template and lists where they differ. The surfaces are documented one page each:
 
 - [showcase](design-system/surfaces/showcase.md)
-- [side panel](design-system/surfaces/side-panel.md), which the toolbar icon opens in Chrome ([decision 0034](design-system/decisions/0034-autopilot-back-on-in-chrome.md))
+- [side panel](design-system/surfaces/side-panel.md), which the toolbar icon opens in Chrome ([decision 0038](design-system/decisions/0038-autopilot-back-on-in-chrome.md))
 - [popup](design-system/surfaces/popup.md)
 - [control panel](design-system/surfaces/control-panel.md), which the toolbar icon opens instead wherever FSB runs MCP-only (Safari)
 - [onboarding](design-system/surfaces/onboarding.md)

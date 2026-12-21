@@ -6,8 +6,7 @@
  *   - Session History lives in Memory, ahead of the memory list. A row whose
  *     session has a page recording shows a compact preview and recording
  *     details. Watch starts the look-only player in its own tab.
- *   - "Built-in site knowledge" draws the showcase About page graph from
- *     byte-identical copies of its renderer and data snapshot, with a
+ *   - "Built-in site knowledge" draws the shipped site knowledge graph, with a
  *     highlight search, an Overview/Expanded toggle (44px, focus visible), a
  *     hint, and a category legend in the colours the canvas draws. Drag,
  *     zoom and hover work; the pointer-only canvas stays hidden from
@@ -58,12 +57,8 @@ const background = read('extension/background.js');
 const sidepanel = read('extension/ui/sidepanel.js');
 
 async function main() {
-  console.log('\n--- the graph is the showcase About page graph ---');
-  for (const name of ['knowledge-graph.js', 'fsb-knowledge-data.js']) {
-    const shipped = fs.readFileSync(path.join(ROOT, 'extension/lib/visualization', name));
-    const showcase = fs.readFileSync(path.join(ROOT, 'showcase/js', name));
-    check(shipped.equals(showcase), 'extension/lib/visualization/' + name + ' is byte-identical to showcase/js/' + name);
-  }
+  // The About page moved to the tested sites graph first; the panel still ships the site knowledge one.
+  console.log('\n--- the site knowledge graph ---');
   const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
   const dataAt = scripts.indexOf('../lib/visualization/fsb-knowledge-data.js');
   const graphAt = scripts.indexOf('../lib/visualization/knowledge-graph.js');
@@ -472,12 +467,9 @@ async function main() {
       'the tooltip counts are translated, with a singular for a count of 1');
     const siteLabels = h.ctx.window.__FSB_SITE_LABELS || {};
     const shippedSites = new Set((dataCtx.window.__FSB_GUIDES || []).map((guide) => guide.site));
-    const aboutBlock = (read('showcase/angular/src/app/pages/about/about-page.component.ts')
-      .match(/const KNOWLEDGE_SITE_LABELS[^=]*= \{([\s\S]*?)\n\};/) || ['', ''])[1];
-    const aboutSites = [...aboutBlock.matchAll(/^\s*'([^']+)':/gm)].map((m) => m[1]);
     const badSites = Object.keys(siteLabels).filter((name) => !shippedSites.has(name) || siteLabels[name] !== 'tr:' + name);
-    check(aboutSites.length === 32 && Object.keys(siteLabels).join('|') === aboutSites.join('|') && badSites.length === 0,
-      'Expanded translates the same generic site names as the About page, each a site in the snapshot', badSites.join(', '));
+    check(Object.keys(siteLabels).length === 32 && badSites.length === 0,
+      'Expanded translates the generic site names, each a site in the snapshot', badSites.join(', '));
 
     h.toggle.listeners.click({ target: h.buttons.full });
     check(h.take() === 'detail:full' && h.buttons.full.attrs['aria-pressed'] === 'true' && h.buttons.full.classes.has('active')

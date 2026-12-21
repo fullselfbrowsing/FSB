@@ -47,7 +47,7 @@ Outcome wanted: the autopilot runs on pi's loop with FSB's 53 tools and FSB's sa
 
 Work continues on `LakshmanTurlapati/autopilot-retire-legacy`. Commits follow the repo rules: no attribution lines, explicit paths, local only until asked. Each step leaves the chain green.
 
-**0. Lock the baseline.** The second stage 3 batch finished (84 of 84) but was never judged. Run `scripts/autopilot-live/judge.mjs` on `.context/live/stage3b`, read the runs, and write `STAGE-3-RESULTS.md` from the draft in `.context/milestone/`. Decision 0034 cites that file and it does not exist. Copy the original pasted plan and this plan into `.planning/research/autopilot-harness/`. These numbers are what the pi engine is measured against.
+**0. Lock the baseline.** The second stage 3 batch finished (84 of 84) but was never judged. Run `scripts/autopilot-live/judge.mjs` on `.context/live/stage3b`, read the runs, and write `STAGE-3-RESULTS.md` from the draft in `.context/milestone/`. Decision 0038 cites that file and it does not exist. Copy the original pasted plan and this plan into `.planning/research/autopilot-harness/`. These numbers are what the pi engine is measured against.
 
 **1. Bundle pi and prove it loads.** No behaviour change.
 - `package.json`: add both pi packages, pinned exactly.

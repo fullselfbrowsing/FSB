@@ -27,6 +27,7 @@ function aliasTag(rawTag, supportedLower) {
   if (supportedLower.has(primary)) return supportedLower.get(primary);
   if (primary === 'pt' && supportedLower.has('pt-br')) return supportedLower.get('pt-br');
   if (primary === 'in' && supportedLower.has('id')) return supportedLower.get('id');
+  if (primary === 'iw' && supportedLower.has('he')) return supportedLower.get('he');
   return null;
 }
 

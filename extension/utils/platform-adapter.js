@@ -20,7 +20,7 @@
   // (run_task included), now that the rewritten autopilot has shipped. To run
   // Chrome MCP-only again, set this to false AND remove "side_panel" from
   // manifest.json; background.js then points the toolbar icon at the Control
-  // Panel. See design-system/decisions (0029, then 0034). Safari is always off.
+  // Panel. See design-system/decisions (0029, then 0038). Safari is always off.
   // ---------------------------------------------------------------------------
   var CHROME_BUILT_IN_AI = true;
 

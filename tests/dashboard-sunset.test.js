@@ -543,8 +543,8 @@ function listFiles(rel, extensions) {
     'found: ' + retired.join(', '));
   check(!/dashboard-runtime-state|phantom-stream-viewer/.test(raw),
     'angular.json names neither retired script anywhere');
-  check(globs.includes('fsb-knowledge-data.js') && globs.includes('knowledge-graph.js'),
-    'angular.json still copies the knowledge-graph scripts');
+  check(globs.includes('knowledge-graph.js'),
+    'angular.json still copies the tested sites renderer');
 }
 
 {
@@ -592,7 +592,7 @@ function listFiles(rel, extensions) {
   ];
   const catalogs = fs.readdirSync(path.join(ROOT, ANGULAR_SRC, 'locale'))
     .filter((name) => /^messages(\.[A-Za-z-]+)?\.xlf$/.test(name));
-  check(catalogs.length === 10, 'the showcase has its source catalog and 9 locale catalogs');
+  check(catalogs.length === 14, 'the showcase has its source catalog and 13 locale catalogs');
   for (const name of catalogs) {
     const xlf = read(ANGULAR_SRC + '/locale/' + name);
     const leftovers = removedIds.filter((id) => xlf.includes('trans-unit id="' + id + '"'));

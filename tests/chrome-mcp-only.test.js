@@ -1,7 +1,7 @@
 // FSB runs MCP-only wherever FsbPlatform.caps.builtInAI is false
 // (extension/utils/platform-adapter.js): Safari always, and Chrome when
 // CHROME_BUILT_IN_AI is set to false (decision 0029; Chrome ships with it on
-// again since decision 0034). MCP-only means no side panel, no popup chat and
+// again since decision 0038). MCP-only means no side panel, no popup chat and
 // no built-in autopilot, run_task included. The toolbar opens the Control
 // Panel, replay_session starts without the side panel's approval card, and an
 // older MCP server's card fill is approved in the Control Panel.

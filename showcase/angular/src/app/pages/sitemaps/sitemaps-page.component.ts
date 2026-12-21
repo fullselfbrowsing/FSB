@@ -52,7 +52,7 @@ export class SiteMapsPageComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnInit(): void {
     const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
     const t = $localize`:@@sitemaps.meta.title:Community site maps for browser automation | FSB`;
-    const d = $localize`:@@sitemaps.meta.description:FSB is developing community site maps to teach the browser agent how individual sites work. Explore built-in site memory and the project on GitHub.`;
+    const d = $localize`:@@sitemaps.meta.description:FSB is developing community site maps to teach the browser agent how individual sites work.`;
     this.applyMeta(t, d, url);
     this.pageJsonLd.set('sitemaps-page', {
       '@context': 'https://schema.org',

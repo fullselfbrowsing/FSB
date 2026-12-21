@@ -1,4 +1,4 @@
-# 0035. The composer stays live while a pi run works
+# 0039. The composer stays live while a pi run works
 
 - Status: Accepted
 - Date: 2026-12-16

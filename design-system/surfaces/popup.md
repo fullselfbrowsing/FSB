@@ -2,7 +2,7 @@
 
 Status: shipped on main
 
-**Back with the built-in autopilot in Chrome** ([decision 0034](../decisions/0034-autopilot-back-on-in-chrome.md)). Wherever FSB runs MCP-only (Safari, or Chrome with `CHROME_BUILT_IN_AI` off, [decision 0029](../decisions/0029-chrome-mcp-only-until-autopilot-returns.md)), it is unreachable: the toolbar icon opens the [control panel](control-panel.md), and onboarding never calls `openPopupFallback()`.
+**Back with the built-in autopilot in Chrome** ([decision 0038](../decisions/0038-autopilot-back-on-in-chrome.md)). Wherever FSB runs MCP-only (Safari, or Chrome with `CHROME_BUILT_IN_AI` off, [decision 0029](../decisions/0029-chrome-mcp-only-until-autopilot-returns.md)), it is unreachable: the toolbar icon opens the [control panel](control-panel.md), and onboarding never calls `openPopupFallback()`.
 
 ## What it is
 

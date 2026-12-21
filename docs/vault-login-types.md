@@ -190,7 +190,7 @@ FSB follows KeePass: every field is a string field, roles sit beside them in cus
 - **On-screen keypads**, including scrambled ones and keys with two digits, by clicking keys by their label.
 - **Backup codes** used once each, and **coordinate cards** stored as a grid.
 - **Sign-in forms inside iframes and shadow DOM.** FSB fills the top frame only, and names the others `iframe_login` and `shadow_login`.
-- **Autopilot's own sign-in** and the side panel's typed-login prompt still take a user name and password only. The autopilot is back on in Chrome ([decision 0034](../design-system/decisions/0034-autopilot-back-on-in-chrome.md)).
+- **Autopilot's own sign-in** and the side panel's typed-login prompt still take a user name and password only. The autopilot is back on in Chrome ([decision 0038](../design-system/decisions/0038-autopilot-back-on-in-chrome.md)).
 - **The Safari port** carries the same vault and needs this change ported.
 
 ## Risks
