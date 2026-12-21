@@ -738,7 +738,7 @@ private fun UnlockedState(
         Text(VaultCopy.AGENTS_NEVER)
     }
     Panel {
-        AgentSwitches(status.switches, say)
+        AgentSwitches(status.switches, say, reload)
         if (!keyGone) {
             HorizontalDivider(color = colors.outlineVariant)
             UnlockSwitch(status, ops, { pinDialog = it }, say, reload)
@@ -993,9 +993,13 @@ private fun FingerprintSwitch(status: VaultStatus, ops: VaultScreenOps, say: (St
     }
 }
 
-/** The owner's two switches over what agents may fill, stored on the vault thread. */
+/**
+ * The owner's two switches over what agents may fill, stored on the vault thread. A save reloads the status: Import and
+ * Export take this off the screen, and it comes back drawn from [saved]. A save writes both switches, so an old [saved]
+ * would turn one back on.
+ */
 @Composable
-private fun AgentSwitches(saved: VaultSwitches, say: (String) -> Unit) {
+private fun AgentSwitches(saved: VaultSwitches, say: (String) -> Unit, reload: () -> Unit) {
     val context = LocalContext.current
     var switches by remember(saved) { mutableStateOf(saved) }
     var saving by remember { mutableStateOf(false) }
@@ -1006,7 +1010,9 @@ private fun AgentSwitches(saved: VaultSwitches, say: (String) -> Unit) {
         say("")
         VaultStore.setSwitches(context, next) { ok ->
             saving = false
-            if (!ok) {
+            if (ok) {
+                reload()
+            } else {
                 switches = before
                 say(VaultCopy.NOT_SAVED)
             }
