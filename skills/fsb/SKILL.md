@@ -99,7 +99,7 @@ Send booleans as JSON booleans.
 
 | You need | Use |
 |---|---|
-| What is on screen now | `read_page` (visible text, may dismiss cookie banners including Accept). Use `get_text` if consent must stay untouched. |
+| What is on screen now | `read_page` (the main content on screen; `full: true` for the whole page, `scope: "all"` for navigation, header, footer and sidebars too; may dismiss cookie banners including Accept). Use `get_text` if consent must stay untouched. |
 | A page or section as text | `get_text` with `selector` `main` or `article`, falling back to `body` |
 | An overview of the page with its links, buttons and fields | `get_page_snapshot` |
 | A CSS selector or coordinates for something on screen | `get_dom_snapshot` (an element's `selectors[0]` and `position`) |
@@ -161,7 +161,6 @@ user's login.
 Where a tool's own description disagrees with this guide, follow this guide:
 
 - `press_enter` has no submit-button fallback.
-- `read_page` ignores `full`; use `get_text` for the whole page.
 - `select_option` needs the option's `value`, not its visible text.
 - Leave out `session_token` on `complete_task`.
 

@@ -46,7 +46,7 @@ repeat the action within a minute: FSB accepts the next dialog on that tab.
 
 | Tool | Key parameters | When to use it |
 |---|---|---|
-| `read_page` | `full`, `tab_id` | Read viewport text. The full flag has no effect. May dismiss cookie consent. |
+| `read_page` | `full`, `scope`, `tab_id` | Read the main content on screen. `full: true` reads the whole page, `scope: "all"` adds navigation, header, footer and sidebars. Its `note` says what it left out. May dismiss cookie consent. |
 | `get_text` | `selector`, `tab_id` | Read a section by CSS selector, or the live value of a plain input. |
 | `get_attribute` | `selector`, `attribute`, `tab_id` | Read an HTML attribute, such as href. |
 | `get_page_snapshot` | `tab_id` | Read a Markdown overview with interactive elements. |

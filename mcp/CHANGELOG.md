@@ -2,6 +2,17 @@
 
 All notable changes to `fsb-mcp-server` are documented in this file. Each entry corresponds to a published npm release; FSB extension milestones map to MCP package versions in the entry header.
 
+## Unreleased
+
+### Added
+
+- **`scope` on `read_page`.** `read_page` now returns the page's main content and says what it left out; `scope: "all"` adds navigation, header, footer and sidebars, which is what it returned before. The new default comes with the next FSB extension release. Extension 1.0.0 ignores the argument and reads everything.
+
+### Changed
+
+- **A smaller tool list.** A client is sent every tool's name, description and schema before its first call. That list is about 24% smaller, from 137,382 to 104,320 characters, with the same 72 tools. The text many tools repeated (tab ownership, `tab_id`, `visual_reason`, `client`, `is_final` and `change_report`) is now a few words on each tool.
+- **Server instructions.** The server now sends MCP `instructions` when a client connects: the rules for tabs, focus, the visual-session fields and `change_report`, each stated once.
+
 <a id="v1.0.0"></a>
 
 ## 1.0.0 (2026-12-11)

@@ -91,7 +91,9 @@ const NEVER_IN_CHAT = 'Never ask for a password, PIN, one-time code or card numb
 // Rolled again after the Safari 1.0.0 device run: execute_js now leads with reading and says what a
 // strict CSP does in Chrome and Safari, click says which text match it takes, and list_tabs, switch_tab,
 // close_tab and trigger describe orphanTabs and tab_id resolution.
-const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '1bbd7a0dc53d145d5de3346f7ba12b0079d036fa3b2d613769f409f1f40db429';
+// Rolled for #223: read_page takes scope and says what it reads, and the text many tools share (tab
+// ownership, tab_id, the visual-session fields) is a few words, with the rules in mcp/src/server.ts.
+const EXPECTED_NON_TRIGGER_REGISTRY_HASH = 'a5ccfd4b3ab449a5c0007715556ef85e76610e544ccf5d7e3e87eab42e19bc2e';
 const TRIGGER_TOOL_NAMES = ['trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'];
 
 // A secret counts only where it stands on its own: random hex ids (request

@@ -208,8 +208,10 @@ check(
 // says what a strict CSP does in Chrome and Safari, click says which text
 // match it takes, and list_tabs, switch_tab, close_tab and trigger describe
 // orphanTabs and tab_id resolution. That moved the registry hash too.
+// Rolled for #223: read_page takes scope, and the text many tools share is a
+// few words (the rules moved to the MCP server's instructions).
 check(
-  sha256('extension/ai/tool-definitions.js') === 'a4a9d5f8299641679b5f2094e106e8a37819570f6aaa2a6d02a64caf54abece4',
+  sha256('extension/ai/tool-definitions.js') === 'deaab0afd9a230b4e412f156c20f31e29efa0a7e6004b196d0a1355a18d1e1a1',
   'extension/ai/tool-definitions.js is byte-stable'
 );
 

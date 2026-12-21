@@ -311,7 +311,7 @@ Notes:
 
 | Tool | Purpose |
 |------|---------|
-| `read_page` | Read visible page text. |
+| `read_page` | Read the main content on screen as text. `full: true` reads the whole page; `scope: "all"` adds navigation, header, footer and sidebars. |
 | `get_text` | Read text from a selected element. |
 | `get_attribute` | Read an attribute from a selected element. |
 | `get_dom_snapshot` | Get structured DOM elements, refs, selectors, and forms. |

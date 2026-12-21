@@ -27,8 +27,12 @@ type ToolCallResult = { content: Array<{ type: 'text'; text: string }>; isError?
 // also opt out per D-06. The contract is gated by the Action Change Reports
 // toggle in the extension control panel (default on); when off, action tools
 // revert to pre-Phase-245 response shape with zero observer overhead.
+//
+// The suffix is repeated on every one of them in the tool list, so it is one
+// short sentence. The fields are described once, in the server's instructions
+// (server.ts).
 const CHANGE_REPORT_DESCRIPTION_SUFFIX =
-  ' RETURNS change_report: when this tool runs, the response includes a `change_report` field with a compact diff of what the action mutated (URL, dialogs_opened, nodes_added, nodes_removed, attrs_changed, inputs_changed, focus_shift). Use this to learn the consequence without calling read_page next. If the report exceeds the size cap, `change_report.truncated:true` and `change_report_hint` are set; call read_page for the full state.';
+  ' Returns change_report: what the action changed on the page.';
 
 const TRIGGER_MANUAL_EXCLUSIONS = new Set(['trigger']); function isManualTool(t: ToolDefinition): boolean { return !t._readOnly && !TRIGGER_MANUAL_EXCLUSIONS.has(t.name); }
 

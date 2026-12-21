@@ -141,7 +141,7 @@ export function registerVaultTools(
     {
       credential_id: z.string().max(140).optional().describe('Optional. A login id from list_credentials. It must still be saved for the tab\'s site, otherwise the fill is refused.'),
       domain: z.string().optional().describe('Ignored. The site is always derived from the resolved tab URL. Kept for backward compatibility.'),
-      tab_id: z.coerce.number().int().positive().finite().optional().describe('Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple.'),
+      tab_id: z.coerce.number().int().positive().finite().optional().describe('Tab to use; needed only when this agent owns more than one.'),
       ref: phoneRef().describe('The ref of the password field in the phone\'s current snapshot, such as e12. Phone only, ignored for a browser.'),
       username_ref: phoneRef().describe('The ref of the username field in the same snapshot, when the screen has one. Phone only, ignored for a browser.'),
     },
@@ -193,7 +193,7 @@ export function registerVaultTools(
     'Fill the checkout form on the agent\'s tab with a card from the user\'s FSB vault, the password vault built into the FSB extension. FSB asks the user to approve the fill on the page itself, showing the merchant and the card (title, brand, last 4, expiry), and asks for their vault PIN in the same prompt if the vault is locked; each step waits up to 2 minutes, and the call fails with payment_not_approved if they decline or do not answer. Omit payment_method_id to let the user choose the card in that prompt. FSB\'s prompt is the approval, so you do not need to ask for one in chat, but tell the user in this conversation which merchant you are filling a card for (and which card, if you picked one). Never ask for a card number, security code or PIN in chat. FSB fills only https pages, and only while the tab stays on the site it was on (taken from the tab URL, not this request); the card number and security code never appear in the result. Never submits the payment. Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED. Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
     {
       payment_method_id: z.string().max(140).optional().describe('Optional. ID of the card to use (from list_payment_methods). Omit it to let the user choose the card in FSB\'s prompt on the page.'),
-      tab_id: z.coerce.number().int().positive().finite().optional().describe('Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple.'),
+      tab_id: z.coerce.number().int().positive().finite().optional().describe('Tab to use; needed only when this agent owns more than one.'),
       ref: phoneRef().describe('The ref of the card number field in the phone\'s current snapshot, such as e12. Phone only, ignored for a browser.'),
       fields: phoneCardFields.describe(CARD_FIELDS_DESCRIPTION),
     },
