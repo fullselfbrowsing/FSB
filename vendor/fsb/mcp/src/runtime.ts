@@ -20,6 +20,7 @@ import { registerPrompts } from './prompts/index.js';
 import { registerPairPhoneTool } from './phone/pair-tool.js';
 import { registerPhonePrompts } from './phone/phone-prompts.js';
 import { annotateTools } from './tools/annotations.js';
+import { DEFAULT_WAKE_WAIT_MS, createWakeGate } from './browser-wake.js';
 
 export type FSBRuntime = {
   server: McpServer;
@@ -32,6 +33,9 @@ type RuntimeOptions = {
   bridge?: WebSocketBridge;
   queue?: TaskQueue;
   agentScope?: AgentScope;
+  // How long a call waits for a sleeping Safari it needs to wake. 0 never
+  // waits. Tests shorten it.
+  wakeWaitMs?: number;
 };
 
 export function createRuntime(options: RuntimeOptions = {}): FSBRuntime {
@@ -40,7 +44,10 @@ export function createRuntime(options: RuntimeOptions = {}): FSBRuntime {
   const agentScope = options.agentScope ?? new AgentScope();
   const server = createServer();
   registerPairPhoneTool(server, bridge);
-  annotateTools(server);
+  const wakeWaitMs = typeof options.wakeWaitMs === 'number' && Number.isFinite(options.wakeWaitMs)
+    ? Math.max(0, options.wakeWaitMs)
+    : DEFAULT_WAKE_WAIT_MS;
+  annotateTools(server, wakeWaitMs > 0 ? { beforeCall: createWakeGate({ bridge, agentScope, waitMs: wakeWaitMs }) } : {});
   registerTaskCompletion(server,bridge,agentScope);
 
   if (typeof agentScope.setClientInfoSupplier === 'function') {

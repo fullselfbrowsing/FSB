@@ -158,6 +158,9 @@ const CODE_ONLY_ERROR_KEYS = new Set([
   'active_tab_close_rejected',
   'navigation_unavailable',
   'DIALOG_OPEN',
+  // The page's security policy refused to compile execute_js code, and FSB
+  // could not run it another way (Safari, or a tab the agent does not own).
+  'EXECUTE_JS_BLOCKED_BY_CSP',
   // A paired phone is one of the browsers. A tool that means nothing on a
   // phone is refused for a call routed to one, and nothing is sent.
   'TOOL_NOT_ON_PHONE',
@@ -288,6 +291,19 @@ function isBridgeOwnershipError(
     || /bridge disconnected|port 7225|relay|disconnected mode/i.test(errorMsg);
 }
 
+// Safari ends an idle extension's background worker; FSB in Safari comes back
+// when Safari wakes it. The wake gate waited for it and it did not come.
+const SAFARI_WAKE_NEXT_ACTION = 'FSB in Safari reconnects on its own within about a minute while Safari is open. '
+  + 'To wake it now, click FSB in Safari\'s toolbar or load any page in Safari, then retry. If Safari is closed, open it first.';
+
+function safariAsleepWhy(fsbResult: Record<string, unknown> | null | undefined, where: string): string {
+  const waitedMs = typeof fsbResult?.waitedMs === 'number' && Number.isFinite(fsbResult.waitedMs) ? fsbResult.waitedMs : 0;
+  const waited = waitedMs > 0
+    ? `FSB waited ${Math.max(1, Math.round(waitedMs / 1000))} s for it to wake.`
+    : 'An earlier call already waited for it, so this one did not.';
+  return `${where}, which is asleep or closed: Safari ends an idle extension's background worker. ${waited}`;
+}
+
 function buildLayeredDetail(
   errorKey: string,
   fsbResult: Record<string, unknown> | null | undefined,
@@ -361,6 +377,13 @@ function buildLayeredDetail(
         nextAction: 'Open the FSB extension settings, choose a provider and model, then retry.',
       };
     case 'extension_not_connected':
+      if (fsbResult?.safariAsleep === true) {
+        return {
+          detected: LAYER_LABELS.extension,
+          why: `No browser is attached. The last one was ${safariAsleepWhy(fsbResult, `FSB in Safari (${browserName || 'safari'})`)}`,
+          nextAction: SAFARI_WAKE_NEXT_ACTION,
+        };
+      }
       if (isBridgeOwnershipError(fsbResult, errorMsg)) {
         return {
           detected: LAYER_LABELS.bridge,
@@ -450,6 +473,15 @@ function buildLayeredDetail(
       const refusal = typeof fsbResult?.refusalReason === 'string' ? fsbResult.refusalReason : '';
       const others = connectedBrowsers.filter((name) => name !== browserName);
       const where = browserName || 'the browser this call belongs to';
+      if (fsbResult?.safariAsleep === true) {
+        return {
+          detected: LAYER_LABELS.browserChoice,
+          why: `This call belongs to ${safariAsleepWhy(fsbResult, where)} The call was not sent to another browser.`,
+          nextAction: others.length > 0
+            ? `${SAFARI_WAKE_NEXT_ACTION} Or move to a connected browser by calling open_tab or list_tabs with browser set to ${others.map((name) => `"${name}"`).join(' or ')}.`
+            : SAFARI_WAKE_NEXT_ACTION,
+        };
+      }
       // The call named no browser and only phones are attached. A phone is
       // never chosen for such a call, so the caller is told how to name it.
       if (!browserName && onlyPhonesConnected(connectedBrowsers)) {
@@ -497,7 +529,7 @@ function buildLayeredDetail(
         why: agentId
           ? `Agent ${agentId} does not currently own any tabs.`
           : 'The calling agent does not currently own any tabs.',
-        nextAction: 'Use open_tab to create and claim a new tab, or switch_tab/navigate to claim an unowned normal browser tab.',
+        nextAction: 'Use open_tab to create and claim a new tab, or switch_tab/navigate to claim an unowned normal browser tab. Tabs an agent opened and then left are listed under orphanTabs in list_tabs: switch_tab takes one over, close_tab closes it.',
       };
     case 'AMBIGUOUS_TAB':
       return {
@@ -521,7 +553,7 @@ function buildLayeredDetail(
         why: ownerAgentId
           ? `Tab ${requestedTabId ?? 'the requested tab'} is owned by ${ownerAgentId}, not the calling agent.`
           : `Tab ${requestedTabId ?? 'the requested tab'} is not owned by the calling agent.`,
-        nextAction: 'Use a tab owned by this agent, open_tab to create a new owned tab, or list_tabs to inspect available tab ids.',
+        nextAction: 'Use a tab owned by this agent, open_tab to create a new owned tab, or list_tabs to inspect available tab ids. A tab under orphanTabs in list_tabs was left by an agent that ended: switch_tab takes it over, close_tab closes it.',
       };
     case 'TAB_INCOGNITO_NOT_SUPPORTED':
       return {

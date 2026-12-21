@@ -7,8 +7,9 @@ tools have their own schemas. Use an explicit `tab_id` where supported when you 
 several tabs. The switch operation spells it `tabId`.
 
 For a manual action, inspect its `change_report` when available. A partial, empty or
-truncated report calls for a fresh read. Snapshot refs are supported by DOM drag-and-drop
-and element screenshot mode. For ordinary clicks and typing use CSS selectors.
+truncated report calls for a fresh read. A ref such as `e12` from `get_page_snapshot` works
+as the `selector` of clicks, typing and the other element actions, in DOM drag-and-drop and
+in element screenshot mode. A ref names one node, so take a new snapshot after the page changes.
 
 Rows marked Native input send real keyboard or mouse events. They, and screenshots, need a
 tab that renders: one that `open_tab` or `switch_tab` reported with `rendersInBackground: true`,
@@ -20,20 +21,25 @@ answered. An action that opens one returns at once with it under `dialog` and in
 dismisses it, and `insert_text` gives a prompt its reply before Enter. `close_tab` closes
 the tab. Any other call that reaches the page fails at once with Page dialog.
 
+In Safari no dialog stays open: FSB answers each as it opens, closing an alert and answering
+a confirm or prompt with Cancel, and lists it under `dialogs` in the action's result. To
+accept one, call `press_key` with Enter (after `insert_text` for a prompt's reply), then
+repeat the action within a minute: FSB accepts the next dialog on that tab.
+
 ## Browsers and navigation
 
 | Tool | Key parameters | When to use it |
 |---|---|---|
-| `list_browsers` | None | Find a connected browser/profile before choosing it. |
+| `list_browsers` | None | Find a connected browser/profile before choosing it. A Safari whose FSB is asleep or closed is listed under sleeping. |
 | `open_tab` | `url`, `active`, `browser` | Open and claim a tab. Pass a URL. Background by default. Returns tabId, `status: "loading"` while the page is still loading, and rendersInBackground when FSB keeps the page drawing in the background. |
-| `list_tabs` | `browser` | Returns owned tabs as id, title and domain. Choosing a browser sets the route for later calls. |
-| `switch_tab` | `tabId`, `active` | Select an owned tab by tabId. Set active to true to focus the tab and its window. |
+| `list_tabs` | `browser` | Returns owned tabs as id, title and domain. Choosing a browser sets the route for later calls. Tabs an agent opened and left when its session ended are listed under orphanTabs. |
+| `switch_tab` | `tabId`, `active` | Select an owned tab by tabId, or take over one listed under orphanTabs. Set active to true to focus the tab and its window. |
 | `navigate` | `url`, `tab_id` | Load a URL. For download links check Downloads after ERR_ABORTED. |
 | `search` | `query`, `tab_id` | Search the site or web. Inspect the resulting page. |
 | `go_back` | `tab_id` | Go back in history and verify the destination. |
 | `go_forward` | `tab_id` | Move forward in history. |
 | `refresh` | `tab_id` | Reload the tab and re-read. |
-| `close_tab` | `tab_id`, `allow_active` | Close a task tab after recording the outcome. An active tab needs explicit opt-in. |
+| `close_tab` | `tab_id`, `allow_active` | Close a task tab after recording the outcome. An active tab needs explicit opt-in. Also closes a tab listed under orphanTabs, but no other tab you do not own. |
 
 ## Read and inspect
 
@@ -44,7 +50,7 @@ the tab. Any other call that reaches the page fails at once with Page dialog.
 | `get_attribute` | `selector`, `attribute`, `tab_id` | Read an HTML attribute, such as href. |
 | `get_page_snapshot` | `tab_id` | Read a Markdown overview with interactive elements. |
 | `get_dom_snapshot` | `maxElements`, `tab_id` | Get visible elements with selectors and position. Later snapshots may be deltas. The element limit is not forwarded. |
-| `execute_js` | `code`, `tab_id` | Run synchronous page code. Return a bounded result. CSP or Trusted Types can block evaluation. |
+| `execute_js` | `code`, `tab_id` | Run synchronous page code. Return a bounded result. Where CSP or Trusted Types forbid it, Chrome runs it through FSB's debugger on a tab you own outside Incognito; Safari and other tabs return EXECUTE_JS_BLOCKED_BY_CSP. |
 | `capture_screenshot` | `mode`, `coordinate_space`, `x`, `y`, `width`, `height`, `selector`, `device_mode`, `viewport_width`, `viewport_height`, `device_scale_factor`, `orientation`, `wait_ms`, `include_fsb_overlays`, `tab_id` | Needs a tab that renders. Capture the viewport, page, an in-bounds region or an element. Element mode accepts CSS or a snapshot ref. |
 | `get_site_guide` | `domain` | Reserved lookup. Returns a null guide for every domain. |
 
@@ -52,12 +58,12 @@ the tab. Any other call that reaches the page fails at once with Page dialog.
 
 | Tool | Key parameters | When to use it |
 |---|---|---|
-| `click` | `selector`, `text`, `tab_id` | Use a CSS selector or unique text. Text takes the last visible case-insensitive substring match. |
-| `type_text` | `selector`, `text`, `clear_first`, `tab_id` | Type using a live CSS selector. Docs and code editors take native input. |
+| `click` | `selector`, `text`, `tab_id` | Use a CSS selector, a snapshot ref or unique text. Text takes the innermost visible case-insensitive substring match, and the last one on the page when several match. |
+| `type_text` | `selector`, `text`, `clear_first`, `tab_id` | Type using a live CSS selector or a snapshot ref. Docs and code editors take native input. |
 | `focus` | `selector`, `tab_id` | Give a field focus before a keyboard action. |
 | `clear_input` | `selector`, `tab_id` | Clear an editable field and verify its live value. |
-| `press_enter` | `selector`, `tab_id` | Send Enter to the target. There is no submit-button fallback. |
-| `press_key` | `key`, `ctrl`, `shift`, `alt`, `tab_id` | Native input. Send a key with optional Ctrl, Shift or Alt. |
+| `press_enter` | `selector`, `tab_id` | Send Enter to the target. There is no submit-button fallback, except in Safari, where Enter in a one-line field submits its form. |
+| `press_key` | `key`, `ctrl`, `shift`, `alt`, `tab_id` | Native input. Send a key with optional Ctrl, Shift or Alt. In Safari, Enter in a one-line field submits its form, and Enter on a button or link clicks it. |
 | `select_option` | `selector`, `value`, `tab_id` | Choose a native option by its value. Verify the selection. |
 | `check_box` | `selector`, `tab_id` | Toggle a native checkbox. Inspect its current state before clicking. |
 | `hover` | `selector`, `tab_id` | Native input. Move the pointer onto the element so CSS :hover applies. A warning in the result means it fell back to synthetic events. Verify the menu appeared. |
@@ -121,7 +127,7 @@ the tab. Any other call that reaches the page fails at once with Page dialog.
 | `list_sessions` | `limit` | Find session IDs and summaries. |
 | `get_session_detail` | `sessionId`, `format` | Inspect a session in structured or text format. |
 | `get_session_replay` | `sessionId` | Read the verified, redacted replay manifest. |
-| `replay_session` | `sessionId` | Request a replay. Execution requires side-panel approval; while FSB runs MCP-only it starts at once. |
+| `replay_session` | `sessionId` | Request a replay. Execution requires side-panel approval; while FSB runs MCP-only it starts at once. Safari cannot replay and says so at once. |
 | `get_logs` | `sessionId`, `count` | Read a bounded excerpt of session logs. |
 | `search_memory` | `query`, `domain`, `type`, `topN` | Find relevant workflows from previous tasks. |
 | `get_memory_stats` | None | Inspect memory usage and type totals. |

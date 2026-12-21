@@ -1244,10 +1244,11 @@ describe('pair_phone on the server', { concurrency: false }, () => {
     const lines = sourceOf('runtime.ts').split('\n');
     const created = lines.findIndex((line) => line.includes('const server = createServer();'));
     const registered = lines.findIndex((line) => line.includes('registerPairPhoneTool(server, bridge);'));
-    const wrapped = lines.findIndex((line) => line.includes('annotateTools(server);'));
+    const wrapped = lines.findIndex((line) => line.includes('annotateTools(server'));
     assert.ok(created >= 0 && registered >= 0 && wrapped >= 0);
     assert.equal(registered, created + 1, 'on the line straight after the server is made');
-    assert.equal(wrapped, registered + 1, 'and before the wrapper');
+    // Upstream's wrapper also holds a call back while Safari is asleep. This tool needs no browser.
+    assert.ok(wrapped > registered, 'and before the wrapper');
     assert.equal(lines.filter((line) => line.includes('registerPairPhoneTool')).length, 2, 'one import and one call');
   });
 });

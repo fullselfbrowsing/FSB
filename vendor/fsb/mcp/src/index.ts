@@ -468,6 +468,8 @@ async function runStdioServer(flags: Record<string, FlagValue> = {}): Promise<vo
   const runtime = createRuntime({
     bridge: new WebSocketBridge({ daemonHealthPort: DEFAULT_HTTP_PORT }),
   });
+  // Remember when Safari was last attached, so a call can wait for it to wake.
+  runtime.bridge.rememberBrowsers();
   const transport = new BrowserStdioTransport();
   await runtime.server.connect(transport);
 
@@ -493,11 +495,24 @@ async function runStdioServer(flags: Record<string, FlagValue> = {}): Promise<vo
   // The hub above stays on loopback, and --no-lan keeps the Wi-Fi one closed.
   const phoneListeners = startPhoneListeners(runtime.bridge, readPhoneFlags('stdio', flags));
 
-  const shutdown = (): void => {
+  // Runs once. The client's agents are released first, so the tabs it opened
+  // become orphans another agent may close; releaseAll is capped and never
+  // throws, so a stalled bridge cannot keep the process alive.
+  let shuttingDown: Promise<void> | null = null;
+  const shutdown = (): Promise<void> => {
+    if (shuttingDown) return shuttingDown;
     console.error('[FSB MCP] Shutting down...');
-    void phoneListeners.close().catch(() => {});
-    runtime.bridge.disconnect();
-    process.exit(0);
+    shuttingDown = (async () => {
+      try {
+        await runtime.agentScope.releaseAll(runtime.bridge, 'mcp-client-exited');
+      } catch {
+        // best-effort: the extension's own disconnect grace still applies
+      }
+      void phoneListeners.close().catch(() => {});
+      runtime.bridge.disconnect();
+      process.exit(0);
+    })();
+    return shuttingDown;
   };
 
   process.on('SIGTERM', shutdown);

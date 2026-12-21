@@ -52,7 +52,8 @@ storage and type totals.
   `replay_session` requests approval in the extension side panel. FSB recreates the
   recorded tabs after approval. While FSB runs MCP-only it has no side panel, so the
   replay starts at once and a step whose outcome is unclear stops it; follow it with
-  `get_session_detail` and the returned `replaySessionId`.
+  `get_session_detail` and the returned `replaySessionId`. Safari cannot replay a session
+  and says so at once: read its steps with `get_session_detail` and repeat them.
 - `settings` with no arguments lists settings. Pass just a key to inspect the allowed
   values. To apply an authorized change, pass key and value and verify the result.
   Credentials and protected endpoints are managed in the extension.

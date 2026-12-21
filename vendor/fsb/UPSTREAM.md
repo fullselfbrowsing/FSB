@@ -1,16 +1,17 @@
 # Upstream
 
-Pinned commit: 83b9b3bae898441ee134af7b9fc4cafd6fc0e512
+Pinned commit: fd37a397b57615ab6aac1486dd9a4a82f101f8b9
 
 Version: fsb-mcp-server 1.0.0
 
 Source:
 - This pin is the head of upstream pull request 212, "fix(extension): keep agent tabs working in the background", on branch `LakshmanTurlapati/lakshmanturlapati/investigate-background-tab-issue`.
-- It was taken on 2026-12-15 at the owner's request. The pull request was open and not yet merged into `main`, and npm `latest` was still 0.95.0.
-- The pull request's base is the previous pin, so this tree is that pin plus the pull request's changes.
+- It was taken on 2026-12-21 at the owner's request (quick task 261221-3ya). The pull request was open and not yet merged into `main`, and npm `latest` was still 0.95.0.
+- It is 39 commits past the previous pin, the same pull request's head on 2026-12-15. It has `main` at 7117606a9bfd03070fc304d2585b7a3e0897c573 merged in. The version is still 1.0.0.
 - When the pull request merges, vendor again from `main`.
 
 Previous pins:
+- 83b9b3bae898441ee134af7b9fc4cafd6fc0e512: fsb-mcp-server 1.0.0, pull request 212's head on 2026-12-15 (quick task 261215-udk).
 - 1a9abc52db57d1365b9d6318aa908f20d24afc82: fsb-mcp-server 0.95.0, `main` on 2026-12-10.
 - Before that, 39dc1941b3bfc28ce796c2fc23470765ae4c55e8: fsb-mcp-server 0.11.5.
 
