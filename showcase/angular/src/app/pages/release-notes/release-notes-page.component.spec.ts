@@ -22,7 +22,7 @@ describe('ReleaseNotesPageComponent', () => {
     expect(example[1].textContent).toBe('\u00a0"selector":"#btn"}');
   }));
 
-  it('shows 1.0.0 as a milestone with its seven sections and speed bars', fakeAsync(() => {
+  it('shows 1.0.0 as a milestone with its eight sections and speed bars', fakeAsync(() => {
     TestBed.configureTestingModule({ imports: [ReleaseNotesPageComponent] });
     const fixture = TestBed.createComponent(ReleaseNotesPageComponent);
     fixture.detectChanges();
@@ -40,13 +40,17 @@ describe('ReleaseNotesPageComponent', () => {
       'Agents keep working in background tabs',
       'Four new languages, right to left included',
       'Safari coming soon!',
+      'Android support in beta',
       'Fewer pages stop an agent',
       'Enterprise mode',
       'Performance improvements',
       'One command sets up every agent',
     ]);
     const numbers = Array.from(page.querySelectorAll('.rn-content .rn-sec-num'), (number) => number.textContent?.trim());
-    expect(numbers).toEqual(['01', '02', '03', '04', '05', '06', '07']);
+    expect(numbers).toEqual(['01', '02', '03', '04', '05', '06', '07', '08']);
+    const app = page.querySelector<HTMLAnchorElement>('.rn-content a[href="https://github.com/fullselfbrowsing/FSB-for-Android"]');
+    expect(app?.textContent?.trim()).toBe('FSB for Android');
+    expect(app?.rel).toContain('noopener');
     // Each bar is as long as the time printed beside it, before and then now.
     const bars = Array.from(page.querySelectorAll<HTMLElement>('.rn-content .rn-time'));
     expect(bars.map((bar) => `${Number(bar.style.getPropertyValue('--t'))} s`))
