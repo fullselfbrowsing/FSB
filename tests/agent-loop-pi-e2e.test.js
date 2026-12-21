@@ -896,6 +896,20 @@ scenario('a follow-up carries on from the history the last run left', {}, async 
   t.eq(started(world).earlierMessages, 5, 'the run says how much history it carried: the task, two replies and their results');
 });
 
+// The kept answer and the saved history once shared the field run.kept, so a run
+// that wrote its answer as plain text before closing left no history at all.
+scenario('a run that wrote its answer before the closing call leaves its history too', { wires: ['xai'] }, async (t, world) => {
+  world.addTab();
+  world.model.push(say('Lisbon 230 dollars, Porto 180 dollars.'), done('Listed both.'));
+  world.go({ task: 'List the flights', conversationId: 'conv_kept' });
+  await world.run();
+  world.model.push(done('Porto'));
+  world.go({ task: 'Which is cheaper?', conversationId: 'conv_kept', sessionId: 'session_after_answer' });
+  await world.run();
+  t.eq(world.model.normalized()[2].turns.filter((x) => /^Task: /.test(x.text || '')).map((x) => x.text.split('\n')[0]), ['Task: List the flights', 'Task: Which is cheaper?'], 'the follow-up carries on from it');
+  t.ok(sent(world, 2).includes('Porto 180 dollars'), 'with the answer in it');
+});
+
 scenario('without a saved history a follow-up starts with the earlier task and result', {}, async (t, world) => {
   world.addTab();
   const row = (role, content, extra) => Object.assign({ role, content, timestamp: world.clock.now(), kind: 'text' }, extra);

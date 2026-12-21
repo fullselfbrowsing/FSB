@@ -132,7 +132,7 @@
       agent: null, batch: null, ending: null, limit: null, wrapping: null, report: '',
       // The side-panel conversation this run continues; MCP run_task runs have none.
       conversation: session.conversationId && options.source !== 'mcp' ? session.conversationId : null,
-      earlier: null, kept: false, streamed: { line: '', at: 0 },
+      earlier: null, saved: false, streamed: { line: '', at: 0 },
       unread: new Set(),  // the user's messages (steer) pi has not yet put in the history
       // Text the user gave besides this task: the tasks of the earlier runs in
       // the conversation and the messages sent while it works. A password field
@@ -259,8 +259,8 @@
 
   // Saves what this run leaves for the next task in its conversation, once.
   async function keep(run) {
-    if (!run.conversation || !run.agent || run.kept) return;
-    run.kept = true;
+    if (!run.conversation || !run.agent || run.saved) return;   // not run.kept: that is the answer Context.keepAnswer holds
+    run.saved = true;
     try { await Promise.race([Store.save(run.conversation, run.agent.state.messages), sleep(LIMITS.saveMs)]); } catch (_error) { /* the next task starts without it */ }
   }
 
