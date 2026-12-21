@@ -45,7 +45,7 @@ The rewrite supersedes three invariants from `.planning/milestones/v0.10.0-REQUI
 | Context window | Discovery cache value when present, else a table by model prefix, else 128,000, or 32,000 for LM Studio and custom. Trim when history exceeds half of (window minus fixed head minus output cap) | Fixes the small-window gap. Thresholds are provisional constants in one place |
 | Output cap | Stays 4,096, one field per provider | Raising it risks 400s on models with lower limits; the loop handles cut-off replies |
 | Stop label | Harness stops keep "Partial result" | The text is now the model's own wrap-up report |
-| Memory | None in the new loop | Its extractor is an extra model call per run outside the bridge |
+| Memory | None in the new loop. The extractor itself was removed on 2026-12-21, see "Every model call goes through pi" | Its extractor is an extra model call per run outside the bridge |
 | Follow-ups | The first user message gains an "Earlier in this conversation" block (previous task and result, capped at 1,500 characters, omitted on any read failure) | Today a follow-up starts with no context |
 | Engine switch (removed 2026-12-21, see "Pi is the only loop") | `fsbLoopEngine` in storage only: `legacy` (default) or `next` | Experimental; no settings screen at this stage |
 | Reasoning (pi engine, 2026-12-16) | A model pi-ai lists as reasoning runs at its provider's default: no reasoning or thinking field goes out. Gemini models are marked as not reasoning so no thinking config is sent; their own thought signatures still go back with their replies, as Anthropic's signed thinking and OpenRouter's reasoning details do | pi switched reasoning off (`effort: "none"`, `thinkingBudget: 0`), so a reasoning model ran without its reasoning. Nemotron 3.5 Lightning did badly that way |
@@ -93,6 +93,24 @@ Decided by the owner on 2026-12-21, while the side panel gave way to the bar on 
 - The scenarios of the older suite that covered shared code (outcome labels, the declared tools, the prompt, tab ownership, capabilities, the restart message, the MCP snapshot) moved to `tests/agent-loop-pi-e2e.test.js`. Those about its request bodies, its retries and its Gemini and Anthropic shapes went with it: pi-ai builds the requests, and `tests/pi-bundles.test.mjs` sends each shape to a local server.
 - The live prompt-cache check (`scripts/check-provider-cache.mjs`) went too, since it sent the older loop's bodies.
 - `scripts/autopilot-live/run.mjs` runs pi. An older tree given with `--extension-src` can still be compared.
+
+## Every model call goes through pi
+
+Decided by the owner on 2026-12-21: pi and nothing else, no code left from the loops before it. Removing the older loop left two generations in place, the first loop's remains in `background.js` and the prompt and provider stack that three small features still called.
+
+- **One call for what is not a run.** `FsbPiLoop.ask` sends one request with no tools, through the same model lookup, page and secret scrub a run uses. **Test connection** uses it with the values in the form. It passes when the provider answers with text, and a refusal shows the provider's own words and status. An empty first piece of a reply does not count as an answer: a refused request can send one. **The short title of a long task** uses it with 50 output tokens and 8 seconds, and its cost counts in the run's total. LM Studio keeps the plain cut it had.
+- **Memory extraction is gone.** Only a stopped run and one kind of failure still fired it, as a second model request after the ending. The stored memories, their search and clean-up, the Memory tab and MCP `search_memory` stay. The Auto-analyze switch in the Memory tab stays too and now changes nothing.
+- **Gone with their last caller:** `ai-integration.js`, `ai-providers.js`, `cli-parser.js`, `lattice-provider-bridge.js`, `lattice-step-emitter.js`, `memory-extractor.js`, the request half of `universal-provider.js`, and the provider half of `offscreen/lattice-host.js`. That page keeps the four services a session replay is signed and recovered with, beside pi's host.
+- **Gone because nothing reached it:** the first loop's functions and tables in `background.js`, 81 of them, with what only they kept alive, `utils/setup.js`, `utils/task-router.js`, `utils/token-comparator.js`, a token counter library, dead report formatters in `options.js`, and the session fields and logger wrappers nothing read. Found by walking every top-level name from the manifest, the pages and the bundle entries.
+- **It stays gone.** `tests/autopilot-one-engine.test.js` fails when a retired name comes back under `extension/`.
+- **Checked on real pages** on 2026-12-21 with main's 1.0.0 merged in. The 11-task sample on paid Nemotron 3.5 Lightning, set up as before: 10 right, 1 partly right (it put size L in the cart where XXL is not sold, as one earlier batch did), no false success, $0.034. In headless Chrome with a scripted provider: Test connection passes, a wrong key shows OpenRouter's own refusal, a second task in a busy tab is refused, a message sent mid-run is in the next request, and a stop sends nothing more.
+
+Left alone, on purpose:
+- `ai/engine-config.js`. Nothing runs it, but the delegation contract tests cite its limits.
+- The three DOM switches in the control panel (`domOptimization`, `maxDOMElements`, `prioritizeViewport`). They have had no reader since the first loop left. Removing visible settings is a change of its own.
+- The DOM snapshot store in `automation-logger.js` and its export message, which has no sender.
+- `content/stt-recognition.js`, which nothing loads.
+- `extension/test-data/`, 252 KB that only `token-comparator.js` read. The manifest lists it as open to web pages, so it leaves with that entry, in the Chrome and the Safari build together.
 
 ## Not in stages 0 and 1
 

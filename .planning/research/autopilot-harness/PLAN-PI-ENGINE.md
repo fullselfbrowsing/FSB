@@ -76,6 +76,8 @@ Work continues on `LakshmanTurlapati/autopilot-retire-legacy`. Commits follow th
 
 **Status, 2026-12-21.** Step 6 is done and step 5 was skipped: the owner decided that only pi stays, without the 28-task comparison. The older loop, the `fsbLoopEngine` switch, its suites and its fault tool are deleted (`DECISIONS.md`, "Pi is the only loop"). The 28 tasks still run once on pi before a release.
 
+Step 6 went further than written here. The first loop's remains in `extension/background.js` went as well, and Test connection and the task title moved to pi so the old prompt and provider stack could go with them (`DECISIONS.md`, "Every model call goes through pi").
+
 **5. Measure pi against today's loop.** The live driver already sets `fsbLoopEngine` per run. Extend its OpenRouter patch to the built bundles, then run the 28 tasks three times on each engine and judge them against `BASELINE-PROTOCOL.md`. Pi must match or beat today's loop on right answers and false successes. Record it as a stage results file.
 
 **6. Flip and remove.** Only if step 5 passes. Default to `pi`, then delete `extension/ai/agent-loop-next.js`, the request-building half of `extension/ai/loop-provider.js`, the old autopilot branch in `extension/offscreen/lattice-host.js`, the old e2e suite and fault tool, and the switch. Update `DECISIONS.md`, the changelog and the README.
