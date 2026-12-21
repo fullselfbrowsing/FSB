@@ -5,7 +5,6 @@ import {
   constants,
   fstatSync,
   fsyncSync,
-  linkSync,
   lstatSync,
   mkdirSync,
   openSync,
@@ -13,11 +12,11 @@ import {
   renameSync,
   unlinkSync,
   writeFileSync,
-  writeSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { getBridgeAuthPath } from '../bridge-auth.js';
+import { withFileLock } from '../file-lock.js';
 
 // Phone state: the phones paired with this computer, the pairing codes that
 // are waiting, and the agent cap. It lives in ~/.fsb/phone-auth.json, a file
@@ -104,16 +103,8 @@ export const PHONE_FILE_UNREADABLE =
 export const PHONE_FILE_BUSY =
   'The phone pairing file ~/.fsb/phone-auth.json is being changed by another FSB process, so nothing was written. Try again in a moment';
 
-// Every read-change-write of the phone file holds ~/.fsb/phone-auth.lock,
-// made with an exclusive create. Several processes write the file: each stdio
-// server, a serve process, pair --phone, and install --phone. A write waits a
-// short while for another to finish, and a lock older than a write could ever
-// take was left by a process that stopped, and is taken over. Each lock holds
-// a random token of the write that made it, and a write removes only its own.
-const LOCK_NAME = 'phone-auth.lock';
-const LOCK_WAIT_MS = 500;
-const LOCK_RETRY_MS = 10;
-const LOCK_STALE_MS = 5_000;
+/** Why the move stopped when another process held the browser pairing file's lock. Never shown: the move is run again. */
+const SHARED_FILE_BUSY = 'The browser pairing file is being changed by another FSB process';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -364,207 +355,14 @@ function stateToChange(path: string): PhoneAuthState {
   throw new Error(PHONE_FILE_UNREADABLE);
 }
 
-/** Blocks this thread for `ms`. The writes are synchronous, and so is their wait for the lock. */
-function sleepSync(ms: number): void {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-}
-
-/** Whether a lock last written at `mtimeMs` is older than any write could take. */
-function lockIsStale(mtimeMs: number): boolean {
-  return Date.now() - mtimeMs >= LOCK_STALE_MS;
-}
-
 /**
- * Makes the lock with this writer's token in it, by an exclusive create.
- * False when a lock is there already. The token is a random value of this
- * write alone, so a writer can tell its own lock from one another writer
- * made after taking this one over.
- */
-function makeLock(lockPath: string, token: string): boolean {
-  let fd: number;
-  try {
-    fd = openSync(
-      lockPath,
-      constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY | constants.O_NOFOLLOW,
-      FILE_MODE,
-    );
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
-    throw new Error('Pairing state lock is unavailable');
-  }
-  try {
-    writeSync(fd, token);
-  } catch {
-    closeSync(fd);
-    // Made a moment ago and this writer's own: nothing else can have judged it stale.
-    try {
-      unlinkSync(lockPath);
-    } catch {
-      // Stale after LOCK_STALE_MS, and taken over then.
-    }
-    throw new Error('Pairing state lock is unavailable');
-  }
-  closeSync(fd);
-  return true;
-}
-
-/** A name in the lock's own directory that no other writer uses, to move a lock to. */
-function asideName(lockPath: string): string {
-  return join(dirname(lockPath), `${LOCK_NAME}.${randomBytes(8).toString('hex')}.aside`);
-}
-
-/**
- * Puts a lock this writer moved aside, and that was not the one it meant to
- * remove, back where it was. A link fails when yet another lock is there by
- * now, and that one stays. Where links cannot be made the lock goes back by
- * rename. The name it was moved to is removed either way.
- */
-function putLockBack(aside: string, lockPath: string): void {
-  try {
-    linkSync(aside, lockPath);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
-      try {
-        renameSync(aside, lockPath);
-        return;
-      } catch {
-        // Nothing more can be done: the name it was moved to is removed below.
-      }
-    }
-  }
-  try {
-    unlinkSync(aside);
-  } catch {
-    // Already gone.
-  }
-}
-
-/**
- * Takes away a lock left by a process that stopped, or by a write that ran
- * past LOCK_STALE_MS. True when there is no lock there now, and the caller
- * may try to make its own.
- *
- * It is moved aside first and removed only then. A rename moves a file once,
- * so of two waiters that both judged the same lock stale, one moves it and the
- * other finds nothing there, or finds the fresh lock the first has made since.
- * That one is not stale, and it is put back as it was.
- */
-function clearStaleLock(lockPath: string): boolean {
-  let lock;
-  try {
-    lock = lstatSync(lockPath);
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'ENOENT';
-  }
-  if (!lockIsStale(lock.mtimeMs)) return false;
-  const aside = asideName(lockPath);
-  try {
-    renameSync(lockPath, aside);
-  } catch (error) {
-    // Gone: another waiter moved it first.
-    return (error as NodeJS.ErrnoException).code === 'ENOENT';
-  }
-  let moved;
-  try {
-    moved = lstatSync(aside);
-  } catch {
-    return true;
-  }
-  if (lockIsStale(moved.mtimeMs)) {
-    try {
-      unlinkSync(aside);
-    } catch {
-      // Already gone.
-    }
-    return true;
-  }
-  putLockBack(aside, lockPath);
-  return false;
-}
-
-/** The token a lock holds and when it was last written, or null when no lock can be read there. */
-function readLock(path: string): { token: string; mtimeMs: number } | null {
-  let fd: number;
-  try {
-    fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
-  } catch {
-    return null;
-  }
-  try {
-    return { token: readFileSync(fd, 'utf8'), mtimeMs: fstatSync(fd).mtimeMs };
-  } catch {
-    return null;
-  } finally {
-    closeSync(fd);
-  }
-}
-
-/**
- * Removes this writer's lock, and only that. A write that ran past
- * LOCK_STALE_MS may have had its lock taken over, and the lock there now is
- * another writer's: it holds another token and is left alone. A lock old
- * enough to be taken over at any moment is moved aside before its token is
- * read again, so a takeover between that look and the removal cannot lose
- * the new writer's lock: it is put back.
- */
-function releaseLock(lockPath: string, token: string): void {
-  const held = readLock(lockPath);
-  if (held === null || held.token !== token) return;
-  if (Date.now() - held.mtimeMs < LOCK_STALE_MS / 2) {
-    try {
-      unlinkSync(lockPath);
-    } catch {
-      // Nothing more can be done about a lock that cannot be removed: it is
-      // stale after LOCK_STALE_MS and the next writer takes it over.
-    }
-    return;
-  }
-  const aside = asideName(lockPath);
-  try {
-    renameSync(lockPath, aside);
-  } catch {
-    return;
-  }
-  if (readLock(aside)?.token === token) {
-    try {
-      unlinkSync(aside);
-    } catch {
-      // Already gone.
-    }
-    return;
-  }
-  putLockBack(aside, lockPath);
-}
-
-/**
- * Runs `step` holding the phone file's lock, and removes the lock when the
- * step returns or throws. The lock is made in the private directory only:
- * never through a link, and a link or a non-directory at ~/.fsb is refused.
- * A lock held by another process is waited on for a short while and then
- * refused with PHONE_FILE_BUSY. The lock holds a token of this write's own,
- * and the write removes the lock only while it still holds that token.
+ * Runs `step` holding the phone file's lock (../file-lock.ts). Several
+ * processes write the file: each stdio server, a serve process, pair --phone,
+ * and install --phone. A lock another of them holds is waited on for a short
+ * while and then refused with PHONE_FILE_BUSY.
  */
 function withPhoneFileLock<T>(path: string, step: () => T): T {
-  const directory = dirname(path);
-  mkdirSync(directory, { recursive: true, mode: DIRECTORY_MODE });
-  const directoryStat = lstatSync(directory);
-  if (directoryStat.isSymbolicLink() || !directoryStat.isDirectory()) {
-    throw new Error('Pairing state directory is unavailable');
-  }
-  const lockPath = join(directory, LOCK_NAME);
-  const token = randomBytes(16).toString('hex');
-  const deadline = Date.now() + LOCK_WAIT_MS;
-  for (;;) {
-    if (makeLock(lockPath, token)) break;
-    if (clearStaleLock(lockPath)) continue;
-    if (Date.now() >= deadline) throw new Error(PHONE_FILE_BUSY);
-    sleepSync(LOCK_RETRY_MS);
-  }
-  try {
-    return step();
-  } finally {
-    releaseLock(lockPath, token);
-  }
+  return withFileLock(path, PHONE_FILE_BUSY, step);
 }
 
 /**
@@ -789,10 +587,10 @@ function isWideSharedState(value: Record<string, unknown>): value is Record<stri
  *
  * A shared file that is absent is never made. One that does not validate
  * under the old shape is left byte for byte as it was. One that changed
- * between the read and the rewrite is left as the other writer made it, and
- * the answer says so, so the caller can run the move again. One that is still
- * as it was read and cannot be written is answered shared-file-unwritable,
- * which is not tried again.
+ * between the read and the rewrite, or whose lock another process holds, is
+ * left as it is, and the answer says shared-file-changed, so the caller can
+ * run the move again. One that is still as it was read and cannot be written
+ * is answered shared-file-unwritable, which is not tried again.
  *
  * The counts are of the shared file's phones, and of its pairing codes that
  * are in the phone file when the run ends.
@@ -891,35 +689,50 @@ export function migratePhoneStateFromBridgeAuth(
 
   seams.afterPhoneFileWritten?.();
 
-  // Another process may have written the shared file since it was read. Its
-  // write stands: this run stops here and writes nothing more.
-  const second = readRegularFile(sharedPath);
-  if (second.kind !== 'text' || second.text !== first.text) return changed;
-
-  const session = {
-    version: shared.version,
-    allowedExtensionOrigin: shared.allowedExtensionOrigin,
-    sessionSecret: shared.sessionSecret,
-    sessionId: shared.sessionId,
-    rotatedAt: shared.rotatedAt,
-  };
+  // From here to the end the shared file's lock is held, which every write in
+  // bridge-auth.ts takes too. Without it a pair --reset landing between the
+  // look and the rewrite would be undone, and the credential it revoked would
+  // be good again.
   try {
-    writePrivateFile(sharedPath, `${JSON.stringify(session)}\n`, true);
-  } catch {
-    // A file another writer changed is that writer's. One that is still as it
-    // was read could not be written: that is not tried again in this process.
-    const after = readRegularFile(sharedPath);
-    return after.kind === 'text' && after.text === first.text
-      ? { moved: false, reason: 'shared-file-unwritable' }
-      : changed;
-  }
+    return withFileLock(sharedPath, SHARED_FILE_BUSY, (): PhoneMigrationResult => {
+      // Another process may have written the shared file since it was read. Its
+      // write stands: this run stops here and writes nothing more.
+      const second = readRegularFile(sharedPath);
+      if (second.kind !== 'text' || second.text !== first.text) return changed;
 
-  return {
-    moved: true,
-    devices: sharedDevices.length,
-    pairingTokens: codesStored,
-    agentCap: sharedCap !== undefined,
-  };
+      const session = {
+        version: shared.version,
+        allowedExtensionOrigin: shared.allowedExtensionOrigin,
+        sessionSecret: shared.sessionSecret,
+        sessionId: shared.sessionId,
+        rotatedAt: shared.rotatedAt,
+      };
+      try {
+        writePrivateFile(sharedPath, `${JSON.stringify(session)}\n`, true);
+      } catch {
+        // A file another writer changed is that writer's. One that is still as it
+        // was read could not be written: that is not tried again in this process.
+        const after = readRegularFile(sharedPath);
+        return after.kind === 'text' && after.text === first.text
+          ? { moved: false, reason: 'shared-file-unwritable' }
+          : changed;
+      }
+
+      return {
+        moved: true,
+        devices: sharedDevices.length,
+        pairingTokens: codesStored,
+        agentCap: sharedCap !== undefined,
+      };
+    });
+  } catch (error) {
+    // Nothing was written. A lock another process holds is that process
+    // writing the file, and the move is tried again. A lock that cannot be
+    // made is a directory that cannot be written.
+    return (error as Error).message === SHARED_FILE_BUSY
+      ? changed
+      : { moved: false, reason: 'shared-file-unwritable' };
+  }
 }
 
 /**

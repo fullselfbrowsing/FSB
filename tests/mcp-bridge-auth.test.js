@@ -4,6 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { syncBuiltinESMExports } = require('module');
 const { pathToFileURL } = require('url');
 
 let passed = 0;
@@ -43,6 +44,19 @@ function withTempHome(label, callback) {
     return callback(home);
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
+  }
+}
+
+/** Runs `callback` with one fs function replaced, for the built modules too. */
+function patched(name, replace, callback) {
+  const real = fs[name];
+  fs[name] = replace(real);
+  syncBuiltinESMExports();
+  try {
+    return callback();
+  } finally {
+    fs[name] = real;
+    syncBuiltinESMExports();
   }
 }
 
@@ -109,6 +123,52 @@ async function run() {
       'chrome-extension://extension-two',
       'new exact extension ID binds after reset',
     );
+  });
+
+  console.log('\n--- one writer at a time across processes ---');
+  withTempHome('bridge-auth-lock', (home) => {
+    const authPath = auth.getBridgeAuthPath(home);
+    const lockPath = path.join(path.dirname(authPath), 'bridge-auth.lock');
+    const origin = 'chrome-extension://extension-one';
+
+    const heldAtWrite = [];
+    patched('renameSync', (real) => (from, to) => {
+      if (String(to) === authPath) heldAtWrite.push(fs.existsSync(lockPath));
+      return real(from, to);
+    }, () => {
+      auth.rotateBridgeSessionSecret(authPath, 1000);
+      auth.bindAllowedExtensionOrigin(origin, authPath);
+      auth.resetBridgePairing(authPath, 2000);
+    });
+    assertEqual(JSON.stringify(heldAtWrite), '[true,true,true]', 'rotation, binding and reset each hold the lock while they write');
+    assertEqual(fs.readdirSync(path.dirname(authPath)).join(), 'bridge-auth.json', 'each writer gives its lock back');
+
+    // Another process resets the pairing after the binding has begun and
+    // before it has the lock.
+    const before = auth.readBridgeAuthState(authPath);
+    const reset = {
+      ...before,
+      sessionSecret: Buffer.alloc(32, 7).toString('base64url'),
+      sessionId: Buffer.alloc(16, 7).toString('base64url'),
+      rotatedAt: 3000,
+    };
+    let resets = 0;
+    const bound = patched('openSync', (real) => (file, ...rest) => {
+      if (String(file) === lockPath && resets === 0) {
+        resets += 1;
+        fs.writeFileSync(authPath, `${JSON.stringify(reset)}\n`);
+      }
+      return real(file, ...rest);
+    }, () => auth.bindAllowedExtensionOrigin(origin, authPath));
+    assertEqual(resets, 1, 'the other reset landed during the binding');
+    assertEqual(bound.sessionSecret, reset.sessionSecret, 'a binding keeps the session a reset has just made');
+    assertEqual(auth.readBridgeAuthState(authPath).sessionSecret, reset.sessionSecret, 'the revoked session is not written back');
+
+    // A lock left by a process that stopped a moment ago does not stop a write.
+    fs.writeFileSync(lockPath, 'another-process', { mode: 0o600 });
+    const after = auth.resetBridgePairing(authPath, 4000);
+    assertEqual(auth.readBridgeAuthState(authPath).sessionSecret, after.sessionSecret, 'a reset is stored although a lock is there');
+    assertEqual(fs.readFileSync(lockPath, 'utf8'), 'another-process', 'a lock another process made is left alone');
   });
 
   console.log('\n--- malformed and symlink state fail closed ---');

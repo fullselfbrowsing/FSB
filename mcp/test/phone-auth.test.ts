@@ -1244,6 +1244,47 @@ describe('the phone state file', { concurrency: false }, () => {
     assert.deepEqual(facts(getPhoneAuthPath()), phoneBefore);
   });
 
+  test('the move replaces the shared file only while it holds that file\'s lock, and gives the lock back', () => {
+    fresh();
+    const values = session();
+    writeShared(wide(values, { devices: [device()] }));
+    const lock = join(fsbDirectory(), 'bridge-auth.lock');
+    const realRename = fs.renameSync;
+    const heldAtRewrite: boolean[] = [];
+    fs.renameSync = ((from: fs.PathLike, to: fs.PathLike): void => {
+      if (String(to) === getBridgeAuthPath()) heldAtRewrite.push(existsSync(lock));
+      realRename(from, to);
+    }) as typeof fs.renameSync;
+    syncBuiltinESMExports();
+    try {
+      assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: true, devices: 1, pairingTokens: 0, agentCap: false });
+    } finally {
+      fs.renameSync = realRename;
+      syncBuiltinESMExports();
+    }
+    assert.deepEqual(heldAtRewrite, [true]);
+    assert.equal(readFileSync(getBridgeAuthPath(), 'utf8'), `${JSON.stringify(values)}\n`);
+    assert.deepEqual(readdirSync(fsbDirectory()).sort(), ['bridge-auth.json', 'phone-auth.json']);
+  });
+
+  test('a shared file whose lock another process holds is left as it is, and the move finishes once the lock is gone', () => {
+    fresh();
+    const values = session();
+    const text = writeShared(wide(values, { devices: [device()] }));
+    const lock = join(fsbDirectory(), 'bridge-auth.lock');
+    writeFileSync(lock, 'another-process', { mode: 0o600 });
+
+    assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: false, reason: 'shared-file-changed' });
+    assert.equal(readFileSync(getBridgeAuthPath(), 'utf8'), text);
+    assert.equal(readFileSync(lock, 'utf8'), 'another-process', 'the other process keeps its lock');
+    assert.deepEqual(leftoverTempFiles(), []);
+
+    unlinkSync(lock);
+    assert.deepEqual(migratePhoneStateFromBridgeAuth(), { moved: true, devices: 1, pairingTokens: 0, agentCap: false });
+    assert.equal(readFileSync(getBridgeAuthPath(), 'utf8'), `${JSON.stringify(values)}\n`);
+    assert.deepEqual(readdirSync(fsbDirectory()).sort(), ['bridge-auth.json', 'phone-auth.json']);
+  });
+
   test('a run stopped between its two writes cannot bring a spent code back, and a code that ran out is not carried', () => {
     fresh();
     const paired = device();
