@@ -160,8 +160,18 @@ test('the ask bar opens at once, with the text box and three buttons', async () 
   const field = await w.load('field');
   assert.deepStrictEqual(structuredClone(field.posts), [{ message: { fsbHeadsUp: 'hello', role: 'field', token: 'token-field' }, origin: ORIGIN }],
     'the token goes to the extension origin only');
-  w.after(400);
   assert.deepStrictEqual(field.port.sent, [{ type: 'focus' }], 'the caret goes into the box');
+});
+
+test('the box has the keyboard from the start, not once it has finished opening', async () => {
+  const w = makePage();
+  await w.apply(ASK);
+  assert.strictEqual(w.window.document.activeElement, w.frames[0].el, 'before the frame has loaded, and with no wait');
+  const field = await w.load('field');
+  assert.strictEqual(field.port.sent.filter((m) => m.type === 'focus').length, 1, 'again once it can listen');
+  field.say({ type: 'focus', on: true });
+  await w.apply(Object.assign({}, ASK, { list: true }));
+  assert.strictEqual(field.port.sent.filter((m) => m.type === 'focus').length, 1, 'and never again while it stays open');
 });
 
 test('Send works only once the box holds text', async () => {

@@ -28,7 +28,7 @@
     return locale && typeof locale.text === 'function' ? locale.text(key, english, subs) : english;
   }
 
-  const FOCUS_AFTER_MS = 320;   // the box has opened by then
+  const REFOCUS_AFTER_MS = 320; // after a click by the run, once the page has answered it
   const MAX_HELLOS = 10;
   const FRAME_LATE_MS = 3000;   // a frame that says nothing for this long cannot run here
   const CARD_WIDTH = 320;
@@ -103,6 +103,7 @@
   let cardReady = false;     // the card's frame has drawn what it holds
   let fieldFocused = false;
   let steered = false;       // the user has been in the steer box, which gets its focus back
+  let wantsFocus = false;    // the box opened and does not have the keyboard yet
   let focusTimer = null;
 
   const alive = () => { try { return !!chrome.runtime?.id; } catch (_error) { return false; } };
@@ -131,6 +132,7 @@
       frame.port = channel.port1;
       frame.port.onmessage = (event) => fromFrame(frame, event.data || {});
       node.contentWindow.postMessage({ fsbHeadsUp: 'hello', role, token: reply.token }, origin, [channel.port2]);
+      if (role === 'field' && wantsFocus) focusField();
     };
     node.addEventListener('load', frame.hello);
     frame.origin = origin;
@@ -169,6 +171,7 @@
       drawOrbs();
     } else if (message.type === 'focus') {
       fieldFocused = message.on === true;
+      if (fieldFocused) wantsFocus = false;
       if (fieldFocused && state.open === 'steer') steered = true;
       parts.pill.classList.toggle('typing', fieldFocused);
       if (!fieldFocused) setTimeout(closeIfInPageFrame, 0);
@@ -183,13 +186,13 @@
     if (inside && inside.tagName === 'IFRAME') tell('close');
   }
 
+  // At once, not when the box has finished opening: people type as soon as they
+  // see it, and until then their keys go to the page. No scrolling, which would
+  // move the pill's own contents while it grows.
   function focusField() {
-    clearTimeout(focusTimer);
-    focusTimer = setTimeout(() => {
-      if (!parts?.field || !state.field) return;
-      parts.field.node.focus();
-      parts.field.port?.postMessage({ type: 'focus' });
-    }, FOCUS_AFTER_MS);
+    if (!parts?.field || !state.field || !state.open) return;
+    parts.field.node.focus({ preventScroll: true });
+    parts.field.port?.postMessage({ type: 'focus' });
   }
 
   // ---- the parts on the pill --------------------------------------------------
@@ -237,6 +240,7 @@
     cardReady = false;
     fieldFocused = false;
     steered = false;
+    wantsFocus = false;
   }
 
   // Beside the pill at the bottom or top centre: panel and history on the left,
@@ -337,7 +341,11 @@
       if (!state.card) cardReady = false;
       drawCard();
       drawOrbs();
-      if (state.field && state.open !== was.open) { steered = false; focusField(); }
+      if (state.open !== was.open) {
+        steered = false;
+        wantsFocus = !!(state.open && state.field);
+        if (wantsFocus) focusField();
+      }
       if (leaves) pill.dismiss();
       // A frame whose worker went to sleep connects again for what changed.
       for (const frame of [parts.field, parts.card]) frame?.port?.postMessage({ type: 'wake' });
@@ -401,7 +409,11 @@
       tell('close-card');
     },
     /** After a click by the run: back to the steer box, if the user was in it. */
-    refocus() { if (state.open === 'steer' && steered && !fieldFocused) focusField(); },
+    refocus() {
+      if (state.open !== 'steer' || !steered || fieldFocused) return;
+      clearTimeout(focusTimer);
+      focusTimer = setTimeout(focusField, REFOCUS_AFTER_MS);
+    },
     /** Whether the bar or an answer keeps the pill up while the worker sleeps. */
     up() { return alive() && (!!state.open || !!state.card || !!state.result); }
   };

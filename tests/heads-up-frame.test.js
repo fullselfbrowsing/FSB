@@ -154,6 +154,29 @@ const test = (name, fn) => tests.push([name, fn]);
 
 // ---- 1. Trust ------------------------------------------------------------------
 
+test('whenever the frame gets the keyboard, the box has it', () => {
+  const f = open('field');
+  f.worker({ type: 'state', open: 'ask', hint: 'ask' });
+  f.box.blur();
+  for (const fn of f.listeners.focus) fn();
+  assert.strictEqual(f.document.activeElement, f.box);
+  assert.deepStrictEqual(f.bars('focus').pop(), { type: 'focus', on: true });
+});
+
+test('focus asked for before the box is there waits for it', () => {
+  const f = open('field');
+  f.fromBar({ type: 'focus' });
+  assert.notStrictEqual(f.document.activeElement, f.box, 'a hidden box cannot take it');
+  f.worker({ type: 'draft', text: '' });
+  f.worker({ type: 'state', open: 'ask', hint: 'ask' });
+  assert.strictEqual(f.document.activeElement, f.box);
+  const g = open('field');
+  g.fromBar({ type: 'focus' });
+  g.worker({ type: 'state', open: null, hint: 'ask' });
+  g.worker({ type: 'state', open: 'ask', hint: 'ask' });
+  assert.notStrictEqual(g.document.activeElement, g.box, 'and is forgotten if the bar closed');
+});
+
 test('nothing shows and nothing is sent before the worker takes the token', async () => {
   const f = makeFrame();
   assert.strictEqual(f.ports.length, 0);

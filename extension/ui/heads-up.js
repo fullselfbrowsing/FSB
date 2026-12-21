@@ -158,7 +158,7 @@
       const message = event.data || {};
       if (message.type === 'wake') wake();
       else if (role === 'field' && message.type === 'submit') submit(false);
-      else if (role === 'field' && message.type === 'focus') box.focus();
+      else if (role === 'field' && message.type === 'focus') takeFocus();
     };
     keepText = outbox.some((message) => message.type === 'draft' || message.type === 'send');
     for (const message of outbox.splice(0)) send(message);
@@ -183,6 +183,13 @@
       : say('headsup_locked_other', 'Another agent is using this tab'))
   };
 
+  // The box is hidden until its first state: focus asked for before then waits for it.
+  let wantsFocus = false;
+  function takeFocus() {
+    wantsFocus = box.hidden;
+    if (!wantsFocus) box.focus({ preventScroll: true });
+  }
+
   function onField(message) {
     if (message.type === 'draft') {
       if (keepText) { keepText = false; return; }
@@ -195,7 +202,10 @@
       box.hidden = false;
       box.className = bar.hint === 'steer' ? 'steer' : '';
       box.readOnly = bar.hint === 'locked';
-      if (!bar.open) box.blur();
+      if (!bar.open) {
+        wantsFocus = false;
+        box.blur();
+      } else if (wantsFocus) takeFocus();
       nameBox();
       fit();
     }
@@ -253,7 +263,13 @@
       send({ type: 'key' });
     }
   });
-  window.addEventListener('focus', () => { if (role === 'field') tellBar({ type: 'focus', on: true }); });
+  window.addEventListener('focus', () => {
+    if (role !== 'field') return;
+    // Chrome clears the box when the page's own focus on this frame arrives
+    // after the box took it: the frame then has the keyboard, and the box not.
+    if (bar.open) takeFocus();
+    tellBar({ type: 'focus', on: true });
+  });
   window.addEventListener('blur', () => { if (role === 'field') tellBar({ type: 'focus', on: false }); });
 
   // ---- the card -------------------------------------------------------------------

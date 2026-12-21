@@ -119,7 +119,7 @@ The overshoot is the recorded exception in [0054](../decisions/0054-heads-up-rep
 
 ## Accessibility
 
-- **Keyboard.** The pill is a button (`.pl-open`) named "Steer or stop the autopilot". Focus goes to the box as the bar opens. Escape closes the list, then the bar. Closing keeps the draft.
+- **Keyboard.** The pill is a button (`.pl-open`) named "Steer or stop the autopilot". Focus goes to the box as the bar starts to open, not after its motion: people type at once, and a key that misses the box goes to the page. Escape closes the list, then the bar. Closing keeps the draft.
 - **Targets** are 44px: the round buttons, rows, card buttons, and the 24px close and back icons, which carry a larger press area.
 - **Names.** Each round button has an `aria-label` that says what it does, and Send changes to "Steer the autopilot" with the state. A button that cannot act says so with `aria-disabled`. The history button says whether the list is open.
 - **Reading out.** A new card is announced politely. The list and an agent's live feed are not.
