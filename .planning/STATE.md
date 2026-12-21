@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Whole architecture
-current_phase: 10
-current_phase_name: One server
-status: verifying
+current_phase: 11
+current_phase_name: Redesign
+status: executing
 stopped_at: Phase 10 verification human_needed, awaiting the owner; vendored server on upstream PR 212 (1.0.0) since quick task 261215-udk, at its head fd37a397 since quick task 261221-3ya; qrcode bundled for the Chrome helper by quick task 261215-uvm; remote phone and phone task runner dropped by quick task 261215-v1r; pairing scanner fixed for the Wi-Fi QR by quick task 261215-vs5 and paired on the owner's phone; overlay made to follow the extension's visual session by quick task 261215-wu5 and checked on the owner's phone; screenshots allowed on every app screen but the vault by quick task 261216-0bo, not yet checked on a phone; overlay motion copied 1:1 from the extension and the pill made draggable by quick task 261216-10h, spun twice on the owner's phone, its edge bead dropped, and the spawn pop and glow fade-in made to start on their first frame on screen, that last fix installed but not yet seen on the phone
 last_updated: "2026-12-21T12:58:00.000Z"
 last_activity: 2026-12-21 -- Quick task 261221-9he showed the install ID in Settings and checked the first telemetry reports on the S24
 progress:
-  total_phases: 10
+  total_phases: 11
   completed_phases: 9
-  total_plans: 40
+  total_plans: 52
   completed_plans: 40
   percent: 90
 ---
@@ -23,11 +23,11 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-01)
 
 **Core value:** A coding agent completes a real cross-app task on the user's own Android phone over the existing FSB MCP contract, with the accessibility tree as the snapshot and the agent's round trip as the slow part.
-**Current focus:** Phase 10 — One server
+**Current focus:** Phase 11 — Redesign
 
 ## Current Position
 
-Phase: 10 (One server) — VERIFYING
+Phase: 11 (Redesign) — EXECUTING; Phase 10 (One server) still waits for the owner's verification
 Plan: 7 of 7
 Status: Phases 1 to 9 are complete. Phase 10's seven plans are executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md). Eight by-hand checks are in 10-HUMAN-UAT.md. The phase is not marked complete until the owner approves. Phase 9 and Phase 10 were built at the same time in two workspaces and merged by quick task 261212-li5. The milestone stays open on the audit gaps.
 Last activity: 2026-12-21 - Completed quick task 261221-9he: Settings shows the install ID, and a read counts as the client its agent last named. On the S24 the first heartbeat and the install announcement got status 200. The owner then stopped the agent there, so FSB is off in Accessibility and unpaired, and the build with the last fix is not installed. Still to check there: a failure batch leaving, the new Settings group, the pill in session playback, Resume agent, a session FSB unlocks itself, Authenticator set to Auto and the settings tool (android/DEVICE-GAP.md)
@@ -139,6 +139,7 @@ Progress: [█████████░] 90%
 - Phase 9 outcome (2026-12-11): no prompt holds by construction. The 30 fps condition is designed for and unmeasured, because no device was available; RD-PLAYBACK-FPS stays open until `adb shell dumpsys gfxinfo` is read during playback on a phone. The review excluded recordings from backup and phone-to-phone transfer.
 - Phase 10 added: One server. The vendored server moves to upstream 0.95.0, a paired phone becomes a third browser kind (android) chosen with the browser argument, the running server takes no phone flag, and pair_phone shows the pairing QR as an image in chat.
 - Phase 9 and Phase 10 were built at the same time, Phase 9 in the bilbao workspace and Phase 10 in the st-johns workspace, both from the end of Phase 8. Quick task 261212-li5 merged Phase 10 into the Phase 9 branch on 2026-12-12. On the merged server, get_session_replay and replay_session are listed for browsers and refused on a phone with TOOL_NOT_ON_PHONE and a hint.
+- Phase 11 added (2026-12-21): Redesign. The owner redesigned the whole app and approved a 12-step plan for it. Decisions are in 11-CONTEXT.md: 14 languages last, no background agents, no "blocked services" row, Screenshot detail and Install ID kept, every saved login usable by the agent, wake and unlock in the release app and off by default.
 
 ### Pending Todos
 

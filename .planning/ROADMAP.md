@@ -27,6 +27,7 @@ Granularity is standard. Mode is mvp. Execution is sequential and YOLO: log a mi
 - [x] **Phase 8: Wi-Fi pairing** - Pair and drive a phone on the same Wi-Fi with no cable, over a pinned TLS listener (completed 2026-12-11)
 - [x] **Phase 9: Session playback** - Watch a recorded session on the phone: a still at every agent action with FSB's overlay re-drawn live, in place of the action replay (completed 2026-12-11)
 - [ ] **Phase 10: One server** - One MCP server where a paired phone is another browser, on the vendored server moved to upstream 0.95.0
+- [ ] **Phase 11: Redesign** - The whole app rebuilt to the owner's design of 21 December 2026, with its new features and in 14 languages
 
 ## Phase Details
 
@@ -407,12 +408,40 @@ RD-LONGACTION and RD-FCM stay open and are not in this phase. (2026-12-15: both 
 | 8. Wi-Fi pairing | 3/3 | Complete    | 2026-12-11 |
 | 9. Session playback | 3/3 | Complete    | 2026-12-11 |
 | 10. One server | 7/7 | In Progress | - |
+| 11. Redesign | 0/12 | In Progress | - |
 
 Split work, not a second mapping: The separate listener for TS-LAN is proven in Phase 2; that ID closes in Phase 8, when the listener starts in production and the phone dials it. TS-REPO closes in Phase 2 and is re-checked in Phase 1 and Phase 7. The server half of TS-QR and TS-NEARBY is proven in Phase 2; those IDs close in Phase 3. TOOL-A16, TOOL-A17, and TOOL-A18 stay unadvertised in Phase 3, and were closed on 2026-12-15 as refusals on every phone. RD-DESIGN closes in Phase 3; later surfaces reuse those tokens.
 
 ### Open integration gaps
 
 The GSD integration audit reopened Phase 2 for the cable-free LAN entry point and Phase 4 for provider-backed tasks and FCM wiring. The Phase 4 gaps were closed on 2026-12-15 by dropping both: there is no task runner on the phone and no remote phone (quick task 261215-v1r). The ADB release candidate and the Phase 5–7 features are complete within the recorded device and account limits. [Milestone audit](v1.0-MILESTONE-AUDIT.md)
+
+### Phase 11: Redesign
+**Goal**: Every screen of the phone app matches the owner's design of 21 December 2026, light and dark, with the new features it draws and without the ones it drops
+**Depends on**: Phase 10
+**Requirements**: none new; the owner's design and the approved plan are the contract (11-CONTEXT.md)
+**Success Criteria** (what must be TRUE):
+  1. Overview, Sessions, Safeguard, Vault, Settings, Help, pairing, the splash, the player, the approval sheets and the notifications match the design on a 384 x 832 dp screen in light and dark
+  2. The owner can read tokens, cost and success rate per day, delete a session and undo it, save a recording to the gallery, scan a card, and export a debug log that holds no screen text and no secret
+  3. The agent can use every saved login, and never sees or fills the lock screen PIN
+  4. The test lock screen, Auto-Login, the test PIN and the vault groups are gone from the app
+  5. The app reads in English and 13 more languages, chosen in Settings
+**Plans**: 12 plans
+
+Plans:
+**Wave 1**
+- [ ] 11-01-PLAN.md — Foundation: the design vendored, strings in resources, shared pieces, test lock and Auto-Login removed
+- [ ] 11-02-PLAN.md — Splash, pairing, stopped
+- [ ] 11-03-PLAN.md — Overview and its graphs
+- [ ] 11-04-PLAN.md — Sessions and the player
+- [ ] 11-05-PLAN.md — Save to gallery
+- [ ] 11-06-PLAN.md — Safeguard
+- [ ] 11-07-PLAN.md — Settings and Help
+- [ ] 11-08-PLAN.md — Vault
+- [ ] 11-09-PLAN.md — Card types and the card scan
+- [ ] 11-10-PLAN.md — Over other apps and notifications
+- [ ] 11-11-PLAN.md — Languages
+- [ ] 11-12-PLAN.md — Review, documents and the device record
 
 ## Progress
 
@@ -431,3 +460,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 8. Wi-Fi pairing | 3/3 | Complete | 2026-12-11 |
 | 9. Session playback | 3/3 | Complete | 2026-12-11 |
 | 10. One server | 7/7 | In Progress | - |
+| 11. Redesign | 0/12 | In Progress | - |

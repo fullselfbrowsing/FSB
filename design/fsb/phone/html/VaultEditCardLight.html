@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit card, light | FSB for Android</title>
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+body{margin:0}
+
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+input:focus+label,input:not(:placeholder-shown)+label,textarea:focus+label,textarea:not(:placeholder-shown)+label{top:0!important;font-size:12px!important;line-height:16px!important;letter-spacing:.4px!important}
+main{min-height:0;overflow:hidden}.dots{-webkit-text-security:disc}@keyframes pop{from{opacity:0;transform:scale(.8)}}.pop{animation:pop .16s ease-out}@media (prefers-reduced-motion:reduce){.pop{animation:none}}
+</style>
+<link rel="stylesheet" href="assets/page.css">
+</head>
+<body>
+<nav class="fsb-bar"><a href="../index.html#vault-cards">All screens</a><strong>Edit card</strong><span>Vault: card form</span><a href="VaultEditCard.html">Dark version</a><a href="../screens/light/14%20Vault%20card%20form/05%20Edit%20card.png">Picture</a></nav>
+<div id="screen"></div>
+<template id="template">
+<div style="position: relative; box-sizing: border-box; width: 384px; height: 2712px; overflow: hidden; display: flex; flex-direction: column; background: #fffdfb; color: #1f1a17; font-family: Roboto, sans-serif; font-size: 16px; line-height: 24px; letter-spacing: 0.5px">
+  <main aria-label="Vault" style="flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 24px">
+    <header style="display: flex; align-items: center; justify-content: space-between">
+      <div aria-label="FSB" style="display: flex; align-items: center; height: 34px; font-family: Poppins, sans-serif; font-size: 24px; line-height: 34px; letter-spacing: -0.48px">
+        <span style="display: block"><span style="font-weight: 100">F</span><span style="font-weight: 900">S</span></span>
+        <svg aria-hidden="true" width="21" height="21" viewBox="0 0 120 120" fill="#1f1a17" style="flex: none; position: relative; top: -0.1px; margin-left: -1px"><path d="M24 10h40c18 0 30 10 30 26c0 12-8 20-20 23c14 2 22 11 22 25c0 16-12 26-32 26H24z"/></svg>
+      </div>
+      <div style="display: flex; align-items: center; gap: 7px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e"></span><span style="font-size: 13px; color: #675d57">Bound</span></div>
+    </header>
+    <div style="display: flex; align-items: center; gap: 10px">
+      <svg aria-hidden="true" width="24" height="21.3" viewBox="0 0 576 512" fill="#1f1a17" style="flex: none"><path d="M64 0C28.7 0 0 28.7 0 64L0 416c0 35.3 28.7 64 64 64l16 0 16 32 64 0 16-32 224 0 16 32 64 0 16-32 16 0c35.3 0 64-28.7 64-64l0-352c0-35.3-28.7-64-64-64L64 0zM224 320a80 80 0 1 0 0-160 80 80 0 1 0 0 160zm0-240a160 160 0 1 1 0 320 160 160 0 1 1 0-320zM480 221.3L480 336c0 8.8-7.2 16-16 16s-16-7.2-16-16l0-114.7c-18.6-6.6-32-24.4-32-45.3c0-26.5 21.5-48 48-48s48 21.5 48 48c0 20.9-13.4 38.7-32 45.3z"/></svg>
+      <h2 style="margin: 0; font-size: 22px; line-height: 26px; font-weight: 600">Vault</h2>
+      <svg role="img" aria-label="Unlocked" width="22" height="22" viewBox="0 0 24 24" style="flex: none"><path d="M7.6 11V7.2a4.4 4.4 0 0 1 8.6-1.3" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round"/><path fill-rule="evenodd" d="M7 10.4h10a2.2 2.2 0 0 1 2.2 2.2v6.2A2.2 2.2 0 0 1 17 21H7a2.2 2.2 0 0 1-2.2-2.2v-6.2A2.2 2.2 0 0 1 7 10.4zM12 13.8a1.5 1.5 0 0 0-.8 2.8v1.1a.8.8 0 0 0 1.6 0v-1.1a1.5 1.5 0 0 0-.8-2.8z" fill="#10b981"/></svg>
+    </div>
+    <p style="margin: 0; color: #675d57">Logins and cards FSB can fill for you. Encrypted on this phone, in the KeePass format.</p>
+    <section style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 15px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #ffffff">
+      <h2 style="margin: 0; font-size: 16px; font-weight: 600">What agents see</h2>
+      <p style="margin: 0; font-size: 13px; color: #675d57">Over MCP</p>
+      <p style="margin: 0; white-space: nowrap">Titles, usernames, apps; card brand, last<br>four, name and expiry.</p>
+      <p style="margin: 0">Never a password, PIN, code or card number.</p>
+    </section>
+    <section style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 15px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #ffffff">
+      <button type="button" role="switch" aria-checked="true" style="display: flex; align-items: center; width: 100%; min-height: 48px; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+        <span style="flex: 1">Let the agent use saved logins</span>
+        <span style="flex: none; display: flex; justify-content: flex-end; box-sizing: border-box; width: 52px; height: 32px; padding: 4px; border-radius: 16px; background: #af4016"><span style="width: 24px; height: 24px; border-radius: 50%; background: #ffffff"></span></span>
+      </button>
+      <div style="height: 1px; background: rgba(0,0,0,0.12)"></div>
+      <button type="button" role="switch" aria-checked="true" style="display: flex; align-items: center; width: 100%; min-height: 48px; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+        <span style="flex: 1">Let the agent use saved cards</span>
+        <span style="flex: none; display: flex; justify-content: flex-end; box-sizing: border-box; width: 52px; height: 32px; padding: 4px; border-radius: 16px; background: #af4016"><span style="width: 24px; height: 24px; border-radius: 50%; background: #ffffff"></span></span>
+      </button>
+      <div style="height: 1px; background: rgba(0,0,0,0.12)"></div>
+      <a href="VaultPinFormLight.html" role="switch" aria-checked="false" style="display: flex; align-items: center; width: 100%; min-height: 48px; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+        <span style="flex: 1">Let the agent unlock this phone</span>
+        <span style="flex: none; display: flex; align-items: center; box-sizing: border-box; width: 52px; height: 32px; padding: 0 6px; border: 2px solid #79747e; border-radius: 16px; background: #e6e0e9"><span style="width: 16px; height: 16px; border-radius: 50%; background: #79747e"></span></span>
+      </a>
+      <p style="margin: 0; font-size: 13px; color: #675d57">FSB types your lock screen PIN for it.</p>
+    </section>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 8px">
+      <a href="VaultImportLight.html" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 44px; margin: 2px 0; padding: 0 10px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #f5f0eb; color: #1f1a17; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Import .kdbx</a>
+      <a href="VaultExportLight.html" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 44px; margin: 2px 0; padding: 0 10px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #f5f0eb; color: #1f1a17; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Export .kdbx</a>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 8px">
+      <a href="VaultLockedLight.html" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 44px; margin: 2px 0; padding: 0 10px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #f5f0eb; color: #1f1a17; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Lock Vault</a>
+      <a href="VaultChangePinLight.html" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 44px; margin: 2px 0; padding: 0 10px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #f5f0eb; color: #1f1a17; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Change PIN</a>
+    </div>
+    <section style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 15px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #ffffff">
+      <a href="VaultFingerEnableLight.html" role="switch" aria-checked="false" style="display: flex; align-items: center; width: 100%; min-height: 48px; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+        <span style="flex: 1">Unlock with fingerprint or face</span>
+        <span style="flex: none; display: flex; align-items: center; box-sizing: border-box; width: 52px; height: 32px; padding: 0 6px; border: 2px solid #79747e; border-radius: 16px; background: #e6e0e9"><span style="width: 16px; height: 16px; border-radius: 50%; background: #79747e"></span></span>
+      </a>
+      <p style="margin: 0; font-size: 13px; color: #675d57">Your PIN still works, and FSB still asks for it to change the PIN or export.</p>
+    </section>
+    <a href="VaultDeleteLight.html" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; align-self: flex-start; min-width: 58px; height: 40px; margin: 4px 0; padding: 0 12px; border: 0; border-radius: 24px; background: transparent; color: #dc2626; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; white-space: nowrap">Delete vault</a>
+    <section style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 15px; border: 1px solid #ff6b35; border-radius: 12px; background: #ffffff">
+      <h2 style="margin: 0; font-size: 16px; font-weight: 600">Save a backup now</h2>
+      <p style="margin: 0; color: #675d57">FSB can't recover a forgotten PIN. Export your vault to a .kdbx file and keep it somewhere safe.</p>
+      <a href="VaultExportLight.html" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 44px; margin: 2px 0; padding: 0 10px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #f5f0eb; color: #1f1a17; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Export .kdbx</a>
+    </section>
+    <p style="margin: 0; font-size: 13px; color: #675d57">No backup yet</p>
+    <section style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 15px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #ffffff">
+      <h2 style="margin: 0; font-size: 16px; font-weight: 600">Edit card</h2>
+      <div style="font-size: 13px; font-weight: 600; color: #675d57">App</div>
+      <div style="display: flex; align-items: center; gap: 12px">
+        <svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40" style="flex: none"><rect width="40" height="40" rx="12" fill="#3f7d58"/><g fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 31c5-5.5 8-9.5 8-13a8 8 0 1 0-16 0c0 3.5 3 7.5 8 13zM20 15.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z"/></g></svg>
+        <div>Maps</div>
+      </div>
+      <a href="VaultAppPickerLight.html" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 44px; margin: 2px 0; padding: 0 10px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #f5f0eb; color: #1f1a17; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Add an app</a>
+      <div style="position: relative; padding-top: 8px">
+        <input id="field-1" placeholder=" " type="text" value="Everyday card" autocomplete="off" style="display: block; box-sizing: border-box; width: 100%; height: 56px; margin: 0; padding: 0 15px; border: 1px solid #79747e; border-radius: 12px; background: transparent; color: #1f1a17; font: inherit; letter-spacing: inherit">
+        <label for="field-1" style="position: absolute; top: 0; left: 12px; padding: 0 4px; background: #ffffff; font-size: 12px; line-height: 16px; letter-spacing: 0.4px; color: #675d57; white-space: nowrap">Nickname (optional)</label>
+        <p style="margin: 4px 16px 0; font-size: 12px; line-height: 16px; letter-spacing: 0.4px; color: #675d57">Shown in the card picker and saved-cards list.</p>
+      </div>
+      <div style="position: relative; padding-top: 8px">
+        <input id="field-2" placeholder=" " type="text" value="Alex Morgan" autocomplete="off" style="display: block; box-sizing: border-box; width: 100%; height: 56px; margin: 0; padding: 0 15px; border: 1px solid #79747e; border-radius: 12px; background: transparent; color: #1f1a17; font: inherit; letter-spacing: inherit">
+        <label for="field-2" style="position: absolute; top: 0; left: 12px; padding: 0 4px; background: #ffffff; font-size: 12px; line-height: 16px; letter-spacing: 0.4px; color: #675d57; white-space: nowrap">Cardholder Name</label>
+      </div>
+      <div style="position: relative; padding-top: 8px">
+        <input id="field-3" placeholder=" " type="text" class="dots" inputmode="numeric" value="{{ n }}" onChange="{{ type }}" autocomplete="off" style="display: block; box-sizing: border-box; width: 100%; height: 56px; margin: 0; padding: 0 15px; border: 1px solid #79747e; border-radius: 12px; background: transparent; color: #1f1a17; font: inherit; letter-spacing: inherit">
+        <label for="field-3" style="position: absolute; top: 24px; left: 12px; padding: 0 4px; background: #ffffff; color: #675d57; white-space: nowrap">Card Number</label>
+        <sc-if value="{{ known }}" hint-placeholder-val="{{ true }}"><span class="pop" style="position: absolute; top: 23px; right: 48px; box-sizing: border-box; height: 26px; padding: 0 10px; border-radius: 13px; background: #ffe6d9; color: #873811; font-size: 12px; line-height: 26px; font-weight: 600; letter-spacing: 0.2px; pointer-events: none">{{ brand }}</span></sc-if>
+        <button type="button" aria-label="{{ eye }}" onClick="{{ look }}" style="position: absolute; top: 16px; right: 4px; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 20px; background: transparent">
+          <sc-if value="{{ eyeOpen }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#675d57" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12C4.8 7.8 8.1 5.5 12 5.5s7.2 2.3 9.5 6.5c-2.3 4.2-5.6 6.5-9.5 6.5S4.8 16.2 2.5 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM4 4l16 16"/></svg></sc-if>
+          <sc-if value="{{ eyeShut }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#675d57" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12C4.8 7.8 8.1 5.5 12 5.5s7.2 2.3 9.5 6.5c-2.3 4.2-5.6 6.5-9.5 6.5S4.8 16.2 2.5 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z"/></svg></sc-if>
+        </button>
+        <sc-if value="{{ seen }}" hint-placeholder-val="{{ false }}"><div style="margin: 4px 4px 0; font-family: 'Droid Sans Mono', monospace; font-size: 15px">{{ shown }}</div></sc-if>
+        <p style="margin: 4px 16px 0; font-size: 12px; line-height: 16px; letter-spacing: 0.4px; color: #675d57">Saved number ends in 4242. Leave blank to keep it.</p>
+      </div>
+      <div style="font-size: 13px; font-weight: 600; color: #675d57">Expiry Month</div>
+      <a href="VaultMonthMenuLight.html" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 44px; margin: 2px 0; padding: 0 10px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #f5f0eb; color: #1f1a17; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">08</a>
+      <div style="position: relative; padding-top: 8px">
+        <input id="field-4" placeholder=" " type="text" value="2029" autocomplete="off" style="display: block; box-sizing: border-box; width: 100%; height: 56px; margin: 0; padding: 0 15px; border: 1px solid #79747e; border-radius: 12px; background: transparent; color: #1f1a17; font: inherit; letter-spacing: inherit">
+        <label for="field-4" style="position: absolute; top: 0; left: 12px; padding: 0 4px; background: #ffffff; font-size: 12px; line-height: 16px; letter-spacing: 0.4px; color: #675d57; white-space: nowrap">Expiry Year</label>
+      </div>
+      <div style="position: relative; padding-top: 8px">
+        <input id="field-5" placeholder=" " type="text" autocomplete="off" style="display: block; box-sizing: border-box; width: 100%; height: 56px; margin: 0; padding: 0 15px; border: 1px solid #79747e; border-radius: 12px; background: transparent; color: #1f1a17; font: inherit; letter-spacing: inherit">
+        <label for="field-5" style="position: absolute; top: 24px; left: 12px; padding: 0 4px; background: #ffffff; color: #675d57">{{ codeName }}</label>
+        <button type="button" aria-label="Show security code" style="position: absolute; top: 16px; right: 4px; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 20px; background: transparent">
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#675d57" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12C4.8 7.8 8.1 5.5 12 5.5s7.2 2.3 9.5 6.5c-2.3 4.2-5.6 6.5-9.5 6.5S4.8 16.2 2.5 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z"/></svg>
+        </button>
+        <p style="margin: 4px 16px 0; font-size: 12px; line-height: 16px; letter-spacing: 0.4px; color: #675d57">Leave blank to keep the saved code</p>
+      </div>
+      <div style="position: relative; padding-top: 8px">
+        <input id="field-6" placeholder=" " type="text" value="Alex Morgan" autocomplete="off" style="display: block; box-sizing: border-box; width: 100%; height: 56px; margin: 0; padding: 0 15px; border: 1px solid #79747e; border-radius: 12px; background: transparent; color: #1f1a17; font: inherit; letter-spacing: inherit">
+        <label for="field-6" style="position: absolute; top: 0; left: 12px; padding: 0 4px; background: #ffffff; font-size: 12px; line-height: 16px; letter-spacing: 0.4px; color: #675d57; white-space: nowrap">Billing Name</label>
+      </div>
+      <div style="position: relative; padding-top: 8px">
+        <input id="field-7" placeholder=" " type="text" value="100 Main Street" autocomplete="off" style="display: block; box-sizing: border-box; width: 100%; height: 56px; margin: 0; padding: 0 15px; border: 1px solid #79747e; border-radius: 12px; background: transparent; color: #1f1a17; font: inherit; letter-spacing: inherit">
+        <label for="field-7" style="position: absolute; top: 0; left: 12px; padding: 0 4px; background: #ffffff; font-size: 12px; line-height: 16px; letter-spacing: 0.4px; color: #675d57; white-space: nowrap">Billing Address Line 1</label>
+      </div>
+      <div style="position: relative; padding-top: 8px">
+        <input id="field-8" placeholder=" " type="text" autocomplete="off" style="display: block; box-sizing: border-box; width: 100%; height: 56px; margin: 0; padding: 0 15px; border: 1px solid #79747e; border-radius: 12px; background: transparent; color: #1f1a17; font: inherit; letter-spacing: inherit">
+        <label for="field-8" style="position: absolute; top: 24px; left: 12px; padding: 0 4px; background: #ffffff; color: #675d57; white-space: nowrap">Billing Address Line 2 (optional)</label>
+      </div>
+      <div style="position: relative; padding-top: 8px">
+        <input id="field-9" placeholder=" " type="text" value="Dallas" autocomplete="off" style="display: block; box-sizing: border-box; width: 100%; height: 56px; margin: 0; padding: 0 15px; border: 1px solid #79747e; border-radius: 12px; background: transparent; color: #1f1a17; font: inherit; letter-spacing: inherit">
+        <label for="field-9" style="position: absolute; top: 0; left: 12px; padding: 0 4px; background: #ffffff; font-size: 12px; line-height: 16px; letter-spacing: 0.4px; color: #675d57">City</label>
+      </div>
+      <div style="position: relative; padding-top: 8px">
+        <input id="field-10" placeholder=" " type="text" value="TX" autocomplete="off" style="display: block; box-sizing: border-box; width: 100%; height: 56px; margin: 0; padding: 0 15px; border: 1px solid #79747e; border-radius: 12px; background: transparent; color: #1f1a17; font: inherit; letter-spacing: inherit">
+        <label for="field-10" style="position: absolute; top: 0; left: 12px; padding: 0 4px; background: #ffffff; font-size: 12px; line-height: 16px; letter-spacing: 0.4px; color: #675d57; white-space: nowrap">State / Region</label>
+      </div>
+      <div style="position: relative; padding-top: 8px">
+        <input id="field-11" placeholder=" " type="text" value="75201" autocomplete="off" style="display: block; box-sizing: border-box; width: 100%; height: 56px; margin: 0; padding: 0 15px; border: 1px solid #79747e; border-radius: 12px; background: transparent; color: #1f1a17; font: inherit; letter-spacing: inherit">
+        <label for="field-11" style="position: absolute; top: 0; left: 12px; padding: 0 4px; background: #ffffff; font-size: 12px; line-height: 16px; letter-spacing: 0.4px; color: #675d57; white-space: nowrap">Postal Code</label>
+      </div>
+      <div style="position: relative; padding-top: 8px">
+        <input id="field-12" placeholder=" " type="text" value="United States" autocomplete="off" style="display: block; box-sizing: border-box; width: 100%; height: 56px; margin: 0; padding: 0 15px; border: 1px solid #79747e; border-radius: 12px; background: transparent; color: #1f1a17; font: inherit; letter-spacing: inherit">
+        <label for="field-12" style="position: absolute; top: 0; left: 12px; padding: 0 4px; background: #ffffff; font-size: 12px; line-height: 16px; letter-spacing: 0.4px; color: #675d57">Country</label>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: #675d57; white-space: nowrap">CVV and billing profile data are stored encrypted<br>inside your local vault. Review local device<br>security before using this feature.</p>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 8px">
+        <a href="VaultCardsLight.html" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 44px; margin: 2px 0; padding: 0 10px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #f5f0eb; color: #1f1a17; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Cancel</a>
+        <a href="VaultCardsLight.html" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 52px; padding: 0 24px; border: 0; border-radius: 12px; background: linear-gradient(109.4deg, #ff6b35, #ff8c42); color: #141110; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.1px">Save Card</a>
+      </div>
+    </section>
+  </main>
+  <nav style="flex: none; display: flex; gap: 8px; height: 80px; background: #ffffff">
+    <a href="OverviewBoundLight.html" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#675d57" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM14 4h6v4h-6zM4 20h6v-4H4z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #675d57">Overview</span>
+    </a>
+    <a href="SessionsLight.html" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px; position: relative; left: -0.6px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#675d57" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #675d57">Sessions</span>
+    </a>
+    <a href="RulesLight.html" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px; position: relative; left: -0.4px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#675d57" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #675d57">Safeguard</span>
+    </a>
+    <a href="VaultLockedLight.html" aria-current="page" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 50px; height: 24px; border-radius: 12px; background: #ffe6d9">
+        <svg aria-hidden="true" width="18" height="16" viewBox="0 0 576 512" fill="#873811"><path d="M64 0C28.7 0 0 28.7 0 64L0 416c0 35.3 28.7 64 64 64l16 0 16 32 64 0 16-32 224 0 16 32 64 0 16-32 16 0c35.3 0 64-28.7 64-64l0-352c0-35.3-28.7-64-64-64L64 0zM224 320a80 80 0 1 0 0-160 80 80 0 1 0 0 160zm0-240a160 160 0 1 1 0 320 160 160 0 1 1 0-320zM480 221.3L480 336c0 8.8-7.2 16-16 16s-16-7.2-16-16l0-114.7c-18.6-6.6-32-24.4-32-45.3c0-26.5 21.5-48 48-48s48 21.5 48 48c0 20.9-13.4 38.7-32 45.3z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #625b71">Vault</span>
+    </a>
+    <a href="SettingsLight.html" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#675d57" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #675d57">Settings</span>
+    </a>
+  </nav>
+</div>
+</template>
+<script src="assets/run.js"></script>
+<script>
+class Component extends DCLogic {
+state = { n: '', see: false };
+renderVals() {
+const { n, see } = this.state, types = [['Visa', /^4/, [4,4,4,4,3]], ['Mastercard', /^(5[1-5]|2[2-7])/, [4,4,4,4,3]], ['American Express', /^3[47]/, [4,6,5]], ['Discover', /^(6011|65|64[4-9])/, [4,4,4,4,3]], ['Diners Club', /^3(0[0-5]|[689])/, [4,6,4]], ['JCB', /^35/, [4,4,4,4,3]]];
+const type = types.find(t => t[1].test(n)), brand = type ? type[0] : n ? '' : 'Visa';
+let at = 0; const shown = (type ? type[2] : [4, 4, 4, 4, 3]).map(w => n.slice(at, at += w)).filter(Boolean).join(' ');
+return {
+n, brand, shown, known: !!brand, seen: see && !!n, eyeOpen: see, eyeShut: !see, codeName: brand === 'American Express' ? '4-digit code (optional)' : 'Security code (optional)', eye: see ? 'Hide card number' : 'Show card number',
+type: e => this.setState({ n: e.target.value.replace(/\D/g, '').slice(0, 19) }), look: () => this.setState({ see: !see }),
+};
+}
+}
+runScreen(Component);
+</script>
+</body>
+</html>

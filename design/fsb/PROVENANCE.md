@@ -57,3 +57,13 @@ The texts the app shows under Settings, Open-source licences, from `android/app/
 - `mpl-2.0.txt`: the Mozilla Public License 2.0, under which the Public Suffix List is published. OkHttp 5.5.1 ships that list as `assets/PublicSuffixDatabase.list` (132,737 bytes) in `okhttp-android-5.5.1.aar` (`com.squareup.okhttp3:okhttp:5.5.1` on Android), and neither that AAR nor its `classes.jar` carries a licence text, so the text comes from the list's own repository: `publicsuffix/list` at commit `19e7f321a5e762802c0604e4f0051acbebd04cbe` (`main` on 2026-12-16), `LICENSE`, byte for byte, 16,727 bytes, git blob `ee6256cdb62a765749a71aae3abea32884301cd1`. Fetched with `gh api` on 2026-12-16 (review B-WR-04). SHA-256 `66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172`.
 
 `LicencesTest` checks the list in `OpenSourceLicences.kt` against the `implementation` lines of `android/app/build.gradle.kts`, checks each hash above against its file, and checks that every file in that folder is named in the list and here. It also lists the data files inside the dependency jars on the unit tests' classpath and fails on one it has not seen, so a new one gets its licence checked. A file in an AAR's `assets/`, as the Public Suffix List is, is not on that classpath: AGP gives unit tests each AAR's `classes.jar` only, so the OkHttp entry is pinned to name the list instead.
+
+## Phone app design
+
+`phone/` holds the owner's design for the whole phone app, handed over on 2026-12-21 as `FSB for Android design.zip`. It is the visual source for the app's screens since Phase 11.
+
+- `phone/html/`: one page per screen, dark as `<Name>.html` and light as `<Name>Light.html`, with every size, colour and word inline. 1 px is 1 dp on a 384 x 832 dp screen.
+- `phone/screens.csv`: the list of screens and the page each belongs to.
+- `phone/README.md`: the design's own notes. It was drawn from commit `823638a`, so its remark that telemetry has no code is out of date.
+
+The zip's PNG exports and editable sources are not in git. The files are byte for byte from the zip and nothing in the app loads them. `html/assets/` also carries Roboto, Poppins and Droid Sans Mono, with their licences, so the pages draw as designed.
