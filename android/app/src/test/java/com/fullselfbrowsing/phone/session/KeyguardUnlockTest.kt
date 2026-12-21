@@ -73,15 +73,31 @@ class KeyguardUnlockTest {
     }
 
     @Test
-    fun aDigitIsAcceptedOnlyFromAClickableButtonLabelledExactlyOneDigit() {
-        // tr0 BL-03(a): the clock ("9:41"), notifications and non-clickable text can never win a digit slot.
-        assertTrue("digit only from a clickable Button", walker.contains("if (clickable && cls == BUTTON) digitOf(desc, text) else null"))
+    fun aDigitIsAcceptedOnlyFromAClickableKeyWhoseGlyphIsOneDigit() {
+        // tr0 BL-03(a) + device finding 1: a digit comes only from a CLICKABLE key (never the entry field), read from
+        // the key itself (stock Button) or from exactly one enclosed single-digit TextView (One UI's ViewGroup keycap).
+        // The clock ("9:41"), notifications and non-clickable text can never win a digit slot.
+        assertTrue("digit requires clickable and not the entry field", walker.contains("if (clickable && !isEntryNode) (digitOf(desc, text) ?: enclosedSingleDigit(node)) else null"))
+        assertTrue("entry-ness is decided once, before digit detection", walker.contains("val isEntryNode = isEntry(node, cls, id)"))
         assertTrue("exactly one trimmed ASCII digit", walker.contains("if (s.length == 1 && s[0] in '0'..'9') return s[0]"))
-        assertTrue("BUTTON is android.widget.Button", walker.contains("private const val BUTTON = \"android.widget.Button\""))
         assertTrue("the full 0-9 set is required", walker.contains("(0..9).all { digits.containsKey('0' + it) }"))
-        // The old loose matchers are gone: no leading-digit-then-nondigit, no resource-id digit regex.
+        // The Button-only gate is gone; so are the old loose matchers.
+        assertFalse("no Button-class digit gate", walker.contains("cls == BUTTON"))
         assertFalse("no leading-digit-then-nondigit match", walker.contains("s[1] !in '0'..'9'"))
         assertFalse("no resource-id digit regex", walker.contains("key|digit|num|pin"))
+    }
+
+    @Test
+    fun anEnclosedDigitIsTakenOnlyFromExactlyOneSingleDigitTextView() {
+        // tr0 device finding 1: One UI's key is a clickable ViewGroup whose glyph is a non-clickable TextView child.
+        // The scan is bounded and refuses anything but a lone single-digit TextView, so a grid container that encloses
+        // several keys can never be mapped to one digit, and a keycap with two digit glyphs is rejected.
+        val fn = between(walker, "private fun enclosedSingleDigit(", "private fun digitOf(")
+        assertTrue("only TextView descendants carry an enclosed digit", fn.contains("className?.toString()?.endsWith(\"TextView\") == true"))
+        assertTrue("two different enclosed digits are rejected", fn.contains("if (found != null && found != d) return null"))
+        assertTrue("the subtree scan is bounded", fn.contains("if (++seen > MAX_SUBTREE) return null"))
+        assertTrue("MAX_SUBTREE is defined", walker.contains("private const val MAX_SUBTREE ="))
+        assertTrue("its own node copies are recycled", fn.contains("child.recycle()"))
     }
 
     @Test

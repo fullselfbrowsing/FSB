@@ -239,10 +239,12 @@ internal object KeyguardAutoUnlock {
     }
 
     /**
-     * The bouncer's keys, collected before anything is pressed. A digit is accepted ONLY from a clickable
-     * `android.widget.Button` (One UI's NumPadKey) whose description/text trims to exactly one ASCII digit, so the clock,
-     * notifications and any non-clickable text can never win a digit slot (tr0 BL-03). The entry field is captured for the
-     * landed-digit read-back. One UI's exact class/description/id is the on-device gate; the dump makes any miss explainable.
+     * The bouncer's keys, collected before anything is pressed. A digit is accepted ONLY from a CLICKABLE key (never the
+     * entry field) whose digit is EITHER on the key itself (stock NumPadKey = `android.widget.Button`) OR on exactly one
+     * single-ASCII-digit `TextView` enclosed in it (One UI: the key is a `ViewGroup` and the glyph is a non-clickable
+     * TextView child; tr0 device finding 1). The clock, notifications and battery are never clickable keypad cells, so
+     * they can never win a digit slot (tr0 BL-03). The entry field is captured for the landed-digit read-back. The dump
+     * makes any miss explainable.
      */
     private class Keypad(
         private val digits: Map<Char, AccessibilityNodeInfo>,
@@ -267,8 +269,8 @@ internal object KeyguardAutoUnlock {
         }
 
         companion object {
-            /** One UI's NumPadKey reports this accessibility class. The on-device dump confirms it on the real device. */
-            private const val BUTTON = "android.widget.Button"
+            /** The most descendants scanned under one clickable key when its digit sits on a child (tr0 device finding 1). */
+            private const val MAX_SUBTREE = 16
 
             fun find(root: AccessibilityNodeInfo): Keypad {
                 val digits = HashMap<Char, AccessibilityNodeInfo>()
@@ -291,10 +293,12 @@ internal object KeyguardAutoUnlock {
                     val id = node.viewIdResourceName
                     val cls = node.className?.toString()
                     val clickable = node.isClickable
-                    // BL-03(a): a digit is accepted ONLY from a clickable android.widget.Button whose description/text
-                    // trims to exactly one ASCII digit. This excludes the clock ("9:41"), notification lines and the
-                    // battery, which a BFS would otherwise reach before the deeper keypad keys.
-                    val digit = if (clickable && cls == BUTTON) digitOf(desc, text) else null
+                    val isEntryNode = isEntry(node, cls, id)
+                    // BL-03(a): a digit is accepted ONLY from a CLICKABLE key, never the entry field. The glyph is read
+                    // from the key itself (stock Button) or, failing that, from exactly one single-ASCII-digit TextView
+                    // enclosed in it (One UI's ViewGroup key with a TextView child; tr0 device finding 1). Non-clickable
+                    // text (the clock "9:41", notifications, the battery) can never win a digit slot.
+                    val digit = if (clickable && !isEntryNode) (digitOf(desc, text) ?: enclosedSingleDigit(node)) else null
                     var kept = false
                     when {
                         digit != null && !digits.containsKey(digit) -> {
@@ -311,8 +315,8 @@ internal object KeyguardAutoUnlock {
                             confirm = node
                             kept = true
                         }
-                        // BL-03(b): the entry field, for the landed-digit read-back. Not clickable; first match wins.
-                        entry == null && isEntry(node, cls, id) -> {
+                        // BL-03(b): the entry field, for the landed-digit read-back. First match wins.
+                        entry == null && isEntryNode -> {
                             entry = node
                             kept = true
                         }
@@ -338,6 +342,40 @@ internal object KeyguardAutoUnlock {
                 isConfirm -> "confirm"
                 isEntry -> "entry"
                 else -> "other"
+            }
+
+            /**
+             * The single digit a clickable key carries on an enclosed TextView, when the key itself has no digit text
+             * (One UI's ViewGroup keycap with a non-clickable TextView child; tr0 device finding 1). Scans up to
+             * [MAX_SUBTREE] descendants. Null unless EXACTLY ONE distinct single-ASCII-digit TextView is found: a subtree
+             * with two different digits, or too many nodes to be one keycap, is rejected so a grid container enclosing
+             * several keys can never be mapped to one digit. Reads text only; recycles its own node copies.
+             */
+            private fun enclosedSingleDigit(node: AccessibilityNodeInfo): Char? {
+                var found: Char? = null
+                val queue = ArrayDeque<AccessibilityNodeInfo>()
+                for (i in 0 until node.childCount) node.getChild(i)?.let(queue::addLast)
+                var seen = 0
+                try {
+                    while (queue.isNotEmpty()) {
+                        val child = queue.removeFirst()
+                        try {
+                            if (++seen > MAX_SUBTREE) return null
+                            if (child.className?.toString()?.endsWith("TextView") == true) {
+                                digitOf(child.contentDescription?.toString(), child.text?.toString())?.let { d ->
+                                    if (found != null && found != d) return null
+                                    found = d
+                                }
+                            }
+                            for (i in 0 until child.childCount) child.getChild(i)?.let(queue::addLast)
+                        } finally {
+                            child.recycle()
+                        }
+                    }
+                } finally {
+                    queue.forEach { it.recycle() }
+                }
+                return found
             }
 
             /** Exactly one ASCII digit from a key's description or text, trimmed; nothing else (tr0 BL-03). */
