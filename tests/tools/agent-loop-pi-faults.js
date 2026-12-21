@@ -113,7 +113,7 @@ const FAULTS = [
   { id: 'summary-writes-cache', file: CORE, find: ", cacheRetention: 'none', reasoning: 'off' }", replace: ", reasoning: 'off' }" },
   { id: 'summary-without-task', file: CORE, find: '{ task: run.session.task, tokens:', replace: "{ task: '', tokens:" },
   { id: 'summary-without-address', file: CORE, find: 'details: { outcome: kind, url: run.lastUrl }', replace: 'details: { outcome: kind }' },
-  { id: 'summary-removed-by-trim', file: CONTEXT, find: 'if (isTask(next[j]) || isSummary(next[j])) continue;', replace: 'if (isTask(next[j])) continue;' },
+  { id: 'summary-removed-by-trim', file: CONTEXT, find: 'if (isUsers(next[j]) || isSummary(next[j])) continue;', replace: 'if (isUsers(next[j])) continue;' },
   { id: 'summary-from-excerpts', file: CONTEXT, find: "removed at an earlier point)' : text, result: true }", replace: "removed at an earlier point)' : clip(text, 2000), result: true }" },
   { id: 'summary-reasons', file: CORE, find: ", cacheRetention: 'none', reasoning: 'off' }", replace: ", cacheRetention: 'none' }" },
   { id: 'summary-keeps-made-up-figure', file: CONTEXT, find: 'return unshown.length === 0;', replace: 'return true;' },
@@ -185,7 +185,7 @@ const FAULTS = [
   { id: 'unread-not-handed-back', file: CORE, find: '}, unread.length ? { unread } : {}));', replace: '}, {}));' },
   { id: 'message-never-marked-read', file: CORE, find: "if (event.type === 'message_end' && event.message && event.message.role === 'user') run.unread.delete(event.message);", replace: 'void 0;' },
   { id: 'stop-takes-no-unread', file: CORE, find: 'return state ? handBack(state) : takeEarly(sessionId).map(textOf);', replace: 'return state ? [] : takeEarly(sessionId).map(textOf);' },
-  { id: 'stop-drops-unread', file: BACKGROUND, find: '        ...(unread.length ? { unread } : {})\n', replace: '' },
+  { id: 'stop-drops-unread', file: BACKGROUND, find: '        timestamp: Date.now(),\n        ...(unread.length ? { unread } : {})\n', replace: '        timestamp: Date.now()\n' },
   { id: 'steered-password-refused', file: CORE, find: '    state.given.push(textOf(message));\n', replace: '' },
   { id: 'earlier-task-password-refused', file: CORE, find: 'state.given.push(...earlierTasks(state.earlier));', replace: 'void 0;' },
   // visual_reason: the user sees it, the page and the counters never do.
