@@ -10829,8 +10829,10 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
       // The loop hands it to the model after the calls in progress. Only an
       // extension page may send one: never a content script.
       const fromExtensionPage = !!sender && sender.id === chrome.runtime.id && !sender.tab;
+      const target = activeSessions.get(request.sessionId);
+      const starting = !!target && target.status === 'running' && !target.isTerminating;   // its loop may still be on the way
       const taken = fromExtensionPage && typeof FsbPiLoop !== 'undefined' && typeof FsbPiLoop.steer === 'function'
-        && FsbPiLoop.steer(request.sessionId, request.text);
+        && FsbPiLoop.steer(request.sessionId, request.text, starting);
       sendResponse({ success: taken === true });
       break;
     }
@@ -11566,12 +11568,15 @@ async function handleStartAutomation(request, sender, sendResponse) {
           cleanupSession(sessionId);
         }
 
-        // Send actionable error to UI
+        // Send actionable error to UI. The loop never runs: a message the user
+        // sent for it goes back to the text box of the bar.
+        const unread = FsbPiLoop.takeUnread(sessionId);
         fsbBroadcastAutomationLifecycle({
           action: 'automationError',
           sessionId: sessionId,
           error: 'Could not connect to the page. Please refresh the page and try again. If the problem persists, reload the extension from chrome://extensions.',
-          task
+          task,
+          ...(unread.length ? { unread } : {})
         }).catch((err) => {
           console.warn('[FSB] automationError sendMessage delivery failed', { sessionId, error: err && err.message });
         });

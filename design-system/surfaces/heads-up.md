@@ -86,8 +86,8 @@ The overlay family, `--fsb-ov-*` in [`overlay.css`](../tokens/overlay.css). Neve
 | Stopped | "Task stopped" | 3 seconds pass |
 | Locked | the box is read-only and names the agent that uses the tab; the Tab in use card is up | Take control, or that agent ends |
 
-- **Sending.** Enter sends, Shift+Enter makes a new line. While a run works, Alt+Enter (Option+Enter on a Mac) queues the text as the next task.
-- **Text a run did not take comes back.** A message the run never read, and a queued follow-up after a stop, go back into the box in front of any draft, with a line in the card. They never run on their own.
+- **Sending.** Enter sends, Shift+Enter makes a new line. While a run works, Alt+Enter (Option+Enter on a Mac) queues the text as the next task. The same holds while a task is still starting: Enter gives the message to that task (`held`), which reads it before its first step. A coding agent takes no messages once it starts, so what was sent before then joins its task, and a later message waits as the next one.
+- **Text a run did not take comes back.** A message the run never read, and a queued follow-up after a stop, go back into the box in front of any draft, with a line in the card. They never run on their own. A task that does not start gives back all of its text: the task, the messages sent meanwhile and the queued follow-up, in that order.
 - **Follow-ups.** While a Result or an opened conversation is up, the box continues it. Closing the card starts a new conversation.
 - **Typing hold** (`hold`). While the user types in the steer box, a call that needs the keyboard waits, up to 60s after the last key (`TYPING_IDLE_MS`), and the pill says "Waiting while you type". A call that acts on the page without the keyboard waits for a 600ms pause, 5s at most. Reads go on. After a click by the run, the focus goes back to the box.
 - **A sheet comes first.** While the vault's sheet asks on a tab, the icon does nothing there.

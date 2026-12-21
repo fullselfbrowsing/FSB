@@ -32,7 +32,9 @@
  * Text a run never read. A message a run took but ended before reading comes
  * back into the text box and never runs on its own. One that reaches a run
  * after it ended is the next task. A queued follow-up runs when the task ends,
- * or comes back after a stop.
+ * or comes back after a stop. A message for a task that is still starting waits
+ * (`held`) and goes to its run. A start that does not happen gives back all of
+ * its text.
  *
  * Typing hold. While the user types in the steer box, a call of the run that
  * needs the keyboard waits (`hold`): FSB's keys and the user's would mix. It
@@ -81,6 +83,10 @@
 
   const REFUSED = 'refused';
 
+  // What the pill says when it took a message.
+  const TAKEN = Object.freeze({ statusText: 'Got it. Adjusting the plan', whole: true });
+  const QUEUED = Object.freeze({ statusText: 'Queued for when this task ends' });
+
   function plainText(value, max) {
     const text = typeof value === 'string' ? value : '';
     return text.length > (max || MAX_TEXT) ? text.slice(0, max || MAX_TEXT) : text;
@@ -97,9 +103,10 @@
       open: null,          // 'ask', 'steer' or null
       draft: '',           // the text box, kept when it closes
       queue: '',           // a follow-up for when the task ends
+      held: '',            // a message for the task that is starting
       returned: null,      // 'unread' or 'queued': the draft holds text a run did not take
       run: null,           // { kind, sessionId, task, startedAt, steerable, conversationId }
-      starting: null,      // { id, task } between Send and the run's first answer
+      starting: null,      // { id, task, agent } between Send and the run's first answer; agent: it takes no messages
       result: null,        // { tone, text, task, steps, ms, sessionId, ... }
       card: null,          // { view, ... }
       locked: null,        // { agentId, label } while an outside agent holds the tab
@@ -111,7 +118,14 @@
 
   // Tabs with nothing to remember are not stored.
   function worthKeeping(st) {
-    return !!(st.open || st.draft || st.queue || st.run || st.result || st.card || st.seen.length);
+    return !!(st.open || st.draft || st.queue || st.run || st.starting || st.result || st.card || st.seen.length);
+  }
+
+  // A start that does not happen gives back all of its text, in the order it was written.
+  function undoStart(st) {
+    const text = [st.held, st.queue].reduce(joinText, st.starting.task);
+    Object.assign(st, { starting: null, held: '', queue: '' });
+    return text;
   }
 
   function createHeadsUp(deps) {
@@ -149,10 +163,7 @@
             if (!Number.isInteger(tabId) || tabs.has(tabId)) continue;
             // A start that was cut off by a restart is over: its text comes back.
             const st = Object.assign(blank(), entries[id]);
-            if (st.starting) {
-              st.draft = joinText(st.starting.task, st.draft);
-              st.starting = null;
-            }
+            if (st.starting) st.draft = joinText(undoStart(st), st.draft);
             tabs.set(tabId, st);
           }
           Promise.resolve(deps.restored && deps.restored()).then(() => { restored = true; });
@@ -585,9 +596,9 @@
       noteSeen(st, run.conversationId);
     }
 
-    function failStart(tabId, task, card) {
+    function failStart(tabId, card) {
       const st = at(tabId);
-      st.starting = null;
+      const task = undoStart(st);
       setDraft(tabId, joinText(task, st.draft));
       st.open = 'ask';
       st.card = Object.assign({ task }, card);   // Try again needs it
@@ -602,8 +613,9 @@
     async function start(tabId, task) {
       const st = at(tabId);
       const text = String(task || '').trim();
-      if (!text || st.run || st.starting) return false;
-      const owner = await deps.foreignOwner(tabId);
+      if (!text) return false;
+      const owner = st.run || st.starting ? null : await deps.foreignOwner(tabId);
+      if (st.run || st.starting) return steer(tabId, text);   // another task got here first
       if (owner) {
         setDraft(tabId, joinText(text, st.draft));
         lockFor(st, owner);
@@ -623,13 +635,13 @@
 
       const checked = await deps.dispatch({ type: 'FSB_DELEGATION_PREFLIGHT', task: text, intentId: intent }).catch(() => null);
       if (!current()) return false;
-      if (checked && checked.ok === true && checked.kind === 'agent') return handOff(tabId, text, checked, current);
+      if (checked && checked.ok === true && checked.kind === 'agent') return handOff(tabId, checked, current);
       if (!checked || checked.ok !== true || checked.kind !== 'api') {
-        return failStart(tabId, text, setupCard(checked));
+        return failStart(tabId, setupCard(checked));
       }
       const missing = await deps.missingKey();
       if (!current()) return false;
-      if (missing) return failStart(tabId, text, { view: 'error', needsKey: plainText(missing, 60) });
+      if (missing) return failStart(tabId, { view: 'error', needsKey: plainText(missing, 60) });
 
       const conversationId = await conversationFor(tabId);
       const agent = await deps.dispatch({ action: 'ensureLegacyAgent', surface: 'headsup' }).catch(() => null);
@@ -641,7 +653,7 @@
       }).catch((error) => ({ success: false, error: (error && error.message) || String(error) }));
       if (!reply || reply.success !== true) {
         if (!current()) return false;
-        return failStart(tabId, text, { view: 'error', text: plainText((reply && reply.error) || '', 1000) });
+        return failStart(tabId, { view: 'error', text: plainText((reply && reply.error) || '', 1000) });
       }
       if (!current()) {
         // Stopped while it started.
@@ -652,8 +664,23 @@
         kind: 'api', sessionId: reply.sessionId, task: text, startedAt: now(),
         steerable: true, conversationId
       });
+      const words = st.held;
+      st.held = '';
       push(tabId);
+      if (words) await handOver(tabId, words);
       return true;
+    }
+
+    // What was sent while the run started goes to it now. The bar stays as it
+    // is: the user may be typing again.
+    async function handOver(tabId, words) {
+      const run = at(tabId).run;
+      if (await tell(run, words)) return;
+      // The run ended first: it is the next task, before anything queued behind it.
+      const found = tabOfSession(run.sessionId);
+      const to = found === null ? tabId : found;
+      at(to).queue = joinText(words, at(to).queue);
+      if (!runQueued(to)) save();
     }
 
     // ---- a task handed to a coding agent -------------------------------------------
@@ -667,11 +694,25 @@
       };
     }
 
-    async function handOff(tabId, task, provider, current) {
+    async function handOff(tabId, provider, current) {
       const st = at(tabId);
-      const consent = await deps.dispatch({ type: 'FSB_DELEGATION_CONSENT', task }).catch(() => null);
-      if (!current()) return false;
-      if (!consent || consent.ok !== true || consent.providerId !== provider.providerId) return failStart(tabId, task, setupCard({ code: 'consent_required', providerLabel: provider.providerLabel }));
+      let consent = null;
+      // A coding agent takes no messages once it runs, so what was sent
+      // meanwhile joins the task. A consent holds for the exact text it was
+      // asked for (utils/delegation-consent.js): more text asks again.
+      do {
+        st.starting.task = joinText(st.starting.task, st.held);
+        st.held = '';
+        consent = await deps.dispatch({ type: 'FSB_DELEGATION_CONSENT', task: st.starting.task }).catch(() => null);
+        if (!current()) return false;
+        if (!consent || consent.ok !== true || consent.providerId !== provider.providerId) return failStart(tabId, setupCard({ code: 'consent_required', providerLabel: provider.providerLabel }));
+        // Nothing runs until the user answers, so a follow-up has nothing to wait for either.
+        if (consent.trusted !== true && st.queue) {
+          st.held = joinText(st.held, st.queue);
+          st.queue = '';
+        }
+      } while (st.held);
+      const task = st.starting.task;
       if (consent.trusted === true) return beginAgent(tabId, task, null, provider);
       st.starting = null;
       st.card = {
@@ -688,7 +729,7 @@
     async function beginAgent(tabId, task, challengeId, provider) {
       const st = at(tabId);
       const intent = 'intent_' + randomId();
-      st.starting = { id: intent, task };
+      st.starting = { id: intent, task, agent: true };
       st.card = null;
       st.open = null;
       st.result = null;
@@ -699,7 +740,7 @@
       const stillWanted = at(tabId).starting && at(tabId).starting.id === intent;
       if (!reply || reply.ok !== true || !reply.snapshot) {
         if (!stillWanted) return false;
-        return failStart(tabId, task, setupCard({
+        return failStart(tabId, setupCard({
           code: (reply && reply.code) || 'start_rejected', detail: reply && reply.detail, providerLabel: provider.providerLabel
         }));
       }
@@ -936,22 +977,35 @@
 
     // ---- while a task works --------------------------------------------------------
 
+    // Gives a run a message. False when it no longer takes one.
+    async function tell(run, words) {
+      const reply = await deps.dispatch({ action: 'steerAutomation', sessionId: run.sessionId, text: words }).catch(() => null);
+      if (!reply || reply.success !== true) return false;
+      await append(run.conversationId, 'user', words);
+      return true;
+    }
+
     async function steer(tabId, text, queue) {
       const st = at(tabId);
       const words = String(text || '').trim();
       const run = st.run;
       if (!words) return false;
-      if (!run) return start(tabId, words);
+      if (!run && !st.starting) return start(tabId, words);
       setDraft(tabId, '');
       st.returned = null;
-      if (!queue && run.steerable) {
-        const reply = await deps.dispatch({ action: 'steerAutomation', sessionId: run.sessionId, text: words }).catch(() => null);
-        if (reply && reply.success === true) {
-          await append(run.conversationId, 'user', words);
-          await closeBar(tabId);
-          deps.status(tabId, { phase: 'planning', taskName: run.task, statusText: 'Got it. Adjusting the plan', whole: true });
-          return true;
-        }
+      if (!run) {
+        const later = queue || st.starting.agent;
+        if (later) st.queue = joinText(st.queue, words);
+        else st.held = joinText(st.held, words);
+        const closed = closeBar(tabId);
+        deps.status(tabId, Object.assign({ phase: 'planning', taskName: st.starting.task }, later ? QUEUED : TAKEN));
+        await closed;
+        return true;
+      }
+      if (!queue && run.steerable && await tell(run, words)) {
+        await closeBar(tabId);
+        deps.status(tabId, Object.assign({ phase: 'planning', taskName: run.task }, TAKEN));
+        return true;
       }
       // Queued, or the run ended before the message reached it: it is the next task.
       st.queue = joinText(st.queue, words);
@@ -960,7 +1014,7 @@
         return true;
       }
       await closeBar(tabId);
-      deps.status(tabId, { phase: 'planning', taskName: run.task, statusText: 'Queued for when this task ends' });
+      deps.status(tabId, Object.assign({ phase: 'planning', taskName: run.task }, QUEUED));
       return true;
     }
 
@@ -1060,10 +1114,9 @@
     async function stop(tabId) {
       const st = at(tabId);
       if (st.starting) {
-        const starting = st.starting;
-        st.starting = null;
-        setDraft(tabId, joinText(starting.task, st.draft));
-        flashStopped(tabId, { task: starting.task, startedAt: now() });
+        const task = st.starting.task;
+        setDraft(tabId, joinText(undoStart(st), st.draft));
+        flashStopped(tabId, { task, startedAt: now() });
         return true;
       }
       const run = st.run;
@@ -1156,7 +1209,7 @@
       } else if (message.type === 'send') {
         const text = plainText(message.text);
         if (!text.trim() || st.locked) return;
-        if (st.open === 'steer' || st.run) await steer(tabId, text, message.queue === true);
+        if (st.open === 'steer' || st.run || st.starting) await steer(tabId, text, message.queue === true);
         else {
           setDraft(tabId, '');
           await start(tabId, text);

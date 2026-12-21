@@ -383,6 +383,92 @@ test('stopping during the start undoes it', async () => {
   assert.strictEqual(w.state().running, false);
 });
 
+// Found in review: what the user sent before the run had its session was dropped.
+// starting() keeps one of the worker's answers back until the test lets it go.
+function starting(action, options = {}) {
+  const w = harness(options);
+  const reply = w.replies[action];
+  let go;
+  w.replies[action] = (request) => new Promise((resolve) => { go = (over) => { w.replies[action] = reply; resolve(over || reply(request)); }; });
+  w.begin = async (task) => {
+    const started = w.hu.start(TAB, task);
+    while (!go) await tick();
+    return { started, go: (over) => { go(over); return started; } };
+  };
+  return w;
+}
+const sentTo = (w, action) => w.calls.filter((c) => (c.action || c.type) === action);
+
+test('a message sent while the task starts goes to its run as soon as there is one', async () => {
+  for (const action of ['FSB_DELEGATION_PREFLIGHT', 'startAutomation']) {
+    const w = starting(action);
+    const field = await w.frame('field');
+    const { go } = await w.begin('order a mug');
+    await w.hu.openBar(TAB);
+    await field.say({ type: 'send', text: 'the blue one' });
+    assert.deepStrictEqual([w.statuses.pop().data, w.state().open, field.last('draft').text], [{ phase: 'planning', taskName: 'order a mug', statusText: 'Got it. Adjusting the plan', whole: true }, null, '']);
+    await field.say({ type: 'send', text: 'size M' });
+    await field.say({ type: 'send', text: 'then email me', queue: true });
+    assert.strictEqual(w.statuses.pop().data.statusText, 'Queued for when this task ends');
+    assert.strictEqual(sentTo(w, 'steerAutomation').length, 0);
+    await w.hu.openBar(TAB);   // the user goes on typing
+    await field.say({ type: 'draft', text: 'and a' });
+    assert.strictEqual(await go(), true);
+    assert.deepStrictEqual(sentTo(w, 'steerAutomation'), [{ action: 'steerAutomation', sessionId: 'session_1', text: 'the blue one\nsize M' }]);
+    assert.deepStrictEqual(w.messages(w.conversation()), ['user: order a mug', 'user: the blue one\nsize M']);
+    assert.deepStrictEqual([w.state().open, w.hu.at(TAB).draft, w.hu.at(TAB).queue], ['steer', 'and a', 'then email me'], 'the box stays as the user left it');
+    assert.deepStrictEqual(sentTo(w, 'startAutomation').map((c) => c.task), ['order a mug']);
+  }
+});
+
+test('a run that no longer takes it leaves the message for the next task, before the queue', async () => {
+  const w = starting('startAutomation', { replies: { steerAutomation: () => ({ success: false }) } });
+  const { go } = await w.begin('order a mug');
+  await w.hu.steer(TAB, 'then email me', true);
+  await w.hu.steer(TAB, 'the blue one');
+  await go();
+  assert.deepStrictEqual([w.hu.at(TAB).queue, w.hu.at(TAB).held], ['the blue one\nthen email me', '']);
+  await w.end();
+  await tick(); await tick(); await tick();
+  assert.strictEqual(sentTo(w, 'startAutomation').pop().task, 'the blue one\nthen email me');
+});
+
+test('a start that does not happen gives back everything, in the order it was written', async () => {
+  const all = 'order a mug\nthe blue one\nthen email me';
+  const say = async (w) => {
+    await w.hu.steer(TAB, 'then email me', true);
+    await w.hu.steer(TAB, 'the blue one');
+    w.hu.at(TAB).draft = 'half a thou';
+  };
+  const failed = starting('startAutomation');
+  const one = await failed.begin('order a mug');
+  await say(failed);
+  assert.strictEqual(await one.go({ success: false, error: 'The page cannot be used' }), false);
+  const st = failed.hu.at(TAB);
+  assert.deepStrictEqual([st.draft, st.card.task, st.held, st.queue, st.open], [all + '\nhalf a thou', all, '', '', 'ask'], 'Try again has it all');
+  const stopped = starting('startAutomation');
+  await stopped.begin('order a mug');
+  await say(stopped);
+  await stopped.hu.stop(TAB);
+  assert.deepStrictEqual([stopped.hu.at(TAB).draft, stopped.hu.at(TAB).queue, stopped.state().running], [all + '\nhalf a thou', '', false], 'a stop');
+  const restarted = starting('FSB_DELEGATION_PREFLIGHT');
+  await restarted.begin('order a mug');
+  await restarted.hu.idle();
+  assert.strictEqual(restarted.session.data[KEY].tabs[TAB].starting.task, 'order a mug', 'a start in a tab with nothing else to keep is stored');
+  await say(restarted);
+  await restarted.hu.push(TAB);
+  await restarted.hu.idle();
+  restarted.hu = restarted.build();
+  await restarted.hu.ready();
+  assert.deepStrictEqual([restarted.hu.at(TAB).draft, restarted.hu.at(TAB).held, restarted.hu.at(TAB).queue, restarted.state().running], [all + '\nhalf a thou', '', '', false], 'a restart of the worker');
+});
+
+test('of two tasks sent at once, the second is a message for the first', async () => {
+  const w = harness();
+  assert.deepStrictEqual(await Promise.all([w.hu.start(TAB, 'order a mug'), w.hu.start(TAB, 'the blue one')]), [true, true]);
+  assert.deepStrictEqual([sentTo(w, 'startAutomation').map((c) => c.task), sentTo(w, 'steerAutomation').map((c) => c.text)], [['order a mug'], ['the blue one']]);
+});
+
 test('the bar follows a run that goes to another tab', async () => {
   const w = harness();
   await w.hu.start(TAB, 'find the price');
@@ -552,6 +638,50 @@ test('a task for a coding agent asks first, then shows its feed and its answer',
   assert.deepStrictEqual(last(), { phase: 'ended', reason: 'completed' }, 'the page puts out its glow');
   assert.deepStrictEqual([card.last('card').view, card.last('card').result.text, w.state().running], ['result', 'All tidy.', false]);
   assert.deepStrictEqual(w.messages(w.hu.at(TAB).seen[0]), ['user: tidy my inbox', 'assistant: All tidy.']);
+});
+
+// The worker takes a consent only with the very text it was asked for (utils/delegation-consent.js).
+test('what is sent while a coding agent starts joins the task the user allows', async () => {
+  let asked = 0;
+  const replies = {
+    FSB_DELEGATION_PREFLIGHT: () => provider,
+    FSB_DELEGATION_CONSENT: () => ({ ok: true, trusted: false, challengeId: 'ch' + (asked += 1), providerId: 'claude-code' }),
+    FSB_DELEGATION_START: () => ({ ok: true, snapshot: snapshotOf('starting') })
+  };
+  const w = starting('FSB_DELEGATION_CONSENT', { replies });
+  const card = await w.frame('card');
+  const { go } = await w.begin('tidy my inbox');
+  await w.hu.steer(TAB, 'only the newsletters');
+  await w.hu.steer(TAB, 'then email me', true);
+  await go();
+  const all = 'tidy my inbox\nonly the newsletters\nthen email me';
+  assert.deepStrictEqual(sentTo(w, 'FSB_DELEGATION_CONSENT').map((c) => c.task), ['tidy my inbox', all]);
+  assert.deepStrictEqual([w.hu.at(TAB).card.task, w.hu.at(TAB).card.challengeId, w.hu.at(TAB).draft, w.hu.at(TAB).queue], [all, 'ch2', all, ''], 'the question is about all of it, and so is the box');
+  w.delegations.d1 = snapshotOf('starting');
+  await card.say({ type: 'consent', allow: true, trust: false });
+  assert.deepStrictEqual(sentTo(w, 'FSB_DELEGATION_START'), [{ type: 'FSB_DELEGATION_START', challengeId: 'ch2', task: all }]);
+  assert.strictEqual(w.hu.at(TAB).draft, '');
+});
+
+test('a trusted coding agent gets the message in its task; once it is asked to start, a message is for later', async () => {
+  const w = starting('FSB_DELEGATION_PREFLIGHT', { replies: {
+    FSB_DELEGATION_PREFLIGHT: () => provider,
+    FSB_DELEGATION_CONSENT: () => ({ ok: true, trusted: true, providerId: 'claude-code' })
+  } });
+  let run;
+  w.replies.FSB_DELEGATION_START = () => new Promise((resolve) => { run = resolve; });
+  w.delegations.d1 = snapshotOf('starting');
+  const { started, go } = await w.begin('tidy my inbox');
+  await w.hu.steer(TAB, 'only the newsletters');
+  await w.hu.steer(TAB, 'then email me', true);
+  go();
+  while (!run) await tick();
+  assert.strictEqual(sentTo(w, 'FSB_DELEGATION_START')[0].task, 'tidy my inbox\nonly the newsletters');
+  await w.hu.steer(TAB, 'and archive the rest');
+  assert.strictEqual(w.statuses.pop().data.statusText, 'Queued for when this task ends');
+  run({ ok: true, snapshot: snapshotOf('starting') });
+  assert.strictEqual(await started, true);
+  assert.deepStrictEqual([w.hu.at(TAB).queue, w.hu.at(TAB).held, sentTo(w, 'steerAutomation').length], ['then email me\nand archive the rest', '', 0]);
 });
 
 test('the answer of a coding agent says what the run used', async () => {

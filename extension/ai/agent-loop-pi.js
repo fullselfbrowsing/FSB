@@ -81,7 +81,8 @@
   const REFUSALS = /^(refusal|content_filter|SAFETY|RECITATION|PROHIBITED_CONTENT|BLOCKLIST|SPII|sensitive)$/;
   const NO_SETTINGS = { providerKey: '', model: '', timeLimitMs: 600000, windowTokens: 128000, outputCap: 4096, maxSteps: 1, capabilityTools: false, earlier: '' };
   const END = { action: 'end' };
-  const live = new Map();   // sessionId -> run, for steer()
+  const live = new Map();    // sessionId -> run, for steer()
+  const early = new Map();   // sessionId -> messages for a run that is not live yet
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   function log(level, text, data) {
@@ -812,6 +813,7 @@
       finishTurn: guard((turn) => finishTurn(run, turn), END),
       prepareRequest: async () => { if (typeof root.ensureLatticeOffscreen === 'function') await root.ensureLatticeOffscreen(); }
     });
+    for (const message of run.unread) run.agent.steer(message);   // sent while the run started: Pi adds them to the first request
     run.agent.subscribe(guard((event) => onEvent(run, event)));
     run.signal.addEventListener('abort', () => run.agent.abort(), { once: true });
     if (typeof options.startKeepAlive === 'function') options.startKeepAlive();
@@ -834,7 +836,7 @@
    */
   async function run(sessionId, options) {
     const session = options && options.activeSessions ? options.activeSessions.get(sessionId) : null;
-    if (!session) return;
+    if (!session) { early.delete(sessionId); return; }
     // handleStartAutomation checks this before it creates the session. Checked
     // again here before the first await, so of two runs started together exactly one wins.
     const busy = tabBusy(options.activeSessions, session.tabId, sessionId);
@@ -857,6 +859,7 @@
       }
     }
     live.set(sessionId, state);
+    for (const message of takeEarly(sessionId)) take(state, message);
     try {
       if (busy) {
         await finalize(state, { outcome: 'error', reason: 'tab_busy', keepOverlay: true, error: BUSY_TEXT });
@@ -883,22 +886,39 @@
     }
   }
 
+  // Unread until the model gets it. Its text may go into a password field (loop-tools.js dispatch).
+  function take(state, message) {
+    state.unread.add(message);
+    state.given.push(textOf(message));
+  }
+
+  function takeEarly(sessionId) {
+    const messages = early.get(sessionId) || [];
+    early.delete(sessionId);
+    return messages;
+  }
+
   /**
    * A message from the user to a running task. Pi hands it to the model after
    * the calls in progress finish, and a closing call waits until it has (see
    * beforeCall). Returns false when no pi run is working on that session, and
    * once the run is closing or writing its report: the model can no longer
    * act on it then, so the bar queues it as the next task instead.
+   *
+   * A run takes a while from its session to its first model call. A message
+   * sent meanwhile is kept for that call. `starting`: the caller knows that
+   * the session is at work, so its run is still to come.
    */
-  function steer(sessionId, text) {
+  function steer(sessionId, text, starting) {
     const state = live.get(sessionId);
     const words = String(text || '').trim();
-    if (!state || !state.agent || state.ended || state.stopped() || !words) return false;
-    if (state.ending || state.wrapping || state.limit) return false;
+    if (!words || (!state && starting !== true)) return false;
     const message = Object.assign(note(words), { fromUser: true });   // a trim keeps it (loop-context.js trim)
-    state.unread.add(message);
-    state.given.push(words);
-    state.agent.steer(message);
+    if (!state) { early.set(sessionId, (early.get(sessionId) || []).concat(message)); return true; }
+    if (state.ended || state.stopped()) return false;
+    if (state.ending || state.wrapping || state.limit) return false;
+    take(state, message);
+    if (state.agent) state.agent.steer(message);   // else start() does, as soon as there is one
     return true;
   }
 
@@ -909,7 +929,7 @@
    */
   function takeUnread(sessionId) {
     const state = live.get(sessionId);
-    return state ? handBack(state) : [];
+    return state ? handBack(state) : takeEarly(sessionId).map(textOf);
   }
 
   const api = { run, steer, takeUnread, tabBusy, ask, BUSY_TEXT, LIMITS, REASONS };

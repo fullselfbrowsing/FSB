@@ -1860,6 +1860,64 @@ scenario('a message sent while the run works reaches the model after the calls i
   t.eq(only(t, world, id).result, 'Used the blue button', 'the run ends as the model decides');
 });
 
+// Found in review: a session works for seconds before its loop can take a message, and one sent then was lost.
+// Three moments: before run() is called (the worker waits for the page), while
+// the run is set up, and once it is live but has no agent yet.
+function earlyMessages(world, id) {
+  const pi = world.get('FsbPiLoop');
+  const taken = [pi.steer(id, 'The blue one.', true)];
+  const once = (target, method, text) => {
+    const real = target[method];
+    target[method] = (...args) => { target[method] = real; taken.push(pi.steer(id, text, true)); return real.apply(target, args); };
+  };
+  once(world.chrome.storage.local, 'get', 'Size M.');
+  once(world.chrome.tabs, 'get', 'The gift code is tulip-7.');
+  return { pi, taken };
+}
+
+scenario('a message sent while the run starts is in the first request', {}, async (t, world) => {
+  const tab = world.addTab();
+  world.model.push(turn('', [call('type_text', { selector: '#code', text: 'tulip-7' })]), done('Ordered the blue one'));
+  const id = world.newSession({ task: 'Order a mug', conversationId: 'conv_early' });
+  const { pi, taken } = earlyMessages(world, id);
+  t.eq([pi.steer(id, 'x'), pi.steer(id, '  ', true)], [false, false], 'only when the caller knows the session is at work, and only with words');
+  pi.run(id, world.loopOptions(id));
+  await world.run();
+  t.eq(taken, [true, true, true], 'taken before the run, during its setup and before its agent');
+  const turns = world.model.normalized()[0].turns.filter((one) => one.role === 'user').map((one) => one.text).join('\n');
+  const at = ['Task: Order a mug', 'The blue one.', 'Size M.', 'The gift code is tulip-7.'].map((text) => turns.indexOf(text));
+  t.ok(at.every((where, i) => where >= 0 && (!i || where > at[i - 1])), 'the first request has them after the task, in order (' + at.join() + ')');
+  t.eq(tab.page.log.map((entry) => [entry.params.text, entry.params.refuseSecret]), [['tulip-7', undefined]], 'and their text counts as given');
+  t.ok(!('unread' in only(t, world, id)), 'nothing is handed back');
+  t.eq(pi.takeUnread(id), [], 'and nothing is left to take');
+});
+
+scenario('a message sent while the run starts comes back when that run never asks the model', { wires: ['xai'], modelError: 'No such model' }, async (t, world) => {
+  world.addTab();
+  const id = world.newSession({ task: 'Order a mug' });
+  const { pi, taken } = earlyMessages(world, id);
+  pi.run(id, world.loopOptions(id));
+  await world.run();
+  const end = only(t, world, id);
+  t.eq([end.action, taken.slice(0, 2), (end.unread || []).slice(0, 2)], ['automationError', [true, true], ['The blue one.', 'Size M.']], 'the setup failed, and its terminal message hands the text back');
+});
+
+scenario('a message sent before a run that is stopped, or never comes, is handed over once', { wires: ['xai'] }, async (t, world) => {
+  world.addTab();
+  const pi = world.get('FsbPiLoop');
+  const stopped = world.newSession({ task: 'One' });
+  pi.steer(stopped, 'The blue one.', true);
+  await world.userStop(stopped);
+  t.eq(world.terminals(stopped).map((m) => [m.reason, m.unread]), [['user_stopped', ['The blue one.']]], 'the stop hands it back');
+  // The page could not be reached: the session goes without a run (background.js handleStartAutomation).
+  pi.steer('session_gone', 'Size M.', true);
+  t.eq([pi.takeUnread('session_gone'), pi.takeUnread('session_gone')], [['Size M.'], []], 'the worker takes it for its own message, once');
+  // A stop between the message and run(): nothing stays behind for a session that is gone.
+  pi.steer('session_nobody', 'Lost?', true);
+  await pi.run('session_nobody', world.loopOptions('session_nobody'));
+  t.eq(pi.takeUnread('session_nobody'), [], 'a run without its session drops it');
+});
+
 scenario('a message sent during the summary is read on the next turn', { piContextWindow: 32000 }, async (t, world) => {
   const tab = world.addTab();
   world.model.push(...longReads(tab, 4), done('Dollars it is'));
@@ -1930,9 +1988,14 @@ scenario('a message a failed run never read goes back with its terminal message'
   const steer = world.get('FsbPiLoop').steer;
   let taken = null;
   world.clock.setTimeout(() => { taken = steer(id, 'Use the blue button instead.'); }, 1000);
+  // Its error is out and its last frame still shows: nothing would read a message now.
+  let ended = null;
+  const watch = () => { if (world.terminals(id).length) ended = steer(id, 'One more thing.'); else world.clock.setTimeout(watch, 100); };
+  world.clock.setTimeout(watch, 2000);
   await world.run();
   const end = only(t, world, id);
   t.eq([taken, end.action, end.unread], [true, 'automationError', ['Use the blue button instead.']], 'the run failed before reading it, and its terminal message hands it back');
+  t.eq(ended, false, 'from then on it takes no more');
   world.model.push(done('Done'));
   const clean = world.go({ sessionId: 'session_clean', task: 'Second' });
   await world.run();
@@ -1962,12 +2025,13 @@ scenario('background.js passes a message to the running task only from an extens
   const from = source.indexOf("    case 'steerAutomation': {");
   const to = source.indexOf('\n    case ', from + 1);
   t.ok(from > 0 && to > from, 'the router has a steerAutomation case');
-  const route = new Function('request', 'sender', 'sendResponse', 'chrome', 'FsbPiLoop', 'switch (request.action) {\n' + source.slice(from, to) + '\n}');
+  const route = new Function('request', 'sender', 'sendResponse', 'chrome', 'FsbPiLoop', 'activeSessions', 'switch (request.action) {\n' + source.slice(from, to) + '\n}');
   const steered = [];
-  const engine = { steer: (id, text) => { steered.push([id, text]); return id === 'session_live'; } };
+  const engine = { steer: (id, text, starting) => { steered.push([id, text, starting]); return id === 'session_live'; } };
+  const sessions = new Map([['session_live', { status: 'running' }], ['session_ending', { status: 'running', isTerminating: true }], ['session_stopped', { status: 'stopped' }]]);
   const ask = (sender, sessionId, loop) => {
     let reply = null;
-    route({ action: 'steerAutomation', sessionId, text: 'Use the blue button.' }, sender, (r) => { reply = r; }, { runtime: { id: 'ext_self' } }, loop);
+    route({ action: 'steerAutomation', sessionId, text: 'Use the blue button.' }, sender, (r) => { reply = r; }, { runtime: { id: 'ext_self' } }, loop, sessions);
     return reply;
   };
   t.eq(ask({ id: 'ext_self', url: 'chrome-extension://ext_self/ui/heads-up.html' }, 'session_live', engine), { success: true }, 'the bar reaches the running task, through the worker');
@@ -1976,7 +2040,9 @@ scenario('background.js passes a message to the running task only from an extens
   t.eq(ask({ id: 'ext_other' }, 'session_live', engine), { success: false }, 'another extension is refused');
   t.eq(ask(null, 'session_live', engine), { success: false }, 'no sender, no message');
   t.eq(ask({ id: 'ext_self' }, 'session_live', undefined), { success: false }, 'with no loop loaded the answer is no');
-  t.eq(steered, [['session_live', 'Use the blue button.'], ['session_other', 'Use the blue button.']], 'refused senders never reach the engine');
+  t.eq(steered, [['session_live', 'Use the blue button.', true], ['session_other', 'Use the blue button.', false]], 'refused senders never reach the engine');
+  for (const id of ['session_ending', 'session_stopped']) ask({ id: 'ext_self' }, id, engine);
+  t.eq(steered.slice(2).map((one) => one[2]), [false, false], 'only a session at work can have its run still to come');
 });
 
 scenario('background.js takes the unread messages of a stop before it cleans the run up', { wires: ['xai'], standalone: true }, async (t, env) => {
@@ -1986,6 +2052,8 @@ scenario('background.js takes the unread messages of a stop before it cleans the
   const take = stop.indexOf('? FsbPiLoop.takeUnread(sessionId) : [];');
   t.ok(take > stop.indexOf("    session.status = 'stopped';") && take < stop.indexOf('await cleanupSession(sessionId);'), 'once the stop refuses new messages, before the run is gone');
   t.ok(stop.includes('        ...(unread.length ? { unread } : {})\n      });'), 'and sends them with the stop\'s terminal message');
+  const begin = background.slice(background.indexOf('async function handleStartAutomation('), background.indexOf('// Exit early - do not start the automation loop'));
+  t.ok(/const unread = FsbPiLoop\.takeUnread\(sessionId\);\s*fsbBroadcastAutomationLifecycle\(\{[^}]*error: 'Could not connect to the page\.[^}]*\.\.\.\(unread\.length \? \{ unread \} : \{\}\)\s*\}\)/.test(begin), 'a start whose page cannot be reached hands them back too');
 });
 
 // ---- typing in the bar while the run works ---------------------------------
