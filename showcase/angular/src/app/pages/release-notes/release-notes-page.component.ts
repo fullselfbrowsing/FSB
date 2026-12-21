@@ -17,6 +17,7 @@ import { pageSchema } from '../../core/seo/page-schema';
 import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
 import { APP_VERSION } from '../../core/seo/version';
+import { SpeedBarsDirective } from './speed-bars.directive';
 
 const ROUTE_PATH = '/release-notes';
 const OG_IMAGE = `${HOST}/assets/fsb_logo_dark.png`;
@@ -36,6 +37,7 @@ interface ReleaseEntry {
 @Component({
   selector: 'app-release-notes-page',
   standalone: true,
+  imports: [SpeedBarsDirective],
   templateUrl: './release-notes-page.component.html',
   styleUrl: './release-notes-page.component.scss',
 })

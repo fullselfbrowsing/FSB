@@ -36,7 +36,8 @@ calls.
 
 A picture of speed uses one scale for every bar, so length is time. If it
 moves, it moves in real time: a bar for 0.47 seconds is finished after 0.47
-seconds. Reduced motion shows the finished bars.
+seconds, and its number counts up with it. Reduced motion shows the finished
+bars.
 
 Everywhere else the old rule holds: no timings, versions in prose, tool counts
 or benchmark scores typed by hand. Other pages take every number from its
@@ -53,8 +54,8 @@ test compares each bar's length with the time printed beside it.
 ## Evidence
 
 - `showcase/angular/src/app/pages/release-notes/release-notes-page.component.html`:
-  the 1.0.0 performance section and its measurement note. `rnRealTime` in the
-  `.scss` beside it moves the bars.
+  the 1.0.0 performance section and its measurement note. `speed-bars.directive.ts`
+  beside it grows the bars and counts their times from one clock.
 - `showcase/angular/src/app/pages/release-notes/release-notes-page.component.spec.ts`:
   the bars against their printed times.
 - `CHANGELOG.md`, v1.0.0 Performance and Fixed: the figures, the script, the
