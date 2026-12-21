@@ -1582,7 +1582,7 @@
     "message": "17 カテゴリにわたります"
   },
   "entry_feat_tools": {
-    "message": "71 個の MCP ツール"
+    "message": "72 個の MCP ツール"
   },
   "entry_feat_tools_sub": {
     "message": "エージェントから"
@@ -1657,7 +1657,7 @@
     "message": "FSB はエージェントの MCP 設定へ自分を書き込みます。"
   },
   "entry_mcp_2b": {
-    "message": "ツール 71 個"
+    "message": "ツール 72 個"
   },
   "entry_mcp_2c": {
     "message": "、手動の JSON は不要です。"
@@ -1779,7 +1779,7 @@
     "message": "ツール"
   },
   "entry_sum_68": {
-    "message": "71 個が利用可能"
+    "message": "72 個が利用可能"
   },
   "entry_sum_access": {
     "message": "アクセス"

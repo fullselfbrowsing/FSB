@@ -1582,7 +1582,7 @@
     "message": "Mencakup 17 kategori"
   },
   "entry_feat_tools": {
-    "message": "71 alat MCP"
+    "message": "72 alat MCP"
   },
   "entry_feat_tools_sub": {
     "message": "Dari agen Anda"
@@ -1657,7 +1657,7 @@
     "message": "FSB menambahkan dirinya ke konfigurasi MCP agen Anda."
   },
   "entry_mcp_2b": {
-    "message": "71 alat"
+    "message": "72 alat"
   },
   "entry_mcp_2c": {
     "message": ", tanpa edit JSON."
@@ -1779,7 +1779,7 @@
     "message": "Alat"
   },
   "entry_sum_68": {
-    "message": "71 tersedia"
+    "message": "72 tersedia"
   },
   "entry_sum_access": {
     "message": "Akses"

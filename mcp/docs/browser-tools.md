@@ -263,8 +263,9 @@ While a dialog is open, the next call answers it. `press_key` with Enter accepts
 | Vault | 4 | `list_credentials`, `fill_credential`, `list_payment_methods`, `use_payment_method` |
 | Settings | 1 | `settings` |
 | Browsers and profiles | 1 | `list_browsers` |
+| Android phones | 1 | `pair_phone` |
 
-`fsb-mcp-server` registers 71 tools.
+`fsb-mcp-server` registers 72 tools.
 
 ### Autopilot (3)
 
@@ -384,6 +385,14 @@ Writes use the same storage keys and rules as the Control Panel, so autopilot, `
 | `list_browsers` | List every browser the extension is running in (each Chrome profile, other Chromium browsers, Safari) with the `browser` value that names it, the browser and profile name, its extension version, windows, tabs, and the tab in front, plus the profiles that have FSB installed but are not connected. |
 
 `list_browsers` is answered by the MCP server and is not part of the extension's tool registry. To work in a browser, pass its `browser` value to `open_tab`, `list_tabs`, or `run_task`. See [Several Browsers And Profiles On One Server](#several-browsers-and-profiles-on-one-server).
+
+### Android Phones (1)
+
+| Tool | Purpose |
+|------|---------|
+| `pair_phone` | Show a single-use code that pairs an Android phone over the same Wi-Fi or the USB cable. |
+
+`pair_phone` is answered by the MCP server and needs no browser. A paired phone is then an entry in `list_browsers`, and most of the tools above work on it. See [Android phones](android.md) for the app, pairing, and what each tool does there.
 
 ### Tool Count Contract
 

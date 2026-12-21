@@ -1582,7 +1582,7 @@
     "message": "В 17 категориях"
   },
   "entry_feat_tools": {
-    "message": "71 MCP-инструмент"
+    "message": "72 MCP-инструмента"
   },
   "entry_feat_tools_sub": {
     "message": "Прямо из вашего агента"
@@ -1657,7 +1657,7 @@
     "message": "FSB сам добавляет себя в конфигурацию MCP агента."
   },
   "entry_mcp_2b": {
-    "message": "71 инструмент"
+    "message": "72 инструмента"
   },
   "entry_mcp_2c": {
     "message": ", никакого ручного JSON."
@@ -1779,7 +1779,7 @@
     "message": "Инструменты"
   },
   "entry_sum_68": {
-    "message": "доступен 71"
+    "message": "доступны 72"
   },
   "entry_sum_access": {
     "message": "Доступ"

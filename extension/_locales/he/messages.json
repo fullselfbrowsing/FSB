@@ -1582,7 +1582,7 @@
     "message": "ב-17 קטגוריות"
   },
   "entry_feat_tools": {
-    "message": "71 כלי MCP"
+    "message": "72 כלי MCP"
   },
   "entry_feat_tools_sub": {
     "message": "מהסוכן שלך"
@@ -1657,7 +1657,7 @@
     "message": "FSB מוסיף את עצמו להגדרות ה-MCP של הסוכן שלכם."
   },
   "entry_mcp_2b": {
-    "message": "71 כלים"
+    "message": "72 כלים"
   },
   "entry_mcp_2c": {
     "message": ", בלי לערוך JSON ידנית."
@@ -1779,7 +1779,7 @@
     "message": "כלים"
   },
   "entry_sum_68": {
-    "message": "71 זמינים"
+    "message": "72 זמינים"
   },
   "entry_sum_access": {
     "message": "גישה"

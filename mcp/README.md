@@ -294,4 +294,4 @@ For a whole delegated task, `run_task` starts the extension’s own agent loop. 
 
 ## Package guides
 
-The installed package includes `docs/clients.md`, `docs/browser-tools.md`, `docs/runtime.md`, and `docs/releases.md` for offline use. [Compatibility and development](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) · [Extension guide](https://github.com/fullselfbrowsing/FSB/blob/main/extension/README.md) · [MIT license](https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE)
+The installed package includes `docs/clients.md`, `docs/browser-tools.md`, `docs/android.md`, `docs/runtime.md`, and `docs/releases.md` for offline use. [Compatibility and development](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) · [Extension guide](https://github.com/fullselfbrowsing/FSB/blob/main/extension/README.md) · [MIT license](https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE)

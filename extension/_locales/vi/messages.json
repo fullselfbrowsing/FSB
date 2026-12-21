@@ -1582,7 +1582,7 @@
     "message": "Thuộc 17 danh mục"
   },
   "entry_feat_tools": {
-    "message": "71 công cụ MCP"
+    "message": "72 công cụ MCP"
   },
   "entry_feat_tools_sub": {
     "message": "Từ tác nhân của bạn"
@@ -1657,7 +1657,7 @@
     "message": "FSB tự ghi thông tin của mình vào cấu hình MCP của tác nhân."
   },
   "entry_mcp_2b": {
-    "message": "71 công cụ"
+    "message": "72 công cụ"
   },
   "entry_mcp_2c": {
     "message": ", không cần sửa JSON thủ công."
@@ -1779,7 +1779,7 @@
     "message": "Công cụ"
   },
   "entry_sum_68": {
-    "message": "Có sẵn 71"
+    "message": "Có sẵn 72"
   },
   "entry_sum_access": {
     "message": "Quyền truy cập"
