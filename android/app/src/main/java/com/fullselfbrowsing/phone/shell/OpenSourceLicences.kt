@@ -36,6 +36,9 @@ internal object OpenSourceLicences {
     private const val APACHE = "Apache License 2.0"
     private const val APACHE_TEXT = "apache-2.0.txt"
     private const val MPL_TEXT = "mpl-2.0.txt"
+
+    /** The text reader's notices. They hold every one of the barcode scanner's, word for word. */
+    private const val ML_KIT_TEXT = "mlkit-third-party-licenses.txt"
     private const val AOSP = "The Android Open Source Project"
 
     /** The list in the order the dialog shows it. Font Awesome is listed only when the app carries its vault glyph. */
@@ -68,7 +71,11 @@ internal object OpenSourceLicences {
         add(Licence("ML Kit barcode scanning", "17.3.0", "ML Kit Terms of Service, https://developers.google.com/ml-kit/terms",
             "Google LLC. With ML Kit common 18.11.0, vision common 17.3.0, vision interfaces 16.3.0, barcode scanning " +
                 "common 17.0.0 and the bundled scanner 18.3.1. ML Kit's own notices for the libraries it includes follow.",
-            listOf("mlkit-third-party-licenses.txt"), listOf("com.google.mlkit:barcode-scanning:17.3.0")))
+            listOf(ML_KIT_TEXT), listOf("com.google.mlkit:barcode-scanning:17.3.0")))
+        add(Licence("ML Kit text recognition", "16.0.1", "ML Kit Terms of Service, https://developers.google.com/ml-kit/terms",
+            "Google LLC. It reads a card for the vault, on the phone. With the bundled Latin models 17.0.0, text recognition " +
+                "19.0.1 and its common part 19.1.0. ML Kit's own notices for the libraries it includes follow.",
+            listOf(ML_KIT_TEXT), listOf("com.google.mlkit:text-recognition:16.0.1")))
         add(Licence("Google Play services libraries ML Kit uses", "",
             "Android Software Development Kit License, https://developer.android.com/studio/terms.html",
             "Google LLC. Base 18.5.0, Basement 18.4.0, Tasks 18.2.0, and the ML Kit image library 1.0.0-beta1.",

@@ -194,9 +194,12 @@ internal object VaultCopy {
     const val LOGINS_COUNT = "Logins "
     const val CARDS_COUNT = "Cards "
 
+    /** A card by its last four digits. */
+    fun lastFour(last4: String): String = "•••• $last4"
+
     /** FSB's "•••• 4242 · Exp 08/2029": the last four, then the expiry (MM/YYYY, as the index keeps it). */
     fun cardLine(last4: String, expiry: String): String = listOfNotNull(
-        last4.takeIf { it.isNotEmpty() }?.let { "•••• $it" },
+        last4.takeIf { it.isNotEmpty() }?.let(::lastFour),
         expiry.takeIf { it.isNotEmpty() }?.let { "Exp $it" },
     ).joinToString(" · ")
 
@@ -220,13 +223,16 @@ internal object VaultCopy {
     const val HOLDER_PLACEHOLDER = "Name on card"
     const val NUMBER_FIELD = "Card Number"
     const val NUMBER_PLACEHOLDER = "1234 5678 9012 3456"
-    const val NUMBER_HELP = "Card brand is detected automatically as you type."
     const val MONTH_FIELD = "Expiry Month"
     const val MONTH_PLACEHOLDER = "Month"
     const val YEAR_FIELD = "Expiry Year"
     const val YEAR_PLACEHOLDER = "2029"
     const val CVV_FIELD = "Security code (optional)"
+
+    /** American Express prints a code of four digits, on the front. */
+    const val CVV_FIELD_FOUR = "4-digit code (optional)"
     const val CVV_PLACEHOLDER = "123"
+    const val CVV_PLACEHOLDER_FOUR = "1234"
     const val CVV_KEPT = "Leave blank to keep the saved code"
     const val SHOW_CODE = "Show security code"
     const val HIDE_CODE = "Hide security code"
@@ -246,6 +252,23 @@ internal object VaultCopy {
     const val BAD_CARD_NUMBER = "Invalid card number"
     const val BAD_EXPIRY = "Card is expired or expiry is invalid"
     const val BAD_CVV = "The security code must be 3 or 4 digits"
+
+    // Reading a card with the camera. The words between asterisks take the accent.
+    const val SCAN_CARD = "Scan card"
+    const val SCAN_AGAIN = "Scan again"
+    const val SCAN_FILLED = "Filled from your card. Check it before you save."
+    const val HERO_SCAN = "Scan *card*"
+    const val SCAN_INTRO = "Read on this phone. No photo is kept."
+    const val SCAN_LOOKING = "Hold the card in the frame"
+    const val SCAN_STEADY = "Keep it still"
+    const val SCAN_HARD = "Can’t read it yet. Try more light, or turn the card over."
+    const val SCAN_DONE = "Got it"
+    const val SCAN_NUMBER = "Number"
+    const val SCAN_EXPIRY = "Expiry"
+    const val SCAN_NAME = "Name"
+    const val CAMERA_VIEW = "Camera view"
+    const val LIGHT = "Light"
+    const val TYPE_INSTEAD = "Type it instead"
 
     // The lock screen PIN in the logins list, and its dialogs. The labels carry no digit; the rule may.
     const val DEVICE_PIN_TITLE = "Lock screen PIN"

@@ -19,7 +19,7 @@ class LicencesTest {
     private val assets = "android/app/src/main/assets/licenses"
     private val shell = "android/app/src/main/java/com/fullselfbrowsing/phone/shell"
     private val vaultGlyph = "android/app/src/main/res/drawable/ic_vault.xml"
-    private val mlKitSha256 = "e9b45ff61aa848676acbf17cc816b2bc3dbf9ae1b57b92ea4018bb0a44347614"
+    private val mlKitSha256 = "b7d81734e6144858be69ba7538c0f4fcb9cc6a904437af90d6186abfe2a9627c"
     private val mplSha256 = "66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172"
 
     /**
@@ -43,6 +43,9 @@ class LicencesTest {
         "vision interfaces 16.3.0" to listOf("vision-interfaces-16.3.0"),
         "barcode scanning common 17.0.0" to listOf("barcode-scanning-common-17.0.0"),
         "bundled scanner 18.3.1" to listOf("play-services-mlkit-barcode-scanning-18.3.1"),
+        "bundled Latin models 17.0.0" to listOf("text-recognition-bundled-common-17.0.0"),
+        "text recognition 19.0.1" to listOf("play-services-mlkit-text-recognition-19.0.1"),
+        "common part 19.1.0" to listOf("play-services-mlkit-text-recognition-common-19.1.0"),
         "Base 18.5.0" to listOf("play-services-base-18.5.0"),
         "Basement 18.4.0" to listOf("play-services-basement-18.4.0"),
         "Tasks 18.2.0" to listOf("play-services-tasks-18.2.0"),
@@ -95,6 +98,10 @@ class LicencesTest {
         "vision-common.properties" to "ML Kit barcode scanning",
         "vision-interfaces.properties" to "ML Kit barcode scanning",
         "play-services-mlkit-barcode-scanning.properties" to "ML Kit barcode scanning",
+        "text-recognition.properties" to "ML Kit text recognition",
+        "text-recognition-bundled-common.properties" to "ML Kit text recognition",
+        "play-services-mlkit-text-recognition.properties" to "ML Kit text recognition",
+        "play-services-mlkit-text-recognition-common.properties" to "ML Kit text recognition",
         "play-services-base.properties" to "Google Play services libraries ML Kit uses",
         "play-services-basement.properties" to "Google Play services libraries ML Kit uses",
         "play-services-tasks.properties" to "Google Play services libraries ML Kit uses",

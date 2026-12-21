@@ -36,11 +36,11 @@ class VaultTabSourceTest {
 
     @Test fun noVaultScreenKeepsCopiesOrLogsAndTheLockLogsNothing() {
         val screens = File(repo(), "$root/shell").listFiles { file ->
-            file.name.endsWith(".kt") && (file.name.startsWith("Vault") || file.name == "PinBoxes.kt")
+            file.name.endsWith(".kt") && (file.name.startsWith("Vault") || file.name in setOf("PinBoxes.kt", "CardScanScreen.kt"))
         }!!.toList()
         val names = screens.map { it.name }.toSet()
         assertTrue("$names", names.containsAll(listOf("VaultTab.kt", "VaultScreenOps.kt", "VaultCopy.kt", "VaultSurface.kt",
-            "PinBoxes.kt", "VaultForms.kt", "VaultCards.kt", "VaultTransfer.kt")))
+            "PinBoxes.kt", "VaultForms.kt", "VaultCards.kt", "VaultTransfer.kt", "CardScanScreen.kt")))
         val logging = listOf("Log.", "println", "printStackTrace", "AuditLog")
         for (file in screens) {
             val text = file.readText()
@@ -144,10 +144,9 @@ class VaultTabSourceTest {
         // The ids the row check reads are the rows drawn, after the chip, the search and Show more.
         assertTrue(cards.indexOf("val visible = matches.take(rows)") in 0 until cards.indexOf("val visibleIds = visiblePins + visible.map { it.id }"))
         // The shown value never reaches semantics: its only accessibility text is the label (B-CR-01).
-        assertTrue(cards.contains("Text(value, Modifier.clearAndSetSemantics { contentDescription = heard }, fontFamily = mono"))
+        assertTrue(cards.contains("Text(if (login) value else groupedNumber(value), Modifier.clearAndSetSemantics { contentDescription = heard },"))
         assertTrue(cards.contains("val heard = if (login) VaultCopy.PASSWORD_SHOWN else VaultCopy.CARD_NUMBER_SHOWN"))
-        assertFalse(cards.contains("Text(value, fontFamily"))
-        assertEquals(1, Regex("Text\\(value\\b").findAll(cards).count())
+        assertEquals(0, Regex("Text\\(value\\b").findAll(cards).count())
         for (label in listOf(VaultCopy.PASSWORD_SHOWN, VaultCopy.CARD_NUMBER_SHOWN)) assertFalse(label, label.any { it.isDigit() })
         // The value is never put where it outlives the row.
         for (name in listOf("prefs", "putString", "Intent(", "SharedPreferences")) assertFalse(name, cards.contains(name))
@@ -186,14 +185,63 @@ class VaultTabSourceTest {
         assertFalse(secret.contains("if (visible) VisualTransformation"))
         // The eye's preview is a line whose only semantics is the label: the typed value reaches no accessibility node.
         assertTrue(secret.contains("if (visible && value.isNotEmpty()) {"))
-        assertTrue(secret.contains("Text(value, Modifier.padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = heard },"))
-        assertEquals(1, secret.split("Text(value").size - 1)
+        assertTrue(secret.contains("Text(shown, Modifier.padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = heard },"))
+        assertEquals(1, secret.split("Text(shown").size - 1)
+        assertFalse(secret.contains("Text(value"))
         // Each secret field says which value is shown, never the value: the password, the card number, the security code,
         // and the lock screen PIN's in its own dialog (quick task 261216-tr0, plan 2).
         for (heard in listOf("VaultCopy.PASSWORD_SHOWN,", "VaultCopy.CARD_NUMBER_SHOWN,", "VaultCopy.CODE_SHOWN,")) {
             assertTrue(heard, forms.contains(heard))
         }
         assertEquals(3, Regex("(?<!fun )SecretField\\(").findAll(forms).count())
+    }
+
+    /**
+     * Phase 11, step 9: a card is read inside the Vault tab, over the panel and in its window, so the tab's capture block and
+     * its lock hold. What was read only fills the form in; nothing is stored, logged or handed to another screen.
+     */
+    @Test fun aCardIsScannedInsideTheTabAndOnlyFillsTheFormIn() {
+        val forms = source("shell/VaultForms.kt")
+        val card = forms.substringAfter("internal fun CardForm(").substringBefore("\n}\n")
+        assertTrue(card.contains("if (scanning) OverPanel {\n        CardScanScreen("))
+        assertTrue(card.contains("if (draft == null && hasCamera(context)) {"))
+        val filled = card.substringAfter("onRead = { card ->").substringBefore("}, onClose")
+        assertTrue(filled.contains("number = card.number"))
+        assertFalse(filled.contains("onSave"))
+        assertFalse(filled.contains("cvv = card"))
+        // The field keeps digits only, and the note says to check what the camera read.
+        assertTrue(card.contains("number = typed.filter { it in '0'..'9' }.take(CARD_DIGITS)"))
+        assertTrue(card.contains("if (scanned) Text(VaultCopy.SCAN_FILLED"))
+
+        val scan = source("shell/CardScanScreen.kt")
+        for (never in listOf("Activity::class", "setResult", "putExtra", "File(", "Bitmap", "MediaStore", "FLAG_SECURE", "ImageCapture",
+            "SharedPreferences", "PhoneSettings", "Diagnostics", "HttpURL", "OkHttp")) {
+            assertFalse("CardScanScreen.kt names $never", scan.contains(never))
+        }
+        // The one screen it opens is this app's page in Android's settings, under the pickers' hold.
+        assertEquals(1, Regex("""\bIntent\(""").findAll(scan).count())
+        val settings = scan.substringAfter("private fun openCameraSettings(").substringBefore("\n}\n")
+        assertTrue(settings.indexOf("VaultLock.holdForPicker(") in 0 until settings.indexOf("startActivity("))
+        assertTrue(settings.contains("VaultLock.releaseHold()"))
+        // The camera, the reader and its thread end with the screen, and a frame that comes later is dropped.
+        val camera = scan.substringAfter("private fun CardCamera(").substringBefore("\n}\n")
+        val end = camera.substringAfter("onDispose {")
+        for (call in listOf("gone = true", "release?.invoke()", "reader.close()", "executor.shutdown()")) assertTrue(call, end.contains(call))
+        assertTrue(camera.contains("if (gone || media == null) return image.close()"))
+        assertTrue(camera.contains(".addOnCompleteListener { image.close() }"))
+        // Each frame is upright before it is read, so a word's place in it is its place on the screen.
+        assertTrue(camera.contains(".setOutputImageRotationEnabled(true)"))
+        // The bundled reader works without Google Play services and sends no picture anywhere.
+        val build = File(repo(), "android/app/build.gradle.kts").readText()
+        assertTrue(build.contains("implementation(\"com.google.mlkit:text-recognition:16.0.1\")"))
+        assertFalse(build.contains("play-services-mlkit"))
+
+        // The cover belongs to what drew it: when the form leaves, by a save, another tab or a lock, so does the camera.
+        val cover = source("shell/PanelCover.kt")
+        assertTrue(cover.contains("onDispose { if (cover.content === mine) cover.content = null }"))
+        val panel = source("shell/ControlPanel.kt")
+        assertTrue(panel.contains("LocalPanelCover provides cover"))
+        assertTrue(panel.contains("if (over != null) Modifier.clearAndSetSemantics {} else Modifier"))
     }
 
     /**
@@ -353,7 +401,7 @@ class VaultTabSourceTest {
     @Test fun thePinIsSixDigitsWithNoLengthToChoose() {
         val shell = File(repo(), "$root/shell")
         val screens = shell.listFiles { file ->
-            file.name.endsWith(".kt") && (file.name.startsWith("Vault") || file.name == "PinBoxes.kt")
+            file.name.endsWith(".kt") && (file.name.startsWith("Vault") || file.name in setOf("PinBoxes.kt", "CardScanScreen.kt"))
         }!!.toList()
         for (file in screens) {
             val text = file.readText()

@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.shell
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -47,12 +49,15 @@ import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.act.AppCatalog
 import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.AppAccessStore
+import com.fullselfbrowsing.phone.vault.CARD_DIGITS
 import com.fullselfbrowsing.phone.vault.CardInput
 import com.fullselfbrowsing.phone.vault.EntryDraft
 import com.fullselfbrowsing.phone.vault.FormCheck
 import com.fullselfbrowsing.phone.vault.LoginInput
 import com.fullselfbrowsing.phone.vault.VaultEntryRules
 import com.fullselfbrowsing.phone.vault.VaultModel
+import com.fullselfbrowsing.phone.vault.brandAsTyped
+import com.fullselfbrowsing.phone.vault.groupedNumber
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.YearMonth
@@ -126,9 +131,9 @@ internal fun LoginForm(
 
 /**
  * FSB's card form (saveCardModal at 83b9b3ba), inline in the Vault tab, in FSB's order with the phone's app picker
- * first: App, Nickname, Cardholder Name, Card Number with its live brand badge, Expiry Month and Year, Security
- * code, the billing fields, FSB's storage note, then Cancel and Save Card. On edit the number and the code
- * start blank, and blank keeps them. Save runs VaultEntryRules.cardForm; only an Ok reaches onSave. The number and
+ * first: App, Nickname, Cardholder Name, Card Number with its brand as it is typed, Expiry Month and Year, Security
+ * code, the billing fields, FSB's storage note, then Cancel and Save Card. A new card can be read with the camera
+ * (CardScanScreen), which only fills the fields in. On edit the number and the code start blank, and blank keeps them. Save runs VaultEntryRules.cardForm; only an Ok reaches onSave. The number and
  * code are cleared after each save, and every field when the form closes.
  */
 @Composable
@@ -156,6 +161,8 @@ internal fun CardForm(
     var postal by remember { mutableStateOf(draft?.postalCode.orEmpty()) }
     var country by remember { mutableStateOf(draft?.country.orEmpty()) }
     var problem by remember { mutableStateOf("") }
+    var scanning by remember { mutableStateOf(false) }
+    var scanned by remember { mutableStateOf(false) }
     DisposableEffect(Unit) {
         onDispose {
             app = ""
@@ -177,8 +184,26 @@ internal fun CardForm(
         }
     }
     val open = !busy
+    val context = LocalContext.current
+    if (scanning) OverPanel {
+        CardScanScreen(onRead = { card ->
+            scanning = false
+            scanned = true
+            problem = ""
+            // Another card's code and dates do not stay beside this number.
+            if (card.number != number) cvv = ""
+            number = card.number
+            month = card.month
+            year = card.year
+            if (card.name.isNotEmpty()) holder = card.name
+        }, onClose = { scanning = false })
+    }
     Panel {
         Text(if (draft == null) VaultCopy.ADD_CARD else VaultCopy.EDIT_CARD, fontWeight = FontWeight.SemiBold)
+        if (draft == null && hasCamera(context)) {
+            Secondary(if (scanned) VaultCopy.SCAN_AGAIN else VaultCopy.SCAN_CARD, icon = R.drawable.ic_scan_card) { if (open) scanning = true }
+            if (scanned) Text(VaultCopy.SCAN_FILLED, fontSize = 13.sp, color = colors.onSurfaceVariant)
+        }
         AppField(draft, access, app, appLabel, enabled = open) { pkg, label ->
             app = pkg
             appLabel = label
@@ -186,25 +211,23 @@ internal fun CardForm(
         }
         PlainField(nickname, VaultCopy.NICKNAME_FIELD, open, help = VaultCopy.NICKNAME_HELP) { nickname = it }
         PlainField(holder, VaultCopy.HOLDER_FIELD, open, placeholder = VaultCopy.HOLDER_PLACEHOLDER) { holder = it }
-        // The badge follows the number as it is typed; on edit, until one is typed, the saved card's brand.
-        val brand = if (number.isNotBlank()) brandAsTyped(number) else draft?.cardBrand ?: "unknown"
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(VaultCopy.NUMBER_FIELD, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
-            BrandPill(brandLabel(brand))
-        }
+        // The badge and the spacing follow the number as it is typed. The field keeps its digits only.
+        val brand = brandAsTyped(number)
         SecretField(number, VaultCopy.NUMBER_FIELD, VaultCopy.SHOW_CARD_NUMBER, VaultCopy.HIDE_CARD_NUMBER, VaultCopy.CARD_NUMBER_SHOWN,
             kept = draft?.last4?.takeIf { it.isNotEmpty() }?.let(VaultCopy::numberKept),
-            keyboard = KeyboardType.NumberPassword, placeholder = VaultCopy.NUMBER_PLACEHOLDER, enabled = open) {
-            number = it
+            keyboard = KeyboardType.NumberPassword, placeholder = VaultCopy.NUMBER_PLACEHOLDER, enabled = open,
+            badge = brandLabel(brand).takeIf { brand != "unknown" }, shown = groupedNumber(number)) { typed ->
+            number = typed.filter { it in '0'..'9' }.take(CARD_DIGITS)
         }
-        Text(VaultCopy.NUMBER_HELP, fontSize = 13.sp, color = colors.onSurfaceVariant)
         MonthSelect(month, open) { month = it }
         PlainField(year, VaultCopy.YEAR_FIELD, open, placeholder = VaultCopy.YEAR_PLACEHOLDER, keyboard = KeyboardType.Number) {
             year = it
         }
-        SecretField(cvv, VaultCopy.CVV_FIELD, VaultCopy.SHOW_CODE, VaultCopy.HIDE_CODE, VaultCopy.CODE_SHOWN,
+        // On edit, until a number is typed, the saved card's brand names the code.
+        val four = (if (number.isEmpty()) draft?.cardBrand else brand) == "amex"
+        SecretField(cvv, if (four) VaultCopy.CVV_FIELD_FOUR else VaultCopy.CVV_FIELD, VaultCopy.SHOW_CODE, VaultCopy.HIDE_CODE, VaultCopy.CODE_SHOWN,
             kept = if (draft?.hasCvv == true) VaultCopy.CVV_KEPT else null, keyboard = KeyboardType.NumberPassword,
-            placeholder = VaultCopy.CVV_PLACEHOLDER, enabled = open) { cvv = it }
+            placeholder = if (four) VaultCopy.CVV_PLACEHOLDER_FOUR else VaultCopy.CVV_PLACEHOLDER, enabled = open) { cvv = it }
         PlainField(billingName, VaultCopy.BILLING_NAME_FIELD, open, placeholder = VaultCopy.BILLING_NAME_PLACEHOLDER) {
             billingName = it
         }
@@ -264,24 +287,6 @@ private fun PlainField(
 }
 
 /**
- * The card form's live badge: FSB's brandOf (vault-page.js), read from the leading digits as they are typed, so
- * "Card brand is detected automatically as you type" holds from the first digit. For the badge only: what is stored
- * is still VaultModel.detectBrand's, from the whole number.
- */
-internal fun brandAsTyped(text: String): String {
-    val digits = VaultModel.cardDigits(text)
-    return when {
-        digits.startsWith("4") -> "visa"
-        Regex("^(5[1-5]|2[2-7])").containsMatchIn(digits) -> "mastercard"
-        Regex("^3[47]").containsMatchIn(digits) -> "amex"
-        Regex("^(6011|65|64[4-9])").containsMatchIn(digits) -> "discover"
-        Regex("^3(0[0-5]|[689])").containsMatchIn(digits) -> "diners"
-        digits.startsWith("35") -> "jcb"
-        else -> "unknown"
-    }
-}
-
-/**
  * A secret field, never offered to the keyboard's learning and held only in the form's plain state. kept is FSB's
  * "leave blank to keep" line on edit.
  *
@@ -289,6 +294,9 @@ internal fun brandAsTyped(text: String): String {
  * Compose offers no Copy or Cut on it. The eye does not unmask the field. It draws the typed value on a line under
  * it, whose semantics are only [heard], so the secret reaches no accessibility service and no uiautomator dump, and
  * the line cannot be selected or copied. TalkBack hears the label, not the value.
+ *
+ * badge is a short word at the field's end, before the eye. shown is what the line draws, when it is not the value as
+ * it was typed.
  */
 @Composable
 internal fun SecretField(
@@ -301,6 +309,8 @@ internal fun SecretField(
     keyboard: KeyboardType,
     enabled: Boolean,
     placeholder: String? = null,
+    badge: String? = null,
+    shown: String = value,
     change: (String) -> Unit,
 ) {
     var visible by remember { mutableStateOf(false) }
@@ -312,14 +322,19 @@ internal fun SecretField(
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false),
             trailingIcon = {
-                IconButton({ visible = !visible }) {
-                    Icon(painterResource(if (visible) R.drawable.ic_eye_off else R.drawable.ic_eye), if (visible) hide else show,
-                        tint = colors.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (badge != null) Text(badge, Modifier.background(colors.secondaryContainer, RoundedCornerShape(13.dp))
+                        .padding(horizontal = 10.dp), color = colors.onSecondaryContainer, fontSize = 12.sp, lineHeight = 26.sp,
+                        fontWeight = FontWeight.SemiBold, letterSpacing = .2.sp, maxLines = 1)
+                    IconButton({ visible = !visible }) {
+                        Icon(painterResource(if (visible) R.drawable.ic_eye_off else R.drawable.ic_eye), if (visible) hide else show,
+                            tint = colors.onSurfaceVariant)
+                    }
                 }
             },
         )
         if (visible && value.isNotEmpty()) {
-            Text(value, Modifier.padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = heard },
+            Text(shown, Modifier.padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = heard },
                 fontFamily = mono, fontSize = 15.sp)
         }
     }

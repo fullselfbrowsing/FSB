@@ -44,6 +44,7 @@ import com.fullselfbrowsing.phone.vault.VaultKind
 import com.fullselfbrowsing.phone.vault.VaultLock
 import com.fullselfbrowsing.phone.vault.VaultModel
 import com.fullselfbrowsing.phone.vault.VaultOps
+import com.fullselfbrowsing.phone.vault.groupedNumber
 
 /** The rows listed before Show more. */
 private const val LIST_ROWS = 30
@@ -298,7 +299,8 @@ private fun EntryRow(
         // other accessibility services or a uiautomator dump. TalkBack hears the label only (owner's choice).
         if (value != null) {
             val heard = if (login) VaultCopy.PASSWORD_SHOWN else VaultCopy.CARD_NUMBER_SHOWN
-            Text(value, Modifier.clearAndSetSemantics { contentDescription = heard }, fontFamily = mono, fontSize = 16.sp)
+            Text(if (login) value else groupedNumber(value), Modifier.clearAndSetSemantics { contentDescription = heard },
+                fontFamily = mono, fontSize = 16.sp)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             val showLabel = when {

@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -113,7 +114,10 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
         }
         return
     }
-    Surface(Modifier.fillMaxSize(), color = colors.background) {
+    val cover = remember { PanelCover() }
+    val over = cover.content
+    // Under a cover the panel is out of reach, for TalkBack too.
+    CompositionLocalProvider(LocalPanelCover provides cover) { Surface(Modifier.fillMaxSize().then(if (over != null) Modifier.clearAndSetSemantics {} else Modifier), color = colors.background) {
         Column(Modifier.safeDrawingPadding()) {
             Box(Modifier.weight(1f)) {
                 Column(Modifier.fillMaxSize().verticalScroll(places.getValue(if (helping) HELP else tab)).padding(24.dp),
@@ -153,7 +157,8 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
                 }
             }
         }
-    }
+    } }
+    over?.invoke()
 }
 
 private val TABS = listOf("Overview", "Sessions", "Safeguard", "Vault", "Settings")
