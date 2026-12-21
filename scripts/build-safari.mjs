@@ -71,11 +71,6 @@ const EXCLUDE = [
   'ui/heads-up.html', 'ui/heads-up.js', 'ui/heads-up.css'
 ];
 
-// NOTE: extension/test-data/ is still copied: manifest.web_accessible_resources
-// advertises it. Nothing reads it since utils/token-comparator.js was deleted,
-// so it can leave both builds together with that manifest entry.
-
-
 // ---------------------------------------------------------------------------
 // transformManifest -- pure, exported for tests
 // ---------------------------------------------------------------------------

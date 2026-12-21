@@ -108,7 +108,8 @@ const REQUIRED_REASON_APIS = {
 
   try {
     const res = mod.buildSafari({ out: tmp });
-    passAssert(res.files > 400, `build emitted ${res.files} files`);
+    // 386 files since extension/test-data left.
+    passAssert(res.files > 350, `build emitted ${res.files} files`);
 
     const builtFiles = walk(tmp, tmp);
     const srcFiles = walk(EXT, EXT).filter((f) => !f.endsWith('.map'));
@@ -151,10 +152,8 @@ const REQUIRED_REASON_APIS = {
       passAssert(!builtSet.has(ex), `excluded from build: ${ex}`);
     }
 
-    console.log('\n=== 3. test-data IS shipped, as in the Chrome build ===');
-    passAssert(builtFiles.some((f) => f.startsWith('test-data/json-baselines/')),
-      'test-data/json-baselines survives');
-
+    console.log('\n=== 3. test fixtures and Chrome-only hosts are not shipped ===');
+    passAssert(!builtFiles.some((f) => f.startsWith('test-data/')), 'the old test-data folder is gone from the payload');
     for (const omitted of ['content/panel-host.js', 'dist/offscreen/lattice-host.iife.js']) {
       passAssert(!builtSet.has(omitted), omitted + ' is absent from the Safari payload');
     }

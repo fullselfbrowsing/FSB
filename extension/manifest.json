@@ -54,7 +54,6 @@
       "resources": [
         "assets/icon48.png",
         "_locales/*/messages.json",
-        "test-data/**/*",
         "utils/redactForLog.js",
         "utils/diagnostics-ring-buffer.js",
         "offscreen/lattice-host.html",

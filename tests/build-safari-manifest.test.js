@@ -79,8 +79,7 @@ function passAssertEqual(a, b, msg) { passAssert(a === b, msg + ' (got ' + JSON.
   const war = (out.web_accessible_resources || []).flatMap((w) => w.resources || []);
   passAssert(!war.some((r) => r.startsWith('offscreen/')), 'no offscreen/ resource advertised');
   passAssert(!war.includes('ui/heads-up.html'), 'the frame of the autopilot\'s bar is not advertised: Safari has no built-in autopilot');
-  passAssert(war.includes('test-data/**/*'),
-    'test-data WAR entry KEPT, as in the Chrome manifest');
+  passAssert(!war.some((r) => r.startsWith('test-data')), 'no test data is open to web pages');
 
   passAssertEqual(JSON.stringify(war.filter(r => r.startsWith('ui/'))),
     JSON.stringify(['ui/credential-sheet.html']), 'only the user-facing vault sheet is accessible to websites');
