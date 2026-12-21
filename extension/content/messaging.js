@@ -253,6 +253,13 @@
     };
   }
 
+  // "navigation, header and other content": the unnamed rest comes last.
+  function leftOutNames(leftOut) {
+    const names = [...leftOut].filter((name) => name !== 'other content');
+    if (leftOut.has('other content')) names.push('other content');
+    return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+  }
+
   function withFramesNote(fields, notes) {
     const skipped = skippedFrames();
     if (skipped) {
@@ -1098,7 +1105,10 @@
           const rpStart = Date.now();
           const rpSelector = request.params?.selector || null;
           const rpFull = request.params?.flags?.full || request.params?.full || false;
-          const rpMaxChars = request.params?.maxChars || (rpFull ? 50000 : 50000);
+          const rpMaxChars = request.params?.maxChars || 50000;
+          // The main content unless the caller asks for everything. A read of
+          // one selector is already as narrow as the caller wants it.
+          const rpScope = rpSelector || request.params?.scope === 'all' ? 'all' : 'main';
           const rpRoot = rpSelector ? document.querySelector(rpSelector) : document.body;
           if (!rpRoot) {
             sendResponse({ success: true, text: '[Selector not found: ' + rpSelector + ']', charCount: 0 });
@@ -1122,14 +1132,20 @@
             }
           }
 
-          const rpExtractOpts = {
-            viewportOnly: !rpFull,
-            format: 'markdown-lite',
-            maxChars: rpMaxChars
+          const rpLeftOut = new Set();
+          const rpExtract = (scope) => {
+            rpLeftOut.clear();
+            return FSB.extractPageText(rpRoot, {
+              viewportOnly: !rpFull,
+              format: 'markdown-lite',
+              maxChars: rpMaxChars,
+              scope,
+              leftOut: rpLeftOut
+            });
           };
 
           // Step 1: Quick extract (no stability wait) -- per D-01
-          let rpText = FSB.extractPageText(rpRoot, rpExtractOpts);
+          let rpText = rpExtract(rpScope);
           let rpStabilityWaited = false;
 
           // Step 2: If sparse, wait for DOM stability and re-extract -- per D-02, D-03
@@ -1156,13 +1172,28 @@
               });
             }
             // Re-extract after stability wait
-            rpText = FSB.extractPageText(rpRoot, rpExtractOpts);
+            rpText = rpExtract(rpScope);
+          }
+
+          // Step 3: a main area with next to nothing in it is not where this
+          // page keeps its content (or the screen is below it), so read it all.
+          let rpWidened = false;
+          if (rpText.length < 200 && rpLeftOut.size > 0) {
+            const rpMainText = rpText;
+            const rpMainLeftOut = [...rpLeftOut];
+            rpText = rpExtract('all');
+            rpWidened = rpText.length > rpMainText.length;
+            if (!rpWidened) {
+              rpText = rpMainText;
+              rpMainLeftOut.forEach((name) => rpLeftOut.add(name));
+            }
           }
 
           const rpTime = Date.now() - rpStart;
           logger.logTiming(FSB.sessionId, 'DOM', 'extractPageText', rpTime, {
             selector: rpSelector,
             full: rpFull,
+            scope: rpWidened ? 'all' : rpScope,
             maxChars: rpMaxChars,
             charCount: rpText.length,
             stabilityWaited: rpStabilityWaited
@@ -1175,6 +1206,11 @@
           if (!rpFull && rpPageHeight > window.innerHeight + 1) {
             rpFields.viewportOnly = true;
             rpNotes.push('Only the part of the page on screen was read. Call read_page with full: true to read the whole page.');
+          }
+          if (rpWidened) {
+            rpNotes.push('The main content holds little text, so navigation and other parts were read too.');
+          } else if (rpLeftOut.size > 0) {
+            rpNotes.push(`Only the main content was read. Call read_page with scope: "all" to include ${leftOutNames(rpLeftOut)}.`);
           }
           sendResponse({
             success: true,

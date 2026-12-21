@@ -1,0 +1,114 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Read layout</title>
+<style>
+  body { margin: 0; font: 16px/1.4 sans-serif; }
+  .tall { height: 2400px; }
+</style>
+</head>
+<body>
+<!-- Page shapes read_page has to tell apart. ?page=<name> puts one of the
+     templates below into the body:
+       news     an old-style site laid out with nested tables (the #223 report)
+       tables   one data table and three tables that only lay things out
+       shop     one main area between the site's header, navigation and footer
+       blog     no main area: an article beside navigation, a sidebar, a footer
+       thin     a main area with next to nothing in it
+       slotted  a main area a web component shows through its slot
+       long     code and table rows past the 50,000 character cap -->
+<template data-page="news">
+  <center><table id="outer" width="85%"><tbody>
+    <tr><td bgcolor="#ff6600"><table width="100%"><tbody><tr>
+      <td><a href="/"><img src="data:," alt=""></a></td>
+      <td><b><a href="news">Reader News</a></b> <a href="newest">new</a> | <a href="past">past</a></td>
+      <td><a href="login">login</a></td>
+    </tr></tbody></table></td></tr>
+    <tr style="height:10px"></tr>
+    <tr><td><table id="stories"><tbody>
+      <tr><td class="rank">1.</td><td><a href="vote?id=1"><div title="upvote"></div></a></td>
+        <td><a href="https://one.example/story">A story title that is longer than the forty characters a grid cell keeps</a> (<a href="from?site=one.example">one.example</a>)</td></tr>
+      <tr><td colspan="2"></td><td>120 points by <a href="user?id=ada">ada</a></td></tr>
+      <tr><td class="rank">2.</td><td></td><td><a href="https://two.example/">Second story</a></td></tr>
+      <tr><td colspan="3"><div class="tall"></div></td></tr>
+      <tr><td class="rank">3.</td><td></td><td><a href="https://three.example/">Story below the screen</a></td></tr>
+    </tbody></table></td></tr>
+  </tbody></table></center>
+</template>
+
+<template data-page="tables">
+  <table id="grid"><thead><tr><th>City</th><th>Opening hours for the public</th></tr></thead><tbody>
+    <tr><td><a href="#lisbon">Lisbon</a></td><td>Nine in the morning until half past seven in the evening</td></tr>
+  </tbody></table>
+  <table id="plain"><tr><td>Weight</td><td>2 kg</td></tr><tr><td></td><td><b>Free</b> delivery</td></tr></table>
+  <table id="presentation" role="presentation"><tr><th>Left</th><td>Right</td></tr></table>
+  <table id="blocks"><tr><td><h2>Card heading</h2><p>Card text</p></td><td>Beside the card</td></tr></table>
+</template>
+
+<template data-page="shop">
+  <a href="#content">Skip to content</a>
+  <header><h2>Corner Shop</h2><nav><ul><li><a href="/sale">Sale rail</a></li></ul></nav></header>
+  <main id="content"><h1>Blue mug</h1>
+    <p>A stoneware mug that holds three hundred millilitres, glazed by hand in a small workshop and fired twice.</p>
+    <p>It is safe in the dishwasher and in the microwave, and it stacks with the rest of the same range.</p>
+    <aside>Matches the blue plate</aside>
+  </main>
+  <main hidden><p>A second page the site keeps hidden</p></main>
+  <footer>Corner Shop, 1 High Street</footer>
+</template>
+
+<template data-page="blog">
+  <header><h2>Field Notes</h2></header>
+  <nav><a href="/archive">Archive rail</a></nav>
+  <div><article><header><h1>Night trains are back</h1></header>
+    <p>The first sleeper left a little before midnight, half full, with its windows open to a warm evening.</p>
+    <p>By the time it crossed the border the dining car had sold out of soup and most of its bread.</p>
+    <footer>Filed from Vienna</footer>
+  </article></div>
+  <aside>Most read this week</aside>
+  <footer>Field Notes, all rights reserved</footer>
+</template>
+
+<template data-page="thin">
+  <nav><a href="/orders">Your orders</a></nav>
+  <main><p>Thank you</p></main>
+  <div id="receipt">Order 1138 leaves the warehouse tomorrow morning and arrives on Friday.</div>
+</template>
+
+<template data-page="slotted">
+  <nav><a href="/home">Home rail</a></nav>
+  <app-frame><main><h1>Slotted heading</h1>
+    <p>This main area is a child of the web component, which draws it inside its own frame through a slot.</p>
+    <p>The walk has to go through the component's shadow root to reach it, because that is where it is shown.</p>
+  </main></app-frame>
+</template>
+
+<template data-page="long">
+  <main><pre></pre><table><thead><tr><th>Row</th></tr></thead><tbody></tbody></table></main>
+</template>
+
+<script>
+window.__fsbListeners = [];
+window.chrome = Object.assign(window.chrome || {}, {
+  runtime: {
+    id: "fixture", lastError: null,
+    onMessage: { addListener: fn => window.__fsbListeners.push(fn), removeListener() {} },
+    sendMessage: () => Promise.resolve(), getURL: p => p, getManifest: () => ({ version: "0" })
+  },
+  storage: { local: { get: async () => ({}), set: async () => {} }, onChanged: { addListener() {} } }
+});
+window.__FSB_COOKIE_DISMISSED__ = true;
+window.fsbSend = request => new Promise(resolve => {
+  for (const listener of window.__fsbListeners) listener(request, { id: "fixture" }, resolve);
+});
+customElements.define("app-frame", class extends HTMLElement {
+  connectedCallback() {
+    this.attachShadow({ mode: "open" }).innerHTML = "<p>Frame banner</p><div><slot></slot></div>";
+  }
+});
+const page = new URLSearchParams(location.search).get("page");
+document.body.append(document.querySelector(`template[data-page="${page}"]`).content.cloneNode(true));
+if (page === "long") {
+  document.querySelector("pre").textContent = Array.from({ length: 900 }, (_, i) => `line ${i} of a listing`).join("\n");
+  document.querySelector("tbody").innerHTML = Array.from({ length: 2000 }, (_, i) => `<tr><td>row ${i} of the table body</td></tr>`).join("");
+}
+</script>
+</body></html>

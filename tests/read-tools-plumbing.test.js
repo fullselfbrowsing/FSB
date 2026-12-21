@@ -5,6 +5,8 @@
  * them, and their results say what they left out:
  *   - read_page's full flag travels inside params (it used to travel at the
  *     top level, where nothing read it, so full: true returned the screen);
+ *   - read_page's scope travels there too, only when it is "all": the content
+ *     script reads the main content by itself;
  *   - get_dom_snapshot's maxElements travels inside options, only when the
  *     caller gave one, capped at 2000;
  *   - read_page hands back the content script's viewportOnly, framesSkipped
@@ -115,6 +117,12 @@ async function run() {
     check(!('full' in sent[0].message), 'no top-level full field, which nothing reads');
     check(sent[1].message.params.full === false, 'the default read is the screen');
     check(sent[2].message.params.full === false, 'only a real true asks for the whole page');
+    check(!('scope' in sent[1].message.params), 'the default read names no scope');
+    await client._handleReadPage({ agentId: 'agent_read', scope: 'all' });
+    await client._handleReadPage({ agentId: 'agent_read', scope: 'main' });
+    await client._handleReadPage({ agentId: 'agent_read', scope: 'everything' });
+    check(sent[3].message.params.scope === 'all', 'scope: "all" arrives as params.scope');
+    check(!('scope' in sent[4].message.params) && !('scope' in sent[5].message.params), 'any other scope is the default');
   }
 
   console.log('\n--- read_page returns what the content script says it left out ---');

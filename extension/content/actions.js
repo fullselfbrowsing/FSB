@@ -5297,9 +5297,12 @@ const tools = {
         return { success: false, error: 'Selector not found: ' + selectorArg };
       }
 
+      // Everything unless the caller asks for the main content. The MCP tool
+      // has the opposite default (content/messaging.js, 'readPage').
       const text = FSB.extractPageText(root || document.body, {
         viewportOnly: !fullMode,
-        format: 'markdown-lite'
+        format: 'markdown-lite',
+        scope: params.scope === 'main' && !selectorArg ? 'main' : 'all'
       });
 
       if (!text || text.trim().length === 0) {

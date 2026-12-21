@@ -2799,6 +2799,72 @@
     };
   }
 
+  // What a read limited to the main content leaves out, by the names its
+  // answer uses. The selectors are the page snapshot's own (REGION_SELECTORS).
+  const LANDMARK_NAMES = REGION_SELECTORS
+    .filter(([, region]) => region !== '@dialog')
+    .map(([selector, region]) => [selector, { '@nav': 'navigation', '@header': 'header', '@footer': 'footer', '@aside': 'sidebar' }[region]]);
+  const LANDMARK_SELECTOR = LANDMARK_NAMES.map(([selector]) => selector).join(', ');
+  const DIALOG_SELECTOR = REGION_SELECTORS.find(([, region]) => region === '@dialog')[0];
+
+  /**
+   * True for a landmark region of the page itself. A plain <header>, <footer>
+   * or <aside> inside an article or section belongs to that content (an
+   * article's title, a note beside a paragraph), so it is not one.
+   * @param {Element} node
+   * @returns {boolean}
+   */
+  function isPageLandmark(node) {
+    if (!node.matches(LANDMARK_SELECTOR)) return false;
+    if (node.hasAttribute('role') || !node.matches('header, footer, aside')) return true;
+    return !node.parentElement?.closest('article, section, main, [role="article"], [role="main"]');
+  }
+
+  /** The element that holds `node` on the drawn page: its slot, its parent, or the host of its shadow root. */
+  function renderedParent(node) {
+    return node.assignedSlot || node.parentElement || node.getRootNode().host || null;
+  }
+
+  /**
+   * Where a read limited to the main content looks: the page's main area, when
+   * it shows exactly one, and any open dialog outside it (what the user has in
+   * front of them is part of the page's content wherever it sits in the DOM).
+   * `path` holds the elements above them, so the walk can reach them.
+   * @param {Element} root
+   * @returns {{ main: Element|null, elements: Set<Element>, path: Set<Element> }}
+   */
+  function contentTargets(root) {
+    const isShown = (el) => {
+      for (let node = el; node; node = renderedParent(node)) {
+        if (node.localName !== 'slot' && !isVisibleForSnapshot(node)) return false;
+      }
+      return true;
+    };
+    const outermost = (list) => list.filter((el) => !list.some((other) => other !== el && other.contains(el)));
+    const mains = outermost([...root.querySelectorAll('main, [role="main"]')].filter(isShown));
+    const main = mains.length === 1 ? mains[0] : null;
+    const dialogs = outermost([...root.querySelectorAll(DIALOG_SELECTOR)].filter(isShown));
+    const elements = new Set(main ? [main, ...dialogs] : dialogs);
+    const path = new Set();
+    for (const el of elements) {
+      for (let node = renderedParent(el); node; node = renderedParent(node)) path.add(node);
+    }
+    return { main, elements, path };
+  }
+
+  /**
+   * True for a table that holds data, as opposed to one that lays out the
+   * page: it has headers, a caption or a table role, and no table inside it.
+   * @param {HTMLTableElement} table
+   * @returns {boolean}
+   */
+  function isDataTable(table) {
+    const role = (table.getAttribute('role') || '').trim().toLowerCase();
+    if (role === 'presentation' || role === 'none' || table.querySelector('table')) return false;
+    return ['table', 'grid', 'treegrid'].includes(role)
+      || !!table.querySelector(':scope > caption, :scope > thead, :scope > tr > th, :scope > tbody > tr > th, :scope > tfoot > tr > th');
+  }
+
   /**
    * Extract page text as markdown with no element refs.
    * Used by the readpage CLI command for content reading/summarization.
@@ -2808,40 +2874,31 @@
    * @param {boolean} options.viewportOnly - If true, only extract visible viewport text (default true)
    * @param {string} options.format - Output format (default 'markdown-lite')
    * @param {number} options.maxChars - Maximum characters to extract (default 50000)
+   * @param {'all'|'main'} options.scope - 'all' (default) reads everything under
+   *   root. 'main' reads the page's one main area or, on a page without exactly
+   *   one, everything except its navigation, header, footer and side regions.
+   *   Open dialogs are read either way.
+   * @param {Set<string>} options.leftOut - Filled with the names of the parts
+   *   scope 'main' left out of what would otherwise have been read
    * @returns {string} Markdown-formatted page text
    */
-
-  /**
-   * Find the main content root element of the page using semantic selectors.
-   * Tries selectors in priority order and returns the first match with >100 chars of text.
-   * @param {Element} root - Root element to search within
-   * @returns {Element|null} Main content element or null if not found
-   */
-  function findMainContentRoot(root) {
-    const mainSelectors = [
-      'main', '[role="main"]', '#main-content', '#content',
-      'article', '.post-content', '.article-content', '.entry-content',
-      '#primary', '.main-content', '.content'
-    ];
-    for (const sel of mainSelectors) {
-      try {
-        const el = root.querySelector(sel);
-        if (el && el.textContent.trim().length > 100) return el;
-      } catch { /* invalid selector, skip */ }
-    }
-    return null; // no main content root found, caller uses full root
-  }
-
   function extractPageText(root, options = {}) {
     const {
       viewportOnly = true,
       format = 'markdown-lite',
-      maxChars = 50000
+      maxChars = 50000,
+      scope = 'all',
+      leftOut = new Set()
     } = options;
 
     const MAX_CHARS = maxChars;
-    const vpTop = viewportOnly ? window.scrollY : -Infinity;
-    const vpBottom = viewportOnly ? window.scrollY + window.innerHeight : Infinity;
+    const extractionRoot = root || document.body;
+    // How the walk treats the node it is on:
+    //   'read'  write it;
+    //   'trim'  write it unless it is a landmark region outside the content;
+    //   'seek'  write nothing until the walk reaches one of the targets.
+    const targets = scope === 'main' ? contentTargets(extractionRoot) : { main: null, elements: new Set(), path: new Set() };
+    let mode = scope !== 'main' ? 'read' : targets.main ? 'seek' : 'trim';
 
     const lines = [];
     let currentLine = '';
@@ -2856,23 +2913,48 @@
     // True right after an opening ** / * / ` mark, so the text that follows
     // is not separated from it by a space.
     let markOpened = false;
+    // True from the start of a layout table's cell until its first text, when
+    // earlier cells of the row already wrote some.
+    let cellBreak = false;
+
+    // Every line goes through here, so the cap holds for code blocks and
+    // tables too.
+    function writeLine(line) {
+      totalChars += line.length + 1; // +1 for newline
+      if (totalChars > MAX_CHARS) {
+        truncated = true;
+        return;
+      }
+      lines.push(line);
+    }
+
+    // Called before inline content is written: separates it from the cell
+    // before it in the same row.
+    function startInline() {
+      if (cellBreak && currentLine.trim() && currentLine !== lineMarker) currentLine = `${currentLine.trimEnd()} | `;
+      cellBreak = false;
+    }
+
+    function noteLeftOut(node) {
+      // Rendered text only: a wrapper that holds just a script says nothing.
+      if (!node.shadowRoot && !(node.innerText ?? node.textContent ?? '').trim()) return;
+      const names = LANDMARK_NAMES.filter(([selector]) => node.matches(selector) || node.querySelector(selector));
+      if (names.length === 0) leftOut.add('other content');
+      for (const [, name] of names) leftOut.add(name);
+    }
 
     function flushLine() {
       const trimmed = currentLine.trim();
       // A line of nothing but ** / * / ` marks is formatting around content
       // that was written on other lines.
       if (trimmed && currentLine !== lineMarker && !/^[*`]+$/.test(trimmed)) {
-        const line = currentLine.trimEnd();
-        totalChars += line.length + 1; // +1 for newline
-        if (totalChars > MAX_CHARS) {
-          truncated = true;
-          return;
-        }
-        lines.push(line);
+        writeLine(currentLine.trimEnd());
+        if (truncated) return;
       }
       currentLine = '';
       lineMarker = null;
       markOpened = false;
+      cellBreak = false;
     }
 
     function getListIndex(node) {
@@ -2891,7 +2973,10 @@
       // Text nodes
       if (node.nodeType === Node.TEXT_NODE) {
         const text = node.textContent.replace(/\s+/g, ' ').trim();
-        if (text) {
+        if (text && mode === 'seek') {
+          leftOut.add('other content');
+        } else if (text) {
+          startInline();
           if (currentLine && !markOpened && !currentLine.endsWith(' ') && !currentLine.endsWith('\n')) {
             currentLine += ' ';
           }
@@ -2927,13 +3012,52 @@
         }
       }
 
+      if (mode !== 'read') {
+        const before = mode;
+        if (targets.elements.has(node)) {
+          flushLine();
+          mode = 'read';
+          visit(node);
+          flushLine();
+          mode = before;
+          return;
+        }
+        if (mode === 'seek' || isPageLandmark(node)) {
+          if (targets.path.has(node)) {
+            mode = 'seek';
+            for (const child of renderedChildNodes(node)) visit(child);
+            mode = before;
+          } else {
+            noteLeftOut(node);
+          }
+          return;
+        }
+      }
+
       // Image handling (alt text only)
       if (tag === 'img') {
         const alt = node.getAttribute('alt') || '';
         if (alt) {
+          startInline();
           currentLine += `[Image: ${alt}]`;
           markOpened = false;
         }
+        return;
+      }
+
+      // A row the walk reaches belongs to a layout table (a data table is
+      // written whole, below): one line per row, its cells in order. A cell
+      // holding blocks of its own puts them on lines of their own.
+      if (tag === 'tr') {
+        flushLine();
+        for (const child of renderedChildNodes(node)) visit(child);
+        flushLine();
+        return;
+      }
+      if (tag === 'td' || tag === 'th') {
+        cellBreak = true;
+        for (const child of renderedChildNodes(node)) visit(child);
+        cellBreak = false;
         return;
       }
 
@@ -2954,27 +3078,29 @@
           currentLine = '> ';
           lineMarker = currentLine;
         } else if (tag === 'hr') {
-          lines.push('---');
+          writeLine('---');
           return;
         } else if (tag === 'br') {
           flushLine();
           return;
         } else if (tag === 'pre') {
           flushLine();
-          lines.push('```');
+          writeLine('```');
           const preText = node.textContent || '';
           if (preText.trim()) {
             for (const preLine of preText.split('\n')) {
-              lines.push(preLine);
+              writeLine(preLine);
+              if (truncated) break;
             }
           }
-          lines.push('```');
+          if (truncated) lines.push('```'); else writeLine('```');
           return;
         }
       }
 
-      // Table handling
-      if (tag === 'table') {
+      // Data tables are written as a grid. Any other table only lays the page
+      // out, so the walk goes on into its rows and cells.
+      if (tag === 'table' && isDataTable(node)) {
         flushLine();
         const rows = node.querySelectorAll(':scope > thead > tr, :scope > tbody > tr, :scope > tr');
         let isFirstRow = true;
@@ -2989,11 +3115,12 @@
             cellTexts.push(cellText);
           }
           if (cells.length > 8) cellTexts.push('...');
-          lines.push('| ' + cellTexts.join(' | ') + ' |');
-          if (isFirstRow) {
-            lines.push('| ' + cellTexts.map(() => '---').join(' | ') + ' |');
+          writeLine('| ' + cellTexts.join(' | ') + ' |');
+          if (isFirstRow && !truncated) {
+            writeLine('| ' + cellTexts.map(() => '---').join(' | ') + ' |');
             isFirstRow = false;
           }
+          if (truncated) break;
         }
         return;
       }
@@ -3005,6 +3132,7 @@
           : tag === 'code' ? '`' : '';
       const marked = inlineMark !== '' && node.textContent.trim() !== '';
       if (marked) {
+        startInline();
         if (currentLine && !markOpened && !currentLine.endsWith(' ')) currentLine += ' ';
         currentLine += inlineMark;
         markOpened = true;
@@ -3014,6 +3142,7 @@
       if (tag === 'a') {
         const linkText = node.textContent.replace(/\s+/g, ' ').trim();
         const href = node.getAttribute('href') || '';
+        if (linkText) startInline();
         if (linkText && href && href !== '#') {
           const truncHref = href.length > 60 ? href.substring(0, 57) + '...' : href;
           currentLine += `[${linkText}](${truncHref})`;
@@ -3049,33 +3178,8 @@
       if (isBlockElement(tag)) flushLine();
     }
 
-    // Main content prioritization when truncating (MCP path uses maxChars < 50000)
-    const mainRoot = (maxChars < 50000) ? findMainContentRoot(root || document.body) : null;
-    const extractionRoot = mainRoot || root || document.body;
-
     visit(extractionRoot);
     flushLine();
-
-    // If we used a main content root and have budget left, add supplementary content
-    if (mainRoot && !truncated && totalChars < maxChars * 0.9) {
-      const supplementaryVisit = (node) => {
-        if (truncated) return;
-        if (node === mainRoot) return; // skip already-extracted main
-        if (node.nodeType === Node.ELEMENT_NODE) {
-          const tag = node.tagName.toLowerCase();
-          // Skip noise elements for supplementary content
-          if (['nav', 'footer', 'aside', 'header'].includes(tag)) return;
-          if (node.getAttribute('role') === 'navigation') return;
-          if (node.getAttribute('role') === 'complementary') return;
-        }
-        // Use existing visit for actual extraction
-        visit(node);
-      };
-      for (const child of (root || document.body).childNodes) {
-        supplementaryVisit(child);
-      }
-      flushLine();
-    }
 
     let result = lines.join('\n');
     // Collapse 3+ blank lines
@@ -3084,14 +3188,6 @@
 
     if (truncated) {
       result += `\n\n[...text truncated at ${Math.round(maxChars / 1000)}K chars]`;
-    }
-
-    // Prepend page title/URL header when main content was detected for MCP callers
-    if (mainRoot && maxChars < 50000) {
-      const title = document.title || '';
-      const url = window.location.href || '';
-      const header = `# ${title}\nURL: ${url}\n\n`;
-      result = header + result;
     }
 
     return result;
@@ -3758,7 +3854,6 @@
   FSB.getFilteredElements = getFilteredElements;
   FSB.findElementByStrategies = findElementByStrategies;
   FSB.buildMarkdownSnapshot = buildMarkdownSnapshot;
-  FSB.findMainContentRoot = findMainContentRoot;
   FSB.extractPageText = extractPageText;
   FSB.getStructuredDOM = getStructuredDOM;
   FSB.getCanvasPixelFallback = getCanvasPixelFallback;

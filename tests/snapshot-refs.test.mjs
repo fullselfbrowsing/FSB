@@ -1,4 +1,4 @@
-// Real-Chrome checks for the read tools (#204, #208, #209). The page loads the
+// Real-Chrome checks for the read tools (#204, #208, #209, #223). The page loads the
 // content scripts FSB injects, in the order background.js lists them, and
 // messages reach messaging.js's own listeners, so the snapshot, ref
 // resolution, page reading and readiness paths run unmodified.
@@ -19,6 +19,7 @@ const chrome = [process.env.FSB_CHROME_BIN,
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/chromium'].find(value => value && existsSync(value));
 const fixture = new URL('./fixtures/read-tools.html', import.meta.url).href;
+const layout = new URL('./fixtures/read-layout.html', import.meta.url).href;
 const extensionRoot = new URL('../extension/', import.meta.url);
 const background = readFileSync(new URL('background.js', extensionRoot), 'utf8');
 const contentScripts = [...background.match(/const CONTENT_SCRIPT_FILES = \[([\s\S]*?)\];/)[1]
@@ -113,9 +114,8 @@ after(async () => {
   await browser?.close();
 });
 
-beforeEach(async () => {
-  if (!browser) return;
-  await browser.send('Page.navigate', { url: fixture });
+async function openPage(url) {
+  await browser.send('Page.navigate', { url });
   for (let i = 0; i < 100; i++) {
     if (await evaluate(`document.readyState === 'complete' && !!window.fsbSend`).catch(() => false)) break;
     await sleep(100);
@@ -123,6 +123,10 @@ beforeEach(async () => {
   for (const source of contentScripts) await evaluate(`${source}\n;0`);
   assert.equal(await evaluate(`window.__fsbListeners.length > 0 && !!window.FSB?.tools`), true,
     'content scripts loaded');
+}
+
+beforeEach(async () => {
+  if (browser) await openPage(fixture);
 });
 
 test('#208 the snapshot lists a field wrapped in its label', { skip: !chrome }, async () => {
@@ -305,4 +309,104 @@ test('#209 a read says which frames it did not read', { skip: !chrome }, async (
   assert.equal(missing.success, false);
   assert.match(missing.error, /not found/i);
   assert.match(missing.error, /inside a frame on this page/);
+});
+
+const readPage = (params = {}) => fsbSend({ action: 'readPage', params });
+// What the extension's own agent calls (content/actions.js readPage).
+const autopilotRead = (params = {}) => fsbSend({ action: 'executeAction', tool: 'readPage', params });
+
+test('#223 a page laid out with nested tables is read row by row, with its links', { skip: !chrome }, async () => {
+  await openPage(`${layout}?page=news`);
+  const screen = await readPage();
+  assert.deepEqual(screen.text.split('\n'), [
+    '**[Reader News](news)**[new](newest) |[past](past) | [login](login)',
+    '1. | [A story title that is longer than the forty characters a grid cell keeps](https://one.example/story) ([one.example](from?site=one.example) )',
+    '120 points by[ada](user?id=ada)',
+    '2. | [Second story](https://two.example/)',
+  ]);
+  assert.equal(screen.viewportOnly, true, 'the read still stops at the screen');
+  assert.doesNotMatch(screen.note, /scope/, 'nothing was left out but what is off screen');
+  const whole = await readPage({ full: true });
+  assert.match(whole.text, /^3\. \| \[Story below the screen\]\(https:\/\/three\.example\/\)$/m);
+  assert.equal(whole.note, undefined);
+});
+
+test('#223 a data table stays a grid; a table that lays things out does not', { skip: !chrome }, async () => {
+  await openPage(`${layout}?page=tables`);
+  const { text } = await readPage({ full: true });
+  assert.deepEqual(text.split('\n'), [
+    '| City | Opening hours for the public |',
+    '| --- | --- |',
+    '| Lisbon | Nine in the morning until half past s... |',
+    'Weight | 2 kg',
+    '**Free** delivery',
+    'Left | Right',
+    '## Card heading',
+    'Card text',
+    'Beside the card',
+  ]);
+});
+
+test('#223 a read is the main area, and says what it left out', { skip: !chrome }, async () => {
+  await openPage(`${layout}?page=shop`);
+  const main = await readPage();
+  assert.match(main.text, /^# Blue mug/);
+  assert.match(main.text, /Matches the blue plate/, 'an aside inside the main area is part of it');
+  assert.doesNotMatch(main.text, /Corner Shop|Sale rail|Skip to content|keeps hidden/);
+  assert.equal(main.note,
+    'Only the main content was read. Call read_page with scope: "all" to include navigation, header, footer and other content.');
+
+  const all = await readPage({ scope: 'all' });
+  for (const part of [/Skip to content/, /Corner Shop/, /Sale rail/, /# Blue mug/, /1 High Street/]) assert.match(all.text, part);
+  assert.equal(all.note, undefined);
+  assert.equal((await autopilotRead()).text, all.text, 'the autopilot action still reads everything');
+  assert.equal((await autopilotRead({ scope: 'main' })).text, main.text, 'unless it is asked for the main content');
+  assert.equal((await readPage({ selector: 'footer' })).text, 'Corner Shop, 1 High Street', 'a named part is read as it is');
+});
+
+test('#223 an open dialog is read wherever it sits', { skip: !chrome }, async () => {
+  for (const page of ['shop', 'blog']) {
+    await openPage(`${layout}?page=${page}`);
+    await evaluate(`(() => {
+      const dialog = '<div role="dialog" aria-label="Confirm"><p>Remove this item?</p></div>';
+      document.querySelector('body > header').insertAdjacentHTML('beforeend', dialog + dialog.replace('this', 'the hidden').replace('role', 'hidden role'));
+      document.body.insertAdjacentHTML('beforeend', '<div><dialog open style="position:static">Undo the change?</dialog></div>');
+    })()`);
+    const { text } = await readPage({ full: true });
+    assert.match(text, /Remove this item\?/, page);
+    assert.match(text, /Undo the change\?/, page);
+    assert.doesNotMatch(text, /hidden item|Sale rail|Archive rail/, page);
+  }
+});
+
+test('#223 a page without a main area is read without its navigation, header, footer and sidebar', { skip: !chrome }, async () => {
+  await openPage(`${layout}?page=blog`);
+  const { text, note } = await readPage({ full: true });
+  assert.match(text, /^# Night trains are back/, 'an article keeps its own header');
+  assert.match(text, /Filed from Vienna$/, 'and its own footer');
+  assert.doesNotMatch(text, /Field Notes|Archive rail|Most read/);
+  assert.equal(note, 'Only the main content was read. Call read_page with scope: "all" to include header, navigation, sidebar and footer.');
+});
+
+test('#223 a nearly empty main area is not taken for the page', { skip: !chrome }, async () => {
+  await openPage(`${layout}?page=thin`);
+  const { text, note } = await readPage();
+  assert.match(text, /Thank you/);
+  assert.match(text, /Order 1138/);
+  assert.equal(note, 'The main content holds little text, so navigation and other parts were read too.');
+});
+
+test('#223 a main area shown through a web component\'s slot is found', { skip: !chrome }, async () => {
+  await openPage(`${layout}?page=slotted`);
+  const { text, note } = await readPage();
+  assert.match(text, /^# Slotted heading/);
+  assert.doesNotMatch(text, /Home rail|Frame banner/);
+  assert.match(note, /include navigation and other content\.$/);
+});
+
+test('#223 code and table rows count towards the 50,000 character cap', { skip: !chrome }, async () => {
+  await openPage(`${layout}?page=long`);
+  const { text } = await readPage({ full: true });
+  assert.ok(text.length > 49000 && text.length < 50100, `${text.length} characters`);
+  assert.match(text, /\[\.\.\.text truncated at 50K chars\]$/);
 });

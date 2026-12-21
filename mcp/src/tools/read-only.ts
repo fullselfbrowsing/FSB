@@ -36,7 +36,11 @@ const MESSAGE_TYPE_MAP: Record<
 > = {
   read_page: (p) => ({
     type: 'mcp:read-page',
-    payload: { full: p.full, ...(p.tab_id !== undefined ? { tab_id: p.tab_id } : {}) },
+    payload: {
+      full: p.full,
+      ...(p.scope !== undefined ? { scope: p.scope } : {}),
+      ...(p.tab_id !== undefined ? { tab_id: p.tab_id } : {}),
+    },
   }),
   get_text: (p) => ({
     type: 'mcp:execute-action',

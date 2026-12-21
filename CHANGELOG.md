@@ -8,6 +8,9 @@ The independently published `fsb-mcp-server` npm package keeps its own semver ch
 
 - **Failure diagnostics.** Advanced Settings now offers **Share failure diagnostics**, enabled on new installs and upgrades when usage reporting is enabled. Failure reports contain grouped counts and fixed categories. Browsing history, transcripts, tool inputs and identifiers are excluded. Turning off either switch clears pending diagnostics. Enterprise Mode and Global Privacy Control suppress them automatically.
 - **Usage reporting.** Re-enabling usage reporting starts a fresh reporting window. Activity from the disabled interval stays out of later reports.
+- **`read_page` reads pages laid out with tables.** Every table used to be written as a data grid, with each cell cut to 40 characters, so a site built from nested tables came back as a few cut-off lines: Hacker News as 142 characters. A table is now a grid only when it has headers, a caption or a table role, and no table inside it. Any other table is read row by row, with its links and headings, so Hacker News comes back as its list of stories (#223).
+- **`read_page` returns the main content.** It reads the page's main area or, on a page without one, everything but its navigation, header, footer and sidebars. An open dialog is read wherever it sits. The answer says what it left out, and `scope: "all"` reads everything as before. A main area with next to nothing in it is not taken for the page: the whole page is read, and the answer says so. The built-in agent's own page read is unchanged, apart from the tables.
+- **The 50,000 character cap on a page read holds.** Table rows and code blocks were not counted, so a long read could run past it.
 
 ## v1.0.0 — Background Tabs — 2026-12-09
 

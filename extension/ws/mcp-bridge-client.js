@@ -2185,7 +2185,7 @@ class MCPBridgeClient {
     // The content script reads its flags from params.
     const response = await this._sendToContentScript(resolved.tabId, {
       action: 'readPage',
-      params: { full: params.full === true },
+      params: { full: params.full === true, ...(params.scope === 'all' ? { scope: 'all' } : {}) },
     });
     return response;
   }
