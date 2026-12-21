@@ -245,6 +245,24 @@ class VaultTabSourceTest {
     }
 
     /**
+     * Import and Export take the agent switches off the screen, and Cancel only closes the screen. They come back drawn
+     * from the status, so a save reloads it: an old status showed a switch the owner had turned off as on, and saving the
+     * other switch then stored it on.
+     */
+    @Test fun aSavedAgentSwitchReloadsTheStatusItIsDrawnFrom() {
+        val tab = source("shell/VaultTab.kt")
+        val unlocked = tab.substringAfter("private fun UnlockedState(").substringBefore("\n}\n")
+        val closed = unlocked.substringAfter("if (canTransfer && transfer != null) {").substringBefore("AgentSwitches(")
+        assertTrue(closed.contains("return\n"))
+        assertTrue(unlocked.contains("AgentSwitches(status.switches, say, reload)"))
+
+        val switches = tab.substringAfter("private fun AgentSwitches(").substringBefore("\n}\n")
+        assertTrue(switches.contains("var switches by remember(saved) { mutableStateOf(saved) }"))
+        val saved = switches.substringAfter("VaultStore.setSwitches(context, next) { ok ->").substringBefore("\n        }\n")
+        assertTrue(saved.contains("if (ok) {\n                reload()\n            } else {\n                switches = before"))
+    }
+
+    /**
      * Phase 11, step 8: Let the agent unlock this phone is the third switch of the Vault tab's card, in every build. It is
      * drawn from the one answer DevicePinStatus gives, acts at once, and never leaves the stored switch on with nothing
      * to type.
@@ -252,7 +270,7 @@ class VaultTabSourceTest {
     @Test fun theUnlockSwitchIsDrawnFromOneAnswerAndActsAtOnce() {
         val tab = source("shell/VaultTab.kt")
         val unlocked = tab.substringAfter("private fun UnlockedState(").substringBefore("\n}\n")
-        val card = unlocked.substringAfter("AgentSwitches(status.switches, say)").substringBefore("if (canTransfer) {")
+        val card = unlocked.substringAfter("AgentSwitches(status.switches, say, reload)").substringBefore("if (canTransfer) {")
         // Gone with the vault's key, as the PIN's row is: nothing in that vault is used again.
         assertTrue(card.contains("if (!keyGone) {"))
         assertTrue(card.contains("UnlockSwitch(status, ops, { pinDialog = it }, say, reload)"))
