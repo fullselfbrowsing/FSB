@@ -4,6 +4,7 @@ status: complete
 date: 2026-12-21
 commits:
   - 86206d0
+  - a71c6a2
 ---
 
 # Quick Task 261221-6gm: the phone's tools do what their names say
@@ -18,7 +19,7 @@ Third of three tasks from the UAT on the owner's S24 Ultra. Kotlin only: no serv
 | Wrong targets | `selector_not_ref` for a CSS selector, `invalid_arguments` for no target. `refStale` is left for a ref that is gone. |
 | `select_option` | Clicks the field, waits for the list, and clicks the option whose text is `value`. With none it closes the list and answers `option_not_found` with the options seen. |
 | `right_click` | A long press, longer than the phone's own Touch and hold delay. |
-| `scroll_to_top`, `scroll_to_bottom` | The list that moves is picked over the container around it. A list that moves nothing in two steps is done, the call stops at 4 seconds, and the answer says whether the end was reached. |
+| `scroll_to_top`, `scroll_to_bottom` | The list that moves is picked over the container around it. The list is followed by its class and id, not by its place in the tree. A list that moves nothing in two steps is done, no new step starts after 3 seconds, and the answer says whether the end was reached. |
 | Drags | `edge_gesture` with the clear range for a point on the system's edges. A drag between refs starts inside the element and off the edge. |
 | Screenshots | `act/ScreenshotAsk.kt`: `region` and `element` are cut from the full-size picture after the masks are painted. `full_page` and device emulation return the screen with a warning. |
 | Browser tabs | `act/WebTabs.kt`: `navigate` keeps its agent's browser tab, `open_tab` takes a new one. |
@@ -36,6 +37,13 @@ Third of three tasks from the UAT on the owner's S24 Ultra. Kotlin only: no serv
 - The server's suite, which reads the phone's words: 504 of 504.
 - **Red proofs:** 14 deliberate breaks failed 19 tests. The files were restored and compared.
 
-## Not traced first
+## What the phone changed
 
-The plan asked for the 12-second scroll to be traced on the phone before the fix. The phone was not touched during the task, so the cause, Samsung's container taking the scroll without moving, is read from the code. The phone check confirms it or not. It is in `android/DEVICE-GAP.md` with the others, which run on one build.
+The plan asked for the 12-second scroll to be traced on the phone before the fix. The phone was not free then, so `86206d0` was written from the code. On the S24 it was fast and wrong: `scroll_to_bottom` in Settings' app list answered "at the bottom" one page down.
+
+- **Traced cause.** A list was known by its path in the tree. When the header above it scrolled away, the list's path changed, and only the container around it was found again. The container takes the scroll, says it can move, and stands still, so its two missed steps passed for the end.
+- **The fix, `a71c6a2`.** `Scrollers.follow` finds the list again by its class, id and package, and of several by the place it had. A list that is gone ends the call. `LiveTree.scrollWith` looks it up the same way, which `scroll` by pages in a session FSB unlocked needs too.
+- **A new answer.** When the list itself still says there is more and does not move, the answer says so and does not call it the end.
+- **3 seconds, not 4.** The last step and the reading after it come on top, so a call took up to 4.3 seconds on the phone.
+
+With the fix: 1385 tests, 0 failures, 1 skipped, and 504 of 504 on the server. Five more deliberate breaks each failed a test. The phone's results are in `android/DEVICE-GAP.md`.
