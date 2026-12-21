@@ -352,7 +352,7 @@
    * together, so a slow local model gets one and then plain trims. Its tokens
    * and cost count; it is not a step.
    */
-  async function summarise(run, history, trimmed) {
+  async function summarise(run, history) {
     const { settings, budget } = run;
     const local = settings.providerKey === 'lmstudio';
     const ms = Math.min(local ? LIMITS.summaryLocalMs : LIMITS.summaryMs, run.summaryLeft, run.deadline - Date.now());
@@ -364,11 +364,11 @@
     let result = { text: '', refused: 'it did not fit the window' };
     let usage = {};
     try {
-      // The summary, and twice the room a reply of the run gets, since a model that reasons spends output on that
-      // first (found live: 4,252 tokens of it on one summary). Never more than the model may write.
+      // The summary, and twice the room a reply of the run gets, since a model that still reasons spends output on
+      // that first. Never more than the model may write.
       const maxTokens = run.capFixed ? run.outputCap : Math.min(run.model.maxTokens || Infinity, budget.summaryTokens + 2 * run.outputCap);
       const chars = Math.floor((settings.windowTokens - maxTokens - LIMITS.summaryMargin) / run.tokenScale) * 4;
-      const request = Context.summaryRequest(history, trimmed, { task: run.session.task, tokens: budget.summaryTokens, chars });
+      const request = Context.summaryRequest(history, { task: run.session.task, tokens: budget.summaryTokens, chars });
       if (request) {
         run.setInFlight({ phase: 'model' });
         overlay(run, 'thinking', 'Summarising earlier steps');
@@ -377,9 +377,11 @@
         timer = setTimeout(cancel, ms);
         if (typeof root.ensureLatticeOffscreen === 'function') await root.ensureLatticeOffscreen();
         const context = Pi.normalizeContext({ systemPrompt: request.system, messages: [note(request.text)] });
-        const reply = await viaPort(run.model, context, Object.assign(callOptions(run, controller.signal, maxTokens), { apiKey: run.apiKey, sessionId: run.sessionId, cacheRetention: 'none' })).result();
+        // No reasoning, where the model can go without. Found live: at the provider's default, 3 of 15 summaries spent
+        // their whole allowance on it and were lost. Without it each took 2 to 5 seconds.
+        const reply = await viaPort(run.model, context, Object.assign(callOptions(run, controller.signal, maxTokens), { apiKey: run.apiKey, sessionId: run.sessionId, cacheRetention: 'none', reasoning: 'off' })).result();
         usage = (reply && reply.usage) || {};
-        result = Context.readSummary(reply, budget.summaryTokens);
+        result = Context.readSummary(reply, budget.summaryTokens, request.text);
       }
     } catch (error) {
       result = { text: '', refused: (error && error.message) || String(error) };
@@ -393,7 +395,7 @@
     if (!run.stopped()) {
       log(result.text ? 'info' : 'warn', result.text ? 'Pi loop summarised earlier steps' : 'Pi loop trims without a summary', {
         sessionId: run.sessionId, step: run.step, ms: Date.now() - startedAt, inputTokens: input, outputTokens: usage.output || 0,
-        chars: result.text.length, reason: result.text ? null : Context.clip(result.refused, 200)
+        chars: result.text.length, invented: result.invented || 0, reason: result.text ? null : Context.clip(result.refused, 200)
       });
     }
     return result.text;
@@ -570,7 +572,7 @@
     const trimmed = Context.trim(body, target, tried(run), limit);
     if (!trimmed.changed) return false;
     const added = trimmed.history.pop();
-    const summary = hard ? '' : await summarise(run, body, trimmed);
+    const summary = hard ? '' : await summarise(run, body);
     if (run.stopped()) return false;   // stopped meanwhile: the next task in the conversation gets the history whole
     const next = head.concat(summary ? Context.withoutSummary(trimmed.history) : trimmed.history);
     if (turn) turn.context.messages.splice(0, turn.context.messages.length, ...next);

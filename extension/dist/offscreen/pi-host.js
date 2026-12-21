@@ -70628,9 +70628,16 @@ Please migrate to a newer model. Visit https://docs.anthropic.com/en/docs/resour
   function atDefaultReasoning(listed) {
     const model = Object.assign({}, listed);
     if (!model.reasoning) return model;
+    model.listedLevels = Object.assign({}, model.thinkingLevelMap);
     if (model.api === "google-generative-ai") model.reasoning = false;
     else model.thinkingLevelMap = Object.assign({}, model.thinkingLevelMap, { off: null });
     return model;
+  }
+  function withoutReasoning(model, options) {
+    delete options.reasoning;
+    if (!model.listedLevels) return model;
+    if (model.listedLevels.off === null || model.api === "google-generative-ai") options.reasoning = "minimal";
+    return Object.assign({}, model, { reasoning: true, thinkingLevelMap: model.listedLevels });
   }
   function resolveModel(request) {
     const want = request || {};
@@ -70724,7 +70731,7 @@ Please migrate to a newer model. Visit https://docs.anthropic.com/en/docs/resour
     };
   }
   async function stream5(port, request, controller) {
-    const model = request.model || {};
+    let model = request.model || {};
     const send = (event) => {
       try {
         port.postMessage({ type: "event", event });
@@ -70743,6 +70750,7 @@ Please migrate to a newer model. Visit https://docs.anthropic.com/en/docs/resour
     };
     const options = Object.assign({}, request.options || {}, { signal: controller.signal, onResponse });
     if (!options.apiKey && (model.provider === "lmstudio" || model.provider === "custom")) options.apiKey = "not-needed";
+    if (options.reasoning === "off") model = withoutReasoning(model, options);
     try {
       const events = run(model, request.context || { messages: [] }, options);
       for await (const event of events) {

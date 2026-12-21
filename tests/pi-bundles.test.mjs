@@ -478,6 +478,41 @@ test('a listed reasoning model reasons at its provider\'s default, and its own r
   }
 });
 
+// Found live: at its default, a model spent all 11,301 tokens of a summary
+// (ai/agent-loop-pi.js summarise) on reasoning, and nothing was left to use.
+test('a call that asks for no reasoning gets an explicit off, or the lowest level of a model that has no off', async (t) => {
+  const Pi = workerRealm().global.FsbPi;
+  const Host = offscreenRealm().global.FsbPiHost;
+  const local = await reasoningProvider();
+  t.after(() => local.server.close());
+  const connect = () => {
+    const [workerEnd, hostEnd] = portPair(Pi.PORT_NAME, { id: EXTENSION_ID });
+    Host.serve(hostEnd);
+    return workerEnd;
+  };
+  const pick = (key, api, off) => {
+    const table = Host.PROVIDERS[key].table;
+    return Object.keys(table).find((id) => table[id].api === api && table[id].reasoning === true && ((table[id].thinkingLevelMap || {}).off === null) === !off);
+  };
+  const chat = local.base + '/v1';
+  const cases = [
+    ['openrouter', 'nvidia/nemotron-3.5-lightning', chat, (body) => assert.deepEqual(body.reasoning, { effort: 'none' })],
+    ['openrouter', pick('openrouter', 'openai-completions', false), chat, (body) => assert.ok(body.reasoning && body.reasoning.effort && body.reasoning.effort !== 'none', JSON.stringify(body.reasoning))],
+    ['anthropic', pick('anthropic', 'anthropic-messages', true), local.base, (body) => assert.equal(body.thinking.type, 'disabled')],
+    ['anthropic', pick('anthropic', 'anthropic-messages', false), local.base, (body) => assert.equal(body.output_config.effort, 'low')],
+    ['gemini', 'gemini-2.5-pro', local.base + '/v1beta', (body) => assert.equal(body.generationConfig.thinkingConfig.thinkingBudget, 128)],
+    ['lmstudio', 'some-local-model', chat, (body) => assert.deepEqual(['reasoning', 'reasoning_effort', 'thinking'].filter((field) => field in body), [])]
+  ];
+  for (const [provider, id, baseUrl, check] of cases) {
+    assert.ok(id, provider + ': the tables list such a model');
+    const listed = await Pi.askOverPort(connect, { type: 'model', request: { provider, id } }, 2000);
+    const context = Pi.normalizeContext({ systemPrompt: 'You are a test.', messages: [{ role: 'user', content: 'hi', timestamp: Date.now() }] });
+    const reply = await Pi.portStreamFn({ connect })(Object.assign({}, listed, { baseUrl }), context, { apiKey: 'k', maxRetries: 0, maxTokens: 6000, temperature: 0, reasoning: 'off' }).result();
+    assert.notEqual(reply.stopReason, 'error', id + ': ' + reply.errorMessage);
+    check(local.requests[local.requests.length - 1].body);
+  }
+});
+
 test('the host answers only this extension, and refuses what it cannot send', async () => {
   const offscreen = offscreenRealm();
   const Host = offscreen.global.FsbPiHost;

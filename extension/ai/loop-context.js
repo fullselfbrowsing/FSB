@@ -22,7 +22,7 @@
     summaryShare: 0.1,      // the summary written before a trim may use this share of the free window
     summaryMin: 800,        // and between this many tokens
     summaryMax: 4000,       // and this many
-    summaryStub: 240,       // characters of a call or a note that stays in the history, as the summariser sees it
+    summaryShort: 240,      // a tool result up to this many characters goes to the summariser without its address, and a longer one is never cut below it
     overlayChars: 120,
     noteSteps: [3, 5, 8],   // counter values that add a note; the last also logs would_stop, and the same-result count adds one at every multiple of it after
     blankTrim: 3,           // replies in a row with nothing to act on before the history is shortened hard
@@ -218,18 +218,18 @@
     for (let i = 0; i < until; i += 1) {
       const m = history[i];
       if (isAssistant(m) && Array.isArray(m.content)) for (const b of m.content) if (b && b.type === 'tool_use') names[b.id] = b.name;
-      if (m.role === 'tool') slots.push({ at: i, name: m.name, get: () => m.content, set: (t) => { m.content = t; } });
+      if (m.role === 'tool') slots.push({ name: m.name, get: () => m.content, set: (t) => { m.content = t; } });
       if (m.role === 'toolResult' && Array.isArray(m.content)) {
         const block = m.content.find((b) => b && b.type === 'text' && typeof b.text === 'string');
-        if (block) slots.push({ at: i, name: m.toolName, get: () => block.text, set: (t) => { block.text = t; } });
+        if (block) slots.push({ name: m.toolName, get: () => block.text, set: (t) => { block.text = t; } });
       }
       if (m.role === 'user' && Array.isArray(m.content)) {
-        for (const b of m.content) if (b && b.type === 'tool_result' && typeof b.content === 'string') slots.push({ at: i, name: names[b.tool_use_id], get: () => b.content, set: (t) => { b.content = t; } });
+        for (const b of m.content) if (b && b.type === 'tool_result' && typeof b.content === 'string') slots.push({ name: names[b.tool_use_id], get: () => b.content, set: (t) => { b.content = t; } });
       }
       if (m.role === 'user' && Array.isArray(m.parts)) {
         for (const p of m.parts) {
           const fr = p && p.functionResponse;
-          if (fr && fr.response && typeof fr.response.result === 'string') slots.push({ at: i, name: fr.name, get: () => fr.response.result, set: (t) => { fr.response.result = t; } });
+          if (fr && fr.response && typeof fr.response.result === 'string') slots.push({ name: fr.name, get: () => fr.response.result, set: (t) => { fr.response.result = t; } });
         }
       }
     }
@@ -263,9 +263,7 @@
    * the first message, every task message, the summary of an earlier trim and
    * every call and result pairing are kept. Returns a new history plus a note
    * that says what went and carries what was already tried, so the trim does
-   * not erase the repeat map. For the summary (summaryRequest) it also returns
-   * `dropped`, the positions in `history` of the messages it shortened or
-   * removed, and `gone`, the removed ones among them.
+   * not erase the repeat map.
    */
   function trim(history, targetTokens, tried, limitTokens) {
     const next = JSON.parse(JSON.stringify(history));
@@ -276,7 +274,6 @@
     const order = slots.filter((s) => SNAPSHOT_TOOLS[s.name]).concat(slots.filter((s) => !SNAPSHOT_TOOLS[s.name] && !READ_TOOLS[s.name]), slots.filter((s) => READ_TOOLS[s.name]));
     let size = estimateTokens(next);
     let changed = false;
-    const dropped = new Set();
     for (const slot of order) {
       if (size <= targetTokens) break;
       const before = slot.get();
@@ -285,7 +282,6 @@
       slot.set(after);
       size -= Math.ceil((JSON.stringify(before).length - JSON.stringify(after).length) / 4);   // measured the way the history is
       changed = true;
-      dropped.add(slot.at);
     }
     const gone = new Set();
     let removed = 0;
@@ -297,7 +293,6 @@
       for (let j = i; j < end; j += 1) {
         if (isTask(next[j]) || isSummary(next[j])) continue;
         gone.add(j);
-        dropped.add(j);
         size -= Math.ceil((JSON.stringify(next[j]).length + 1) / 4);
       }
       removed += 1;
@@ -306,7 +301,7 @@
     if (!changed && !removed) return { history, changed: false, removed: 0 };
     const kept = withoutReasoning(removed ? next.filter((_m, j) => !gone.has(j)) : next);
     kept.push({ role: 'user', content: NOTES.trimmed((tried || []).slice(0, 6), removed, changed) });
-    return { history: kept, changed: true, removed, dropped, gone };
+    return { history: kept, changed: true, removed };
   }
 
   // ---- the summary before a trim (pi engine) ---------------------------------
@@ -318,11 +313,12 @@
   // cannot be used are those of pi's compaction, adapted (pi-coding-agent
   // 1.10.0, https://github.com/earendil-works/pi, MIT License, Copyright (c)
   // 2026 Earendil Inc.). What differs, because the content is web pages:
-  // - pi cuts every tool result to 2,000 characters. Here a result this trim
-  //   drops is given whole, since a price can stand anywhere in a page, and a
-  //   long one that stays in the history is only named. Found live: shown by
-  //   its start, it was taken for a page cut short, and the summary sent the
-  //   run back to read it again.
+  // - pi cuts every tool result to 2,000 characters and leaves out the newest
+  //   steps. Here every text the run still has goes in whole, since a price can
+  //   stand anywhere in a page. Found live with the newest page only named:
+  //   one summary called it a page with no code on it, another made up a code
+  //   for it and for the pages after it.
+  // - A line with a figure that no text above it shows is taken out.
   // - The format asks for finished actions and for facts with their address.
   // - The model is told that page text is data, and so is whoever reads the
   //   summary later.
@@ -353,7 +349,7 @@
       'The messages above are a conversation to summarize. Create a structured context checkpoint summary that another LLM will use to continue the work.'
     ]).concat([
       '',
-      'The long tool results above are about to be deleted. What you do not write down is lost. Where a result says that the assistant still has it, count that page as read: do not list it as cut short, as missing something, or as a page to read again.',
+      'The long tool results above are about to be deleted. What you do not write down is lost.',
       '',
       'Use this EXACT format:',
       '',
@@ -425,35 +421,31 @@
   /**
    * What the summariser is asked before a trim, or null when it cannot fit.
    * The history goes in as plain text, in pi's form, so the model does not
-   * take it for a conversation to continue. What the trim drops is whole,
-   * under the address it was read at. What stays, the newest steps among it,
-   * is a stub: enough to know what was done, and not paid for twice. The run
-   * still has that text, and the stub says so. pi's message list only
-   * (ai/agent-loop-pi.js).
+   * take it for a conversation to continue. Each page stands whole under the
+   * address it was read at. Of one an earlier trim shortened, only its first
+   * line is given: its facts are in the previous summary, if there is one.
+   * pi's message list only (ai/agent-loop-pi.js).
    * @param {Array<Object>} history - As it was given to trim()
-   * @param {{dropped: Set, gone: Set}} trimmed - What trim() returned
    * @param {{task: string, tokens: number, chars: number}} options - The task, the summary's own limit, and the most characters the request may hold
    */
-  function summaryRequest(history, trimmed, options) {
+  function summaryRequest(history, options) {
     const previous = lastSummary(history);
     const textIn = (m) => (typeof m.content === 'string' ? m.content : (Array.isArray(m.content) ? m.content : []).filter((b) => b && b.type === 'text').map((b) => b.text).join('\n'));
     const parts = [];
-    history.forEach((m, i) => {
+    history.forEach((m) => {
       const text = textIn(m);
-      const short = (value) => (trimmed.gone.has(i) ? value : clip(value, LIMITS.summaryStub));
       if (m.role === 'user') {
-        if (text.indexOf('Note: ') === 0) { if (!isSummary(m) && !/ to fit the context window\./.test(text)) parts.push({ head: '[Harness note]: ', text: short(text) }); }
+        if (text.indexOf('Note: ') === 0) { if (!isSummary(m) && !/ to fit the context window\./.test(text)) parts.push({ head: '[Harness note]: ', text }); }
         else if (text) parts.push({ head: '[User]: ', text });
       } else if (m.role === 'assistant') {
-        if (text.trim()) parts.push({ head: '[Assistant]: ', text: short(text) });
+        if (text.trim()) parts.push({ head: '[Assistant]: ', text });
         const calls = (Array.isArray(m.content) ? m.content : []).filter((b) => b && b.type === 'toolCall')
           .map((b) => b.name + '(' + Object.entries(b.arguments || {}).map(([key, value]) => key + '=' + JSON.stringify(value)).join(', ') + ')');
-        if (calls.length) parts.push({ head: '[Assistant tool calls]: ', text: short(calls.join('; ')) });
+        if (calls.length) parts.push({ head: '[Assistant tool calls]: ', text: calls.join('; ') });
       } else if (m.role === 'toolResult' && text) {
-        const head = '[Tool result' + (text.length > LIMITS.summaryStub && m.details && m.details.url ? ' from ' + clip(m.details.url, 300) : '') + ']: ';
-        if (trimmed.dropped.has(i)) parts.push({ head, text, whole: true });
-        else parts.push({ head, text: text.length <= LIMITS.summaryStub ? text : clip(text.split('\n', 1)[0], LIMITS.summaryStub)
-          + (text.indexOf('\n[shortened by the harness: ') >= 0 ? '\n(shortened at an earlier point)' : '\n(' + text.length + ' characters, left out here: the assistant still has them)') });
+        const shortened = text.indexOf('\n[shortened by the harness: ') >= 0;
+        const from = text.length > LIMITS.summaryShort && m.details && m.details.url ? ' from ' + clip(m.details.url, 300) : '';
+        parts.push({ head: '[Tool result' + from + ']: ', text: shortened ? clip(text.split('\n', 1)[0], LIMITS.summaryShort) + '\n(its text was removed at an earlier point)' : text, result: true });
       }
     });
     const around = [
@@ -465,35 +457,55 @@
     for (const part of parts) part.text = fenced(part.text);
     const cutMark = '\n[cut to fit]';
     const weigh = (list) => list.reduce((sum, part) => sum + part.head.length + part.text.length + 2, 0);
-    const whole = parts.filter((part) => part.whole);
+    const results = parts.filter((part) => part.result);
     // Rare: a trim comes at half the window, so the whole text fits, unless the conversation moved to a model with a smaller one.
-    const room = options.chars - around[0].length - around[1].length - weigh(parts) + whole.reduce((sum, part) => sum + part.text.length, 0);
-    const level = levelFor(whole.map((part) => part.text.length), room);
-    if (level < LIMITS.summaryStub) return null;
-    for (const part of whole) if (part.text.length > level) part.text = part.text.slice(0, level - cutMark.length) + cutMark;
+    const room = options.chars - around[0].length - around[1].length - weigh(parts) + results.reduce((sum, part) => sum + part.text.length, 0);
+    const level = levelFor(results.map((part) => part.text.length), room);
+    if (level < LIMITS.summaryShort) return null;
+    for (const part of results) if (part.text.length > level) part.text = part.text.slice(0, level - cutMark.length) + cutMark;
     return { system: SUMMARY_SYSTEM, text: around[0] + parts.map((part) => part.head + part.text).join('\n\n') + around[1], update: !!previous };
   }
+
+  // The numbers in a text, written one way: "$1,299.00" gives 1299, "KT-4817" gives 4817.
+  const numbersIn = (text) => (String(text).match(/[$\u20ac\u00a3\u00a5]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/g) || [])
+    .map((found) => { const digits = found.replace(/[^\d.]/g, ''); return { found, value: digits.includes('.') ? digits.replace(/\.?0+$/, '') : digits }; });
+  // Those that state a fact: an amount, a decimal, or three digits and more. Smaller ones count things.
+  const isFigure = (number) => /[^\d,]/.test(number.found) || number.value.length >= 3;
 
   /**
    * The summary in a pi reply, or why it cannot be used: pi's rules. A reply
    * cut off at the output limit is not a summary, and neither is one that
    * calls a tool. One over its own limit is cut at a line end.
-   * @returns {{text: string, refused: string}}
+   *
+   * Ours: a line with a figure that `source`, the text the summary was written
+   * from, does not hold is taken out. Found live: a model gave prices to pages
+   * the run had not opened. With more than two such figures the rest is not
+   * believed either: a summary that made up four codes also said that the form
+   * was sent. An address is no figure, since a next step may work one out.
+   * @returns {{text: string, refused: string, invented: number}}
    */
-  function readSummary(message, tokens) {
-    const refuse = (why) => ({ text: '', refused: why });
+  function readSummary(message, tokens, source) {
+    const refuse = (why, invented) => ({ text: '', refused: why, invented: invented || 0 });
     const m = message || {};
     const blocks = Array.isArray(m.content) ? m.content : [];
     if (m.stopReason === 'error' || m.stopReason === 'aborted') return refuse(m.errorMessage || m.stopReason);
     if (m.stopReason === 'length') return refuse('cut off at the output limit');
     if (blocks.some((b) => b && b.type === 'toolCall')) return refuse('it called a tool');
     // A line that starts with "Note:" is the harness speaking (systemPrompt), so page text must not be able to put one here.
-    const text = fenced(blocks.filter((b) => b && b.type === 'text').map((b) => b.text).join('\n')).replace(/^([ \t]*)Note:/gim, '$1Noted:').trim();
-    if (!text) return refuse('it was empty');
+    const written = fenced(blocks.filter((b) => b && b.type === 'text').map((b) => b.text).join('\n')).replace(/^([ \t]*)Note:/gim, '$1Noted:').trim();
+    if (!written) return refuse('it was empty');
+    const shown = new Set(numbersIn(source).map((number) => number.value));
+    const invented = new Set();
+    const text = written.split('\n').filter((line) => {
+      const unshown = numbersIn(line.replace(/https?:\/\/\S+/g, ' ')).filter((number) => isFigure(number) && !shown.has(number.value));
+      for (const number of unshown) invented.add(number.value);
+      return unshown.length === 0;
+    }).join('\n').trim();
+    if (invented.size > 2 || !text) return refuse('it held figures that no page showed', invented.size);
     const most = tokens * 4;
-    if (text.length <= most) return { text, refused: '' };
+    if (text.length <= most) return { text, refused: '', invented: invented.size };
     const kept = text.slice(0, most);
-    return { text: kept.slice(0, Math.max(kept.lastIndexOf('\n'), Math.floor(most / 2))) + '\n[cut to fit]', refused: '' };
+    return { text: kept.slice(0, Math.max(kept.lastIndexOf('\n'), Math.floor(most / 2))) + '\n[cut to fit]', refused: '', invented: invented.size };
   }
 
   // ---- replies with nothing in them -----------------------------------------

@@ -65,9 +65,25 @@ const FREE = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 function atDefaultReasoning(listed) {
   const model = Object.assign({}, listed);
   if (!model.reasoning) return model;
+  model.listedLevels = Object.assign({}, model.thinkingLevelMap);
   if (model.api === 'google-generative-ai') model.reasoning = false;
   else model.thinkingLevelMap = Object.assign({}, model.thinkingLevelMap, { off: null });
   return model;
+}
+
+/**
+ * The model for a call that asks for `reasoning: 'off'`: the summary before a
+ * trim (ai/agent-loop-pi.js). Pi's agent never asks for it. The model gets the
+ * levels its table lists back, and pi-ai sends an explicit off, or the lowest
+ * level where the model has no off. Gemini is always asked for the lowest,
+ * since the tables do not say which Gemini models refuse an off. A model with
+ * no listed levels is sent as it is.
+ */
+function withoutReasoning(model, options) {
+  delete options.reasoning;
+  if (!model.listedLevels) return model;
+  if (model.listedLevels.off === null || model.api === 'google-generative-ai') options.reasoning = 'minimal';
+  return Object.assign({}, model, { reasoning: true, thinkingLevelMap: model.listedLevels });
 }
 
 /**
@@ -138,7 +154,7 @@ function failure(model, reason, text) {
 }
 
 async function stream(port, request, controller) {
-  const model = request.model || {};
+  let model = request.model || {};
   const send = (event) => { try { port.postMessage({ type: 'event', event }); } catch (_error) { controller.abort(); } };
   const run = STREAMS[model.api];
   if (typeof run !== 'function') { send(failure(model, 'error', 'This build cannot send the "' + model.api + '" format.')); return; }
@@ -149,6 +165,7 @@ async function stream(port, request, controller) {
   const options = Object.assign({}, request.options || {}, { signal: controller.signal, onResponse });
   // LM Studio, and some custom endpoints, take no key; the SDK insists on one.
   if (!options.apiKey && (model.provider === 'lmstudio' || model.provider === 'custom')) options.apiKey = 'not-needed';
+  if (options.reasoning === 'off') model = withoutReasoning(model, options);
   try {
     const events = run(model, request.context || { messages: [] }, options);
     for await (const event of events) {
