@@ -320,6 +320,24 @@ test('Alt+Enter queues without steering', async () => {
   assert.strictEqual(w.hu.at(TAB).queue, 'then email it');
 });
 
+// The worker asks before it takes an ended run's pill off the page (background.js cleanupSession).
+test('a tab holds its pill for the run after the one that ended', async () => {
+  const w = harness();
+  assert.strictEqual(w.hu.holds(TAB, 'session_1'), false, 'a tab with no state');
+  let answer;
+  w.replies.FSB_DELEGATION_PREFLIGHT = () => new Promise((resolve) => { answer = resolve; });
+  const starting = w.hu.start(TAB, 'buy the kettle');
+  await tick();
+  assert.strictEqual(w.hu.holds(TAB, 'session_0'), true, 'a task that is starting');
+  answer({ ok: true, kind: 'api' });
+  await starting;
+  assert.deepStrictEqual([w.hu.holds(TAB, 'session_0'), w.hu.holds(TAB, 'session_1')], [true, false], 'the run that works there, for any session but its own');
+  await w.end();
+  assert.strictEqual(w.hu.holds(TAB, 'session_1'), false, 'an answer in the card is no run');
+  w.hu.setRun(TAB, { kind: 'agent', delegationId: 'd1', task: 'x', startedAt: 1 });
+  assert.strictEqual(w.hu.holds(TAB, 'session_1'), true, 'a coding agent, which has no session here');
+});
+
 test('messages a run never read come back and never run on their own', async () => {
   const w = harness();
   const field = await w.frame('field');

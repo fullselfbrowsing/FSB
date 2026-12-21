@@ -1345,6 +1345,12 @@
       await withTabStore((envelope) => { tabStore.dropTabConversation(envelope, tabId); }).catch(() => {});
     }
 
+    /** Whether the tab shows a run other than that session, or one that starts. */
+    function holds(tabId, sessionId) {
+      const st = tabs.get(tabId);
+      return !!st && !!(st.starting || (st.run && st.run.sessionId !== sessionId));
+    }
+
     /** Whether a run of ours works in the tab and the user may steer it. */
     function steeringIn(tabId) {
       const st = tabs.get(tabId);
@@ -1379,7 +1385,7 @@
     }
 
     const api = {
-      onIcon, onPage, servePort, onLifecycle, onDelegation, onAgentWake, onTabRemoved, restore, hold, settled,
+      onIcon, onPage, servePort, onLifecycle, onDelegation, onAgentWake, onTabRemoved, restore, hold, holds, settled,
       offerReplay, onReplayDecision,
       // For tests.
       ready, at, push, start, stop, steer, follow, openBar, closeBar, closeCard, setRun, pageState, fieldState, cardState, tabOfSession,

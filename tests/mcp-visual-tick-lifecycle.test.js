@@ -837,13 +837,16 @@ function loadEndSessionOverlays(lc) {
   const fs = require('fs');
   const vm = require('vm');
   const bg = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
-  const start = bg.indexOf('async function endSessionOverlays(session, reason) {');
+  const start = bg.indexOf('async function endSessionOverlays(session, reason, takenOver = () => false) {');
   const end = bg.indexOf('\n/**\n * Send session status to content script', start);
   const sent = [];
   const context = {
     MCPVisualSessionLifecycleUtils: lc,
     automationLogger: { debug() {} },
-    sendSessionStatus: async (tabId, statusData) => { sent.push({ tabId, phase: statusData.phase }); },
+    // As the real one: nothing goes to a tab the status no longer belongs to.
+    sendSessionStatus: async (tabId, statusData, isCurrent = () => true) => {
+      if (isCurrent()) sent.push({ tabId, phase: statusData.phase });
+    },
     Number, Set, String
   };
   const source = start >= 0 && end > start ? bg.slice(start, end) : 'async function endSessionOverlays() {}';
@@ -888,6 +891,63 @@ async function caseP() {
   check(!!(await read(605)), 'P.10 a session with no agent id clears nothing');
 }
 
+// ------------------------------------------------------------------
+// Case Q -- a run's cleanup comes after its final overlay had its time. By
+// then a follow-up can be running in the same tab, and the 'ended' status of
+// the first run took the follow-up's pill off the page.
+// ------------------------------------------------------------------
+
+function loadCleanupSession(lc, { sessions, headsUp }) {
+  const fs = require('fs');
+  const vm = require('vm');
+  const bg = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const cut = (from, to) => {
+    const start = bg.indexOf(from);
+    const end = bg.indexOf(to, start);
+    return start >= 0 && end > start ? bg.slice(start, end) : '';
+  };
+  const sent = [];
+  const context = {
+    MCPVisualSessionLifecycleUtils: lc,
+    automationLogger: { debug() {}, logServiceWorker() {} },
+    sendSessionStatus: async (tabId, statusData, isCurrent = () => true) => {
+      if (isCurrent()) sent.push({ tabId, phase: statusData.phase });
+    },
+    activeSessions: new Map(sessions),
+    removePersistedSession() {}, stopKeepAlive() {},
+    Number, Set, String, Promise, setTimeout, clearTimeout
+  };
+  context.globalThis = { fsbHeadsUp: headsUp };
+  const source = cut('async function endSessionOverlays(', '\n/**\n * Send session status to content script')
+    + cut('function liveSessionIn(', '\n// EASY WIN #10: Helper to clean up session')
+    + cut('async function cleanupSession(', '\n}\n') + '\n}\ncleanupSession';
+  return { cleanup: vm.runInNewContext(source, context), sent, activeSessions: context.activeSessions };
+}
+
+async function caseQ() {
+  console.log('\n--- Case Q: a run\'s cleanup leaves the pill of the next run alone ---');
+  const { chromeMock, lc } = setupHarness();
+  const read = async (tabId) => (await chromeMock.storage.session.get(['mcpVisualSession:' + tabId]))['mcpVisualSession:' + tabId];
+  const first = (over) => ['s1', Object.assign({ tabId: 701, status: 'completed', agentId: 'legacy:headsup' }, over)];
+  const next = (over) => ['s2', Object.assign({ tabId: 701, status: 'running' }, over)];
+  const bar = (tabs) => ({ holds: (tabId, sessionId) => sessionId === 's1' && tabs.includes(tabId) });
+  const ended = async (sessions, headsUp) => {
+    const w = loadCleanupSession(lc, { sessions, headsUp });
+    await w.cleanup('s1');
+    check(!w.activeSessions.has('s1'), 'the first session is gone from the worker');
+    return w.sent.map((s) => s.tabId).join();
+  };
+
+  check(await ended([first()], bar([])) === '701', 'Q.1 with nothing after it, the tab is told the session ended');
+  await lc.recordVisualSessionTick(701, 'legacy:headsup', { visualReason: 'autopilot-tool-dispatch:click', client: 'Autopilot', driver: 'autopilot', isFinal: false });
+  check(await ended([first(), next()], undefined) === '', 'Q.2 a second session at work in the tab keeps its pill');
+  check((await read(701)) === undefined, 'Q.3 and the first run\'s tick is still cleared');
+  check(await ended([first(), next({ isTerminating: true })], bar([])) === '701', 'Q.4 a second session that is ending as well keeps nothing');
+  check(await ended([first(), next({ tabId: 702 })], bar([])) === '701', 'Q.5 nor does one in another tab');
+  check(await ended([first()], bar([701])) === '', 'Q.6 a task the bar starts, or gave to a coding agent, keeps its pill');
+  check(await ended([first({ previousTabId: 703 }), next({ tabId: 703 })], bar([])) === '701', 'Q.7 the tab the run left is asked about on its own');
+}
+
 (async () => {
   await caseA();
   await caseB();
@@ -905,6 +965,7 @@ async function caseP() {
   await caseN();
   await caseO();
   await caseP();
+  await caseQ();
 
   console.log('\n=== Results: ' + passed + ' passed, ' + failed + ' failed ===');
   process.exit(failed > 0 ? 1 : 0);

@@ -881,14 +881,17 @@ function shorten(text, max = 30) {
  *
  * @param {Object} session - The session object from activeSessions
  * @param {string} reason - The reason string (e.g. 'complete', 'stopped', 'error', 'timeout', ...)
+ * @param {function(number): boolean} [takenOver] - Whether another run shows in that tab by now: its overlay stays
  */
-async function endSessionOverlays(session, reason) {
+async function endSessionOverlays(session, reason, takenOver = () => false) {
   const tabId = session.tabId || session.originalTabId;
   const previousTabId = session.previousTabId;
-  await sendSessionStatus(tabId, { phase: 'ended', reason });
+  // Asked again before a retry, which can land seconds later.
+  const end = (id, why) => sendSessionStatus(id, { phase: 'ended', reason: why }, () => !takenOver(id));
+  await end(tabId, reason);
 
   if (session.previousTabId && session.previousTabId !== tabId) {
-    await sendSessionStatus(session.previousTabId, { phase: 'ended', reason: 'tab_switch' });
+    await end(session.previousTabId, 'tab_switch');
     session.previousTabId = null;
   }
 
@@ -3944,6 +3947,15 @@ function stopKeepAlive() {
   }
 }
 
+/** The session at work in a tab, other than `except`, or null. */
+function liveSessionIn(tabId, except) {
+  for (const [sessionId, session] of activeSessions) {
+    if (sessionId !== except && session?.tabId === tabId && !session.isTerminating
+        && ['running', 'replaying', 'replay_paused'].includes(session.status)) return { sessionId, task: session.task };
+  }
+  return null;
+}
+
 // EASY WIN #10: Helper to clean up session and stop keep-alive if no active sessions
 // Enhanced with race condition protection
 async function cleanupSession(sessionId, options = {}) {
@@ -3983,7 +3995,10 @@ async function cleanupSession(sessionId, options = {}) {
     // content script. Every other cleanup path keeps the defense-in-depth clear.
     if (!options.preserveFinalOverlay) {
       try {
-        await endSessionOverlays(session, 'cleanup');
+        // The final answer shows a while before this, and a follow-up can be
+        // running in the tab by now.
+        await endSessionOverlays(session, 'cleanup', (tabId) => !!liveSessionIn(tabId, sessionId)
+          || !!globalThis.fsbHeadsUp?.holds(tabId, sessionId));
       } catch (e) {
         automationLogger.debug('endSessionOverlays during cleanup failed (non-blocking)', { sessionId, error: e?.message });
       }
@@ -14308,13 +14323,7 @@ const fsbHeadsUp = FsbHeadsUp.createHeadsUp({
   openPanel: fsbHeadsUpOpenPanel,
   openTab: (url) => chrome.tabs.create({ url }),
   restored: () => globalThis.fsbSessionsReady,
-  liveSession(tabId) {
-    for (const [sessionId, session] of activeSessions) {
-      if (session?.tabId === tabId && !session.isTerminating
-          && ['running', 'replaying', 'replay_paused'].includes(session.status)) return { sessionId, task: session.task };
-    }
-    return null;
-  },
+  liveSession: (tabId) => liveSessionIn(tabId),
   sessionInfo(sessionId) {
     const session = activeSessions.get(sessionId);
     return session ? { steps: (session.actionHistory || []).length } : null;
