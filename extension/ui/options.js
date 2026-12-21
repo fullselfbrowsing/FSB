@@ -2979,7 +2979,7 @@ async function checkApiConnection() {
               return;
             }
             if (!response || !response.ok) {
-              reject(new Error((response && response.error) || 'Unknown bridge error'));
+              reject(new Error((response && response.error) || 'Unknown error'));
               return;
             }
             resolve();

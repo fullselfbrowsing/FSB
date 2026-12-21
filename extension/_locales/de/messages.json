@@ -2237,9 +2237,6 @@
   "copy_7e4840a26d": {
     "message": "Lade die aktuelle Modellliste, bevor du die Verbindung testest."
   },
-  "copy_220b5a97ab": {
-    "message": "Unbekannter Bridge-Fehler"
-  },
   "copy_a45a37ddcc": {
     "message": "Verbindungstest fehlgeschlagen"
   },

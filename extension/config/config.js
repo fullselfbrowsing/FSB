@@ -215,7 +215,7 @@ class Config {
     // was lost across an extension reload (service worker restarts clear
     // the in-memory _cache). Rewriting to the default would undo the
     // user's selection. Next discovery run will repopulate the cache;
-    // until then the saved id flows straight through to ai-integration.
+    // until then the saved id goes to the provider as it is.
     console.warn(`[Config] Model "${modelName}" not in hardcoded list or discovery cache for provider "${provider}"; preserving user choice for re-validation on next discovery.`);
     return modelName;
   }

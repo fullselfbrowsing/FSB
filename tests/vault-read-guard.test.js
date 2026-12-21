@@ -784,12 +784,6 @@ async function checkEgressPaths() {
       && LOOP.indexOf('return done(outcome, movedBefore + detail(call.name, raw, outcome, facts));') > pushAt
       && LOOP.includes("return secrets && typeof secrets.scrub === 'function' ? secrets.scrub(typeof tabId === 'number' ? tabId : null, value) : value;"),
   'autopilot: a tool result is scrubbed for its tab before it joins the conversation');
-  const PROVIDER = read('extension/ai/universal-provider.js');
-  const sendAt = PROVIDER.indexOf('  async sendRequest(requestBody, options = {}) {');
-  const providerScrub = "if (secretRegistry && typeof secretRegistry.scrubRequest === 'function') requestBody = secretRegistry.scrubRequest(requestBody);";
-  check(sendAt > 0 && PROVIDER.indexOf(providerScrub, sendAt) > sendAt
-      && PROVIDER.indexOf(providerScrub, sendAt) < PROVIDER.indexOf('this.fetchWithTimeout(', sendAt),
-  'the older provider path scrubs its request before it is sent too');
   const loopProbe = require('child_process').spawnSync(process.execPath, ['-e', `
     const H = require('./tests/fixtures/loop-harness.js');
     require('./extension/vault/secret-registry.js');

@@ -97,16 +97,12 @@ test('the worker refuses local, delegated and MCP tasks before touching a tab or
   assert.deepEqual(restored, ['visual sessions']);
 });
 
-test('saved provider settings cannot start discovery, model calls or enrichment', async () => {
+test('saved provider settings cannot start discovery', async () => {
   const ctx = context();
-  for (const file of ['ai/model-discovery.js', 'ai/universal-provider.js', 'lib/memory/memory-extractor.js']) {
-    evaluate(ctx, file);
-  }
+  evaluate(ctx, 'ai/model-discovery.js');
   const model = await ctx.FSBModelDiscovery.discoverModels('lmstudio', 'existing-key');
   assert.equal(model.ok, false);
-  assert.throws(() => vm.runInContext('new UniversalProvider({modelProvider:"lmstudio"})', ctx), /capability_unavailable/);
-  const extracted = await vm.runInContext('new MemoryExtractor().extract({})', ctx);
-  assert.equal(extracted.length, 0);
+  // A model call is refused in ai/agent-loop-pi.js (resolveModel); its scenario is in agent-loop-pi-e2e.test.js.
   for (const key of ['modelName', 'customEndpoint', 'domOptimization', 'maxIterations', 'voiceInputEnabled']) {
     assert.equal(ctx.FsbPlatform.isUnavailableSetting(key), true, key);
   }

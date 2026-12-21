@@ -87,8 +87,10 @@ export function prepareExtension(targetDir, proxyPort, sourceDir = join(ROOT, 'e
     patch('utils/platform-adapter.js', 'var CHROME_BUILT_IN_AI = false;', 'var CHROME_BUILT_IN_AI = true;');
   }
   const proxy = `http://127.0.0.1:${proxyPort}/api/v1`;
-  for (const file of ['dist/offscreen/lattice-host.js', 'ai/universal-provider.js', 'ai/model-discovery.js']) {
-    patch(file, 'https://openrouter.ai/api/v1', proxy);
+  patch('ai/model-discovery.js', 'https://openrouter.ai/api/v1', proxy);
+  // Trees from before 2026-12-21 also called OpenRouter from these.
+  for (const file of ['dist/offscreen/lattice-host.js', 'ai/universal-provider.js']) {
+    if (readFileSync(join(targetDir, file), 'utf8').includes('https://openrouter.ai/api/v1')) patch(file, 'https://openrouter.ai/api/v1', proxy);
   }
   // The loop's provider calls, with pi-ai's OpenRouter model table, are bundled
   // here. Trees from before pi have no such file.

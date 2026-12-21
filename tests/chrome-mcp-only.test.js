@@ -314,20 +314,13 @@ test('the bridge answers delegated calls and refused tasks as results, not throw
   assert.ok(bridge.includes("response.errorCode === 'vault_sheet_open' || response.errorCode === 'capability_unavailable'"));
 });
 
-test('saved provider settings cannot start discovery, model calls or memory enrichment', async () => {
+test('saved provider settings cannot start model discovery', async () => {
   const ctx = context();
-  for (const file of ['ai/model-discovery.js', 'ai/universal-provider.js', 'lib/memory/memory-extractor.js',
-    'ai/lattice-provider-bridge.js']) {
-    evaluate(ctx, file);
-  }
+  evaluate(ctx, 'ai/model-discovery.js');
   const models = await ctx.FSBModelDiscovery.discoverModels('lmstudio', 'existing-key');
   assert.equal(models.ok, false);
   assert.equal(models.errorCode, 'capability_unavailable');
-  assert.throws(() => vm.runInContext('new UniversalProvider({ modelProvider: "lmstudio" })', ctx), /capability_unavailable/);
-  assert.deepEqual(plain(await vm.runInContext('new MemoryExtractor().extract({ task: "x" })', ctx)), []);
-  assert.equal(await vm.runInContext('new MemoryExtractor().enrich({ type: "fact", text: "x" })', ctx), null);
-  await assert.rejects(ctx.executeViaBridge('xai', { apiKey: 'k', model: 'm' }, {}),
-    error => error.code === 'capability_unavailable');
+  // A model call is refused in ai/agent-loop-pi.js (resolveModel); its scenario is in agent-loop-pi-e2e.test.js.
 });
 
 test('MCP lists the built-in AI settings as read-only and refuses a write to them', async () => {

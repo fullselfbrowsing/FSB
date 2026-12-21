@@ -2237,9 +2237,6 @@
   "copy_7e4840a26d": {
     "message": "Carga la lista actual de modelos antes de probar la conexión."
   },
-  "copy_220b5a97ab": {
-    "message": "Error de puente desconocido"
-  },
   "copy_a45a37ddcc": {
     "message": "Falló la prueba de conexión"
   },

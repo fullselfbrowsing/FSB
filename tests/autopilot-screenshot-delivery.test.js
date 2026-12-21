@@ -3,11 +3,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const attachments = require('../extension/ai/screenshot-attachments.js');
-const {
-  UniversalProvider,
-  estimateRequestTextCharacters,
-  requestContainsImageData,
-} = require('../extension/ai/universal-provider.js');
 
 function toolResult(captureId, bytes = 20) {
   return {
@@ -106,44 +101,4 @@ test('autopilot enforces four screenshots and 25 MiB per model turn', () => {
   assert.equal(second.result.code, 'SCREENSHOT_TOO_LARGE');
   assert.equal(JSON.stringify(second).includes('aGVsbG8='), false);
   attachments.discard(byteSession);
-});
-
-test('binary-aware timeout estimation ignores base64 pixels', () => {
-  const short = { messages: [{ role: 'user', content: [{ type: 'text', text: 'inspect' }, { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } }] }] };
-  const huge = { messages: [{ role: 'user', content: [{ type: 'text', text: 'inspect' }, { type: 'image_url', image_url: { url: `data:image/png;base64,${'A'.repeat(2_000_000)}` } }] }] };
-  assert.equal(estimateRequestTextCharacters(short), estimateRequestTextCharacters(huge));
-
-  const tinyInline = { parts: [{ inlineData: { mimeType: 'image/png', data: 'AAAA' } }] };
-  const hugeInline = { parts: [{ inlineData: { mimeType: 'image/png', data: 'A'.repeat(2_000_000) } }] };
-  assert.equal(estimateRequestTextCharacters(tinyInline), estimateRequestTextCharacters(hugeInline));
-  assert.equal(requestContainsImageData(huge), true);
-  assert.equal(requestContainsImageData(hugeInline), true);
-});
-
-test('provider parameter recovery never resends an image-bearing rejection', async () => {
-  const provider = new UniversalProvider({
-    modelName: 'vision-test',
-    modelProvider: 'openai',
-    apiKey: 'test-key',
-  });
-  let requests = 0;
-  provider.fetchWithTimeout = async () => {
-    requests += 1;
-    return {
-      ok: false,
-      status: 400,
-      async text() { return 'image_url is not supported'; },
-    };
-  };
-  await assert.rejects(
-    provider.sendRequest({
-      model: 'vision-test',
-      messages: [{
-        role: 'user',
-        content: [{ type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } }],
-      }],
-    }),
-    (error) => error.status === 400,
-  );
-  assert.equal(requests, 1);
 });

@@ -2029,7 +2029,7 @@ async function runAsyncChecks() {
   }
   for (const rel of ['extension/ui/control_panel.html', 'extension/ui/options.js', 'extension/content/actions.js',
     'extension/content/messaging.js', 'extension/config/init-config.js', 'extension/config/secure-config.js',
-    'extension/ai/cli-parser.js', 'extension/_locales/en/messages.json']) {
+    'extension/_locales/en/messages.json']) {
     check(!/2captcha|solveCaptcha|captchaApiKey|captchaSolver/i.test(read(rel)), `${rel} has no 2Captcha solver left`);
   }
   const background = read('extension/background.js');

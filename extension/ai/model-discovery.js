@@ -14,8 +14,7 @@
  *   - Chrome MV3 service worker (importScripts) -> attaches to globalThis
  *   - Node test runner (require)               -> exports via module.exports
  *
- * GUARD-01: This module does not touch ai-integration.js / ai-providers.js /
- *           options.js. Plans 02 + 03 wire it in.
+ * GUARD-01: This module does not touch options.js.
  * GUARD-02: All network IO goes through globalThis.fetch so tests can mock it.
  */
 

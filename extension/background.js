@@ -13,23 +13,16 @@ importScripts('shared/failure-diagnostics-schema.js', 'utils/failure-diagnostics
 importScripts('config/config.js');
 importScripts('config/init-config.js');
 importScripts('config/secure-config.js');
-importScripts('ai/cli-parser.js');
-importScripts('ai/lattice-provider-bridge.js');
-importScripts('ai/lattice-step-emitter.js');
 // Phase 9 FINT-13 -- activate FSB SurvivabilityAdapter (closes audit gap G2).
-// Mirrors Phase 6 flag-flip-in-background.js precedent (FSB_LATTICE_PROVIDER_BRIDGE_ENABLED
-// pre-Phase-7). Code-only activation; options-page exposure deferred per 09-CONTEXT.md
-// deferred ideas. Set BEFORE chrome.runtime.onInstalled at line 13142+ so the flag is
-// observable from the first autopilot run.
+// Code-only activation. Set before chrome.runtime.onInstalled so the flag is
+// observable from the first replay.
 //
 // The adapter module MUST be loaded here too -- setting the flag alone is a
 // no-op unless globalThis.FsbLatticeRuntimeAdapter has been populated, which
-// happens as a side effect of importing lattice-runtime-adapter.js. Kept
-// alongside its sibling lattice-* imports so both live in one dependency
-// group at SW top.
+// happens as a side effect of importing lattice-runtime-adapter.js.
 importScripts('ai/lattice-runtime-adapter.js');
 globalThis.FSB_LATTICE_RUNTIME_ADAPTER_ENABLED = true;
-importScripts('ai/ai-integration.js');
+importScripts('ai/universal-provider.js');
 importScripts('ai/tool-definitions.js');
 // All FSB-owned chrome.debugger consumers share a per-tab FIFO lease. The
 // capture engine is loaded before both MCP dispatch and autopilot execution.
@@ -731,7 +724,6 @@ importScripts('ai/model-discovery.js');
 importScripts('lib/memory/memory-schemas.js');
 importScripts('lib/memory/memory-storage.js');
 importScripts('lib/memory/memory-retriever.js');
-importScripts('lib/memory/memory-extractor.js');
 importScripts('lib/memory/memory-manager.js');
 importScripts('lib/memory/memory-consolidator.js');
 
@@ -773,44 +765,6 @@ const FSB_TRIGGER_REPORTED_TEXT_MAX = 10000;
 
 // Debug mode flag (controlled by options page toggle)
 let fsbDebugMode = false;
-
-/**
- * Extract and store long-term memories from a completed session.
- * Non-blocking, fire-and-forget. Safe to call for both successful and failed sessions.
- * @param {string} sessionId
- * @param {Object} session
- */
-async function extractAndStoreMemories(sessionId, session) {
-  try {
-    // Extract domain from session URL or action history
-    let domain = null;
-    if (session.actionHistory) {
-      for (const action of session.actionHistory) {
-        if (action.params?.url) {
-          try { domain = new URL(action.params.url).hostname; } catch {}
-          if (domain) break;
-        }
-      }
-    }
-
-    // Fallback: use session.lastUrl when no navigate URL found in actionHistory
-    if (!domain && session.lastUrl) {
-      try { domain = new URL(session.lastUrl).hostname; } catch {}
-    }
-
-    const memories = await memoryManager.add(session, { domain });
-    if (memories.length > 0) {
-      debugLog('Extracted memories from session', {
-        sessionId,
-        count: memories.length,
-        types: memories.map(m => m.type)
-      });
-    }
-  } catch (error) {
-    // Non-critical: log and move on
-    console.warn('[FSB] Memory extraction failed for session', sessionId, error.message);
-  }
-}
 
 /**
  * Debug logging helper - only logs when debug mode is enabled
@@ -7404,7 +7358,7 @@ function classifyFailure(error, action, context = {}) {
 }
 
 // Slim down action results before storing in session history.
-// Keeps only the fields that ai-integration and stuck detection actually read.
+// Keeps only the fields that the history, the replay and the diagnostics read.
 function slimActionResult(result) {
   if (!result) return result;
   const slim = { success: result.success };
@@ -11675,7 +11629,6 @@ async function handleStartAutomation(request, sender, sendResponse) {
           const duration = Date.now() - session.startTime;
           automationLogger.logSessionEnd(sessionId, 'failed', 0, duration);
           automationLogger.saveSession(sessionId, session);
-      extractAndStoreMemories(sessionId, session).catch(() => {});
           cleanupSession(sessionId);
         }
 
@@ -11809,7 +11762,6 @@ async function handleStopAutomation(request, sender, sendResponse) {
     const duration = Date.now() - session.startTime;
     automationLogger.logSessionEnd(sessionId, 'stopped', session.actionHistory.length, duration);
     automationLogger.saveSession(sessionId, session);
-      extractAndStoreMemories(sessionId, session).catch(() => {});
 
     // Tell content script to clean up visual overlays (covers previousTabId if set)
     await endSessionOverlays(session, 'stopped');
@@ -14683,7 +14635,7 @@ async function ensureLatticeOffscreen() {
     await chrome.offscreen.createDocument({
       url: 'offscreen/lattice-host.html',
       reasons: ['WORKERS', 'BLOBS'],
-      justification: 'Hosts the Lattice provider bus and creates local poster image blobs from saved recording frames.'
+      justification: 'Makes the autopilot\'s model calls, signs session replays, and creates local poster image blobs from saved recording frames.'
     });
   })().catch(err => {
     console.error('[FSB Lattice] offscreen createDocument failed:', err.message);

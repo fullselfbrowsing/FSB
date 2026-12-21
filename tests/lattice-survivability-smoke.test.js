@@ -359,12 +359,12 @@ function createChromeStorageSessionMock() {
       'Part 6.0.1 - background.js declares globalThis.FSB_LATTICE_RUNTIME_ADAPTER_ENABLED = true (FINT-13)'
     );
 
-    // 6.0.2 - Flag flip positioned AFTER the lattice-step-emitter importScripts.
-    var emitterIdx = bgSrc.indexOf("importScripts('ai/lattice-step-emitter.js')");
+    // 6.0.2 - The flag alone does nothing: the adapter it turns on loads first.
+    var adapterIdx = bgSrc.indexOf("importScripts('ai/lattice-runtime-adapter.js')");
     var flagIdx = bgSrc.indexOf('globalThis.FSB_LATTICE_RUNTIME_ADAPTER_ENABLED');
     passAssert(
-      emitterIdx > -1 && flagIdx > -1 && flagIdx > emitterIdx,
-      'Part 6.0.2 - flag flip positioned AFTER lattice-step-emitter importScripts (Phase 8 carryforward order)'
+      adapterIdx > -1 && flagIdx > -1 && flagIdx > adapterIdx,
+      'Part 6.0.2 - the adapter loads before the flag turns it on'
     );
 
     // 6.0.3-6.0.9 read the source of ai/agent-loop.js, where the autopilot
@@ -520,15 +520,6 @@ function createChromeStorageSessionMock() {
     // it should be absent from the retained set.
     passAssertEqual(keys.length, 50,
       'Part 6.5.3 - exactly 50 keys retained (re-verified after eviction sweep)');
-  })();
-
-  // ---- Part 6.6: Phase 8 carry-forward gate ----
-  console.log('\n--- Part 6.6: Phase 8 carry-forward (lattice-step-emitter smoke exists) ---');
-  (function part6_6() {
-    const fs = require('fs');
-    const path = require('path');
-    passAssert(fs.existsSync(path.join(__dirname, 'lattice-step-emitter-smoke.test.js')),
-      'Part 6.6.1 - Phase 8 lattice-step-emitter-smoke.test.js exists (carry-forward gate)');
   })();
 
   console.log('\n--- Summary ---');

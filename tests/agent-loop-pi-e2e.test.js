@@ -1271,6 +1271,9 @@ scenario('a connection test for a model that nothing can reach fails, and does n
   t.eq([answer.ok, answer.error, world.modelAsks[0].baseUrl], [false, 'custom needs an address', 'https://llm.test/v1'], 'the reason comes back');
   world.setGlobal('ensureLatticeOffscreen', async () => { throw new Error('no offscreen document'); });
   t.eq((await askOf(world)).error, 'no offscreen document', 'as it does when the offscreen document will not open');
+  world.setGlobal('FsbPlatform', { caps: { builtInAI: false }, unavailable: (feature) => new Error('capability_unavailable: ' + feature) });
+  const asks = world.modelAsks.length;
+  t.eq([(await askOf(world)).error, world.modelAsks.length - asks], ['capability_unavailable: built-in AI', 0], 'and where the built-in AI is off, no model is asked');
 });
 
 const LONG_TASK = 'Find the cheapest blue kettle on shop.test, add two of them to the cart and stop before paying';
@@ -2462,9 +2465,9 @@ scenario('background.js runs every task on this loop', { wires: ['xai'], standal
   const guard = start.indexOf('if (FsbPiLoop.tabBusy(activeSessions, targetTabId)) {\n      throw new Error(FsbPiLoop.BUSY_TEXT);');
   t.ok(guard > 0 && guard < start.indexOf('const sessionData = {'), 'a busy tab is refused before a session is created');
   t.ok(/source: source \|\| null\s+\};\s+Promise\.resolve\(FsbPiLoop\.run\(sessionId, loopOptions\)\)/.test(start), 'every task runs the loop, told whether an MCP call waits on it');
-  t.eq([/\bFsbLoop\b/.test(source), /extractCompaniesFromTask/.test(start), start.includes('fsbLoopEngine')], [false, false, false], 'there is no other loop, no setting that picks one, and no task is rewritten before the loop sees it');
+  t.eq([/\bFsbLoop\b/.test(source), start.includes('fsbLoopEngine')], [false, false], 'there is no other loop, and no setting that picks one');
   t.eq([source.includes("const RETIRED_LOOP_STORAGE_KEYS = ['fsbLoopEngine', 'fsbLoopDriver'];"), source.includes('  await clearRetiredLoopSettings();\n')], [true, true], 'the two settings that picked one are deleted on install and update');
-  t.eq([source.includes("importScripts('ai/ai-integration.js');"), H.readExtension('ai/ai-integration.js').includes("importScripts('ai/ai-providers.js');"), H.readExtension('ai/ai-providers.js').includes("importScripts('ai/universal-provider.js');")], [true, true, true], 'the provider table the loop reads arrives through ai-integration.js, as the harness assumes');
+  t.ok(source.indexOf("importScripts('ai/universal-provider.js');") > 0 && source.indexOf("importScripts('ai/universal-provider.js');") < source.indexOf("importScripts('ai/agent-loop-pi.js');"), 'the provider table the loop reads is loaded before it');
   t.ok(H.readExtension('offscreen/lattice-host.html').includes('<script src="../dist/offscreen/pi-host.js"></script>'), 'the offscreen page loads the pi host');
 });
 

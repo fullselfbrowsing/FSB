@@ -1,9 +1,7 @@
 /**
  * Behaviour + parity tests for the toolbar action icon (extension/utils/action-icon.js).
  *
- * The module had no coverage at all: the only things pinning it were two
- * importScripts COUNT assertions in lattice-provider-bridge-smoke.test.js, which
- * say nothing about what it draws or when it draws it.
+ * Without it nothing says what the module draws or when it draws it.
  *
  * Covers:
  *   ICON-01: every state still tracks its own canonical source (drift guard)

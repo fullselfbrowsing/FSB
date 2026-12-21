@@ -16,11 +16,11 @@ const VALIDATION_PATH = `${PHASE_DIR}/61-VALIDATION.md`;
 // for the bar on the page, with the suites that tested only those two, and again
 // when pi became the only loop and the older one left with its suites, and again
 // as the code only the loops before pi used was deleted with its tests.
-const PRE_PHASE61_ROOT_TEST_HASH = '5ea76410ddc8ee137b761b2e083dd3cf0fc49cf493ed9a1c63ec638e84e10d95';
+const PRE_PHASE61_ROOT_TEST_HASH = 'b3db14ef00e300b0dce0bf2f25b1940d44085923b3d39a071cedb68a72ee0c02';
 const PHASE62_DIR = '.planning/milestones/v0.9.91-phases/62-ci-drift-smoke-gate-doctor-extensions';
 const PHASE62_VALIDATION_PATH = `${PHASE62_DIR}/62-VALIDATION.md`;
 const PHASE62_UAT_PATH = `${PHASE62_DIR}/62-HUMAN-UAT.md`;
-const PRE_PHASE62_ROOT_TEST_HASH = '5cdd14031473a289ea23ffa6aa7475cec72a6ae3af81510cb8f33749b32b0c37';
+const PRE_PHASE62_ROOT_TEST_HASH = '1d67558a26e06512bf62f6673a135b1ed125cd07c49872e0474169f6afa2177a';
 const PHASE63_DIR = '.planning/milestones/v0.9.91-phases/63-native-messaging-host';
 const PHASE63_UAT_PATH = `${PHASE63_DIR}/63-HUMAN-UAT.md`;
 const PHASE63_VALIDATION_PATH = `${PHASE63_DIR}/63-VALIDATION.md`;
@@ -257,6 +257,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/refusal-hints.test.js',
   'node tests/dialog-watch.test.js',
   'node tests/mcp-action-settle.test.js',
+  'node --test tests/autopilot-one-engine.test.js',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([

@@ -718,8 +718,7 @@ async function main() {
     background,
     options,
     headsUp,
-    messaging: read('extension/content/messaging.js'),
-    'ai-integration': read('extension/ai/ai-integration.js')
+    messaging: read('extension/content/messaging.js')
   };
   const stillWired = [];
   for (const [name, source] of Object.entries(pages)) {

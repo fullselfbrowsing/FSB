@@ -1,90 +1,23 @@
 /**
- * FSB v0.10.0-attempt-2 Phase 5 Plan 05-04 -- hybrid offscreen Lattice host.
+ * The Lattice services of a session replay: seal the manifest of a recording,
+ * open and check a sealed one, decide whether a step may run, and sign a
+ * receipt for each step that ran.
  *
- * This module is the FIRST in-extension consumer of Lattice in the
- * v0.10.0-attempt-2 milestone. The classic SW (extension/background.js)
- * stays byte-frozen per D-17; the 153 importScripts chain does NOT
- * import this module. Instead, Chrome loads this module via the offscreen
- * document at extension/offscreen/lattice-host.html (declared via
- * <script type="module"> -- which classic SWs cannot use, but offscreen
- * pages CAN).
+ * It runs in the offscreen document (offscreen/lattice-host.html) because
+ * Lattice is ESM, which the classic service worker cannot import. esbuild
+ * bundles it to dist/offscreen/lattice-host.js (npm run build), with the
+ * 'lattice' specifier (package.json's alias of @full-self-browsing/lattice)
+ * inlined.
  *
- * Loader path:
- *   chrome.offscreen.createDocument({ url: 'offscreen/lattice-host.html', ... })
- *     -> Chrome opens the offscreen iframe at chrome-extension://<id>/offscreen/lattice-host.html
- *     -> The HTML's <script type="module" src="lattice-host.js"> loads THIS file
- *     -> The bundler (esbuild, Plan 05-01) rewrites the 'lattice' bare specifier
- *        at build time so the production bundle at extension/dist/offscreen/
- *        lattice-host.js inlines Lattice's modules and loads with no further
- *        resolution required.
- *
- * Message bus contract (D-16):
- *
- *   SW -> offscreen:
- *     chrome.runtime.sendMessage({
- *       type: 'lattice-step-transition',
- *       payload: {
- *         runId: string,
- *         sessionId?: string,
- *         stepName: string,
- *         stepIndex: number,
- *         parentStepName?: string,
- *         previousStepName?: string,
- *         timestamp: string  // ISO-8601 RFC 3339
- *       }
- *     })
- *
- *   offscreen -> SW (success):
- *     chrome.runtime.sendMessage({
- *       type: 'lattice-receipt-minted',
- *       payload: {
- *         envelope: ReceiptEnvelope,  // DSSE v1.0 + JCS canonical
- *         runId: string,
- *         stepIndex: number
- *       }
- *     })
- *
- *   offscreen -> SW (mint-failed; D-07 best-effort):
- *     chrome.runtime.sendMessage({
- *       type: 'lattice-receipt-mint-failed',
- *       payload: {
- *         runId: string,
- *         stepIndex: number,
- *         mintError: string
- *       }
- *     })
- *
- * The SW-side wiring (background.js posting 'lattice-step-transition')
- * is INTENTIONALLY DEFERRED per D-22 -- production SW behavior is
- * gated by a feature flag default-off (Plan 05-05 ships the flag).
- * Plan 05-04 ships the offscreen handler + verifies the bare specifier
- * resolves + verifies the bundler emits a clean bundle; the SW does
- * not yet send messages.
- *
- * Threat model (Phase 5 CONTEXT.md):
- *   - PII via payload: step-marker fields MUST be stable identifiers
- *     per Phase 2 D-04 + Phase 3 (sessionId, stepName, etc.). Free-form
- *     user input is rejected by the contract documentation.
- *   - Snapshot tampering: the offscreen page is loaded from the same
- *     extension origin; cross-origin messaging is rejected by Chrome's
- *     runtime.onMessage isolation (sender.id === own extension id check).
- *   - Lifetime mismatch: offscreen pages have shorter lifetimes than the
- *     SW + UI; if the offscreen evicts before the SW emits the next
- *     step transition, the receipt mint is silently dropped. Accepted
- *     in Plan 05-04 (Phase 5 ships the contract surface; multi-message
- *     persistence is a follow-on).
+ * The worker asks with chrome.runtime.sendMessage({ type, payload }) and gets
+ * the answer through sendResponse. Types: lattice-replay-seal, -materialize,
+ * -authorize and -checkpoint. The autopilot's model calls do not come here:
+ * they go over a port to offscreen/pi-host.js.
  */
 
-// Import the public Lattice surface. The 'lattice' bare specifier resolves
-// through package.json's npm alias to @full-self-browsing/lattice; esbuild
-// rewrites it at build time so the production bundle does not need a runtime
-// resolver.
 import {
-  createHookPipeline,
-  createCheckpointHook,
   createInMemorySigner,
   generateEd25519KeyPairJwk,
-  createNoopSurvivabilityAdapter,
   createReceipt,
   verifyReceipt,
   receiptCid,
@@ -93,69 +26,9 @@ import {
   replayOffline,
   createPermissionContext,
   artifact,
-  DEFAULT_CHECKPOINT_BAND,
-  STEP_TRANSITION_EVENT_NAME,
-} from "lattice";
-
-// ==========================================================================
-// Phase 6 Plan 06-01 (FINT-07) -- Lattice provider-factory imports.
-// ==========================================================================
-//
-// The 7 Lattice provider factories run one request each: the control panel's
-// Test connection. The autopilot's model calls and the task title do not come
-// through here (offscreen/pi-host.js, ai/universal-provider.js).
-//
-// FSB-key -> Lattice-factory normalisations (RESEARCH Section 4):
-//   - FSB 'xai'        -> createXaiProvider           (camelCase Xai, NOT XAI)
-//   - FSB 'openai'     -> createOpenAIProvider
-//   - FSB 'anthropic'  -> createAnthropicProvider
-//   - FSB 'gemini'     -> createGeminiProvider
-//   - FSB 'openrouter' -> createOpenRouterProvider
-//   - FSB 'lmstudio'   -> createLmStudioProvider      (camelCase Lm, NOT LM)
-//   - FSB 'custom'     -> createOpenAICompatibleProvider
-import {
-  createAnthropicProvider,
-  createGeminiProvider,
-  createLmStudioProvider,
-  createOpenAIProvider,
-  createOpenAICompatibleProvider,
-  createOpenRouterProvider,
-  createXaiProvider,
 } from "lattice";
 
 const HOST_TAG = "[FSB lattice-host]";
-
-const PROVIDER_FACTORIES = {
-  xai:        createXaiProvider,
-  openai:     createOpenAIProvider,
-  anthropic:  createAnthropicProvider,
-  gemini:     createGeminiProvider,
-  openrouter: createOpenRouterProvider,
-  lmstudio:   createLmStudioProvider,                  // FSB key 'lmstudio' (no hyphen) -> Lattice 'createLmStudioProvider' (camelCase Lm)
-  custom:     createOpenAICompatibleProvider,          // FSB key 'custom'   -> Lattice 'createOpenAICompatibleProvider'
-};
-
-// Per-call abort registry. Key: requestId; Value: AbortController.
-// Cleaned up in finally{} of the execute handler (success / error / abort).
-// Unknown-requestId aborts are silent no-ops (Map.get -> undefined -> if
-// (ctl) guard) per RESEARCH Section 7 race-condition note.
-const _inflightAborts = new Map();
-
-function _trim(s) { return typeof s === "string" ? s.trim() : ""; }
-
-console.log(HOST_TAG, "boot: Plan 05-04 offscreen Lattice host loaded");
-
-/**
- * Pre-warm the survivability adapter contract. The noop adapter is the
- * Plan 05-02 reference impl; Plan 05-05 ships the chrome.storage.session-
- * backed real adapter that the SW + offscreen pair will use in production.
- *
- * In Plan 05-04 the noop adapter is registered just to prove the bare
- * specifier resolves and the SurvivabilityAdapter contract is reachable
- * from this offscreen context.
- */
-const survivability = createNoopSurvivabilityAdapter({ id: "fsb-offscreen-noop" });
-console.log(HOST_TAG, "survivability adapter id:", survivability.id, "kind:", survivability.kind);
 
 /**
  * A stable extension-origin signing key makes replay receipts verifiable after
@@ -169,7 +42,6 @@ const REPLAY_KEY_STORE = "signing-keys";
 const REPLAY_ACTIVE_KEY_ID = "active";
 let signer = null;
 let signerRecord = null;
-let signerPersistent = false;
 
 function openReplayKeyDb() {
   return new Promise((resolve, reject) => {
@@ -246,136 +118,17 @@ async function loadOrCreateReplaySigner() {
     kid: record.kid,
     publicKeyJwk: record.publicKeyJwk
   });
-  signerPersistent = true;
   console.log(HOST_TAG, "persistent replay signer ready", record.kid);
 }
 
-const signerReadyPromise = loadOrCreateReplaySigner().catch(async (err) => {
-  // Isolated Node smoke contexts do not expose IndexedDB. Preserve the
-  // pre-existing best-effort checkpoint path there, but replay sealing below
-  // explicitly rejects an ephemeral signer.
-  const pair = await generateEd25519KeyPairJwk();
-  signerRecord = {
-    id: "ephemeral",
-    kid: "fsb-offscreen-ephemeral",
-    privateKeyJwk: pair.privateKeyJwk,
-    publicKeyJwk: pair.publicKeyJwk,
-    createdAt: new Date().toISOString()
-  };
-  signer = createInMemorySigner(pair.privateKeyJwk, {
-    kid: signerRecord.kid,
-    publicKeyJwk: pair.publicKeyJwk
-  });
-  signerPersistent = false;
-  console.warn(HOST_TAG, "persistent signer unavailable; checkpoint-only fallback:", err && err.message);
+const signerReadyPromise = loadOrCreateReplaySigner().catch((err) => {
+  console.warn(HOST_TAG, "persistent signer unavailable:", err && err.message);
 });
 
 async function requireReplaySigner() {
   await signerReadyPromise;
-  if (!signer || !signerRecord || !signerPersistent) {
-    throw new Error("Persistent Lattice replay signer unavailable");
-  }
+  if (!signer || !signerRecord) throw new Error("Persistent Lattice replay signer unavailable");
   return signer;
-}
-
-/**
- * SW <-> offscreen message bus listener (D-16). Listens for
- * 'lattice-step-transition' envelopes from the SW; invokes the Phase 3
- * checkpoint hook; posts back a 'lattice-receipt-minted' envelope (or
- * 'lattice-receipt-mint-failed' on best-effort mint failure per D-07).
- *
- * Origin check: chrome.runtime.onMessage rejects messages from other
- * extensions; sender.id === chrome.runtime.id for in-extension messages.
- */
-if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage) {
-  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    if (!message || typeof message !== "object") return false;
-    if (sender && sender.id && sender.id !== chrome.runtime.id) {
-      console.warn(HOST_TAG, "rejecting cross-extension message from", sender.id);
-      return false;
-    }
-    if (message.type !== "lattice-step-transition") return false;
-
-    if (!signer) {
-      console.warn(HOST_TAG, "boot init not complete; dropping step-transition message");
-      return false;
-    }
-
-    const payload = message.payload || {};
-    const runId = String(payload.runId || "");
-    const stepName = String(payload.stepName || "");
-    const stepIndex = Number(payload.stepIndex);
-    const timestamp = String(payload.timestamp || new Date().toISOString());
-
-    if (!runId || !stepName || !Number.isFinite(stepIndex)) {
-      console.warn(HOST_TAG, "invalid step-transition payload; dropping");
-      return false;
-    }
-
-    // Compose Phase 3's checkpoint hook with Plan 05-04's signer + pipeline.
-    // The hook mints exactly one signed v1.1 Capability Receipt per
-    // invocation; best-effort per D-07.
-    const handler = createCheckpointHook({
-      runId,
-      signer,
-      sessionId: payload.sessionId,
-      tracer: {
-        event: (kind, metadata) => {
-          if (kind !== STEP_TRANSITION_EVENT_NAME) return;
-          if (metadata && metadata.envelope) {
-            chrome.runtime.sendMessage({
-              type: "lattice-receipt-minted",
-              payload: {
-                envelope: metadata.envelope,
-                runId,
-                stepIndex,
-              },
-            }).catch((err) => {
-              console.warn(HOST_TAG, "sendMessage receipt-minted failed:", err && err.message);
-            });
-          } else if (metadata && metadata.mintError) {
-            chrome.runtime.sendMessage({
-              type: "lattice-receipt-mint-failed",
-              payload: {
-                runId,
-                stepIndex,
-                mintError: String(metadata.mintError),
-              },
-            }).catch((err) => {
-              console.warn(HOST_TAG, "sendMessage mint-failed failed:", err && err.message);
-            });
-          }
-        },
-      },
-    });
-
-    // Compose with Phase 2's hook pipeline + register on AFTER_TOOL band
-    // OBSERVABILITY (DEFAULT_CHECKPOINT_BAND === 1). Then RUN the
-    // pipeline against the synthesized context built from the message.
-    const pipeline = createHookPipeline();
-    pipeline.register("AFTER_TOOL", handler, { band: DEFAULT_CHECKPOINT_BAND });
-
-    const ctx = {
-      stepName,
-      stepIndex,
-      timestamp,
-      ...(payload.parentStepName !== undefined ? { parentStepName: payload.parentStepName } : {}),
-      ...(payload.previousStepName !== undefined ? { previousStepName: payload.previousStepName } : {}),
-    };
-
-    pipeline.run("AFTER_TOOL", ctx).catch((err) => {
-      console.error(HOST_TAG, "pipeline.run failed:", err && err.message ? err.message : err);
-    });
-
-    // chrome.runtime.onMessage listeners that do async work return true to
-    // keep the channel open; we use sendMessage for replies (not
-    // sendResponse) so we return false.
-    return false;
-  });
-
-  console.log(HOST_TAG, "chrome.runtime.onMessage listener registered for 'lattice-step-transition'");
-} else {
-  console.warn(HOST_TAG, "chrome.runtime.onMessage not available; SW <-> offscreen bus unavailable (Node test context?)");
 }
 
 // ===========================================================================
@@ -663,126 +416,4 @@ if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage)
     return true;
   });
   console.log(HOST_TAG, "Lattice replay services registered");
-}
-
-// ==========================================================================
-// Phase 6 Plan 06-01 (FINT-07) -- second onMessage listener for
-//                                  lattice-provider-execute +
-//                                  lattice-provider-abort.
-// ==========================================================================
-//
-// The Phase 5 listener above (step-transition handler) stays byte-frozen;
-// Chrome runs all registered listeners in registration order; each returns
-// `false` for messages it does not own so only the matching handler keeps
-// the channel open per Pitfall 1 in RESEARCH Section 8.
-//
-// Wire contract:
-//   SW -> offscreen (request-response):
-//     chrome.runtime.sendMessage({
-//       type: 'lattice-provider-execute',
-//       requestId: string,      // crypto.randomUUID() generated SW-side
-//       provider: string,       // FSB key: xai|openai|anthropic|gemini|openrouter|lmstudio|custom
-//       config: { apiKey?, model?, baseUrl? },
-//     })
-//
-//   offscreen -> SW (sendResponse envelope):
-//     success: { ok: true, response: <ProviderRunResponse> }
-//     error:   { ok: false, error: { kind, message, status?, providerError? } }
-//
-//   Error.kind in {'aborted', 'adapter_error', 'host_unreachable',
-//                   'invalid_provider'}.
-//
-//   SW -> offscreen (fire-and-forget; cancels an in-flight execute):
-//     chrome.runtime.sendMessage({
-//       type: 'lattice-provider-abort',
-//       requestId: string,      // matches the execute message's requestId
-//     })
-
-if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage) {
-  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    if (!message || typeof message !== "object") return false;
-    if (sender && sender.id && sender.id !== chrome.runtime.id) return false;
-
-    // Abort branch -- synchronous; no sendResponse needed; unknown requestId
-    // is a silent no-op (Map.get -> undefined -> if (ctl) guard).
-    if (message.type === "lattice-provider-abort") {
-      const ctl = _inflightAborts.get(message.requestId);
-      if (ctl) {
-        try { ctl.abort(); } catch (_e) { /* swallow */ }
-      }
-      return false;
-    }
-
-    // Execute branch -- async; MUST return true to keep the channel open.
-    if (message.type !== "lattice-provider-execute") return false;
-
-    const requestId = String(message.requestId || "");
-    const providerKey = String(message.provider || "");
-    const config = message.config || {};
-
-    // Phase 6 WR-01 -- empty requestId rejection (trust-boundary defense).
-    // Production traffic always synthesizes a UUID via crypto.randomUUID()
-    // SW-side, but if two concurrent execute calls both arrive without a
-    // requestId (programmer bug at a future call site), the second
-    // _inflightAborts.set("", controller) would clobber the first, and
-    // either finally{} _inflightAborts.delete("") would drop the other
-    // call's entry. The offscreen handler is the trust boundary, so reject
-    // empty requestId the same way unknown providers are rejected.
-    if (!requestId) {
-      sendResponse({
-        ok: false,
-        error: { kind: "invalid_provider", message: "Missing requestId" },
-      });
-      return false;
-    }
-
-    // Synchronous unknown-provider check -- envelope returned before any
-    // factory call. Pitfall 5 mitigation (RESEARCH Section 8).
-    const factory = PROVIDER_FACTORIES[providerKey];
-    if (typeof factory !== "function") {
-      sendResponse({
-        ok: false,
-        error: { kind: "invalid_provider", message: "Unknown provider: " + providerKey },
-      });
-      return false;
-    }
-
-    const controller = new AbortController();
-    _inflightAborts.set(requestId, controller);
-
-    (async () => {
-      try {
-        const adapter = factory({
-          apiKey: _trim(config.apiKey),
-          model: config.model,
-          baseUrl: config.baseUrl,
-        });
-        const response = await adapter.execute({
-          task: "Test connection.",
-          artifacts: [],
-          outputs: ["text"],
-          signal: controller.signal,   // Lattice reads it from the request
-        });
-        sendResponse({ ok: true, response: response });
-      } catch (err) {
-        const isAbort = err && (err.name === "AbortError" || /abort/i.test(String(err && err.message || "")));
-        // Phase 6 WR-04 -- the HTTP status goes into the error envelope, and the
-        // bridge puts it on the Error it throws.
-        sendResponse({
-          ok: false,
-          error: {
-            kind: isAbort ? "aborted" : "adapter_error",
-            message: String(err && err.message ? err.message : err),
-            status: (err && typeof err.status === "number") ? err.status : undefined,
-            providerError: err && err.providerError ? err.providerError : undefined,
-          },
-        });
-      } finally {
-        _inflightAborts.delete(requestId);
-      }
-    })();
-
-    return true; // CRITICAL: keep channel open for async sendResponse
-  });
-  console.log(HOST_TAG, "boot: Phase 6 Plan 06-01 lattice-provider-execute + abort handlers registered");
 }

@@ -41,15 +41,10 @@ const scriptCache = new Map();
 
 // The files the autopilot loop needs, in the order background.js loads them.
 // The order is read from background.js so the harness follows the real one.
-// ai/loop-provider.js reads the provider table of universal-provider.js.
-// background.js gets that file through ai-integration.js and ai-providers.js;
-// the worker loader loads it directly (PROVIDER_FILE), and under require
-// loop-provider.js requires it.
 const PI_LOOP_FILE = 'ai/agent-loop-pi.js';
 const GUARDED = [PI_LOOP_FILE];   // background.js loads it inside a try
-const PROVIDER_FILE = 'ai/universal-provider.js';
 const BASE_FILES = [
-  'ai/lattice-provider-bridge.js', 'ai/lattice-step-emitter.js', 'ai/lattice-runtime-adapter.js', 'ai/tool-definitions.js', 'ai/engine-config.js', 'ai/cost-tracker.js',
+  'ai/lattice-runtime-adapter.js', 'ai/universal-provider.js', 'ai/tool-definitions.js', 'ai/engine-config.js', 'ai/cost-tracker.js',
   'ai/session-schema.js', 'ai/screenshot-attachments.js', 'ai/tool-executor.js'
 ];
 const PI_FILES = BASE_FILES.concat([PI_LOOP_FILE]);
@@ -532,7 +527,6 @@ function createWorld(options) {
     sandbox.importScripts = (...rels) => { for (const rel of rels) load(rel); };
     sandbox.__virtualNow = clock.now;
     vm.runInContext('(' + installVirtualDate.toString() + ')(globalThis, { now: __virtualNow }); delete globalThis.__virtualNow;', context);
-    load(PROVIDER_FILE);
     for (const rel of files) {
       if (!GUARDED.includes(rel)) { load(rel); continue; }
       try { load(rel); } catch (error) { world.loadErrors.push(error); }   // background.js guards this load
