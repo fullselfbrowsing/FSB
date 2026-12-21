@@ -105,6 +105,7 @@ There is no remote phone. The relay on the Fly app `fsb-server` was dropped on 2
 - Poppins 100 and 900 are the wordmark only. Vendor those two weights (OFL). Do not load Google Fonts at runtime. Do not add Font Awesome; the phone UI is not the showcase's icon set.
 - Cards are flat at rest, hairline border, no shadow until hover. Sentence case. No emoji.
 - The phone app's screens follow the owner's own design of 2026-12-21, vendored in `design/fsb/phone/` (Phase 11). Where it and the PR's older app mockups differ, it wins.
+- The Overview does not scroll: all of it, Kill included, shows at once on any phone (owner, 2026-12-21). `OneScreen.kt` shortens the graph and the spacing first, then draws the page smaller, to 60%. Only a screen too small for that scrolls. The other tabs scroll.
 - Every word the app shows is in `android/app/src/main/res/values/strings.xml` and in 13 more languages, and `LanguagesTest` fails when one is missing. What the agent receives, audit codes and logs stay in English.
 - Compose Material3 is allowed as click and layout behavior only. `dynamicColor` is false. Colors, type, shape, and elevation come from `FsbTokens`. There is no Material You theme to invent.
 ### How to clone `fsb-mcp-server` without forking the product

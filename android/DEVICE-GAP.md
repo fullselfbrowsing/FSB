@@ -742,3 +742,15 @@ On 2026-12-21, quick task 261221-i8r made the phone say why before it ends its o
 3. Pair again: the pairings from 1 and 2 are gone from `otherDevices`.
 4. Lock the phone with waking off and send a call: the agent reads that the phone was locked.
 5. Turn off the phone's Wi-Fi, unpair, and turn it on again. The phone could not say anything: it is listed as `not_connected`, with a note that it may have been unpaired.
+
+### The Overview fits one screen
+
+On 2026-12-21, quick task 261221-i94 made the Overview fit the screen without scrolling. It was checked on the Android 15 emulator only: 2,552 layouts over phone sizes, text sizes, languages and states, and 32 set-ups through Android's own settings. Nothing was installed on the owner's S24 Ultra or any other phone.
+
+**To check by hand,** with a build of this source on the phone:
+
+1. The Overview while bound, paused, and after an interruption: everything down to the line under Kill shows, nothing scrolls, and the small print is easy to read. Again with another Samsung font, and with Font size and Screen zoom at their largest.
+2. With a card showing, so that the page is drawn smaller: Resume agent, Pair and Kill, a range chip, and a tap and a drag on the graph.
+3. In half of a split screen the page scrolls, and Kill can be reached.
+4. TalkBack goes through the page in order and its frame sits on the part it reads, while the page is drawn smaller.
+5. Save a session to the gallery and go to the Overview while it saves: the message is under the line below Kill, and nothing is covered.
