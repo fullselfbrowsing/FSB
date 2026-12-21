@@ -51,10 +51,12 @@ class LanInteropTest {
         val client = BridgeClient(TokenStore(dir), SafetySupervisor())
         val paired = CountDownLatch(1)
         val authed = CountDownLatch(1)
+        val answered = CountDownLatch(1)
         val dropped = CountDownLatch(1)
         val failed = AtomicBoolean(false)
         client.onPaired = { paired.countDown() }
         client.onAuthSocketOpened = { authed.countDown() }
+        client.onResultSent = { _, _, _ -> answered.countDown() }
         client.onDisconnected = { if (authed.count == 0L) dropped.countDown() }
         client.onPairFailed = { failed.set(true) }
         // The harness asks the question list_browsers asks a phone. On the JVM there is
@@ -74,8 +76,11 @@ class LanInteropTest {
             assertEquals(qr.fingerprint, store.readFingerprint())
             assertEquals(qr.dial, store.readDial())
             assertEquals(PairingPayload.LAN, store.readPurpose())
-            // The harness sends this phone a request and closes the listener once it has the answer.
-            assertTrue("the listener never got an answer from this client", dropped.await(30, TimeUnit.SECONDS))
+            // The harness sends this phone a request. Once it is answered, the owner presses Kill: the harness checks
+            // that both the answer and the reason reached the server before the socket closed.
+            assertTrue("the listener never asked this client anything", answered.await(30, TimeUnit.SECONDS))
+            client.shutDown(PairingEnd.OWNER_STOPPED)
+            assertTrue("the stop did not end the session", dropped.await(5, TimeUnit.SECONDS))
             assertFalse(failed.get())
         } finally {
             client.shutDown()

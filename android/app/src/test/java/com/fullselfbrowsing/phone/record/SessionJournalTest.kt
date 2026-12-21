@@ -231,7 +231,7 @@ class SessionJournalTest {
             "android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt",
         ).readText()
         val stop = service.substringAfter("internal fun stopAgent(").substringBefore("\n    }\n")
-        assertTrue(stop.indexOf("bridge.shutDown()") in 0 until stop.indexOf("closeSession()"))
+        assertTrue(stop.indexOf("bridge.shutDown(PairingEnd.ofStop(reason))") in 0 until stop.indexOf("closeSession()"))
         val destroy = service.substringAfter("override fun onDestroy() {").substringBefore("\n    }\n")
         assertTrue(destroy.contains("closeSession()"))
         assertFalse(destroy.contains("recorder.close("))

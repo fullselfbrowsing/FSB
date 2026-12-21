@@ -391,7 +391,7 @@ class SessionRecordingTest {
         for (start in listOf("override fun onDestroy()", "internal fun stopAgent(")) {
             val body = service.substringAfter(start).substringBefore("\n    }\n")
             val halt = body.indexOf("stills.halt()")
-            assertTrue(start, halt >= 0 && body.indexOf("bridge.shutDown()") > halt)
+            assertTrue(start, halt >= 0 && body.indexOf("bridge.shutDown(") > halt)
         }
     }
 

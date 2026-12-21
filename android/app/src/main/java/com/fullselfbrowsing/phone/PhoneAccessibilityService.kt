@@ -43,6 +43,7 @@ import com.fullselfbrowsing.phone.bridge.BridgeClient
 import com.fullselfbrowsing.phone.bridge.ClickTarget
 import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
 import com.fullselfbrowsing.phone.bridge.HandleResult
+import com.fullselfbrowsing.phone.bridge.PairingEnd
 import com.fullselfbrowsing.phone.bridge.PendingPair
 import com.fullselfbrowsing.phone.bridge.TokenStore
 import com.fullselfbrowsing.phone.capability.CapabilityController
@@ -1525,7 +1526,8 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (protectedSessionLazy.isInitialized()) protectedSession.stop()
         // Before the socket closes, so the session it ends is written without waiting for another picture.
         stills.halt()
-        bridge.shutDown()
+        // The server hears why, as the socket's last frame, and tells the agent the phone has to pair again.
+        bridge.shutDown(PairingEnd.ofStop(reason))
         // Also when the socket had already dropped and the grace minute was running.
         closeSession()
         runs.clear()

@@ -4,7 +4,8 @@
 // address, issues a real pairing code, and runs the phone's own client (the
 // Kotlin BridgeClient, on the JVM) against it. The check passes when the
 // client refuses a wrong fingerprint, pairs with the right one, reconnects
-// with the stored secret, and answers a request the server sends it.
+// with the stored secret, answers a request the server sends it, and, when it
+// is then stopped as Kill stops it, says so before its socket closes.
 //
 // Run from the repository root:
 //   node --import tsx scripts/check-lan-interop.mjs
@@ -100,10 +101,15 @@ while (!answer && !clientDone && Date.now() < deadline) {
   }
   if (!answer) await delay(200);
 }
+// The phone client stops itself once it has answered. The server keeps its reason with the pairing.
+const told = () => storedDevices().some((device) => device.endedBy === 'owner_stopped')
+  && !(bridge.browserRoster ?? []).some((entry) => entry.kind === 'android');
+const toldBy = Date.now() + 5_000;
+while (answer && !told() && Date.now() < toldBy) await delay(50);
+const stopHeard = told();
 const devices = storedDevices();
 const tokensLeft = storedCodes().filter((entry) => entry.token === payload.token).length;
 
-// Closing the listener drops the phone client, which is the signal its test waits for.
 await lan.close();
 bridge.disconnect();
 const code = await exited;
@@ -115,6 +121,7 @@ const ran = counts !== null && counts[1] === '1' && counts[2] === '0' && counts[
 const checks = [
   ['the phone client answered a request sent over the Wi-Fi listener', answer !== null],
   ['the pairing token was spent exactly once', tokensLeft === 0 && devices.length === 1],
+  ['the server heard that the phone was stopped, and let it go', stopHeard],
   ['the phone client test ran and passed', code === 0 && ran],
 ];
 let failed = false;

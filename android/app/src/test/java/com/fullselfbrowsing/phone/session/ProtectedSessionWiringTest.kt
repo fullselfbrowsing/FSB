@@ -62,8 +62,8 @@ class ProtectedSessionWiringTest {
         assertTrue(cancel >= 0 && lock > cancel && halt > lock)
         assertEquals(1, Regex("""protectedSession\.stop\(\)""").findAll(stop).count())
         // The pins of SessionJournalTest, SessionRecordingTest and IndicatorTest.
-        assertTrue(halt < stop.indexOf("bridge.shutDown()"))
-        assertTrue(stop.indexOf("bridge.shutDown()") < stop.indexOf("closeSession()"))
+        assertTrue(halt < stop.indexOf("bridge.shutDown(PairingEnd.ofStop(reason))"))
+        assertTrue(stop.indexOf("bridge.shutDown(PairingEnd.ofStop(reason))") < stop.indexOf("closeSession()"))
         assertTrue(stop.indexOf("synchronized(notificationLock) { supervisor.selfDisabled = true }") < stop.indexOf("stopForeground(STOP_FOREGROUND_REMOVE)"))
         assertTrue(stop.indexOf("KillSwitch.revoke(filesDir) { disableSelf() }") < stop.indexOf("stopForeground(STOP_FOREGROUND_REMOVE)"))
         // The stop's lock is asked for on the stopping thread, before FSB turns itself off: a post would come too late.

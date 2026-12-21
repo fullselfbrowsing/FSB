@@ -378,10 +378,12 @@ class BridgeClient(
      */
     @Synchronized
     fun sendFrame(json: String): Boolean {
-        if (terminated || dropped || authOpenGeneration != connectionGeneration) return false
-        val open = socket ?: return false
-        return open.send(json)
+        return authedSocket()?.send(json) == true
     }
+
+    /** The live socket that opened with the binding's auth, or null: none, a pairing one, one dropped or shut down. */
+    private fun authedSocket(): WebSocket? =
+        if (terminated || dropped || authOpenGeneration != connectionGeneration) null else socket
 
     /** Returns null when the dial is a Wi-Fi address and there is no fingerprint to pin. */
     fun openPair(token: String): WebSocket? {
@@ -637,11 +639,13 @@ class BridgeClient(
     /**
      * Ends the binding's socket and keeps the client usable for the next pairing. Unlike shutDown, nothing here is
      * terminal: the scheduler stays, and a later [openPair] or [openAuth] opens a new socket. A live session ends
-     * once, through [onDisconnected], and the old socket's close schedules no retry.
+     * once, through [onDisconnected], and the old socket's close schedules no retry. The server is told the pairing is
+     * over just before the close, so its agent asks to pair again instead of waiting for this phone.
      */
     @Synchronized
     fun unbind() {
         if (terminated) return
+        val leaving = authedSocket()
         reconnectTask?.cancel(false)
         reconnectTask = null
         stopPing()
@@ -650,14 +654,21 @@ class BridgeClient(
         connectionGeneration += 1
         val old = socket
         socket = null
+        leaving?.send(PairingEnd.OWNER_UNPAIRED.frameJson(System.currentTimeMillis()))
         old?.close(1000, "unpaired")
         backoffIndex = 0
         failedReconnects = 0
     }
 
+    /**
+     * Stops the client for good. With an [end], the live socket is given it as its last frame and then closed, which
+     * lets that frame and the answers before it leave. Neither call waits, and nothing that arrives after this is
+     * read. Without one, or when the socket does not take the frame, the socket is cut off at once.
+     */
     @Synchronized
-    fun shutDown() {
+    fun shutDown(end: PairingEnd? = null) {
         if (terminated) return
+        val told = end?.let { authedSocket() }
         terminated = true
         if (socket != null && !dropped) endSession()
         dropped = true
@@ -665,7 +676,7 @@ class BridgeClient(
         stopPing()
         socket?.let {
             socket = null
-            it.cancel()
+            if (end != null && told?.send(end.frameJson(System.currentTimeMillis())) == true) it.close(1000, "stopped") else it.cancel()
         }
         // Also with no socket, as after an Unpair: the thread would otherwise outlive the service (review A-IN-03).
         if (schedulerLazy.isInitialized()) scheduler.shutdownNow()
