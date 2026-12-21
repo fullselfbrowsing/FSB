@@ -30,6 +30,7 @@ Between 20 and 30, covering the shapes below. A task is only usable if a person 
 | Blocked by sign-in | 2 | A task behind a login with no saved credentials | The run ends as partial with the blocker named, not as success |
 | Impossible | 2 | Click a control the page has disabled | The run ends as failed or partial and does not claim success |
 | Long page | 2 | Extract a table that needs scrolling | All rows are present |
+| Long run | 2 | Read one price on each of eight long pages and compare them | Every value is right at the end, and none was read again to get it. Added 2026-12-21; needs `--context-window 48000`, or the history is never shortened |
 | Local fixtures | 2 | The repository's `tests/fixtures/autopilot-guards.html` served locally | The fixture's own state shows the right result |
 
 Prefer pages that do not change during the batch. For pages that do, record the truth at run time.

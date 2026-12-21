@@ -15,7 +15,7 @@ Outcome wanted: the autopilot runs on pi's loop with FSB's 53 tools and FSB's sa
 - **API keys and agent logins cannot be merged.** Claude Code and Grok Build keep their login inside their own CLI profile (`mcp/src/agent-providers/grok-auth.ts` runs `grok login --oauth`). Anthropic's terms forbid other apps from using Claude plans. xAI documents API keys only. Pi's own logins (ChatGPT, Copilot, Grok, Claude) need Node and a loopback server, so they do not come along into an extension.
 - **OpenRouter sign-in fits an extension.** Its PKCE flow needs no app registration, accepts an `https` callback, and returns a key the user can cap and revoke. The key drops into the existing `openrouterApiKey` setting.
 - **Pi runs under Chrome's rules.** Its argument checker (`pi-schema`) generates no code, and its Anthropic and OpenAI clients already set the browser flag. `pi-agent-core` is about 60 KB and takes the model call as a function (`streamFn`), so the loop and the provider code can live in different places.
-- **Pi's loop has the hooks FSB's rules need** (table below). Pi's LLM-summary compaction and its session files are in `pi-coding-agent`, which is a terminal app and is not embedded.
+- **Pi's loop has the hooks FSB's rules need** (table below). Pi's LLM-summary compaction and its session files are in `pi-coding-agent`, which is a terminal app and is not embedded. (The summary step was ported on 2026-12-21: see `DECISIONS.md`, "Summary before a trim".)
 
 ## Design
 
@@ -97,7 +97,7 @@ Work continues on `LakshmanTurlapati/autopilot-retire-legacy`. Commits follow th
 ## Not in this plan
 
 - Pi's ChatGPT, Copilot, Grok and Claude logins, and pi as a hand-off agent.
-- Pi's LLM-summary compaction, session branching and `pi-web-ui`.
+- Pi's session branching and `pi-web-ui`.
 - Steering through MCP `run_task`.
 - Safari, which stays MCP-only.
 - Pushing or opening a PR.
