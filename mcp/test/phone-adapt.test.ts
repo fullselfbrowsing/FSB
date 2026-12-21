@@ -217,7 +217,8 @@ describe('the phone adapter: refusals', () => {
 
   test('the release sent when a session ends is not sent to a phone', () => {
     // AgentScope.releaseAll sends it to every browser the session registered in.
-    // The hub answers agent:register for a phone, so the phone holds no agent to release.
+    // The hub answers agent:register for a phone, so the phone holds no agent to
+    // release. It answers this one too, before it asks here (phone-relay.test.ts).
     const type = 'agent:release';
     const payload = { agentId: 'agent-1', reason: 'mcp-session-closed' };
     assert.equal(phoneFrameRefusal(type, payload)?.errorCode, NOT_ON_PHONE);

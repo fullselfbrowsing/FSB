@@ -103,10 +103,10 @@ interface ExtensionSlot {
   cameIn?: 'hub-port' | 'listener';
   // A phone only: the agents registered against this slot, and for each who
   // registered it and when it last sent the phone anything. Each holds a place
-  // under the agent cap until the slot's socket closes, the relay that
-  // registered it goes away, or it has been idle long enough for a newcomer
-  // to be given its place. A frame that carries an agent id not in this map
-  // is not sent (_preparePhoneSend).
+  // under the agent cap until its session releases it, the slot's socket
+  // closes, the relay that registered it goes away, or it has been idle long
+  // enough for a newcomer to be given its place. A frame that carries an agent
+  // id not in this map is not sent (_preparePhoneSend).
   agentIds?: Map<string, AgentPlace>;
   // A phone that came in through a listener of this relay, now being handed
   // to a hub that takes phones (releaseListenerPhones). It is sent no new
@@ -133,6 +133,9 @@ interface AgentPlace {
  *   registered -- the frame was agent:register. The bridge answers it with
  *                 this agent id and the phone is sent nothing.
  *   cap        -- the frame was agent:register and the agent cap is reached.
+ *   released   -- the frame was agent:release. The bridge answers it and the
+ *                 phone is sent nothing. `released` is whether the agent held
+ *                 a place against this slot, which it has now given back.
  *   refused    -- the frame is of a type a phone is never sent, or it is from
  *                 an agent that has an interruption kept for it, and `refusal`
  *                 is then that interruption. The phone is sent nothing, and the
@@ -149,6 +152,7 @@ type PhoneSend<T> =
   | { outcome: 'send'; frame: T }
   | { outcome: 'registered'; agentId: string }
   | { outcome: 'cap'; claim: Extract<ClaimResult, { ok: false }> }
+  | { outcome: 'released'; released: boolean }
   | { outcome: 'refused'; refusal: Record<string, unknown> }
   | { outcome: 'unregistered' }
   | { outcome: 'unpaired' }
@@ -2717,9 +2721,13 @@ export class WebSocketBridge {
    * frames a relay forwards alike. `frame` is the message without the hub's
    * `browser` routing field, which no phone is sent.
    *
-   *   1. The pairing. A device whose binding has run out or has been removed
+   *   1. agent:release. The bridge answers it and the phone never sees it: the
+   *      bridge took the registration, so the place is the bridge's to give
+   *      back. It comes before the pairing is asked. Nothing is sent, and a
+   *      session that is ending does not try again.
+   *   2. The pairing. A device whose binding has run out or has been removed
    *      from the phone pairing file is sent nothing more: its slot is closed.
-   *   2. agent:register. The bridge answers it and the phone never sees it.
+   *   3. agent:register. The bridge answers it and the phone never sees it.
    *      The app has no handler for it, and a phone is not what says who an
    *      agent is. The id is the caller's when it gave one, and is minted
    *      here otherwise. It is claimed against the agent cap and remembered
@@ -2728,26 +2736,26 @@ export class WebSocketBridge {
    *      (`client`, from the clientInfo it sent; phoneClientLabel). When the
    *      cap is reached, places whose agents have long sent nothing are given
    *      back first.
-   *   3. What a phone may be sent. The routed senders refuse a tool a phone
+   *   4. What a phone may be sent. The routed senders refuse a tool a phone
    *      does not offer before they send anything (phoneHook), but not every
    *      frame comes through them: a relay built from another version, the
    *      client inventory push, a doctor probe. So the type is asked here
    *      for all of them (phoneFrameRefusal), and a frame the adapter would
    *      not have sent is answered TOOL_NOT_ON_PHONE and not written.
-   *   4. An interruption kept for the agent the frame says it is from. It is
+   *   5. An interruption kept for the agent the frame says it is from. It is
    *      given back once, as the answer to this frame, and the phone is sent
    *      nothing. It comes before the next step so that it also reaches an
    *      agent whose place went with the phone's old socket.
-   *   5. The agent a frame says it is from. An id in the payload that holds
+   *   6. The agent a frame says it is from. An id in the payload that holds
    *      no place against this slot is not carried: the phone came back on a
    *      new socket, or the place was given back. The caller is answered
    *      AGENT_NOT_REGISTERED and registers again, under the cap.
-   *   6. Anything else is narrowed to what the phone's handler reads
+   *   7. Anything else is narrowed to what the phone's handler reads
    *      (phoneWirePayload) and stamped with the slot's own device, in place
    *      of any `device` the caller put at the top level or in the payload.
    *      A frame from a registered agent also carries that agent's client
    *      label as the top-level `client`, and the agent's own id, as checked
-   *      in step 5, as the top-level `agentId` (stampPhoneClient). Any
+   *      in step 6, as the top-level `agentId` (stampPhoneClient). Any
    *      top-level `client` or `agentId` the caller put there is removed
    *      either way.
    */
@@ -2756,6 +2764,10 @@ export class WebSocketBridge {
     frame: T,
     owner = 'local',
   ): PhoneSend<T> {
+    if (frame.type === 'agent:release') {
+      return { outcome: 'released', released: this._releasePhoneAgent(slot, this._payloadAgentId(frame.payload)) };
+    }
+
     const deviceId = slot.deviceId ?? '';
     // A file that could not be read is not a binding that was removed: this
     // one frame is refused and the phone stays attached.
@@ -2773,8 +2785,9 @@ export class WebSocketBridge {
       // agent registering again holds one place.
       let claim = claimAgent(agentId);
       // The cap counts agents that are there. One that registered and then
-      // went away without a word (a session that ended, an identity that was
-      // reset) would hold its place until the phone next dropped its socket.
+      // went away without a release (an HTTP client that never closed its
+      // session, an identity that was reset) would hold its place until the
+      // phone next dropped its socket.
       if (!claim.ok && this._releaseIdlePhoneClaims()) claim = claimAgent(agentId);
       if (!claim.ok) return { outcome: 'cap', claim };
       // Who the agent is, as FSB names it, for the phone to price its calls.
@@ -2863,11 +2876,11 @@ export class WebSocketBridge {
   /**
    * The preparation step for a call this process makes itself. An ended
    * pairing and a reached cap are thrown, as sendAndWait throws for a browser
-   * that is not attached. A registration comes back as the answer the call
-   * resolves with, and so do the answer to a frame a phone is never sent,
-   * the answer to an agent that holds no place, and the answer when the
-   * pairing file could not be read. Anything else comes back as the frame
-   * to send.
+   * that is not attached. A registration or a release comes back as the
+   * answer the call resolves with, and so do the answer to a frame a phone is
+   * never sent, the answer to an agent that holds no place, and the answer
+   * when the pairing file could not be read. Anything else comes back as the
+   * frame to send.
    */
   private _prepareLocalPhoneSend<T extends Record<string, unknown>>(
     slot: ExtensionSlot,
@@ -2881,6 +2894,8 @@ export class WebSocketBridge {
         throw Object.assign(new Error('AGENT_CAP_REACHED'), prepared.claim);
       case 'registered':
         return { answer: this._phoneRegistration(prepared.agentId) };
+      case 'released':
+        return { answer: { success: true, released: prepared.released } };
       case 'refused':
         return { answer: prepared.refusal };
       case 'unregistered':
@@ -3031,10 +3046,11 @@ export class WebSocketBridge {
   /**
    * A relay's frame for a phone it named. What the preparation step refuses
    * or answers is answered to that relay here and never forwarded, in the
-   * frames a relay already reads: a registration as mcp:result, a reached
-   * cap, a frame a phone is never sent, an agent that holds no place, a
-   * pairing file that could not be read, or an ended pairing as mcp:error,
-   * the last in the shape the hub gives any named browser that is not attached.
+   * frames a relay already reads: a registration or a release as mcp:result,
+   * a reached cap, a frame a phone is never sent, an agent that holds no
+   * place, a pairing file that could not be read, or an ended pairing as
+   * mcp:error, the last in the shape the hub gives any named browser that is
+   * not attached.
    * Anything else is recorded as a browser's frame is, so the phone's answer
    * finds its relay, and written to the phone stamped, narrowed, and without
    * the `browser` field. An agent the relay registers is the relay's: its
@@ -3052,6 +3068,8 @@ export class WebSocketBridge {
     let reply: Pick<MCPResponse, 'type' | 'payload'>;
     if (prepared.outcome === 'registered') {
       reply = { type: 'mcp:result', payload: this._phoneRegistration(prepared.agentId) };
+    } else if (prepared.outcome === 'released') {
+      reply = { type: 'mcp:result', payload: { success: true, released: prepared.released } };
     } else if (prepared.outcome === 'cap') {
       const { errorCode, cap, active } = prepared.claim;
       reply = { type: 'mcp:error', payload: { success: false, error: errorCode, errorCode, code: errorCode, cap, active } };
@@ -3135,6 +3153,17 @@ export class WebSocketBridge {
       if (!others.some((other) => other.agentIds?.has(agentId))) releaseAgent(agentId);
     }
     slot.agentIds.clear();
+  }
+
+  /**
+   * Give back the place one agent holds against a slot, because its session
+   * released it. As above, an agent another attached phone's slot also
+   * remembers keeps its place under the cap. False when it held none here.
+   */
+  private _releasePhoneAgent(slot: ExtensionSlot, agentId: string | null): boolean {
+    if (agentId === null || !slot.agentIds?.delete(agentId)) return false;
+    if (![...this.slots.values()].some((other) => other.agentIds?.has(agentId))) releaseAgent(agentId);
+    return true;
   }
 
   /**

@@ -1895,15 +1895,19 @@ describe('what a phone may be sent, whoever sends it', { concurrency: false }, (
         await phone.settle();
         const written = phone.frames.length;
 
-        assert.equal(await session.releaseAll(bridge, 'mcp-session-closed'), 0, 'no browser had it to release');
+        assert.equal(await session.releaseAll(bridge, 'mcp-session-closed'), 1, 'the bridge confirms the release');
+        assert.deepEqual(claimedAgentIds(), [], 'its place is given back at once');
         await phone.settle();
         assert.equal(phone.frames.length, written, 'nothing more was written to the phone');
         assert.equal(hub.isIdle(), true);
       }
-      // A relay that goes away: its places against the phone are given back at
-      // once, and the hub has no release of its own to send there later.
+      // A relay that goes away with a session still open: its place against the
+      // phone is given back at once, and the hub has no release of its own to
+      // send there later.
+      const open = await new AgentScope({ environment: {} }).forBrowser(key).ensure(relay);
+      assert.deepEqual(claimedAgentIds(), [open]);
       relay.disconnect();
-      assert.equal(await until(() => claimedAgentIds().length === 1), true);
+      assert.equal(await until(() => claimedAgentIds().length === 0), true);
       const pending = hub as unknown as { relayAgents: Map<string, unknown>; relayAgentReleaseTimers: Map<string, unknown> };
       assert.equal(pending.relayAgents.size, 0);
       assert.equal(pending.relayAgentReleaseTimers.size, 0);
@@ -2121,6 +2125,102 @@ describe('an agent\'s place against a phone', { concurrency: false }, () => {
     } finally {
       setAgentCap(8);
     }
+  });
+
+  test('sessions that end one after another never fill the cap, on the hub and through a relay', async () => {
+    const record = device();
+    seed([record], 1);
+    try {
+      await onStage(async (stage) => {
+        const hub = await stage.hub();
+        const phone = await stage.usbPhone(hub, record);
+        const relay = await stage.relayOf(hub);
+        const key = keyFor(record);
+        for (const bridge of [hub, relay, hub, relay]) {
+          const session = new AgentScope({ environment: {} });
+          const agentId = await session.forBrowser(key).ensure(bridge);
+          assert.deepEqual(claimedAgentIds(), [agentId]);
+          // The cap still holds while the session is open.
+          await assert.rejects(new AgentScope({ environment: {} }).forBrowser(key).ensure(hub), /AGENT_CAP_REACHED/);
+          assert.equal(await session.releaseAll(bridge), 1);
+          assert.deepEqual(claimedAgentIds(), []);
+        }
+        await phone.settle();
+        assert.deepEqual(phone.frames, []);
+      });
+    } finally {
+      setAgentCap(8);
+    }
+  });
+
+  test('a release gives back one agent\'s place on the phone it names and no other', async () => {
+    const first = device();
+    const second = device();
+    seed([first, second]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      const phones = [await stage.usbPhone(hub, first), await stage.usbPhone(hub, second)];
+      const send = (type: MCPMessageType, record: DeviceRecord, payload: Frame): Promise<Frame> =>
+        hub.sendAndWait({ type, payload, browser: keyFor(record) }, { timeout: 2_000 });
+
+      // One agent on both phones, and another beside it on the first.
+      const both = mintAgentId();
+      const other = mintAgentId();
+      await send('agent:register', first, { agentId: both });
+      await send('agent:register', second, { agentId: both });
+      await send('agent:register', first, { agentId: other });
+
+      assert.deepEqual(await send('agent:release', first, { agentId: both }), { success: true, released: true });
+      assert.deepEqual(claimedAgentIds().sort(), [both, other].sort(), 'the second phone still holds the agent\'s place');
+      assert.deepEqual(await send('mcp:get-tabs', first, { agentId: both }), NOT_REGISTERED);
+      for (const [phone, record, agentId] of [[phones[1], second, both], [phones[0], first, other]] as const) {
+        const call = send('mcp:get-tabs', record, { agentId });
+        call.catch(() => {});
+        await phone.answer('mcp:get-tabs', { success: true });
+        assert.deepEqual(await call, { success: true });
+      }
+
+      // The last phone that holds it frees the place under the cap.
+      assert.deepEqual(await send('agent:release', second, { agentId: both }), { success: true, released: true });
+      assert.deepEqual(claimedAgentIds(), [other]);
+
+      // A release with nothing to give back says so and takes nothing.
+      for (const payload of [{ agentId: both }, { agentId: mintAgentId() }, {}]) {
+        assert.deepEqual(await send('agent:release', first, payload), { success: true, released: false });
+      }
+      assert.deepEqual(claimedAgentIds(), [other]);
+
+      for (const phone of phones) {
+        await phone.settle();
+        assert.deepEqual(phone.frames.map((frame) => frame.type), ['mcp:get-tabs'], 'no phone is sent a release');
+      }
+      assert.equal(hub.isIdle(), true);
+    });
+  });
+
+  test('a release is taken while the pairing file cannot be read', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      const phone = await stage.usbPhone(hub, record);
+      const session = new AgentScope({ environment: {} });
+      const agentId = await session.forBrowser(keyFor(record)).ensure(hub);
+      assert.deepEqual(claimedAgentIds(), [agentId]);
+
+      const path = phoneFilePath();
+      const stored = readFileSync(path, 'utf8');
+      writeFileSync(path, '{"version":1,', 'utf8');
+      try {
+        assert.equal(await session.releaseAll(hub), 1);
+      } finally {
+        writeFileSync(path, stored, 'utf8');
+      }
+      assert.deepEqual(claimedAgentIds(), []);
+      await phone.settle();
+      assert.deepEqual(phone.frames, []);
+      assert.equal(hub.isConnectedTo(keyFor(record)), true);
+    });
   });
 
   test('when the cap is reached an agent that has long sent nothing gives its place to a newcomer and is told so on its next call', async () => {

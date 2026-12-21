@@ -344,8 +344,9 @@ export class AgentScope {
   /**
    * Release this session's agent in every browser it registered in. Called
    * when the session ends: the extension then turns the tabs the agent opened
-   * into orphans that other agents may close or take over. A delegated run is
-   * left to its controller, which ends it itself.
+   * into orphans that other agents may close or take over. For a phone the
+   * bridge answers instead, and gives back the agent's place under the phone's
+   * agent cap. A delegated run is left to its controller, which ends it itself.
    *
    * Never throws. The releases go out together and each gives up after
    * `timeoutMs`, so a stalled browser cannot hold the session's exit long.
