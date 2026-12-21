@@ -1575,11 +1575,13 @@
   "entry_feat_api_sub": {
     "message": "Работает с приложениями, а не только кликает"
   },
-  "entry_feat_guides": {
-    "message": "Более 130 руководств"
-  },
-  "entry_feat_guides_sub": {
-    "message": "В 17 категориях"
+  "entry_feat_sites_sub": {
+    "message": "На $COUNT$ сайтах",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "entry_feat_tools": {
     "message": "72 MCP-инструмента"

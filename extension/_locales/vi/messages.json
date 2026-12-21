@@ -1575,11 +1575,13 @@
   "entry_feat_api_sub": {
     "message": "Giao tiếp với ứng dụng, không chỉ nhấp chuột"
   },
-  "entry_feat_guides": {
-    "message": "Hơn 130 hướng dẫn"
-  },
-  "entry_feat_guides_sub": {
-    "message": "Thuộc 17 danh mục"
+  "entry_feat_sites_sub": {
+    "message": "Trên $COUNT$ trang web",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "entry_feat_tools": {
     "message": "72 công cụ MCP"

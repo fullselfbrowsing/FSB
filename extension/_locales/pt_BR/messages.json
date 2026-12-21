@@ -1575,11 +1575,13 @@
   "entry_feat_api_sub": {
     "message": "Interage diretamente com os apps, além de clicar"
   },
-  "entry_feat_guides": {
-    "message": "Mais de 130 guias"
-  },
-  "entry_feat_guides_sub": {
-    "message": "Em 17 categorias"
+  "entry_feat_sites_sub": {
+    "message": "Em $COUNT$ sites",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "entry_feat_tools": {
     "message": "72 ferramentas MCP"

@@ -1575,11 +1575,13 @@
   "entry_feat_api_sub": {
     "message": "מדבר עם אפליקציות, לא רק לוחץ"
   },
-  "entry_feat_guides": {
-    "message": "יותר מ-130 מדריכים"
-  },
-  "entry_feat_guides_sub": {
-    "message": "ב-17 קטגוריות"
+  "entry_feat_sites_sub": {
+    "message": "ב־$COUNT$ אתרים",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "entry_feat_tools": {
     "message": "72 כלי MCP"

@@ -1575,11 +1575,13 @@
   "entry_feat_api_sub": {
     "message": "클릭만이 아니라 앱과 대화합니다"
   },
-  "entry_feat_guides": {
-    "message": "130개 이상의 안내"
-  },
-  "entry_feat_guides_sub": {
-    "message": "17개 범주에 걸쳐 있습니다"
+  "entry_feat_sites_sub": {
+    "message": "$COUNT$개 사이트에서",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "entry_feat_tools": {
     "message": "MCP 도구 72개"

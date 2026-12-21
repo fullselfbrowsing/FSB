@@ -21,7 +21,7 @@ On the [About page](https://full-selfbrowsing.com/about), the heading reads **FS
 The calling agent opens a task tab with `open_tab` and passes its returned `tabId` as `tab_id` on subsequent reads. Actions carry the host’s `client` label and a short `visual_reason` for the on-page status pill. Use a snapshot to locate an element, `get_text` for rendered text, and `get_attribute` for an anchor’s `href`. [First task with JSON arguments](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/README.md#try-your-first-task)
 
 - **Page actions.** Navigate, click, type, work with forms, upload a selected file, or capture the visible page. Inspect the result in the task tab.
-- **Site knowledge.** Site guides describe page layouts and common workflows. The memory explorer and session history are available from the extension control panel.
+- **Verified sites.** The About page and the control panel’s Memory tab list the sites where FSB has completed a task, with an example for each. The memory explorer and session history are available from the extension control panel.
 - **Capabilities.** `search_capabilities` looks up an app operation. `invoke_capability` uses the returned slug and its validated arguments in an agent-owned tab for that origin. The search result includes readiness and consent information.
 - **Watchers.** `trigger` watches an element in an open tab. The agent can inspect its status or stop it. In-page watches observe changes and refresh-poll watches reload the page on their schedule.
 - **Session records.** Inspect actions and timing in the session detail. Available recordings can be opened in the player. Replaying actions from MCP asks for approval in the side panel.

@@ -1575,11 +1575,13 @@
   "entry_feat_api_sub": {
     "message": "Spricht mit Apps, nicht nur mit Klicks"
   },
-  "entry_feat_guides": {
-    "message": "Über 130 Anleitungen"
-  },
-  "entry_feat_guides_sub": {
-    "message": "In 17 Kategorien"
+  "entry_feat_sites_sub": {
+    "message": "Auf $COUNT$ Websites",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "entry_feat_tools": {
     "message": "72 MCP-Werkzeuge"

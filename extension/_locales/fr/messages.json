@@ -1575,11 +1575,13 @@
   "entry_feat_api_sub": {
     "message": "Dialogue avec les applications, au-delà des clics"
   },
-  "entry_feat_guides": {
-    "message": "Plus de 130 guides"
-  },
-  "entry_feat_guides_sub": {
-    "message": "Répartis en 17 catégories"
+  "entry_feat_sites_sub": {
+    "message": "Sur $COUNT$ sites",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "entry_feat_tools": {
     "message": "72 outils MCP"

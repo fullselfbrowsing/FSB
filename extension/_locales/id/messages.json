@@ -1575,11 +1575,13 @@
   "entry_feat_api_sub": {
     "message": "Berinteraksi langsung dengan aplikasi, lebih dari sekadar mengklik"
   },
-  "entry_feat_guides": {
-    "message": "130+ panduan"
-  },
-  "entry_feat_guides_sub": {
-    "message": "Mencakup 17 kategori"
+  "entry_feat_sites_sub": {
+    "message": "Di $COUNT$ situs",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "entry_feat_tools": {
     "message": "72 alat MCP"

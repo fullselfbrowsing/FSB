@@ -1575,11 +1575,13 @@
   "entry_feat_api_sub": {
     "message": "クリックだけでなくアプリと話します"
   },
-  "entry_feat_guides": {
-    "message": "130 以上のガイド"
-  },
-  "entry_feat_guides_sub": {
-    "message": "17 カテゴリにわたります"
+  "entry_feat_sites_sub": {
+    "message": "$COUNT$件のサイトで",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "entry_feat_tools": {
     "message": "72 個の MCP ツール"

@@ -3,6 +3,10 @@
 
   const ASSET_ROOT = '../assets/onboarding';
   const VERSION = chrome.runtime.getManifest().version;
+  // The list behind "FSB Verified" on the Memory tab and the About page, so the
+  // welcome step shows the same count (lib/visualization/fsb-knowledge-data.js).
+  const VERIFIED_SITE_COUNT = (globalThis.FSB_TESTED_SITES || [])
+    .reduce((sum, category) => sum + category.sites.length, 0);
   const BASE_INSTALL_COMMAND = 'npx -y fsb-mcp-server@latest install';
   const ROTATE_MS = 1800;
   const KEY_ACCEPT_MS = 520;
@@ -477,7 +481,7 @@
           <p class="ob-sub" data-di="0.3">${escapeHtml(ob('entry_welcome_sub', "You made the right call. Your agents are about to experience the best autonomous browsing engine of their lifetime. Pure DOM precision, no vision, no guessing. They'll never go back to clicking blind."))}</p>
           <div class="ob-feat-row">
             <div class="ob-feat" data-di="0.5"><i class="fa-solid fa-bolt"></i><b>${escapeHtml(ob('entry_feat_api', 'Direct API'))}</b><span>${escapeHtml(ob('entry_feat_api_sub', 'Talks to apps, not just clicks'))}</span></div>
-            <div class="ob-feat" data-di="0.58"><i class="fa-solid fa-compass"></i><b>${escapeHtml(ob('entry_feat_guides', '130+ guides'))}</b><span>${escapeHtml(ob('entry_feat_guides_sub', 'Across 17 categories'))}</span></div>
+            <div class="ob-feat" data-di="0.58"><i class="fa-solid fa-circle-check"></i><b>${escapeHtml(ob('panel_12c2018e38', 'FSB Verified'))}</b><span>${escapeHtml(ob('entry_feat_sites_sub', 'On $COUNT$ sites', { count: VERIFIED_SITE_COUNT }))}</span></div>
             <div class="ob-feat" data-di="0.66"><i class="fa-solid fa-plug"></i><b>${escapeHtml(mcpOnly ? ob('entry_label_mcp', 'MCP') : ob('entry_feat_tools', '72 MCP tools'))}</b><span>${escapeHtml(ob('entry_feat_tools_sub', 'From your agent'))}</span></div>
           </div>
           <div class="ob-nav ob-nav-center" data-di="0.8"><button class="ob-btn ob-btn-primary ob-btn-wide" id="obGetStarted" type="button" data-door="primary">${escapeHtml(ob('entry_get_started', 'Get started'))} <i class="fa-solid fa-arrow-right"></i></button></div>

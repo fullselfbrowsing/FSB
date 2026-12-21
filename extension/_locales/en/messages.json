@@ -1575,11 +1575,13 @@
   "entry_feat_api_sub": {
     "message": "Talks to apps, not just clicks"
   },
-  "entry_feat_guides": {
-    "message": "130+ guides"
-  },
-  "entry_feat_guides_sub": {
-    "message": "Across 17 categories"
+  "entry_feat_sites_sub": {
+    "message": "On $COUNT$ sites",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "entry_feat_tools": {
     "message": "72 MCP tools"

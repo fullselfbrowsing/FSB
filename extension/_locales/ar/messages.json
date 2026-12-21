@@ -1575,11 +1575,13 @@
   "entry_feat_api_sub": {
     "message": "يتواصل مع التطبيقات، ولا يكتفي بالنقر"
   },
-  "entry_feat_guides": {
-    "message": "أكثر من 130 دليلًا"
-  },
-  "entry_feat_guides_sub": {
-    "message": "في 17 فئة"
+  "entry_feat_sites_sub": {
+    "message": "على $COUNT$ موقعًا",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "entry_feat_tools": {
     "message": "72 أداة MCP"

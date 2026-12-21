@@ -167,10 +167,12 @@ function createHarness(initialStore, options) {
   // Rolled when onboarding.html began loading utils/platform-adapter.js ahead
   // of its other scripts, so onboarding.js can take the MCP-only route while
   // the built-in AI is off. No markup, copy or style changed.
+  // Rolled again when the page began loading fsb-knowledge-data.js, the list of
+  // tested sites, so the welcome step can show how many sites FSB is verified on.
   assert.strictEqual(
     sha256(ONBOARDING_HTML_PATH),
-    '66f18d4861d223eefe305bb842570c9ea6246fc5285eb513251b8ee4c3d54857',
-    'onboarding.html hash rolled: PR #173 merged into the Safari port, so the page loads the platform adapter first, for the MCP-only route, beside the bundled Font Awesome path'
+    'e626455401cc7f35d01181bc0cd7e7f68670d9d2773ae0cb2176386eac78679e',
+    'onboarding.html hash rolled: the page loads the tested-sites list for the FSB Verified count on the welcome step'
   );
   // Rolled when onboarding's brand-orange transparencies moved to the four
   // steps (design-system/decisions/0018); every changed computed value was

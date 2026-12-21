@@ -1575,11 +1575,13 @@
   "entry_feat_api_sub": {
     "message": "与应用对话，不只是点击"
   },
-  "entry_feat_guides": {
-    "message": "130 多份指南"
-  },
-  "entry_feat_guides_sub": {
-    "message": "覆盖 17 个类别"
+  "entry_feat_sites_sub": {
+    "message": "在 $COUNT$ 个网站上",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "entry_feat_tools": {
     "message": "72 个 MCP 工具"
