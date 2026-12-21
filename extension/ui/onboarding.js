@@ -141,7 +141,7 @@
     paused: false,
     fanOpen: false,
     copied: null,
-    // What the last step opened: 'panel' (control panel), 'fsb' (side panel) or false.
+    // What the last step opened: 'panel' (control panel) or false.
     opened: false,
     skipped: false,
     toast: '',
@@ -163,7 +163,6 @@
   let hoverTimer = null;
   let nudgeTimer = null;
   let acceptTimer = null;
-  let currentWindowId = null;
   let copyClickMutationTail = Promise.resolve();
   let lmstudioDiscoveryGeneration = 0;
   let lmstudioDiscoveryTimer = null;
@@ -190,15 +189,6 @@
     listen();
     setupTheme();
     await loadInitialState();
-    // Resolve a concrete window id now (async is safe here, well before the
-    // Open FSB click) so openFsb() can call sidePanel.open synchronously
-    // inside the user gesture. WINDOW_ID_CURRENT (-2) is rejected by the API.
-    try {
-      if (chrome.windows && typeof chrome.windows.getCurrent === 'function') {
-        const win = await chrome.windows.getCurrent();
-        if (win && typeof win.id === 'number') currentWindowId = win.id;
-      }
-    } catch (_e) { /* fall back to no-windowId open in openFsb() */ }
     render();
     startDepth();
     if (globalThis.fsbUiLocale && typeof fsbUiLocale.boot === 'function') {
@@ -506,7 +496,7 @@
               <div class="ob-path-ic"><i class="fa-solid fa-comments"></i></div>
               <div class="ob-path-body">
                 <div class="ob-path-head"><span class="ob-path-name">${escapeHtml(ob('entry_in_browser', 'In this browser'))}</span><span class="ob-badge-soft">${escapeHtml(ob('entry_byok', 'BYOK'))}</span></div>
-                <div class="ob-path-desc">${escapeHtml(ob('entry_byok_desc', 'Chat with FSB in the side panel. Bring your own key from xAI, Anthropic or Google, or run a local model with no key at all.'))}</div>
+                <div class="ob-path-desc">${escapeHtml(ob('entry_byok_desc', 'Give FSB tasks from a bar on any page. Bring your own key from xAI, Anthropic or Google, or run a local model with no key at all.'))}</div>
               </div>
               <div class="ob-path-check"><i class="fa-solid fa-check"></i></div>
             </button>
@@ -639,19 +629,16 @@
   // The end of the tunnel: the wordmark sits far back, the setup floats in front of it.
   function doneHtml() {
     const summary = getSummary();
-    // Agent setups have nothing to open in the browser, so the last step leads into the
-    // control panel instead. Every other setup opens the side panel.
-    const explore = state.path === 'mcp';
-    const isOpen = state.opened === (explore ? 'panel' : 'fsb');
-    const openIcon = explore ? 'fa-solid fa-compass' : 'fa-solid fa-arrow-up-right-from-square';
-    const openLabel = explore
-      ? (isOpen ? ob('entry_panel_opened', 'Control panel opened') : (mcpOnly ? ob('entry_control_panel', 'Control Panel') : ob('entry_explore', 'Explore FSB')))
-      : (isOpen ? ob('entry_running', 'FSB is running') : ob('entry_open', 'Open FSB'));
-    const more = explore
-      ? `<span>${escapeHtml(mcpOnly
+    // The bar opens on a website, not on this page, so the last step leads into the
+    // control panel, and says where a task is typed when the user set FSB up for that.
+    const asks = state.path !== 'mcp' && !mcpOnly;
+    const isOpen = state.opened === 'panel';
+    const openLabel = isOpen ? ob('entry_panel_opened', 'Control panel opened') : (mcpOnly ? ob('entry_control_panel', 'Control Panel') : ob('entry_explore', 'Explore FSB'));
+    const more = asks
+      ? ob('entry_open_any_site', 'Open any website and click FSB in the toolbar. A bar opens at the bottom of the page for your first task.')
+      : (mcpOnly
         ? ob('toolbar_opens_control_panel', 'Click FSB in the browser toolbar to open the Control Panel.')
-        : ob('entry_more_panel', "There's always much more to discover about FSB. It all lives in the control panel."))}</span>`
-      : `<span>${escapeHtml(ob('entry_more', "There's always much more to discover about FSB. Check it out in the"))} <button class="ob-link" type="button" id="obOpenPanel">${escapeHtml(ob('entry_control_panel', 'Control Panel'))}</button>.</span>`;
+        : ob('entry_more_panel', "There's always much more to discover about FSB. It all lives in the control panel."));
     return `
       <div class="ob3-fit">
         <div class="ob3-col ob3-end">
@@ -663,8 +650,8 @@
           <div class="ob3-end-groups" style="--n:${summary.length}">
             ${summary.map((row, index) => `<div class="ob3-end-group" data-di="${Math.round((0.3 + index * 0.07) * 100) / 100}"><div><div class="ob3-end-label">${escapeHtml(row.k)}</div><span class="ob3-end-line" aria-hidden="true"></span><div class="ob3-end-v${row.mono ? ' mono' : ''}">${row.ok ? '<i class="fa-solid fa-circle-check vok"></i>' : ''}${escapeHtml(row.v)}</div></div></div>`).join('')}
           </div>
-          <div class="ob3-end-cta" data-di="0.55"><button class="ob-btn ob-btn-primary${isOpen ? ' done' : ''}" id="obOpenFsb" type="button"><i class="${openIcon}"></i> ${escapeHtml(openLabel)}</button></div>
-          <div class="ob-done-more" data-di="0.62"><i class="fa-solid fa-sliders"></i> ${more}</div>
+          <div class="ob3-end-cta" data-di="0.55"><button class="ob-btn ob-btn-primary${isOpen ? ' done' : ''}" id="obOpenFsb" type="button"><i class="fa-solid fa-compass"></i> ${escapeHtml(openLabel)}</button></div>
+          <div class="ob-done-more" data-di="0.62"><i class="fa-solid ${asks ? 'fa-window-maximize' : 'fa-sliders'}"></i> <span>${escapeHtml(more)}</span></div>
         </div>
       </div>
       <div class="ob3-end-mark${isOpen ? ' is-live' : ''}" aria-hidden="true" data-di="0.7"><div><span class="fsb-mark" translate="no"><span class="fsb-row"><span class="fsb-f">F</span><span class="fsb-s">S</span><svg class="fsb-b" viewBox="-3 -3 78 103" aria-hidden="true"><path d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z"></path></svg></span></span></div></div>
@@ -965,11 +952,7 @@
     bind('#obPinned', 'click', () => { state.pinned = !state.pinned; render(); });
     bind('#obSkipPin', 'click', goNext);
 
-    bind('#obOpenFsb', 'click', () => {
-      if (state.path === 'mcp') exploreFsb();
-      else openFsb();
-    });
-    bind('#obOpenPanel', 'click', () => openInternalPage('ui/control_panel.html'));
+    bind('#obOpenFsb', 'click', exploreFsb);
   }
 
   function scheduleLmStudioDiscovery() {
@@ -1309,50 +1292,12 @@
     render();
   }
 
-  function openFsb() {
-    let openPromise = null;
-    try {
-      if (chrome.sidePanel && typeof chrome.sidePanel.open === 'function') {
-        const windowId = (typeof currentWindowId === 'number') ? currentWindowId : undefined;
-        openPromise = chrome.sidePanel.open(windowId !== undefined ? { windowId } : {});
-      }
-    } catch (error) {
-      openPromise = Promise.reject(error);
-    }
-
-    state.opened = 'fsb';
-    showToast(ob('entry_toast_ready', 'FSB is ready. Opening the side panel'));
-    render();
-
-    Promise.resolve(openPromise || Promise.reject(new Error('chrome.sidePanel.open unavailable')))
-      .then(() => {
-        showToast(ob('entry_toast_opened', 'FSB side panel opened'));
-      })
-      .catch(() => {
-        openPopupFallback();
-      });
-  }
-
   function exploreFsb() {
     state.opened = 'panel';
     showToast(ob('entry_toast_panel', 'Opening the control panel'));
     render();
     if (mcpOnly) chrome.runtime.openOptionsPage();
     else openInternalPage('ui/control_panel.html');
-  }
-
-  function openPopupFallback() {
-    showToast(ob('entry_toast_popup', 'Opening FSB in a popup window'));
-    if (chrome.windows && chrome.windows.create) {
-      chrome.windows.create({
-        url: chrome.runtime.getURL('ui/popup.html'),
-        type: 'popup',
-        width: 400,
-        height: 600
-      });
-      return;
-    }
-    openInternalPage('ui/popup.html');
   }
 
   function openInternalPage(path) {

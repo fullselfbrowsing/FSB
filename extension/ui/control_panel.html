@@ -719,16 +719,6 @@
                       <span class="toggle-desc" data-i18n="panel_525c3926bb">Show a pulsing glow around elements while actions are being performed</span>
                     </div>
                   </label>
-                  <label class="modern-toggle" data-builtin-ai>
-                    <input type="checkbox" id="showSidepanelProgress">
-                    <span class="toggle-track">
-                      <span class="toggle-thumb"></span>
-                    </span>
-                    <div class="toggle-content">
-                      <span class="toggle-label" data-i18n="panel_b8c545e36f">Sidepanel Step Progress</span>
-                      <span class="toggle-desc" data-i18n="panel_cd7487b136">Show action steps in the side panel during automation</span>
-                    </div>
-                  </label>
                 </div>
                 <fieldset class="pill-position-picker" id="pillPositionPicker" aria-describedby="pillPositionHint">
                   <legend data-i18n="pill_position_label">Pill position</legend>
@@ -747,7 +737,7 @@
                           <span class="visually-hidden" data-i18n="pill_position_top_center">Top center</span>
                         </label>
                         <label class="pill-position-slot" title="Top right" data-i18n-attr="title:pill_position_top_right">
-                          <input type="radio" name="fsbPillPosition" value="top-right" checked>
+                          <input type="radio" name="fsbPillPosition" value="top-right">
                           <span class="pill-position-marker" aria-hidden="true"><span class="pill-position-dot"></span></span>
                           <span class="visually-hidden" data-i18n="pill_position_top_right">Top right</span>
                         </label>
@@ -757,7 +747,7 @@
                           <span class="visually-hidden" data-i18n="pill_position_bottom_left">Bottom left</span>
                         </label>
                         <label class="pill-position-slot" title="Bottom center" data-i18n-attr="title:pill_position_bottom_center">
-                          <input type="radio" name="fsbPillPosition" value="bottom-center">
+                          <input type="radio" name="fsbPillPosition" value="bottom-center" checked>
                           <span class="pill-position-marker" aria-hidden="true"><span class="pill-position-dot"></span></span>
                           <span class="visually-hidden" data-i18n="pill_position_bottom_center">Bottom center</span>
                         </label>
@@ -768,7 +758,7 @@
                         </label>
                     </div>
                   </div>
-                  <output class="pill-position-caption" data-i18n="pill_position_top_right">Top right</output>
+                  <output class="pill-position-caption" data-i18n="pill_position_bottom_center">Bottom center</output>
                   <p class="pill-position-error" role="alert" data-i18n="pill_position_error" hidden>Could not save the pill position. Try again.</p>
                 </fieldset>
               </div>
@@ -777,14 +767,15 @@
             </div><!-- /.adv-group -->
             <div class="adv-sub"><i class="fas fa-user-shield"></i><span id="advSubPrivacy" data-i18n="panel_915c0ef81c">Privacy &amp; Developer</span><span class="adv-sub-rule"></span></div>
             <div class="adv-group" role="group" aria-labelledby="advSubPrivacy">
-            <div class="settings-card" id="voiceInputSettings" data-builtin-ai>
+            <!-- Hidden until the bar on the page takes a spoken task: nothing uses the microphone today. -->
+            <div class="settings-card" id="voiceInputSettings" data-builtin-ai hidden>
               <div class="settings-card-header">
                 <div class="settings-card-icon">
                   <i class="fas fa-microphone"></i>
                 </div>
                 <div class="settings-card-title">
                   <h3 data-i18n="panel_02d7d5cfae">Voice Input</h3>
-                  <p data-i18n="panel_936f490e8e">Control microphone input in the FSB side panel</p>
+                  <p data-i18n="panel_936f490e8e">Control microphone input in FSB's bar</p>
                 </div>
               </div>
               <div class="settings-card-content">
@@ -796,7 +787,7 @@
                     </span>
                     <div class="toggle-content">
                       <span class="toggle-label" data-i18n="panel_92f7b96921">Enable microphone voice input</span>
-                      <span class="toggle-desc" data-i18n="panel_86eb887bc1">Show the microphone in the side panel for dictating tasks. Default off.</span>
+                      <span class="toggle-desc" data-i18n="panel_86eb887bc1">Show the microphone in FSB's bar for dictating tasks. Default off.</span>
                     </div>
                   </label>
                 </div>
@@ -1528,7 +1519,7 @@
                 <div class="settings-card-title"><h3 data-i18n="panel_059151ea45">Card fills</h3><p data-i18n="panel_e604a16c56">FSB asks you first</p></div>
               </div>
               <div class="settings-card-content">
-                <p class="vault-rule" data-i18n="panel_8c80cec19a">On the page or in the side panel, naming the card and the shop.</p>
+                <p class="vault-rule" data-i18n="mcp_only_card_approval">On the page or in the Control Panel, naming the card and the shop.</p>
                 <p class="vault-rule" data-i18n="panel_33e5a068d8">https pages only.</p>
               </div>
             </div>
@@ -2141,7 +2132,7 @@
   -->
   <script src="../utils/install-identity.js"></script>
   <script src="install-identity-ui.js"></script>
-  <!-- Card approval for an older MCP server while the side panel is off (options.js initializeCardApproval). -->
+  <!-- Card approval for an older MCP server that cannot ask on the page (options.js initializeCardApproval). -->
   <dialog id="cardApprovalDialog" class="card-approval-dialog" aria-labelledby="cardApprovalTitle">
     <h3 id="cardApprovalTitle" data-i18n="copy_58723d2bab">Fill your card?</h3>
     <p data-card-merchant></p>

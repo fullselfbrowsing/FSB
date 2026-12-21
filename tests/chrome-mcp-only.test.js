@@ -1,16 +1,15 @@
 // FSB runs MCP-only wherever FsbPlatform.caps.builtInAI is false
 // (extension/utils/platform-adapter.js): Safari always, and Chrome when
 // CHROME_BUILT_IN_AI is set to false (decision 0029; Chrome ships with it on
-// again since decision 0038). MCP-only means no side panel, no popup chat and
-// no built-in autopilot, run_task included. The toolbar opens the Control
-// Panel, replay_session starts without the side panel's approval card, and an
-// older MCP server's card fill is approved in the Control Panel.
+// again since decision 0038). MCP-only means no ask box on the page and no
+// built-in autopilot, run_task included. The toolbar opens the Control Panel,
+// and replay_session starts without an approval card.
 //
 // Unless a test says otherwise, "Chrome" below is Chrome with the switch off:
 // context() loads the adapter with CHROME_BUILT_IN_AI forced to false.
 //
 // Every gate is a guard that does nothing where FsbPlatform is undefined, so
-// the existing side panel and autopilot suites keep exercising those paths.
+// the bar's and the autopilot's suites keep exercising those paths.
 // Here the adapter is loaded first, the way background.js, control_panel.html
 // and onboarding.html load it, and the gated functions are cut out of their
 // files by signature.
@@ -80,7 +79,7 @@ test('only settings the built-in AI reads become read-only', () => {
   const ctx = context();
   for (const key of ['providerKind', 'agentProviderId', 'modelProvider', 'modelName', 'apiKey', 'customEndpoint',
     'lmstudioBaseUrl', 'maxIterations', 'maxDOMElements', 'domOptimization', 'prioritizeViewport',
-    'showSidepanelProgress', 'sttProvider', 'voiceInputEnabled', 'autoAnalyzeMemories']) {
+    'sttProvider', 'voiceInputEnabled', 'autoAnalyzeMemories']) {
     assert.equal(ctx.FsbPlatform.isUnavailableSetting(key), true, key);
   }
   for (const key of ['enableLogin', 'enableSavedPayments', 'debugMode', 'elementCacheSize',
@@ -89,11 +88,10 @@ test('only settings the built-in AI reads become read-only', () => {
   }
 });
 
-test('the manifest declares the side panel and the APIs the worker needs', () => {
+test('the manifest has no side panel, and the APIs the worker needs', () => {
   const manifest = JSON.parse(source('manifest.json'));
-  // Switching Chrome to MCP-only again also removes this entry (decision 0029).
-  assert.deepEqual(manifest.side_panel, { default_path: 'ui/sidepanel.html' }, 'Chrome lists the FSB side panel');
-  assert.equal(manifest.action.default_popup, undefined, 'the toolbar icon opens the side panel, not a popup');
+  assert.equal(manifest.side_panel, undefined);
+  assert.equal(manifest.action.default_popup, undefined, 'a click on the toolbar icon reaches the worker');
   // sidePanel: the worker turns off the open-on-click setting Chrome saved for
   // earlier versions. offscreen: the Lattice host seals and verifies replays.
   assert.ok(manifest.permissions.includes('sidePanel'));
@@ -123,13 +121,20 @@ test('the toolbar opens one Control Panel tab across clicks, section links and w
       get: async id => pages.find(page => page.id === id) || null
     },
     windows: { update: async (id, change) => focus.push([id, Object.keys(change).join(',')]) }
-    // No sidePanel and no popup window: a click that reached them would throw.
+    // No sidePanel and no storage: a click that reached them would throw.
   };
+  chrome.tabs.onRemoved = { addListener() {} };
+  // The worker's own wiring of the bar, with the ask box off.
   function start() {
-    const ctx = context(chrome);
+    const names = ['fsbHeadsUpDispatch', 'fsbHeadsUpDeliver', 'fsbHeadsUpForeignOwner', 'isRestrictedURL', 'fsbStopOutsideAgent', 'fsbReplayActionLabel'];
+    const ctx = context(chrome, 'chrome', Object.fromEntries(names.map(name => [name, () => { throw new Error('not here: ' + name); }])));
     ctx.armMcpBridge = () => {};
-    const begin = background.indexOf('chrome.action.onClicked.addListener(');
-    vm.runInContext(background.slice(begin, background.indexOf('\n});', begin) + 4), ctx);
+    ctx.fsbAutomationLifecycleBus = new EventTarget();
+    for (const file of ['utils/conversation-log.js', 'utils/tab-conversations.js', 'utils/heads-up-controller.js']) evaluate(ctx, file);
+    vm.runInContext(cut(background, 'async function fsbHeadsUpOpenPanel(tab, section) {'), ctx);
+    const begin = background.indexOf('const fsbHeadsUp = FsbHeadsUp.createHeadsUp({');
+    const click = background.indexOf('chrome.action.onClicked.addListener(');
+    vm.runInContext(background.slice(begin, background.indexOf('\n});', click) + 4), ctx);
   }
   start();
   await Promise.all([click(pages[0]), click(pages[1])]);
@@ -194,30 +199,19 @@ test('Incognito and regular clicks share the regular panel, including with only 
   assert.deepEqual(focused, [2, 2]);
 });
 
-test('every worker start sets the side panel and its open-on-click to the switch', async () => {
+test('every worker start turns off the open-on-click setting an earlier version saved', async () => {
   const calls = [];
-  const ctx = context({
-    sidePanel: {
-      setPanelBehavior: async options => { calls.push(['behavior', options.openPanelOnActionClick]); },
-      setOptions: async options => { calls.push(['options', options.enabled]); }
-    }
-  });
-  ctx.automationLogger = { debug() {} };
-  vm.runInContext(cut(background, 'async function fsbApplySidePanelAvailability() {'), ctx);
-  await ctx.fsbApplySidePanelAvailability();
-  assert.deepEqual(calls, [['behavior', false], ['options', false]]);
-  // With the switch on, as Chrome ships, every start turns them back on.
-  calls.length = 0;
-  const on = context({ sidePanel: ctx.chrome.sidePanel }, 'chrome', {}, { builtInAI: true });
-  on.automationLogger = { debug() {} };
-  vm.runInContext(cut(background, 'async function fsbApplySidePanelAvailability() {'), on);
-  await on.fsbApplySidePanelAvailability();
-  assert.deepEqual(calls, [['behavior', true], ['options', true]]);
-  assert.ok(background.includes('\nfsbApplySidePanelAvailability();\n'), 'it runs at every worker start');
-  const installed = background.slice(background.indexOf('chrome.runtime.onInstalled.addListener('));
-  assert.ok(installed.includes('await fsbApplySidePanelAvailability();'), 'and again on install and update');
-  assert.ok(!/setPanelBehavior\(\{ openPanelOnActionClick: true \}\)/.test(background),
-    'nothing turns open-on-click back on unconditionally');
+  for (const builtInAI of [false, true]) {
+    const ctx = context({ sidePanel: { setPanelBehavior: async options => { calls.push(plain(options)); } } }, 'chrome', {}, { builtInAI });
+    vm.runInContext(cut(background, 'async function fsbTurnOffSidePanel() {'), ctx);
+    await ctx.fsbTurnOffSidePanel();
+  }
+  assert.deepEqual(calls, [{ openPanelOnActionClick: false }, { openPanelOnActionClick: false }]);
+  const safari = context({}, 'safari');
+  vm.runInContext(cut(background, 'async function fsbTurnOffSidePanel() {'), safari);
+  await safari.fsbTurnOffSidePanel();
+  assert.ok(background.includes('\nfsbTurnOffSidePanel();\n'), 'it runs at every worker start');
+  assert.ok(!/openPanelOnActionClick: true/.test(background), 'and nothing turns it back on');
 });
 
 test('the worker refuses local, delegated and MCP tasks before touching a tab or stored sessions', async () => {
@@ -433,7 +427,7 @@ test("an older MCP server's card fill is approved in the Control Panel tab FSB o
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(connect(17, 1).disconnected, true, 'a subframe cannot answer');
     assert.equal(connect(18, 0).disconnected, true, 'another tab cannot answer');
-    assert.equal(connect(17, 0, 'ui/sidepanel.html').disconnected, true, 'another FSB page cannot answer');
+    assert.equal(connect(17, 0, 'ui/heads-up.html').disconnected, true, 'another FSB page cannot answer');
     const port = connect(17, 0);
     assert.equal(port.prompt.merchant, details.merchantDomain);
     assert.equal(port.prompt.last4, '1234');
@@ -459,11 +453,11 @@ test('the Control Panel loads the adapter, hides API Configuration and greys out
   const options = source('ui/options.js');
   const adapterAt = html.indexOf('<script src="../utils/platform-adapter.js"></script>');
   assert.ok(adapterAt > 0 && adapterAt < html.indexOf('<script src="options.js"></script>'));
-  for (const control of ['id="domOptimization"', 'id="prioritizeViewport"', 'id="showSidepanelProgress"']) {
+  for (const control of ['id="domOptimization"', 'id="prioritizeViewport"']) {
     const at = html.indexOf(control);
     assert.ok(html.lastIndexOf('<label class="modern-toggle" data-builtin-ai>', at) > html.lastIndexOf('</label>', at), control);
   }
-  assert.ok(html.includes('<div class="settings-card" id="voiceInputSettings" data-builtin-ai>'));
+  assert.ok(html.includes('<div class="settings-card" id="voiceInputSettings" data-builtin-ai hidden>'));
   assert.ok(html.includes('<div class="auto-analyze-toggle" data-builtin-ai>'));
   assert.ok(/<!-- Automation Limits Card -->\s*<div class="settings-card" data-builtin-ai>/.test(html));
   assert.ok(/<dialog id="cardApprovalDialog"[^>]*>[\s\S]*data-i18n="copy_58723d2bab"[\s\S]*data-card-decline[\s\S]*data-card-approve disabled[\s\S]*<\/dialog>/.test(html));
@@ -495,7 +489,7 @@ test('a greyed-out setting keeps its row in the grouped Advanced layout', () => 
   assert.ok(checked >= 8, `checked ${checked} selectors`);
 });
 
-test('the Control Panel swaps the side panel and autopilot copy, in the chosen language', () => {
+test('the Control Panel swaps the autopilot copy, in the chosen language', () => {
   const ctx = context();
   evaluate(ctx, 'utils/ui-locale.js');
   const catalog = code => Object.fromEntries(Object.entries(JSON.parse(source(`_locales/${code}/messages.json`)))
@@ -516,7 +510,6 @@ test('the Control Panel swaps the side panel and autopilot copy, in the chosen l
   function render(code) {
     ctx.fsbUiLocale.setOverride(code);
     const nodes = [
-      new FakeNode('panel_8c80cec19a', en.panel_8c80cec19a),
       new FakeNode('panel_32623395c6', en.panel_32623395c6),
       new FakeNode('panel_107fa062ba', en.panel_107fa062ba)
     ];
@@ -546,12 +539,10 @@ test('the Control Panel swaps the side panel and autopilot copy, in the chosen l
   }
   for (const [code, messages] of [['en', en], ['de', de]]) {
     assert.deepEqual(render(code), [
-      ['mcp_only_card_approval', messages.mcp_only_card_approval],
       ['entry_install_h', messages.entry_install_h],
       ['entry_label_mcp', messages.entry_label_mcp]
     ], code);
   }
-  assert.ok(!de.mcp_only_card_approval.includes(de.panel_8c80cec19a));
 });
 
 test('onboarding goes welcome, MCP, pin, done while the built-in AI is off', () => {

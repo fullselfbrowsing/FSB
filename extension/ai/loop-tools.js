@@ -41,6 +41,8 @@
   // session; the model gives visual_reason with each action, as they do.
   const HIDDEN_FIELDS = ['client', 'is_final', 'session_token', 'tab_id'];
   const TERMINAL = { complete_task: 1, partial_task: 1, fail_task: 1 };
+  // Calls that type or move the page's focus: they wait while the user types in FSB's own box.
+  const KEYBOARD = { type_text: 1, insert_text: 1, press_enter: 1, press_key: 1, clear_input: 1, fill_sheet: 1, focus: 1, select_text_range: 1 };
   const NAVIGATION = { navigate: 1, go_back: 1, go_forward: 1, refresh: 1, search: 1, open_tab: 1, switch_tab: 1 };
   const VALUE_TOOLS = { type_text: 1, select_option: 1, check_box: 1 };
   const TYPED_FALLBACKS = { RECIPE_DOM_FALLBACK_PENDING: 1, RECIPE_LEARN_PENDING: 1, RECIPE_EXPIRED: 1 };
@@ -118,19 +120,42 @@
 
   const definition = (name) => registry().find((t) => t.name === name) || vaultTools().find((t) => t.name === name) || null;
   const isTerminal = (name) => TERMINAL[name] === 1;
+  const usesKeyboard = (name) => KEYBOARD[name] === 1;
   const isRead = (name) => { const def = definition(name); return name === 'search_capabilities' || !!(def && def._readOnly === true); };
 
   // ---- bounded waits -----------------------------------------------------
+  // Time the user takes, typing in the bar or answering FSB's vault sheet, is
+  // given back to the run. Not to one an MCP client waits for: it cannot
+  // answer later than its client listens.
+  const waitedFor = (run) => !!(run.options && run.options.source === 'mcp');
+  function giveBack(run, ms) {
+    if (!(ms > 0) || waitedFor(run)) return;
+    run.deadline += ms;
+    run.hardDeadline += ms;
+  }
+
+  // Notes on the run that a vault sheet is open, and gives its time back when it ends.
+  function asking(run, open) {
+    if (open) {
+      run.askedAt = Date.now();
+    } else if (run.askedAt) {
+      giveBack(run, Date.now() - run.askedAt);
+      run.askedAt = 0;
+    }
+  }
+
   /**
    * Runs `work` and settles with the first of: its result, a user stop, the
-   * run's time budget, or `capMs`. Every wait the loop makes inside a tool
-   * call goes through here. The work itself cannot be cancelled, only left.
+   * run's time budget, or `capMs`. Neither limit runs while FSB's vault sheet
+   * asks the user something. Every wait the loop makes inside a tool call goes
+   * through here. The work itself cannot be cancelled, only left.
    * @returns {Promise<{value?: *, error?: Error, stopped?: boolean, expired?: boolean, late?: boolean}>}
    */
   function bounded(run, work, capMs) {
     return new Promise((resolve) => {
-      const left = Math.max(0, run.deadline - Date.now());
       const cap = typeof capMs === 'number' ? capMs : Infinity;
+      const givenAt = run.deadline;
+      const end = Date.now() + cap;
       let timer = null;
       let settled = false;
       const finish = (out) => {
@@ -143,7 +168,16 @@
       const onStop = () => finish({ stopped: true });
       if (run.signal.aborted) { finish({ stopped: true }); return; }
       run.signal.addEventListener('abort', onStop, { once: true });
-      timer = setTimeout(() => finish(left <= cap ? { expired: true } : { late: true }), Math.min(left, cap));
+      const left = () => run.deadline - Date.now();
+      const capped = () => end + (run.deadline - givenAt) - Date.now();
+      const arm = (ms) => { timer = setTimeout(watch, Math.max(0, ms)); };
+      const watch = () => {
+        const next = Math.min(left(), capped());
+        if (next > 0) arm(next);
+        else if (run.askedAt && !waitedFor(run)) arm(1000);
+        else finish(left() <= capped() ? { expired: true } : { late: true });
+      };
+      arm(Math.min(left(), capped()));
       Promise.resolve().then(work).then((value) => finish({ value }), (error) => finish({ error }));
     });
   }
@@ -360,13 +394,16 @@
   /**
    * With Enable Auto-Login on, a login page is signed in to before the model
    * is asked (background.js fsbAutopilotSignIn): a login saved in the FSB vault
-   * fills, or the side panel asks the user. The model gets a note when FSB
-   * signed in, never a secret. Resolves to false when the run stopped meanwhile.
+   * fills, or FSB asks the user on the page. The model gets a note when FSB
+   * filled the form, never a secret. Resolves to false when the run stopped
+   * meanwhile.
    */
   async function signIn(run) {
     const hook = run.options.signInOnLoginPage;
     if (typeof hook !== 'function') return true;
-    const left = await bounded(run, () => hook(run.sessionId, run.session), LIMITS.callMs);
+    const open = new AbortController();   // the prompt goes when the loop stops waiting for it
+    const left = await bounded(run, () => hook(run.sessionId, run.session, { signal: open.signal, asking: (on) => asking(run, on) }), LIMITS.callMs);
+    open.abort();
     if (left.stopped || run.stopped()) return false;
     if (left.error) {
       try { automationLogger.warn('Sign-in step failed', { sessionId: run.sessionId, error: left.error.message || String(left.error) }); } catch (_error) { /* logging only */ }
@@ -422,7 +459,7 @@
   // The executor's own result shape, for calls the loop answers itself.
   const local = (success, result, error) => ({ success, hadEffect: false, error: error || null, navigationTriggered: false, result: result || null });
 
-  async function dispatch(run, call, tabId, wanted) {
+  async function dispatch(run, call, tabId, wanted, signal) {
     const session = run.session;
     const args = Context.bare(call.args);   // visual_reason is for the user, not for the page
     if (call.name === 'get_page_snapshot') {
@@ -458,8 +495,8 @@
       dataHandler: run.options.handleDataTool,
       // A card fill the user approves after the loop has moved on does nothing.
       stillRunning: () => !run.stopped() && (!wanted || wanted()),
-      // Side-panel rows a tool posts (vault outcomes) name their session.
-      sessionId: run.sessionId
+      signal,
+      asking: (open) => asking(run, open)
     });
     if (call.name === 'list_tabs' && raw && raw.result && Array.isArray(raw.result.tabs)) {
       const allowed = scope(run);
@@ -543,11 +580,13 @@
     const token = maySpawn && provenance && typeof provenance.begin === 'function' ? provenance.begin({ agentId: session.agentId, openerTabId: tabId }) : null;
     const recording = await recordStart(run, call, tabId);
     let waiting = true;   // false once the loop stops waiting on this call
+    const open = new AbortController();   // ends a vault prompt then
     let left;
     try {
-      left = await bounded(run, () => dispatch(run, call, tabId, () => waiting), LIMITS.callMs);
+      left = await bounded(run, () => dispatch(run, call, tabId, () => waiting, open.signal), LIMITS.callMs);
     } finally {
       waiting = false;
+      open.abort();
       if (token && provenance && typeof provenance.end === 'function') provenance.end(token);
       if (acts) run.setInFlight(null);
     }
@@ -585,7 +624,7 @@
     return done(outcome, movedBefore + detail(call.name, raw, outcome, facts));
   }
 
-  const api = { LIMITS, NOT_DECLARED, HIDDEN_FIELDS, CAPABILITY_TOOLS, OUTCOME, project, definition, isRead, isTerminal, bounded, pause, settle, scope, newTabs, tabInfo, classify, detail, scrub, endRecording, signIn, statusLine, execute };
+  const api = { LIMITS, NOT_DECLARED, HIDDEN_FIELDS, CAPABILITY_TOOLS, OUTCOME, project, definition, isRead, isTerminal, usesKeyboard, bounded, pause, settle, scope, newTabs, tabInfo, classify, detail, scrub, endRecording, signIn, giveBack, statusLine, execute };
   root.FsbLoopTools = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

@@ -43,7 +43,7 @@ export const MIRRORED_SCOPES = {
 };
 
 /** Shipped files whose CSS lives inside JavaScript strings. */
-export const SCRIPT_FILES = ['extension/content/visual-feedback.js'];
+export const SCRIPT_FILES = ['extension/content/visual-feedback.js', 'extension/content/heads-up.js'];
 
 const FONT_KEYWORDS = /^(var\(|inherit$|initial$|unset$|revert$|revert-layer$)/i;
 /** z-index values below this order siblings inside a component and are not counted. */

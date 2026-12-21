@@ -84,6 +84,9 @@ function importOrder(wanted, mayBeUnlisted) {
 
 // Cuts one top-level function out of a source file: from its declaration to the
 // first line that is a lone closing brace.
+// The conversation store background.js writes answers to.
+const conversationLog = require(path.join(EXTENSION_ROOT, 'utils/conversation-log.js'));
+
 function cutFunction(source, name) {
   const start = source.search(new RegExp('^(async )?function ' + name + '\\(', 'm'));
   if (start < 0) throw new Error('function ' + name + ' not found');
@@ -583,6 +586,7 @@ function createWorld(options) {
       if (message && message.action) lifecycleBus.dispatchEvent(new CustomEvent(message.action, { detail: message }));
       return Promise.resolve();
     },
+    FsbConversationLog: conversationLog,
     sendSessionStatus: async (tabId, status) => { world.overlay.push(Object.assign({ tabId, at: clock.now() }, clone(status))); },
     setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout, setInterval: clock.setInterval, clearInterval: clock.clearInterval,
     FSB_LATTICE_RUNTIME_ADAPTER_ENABLED: true   // background.js turns the runtime adapter on

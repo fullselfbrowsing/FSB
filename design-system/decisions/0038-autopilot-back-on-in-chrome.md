@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-11
 
-Supersedes 0029. Its gates stay, and Safari keeps the MCP-only contract it describes.
+Supersedes 0029. Its gates stay, and Safari keeps the MCP-only contract it describes. Since [0041](0041-heads-up-replaces-the-side-panel.md) the autopilot lives on the page: wherever this record says side panel or popup, read the Heads up bar and its cards.
 
 ## Context and problem statement
 
@@ -32,4 +32,4 @@ Chosen option: 1. The gates are the Safari build's contract and cost nothing whi
 
 ## Evidence
 
-[Decision 0029](0029-chrome-mcp-only-until-autopilot-returns.md) · [Side panel surface](../surfaces/side-panel.md) · [Popup surface](../surfaces/popup.md) · [Control panel surface](../surfaces/control-panel.md) · [Onboarding surface](../surfaces/onboarding.md) · [chrome-mcp-only.test.js](../../tests/chrome-mcp-only.test.js) · [platform-adapter.js](../../extension/utils/platform-adapter.js)
+[Decision 0029](0029-chrome-mcp-only-until-autopilot-returns.md) · [Heads up surface](../surfaces/heads-up.md) · [Control panel surface](../surfaces/control-panel.md) · [Onboarding surface](../surfaces/onboarding.md) · [chrome-mcp-only.test.js](../../tests/chrome-mcp-only.test.js) · [platform-adapter.js](../../extension/utils/platform-adapter.js)

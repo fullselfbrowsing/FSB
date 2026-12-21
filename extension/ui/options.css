@@ -6051,7 +6051,7 @@ html, body {
   pointer-events: none;
 }
 
-/* Card approval for an older MCP server while the side panel is off
+/* Card approval for an older MCP server that cannot ask on the page
    (options.js initializeCardApproval). */
 .card-approval-dialog {
   max-width: 420px;

@@ -463,7 +463,6 @@
     var guarded = !!(statusData && statusData.guarded);
     var capability = buildCapabilityDisplay(statusData || {});
     var replay = buildReplayControl(statusData || {});
-    var stoppable = !!(statusData && statusData.stoppable);
 
     return {
       ...(sessionToken ? { sessionToken: sessionToken } : {}),
@@ -482,8 +481,7 @@
       },
       guarded: guarded,
       ...(capability ? { capability: capability } : {}),
-      ...(replay ? { replay: replay } : {}),
-      stoppable: stoppable
+      ...(replay ? { replay: replay } : {})
     };
   }
 

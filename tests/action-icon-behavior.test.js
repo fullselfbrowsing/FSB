@@ -2108,9 +2108,7 @@ const cutOf = (group, size) => {
 
   const THEME_KEY = 'fsbThemePreference';
   const PAGE_SRC = {
-    'settings page (options.js)': fs.readFileSync(path.join(ROOT, 'extension/ui/options.js'), 'utf8'),
-    'side panel (sidepanel.js)': fs.readFileSync(path.join(ROOT, 'extension/ui/sidepanel.js'), 'utf8'),
-    'popup (popup.js)': fs.readFileSync(path.join(ROOT, 'extension/ui/popup.js'), 'utf8')
+    'settings page (options.js)': fs.readFileSync(path.join(ROOT, 'extension/ui/options.js'), 'utf8')
   };
   // A top-level function, from its signature to its closing brace.
   const fnBody = (src, signature) => {
@@ -2157,8 +2155,8 @@ const cutOf = (group, size) => {
   const motionStrokes = (frames, light) => JSON.stringify(frames.map((f) => opsOf(f, 'stroke').slice(light ? 1 : 0)));
 
   {
-    // The pages keep the choice in localStorage, out of the worker's reach, and
-    // copy it to where the icon reads it.
+    // The Control Panel keeps the choice in localStorage, out of the worker's
+    // reach, and copies it to where the icon reads it.
     assert(ICON_SRC.includes("var THEME_KEY = 'fsbThemePreference';"),
       'the icon reads the theme from chrome.storage.local fsbThemePreference');
     for (const [label, src] of Object.entries(PAGE_SRC)) {
@@ -2167,10 +2165,6 @@ const cutOf = (group, size) => {
     }
     assert(fnBody(PAGE_SRC['settings page (options.js)'], 'function setThemePreference(').includes('mirrorThemePreference(preference);'),
       'the settings toggle copies each choice as it is made');
-    for (const label of ['side panel (sidepanel.js)', 'popup (popup.js)']) {
-      assert(fnBody(PAGE_SRC[label], 'function applyTheme()').includes('mirrorThemePreference(preference);'),
-        `the ${label} copies the stored choice whenever it applies the theme`);
-    }
   }
 
   for (const value of [undefined, 'system', 'dark', 'Light', true]) {

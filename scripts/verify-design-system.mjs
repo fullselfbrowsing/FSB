@@ -7,7 +7,8 @@
  *     mirrors, or exists on only one side. Names that exist only in the design
  *     system must carry a same-line comment that starts with "proposed";
  *   - an overlay token no longer matches the selector and property it names in
- *     extension/content/visual-feedback.js;
+ *     the pill's, the bar's or the bar frames' styles, or a copy of one in the
+ *     frames' stylesheet differs from it;
  *   - a DESIGN.md front-matter value differs from the token it stands for, or a
  *     {reference} in it points nowhere;
  *   - a specimen card prints a token value that differs from the token;
@@ -38,7 +39,9 @@ const OVERLAY_FILE = `${DS}/tokens/overlay.css`;
 const SITE_SHIPPED = 'showcase/angular/src/styles.scss';
 const PRODUCT_SHIPPED = 'extension/shared/fsb-ui-core.css';
 const ONBOARDING_SHIPPED = 'extension/ui/onboarding.css';
-const OVERLAY_SHIPPED = 'extension/content/visual-feedback.js';
+const OVERLAY_SCRIPTS = ['extension/content/visual-feedback.js', 'extension/content/heads-up.js'];
+const OVERLAY_FRAME = 'extension/ui/heads-up.css';
+const OVERLAY_SHIPPED = 'the overlay styles';
 
 export const PRODUCT_SCOPE = '[data-surface="product"]';
 export const PRODUCT_DARK_SCOPE = '[data-surface="product"][data-theme="dark"], [data-theme="dark"] [data-surface="product"]';
@@ -289,7 +292,7 @@ export function splitSelectors(header) {
 }
 
 /**
- * The stylesheets visual-feedback.js writes into its shadow roots: template
+ * The stylesheets the overlay scripts write into their shadow roots: template
  * literals assigned to `.textContent`, either inline or through a named
  * constant (`style.textContent = PILL_CSS`).
  */
@@ -312,9 +315,21 @@ export function extractOverlayCss(jsText) {
  * Each overlay token names its source as a same-line comment:
  *   --fsb-ov-thinking-1: #ff8c00; /* .viewport-glow-root.state-thinking --glow-color-1 *\/
  */
-export function checkOverlayTokens(dsTokens, jsText, shippedLabel = OVERLAY_SHIPPED) {
+export function checkOverlayTokens(dsTokens, jsText, shippedLabel = OVERLAY_SHIPPED, frameCss = '') {
   const errors = [];
-  const shipped = extractOverlayCss(jsText).flatMap((css) => lexCss(css).decls);
+  const frame = lexCss(frameCss).decls;
+  const shipped = extractOverlayCss(jsText).flatMap((css) => lexCss(css).decls).concat(frame);
+  // The frames cannot read these variables, so their stylesheet holds copies:
+  //   --accent: #ff8c00; /* design-literal-ok: --fsb-ov-accent *\/
+  for (const decl of frame) {
+    const name = /^design-literal-ok:\s*(--fsb-ov-[\w-]+)/.exec(decl.trailing[0] || '')?.[1];
+    if (!name) continue;
+    const token = dsTokens.get(name);
+    if (!token) errors.push(`${decl.prop} in ${OVERLAY_FRAME} copies ${name}, which is no token`);
+    else if (normalizeValue(token.decl.value) !== normalizeValue(decl.value)) {
+      errors.push(`${decl.prop} is "${decl.value}" in ${OVERLAY_FRAME} but ${name} is "${token.decl.value}"`);
+    }
+  }
   for (const [prop, { decl, file }] of dsTokens) {
     const source = decl.trailing[0];
     if (!source) {
@@ -693,7 +708,7 @@ export function run() {
     counts[mirror.name] = shipped.size;
   }
 
-  errors.push(...checkOverlayTokens(scopes.overlay, readText(OVERLAY_SHIPPED)));
+  errors.push(...checkOverlayTokens(scopes.overlay, OVERLAY_SCRIPTS.map(readText).join('\n'), OVERLAY_SHIPPED, readText(OVERLAY_FRAME)));
   counts['overlay tokens'] = scopes.overlay.size;
 
   const designMd = readText('DESIGN.md');

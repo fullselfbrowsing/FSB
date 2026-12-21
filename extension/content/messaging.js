@@ -1288,6 +1288,17 @@
         }
         break;
 
+      // The autopilot's bar (heads-up.js). Only the top frame draws it.
+      case 'headsUp':
+        if (window !== window.top || !FSB.headsUp) {
+          sendResponse({ ok: false });
+          break;
+        }
+        if (request.focus === true) FSB.headsUp.refocus();
+        else FSB.headsUp.apply(request.state);
+        sendResponse({ ok: true });
+        break;
+
       case 'sessionStatus':
         try {
           // [FSB Field Audit] Consumer: content script overlay renderer
@@ -1346,6 +1357,7 @@
               FSB.viewportGlow.destroy();
             }
 
+            FSB.headsUp?.yield(overlayState);
             FSB.progressOverlay.create();
             FSB.progressOverlay.update(overlayState);
             FSB.progressOverlay.show();

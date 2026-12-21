@@ -1262,13 +1262,13 @@ scenario('the saved-card tools reach the vault, tied to the run', { wires: ['xai
   const tab = world.addTab({ url: 'https://shop.test/checkout' });
   const seen = [];
   world.setGlobal('fsbVaultFill', {
-    listCards: async (input, hooks) => { seen.push(['list', input.tabId, input.sessionId, input.unlockInSidePanel, typeof (hooks && hooks.stillWanted)]); return { success: true, paymentMethods: [{ id: 'card_1', cardBrand: 'visa', last4: '4242' }] }; },
-    fillCardInTab: async (tabId, id, send, input, hooks) => { seen.push(['fill', tabId, id, input.sessionId, hooks.stillWanted()]); return { success: true, filled: ['cardNumber'], last4: '4242' }; }
+    listCards: async () => { seen.push(['list']); return { success: true, paymentMethods: [{ id: 'card_1', cardBrand: 'visa', last4: '4242' }] }; },
+    fillCardInTab: async (tabId, id, send, input, hooks) => { seen.push(['fill', tabId, id, input.askUser, input.vaultProtocol, hooks.stillWanted(), hooks.signal.aborted]); return { success: true, filled: ['cardNumber'], last4: '4242' }; }
   });
   world.model.push(turn('', [call('list_payment_methods', {})]), turn('', [call('fill_payment_method', { paymentMethodId: 'card_1' })]), done());
   const id = world.go({});
   await world.run();
-  t.eq(seen, [['list', tab.id, id, true, 'function'], ['fill', tab.id, 'card_1', id, true]], 'the vault gets the tab, the session and a live check that holds while the call is waited on');
+  t.eq(seen, [['list'], ['fill', tab.id, 'card_1', true, 2, true, false]], 'the vault gets the tab, asks on the page, and a live check that holds while the call is waited on');
   t.ok(/^ok\n.*"card_1"/.test(answers(world, 1)[0]), 'the listed cards reach the model');
   t.ok(/^ok/.test(answers(world, 2)[0]) && answers(world, 2)[0].includes('cardNumber'), 'the fill is reported');
   t.eq(only(t, world, id).outcome, 'success', 'the run goes on to finish');
@@ -1278,7 +1278,7 @@ scenario('a card approval that comes after the loop stopped waiting fills nothin
   const tab = world.addTab({ url: 'https://shop.test/checkout' });
   let held = null;
   let wantedLater = null;
-  // The side panel never answers: the fill waits on the user for good.
+  // Nobody answers the sheet: the fill waits on the user for good.
   world.setGlobal('fsbVaultFill', { fillCardInTab: (tabId, id, send, input, hooks) => { held = hooks; return new Promise(() => {}); } });
   tab.page.on.readPage = () => { wantedLater = held && held.stillWanted(); return { success: true, text: 'Checkout' }; };
   world.model.push(turn('', [call('fill_payment_method', { paymentMethodId: 'card_1' })]), turn('', [call('read_page', {})]), done());
@@ -1320,7 +1320,7 @@ scenario('a sign-in on a login page comes before the model call, as a note', { w
 scenario('a run stopped during the sign-in step never asks the model', { wires: ['xai'] }, async (t, world) => {
   world.addTab({ url: 'https://mail.test/login' });
   let id = null;
-  // The side panel is asking for the vault PIN when the user stops the run:
+  // FSB's sheet is asking for the vault PIN when the user stops the run:
   // handleStopAutomation marks the session stopped, cleans up and says so.
   const signInOnLoginPage = async () => { await waitOnClock(world, 3000); return 'FSB signed in to mail.test with a login saved in its vault.'; };
   const startedAt = world.clock.now();

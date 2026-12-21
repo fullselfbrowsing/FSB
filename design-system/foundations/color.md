@@ -6,7 +6,7 @@ One brand orange, three palettes. See [0002](../decisions/0002-three-palettes-on
 
 - **MUST** take every colour from a token in the palette of the surface you are working on:
   - site tokens on the showcase and onboarding;
-  - `--fsb-*` on the side panel, popup and control panel;
+  - `--fsb-*` on the control panel and the recording player;
   - the overlay family inside page overlays.
 
   Never copy a raw value from another palette.
@@ -64,15 +64,14 @@ Accent and status tokens ([0013](../decisions/0013-name-values-before-changing-t
 
 ## Known gaps
 
-- **Page-only dark tones.** Every product page takes its dark surfaces and status colours from the core ([0011](../decisions/0011-product-dark-is-near-black.md), [0015](../decisions/0015-status-colours-soften-in-dark-mode.md), [0017](../decisions/0017-side-panel-uses-core-dark-surfaces.md)). The side panel and popup still declare their message tones, and the control panel its 14% status washes.
+- **Page-only dark tones.** Every product page takes its dark surfaces and status colours from the core ([0011](../decisions/0011-product-dark-is-near-black.md), [0015](../decisions/0015-status-colours-soften-in-dark-mode.md), [0017](../decisions/0017-side-panel-uses-core-dark-surfaces.md)). The control panel still declares its 14% status washes.
 - **The site re-declares four product names:** `--fsb-primary-soft`, `--fsb-border-subtle`, `--fsb-border-accent`, `--fsb-focus-ring`. The first now reads the site's own `--primary-soft`; the other three still carry their own values and should become site names.
 - **The danger red differs between palettes:** `#ef4444` on the site; `#dc2626` on product pages, or `#e57373` in their dark mode. The site's status colours were not part of [0014](../decisions/0014-product-status-colours-one-per-role.md).
 - **Small status text.** Green and amber fail AA as small text on white (2.5:1 and 3.2:1); text in these roles needs a darker shade.
-- **Orange text on light surfaces.** `#ff6b35` is 2.84:1 on white and 2.47:1 on its soft wash, so small orange text on a light product page fails AA (the transcribing mic). A darker text orange is an open decision.
+- **Orange text on light surfaces.** `#ff6b35` is 2.84:1 on white and 2.47:1 on its soft wash, so small orange text on a light product page fails AA. A darker text orange is an open decision.
 - **Tonal shades stay literal:** alert text on tints (`#991b1b` on `#fee2e2`) and the Visa, Amex and Discover labels (fixed card colours).
 - **Off-palette colours:**
-  - the vault surfaces declare their own palettes (`.vp` in the side panel, the credential sheet's literals; [vault.md](../surfaces/vault.md) known issue 7);
-  - `markdown.css` (message rendering) uses no tokens at all.
+  - the credential sheet's colours are all literals ([vault.md](../surfaces/vault.md#known-issues)).
 - **Research pages keep their own palettes.** phantom-stream sets `--primary` to blue inside `.ps-page`; prometheus has its own `--text`.
 - Raw colours outside token blocks are counted by `scripts/check-style-literals.mjs`, and that count may only fall.
 
@@ -80,5 +79,5 @@ Accent and status tokens ([0013](../decisions/0013-name-values-before-changing-t
 
 - [showcase/angular/src/styles.scss](../../showcase/angular/src/styles.scss) `:root`, `[data-theme="light"]`
 - [extension/shared/fsb-ui-core.css](../../extension/shared/fsb-ui-core.css) `:root`, `[data-theme="dark"]`
-- [extension/ui/sidepanel.css](../../extension/ui/sidepanel.css) and [extension/ui/popup.css](../../extension/ui/popup.css) local `:root` and `[data-theme="dark"]` blocks; [extension/ui/options.css](../../extension/ui/options.css) its dark block
+- [extension/ui/options.css](../../extension/ui/options.css) its dark block
 - [extension/content/visual-feedback.js](../../extension/content/visual-feedback.js) shadow-root stylesheets

@@ -1211,10 +1211,10 @@ scenario('a run_task run neither reads nor leaves a history', { wires: ['xai'] }
   world.model.push(done('Third'));
   world.go({ task: 'Third', conversationId: 'conv_3', sessionId: 'session_third' });
   await world.run();
-  t.eq(world.model.normalized()[2].turns.filter((x) => x.role === 'user' && /^Task: /.test(x.text || '')).map((x) => x.text.split('\n')[0]), ['Task: First', 'Task: Third'], 'and the side panel\'s next task carries on from its own last run, not the MCP one');
+  t.eq(world.model.normalized()[2].turns.filter((x) => x.role === 'user' && /^Task: /.test(x.text || '')).map((x) => x.text.split('\n')[0]), ['Task: First', 'Task: Third'], 'and the bar\'s next task carries on from its own last run, not the MCP one');
 });
 
-scenario('a conversation the side panel drops takes its history with it', { wires: ['xai'] }, async (t, world) => {
+scenario('a conversation that is dropped takes its history with it', { wires: ['xai'] }, async (t, world) => {
   world.addTab();
   await world.chrome.storage.local.set({ fsbConversationMessages: logWith({ conv_4: [userRow(world, 'First')], conv_5: [] }) });
   world.model.push(done('First'));
@@ -1282,22 +1282,6 @@ scenario('a long earlier history is summarised before the follow-up\'s first cal
   const Context = world.get('FsbLoopContext') || world.evaluate('FsbLoopContext');
   const history = [{ role: 'user', content: [{ type: 'text', text: 'Task: x' }] }, { role: 'assistant', content: [] }, { role: 'toolResult', content: [{ type: 'text', text: 'y'.repeat(9000) }] }];
   t.eq(Context.summaryRequest(history, { task: 'x', tokens: 800, chars: 1000 }), null, 'a window with no room for the text gets no request');
-});
-
-scenario('the reply\'s words reach the side panel as they arrive', { wires: ['xai'] }, async (t, world) => {
-  world.addTab();
-  const words = 'Looking at the cart first.\n' + 'The buy button sits at the top of the page, next to the total. '.repeat(3).trim();
-  world.model.push(turn(words, [click('#buy')]), done('Bought'));
-  const id = world.go({ conversationId: 'conv_7' });
-  await world.run();
-  const streamed = world.runtimeMessages.filter((m) => m.action === 'statusUpdate' && m.stream === true);
-  t.ok(streamed.length >= 1 && streamed.every((m) => m.sessionId === id), 'stream lines go out for the session (' + streamed.length + ')');
-  t.eq(streamed[streamed.length - 1].message, words.split('\n').pop().slice(0, 159) + '…', 'the last one is the reply\'s last line, cut to 160 characters');
-  world.runtimeMessages.length = 0;
-  world.model.push(turn('Clicking it.', [click('#buy')]), done('Bought'));
-  world.go({ sessionId: 'session_mcp_words', task: 'From MCP', source: 'mcp' });
-  await world.run();
-  t.eq(world.runtimeMessages.filter((m) => m.stream === true).length, 0, 'a run_task run sends none: no side panel is reading');
 });
 
 scenario('the result is written to the conversation log once', {}, async (t, world) => {
@@ -1434,13 +1418,13 @@ scenario('the saved-card tools reach the vault, tied to the run', { wires: ['xai
   const tab = world.addTab({ url: 'https://shop.test/checkout' });
   const seen = [];
   world.setGlobal('fsbVaultFill', {
-    listCards: async (input, hooks) => { seen.push(['list', input.tabId, input.sessionId, input.unlockInSidePanel, typeof (hooks && hooks.stillWanted)]); return { success: true, paymentMethods: [{ id: 'card_1', cardBrand: 'visa', last4: '4242' }] }; },
-    fillCardInTab: async (tabId, id, send, input, hooks) => { seen.push(['fill', tabId, id, input.sessionId, hooks.stillWanted()]); return { success: true, filled: ['cardNumber'], last4: '4242' }; }
+    listCards: async () => { seen.push(['list']); return { success: true, paymentMethods: [{ id: 'card_1', cardBrand: 'visa', last4: '4242' }] }; },
+    fillCardInTab: async (tabId, id, send, input, hooks) => { seen.push(['fill', tabId, id, input.askUser, input.vaultProtocol, hooks.stillWanted(), hooks.signal.aborted]); return { success: true, filled: ['cardNumber'], last4: '4242' }; }
   });
   world.model.push(turn('', [call('list_payment_methods', {})]), turn('', [call('fill_payment_method', { paymentMethodId: 'card_1' })]), done());
   const id = world.go({});
   await world.run();
-  t.eq(seen, [['list', tab.id, id, true, 'function'], ['fill', tab.id, 'card_1', id, true]], 'the vault gets the tab, the session and a live check that holds while the call is waited on');
+  t.eq(seen, [['list'], ['fill', tab.id, 'card_1', true, 2, true, false]], 'the vault gets the tab, asks on the page, and a live check that holds while the call is waited on');
   t.ok(/^ok\n.*"card_1"/.test(answers(world, 1)[0]), 'the listed cards reach the model');
   t.eq(only(t, world, id).outcome, 'success', 'the run goes on to finish');
 });
@@ -1643,7 +1627,7 @@ scenario('a message that arrives while the closing reply is on its way is read b
   t.eq(only(t, world, id).result, 'Bought the blue one', 'the run ends on the claim made after reading it');
 });
 
-scenario('a message sent while the report is written is refused, so the side panel queues it', {}, async (t, world) => {
+scenario('a message sent while the report is written is refused, so the bar queues it', {}, async (t, world) => {
   world.addTab();
   world.model.push(turn('', [click('#one')]), after(3000, say('Clicked one. Two was not reached.')));
   const id = world.go({ maxIterations: 2 });
@@ -1704,7 +1688,7 @@ scenario('background.js passes a message to the running task only from an extens
     route({ action: 'steerAutomation', sessionId, text: 'Use the blue button.' }, sender, (r) => { reply = r; }, { runtime: { id: 'ext_self' } }, loop);
     return reply;
   };
-  t.eq(ask({ id: 'ext_self', url: 'chrome-extension://ext_self/ui/sidepanel.html' }, 'session_live', engine), { success: true }, 'the side panel reaches the running task');
+  t.eq(ask({ id: 'ext_self', url: 'chrome-extension://ext_self/ui/heads-up.html' }, 'session_live', engine), { success: true }, 'the bar reaches the running task, through the worker');
   t.eq(ask({ id: 'ext_self' }, 'session_other', engine), { success: false }, 'a session that is not running says no');
   t.eq(ask({ id: 'ext_self', tab: { id: 4 } }, 'session_live', engine), { success: false }, 'a content script is refused');
   t.eq(ask({ id: 'ext_other' }, 'session_live', engine), { success: false }, 'another extension is refused');
@@ -1712,229 +1696,75 @@ scenario('background.js passes a message to the running task only from an extens
   t.eq(ask({ id: 'ext_self' }, 'session_live', undefined), { success: false }, 'with no pi engine loaded the answer is no');
   t.eq(steered, [['session_live', 'Use the blue button.'], ['session_other', 'Use the blue button.']], 'refused senders never reach the engine');
   const start = source.slice(source.indexOf('async function handleStartAutomation('), source.indexOf('async function handleStopAutomation('));
-  t.ok(/sendResponse\(\{[^}]*steerable: loopEngine !== FsbLoop\s*\}\)/.test(start), 'the start reply says the composer stays live for a pi run only');
+  t.ok(/sendResponse\(\{[^}]*steerable: loopEngine !== FsbLoop\s*\}\)/.test(start), 'the start reply says that the bar can steer a pi run only');
 });
 
-// The side panel's half: the block between "messages while a task works" and
-// handleSendMessage, run in a sandbox with the panel's globals faked.
-const SIDE_PANEL = 'ui/sidepanel.js';
-const UI_LOCALE = H.readExtension('utils/ui-locale.js');
-const EN_CATALOG = JSON.parse(H.readExtension('_locales/en/messages.json'));
-const exactKey = (english) => { const m = new RegExp("\\n\\s*'" + english.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "': '([a-z0-9_]+)',").exec(UI_LOCALE); return m ? m[1] : null; };
-
-function sidePanel(platform) {
-  const source = H.readExtension(SIDE_PANEL, fault);
-  const block = source.slice(source.indexOf('// ---- messages while a task works'), source.indexOf('// Handle sending a message\nasync function handleSendMessage() {'));
-  const attrs = {};
-  const sandbox = {
-    navigator: { platform }, attrs, lines: [], sent: [], runs: [], steerReply: () => ({ success: true }),
-    chatInput: { textContent: '', setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: (k) => { delete attrs[k]; } },
-    isRunning: false, currentSessionId: null, _activeTabIdSnapshot: 7, _chatLockedByOwnerChip: false, _delegationUiState: { composerLocked: false },
-    _steerableSessions: new Set(), _queuedFollowUps: new Map(), _unreadMessages: new Map(), _tabRunningMap: new Map(),
-    updateSendButtonState: () => {}, spLine: (english) => 'shown:' + english, spExactKey: exactKey, setTimeout
-  };
-  sandbox.chrome = { runtime: { sendMessage: async (message) => { sandbox.sent.push(message); return sandbox.steerReply(); } } };
-  sandbox.addMessage = (text, type) => { sandbox.lines.push([type, text]); };
-  sandbox.handleSendMessage = () => { sandbox.runs.push(sandbox.chatInput.textContent); sandbox.chatInput.textContent = ''; };
-  vm.createContext(sandbox);
-  vm.runInContext(block + '\nglobalThis._QUEUE_KEY_HINT = _QUEUE_KEY_HINT;', sandbox, { filename: 'extension/' + SIDE_PANEL });
-  return sandbox;
-}
-const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
-const SENT_LINE = 'Sent to the running task. It reads this after its current step.';
-const QUEUED_LINE = 'Queued. It runs as the next task when this one ends.';
-const BACK_LINE = 'Your queued follow-up is back in the message box.';
-const UNREAD_LINE = 'The task ended before it read your message. It is back in the message box.';
-
-scenario('the side panel sends to a running pi task, and a queued follow-up runs when it ends', { wires: ['xai'], standalone: true }, async (t, env) => {
-  if (env.loader !== loaders[0]) return;   // side panel code, once
-  const mac = sidePanel('MacIntel');
-  t.eq([mac._QUEUE_KEY_HINT, sidePanel('Win32')._QUEUE_KEY_HINT], ['Message the running task. Option+Enter queues a follow-up.', 'Message the running task. Alt+Enter queues a follow-up.'], 'the hint names the key of the platform');
-  for (const english of [mac._QUEUE_KEY_HINT, 'Message the running task. Alt+Enter queues a follow-up.', SENT_LINE, QUEUED_LINE, BACK_LINE]) {
-    const key = exactKey(english);
-    t.ok(key && EN_CATALOG[key] && EN_CATALOG[key].message === english, 'catalogued: ' + english + ' (' + key + ')');
-  }
-  mac._setComposerHint(mac._QUEUE_KEY_HINT);
-  t.eq(mac.attrs, { 'data-placeholder': 'shown:' + mac._QUEUE_KEY_HINT, 'data-i18n-attr': 'data-placeholder:shell_steer_hint_option' }, 'the hint shows in the empty composer and follows a language change');
-  mac._setComposerHint('');
-  t.eq(mac.attrs, { 'data-placeholder': '' }, 'and goes when the run ends');
-
-  const sp = sidePanel('Win32');
-  const live = (on) => { sp.isRunning = on; sp.currentSessionId = 'session_live'; };
-  live(true);
-  t.eq(sp._composerTakesMessages(), false, 'a run the start reply did not mark keeps the composer locked (the next loop)');
-  sp._steerableSessions.add('session_live');
-  t.eq(sp._composerTakesMessages(), true, 'a pi run takes messages');
-  sp._chatLockedByOwnerChip = true;
-  t.eq(sp._composerTakesMessages(), false, 'not while another agent owns the tab');
-  sp._chatLockedByOwnerChip = false;
-  sp._delegationUiState.composerLocked = true;
-  t.eq(sp._composerTakesMessages(), false, 'nor while a hand-off holds the composer');
-  sp._delegationUiState.composerLocked = false;
-
-  sp.chatInput.textContent = '  Use the blue button.  ';
-  await sp._sendWhileRunning(false);
-  t.eq(sp.sent, [{ action: 'steerAutomation', sessionId: 'session_live', text: 'Use the blue button.' }], 'Enter hands the message to the running task');
-  t.eq(sp.lines, [['user', 'Use the blue button.'], ['system', SENT_LINE]], 'and the chat shows it, and that it was sent');
-  t.eq(sp.chatInput.textContent, '', 'the composer is cleared');
-
-  sp.lines.length = 0;
-  sp.steerReply = () => ({ success: false });
-  sp.chatInput.textContent = 'Then open the cart.';
-  await sp._sendWhileRunning(false);
-  t.eq([sp.lines, sp._queuedFollowUps.get(7), sp.runs], [[['system', QUEUED_LINE]], 'Then open the cart.', []], 'a message the task did not take is queued, not lost');
-  const asked = sp.sent.length;
-  sp.chatInput.textContent = 'And check out.';
-  await sp._sendWhileRunning(true);
-  t.eq([sp.sent.length, sp._queuedFollowUps.get(7)], [asked, 'Then open the cart.\nAnd check out.'], 'Alt+Enter queues without asking the task, after what is already queued');
-  sp.chatInput.textContent = '   ';
-  await sp._sendWhileRunning(false);
-  t.eq(sp.sent.length, asked, 'an empty composer sends nothing');
-
-  sp._runQueuedFollowUp(7);
-  await tick();
-  t.eq(sp.runs, [], 'nothing runs while the task works');
-  live(false);
-  sp._activeTabIdSnapshot = 8;
-  sp._runQueuedFollowUp(7);
-  await tick();
-  t.eq([sp.runs, sp._queuedFollowUps.has(7)], [[], true], 'nor while another tab is on screen: it waits for its own tab');
-  sp._activeTabIdSnapshot = 7;
-  sp._runQueuedFollowUp(7);
-  await tick();
-  t.eq([sp.runs, sp._queuedFollowUps.has(7)], [['Then open the cart.\nAnd check out.'], false], 'when the task ends the queue runs as the next task');
-
-  sp.lines.length = 0;
-  sp._queuedFollowUps.set(7, 'Next task.');
-  sp.chatInput.textContent = 'a draft';
-  sp._runQueuedFollowUp(7);
-  await tick();
-  t.eq([sp.runs.length, sp.chatInput.textContent, sp.lines], [1, 'Next task.\na draft', [['system', BACK_LINE]]], 'a draft in the composer is kept: the follow-up goes back in front of it');
-
-  sp.lines.length = 0;
-  sp.chatInput.textContent = '';
-  sp._queuedFollowUps.set(7, 'After the stop.');
-  sp._returnQueuedFollowUp(7);
-  t.eq([sp.chatInput.textContent, sp._queuedFollowUps.has(7), sp.lines], ['After the stop.', false, [['system', BACK_LINE]]], 'a stop puts the follow-up back in the composer');
-
-  live(true);
-  sp.steerReply = () => { sp.isRunning = false; return { success: false }; };
-  sp.chatInput.textContent = 'Too late for that run.';
-  await sp._sendWhileRunning(false);
-  await tick();
-  t.eq(sp.runs[sp.runs.length - 1], 'Too late for that run.', 'a message that reaches a run just ended becomes the next task');
-
-  const source = H.readExtension(SIDE_PANEL, fault);
-  const keydown = source.slice(source.indexOf("chatInput.addEventListener('keydown'"), source.indexOf("chatInput.addEventListener('paste'"));
-  t.ok(/if \(_composerTakesMessages\(\)\) \{ _sendWhileRunning\(e\.altKey === true\); return; \}\s+handleSendMessage\(\);/.test(keydown), 'Enter steers and Alt+Enter queues while a pi run works');
-  t.ok(source.includes("sendBtn.addEventListener('click', () => (_composerTakesMessages() ? _sendWhileRunning(false) : handleSendMessage()));"), 'the send button steers too');
-  t.ok(source.includes('|| (isRunning && !(typeof _composerTakesMessages === \'function\' && _composerTakesMessages()))'), 'the send button stays enabled for a pi run');
-  t.ok(source.includes("if (response.steerable === true && typeof _steerableSessions !== 'undefined') _steerableSessions.add(response.sessionId);"), 'the start reply marks the run');
-  const idle = source.slice(source.indexOf('function setIdleState('), source.indexOf('\n}\n', source.indexOf('function setIdleState(')));
-  t.ok(idle.includes("if (typeof _runQueuedFollowUp === 'function') _runQueuedFollowUp(targetTabId);") && idle.includes("_setComposerHint('')"), 'the idle state runs the queue and clears the hint');
-  const stop = source.slice(source.indexOf('stopRequested = true;'), source.indexOf('stopRequested = true;') + 400);
-  t.ok(stop.includes("if (typeof _returnQueuedFollowUp === 'function') _returnQueuedFollowUp(_activeTabIdSnapshot);"), 'a stop returns the queue to the composer');
-  t.ok(source.includes("if (typeof _setComposerHint === 'function') _setComposerHint(_steerableSessions.has(resolvedSessionId) ? _QUEUE_KEY_HINT : '');"), 'the running state shows the hint for a pi run only');
-});
-
-scenario('the side panel puts a message the run never read back in the message box, and runs nothing on its own', { wires: ['xai'], standalone: true }, async (t, env) => {
-  if (env.loader !== loaders[0]) return;   // side panel code, once
-  const key = exactKey(UNREAD_LINE);
-  t.ok(key && EN_CATALOG[key] && EN_CATALOG[key].message === UNREAD_LINE, 'catalogued: ' + UNREAD_LINE + ' (' + key + ')');
-  const sp = sidePanel('Win32');
-  sp._keepUnreadMessages(7, ['Use the blue button.', '  ']);
-  sp._keepUnreadMessages(7, undefined);
-  sp._keepUnreadMessages(7, ['And the large size.']);
-  sp._activeTabIdSnapshot = 8;
-  sp._runQueuedFollowUp(7);
-  await tick();
-  t.eq([sp.chatInput.textContent, sp._unreadMessages.get(7), sp.lines], ['', 'Use the blue button.\nAnd the large size.', []], 'it waits while another tab is on screen');
-  sp._activeTabIdSnapshot = 7;
-  sp._queuedFollowUps.set(7, 'Then check out.');
-  sp.chatInput.textContent = 'a draft';
-  sp._runQueuedFollowUp(7);
-  await tick();
-  t.eq(sp.chatInput.textContent, 'Then check out.\nUse the blue button.\nAnd the large size.\na draft', 'on its own tab it goes in front of the draft, and a queued follow-up in front of both');
-  t.eq([sp.runs, sp._unreadMessages.has(7), sp.lines], [[], false, [['system', UNREAD_LINE], ['system', BACK_LINE]]], 'nothing runs on its own, and each line says why');
-
-  const source = H.readExtension(SIDE_PANEL, fault);
-  const handler = (name) => source.slice(source.indexOf("    case '" + name + "': {"), source.indexOf('\n      break;\n    }', source.indexOf("    case '" + name + "': {")));
-  const done = handler('automationComplete');
-  const keep = done.indexOf("if (typeof _keepUnreadMessages === 'function') _keepUnreadMessages(originatingTabId, request.unread);");
-  t.ok(keep > 0 && keep < done.indexOf('setIdleState(originatingTabId);'), 'a completion hands its unread messages over before the idle state returns them');
-  const failed = handler('automationError');
-  const kept = failed.indexOf("if (typeof _keepUnreadMessages === 'function') _keepUnreadMessages(errorTabId, request.unread);");
-  t.ok(kept > failed.indexOf('setErrorState(errorTabId);') && kept < failed.indexOf('_runQueuedFollowUp(errorTabId);'), 'so does an error, after the error is shown');
-});
-
-// The stop reply sets the tab idle and forgets the session, and may arrive
-// before the stop's terminal message, which carries the unread messages.
-scenario('the side panel takes back the unread messages of a stop that arrive after the tab went idle', { wires: ['xai'], standalone: true }, async (t, env) => {
-  if (env.loader !== loaders[0]) return;   // side panel code, once
-  const sp = sidePanel('Win32');
-  sp._steerableSessions.add('s1');
-  sp.chatInput.textContent = 'a draft';
-  sp._keepLateUnreadMessages('s2', 7, ['Not a run this panel started.']);
-  sp._keepLateUnreadMessages('s1', null, ['No tab.']);
-  t.eq([sp._unreadMessages.size, sp.chatInput.textContent, sp.lines], [0, 'a draft', []], 'only for a run this panel started, on a known tab');
-  sp._tabRunningMap.set(7, { isRunning: true, sessionId: 's9' });
-  sp._keepLateUnreadMessages('s1', 7, ['Use the blue button.']);
-  t.eq([sp._unreadMessages.get(7), sp.chatInput.textContent, sp.lines], ['Use the blue button.', 'a draft', []], 'it waits while the tab runs another task');
-  sp._tabRunningMap.set(7, { isRunning: false, sessionId: null });
-  sp._keepLateUnreadMessages('s1', 7, ['And the large size.']);
-  t.eq([sp._unreadMessages.has(7), sp.chatInput.textContent, sp.lines], [false, 'Use the blue button.\nAnd the large size.\na draft', [['system', UNREAD_LINE]]], 'and goes back in front of the draft once the tab is idle');
-
-  const source = H.readExtension(SIDE_PANEL, fault);
-  const done = source.slice(source.indexOf("    case 'automationComplete': {"), source.indexOf('      // AI must always provide a meaningful completion message.'));
-  t.ok(done.includes("if (request.unread && typeof _keepLateUnreadMessages === 'function') _keepLateUnreadMessages(request.sessionId, request.tabId, request.unread);\n        return;"), 'a completion for a session the panel no longer knows hands its unread messages over');
-  const fresh = source.slice(source.indexOf('async function startNewChat() {'), source.indexOf("      action: 'stopAutomation',", source.indexOf('async function startNewChat() {')));
-  t.ok(fresh.includes("if (typeof _steerableSessions !== 'undefined') _steerableSessions.delete(currentSessionId);"), 'a new chat takes none of the old run\'s messages');
+scenario('background.js takes the unread messages of a stop before it cleans the run up', { wires: ['xai'], standalone: true }, async (t, env) => {
+  if (env.loader !== loaders[0]) return;   // source text, once
   const background = H.readExtension('background.js', fault);
   const stop = background.slice(background.indexOf('async function handleStopAutomation('), background.indexOf("      console.warn('[FSB] handleStopAutomation lifecycle dispatch failed'"));
   const take = stop.indexOf('? FsbPiLoop.takeUnread(sessionId) : [];');
-  t.ok(take > stop.indexOf("    session.status = 'stopped';") && take < stop.indexOf('await cleanupSession(sessionId);'), 'background.js takes them once the stop refuses new messages, before the run is cleaned up');
+  t.ok(take > stop.indexOf("    session.status = 'stopped';") && take < stop.indexOf('await cleanupSession(sessionId);'), 'once the stop refuses new messages, before the run is gone');
   t.ok(stop.includes('        ...(unread.length ? { unread } : {})\n      });'), 'and sends them with the stop\'s terminal message');
 });
 
-scenario('the side panel shows streamed words in the status line of its own session', { wires: ['xai'], standalone: true }, async (t, env) => {
-  if (env.loader !== loaders[0]) return;
-  const source = H.readExtension(SIDE_PANEL, fault);
-  const from = source.indexOf('      if (request.stream === true) {');
-  const end = '        break;\n      }\n';
-  const to = source.indexOf(end, from) + end.length;
-  t.ok(from > 0 && to > from && from > source.indexOf("    case 'statusUpdate':") && from - source.indexOf("    case 'statusUpdate':") < 400, 'statusUpdate takes stream lines first');
-  const handle = new Function('request', 'currentSessionId', 'currentStatusMessage', 'updateStatusMessage',
-    "let rest = false;\nswitch (request.action) {\n    case 'statusUpdate':\n" + source.slice(from, to) + '      rest = true;\n}\nreturn rest;');
-  const shown = [];
-  const show = (line) => shown.push(line);
-  t.eq(handle({ action: 'statusUpdate', stream: true, sessionId: 's1', message: 'Looking at the cart' }, 's1', {}, show), false, 'a stream line goes no further: no completed action is added');
-  t.eq(handle({ action: 'statusUpdate', stream: true, sessionId: 's2', message: 'Another tab' }, 's1', {}, show), false, 'one for another session is dropped');
-  t.eq(handle({ action: 'statusUpdate', stream: true, sessionId: 's1', message: 'No status line yet' }, 's1', null, show), false, 'as is one with no status line to change');
-  t.eq(shown, ['Looking at the cart'], 'only the line for this session reaches the status element');
-  t.eq(handle({ action: 'statusUpdate', sessionId: 's1', message: 'Clicking' }, 's1', {}, show), true, 'other status updates go on as before');
+// ---- typing in the bar while the run works ---------------------------------
+// The worker's side of the bar (utils/heads-up-controller.js hold and settled;
+// its own suite runs the real one). waits: how long each call is held, in turn.
+function barThatWaits(world, waits) {
+  const log = [];
+  world.setGlobal('fsbHeadsUp', {
+    async hold(options) {
+      log.push(['hold', options.tabId, options.keyboard]);
+      const ms = waits.length ? waits.shift() : 0;
+      if (ms) await waitOnClock(world, ms);
+      return ms;
+    },
+    settled: (tabId) => { log.push(['settled', tabId]); }
+  });
+  return log;
+}
+
+scenario('an action asks whether the user is typing in the bar, and says when it is done', {}, async (t, world) => {
+  const tab = world.addTab();
+  world.model.push(turn('', [call('read_page', {}), click('#field'), call('type_text', { selector: '#field', text: 'mug' })]), done());
+  const log = barThatWaits(world, []);
+  const id = world.go({ task: 'Search for a mug' });
+  await world.run();
+  t.eq(log, [['hold', tab.id, false], ['settled', tab.id], ['hold', tab.id, true], ['settled', tab.id]], 'reads never wait; a click asks, and one that types says that it needs the keyboard');
+  t.eq(only(t, world, id).outcome, 'success', 'the run ends as usual');
 });
 
-// The popup also adopts a running session (getStatus), so it reads the same stream.
-const POPUP = 'ui/popup.js';
-scenario('the popup shows streamed words in its status line and adds no completed action', { wires: ['xai'], standalone: true }, async (t, env) => {
-  if (env.loader !== loaders[0]) return;
-  const source = H.readExtension(POPUP, fault);
-  const at = source.indexOf("    case 'statusUpdate':");
-  const from = source.indexOf('      if (request.stream === true) {', at);
-  const end = '        break;\n      }\n';
-  const to = source.indexOf(end, from) + end.length;
-  t.ok(at > 0 && from > at && from - at < 400 && to > from, 'statusUpdate takes stream lines first');
-  const handle = new Function('request', 'currentSessionId', 'stopRequested', 'currentStatusMessage', 'updateStatusMessage',
-    "let rest = false;\nswitch (request.action) {\n    case 'statusUpdate':\n" + source.slice(from, to) + '      rest = true;\n}\nreturn rest;');
-  const shown = [];
-  const show = (line) => shown.push(line);
-  const line = (sessionId, message) => ({ action: 'statusUpdate', stream: true, sessionId, message });
-  t.eq(handle(line('s1', 'Looking at the cart'), 's1', false, {}, show), false, 'a stream line goes no further: no completed action is added');
-  t.eq(handle(line('s2', 'Another tab'), 's1', false, {}, show), false, 'one for another session is dropped');
-  t.eq(handle(line('s1', 'After the stop'), 's1', true, {}, show), false, 'as is one after a stop');
-  t.eq(handle(line('s1', 'No status line yet'), 's1', false, null, show), false, 'and one with no status line to change');
-  t.eq(shown, ['Looking at the cart'], 'only the line for this session reaches the status element');
-  t.eq(handle({ action: 'statusUpdate', sessionId: 's1', message: 'Clicking' }, 's1', false, {}, show), true, 'other status updates go on as before');
+scenario('the time a call waits for the user is not the run\'s', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab();
+  world.model.push(turn('', [call('type_text', { selector: '#field', text: 'mug' })]), done('Typed'));
+  barThatWaits(world, [3600000]);
+  const id = world.go({ task: 'Search for a mug' });
+  await world.run();
+  t.eq([only(t, world, id).result, world.actions(tab.id).length], ['Typed', 1], 'an hour of typing ends no run: the call runs after it, and the task finishes');
+});
+
+scenario('a run an MCP client waits for keeps its time limit while a call waits', { wires: ['xai'] }, async (t, world) => {
+  world.addTab();
+  world.model.push(turn('', [call('type_text', { selector: '#field', text: 'mug' })]));
+  barThatWaits(world, [3600000]);
+  const id = world.go({ task: 'Search for a mug', source: 'mcp' });
+  await world.run();
+  t.eq(only(t, world, id).reason, 'time_limit_exceeded', 'its client would have stopped listening');
+});
+
+scenario('a message written while a call waits is read before the call runs', {}, async (t, world) => {
+  const tab = world.addTab();
+  world.model.push(turn('', [call('type_text', { selector: '#field', text: 'mug' }), click('#search')]), done('Asked for a cup'));
+  barThatWaits(world, [4000]);
+  const id = world.go({ task: 'Search for a mug' });
+  world.clock.setTimeout(() => { world.get('FsbPiLoop').steer(id, 'Make it a cup.'); }, 2000);
+  await world.run();
+  t.eq(world.actions(tab.id), [], 'neither the call that waited nor the one after it ran');
+  t.ok(/^not run: the user sent you a message while this call waited/.test(answers(world, 1)[0]), 'the result says why');
+  const turns = world.model.normalized()[1].turns;
+  t.eq([turns[turns.length - 1].role, turns[turns.length - 1].text], ['user', 'Make it a cup.'], 'and the message follows it');
+  t.eq(only(t, world, id).result, 'Asked for a cup', 'the run goes on from there');
 });
 
 // ---- the port to the offscreen document (pi) ---------------------------------------------

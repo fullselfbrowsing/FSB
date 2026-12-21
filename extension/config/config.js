@@ -43,7 +43,6 @@ class Config {
       elementCacheSize: 200,
       prioritizeViewport: true,
       animatedActionHighlights: true,
-      showSidepanelProgress: false,
 
       // Credential Manager (Beta)
       enableLogin: false,
@@ -403,8 +402,6 @@ if (typeof module !== 'undefined' && module.exports) {
     { key: 'elementCacheSize', type: 'integer', cls: 'writable', default: 200, min: 10, max: 1000 },
     { key: 'prioritizeViewport', type: 'boolean', cls: 'writable', default: true },
     { key: 'animatedActionHighlights', type: 'boolean', cls: 'writable', default: true },
-    // Effective default: the side panel reads `?? true` (Config.defaults says false).
-    { key: 'showSidepanelProgress', type: 'boolean', cls: 'writable', default: true },
     // Autopilot signs in with saved logins and pays with saved cards only while
     // these are on; turning them on is the user's call.
     { key: 'enableLogin', type: 'boolean', cls: 'oneway', default: false, safe: false },

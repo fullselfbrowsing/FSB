@@ -87,14 +87,13 @@ const defaultSettings = {
   elementCacheSize: 200,
   prioritizeViewport: true,
   animatedActionHighlights: true,
-  showSidepanelProgress: true,
   // Vault (Beta): sign in with saved logins; the first saved login turns it on
   enableLogin: false,
   // Vault (Beta): fill saved cards; the first saved card turns it on
   enableSavedPayments: false,
   // Speech-to-Text provider ('browser' | 'whisper'); read by ui/speech-to-text.js
   sttProvider: 'fsb',
-  // Extension-wide side-panel microphone feature switch, off until the user
+  // Extension-wide microphone feature switch, off until the user
   // turns it on. Chrome stores the actual origin permission separately.
   voiceInputEnabled: false,
   // Phase 241 D-05 / POOL-05: max simultaneous agents (range 1-64, fallback 8).
@@ -330,8 +329,8 @@ function initializeDashboard() {
   console.log('FSB Control Panel initialized successfully');
 }
 
-// Card approval for an older MCP server while the side panel is off
-// (vault/vault-fill.js askControlPanel). The worker sends the prompt over the
+// Card approval for an older MCP server, which cannot wait for FSB's prompt
+// on the page (vault/vault-fill.js requestPaymentConfirmation). The worker sends the prompt over the
 // fsb-card-approval port, and Fill card arms only after the delay it names.
 function initializeCardApproval() {
   const dialog = document.getElementById('cardApprovalDialog');
@@ -397,11 +396,10 @@ function configureMcpOnlySettings() {
     fieldset.append(group);
     group.querySelectorAll('a').forEach(link => { link.inert = true; });
   });
-  // Three lines name the side panel or autopilot. The locale pass rewrites a
-  // node only when its text is already that key's message, so each gets the
-  // new key's English first; the pass then shows it in the chosen language.
+  // Two lines name the autopilot. The locale pass rewrites a node only when its
+  // text is already that key's message, so each gets the new key's English
+  // first; the pass then shows it in the chosen language.
   for (const [from, to, english] of [
-    ['panel_8c80cec19a', 'mcp_only_card_approval', 'On the page or in the Control Panel, naming the card and the shop.'],
     ['panel_32623395c6', 'entry_install_h', 'Install the FSB MCP server'],
     ['panel_107fa062ba', 'entry_label_mcp', 'MCP']
   ]) {
@@ -479,7 +477,6 @@ function cacheElements() {
   elements.fsbPageRecordingEnabled = document.getElementById('fsbPageRecordingEnabled');
   elements.prioritizeViewport = document.getElementById('prioritizeViewport');
   elements.animatedActionHighlights = document.getElementById('animatedActionHighlights');
-  elements.showSidepanelProgress = document.getElementById('showSidepanelProgress');
 
   // Vault switches
   elements.enableLogin = document.getElementById('enableLogin');
@@ -1026,7 +1023,6 @@ function setupEventListeners() {
     elements.elementCacheSize,
     elements.prioritizeViewport,
     elements.animatedActionHighlights,
-    elements.showSidepanelProgress,
     // The two vault switches are not here: ui/vault-page.js saves them as
     // soon as they change, as Save waits for an AI provider.
     elements.sttProvider,
@@ -2385,9 +2381,6 @@ function loadSettings() {
     if (elements.animatedActionHighlights) {
       elements.animatedActionHighlights.checked = settings.animatedActionHighlights ?? true;
     }
-    if (elements.showSidepanelProgress) {
-      elements.showSidepanelProgress.checked = settings.showSidepanelProgress ?? false;
-    }
 
     // Phase 245 D-07: Action Change Reports toggle. Default true when key
     // absent (handles older builds whose storage doesn't have the key yet).
@@ -2691,7 +2684,7 @@ async function clearFsbVoiceCooldown() {
   }
 }
 
-// The free minutes left this month, from the last reply the side panel
+// The free minutes left this month, from the last reply
 // stored. Shown only while FSB transcription is picked and only for the
 // current month; both numbers come from FSB's server.
 async function renderSttQuota() {
@@ -2746,7 +2739,6 @@ function saveSettings() {
     elementCacheSize: parseInt(elements.elementCacheSize?.value) || 200,
     prioritizeViewport: elements.prioritizeViewport?.checked ?? true,
     animatedActionHighlights: elements.animatedActionHighlights?.checked ?? true,
-    showSidepanelProgress: elements.showSidepanelProgress?.checked ?? false,
     // enableLogin and enableSavedPayments are saved by ui/vault-page.js as
     // they change; writing them here could undo one FSB turned on since
     // this page loaded.
@@ -4300,7 +4292,7 @@ async function loadSessionList() {
 }
 
 // Look-only playback of a session's page recording opens in its own tab, in
-// the same player the side panel's History view opens.
+// the same player the bar's conversation card opens.
 function openRecordingPlayer(sessionId) {
   const url = chrome.runtime.getURL('ui/recording-player.html?session=' + encodeURIComponent(sessionId) + '&autoplay=1');
   chrome.tabs.create({ url, active: true });
@@ -7649,7 +7641,6 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     prioritizeViewport: (value, deps) => setControlChecked(deps, 'prioritizeViewport', value !== false),
     animatedActionHighlights: (value, deps) => setControlChecked(deps, 'animatedActionHighlights', value !== false),
-    showSidepanelProgress: (value, deps) => setControlChecked(deps, 'showSidepanelProgress', value === true),
     // The Vault page's lists follow the vault, not these switches, so a
     // refresh only moves the checkbox; ui/vault-page.js follows the same
     // change and hides its "turned on by FSB" note when one goes off.

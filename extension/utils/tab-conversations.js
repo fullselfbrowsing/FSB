@@ -1,6 +1,7 @@
 /**
- * Phase 11 FINT-21 -- pure-helper sidecar for the side panel's per-tab
- * conversation state envelope.
+ * Which conversation each tab is in (self.FsbTabConversations): pure helpers
+ * over one stored envelope. The storage key still carries the side panel's
+ * name, so a conversation from before the bar on the page is kept.
  *
  * Storage key: 'fsbSidepanelTabConversations' (CONTEXT D-01).
  * Envelope: { v: 1, byTab: { '<tabIdStr>': entry, ... }, lru: ['<tabIdStr>', ...] } (D-02).
@@ -8,18 +9,12 @@
  * Cap: 50 tabs; tail-eviction on 51st insert (D-04).
  * Lazy mint: convId minted on first user message in tab (D-17).
  *
- * Test-seam: storage I/O flows through injected callbacks
- * (storageReadFn / storageWriteFn / storageRemoveFn) so Node tests
- * mock without touching extension host globals.
- *
- * Classic-script load shape: registers on globalThis for sidepanel
- * consumption AND exports for Node tests. Mirrors owner-chip.js.
+ * Loaded by the service worker as a classic script; exports for Node tests.
  */
 (function(global) {
   'use strict';
 
   var STORAGE_KEY = 'fsbSidepanelTabConversations';
-  var LEGACY_KEY = 'fsbSidepanelConversationId';
   var DEFAULT_CAP = 50;
   var ENVELOPE_VERSION = 1;
 
@@ -104,7 +99,7 @@
 
   /**
    * Default conversationId minter. Matches the existing
-   * 'conv_<timestamp>_<rand>' format minted by sidepanel.js.
+   * 'conv_<timestamp>_<rand>' format of earlier versions.
    * @returns {string}
    */
   function _defaultMint() {
@@ -172,66 +167,8 @@
     if (idx !== -1) envelope.lru.splice(idx, 1);
   }
 
-  /**
-   * Migrate from the legacy single-key 'fsbSidepanelConversationId' to the
-   * Phase 11 envelope. Idempotent: safe to call on every boot.
-   *
-   * If the legacy key is present AND no entry exists for activeTabId, the
-   * legacy conversationId is preserved under activeTabId. After migration the
-   * legacy key is removed. Best-effort: storage failures degrade to returning
-   * the in-memory envelope so the caller can proceed.
-   *
-   * @param {function} storageReadFn   async (keys: string[]) => Promise<bag>
-   * @param {function} storageWriteFn  async (payload: object) => Promise<void>
-   * @param {function} storageRemoveFn async (key: string) => Promise<void>
-   * @param {number|string|null} activeTabId
-   * @returns {Promise<object>} post-migration envelope
-   */
-  async function migrateLegacyConversationKey(storageReadFn, storageWriteFn, storageRemoveFn, activeTabId) {
-    if (typeof storageReadFn !== 'function'
-        || typeof storageWriteFn !== 'function'
-        || typeof storageRemoveFn !== 'function') {
-      return emptyEnvelope();
-    }
-    var bag;
-    try {
-      bag = await storageReadFn([LEGACY_KEY, STORAGE_KEY]);
-    } catch (_e) {
-      return emptyEnvelope();
-    }
-    var envelope = bag && bag[STORAGE_KEY];
-    if (!isValidEnvelope(envelope)) {
-      envelope = emptyEnvelope();
-    }
-    var legacyConvId = bag && bag[LEGACY_KEY];
-    var normalizedActive = _normalizeTabId(activeTabId);
-    if (legacyConvId && typeof legacyConvId === 'string' && normalizedActive) {
-      if (!envelope.byTab[normalizedActive]) {
-        var now = Date.now();
-        envelope.byTab[normalizedActive] = {
-          conversationId: legacyConvId,
-          createdAt: now,
-          lastAccessAt: now
-        };
-        _touchLru(envelope, normalizedActive);
-      }
-    }
-    try {
-      var payload = {};
-      payload[STORAGE_KEY] = envelope;
-      await storageWriteFn(payload);
-      if (legacyConvId) {
-        await storageRemoveFn(LEGACY_KEY);
-      }
-    } catch (_e) {
-      // Best-effort: failed write returns the in-memory envelope so caller can proceed.
-    }
-    return envelope;
-  }
-
   var exportsObj = {
     STORAGE_KEY: STORAGE_KEY,
-    LEGACY_KEY: LEGACY_KEY,
     DEFAULT_CAP: DEFAULT_CAP,
     ENVELOPE_VERSION: ENVELOPE_VERSION,
     emptyEnvelope: emptyEnvelope,
@@ -240,11 +177,10 @@
     getTabConversation: getTabConversation,
     dropTabConversation: dropTabConversation,
     _touchLru: _touchLru,
-    _enforceLruCap: _enforceLruCap,
-    migrateLegacyConversationKey: migrateLegacyConversationKey
+    _enforceLruCap: _enforceLruCap
   };
 
-  global.FSBSidepanelTabConvStore = exportsObj;
+  global.FsbTabConversations = exportsObj;
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = exportsObj;

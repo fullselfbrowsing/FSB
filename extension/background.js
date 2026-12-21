@@ -6,7 +6,7 @@
 // can call globalThis.fsbInstallIdentity.* synchronously at boot.
 importScripts('utils/install-identity.js');
 // Browser capabilities (FsbPlatform). While caps.builtInAI is false, Chrome
-// runs MCP-only: no side panel, popup chat or built-in autopilot.
+// runs MCP-only: no bar on the page and no built-in autopilot.
 importScripts('utils/platform-adapter.js');
 importScripts('config/config.js');
 importScripts('config/init-config.js');
@@ -123,6 +123,10 @@ importScripts('utils/overlay-state.js');
 
 // Toolbar action icon frames driven by the same overlay state
 try { importScripts('utils/action-icon.js'); } catch (e) { console.error('[FSB] Failed to load action-icon.js:', e.message); }
+
+// What the autopilot shows on the page: the bar's state, one entry per tab,
+// and the conversations it shows (self.FsbHeadsUp; wired up as fsbHeadsUp).
+importScripts('utils/conversation-log.js', 'utils/tab-conversations.js', 'utils/heads-up-controller.js');
 
 // MCP bridge client for local MCP server connection
 try { importScripts('ws/mcp-bridge-client.js'); } catch (e) { console.error('[FSB] Failed to load mcp-bridge-client.js:', e.message); }
@@ -868,6 +872,7 @@ const CONTENT_SCRIPT_FILES = [
   'utils/ui-locale.js',
   'content/visual-feedback.js',
   'content/vault-pill.js',
+  'content/heads-up.js',
   'content/trigger-observe.js',
   'content/accessibility.js',
   'utils/google-sheets-ui.js',
@@ -1099,6 +1104,8 @@ async function endSessionOverlays(session, reason) {
  */
 async function sendSessionStatus(tabId, statusData, isCurrent = () => true) {
   if (!isCurrent()) return;
+  // The bar follows a run that went to another tab (utils/heads-up-controller.js).
+  if (statusData?.sessionId && globalThis.fsbHeadsUp) globalThis.fsbHeadsUp.follow(tabId, statusData.sessionId);
   // Build proper overlayState object that content script expects (messaging.js:1110)
   // Content script reads request.overlayState, not flat fields
   const session = null; // session context is optional for buildOverlayState
@@ -1900,6 +1907,7 @@ function fsbBroadcastNativeWakeChecking(attemptId, intentId) {
       intentId: intentId
     });
     if (pending && typeof pending.catch === 'function') pending.catch(() => {});
+    if (globalThis.fsbHeadsUp) globalThis.fsbHeadsUp.onAgentWake(intentId);
     return true;
   } catch (_error) {
     return false;
@@ -3310,7 +3318,7 @@ async function bootstrapDelegationController() {
       } else {
         fsbDelegationActiveIds.add(runtimeEvent.view.delegationId);
       }
-      Promise.resolve(chrome.runtime.sendMessage(runtimeEvent)).catch(() => {});
+      if (globalThis.fsbHeadsUp) globalThis.fsbHeadsUp.onDelegation(runtimeEvent.view);
     });
     if (!fsbDelegationBridgeObserverInstalled) {
       mcpBridgeClient.addEventObserver(fsbObserveDelegationBridgeEvent);
@@ -3369,121 +3377,6 @@ function findActiveAutomationSessionForTab(tabId) {
   }
   return null;
 }
-
-// A tab owned by a delegated (side-panel-started) agent whose run is still live counts as
-// working, like an autopilot session tab. Delegated runs never populate activeSessions, so
-// without this the panel would close the moment FSB foregrounds the agent's tab.
-function fsbTabBelongsToLiveDelegation(tabId) {
-  if (!Number.isSafeInteger(tabId)) return false;
-  const registry = globalThis.fsbAgentRegistryInstance;
-  if (!registry
-      || typeof registry.getOwner !== 'function'
-      || typeof registry.listDelegationMappings !== 'function') return false;
-  try {
-    const owner = registry.getOwner(tabId);
-    if (typeof owner !== 'string' || owner.length === 0 || owner.indexOf('legacy:') === 0) return false;
-    const mapping = registry.listDelegationMappings().find((row) => row && row.agentId === owner);
-    if (!mapping) return false;
-    const controller = globalThis.fsbDelegationControllerInstance;
-    if (controller && typeof controller.getSnapshot === 'function') {
-      const snapshot = controller.getSnapshot(mapping.delegationId);
-      if (snapshot && snapshot.terminal) return false;
-    }
-    return true;
-  } catch (_error) {
-    return false;
-  }
-}
-
-// QT-uof-6 (A-FIX) -- Chrome 141+ sidePanel.close auto-collapse with
-// per-window has-any-working-tab gate. See .planning/debug/cluster1-routing.md
-// Cluster 2 leftover items + memory file project_chrome_sidepanel_no_close.md
-// (amended in this same commit with an EXCEPTION block for the Chrome 141+
-// close() API).
-//
-// Pre-Chrome-141: silently skip (feature-detect via typeof). The original
-// memory prohibition on setOptions({tabId, enabled:false}) STILL stands --
-// this listener uses chrome.sidePanel.close({windowId}), which is a
-// SEPARATE API added in Chrome 141+ that operates per-window and DOES
-// close the panel reliably even when the manifest declares
-// side_panel.default_path.
-//
-// Per-window gate: if ANY tab in the activated tab's window has an active
-// automation session (e.g., user switches from working Tab A to non-working
-// Tab B in the SAME window), DO NOT close -- Tab A's panel must stay
-// visible. Only close when NO tab in the window has an active session.
-// An agent-opened tab is activated by Chrome at creation, before the dispatcher has bound
-// it to its agent, so a first look at ownership can miss a tab that is about to be owned.
-// Re-check after this grace before deciding a window is idle.
-const FSB_SIDE_PANEL_COLLAPSE_GRACE_MS = 400;
-
-// Per-window "has any working tab" read. A tab counts as working when it has an
-// autopilot session OR belongs to a live delegated run. Ownership lives in the
-// agent registry, so the wake hydration is awaited before reading it.
-async function fsbFindWorkingTabInWindow(windowId) {
-  var tabsInWindow = await chrome.tabs.query({ windowId: windowId });
-  try {
-    if (globalThis.fsbAgentRegistryReady) await globalThis.fsbAgentRegistryReady;
-  } catch (_registryErr) { /* fail-safe: fall through to the session-only check */ }
-  for (var i = 0; i < tabsInWindow.length; i++) {
-    var t = tabsInWindow[i];
-    if (t && typeof t.id === 'number'
-        && (findActiveAutomationSessionForTab(t.id) || fsbTabBelongsToLiveDelegation(t.id))) {
-      return t.id;
-    }
-  }
-  return null;
-}
-
-function fsbLogSidePanelCollapse(activatedTabId, windowId, outcome, workingTabId) {
-  if (typeof automationLogger === 'undefined' || !automationLogger
-      || typeof automationLogger.info !== 'function') return;
-  automationLogger.info('Side panel auto-collapse', {
-    phase: 'side-panel-collapse',
-    activatedTabId: activatedTabId,
-    windowId: windowId,
-    outcome: outcome,
-    workingTabId: Number.isFinite(workingTabId) ? workingTabId : null
-  });
-}
-
-chrome.tabs.onActivated.addListener(async function (activeInfo) {
-  try {
-    if (typeof chrome.sidePanel === 'undefined') return;
-    if (typeof chrome.sidePanel.close !== 'function') return; // pre-Chrome-141
-
-    var activatedTabId = activeInfo && activeInfo.tabId;
-    var activatedWindowId = activeInfo && activeInfo.windowId;
-    if (typeof activatedTabId !== 'number' || typeof activatedWindowId !== 'number') return;
-
-    // Per-window has-any-working-tab gate.
-    var workingTabId = await fsbFindWorkingTabInWindow(activatedWindowId);
-    if (workingTabId !== null) {
-      // keep panel visible -- some tab in this window still working
-      fsbLogSidePanelCollapse(activatedTabId, activatedWindowId, 'kept_working_tab', workingTabId);
-      return;
-    }
-
-    // Looks idle. Give an in-flight agent tab bind a moment, then look again.
-    await new Promise(function (resolve) { setTimeout(resolve, FSB_SIDE_PANEL_COLLAPSE_GRACE_MS); });
-    workingTabId = await fsbFindWorkingTabInWindow(activatedWindowId);
-    if (workingTabId !== null) {
-      fsbLogSidePanelCollapse(activatedTabId, activatedWindowId, 'kept_after_grace', workingTabId);
-      return;
-    }
-
-    // No working tab in this window -- close the panel.
-    try {
-      await chrome.sidePanel.close({ windowId: activatedWindowId });
-      fsbLogSidePanelCollapse(activatedTabId, activatedWindowId, 'closed', null);
-    } catch (closeErr) {
-      fsbLogSidePanelCollapse(activatedTabId, activatedWindowId, 'close_failed', null);
-      console.warn('[FSB] chrome.sidePanel.close failed (non-fatal)', closeErr && closeErr.message);
-    }
-  } catch (outerErr) {
-    console.warn('[FSB] chrome.tabs.onActivated A-FIX handler error', outerErr && outerErr.message);
-  }
-});
 
 async function updateMcpVisualSessionProgress(sessionToken, message) {
   const manager = getMcpVisualSessionManager();
@@ -4382,18 +4275,6 @@ async function cleanupSession(sessionId, options = {}) {
       session.pendingTimeout = null;
     }
 
-    // Clean up orphaned login handler if session had one
-    if (session._loginHandler) {
-      chrome.runtime.onMessage.removeListener(session._loginHandler.handler);
-      clearTimeout(session._loginHandler.timeout);
-      // A typed login sent after this finds no prompt waiting for it, and
-      // the sign-in step waiting on the prompt goes on as skipped.
-      const settleLogin = fsbLoginPromptWaiters.get(sessionId);
-      fsbLoginPromptWaiters.delete(sessionId);
-      if (typeof settleLogin === 'function') settleLogin({ action: 'loginSkipped', sessionId, reason: 'stopped' });
-      session._loginHandler = null;
-    }
-
     // Terminal replay overlays own their short final display and teardown in the
     // content script. Every other cleanup path keeps the defense-in-depth clear.
     if (!options.preserveFinalOverlay) {
@@ -4552,16 +4433,15 @@ let activeSessions = new Map();
 //
 // fsbAutomationLifecycleBus is a same-context EventTarget that mirrors the
 // terminal automationComplete / automationError broadcasts so in-SW listeners
-// (only the MCP bridge client today) can observe completion. Cross-context
-// surfaces (popup, sidepanel, dashboard) keep using chrome.runtime.sendMessage
-// unchanged -- this is purely additive for in-SW observation.
+// (the MCP bridge client, and the bar on the page) can observe completion.
+// Extension pages keep using chrome.runtime.sendMessage.
 if (typeof globalThis !== 'undefined' && !globalThis.fsbAutomationLifecycleBus) {
   globalThis.fsbAutomationLifecycleBus = new EventTarget();
 }
 
 /**
  * Broadcast an automation lifecycle message to BOTH chrome.runtime.sendMessage
- * (for popup/sidepanel/dashboard) AND the in-process bus (for MCP bridge).
+ * (for extension pages) AND the in-process bus (for the MCP bridge and the bar).
  * Only used for terminal events: automationComplete, automationError.
  *
  * @param {Object} message - Must include { action, sessionId, ... }.
@@ -4601,17 +4481,12 @@ if (typeof globalThis !== 'undefined') {
 /**
  * QT-wnz Codex-3 -- background-side authoritative terminal persist.
  *
- * Writes an assistant terminal message into chrome.storage.local key
- * 'fsbConversationMessages' (the same envelope sidepanel reads via
- * FSBSidepanelMessageLog) so the durable record exists BEFORE the
- * broadcast goes out. Sidepanel's automationComplete handler still
- * persists as an idempotent backup (C4 adds dedupe to make this safe).
+ * Writes a run's last message to its conversation's log
+ * (utils/conversation-log.js), so the durable record exists BEFORE the
+ * broadcast goes out. The bar writes the same message when it hears the
+ * broadcast; whichever comes second finds the first and writes nothing.
  *
- * Idempotency: scans the per-conv log for any existing message with
- * sessionId === sessionId AND terminal === true. If found, no-op.
- *
- * Best-effort: chrome.storage failures swallowed silently. The broadcast
- * still goes out via the caller (finalizeSession -> notifySidepanel).
+ * Best-effort: a storage failure never blocks the broadcast.
  *
  * @param {string} convId
  * @param {string} sessionId
@@ -4623,46 +4498,12 @@ async function fsbPersistTerminalMessageToConversation(convId, sessionId, conten
   if (typeof sessionId !== 'string' || sessionId.length === 0) return;
   if (typeof content !== 'string' || content.length === 0) return;
   try {
-    var STORAGE_KEY = 'fsbConversationMessages';
-    var bag = await chrome.storage.local.get(STORAGE_KEY);
-    var envelope = bag[STORAGE_KEY];
-    if (!envelope || envelope.v !== 1 || !envelope.byConv || !Array.isArray(envelope.lru)) {
-      envelope = { v: 1, byConv: {}, lru: [] };
-    }
-    var log = envelope.byConv[convId];
-    var now = Date.now();
-    if (!log || !Array.isArray(log.messages)) {
-      log = { v: 1, messages: [], lastWriteAt: now, createdAt: now };
-      envelope.byConv[convId] = log;
-    }
-    // Idempotency: skip if terminal for this sessionId already present.
-    for (var i = 0; i < log.messages.length; i++) {
-      var m = log.messages[i];
-      if (m && m.sessionId === sessionId && m.terminal === true) {
-        return;
-      }
-    }
-    log.messages.push({
-      role: 'assistant',
-      content: content,
-      timestamp: now,
-      kind: 'text',
-      sessionId: sessionId,
-      terminal: true
+    await FsbConversationLog.update(chrome.storage.local, (envelope) => {
+      if (FsbConversationLog.hasTerminalForSession(envelope, convId, sessionId)) return false;
+      return FsbConversationLog.appendMessage(envelope, convId, {
+        role: 'assistant', content, timestamp: Date.now(), kind: 'text', sessionId, terminal: true
+      });
     });
-    log.lastWriteAt = now;
-    // LRU touch (head).
-    var idx = envelope.lru.indexOf(convId);
-    if (idx !== -1) envelope.lru.splice(idx, 1);
-    envelope.lru.unshift(convId);
-    // Cap = 50 (matches sidepanel-message-log.js DEFAULT_CAP).
-    while (envelope.lru.length > 50) {
-      var tailKey = envelope.lru.pop();
-      if (tailKey) delete envelope.byConv[tailKey];
-    }
-    var payload = {};
-    payload[STORAGE_KEY] = envelope;
-    await chrome.storage.local.set(payload);
   } catch (_e) {
     // Best-effort: do not block broadcast on storage failure.
   }
@@ -4870,7 +4711,7 @@ async function restoreSessionsFromStorage() {
             task: persistedSession.task?.substring(0, 50)
           });
 
-          // LIFE-03 (D-04): If session was running, it cannot resume -- notify sidepanel
+          // LIFE-03 (D-04): If session was running, it cannot resume -- say so
           if (persistedSession.status === 'running') {
             const restoredSession = activeSessions.get(persistedSession.sessionId);
             // The next agent loop leaves a marker saying what it was doing. With one,
@@ -4916,7 +4757,7 @@ async function restoreSessionsFromStorage() {
                   error: err && err.message
                 });
               });
-            } catch (_e) { /* non-fatal -- sidepanel may not be open yet */ }
+            } catch (_e) { /* non-fatal: no page is listening yet */ }
 
             // LIFE-03 (D-05): Mark session as stopped since it cannot resume
             if (restoredSession) {
@@ -5011,6 +4852,7 @@ function restoreServiceWorkerStateOnWake() {
     .catch((error) => {
       console.warn('FSB: Failed to restore sessions on wake:', error);
     });
+  globalThis.fsbSessionsReady = sessions;
 
   const delegation = registry
     .then(() => bootstrapDelegationController())
@@ -5097,8 +4939,8 @@ const contentScriptPorts = new Map();
 chrome.runtime.onConnect.addListener((port) => {
   armMcpBridge('runtime.onConnect');
   debugLog('[FSB Background] onConnect received, port name:', port.name);
-  // With the side panel off, an older MCP server's card fill (vaultProtocol 1)
-  // is approved in the Control Panel. vault/vault-fill.js accepts only the
+  // An older MCP server's card fill (vaultProtocol 1) is approved in the
+  // Control Panel. vault/vault-fill.js accepts only the
   // Control Panel page in the tab it opened for the prompt.
   if (port.name === 'fsb-card-approval') {
     if (globalThis.fsbVaultFill && typeof globalThis.fsbVaultFill.servePaymentApprovalPort === 'function') {
@@ -5118,21 +4960,21 @@ chrome.runtime.onConnect.addListener((port) => {
     else port.disconnect();
     return;
   }
+  // The text box and the cards of the Heads up bar (ui/heads-up.html). What
+  // the user types travels here, and the controller lets a frame in only with
+  // the token this worker gave its tab. Never logged.
+  if (port.name === FsbHeadsUp.PORT) {
+    globalThis.fsbHeadsUp.servePort(port);
+    return;
+  }
   // FSB's own pages calling the vault (vault/vault-page-client.js), one call
-  // per port. fsbVault.servePort serves only the side panel and the Vault
-  // page; every other sender is refused there. PINs and typed values travel
-  // here, so nothing about these ports is logged.
+  // per port. fsbVault.servePort serves only the Vault page; every other
+  // sender is refused there. PINs and typed values travel here, so nothing
+  // about these ports is logged.
   if (port.name === 'fsb-vault') {
     const vault = globalThis.fsbVault;
     if (vault && typeof vault.servePort === 'function') vault.servePort(port);
     else port.disconnect();
-    return;
-  }
-  // A login the user typed in the side panel's sign-in prompt, one answer
-  // per port, from the side panel only (fsbServeLoginAnswerPort). Never
-  // logged.
-  if (port.name === FSB_LOGIN_ANSWER_PORT) {
-    fsbServeLoginAnswerPort(port);
     return;
   }
   if (port.name === 'fsb-session-export-v2') {
@@ -5286,7 +5128,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   for (const [sessionId, session] of activeSessions) {
     if (fsbReplayHandleRemovedTab(session, tabId)) continue;
     if (session.tabId === tabId) {
-      // LIFE-02 (D-02): Notify sidepanel BEFORE removing the session
+      // LIFE-02 (D-02): Say so BEFORE removing the session
       try {
         fsbBroadcastAutomationLifecycle({
           action: 'automationComplete',
@@ -8154,7 +7996,7 @@ function fsbReplayPublicPreparation(prepared) {
   };
 }
 
-// The worker's own start of an MCP replay while the side panel is off (see
+// The worker's own start of an MCP replay on builds without the bar (see
 // fsbStartMcpReplayWithoutApproval). Only this worker holds the object, so no
 // runtime message can present it as its sender.
 const FSB_MCP_REPLAY_SENDER = Object.freeze({ id: 'fsb-mcp-replay' });
@@ -8210,7 +8052,7 @@ async function fsbRemovePendingMcpReplayApproval(requestId) {
   });
 }
 
-// While the side panel is off (FsbPlatform.caps.builtInAI === false), nothing
+// On builds without the bar (FsbPlatform.caps.builtInAI === false), nothing
 // can show the approval card, so an MCP replay starts at once with the scopes
 // that card grants. The agent asking could already run every recorded step
 // itself with the direct MCP tools, so the card added no protection there.
@@ -8267,9 +8109,10 @@ async function requestMcpSessionReplay(sessionId) {
       ? { approvals, value: existing }
       : { approvals: approvals.concat(candidate), value: candidate };
   });
-  try {
-    await chrome.runtime.sendMessage({ action: 'mcpReplayApprovalRequested', approval });
-  } catch (_error) { /* side panel can hydrate the pending request when opened */ }
+  // The user answers on the page in front of them. Where nothing can be drawn
+  // the request waits for the next bar they open (utils/heads-up-controller.js).
+  const [front] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
+  const shown = !!front && !isRestrictedURL(front.url) && await globalThis.fsbHeadsUp.offerReplay(front.id, approval);
   return {
     success: true,
     status: 'approval_required',
@@ -8278,7 +8121,9 @@ async function requestMcpSessionReplay(sessionId) {
     manifestHash: approval.manifestHash,
     counts: approval.preview.counts,
     tabCount: Math.max(1, approval.preview.tabs?.length || 0),
-    message: 'Verified replay is waiting for one approval in the FSB side panel. Target pages will open automatically after approval.'
+    message: shown
+      ? 'Verified replay is waiting for one approval on the page the user is looking at. Target pages will open automatically after approval.'
+      : 'Verified replay is waiting for one approval. The user sees it when they click the FSB icon on a website. Target pages will open automatically after approval.'
   };
 }
 
@@ -8822,7 +8667,6 @@ async function fsbReplayBroadcastOverlay(session, step, index, label, finalState
         : ''
     },
     animatedHighlights: !terminal && playbackStatus === 'playing',
-    stoppable: false,
     clientLabel: 'Replay',
     replay: {
       sessionId: session.replaySessionId,
@@ -8844,26 +8688,7 @@ async function fsbReplayBroadcastOverlay(session, step, index, label, finalState
 }
 
 function fsbReplayBroadcastProgress(session, step, index, label) {
-  const playback = session?.playback || {};
-  const durationMs = Math.max(0, Number(playback.durationMs) || 0);
-  const positionMs = Math.max(0, Math.min(durationMs, Number(playback.positionMs) || 0));
-  const progressPercent = durationMs > 0
-    ? Math.round((positionMs / durationMs) * 100)
-    : Math.round(((index + 1) / session.totalSteps) * 100);
   fsbReplayBroadcastOverlay(session, step, index, label).catch(() => {});
-  try {
-    chrome.runtime.sendMessage({
-      action: 'statusUpdate',
-      sessionId: session.replaySessionId,
-      tabId: session.tabId,
-      message: label || `Replaying ${step.tool}`,
-      iteration: index + 1,
-      maxIterations: session.totalSteps,
-      progressPercent,
-      replayStep: index + 1,
-      isReplay: true
-    }).catch(() => {});
-  } catch (_error) { /* UI may not be listening */ }
 }
 
 function fsbReplayWakePlayback(session) {
@@ -9008,8 +8833,8 @@ async function fsbReplayWaitUntilRunnable(session, step, index) {
 
 async function fsbReplayPauseForDecision(session, step, error, options = {}) {
   if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
-    // Retry, Skip and Stop are offered only in the side panel, which is off,
-    // so the replay stops here as the Stop choice would.
+    // Retry, Skip and Stop are offered only in the bar's card, which this
+    // build does not have, so the replay stops here as the Stop choice would.
     const reason = error?.message || String(error || 'Replay step outcome is ambiguous');
     const stepNumber = Number.isInteger(step?.index) ? step.index + 1 : (session.currentStep || 0) + 1;
     await fsbReplayFinalize(session, 'replay_stopped',
@@ -9569,7 +9394,7 @@ async function handleReplayControl(request, sender, sendResponse) {
     return;
   }
   if (session.status === 'replay_paused') {
-    sendResponse({ success: false, error: 'Choose Retry, Skip, or Stop in the FSB side panel' });
+    sendResponse({ success: false, error: 'Choose Retry, Skip, or Stop in the FSB card on the page' });
     return;
   }
   if (!session.playback) {
@@ -11718,32 +11543,6 @@ function detectRepeatedSuccess(session) {
   return null;
 }
 
-function fsbTakeTabControlHasExactRequest(request) {
-  if (!request || typeof request !== 'object' || Array.isArray(request)) return false;
-  const actual = Object.keys(request).sort();
-  const expected = ['action', 'expectedOwnerAgentId', 'tabId', 'windowId'].sort();
-  return actual.length === expected.length
-    && actual.every((key, index) => key === expected[index]);
-}
-
-function fsbTakeTabControlSenderTrusted(sender) {
-  if (!sender || sender.id !== chrome.runtime.id) return false;
-  const expectedUrl = chrome.runtime.getURL('ui/sidepanel.html');
-  return sender.url === expectedUrl;
-}
-
-async function fsbTakeTabControlContextMatches(request) {
-  try {
-    const tab = await chrome.tabs.get(request.tabId);
-    return !!(tab
-      && tab.id === request.tabId
-      && tab.windowId === request.windowId
-      && tab.active === true);
-  } catch (_error) {
-    return false;
-  }
-}
-
 function fsbTabHasLiveAutomationSession(tabId) {
   let live = false;
   activeSessions.forEach((session) => {
@@ -11769,7 +11568,7 @@ async function fsbStopLocalAutomationForTakeControl(tabId, ownerAgentId) {
     const response = await new Promise((resolve) => {
       handleStopAutomation(
         { action: 'stopAutomation', sessionId: sessionId },
-        { id: chrome.runtime.id, url: chrome.runtime.getURL('ui/sidepanel.html') },
+        { id: chrome.runtime.id, url: chrome.runtime.getURL(FsbHeadsUp.PAGE) },
         resolve
       );
     });
@@ -11778,58 +11577,44 @@ async function fsbStopLocalAutomationForTakeControl(tabId, ownerAgentId) {
   return true;
 }
 
-async function handleTakeTabControl(request, sender) {
-  if (!fsbTakeTabControlHasExactRequest(request)
-      || !fsbTakeTabControlSenderTrusted(sender)
-      || !Number.isSafeInteger(request.tabId)
-      || !Number.isSafeInteger(request.windowId)
-      || typeof request.expectedOwnerAgentId !== 'string'
-      || request.expectedOwnerAgentId.length === 0) {
-    return { success: false, code: 'stale_context', released: false };
-  }
+// Ends an outside agent's use of a tab: Stop on the page, and Take control in
+// the ask box. Its runs in the tab stop, the tab is released, and its pill
+// goes. A run handed to a coding agent is stopped as a whole. True once the
+// agent no longer holds the tab.
+async function fsbStopOutsideAgent(tabId) {
   const registry = globalThis.fsbAgentRegistryInstance;
-  if (!registry
-      || typeof registry.getOwner !== 'function'
-      || typeof registry.releaseTab !== 'function') {
-    return { success: false, code: 'registry_unavailable', released: false };
-  }
-  if (!await fsbTakeTabControlContextMatches(request)
-      || registry.getOwner(request.tabId) !== request.expectedOwnerAgentId) {
-    return { success: false, code: 'stale_context', released: false };
-  }
-
-  try {
-    const mappings = typeof registry.listDelegationMappings === 'function'
-      ? registry.listDelegationMappings()
-      : [];
-    if (mappings.some((row) => row && row.agentId === request.expectedOwnerAgentId)) {
-      return { success: false, code: 'protected_delegation', released: false };
+  const owner = registry && typeof registry.getOwner === 'function' ? registry.getOwner(tabId) : null;
+  const pillToken = mcpVisualSessionManager ? mcpVisualSessionManager.getTokenForTab(tabId) : null;
+  if (!owner && !pillToken) return false;
+  if (owner && !owner.startsWith('legacy:')) {
+    const delegationId = fsbDelegationOwning(tabId, owner);
+    if (delegationId) {
+      const reply = await fsbHandleDelegationCommand({ type: 'FSB_DELEGATION_STOP', delegationId });
+      if (!reply || reply.ok !== true) return false;
+    } else {
+      if (!await fsbStopLocalAutomationForTakeControl(tabId, owner)) return false;
+      if (registry.getOwner(tabId) === owner) await registry.releaseTab(tabId);
+      if (registry.getOwner(tabId) === owner) return false;
     }
-  } catch (_error) {
-    return { success: false, code: 'registry_unavailable', released: false };
   }
-
-  const stopped = await fsbStopLocalAutomationForTakeControl(
-    request.tabId,
-    request.expectedOwnerAgentId
-  );
-  if (!stopped || !await fsbTakeTabControlContextMatches(request)) {
-    return { success: false, code: 'stale_context', released: false };
-  }
-
-  const currentOwner = registry.getOwner(request.tabId);
-  if (!currentOwner) return { success: true, code: 'released', released: true };
-  if (currentOwner !== request.expectedOwnerAgentId) {
-    return { success: false, code: 'stale_context', released: false };
-  }
-  const released = await registry.releaseTab(request.tabId);
-  if (released === true || registry.getOwner(request.tabId) === null) {
-    return { success: true, code: 'released', released: true };
-  }
-  return { success: false, code: 'protected_delegation', released: false };
+  if (pillToken) await clearMcpVisualSession(pillToken, { reason: 'user_stopped' });
+  return true;
 }
 
-// Listen for messages from popup and content scripts. Named (rather than
+// The delegated run whose agent holds a tab, or null.
+function fsbDelegationOwning(tabId, owner) {
+  const registry = globalThis.fsbAgentRegistryInstance;
+  try {
+    const row = registry.listDelegationMappings().find((entry) => entry && entry.agentId === owner);
+    const controller = globalThis.fsbDelegationControllerInstance;
+    const snapshot = row && controller ? controller.getSnapshot(row.delegationId) : null;
+    return row && !(snapshot && snapshot.terminal) ? row.delegationId : null;
+  } catch (_error) {
+    return null;
+  }
+}
+
+// Listen for messages from extension pages and content scripts. Named (rather than
 // inline) so fsbDispatchInternalMessage, defined right after the listener
 // body, can invoke it directly for same-service-worker callers.
 const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
@@ -11873,7 +11658,7 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
   switch (request.action) {
     case 'fsbAuditLogClearAndExport': {
       // Race-safe clear-and-export delegated from a page realm (control
-      // panel / sidepanel). Running the read/set here serializes it against
+      // panel). Running the read/set here serializes it against
       // in-flight append() calls on the SW's own _withStorageLock chain; a
       // page-realm chain is a separate mutex instance that could not
       // synchronize against the SW's writer. Falls back to signalling
@@ -11898,12 +11683,10 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
     }
 
     case 'ensureLegacyAgent': {
-      // Phase 240 D-02: legacy surfaces (popup, sidepanel, autopilot)
-      // synthesize a constant agentId via Plan 01's getOrRegisterLegacyAgent
-      // carve-out. Each surface calls this once at boot; the registry mints
-      // the agent if missing or returns the existing record. The runtime
-      // action accepts only 3 hardcoded surfaces -- the registry's ALLOWED
-      // map enforces the carve-out boundary (T-240-04 mitigation).
+      // Phase 240 D-02: FSB's own surfaces (headsup, autopilot) use a constant
+      // agentId via the registry's getOrRegisterLegacyAgent, which mints the
+      // agent if missing or returns the existing record. The registry accepts
+      // only those two names (T-240-04 mitigation).
       const surface = (request && typeof request.surface === 'string') ? request.surface : null;
       if (!globalThis.fsbAgentRegistryInstance) {
         sendResponse({ success: false, error: 'agent_registry_not_initialized' });
@@ -12244,10 +12027,9 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
       handleStartAutomation(request, sender, sendResponse);
       return true; // Will respond asynchronously
 
-    case 'takeTabControl':
-      handleTakeTabControl(request, sender).then(sendResponse, () => {
-        sendResponse({ success: false, code: 'registry_unavailable', released: false });
-      });
+    // The buttons of the Heads up bar (content/heads-up.js).
+    case 'headsUp':
+      globalThis.fsbHeadsUp.onPage(request, sender).then(sendResponse, () => sendResponse({ ok: false }));
       return true;
 
     case 'stopAutomation':
@@ -12255,7 +12037,7 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
       return true; // Will respond asynchronously
 
     case 'steerAutomation': {
-      // A message typed in the side panel for the task running in its tab.
+      // A message typed in the bar for the task running in its tab.
       // The pi engine hands it to the model after the calls in progress. Only
       // an extension page may send one: never a content script.
       const fromExtensionPage = !!sender && sender.id === chrome.runtime.id && !sender.tab;
@@ -12274,48 +12056,6 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
       handleAICall(request, sender, sendResponse);
       return true; // Will respond asynchronously
       
-    case 'getStatus': {
-      // QT-wnz Codex-2 -- tab-scoped status lookup.
-      // Pre-wnz: returned sessionIds[0] globally; a fresh sidepanel document
-      // on Tab B would adopt sess_A if sess_A was activeSessions.keys()[0],
-      // poisoning Tab B's currentSessionId. See CODEX-RESPONSE.md L10042.
-      var _allSessionIds = Array.from(activeSessions.keys());
-      var _scopedSessionIds = _allSessionIds;
-      var _scopedFirst = null;
-      if (typeof request.activeTabId === 'number') {
-        _scopedSessionIds = _allSessionIds.filter(function (sid) {
-          var s = activeSessions.get(sid);
-          return s && s.tabId === request.activeTabId;
-        });
-        _scopedFirst = _scopedSessionIds.length > 0 ? activeSessions.get(_scopedSessionIds[0]) : null;
-      } else {
-        // Backward-compat: legacy callers (popup.js) may omit activeTabId.
-        // Preserve global sessionIds[0] behavior + warn so we can find them.
-        console.warn('[FSB] getStatus called without activeTabId -- legacy global-scope fallback. See .planning/quick/260608-wnz-codex-strategy-b-5-item-architectural-fi/');
-        _scopedFirst = _allSessionIds.length > 0 ? activeSessions.get(_allSessionIds[0]) : null;
-      }
-      sendResponse({
-        status: 'ready',
-        activeSessions: _scopedSessionIds.length,
-        sessionIds: _scopedSessionIds,
-        currentSessionId: _scopedSessionIds[0] || null,
-        currentTask: _scopedFirst?.task || null,
-        currentStartTime: _scopedFirst?.startTime || null,
-        currentIterationCount: _scopedFirst?.iterationCount || 0,
-        currentMaxIterations: _scopedFirst?.maxIterations || 100,
-        currentActionCount: _scopedFirst?.actionHistory?.length || 0
-      });
-      break;
-    }
-
-    case 'checkSessionAlive': {
-      const sessionId = request.sessionId;
-      const session = activeSessions.get(sessionId);
-      const alive = !!(session && ['running', 'replaying', 'replay_paused'].includes(session.status));
-      sendResponse({ alive: alive, status: session?.status || null });
-      break;
-    }
-
     case 'testAPI':
       handleTestAPI(request, sender, sendResponse);
       return true; // Will respond asynchronously
@@ -12383,6 +12123,7 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
               error: error?.message || String(error),
             });
           });
+          globalThis.fsbHeadsUp.restore(tabId).catch(() => {});
         } else {
           debugLog('[FSB Background] Iframe ready ignored, frame:', frameId);
           automationLogger.debug('Iframe content script ready (ignored)', { tabId, frameId });
@@ -12841,7 +12582,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
     && !requestAgentId.startsWith('legacy:');
 
   try {
-    // Delegated providers must leave this chokepoint before side-panel, tab,
+    // Delegated providers must leave this chokepoint before tab,
     // conversation, chat, session, or agent-loop mutation. The typed
     // FSB_DELEGATION_START command is the sole spawn authority; this legacy
     // action returns only the background-owned consent disposition so older
@@ -12859,44 +12600,8 @@ async function handleStartAutomation(request, sender, sendResponse) {
     // Get the target tab ID (may be updated by smart tab management below)
     let targetTabId = tabId || sender.tab?.id;
 
-    // QT-wnz Codex-1 -- the sidepanel reopen rekeys the document, which
-    // loses the post-send callback that records currentSessionId in this
-    // tab's _tabRunningMap. When the start request originated from inside
-    // an already-open sidepanel context (sender.url ends in
-    // 'ui/sidepanel.html'), skip the reopen. sender.tab may be undefined
-    // for sidepanel senders; sender.url is the durable discriminator per
-    // Chrome MV3 docs. Non-sidepanel callers (popup.js etc.) still hit
-    // the setOptions + open path below to bind the panel for first-open.
-    var _senderIsSidepanel = sender && typeof sender.url === 'string' && sender.url.endsWith('ui/sidepanel.html');
-
-    // Phase 12 FINT-24 (Plan 12-04) -- per-tab sidepanel auto-open binding.
-    // The setOptions + open awaits MUST be the FIRST awaits in this handler
-    // so the user-gesture context (originating from the sendBtn click in
-    // sidepanel.js -> chrome.runtime.sendMessage round-trip) is preserved
-    // through to the panel-open call per Chrome MV3 user-gesture contract
-    // (12-RESEARCH Section 7.1 + Pitfall 2 -- gesture decays through long
-    // await chains; calling these two awaits BEFORE any other await
-    // prevents the decay). Best-effort try/catch per CONTEXT D-13:
-    // sidePanel API failure does NOT abort automation. Graceful
-    // degradation on Chrome <114 (the API is undefined; rare).
-    if (targetTabId && typeof chrome.sidePanel !== 'undefined' && !_senderIsSidepanel) {
-      try {
-        await chrome.sidePanel.setOptions({
-          tabId: targetTabId,
-          enabled: true,
-          path: 'ui/sidepanel.html'
-        });
-        await chrome.sidePanel.open({ tabId: targetTabId });
-      } catch (sidePanelErr) {
-        console.warn('[FSB] Phase 12 FINT-24 sidePanel auto-open failed', {
-          tabId: targetTabId,
-          error: sidePanelErr && sidePanelErr.message
-        });
-      }
-    }
-
-    // Resolve legacy LM Studio configurations after the gesture-sensitive
-    // side-panel open but before conversation/session mutation. Exactly one
+    // Resolve legacy LM Studio configurations before conversation/session
+    // mutation. Exactly one
     // compatible local model is safe to migrate automatically; all ambiguous
     // or unavailable states fail before the caller sees "Automation started".
     authoritativeProvider = await fsbResolveLmStudioModelForStart(authoritativeProvider);
@@ -13105,7 +12810,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
 
     // Phase 240 D-08 (4th site): bindTab before success return.
     // Source-agnostic per Open Q3: fires on EVERY handleStartAutomation
-    // success, whether from popup (legacy:popup), sidepanel (legacy:sidepanel),
+    // success, whether from the bar on the page (legacy:headsup),
     // MCP dispatch (real agent_<uuid>), or autopilot fallback
     // (legacy:autopilot). agentId is sourced from request.agentId; fallback
     // to legacy:autopilot when caller did not thread one (covers run_task
@@ -13120,8 +12825,8 @@ async function handleStartAutomation(request, sender, sendResponse) {
         }
       } catch (_fallbackErr) {
         // Fallback failure is non-fatal: dispatch gate (Plan 02) will reject
-        // tool calls, but the session itself starts so the popup/sidepanel
-        // user is not blocked.
+        // tool calls, but the session itself starts so the user is not
+        // blocked.
       }
     }
     let bindResult = null;
@@ -13154,7 +12859,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
       navigationPerformed: navigationPerformed,
       agentId: resolvedAgentId || undefined,
       ownershipToken: (bindResult && bindResult.ownershipToken) || undefined,
-      // The pi engine takes messages while it works (steerAutomation), so the side panel keeps its composer live.
+      // The pi engine takes messages while it works (steerAutomation).
       steerable: loopEngine !== FsbLoop
     });
 
@@ -13164,15 +12869,6 @@ async function handleStartAutomation(request, sender, sendResponse) {
     // Wait for content script to be ready before starting automation
     // This prevents race conditions where automation starts before port connection is established
     automationLogger.debug('Waiting for content script readiness', { sessionId, tabId: targetTabId });
-
-    // Send status update to UI so user knows we're connecting
-    chrome.runtime.sendMessage({
-      action: 'statusUpdate',
-      sessionId: sessionId,
-      message: 'Connecting to page...'
-    }).catch((err) => {
-      console.warn('[FSB] statusUpdate sendMessage delivery failed', { sessionId, error: err && err.message });
-    });
 
     const isReady = await waitForContentScriptReady(targetTabId, 5000);
     automationLogger.debug('Content script readiness check complete', { sessionId, tabId: targetTabId, isReady });
@@ -13221,15 +12917,6 @@ async function handleStartAutomation(request, sender, sendResponse) {
         return; // Exit early - do not start the automation loop
       }
     }
-
-    // Send status update to UI
-    chrome.runtime.sendMessage({
-      action: 'statusUpdate',
-      sessionId: sessionId,
-      message: 'Connected. Analyzing page...'
-    }).catch((err) => {
-      console.warn('[FSB] statusUpdate sendMessage delivery failed', { sessionId, error: err && err.message });
-    });
 
     // Send session status to content script for visual feedback
     sendSessionStatus(targetTabId, {
@@ -13382,8 +13069,8 @@ async function handleStopAutomation(request, sender, sendResponse) {
         sessionId: sessionId,
         // QT-uof-2 (BROADCAST-tabId-THREAD)
         tabId: (session && typeof session.tabId === 'number') ? session.tabId : null,
-        // QT-7bi-02 parity: thread the originating conversation so the sidepanel
-        // fallback never targets the currently-visible one.
+        // QT-7bi-02 parity: thread the originating conversation, so the
+        // answer never lands in the one now on screen.
         conversationId: (session && session.conversationId) || null,
         historySessionId: (session && session.historySessionId) || sessionId,
         outcome: 'stopped',
@@ -13407,7 +13094,7 @@ async function handleStopAutomation(request, sender, sendResponse) {
     // QT-uof-4 (C-FIX) -- tier-3 lookup: if the sessionId appears in
     // fsbSessionLogs, this session completed cleanly and was cleaned up
     // (likely between UI state and stop-click). Distinguish so the
-    // sidepanel renders a friendly "Already completed" toast instead of
+    // page renders a friendly "Already completed" toast instead of
     // the misleading "Session not found" error. See
     // .planning/debug/cluster1-routing.md (Symptom C is a consequence of
     // D, but C-FIX is a cosmetic polish for the narrow race window).
@@ -14044,475 +13731,6 @@ function checkHarmfulRepetition(actions, repeatCount, session) {
   
   // Default threshold - flag as harmful if repeated more than 4 times
   return repeatCount > 4;
-}
-
-// ==========================================
-// Login Detection Helpers (Passwords Beta)
-// ==========================================
-
-// The side panel answers a login prompt (loginDetected) in one of two ways.
-// Answers that carry no secret come as runtime messages: loginSkipped,
-// loginAccountChosen (a login's id) and loginVaultUnlocked (the vault was
-// unlocked in the panel, which sent the PIN to the vault itself over the
-// 'fsb-vault' port). A login the user typed comes over its own port,
-// FSB_LOGIN_ANSWER_PORT (fsbServeLoginAnswerPort), never on
-// chrome.runtime.sendMessage, which every extension page receives. Both
-// are taken from FSB's side panel only.
-const FSB_LOGIN_ANSWER_PORT = 'fsb-login-answer';
-const FSB_LOGIN_RUNTIME_ANSWERS = Object.freeze(['loginSkipped', 'loginAccountChosen', 'loginVaultUnlocked']);
-const FSB_LOGIN_MAX_TYPED_LENGTH = 2048;
-// Prompts waiting for an answer: sessionId -> settle(answer).
-const fsbLoginPromptWaiters = new Map();
-
-// Whether a message or port comes from FSB's side panel: this extension,
-// no tab, at ui/sidepanel.html (vault/vault-service.js pageOfSender). The
-// same rule is written out here for a vault that did not load, so a typed
-// sign-in can still be answered then.
-function fsbIsSidePanelSender(sender) {
-  const service = globalThis.FsbVaultService;
-  if (service && typeof service.pageOfSender === 'function') {
-    return service.pageOfSender(sender, chrome.runtime.id) === 'side_panel';
-  }
-  if (!sender || sender.id !== chrome.runtime.id || sender.tab) return false;
-  if (typeof sender.origin === 'string' && sender.origin !== 'chrome-extension://' + chrome.runtime.id) return false;
-  try {
-    const url = new URL(String(sender.url || ''));
-    return url.protocol === 'chrome-extension:' && url.hostname === chrome.runtime.id && url.pathname === '/ui/sidepanel.html';
-  } catch (_error) {
-    return false;
-  }
-}
-
-// Wait for the user to answer a login prompt. Resolves the answer:
-// { action: 'loginFormSubmitted', credentials, save, newPin },
-// { action: 'loginAccountChosen', itemId }, { action: 'loginVaultUnlocked' }
-// or { action: 'loginSkipped' } (reason 'timeout' after 2 minutes).
-function waitForLoginResponse(sessionId) {
-  return new Promise((resolve) => {
-    let settled = false;
-    const settle = (answer) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeout);
-      chrome.runtime.onMessage.removeListener(handler);
-      if (fsbLoginPromptWaiters.get(sessionId) === settle) fsbLoginPromptWaiters.delete(sessionId);
-      resolve(answer);
-    };
-    // Set a timeout to auto-skip after 2 minutes
-    const timeout = setTimeout(() => settle({ action: 'loginSkipped', sessionId, reason: 'timeout' }), 120000);
-
-    const handler = (request, sender, sendResponse) => {
-      if (!request || request.sessionId !== sessionId) return;
-      if (!FSB_LOGIN_RUNTIME_ANSWERS.includes(request.action)) return;
-      if (!fsbIsSidePanelSender(sender)) return;
-      sendResponse({ received: true });
-      // Only the fields each answer has; anything else a message carries
-      // is left behind.
-      settle(request.action === 'loginAccountChosen'
-        ? { action: request.action, sessionId, itemId: typeof request.itemId === 'string' ? request.itemId : '' }
-        : { action: request.action, sessionId });
-    };
-    chrome.runtime.onMessage.addListener(handler);
-    fsbLoginPromptWaiters.set(sessionId, settle);
-
-    // Store reference for cleanup on session termination
-    const session = activeSessions.get(sessionId);
-    if (session) {
-      session._loginHandler = { handler, timeout };
-    }
-  });
-}
-
-// A typed login from the side panel, as the prompt takes it, or null when
-// the message is not one. newPin is the PIN the user chose for a vault
-// that does not exist yet (the panel's create step), and only that.
-function fsbTypedLoginAnswer(message) {
-  if (!message || typeof message !== 'object') return null;
-  const sessionId = typeof message.sessionId === 'string' ? message.sessionId : '';
-  const username = typeof message.username === 'string' ? message.username : '';
-  const password = typeof message.password === 'string' ? message.password : '';
-  if (!sessionId || (!username && !password)) return null;
-  if (username.length > FSB_LOGIN_MAX_TYPED_LENGTH || password.length > FSB_LOGIN_MAX_TYPED_LENGTH) return null;
-  const newPin = typeof message.newPin === 'string' && /^\d{6}$/.test(message.newPin) ? message.newPin : '';
-  return {
-    action: 'loginFormSubmitted',
-    sessionId,
-    credentials: { username, password },
-    save: message.save === true,
-    newPin
-  };
-}
-
-/**
- * Serves one port named FSB_LOGIN_ANSWER_PORT: the side panel posts one
- * typed login { sessionId, username, password, save, newPin }, which goes
- * to that session's waiting prompt; the reply is { ok: true }, or
- * { ok: false, errorCode } (untrusted_sender, invalid_request, or
- * no_prompt when nothing waits for it any more), and the port closes.
- * Nothing about the answer is logged.
- */
-function fsbServeLoginAnswerPort(port) {
-  if (!port || typeof port.postMessage !== 'function' || !port.onMessage) return;
-  let done = false;
-  const finish = (reply) => {
-    if (done) return;
-    done = true;
-    try { port.postMessage(reply); } catch (_error) { /* the panel went away */ }
-    try { port.disconnect(); } catch (_error) { /* already closed */ }
-  };
-  if (!fsbIsSidePanelSender(port.sender)) {
-    finish({ ok: false, errorCode: 'untrusted_sender' });
-    return;
-  }
-  port.onMessage.addListener((message) => {
-    if (done) return;
-    const answer = fsbTypedLoginAnswer(message);
-    if (!answer) {
-      finish({ ok: false, errorCode: 'invalid_request' });
-      return;
-    }
-    const settle = fsbLoginPromptWaiters.get(answer.sessionId);
-    if (!settle) {
-      finish({ ok: false, errorCode: 'no_prompt' });
-      return;
-    }
-    settle(answer);
-    finish({ ok: true });
-  });
-}
-
-// Extract login field selectors from DOM analysis
-function extractLoginFields(domData) {
-  const elements = domData?.elements || [];
-  let usernameSelector = null;
-  let passwordSelector = null;
-  let submitSelector = null;
-  let usernameType = 'text';
-  let passwordFormId = null;
-
-  // Find password field and record its form context
-  for (const el of elements) {
-    if (el.type === 'input' && el.attributes?.type === 'password') {
-      passwordSelector = el.selectors?.[0] || (el.id ? `#${el.id}` : null) || 'input[type="password"]';
-      passwordFormId = el.formId || null;
-      break;
-    }
-  }
-
-  // Helper: check if an element looks like a search input (not a login field)
-  function isSearchInput(el) {
-    const role = el.attributes?.role || '';
-    const placeholder = (el.attributes?.placeholder || '').toLowerCase();
-    const ariaLabel = (el.attributes?.['aria-label'] || '').toLowerCase();
-    return role === 'combobox' || role === 'search' ||
-           placeholder.includes('search') || ariaLabel.includes('search');
-  }
-
-  // Find username/email field: input[type=text|email] near password, or with matching name/id
-  const usernamePatterns = /user|email|login|account|name|ident/i;
-  for (const el of elements) {
-    if (el.type !== 'input') continue;
-    const inputType = el.attributes?.type || 'text';
-    if (!['text', 'email', 'tel'].includes(inputType)) continue;
-
-    const nameOrId = (el.id || '') + (el.attributes?.name || '') + (el.attributes?.placeholder || '');
-    if (usernamePatterns.test(nameOrId) || inputType === 'email') {
-      usernameSelector = el.selectors?.[0] || (el.id ? `#${el.id}` : null);
-      usernameType = inputType === 'email' ? 'email' : 'text';
-      break;
-    }
-  }
-
-  // If no username found by pattern but we know the password's form, search within that form
-  if (!usernameSelector && passwordFormId) {
-    for (const el of elements) {
-      if (el.type !== 'input') continue;
-      if (el.formId !== passwordFormId) continue;
-      const inputType = el.attributes?.type || 'text';
-      if (!['text', 'email', 'tel'].includes(inputType)) continue;
-      if (isSearchInput(el)) continue;
-
-      usernameSelector = el.selectors?.[0] || (el.id ? `#${el.id}` : null);
-      usernameType = inputType === 'email' ? 'email' : 'text';
-      automationLogger.debug('Username found via form-scoped search', { formId: passwordFormId, selector: usernameSelector });
-      break;
-    }
-  }
-
-  // Last fallback: first text/email input that isn't password and isn't a search input
-  if (!usernameSelector) {
-    for (const el of elements) {
-      if (el.type !== 'input') continue;
-      const inputType = el.attributes?.type || 'text';
-      if (!['text', 'email', 'tel'].includes(inputType)) continue;
-      if (isSearchInput(el)) continue;
-
-      usernameSelector = el.selectors?.[0] || (el.id ? `#${el.id}` : null);
-      break;
-    }
-  }
-
-  // Find submit button
-  const submitPatterns = /log.?in|sign.?in|submit|continue|next/i;
-  for (const el of elements) {
-    if (el.type !== 'button' && !(el.type === 'input' && el.attributes?.type === 'submit')) continue;
-    const text = (el.text || '') + (el.attributes?.value || '') + (el.attributes?.['aria-label'] || '');
-    if (submitPatterns.test(text)) {
-      submitSelector = el.selectors?.[0] || (el.id ? `#${el.id}` : null);
-      break;
-    }
-  }
-
-  // Fallback: any button[type=submit] or input[type=submit]
-  if (!submitSelector) {
-    for (const el of elements) {
-      if (el.attributes?.type === 'submit') {
-        submitSelector = el.selectors?.[0] || (el.id ? `#${el.id}` : null);
-        break;
-      }
-    }
-  }
-
-  return { usernameSelector, passwordSelector, submitSelector, usernameType };
-}
-
-// ==========================================
-// FSB vault (autopilot sign-in)
-// ==========================================
-// The login hook below looks sites up in the FSB vault (self.fsbVault,
-// vault/vault-service.js). A resolved password goes only to the page-fill
-// step: no runtime message, chat row or log line carries it, nor the PIN
-// or a login the user typed (see waitForLoginResponse).
-
-function fsbVaultApi() {
-  const vault = globalThis.fsbVault;
-  return vault && typeof vault === 'object' ? vault : null;
-}
-
-// One vault call for the sign-in steps. A vault that did not load, or a
-// call that throws, answers vault_unavailable, so the user is asked
-// instead.
-async function fsbLoginVaultCall(method, ...args) {
-  const vault = fsbVaultApi();
-  if (!vault || typeof vault[method] !== 'function') return { ok: false, errorCode: 'vault_unavailable' };
-  try {
-    const result = await vault[method](...args);
-    return result && typeof result === 'object' ? result : { ok: false, errorCode: 'vault_unavailable' };
-  } catch (error) {
-    console.warn('[FSB] vault ' + method + ' failed:', (error && (error.code || error.name)) || typeof error);
-    return { ok: false, errorCode: 'vault_unavailable' };
-  }
-}
-
-// No vault yet, but FSB 0.9.95's vault holds entries that its PIN opens:
-// that PIN unlocks, and makes the vault from them.
-function fsbLegacyPinWaiting(status) {
-  const legacy = status && status.legacy;
-  return !!(status && status.ok && status.state === 'legacy' && legacy
-    && legacy.present && legacy.pinProtected && !legacy.passphrase);
-}
-
-// No vault yet, so a typed login saved from the side panel makes one, with
-// a PIN the user chooses there. FSB 0.9.95's logins kept without a PIN come
-// over with it; ones kept under a passphrase wait for the Vault page.
-function fsbLoginVaultCanCreate(status) {
-  return !!(status && status.ok
-    && (status.state === 'none' || (status.state === 'legacy' && !fsbLegacyPinWaiting(status))));
-}
-
-// Whether the side panel should ask for the vault's PIN before anything
-// else, and how: { pinLength, legacy (the PIN is FSB 0.9.95's), typeCanSave
-// (a login typed instead may still be saved), retryAfterMs } or null.
-// askedBefore: the user already had an unlock prompt for this page.
-function fsbLoginUnlockAsk(status, lookup, askedBefore) {
-  if (!status || !status.ok) return null;
-  const pinLength = Number(status.pinLength) > 0 ? Number(status.pinLength) : null;
-  const retryAfterMs = Number(status.retryAfterMs) > 0 ? Number(status.retryAfterMs) : 0;
-  if (status.state === 'locked' || status.state === 'blocked'
-      || (status.state === 'unlocked' && lookup && lookup.errorCode === 'vault_locked')) {
-    return { pinLength, legacy: false, typeCanSave: false, retryAfterMs };
-  }
-  if (fsbLegacyPinWaiting(status)) return { pinLength, legacy: true, typeCanSave: false, retryAfterMs };
-  // The vault is open and has nothing for this site, but FSB 0.9.95's vault
-  // may still hold it, after a conversion that stopped part-way: this
-  // vault's PIN, entered once more, brings over what it opens. Asked once
-  // per page, so a PIN that opens nothing more is not asked for again.
-  if (status.state === 'unlocked' && !askedBefore && lookup
-      && lookup.errorCode === 'credential_not_found' && lookup.legacy === true) {
-    return { pinLength, legacy: false, typeCanSave: true, retryAfterMs };
-  }
-  return null;
-}
-
-// Several saved logins matched an autopilot login page: the side panel
-// offers them by id, title, username, and the group that holds each.
-function fsbLoginCandidates(lookup) {
-  if (!lookup || lookup.errorCode !== 'multiple_credentials' || !Array.isArray(lookup.candidates)) return [];
-  return lookup.candidates.slice(0, 10).map((candidate) => ({
-    id: String(candidate && candidate.id || ''),
-    title: String(candidate && candidate.title || ''),
-    username: String(candidate && candidate.username || ''),
-    group: String(candidate && candidate.group || '')
-  })).filter((candidate) => candidate.id);
-}
-
-// The login the user picked in the side panel. The vault checks that it is
-// still saved for the page's site.
-async function fsbResolveChosenLogin(url, itemId) {
-  if (typeof itemId !== 'string' || !itemId) return null;
-  const resolved = await fsbLoginVaultCall('resolveLogin', url, { itemId });
-  return resolved && resolved.ok && resolved.login ? resolved : null;
-}
-
-// Saves a login the user typed in the side panel and asked to keep. An
-// open vault takes it. With no vault yet, newPin (chosen in the panel's
-// create step) makes one first. A locked vault saves nothing, and neither
-// does a login without a password. Resolves { saved, errorCode }.
-async function fsbSaveTypedLogin(url, credentials, newPin) {
-  const username = credentials && typeof credentials.username === 'string' ? credentials.username : '';
-  const password = credentials && typeof credentials.password === 'string' ? credentials.password : '';
-  if (!password) return { saved: false, errorCode: 'no_password' };
-  let status = await fsbLoginVaultCall('status');
-  if (status.ok && status.state !== 'unlocked' && fsbLoginVaultCanCreate(status) && newPin) {
-    const made = await fsbLoginVaultCall('setup', newPin, { keepLegacy: true });
-    // A vault made meanwhile (on the Vault page, say) takes the login if it
-    // is open.
-    if (!made.ok && made.errorCode !== 'vault_exists') return { saved: false, errorCode: made.errorCode || 'save_failed' };
-    status = made.ok ? made : await fsbLoginVaultCall('status');
-  }
-  if (!status.ok || status.state !== 'unlocked') {
-    return { saved: false, errorCode: status.ok && status.state !== 'unavailable' ? 'vault_locked' : 'vault_unavailable' };
-  }
-  const saved = await fsbLoginVaultCall('saveLogin', url, { username, password });
-  return saved.ok ? { saved: true } : { saved: false, errorCode: saved.errorCode || 'save_failed' };
-}
-
-// A metadata-only row in the side panel chat for a vault outcome.
-function fsbSendVaultRow(sessionId, row) {
-  chrome.runtime.sendMessage({ action: 'vaultResultRow', sessionId, row }).catch(() => {});
-}
-
-function fsbSignedInRow(login, fillResult) {
-  const chips = [];
-  if (fillResult && fillResult.filledUsername) chips.push('username');
-  if (fillResult && fillResult.filledPassword) chips.push('password');
-  return {
-    outcome: 'signed_in_vault',
-    title: String(login && login.title || ''),
-    username: String(login && login.username || ''),
-    chips
-  };
-}
-
-// Fill a login resolved from the vault into the page's detected login form.
-// expectedOrigin is the origin the login was looked up for. A login marked
-// BrowserSkipAutoSubmit in KeePassXC is filled but not submitted.
-async function fillCredentialsOnPage(tabId, login, domData, expectedOrigin) {
-  if (!login || (!login.username && !login.password)) return { success: false, error: 'No credentials found' };
-
-  const fields = extractLoginFields(domData);
-
-  return await fillCredentialsOnPageDirect(tabId, {
-    expectedOrigin,
-    usernameSelector: fields.usernameSelector,
-    passwordSelector: fields.passwordSelector,
-    submitSelector: login.skipAutoSubmit === true ? null : fields.submitSelector,
-    username: login.username,
-    password: login.password
-  });
-}
-
-// Fill credentials on page directly via chrome.scripting.executeScript
-// This avoids sending credentials over message passing where they could be intercepted
-// Uses React-compatible native setter to work with frameworks that intercept value changes
-//
-// Credentials belong to the origin they were looked up or typed for
-// (expectedOrigin). The vault lookup or the user's answer can take long
-// enough for the tab to navigate, so the tab is re-read here and the origin is
-// checked again inside the page before either value is used.
-async function fillCredentialsOnPageDirect(tabId, { expectedOrigin, usernameSelector, passwordSelector, submitSelector, username, password }) {
-  const originChanged = { success: false, originChanged: true, error: 'The page changed before the credential fill' };
-  if (!expectedOrigin) return { success: false, error: 'Credentials can only be filled on http(s) pages' };
-  // Noted, with the origin it fills, before it can reach the page
-  // (vault/secret-registry.js).
-  globalThis.fsbSecretRegistry?.note?.(tabId, [password], expectedOrigin);
-  try {
-    const tab = await chrome.tabs.get(tabId);
-    if (fsbReplayOrigin(tab && tab.url) !== expectedOrigin) return originChanged;
-  } catch (_error) {
-    return { success: false, error: 'Credential fill failed' };
-  }
-  try {
-    const results = await chrome.scripting.executeScript({
-      target: { tabId, frameIds: [0] },
-      func: (origin, uSel, pSel, sSel, u, p) => {
-        // First, before u or p reach any page API: is this still the page the
-        // credentials were meant for?
-        if (location.origin !== origin) return { success: false, originChanged: true };
-
-        // React-compatible value setter: uses the native HTMLInputElement prototype setter
-        // which triggers React's synthetic event system, unlike direct .value assignment
-        const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
-          HTMLInputElement.prototype, 'value'
-        ).set;
-
-        function setInputValue(el, value) {
-          if (!el) return false;
-          el.focus();
-          // Use native setter to bypass React's interception
-          nativeInputValueSetter.call(el, value);
-          el.dispatchEvent(new Event('input', { bubbles: true }));
-          el.dispatchEvent(new Event('change', { bubbles: true }));
-
-          // Verify the value stuck
-          if (el.value === value) return true;
-
-          // Fallback: select all + insertText (works with most frameworks)
-          el.focus();
-          el.select();
-          document.execCommand('selectAll', false, null);
-          document.execCommand('insertText', false, value);
-
-          return el.value === value;
-        }
-
-        const uEl = uSel ? document.querySelector(uSel) : null;
-        const pEl = pSel ? document.querySelector(pSel) : null;
-
-        const uFilled = setInputValue(uEl, u);
-        const pFilled = setInputValue(pEl, p);
-
-        // Verify both fields after filling
-        const uVerified = uEl ? uEl.value === u : false;
-        const pVerified = pEl ? pEl.value === p : false;
-
-        // Delay submit click to let framework state updates settle
-        if (sSel) {
-          setTimeout(() => {
-            const sEl = document.querySelector(sSel);
-            if (sEl) sEl.click();
-          }, 300);
-        }
-
-        return {
-          success: uVerified && pVerified,
-          filledUsername: uFilled,
-          filledPassword: pFilled,
-          usernameVerified: uVerified,
-          passwordVerified: pVerified
-        };
-      },
-      args: [expectedOrigin, usernameSelector, passwordSelector, submitSelector, username, password],
-      world: 'MAIN'
-    });
-    const result = results[0]?.result || { success: false, error: 'No result from script injection' };
-    if (result.originChanged) return originChanged;
-    automationLogger.debug('fillCredentialsOnPageDirect result', result);
-    return result;
-  } catch (error) {
-    console.error('[FSB] fillCredentialsOnPageDirect error:', error.message || 'Unknown error');
-    return { success: false, error: 'Credential fill failed' };
-  }
 }
 
 // Fast DJB2-style string hash for signal channel generation
@@ -15876,308 +15094,26 @@ async function handleBackgroundAction(action, session) {
 // Autopilot sign-in (the login hook)
 // ==========================================
 
-/**
- * One pass of the login hook on the page autopilot is on: with Enable
- * Auto-Login on and a password box in domResponse (a getDOM read of the
- * tab), the login saved in the FSB vault for the site is filled and
- * submitted, or the side panel asks the user (unlock the vault, choose
- * one of several logins, or type one, which may be saved). A page is
- * handled once, unless a fill left the tab on the same URL.
- *
- * Resolves what happened:
- *   'signed_in'  a login was filled (from the vault, chosen, or typed);
- *                the page should be read again to check the sign-in;
- *   'reread'     the vault was unlocked, or the page changed before the
- *                fill: read the page and run the hook again;
- *   'continued'  nothing to do here, or the user skipped, or the fill
- *                failed: the AI handles the page.
- */
-async function fsbLoginHookPass(session, sessionId, domResponse, settings) {
-  const currentUrl = domResponse.structuredDOM.url;
-  const enableLogin = settings.enableLogin === true;
-  const domElements = domResponse.structuredDOM?.elements || [];
-  const domForms = domResponse.structuredDOM?.htmlContext?.pageStructure?.forms || [];
-  const hasPasswordField = domElements.some(el =>
-    el.type === 'input' && (
-      el.inputType === 'password' ||
-      el.attributes?.type === 'password' ||
-      (el.id && el.id.includes('password')) ||
-      el.selectors?.some(s => typeof s === 'string' && s.includes('type="password"'))
-    )
-  ) || domForms.some(f => f.fields?.some(field => field.type === 'password'));
-
-  if (enableLogin && hasPasswordField && !session._loginHandledForUrl?.includes(currentUrl)) {
-    const loginDomain = secureConfig.normalizeDomain(currentUrl);
-    // Credentials are only filled into this origin, even if the tab moves
-    // while the vault or the user is answering.
-    const loginOrigin = fsbReplayOrigin(currentUrl);
-    // A refused fill means this DOM snapshot is stale: the page is read
-    // again instead of the old one going to the AI.
-    const pageChanged = () => {
-      automationLogger.info('Page changed before the login fill, nothing was filled', { sessionId, domain: loginDomain });
-      return 'reread';
-    };
-    automationLogger.debug('Login page detected', { sessionId, domain: loginDomain, url: currentUrl });
-
-    // Track that we've handled login for this URL to avoid repeated prompts
-    if (!session._loginHandledForUrl) session._loginHandledForUrl = [];
-
-    // Look the site up in the FSB vault (self.fsbVault, only what agents
-    // may use). Like fill_credential, this never guesses between several
-    // matching logins (personal and work, say): it gets
-    // multiple_credentials, and the user is asked below instead of the
-    // newest login being submitted. A vault that is not open is not read
-    // here: the side panel asks for its PIN first, or, with no vault yet,
-    // for the login itself.
-    const loginVault = fsbVaultApi();
-    const loginStatus = await fsbLoginVaultCall('status');
-    let lookup = null;
-    if (loginVault && loginStatus.ok && loginStatus.state === 'unlocked') {
-      try {
-        lookup = await loginVault.resolveLogin(currentUrl, { requireUnique: true });
-      } catch (_error) {
-        lookup = { ok: false, errorCode: 'vault_unavailable' };
-      }
-    }
-    const savedCred = lookup && lookup.ok ? lookup.login : null;
-    if (lookup && !lookup.ok && lookup.errorCode === 'multiple_credentials') {
-      automationLogger.info('Several saved logins match this site; asking the user instead of choosing one', {
-        sessionId,
-        domain: loginDomain,
-        candidates: Array.isArray(lookup.candidates) ? lookup.candidates.length : 0
-      });
-    } else if (lookup && !lookup.ok && lookup.errorCode !== 'credential_not_found') {
-      automationLogger.info('Vault lookup unavailable on login page', { sessionId, domain: loginDomain, errorCode: lookup.errorCode });
-    } else if (!lookup) {
-      automationLogger.info('The FSB vault is not open on login page', { sessionId, domain: loginDomain, state: loginStatus.state || 'unavailable' });
-    }
-
-    if (savedCred && (savedCred.username || savedCred.password)) {
-      // SILENT AUTO-FILL: use the login saved in the vault
-      automationLogger.info('Auto-filling a login from the FSB vault', { sessionId, domain: loginDomain });
-
-      sendSessionStatus(session.tabId, {
-        phase: 'acting',
-        taskName: session.task,
-        iteration: session.iterationCount,
-        maxIterations: session.maxIterations || 100,
-        statusText: 'Signing in...',
-        animatedHighlights: session.animatedActionHighlights
-      });
-
-      const signinProgress = calculateProgress(session);
-      chrome.runtime.sendMessage({
-        action: 'statusUpdate',
-        sessionId,
-        message: 'Signing in...',
-        iteration: session.iterationCount,
-        maxIterations: session.maxIterations || 100,
-        progressPercent: signinProgress.progressPercent,
-        estimatedTimeRemaining: signinProgress.estimatedTimeRemaining
-      }).catch((err) => {
-        console.warn('[FSB] statusUpdate sendMessage delivery failed', { sessionId, error: err && err.message });
-      });
-
-      const fillResult = await fillCredentialsOnPage(session.tabId, savedCred, domResponse.structuredDOM, loginOrigin);
-
-      automationLogger.debug('Auto-fill result', { sessionId, success: fillResult?.success, filledUsername: fillResult?.filledUsername, filledPassword: fillResult?.filledPassword ? '***' : false, usernameVerified: fillResult?.usernameVerified, passwordVerified: fillResult?.passwordVerified });
-
-      if (fillResult?.originChanged) {
-        return pageChanged();
-      }
-
-      if (fillResult?.success) {
-        fsbSendVaultRow(sessionId, fsbSignedInRow(savedCred, fillResult));
-        session._loginHandledForUrl.push(currentUrl);
-
-        // Wait for page to settle after login submission
-        await new Promise(r => setTimeout(r, 2000));
-
-        // Check if login actually succeeded (URL changed = redirect after login)
-        try {
-          const tab = await chrome.tabs.get(session.tabId);
-          const newUrl = tab?.url || '';
-          if (newUrl === currentUrl) {
-            // Still on login page - login may have failed, allow re-detection
-            const idx = session._loginHandledForUrl.indexOf(currentUrl);
-            if (idx !== -1) session._loginHandledForUrl.splice(idx, 1);
-            automationLogger.debug('Still on login page after fill - re-enabling detection', { sessionId });
-          }
-        } catch (e) { /* tab may be gone */ }
-
-        // Auto-fill succeeded: the page is read again to check the sign-in.
-        return 'signed_in';
-      }
-      // Auto-fill failed -- fall through to AI call so it can handle the login form
-      automationLogger.info('Auto-fill failed, deferring to AI for login handling', { sessionId, domain: loginDomain });
-      session._loginHandledForUrl.push(currentUrl); // Prevent re-triggering hook next iteration
-    } else {
-      // NO SAVED LOGIN TO FILL: interrupt sidepanel for credentials
-      const loginFields = extractLoginFields(domResponse.structuredDOM);
-      // An https login exists but this page is plain http: a refusal on
-      // purpose, so FSB does not ask the user to type one here either.
-      if (lookup && lookup.errorCode === 'credential_needs_https') {
-        fsbSendVaultRow(sessionId, { outcome: 'not_https', domain: loginDomain });
-        session._loginHandledForUrl.push(currentUrl);
-      } else {
-        // The vault needs its PIN first (locked, or FSB 0.9.95's vault
-        // waits for its own): the side panel asks for it, then this hook
-        // looks the site up again.
-        const unlockAsk = fsbLoginUnlockAsk(loginStatus, lookup,
-          !!session._loginUnlockAskedForUrl?.includes(currentUrl));
-        // "Save to FSB vault" is offered when an open vault has nothing
-        // for this site, or when there is no vault yet (saving makes one,
-        // with a PIN chosen in the side panel). Never next to several
-        // matching logins, and never while the vault stays locked.
-        const canSave = !!(loginStatus.ok && loginStatus.state === 'unlocked'
-          && lookup && lookup.errorCode === 'credential_not_found');
-        const createVault = !unlockAsk && fsbLoginVaultCanCreate(loginStatus);
-        if (unlockAsk) {
-          automationLogger.info('The FSB vault is locked on login page; asking the user to unlock it', { sessionId, domain: loginDomain, legacy: unlockAsk.legacy });
-          if (!session._loginUnlockAskedForUrl) session._loginUnlockAskedForUrl = [];
-          session._loginUnlockAskedForUrl.push(currentUrl);
-        } else {
-          automationLogger.info('No saved login for site, requesting from user', { sessionId, domain: loginDomain });
-        }
-
-        chrome.runtime.sendMessage({
-          action: 'loginDetected',
-          sessionId,
-          domain: loginDomain,
-          fields: loginFields,
-          canSave,
-          createVault,
-          vaultLocked: !!unlockAsk,
-          legacy: !!(unlockAsk && unlockAsk.legacy),
-          pinLength: unlockAsk ? unlockAsk.pinLength : null,
-          typeCanSave: !!(unlockAsk && unlockAsk.typeCanSave),
-          retryAfterMs: unlockAsk ? unlockAsk.retryAfterMs : 0,
-          // Several logins match: the side panel lets the user pick one.
-          candidates: fsbLoginCandidates(lookup)
-        }).catch((err) => {
-          console.warn('[FSB] loginDetected sendMessage delivery failed', { sessionId, error: err && err.message });
-        });
-
-        // PAUSE: wait for user response
-        const userResponse = await waitForLoginResponse(sessionId);
-
-        if (userResponse.action === 'loginVaultUnlocked') {
-          // The PIN went from the side panel to the vault; the answer only
-          // says it opened. Look the site up again on a fresh read of the
-          // page.
-          const opened = await fsbLoginVaultCall('status');
-          if (opened.ok && opened.state === 'unlocked') {
-            automationLogger.info('The FSB vault was unlocked in the side panel; looking the site up again', { sessionId, domain: loginDomain });
-            return 'reread';
-          }
-          automationLogger.info('The FSB vault is still not open, deferring to AI', { sessionId, domain: loginDomain });
-          session._loginHandledForUrl.push(currentUrl);
-        } else if (userResponse.action === 'loginAccountChosen') {
-          // The user picked one of several matching logins.
-          const chosen = await fsbResolveChosenLogin(currentUrl, userResponse.itemId);
-          if (chosen && chosen.login) {
-            const chosenFill = await fillCredentialsOnPage(session.tabId, chosen.login, domResponse.structuredDOM, loginOrigin);
-            if (chosenFill?.originChanged) {
-              return pageChanged();
-            }
-            if (chosenFill?.success) {
-              fsbSendVaultRow(sessionId, fsbSignedInRow(chosen.login, chosenFill));
-              session._loginHandledForUrl.push(currentUrl);
-              // Wait for page to settle after login submission
-              await new Promise(r => setTimeout(r, 2000));
-              return 'signed_in';
-            }
-          }
-          automationLogger.info('Chosen login could not be filled, deferring to AI', { sessionId, domain: loginDomain });
-          session._loginHandledForUrl.push(currentUrl);
-        } else if (userResponse.action === 'loginFormSubmitted') {
-          // Fill the form on page
-          const directFillResult = await fillCredentialsOnPageDirect(session.tabId, {
-            expectedOrigin: loginOrigin,
-            usernameSelector: loginFields.usernameSelector,
-            passwordSelector: loginFields.passwordSelector,
-            submitSelector: loginFields.submitSelector,
-            username: userResponse.credentials.username,
-            password: userResponse.credentials.password
-          });
-
-          if (directFillResult?.originChanged) {
-            return pageChanged();
-          }
-
-          if (directFillResult?.success) {
-            // Then save it, if the user asked and the prompt offered it.
-            let savedToVault = false;
-            if (userResponse.save === true && (canSave || createVault)) {
-              const saved = await fsbSaveTypedLogin(loginOrigin, userResponse.credentials,
-                createVault ? userResponse.newPin : '');
-              savedToVault = saved.saved === true;
-              automationLogger.info('Save typed login to the FSB vault', {
-                sessionId,
-                domain: loginDomain,
-                saved: savedToVault,
-                errorCode: saved.saved ? undefined : saved.errorCode
-              });
-            }
-            fsbSendVaultRow(sessionId, { outcome: 'signed_in_typed', domain: loginDomain, saved: savedToVault });
-            session._loginHandledForUrl.push(currentUrl);
-
-            // Wait for page to settle
-            await new Promise(r => setTimeout(r, 2000));
-
-            // Check if login actually succeeded (URL changed = redirect after login)
-            try {
-              const tab = await chrome.tabs.get(session.tabId);
-              const newUrl = tab?.url || '';
-              if (newUrl === currentUrl) {
-                const idx = session._loginHandledForUrl.indexOf(currentUrl);
-                if (idx !== -1) session._loginHandledForUrl.splice(idx, 1);
-                automationLogger.debug('Still on login page after direct fill - re-enabling detection', { sessionId });
-              }
-            } catch (e) { /* tab may be gone */ }
-
-            // Direct fill succeeded: the page is read again.
-            return 'signed_in';
-          }
-          // Direct fill failed -- fall through to AI
-          automationLogger.info('Direct credential fill failed, deferring to AI', { sessionId, domain: loginDomain });
-          session._loginHandledForUrl.push(currentUrl);
-        } else {
-          // User skipped - mark as handled so we don't prompt again
-          session._loginHandledForUrl.push(currentUrl);
-          // An unlock nobody answered: the chat says the vault is locked.
-          if (unlockAsk && userResponse.reason === 'timeout') {
-            fsbSendVaultRow(sessionId, { outcome: 'vault_locked' });
-          }
-          // Continue automation, AI will handle as it can
-        }
-      }
-    }
-  }
-
-  return 'continued';
-}
-
-// Passes of the login hook before the model is asked: a fill after the
-// vault was unlocked, or after the page changed, takes a second pass.
+// Reads of the sign-in page before the model is asked: a page that changed
+// before the fill is read again.
 const FSB_SIGN_IN_PASSES = 3;
-// Sign-ins on one page in one run. A sign-in that leaves the tab on the
-// same URL may be a two-step form, so the hook may fill there once more,
-// but not before every turn: a wrong saved password would otherwise be
-// submitted again and again, until the site locked the account.
+// Sign-ins on one page in one run. A form that empties its password box may be
+// the second step, so FSB may fill there once more, but not before every turn:
+// a wrong saved password would otherwise be typed again and again, until the
+// site locked the account.
 const FSB_SIGN_INS_PER_PAGE = 2;
 
-// The tab's top-frame URL and whether it shows a password box, or null
-// when the page cannot be read (a browser page, a tab that went away).
-// Cheap enough to run before every model turn; the full page read waits
-// for a password box.
+// The tab's top-frame URL and whether it shows an empty password box, or null
+// when the page cannot be read (a browser page, a tab that went away). Cheap
+// enough to run before every model turn; the full read waits for the box.
 async function fsbLoginPageProbe(tabId) {
   try {
     const results = await chrome.scripting.executeScript({
       target: { tabId, frameIds: [0] },
       func: () => ({
         url: location.href,
-        passwordBox: !!document.querySelector('input[type="password" i], input[id*="password" i]')
+        passwordBox: Array.from(document.querySelectorAll('input[type="password" i], input[id*="password" i]'))
+          .some((box) => !box.value && box.getClientRects().length > 0)
       })
     });
     const page = results && results[0] && results[0].result;
@@ -16190,14 +15126,15 @@ async function fsbLoginPageProbe(tabId) {
 /**
  * Autopilot sign-in, before each model turn: the autopilot loop
  * (ai/loop-tools.js signIn) calls it as options.signInOnLoginPage. With Enable
- * Auto-Login on and a password box on the tab's page, it reads the page
- * and runs the login hook (fsbLoginHookPass) until the hook has nothing
- * more to do there: a login saved in the FSB vault fills, or the side
- * panel asks the user. Resolves a note for the model when FSB signed in,
- * or '' otherwise, and '' once the run has stopped. A note never holds a
- * secret.
+ * Auto-Login on and an empty password box on the tab's page, FSB fills a login
+ * from its vault, or its sheet on the page asks the user: for the vault PIN,
+ * for one of several logins, or to type one (vault/vault-fill.js). A page is
+ * asked about once; it is the model that presses the sign-in button.
+ * options: signal, which ends an open question, and asking(open).
+ * Resolves a note for the model when FSB filled the form, else ''. A note
+ * never holds a secret.
  */
-async function fsbAutopilotSignIn(sessionId, session) {
+async function fsbAutopilotSignIn(sessionId, session, options) {
   if (!session || typeof session.tabId !== 'number') return '';
   let settings;
   try {
@@ -16205,44 +15142,39 @@ async function fsbAutopilotSignIn(sessionId, session) {
   } catch (_error) {
     return '';
   }
-  if (!settings || settings.enableLogin !== true) return '';
+  const vaultFill = globalThis.fsbVaultFill;
+  if (!settings || settings.enableLogin !== true || !vaultFill) return '';
   const live = () => activeSessions.get(sessionId) === session && !isSessionTerminating(sessionId);
+  if (!session._loginHandledForUrl) session._loginHandledForUrl = [];
   if (!session._loginSignInsForUrl) session._loginSignInsForUrl = {};
-  let signedInOn = '';
   for (let pass = 0; pass < FSB_SIGN_IN_PASSES && live(); pass += 1) {
     const page = await fsbLoginPageProbe(session.tabId);
-    if (!page || !page.passwordBox || session._loginHandledForUrl?.includes(page.url)
+    if (!page || !page.passwordBox || session._loginHandledForUrl.includes(page.url)
         || (session._loginSignInsForUrl[page.url] || 0) >= FSB_SIGN_INS_PER_PAGE) {
-      break;
+      return '';
     }
-    let domResponse = null;
-    try {
-      domResponse = await sendMessageWithRetry(session.tabId, {
-        action: 'getDOM',
-        options: {
-          useIncrementalDiff: false,
-          maxElements: settings.maxDOMElements || 2000,
-          prioritizeViewport: settings.prioritizeViewport !== false
-        }
-      });
-    } catch (_error) {
-      domResponse = null;
+    const fill = await vaultFill.fillLoginInTab(
+      session.tabId,
+      { askUser: true, requireUnique: true, chooseSaved: true, vaultProtocol: AUTOPILOT_VAULT_PROTOCOL },
+      sendVaultFillMessage,
+      autopilotVaultHooks(session.tabId, Object.assign({}, options, { stillRunning: live }))
+    );
+    if (fill && fill.success === true) {
+      session._loginSignInsForUrl[page.url] = (session._loginSignInsForUrl[page.url] || 0) + 1;
+      if (!live()) return '';
+      return 'FSB filled the sign-in form on ' + (fill.site || 'this site') + ' with a login from the user\'s vault, or one the user typed for FSB; '
+        + 'the password is never shown to you. FSB did not press the sign-in button: click it once, then read the page again. '
+        + 'If the sign-in form is still there after that, tell the user. '
+        + 'Never ask for a password, PIN or one-time code in chat, and never type one.';
     }
-    const url = domResponse && domResponse.structuredDOM && domResponse.structuredDOM.url;
-    if (typeof url !== 'string' || !url) break;
-    const step = await fsbLoginHookPass(session, sessionId, domResponse, settings);
-    if (step === 'signed_in') {
-      session._loginSignInsForUrl[url] = (session._loginSignInsForUrl[url] || 0) + 1;
-      signedInOn = secureConfig.normalizeDomain(url) || 'this site';
-      break;
+    const code = fill && fill.errorCode;
+    automationLogger.info('The sign-in form was not filled', { sessionId, errorCode: code, reason: fill && fill.reason });
+    if (code !== 'page_changed') {
+      session._loginHandledForUrl.push(page.url);
+      return '';
     }
-    if (step !== 'reread') break;
   }
-  if (!signedInOn || !live()) return '';
-  return 'FSB filled the sign-in form on ' + signedInOn + ' with a saved login, or one the user typed in FSB\'s side panel; '
-    + 'the password is never shown to you. Read the page again before you go on: if the sign-in form is still there, '
-    + 'click its sign-in button once, and if that does not sign in, tell the user. '
-    + 'Never ask for a password, PIN or one-time code in chat, and never type one.';
+  return '';
 }
 
 async function startAutomationLoop(sessionId) {
@@ -16309,8 +15241,8 @@ async function startAutomationLoop(sessionId) {
       sessionId,
       // QT-uof-2 (BROADCAST-tabId-THREAD)
       tabId: (session && typeof session.tabId === 'number') ? session.tabId : null,
-      // QT-7bi-02 parity: thread the originating conversation so the sidepanel
-      // fallback never targets the currently-visible one.
+      // QT-7bi-02 parity: thread the originating conversation, so the
+      // answer never lands in the one now on screen.
       conversationId: (session && session.conversationId) || null,
       historySessionId: (session && session.historySessionId) || sessionId,
       result: finalResult,
@@ -16350,8 +15282,8 @@ async function startAutomationLoop(sessionId) {
       sessionId,
       // QT-uof-2 (BROADCAST-tabId-THREAD)
       tabId: (session && typeof session.tabId === 'number') ? session.tabId : null,
-      // QT-7bi-02 parity: thread the originating conversation so the sidepanel
-      // fallback never targets the currently-visible one.
+      // QT-7bi-02 parity: thread the originating conversation, so the
+      // answer never lands in the one now on screen.
       conversationId: (session && session.conversationId) || null,
       historySessionId: (session && session.historySessionId) || sessionId,
       result: finalResult,
@@ -16887,17 +15819,6 @@ async function startAutomationLoop(sessionId) {
     
     // Get settings for AI call using config
     const settings = await config.getAll();
-
-    // Autopilot sign-in (fsbLoginHookPass): a login page is signed in to,
-    // or the user asked, before the AI is; then the page is read again.
-    const loginStep = await fsbLoginHookPass(session, sessionId, domResponse, settings);
-    if (loginStep !== 'continued') {
-      loopResolve?.();
-      if (!isSessionTerminating(sessionId) && activeSessions.has(sessionId)) {
-        setTimeout(() => startAutomationLoop(sessionId), 500);
-      }
-      return;
-    }
 
     // Detect repeated action failures
     const repeatedFailures = detectRepeatedActionFailures(session);
@@ -18148,7 +17069,6 @@ async function startAutomationLoop(sessionId) {
       finalizeSessionMetrics(sessionId, true); // Successfully completed
       idleSession(sessionId); // Idle instead of cleanup -- allow follow-up continuation
 
-      // Notify popup
       fsbBroadcastAutomationLifecycle({
         action: 'automationComplete',
         sessionId,
@@ -18351,7 +17271,7 @@ function handleTrackUsage(request, sender, sendResponse) {
 
 // Broadcast analytics updates to all extension contexts
 function broadcastAnalyticsUpdate() {
-  // Send to all extension contexts (popup, sidepanel, options)
+  // Send to all extension pages
   chrome.runtime.sendMessage({
     type: 'ANALYTICS_UPDATE'
   }).catch(() => {
@@ -20529,93 +19449,114 @@ chrome.runtime.onSuspend.addListener(async () => {
   }
 });
 
-// Handle action (icon) clicks - open global side panel
-chrome.action.onClicked.addListener(async (tab) => {
+// ---- Heads up: the autopilot's bar on the page ------------------------------
+// utils/heads-up-controller.js keeps its state; this is its side of the worker.
+
+// Runs one of the message handlers above, as an extension page would call it.
+// Unlike fsbDispatchInternalMessage it sets no time limit: a start waits for
+// the page, and the first task for a coding agent waits for its service.
+function fsbHeadsUpDispatch(request) {
+  return new Promise((resolve, reject) => {
+    const keepOpen = fsbHandleRuntimeMessage(
+      request,
+      { id: chrome.runtime.id, url: chrome.runtime.getURL(FsbHeadsUp.PAGE), fsbInternal: 'heads-up' },
+      resolve
+    );
+    // A handler that answered already has resolved this; one that never will must not hang the bar.
+    if (keepOpen !== true) setTimeout(() => reject(new Error('No answer to ' + (request.action || request.type))), 0);
+  });
+}
+
+// To the tab's top frame. False when the page has no content script and none
+// could be put in, as on the Chrome Web Store.
+async function fsbHeadsUpDeliver(tabId, message, { inject = false } = {}) {
+  const send = () => Promise.race([
+    chrome.tabs.sendMessage(tabId, message, { frameId: 0 }),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 1000))
+  ]).then((reply) => reply?.ok === true, () => false);
+  if (await send()) return true;
+  if (!inject) return false;
+  try { await ensureContentScriptInjected(tabId, 1); } catch (_error) { return false; }
+  return send();
+}
+
+async function fsbHeadsUpForeignOwner(tabId) {
+  if (globalThis.fsbAgentRegistryReady) await globalThis.fsbAgentRegistryReady;
+  const registry = globalThis.fsbAgentRegistryInstance;
+  const owner = registry && typeof registry.getOwner === 'function' ? registry.getOwner(tabId) : null;
+  const pillToken = mcpVisualSessionManager ? mcpVisualSessionManager.getTokenForTab(tabId) : null;
+  const pill = pillToken ? mcpVisualSessionManager.getSession(pillToken) : null;
+  if (!pill && (!owner || owner.startsWith('legacy:'))) return null;
+  let labels = null;
+  try { labels = (await chrome.storage.session.get('fsbAgentClientLabels')).fsbAgentClientLabels; } catch (_error) { /* no name */ }
+  return {
+    agentId: owner || '',
+    label: (labels && typeof labels[owner] === 'string' && labels[owner]) || pill?.clientLabel || '',
+    working: !!pill && pill.lifecycle !== 'final',
+    delegationId: owner ? fsbDelegationOwning(tabId, owner) : null
+  };
+}
+
+// The Control Panel, at one of its sections when one is named.
+async function fsbHeadsUpOpenPanel(tab, section) {
+  const panel = await globalThis.FsbPlatform.openControlPanel(tab);
+  if (section && panel?.id) {
+    await chrome.tabs.update(panel.id, { url: chrome.runtime.getURL('ui/control_panel.html') + '#' + section });
+  }
+  return panel;
+}
+
+const fsbHeadsUp = FsbHeadsUp.createHeadsUp({
+  chrome,
+  log: FsbConversationLog,
+  tabStore: FsbTabConversations,
+  canAsk: globalThis.FsbPlatform?.caps?.builtInAI !== false,
+  dispatch: fsbHeadsUpDispatch,
+  deliver: fsbHeadsUpDeliver,
+  status: (tabId, data) => { sendSessionStatus(tabId, data).catch(() => {}); },
+  restricted: isRestrictedURL,
+  sheetOpen: (tabId) => globalThis.fsbVaultFill?.sheetOpenOn(tabId) === true,
+  openPanel: fsbHeadsUpOpenPanel,
+  openTab: (url) => chrome.tabs.create({ url }),
+  restored: () => globalThis.fsbSessionsReady,
+  liveSession(tabId) {
+    for (const [sessionId, session] of activeSessions) {
+      if (session?.tabId === tabId && !session.isTerminating
+          && ['running', 'replaying', 'replay_paused'].includes(session.status)) return { sessionId, task: session.task };
+    }
+    return null;
+  },
+  sessionInfo(sessionId) {
+    const session = activeSessions.get(sessionId);
+    return session ? { steps: (session.actionHistory || []).length } : null;
+  },
+  delegation(delegationId) {
+    try { return globalThis.fsbDelegationControllerInstance.getSnapshot(delegationId); } catch (_error) { return null; }
+  },
+  foreignOwner: fsbHeadsUpForeignOwner,
+  stopOutside: fsbStopOutsideAgent,
+  describe: (tool, params) => FsbLoopContext.toolLabel(tool, params),
+  replayLabel: fsbReplayActionLabel,
+  warn: (message, error) => automationLogger.warn(message, { error: error && error.message })
+});
+globalThis.fsbHeadsUp = fsbHeadsUp;
+for (const name of ['automationComplete', 'automationError']) {
+  globalThis.fsbAutomationLifecycleBus.addEventListener(name, (event) => {
+    fsbHeadsUp.onLifecycle(event.detail).catch((error) => {
+      automationLogger.warn('The page did not get the end of a run', { error: error && error.message });
+    });
+  });
+}
+globalThis.fsbAutomationLifecycleBus.addEventListener('replayDecisionRequired', (event) => {
+  fsbHeadsUp.onReplayDecision(event.detail).catch(() => {});
+});
+chrome.tabs.onRemoved.addListener((tabId) => { fsbHeadsUp.onTabRemoved(tabId).catch(() => {}); });
+
+// The toolbar icon opens the bar on the page. Where nothing can be drawn, and
+// on builds without the built-in autopilot, it opens the Control Panel.
+chrome.action.onClicked.addListener((tab) => {
   armMcpBridge('action.onClicked');
-  // MCP-only: the toolbar opens (or focuses) the Control Panel instead. Chrome
-  // fires this event only once fsbApplySidePanelAvailability() has turned off
-  // the panel's own open-on-click.
-  if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
-    return globalThis.FsbPlatform.openControlPanel(tab);
-  }
-  automationLogger.logInit('sidepanel', 'opening', { windowId: tab.windowId });
-
-  // QT-93i-01 (redo: force-open with welcome state WITHOUT consuming the
-  // user-gesture token). The prior attempt (779bbae2 reverted in b7cb5283)
-  // awaited chrome.sidePanel.setOptions BEFORE chrome.sidePanel.open, which
-  // consumed the gesture and forced open() to reject -> popup-fallback.
-  //
-  // Fix: create BOTH Promises synchronously (inside the gesture window),
-  // then await later. open() is gesture-critical; setOptions() is not, so
-  // we await open() first and surface its failure into the popup fallback,
-  // then await setOptions() and log only. Per CONTEXT D-02: never block
-  // manual open. Defensive typeof guards for Chrome <114 graceful path.
-  var setOptionsPromise = null;
-  var openPromise = null;
-
-  try {
-    if (tab && typeof tab.id === 'number'
-        && typeof chrome.sidePanel !== 'undefined'
-        && typeof chrome.sidePanel.setOptions === 'function') {
-      setOptionsPromise = chrome.sidePanel.setOptions({
-        tabId: tab.id,
-        enabled: true,
-        path: 'ui/sidepanel.html'
-      });
-    }
-  } catch (setErrSync) {
-    console.warn('[FSB] QT-93i-01 force-open setOptions threw sync', {
-      tabId: tab && tab.id,
-      error: setErrSync && setErrSync.message
-    });
-  }
-
-  try {
-    if (typeof chrome.sidePanel !== 'undefined'
-        && typeof chrome.sidePanel.open === 'function') {
-      openPromise = chrome.sidePanel.open({ windowId: tab.windowId });
-    }
-  } catch (openErrSync) {
-    console.warn('[FSB] QT-93i-01 sidePanel.open threw sync', {
-      windowId: tab && tab.windowId,
-      error: openErrSync && openErrSync.message
-    });
-  }
-
-  // Await OPEN first -- gesture-critical. Fail mode is the existing popup
-  // fallback. Note: open() was already CREATED synchronously above, so
-  // the gesture window is closed by Chrome's open() call site BEFORE any
-  // await touches it.
-  try {
-    if (openPromise) {
-      await openPromise;
-      automationLogger.logInit('sidepanel', 'ready', { windowId: tab.windowId });
-    } else {
-      throw new Error('chrome.sidePanel.open unavailable');
-    }
-  } catch (error) {
-    automationLogger.logInit('sidepanel', 'failed', {
-      error: error && error.message,
-      fallback: 'popup'
-    });
-    // Fallback to popup window if side panel fails
-    chrome.windows.create({
-      url: chrome.runtime.getURL('ui/popup.html'),
-      type: 'popup',
-      width: 400,
-      height: 600
-    });
-  }
-
-  // Await setOptions LAST -- non-gesture-critical, log only.
-  try {
-    if (setOptionsPromise) await setOptionsPromise;
-  } catch (setErr) {
-    console.warn('[FSB] QT-93i-01 force-open setOptions failed', {
-      tabId: tab && tab.id,
-      error: setErr && setErr.message
-    });
-  }
+  return fsbHeadsUp.onIcon(tab);
 });
 
 // Quick 260728-k2v: bring up the toolbar icon on every worker wake. The module
@@ -20898,8 +19839,8 @@ async function applyVoiceInputDefaultOff() {
 // The mic used the browser's speech recognition by default until FSB's hosted
 // transcription arrived, and every Control Panel save wrote that default, so a
 // saved 'browser' does not show that anyone chose it. Each install switches it
-// to 'fsb' once; the side panel shows where recordings go before the first one,
-// and a later 'browser' is the user's own choice. Whisper, which runs on the
+// to 'fsb' once; FSB shows where recordings go before the first one, and a
+// later 'browser' is the user's own choice. Whisper, which runs on the
 // user's own key, is kept.
 const FSB_TRANSCRIPTION_DEFAULT_MARKER = 'fsbTranscriptionDefaultApplied';
 
@@ -20915,26 +19856,17 @@ async function applyFsbTranscriptionDefault() {
   }
 }
 
-// The side panel exists only while the built-in autopilot does
-// (FsbPlatform.caps.builtInAI). Chrome keeps each install's "open the panel
-// on icon click" setting across updates, and while it is on the toolbar click
-// never reaches chrome.action.onClicked. So it is set on every worker start:
-// with the panel off, the click opens the Control Panel instead.
-async function fsbApplySidePanelAvailability() {
-  const panelOn = globalThis.FsbPlatform?.caps?.builtInAI !== false;
+// FSB had a side panel until the bar took its place. Chrome keeps each
+// install's "open the panel on icon click" setting across updates, and while
+// it is on, a click on the icon never reaches chrome.action.onClicked. So it
+// is turned off on every worker start.
+async function fsbTurnOffSidePanel() {
   try {
-    await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: panelOn });
-    automationLogger.debug('Side panel behavior configured', { autoOpen: panelOn });
-  } catch (error) {
-    automationLogger.debug('Side panel API not available', { chromeVersion: 'below 114' });
-  }
-  try {
-    await chrome.sidePanel.setOptions({ enabled: panelOn });
-  } catch (_error) { /* no side panel API, or no panel page to enable */ }
+    await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
+  } catch (_error) { /* no side panel API */ }
 }
-fsbApplySidePanelAvailability();
+fsbTurnOffSidePanel();
 
-// Set up side panel behavior
 chrome.runtime.onInstalled.addListener(async (details) => {
   automationLogger.logInit('extension', 'installed', { version: chrome.runtime.getManifest().version });
 
@@ -20987,16 +19919,6 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 
   // Load debug mode setting
   await loadDebugMode();
-
-  // Set default UI mode if not set
-  const { uiMode } = await chrome.storage.local.get(['uiMode']);
-  if (!uiMode && globalThis.FsbPlatform?.caps?.builtInAI !== false) {
-    await chrome.storage.local.set({ uiMode: 'sidepanel' });
-    automationLogger.debug('Default UI mode set to sidepanel', {});
-  }
-
-  // Configure whether the side panel opens on action click
-  await fsbApplySidePanelAvailability();
 
   if (details && details.reason === 'update') {
     await clearRetiredBackgroundAgentData();

@@ -13,9 +13,6 @@
  * tests/pi-bundles.test.mjs, which runs the real host against a local server.
  * Faults in the saved histories (ai/loop-session-store.js) are for
  * tests/loop-session-store.test.js, except the ones only a whole run can show.
- * Faults in the side panel (ui/sidepanel.js) are for the pi e2e suite, which
- * runs the side panel's half of "messages while it works" in a sandbox, and
- * so are the ones in the popup (ui/popup.js), which reads the same stream.
  * The bundles are what loads, so their anchors are esbuild's text of
  * pi/port-stream.js and offscreen/pi-host.js: rebuild before running this.
  * See loop-fault-runner.js for what counts as caught. FSB_LOADER picks the
@@ -31,8 +28,6 @@ const BACKGROUND = 'background.js';
 const BUNDLES = 'tests/pi-bundles.test.mjs';
 const STORE = 'ai/loop-session-store.js';
 const STORE_SUITE = 'tests/loop-session-store.test.js';
-const SIDE_PANEL = 'ui/sidepanel.js';
-const POPUP = 'ui/popup.js';
 const TOOLS = 'ai/loop-tools.js';
 const CONTEXT = 'ai/loop-context.js';
 
@@ -211,9 +206,6 @@ const FAULTS = [
   { id: 'answer-blocks-saving', file: CORE, find: 'if (!run.conversation || !run.agent || run.saved) return;', replace: 'if (!run.conversation || !run.agent || run.saved || run.kept) return;' },
   { id: 'history-not-fitted', file: CORE, find: 'if (run.earlier) await fit(run, null, false);', replace: 'void 0;' },
   { id: 'history-not-in-run', file: CORE, find: 'messages: run.earlier || [] },', replace: 'messages: [] },' },
-  { id: 'stream-for-mcp', file: CORE, find: "if (run.options.source === 'mcp') return;", replace: 'void 0;' },
-  { id: 'stream-whole-reply', file: CORE, find: ".filter(Boolean).pop() || '', LIMITS.streamChars);", replace: ".filter(Boolean).join(' ') || '', 100000);" },
-  { id: 'stream-not-final', file: CORE, find: '(!done && now - run.streamed.at < LIMITS.streamMs)', replace: '(now - run.streamed.at < LIMITS.streamMs)' },
   { id: 'store-ignores-log', file: STORE, find: 'if (gone.length) drop(gone).catch(() => {});', replace: 'void 0;' },
   { id: 'store-keeps-images', file: STORE, suite: STORE_SUITE, find: "if (!Array.isArray(m.content) || !m.content.some((b) => b && b.type === 'image')) return m;", replace: 'return m;' },
   { id: 'store-keeps-failed-replies', file: STORE, suite: STORE_SUITE, find: ".filter((m) => m && m.role !== 'system' && !failed(m))", replace: ".filter((m) => m && m.role !== 'system')" },
@@ -225,38 +217,18 @@ const FAULTS = [
   { id: 'store-empty-save-kept', file: STORE, suite: STORE_SUITE, find: 'if (!kept || kept.length === 0) { await dropNow([conversationId]); return false; }', replace: 'if (!kept) return false;' },
   { id: 'store-log-other-area', file: STORE, suite: STORE_SUITE, find: "if (area !== 'local' || !changes || !changes[LOG_KEY]) return;", replace: 'if (!changes || !changes[LOG_KEY]) return;' },
   { id: 'store-load-skips-queue', file: STORE, suite: STORE_SUITE, find: '    await queue;\n', replace: '' },
-  // ---- messages while it works: background.js and the side panel ------------------
+  // ---- typing in the bar while it works ------------------------------------------
+  { id: 'typing-never-holds', file: CORE, find: 'const bar = Tools.isRead(call.name) ? null : root.fsbHeadsUp;', replace: 'const bar = null;' },
+  { id: 'reads-wait-too', file: CORE, find: 'const bar = Tools.isRead(call.name) ? null : root.fsbHeadsUp;', replace: 'const bar = root.fsbHeadsUp;' },
+  { id: 'every-call-needs-keys', file: CORE, find: 'keyboard: Tools.usesKeyboard(call.name)', replace: 'keyboard: true' },
+  { id: 'hold-spends-the-run', file: CORE, find: '      Tools.giveBack(run, waited);\n', replace: '' },
+  { id: 'mcp-run-gets-time-back', file: TOOLS, find: 'if (!(ms > 0) || waitedFor(run)) return;', replace: 'if (!(ms > 0)) return;' },
+  { id: 'held-call-runs-anyway', file: CORE, find: 'if (waited && run.unread.size) {', replace: 'if (false) {' },
+  { id: 'focus-not-given-back', file: CORE, find: '    if (bar) bar.settled(run.session.tabId);\n', replace: '' },
+  // ---- messages while it works: background.js ------------------------------------
   { id: 'steer-from-content-script', file: BACKGROUND, find: 'const fromExtensionPage = !!sender && sender.id === chrome.runtime.id && !sender.tab;', replace: 'const fromExtensionPage = !!sender && sender.id === chrome.runtime.id;' },
   { id: 'steer-from-any-extension', file: BACKGROUND, find: 'const fromExtensionPage = !!sender && sender.id === chrome.runtime.id && !sender.tab;', replace: 'const fromExtensionPage = !!sender && !sender.tab;' },
   { id: 'composer-never-live', file: BACKGROUND, find: 'steerable: loopEngine !== FsbLoop', replace: 'steerable: false' },
-  { id: 'composer-live-for-next-loop', file: SIDE_PANEL, find: "return isRunning === true && typeof currentSessionId === 'string' && _steerableSessions.has(currentSessionId)", replace: "return isRunning === true && typeof currentSessionId === 'string'" },
-  { id: 'composer-live-under-lock', file: SIDE_PANEL, find: '    && !_chatLockedByOwnerChip && !_delegationUiState.composerLocked;', replace: '    && !_chatLockedByOwnerChip;' },
-  { id: 'alt-enter-steers', file: SIDE_PANEL, find: '_sendWhileRunning(e.altKey === true)', replace: '_sendWhileRunning(false)' },
-  { id: 'refused-steer-shown-as-sent', file: SIDE_PANEL, find: '    if (taken) {\n      addMessage(text, \'user\');', replace: '    if (true) {\n      addMessage(text, \'user\');' },
-  { id: 'queue-keeps-last-only', file: SIDE_PANEL, find: "_queuedFollowUps.set(tabId, earlier ? earlier + '\\n' + text : text);", replace: '_queuedFollowUps.set(tabId, text);' },
-  { id: 'late-message-waits', file: SIDE_PANEL, find: '  if (!isRunning) _runQueuedFollowUp(tabId);\n', replace: '' },
-  { id: 'follow-up-on-other-tab', file: SIDE_PANEL, find: 'if (!text || isRunning || tabId !== _activeTabIdSnapshot) return;', replace: 'if (!text || isRunning) return;' },
-  { id: 'follow-up-during-run', file: SIDE_PANEL, find: 'if (!text || isRunning || tabId !== _activeTabIdSnapshot) return;', replace: 'if (!text || tabId !== _activeTabIdSnapshot) return;' },
-  { id: 'follow-up-runs-twice', file: SIDE_PANEL, find: '    if (!text || isRunning || tabId !== _activeTabIdSnapshot) return;\n    _queuedFollowUps.delete(tabId);\n', replace: '    if (!text || isRunning || tabId !== _activeTabIdSnapshot) return;\n' },
-  { id: 'follow-up-over-draft', file: SIDE_PANEL, find: '    if (chatInput.textContent.trim()) {\n      chatInput.textContent = text +', replace: '    if (false) {\n      chatInput.textContent = text +' },
-  { id: 'stop-keeps-queue', file: SIDE_PANEL, find: "if (typeof _returnQueuedFollowUp === 'function') _returnQueuedFollowUp(_activeTabIdSnapshot);", replace: 'void 0;' },
-  { id: 'unread-not-returned', file: SIDE_PANEL, find: '  _returnUnreadMessages(tabId);\n  if (!_queuedFollowUps.has(tabId)) return;', replace: '  if (!_queuedFollowUps.has(tabId)) return;' },
-  { id: 'unread-on-other-tab', file: SIDE_PANEL, find: 'if (!text || tabId !== _activeTabIdSnapshot) return;\n  _unreadMessages.delete(tabId);', replace: 'if (!text) return;\n  _unreadMessages.delete(tabId);' },
-  { id: 'unread-over-draft', file: SIDE_PANEL, find: '  _unreadMessages.delete(tabId);\n  chatInput.textContent = chatInput.textContent.trim() ? text +', replace: '  _unreadMessages.delete(tabId);\n  chatInput.textContent = false ? text +' },
-  { id: 'unread-keeps-last-only', file: SIDE_PANEL, find: "_unreadMessages.set(tabId, earlier ? earlier + '\\n' + text : text);", replace: '_unreadMessages.set(tabId, text);' },
-  { id: 'complete-drops-unread', file: SIDE_PANEL, find: "if (typeof _keepUnreadMessages === 'function') _keepUnreadMessages(originatingTabId, request.unread);", replace: 'void 0;' },
-  { id: 'late-unread-dropped', file: SIDE_PANEL, find: "if (request.unread && typeof _keepLateUnreadMessages === 'function') _keepLateUnreadMessages(request.sessionId, request.tabId, request.unread);", replace: 'void 0;' },
-  { id: 'late-unread-any-session', file: SIDE_PANEL, find: "if (!_steerableSessions.has(sessionId) || typeof tabId !== 'number') return;", replace: "if (typeof tabId !== 'number') return;" },
-  { id: 'late-unread-over-running-task', file: SIDE_PANEL, find: 'if (!(entry && entry.isRunning)) _returnUnreadMessages(tabId);', replace: '_returnUnreadMessages(tabId);' },
-  { id: 'new-chat-takes-old-unread', file: SIDE_PANEL, find: "if (typeof _steerableSessions !== 'undefined') _steerableSessions.delete(currentSessionId);", replace: 'void 0;' },
-  { id: 'error-drops-unread', file: SIDE_PANEL, find: "if (typeof _keepUnreadMessages === 'function') _keepUnreadMessages(errorTabId, request.unread);", replace: 'void 0;' },
-  { id: 'idle-skips-queue', file: SIDE_PANEL, find: "if (typeof _runQueuedFollowUp === 'function') _runQueuedFollowUp(targetTabId);", replace: 'void 0;' },
-  { id: 'hint-not-translated', file: SIDE_PANEL, find: "if (key) chatInput.setAttribute('data-i18n-attr', 'data-placeholder:' + key);", replace: 'void 0;' },
-  { id: 'hint-for-every-run', file: SIDE_PANEL, find: "_setComposerHint(_steerableSessions.has(resolvedSessionId) ? _QUEUE_KEY_HINT : '');", replace: '_setComposerHint(_QUEUE_KEY_HINT);' },
-  { id: 'stream-other-session', file: SIDE_PANEL, find: "if (request.sessionId === currentSessionId && currentStatusMessage && typeof request.message === 'string') updateStatusMessage(request.message);", replace: "if (currentStatusMessage && typeof request.message === 'string') updateStatusMessage(request.message);" },
-  { id: 'stream-falls-through', file: SIDE_PANEL, find: 'updateStatusMessage(request.message);\n        break;\n      }', replace: 'updateStatusMessage(request.message);\n      }' },
-  { id: 'popup-stream-falls-through', file: POPUP, find: 'updateStatusMessage(request.message);\n        break;\n      }', replace: 'updateStatusMessage(request.message);\n      }' },
-  { id: 'popup-stream-other-session', file: POPUP, find: "if (request.sessionId === currentSessionId && !stopRequested && currentStatusMessage && typeof request.message === 'string') updateStatusMessage(request.message);", replace: "if (currentStatusMessage && typeof request.message === 'string') updateStatusMessage(request.message);" },
   // ---- the worker half of the port (the bundle) ---------------------------------
   { id: 'port-drops-tool-choice', file: PORT, find: '    "identity",\n    "toolChoice"\n', replace: '    "identity"\n' },
   { id: 'port-skips-prepare', file: PORT, find: 'request = settings.prepare(request);', replace: 'void 0;' },

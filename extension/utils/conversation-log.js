@@ -1,28 +1,23 @@
 /**
- * Phase 12 FINT-23 -- pure-helper sidecar for the side panel's
- * per-conversation persistent message log.
+ * The messages of each conversation with the autopilot (self.FsbConversationLog):
+ * pure helpers over one stored envelope, and update(), the one way the worker
+ * writes it. utils/heads-up-controller.js uses it, and background.js for a
+ * run's last message.
  *
  * Storage key: 'fsbConversationMessages' (CONTEXT D-01 + D-02).
  * Envelope: { v: 1, byConv: { '<convId>': log, ... }, lru: ['<convId>', ...] }.
  * Log: { v: 1, messages: [{role, content, timestamp, kind}, ...], lastWriteAt, createdAt }.
- * UI rows may carry uiMessage: { english, subs? }; content stays readable on its own.
  * Cap: 50 conversations; tail-eviction on 51st insert (D-04).
- * Debounce: 200ms per convId; clear-and-replace (D-03).
  *
- * Test-seam: sidecar performs ZERO host-extension API calls. The caller
- * owns envelope read/write; the debouncer accepts injected setTimeoutFn +
- * clearTimeoutFn so Node tests advance simulated time deterministically.
+ * The caller passes the storage area, so tests need no chrome.
  *
- * Classic-script load shape: registers on globalThis for sidepanel
- * consumption AND exports for Node tests. Mirrors
- * extension/ui/sidepanel-tab-conv-store.js (Phase 11 sidecar).
+ * Loaded by the service worker as a classic script; exports for Node tests.
  */
 (function(global) {
   'use strict';
 
   var STORAGE_KEY = 'fsbConversationMessages';
   var DEFAULT_CAP = 50;
-  var DEFAULT_DEBOUNCE_MS = 200;
   var ENVELOPE_VERSION = 1;
   var ALLOWED_ROLES = { user: true, assistant: true };
   var ALLOWED_KINDS = { text: true, progress: true, tool: true, error: true };
@@ -118,34 +113,6 @@
     return true;
   }
 
-  // Copy only JSON-safe catalog sources. Bad optional metadata must never
-  // discard the message's readable fallback text.
-  function cloneUiMessage(value, depth) {
-    depth = depth || 0;
-    if (depth > 8 || !value || typeof value !== 'object' || Array.isArray(value)
-        || !Object.prototype.hasOwnProperty.call(value, 'english')
-        || typeof value.english !== 'string' || value.english.length === 0) return null;
-    var copy = { english: value.english };
-    if (Object.prototype.hasOwnProperty.call(value, 'subs') && value.subs !== undefined) {
-      if (!value.subs || typeof value.subs !== 'object' || Array.isArray(value.subs)) return null;
-      copy.subs = {};
-      var names = Object.keys(value.subs);
-      for (var i = 0; i < names.length; i++) {
-        var sub = value.subs[names[i]];
-        if (sub === undefined) continue;
-        if (sub !== null && typeof sub !== 'string' && typeof sub !== 'boolean'
-            && !(typeof sub === 'number' && Number.isFinite(sub))) {
-          sub = cloneUiMessage(sub, depth + 1);
-          if (!sub) return null;
-        }
-        Object.defineProperty(copy.subs, names[i], {
-          value: sub, enumerable: true, writable: true, configurable: true
-        });
-      }
-    }
-    return copy;
-  }
-
   /**
    * Append a message to the per-convId log. Lazy-creates the per-convId log on
    * first call. Updates lastWriteAt + LRU. Enforces cap. Mutates envelope in
@@ -182,8 +149,6 @@
     };
     if (typeof msg.sessionId === 'string') row.sessionId = msg.sessionId;
     if (msg.terminal === true) row.terminal = true;
-    var uiMessage = msg.role === 'assistant' && msg.kind !== 'tool' ? cloneUiMessage(msg.uiMessage) : null;
-    if (uiMessage) row.uiMessage = uiMessage;
     log.messages.push(row);
     log.lastWriteAt = now;
     _touchLru(envelope, key);
@@ -212,8 +177,6 @@
       var row = { role: m.role, content: m.content, timestamp: m.timestamp, kind: m.kind };
       if (typeof m.sessionId === 'string') row.sessionId = m.sessionId;
       if (m.terminal === true) row.terminal = true;
-      var uiMessage = m.role === 'assistant' && m.kind !== 'tool' ? cloneUiMessage(m.uiMessage) : null;
-      if (uiMessage) row.uiMessage = uiMessage;
       out.push(row);
     }
     return out;
@@ -222,9 +185,8 @@
   /**
    * QT-wnz Codex-4 -- idempotency check for terminal completion messages.
    * Returns true if any message in convId's log has sessionId === sessionId
-   * AND terminal === true. Used by sidepanel automationComplete handler to
-   * skip duplicate persist+render when background or another sidepanel
-   * context has already written the terminal.
+   * AND terminal === true. Used by utils/heads-up-controller.js to
+   * skip a second write when the run already wrote its own terminal.
    *
    * @param {object} envelope
    * @param {string} convId
@@ -260,111 +222,46 @@
     if (idx !== -1) envelope.lru.splice(idx, 1);
   }
 
+  // Writes in turn: a run's last message comes from two places at once.
+  var writes = Promise.resolve();
+
   /**
-   * Factory producing a per-convId debouncer with clear-and-replace semantics.
-   * Each call to schedule(convId, cb) clears any pending timer for that convId
-   * AND replaces it with a fresh debounceMs timer. flush(convId) forces
-   * synchronous timer cancel + immediate callback fire. flushAll() iterates
-   * over all pending convIds + flushes each. cancel(convId) clears the timer
-   * without firing the callback.
-   *
-   * Dependency-injected setTimeoutFn + clearTimeoutFn so smoke tests can
-   * synchronously advance simulated time. Defaults to globalThis setTimeout /
-   * clearTimeout.
-   *
-   * @param {{debounceMs?:number, setTimeoutFn?:function, clearTimeoutFn?:function}} [opts]
-   * @returns {{schedule:function, flush:function, flushAll:function, cancel:function, _hasPending:function}}
+   * Reads the stored envelope, lets change() edit it, and writes it back,
+   * after every update asked for before it. change() returns false when there
+   * is nothing to write.
+   * @param {{get:function, set:function}} area - chrome.storage.local
+   * @param {function(object): *} change
+   * @returns {Promise<void>}
    */
-  function createDebouncer(opts) {
-    opts = opts || {};
-    var debounceMs = (typeof opts.debounceMs === 'number' && opts.debounceMs >= 0)
-      ? opts.debounceMs
-      : DEFAULT_DEBOUNCE_MS;
-    var _setTimeoutFn = (typeof opts.setTimeoutFn === 'function')
-      ? opts.setTimeoutFn
-      : function (fn, ms) { return setTimeout(fn, ms); };
-    var _clearTimeoutFn = (typeof opts.clearTimeoutFn === 'function')
-      ? opts.clearTimeoutFn
-      : function (id) { return clearTimeout(id); };
-    var _pending = {};
-
-    function schedule(convId, cb) {
-      var key = _normalizeConvId(convId);
-      if (key === null || typeof cb !== 'function') return;
-      var existing = _pending[key];
-      if (existing && existing.timerId !== null) {
-        _clearTimeoutFn(existing.timerId);
-      }
-      var entry = { timerId: null, cb: cb };
-      _pending[key] = entry;
-      entry.timerId = _setTimeoutFn(function () {
-        entry.timerId = null;
-        delete _pending[key];
-        try { Promise.resolve(cb()).catch(function () {}); }
-        catch (_e) { /* swallow */ }
-      }, debounceMs);
-    }
-
-    async function flush(convId) {
-      var key = _normalizeConvId(convId);
-      if (key === null) return;
-      var entry = _pending[key];
-      if (!entry) return;
-      if (entry.timerId !== null) _clearTimeoutFn(entry.timerId);
-      delete _pending[key];
-      try { await Promise.resolve(entry.cb()); }
-      catch (_e) { /* swallow */ }
-    }
-
-    async function flushAll() {
-      var keys = Object.keys(_pending);
-      for (var i = 0; i < keys.length; i++) {
-        await flush(keys[i]);
-      }
-    }
-
-    function cancel(convId) {
-      var key = _normalizeConvId(convId);
-      if (key === null) return;
-      var entry = _pending[key];
-      if (!entry) return;
-      if (entry.timerId !== null) _clearTimeoutFn(entry.timerId);
-      delete _pending[key];
-    }
-
-    function _hasPending(convId) {
-      var key = _normalizeConvId(convId);
-      if (key === null) return false;
-      return _pending[key] !== undefined;
-    }
-
-    return {
-      schedule: schedule,
-      flush: flush,
-      flushAll: flushAll,
-      cancel: cancel,
-      _hasPending: _hasPending
-    };
+  function update(area, change) {
+    var task = writes.then(async function () {
+      var bag = await area.get(STORAGE_KEY);
+      var envelope = isValidEnvelope(bag[STORAGE_KEY]) ? bag[STORAGE_KEY] : emptyEnvelope();
+      if (change(envelope) === false) return;
+      var next = {};
+      next[STORAGE_KEY] = envelope;
+      await area.set(next);
+    });
+    writes = task.catch(function () {});
+    return task;
   }
 
   var exportsObj = {
     STORAGE_KEY: STORAGE_KEY,
     DEFAULT_CAP: DEFAULT_CAP,
-    DEFAULT_DEBOUNCE_MS: DEFAULT_DEBOUNCE_MS,
     ENVELOPE_VERSION: ENVELOPE_VERSION,
     emptyEnvelope: emptyEnvelope,
     isValidEnvelope: isValidEnvelope,
-    cloneUiMessage: cloneUiMessage,
     appendMessage: appendMessage,
     getMessages: getMessages,
     dropConversationMessages: dropConversationMessages,
     hasTerminalForSession: hasTerminalForSession,
     _touchLru: _touchLru,
     _enforceLruCap: _enforceLruCap,
-    createDebouncer: createDebouncer
+    update: update
   };
 
-  global.FSBSidepanelMessageLog = exportsObj;
+  global.FsbConversationLog = exportsObj;
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = exportsObj;

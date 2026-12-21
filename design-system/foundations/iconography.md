@@ -23,8 +23,8 @@ None. Icons take the text colour or the accent.
 ## Known gaps
 
 - **Delivery differs between surfaces.**
-  - The side panel, popup and control panel load Font Awesome from cdnjs.
-  - Onboarding uses a vendored copy (`extension/assets/onboarding/fontawesome`).
+  - The control panel, onboarding and the recording player use a vendored copy (`extension/assets/onboarding/fontawesome`).
+  - The page overlays draw their few glyphs as inline SVG, since a shadow root on someone else's page has no icon font.
   - The showcase self-hosts subsets.
 - **Not every provider mark is `currentColor`.** `openrouter.svg` uses a fixed white fill, `openclaw.svg` keeps its own colours, and `meta.svg` sets no fill, so it draws in the SVG default black.
 - **`windsurf.svg` is in the design system only.** No shipped surface uses it yet.
@@ -33,5 +33,5 @@ None. Icons take the text colour or the accent.
 
 - [showcase/angular/src/styles/icons/icons.manifest.json](../../showcase/angular/src/styles/icons/icons.manifest.json), [build-icon-fonts.mjs](../../showcase/angular/scripts/build-icon-fonts.mjs)
 - [tests/icon-fonts-parity.test.js](../../tests/icon-fonts-parity.test.js)
-- [extension/ui/sidepanel.html](../../extension/ui/sidepanel.html) the Font Awesome `<link>`
+- [extension/ui/control_panel.html](../../extension/ui/control_panel.html) the Font Awesome `<link>`; [extension/content/heads-up.js](../../extension/content/heads-up.js) `ICONS`
 - [showcase/assets/providers/](../../showcase/assets/providers/claude.svg)

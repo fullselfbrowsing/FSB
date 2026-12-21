@@ -19,10 +19,9 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCOPE = [
-  'extension/ui/sidepanel.html',
-  'extension/ui/sidepanel.js',
-  'extension/ui/popup.html',
-  'extension/ui/popup.js',
+  'extension/ui/heads-up.html',
+  'extension/ui/heads-up.js',
+  'extension/content/heads-up.js',
   'extension/ui/options.js',
   'extension/ui/vault-page.js',
   'extension/vault/vault-io-page.js',

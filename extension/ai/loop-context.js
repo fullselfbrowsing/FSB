@@ -95,7 +95,7 @@
     return value.length <= max ? value : value.slice(0, Math.max(0, max - 1)) + '…';
   }
 
-  // The previous task and its result from the side panel's conversation log.
+  // The previous task and its result from the conversation log (utils/conversation-log.js).
   // Returns '' when there is nothing usable; the caller omits the block.
   function earlierBlock(envelope, conversationId, sessionId) {
     try {

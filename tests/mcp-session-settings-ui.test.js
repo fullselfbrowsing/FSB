@@ -11,11 +11,11 @@ const vm = require('vm');
 
 const OPTIONS_PATH = path.resolve(__dirname, '..', 'extension', 'ui', 'options.js');
 const HTML_PATH = path.resolve(__dirname, '..', 'extension', 'ui', 'control_panel.html');
-const SIDEPANEL_PATH = path.resolve(__dirname, '..', 'extension', 'ui', 'sidepanel.js');
+const HEADSUP_PATH = path.resolve(__dirname, '..', 'extension', 'utils', 'heads-up-controller.js');
 const BACKGROUND_PATH = path.resolve(__dirname, '..', 'extension', 'background.js');
 const options = fs.readFileSync(OPTIONS_PATH, 'utf8');
 const html = fs.readFileSync(HTML_PATH, 'utf8');
-const sidepanel = fs.readFileSync(SIDEPANEL_PATH, 'utf8');
+const headsUp = fs.readFileSync(HEADSUP_PATH, 'utf8');
 const background = fs.readFileSync(BACKGROUND_PATH, 'utf8');
 
 let passed = 0;
@@ -93,27 +93,17 @@ const optionsDelete = options.slice(optionsDeleteStart, optionsDeleteEnd);
 const optionsClearStart = options.indexOf('async function clearAllSessions()', optionsDeleteEnd);
 const optionsClearEnd = options.indexOf('// Session functions are now accessed', optionsClearStart);
 const optionsClear = options.slice(optionsClearStart, optionsClearEnd);
-const sidepanelDeleteStart = sidepanel.indexOf('async function deleteHistorySession(sessionId)');
-const sidepanelDeleteEnd = sidepanel.indexOf('async function loadSessionView', sidepanelDeleteStart);
-const sidepanelDelete = sidepanel.slice(sidepanelDeleteStart, sidepanelDeleteEnd);
-const sidepanelClearStart = sidepanel.indexOf('async function clearAllHistorySessions()');
-const sidepanelClearEnd = sidepanel.indexOf('function formatSessionDate', sidepanelClearStart);
-const sidepanelClear = sidepanel.slice(sidepanelClearStart, sidepanelClearEnd);
-
 check(optionsDelete.includes("action: 'deleteSessionHistory'") &&
-      sidepanelDelete.includes("action: 'deleteSessionHistory'"),
+      headsUp.includes("action: 'deleteSessionHistory'"),
   'both history UIs delegate individual deletion to the service worker');
-check(optionsClear.includes("action: 'clearSessionHistory'") &&
-      sidepanelClear.includes("action: 'clearSessionHistory'"),
-  'both history UIs delegate clear-all to the service worker');
-check(!/chrome\.storage\.local\.(?:set|remove)/.test(optionsDelete + optionsClear + sidepanelDelete + sidepanelClear),
+check(optionsClear.includes("action: 'clearSessionHistory'"),
+  'the control panel delegates clear-all to the service worker');
+check(!/chrome\.storage\.local\.(?:set|remove)/.test(optionsDelete + optionsClear),
   'history UIs no longer mutate session storage directly');
-check(optionsDelete.indexOf('if (!response?.success)') < optionsDelete.indexOf('loadSessionList()') &&
-      sidepanelDelete.indexOf('if (!response?.success)') < sidepanelDelete.indexOf('loadHistoryList()'),
-  'individual-delete views refresh only after a successful response');
-check(optionsClear.indexOf('if (!response?.success)') < optionsClear.indexOf('loadSessionList()') &&
-      sidepanelClear.indexOf('if (!response?.success)') < sidepanelClear.indexOf('loadHistoryList()'),
-  'clear-all views refresh only after a successful response');
+check(optionsDelete.indexOf('if (!response?.success)') < optionsDelete.indexOf('loadSessionList()'),
+  'the individual-delete view refreshes only after a successful response');
+check(optionsClear.indexOf('if (!response?.success)') < optionsClear.indexOf('loadSessionList()'),
+  'the clear-all view refreshes only after a successful response');
 check(/case 'deleteSessionHistory':[\s\S]*automationLogger\.deleteSession\(sessionId\)/.test(background),
   'background deletion action uses the race-safe automation logger path');
 check(/case 'clearSessionHistory':[\s\S]*automationLogger\.clearAllSessions\(\)/.test(background),

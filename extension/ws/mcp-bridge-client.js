@@ -3435,7 +3435,7 @@ class MCPBridgeClient {
     // FSB asks the user to approve the card fill before the card is read:
     // on the page under vaultProtocol 2 (with the vault PIN in the same
     // step when the vault is locked, and a choice of cards when none was
-    // named), and in its side panel for an older server.
+    // named), and in the Control Panel for an older server.
     const tabId = resolved.tabId;
     const client = await this._visualClientLabel(tabId);
     return vaultFill.fillCardInTab(

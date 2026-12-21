@@ -6,7 +6,7 @@ Quick, eased and quiet. One long loop, the hero glow, and nothing that bounces.
 
 - **MUST** use the three durations, all eased: 150ms for colour and border, 250ms for transform, shadow and most state changes, 400ms for slow reveals (`--transition-fast`, `--transition-base`, `--transition-slow`).
 - **Hover:** cards lift 4px and buttons 2px, with a border-colour step. Dimmed elements rise in opacity on hover. Press has no separate style.
-- **MUST NOT** use bounce, spring or scale-in. The only decorative loop on the site is the hero glow, a soft orange radial that breathes on a 12–14s cycle.
+- **MUST NOT** use bounce, spring or scale-in. One recorded exception: the status pill and the [Heads up](../surfaces/heads-up.md) bar and cards on it overshoot, as the owner's boards draw them ([0041](../decisions/0041-heads-up-replaces-the-side-panel.md)). The only decorative loop on the site is the hero glow, a soft orange radial that breathes on a 12–14s cycle.
 - **MUST** honour `prefers-reduced-motion`. With it on, transitions and loops stop or drop to a single resting frame; shapes and colours may still change.
 - **MUST** plan motion toward the end state. When someone describes a motion by naming its parts ("everything zooms out and then readjusts"), every part they name is unwanted. Remove them rather than smoothing the jank between them.
 - **MUST NOT** shrink or zoom a section to make room for content that opens inside it. Keep its size and scroll inside it. See [0007](../decisions/0007-depth-pages-on-phones.md).
@@ -32,10 +32,9 @@ Quick, eased and quiet. One long loop, the hero glow, and nothing that bounces.
 
 - **Control panel timing differs.** options.css uses 150/200/300ms ease-in-out under the same token names.
 - **Literal durations dominate.** The showcase has about 318 literal durations against 82 token uses.
-- **No global reduced-motion guard on the site.** styles.scss gates only `scroll-behavior`; each page handles reduced motion itself, and the popup does not handle it at all.
+- **No global reduced-motion guard on the site.** styles.scss gates only `scroll-behavior`; each page handles reduced motion itself.
 - The design-system specimen pages do have a global guard in [../tokens/reset.css](../tokens/reset.css).
 - **Onboarding's install fan overshoots** (`cubic-bezier(0.34, 1.56, 0.64, 1)` on `.install-fan.open` and `.install-fan-item`), and the fan and the pinned toolbar icon scale in. Under reduced motion the flag scramble, the client rotation and most transitions keep running ([onboarding](../surfaces/onboarding.md#known-issues)).
-- **The status pill bounces.** It pops in from 30% scale on an overshooting curve, grows on `cubic-bezier(0.5, 0, 0.15, 1.22)` and scales new text in from 110%, against the rules above. The motion comes from the PillMotion board, so it needs a recorded exception or a change ([overlays](../surfaces/overlays.md#known-issues)).
 
 ## Evidence
 

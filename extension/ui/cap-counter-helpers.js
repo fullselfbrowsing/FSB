@@ -14,7 +14,7 @@
  * Contract (per 243-04-PLAN.md):
  *   - computeActiveAgentCount(envelope) -> integer count of records keys
  *     filtered to NOT start with the 'legacy:' prefix. Phase 240's synthesized
- *     legacy:popup / legacy:sidepanel / legacy:autopilot agents live forever
+ *     legacy:headsup / legacy:autopilot agents live forever
  *     once any FSB UI surface opens, so they must NOT inflate the user-facing
  *     active-agent count (Pitfall 1 per 243-RESEARCH.md).
  *   - formatCounterText(active, cap) -> 'N of M active' display string. Falls

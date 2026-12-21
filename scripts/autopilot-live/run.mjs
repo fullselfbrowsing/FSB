@@ -16,7 +16,7 @@
 // - stores the provider settings in that profile with a dummy key (the proxy
 //   holds the real one) and sets fsbLoopEngine per run, which only a tree
 //   with the old loop reads;
-// - starts each task the way the side panel does (handleStartAutomation),
+// - starts each task the way the bar on the page does (handleStartAutomation),
 //   waits for the terminal message, then records it, every lifecycle message
 //   for the session, the proxy's calls for the run, the session's log
 //   entries, the end page's address, title and text, and a screenshot.
@@ -328,7 +328,7 @@ export async function runOne({ session, ext, task, loop, tag, proxyPort, proxyLo
   const startedAt = Date.now();
   const response = await evaluate(ws, `new Promise((resolve) => {
     handleStartAutomation({ action: 'startAutomation', task: ${JSON.stringify(taskText)}, tabId: ${tabId} },
-      { url: chrome.runtime.getURL('ui/sidepanel.html') }, resolve);
+      { url: chrome.runtime.getURL('ui/heads-up.html') }, resolve);
   })`, 30000);
   const sessionId = response && response.sessionId;
   const record = { tag, taskId: task.id, loop, task: taskText, startUrl, startedAt: new Date(startedAt).toISOString(), response, sessionId };

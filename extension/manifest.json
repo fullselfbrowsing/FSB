@@ -46,9 +46,6 @@
       "128": "assets/icon128.png"
     }
   },
-  "side_panel": {
-    "default_path": "ui/sidepanel.html"
-  },
   "options_page": "ui/control_panel.html",
   "web_accessible_resources": [
     {
@@ -60,6 +57,7 @@
         "utils/diagnostics-ring-buffer.js",
         "offscreen/lattice-host.html",
         "ui/credential-sheet.html",
+        "ui/heads-up.html",
         "assets/onboarding/fonts/poppins-100.ttf",
         "assets/onboarding/fonts/poppins-900.ttf"
       ],

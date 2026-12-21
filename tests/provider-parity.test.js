@@ -96,7 +96,7 @@ const { EXECUTION_MODES } = require(path.join(REPO_ROOT, 'extension', 'ai', 'eng
 const delegationPreflight = require(path.join(REPO_ROOT, 'extension', 'utils', 'delegation-preflight.js'));
 const { Config } = require(path.join(REPO_ROOT, 'extension', 'config', 'config.js'));
 const optionsSource = fs.readFileSync(path.join(REPO_ROOT, 'extension', 'ui', 'options.js'), 'utf8');
-const sidepanelSource = fs.readFileSync(path.join(REPO_ROOT, 'extension', 'ui', 'sidepanel.js'), 'utf8');
+const barSource = fs.readFileSync(path.join(REPO_ROOT, 'extension', 'utils', 'heads-up-controller.js'), 'utf8');
 const backgroundSource = fs.readFileSync(path.join(REPO_ROOT, 'extension', 'background.js'), 'utf8');
 
 async function run() {
@@ -385,24 +385,19 @@ async function run() {
     (candidate || 'empty') + ': only an exact shipped agent provider pair is executable');
   }
 
-  const sendHandler = sourceBetween(
-    sidepanelSource,
-    'async function handleSendMessage() {',
-    'async function _handleLegacySendMessage(message) {',
-  );
-  const legacySend = sourceBetween(
-    sidepanelSource,
-    'async function _handleLegacySendMessage(message) {',
-    '// Stop automation',
-  );
-  check(sendHandler.indexOf("preflight.kind === 'api'")
-      < sendHandler.indexOf("preflight.kind !== 'agent'")
-      && /preflight\.kind === 'api'[\s\S]*await _handleLegacySendMessage\(message\);[\s\S]*return;/.test(sendHandler),
-    'normal API side-panel sends fall through to the established legacy handler before agent UI mutation');
-  check(/action: 'startAutomation'/.test(legacySend)
-      && /addMessage\(message, 'user'\)/.test(legacySend)
-      && !/FSB_DELEGATION_(?:CONSENT|START)/.test(legacySend),
-    'the established API side-panel send envelope remains behaviorally separate from delegation');
+  // A task from the bar on the page (utils/heads-up-controller.js): the same
+  // check decides whether it runs here or goes to a coding agent.
+  const barStart = sourceBetween(barSource, 'async function start(tabId, task) {', "// ---- a task handed to a coding agent");
+  const barHandOff = sourceBetween(barSource, 'async function handOff(', 'async function beginAgent(');
+  const agentAt = barStart.indexOf("checked.kind === 'agent') return handOff(");
+  const refusedAt = barStart.indexOf("checked.kind !== 'api') {");
+  const runAt = barStart.indexOf("action: 'startAutomation'");
+  check(agentAt !== -1 && agentAt < refusedAt && refusedAt < runAt,
+    'the bar starts a run only for an API provider, after the agent and refused cases');
+  check(/append\(conversationId, 'user', text\)/.test(barStart)
+      && !/FSB_DELEGATION_(?:CONSENT|START)/.test(barStart)
+      && !/startAutomation/.test(barHandOff),
+    'a run in this browser and a task handed to a coding agent stay separate');
 
   const backgroundStart = sourceBetween(
     backgroundSource,
@@ -417,7 +412,7 @@ async function run() {
   check(agentBranch.includes('fsbDelegationConsentCommand')
       && !/agentProviderId|modelProvider/.test(agentBranch)
       && backgroundStart.indexOf("providerKind === 'agent'")
-        < backgroundStart.indexOf('chrome.sidePanel.setOptions'),
+        < backgroundStart.indexOf('// Get the target tab ID'),
     'background diverts only authoritative agent kind while API start ordering remains intact');
 
   // -------------------------------------------------------------------------

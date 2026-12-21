@@ -152,8 +152,8 @@ There are three palettes, each tied to where it ships ([decision 0002](design-sy
 | Palette | Ships on | Default | Theme switch |
 |---|---|---|---|
 | Site | the showcase (every route) and extension onboarding | dark | `[data-theme="light"]` |
-| Product | side panel, popup, control panel | light | `[data-theme="dark"]` |
-| Overlay | everything drawn on web pages | dark cards | none |
+| Product | control panel, recording player | light | `[data-theme="dark"]` |
+| Overlay | everything drawn on web pages, the autopilot's bar included | dark cards | none |
 
 ## Colors
 
@@ -190,7 +190,7 @@ Rules: `@design-system/foundations/typography.md`.
 - **Sections.** 80px apart; 48px on phones.
 - **Nav.** 64px tall; 56px on phones.
 - **Spacing.** A 4px grid: 4, 8, 12, 16, 20, 24, 32, 48.
-- **Side panel.** It holds at 350px and 500px wide.
+- **Heads up.** The bar and its buttons fit a 480px window.
 - **Depth pages** (home, about, privacy, support) are fixed 3D stages. On phones:
   - on home, about and support, every plane fits one screen (privacy stays a scrolling document);
   - nothing scrolls sideways;
@@ -219,7 +219,7 @@ Rules: `@design-system/foundations/elevation.md`.
 ## Motion & Micro-interaction
 
 - **Durations:** 150ms for colour, 250ms for transform and state, 400ms for slow reveals, all eased.
-- **Hover:** cards lift 4px, buttons 2px. No bounce, spring or scale-in.
+- **Hover:** cards lift 4px, buttons 2px. No bounce, spring or scale-in. The status pill and the Heads up bar on it are the one recorded exception ([decision 0041](design-system/decisions/0041-heads-up-replaces-the-side-panel.md)).
 - **Reduced motion:** honour `prefers-reduced-motion` everywhere.
 - **Plan motion toward the end state.** When someone names the parts of a motion that feel wrong, every part they name goes.
 - **Showcase keyframes:** prefix the names per page. Never put an `animation` in an Angular inline style; it silently does nothing.
@@ -248,9 +248,8 @@ Rules: `@design-system/foundations/voice-and-copy.md`.
 FSB has no component library. The design tool's prototyping kit lives in `design-system/components/` for canvases only. `@design-system/components/README.md` maps each prototype to the shipped CSS class or Angular template and lists where they differ. The surfaces are documented one page each:
 
 - [showcase](design-system/surfaces/showcase.md)
-- [side panel](design-system/surfaces/side-panel.md), which the toolbar icon opens in Chrome ([decision 0038](design-system/decisions/0038-autopilot-back-on-in-chrome.md))
-- [popup](design-system/surfaces/popup.md)
-- [control panel](design-system/surfaces/control-panel.md), which the toolbar icon opens instead wherever FSB runs MCP-only (Safari)
+- [Heads up](design-system/surfaces/heads-up.md), the autopilot's bar on the page, which the toolbar icon opens in Chrome ([decision 0041](design-system/decisions/0041-heads-up-replaces-the-side-panel.md))
+- [control panel](design-system/surfaces/control-panel.md), which the toolbar icon opens instead wherever FSB runs MCP-only (Safari), and on pages Chrome keeps extensions off
 - [onboarding](design-system/surfaces/onboarding.md)
 - [overlays](design-system/surfaces/overlays.md)
 - [vault](design-system/surfaces/vault.md); its sheet asks for the fields a sign-in page shows, and only those a saved login lacks ([decision 0031](design-system/decisions/0031-login-fields-beyond-the-password.md))
@@ -258,10 +257,11 @@ FSB has no component library. The design tool's prototyping kit lives in `design
 ## Overlays
 
 - **Hosting.** Each overlay is a shadow-root host promoted to the top layer. Hosts are click-through except where the user must click.
+- **Typed text and answers** never sit in a page's own document, shadow roots included: the page hears the keys. They go in an extension frame ([decision 0009](design-system/decisions/0009-secret-input-in-extension-frame.md)).
 - **Fonts** inside a shadow root are ignored, so overlays use the system stack or draw outlines. The status pill sets its labels in the platform monospace stack.
 - **Silence:** after 60s without an update the page's overlays show a waiting state, and the page removes them 120s after that, 180s after the last update (the overlay watchdog in `extension/content/messaging.js`). The service worker keeps its own 60s and 120s clocks (`MCP_VISUAL_SESSION_DEGRADE_AFTER_MS`, `MCP_VISUAL_SESSION_ORPHAN_CLEAR_AFTER_MS` in `extension/utils/mcp-visual-session.js`).
 - **What raises an overlay:** action tools, which carry a visual reason and the calling client. Reads such as `read_page` stay silent.
-- **The status pill** replaced the progress card ([decision 0008](design-system/decisions/0008-status-pill-replaces-progress-card.md)). It grows inward from one of six positions along the top and bottom edges. A drag or the control panel sets the position for every site and for vault prompts. Top right is the default. The pill plays the toolbar icon's motions on one clock. [Pill placement](design-system/decisions/0030-pill-placement.md)
+- **The status pill** replaced the progress card ([decision 0008](design-system/decisions/0008-status-pill-replaces-progress-card.md)). It grows inward from one of six positions along the top and bottom edges. A drag or the control panel sets the position for every site and for vault prompts. Bottom center is the default. A press opens it into the [Heads up](design-system/surfaces/heads-up.md) bar. The pill plays the toolbar icon's motions on one clock. [Pill placement](design-system/decisions/0030-pill-placement.md)
 - **Session recordings** keep the overlays, with quoted text blanked, and the player draws them back. Its "Show FSB overlays" switch hides them. The vault pill and the element inspector are never recorded ([decision 0027](design-system/decisions/0027-session-recordings-show-overlays.md)).
 
 Detail: `@design-system/surfaces/overlays.md`.
@@ -269,7 +269,7 @@ Detail: `@design-system/surfaces/overlays.md`.
 ## Accessibility
 
 - **Focus:** visible on every interactive element (`--fsb-focus-ring` on product pages).
-- **Targets:** new controls are at least 44×44px. The side panel's delegated-run actions already are; its older header and composer buttons are smaller.
+- **Targets:** new controls are at least 44×44px.
 - **Contrast:** WCAG AA in both themes of each palette.
 - **Colour** is never the only signal.
 - **Keyboard:** every action is reachable.
@@ -299,26 +299,22 @@ Rules: `@design-system/foundations/accessibility.md`.
 
 These are open, or decided and not yet applied. Each has a home in a foundation or surface page.
 
-1. **Product pages keep page-only dark tones.** Every product page takes its dark surfaces and status colours from the core ([0011](design-system/decisions/0011-product-dark-is-near-black.md), [0015](design-system/decisions/0015-status-colours-soften-in-dark-mode.md), [0017](design-system/decisions/0017-side-panel-uses-core-dark-surfaces.md)). The side panel and popup still declare their own message tones (system, AI, error, action), and the control panel its 14% status washes and `--shadow-xl`. `sidepanel.css` is hash-pinned.
+1. **Product pages keep page-only dark tones.** Every product page takes its dark surfaces and status colours from the core ([0011](design-system/decisions/0011-product-dark-is-near-black.md), [0015](design-system/decisions/0015-status-colours-soften-in-dark-mode.md), [0017](design-system/decisions/0017-side-panel-uses-core-dark-surfaces.md)). The control panel still declares its 14% status washes and `--shadow-xl`.
 2. **Google Fonts never load on the showcase.** Its Content-Security-Policy refuses them, so Outfit and `'Poppins'` outside the wordmark render in their fallbacks. The wordmark's F and S are one-glyph `data:` faces in `fsb-wordmark.css`.
 3. **The status pill draws its own wordmark.** Its outlined B is a 0.68em B, short of the 0.74em every other copy uses, and its F is Poppins 200. `fsb-wordmark-parity.test.js` does not read it.
 4. **Control panel timings differ.** options.css uses 150/200/300ms ease-in-out under the site's token names.
 5. **Status gaps:**
    - The control panel's `.status-toast` carries errors.
    - Green, amber and the Beta badge's white label fail AA as small text on white (2.5:1, 3.2:1 and 3.0:1). Text in these roles needs a darker shade.
-   - Orange text on a light surface fails AA: `#ff6b35` is 2.84:1 on white and 2.47:1 on its soft wash (the transcribing mic, the recon button and the AI memory badge). A darker text orange is an open decision.
+   - Orange text on a light surface fails AA: `#ff6b35` is 2.84:1 on white and 2.47:1 on its soft wash (the AI memory badge). A darker text orange is an open decision.
    - The control panel's "Stop all" button is white on the softer dark red (2.99:1); its `#b91c1c` hover needs the white.
    - Tonal alert shades (`#991b1b` on `#fee2e2` and similar) are still literals ([0014](design-system/decisions/0014-product-status-colours-one-per-role.md), [0016](design-system/decisions/0016-indigo-folds-into-brand-orange.md)).
 6. **No type-size or motion tokens ship yet.** Stacking layers have tokens now (`--fsb-z-*`, `--z-*`; [decision 0013](design-system/decisions/0013-name-values-before-changing-them.md)). The site still re-declares three `--fsb-*` names with its own values; `--fsb-primary-soft` now reads the site's `--primary-soft`.
 7. **Raw values remain.**
    - `design-system/style-literals.baseline.json` records them per file, and the counts may only fall. HTML inline styles are not counted yet.
    - The conflicts named in [0013](design-system/decisions/0013-name-values-before-changing-them.md) are settled ([0014](design-system/decisions/0014-product-status-colours-one-per-role.md) to [0018](design-system/decisions/0018-brand-orange-transparencies-four-steps.md)), except shadows, which need a scale first. Shadows and focus rings keep literal alphas.
-8. **The vault surfaces predate the colour decisions.** The side panel's `.vp` prompts and the credential sheet keep their own red, green, amber and orange (for example `.vp` `--err: #c23a3a`, `--ok: #0b7a54`, `--warn: #9a5a00`) instead of [0014](design-system/decisions/0014-product-status-colours-one-per-role.md)–[0018](design-system/decisions/0018-brand-orange-transparencies-four-steps.md). Folding them in is a visible change with contrast trade-offs, so it waits for a decision. See `@design-system/surfaces/vault.md#known-issues`.
-9. **Overlay gaps against these rules:**
-    - The element highlight ignores `prefers-reduced-motion`.
-    - The status pill overshoots as it pops in and grows, and scales new text in, against the motion rules.
-
-    See `@design-system/surfaces/overlays.md#known-issues`.
+8. **The credential sheet predates the colour decisions.** It keeps its own red, amber and orange instead of [0014](design-system/decisions/0014-product-status-colours-one-per-role.md)–[0018](design-system/decisions/0018-brand-orange-transparencies-four-steps.md). Folding it in is a visible change with contrast trade-offs, so it waits for a decision. See `@design-system/surfaces/vault.md#known-issues`.
+9. **An overlay gap against these rules:** the element highlight ignores `prefers-reduced-motion`. See `@design-system/surfaces/overlays.md#known-issues`.
 
 ## How to check, and how to make an exception
 

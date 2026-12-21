@@ -153,7 +153,7 @@ function buildRegistry() {
   ]) reg(makeEl('input', id));
   for (const id of [
     'debugMode', 'domOptimization', 'prioritizeViewport', 'animatedActionHighlights',
-    'showSidepanelProgress', 'enableLogin', 'enableSavedPayments',
+    'enableLogin', 'enableSavedPayments',
     'voiceInputEnabled', 'fsbChangeReportsEnabled',
     'fsbMcpSessionRecordingEnabled', 'fsbPageRecordingEnabled', 'autoAnalyzeToggle', 'fsbTelemetryOptOut'
   ]) {
@@ -574,7 +574,7 @@ buildRegistry();
 c = simpleDeps();
 sync.applyToForm({
   debugMode: true, domOptimization: false, maxDOMElements: 3000, prioritizeViewport: false,
-  animatedActionHighlights: false, showSidepanelProgress: false, enableLogin: false,
+  animatedActionHighlights: false, enableLogin: false,
   fsbTriggerCap: 99,
   fsbChangeReportsEnabled: false, fsbMcpSessionRecordingEnabled: false, fsbMcpSessionRetentionDays: 400,
   autoAnalyzeMemories: false, fsbTelemetryOptOut: true
@@ -583,8 +583,8 @@ check(registry.get('debugMode').checked === true, 'debugMode checked');
 check(registry.get('domOptimization').checked === false, 'domOptimization unchecked');
 check(String(registry.get('maxDOMElements').value) === '3000' && String(registry.get('maxDOMElementsSlider').value) === '3000'
   && String(registry.get('maxDOMElementsDisplay').textContent) === '3000', 'maxDOMElements triplet updated');
-check(registry.get('prioritizeViewport').checked === false && registry.get('animatedActionHighlights').checked === false
-  && registry.get('showSidepanelProgress').checked === false, 'viewport, highlights and progress checkboxes updated');
+check(registry.get('prioritizeViewport').checked === false && registry.get('animatedActionHighlights').checked === false,
+  'viewport and highlights checkboxes updated');
 check(String(registry.get('fsbTriggerCap').value) === '64' && String(registry.get('fsbTriggerCapDisplay').textContent) === '64',
   'fsbTriggerCap clamps to 64 like the load path');
 check(registry.get('fsbChangeReportsEnabled').checked === false && registry.get('fsbMcpSessionRecordingEnabled').checked === false,

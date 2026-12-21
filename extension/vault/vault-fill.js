@@ -2,7 +2,8 @@
  * Fills from the FSB vault, as the service worker runs them: self.fsbVaultFill.
  *
  * MCP's fill_credential and use_payment_method (extension/ws/
- * mcp-bridge-client.js) come here, and so do autopilot's card tools
+ * mcp-bridge-client.js) come here, and so do autopilot's sign-in
+ * (background.js fsbAutopilotSignIn) and its card tools
  * (extension/ai/tool-executor.js).
  * Secrets go one way only: from self.fsbVault (vault-service.js) to the
  * content script that types them into the page (`send`). No result, pill
@@ -24,6 +25,10 @@
  *   unlock  the vault is locked, or FSB 0.9.95's vault waits for its PIN:
  *           the PIN unlocks the vault (and brings the old one over), then
  *           the fill goes on in the same sheet;
+ *   choose  several saved logins match, and the caller asked for the user
+ *           to pick one here (options.chooseSaved, autopilot's sign-in). An
+ *           MCP caller gets multiple_credentials with their ids instead, and
+ *           asks in its own chat;
  *   type    nothing is saved for the site: the user types a login, FSB
  *           fills it, and saves it to the vault when they leave "Save to
  *           FSB vault" on;
@@ -51,6 +56,12 @@
  * server gives up on fill_credential after 15 s, so without it every fill
  * answers at once (vault_locked, credential_not_found) and opens no sheet.
  *
+ * What a caller may pass in hooks: status(state) for the on-page pill,
+ * stillWanted() (false once the autopilot run stopped: nothing more is asked,
+ * read or filled), signal, an AbortSignal that ends an open ask, and
+ * asking(open), called as an ask opens and ends, so the user's time in the
+ * sheet does not count against a run.
+ *
  * While a sheet asks on a tab, sheetGuard refuses tools that could click,
  * type or take a screenshot there (vault_sheet_open), so an agent can
  * neither answer the sheet for the user nor see it. MCP's routes and
@@ -58,22 +69,14 @@
  *
  * Cards. Saved cards are used only while Enable Saved Payment Methods is
  * on (payments_disabled otherwise), and are read and filled only on https.
- * FSB asks the user to approve each card fill before the card is read.
- * For an MCP server that waits for the sheet (vaultProtocol 2), it asks
- * on the page, in the sheet's card mode; the card id is optional there,
- * since the user can choose the card. Otherwise (an older server, which
- * must name the card, or autopilot) it asks in its side panel
- * (requestPaymentConfirmation): one prompt at a time, with its own request
- * id, two minutes at most, answered only by the side panel itself. For
- * autopilot (options.unlockInSidePanel), a locked vault is unlocked in the
- * side panel too, in the same kind of prompt: the PIN goes from the side
- * panel to the vault over the vault's own port, and the prompt only
- * learns that the vault opened, which this worker then checks.
- * hooks.stillWanted(), when given, is asked before each side-panel prompt
- * and after each wait: once it answers false (the autopilot run stopped),
- * nothing more is asked, read or filled. With no vault at all, listing
- * cards is an empty success even while that setting is off: there is
- * nothing for it to keep back.
+ * FSB asks the user to approve each card fill before the card is read: on
+ * the page, in the sheet's card mode. The card id is optional there, since
+ * the user can choose the card. An older MCP server, which cannot wait for
+ * the sheet and must name the card, is approved in the Control Panel
+ * instead (requestPaymentConfirmation): one prompt at a time, two minutes
+ * at most, answered only by the page FSB opened for it. With no vault at
+ * all, listing cards is an empty success even while that setting is off:
+ * there is nothing for it to keep back.
  *
  * Results: fills give { success, ... } with metadata only, as MCP and
  * autopilot report them; failures carry errorCode, error (English, for
@@ -109,6 +112,7 @@
   // Fill card takes no click for this long after the card is shown.
   const CARD_ARM_MS = 700;
   const MAX_TYPED_LENGTH = 2048;
+  const MAX_LOGINS_SHOWN = 20;
   // New vaults made from the sheet take a 6-digit PIN; the Vault page also
   // offers 8.
   const NEW_PIN_LENGTH = 6;
@@ -532,14 +536,12 @@
     }
   }
 
-  // A card fill the user did not approve in the side panel, or in the Control
-  // Panel while the side panel is off, by reason.
+  // A card fill the user did not approve in the Control Panel, by reason.
   function notApproved(reason) {
     const why = reason || 'user_declined';
     const texts = {
       closed: 'FSB\'s card prompt in the Control Panel closed before the user answered; nothing was filled',
       control_panel_unavailable: 'The Control Panel could not show the card approval; nothing was filled',
-      sidepanel_unavailable: 'Card fills are approved in the FSB side panel, which is not open; nothing was filled',
       timeout: 'Nobody answered FSB\'s card prompt within 2 minutes; nothing was filled',
       replaced: 'Another card fill replaced this one; nothing was filled',
       cancelled: 'FSB stopped this card fill before it was filled; nothing was filled',
@@ -553,25 +555,8 @@
     };
   }
 
-  // The side panel's PIN step that did not open the vault, by reason.
-  function notUnlocked(reason) {
-    const why = reason || 'user_declined';
-    const texts = {
-      timeout: 'Nobody unlocked the FSB vault in time; nothing was read from it',
-      replaced: 'Another card request replaced this one; nothing was read from the FSB vault',
-      cancelled: 'FSB stopped this request; nothing was read from the FSB vault',
-    };
-    return {
-      success: false,
-      declined: true,
-      reason: why,
-      errorCode: 'payment_not_approved',
-      error: texts[why] || 'The user did not unlock the FSB vault; nothing was read from it',
-    };
-  }
-
-  // What a sheet or a side-panel prompt may show of a card, and what a
-  // card ask keeps of it: metadata only.
+  // What a prompt may show of a card, and what a card ask keeps of it:
+  // metadata only.
   function cardMeta(card) {
     return {
       id: textOf(card && card.id),
@@ -580,6 +565,16 @@
       last4: textOf(card && card.last4),
       expiryMonth: textOf(card && card.expiryMonth),
       expiryYearLast2: textOf(card && card.expiryYearLast2),
+    };
+  }
+
+  // The same for a login the user picks from several.
+  function loginMeta(login) {
+    return {
+      id: textOf(login && login.id),
+      title: textOf(login && login.title),
+      username: textOf(login && login.username),
+      group: textOf(login && login.group),
     };
   }
 
@@ -624,6 +619,13 @@
     } catch (_error) {
       return Promise.resolve(null);
     }
+  }
+
+  // An ask opened on the page, or ended. The caller's own failure is not the
+  // fill's.
+  function tellAsking(hooks, open) {
+    if (!hooks || typeof hooks.asking !== 'function') return;
+    try { hooks.asking(open); } catch (_error) { /* the caller's bookkeeping */ }
   }
 
   // The pill state for a failed fill: amber for a refusal on purpose, red
@@ -786,15 +788,8 @@
       return { success: true, credentials };
     }
 
-    /**
-     * list_payment_methods: { success, paymentMethods } with metadata only.
-     * options, for autopilot: unlockInSidePanel (a locked vault asks the
-     * side panel for its PIN first, naming the site of tabId), sessionId
-     * (the run the side-panel prompt belongs to). hooks: see the file
-     * comment.
-     */
-    async function listCards(options, hooks) {
-      const given = options || {};
+    /** list_payment_methods: { success, paymentMethods } with metadata only. */
+    async function listCards() {
       if (!(await paymentsEnabled())) {
         // With no vault there is no card for the switch to keep back: the
         // list is empty, as it is for logins, and nothing asks the user
@@ -803,23 +798,7 @@
         if (status.ok && status.state === 'none') return { success: true, paymentMethods: [] };
         return paymentsOff();
       }
-      let result = await vaultCall('listCards');
-      if (!result.ok && result.errorCode === 'vault_locked' && given.unlockInSidePanel === true) {
-        const status = await vaultCall('status');
-        if (status.ok && (status.state === 'locked' || status.state === 'blocked' || legacyPinWaiting(status))) {
-          const site = await tabSite(given.tabId);
-          // A run that already stopped asks the user for nothing.
-          if (!stillWanted(hooks)) return notUnlocked('cancelled');
-          const unlocked = await unlockInSidePanel(status, {
-            purpose: 'list',
-            merchantDomain: site.error ? '' : site.label,
-            sessionId: given.sessionId,
-          }, failure('vault_locked', 'The FSB vault is locked; no cards were listed'));
-          if (!unlocked.ok) return unlocked;
-          if (!stillWanted(hooks)) return notUnlocked('cancelled');
-          result = await vaultCall('listCards');
-        }
-      }
+      const result = await vaultCall('listCards');
       if (!result.ok) return toFillFailure(result, 'The FSB vault could not list its cards');
       const paymentMethods = (Array.isArray(result.cards) ? result.cards : []).map((card) => ({
         id: textOf(card && card.id),
@@ -835,11 +814,19 @@
 
     // ---- Logins --------------------------------------------------------------
 
+    // The saved logins to pick from when several match, or null.
+    function severalLogins(resolved) {
+      if (resolved.errorCode !== 'multiple_credentials' || !Array.isArray(resolved.candidates)) return null;
+      const logins = resolved.candidates.map(loginMeta).filter((login) => login.id).slice(0, MAX_LOGINS_SHOWN);
+      return logins.length ? logins : null;
+    }
+
     /**
      * What to do for a login on site: { login } to fill, { ask: { mode,
      * ... } } to ask the user on the page, or { failure }. options: itemId,
      * requireUnique, askUser (typing a login may be offered), canAsk (the
-     * caller waits for the sheet).
+     * caller waits for the sheet), chooseSaved (the user picks one of
+     * several there).
      */
     async function planLogin(site, options) {
       const status = await vaultCall('status');
@@ -878,6 +865,8 @@
         }
         if (canType) return { ask: { mode: 'type', canSave: true } };
       }
+      const logins = canAsk && options.chooseSaved ? severalLogins(resolved) : null;
+      if (logins) return { ask: { mode: 'choose', logins } };
       return { failure: toFillFailure(resolved, 'No login is saved for ' + site.hostname + ' in the FSB vault') };
     }
 
@@ -885,7 +874,7 @@
      * fill_credential: fills a login from the vault into the tab, or asks
      * the user on the page (see the file comment). options: itemId,
      * requireUnique, askUser, client (the MCP client's name, for the pill),
-     * vaultProtocol.
+     * vaultProtocol, chooseSaved. hooks: see the file comment.
      */
     async function fillLoginInTab(tabId, options, send, hooks) {
       const given = options || {};
@@ -906,8 +895,13 @@
         itemId,
         requireUnique: given.requireUnique === true,
         askUser: given.askUser === true,
+        chooseSaved: given.chooseSaved === true,
         canAsk,
       });
+      if (!stillWanted(hooks)) {
+        pill(hooks, { phase: 'exit' });
+        return notProvided(site, 'stopped');
+      }
       if (plan.login) {
         if (!scan) return fillResolvedLogin(tabId, site, plan.login, send, hooks);
         const planned = planFill(plan.login, scan);
@@ -924,7 +918,7 @@
         return fillResolvedLogin(tabId, site, plan.login, send, hooks, undefined, Object.assign({ scan }, planned));
       }
       if (plan.ask) {
-        const settings = { purpose: 'login', itemId, client, scan };
+        const settings = { purpose: 'login', itemId, client, scan, chooseSaved: given.chooseSaved === true };
         if (scan && plan.ask.mode === 'type') {
           // Nothing saved: the sheet asks for what the page shows. A page
           // that shows nothing a person can type here (a code alone) is
@@ -1040,22 +1034,24 @@
       if (reason === 'timeout') error = 'Nobody answered FSB on ' + site.hostname + ' in time; nothing was filled';
       else if (reason === 'replaced') error = REPLACED_TEXT;
       else if (reason === 'closed') error = 'FSB\'s sheet on ' + site.hostname + ' closed before the user answered; nothing was filled';
+      else if (reason === 'stopped') error = 'FSB stopped this sign-in; nothing was filled';
       return { success: false, errorCode: 'credential_not_provided', reason, error };
     }
 
     // A card ask on the page that ended with nothing filled. Decline is
-    // the user's answer, user_declined, as in the side panel.
+    // the user's answer, user_declined.
     function cardNotApproved(site, reason) {
       const why = reason === 'cancelled' ? 'user_declined' : reason;
       let error = 'The user declined the card fill on ' + site.hostname + '; nothing was filled';
       if (why === 'timeout') error = 'Nobody answered FSB\'s card prompt on ' + site.hostname + ' in time; nothing was filled';
       else if (why === 'replaced') error = REPLACED_TEXT;
       else if (why === 'closed') error = 'FSB\'s card prompt on ' + site.hostname + ' closed before the user answered; nothing was filled';
+      else if (why === 'stopped') error = 'FSB stopped this card fill; nothing was filled';
       return { success: false, declined: true, reason: why, errorCode: 'payment_not_approved', error };
     }
 
-    // How an ask ends when the user leaves it: cancelled, closed, timeout
-    // or replaced. After a typed fill the fill stands and only the save is
+    // How an ask ends when the user leaves it (cancelled, closed, timeout or
+    // replaced), or the run it was for does (stopped). After a typed fill the fill stands and only the save is
     // lost. A card ask that found no card to show says so, however the
     // user closed it.
     function endedResult(entry, reason) {
@@ -1071,7 +1067,7 @@
       if (entry.typedResult) return { phase: 'filled_not_saved', chips: entry.typedResult.filled };
       if (entry.purpose === 'card' && entry.noCards) return { phase: 'exit' };
       if (entry.purpose === 'card' && reason === 'cancelled') return { phase: 'declined' };
-      return { phase: reason === 'closed' ? 'exit' : 'cancelled' };
+      return { phase: reason === 'closed' || reason === 'stopped' ? 'exit' : 'cancelled' };
     }
 
     function settleAsk(entry, result, finalState) {
@@ -1081,6 +1077,8 @@
       clearTimer(entry.timer);
       delete pendingAsks[entry.requestId];
       if (asksByTab[entry.tabId] === entry.requestId) delete asksByTab[entry.tabId];
+      if (entry.signal) entry.signal.removeEventListener('abort', entry.onAbort);
+      tellAsking(entry.hooks, false);
       if (finalState) pill(entry.hooks, finalState);
       if (entry.port) {
         try { entry.port.disconnect(); } catch (_error) { /* already gone */ }
@@ -1148,6 +1146,10 @@
             ? { title: textOf(entry.loginLabel.title), username: textOf(entry.loginLabel.username) }
             : null;
         }
+      } else if (entry.mode === 'choose') {
+        message.logins = entry.logins;
+        // The sheet gets the list now, so a choice counts from now.
+        entry.armedAt = now() + CARD_ARM_MS;
       } else if (entry.mode === 'create') {
         message.pinLength = NEW_PIN_LENGTH;
       } else if (entry.mode === 'card') {
@@ -1189,13 +1191,15 @@
      * Opens the sheet on the tab and resolves with how the ask ended: a
      * fill result (a login's, or a card's once the user approved it) or a
      * failure. settings: purpose ('login' or 'card'), mode, pinLength,
-     * legacy, retryAfterMs, canSave, typeCanSave, itemId, client; for a
+     * legacy, retryAfterMs, canSave, typeCanSave, itemId, client,
+     * chooseSaved, logins (the ones to pick from in mode 'choose'); for a
      * card, cardLocked (the PIN comes first) and cards (metadata, when the
      * vault is open).
      */
     function askInTab(tabId, site, send, hooks, settings) {
       const previous = asksByTab[tabId] && pendingAsks[asksByTab[tabId]];
       if (previous) endAsk(previous, 'replaced');
+      const signal = hooks && hooks.signal;
       return new Promise((resolve) => {
         const entry = {
           requestId: randomToken(16),
@@ -1222,6 +1226,10 @@
           loginId: typeof settings.loginId === 'string' && settings.loginId ? settings.loginId : null,
           loginLabel: settings.loginLabel || null,
           client: settings.client || '',
+          chooseSaved: settings.chooseSaved === true,
+          logins: Array.isArray(settings.logins) ? settings.logins : [],
+          signal: signal && typeof signal.addEventListener === 'function' ? signal : null,
+          onAbort: () => endAsk(entry, 'stopped'),
           cardLocked: settings.cardLocked === true,
           cards: Array.isArray(settings.cards) ? settings.cards.map(cardMeta) : [],
           noCards: false,
@@ -1240,6 +1248,14 @@
         pendingAsks[entry.requestId] = entry;
         asksByTab[tabId] = entry.requestId;
         startStepTimer(entry);
+        tellAsking(hooks, true);
+        if (entry.signal) {
+          if (entry.signal.aborted) {
+            endAsk(entry, 'stopped');
+            return;
+          }
+          entry.signal.addEventListener('abort', entry.onAbort);
+        }
         pill(hooks, {
           phase: 'ask',
           site: site.label,
@@ -1293,6 +1309,12 @@
         entry.busy = false;
         entry.scan = scan;
       }
+      return fillSaved(entry, scan);
+    }
+
+    // The saved login for the page, now that the vault is open or the user
+    // picked one: filled, or the next thing the sheet has to ask.
+    async function fillSaved(entry, scan) {
       const resolved = await vaultCall('resolveLogin', entry.site.url, { itemId: entry.itemId, requireUnique: true });
       if (entry.settled) return null;
       if (resolved.ok && resolved.login) {
@@ -1320,9 +1342,22 @@
         }
         return switchMode(entry, 'type', { canSave: true, lockedTyping: false, loginId: null, loginLabel: null, typeFields });
       }
+      const logins = entry.chooseSaved ? severalLogins(resolved) : null;
+      if (logins) return switchMode(entry, 'choose', { logins });
       const failed = toFillFailure(resolved, 'No login is saved for ' + entry.site.hostname + ' in the FSB vault');
       settleAsk(entry, failed, failurePhase(failed));
       return null;
+    }
+
+    // The login the user picked, one of those the sheet was given. As with a
+    // card, a click right after the list appears does not count.
+    async function chooseFromSheet(entry, message) {
+      if (now() < entry.armedAt) return { type: 'refused', errorCode: 'not_armed' };
+      const chosen = entry.logins.find((login) => login.id === textOf(message.itemId));
+      if (!chosen) return { type: 'refused', errorCode: 'invalid_request' };
+      entry.itemId = chosen.id;
+      entry.busy = true;
+      return afterUnlock(entry);
     }
 
     // The vault opened during a card ask: if the tab is still on the
@@ -1637,6 +1672,14 @@
           typeFields: typeFields && typeFields.length ? typeFields : null,
         });
       }
+      if (mode === 'choose' && message.type === 'choose') return chooseFromSheet(entry, message);
+      if (mode === 'choose' && message.type === 'type_instead') {
+        // A login typed next to saved ones for the same site is not saved too.
+        const typeFields = entry.scan ? sheetFieldsOf(entry.scan.fields) : null;
+        return switchMode(entry, 'type', {
+          canSave: false, lockedTyping: false, typeFields: typeFields && typeFields.length ? typeFields : null,
+        });
+      }
       if (mode === 'type' && message.type === 'submit') return submitTypedLogin(entry, message);
       if (mode === 'type' && message.type === 'unlock_instead' && entry.lockedTyping) {
         return switchMode(entry, 'unlock');
@@ -1709,12 +1752,11 @@
 
     // ---- Cards ---------------------------------------------------------------
 
-    let pendingPayment = null;
     let paymentGeneration = 0;
     chromeApi()?.storage?.onChanged?.addListener((changes, area) => {
       if (area !== 'local' || !changes[SETTING_PAYMENTS] || changes[SETTING_PAYMENTS].newValue === true) return;
       paymentGeneration++;
-      if (pendingPayment) pendingPayment({ approved: false, reason: 'payments_disabled' });
+      if (panelPayment) panelPayment.finish(false, 'payments_disabled');
       for (const entry of Object.values(pendingAsks)) {
         if (entry.purpose === 'card' && !entry.approval.dispatched) {
           settleAsk(entry, paymentsRevoked(), { phase: 'payments_off' });
@@ -1722,108 +1764,11 @@
       }
     });
 
-    // Answers come only from FSB's side panel (no tab, at ui/sidepanel.html).
-    function fromSidePanel(sender) {
-      const service = root.FsbVaultService;
-      return !!(service && typeof service.pageOfSender === 'function'
-        && service.pageOfSender(sender, extensionId()) === 'side_panel');
-    }
-
-    // The answers each kind of side-panel prompt takes, and what each means.
-    const PANEL_ANSWERS = Object.freeze({
-      approve: Object.freeze({
-        paymentFillApproved: Object.freeze({ approved: true }),
-        paymentFillDenied: Object.freeze({ approved: false, reason: 'user_declined' }),
-      }),
-      unlock: Object.freeze({
-        paymentVaultUnlocked: Object.freeze({ unlocked: true }),
-        paymentFillDenied: Object.freeze({ approved: false, reason: 'user_declined' }),
-      }),
-    });
-
-    /**
-     * Shows one prompt in the side panel (runtime message
-     * 'paymentFillConfirmation', metadata only) and resolves its answer:
-     * { approved: true }, { unlocked: true } or { approved: false, reason }.
-     * mode 'approve' names the card and the site and takes
-     * paymentFillApproved or paymentFillDenied; mode 'unlock' asks for the
-     * vault PIN, which the side panel sends to the vault on its own port,
-     * and takes paymentVaultUnlocked or paymentFillDenied; details.purpose
-     * 'list' marks one asked only to list the cards. Each prompt
-     * carries its own request id, which the answer must echo, and only one
-     * prompt is open at a time: a new one settles the old as replaced, so
-     * one click can never answer two. The side panel answers the request
-     * with { shown: true } once the prompt is on screen; any other answer
-     * (another page, or none) settles at once as sidepanel_unavailable
-     * instead of waiting out the 2 minutes. details.sessionId names the
-     * autopilot run the prompt belongs to, so the side panel can take it
-     * away when that run ends.
-     */
-    function askSidePanel(mode, details) {
-      if (pendingPayment) pendingPayment({ approved: false, reason: 'replaced' });
-      const api = chromeApi();
-      const answers = PANEL_ANSWERS[mode];
-      const paymentMethodId = textOf(details.paymentMethodId);
-      return new Promise((resolve) => {
-        let settled = false;
-        const requestId = randomToken(12);
-        const timeoutId = setTimer(() => settle({ approved: false, reason: 'timeout' }), paymentTimeoutMs);
-        function settle(value) {
-          if (settled) return;
-          settled = true;
-          clearTimer(timeoutId);
-          api.runtime.onMessage.removeListener(handler);
-          if (pendingPayment === settle) pendingPayment = null;
-          resolve(value);
-        }
-        function handler(request, sender, sendResponse) {
-          if (!request || request.requestId !== requestId || textOf(request.paymentMethodId) !== paymentMethodId) return;
-          if (typeof request.action !== 'string' || !Object.prototype.hasOwnProperty.call(answers, request.action)) return;
-          if (!fromSidePanel(sender)) return;
-          sendResponse({ received: true });
-          settle(Object.assign({}, answers[request.action]));
-        }
-        pendingPayment = settle;
-        api.runtime.onMessage.addListener(handler);
-        const message = {
-          action: 'paymentFillConfirmation',
-          mode,
-          requestId,
-          paymentMethodId,
-          merchantDomain: textOf(details.merchantDomain),
-        };
-        if (mode === 'unlock') {
-          // 'list' when the PIN is asked only to list the cards, so the
-          // side panel does not speak of filling one.
-          message.purpose = details.purpose === 'list' ? 'list' : 'fill';
-          message.pinLength = Number.isFinite(details.pinLength) ? details.pinLength : null;
-          message.legacy = details.legacy === true;
-          message.retryAfterMs = Number(details.retryAfterMs) > 0 ? Number(details.retryAfterMs) : 0;
-        } else {
-          message.cardBrand = details.cardBrand || 'unknown';
-          message.last4 = details.last4 || '****';
-          message.title = details.title || '';
-          message.expiryMonth = details.expiryMonth || '';
-          message.expiryYearLast2 = details.expiryYearLast2 || '';
-        }
-        if (typeof details.sessionId === 'string' && details.sessionId) message.sessionId = details.sessionId;
-        let sent;
-        try {
-          sent = api.runtime.sendMessage(message);
-        } catch (_error) {
-          sent = Promise.reject(new Error('no listener'));
-        }
-        Promise.resolve(sent).then((reply) => {
-          if (!reply || reply.shown !== true) settle({ approved: false, reason: 'sidepanel_unavailable' });
-        }, () => settle({ approved: false, reason: 'sidepanel_unavailable' }));
-      });
-    }
-
-    // With the side panel off (FsbPlatform.caps.builtInAI === false), a card
-    // fill for an older MCP server (no vaultProtocol 2) is approved in the
-    // Control Panel instead. Only its top-level page, in the tab FSB opened or
-    // focused for this prompt, receives the prompt and may answer it, and Fill
-    // card counts only CARD_ARM_MS after the prompt is shown.
+    // A card fill for an MCP server that cannot wait for the sheet (no
+    // vaultProtocol 2) is approved in the Control Panel. Only its top-level
+    // page, in the tab FSB opened or focused for this prompt, receives the
+    // prompt and may answer it, and Fill card counts only CARD_ARM_MS after
+    // the prompt is shown.
     let panelPayment = null;
     function servePaymentApprovalPort(port) {
       const pending = panelPayment;
@@ -1850,7 +1795,13 @@
       } catch (_) { pending.finish(false, 'closed'); }
     }
 
-    function askControlPanel(details) {
+    /**
+     * Asks in the Control Panel to approve a card fill: resolves
+     * { approved, reason }. details: paymentMethodId, title, cardBrand, last4
+     * and merchantDomain, metadata only.
+     */
+    function requestPaymentConfirmation(given) {
+      const details = given || {};
       if (panelPayment) panelPayment.finish(false, 'replaced');
       return new Promise((resolve) => {
         const pending = {
@@ -1878,56 +1829,17 @@
     }
 
     /**
-     * Asks the side panel to approve a card fill (see askSidePanel), or the
-     * Control Panel while the side panel is off (see askControlPanel).
-     * Resolves { approved, reason }.
-     */
-    function requestPaymentConfirmation(details) {
-      if (root.FsbPlatform?.caps?.builtInAI === false) return askControlPanel(details || {});
-      return askSidePanel('approve', details || {});
-    }
-
-    /**
-     * Asks the side panel for the vault PIN (see askSidePanel): { ok: true }
-     * once the vault is open, else a failure. Nothing here sees the PIN;
-     * the answer only says the vault opened, and the vault's own status
-     * must agree. With no side panel to ask, whenLocked is the answer.
-     */
-    async function unlockInSidePanel(status, details, whenLocked) {
-      const answer = await askSidePanel('unlock', {
-        purpose: details.purpose,
-        paymentMethodId: details.paymentMethodId,
-        merchantDomain: details.merchantDomain,
-        sessionId: details.sessionId,
-        pinLength: status.pinLength,
-        legacy: legacyPinWaiting(status),
-        retryAfterMs: status.retryAfterMs,
-      });
-      if (answer.unlocked) {
-        const after = await vaultCall('status');
-        return after.ok && after.state === 'unlocked' ? { ok: true } : whenLocked;
-      }
-      if (answer.reason === 'payments_disabled') return paymentsRevoked();
-      if (answer.reason === 'sidepanel_unavailable') return whenLocked;
-      return notUnlocked(answer.reason);
-    }
-
-    /**
      * use_payment_method and autopilot's fill_payment_method: fills a card
      * from the vault into the tab's checkout once the user approved it.
      * itemId names the card; it may be left out only when the caller waits
      * for the sheet, whose card mode then lets the user choose one.
      * options: askUser and vaultProtocol (with both, FSB asks on the page,
-     * see the file comment), client (the MCP client's name, for the pill);
-     * otherwise FSB asks in its side panel, and for autopilot
-     * unlockInSidePanel (a locked vault is unlocked there too) and
-     * sessionId (the run the side-panel prompts belong to). hooks: status
-     * (the on-page pill) and stillWanted, see the file comment.
+     * else in the Control Panel) and client (the MCP client's name, for the
+     * pill). hooks: see the file comment.
      */
     async function fillCardInTab(tabId, itemId, send, options, hooks) {
       const approval = { generation: paymentGeneration, revision: null, dispatched: false };
       const given = options || {};
-      const sessionId = typeof given.sessionId === 'string' ? given.sessionId : '';
       const cardId = typeof itemId === 'string' ? itemId : (itemId == null ? '' : String(itemId));
       if (!(await paymentsEnabled())) {
         // With no vault there is no card for the switch to keep back (see
@@ -1962,38 +1874,18 @@
         return broken;
       }
       if (approval.generation !== paymentGeneration) return paymentsRevoked(hooks);
+      if (!stillWanted(hooks)) {
+        pill(hooks, { phase: 'exit' });
+        return onPage ? cardNotApproved(site, 'stopped') : notApproved('cancelled');
+      }
       if (onPage) return askForCardOnPage(tabId, site, cardId, status, send, given, hooks, approval);
 
       if (status.state === 'locked' || status.state === 'blocked' || legacyPinWaiting(status)) {
-        if (given.unlockInSidePanel !== true) {
-          const locked = lockedFailure(site);
-          pill(hooks, failurePhase(locked));
-          return locked;
-        }
-        // A run that already stopped asks the user for nothing.
-        if (!stillWanted(hooks)) {
-          pill(hooks, { phase: 'exit' });
-          return notUnlocked('cancelled');
-        }
-        const unlocked = await unlockInSidePanel(status, {
-          paymentMethodId: cardId,
-          merchantDomain: site.label,
-          sessionId,
-        }, lockedFailure(site));
-        if (!unlocked.ok) {
-          pill(hooks, failurePhase(unlocked));
-          return unlocked;
-        }
-        if (!stillWanted(hooks)) return notUnlocked('cancelled');
-        // The user may have taken a while over the PIN.
-        if (!(await sameOrigin(tabId, site.origin))) {
-          const moved = failure('merchant_changed',
-            'The tab moved to another site while FSB asked for the vault PIN; nothing was read from the FSB vault');
-          pill(hooks, failurePhase(moved));
-          return moved;
-        }
-        pill(hooks, { phase: 'checking', site: site.label });
-      } else if (status.state !== 'unlocked') {
+        const locked = lockedFailure(site);
+        pill(hooks, failurePhase(locked));
+        return locked;
+      }
+      if (status.state !== 'unlocked') {
         const none = noVaultCards(status);
         pill(hooks, failurePhase(none));
         return none;
@@ -2014,10 +1906,7 @@
         cardBrand: card.cardBrand,
         last4: card.last4,
         title: card.title,
-        expiryMonth: card.expiryMonth,
-        expiryYearLast2: card.expiryYearLast2,
         merchantDomain: site.label,
-        sessionId,
       });
       if (approval.generation !== paymentGeneration) return paymentsRevoked(hooks);
       if (!confirm.approved || !stillWanted(hooks)) {

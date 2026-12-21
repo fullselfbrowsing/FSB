@@ -16,10 +16,9 @@
   // ---------------------------------------------------------------------------
   // The switch
   //
-  // On: Chrome has the side panel, the popup chat and the built-in autopilot
-  // (run_task included), now that the rewritten autopilot has shipped. To run
-  // Chrome MCP-only again, set this to false AND remove "side_panel" from
-  // manifest.json; background.js then points the toolbar icon at the Control
+  // On: Chrome has the bar on the page and the built-in autopilot (run_task
+  // included), now that the rewritten autopilot has shipped. To run Chrome
+  // MCP-only again, set this to false; the toolbar icon then opens the Control
   // Panel. See design-system/decisions (0029, then 0038). Safari is always off.
   // ---------------------------------------------------------------------------
   var CHROME_BUILT_IN_AI = true;
@@ -72,7 +71,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // The toolbar opens the Control Panel while the side panel is off
+  // The Control Panel, which the toolbar opens where the bar cannot be drawn
   //
   // Clicks are serialized until the requested tab exists. A worker restart can
   // rediscover the page, including when it is showing a section (#vault).
@@ -128,7 +127,7 @@
     'providerKind', 'agentProviderId', 'modelProvider', 'modelName', 'apiKey',
     'geminiApiKey', 'openaiApiKey', 'anthropicApiKey', 'customApiKey', 'customEndpoint',
     'openrouterApiKey', 'lmstudioBaseUrl', 'maxIterations', 'maxDOMElements',
-    'domOptimization', 'prioritizeViewport', 'showSidepanelProgress', 'sttProvider', 'voiceInputEnabled',
+    'domOptimization', 'prioritizeViewport', 'sttProvider', 'voiceInputEnabled',
     'autoAnalyzeMemories'
   ]);
 

@@ -111,7 +111,7 @@ and element screenshot mode. For ordinary clicks and typing use CSS selectors.
 | `list_sessions` | `limit` | Find session IDs and summaries. |
 | `get_session_detail` | `sessionId`, `format` | Inspect a session in structured or text format. |
 | `get_session_replay` | `sessionId` | Read the verified, redacted replay manifest. |
-| `replay_session` | `sessionId` | Request a replay. Execution requires side-panel approval; while FSB runs MCP-only it starts at once. |
+| `replay_session` | `sessionId` | Request a replay. The user approves it in a card on the page; while FSB runs MCP-only it starts at once. |
 | `get_logs` | `sessionId`, `count` | Read a bounded excerpt of session logs. |
 | `search_memory` | `query`, `domain`, `type`, `topN` | Find relevant workflows from previous tasks. |
 | `get_memory_stats` | None | Inspect memory usage and type totals. |

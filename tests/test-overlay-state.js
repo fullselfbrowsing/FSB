@@ -448,8 +448,7 @@ const readyCapabilityState = overlayStateUtils.buildOverlayState({
     guarded: false,
     readinessLabel: 'T1 ready',
     readinessClass: 'ready'
-  },
-  stoppable: true
+  }
 }, null);
 assertEqual(readyCapabilityState.phase, 'calling', 'ready capability state: phase is calling');
 assertEqual(readyCapabilityState.guarded, false, 'ready capability state: guarded is false');
@@ -457,7 +456,6 @@ assertEqual(readyCapabilityState.capability.chipText, 'github.com · github.issu
 assertEqual(readyCapabilityState.capability.readinessLabel, 'T1 ready', 'ready capability state: readinessLabel round-trips');
 assertEqual(readyCapabilityState.capability.readinessClass, 'ready', 'ready capability state: readinessClass round-trips');
 assertEqual(readyCapabilityState.capability.noteText, null, 'ready capability state: noteText is null when not guarded');
-assertEqual(readyCapabilityState.stoppable, true, 'ready capability state: stoppable round-trips');
 
 const guardedCapabilityState = overlayStateUtils.buildOverlayState({
   phase: 'calling',
@@ -466,8 +464,7 @@ const guardedCapabilityState = overlayStateUtils.buildOverlayState({
     chipText: 'github.com · github.issues.create',
     guarded: true,
     noteText: 'Blocked — nothing was created. Needs your approval to run write actions.'
-  },
-  stoppable: false
+  }
 }, null);
 assertEqual(guardedCapabilityState.guarded, true, 'guarded capability state: guarded is true');
 assertEqual(guardedCapabilityState.capability.readinessLabel, 'Guarded', 'guarded capability state: readinessLabel defaults to Guarded');
@@ -496,12 +493,10 @@ console.log('\n--- capability-call overlay: absence/default backward-compatibili
 
 const ordinaryState = overlayStateUtils.buildOverlayState({ phase: 'acting' }, null);
 assertEqual(ordinaryState.guarded, false, 'ordinary (non-capability) state: guarded defaults to false');
-assertEqual(ordinaryState.stoppable, false, 'ordinary (non-capability) state: stoppable defaults to false');
 assert(!Object.prototype.hasOwnProperty.call(ordinaryState, 'capability'), 'ordinary (non-capability) state: no capability key at all (matches existing conditional-spread idiom)');
 
 const emptyState = overlayStateUtils.buildOverlayState({}, null);
 assertEqual(emptyState.guarded, false, 'buildOverlayState({}): guarded defaults to false');
-assertEqual(emptyState.stoppable, false, 'buildOverlayState({}): stoppable defaults to false');
 assert(!Object.prototype.hasOwnProperty.call(emptyState, 'capability'), 'buildOverlayState({}): no capability key at all');
 
 console.log('\n=== Results: ' + passed + ' passed, ' + failed + ' failed ===');

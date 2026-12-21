@@ -359,8 +359,9 @@ async function partA() {
     const response = await getSettings({ agentId: 'agent_ok' });
     check(response && response.success === true, 'read-all succeeds');
     const settings = (response && response.settings) || {};
-    // 34 keys: the 2Captcha solver's two settings left, and pill position joined.
-    check(Object.keys(settings).length === 34, 'read-all returns the 34 schema keys (got ' + Object.keys(settings).length + ')');
+    // 33 keys: the 2Captcha solver's two settings left, pill position joined, and
+    // the side panel's step progress left with the side panel.
+    check(Object.keys(settings).length === 33, 'read-all returns the 33 schema keys (got ' + Object.keys(settings).length + ')');
     check(Array.isArray(response.readOnly) && response.readOnly.length === 8, 'read-all lists the 8 read-only keys');
     checkDeep(response.readOnly, PRODUCTION_SCHEMA.readOnlyKeys(), 'readOnly is the schema read-only list');
     for (const key of SECRET_KEYS.filter((k) => k !== 'openrouterApiKey')) {
@@ -371,7 +372,7 @@ async function partA() {
     check(settings.customEndpoint === 'https://api.example.test/...', 'customEndpoint reads origin only');
     check(settings.fsbUiLocale === 'auto', 'fsbUiLocale reads auto when nothing is stored');
     check(settings.maxIterations === 250, 'a stored value is returned');
-    check(settings.showSidepanelProgress === true, 'an absent key returns its effective default');
+    check(settings.animatedActionHighlights === true, 'an absent key returns its effective default');
     check(!hasSentinel(response), 'no stored secret, userinfo or query text appears in the read-all reply');
     check(fakeStorage.setCalls.length === 0, 'read-all makes no storage write');
     checkDeep(Object.keys(response).sort(), ['readOnly', 'settings', 'success'], 'read-all reply carries success, settings and readOnly only');
@@ -477,9 +478,9 @@ async function partA() {
     check(fakeStorage.store.debugMode === true, 'storage holds the new value');
 
     resetStorage({});
-    const absent = await setSetting(writePayload('showSidepanelProgress', 'true'));
-    checkDeep(absent && absent.changed, ['showSidepanelProgress'], 'writing the default to an absent key is a real write (Pitfall 10)');
-    checkDeep(fakeStorage.setCalls, [{ showSidepanelProgress: true }], 'the absent key is materialised');
+    const absent = await setSetting(writePayload('animatedActionHighlights', 'true'));
+    checkDeep(absent && absent.changed, ['animatedActionHighlights'], 'writing the default to an absent key is a real write (Pitfall 10)');
+    checkDeep(fakeStorage.setCalls, [{ animatedActionHighlights: true }], 'the absent key is materialised');
 
     resetStorage({});
     const missingValue = await setSetting(writePayload('debugMode'));

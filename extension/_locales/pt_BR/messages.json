@@ -23,53 +23,11 @@
   "ext_description": {
     "message": "O FSB dá ao seu agente de IA ferramentas para trabalhar no navegador em que você já fez login."
   },
-  "shell_fast_task": {
-    "message": "Início rápido de tarefas"
-  },
-  "shell_workspace": {
-    "message": "Área de trabalho persistente"
-  },
   "shell_ready": {
     "message": "Pronto"
   },
-  "shell_pin_window": {
-    "message": "Fixar janela"
-  },
-  "shell_test_api": {
-    "message": "Testar conexão com a API"
-  },
-  "shell_settings": {
-    "message": "Configurações"
-  },
-  "shell_ask": {
-    "message": "Peça que eu automatize algo..."
-  },
-  "shell_stop": {
-    "message": "Parar automação"
-  },
   "shell_voice": {
     "message": "Entrada por voz"
-  },
-  "shell_send": {
-    "message": "Enviar mensagem"
-  },
-  "shell_pin_hint": {
-    "message": "Fixe para manter a janela aberta"
-  },
-  "shell_lockout": {
-    "message": "A entrada no painel lateral fica desativada enquanto a automação usa esta guia"
-  },
-  "shell_history": {
-    "message": "Histórico de sessões"
-  },
-  "shell_delete_all": {
-    "message": "Excluir todas as sessões"
-  },
-  "shell_clear_all": {
-    "message": "Limpar tudo"
-  },
-  "shell_running": {
-    "message": "Automação em execução"
   },
   "shell_confirm_payment": {
     "message": "Confirmar preenchimento do cartão"
@@ -83,77 +41,17 @@
   "shell_deny": {
     "message": "Negar"
   },
-  "shell_new_chat": {
-    "message": "Iniciar nova conversa"
-  },
-  "shell_welcome": {
-    "message": "Boas-vindas ao FSB. Como posso ajudar?"
-  },
-  "shell_no_automation": {
-    "message": "Nenhuma automação em execução para parar."
-  },
-  "shell_stopped": {
-    "message": "Automação interrompida. Avise se precisar de ajuda com mais alguma coisa!"
-  },
   "shell_partial": {
     "message": "Resultado parcial"
-  },
-  "shell_try_again": {
-    "message": "Quer tentar novamente? "
   },
   "shell_retry": {
     "message": "Tentar novamente"
   },
-  "shell_switched_popup": {
-    "message": "Modo pop-up ativado. Clique fora da janela para fechá-la."
-  },
-  "shell_persistent": {
-    "message": "Em execução no modo de janela persistente."
-  },
-  "shell_try_again_help": {
-    "message": "Avise se quiser tentar de novo ou se precisar de ajuda com outra coisa."
-  },
-  "shell_locked_tab": {
-    "message": "Desativado enquanto a automação usa esta guia"
-  },
-  "shell_doctor_copied": {
-    "message": "Comando doctor copiado"
-  },
-  "shell_pair_copied": {
-    "message": "Comando para redefinir o pareamento copiado"
-  },
-  "shell_install_copied": {
-    "message": "Comando de instalação do auxiliar nativo copiado"
-  },
-  "shell_locked_ext": {
-    "message": "A extensão está bloqueada. Abra o pop-up para desbloqueá-la."
-  },
   "shell_already_done": {
     "message": "Já concluída"
   },
-  "shell_session_ended": {
-    "message": "A sessão terminou inesperadamente. Tudo pronto para a próxima tarefa."
-  },
-  "shell_stuck": {
-    "message": "A automação ficou repetindo as mesmas ações. Veja algumas dicas:"
-  },
-  "shell_tip_specific": {
-    "message": "Tente descrever com mais detalhes o que você quer fazer"
-  },
-  "shell_tip_captcha": {
-    "message": "Confira se a página exige etapas manuais, como resolver um CAPTCHA"
-  },
-  "shell_tip_loaded": {
-    "message": "Aguarde a página carregar completamente antes de começar"
-  },
-  "shell_no_worries": {
-    "message": "Tudo bem! O painel lateral continua disponível. Tente de novo ou peça ajuda com outra coisa."
-  },
   "shell_password": {
     "message": "Senha"
-  },
-  "shell_signing_in": {
-    "message": "Entrando..."
   },
   "shell_login_skipped": {
     "message": "Login ignorado. Continuando a automação..."
@@ -164,38 +62,14 @@
   "shell_payment_skipped": {
     "message": "Forma de pagamento salva ignorada. Revise o formulário de pagamento manualmente antes de finalizar."
   },
-  "shell_replay_preview": {
-    "message": "Prévia da reprodução verificada"
-  },
-  "shell_fresh_tab_fallback": {
-    "message": "Nova guia do site gravado"
-  },
   "shell_approve_replay": {
     "message": "Aprovar reprodução"
   },
   "shell_cancel": {
     "message": "Cancelar"
   },
-  "shell_replay_busy": {
-    "message": "Não é possível reproduzir enquanto outra automação está em execução. Pare a tarefa atual primeiro."
-  },
-  "shell_replay_cancelled_request": {
-    "message": "Solicitação de reprodução cancelada. Nenhuma guia de destino foi aberta."
-  },
   "shell_replay_inspect_only": {
     "message": "Esta gravação foi verificada para inspeção e não contém etapas executáveis."
-  },
-  "shell_replay_cancelled": {
-    "message": "Reprodução cancelada. A gravação original não foi alterada."
-  },
-  "shell_session_missing": {
-    "message": "Dados da sessão não encontrados."
-  },
-  "shell_no_actions": {
-    "message": "Nenhuma ação foi gravada nesta sessão."
-  },
-  "shell_history_failed": {
-    "message": "Não foi possível carregar as sessões."
   },
   "shell_replay_session": {
     "message": "Reproduzir sessão"
@@ -208,15 +82,6 @@
   },
   "shell_checking_local": {
     "message": "Verificando o serviço local de agentes"
-  },
-  "shell_checking_local_sent": {
-    "message": "Verificando o serviço local de agentes. Sua mensagem ainda não foi enviada."
-  },
-  "shell_wake_body": {
-    "message": "O FSB está tentando disponibilizar o serviço local de agentes. Sua mensagem ainda não foi enviada."
-  },
-  "shell_checking_agent": {
-    "message": "Verificando o serviço de agentes"
   },
   "shell_agent_offline": {
     "message": "Agente offline"
@@ -239,86 +104,8 @@
   "shell_copy_install": {
     "message": "Copiar comando de instalação"
   },
-  "shell_back_to_message": {
-    "message": "Voltar à mensagem"
-  },
-  "shell_checking_provider": {
-    "message": "Verificando o provedor"
-  },
-  "shell_checking_provider_body": {
-    "message": "O FSB está verificando seu provedor de IA antes de enviar sua mensagem."
-  },
   "shell_starting_agent": {
     "message": "Iniciando o agente"
-  },
-  "shell_starting_agent_body": {
-    "message": "O FSB está encaminhando sua mensagem ao agente."
-  },
-  "shell_owned_by": {
-    "message": "Sob controle de $LABEL$",
-    "placeholders": {
-      "label": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_owned_title": {
-    "message": "Desativado enquanto a guia estiver sob controle de $LABEL$",
-    "placeholders": {
-      "label": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_encountered": {
-    "message": "Ocorreu um erro: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_generic": {
-    "message": "Algo deu errado: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_background": {
-    "message": "Erro de comunicação com o script em segundo plano: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_stop": {
-    "message": "Erro ao interromper a automação: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_starting": {
-    "message": "Iniciando a automação..."
-  },
-  "shell_continuing": {
-    "message": "Continuando..."
-  },
-  "shell_steer_hint_alt": {
-    "message": "Envie uma mensagem para a tarefa em execução. Alt+Enter coloca um acompanhamento na fila."
-  },
-  "shell_steer_hint_option": {
-    "message": "Envie uma mensagem para a tarefa em execução. Opção+Enter coloca um acompanhamento na fila."
-  },
-  "shell_steer_sent": {
-    "message": "Enviado para a tarefa em execução. Ela lê isto após a etapa atual."
-  },
-  "shell_followup_queued": {
-    "message": "Na fila. Será executado como a próxima tarefa quando esta terminar."
   },
   "shell_followup_returned": {
     "message": "Seu acompanhamento na fila voltou para a caixa de mensagem."
@@ -342,7 +129,7 @@
     "message": "A transcrição do FSB inclui minutos gratuitos todo mês; depois, o microfone passa a usar o reconhecimento de fala do seu navegador. O FSB não guarda o áudio nem o texto. O OpenAI Whisper precisa da sua chave de API da OpenAI."
   },
   "panel_86eb887bc1": {
-    "message": "Mostre o microfone no painel lateral para ditar tarefas. Desativado por padrão."
+    "message": "Mostre o microfone na barra do FSB para ditar tarefas. Desativado por padrão."
   },
   "panel_0e2db2337a": {
     "message": "Restam $LEFT$ de $TOTAL$ minutos gratuitos este mês.",
@@ -378,97 +165,14 @@
       }
     }
   },
-  "shell_connecting": {
-    "message": "Conectando à página..."
-  },
-  "shell_connected_analyzing": {
-    "message": "Conexão estabelecida. Analisando a página..."
-  },
   "shell_analyzing": {
     "message": "Analisando a página..."
-  },
-  "shell_starting_plain": {
-    "message": "Iniciando a automação"
   },
   "shell_completed": {
     "message": "Concluída"
   },
-  "shell_run_ended": {
-    "message": "Execução encerrada"
-  },
   "shell_stopping_plain": {
     "message": "Interrompendo a automação"
-  },
-  "shell_paused": {
-    "message": "Automação pausada"
-  },
-  "shell_resuming": {
-    "message": "Retomando a automação"
-  },
-  "shell_pausing": {
-    "message": "Pausando a automação"
-  },
-  "shell_resumed": {
-    "message": "Automação retomada"
-  },
-  "shell_testing_api": {
-    "message": "Testando a conexão com a API de $NAME$...",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_ok": {
-    "message": "A conexão com a API de $NAME$ está funcionando.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_model": {
-    "message": "Conectado ao modelo: $MODEL$",
-    "placeholders": {
-      "model": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_failed": {
-    "message": "Falha na conexão com a API de $NAME$. Confira suas configurações.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_status": {
-    "message": "Status: $STATUS$ - $DETAIL$",
-    "placeholders": {
-      "status": {
-        "content": "$1"
-      },
-      "detail": {
-        "content": "$2"
-      }
-    }
-  },
-  "shell_api_details": {
-    "message": "Detalhes: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_details": {
-    "message": "Detalhes do erro: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "shell_working": {
     "message": "Em andamento"
@@ -902,12 +606,6 @@
   "panel_525c3926bb": {
     "message": "Mostre um brilho pulsante em volta dos elementos durante as ações"
   },
-  "panel_b8c545e36f": {
-    "message": "Andamento no painel lateral"
-  },
-  "panel_cd7487b136": {
-    "message": "Mostre as etapas das ações no painel lateral durante a automação"
-  },
   "panel_915c0ef81c": {
     "message": "Privacidade e desenvolvimento"
   },
@@ -915,7 +613,7 @@
     "message": "Entrada por voz"
   },
   "panel_936f490e8e": {
-    "message": "Controle a entrada do microfone no painel lateral do FSB"
+    "message": "Controle a entrada do microfone na barra do FSB"
   },
   "panel_92f7b96921": {
     "message": "Ativar entrada por voz pelo microfone"
@@ -1685,7 +1383,7 @@
     "message": "Chave própria"
   },
   "entry_byok_desc": {
-    "message": "Converse com o FSB no painel lateral. Use sua própria chave do xAI, da Anthropic ou do Google, ou execute um modelo local sem chave."
+    "message": "Dê tarefas ao FSB por uma barra em qualquer página. Use sua própria chave da xAI, Anthropic ou Google, ou rode um modelo local sem chave nenhuma."
   },
   "entry_most_people": {
     "message": "A maioria começa com MCP, o jeito mais rápido e barato de usar o FSB."
@@ -1814,15 +1512,6 @@
   },
   "entry_ready_sub": {
     "message": "O FSB está pronto. Veja como ficou sua configuração. Você pode alterá-la depois em Configurações."
-  },
-  "entry_running": {
-    "message": "FSB em execução"
-  },
-  "entry_open": {
-    "message": "Abrir FSB"
-  },
-  "entry_more": {
-    "message": "Ainda há muito para explorar no FSB. Confira no"
   },
   "entry_control_panel": {
     "message": "Painel de controle"
@@ -1975,7 +1664,7 @@
     "message": "Ative seu microfone"
   },
   "entry_mic_intro": {
-    "message": "O Chrome exige que você autorize o microfone pela primeira vez em uma guia comum da extensão. Depois disso, a entrada por voz funciona no painel lateral do FSB em qualquer site."
+    "message": "O Chrome exige que você autorize o microfone pela primeira vez em uma guia comum da extensão. Depois disso, a entrada por voz funciona na barra do FSB em qualquer site."
   },
   "entry_mic_instruction_lead": {
     "message": "Na solicitação do Chrome, escolha"
@@ -2100,15 +1789,6 @@
   "entry_inspector": {
     "message": "Modo de inspeção do FSB (Ctrl+Shift+E para sair)"
   },
-  "entry_toast_ready": {
-    "message": "O FSB está pronto. Abrindo o painel lateral"
-  },
-  "entry_toast_opened": {
-    "message": "Painel lateral do FSB aberto"
-  },
-  "entry_toast_popup": {
-    "message": "Abrindo o FSB em uma janela pop-up"
-  },
   "entry_toast_copied": {
     "message": "Comando de instalação copiado"
   },
@@ -2196,9 +1876,6 @@
   "entry_onboarding_tag": {
     "message": "Configuração inicial"
   },
-  "copy_26b2f925d8": {
-    "message": "FSB - Painel lateral"
-  },
   "copy_9ca9c869e9": {
     "message": "O agente não pode editar arquivos, executar comandos no shell nem buscar URLs arbitrárias."
   },
@@ -2267,64 +1944,11 @@
   "copy_6271a1aa0b": {
     "message": "Mantenha esta mensagem no campo de entrada, revise as configurações do provedor e tente novamente."
   },
-  "copy_07eab3e346": {
-    "message": "A execução do agente terminou após o serviço reiniciar"
-  },
-  "copy_00143d759f": {
-    "message": "O agente não conseguiu concluir esta tarefa"
-  },
-  "copy_81dfbf1a8a": {
-    "message": "Conexão com o agente perdida"
-  },
-  "copy_c1db132cee": {
-    "message": "A limpeza do agente precisa de atenção"
-  },
-  "copy_66defff597": {
-    "message": "O agente não conseguiu retomar o controle"
-  },
-  "copy_f5bb81be63": {
-    "message": "O FSB aceitou esta execução, mas não conseguiu salvá-la nem confirmar a interrupção."
-  },
   "copy_1c86e2b334": {
     "message": "O processo anterior do agente foi interrompido e não foi reconectado. Inicie uma nova tarefa quando o serviço local estiver pronto."
   },
   "copy_1a103bf447": {
     "message": "Iniciar nova tarefa"
-  },
-  "copy_6c845be6a5": {
-    "message": "O FSB não recebeu três respostas do serviço local de agentes. A execução não pode continuar com segurança."
-  },
-  "copy_4cf5603fc8": {
-    "message": "Instale ou atualize o auxiliar nativo do FSB e tente novamente. O FSB conectará este navegador automaticamente."
-  },
-  "copy_87db7a3927": {
-    "message": "O FSB não conseguiu devolver esta guia a $NAME$. A execução terminou e a guia está sob seu controle. Inicie uma nova tarefa quando quiser.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_d1708202db": {
-    "message": "Reenviar mensagem"
-  },
-  "copy_39ccfe7853": {
-    "message": "Automação em andamento"
-  },
-  "copy_e609da84a5": {
-    "message": "O controle da automação não está mais disponível nesta guia."
-  },
-  "copy_a6b6ef6c4e": {
-    "message": "Não foi possível confirmar a interrupção. O estado anterior do agente continua visível."
-  },
-  "copy_ba4af741ad": {
-    "message": "Sua mensagem original ainda está aqui. Tente parar novamente para concluir a limpeza."
-  },
-  "copy_e71b7995e6": {
-    "message": "O FSB não conseguiu salvar esta execução do agente. A interrupção dessa execução foi confirmada e sua mensagem foi mantida. Tente novamente."
-  },
-  "copy_ee776a7565": {
-    "message": "Conclua a limpeza pendente do agente na guia e na conversa originais antes de iniciar outra tarefa. Sua mensagem foi mantida."
   },
   "copy_b3715a6900": {
     "message": "O FSB não conseguiu devolver esta guia a $NAME$. A execução terminou e a guia está sob seu controle.",
@@ -2333,15 +1957,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_47220517c7": {
-    "message": "O auxiliar local do FSB não está instalado. Execute: npx -y fsb-mcp-server@latest install --native-host"
-  },
-  "copy_0f654a723b": {
-    "message": "A automação foi concluída, mas não retornou um resumo. Tente novamente se a tarefa não foi concluída como esperado."
-  },
-  "copy_b6c7f59d4f": {
-    "message": "Página de login detectada..."
   },
   "copy_43d71bc905": {
     "message": "As formas de pagamento salvas não estão disponíveis nesta página de pagamento."
@@ -2370,12 +1985,6 @@
   "copy_a378a72986": {
     "message": "Falha ao aplicar a decisão sobre a reprodução"
   },
-  "copy_aacf80d079": {
-    "message": "Tentando novamente a etapa da reprodução..."
-  },
-  "copy_8e731074ee": {
-    "message": "Pulando etapa da reprodução..."
-  },
   "copy_2d7848007e": {
     "message": "Não foi possível aplicar a decisão sobre a reprodução: $ERROR$",
     "placeholders": {
@@ -2383,9 +1992,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_0d3db7357d": {
-    "message": "Bloqueado · entrada ocultada"
   },
   "copy_4916a64c38": {
     "message": "Um cliente MCP solicitou esta reprodução em $COUNT$ nova guia.",
@@ -2422,30 +2028,8 @@
   "copy_9240c9c130": {
     "message": "Uma aprovação vale apenas para o manifesto exato que foi verificado."
   },
-  "copy_b0802ca35d": {
-    "message": "Abrindo para reprodução as guias da gravação..."
-  },
   "copy_c8a00bd3b5": {
     "message": "Falha ao iniciar a reprodução"
-  },
-  "copy_1a0ef83852": {
-    "message": "Falha ao iniciar a reprodução solicitada: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_98db9dc8c5": {
-    "message": "Falha ao cancelar a reprodução"
-  },
-  "copy_4ed0e5ecba": {
-    "message": "Não foi possível cancelar a solicitação de reprodução: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0d9f4051eb": {
     "message": "Falha ao verificar a reprodução"
@@ -2477,22 +2061,8 @@
       }
     }
   },
-  "copy_dea4fcd3a0": {
-    "message": "Esta aprovação vale para o manifesto assinado exato: $DETAIL$.",
-    "placeholders": {
-      "detail": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_82e80a0531": {
     "message": "A linha do tempo contém apenas etapas de leitura e navegação."
-  },
-  "copy_99b908db8f": {
-    "message": "Abrindo uma nova guia para reprodução..."
-  },
-  "copy_b33e852b38": {
-    "message": "Falha ao iniciar reprodução."
   },
   "copy_816797656b": {
     "message": "Não foi possível iniciar a reprodução: $ERROR$",
@@ -2504,23 +2074,6 @@
   },
   "copy_6a7fdeaea6": {
     "message": "Não foi possível excluir o histórico de sessões"
-  },
-  "copy_f50146d7ac": {
-    "message": "Falha ao verificar a captura"
-  },
-  "copy_8249b3f554": {
-    "message": "Captura aguardando verificação"
-  },
-  "copy_712090559d": {
-    "message": "Não foi possível carregar a sessão: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c249c35164": {
-    "message": "Excluir todo o histórico de sessões? Isso não pode ser desfeito."
   },
   "copy_357bab7911": {
     "message": "Não foi possível limpar o histórico de sessões"
@@ -3155,22 +2708,6 @@
   "lang_auto_hint": {
     "message": "O FSB segue a lista de idiomas do Chrome. Para mudar o idioma do FSB, selecione uma opção aqui."
   },
-  "copy_9a19a25438": {
-    "message": "$COUNT$ ação concluída",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_5bb3cc9bbc": {
-    "message": "$COUNT$ ações concluídas",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_89858f87f6": {
     "message": "É necessário fazer login"
   },
@@ -3246,12 +2783,6 @@
   },
   "copy_e73906185a": {
     "message": "Preencher com cartão salvo"
-  },
-  "copy_297f2fc07e": {
-    "message": "Nenhuma sessão. Execute uma automação para ver seu histórico aqui."
-  },
-  "copy_1369c6877b": {
-    "message": "Fechada por inatividade"
   },
   "copy_a5fbb5c6ed": {
     "message": "Tarefa desconhecida"
@@ -3641,9 +3172,6 @@
   "entry_detail_scheduling": {
     "message": "Agendando a próxima etapa"
   },
-  "copy_26de247a57": {
-    "message": "Interrompendo a automação…"
-  },
   "copy_5143a201f5": {
     "message": "Ocorreu um erro"
   },
@@ -3656,36 +3184,11 @@
   "copy_b1482165c8": {
     "message": "Automação interrompida"
   },
-  "copy_f88249eba2": {
-    "message": "Erro na reprodução"
-  },
-  "copy_890ab358a5": {
-    "message": "Detalhes técnicos"
-  },
-  "copy_d6786d701f": {
-    "message": "Etapa $NUMBER$ concluída",
-    "placeholders": {
-      "number": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_1f78c9a474": {
-    "message": "Reproduzindo..."
-  },
   "copy_b93900bded": {
     "message": "Em andamento..."
   },
   "copy_84a657bcf3": {
     "message": "Tentando novamente..."
-  },
-  "copy_5044c249a6": {
-    "message": "Erro: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_8e136c1237": {
     "message": "Modelo obrigatório"
@@ -3803,32 +3306,8 @@
       }
     }
   },
-  "copy_943864cd7f": {
-    "message": "$NAME$ não conseguiu pausar para devolver o controle a você.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_5fdcceef8a": {
     "message": "Provedor selecionado"
-  },
-  "copy_d3a5554e33": {
-    "message": "$NAME$ relatou um erro antes de concluir esta tarefa. A saída bruta do provedor não foi mantida. Tente enviar a mesma mensagem novamente.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_a6d2f8de32": {
-    "message": "$NAME$ parou antes de concluir a tarefa. Tente enviar a mesma mensagem novamente.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0b5a71f512": {
     "message": "$NAME$ relatou um erro antes de concluir esta tarefa. A saída bruta do provedor não foi mantida.",
@@ -3922,40 +3401,8 @@
       }
     }
   },
-  "copy_70dc20bbb2": {
-    "message": "Agente interrompido, $COUNT$ guia liberada",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_4b8cbffa31": {
-    "message": "Agente interrompido, $COUNT$ guias liberadas",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_2b4b8c0560": {
-    "message": "$NAME$ não conseguiu iniciar esta tarefa. Mantenha a mensagem e tente novamente.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_62c33d7a6c": {
     "message": "Falha na verificação de compatibilidade: não foi possível verificar a instalação, a versão, o isolamento, o ACP ou o OAuth em cache."
-  },
-  "copy_9fabe26076": {
-    "message": "em $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
   },
   "panel_cce75d8bcd": {
     "message": "$NAME$ não está mais disponível para o Piloto automático. Selecione e salve outro provedor antes de iniciar uma nova tarefa.",
@@ -4325,69 +3772,14 @@
   "copy_e86c3bc142": {
     "message": "Qual conta?"
   },
-  "copy_02451a3272": {
-    "message": "Entrar como $NAME$",
-    "placeholders": {
-      "name": {
-        "content": "$1",
-        "example": "maya-reyes"
-      }
-    }
-  },
-  "copy_83644bf92d": {
-    "message": "Digitar"
-  },
   "copy_bfd402b2f6": {
     "message": "Entrar"
   },
   "copy_2a347f1933": {
     "message": "E-mail ou nome de usuário"
   },
-  "copy_edfed2d184": {
-    "message": "Login feito em $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "example.com"
-      }
-    }
-  },
   "copy_22b3467c1b": {
     "message": "Não salvo"
-  },
-  "copy_8a56b97150": {
-    "message": "Login ignorado"
-  },
-  "copy_7e0ea9bb72": {
-    "message": "O FSB continua sem fazer login."
-  },
-  "copy_735479c991": {
-    "message": "Cartão preenchido em $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "shop.example.com"
-      }
-    }
-  },
-  "copy_adffcba678": {
-    "message": "$CARD$ · $LAST4$. Revise e pague.",
-    "placeholders": {
-      "card": {
-        "content": "$1",
-        "example": "Everyday Visa"
-      },
-      "last4": {
-        "content": "$2",
-        "example": "4242"
-      }
-    }
-  },
-  "copy_007b25d9d1": {
-    "message": "Você recusou o preenchimento do cartão"
-  },
-  "copy_db8bc38f4b": {
-    "message": "Prazo de preenchimento esgotado"
   },
   "copy_58723d2bab": {
     "message": "Preencher dados do cartão?"
@@ -4397,27 +3789,6 @@
   },
   "copy_99fd8ff2d5": {
     "message": "Preencher cartão"
-  },
-  "copy_2a48c44dfa": {
-    "message": "Não preenchido em $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "portal.example"
-      }
-    }
-  },
-  "copy_6490e5d9ad": {
-    "message": "A página não usa https."
-  },
-  "copy_5decaf89b7": {
-    "message": "A página mudou, nada foi preenchido"
-  },
-  "copy_b41f042ed0": {
-    "message": "A guia foi para outro site."
-  },
-  "copy_5cbafe67aa": {
-    "message": "Abrir configurações do cofre"
   },
   "copy_270e420dd3": {
     "message": "esta página"
@@ -4731,9 +4102,6 @@
   },
   "panel_e604a16c56": {
     "message": "O FSB pergunta antes"
-  },
-  "panel_8c80cec19a": {
-    "message": "Na página ou no painel lateral, com o nome do cartão e da loja."
   },
   "panel_b7f21c81e8": {
     "message": "Títulos, nomes de usuário e sites. Dos cartões, bandeira, quatro últimos dígitos, nome e validade."
@@ -5211,39 +4579,6 @@
   "entry_vault_unlock_in_fsb": {
     "message": "desbloqueie no FSB"
   },
-  "copy_eb1f34734a": {
-    "message": "Login feito com os dados do seu cofre"
-  },
-  "copy_f9e5257885": {
-    "message": "Salvo no seu cofre"
-  },
-  "copy_612116595f": {
-    "message": "Nenhum dado do seu cofre foi lido."
-  },
-  "copy_83e84fdf99": {
-    "message": "Seu cofre está bloqueado"
-  },
-  "copy_c03af41478": {
-    "message": "Desbloqueie para entrar ou preencher cartões."
-  },
-  "copy_291df759f3": {
-    "message": "Cartões salvos desativados"
-  },
-  "copy_1f661ced6b": {
-    "message": "Na página Cofre, selecione “Ativar formas de pagamento salvas”."
-  },
-  "copy_431e2053cd": {
-    "message": "Digite o PIN do seu cofre para preencher os dados do cartão"
-  },
-  "copy_bb98df2b5a": {
-    "message": "Digite o PIN do seu cofre para ver os cartões salvos"
-  },
-  "copy_09d93fb9fa": {
-    "message": "Trazer seus logins antigos?"
-  },
-  "copy_c176a62719": {
-    "message": "Seu cofre antigo do FSB ainda pode ter logins para este site. Digite o PIN do cofre antigo para transferi-los para este cofre."
-  },
   "entry_vault_sheet_pick_card": {
     "message": "Escolha um cartão"
   },
@@ -5390,9 +4725,6 @@
   },
   "shell_watch_session": {
     "message": "Ver sessão"
-  },
-  "shell_run_session_again": {
-    "message": "Executar esta sessão de novo"
   },
   "panel_e1cebde35d": {
     "message": "Gravar páginas para reprodução em vídeo"
@@ -5839,5 +5171,192 @@
   },
   "panel_892fbc4ebe": {
     "message": "Mostrar resposta"
+  },
+  "headsup_ask_hint": {
+    "message": "Peça algo ao FSB nesta guia"
+  },
+  "headsup_steer_hint": {
+    "message": "Oriente: adicione ou mude uma instrução"
+  },
+  "headsup_follow_hint": {
+    "message": "Faça outra pergunta"
+  },
+  "headsup_locked": {
+    "message": "$NAME$ está usando esta guia",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_locked_other": {
+    "message": "Outro agente está usando esta guia"
+  },
+  "headsup_field": {
+    "message": "Tarefa para o Piloto automático"
+  },
+  "headsup_steer": {
+    "message": "Orientar o Piloto automático"
+  },
+  "headsup_open": {
+    "message": "Orientar ou parar o Piloto automático"
+  },
+  "headsup_stop": {
+    "message": "Parar o Piloto automático"
+  },
+  "headsup_send": {
+    "message": "Enviar tarefa"
+  },
+  "headsup_panel": {
+    "message": "Abrir o Painel de controle"
+  },
+  "headsup_history": {
+    "message": "Histórico de conversas"
+  },
+  "headsup_card": {
+    "message": "Resposta do FSB"
+  },
+  "headsup_result": {
+    "message": "Resultado"
+  },
+  "headsup_failed": {
+    "message": "Não concluída"
+  },
+  "headsup_not_started": {
+    "message": "Não iniciada"
+  },
+  "headsup_start_failed": {
+    "message": "O FSB não conseguiu iniciar esta tarefa."
+  },
+  "headsup_settings": {
+    "message": "Abrir as configurações"
+  },
+  "headsup_step": {
+    "message": "$COUNT$ etapa",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_steps": {
+    "message": "$COUNT$ etapas",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_tone_done": {
+    "message": "concluída"
+  },
+  "headsup_tone_partial": {
+    "message": "parcial"
+  },
+  "headsup_tone_failed": {
+    "message": "falhou"
+  },
+  "headsup_tone_stopped": {
+    "message": "parada"
+  },
+  "headsup_conversations": {
+    "message": "Conversas"
+  },
+  "headsup_conversation": {
+    "message": "Conversa"
+  },
+  "headsup_this_tab": {
+    "message": "esta guia"
+  },
+  "headsup_earlier": {
+    "message": "anteriores"
+  },
+  "headsup_none": {
+    "message": "Ainda não há conversas"
+  },
+  "headsup_untitled": {
+    "message": "Tarefa sem título"
+  },
+  "headsup_back": {
+    "message": "Voltar às conversas"
+  },
+  "headsup_new": {
+    "message": "Nova conversa"
+  },
+  "headsup_watch": {
+    "message": "Assistir"
+  },
+  "headsup_replay": {
+    "message": "Reproduzir"
+  },
+  "headsup_delete_ask": {
+    "message": "Excluir isto para sempre?"
+  },
+  "headsup_copied": {
+    "message": "Copiado"
+  },
+  "headsup_in_use": {
+    "message": "Guia em uso"
+  },
+  "headsup_locked_body": {
+    "message": "$NAME$ está trabalhando nesta guia. Assuma o controle para interromper isso e usar a guia na sua tarefa.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_locked_body_other": {
+    "message": "Outro agente está trabalhando nesta guia. Assuma o controle para interromper isso e usar a guia na sua tarefa."
+  },
+  "headsup_take": {
+    "message": "Assumir o controle"
+  },
+  "headsup_take_failed": {
+    "message": "O FSB não conseguiu parar o agente. Tente novamente."
+  },
+  "headsup_permission": {
+    "message": "Permissão"
+  },
+  "headsup_risk_write": {
+    "message": "altera algo"
+  },
+  "headsup_risk_high": {
+    "message": "alto impacto"
+  },
+  "headsup_risk_blocked": {
+    "message": "não será reproduzida"
+  },
+  "headsup_paused": {
+    "message": "em pausa"
+  },
+  "headsup_status_reading": {
+    "message": "Lendo a página"
+  },
+  "headsup_status_adjusting": {
+    "message": "Entendi. Ajustando o plano"
+  },
+  "headsup_status_queued": {
+    "message": "Na fila para quando esta tarefa terminar"
+  },
+  "headsup_status_typing": {
+    "message": "Aguardando enquanto você digita"
+  },
+  "entry_open_any_site": {
+    "message": "Abra qualquer site e clique em FSB na barra de ferramentas. Uma barra se abre na parte de baixo da página para sua primeira tarefa."
+  },
+  "headsup_included": {
+    "message": "Incluído na sua assinatura"
+  },
+  "headsup_stop_unsure": {
+    "message": "A parada não foi confirmada. Clique em Parar de novo."
+  },
+  "headsup_agent_alive": {
+    "message": "O FSB não conseguiu confirmar que $NAME$ parou. Ele ainda pode estar trabalhando.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   }
 }

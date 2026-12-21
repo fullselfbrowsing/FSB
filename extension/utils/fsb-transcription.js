@@ -1,9 +1,9 @@
 /**
  * FSB transcription: the client for the FSB server's hosted voice
- * transcription (/api/stt), for the side panel's mic and the control panel's
+ * transcription (/api/stt), for the mic and the control panel's
  * allowance line.
  *
- * The side panel records a short clip and posts it here; the server forwards
+ * The page with the mic records a short clip and posts it here; the server forwards
  * it to OpenRouter's Whisper endpoint, meters a free monthly allowance per
  * random voice ID, and keeps neither audio nor text. When the allowance is
  * used up or the server says no, the mic falls back to the browser's own
@@ -120,7 +120,7 @@
   // Used until the server has said otherwise.
   const DEFAULT_MAX_CLIP_SECONDS = 120;
 
-  // What the side panel shows, as codes; sidepanel.js holds the words.
+  // What the user is told, as codes; the page with the mic holds the words.
   const NOTICES = deepFreeze({
     firstUse: 'first_use',
     usedUp: 'used_up',

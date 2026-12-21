@@ -1,0 +1,478 @@
+'use strict';
+
+/**
+ * The bar on the page: content/heads-up.js drawn on the real pill
+ * (content/visual-feedback.js, content/pill-placement.js) in a small DOM.
+ *
+ * The worker's side is a list of what the page asked for (w.asked) and the
+ * states a test hands over with w.apply(). Layout is not tested here: the
+ * headless Chrome test in tests/browser-editing-actions.test.mjs checks where
+ * the buttons land at each position.
+ *
+ * Run: node tests/heads-up-bar.test.js
+ */
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { createDocument, makeEvent } = require('./helpers/mini-dom');
+
+const ROOT = path.resolve(__dirname, '..');
+const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const EN = JSON.parse(read('extension/_locales/en/messages.json'));
+const SOURCES = ['utils/ui-locale.js', 'utils/overlay-state.js', 'utils/pill-position.js', 'content/pill-placement.js', 'content/visual-feedback.js', 'content/heads-up.js']
+  .map((file) => [file, read('extension/' + file)]);
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+const ORIGIN = 'chrome-extension://x';
+
+const missing = new Set();   // words the page showed that the catalog lacks
+
+function makePage(options = {}) {
+  const document = createDocument('<button id="own">Page</button><iframe id="ad"></iframe>');
+  const w = { document, clock: 1000, asked: [], frames: [], listeners: {}, timers: new Map(), saved: [], reduced: options.reduced === true, alive: true };
+  const Element = document.createElement('div').constructor;
+  const create = document.createElement;
+  document.createElement = (tag) => {
+    const el = create(tag);
+    el.attachShadow = (init) => {
+      const root = create('shadow-root');
+      w.shadowMode = init.mode;
+      root.parentNode = el;   // inside the host, and out of the page's reach
+      w.root = root;
+      return root;
+    };
+    el.getBoundingClientRect = () => ({ left: 0, top: 0, right: 100, bottom: 40, width: 100, height: 40, x: 0, y: 0 });
+    el.setPointerCapture = el.releasePointerCapture = () => {};
+    el.hasPointerCapture = () => false;
+    el.remove = () => { if (el.parentNode) el.parentNode.removeChild(el); };
+    Object.defineProperty(el, 'isConnected', { get: () => document.contains(el) });
+    if (tag === 'canvas') el.getContext = () => ({ measureText: (text) => ({ width: text.length * 6.5 }) });
+    if (tag === 'iframe') {
+      const frame = { el, posts: [] };
+      el.contentWindow = { postMessage: (message, origin, ports) => { frame.port = ports[0]; frame.posts.push({ message, origin }); } };
+      w.frames.push(frame);
+    }
+    return el;
+  };
+  document.hasFocus = () => true;
+  let timer = 0;
+  const setTimer = (fn, ms) => { timer += 1; w.timers.set(timer, { fn, at: w.clock + (ms || 0) }); return timer; };
+  const chrome = {
+    runtime: {
+      get id() { return w.alive ? 'x' : undefined; },
+      getURL: (file) => ORIGIN + '/' + file,
+      onMessage: { addListener() {} },
+      sendMessage: async (message) => {
+        if (message.do === 'token') return { token: 'token-' + message.role };
+        w.asked.push(message.do);
+        return message.do === 'state' ? w.answer : { ok: true };
+      }
+    },
+    i18n: { getUILanguage: () => 'en', getMessage: () => '' },
+    storage: {
+      onChanged: { addListener: (fn) => { w.changed = fn; } },
+      local: { get: async () => ({ fsbPillPosition: options.position }), set: async (patch) => { w.saved.push(patch); } }
+    }
+  };
+  const context = {
+    document, chrome, console, Promise, URL, Intl, AbortController, HTMLElement: Element,
+    performance: { now: () => w.clock }, Date: class extends Date { static now() { return w.clock; } },
+    setTimeout: setTimer, clearTimeout: (id) => w.timers.delete(id), setInterval: () => 0, clearInterval() {},
+    requestAnimationFrame: () => 0, cancelAnimationFrame() {},
+    getComputedStyle: () => ({ getPropertyValue: () => '#ff8c00', width: '0', height: '0' }),
+    ResizeObserver: class { observe() {} unobserve() {} },
+    MutationObserver: class { observe() {} disconnect() {} },
+    MessageChannel: class {
+      constructor() {
+        this.port2 = { sent: [], postMessage: (data) => this.port1.onmessage({ data }) };
+        this.port1 = { postMessage: (data) => this.port2.sent.push(structuredClone(data)), close: () => { this.port2.closed = true; } };
+      }
+    },
+    matchMedia: () => ({ matches: w.reduced, addListener() {}, addEventListener() {}, removeEventListener() {} }),
+    addEventListener: (type, fn) => { (w.listeners[type] = w.listeners[type] || []).push(fn); },
+    removeEventListener: (type, fn) => { w.listeners[type] = (w.listeners[type] || []).filter((one) => one !== fn); },
+    FSB: { _modules: {}, logger: { log() {}, info() {}, warn() {}, error: console.error, debug() {} } }
+  };
+  context.globalThis = context.window = context.self = context;
+  context.top = options.inFrame ? {} : context;
+  vm.createContext(context);
+  for (const [file, source] of SOURCES) vm.runInContext(source, context, { filename: file });
+  const locale = context.fsbUiLocale;
+  locale.setCatalog('en', Object.fromEntries(Object.entries(EN).map(([key, value]) => [key, value.message])));
+  const text = locale.text;
+  locale.text = (key, english, subs) => {
+    if (!EN[key] || EN[key].message !== english) missing.add(key + ' = ' + english);
+    return text(key, english, subs);
+  };
+  const FSB = context.FSB;
+  return Object.assign(w, {
+    window: context, FSB, pill: FSB.progressOverlay,
+    async apply(state) { FSB.headsUp.apply(structuredClone(state)); await flush(); },
+    after(ms) {
+      const end = w.clock + ms;
+      for (;;) {
+        const next = Array.from(w.timers).filter(([, one]) => one.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+        if (!next) break;
+        w.timers.delete(next[0]);
+        w.clock = Math.max(w.clock, next[1].at);
+        next[1].fn();
+      }
+      w.clock = end;
+    },
+    part: (name) => (w.pill.shadow ? w.pill.shadow.querySelector('.hu-' + name) : null),
+    out: () => ['send', 'stop', 'history', 'panel'].filter((name) => w.part(name) && w.part(name).classList.contains('out')),
+    has: (name) => !!w.pill.container && w.pill.container.classList.contains(name),
+    press(name, extra) { w.part(name).dispatchEvent(makeEvent('click', Object.assign({ isTrusted: true }, extra))); },
+    // The extension's frame finished loading, and says something to the bar.
+    async load(role) {
+      const frame = w.frames.filter((one) => one.el.title === (role === 'field' ? 'Task for the autopilot' : 'FSB answer')).pop();
+      frame.el.dispatchEvent(makeEvent('load', { bubbles: false }));
+      await flush();
+      return Object.assign(frame, { say: (message) => frame.port.postMessage(message) });
+    },
+    fire(type, event) { for (const fn of (w.listeners[type] || []).slice()) fn(event); },
+    line: () => w.pill.container.querySelector('.pl-in').textContent
+  });
+}
+
+const ASK = { open: 'ask', field: true, canAsk: true };
+const STEER = { open: 'steer', field: true, running: true, own: true, steerable: true, canAsk: true };
+const RUNNING = { open: null, running: true, own: true, steerable: true, canAsk: true };
+const done = (tone, extra) => Object.assign({ open: null, card: true, canAsk: true, result: { id: 'r1', tone, ms: 65000 } }, extra);
+
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+
+test('nothing is on the page until there is something to show', async () => {
+  const w = makePage();
+  await w.apply({ canAsk: true });
+  assert.strictEqual(w.pill.host, null);
+  assert.deepStrictEqual(w.asked, []);
+});
+
+test('the ask bar opens at once, with the text box and three buttons', async () => {
+  const w = makePage();
+  await w.apply(ASK);
+  assert.ok(w.has('ask') && !w.has('seed'), 'the bar does not grow out of the seed');
+  assert.strictEqual(w.shadowMode, 'closed', 'the page cannot reach into the bar');
+  assert.deepStrictEqual(w.out(), ['send', 'history', 'panel']);
+  const field = await w.load('field');
+  assert.deepStrictEqual(structuredClone(field.posts), [{ message: { fsbHeadsUp: 'hello', role: 'field', token: 'token-field' }, origin: ORIGIN }],
+    'the token goes to the extension origin only');
+  w.after(400);
+  assert.deepStrictEqual(field.port.sent, [{ type: 'focus' }], 'the caret goes into the box');
+});
+
+test('Send works only once the box holds text', async () => {
+  const w = makePage();
+  await w.apply(ASK);
+  const field = await w.load('field');
+  const send = w.part('send');
+  assert.strictEqual(send.getAttribute('aria-disabled'), 'true');
+  w.press('send');
+  assert.ok(!field.port.sent.some((m) => m.type === 'submit'));
+  field.say({ type: 'text', has: true });
+  assert.ok(send.classList.contains('go') && send.getAttribute('aria-disabled') === 'false');
+  w.press('send');
+  assert.strictEqual(field.port.sent.filter((m) => m.type === 'submit').length, 1);
+  await w.apply(Object.assign({}, ASK, { locked: true, card: true }));
+  w.press('send');
+  assert.strictEqual(field.port.sent.filter((m) => m.type === 'submit').length, 1, 'a tab another agent uses takes no task');
+});
+
+test('a press the page makes up does nothing', async () => {
+  const w = makePage();
+  await w.apply(STEER);
+  for (const name of ['stop', 'history', 'panel']) w.press(name, { isTrusted: false });
+  w.pill.container.querySelector('.pl-open').dispatchEvent(makeEvent('click', { isTrusted: false }));
+  assert.deepStrictEqual(w.asked, []);
+  for (const name of ['stop', 'history', 'panel']) w.press(name);
+  assert.deepStrictEqual(w.asked, ['stop', 'history', 'panel']);
+});
+
+test('steering keeps the status above the box and adds Stop', async () => {
+  const w = makePage();
+  await w.apply(RUNNING);
+  assert.strictEqual(w.pill.host, null, 'the run itself makes the pill');
+  w.pill.create();
+  w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Comparing prices' } });
+  assert.deepStrictEqual(w.out(), []);
+  w.pill.container.querySelector('.pl-open').dispatchEvent(makeEvent('click', { isTrusted: true }));
+  assert.deepStrictEqual(w.asked, ['open']);
+  await w.apply(STEER);
+  assert.ok(w.has('steer') && w.pill.container.querySelector('.pl-field').classList.contains('box'));
+  assert.deepStrictEqual(w.out(), ['send', 'stop', 'history', 'panel']);
+  assert.strictEqual(w.part('send').getAttribute('aria-label'), 'Steer the autopilot');
+  assert.strictEqual(w.line(), 'Comparing prices');
+  const tall = w.pill.container.style.height;
+  (await w.load('field')).say({ type: 'size', height: 80 });
+  assert.strictEqual(parseInt(w.pill.container.style.height, 10), parseInt(tall, 10) + 36, 'the bar grows with a longer message');
+});
+
+test("another agent's run gets Stop and no text box", async () => {
+  const w = makePage();
+  w.pill.create();
+  w.pill.update({ lifecycle: 'running', phase: 'acting', clientLabel: 'Codex', display: { detail: 'Reading' } });
+  await w.apply({ open: 'steer', field: false, running: false, own: false, canAsk: true });
+  assert.ok(!w.has('steer') && !w.has('ask'));
+  assert.deepStrictEqual(w.out(), ['stop', 'history', 'panel']);
+  assert.strictEqual(w.frames.length, 0);
+});
+
+test('Safari has no ask box and no history button', async () => {
+  const w = makePage();
+  w.pill.create();
+  await w.apply({ open: 'steer', field: false, canAsk: false });
+  assert.deepStrictEqual(w.out(), ['stop', 'panel']);
+});
+
+test('in a corner every button is on the inner side', async () => {
+  for (const [position, side] of [['bottom-right', 'right'], ['top-left', 'left'], ['bottom-center', '']]) {
+    const w = makePage({ position });
+    await flush();
+    await w.apply(STEER);
+    const places = ['send', 'stop', 'history', 'panel'].map((name) => (w.part(name).style.left === 'auto' ? 'before' : 'after'));
+    assert.deepStrictEqual(places, side === 'right' ? Array(4).fill('before') : side === 'left' ? Array(4).fill('after') : ['after', 'after', 'before', 'before'], position);
+  }
+});
+
+test('closing the ask bar takes it off the page in one short beat', async () => {
+  const w = makePage();
+  await w.apply(ASK);
+  await w.apply({ canAsk: true });
+  assert.ok(w.has('ask') && w.has('gone'), 'the bar fades as it is, and does not fold into a status pill first');
+  assert.deepStrictEqual(w.out(), []);
+  w.after(350);
+  assert.strictEqual(w.pill.host, null);
+});
+
+test('opening the bar again while it leaves keeps it', async () => {
+  const w = makePage();
+  await w.apply(ASK);
+  await w.apply({ canAsk: true });
+  w.after(100);
+  await w.apply(ASK);
+  w.after(2000);
+  assert.ok(w.pill.host && w.has('ask') && !w.has('gone'));
+  assert.deepStrictEqual(w.out(), ['send', 'history', 'panel']);
+});
+
+test('opening the bar on a pill that is leaving keeps the pill', async () => {
+  const w = makePage();
+  w.pill.create();
+  w.after(2000);
+  w.pill.dismiss();
+  w.after(400);
+  await w.apply(ASK);
+  w.after(3000);
+  assert.ok(w.pill.host && w.has('ask') && !w.has('gone'));
+});
+
+test('a result stays with its check mark until its card is closed', async () => {
+  const w = makePage();
+  await w.apply(RUNNING);
+  w.pill.create();
+  w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Reading' } });
+  await w.apply(done('done'));
+  assert.ok(w.has('done') && w.line() === 'Done');
+  assert.strictEqual(w.pill.container.querySelector('.pl-time').textContent, '1:05');
+  assert.ok(!w.part('card').classList.contains('show'), 'the card waits for its frame');
+  const card = await w.load('card');
+  card.say({ type: 'size', height: 210 });
+  assert.ok(w.part('card').classList.contains('show'));
+  assert.strictEqual(w.part('card').style.getPropertyValue('--hu-card-height'), '210px');
+  assert.strictEqual(w.part('card').style.getPropertyValue('--hu-card-width'), '320px');
+  card.say({ type: 'size', height: 300, wide: true });
+  assert.strictEqual(w.part('card').style.getPropertyValue('--hu-card-width'), '480px');
+  w.pill.hide();
+  w.after(60000);
+  assert.ok(w.pill.host, 'no status takes the answer away');
+  assert.strictEqual(w.FSB.headsUp.up(), true);
+  await w.apply({ canAsk: true });
+  w.after(3000);
+  assert.strictEqual(w.pill.host, null);
+});
+
+test('a stopped run says so and leaves after three seconds', async () => {
+  const w = makePage();
+  await w.apply(RUNNING);
+  w.pill.create();
+  w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Reading' } });
+  const stopped = { canAsk: true, result: { id: 'r2', tone: 'stopped', ms: 4000 } };
+  await w.apply(stopped);
+  assert.strictEqual(w.line(), 'Task stopped');
+  await w.apply(stopped);
+  w.after(2900);
+  assert.ok(w.pill.host);
+  w.after(1500);
+  assert.strictEqual(w.pill.host, null);
+  assert.strictEqual(w.FSB.headsUp.up(), false);
+});
+
+test('failed and partial runs keep their own colour and line', async () => {
+  for (const [tone, name, line] of [['failed', 'error', 'Task ended with an error'], ['partial', 'partial', 'Task partially completed']]) {
+    const w = makePage();
+    await w.apply(done(tone));
+    assert.ok(w.has(name) && w.line() === line, tone);
+  }
+});
+
+test('a follow-up starts on the pill that showed the answer', async () => {
+  const w = makePage();
+  await w.apply(done('done'));
+  await w.apply(done('done', { open: 'ask', field: true }));
+  assert.ok(w.has('ask'));
+  await w.apply(RUNNING);
+  w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Opening the menu' } });
+  assert.ok(!w.has('done') && w.has('acting'));
+  assert.strictEqual(w.pill.container.querySelector('.pl-time').textContent, '0:00');
+});
+
+test('a click on the page closes the bar, a click by FSB does not', async () => {
+  const w = makePage();
+  await w.apply(ASK);
+  const own = w.document.getElementById('own');
+  w.fire('pointerdown', { isTrusted: true, target: w.pill.host });
+  w.fire('pointerdown', { isTrusted: false, target: own });
+  w.window.__fsbPagePointerInputs = 1;
+  w.fire('pointerdown', { isTrusted: true, target: own });
+  assert.deepStrictEqual(w.asked, []);
+  w.window.__fsbPagePointerInputs = 0;
+  w.fire('pointerdown', { isTrusted: true, target: own });
+  assert.deepStrictEqual(w.asked, ['close']);
+});
+
+test('a click inside a frame of the page closes the bar too', async () => {
+  const w = makePage();
+  await w.apply(ASK);
+  const field = await w.load('field');
+  field.say({ type: 'focus', on: true });
+  assert.ok(w.has('typing'));
+  w.document.activeElement = w.document.getElementById('own');
+  field.say({ type: 'focus', on: false });
+  w.after(1);
+  assert.deepStrictEqual(w.asked, []);
+  field.say({ type: 'focus', on: true });
+  w.document.activeElement = w.document.getElementById('ad');
+  field.say({ type: 'focus', on: false });
+  w.after(1);
+  assert.deepStrictEqual(w.asked, ['close']);
+});
+
+test('Escape on a button closes the list first, and the page keeps its own Escape', async () => {
+  const w = makePage();
+  await w.apply(Object.assign({}, ASK, { card: true, list: true }));
+  assert.strictEqual(w.part('history').getAttribute('aria-expanded'), 'true');
+  const key = () => ({ key: 'Escape', isTrusted: true, stopped: false, preventDefault() {}, stopImmediatePropagation() { this.stopped = true; } });
+  const theirs = key();
+  w.fire('keydown', theirs);
+  assert.ok(!theirs.stopped && !w.asked.length);
+  w.document.activeElement = w.pill.host;
+  w.fire('keydown', key());
+  await w.apply(ASK);
+  w.fire('keydown', key());
+  assert.deepStrictEqual(w.asked, ['history', 'close']);
+});
+
+test('after a click by the run, the steer box gets its focus back', async () => {
+  const w = makePage();
+  await w.apply(STEER);
+  const field = await w.load('field');
+  w.after(400);
+  const focused = () => field.port.sent.filter((m) => m.type === 'focus').length;
+  assert.strictEqual(focused(), 1);
+  w.FSB.headsUp.refocus();
+  w.after(400);
+  assert.strictEqual(focused(), 1, 'the user was not in the box');
+  field.say({ type: 'focus', on: true });
+  field.say({ type: 'focus', on: false });
+  w.FSB.headsUp.refocus();
+  w.after(400);
+  assert.strictEqual(focused(), 2);
+});
+
+test("another agent's run takes the place of an old answer", async () => {
+  const w = makePage();
+  await w.apply(done('done'));
+  (await w.load('card')).say({ type: 'size', height: 100 });
+  w.FSB.headsUp.yield({ lifecycle: 'running' });
+  w.pill.update({ lifecycle: 'running', phase: 'acting', clientLabel: 'Codex', display: { detail: 'Reading' } });
+  assert.ok(!w.has('done') && !w.part('card').classList.contains('show'));
+  assert.deepStrictEqual(w.asked, ['close-card']);
+  const busy = makePage();
+  await busy.apply(STEER);
+  busy.FSB.headsUp.yield({ lifecycle: 'running' });
+  assert.deepStrictEqual(busy.asked, [], 'a run of its own is left alone');
+});
+
+test('a frame that lost its token gets another, a page that asks gets none', async () => {
+  const w = makePage();
+  await w.apply(ASK);
+  const field = await w.load('field');
+  const again = { data: { fsbHeadsUp: 'again' } };
+  w.fire('message', Object.assign({ source: {}, origin: ORIGIN }, again));
+  w.fire('message', Object.assign({ source: field.el.contentWindow, origin: 'https://page.example' }, again));
+  await flush();
+  assert.strictEqual(field.posts.length, 1);
+  w.fire('message', Object.assign({ source: field.el.contentWindow, origin: ORIGIN }, again));
+  await flush();
+  assert.strictEqual(field.posts.length, 2);
+  for (let i = 0; i < 30; i += 1) { w.fire('message', Object.assign({ source: field.el.contentWindow, origin: ORIGIN }, again)); await flush(); }
+  assert.strictEqual(field.posts.length, 10, 'a frame that keeps failing is not asked for ever');
+});
+
+test('a sleeping worker is woken by both frames after each change', async () => {
+  const w = makePage();
+  await w.apply(done('done', { open: 'ask', field: true }));
+  const field = await w.load('field');
+  const card = await w.load('card');
+  await w.apply(done('done', { open: 'ask', field: true, list: true }));
+  assert.ok(field.port.sent.some((m) => m.type === 'wake') && card.port.sent.some((m) => m.type === 'wake'));
+});
+
+test('a page back from the cache asks what it missed', async () => {
+  const w = makePage();
+  w.answer = { ok: true, state: ASK };
+  w.fire('pageshow', { persisted: false });
+  assert.deepStrictEqual(w.asked, []);
+  w.fire('pageshow', { persisted: true });
+  await flush();
+  assert.deepStrictEqual(w.asked, ['state']);
+  assert.ok(w.has('ask'));
+});
+
+test('after the extension is reloaded, the old bar goes', async () => {
+  const w = makePage();
+  await w.apply(done('done', { open: 'ask', field: true }));
+  w.alive = false;
+  w.press('panel');
+  assert.strictEqual(w.pill.host, null);
+  assert.deepStrictEqual(w.asked, []);
+});
+
+test('reduced motion: the bar goes at once', async () => {
+  const w = makePage({ reduced: true });
+  await w.apply(ASK);
+  await w.apply({ canAsk: true });
+  assert.strictEqual(w.pill.host, null);
+});
+
+test('a frame inside the page has no bar', async () => {
+  const w = makePage({ inFrame: true });
+  assert.strictEqual(w.FSB.headsUp, undefined);
+});
+
+test('every word on the page is in the catalog', async () => {
+  assert.deepStrictEqual(Array.from(missing), []);
+});
+
+(async () => {
+  let failed = 0;
+  for (const [name, fn] of tests) {
+    try { await fn(); console.log('  PASS: ' + name); }
+    catch (error) { failed += 1; console.error('  FAIL: ' + name + '\n    ' + (error.stack || error).toString().split('\n').slice(0, 9).join('\n    ')); }
+  }
+  console.log('\n' + (tests.length - failed) + ' passed, ' + failed + ' failed');
+  if (failed) process.exit(1);
+})();

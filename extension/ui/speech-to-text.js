@@ -1,5 +1,6 @@
 // Speech-to-Text module for FSB
-// Browser speech recognition runs directly in the extension side panel so the
+// Kept for when voice input returns to the bar: no page loads it today.
+// Browser speech recognition runs directly in an extension page so the
 // microphone grant belongs to FSB, rather than to whichever website is active.
 // FSB transcription (utils/fsb-transcription.js) records a clip here and sends
 // it to FSB's server; when the server says no, the mic uses the browser's
@@ -9,7 +10,7 @@ const FSB_MICROPHONE_PERMISSION_GRANTED = 'fsb:microphone-permission-granted';
 
 class FSBSpeechToText {
   // options.onNotice(code, { recordingLost }) receives FsbTranscription.NOTICES
-  // codes; the side panel holds the words. options.now is a clock for tests.
+  // codes; the page that loads this holds the words. options.now is a clock for tests.
   constructor(targetInput, micBtn, sendBtn, options = {}) {
     this.targetInput = targetInput;
     this.micBtn = micBtn;
@@ -63,7 +64,7 @@ class FSBSpeechToText {
       if (area === 'local' && (changes.sttProvider || changes.openaiApiKey)) {
         this._settingsReady = this._loadSettings();
       }
-      // Another side panel window, or the control panel, may write these.
+      // Another extension page may write these.
       if (area === 'local' && changes.fsbVoiceState) {
         this._voiceState = changes.fsbVoiceState.newValue || null;
       }
@@ -196,7 +197,7 @@ class FSBSpeechToText {
 
       const choice = this._chooseEngine(this._now());
       engine = choice.engine;
-      // No clip reaches FSB's server before the side panel has said where it
+      // No clip reaches FSB's server before the page has said where it
       // goes; until then the mic uses the browser's recognition.
       if (engine === 'fsb' && !this._showFirstUseNotice()) engine = 'browser';
       if (engine === 'browser') {
@@ -395,10 +396,11 @@ class FSBSpeechToText {
       );
     }
 
-    // Extension side panels are embedded WebContents. Chrome suppresses new
-    // media permission prompts there, even though SpeechRecognition itself is
-    // allowed once the extension origin already has a grant. Request the
-    // one-time grant in a visible top-level extension tab, then continue here.
+    // An extension page inside another page is embedded WebContents. Chrome
+    // suppresses new media permission prompts there, even though
+    // SpeechRecognition itself is allowed once the extension origin already has
+    // a grant. Request the one-time grant in a visible top-level extension tab,
+    // then continue here.
     if (status?.state === 'denied') {
       await this._openMicrophonePermissionTab();
       throw this._userError(

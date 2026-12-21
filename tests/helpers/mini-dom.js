@@ -114,6 +114,15 @@ class Node {
     return child;
   }
 
+  append(...nodes) {
+    for (const node of nodes) this.appendChild(typeof node === 'string' ? this.ownerDocument.createTextNode(node) : node);
+  }
+
+  replaceChildren(...nodes) {
+    for (const child of this.childNodes.slice()) this.removeChild(child);
+    this.append(...nodes);
+  }
+
   remove() {
     if (this.parentNode) this.parentNode.removeChild(this);
   }
@@ -236,6 +245,7 @@ class Element extends Node {
   set checked(value) { this._checked = !!value; }
 
   get children() { return this.childNodes.filter((child) => child.nodeType === 1); }
+  get firstElementChild() { return this.children[0] || null; }
 
   get innerHTML() { return this.childNodes.map(serialize).join(''); }
 
@@ -409,6 +419,7 @@ function createDocument(html, options) {
   document.ownerDocument = document;
   document.listeners = new Map();
   document.createElement = (tag) => new Element(document, tag);
+  document.createElementNS = (_space, tag) => new Element(document, tag);
   document.createTextNode = (text) => new Text(document, text);
   document.documentElement = new Element(document, 'html');
   document.documentElement.setAttribute('lang', opts.lang || 'en');

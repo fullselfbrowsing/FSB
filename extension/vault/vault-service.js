@@ -192,12 +192,9 @@
  *
  * FSB's pages call the vault over a port named 'fsb-vault' (servePort),
  * one call per port: the page posts { op, args } once and gets the result
- * back. Only two senders are served: the side panel (no tab, at
- * ui/sidepanel.html) and the Vault page (a top frame of a tab, at
+ * back. Only one sender is served: the Vault page (a top frame of a tab, at
  * ui/control_panel.html). Every other sender (a content script, a page a
- * website embeds, another extension page) gets untrusted_sender. The side
- * panel may read the status, unlock, set up and lock; everything else is
- * for the Vault page. Over the port, a conversion report's unreadable and
+ * website embeds, another extension page) gets untrusted_sender. Over the port, a conversion report's unreadable and
  * notConverted lists become counts, so no storage key leaves the service
  * worker.
  *
@@ -906,7 +903,7 @@
       } catch (error) {
         if (error && error.code === 'vault_bad_pin') {
           const after = waitOf(counted, legacyCounted);
-          // A wrong PIN typed anywhere (the on-page sheet, the side panel)
+          // A wrong PIN typed anywhere (the on-page sheet, the Vault page)
           // changes the count every Vault page shows: an open one reads
           // status again and shows a pause it started, at once.
           await announceCountChange();
@@ -2455,19 +2452,17 @@
   // ---- FSB's pages: the 'fsb-vault' port ----------------------------------
 
   const PORT_NAME = 'fsb-vault';
-  const PAGES = Object.freeze({ VAULT_PAGE: 'vault_page', SIDE_PANEL: 'side_panel' });
+  const PAGES = Object.freeze({ VAULT_PAGE: 'vault_page' });
   const PAGE_PATHS = Object.freeze({
     vault_page: '/ui/control_panel.html',
-    side_panel: '/ui/sidepanel.html',
   });
 
   /**
    * Which of FSB's own pages a port came from, or null for any other
-   * sender: 'side_panel' for ui/sidepanel.html with no tab (Chrome gives a
-   * side panel none), 'vault_page' for ui/control_panel.html in the top
-   * frame of a tab. Both must be this extension's own pages. A page a
-   * website embeds (ui/credential-sheet.html, the offscreen host) or a
-   * content script matches neither.
+   * sender: 'vault_page' for ui/control_panel.html in the top frame of a
+   * tab. It must be this extension's own page. A page a website embeds
+   * (ui/credential-sheet.html, ui/heads-up.html, the offscreen host) or a
+   * content script does not match.
    */
   function pageOfSender(sender, extensionId) {
     if (!sender || typeof sender !== 'object' || typeof extensionId !== 'string' || !extensionId) return null;
@@ -2480,49 +2475,45 @@
     }
     if (url.protocol !== 'chrome-extension:' || url.hostname !== extensionId) return null;
     if (typeof sender.origin === 'string' && sender.origin !== 'chrome-extension://' + extensionId) return null;
-    if (!sender.tab && url.pathname === PAGE_PATHS.side_panel) return PAGES.SIDE_PANEL;
     if (sender.tab && sender.frameId === 0 && url.pathname === PAGE_PATHS.vault_page) return PAGES.VAULT_PAGE;
     return null;
   }
-
-  const BOTH_PAGES = Object.freeze([PAGES.VAULT_PAGE, PAGES.SIDE_PANEL]);
-  const VAULT_PAGE_ONLY = Object.freeze([PAGES.VAULT_PAGE]);
 
   function refusedUnconfirmed() {
     return fail('invalid_request', 'Confirm this first', { reason: 'confirm' });
   }
 
-  // The calls a page may make, who may make them, and how each one's
-  // arguments reach the service. Arguments are checked by the service.
+  // The calls the Vault page may make, and how each one's arguments reach the
+  // service, which checks them.
   const PAGE_CALLS = Object.freeze({
-    status: { pages: BOTH_PAGES, run: (vault) => vault.status() },
-    unlock: { pages: BOTH_PAGES, run: (vault, args) => vault.unlock(args.pin, { newPin: args.newPin }) },
-    setup: { pages: BOTH_PAGES, run: (vault, args) => vault.setup(args.pin, { keepLegacy: args.keepLegacy === true }) },
-    lock: { pages: BOTH_PAGES, run: (vault) => vault.lock() },
-    changePin: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.changePin(args.currentPin, args.newPin) },
-    reset: { pages: VAULT_PAGE_ONLY, run: (vault, args) => (args.confirm === true ? vault.reset() : refusedUnconfirmed()) },
-    acknowledgeRestore: { pages: VAULT_PAGE_ONLY, run: (vault) => vault.acknowledgeRestore() },
-    listLogins: { pages: VAULT_PAGE_ONLY, run: (vault) => vault.listLogins({ forVaultPage: true }) },
-    listCards: { pages: VAULT_PAGE_ONLY, run: (vault) => vault.listCards({ forVaultPage: true }) },
-    loginForEdit: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.loginForEdit(args.id) },
-    cardForEdit: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.cardForEdit(args.id) },
-    saveLogin: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.saveLogin(args.site, args.login) },
-    updateLogin: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.updateLogin(args.id, args.login) },
-    deleteLogin: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.deleteLogin(args.id) },
-    saveCard: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.saveCard(args.card) },
-    updateCard: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.updateCard(args.id, args.card) },
-    deleteCard: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.deleteCard(args.id) },
-    reveal: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.reveal(args.id, args.kind, args.field, args.pin, args.name) },
-    setIdleLock: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.setIdleLock(args.minutes) },
-    agentGroups: { pages: VAULT_PAGE_ONLY, run: (vault) => vault.agentGroups() },
-    setAgentGroups: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.setAgentGroups(args.groups) },
-    importPreview: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.importPreview({ entryIds: args.entryIds, groupIds: args.groupIds }) },
-    importVault: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.importVault({ transfer: args.transfer, key: args.key, groups: args.groups }) },
-    exportVault: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.exportVault({ pin: args.pin, password: args.password, keyFile: args.keyFile === true }) },
-    exportSaved: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.exportSaved({ exportId: args.exportId }) },
-    legacySummary: { pages: VAULT_PAGE_ONLY, run: (vault) => vault.legacySummary() },
-    convertLegacy: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.convertLegacy(args.secret, { newPin: args.newPin }) },
-    deleteLegacy: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.deleteLegacy({ confirm: args.confirm === true }) },
+    status: (vault) => vault.status(),
+    unlock: (vault, args) => vault.unlock(args.pin, { newPin: args.newPin }),
+    setup: (vault, args) => vault.setup(args.pin, { keepLegacy: args.keepLegacy === true }),
+    lock: (vault) => vault.lock(),
+    changePin: (vault, args) => vault.changePin(args.currentPin, args.newPin),
+    reset: (vault, args) => (args.confirm === true ? vault.reset() : refusedUnconfirmed()),
+    acknowledgeRestore: (vault) => vault.acknowledgeRestore(),
+    listLogins: (vault) => vault.listLogins({ forVaultPage: true }),
+    listCards: (vault) => vault.listCards({ forVaultPage: true }),
+    loginForEdit: (vault, args) => vault.loginForEdit(args.id),
+    cardForEdit: (vault, args) => vault.cardForEdit(args.id),
+    saveLogin: (vault, args) => vault.saveLogin(args.site, args.login),
+    updateLogin: (vault, args) => vault.updateLogin(args.id, args.login),
+    deleteLogin: (vault, args) => vault.deleteLogin(args.id),
+    saveCard: (vault, args) => vault.saveCard(args.card),
+    updateCard: (vault, args) => vault.updateCard(args.id, args.card),
+    deleteCard: (vault, args) => vault.deleteCard(args.id),
+    reveal: (vault, args) => vault.reveal(args.id, args.kind, args.field, args.pin, args.name),
+    setIdleLock: (vault, args) => vault.setIdleLock(args.minutes),
+    agentGroups: (vault) => vault.agentGroups(),
+    setAgentGroups: (vault, args) => vault.setAgentGroups(args.groups),
+    importPreview: (vault, args) => vault.importPreview({ entryIds: args.entryIds, groupIds: args.groupIds }),
+    importVault: (vault, args) => vault.importVault({ transfer: args.transfer, key: args.key, groups: args.groups }),
+    exportVault: (vault, args) => vault.exportVault({ pin: args.pin, password: args.password, keyFile: args.keyFile === true }),
+    exportSaved: (vault, args) => vault.exportSaved({ exportId: args.exportId }),
+    legacySummary: (vault) => vault.legacySummary(),
+    convertLegacy: (vault, args) => vault.convertLegacy(args.secret, { newPin: args.newPin }),
+    deleteLegacy: (vault, args) => vault.deleteLegacy({ confirm: args.confirm === true }),
   });
 
   // What a page receives: the result, with a conversion report's lists of
@@ -2575,14 +2566,14 @@
       started = true;
       const op = message && typeof message === 'object' && typeof message.op === 'string' ? message.op : '';
       const call = hasOwn(PAGE_CALLS, op) ? PAGE_CALLS[op] : null;
-      if (!call || call.pages.indexOf(page) < 0) {
+      if (!call) {
         finish(fail('invalid_request', 'That is not a vault call this page can make', { reason: 'op' }));
         return;
       }
       const given = message.args;
       const args = given && typeof given === 'object' && !Array.isArray(given) ? given : {};
       Promise.resolve()
-        .then(() => call.run(vault, args))
+        .then(() => call(vault, args))
         .then((result) => finish(forPage(result)), (error) => finish(failureFrom(error)));
     });
   }

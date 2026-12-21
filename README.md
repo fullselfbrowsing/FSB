@@ -224,8 +224,8 @@ Your agent chooses the action. The local MCP server routes it to the FSB extensi
 ```mermaid
 flowchart TB
     accTitle: FSB runtime architecture
-    accDescr: The popup, side panel and options share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
-    UI["Popup / Side panel / Options"] --> BG["MV3 background worker"]
+    accDescr: The bar on the page and the control panel share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
+    UI["Bar on the page / Control panel"] --> BG["MV3 background worker"]
     BG --> AI["Universal provider"]
     BG <--> CS["Content scripts"]
     BG <--> MEM[("Memory + analytics")]
@@ -237,7 +237,7 @@ flowchart TB
     class BG worker
 ```
 
-The popup and side panel talk to the same worker. Direct MCP calls use your client’s model. For a whole task, `run_task` asks the extension’s configured provider to plan and execute it. In Chrome the toolbar icon opens the side panel. The built-in autopilot runs on a rewritten agent loop ([decision 0038](design-system/decisions/0038-autopilot-back-on-in-chrome.md)); the 0.9.99 release still runs MCP-only in Chrome until a release ships it. Safari runs MCP-only: no popup, side panel or built-in autopilot, and the toolbar icon opens the control panel. The control panel keeps session history, memory, and site guides available between runs. [Extension guide](extension/README.md)
+The bar on the page and the control panel talk to the same worker. Direct MCP calls use your client’s model. For a whole task, `run_task` asks the extension’s configured provider to plan and execute it. In Chrome the toolbar icon opens a bar on the page for the built-in autopilot, which runs on a rewritten agent loop ([decision 0041](design-system/decisions/0041-heads-up-replaces-the-side-panel.md)); the 0.9.99 release still runs MCP-only in Chrome until a release ships it. Safari runs MCP-only: no built-in autopilot, and the toolbar icon opens the control panel. The control panel keeps session history, memory, and site guides available between runs. [Extension guide](extension/README.md)
 
 </details>
 <details>

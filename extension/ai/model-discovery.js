@@ -15,7 +15,7 @@
  *   - Node test runner (require)               -> exports via module.exports
  *
  * GUARD-01: This module does not touch ai-integration.js / ai-providers.js /
- *           options.js / popup.js / sidepanel.js. Plans 02 + 03 wire it in.
+ *           options.js. Plans 02 + 03 wire it in.
  * GUARD-02: All network IO goes through globalThis.fetch so tests can mock it.
  */
 

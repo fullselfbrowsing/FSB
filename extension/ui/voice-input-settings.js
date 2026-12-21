@@ -139,7 +139,7 @@
         },
         granted: {
           label: 'Microphone permission: Allowed',
-          detail: 'FSB can use this grant from the side panel on every website.',
+          detail: 'FSB can use this grant in its bar on every website.',
           permissionAction: '',
           showSettings: true
         },

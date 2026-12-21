@@ -50,8 +50,8 @@ const MCP_CLAIMABLE_RECOVERY_TOOLS = new Set(['navigate', 'switch_tab']);
 
 // Quick task 260524-7n9 -- storage key that mirrors the per-agent client-label
 // cache (_agentClientLabelCache, declared further below) to chrome.storage.session
-// so popup + sidepanel UI surfaces (different contexts from the SW where the
-// in-memory cache lives) can read the canonical MCP client name for the chip.
+// so the bar on the page (background.js fsbHeadsUpForeignOwner) still knows the
+// canonical MCP client name after the worker restarts.
 // Map shape: { [agentId: string]: clientLabel: string }, e.g.
 //   { 'agent_aaa': 'Claude', 'agent_bbb': 'Codex' }.
 // Persistence is fire-and-forget on the dispatcher hot path; the helper
@@ -464,8 +464,8 @@ function _payloadAgentId(payload) {
 }
 
 // Quick task 260524-7n9 -- mirror an agent -> canonical-MCP-client-label
-// mapping into chrome.storage.session so the popup + sidepanel can show
-// "owned by Claude" (etc.) in the owner-chip instead of "owned by agent_<hex>".
+// mapping into chrome.storage.session, so the bar on the page can say which
+// client works in a tab instead of "agent_<hex>".
 //
 // Hot-path discipline:
 //   - Fire-and-forget from resolveMcpClientLabel (which lives on the
@@ -1539,7 +1539,7 @@ async function handleNavigateRoute({ params, client, tab }) {
         ? { ownershipToken: bindResult.ownershipToken }
         : {};
       if (createdTab && Number.isFinite(createdTab.id)) {
-        await activateSidePanelAgentTab(agentId, createdTab.id);
+        await showUserStartedAgentTab(agentId, createdTab.id);
       }
       return sanitizeSingleTab('navigate', createdTab, extra);
     }
@@ -1566,7 +1566,7 @@ async function handleNavigateRoute({ params, client, tab }) {
     const navigation = await navigateTabAndWaitForCommit(targetTabId, params.url);
     if (!navigation.success) return navigationFailure(navigation);
     const updatedTab = navigation.tab;
-    await activateSidePanelAgentTab(agentId, targetTabId);
+    await showUserStartedAgentTab(agentId, targetTabId);
 
     // Phase 240 D-08: bindTab on the navigated tab BEFORE returning success
     // so the originating agent owns the tab; the freshly minted ownershipToken
@@ -2073,7 +2073,7 @@ async function handleOpenTabRoute({ params }) {
     // is preserved byte-for-byte.
     const { tab, bindResult } = await createMcpControlledTab({ tool: 'open_tab', url: params.url || 'about:blank', active: params.active === true, agentId });
     if (bindResult?.success === false) return bindResult;
-    if (tab && Number.isFinite(tab.id)) await activateSidePanelAgentTab(agentId, tab.id);
+    if (tab && Number.isFinite(tab.id)) await showUserStartedAgentTab(agentId, tab.id);
     const extra = (bindResult && bindResult.ownershipToken)
       ? { ownershipToken: bindResult.ownershipToken }
       : {};
@@ -2166,9 +2166,9 @@ async function handleSwitchTabRoute({ params }) {
         await chrome.windows.update(tab.windowId, { focused: true });
       }
     }
-    // A side-panel-started agent's working tab always comes forward, even when the
+    // The working tab of a run the user started always comes forward, even when the
     // agent did not ask for it. No-op for ordinary MCP clients.
-    if (!forceForeground) await activateSidePanelAgentTab(agentId, params.tabId);
+    if (!forceForeground) await showUserStartedAgentTab(agentId, params.tabId);
 
     const extra = (bindResult && bindResult.ownershipToken)
       ? { ownershipToken: bindResult.ownershipToken }
@@ -2698,21 +2698,19 @@ function resolveDelegationRegistrationGate(explicitGate) {
   return null;
 }
 
-// Hands the side panel's originating tab to a freshly registered delegated agent,
+// Hands the tab a task was typed in to a freshly registered delegated agent,
 // so it continues in the user's tab instead of opening a new one. Every refusal
 // returns null, leaving the agent owning nothing -- i.e. today's open_tab flow.
 const fsbDelegatedAgentIds = new Set();
 const FSB_DELEGATED_AGENT_LIMIT = 64;
 
-// The user watches a delegated run in the side panel, so the tab it is working in
-// is brought to the front. Best-effort: a failure here never fails the tool call.
-// Did this run start in the side panel? Only those may take focus: an API-provider
-// autopilot run (a legacy:* surface agent) or a delegated CLI run. Ordinary MCP
-// clients keep the Phase 246 D-05 background default.
+// Did the user start this run on a page? Only those may take focus: an
+// API-provider autopilot run (a legacy:* surface agent) or a delegated CLI run.
+// Ordinary MCP clients keep the Phase 246 D-05 background default.
 //
 // The registry is consulted rather than trusting in-memory state, because the service
 // worker can be evicted between agent:register and the first tab action.
-function isSidePanelOriginatedAgent(agentId) {
+function isUserStartedAgent(agentId) {
   if (typeof agentId !== 'string' || !agentId) return false;
   if (agentId.indexOf('legacy:') === 0) return true;
   if (fsbDelegatedAgentIds.has(agentId)) return true;
@@ -2725,16 +2723,15 @@ function isSidePanelOriginatedAgent(agentId) {
   }
 }
 
-// The user watches a side-panel run live, so the tab it is working in is brought to
+// The user watches such a run live, so the tab it is working in is brought to
 // the front. Best-effort: a failure here never fails the tool call.
 // Foreground-audit note: this is the one foreground path outside the per-tool
-// _forceForeground opt-in. It is scoped to side-panel-originated agents only (the
-// user started this run and is watching it in the panel); ordinary MCP clients
-// never reach chrome.tabs.update({ active: true }) here.
-async function activateSidePanelAgentTab(agentId, tabId) {
-  const fromSidePanel = isSidePanelOriginatedAgent(agentId);
-  let outcome = 'skipped_not_side_panel';
-  if (fromSidePanel && Number.isFinite(tabId)) {
+// _forceForeground opt-in. It is scoped to runs the user started themselves;
+// ordinary MCP clients never reach chrome.tabs.update({ active: true }) here.
+async function showUserStartedAgentTab(agentId, tabId) {
+  const userStarted = isUserStartedAgent(agentId);
+  let outcome = 'skipped_not_user_started';
+  if (userStarted && Number.isFinite(tabId)) {
     try {
       const updated = await chrome.tabs.update(tabId, { active: true });
       outcome = 'activated';
@@ -2746,15 +2743,15 @@ async function activateSidePanelAgentTab(agentId, tabId) {
     } catch (error) {
       outcome = 'update_failed:' + ((error && error.message) || String(error));
     }
-  } else if (fromSidePanel) {
+  } else if (userStarted) {
     outcome = 'skipped_bad_tab_id';
   }
   if (typeof automationLogger !== 'undefined') {
-    automationLogger.info('Side panel tab activation', {
-      phase: 'side-panel-activation',
+    automationLogger.info('Tab activation for a run the user started', {
+      phase: 'user-run-activation',
       agentId: typeof agentId === 'string' ? agentId.slice(0, 12) : null,
       tabId: Number.isFinite(tabId) ? tabId : null,
-      fromSidePanel: fromSidePanel,
+      userStarted: userStarted,
       trackedInMemory: fsbDelegatedAgentIds.size,
       outcome: outcome
     });
@@ -3789,7 +3786,6 @@ async function handleCapabilitiesInvokeMessageRoute({ payload, client }) {
         : null;
       var previewService = (previewEntry && previewEntry.descriptor && previewEntry.descriptor.service) || origin || '';
       var previewReady = !!(previewEntry && (previewEntry.tier === 'T1a' || previewEntry.tier === 'T1b' || previewEntry.tier === 'T0'));
-      var previewStoppable = Array.from(getActiveSessionsMap().values()).some(function(s) { return s && s.tabId === tabId && s.status === 'running'; });
       sendSessionStatus(tabId, {
         phase: 'calling',
         guarded: false,
@@ -3799,8 +3795,7 @@ async function handleCapabilitiesInvokeMessageRoute({ payload, client }) {
           readinessLabel: previewReady ? 'T1 ready' : 'Guarded',
           readinessClass: previewReady ? 'ready' : 'guarded',
           noteText: null
-        },
-        stoppable: previewStoppable
+        }
       });
     } catch (_previewErr) {
       // Non-blocking: overlay preview is best-effort, never gates the real invoke.
@@ -3826,8 +3821,7 @@ async function handleCapabilitiesInvokeMessageRoute({ payload, client }) {
             chipText: (origin || '') + ' · ' + String(payload.slug || ''),
             guarded: true,
             noteText: guardedNoteText
-          },
-          stoppable: false
+          }
         });
       }
     } catch (_guardedErr) {
@@ -4620,9 +4614,8 @@ const _mcp_dispatcher_exports = {
   clearLastKnownMcpClientLabel,
   _peekLastKnownMcpClientLabel,
   // Quick task 260524-7n9 -- storage key that mirrors the per-agent
-  // client-label cache to chrome.storage.session so popup + sidepanel
-  // surfaces (different contexts from the SW where _agentClientLabelCache
-  // lives) can read it and render "owned by <ClientName>" in the chip.
+  // client-label cache to chrome.storage.session, where the bar on the page
+  // finds the name of the client that works in a tab.
   FSB_AGENT_CLIENT_LABELS_KEY,
   // Phase 66.1 settings routes and their write lock (test access).
   handleGetSettingsMessageRoute,

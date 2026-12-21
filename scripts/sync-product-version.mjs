@@ -52,7 +52,7 @@ const currentSurfaceTargets = Object.freeze([
   'extension/README.md',
   'extension/ui/onboarding.js',
   'extension/ui/options.js',
-  'extension/ui/sidepanel.js',
+  'extension/ui/heads-up.js',
   'mcp/README.md',
   'mcp/docs/releases.md',
   'mcp/docs/clients.md',
@@ -606,7 +606,7 @@ function collectParityErrors() {
   for (const relativePath of [
     'README.md',
     'extension/ui/onboarding.js',
-    'extension/ui/sidepanel.js',
+    'extension/ui/heads-up.js',
     'mcp/README.md',
     'mcp/docs/clients.md',
     'mcp/src/index.ts',

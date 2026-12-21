@@ -1455,17 +1455,18 @@ const TOOL_REGISTRY = [
 // Autopilot's saved-card tools. They stay out of TOOL_REGISTRY on purpose:
 // the MCP server registers every registry tool (mcp/src/tools/manual.ts),
 // and MCP clients reach the FSB vault only through mcp/src/tools/vault.ts.
-// agent-loop.js getPublicTools() appends these for the autopilot model, and
-// tool-executor.js routes them to the FSB vault (vault/vault-fill.js): FSB
-// asks the user in its side panel for the vault PIN when the vault is
-// locked, and to approve each card fill before the card is read. Results
-// carry card metadata only, never a card number or security code.
+// loop-tools.js project() appends these for the autopilot model, and
+// tool-executor.js routes them to the FSB vault (vault/vault-fill.js). A card
+// fill asks the user on the page: for the vault PIN when the vault is locked,
+// for the card when the model named none, and to approve the fill before the
+// card is read. Results carry card metadata only, never a card number or
+// security code.
 // =========================================================================
 
 const AUTOPILOT_VAULT_TOOLS = [
   {
     name: 'list_payment_methods',
-    description: 'List the payment cards saved in the user\'s FSB vault, the password vault built into FSB. Returns id, title, card brand, last 4 digits, cardholder name and expiry month/year for each card -- full card numbers and security codes are never included. Saved cards reach you only through this tool and fill_payment_method: never ask the user for a card number or security code, and never type a saved card\'s details yourself. If the vault is locked, FSB first asks the user for their vault PIN in its side panel, and the call fails with payment_not_approved if they do not unlock it, or with vault_locked when FSB\'s side panel is not open. Fails with payments_disabled when the user has turned saved cards off. An empty list means no card is saved. Related: fill_payment_method (fill a checkout form with one of these cards).',
+    description: 'List the payment cards saved in the user\'s FSB vault, the password vault built into FSB. Returns id, title, card brand, last 4 digits, cardholder name and expiry month/year for each card -- full card numbers and security codes are never included. Saved cards reach you only through this tool and fill_payment_method: never ask the user for a card number or security code, and never type a saved card\'s details yourself. Fails with vault_locked while the vault is locked: call fill_payment_method without paymentMethodId then, and FSB asks the user on the page to unlock the vault and choose a card. Fails with payments_disabled when the user has turned saved cards off. An empty list means no card is saved. Related: fill_payment_method (fill a checkout form with one of these cards).',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -1481,16 +1482,16 @@ const AUTOPILOT_VAULT_TOOLS = [
 
   {
     name: 'fill_payment_method',
-    description: 'Fill the checkout form on the current tab with a card from the user\'s FSB vault. FSB first asks the user in its side panel to approve the fill, showing the card (title, brand, last 4) and the site, and asks for the vault PIN there too if the vault is locked; each step waits up to 2 minutes. Both steps need FSB\'s side panel to be open: without it the call fails at once, with vault_locked if the vault is locked and payment_not_approved otherwise. Fails with payment_not_approved when the user declines or does not answer: do not retry it then, and do not fill the card any other way. Cards are filled only on https pages, and only while the tab stays on the site it was on when the call started. The card number and security code never appear in the result, and this tool never submits the payment. When to use: on a checkout page, after list_payment_methods gave the card id. Related: list_payment_methods (card ids), read_page (check the filled form).',
+    description: 'Fill the checkout form on the current tab with a card from the user\'s FSB vault. FSB first asks the user on the page to approve the fill, showing the site and the card (title, brand, last 4). It asks for the vault PIN there too if the vault is locked, and which card to use if you leave paymentMethodId out; each step waits up to 2 minutes. Fails with payment_not_approved when the user declines or does not answer: do not retry it then, and do not fill the card any other way. Cards are filled only on https pages, and only while the tab stays on the site it was on when the call started. The card number and security code never appear in the result, and this tool never submits the payment. When to use: on a checkout page. Related: list_payment_methods (card ids), read_page (check the filled form).',
     inputSchema: {
       type: 'object',
       properties: {
         paymentMethodId: {
           type: 'string',
-          description: 'ID of the card to fill, from list_payment_methods.'
+          description: 'Optional. ID of the card to fill, from list_payment_methods. Without it the user chooses a card on the page.'
         }
       },
-      required: ['paymentMethodId']
+      required: []
     },
     _route: 'background',
     _readOnly: false,

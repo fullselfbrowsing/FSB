@@ -1,6 +1,12 @@
 {
   "about": "Raw style values per file, held by scripts/check-style-literals.mjs. Counts may only go down; see DESIGN.md.",
   "files": {
+    "extension/content/heads-up.js": {
+      "colors": 10,
+      "zIndex": 0,
+      "fontFamily": 0,
+      "tokenForks": 0
+    },
     "extension/content/visual-feedback.js": {
       "colors": 153,
       "zIndex": 9,
@@ -8,7 +14,7 @@
       "tokenForks": 0
     },
     "extension/shared/fsb-ui-core.css": {
-      "colors": 9,
+      "colors": 3,
       "zIndex": 0,
       "fontFamily": 0,
       "tokenForks": 0
@@ -19,8 +25,8 @@
       "fontFamily": 0,
       "tokenForks": 0
     },
-    "extension/ui/markdown.css": {
-      "colors": 39,
+    "extension/ui/heads-up.css": {
+      "colors": 0,
       "zIndex": 0,
       "fontFamily": 0,
       "tokenForks": 0
@@ -37,23 +43,11 @@
       "fontFamily": 0,
       "tokenForks": 3
     },
-    "extension/ui/popup.css": {
-      "colors": 18,
-      "zIndex": 0,
-      "fontFamily": 1,
-      "tokenForks": 21
-    },
     "extension/ui/recording-player.css": {
       "colors": 0,
       "zIndex": 0,
       "fontFamily": 0,
       "tokenForks": 0
-    },
-    "extension/ui/sidepanel.css": {
-      "colors": 59,
-      "zIndex": 2,
-      "fontFamily": 2,
-      "tokenForks": 66
     },
     "showcase/angular/src/app/components/pixel-loader/pixel-loader.component.scss": {
       "colors": 1,

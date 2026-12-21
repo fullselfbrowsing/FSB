@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-12-16
 
+Since [0041](0041-heads-up-replaces-the-side-panel.md) the composer is the text box in the Heads up bar, and only the pi engine runs. What the record says about messages, the queue and unread text still holds there; `utils/heads-up-controller.js` keeps them.
+
 ## Context and problem statement
 
 The side panel locked its composer for the whole of a run: `setRunningState` disabled `#sendBtn` and Enter did nothing, so a correction had to wait until the run ended or was stopped. The pi engine (`extension/ai/agent-loop-pi.js`, chosen by the `fsbLoopEngine` setting) can take a message while it works: it hands the message to the model after the calls in progress, and it can run a follow-up as the next task. The next loop (`extension/ai/agent-loop-next.js`) cannot. `sidepanel.html` and `sidepanel.css` are hash-pinned, so the change has to live in `sidepanel.js` and the locale catalogs.
@@ -34,4 +36,4 @@ Chosen option: 1. People already type in the composer, so it needs no new contro
 
 ## Evidence
 
-[Side panel surface](../surfaces/side-panel.md) · [`sidepanel.js`](../../extension/ui/sidepanel.js) `_composerTakesMessages`, `_sendWhileRunning`, `_runQueuedFollowUp`, `_returnQueuedFollowUp`, `_keepUnreadMessages`, `_returnUnreadMessages`, `_keepLateUnreadMessages`, `_setComposerHint`, the `statusUpdate` case · [`popup.js`](../../extension/ui/popup.js) the `statusUpdate` case · [`background.js`](../../extension/background.js) `case 'steerAutomation'`, the start reply's `steerable` and `handleStopAutomation` · [`agent-loop-pi.js`](../../extension/ai/agent-loop-pi.js) `steer`, `takeUnread`, `beforeCall`, `stream` · [`loop-tools.js`](../../extension/ai/loop-tools.js) `dispatch` · [agent-loop-pi-e2e.test.js](../../tests/agent-loop-pi-e2e.test.js) · [the plan](../../.planning/research/autopilot-harness/PLAN-PI-ENGINE.md)
+[Heads up surface](../surfaces/heads-up.md) · `sidepanel.js` `_composerTakesMessages`, `_sendWhileRunning`, `_runQueuedFollowUp`, `_returnQueuedFollowUp`, `_keepUnreadMessages`, `_returnUnreadMessages`, `_keepLateUnreadMessages`, `_setComposerHint`, the `statusUpdate` case · `popup.js` the `statusUpdate` case · [`background.js`](../../extension/background.js) `case 'steerAutomation'`, the start reply's `steerable` and `handleStopAutomation` · [`agent-loop-pi.js`](../../extension/ai/agent-loop-pi.js) `steer`, `takeUnread`, `beforeCall`, `stream` · [`loop-tools.js`](../../extension/ai/loop-tools.js) `dispatch` · [agent-loop-pi-e2e.test.js](../../tests/agent-loop-pi-e2e.test.js) · [the plan](../../.planning/research/autopilot-harness/PLAN-PI-ENGINE.md)

@@ -3524,7 +3524,7 @@ function runSourceContractCase() {
   assert(bootSource.includes('runtimeEvent.view.terminal')
       && bootSource.includes('runtimeEvent.view.delegationId')
       && !bootSource.includes('runtimeEvent.snapshot')
-      && bootSource.includes('chrome.runtime.sendMessage(runtimeEvent)'),
+      && bootSource.includes('fsbHeadsUp.onDelegation(runtimeEvent.view)'),
     'background bookkeeping and fanout consume only the bounded runtime view');
   const reconcileSource = delegationComposition.slice(
     delegationComposition.indexOf('async function fsbReconcileDelegationSnapshots(controller, snapshots) {'),
@@ -3588,7 +3588,7 @@ function runSourceContractCase() {
   // and every task runs loopEngine.run: FsbLoop, or FsbPiLoop when the
   // fsbLoopEngine setting picks the pi engine.
   for (const mutation of [
-    'chrome.sidePanel.setOptions', 'conversationSessions.set', 'chrome.tabs.get',
+    'conversationSessions.set', 'chrome.tabs.get',
     'activeSessions.set', 'loopEngine.run('
   ]) {
     assert(authorityBranch < legacyStart.indexOf(mutation),

@@ -334,7 +334,8 @@
         // Clean up lingering overlays
         try {
           FSB.viewportGlow.destroy();
-          FSB.progressOverlay.destroy();
+          // The bar outlives a worker that went to sleep; its frames reconnect.
+          if (!FSB.headsUp?.up()) FSB.progressOverlay.destroy();
           FSB.actionGlowOverlay.destroy();
           if (FSB._overlayWatchdogTimer) {
             clearTimeout(FSB._overlayWatchdogTimer);

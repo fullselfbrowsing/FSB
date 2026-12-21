@@ -25,8 +25,7 @@ function readRepoFile() {
 }
 
 const backgroundSource = readRepoFile('extension', 'background.js');
-const popupSource = readRepoFile('extension', 'ui', 'popup.js');
-const sidepanelSource = readRepoFile('extension', 'ui', 'sidepanel.js');
+const headsUpSource = readRepoFile('extension', 'utils', 'heads-up-controller.js');
 const adapterSource = readRepoFile('mcp', 'src', 'agent-providers', 'adapter.ts');
 const authoritySource = readRepoFile('mcp', 'src', 'agent-providers', 'effective-authority.ts');
 const runtimeFilesSource = readRepoFile('mcp', 'src', 'agent-providers', 'runtime-files.ts');
@@ -56,12 +55,10 @@ assert(!backgroundSource.includes('function createSessionHooks('), 'background b
 
 console.log('\n--- direct consumer boundary tests ---');
 
-// popup migrated off sessionStateEvent to dedicated statusUpdate /
-// automationComplete / automationError channels; sidepanel is still the only
-// direct sessionStateEvent consumer.
-assert(!popupSource.includes("case 'sessionStateEvent':"), 'popup no longer consumes sessionStateEvent directly');
-assert(popupSource.includes("case 'statusUpdate':") || popupSource.includes("case 'automationComplete':"), 'popup consumes statusUpdate / automationComplete channels');
-assert(sidepanelSource.includes("case 'sessionStateEvent':"), 'sidepanel still consumes sessionStateEvent');
+// The bar on the page hears a run's end on the worker's own lifecycle bus. The
+// side panel and the popup, which listened to runtime messages, are gone.
+assert(headsUpSource.includes('async function onLifecycle(detail)') && backgroundSource.includes('fsbHeadsUp.onLifecycle(event.detail)'), 'the bar takes the end of a run from the lifecycle bus');
+assert(!backgroundSource.includes('sessionStateEvent') && !headsUpSource.includes('sessionStateEvent'), 'nothing sends or reads sessionStateEvent');
 
 // The state-emitter documentation tests read ai/state-emitter.js, which no
 // worker code loaded after SessionStateEmitter left background.js. It was

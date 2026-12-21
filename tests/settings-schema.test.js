@@ -5,7 +5,7 @@
  * extension/config/config.js): the single source of truth for MCP settings
  * reads and writes (D-08).
  *
- * Covers the 34-key contract (D-09), secret masking (D-10), origin-only
+ * Covers the 33-key contract (D-09), secret masking (D-10), origin-only
  * endpoint reads (D-11), the oneway safety switches, the unset value of an
  * enum (fsbUiLocale 'auto'), effective defaults and read purity (D-12), strict
  * value-free parsing (D-04, D-14), the test-only fixture factory (D-17) and
@@ -87,7 +87,6 @@ const EXPECTED_ENTRIES = [
   { key: 'elementCacheSize', type: 'integer', cls: 'writable', default: 200, min: 10, max: 1000 },
   { key: 'prioritizeViewport', type: 'boolean', cls: 'writable', default: true },
   { key: 'animatedActionHighlights', type: 'boolean', cls: 'writable', default: true },
-  { key: 'showSidepanelProgress', type: 'boolean', cls: 'writable', default: true },
   { key: 'enableLogin', type: 'boolean', cls: 'oneway', default: false, safe: false },
   { key: 'enableSavedPayments', type: 'boolean', cls: 'oneway', default: false, safe: false },
   { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'fsb', values: ['fsb', 'browser', 'whisper'] },
@@ -146,7 +145,6 @@ const CONFIG_DEFAULTS_SNAPSHOT = {
   elementCacheSize: 200,
   prioritizeViewport: true,
   animatedActionHighlights: true,
-  showSidepanelProgress: false,
   enableLogin: false,
   enableSavedPayments: false,
 };
@@ -188,16 +186,17 @@ for (const name of ['create', 'originOnly', 'safeKeyLabel']) {
 }
 
 // Pill placement adds fsbPillPosition. captchaSolverEnabled and captchaApiKey
-// went with the 2Captcha solver (34).
-console.log('\n--- the 34-key contract (D-09) ---');
-checkDeep(schema.keys(), EXPECTED_KEYS, 'keys() lists the 34 contract keys in order');
-check(schema.keys().length === 34, 'there are exactly 34 keys');
+// went with the 2Captcha solver (34), showSidepanelProgress with the side
+// panel (33).
+console.log('\n--- the 33-key contract (D-09) ---');
+checkDeep(schema.keys(), EXPECTED_KEYS, 'keys() lists the 33 contract keys in order');
+check(schema.keys().length === 33, 'there are exactly 33 keys');
 checkDeep(schema.readOnlyKeys(), EXPECTED_READ_ONLY, 'readOnlyKeys() lists the 6 secrets and 2 endpoints in entry order');
 check(schema.readOnlyKeys().length === 8, 'there are exactly 8 read-only keys');
-check(schema.keys().filter((key) => schema.isWritable(key)).length === 26, '26 keys are writable (6 of them oneway)');
+check(schema.keys().filter((key) => schema.isWritable(key)).length === 25, '25 keys are writable (6 of them oneway)');
 checkDeep(schema.entries.filter((entry) => entry.cls === 'oneway').map((entry) => entry.key), ONEWAY_KEYS,
   'the oneway class holds exactly the six safety switches, in entry order');
-check(schema.entries.length === 34, 'entries holds 34 entries');
+check(schema.entries.length === 33, 'entries holds 33 entries');
 EXPECTED_ENTRIES.forEach((expected, index) => {
   const entry = schema.entries[index];
   checkDeep({ ...entry }, expected, `entry ${index + 1} ${expected.key} matches the contract`);
@@ -256,10 +255,10 @@ check(throwsTypeError(() => { schema.entries.push({ key: 'x' }); }), 'pushing in
 check(throwsTypeError(() => { schema.entries[0].key = 'hijacked'; }), 'renaming a production entry throws in strict mode');
 check(throwsTypeError(() => { schema.get('sttProvider').values.push('other'); }), 'extending an enum throws in strict mode');
 check(throwsTypeError(() => { schema.CODES.UNKNOWN_KEY = 'x'; }), 'CODES cannot be rewritten');
-check(schema.keys().length === 34 && schema.entries[0].key === 'providerKind', 'the production schema is intact after tamper attempts');
+check(schema.keys().length === 33 && schema.entries[0].key === 'providerKind', 'the production schema is intact after tamper attempts');
 const keysCopy = schema.keys();
 keysCopy.push('extra');
-check(schema.keys().length === 34, 'keys() returns a fresh array each call');
+check(schema.keys().length === 33, 'keys() returns a fresh array each call');
 
 console.log('\n--- get / isWritable / safeKeyLabel ---');
 check(schema.get('apiKey') === schema.entries[4], 'get(apiKey) returns its entry');
@@ -288,7 +287,8 @@ const defaults = schema.projectAll({}, {});
 checkDeep(Object.keys(defaults), ['settings', 'readOnly'], 'projectAll returns { settings, readOnly }');
 checkDeep(Object.keys(defaults.settings), EXPECTED_KEYS, 'projectAll settings keep entry order');
 checkDeep(defaults.readOnly, EXPECTED_READ_ONLY, 'projectAll readOnly lists the read-only keys');
-check(defaults.settings.showSidepanelProgress === true, 'showSidepanelProgress defaults to true (effective)');
+check(defaults.settings.animatedActionHighlights === true, 'animatedActionHighlights defaults to true (effective)');
+check(!('showSidepanelProgress' in defaults.settings), 'the side panel setting is gone');
 check(defaults.settings.fsbUiLocale === 'auto', 'fsbUiLocale defaults to auto (follow the browser)');
 check(defaults.settings.fsbPillPosition === 'top-right' &&
   schema.projectValue('fsbPillPosition', { fsbPillPosition: 'unknown' }) === 'top-right',
@@ -553,9 +553,9 @@ const fixture = schema.create([
 check(fixture !== schema, 'create returns a new instance');
 check(Object.isFrozen(fixture) && Object.isFrozen(fixture.entries), 'the fixture instance and its entries are frozen');
 check(fixture.keys().includes(FIXTURE_KEY), 'the fixture schema lists the fixture key');
-check(fixture.keys().length === 35, 'the fixture schema has 35 keys');
+check(fixture.keys().length === 34, 'the fixture schema has 34 keys');
 check(!schema.keys().includes(FIXTURE_KEY) && schema.get(FIXTURE_KEY) === null, 'the production schema does not see the fixture key');
-check(schema.keys().length === 34, 'the production schema still has 34 keys');
+check(schema.keys().length === 33, 'the production schema still has 33 keys');
 check(fixture.isWritable(FIXTURE_KEY) === true, 'the fixture key is writable');
 check(fixture.projectAll({}, {}).settings[FIXTURE_KEY] === false, 'the fixture key reads its default');
 check(fixture.projectAll({ [FIXTURE_KEY]: true }, {}).settings[FIXTURE_KEY] === true, 'the fixture key reads a stored value');
@@ -599,7 +599,7 @@ const BAD_ENTRIES = [
 for (const [label, entries] of BAD_ENTRIES) {
   check(throwsTypeError(() => schema.create(entries)), `create rejects ${label}`);
 }
-check(schema.keys().length === 34, 'rejected create calls leave the production schema untouched');
+check(schema.keys().length === 33, 'rejected create calls leave the production schema untouched');
 
 console.log('\n--- config.js scope safety ---');
 const topLevel = CONFIG_SOURCE.split('\n').filter((line) => /^(const|let|class|function|var) /.test(line));
@@ -645,7 +645,7 @@ try {
   swError = err;
 }
 check(swError === null, `config.js loads in an SW-like scope${swError ? ` (${swError.message})` : ''}`);
-check(vm.runInContext('self.FsbSettingsSchema.keys().length', swContext) === 34, 'the SW scope exposes self.FsbSettingsSchema');
+check(vm.runInContext('self.FsbSettingsSchema.keys().length', swContext) === 33, 'the SW scope exposes self.FsbSettingsSchema');
 check(vm.runInContext('typeof FsbAgentCapRecommendation === "undefined" && typeof FsbDelegationProviders === "undefined"', swContext),
   'config.js does not need the SW-only globals at load');
 check(chromeCalls === 1, 'loading config.js makes only the Config cache listener chrome call');
@@ -941,11 +941,11 @@ runSection('planWrite: no-op and absent-key semantics (D-13, Pitfall 10)', () =>
   expectPlanOk(plan('debugMode', 'true', { debugMode: true }),
     { key: 'debugMode', value: true, previous: true, patch: {}, changed: [] },
     'writing the stored value is a no-op');
-  expectPlanOk(plan('showSidepanelProgress', 'true', { showSidepanelProgress: false }),
-    { key: 'showSidepanelProgress', value: true, previous: false, patch: { showSidepanelProgress: true }, changed: ['showSidepanelProgress'] },
+  expectPlanOk(plan('animatedActionHighlights', 'true', { animatedActionHighlights: false }),
+    { key: 'animatedActionHighlights', value: true, previous: false, patch: { animatedActionHighlights: true }, changed: ['animatedActionHighlights'] },
     'a stored false flips to true');
-  expectPlanOk(plan('showSidepanelProgress', 'true', {}),
-    { key: 'showSidepanelProgress', value: true, previous: true, patch: { showSidepanelProgress: true }, changed: ['showSidepanelProgress'] },
+  expectPlanOk(plan('animatedActionHighlights', 'true', {}),
+    { key: 'animatedActionHighlights', value: true, previous: true, patch: { animatedActionHighlights: true }, changed: ['animatedActionHighlights'] },
     'writing the effective default to an absent key still writes it');
   expectPlanOk(plan('debugMode', 'true', { debugMode: undefined }),
     { key: 'debugMode', value: true, previous: false, patch: { debugMode: true }, changed: ['debugMode'] },
@@ -1350,7 +1350,6 @@ const INIT_CONFIG_SOURCE = readRepo('extension/config/init-config.js');
 const INSTALL_IDENTITY_SOURCE = readRepo('extension/utils/install-identity.js');
 const INSTALL_IDENTITY_UI_SOURCE = readRepo('extension/ui/install-identity-ui.js');
 const MODEL_DISCOVERY_SOURCE = readRepo('extension/ai/model-discovery.js');
-const SIDEPANEL_SOURCE = readRepo('extension/ui/sidepanel.js');
 
 function sliceBetween(text, startMarker, endMarker) {
   const start = text.indexOf(startMarker);
@@ -1723,12 +1722,12 @@ runSection('writer coverage: every control-panel storage write is a setting or a
 
   const saveKeys = extractSaveSettingsKeys(OPTIONS_SOURCE);
   check(Array.isArray(saveKeys), 'extractSaveSettingsKeys finds the saveSettings settings object');
-  // 28 keys: enableLogin and enableSavedPayments are saved by ui/vault-page.js
+  // 27 keys: enableLogin and enableSavedPayments are saved by ui/vault-page.js
   // as they change, so a Save cannot undo one the vault turned on meanwhile;
   // session playback added fsbPageRecordingEnabled; autoRefineSiteMaps went
   // with the site crawler, and captchaSolverEnabled and captchaApiKey with the
-  // 2Captcha solver.
-  check((saveKeys || []).length === 28, `saveSettings writes 28 keys (got ${(saveKeys || []).length})`);
+  // 2Captcha solver, and showSidepanelProgress with the side panel.
+  check((saveKeys || []).length === 27, `saveSettings writes 27 keys (got ${(saveKeys || []).length})`);
   check(!(saveKeys || []).includes('enableLogin') && !(saveKeys || []).includes('enableSavedPayments'),
     'saveSettings leaves the Vault page switches to ui/vault-page.js');
   check(new Set(saveKeys || []).size === (saveKeys || []).length, 'saveSettings lists each key once');
@@ -1781,15 +1780,7 @@ runSection('writer coverage: every control-panel storage write is a setting or a
 // D-12: the value each copy should hold, and the source that proves the
 // effective value. Each entry is pinned exactly: a fix or a new drift fails.
 const ABSENT = Object.freeze({ absent: true });
-const KNOWN_DEFAULT_DIVERGENCES = {
-  showSidepanelProgress: {
-    schema: true,
-    config: false,
-    initConfig: false,
-    options: true,
-    proof: ['extension/ui/sidepanel.js', SIDEPANEL_SOURCE, 'showSidepanelProgressEnabled = stored.showSidepanelProgress ?? true;'],
-  },
-};
+const KNOWN_DEFAULT_DIVERGENCES = {};
 
 function schemaDefaultFor(key) {
   const entry = schema.get(key);
@@ -1853,8 +1844,8 @@ async function runDefaultParity() {
     { id: 'initConfig', label: 'init-config.js', values: init.patch || {} },
     { id: 'options', label: 'options.js defaultSettings', values: optionsDefaults || {} },
   ];
-  checkDeep(Object.keys(KNOWN_DEFAULT_DIVERGENCES), ['showSidepanelProgress'],
-    'KNOWN_DEFAULT_DIVERGENCES holds exactly showSidepanelProgress');
+  checkDeep(Object.keys(KNOWN_DEFAULT_DIVERGENCES), [],
+    'no default differs between the copies');
 
   let compared = 0;
   for (const key of schema.keys()) {

@@ -23,53 +23,11 @@
   "ext_description": {
     "message": "FSB 讓 AI 代理程式在你已登入的瀏覽器中工作。"
   },
-  "shell_fast_task": {
-    "message": "快速開始任務"
-  },
-  "shell_workspace": {
-    "message": "常駐工作區"
-  },
   "shell_ready": {
     "message": "就緒"
   },
-  "shell_pin_window": {
-    "message": "固定視窗"
-  },
-  "shell_test_api": {
-    "message": "測試 API 連線"
-  },
-  "shell_settings": {
-    "message": "設定"
-  },
-  "shell_ask": {
-    "message": "告訴我要自動化的事情..."
-  },
-  "shell_stop": {
-    "message": "停止自動化"
-  },
   "shell_voice": {
     "message": "語音輸入"
-  },
-  "shell_send": {
-    "message": "傳送訊息"
-  },
-  "shell_pin_hint": {
-    "message": "需要固定視窗時再固定"
-  },
-  "shell_lockout": {
-    "message": "當自動化正在此分頁工作時，側邊欄輸入已停用"
-  },
-  "shell_history": {
-    "message": "工作階段紀錄"
-  },
-  "shell_delete_all": {
-    "message": "刪除所有工作階段"
-  },
-  "shell_clear_all": {
-    "message": "全部清除"
-  },
-  "shell_running": {
-    "message": "自動化執行中"
   },
   "shell_confirm_payment": {
     "message": "確認填寫付款資訊"
@@ -83,77 +41,17 @@
   "shell_deny": {
     "message": "拒絕"
   },
-  "shell_new_chat": {
-    "message": "開始新對話"
-  },
-  "shell_welcome": {
-    "message": "歡迎使用 FSB。需要我做什麼？"
-  },
-  "shell_no_automation": {
-    "message": "沒有正在執行的自動化可以停止。"
-  },
-  "shell_stopped": {
-    "message": "自動化已停止。如果還需要協助，請告訴我。"
-  },
   "shell_partial": {
     "message": "部分結果"
-  },
-  "shell_try_again": {
-    "message": "要再試一次嗎？ "
   },
   "shell_retry": {
     "message": "重試"
   },
-  "shell_switched_popup": {
-    "message": "已切換到彈出式視窗模式。在外部點擊後，擴充功能會關閉。"
-  },
-  "shell_persistent": {
-    "message": "正在固定視窗中執行。"
-  },
-  "shell_try_again_help": {
-    "message": "如果想再試一次，或需要其他協助，請告訴我。"
-  },
-  "shell_locked_tab": {
-    "message": "當自動化正在此分頁工作時已停用"
-  },
-  "shell_doctor_copied": {
-    "message": "已複製診斷命令"
-  },
-  "shell_pair_copied": {
-    "message": "已複製配對重設命令"
-  },
-  "shell_install_copied": {
-    "message": "已複製原生助手安裝命令"
-  },
-  "shell_locked_ext": {
-    "message": "擴充功能已鎖定。請先打開彈出式視窗解鎖。"
-  },
   "shell_already_done": {
     "message": "已經完成"
   },
-  "shell_session_ended": {
-    "message": "工作階段意外結束。可以開始下一個工作。"
-  },
-  "shell_stuck": {
-    "message": "自動化一直在重複同樣的操作。這裡有一些提示："
-  },
-  "shell_tip_specific": {
-    "message": "請把想完成的事情說得更具體一些"
-  },
-  "shell_tip_captcha": {
-    "message": "請檢查頁面是否需要手動步驟，例如完成 CAPTCHA"
-  },
-  "shell_tip_loaded": {
-    "message": "開始之前，請確認頁面已完全載入"
-  },
-  "shell_no_worries": {
-    "message": "沒關係。側邊欄還在。可以再試一次，或讓我幫你做別的事。"
-  },
   "shell_password": {
     "message": "密碼"
-  },
-  "shell_signing_in": {
-    "message": "正在登入..."
   },
   "shell_login_skipped": {
     "message": "已略過登入。正在繼續自動化..."
@@ -164,38 +62,14 @@
   "shell_payment_skipped": {
     "message": "已略過儲存的付款方式。在任何最終付款步驟之前，請檢查結帳表單。"
   },
-  "shell_replay_preview": {
-    "message": "已驗證的重播預覽"
-  },
-  "shell_fresh_tab_fallback": {
-    "message": "所記錄網站的新分頁"
-  },
   "shell_approve_replay": {
     "message": "核准重播"
   },
   "shell_cancel": {
     "message": "取消"
   },
-  "shell_replay_busy": {
-    "message": "另一項自動化正在執行時無法重播。請先停止目前的工作。"
-  },
-  "shell_replay_cancelled_request": {
-    "message": "已取消重播要求。沒有開啟目標分頁。"
-  },
   "shell_replay_inspect_only": {
     "message": "這段錄製已通過檢查驗證，但沒有可執行的步驟。"
-  },
-  "shell_replay_cancelled": {
-    "message": "已取消重播。原始錄製沒有變更。"
-  },
-  "shell_session_missing": {
-    "message": "找不到工作階段資料。"
-  },
-  "shell_no_actions": {
-    "message": "此工作階段沒有錄製任何操作。"
-  },
-  "shell_history_failed": {
-    "message": "無法載入工作階段。"
   },
   "shell_replay_session": {
     "message": "重播工作階段"
@@ -208,15 +82,6 @@
   },
   "shell_checking_local": {
     "message": "正在檢查本機代理服務"
-  },
-  "shell_checking_local_sent": {
-    "message": "正在檢查本機代理服務。你的訊息尚未傳送。"
-  },
-  "shell_wake_body": {
-    "message": "FSB 正在嘗試讓本機代理服務可用。你的訊息尚未傳送。"
-  },
-  "shell_checking_agent": {
-    "message": "正在檢查代理服務"
   },
   "shell_agent_offline": {
     "message": "代理離線"
@@ -239,86 +104,8 @@
   "shell_copy_install": {
     "message": "複製安裝命令"
   },
-  "shell_back_to_message": {
-    "message": "返回訊息"
-  },
-  "shell_checking_provider": {
-    "message": "正在檢查提供者"
-  },
-  "shell_checking_provider_body": {
-    "message": "FSB 正在傳送你的訊息之前檢查 AI 提供者。"
-  },
   "shell_starting_agent": {
     "message": "正在啟動代理"
-  },
-  "shell_starting_agent_body": {
-    "message": "FSB 正在把你的訊息交給代理。"
-  },
-  "shell_owned_by": {
-    "message": "由 $LABEL$ 佔用",
-    "placeholders": {
-      "label": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_owned_title": {
-    "message": "當 $LABEL$ 正在使用此分頁時已停用",
-    "placeholders": {
-      "label": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_encountered": {
-    "message": "發生錯誤：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_generic": {
-    "message": "發生問題：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_background": {
-    "message": "與背景指令碼通訊時發生錯誤：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_stop": {
-    "message": "停止自動化時發生錯誤：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_starting": {
-    "message": "正在啟動自動化..."
-  },
-  "shell_continuing": {
-    "message": "正在繼續..."
-  },
-  "shell_steer_hint_alt": {
-    "message": "傳送訊息給執行中的任務。按 Alt+Enter 將後續任務加入佇列。"
-  },
-  "shell_steer_hint_option": {
-    "message": "傳送訊息給執行中的任務。按 Option+Enter 將後續任務加入佇列。"
-  },
-  "shell_steer_sent": {
-    "message": "已傳送給執行中的任務。它會在目前步驟之後讀取。"
-  },
-  "shell_followup_queued": {
-    "message": "已加入佇列。目前任務結束後，它會作為下一個任務執行。"
   },
   "shell_followup_returned": {
     "message": "佇列中的後續任務已放回輸入框。"
@@ -342,7 +129,7 @@
     "message": "FSB 轉寫每月包含免費時數，用完後麥克風會改用瀏覽器內建的語音辨識。FSB 不會保留音訊或文字。OpenAI Whisper 需要你的 OpenAI API 金鑰。"
   },
   "panel_86eb887bc1": {
-    "message": "在側邊欄顯示麥克風，用於口述任務。預設關閉。"
+    "message": "在 FSB 輸入列顯示麥克風，用於口述任務。預設關閉。"
   },
   "panel_0e2db2337a": {
     "message": "本月免費時數剩餘 $LEFT$ 分鐘，共 $TOTAL$ 分鐘。",
@@ -378,97 +165,14 @@
       }
     }
   },
-  "shell_connecting": {
-    "message": "正在連線到頁面..."
-  },
-  "shell_connected_analyzing": {
-    "message": "已連線。正在分析頁面..."
-  },
   "shell_analyzing": {
     "message": "正在分析頁面..."
-  },
-  "shell_starting_plain": {
-    "message": "正在啟動自動化"
   },
   "shell_completed": {
     "message": "已完成"
   },
-  "shell_run_ended": {
-    "message": "執行已結束"
-  },
   "shell_stopping_plain": {
     "message": "正在停止自動化"
-  },
-  "shell_paused": {
-    "message": "自動化已暫停"
-  },
-  "shell_resuming": {
-    "message": "正在恢復自動化"
-  },
-  "shell_pausing": {
-    "message": "正在暫停自動化"
-  },
-  "shell_resumed": {
-    "message": "自動化已恢復"
-  },
-  "shell_testing_api": {
-    "message": "正在測試 $NAME$ 的 API 連線...",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_ok": {
-    "message": "$NAME$ 的 API 連線正常。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_model": {
-    "message": "已連線到模型：$MODEL$",
-    "placeholders": {
-      "model": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_failed": {
-    "message": "$NAME$ 的 API 連線失敗。請檢查設定。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_status": {
-    "message": "狀態：$STATUS$ - $DETAIL$",
-    "placeholders": {
-      "status": {
-        "content": "$1"
-      },
-      "detail": {
-        "content": "$2"
-      }
-    }
-  },
-  "shell_api_details": {
-    "message": "詳細資訊：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_details": {
-    "message": "錯誤詳細資訊：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "shell_working": {
     "message": "工作中"
@@ -902,12 +606,6 @@
   "panel_525c3926bb": {
     "message": "執行操作時在元素周圍顯示脈動光暈"
   },
-  "panel_b8c545e36f": {
-    "message": "側邊欄步驟進度"
-  },
-  "panel_cd7487b136": {
-    "message": "自動化期間在側邊欄顯示操作步驟"
-  },
   "panel_915c0ef81c": {
     "message": "隱私與開發者"
   },
@@ -915,7 +613,7 @@
     "message": "語音輸入"
   },
   "panel_936f490e8e": {
-    "message": "控制 FSB 側邊欄中的麥克風輸入"
+    "message": "控制 FSB 輸入列中的麥克風輸入"
   },
   "panel_92f7b96921": {
     "message": "啟用麥克風語音輸入"
@@ -1685,7 +1383,7 @@
     "message": "自備金鑰"
   },
   "entry_byok_desc": {
-    "message": "在側邊欄與 FSB 對話。使用 xAI、Anthropic 或 Google 的金鑰，或執行完全不需要金鑰的本機模型。"
+    "message": "在任何頁面的輸入列裡交代 FSB 任務。可使用你自己的 xAI、Anthropic 或 Google 金鑰，也可以執行完全不需要金鑰的本機模型。"
   },
   "entry_most_people": {
     "message": "大多數人從 MCP 開始，這是使用 FSB 最快、最省的方式。"
@@ -1814,15 +1512,6 @@
   },
   "entry_ready_sub": {
     "message": "FSB 已就緒。這是你的設定。以後可以在設定中變更。"
-  },
-  "entry_running": {
-    "message": "FSB 正在執行"
-  },
-  "entry_open": {
-    "message": "開啟 FSB"
-  },
-  "entry_more": {
-    "message": "關於 FSB 總有更多可發現的內容。請到"
   },
   "entry_control_panel": {
     "message": "控制面板"
@@ -1975,7 +1664,7 @@
     "message": "啟用你的麥克風"
   },
   "entry_mic_intro": {
-    "message": "Chrome 要求第一次麥克風核准發生在一般的擴充功能分頁。之後，每個網站上的 FSB 側邊欄都可以使用語音輸入。"
+    "message": "Chrome 要求第一次麥克風核准發生在一般的擴充功能分頁。之後，每個網站上的 FSB 輸入列都可以使用語音輸入。"
   },
   "entry_mic_instruction_lead": {
     "message": "在 Chrome 的提示中選擇"
@@ -2100,15 +1789,6 @@
   "entry_inspector": {
     "message": "FSB 檢查模式（按 Ctrl+Shift+E 結束）"
   },
-  "entry_toast_ready": {
-    "message": "FSB 已就緒。正在開啟側邊欄"
-  },
-  "entry_toast_opened": {
-    "message": "已開啟 FSB 側邊欄"
-  },
-  "entry_toast_popup": {
-    "message": "正在彈出視窗中開啟 FSB"
-  },
   "entry_toast_copied": {
     "message": "已複製安裝命令"
   },
@@ -2196,9 +1876,6 @@
   "entry_onboarding_tag": {
     "message": "初始設定"
   },
-  "copy_26b2f925d8": {
-    "message": "FSB - 側邊欄"
-  },
   "copy_9ca9c869e9": {
     "message": "它不能編輯檔案、執行 shell 命令或擷取任意 URL。"
   },
@@ -2267,64 +1944,11 @@
   "copy_6271a1aa0b": {
     "message": "將此訊息留在輸入框中，檢查提供者設定，然後重試。"
   },
-  "copy_07eab3e346": {
-    "message": "守護行程重新啟動後，代理執行已結束"
-  },
-  "copy_00143d759f": {
-    "message": "代理無法完成此工作"
-  },
-  "copy_81dfbf1a8a": {
-    "message": "代理連線已中斷"
-  },
-  "copy_c1db132cee": {
-    "message": "代理清理需要處理"
-  },
-  "copy_66defff597": {
-    "message": "代理無法恢復控制"
-  },
-  "copy_f5bb81be63": {
-    "message": "FSB 已接受這次執行，但無法儲存，且未確認停止。"
-  },
   "copy_1c86e2b334": {
     "message": "上一個代理行程已停止且未重新連接。本機服務就緒後請開始新工作。"
   },
   "copy_1a103bf447": {
     "message": "開始新工作"
-  },
-  "copy_6c845be6a5": {
-    "message": "FSB 錯過了本機代理服務的三次回覆。這次執行無法安全繼續。"
-  },
-  "copy_4cf5603fc8": {
-    "message": "請安裝或更新 FSB 原生小幫手，然後重試。FSB 會自動連接此瀏覽器。"
-  },
-  "copy_87db7a3927": {
-    "message": "FSB 無法將此分頁交還給 $NAME$，因此執行已結束，分頁仍由你控制。準備好後請開始新工作。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_d1708202db": {
-    "message": "重試訊息"
-  },
-  "copy_39ccfe7853": {
-    "message": "自動化正在進行"
-  },
-  "copy_e609da84a5": {
-    "message": "此分頁已無法使用自動化控制。"
-  },
-  "copy_a6b6ef6c4e": {
-    "message": "無法確認停止。仍顯示先前的代理狀態。"
-  },
-  "copy_ba4af741ad": {
-    "message": "你的原始訊息還在。請重試停止以完成清理。"
-  },
-  "copy_e71b7995e6": {
-    "message": "FSB 無法儲存這次代理執行。該次執行的停止已確認，你的訊息已保留。請重試。"
-  },
-  "copy_ee776a7565": {
-    "message": "開始另一項工作之前，請在原來的分頁和對話中完成待處理的代理清理。你的訊息已保留。"
   },
   "copy_b3715a6900": {
     "message": "FSB 無法將此分頁交還給 $NAME$，因此執行已結束，分頁仍由你控制。",
@@ -2333,15 +1957,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_47220517c7": {
-    "message": "未安裝 FSB 的本機小幫手。請執行：npx -y fsb-mcp-server@latest install --native-host"
-  },
-  "copy_0f654a723b": {
-    "message": "自動化已完成，但沒有提供摘要。如果工作未按預期完成，請重試。"
-  },
-  "copy_b6c7f59d4f": {
-    "message": "偵測到登入頁..."
   },
   "copy_43d71bc905": {
     "message": "此結帳無法使用已儲存的付款方式。"
@@ -2370,12 +1985,6 @@
   "copy_a378a72986": {
     "message": "重播決定失敗"
   },
-  "copy_aacf80d079": {
-    "message": "正在重試重播步驟..."
-  },
-  "copy_8e731074ee": {
-    "message": "正在略過重播步驟..."
-  },
   "copy_2d7848007e": {
     "message": "無法套用重播決定：$ERROR$",
     "placeholders": {
@@ -2383,9 +1992,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_0d3db7357d": {
-    "message": "已封鎖 · 已隱去的輸入"
   },
   "copy_4916a64c38": {
     "message": "MCP 用戶端要求在 $COUNT$ 個新分頁中重播。",
@@ -2422,30 +2028,8 @@
   "copy_9240c9c130": {
     "message": "一次核准只涵蓋經核實的清單本身。"
   },
-  "copy_b0802ca35d": {
-    "message": "正在開啟已記錄的重播分頁..."
-  },
   "copy_c8a00bd3b5": {
     "message": "無法開始重播"
-  },
-  "copy_1a0ef83852": {
-    "message": "無法開始所要求的重播：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_98db9dc8c5": {
-    "message": "取消重播失敗"
-  },
-  "copy_4ed0e5ecba": {
-    "message": "無法取消重播要求：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0d9f4051eb": {
     "message": "重播驗證失敗"
@@ -2477,22 +2061,8 @@
       }
     }
   },
-  "copy_dea4fcd3a0": {
-    "message": "這一次核准只涵蓋已簽名的清單本身：$DETAIL$。",
-    "placeholders": {
-      "detail": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_82e80a0531": {
     "message": "時間軸只包含讀取和導覽步驟。"
-  },
-  "copy_99b908db8f": {
-    "message": "正在開啟一個新的重播分頁..."
-  },
-  "copy_b33e852b38": {
-    "message": "無法開始重播。"
   },
   "copy_816797656b": {
     "message": "無法開始重播：$ERROR$",
@@ -2504,23 +2074,6 @@
   },
   "copy_6a7fdeaea6": {
     "message": "無法刪除工作階段歷程"
-  },
-  "copy_f50146d7ac": {
-    "message": "擷取驗證失敗"
-  },
-  "copy_8249b3f554": {
-    "message": "擷取正在等待驗證"
-  },
-  "copy_712090559d": {
-    "message": "無法載入工作階段：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c249c35164": {
-    "message": "刪除全部工作階段歷程？此操作無法復原。"
   },
   "copy_357bab7911": {
     "message": "無法清除工作階段歷程"
@@ -3155,22 +2708,6 @@
   "lang_auto_hint": {
     "message": "FSB 跟隨你的 Chrome 語言清單。在這裡選擇語言即可覆寫它。"
   },
-  "copy_9a19a25438": {
-    "message": "已完成 $COUNT$ 個操作",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_5bb3cc9bbc": {
-    "message": "已完成 $COUNT$ 個操作",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_89858f87f6": {
     "message": "需要登入"
   },
@@ -3246,12 +2783,6 @@
   },
   "copy_e73906185a": {
     "message": "填入已儲存的卡片"
-  },
-  "copy_297f2fc07e": {
-    "message": "還沒有工作階段。執行一次自動化即可在此查看紀錄。"
-  },
-  "copy_1369c6877b": {
-    "message": "因閒置而關閉"
   },
   "copy_a5fbb5c6ed": {
     "message": "未知工作"
@@ -3641,9 +3172,6 @@
   "entry_detail_scheduling": {
     "message": "正在安排下一步"
   },
-  "copy_26de247a57": {
-    "message": "正在停止自動化…"
-  },
   "copy_5143a201f5": {
     "message": "發生錯誤"
   },
@@ -3656,36 +3184,11 @@
   "copy_b1482165c8": {
     "message": "自動化已停止"
   },
-  "copy_f88249eba2": {
-    "message": "重播錯誤"
-  },
-  "copy_890ab358a5": {
-    "message": "技術詳細資訊"
-  },
-  "copy_d6786d701f": {
-    "message": "第 $NUMBER$ 步已完成",
-    "placeholders": {
-      "number": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_1f78c9a474": {
-    "message": "正在重播..."
-  },
   "copy_b93900bded": {
     "message": "正在處理..."
   },
   "copy_84a657bcf3": {
     "message": "正在重試..."
-  },
-  "copy_5044c249a6": {
-    "message": "錯誤：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_8e136c1237": {
     "message": "需要模型"
@@ -3803,32 +3306,8 @@
       }
     }
   },
-  "copy_943864cd7f": {
-    "message": "$NAME$ 無法暫停以交由人工控制。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_5fdcceef8a": {
     "message": "所選提供者"
-  },
-  "copy_d3a5554e33": {
-    "message": "$NAME$ 在完成此工作前回報了錯誤。未保留提供者的原始輸出。請重試同一則訊息。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_a6d2f8de32": {
-    "message": "$NAME$ 在工作完成前停止了。請重試同一則訊息。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0b5a71f512": {
     "message": "$NAME$ 在完成此工作前回報了錯誤。未保留提供者的原始輸出。",
@@ -3922,40 +3401,8 @@
       }
     }
   },
-  "copy_70dc20bbb2": {
-    "message": "代理已停止，已釋放 $COUNT$ 個分頁",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_4b8cbffa31": {
-    "message": "代理已停止，已釋放 $COUNT$ 個分頁",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_2b4b8c0560": {
-    "message": "$NAME$ 無法啟動此工作。請保留訊息並重試。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_62c33d7a6c": {
     "message": "相容性檢查失敗：無法驗證安裝、版本、隔離、ACP 或快取的 OAuth。"
-  },
-  "copy_9fabe26076": {
-    "message": "在 $DOMAIN$ 上",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
   },
   "panel_cce75d8bcd": {
     "message": "$NAME$ 已不能用於自動駕駛。開始新工作前，請選擇並儲存其他提供者。",
@@ -4325,69 +3772,14 @@
   "copy_e86c3bc142": {
     "message": "哪個帳號？"
   },
-  "copy_02451a3272": {
-    "message": "以 $NAME$ 登入",
-    "placeholders": {
-      "name": {
-        "content": "$1",
-        "example": "maya-reyes"
-      }
-    }
-  },
-  "copy_83644bf92d": {
-    "message": "改為手動輸入"
-  },
   "copy_bfd402b2f6": {
     "message": "登入"
   },
   "copy_2a347f1933": {
     "message": "電子郵件或使用者名稱"
   },
-  "copy_edfed2d184": {
-    "message": "已登入 $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "example.com"
-      }
-    }
-  },
   "copy_22b3467c1b": {
     "message": "未儲存"
-  },
-  "copy_8a56b97150": {
-    "message": "已略過登入"
-  },
-  "copy_7e0ea9bb72": {
-    "message": "FSB 會在不登入的情況下繼續。"
-  },
-  "copy_735479c991": {
-    "message": "已在 $DOMAIN$ 填入卡片",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "shop.example.com"
-      }
-    }
-  },
-  "copy_adffcba678": {
-    "message": "$CARD$ · $LAST4$。請確認後付款。",
-    "placeholders": {
-      "card": {
-        "content": "$1",
-        "example": "Everyday Visa"
-      },
-      "last4": {
-        "content": "$2",
-        "example": "4242"
-      }
-    }
-  },
-  "copy_007b25d9d1": {
-    "message": "你拒絕了填入卡片"
-  },
-  "copy_db8bc38f4b": {
-    "message": "填入卡片已逾時"
   },
   "copy_58723d2bab": {
     "message": "填入你的卡片？"
@@ -4397,27 +3789,6 @@
   },
   "copy_99fd8ff2d5": {
     "message": "填入卡片"
-  },
-  "copy_2a48c44dfa": {
-    "message": "未在 $DOMAIN$ 填入",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "portal.example"
-      }
-    }
-  },
-  "copy_6490e5d9ad": {
-    "message": "頁面不是 https。"
-  },
-  "copy_5decaf89b7": {
-    "message": "頁面已變更，未填入任何內容"
-  },
-  "copy_b41f042ed0": {
-    "message": "分頁已移到其他網站。"
-  },
-  "copy_5cbafe67aa": {
-    "message": "開啟保險庫設定"
   },
   "copy_270e420dd3": {
     "message": "此頁面"
@@ -4731,9 +4102,6 @@
   },
   "panel_e604a16c56": {
     "message": "FSB 會先詢問你"
-  },
-  "panel_8c80cec19a": {
-    "message": "在頁面上或側邊欄中詢問，並註明卡片和商家。"
   },
   "panel_b7f21c81e8": {
     "message": "標題、使用者名稱、網站；卡片品牌、末四碼、姓名和有效期限。"
@@ -5211,39 +4579,6 @@
   "entry_vault_unlock_in_fsb": {
     "message": "請在 FSB 中解除鎖定"
   },
-  "copy_eb1f34734a": {
-    "message": "已使用你的保險庫登入"
-  },
-  "copy_f9e5257885": {
-    "message": "已儲存至你的保險庫"
-  },
-  "copy_612116595f": {
-    "message": "未從你的保險庫讀取任何內容。"
-  },
-  "copy_83e84fdf99": {
-    "message": "你的保險庫已鎖定"
-  },
-  "copy_c03af41478": {
-    "message": "解除鎖定後即可登入或填入卡片。"
-  },
-  "copy_291df759f3": {
-    "message": "已儲存的卡片已關閉"
-  },
-  "copy_1f661ced6b": {
-    "message": "請在保險庫頁面開啟「啟用已儲存的付款方式」。"
-  },
-  "copy_431e2053cd": {
-    "message": "輸入保險庫 PIN 以填入卡片"
-  },
-  "copy_bb98df2b5a": {
-    "message": "輸入保險庫 PIN 以查看已儲存的卡片"
-  },
-  "copy_09d93fb9fa": {
-    "message": "要移動你的舊登入資訊嗎？"
-  },
-  "copy_c176a62719": {
-    "message": "你的舊 FSB 保險庫中可能仍有此網站的登入資訊。輸入保險庫 PIN 即可將它們移動到此保險庫。"
-  },
   "entry_vault_sheet_pick_card": {
     "message": "選擇一張卡片"
   },
@@ -5390,9 +4725,6 @@
   },
   "shell_watch_session": {
     "message": "觀看工作階段"
-  },
-  "shell_run_session_again": {
-    "message": "再次執行此工作階段"
   },
   "panel_e1cebde35d": {
     "message": "錄製網頁以便像影片一樣回放"
@@ -5839,5 +5171,192 @@
   },
   "panel_892fbc4ebe": {
     "message": "顯示答案"
+  },
+  "headsup_ask_hint": {
+    "message": "讓 FSB 在此分頁中做點什麼"
+  },
+  "headsup_steer_hint": {
+    "message": "引導：補充或變更指示"
+  },
+  "headsup_follow_hint": {
+    "message": "繼續提問"
+  },
+  "headsup_locked": {
+    "message": "$NAME$ 正在使用此分頁",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_locked_other": {
+    "message": "另一個代理正在使用此分頁"
+  },
+  "headsup_field": {
+    "message": "給自動駕駛的任務"
+  },
+  "headsup_steer": {
+    "message": "引導自動駕駛"
+  },
+  "headsup_open": {
+    "message": "引導或停止自動駕駛"
+  },
+  "headsup_stop": {
+    "message": "停止自動駕駛"
+  },
+  "headsup_send": {
+    "message": "傳送任務"
+  },
+  "headsup_panel": {
+    "message": "開啟控制面板"
+  },
+  "headsup_history": {
+    "message": "對話紀錄"
+  },
+  "headsup_card": {
+    "message": "FSB 的回答"
+  },
+  "headsup_result": {
+    "message": "結果"
+  },
+  "headsup_failed": {
+    "message": "未完成"
+  },
+  "headsup_not_started": {
+    "message": "未開始"
+  },
+  "headsup_start_failed": {
+    "message": "FSB 無法開始此任務。"
+  },
+  "headsup_settings": {
+    "message": "開啟設定"
+  },
+  "headsup_step": {
+    "message": "$COUNT$ 步",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_steps": {
+    "message": "$COUNT$ 步",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_tone_done": {
+    "message": "已完成"
+  },
+  "headsup_tone_partial": {
+    "message": "部分完成"
+  },
+  "headsup_tone_failed": {
+    "message": "失敗"
+  },
+  "headsup_tone_stopped": {
+    "message": "已停止"
+  },
+  "headsup_conversations": {
+    "message": "對話"
+  },
+  "headsup_conversation": {
+    "message": "對話"
+  },
+  "headsup_this_tab": {
+    "message": "此分頁"
+  },
+  "headsup_earlier": {
+    "message": "更早"
+  },
+  "headsup_none": {
+    "message": "尚無對話"
+  },
+  "headsup_untitled": {
+    "message": "未命名任務"
+  },
+  "headsup_back": {
+    "message": "返回對話列表"
+  },
+  "headsup_new": {
+    "message": "新對話"
+  },
+  "headsup_watch": {
+    "message": "觀看"
+  },
+  "headsup_replay": {
+    "message": "重播"
+  },
+  "headsup_delete_ask": {
+    "message": "永久刪除此項？"
+  },
+  "headsup_copied": {
+    "message": "已複製"
+  },
+  "headsup_in_use": {
+    "message": "分頁使用中"
+  },
+  "headsup_locked_body": {
+    "message": "$NAME$ 正在使用此分頁。接管後會停止它的操作，你就可以用此分頁執行自己的任務。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_locked_body_other": {
+    "message": "另一個代理正在使用此分頁。接管後會停止它的操作，你就可以用此分頁執行自己的任務。"
+  },
+  "headsup_take": {
+    "message": "接管"
+  },
+  "headsup_take_failed": {
+    "message": "FSB 無法停止該代理。請重試。"
+  },
+  "headsup_permission": {
+    "message": "許可"
+  },
+  "headsup_risk_write": {
+    "message": "會變更內容"
+  },
+  "headsup_risk_high": {
+    "message": "影響較大"
+  },
+  "headsup_risk_blocked": {
+    "message": "不會重播"
+  },
+  "headsup_paused": {
+    "message": "已暫停"
+  },
+  "headsup_status_reading": {
+    "message": "正在讀取頁面"
+  },
+  "headsup_status_adjusting": {
+    "message": "了解。正在調整計畫"
+  },
+  "headsup_status_queued": {
+    "message": "此任務結束後執行"
+  },
+  "headsup_status_typing": {
+    "message": "等待你輸入"
+  },
+  "entry_open_any_site": {
+    "message": "打開任何網站，點擊工具列中的 FSB。頁面底部會出現輸入列，讓你交代第一個任務。"
+  },
+  "headsup_included": {
+    "message": "已包含在你的訂閱中"
+  },
+  "headsup_stop_unsure": {
+    "message": "尚未確認停止。請再次點選「停止」。"
+  },
+  "headsup_agent_alive": {
+    "message": "FSB 無法確認 $NAME$ 已停止。它可能仍在運作。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   }
 }

@@ -34,7 +34,7 @@
       translate: clamp(0px, calc(50cqw + (var(--pill-right) - var(--pill-left)) / 2 - 50%), calc(100cqw - 100%)) 0;
     }
     .pill-dock[data-side="right"] { right: 0; --pill-origin-x: calc(100% - 28px); --pill-reveal-x: 10px; }
-    .pill-dock.draggable { cursor: grab; touch-action: none; user-select: none; pointer-events: var(--fsb-pill-hit, auto); }
+    .pill-dock.draggable { cursor: pointer; touch-action: none; user-select: none; pointer-events: var(--fsb-pill-hit, auto); }
     .pill-dock.draggable::before {
       content: ''; position: absolute; top: 50%; left: 0; width: 100%; height: max(100%, 44px);
       translate: 0 -50%; border-radius: 18px;
@@ -84,7 +84,8 @@
   }
 
   class PillPlacement {
-    constructor(shadow, pill, draggable = false) {
+    // onTap: called for a press that was no drag. A placement without one stays put.
+    constructor(shadow, pill, onTap = null) {
       const style = document.createElement('style');
       style.textContent = CSS;
       shadow.appendChild(style);
@@ -98,7 +99,7 @@
       shadow.appendChild(this.area);
       this.drag = null;
       this.snap = null;
-      if (draggable) {
+      if (onTap) {
         this.preview = document.createElement('div');
         this.preview.className = 'pill-preview';
         this.preview.hidden = true;
@@ -112,7 +113,9 @@
           if (!event.isTrusted || this.drag?.id !== event.pointerId) return;
           event.stopPropagation();
           this.move(event);
+          const tapped = !this.drag.active;
           this.finish(true);
+          if (tapped) onTap();
         });
         for (const type of ['pointercancel', 'lostpointercapture']) {
           this.dock.addEventListener(type, event => {
@@ -189,7 +192,7 @@
     }
 
     start(event) {
-      if (!event.isTrusted || !event.isPrimary || event.button !== 0 || this.drag || event.target.closest('.pl-stop')) return;
+      if (!event.isTrusted || !event.isPrimary || event.button !== 0 || this.drag || event.target.closest('.hu-part')) return;
       const rect = this.dock.getBoundingClientRect();
       this.dock.setPointerCapture(event.pointerId);
       const events = new AbortController();

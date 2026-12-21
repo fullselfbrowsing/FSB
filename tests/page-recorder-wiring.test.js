@@ -320,7 +320,7 @@ test('the Autopilot loop notes each tool call around execution and finalizes aft
   // tests/agent-loop-e2e.test.js runs this ("each action is marked in the page
   // recording, which ends with the run"); these pins keep the order readable.
   const startAt = loopTools.indexOf('const recording = await recordStart(run, call, tabId);');
-  const executeAt = loopTools.indexOf('left = await bounded(run, () => dispatch(run, call, tabId, () => waiting), LIMITS.callMs);');
+  const executeAt = loopTools.indexOf('left = await bounded(run, () => dispatch(run, call, tabId, () => waiting, open.signal), LIMITS.callMs);');
   assert.ok(startAt !== -1 && executeAt !== -1 && startAt < executeAt, 'noteActionStart runs before the call is dispatched');
   assert.match(loopTools, /recorder\.noteActionStart\(\{\s*driver: 'autopilot',/, 'the start names the autopilot driver');
   // The end is noted on the tab the call started on, also when the run stops mid-call.

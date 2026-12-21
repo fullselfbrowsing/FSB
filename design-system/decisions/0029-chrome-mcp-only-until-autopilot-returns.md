@@ -30,4 +30,4 @@ Chosen option: 1. It is the Safari build's contract, so both browsers read the s
 
 ## Evidence
 
-[Side panel surface](../surfaces/side-panel.md) · [Popup surface](../surfaces/popup.md) · [Control panel surface](../surfaces/control-panel.md) · [Onboarding surface](../surfaces/onboarding.md) · [chrome-mcp-only.test.js](../../tests/chrome-mcp-only.test.js) · [platform-adapter.js](../../extension/utils/platform-adapter.js)
+[Heads up surface](../surfaces/heads-up.md) · [Control panel surface](../surfaces/control-panel.md) · [Onboarding surface](../surfaces/onboarding.md) · [chrome-mcp-only.test.js](../../tests/chrome-mcp-only.test.js) · [platform-adapter.js](../../extension/utils/platform-adapter.js)

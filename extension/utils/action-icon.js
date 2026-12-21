@@ -148,7 +148,7 @@
   // choice does. The default, 'system', stays on the black tile: a worker can see
   // neither the OS theme nor the browser's, and only an open FSB page could tell
   // it when either changed. The pages keep the choice in localStorage, which a
-  // worker cannot read, so options.js, sidepanel.js and popup.js copy it here.
+  // worker cannot read, so options.js copies it here.
   //
   // tint and glow are the breathe's two blend steps (drawMarkGlow); each tile's
   // pair leaves that tile's own plate untouched. edge is the hairline drawTileEdge

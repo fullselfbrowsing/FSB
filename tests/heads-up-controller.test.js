@@ -1,0 +1,607 @@
+'use strict';
+
+/**
+ * The worker's side of the bar on the page (extension/utils/heads-up-controller.js):
+ * its state per tab, the frames' trust check, starting, steering and stopping a
+ * task, text a run never read, the typing hold, conversations and hand-offs.
+ *
+ * Run: node tests/heads-up-controller.test.js
+ */
+
+const assert = require('assert');
+const { webcrypto } = require('crypto');
+if (!globalThis.crypto) globalThis.crypto = webcrypto;
+
+const Log = require('../extension/utils/conversation-log.js');
+const TabStore = require('../extension/utils/tab-conversations.js');
+const { createHeadsUp, PORT, PAGE, KEY, TYPING_IDLE_MS } = require('../extension/utils/heads-up-controller.js');
+
+const ID = 'extensionid';
+const PAGE_URL = 'chrome-extension://' + ID + '/' + PAGE;
+const TAB = 7;
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+function area(data = {}) {
+  return {
+    data,
+    async get(keys) {
+      const list = typeof keys === 'string' ? [keys] : keys;
+      return structuredClone(Object.fromEntries(list.filter((k) => k in data).map((k) => [k, data[k]])));
+    },
+    async set(values) { Object.assign(data, structuredClone(values)); }
+  };
+}
+
+function event() {
+  const listeners = [];
+  return { addListener: (fn) => listeners.push(fn), fire: (...args) => Promise.all(listeners.map((fn) => fn(...args))) };
+}
+
+function makePort(sender) {
+  const port = {
+    name: PORT, sender, sent: [], onMessage: event(), onDisconnect: event(), closed: false,
+    postMessage(message) { port.sent.push(structuredClone(message)); },
+    disconnect() { port.closed = true; port.onDisconnect.fire(); }
+  };
+  port.say = (message) => port.onMessage.fire(message);
+  port.last = (type) => port.sent.filter((m) => m.type === type).pop();
+  return port;
+}
+
+const frameSender = (over) => Object.assign({ id: ID, tab: { id: TAB }, frameId: 4, url: PAGE_URL, documentId: 'doc-1' }, over);
+const pageSender = (over) => Object.assign({ id: ID, tab: { id: TAB, url: 'https://shop.example/' }, frameId: 0 }, over);
+
+function harness(options = {}) {
+  const session = area(options.session);
+  const local = area(options.local);
+  const w = {
+    clock: 1000, session, local, calls: [], pushes: [], statuses: [], panels: [], opened: [],
+    live: new Map(), owner: null, delegations: {}, canDeliver: true, replies: Object.assign({
+      FSB_DELEGATION_PREFLIGHT: () => ({ ok: true, kind: 'api' }),
+      ensureLegacyAgent: () => ({ success: true, agentId: 'legacy:headsup', ownershipToken: null }),
+      startAutomation: (r) => { w.live.set('session_1', { tabId: r.tabId, steps: 0 }); return { success: true, sessionId: 'session_1', steerable: true }; },
+      steerAutomation: () => ({ success: true }),
+      stopAutomation: () => ({ success: true }),
+      deleteSessionHistory: () => ({ success: true })
+    }, options.replies)
+  };
+  w.build = () => createHeadsUp(Object.assign({
+    chrome: {
+      runtime: { id: ID, getURL: (path) => 'chrome-extension://' + ID + '/' + path },
+      storage: { session, local },
+      tabs: { get: async (id) => ({ id }) }
+    },
+    log: Log, tabStore: TabStore,
+    dispatch: async (request) => {
+      w.calls.push(request);
+      const reply = w.replies[request.action || request.type];
+      return reply ? reply(request) : undefined;
+    },
+    deliver: async (tabId, message, opts) => { w.pushes.push({ tabId, message: structuredClone(message), opts }); return w.canDeliver; },
+    status: (tabId, data) => w.statuses.push({ tabId, data }),
+    restricted: (url) => !/^https?:/.test(String(url || '')),
+    sheetOpen: (tabId) => w.sheetOn === tabId,
+    openPanel: (tab, section) => { w.panels.push(section || true); return true; },
+    openTab: (url) => w.opened.push(url),
+    restored: () => Promise.resolve(),
+    liveSession: (tabId) => {
+      for (const [sessionId, s] of w.live) if (s.tabId === tabId && !s.over) return { sessionId };
+      return null;
+    },
+    sessionInfo: (id) => (w.live.has(id) ? { steps: w.live.get(id).steps } : null),
+    delegation: (id) => w.delegations[id] || null,
+    foreignOwner: async () => w.owner,
+    stopOutside: async () => { w.owner = null; return true; },
+    describe: (tool) => 'did ' + tool,
+    replayLabel: (step) => 'replay ' + step.tool,
+    now: () => w.clock,
+    sleep: async (ms) => { w.clock += ms; await tick(); }
+  }, options.deps));
+  w.hu = w.build();
+  w.state = (tabId = TAB) => w.hu.pageState(tabId);
+  w.shown = () => w.pushes[w.pushes.length - 1].message.state;
+  w.messages = (id) => Log.getMessages(local.data[Log.STORAGE_KEY] || Log.emptyEnvelope(), id).map((m) => m.role + ': ' + m.content);
+  w.conversation = (tabId = TAB) => TabStore.getTabConversation(session.data[TabStore.STORAGE_KEY], tabId);
+  w.end = (detail) => {
+    if (w.live.has('session_1')) w.live.get('session_1').over = true;   // the worker knows it a little longer
+    return w.hu.onLifecycle(Object.assign({ action: 'automationComplete', sessionId: 'session_1', tabId: TAB, result: 'It costs 12 euros.', outcome: 'success' }, detail));
+  };
+  w.frame = async (role, sender) => {
+    const { token } = await w.hu.onPage({ action: 'headsUp', do: 'token', role }, pageSender());
+    const port = makePort(frameSender(sender));
+    w.hu.servePort(port);
+    await port.say({ type: 'hello', role, token });
+    return port;
+  };
+  return w;
+}
+
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+
+test('the icon opens the bar, and closes it on the next click', async () => {
+  const w = harness();
+  await w.hu.onIcon({ id: TAB, url: 'https://shop.example/' });
+  assert.strictEqual(w.shown().open, 'ask');
+  assert.strictEqual(w.shown().field, true);
+  assert.strictEqual(w.pushes[0].opts.inject, true, 'a click puts the content scripts in');
+  await w.hu.onIcon({ id: TAB, url: 'https://shop.example/' });
+  assert.strictEqual(w.shown().open, null);
+});
+
+test('the icon opens the Control Panel where no bar can be drawn', async () => {
+  const w = harness();
+  await w.hu.onIcon({ id: TAB, url: 'chrome://extensions/' });
+  assert.deepStrictEqual([w.panels.length, w.pushes.length], [1, 0]);
+  w.canDeliver = false;   // the Web Store: an https page no script reaches
+  await w.hu.onIcon({ id: TAB, url: 'https://chromewebstore.google.com/' });
+  assert.strictEqual(w.panels.length, 2);
+  assert.strictEqual(w.state().open, null);
+  const mcpOnly = harness({ deps: { canAsk: false } });
+  await mcpOnly.hu.onIcon({ id: TAB, url: 'https://shop.example/' });
+  assert.deepStrictEqual([mcpOnly.panels.length, mcpOnly.pushes.length], [1, 0]);
+});
+
+test('the icon leaves a vault question alone', async () => {
+  const w = harness();
+  w.sheetOn = TAB;
+  await w.hu.onIcon({ id: TAB, url: 'https://shop.example/' });
+  assert.strictEqual(w.pushes.length, 0, 'no bar over the sheet');
+  assert.strictEqual(w.panels.length, 0, 'and no Control Panel instead');
+});
+
+test('a frame gets nothing without the token this worker gave its tab', async () => {
+  const w = harness();
+  await w.hu.ready();
+  for (const over of [{ id: 'other' }, { frameId: 0 }, { tab: undefined }, { url: 'https://shop.example/' }]) {
+    const port = makePort(frameSender(over));
+    w.hu.servePort(port);
+    assert.strictEqual(port.closed, true, JSON.stringify(over));
+  }
+  const { token } = await w.hu.onPage({ do: 'token', role: 'field' }, pageSender());
+  const wrong = makePort(frameSender());
+  w.hu.servePort(wrong);
+  await wrong.say({ type: 'send', text: 'buy everything' });
+  await wrong.say({ type: 'hello', role: 'field', token: 'guess' });
+  await wrong.say({ type: 'hello', role: 'card', token });
+  assert.deepStrictEqual(wrong.sent.map((m) => m.type), ['refused', 'refused', 'refused']);
+  assert.strictEqual(w.calls.length, 0);
+  const right = makePort(frameSender());
+  w.hu.servePort(right);
+  await right.say({ type: 'hello', role: 'field', token });
+  assert.strictEqual(right.sent[0].type, 'ready');
+  const copy = makePort(frameSender({ documentId: 'doc-2' }));
+  w.hu.servePort(copy);
+  await copy.say({ type: 'hello', role: 'field', token });
+  assert.strictEqual(copy.sent[0].type, 'refused', 'a token belongs to the first document that used it');
+});
+
+test('the page gets no text the user typed and no answer', async () => {
+  const w = harness();
+  const field = await w.frame('field');
+  await w.hu.openBar(TAB);
+  await field.say({ type: 'draft', text: 'my secret plan' });
+  await field.say({ type: 'send', text: 'my secret plan' });
+  await w.end({ result: 'the secret answer' });
+  assert.ok(!JSON.stringify(w.pushes).includes('secret'), JSON.stringify(w.pushes));
+});
+
+test('buttons work only from the top frame of a tab', async () => {
+  const w = harness();
+  assert.deepStrictEqual(await w.hu.onPage({ do: 'open' }, pageSender({ frameId: 3 })), { ok: false });
+  assert.deepStrictEqual(await w.hu.onPage({ do: 'open' }, { id: ID }), { ok: false });
+  assert.deepStrictEqual(await w.hu.onPage({ do: 'open' }, pageSender()), { ok: true });
+});
+
+test('a task starts, ends, and its answer stays in the card', async () => {
+  const w = harness();
+  const field = await w.frame('field');
+  const card = await w.frame('card');
+  await w.hu.openBar(TAB);
+  await field.say({ type: 'send', text: 'find the price' });
+  const start = w.calls.find((c) => c.action === 'startAutomation');
+  assert.deepStrictEqual([start.task, start.tabId, start.agentId], ['find the price', TAB, 'legacy:headsup']);
+  assert.match(w.calls.find((c) => c.type === 'FSB_DELEGATION_PREFLIGHT').intentId, /^intent_[0-9a-f]+$/);
+  assert.strictEqual(field.last('draft').text, '', 'the box is empty after Send');
+  assert.deepStrictEqual([w.state().running, w.state().open, w.state().steerable], [true, null, true]);
+  w.live.get('session_1').steps = 5;
+  w.clock += 10000;
+  await w.end();
+  await w.hu.idle();
+  await tick();
+  assert.strictEqual(w.shown().result.tone, 'done');
+  const shown = card.last('card');
+  assert.deepStrictEqual([shown.view, shown.result.text, shown.result.steps, shown.result.ms], ['result', 'It costs 12 euros.', 5, 10000]);
+  assert.deepStrictEqual(w.messages(start.conversationId), ['user: find the price', 'assistant: It costs 12 euros.']);
+});
+
+test('while an answer is up the box continues it; closing the card starts afresh', async () => {
+  const w = harness();
+  const field = await w.frame('field');
+  const card = await w.frame('card');
+  await w.hu.start(TAB, 'find the price');
+  const first = w.conversation();
+  await w.end();
+  await w.hu.openBar(TAB);
+  assert.strictEqual(field.last('state').hint, 'follow');
+  await field.say({ type: 'send', text: 'and in blue?' });
+  assert.strictEqual(w.calls.filter((c) => c.action === 'startAutomation')[1].conversationId, first);
+  await w.end();
+  await card.say({ type: 'close' });
+  assert.deepStrictEqual([w.state().card, w.state().result], [false, null]);
+  assert.notStrictEqual(w.conversation(), first);
+});
+
+test('a start that fails puts the text back and says why', async () => {
+  const w = harness({ replies: { startAutomation: () => ({ success: false, error: 'No API key is set' }) } });
+  const field = await w.frame('field');
+  const card = await w.frame('card');
+  await w.hu.openBar(TAB);
+  await field.say({ type: 'send', text: 'find the price' });
+  await tick();
+  assert.strictEqual(field.last('draft').text, 'find the price');
+  assert.deepStrictEqual([w.state().open, card.last('card').view, card.last('card').text], ['ask', 'error', 'No API key is set']);
+});
+
+test('a message during a run steers it; one it no longer takes is the next task', async () => {
+  const w = harness();
+  const field = await w.frame('field');
+  await w.hu.start(TAB, 'find the price');
+  await w.hu.openBar(TAB);
+  assert.strictEqual(w.state().open, 'steer');
+  await field.say({ type: 'send', text: 'only the blue one' });
+  assert.deepStrictEqual(w.calls.pop(), { action: 'steerAutomation', sessionId: 'session_1', text: 'only the blue one' });
+  assert.strictEqual(w.statuses.pop().data.statusText, 'Got it. Adjusting the plan');
+  assert.strictEqual(w.state().open, null);
+  assert.deepStrictEqual(w.messages(w.conversation()), ['user: find the price', 'user: only the blue one']);
+  w.replies.steerAutomation = () => ({ success: false });
+  await w.hu.openBar(TAB);
+  await field.say({ type: 'send', text: 'then email it to me' });
+  assert.strictEqual(w.hu.at(TAB).queue, 'then email it to me');
+  await w.end();
+  await tick(); await tick(); await tick();
+  assert.strictEqual(w.calls.filter((c) => c.action === 'startAutomation').pop().task, 'then email it to me');
+});
+
+test('Alt+Enter queues without steering', async () => {
+  const w = harness();
+  const field = await w.frame('field');
+  await w.hu.start(TAB, 'find the price');
+  await w.hu.openBar(TAB);
+  await field.say({ type: 'send', text: 'then email it', queue: true });
+  assert.ok(!w.calls.some((c) => c.action === 'steerAutomation'));
+  assert.strictEqual(w.hu.at(TAB).queue, 'then email it');
+});
+
+test('messages a run never read come back and never run on their own', async () => {
+  const w = harness();
+  const field = await w.frame('field');
+  await w.hu.start(TAB, 'find the price');
+  await w.hu.steer(TAB, 'also check stock', true);
+  await w.hu.openBar(TAB);
+  await field.say({ type: 'draft', text: 'half a thou' });
+  await w.end({ action: 'automationError', result: undefined, error: 'The provider failed', outcome: 'error', unread: ['only the blue one'] });
+  await tick(); await tick();
+  assert.strictEqual(w.calls.filter((c) => c.action === 'startAutomation').length, 1);
+  assert.strictEqual(w.hu.at(TAB).draft, 'only the blue one\nhalf a thou\nalso check stock');
+  assert.deepStrictEqual([w.state().open, w.state().result.tone], ['ask', 'failed']);
+});
+
+test('stopping: the queue and unread text come back, and nothing is left on the page', async () => {
+  const w = harness();
+  w.replies.stopAutomation = () => { w.live.clear(); return w.end({ outcome: 'stopped', reason: 'user_stopped', stopped: true, result: undefined, unread: ['blue only'] }).then(() => ({ success: true })); };
+  await w.hu.start(TAB, 'find the price');
+  await w.hu.steer(TAB, 'then email it', true);
+  assert.deepStrictEqual(await w.hu.onPage({ do: 'stop' }, pageSender()), { ok: true });
+  assert.strictEqual(w.hu.at(TAB).draft, 'blue only\nthen email it');
+  assert.strictEqual(w.shown().result.tone, 'stopped');
+  assert.deepStrictEqual([w.state().result, w.state().card, w.state().running], [null, false, false]);
+});
+
+test('a run the browser cut off ends as partial, with its text', async () => {
+  const w = harness();
+  await w.hu.start(TAB, 'find the price');
+  await w.end({ stopped: true, outcome: 'stopped', reason: 'service_worker_restart', result: 'The browser restarted the extension.' });
+  assert.deepStrictEqual([w.hu.at(TAB).result.tone, w.hu.at(TAB).result.text], ['partial', 'The browser restarted the extension.']);
+});
+
+test('stopping during the start undoes it', async () => {
+  let go;
+  const w = harness({ replies: { startAutomation: () => new Promise((resolve) => { go = resolve; }) } });
+  const starting = w.hu.start(TAB, 'find the price');
+  while (!go) await tick();
+  await w.hu.stop(TAB);
+  assert.strictEqual(w.hu.at(TAB).draft, 'find the price');
+  go({ success: true, sessionId: 'session_1', steerable: true });
+  assert.strictEqual(await starting, false);
+  assert.deepStrictEqual(w.calls.pop(), { action: 'stopAutomation', sessionId: 'session_1' });
+  assert.strictEqual(w.state().running, false);
+});
+
+test('the bar follows a run that goes to another tab', async () => {
+  const w = harness();
+  await w.hu.start(TAB, 'find the price');
+  const conversation = w.conversation();
+  await w.hu.openBar(TAB);
+  w.hu.at(TAB).draft = 'typing';
+  w.hu.follow(9, 'session_1');
+  await w.hu.idle();
+  assert.deepStrictEqual([w.state(TAB).running, w.state(TAB).open], [false, null]);
+  assert.deepStrictEqual([w.state(9).running, w.state(9).open, w.hu.at(9).draft], [true, 'steer', 'typing']);
+  await w.end({ tabId: 9 });
+  assert.strictEqual(w.state(9).result.tone, 'done');
+  assert.strictEqual(w.conversation(9), conversation);
+});
+
+test('the typing hold: keys wait for the box to close, clicks for a pause', async () => {
+  const w = harness();
+  const field = await w.frame('field');
+  const run = { tabId: TAB, stopped: () => false };
+  assert.strictEqual(await w.hu.hold({ ...run, keyboard: true }), 0, 'no box, no wait');
+  await w.hu.start(TAB, 'find the price');
+  await w.hu.openBar(TAB);
+  assert.strictEqual(await w.hu.hold({ ...run, keyboard: false }), 0, 'an open box nobody types in holds no click');
+  await field.say({ type: 'key' });
+  const click = await w.hu.hold({ ...run, keyboard: false });
+  assert.ok(click >= 600 && click < 1000, 'a click waits for the pause: ' + click);
+  const typed = w.hu.hold({ ...run, keyboard: true });
+  for (let i = 0; i < 20; i += 1) await tick();
+  assert.strictEqual(w.statuses.pop().data.statusText, 'Waiting while you type');
+  await w.hu.closeBar(TAB);
+  assert.ok(await typed > 0);
+  await w.hu.openBar(TAB);
+  const forgotten = await w.hu.hold({ ...run, keyboard: true });
+  assert.ok(forgotten >= TYPING_IDLE_MS && forgotten < TYPING_IDLE_MS + 1000, 'a box left open lets go: ' + forgotten);
+  await field.say({ type: 'key' });
+  let stopped = false;
+  const cut = w.hu.hold({ tabId: TAB, keyboard: true, stopped: () => stopped });
+  await tick();
+  stopped = true;
+  assert.ok(await cut < 1000);
+});
+
+test('an outside agent: Stop while it works, Take control when it does not', async () => {
+  const w = harness();
+  const card = await w.frame('card');
+  const field = await w.frame('field');
+  w.owner = { agentId: 'agent_1', label: 'Claude Code', working: true };
+  await w.hu.openBar(TAB);
+  assert.deepStrictEqual([w.state().open, w.state().field, w.state().own], ['steer', false, false]);
+  w.owner = { agentId: 'agent_1', label: 'Claude Code', working: false };
+  await w.hu.openBar(TAB);
+  await tick();
+  assert.deepStrictEqual([w.state().open, w.state().locked, card.last('card').view, card.last('card').agent], ['ask', true, 'locked', 'Claude Code']);
+  await field.say({ type: 'send', text: 'mine now' });
+  assert.strictEqual(w.calls.length, 0, 'a locked box starts nothing');
+  await card.say({ type: 'take' });
+  assert.deepStrictEqual([w.state().open, w.state().locked, w.state().card], ['ask', false, false]);
+});
+
+test('conversations: one row each, this tab first, and picking one continues it', async () => {
+  const sessions = [
+    { id: 's1', conversationId: 'c1', lastTask: 'old task', startTime: 1, endTime: 2, status: 'completed', actionCount: 2 },
+    { id: 's2', conversationId: 'c1', lastTask: 'newer task', startTime: 3, endTime: 4, status: 'completed', actionCount: 3 },
+    { id: 's3', mode: 'mcp-agent', mcpClient: 'Codex', task: 'other agent', startTime: 8, endTime: 9, status: 'failed', actionCount: 1 }
+  ];
+  const w = harness({ local: {
+    fsbSessionIndex: sessions, fsbPageRecordingIndex: { s2: {} },
+    fsbSessionLogs: { s2: { actionHistory: [{ tool: 'navigate', params: {} }, { tool: 'click', params: {} }] } }
+  } });
+  await w.hu.ready();
+  w.hu.at(TAB).seen = ['c1'];
+  const card = await w.frame('card');
+  await w.hu.onPage({ do: 'history' }, pageSender());
+  await tick(); await tick();
+  const rows = card.last('card').rows;
+  assert.deepStrictEqual(rows.map((r) => [r.id, r.title, r.steps, r.here, r.tone]), [['c1', 'newer task', 5, true, 'done'], ['s3', 'other agent', 1, false, 'failed']]);
+  assert.deepStrictEqual([rows[0].watch, rows[1].agent], [true, 'Codex']);
+  await card.say({ type: 'open', id: 'c1', kind: 'conversation' });
+  await tick(); await tick();
+  const view = card.last('card');
+  assert.deepStrictEqual([view.view, view.title, view.steps, view.messages.map((m) => m.text)], ['conversation', 'newer task', ['did navigate', 'did click'], ['old task', 'newer task']]);
+  assert.deepStrictEqual([w.conversation(), w.state().open], ['c1', 'ask']);
+  await w.hu.start(TAB, 'go on');
+  assert.strictEqual(w.calls.find((c) => c.action === 'startAutomation').conversationId, 'c1');
+  await card.say({ type: 'delete', id: 'c1', kind: 'conversation' });
+  assert.deepStrictEqual(w.calls.filter((c) => c.action === 'deleteSessionHistory').map((c) => c.sessionId), ['s1', 's2']);
+  assert.deepStrictEqual(w.messages('c1'), []);
+});
+
+test('another agent\'s session can be read, not continued', async () => {
+  const w = harness({ local: { fsbSessionIndex: [{ id: 's3', mode: 'mcp-agent', task: 'other agent', startTime: 8, status: 'completed' }] } });
+  const card = await w.frame('card');
+  await card.say({ type: 'open', id: 's3', kind: 'session' });
+  assert.strictEqual(w.state().open, null);
+  assert.ok(!w.conversation());
+});
+
+test('state survives a restart of the worker; a start it cut off gives the text back', async () => {
+  const w = harness();
+  await w.hu.start(TAB, 'find the price');
+  await w.hu.openBar(TAB);
+  await w.hu.idle();
+  assert.ok(w.session.data[KEY].tabs[TAB].run);
+  w.hu = w.build();
+  await w.hu.ready();
+  await tick();
+  assert.deepStrictEqual([w.state().running, w.state().open], [true, 'steer']);
+  w.live.clear();   // nothing knows the run any more
+  await w.hu.openBar(TAB);
+  assert.deepStrictEqual([w.state().running, w.state().open], [false, 'ask']);
+  w.session.data[KEY].tabs[TAB] = Object.assign({}, w.session.data[KEY].tabs[TAB], { run: null, starting: { id: 'i', task: 'cut off' }, draft: '' });
+  w.hu = w.build();
+  await w.hu.ready();
+  assert.deepStrictEqual([w.hu.at(TAB).draft, w.state().running], ['cut off', false]);
+});
+
+test('a closed tab leaves nothing behind', async () => {
+  const w = harness();
+  await w.hu.openBar(TAB);
+  await w.hu.start(TAB, 'find the price');
+  await w.hu.onTabRemoved(TAB);
+  await w.hu.idle();
+  assert.deepStrictEqual(w.session.data[KEY].tabs, {});
+  assert.strictEqual(w.conversation(), null);
+});
+
+const provider = { ok: true, kind: 'agent', providerId: 'claude-code', providerLabel: 'Claude Code' };
+const snapshotOf = (state, over) => Object.assign({ delegationId: 'd1', state, terminal: null }, over);
+
+test('a task for a coding agent asks first, then shows its feed and its answer', async () => {
+  const w = harness({ replies: {
+    FSB_DELEGATION_PREFLIGHT: () => provider,
+    FSB_DELEGATION_CONSENT: () => ({ ok: true, trusted: false, challengeId: 'ch1', providerId: 'claude-code' }),
+    FSB_DELEGATION_SET_TRUST: () => ({ ok: true }),
+    FSB_DELEGATION_START: () => ({ ok: true, snapshot: snapshotOf('starting') })
+  } });
+  const field = await w.frame('field');
+  const card = await w.frame('card');
+  await w.hu.openBar(TAB);
+  await field.say({ type: 'send', text: 'tidy my inbox' });
+  await tick();
+  assert.deepStrictEqual([card.last('card').view, card.last('card').agent, w.state().running], ['consent', 'Claude Code', false]);
+  assert.ok(!w.calls.some((c) => c.type === 'FSB_DELEGATION_START'));
+  w.delegations.d1 = snapshotOf('starting');
+  await card.say({ type: 'consent', allow: true, trust: true });
+  assert.deepStrictEqual(w.calls.find((c) => c.type === 'FSB_DELEGATION_SET_TRUST'), { type: 'FSB_DELEGATION_SET_TRUST', challengeId: 'ch1', providerId: 'claude-code', trusted: true });
+  assert.deepStrictEqual(w.calls.find((c) => c.type === 'FSB_DELEGATION_START'), { type: 'FSB_DELEGATION_START', challengeId: null, task: 'tidy my inbox' });
+  await tick();
+  assert.deepStrictEqual([w.state().running, w.state().steerable, card.last('card').run.state, w.hu.at(TAB).draft], [true, false, 'starting', '']);
+  const call = (n, status) => ({ kind: 'tool-call', title: 'step ' + n, tool: { name: 'click', status } });
+  w.delegations.d1 = snapshotOf('running', { provider: { id: 'claude-code', label: 'Claude Code' }, entries: [{ kind: 'init' }].concat(...Array.from({ length: 900 }, (_, n) => [call(n, 'running'), call(n, n === 899 ? 'failed' : 'succeeded')])) });
+  await w.hu.onDelegation(snapshotOf('running'));
+  await tick();
+  const shown = card.last('card').run;
+  assert.deepStrictEqual([shown.name, shown.calls, shown.recent.length, shown.recent[5]], ['Claude Code', 901, 6, { text: 'step 899', failed: true }], 'a call and its result are one row');
+  assert.ok(JSON.stringify(card.last('card')).length < 1000, 'the card gets the last steps, not the whole run');
+  await w.hu.onDelegation(snapshotOf('completed', { terminal: { answer: 'All tidy.' } }));
+  await tick();
+  assert.deepStrictEqual([card.last('card').view, card.last('card').result.text, w.state().running], ['result', 'All tidy.', false]);
+  assert.deepStrictEqual(w.messages(w.hu.at(TAB).seen[0]), ['user: tidy my inbox', 'assistant: All tidy.']);
+});
+
+test('the answer of a coding agent says what the run used', async () => {
+  const w = harness();
+  const used = async (over) => {
+    w.hu.at(TAB).run = { kind: 'agent', delegationId: 'd1', task: 'tidy', startedAt: w.clock, conversationId: 'c1' };
+    await w.hu.onDelegation(snapshotOf('completed', Object.assign({ terminal: { answer: 'x' } }, over)));
+    return w.hu.at(TAB).result.usage;
+  };
+  assert.strictEqual(await used({}), null);
+  assert.deepStrictEqual(await used({ summary: { totalTokens: 1200, billingKind: 'subscription', usd: null } }), { tokens: 1200, billing: 'included', usd: null });
+  assert.deepStrictEqual(await used({ summary: { totalTokens: null, billingKind: 'api', usd: 0.12 } }), { tokens: null, billing: 'usd', usd: 0.12 });
+  assert.deepStrictEqual(await used({ acceptedIdentity: { authState: 'oauth' }, summary: { totalTokens: 9, billingKind: 'subscription', usd: null } }), { tokens: 9, billing: 'grok', usd: null });
+  assert.deepStrictEqual(await used({ summary: { totalTokens: 9, billingKind: 'unknown', usd: null } }), { tokens: 9, billing: null, usd: null });
+});
+
+test('a coding agent that cannot be confirmed stopped keeps its Stop', async () => {
+  const w = harness({ replies: { FSB_DELEGATION_STOP: () => ({ ok: false, code: 'tree_unsettled', snapshot: snapshotOf('stopping') }) } });
+  w.hu.at(TAB).run = { kind: 'agent', delegationId: 'd1', task: 'tidy', startedAt: w.clock, conversationId: 'c1' };
+  assert.strictEqual((await w.hu.onPage({ action: 'headsUp', do: 'stop' }, pageSender())).ok, false);
+  assert.strictEqual(w.state().running, true);
+  assert.strictEqual(w.statuses[w.statuses.length - 1].data.statusText, 'Stop is not confirmed. Press Stop again.');
+  w.replies.FSB_DELEGATION_STOP = () => ({ ok: true, snapshot: snapshotOf('stopped') });
+  assert.strictEqual((await w.hu.onPage({ action: 'headsUp', do: 'stop' }, pageSender())).ok, true);
+  assert.strictEqual(w.state().running, false);
+});
+
+test('refusing a coding agent keeps the text; a missing one explains the setup', async () => {
+  const w = harness({ replies: {
+    FSB_DELEGATION_PREFLIGHT: () => provider,
+    FSB_DELEGATION_CONSENT: () => ({ ok: true, trusted: false, challengeId: 'ch1', providerId: 'claude-code' })
+  } });
+  const card = await w.frame('card');
+  await w.hu.start(TAB, 'tidy my inbox');
+  await card.say({ type: 'consent', allow: false });
+  assert.deepStrictEqual([w.hu.at(TAB).draft, w.state().open, w.state().card], ['tidy my inbox', 'ask', false]);
+  w.replies.FSB_DELEGATION_PREFLIGHT = () => ({ ok: false, code: 'agent_unpaired', providerLabel: 'Codex' });
+  w.hu.at(TAB).draft = '';
+  await w.hu.start(TAB, 'tidy my inbox');
+  await tick();
+  assert.deepStrictEqual([card.last('card').view, card.last('card').code, card.last('card').agent, w.hu.at(TAB).draft], ['setup', 'agent_unpaired', 'Codex', 'tidy my inbox']);
+});
+
+const recording = () => ({
+  success: true, manifestHash: 'hash1', tabs: [{}], counts: { executable: 3 }, totalSourceSteps: 3, pendingDecision: null,
+  steps: [
+    { id: 's1', tool: 'read_page', arguments: { note: 'private words' }, replay: { availability: 'ready' } },
+    { id: 's2', tool: 'click', replay: { availability: 'approval-once' } },
+    { id: 's3', tool: 'submit', replay: { availability: 'approval-per-step' } }
+  ]
+});
+
+test('a recording is replayed only after the user approves its steps', async () => {
+  const w = harness({ replies: { prepareSessionReplay: recording, replaySession: () => ({ success: true, sessionId: 'r1', tabId: 9 }) } });
+  const card = await w.frame('card');
+  await card.say({ type: 'replay', id: 'session_9' });
+  await tick();
+  const shown = card.last('card');
+  assert.deepStrictEqual([shown.view, shown.preview.writes, shown.preview.high, shown.preview.tabs], ['replay', 1, 1, 1]);
+  assert.ok(!JSON.stringify(shown).includes('private words'), 'the card gets a label, not the arguments');
+  assert.ok(!w.calls.some((c) => c.action === 'replaySession'));
+  await card.say({ type: 'replay-go' });
+  const go = w.calls.find((c) => c.action === 'replaySession');
+  assert.deepStrictEqual([go.sessionId, go.manifestHash, go.approvedScopes], ['session_9', 'hash1', ['write', 'step:s3']]);
+  assert.strictEqual(w.state().card, false);
+});
+
+test('a replay that does not start says why, and can be tried again', async () => {
+  const w = harness({ replies: { prepareSessionReplay: recording, replaySession: () => ({ success: false, error: 'No tab' }) } });
+  const card = await w.frame('card');
+  await card.say({ type: 'replay', id: 'session_9' });
+  await card.say({ type: 'replay-go' });
+  await tick();
+  assert.deepStrictEqual([card.last('card').failed, card.last('card').working], ['No tab', false]);
+  await card.say({ type: 'replay-cancel' });
+  assert.strictEqual(w.hu.at(TAB).card.view, 'conversation');
+});
+
+test('an MCP client\'s replay waits for the user on the page', async () => {
+  const approval = { requestId: 'q1', sessionId: 'session_9', manifestHash: 'hash1', preview: recording() };
+  const w = harness({ replies: { approveMcpReplay: () => ({ success: true }), cancelMcpReplay: () => ({ success: true }), getPendingMcpReplayApprovals: () => ({ success: true, approvals: [approval] }) } });
+  w.canDeliver = false;
+  assert.strictEqual(await w.hu.offerReplay(TAB, approval), false);
+  assert.strictEqual(w.state().card, false, 'a page that cannot show it keeps nothing');
+  w.canDeliver = true;
+  await w.hu.openBar(TAB);
+  await tick();
+  await tick();
+  assert.strictEqual(w.hu.at(TAB).card.requestId, 'q1', 'it comes up with the next bar');
+  const card = await w.frame('card');
+  await card.say({ type: 'replay-go' });
+  assert.deepStrictEqual(w.calls.filter((c) => c.action === 'approveMcpReplay').map((c) => [c.requestId, c.manifestHash]), [['q1', 'hash1']]);
+  await w.hu.offerReplay(TAB, approval);
+  await card.say({ type: 'close' });
+  assert.strictEqual(w.calls.filter((c) => c.action === 'cancelMcpReplay').length, 1, 'closing the card is a no');
+});
+
+test('a replay that may have written already asks before it goes on', async () => {
+  const w = harness({ replies: { replayStepDecision: () => ({ success: true }) } });
+  const card = await w.frame('card');
+  await w.hu.onReplayDecision({ sessionId: 'r1', tabId: TAB, stepNumber: 2, tool: 'click', error: 'unclear' });
+  await tick();
+  assert.deepStrictEqual([card.last('card').view, card.last('card').label], ['replay-decision', 'replay click']);
+  await card.say({ type: 'close' });
+  assert.strictEqual(w.state().card, true, 'it cannot be put aside');
+  await card.say({ type: 'replay-decide', decision: 'skip' });
+  assert.deepStrictEqual(w.calls.filter((c) => c.action === 'replayStepDecision').map((c) => [c.sessionId, c.decision]), [['r1', 'skip']]);
+  assert.strictEqual(w.state().card, false);
+  await w.hu.onReplayDecision({ sessionId: 'r1', tabId: TAB, stepNumber: 3, tool: 'click', error: 'unclear' });
+  await w.hu.onLifecycle({ action: 'automationComplete', sessionId: 'r1', tabId: TAB });
+  assert.strictEqual(w.state().card, false, 'a replay that ended asks nothing');
+});
+
+(async () => {
+  let failed = 0;
+  for (const [name, fn] of tests) {
+    try {
+      await fn();
+      console.log('  PASS ' + name);
+    } catch (error) {
+      failed += 1;
+      console.error('  FAIL ' + name + '\n' + (error && error.stack || error));
+    }
+  }
+  console.log(`heads-up-controller: ${tests.length - failed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+})();

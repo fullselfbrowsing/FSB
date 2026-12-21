@@ -135,7 +135,7 @@ export class AgentScope {
 
   /**
    * Say where this session starts, when its host knows better than its
-   * environment does. A delegated run starts in the profile whose side panel
+   * environment does. A delegated run starts in the profile whose user
    * asked for it, whatever the daemon that serves it was configured with.
    * It is where the session starts, not where it must stay, exactly as
    * FSB_BROWSER is.

@@ -983,18 +983,18 @@ const UUID_PATTERN = /^agent_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
       registry._delegationReleaseReceipts.set(legacyReceiptId, {
         v: 1,
         delegationId: legacyReceiptId,
-        agentId: 'legacy:popup',
+        agentId: 'legacy:headsup',
         releasedTabCount: 1,
         releasedAt: 100,
         acknowledged: false,
       });
       assert.strictEqual(
-        (await registry.getOrRegisterLegacyAgent('popup')).error,
+        (await registry.getOrRegisterLegacyAgent('headsup')).error,
         'agent_release_receipt_conflict',
         'stable legacy identity cannot be recreated while exact release proof remains',
       );
       assert.strictEqual(
-        registry.listAgents().some((record) => record.agentId === 'legacy:popup'),
+        registry.listAgents().some((record) => record.agentId === 'legacy:headsup'),
         false,
         'release-receipt conflict rejects before legacy record mutation');
       registry._delegationReleaseReceipts.delete(legacyReceiptId);

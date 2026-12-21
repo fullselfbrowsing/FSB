@@ -647,13 +647,13 @@ async function checkFillsNoteSecrets() {
   }
   {
     events.length = 0;
-    const h = current = makeHarness({ secretRegistry: fakeRegistry, local: { enableSavedPayments: true }, tabUrl: 'https://shop.test/checkout', sidePanel: 'open',
+    const h = current = makeHarness({ secretRegistry: fakeRegistry, local: { enableSavedPayments: true }, tabUrl: 'https://shop.test/checkout',
       paymentScanReply: () => ({ success: true, parts: [4, 4, 4, 4] }) });
     await h.setupVault();
     const saved = await h.saveCard({ nickname: 'Travel card', cardholderName: 'Ann Lee', cardNumber: CARD_NUMBER, expiryMonth: '08', expiryYear: '2031', cvv: CVV });
     const pending = h.fillCard(saved.id, { vaultProtocol: undefined });
     await idle();
-    h.answer('paymentFillApproved');
+    await h.approve();
     const filled = plain(await pending);
     const note = events.find((e) => e.kind === 'note');
     check(filled.success === true && note && note.values.includes(CARD_NUMBER) && note.values.includes(CVV) && !note.values.includes('Ann Lee')
@@ -670,10 +670,6 @@ async function checkFillsNoteSecrets() {
   check(retry.indexOf('globalThis.fsbSecretRegistry?.noteFillMessage?.(tabId, message);') > 0
       && retry.indexOf('globalThis.fsbSecretRegistry?.noteFillMessage?.(tabId, message);') < retry.indexOf('chrome.tabs.get(tabId)'),
   'every fill message background.js delivers to a content script is noted before anything else');
-  const direct = BACKGROUND.slice(BACKGROUND.indexOf('async function fillCredentialsOnPageDirect('));
-  check(direct.indexOf('globalThis.fsbSecretRegistry?.note?.(tabId, [password], expectedOrigin);') > 0
-      && direct.indexOf('globalThis.fsbSecretRegistry?.note?.(tabId, [password], expectedOrigin);') < direct.indexOf('chrome.scripting.executeScript'),
-  'autopilot\'s own sign-in notes the password, with the origin it fills, before it reaches the page');
   const loads = BACKGROUND.indexOf("importScripts('vault/secret-registry.js')");
   check(loads > 0 && loads < BACKGROUND.indexOf("'lib/xmldom.min.js'"), 'the worker loads the record on its own, ahead of the vault');
 }

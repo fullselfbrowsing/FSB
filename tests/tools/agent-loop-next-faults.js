@@ -30,7 +30,7 @@ const FAULTS = [
   { id: 'report-text-ignored', file: CORE, find: "const report = asked.reply ? (asked.reply.text || Context.reportFromCalls(asked.reply.calls)) : '';", replace: "const report = '';" },
   { id: 'call-started-after-limit', file: CORE, find: 'if (Date.now() >= run.deadline) { halted = notes.outOfTime;', replace: 'if (false) { halted = notes.outOfTime;' },
   { id: 'model-timeout-not-clamped', file: PROVIDER, find: 'const timeoutMs = Math.min(adaptive, remaining);', replace: 'const timeoutMs = adaptive;' },
-  { id: 'tool-wait-ignores-budget', file: TOOLS, find: 'Math.min(left, cap));', replace: 'Math.min(cap, cap));' },
+  { id: 'tool-wait-ignores-budget', file: TOOLS, find: 'const next = Math.min(left(), capped());', replace: 'const next = capped();' },
   { id: 'per-call-cap', file: TOOLS, find: 'callMs: 150000,', replace: 'callMs: 15000,' },
   { id: 'mcp-margin', file: PROVIDER, find: 'mcpReplyMarginMs: 30000,', replace: 'mcpReplyMarginMs: 15000,' },
   { id: 'time-from-run-start', file: CORE, find: 'const now = Math.min(Date.now(), session.startTime || Date.now());', replace: 'const now = Date.now();' },
@@ -251,7 +251,7 @@ const FAULTS = [
   // ---- what v0.9.99 gave the autopilot ---------------------------------------
   { id: 'card-tools-not-declared', file: TOOLS, find: 'const ordered = shared.filter((t) => !LOOP_TEXT[t.name]).concat(fallbacks, vaultTools());', replace: 'const ordered = shared.filter((t) => !LOOP_TEXT[t.name]).concat(fallbacks);' },
   { id: 'card-fill-outlives-the-wait', file: TOOLS, find: 'stillRunning: () => !run.stopped() && (!wanted || wanted()),', replace: 'stillRunning: () => !run.stopped(),' },
-  { id: 'card-tools-without-session', file: TOOLS, find: '      sessionId: run.sessionId\n    });', replace: '    });' },
+  { id: 'card-tools-without-stop', file: TOOLS, find: '      signal,\n      asking:', replace: '      asking:' },
   { id: 'result-not-scrubbed-again', file: TOOLS, find: 'raw = scrub(tabId, raw);', replace: 'void 0;' },
   { id: 'request-not-scrubbed', file: PROVIDER, find: 'const requestBody = scrubRequest(buildRequestBody(', replace: 'const requestBody = ((body) => body)(buildRequestBody(' },
   { id: 'sign-in-skipped', file: CORE, find: 'if (!(await Tools.signIn(run))) return false;', replace: 'void 0;' },

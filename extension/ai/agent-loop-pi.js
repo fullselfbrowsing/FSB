@@ -19,11 +19,11 @@
  *   the model call  output cap, the time limit, the request scrub, and the
  *                   wrap-up turn, where the model writes the report
  *
- * What pi adds for the side panel: a follow-up in the same conversation starts
- * from the history the last run left (ai/loop-session-store.js), a message
- * sent while a task works reaches the model after the calls in progress
- * (steer; a closing call waits until the model has read it), and the reply's
- * words reach the status line as they arrive.
+ * What pi adds for the bar on the page (utils/heads-up-controller.js): a
+ * follow-up in the same conversation starts from the history the last run left
+ * (ai/loop-session-store.js), a message sent while a task works reaches the
+ * model after the calls in progress (steer; a closing call waits until the
+ * model has read it), and calls that type wait while the user types there.
  *
  * Loads ai/loop-context.js, ai/loop-provider.js, ai/loop-tools.js,
  * ai/loop-session-store.js and dist/pi/agent.js.
@@ -66,14 +66,14 @@
     outputCapMax: 16384,           // the output cap may grow to this after a reply that used it all up on reasoning
     outsideEndMs: 8000,            // how long to wait for whoever ended the session to say so
     finalOverlayMs: 900,
-    saveMs: 2000,                  // the longest the terminal message waits on saving the history
-    streamMs: 250,                 // the status line takes the reply's words at most this often
-    streamChars: 160
+    saveMs: 2000                   // the longest the terminal message waits on saving the history
   };
   const REASONS = { step: 'iteration_limit_exceeded', time: 'time_limit_exceeded' };
   const BUSY_TEXT = 'Another task is already running in this tab. Stop it, or wait for it to finish, then try again.';
   // A closing call made before the model read the user's message (steer) is answered with this.
   const UNREAD_HOLD = 'not accepted yet: the user sent you a message while you were working. It follows these results. Read it, then end the run again if the task is still finished.';
+  // A call that waited while the user wrote a message is answered with this.
+  const STEERED_HOLD = 'not run: the user sent you a message while this call waited. It follows these results. Read it first.';
   // Reading the page settles a "sent, no change seen". A screenshot does not: it may never reach the model.
   const PAGE_READS = { read_page: 1, get_page_snapshot: 1, get_text: 1, get_attribute: 1, read_sheet: 1 };
   // The provider's own reasons for a refusal, as pi-ai records them (rawStopReason).
@@ -138,9 +138,9 @@
       failures: 0, tally: {}, debt: null, refusalAsked: false, lastUrl: '', lastLine: '', reason: '', persistedTab: session.tabId,
       usage: { input: 0, output: 0, cost: 0 }, ended: false,
       agent: null, model: null, batch: null, ending: null, limit: null, wrapping: null, report: '',
-      // The side-panel conversation this run continues; MCP run_task runs have none.
+      // The conversation this run continues; MCP run_task runs have none.
       conversation: session.conversationId && options.source !== 'mcp' ? session.conversationId : null,
-      earlier: null, saved: false, streamed: { line: '', at: 0 },
+      earlier: null, saved: false,
       unread: new Set(),  // the user's messages (steer) pi has not yet put in the history
       // Text the user gave besides this task: the tasks of the earlier runs in
       // the conversation and the messages sent while it works. A password field
@@ -227,7 +227,7 @@
     await keep(run);   // before the terminal message: a queued follow-up starts as soon as it arrives
     // The user's messages the model never read: the run failed, or was closed,
     // before its next turn. They go back with the terminal message, and the
-    // side panel puts them back in the message box.
+    // bar puts them back in its text box.
     const unread = handBack(run);
     try {
       const sent = root.fsbBroadcastAutomationLifecycle(Object.assign({
@@ -270,21 +270,6 @@
     if (!run.conversation || !run.agent || run.saved) return;   // not run.kept: that is the answer Context.keepAnswer holds
     run.saved = true;
     try { await Promise.race([Store.save(run.conversation, run.agent.state.messages), sleep(LIMITS.saveMs)]); } catch (_error) { /* the next task starts without it */ }
-  }
-
-  // The reply's last line as it arrives, to the side panel's status line. At
-  // most every streamMs, and once more when the reply is complete.
-  function stream(run, message, done) {
-    if (run.options.source === 'mcp') return;   // no side panel reads a run_task run
-    const text = textOf(message);
-    const line = Context.clip(text.split('\n').map((part) => part.trim()).filter(Boolean).pop() || '', LIMITS.streamChars);
-    const now = Date.now();
-    if (!line || line === run.streamed.line || (!done && now - run.streamed.at < LIMITS.streamMs)) return;
-    run.streamed = { line, at: now };
-    try {
-      const sent = chrome.runtime.sendMessage({ action: 'statusUpdate', sessionId: run.sessionId, message: line, stream: true });
-      if (sent && typeof sent.catch === 'function') sent.catch(() => {});
-    } catch (_error) { /* no side panel is open */ }
   }
 
   // ---- the model call ------------------------------------------------------
@@ -470,7 +455,19 @@
   // One page tool, run the way the next loop runs it.
   async function act(run, call) {
     const batch = run.batch;
+    // While the user types in the bar on the page, a call that types waits: the
+    // two would mix (utils/heads-up-controller.js).
+    const bar = Tools.isRead(call.name) ? null : root.fsbHeadsUp;
+    if (bar) {
+      const waited = await bar.hold({ tabId: run.session.tabId, keyboard: Tools.usesKeyboard(call.name), stopped: () => run.stopped() });
+      Tools.giveBack(run, waited);
+      if (waited && run.unread.size) {
+        batch.halted = Context.NOTES.skipped;
+        return { content: [{ type: 'text', text: STEERED_HOLD }], details: { outcome: 'held' }, isError: true };
+      }
+    }
     const result = await Tools.execute(run, call);
+    if (bar) bar.settled(run.session.tabId);
     if (result.stopped) { batch.halted = Context.NOTES.skipped; return { content: [{ type: 'text', text: result.text }], details: { stopped: true }, isError: true }; }
     count(run, call, result.outcome, result.text);
     const kind = result.outcome.kind;
@@ -521,10 +518,8 @@
   // (an unknown tool, arguments that do not fit) halts the rest of the reply.
   function onEvent(run, event) {
     if (event.type === 'message_end' && event.message && event.message.role === 'user') run.unread.delete(event.message);   // in the history now
-    if (event.type === 'message_update' && event.assistantMessageEvent && event.assistantMessageEvent.type === 'text_delta') stream(run, event.message, false);
     if (event.type === 'message_end' && event.message && event.message.role === 'assistant' && !failedTurn(event.message)) {
       const message = event.message;
-      stream(run, message, true);
       // A reply cut off at the output limit runs none of its calls: pi fails them itself, and finishTurn words their results.
       run.batch = { owed: !!run.debt, paid: false, halted: null };
       run.session.lastAiReasoning = Tools.statusLine(run, textOf(message), callsOf(message));
@@ -787,7 +782,7 @@
    * the calls in progress finish, and a closing call waits until it has (see
    * beforeCall). Returns false when no pi run is working on that session, and
    * once the run is closing or writing its report: the model can no longer
-   * act on it then, so the side panel queues it as the next task instead.
+   * act on it then, so the bar queues it as the next task instead.
    */
   function steer(sessionId, text) {
     const state = live.get(sessionId);

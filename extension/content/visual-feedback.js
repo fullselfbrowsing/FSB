@@ -40,7 +40,11 @@
     'Recovering from interruption': 'entry_detail_recovering', 'Updating page': 'entry_detail_updating',
     'Switching to another tab': 'entry_detail_switching', 'Watching DOM for change': 'entry_detail_watching',
     'Ready to begin': 'entry_detail_ready', 'Calling model': 'entry_detail_calling_model',
-    'Dispatching tool': 'entry_detail_dispatching', 'Scheduling next step': 'entry_detail_scheduling'
+    'Dispatching tool': 'entry_detail_dispatching', 'Scheduling next step': 'entry_detail_scheduling',
+    'Reading the page': 'headsup_status_reading', 'Got it. Adjusting the plan': 'headsup_status_adjusting',
+    'Queued for when this task ends': 'headsup_status_queued', 'Waiting while you type': 'headsup_status_typing',
+    'Starting agent': 'shell_starting_agent', 'Checking local agent service': 'shell_checking_local',
+    'Stopping automation': 'shell_stopping_plain'
   };
   // Active phases arrive as "Acting…"; translate the label and keep the ellipsis.
   function overlayLabel(english) {
@@ -102,8 +106,7 @@
     if (!root || typeof root.querySelector !== 'function') return;
     var locale = globalThis.fsbUiLocale;
     if (locale && typeof locale.current === 'function' && typeof root.setAttribute === 'function') root.setAttribute('lang', locale.current());
-    var stop = root.querySelector('.pl-stop');
-    if (stop && ownedText(stop.getAttribute('aria-label'), 'entry_stop', 'Stop')) stop.setAttribute('aria-label', ov('entry_stop', 'Stop'));
+    rewriteKeyed(root.querySelector('.pl-open'));
     // The pill's status line; the outgoing copy behind it is only ever animating out.
     rewriteLabel(root.querySelector('.pl-in'));
     ['.fsb-replay-speed', '.badge-watching', '.badge-fired'].forEach(function (selector) {
@@ -376,7 +379,13 @@
 
   const PILL_MAX_W = 248;
   const PILL_ROW_HEIGHT = 36;
-  const PILL_STOP_SIZE = 44;
+  // The bar the pill opens into (content/heads-up.js): its width, the height of
+  // the text box, and the room under the box while a run's status stays above it.
+  const PILL_BAR_W = 320;
+  const PILL_BAR_MIN_W = 180;
+  const PILL_BAR_SIDES = 208;   // two 44px buttons and their gaps on each side
+  const PILL_FIELD_HEIGHT = 44;
+  const PILL_FIELD_GAPS = Object.freeze({ above: 2, below: 8 });
   // The toolbar icon's four motions and their periods in ms (utils/action-icon.js).
   // The service worker picks the winner (breathe, then ring, then orbit or sweep).
   const PILL_FORMS = Object.freeze({ sweep: 1200, orbit: 4000, ring: 1600, breathe: 2400 });
@@ -390,6 +399,8 @@
   const PILL_FINAL_HOLD_MS = 3000;
   const PILL_TONES = Object.freeze(['thinking', 'acting', 'watching', 'calling', 'guarded', 'waiting', 'done', 'error', 'partial', 'stopped']);
   const PILL_ENDED = Object.freeze({ done: true, error: true, partial: true, stopped: true });
+  const PILL_END_LINES = Object.freeze({ done: 'Done', error: 'Task ended with an error', partial: 'Task partially completed', stopped: 'Task stopped' });
+  const PILL_QUICK_EXIT_MS = 300;
   const PILL_ACTING_PHASES = Object.freeze({ acting: true, writing: true, switching_tab: true });
   const PILL_STATUS_FONT = "500 12.5px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
   // The platform monospace stack (design-system/decisions/0012). A shadow root
@@ -442,6 +453,7 @@
       .pl-host.error { --c1: #f87171; --ring: rgba(248, 113, 113, 0.55); }
       .pl-host.waiting, .pl-host.stopped { --c1: #94a3b8; --ring: rgba(255, 255, 255, 0.22); }
       .pl-host.gone { opacity: 0; transform: translateY(var(--pill-enter-y)) scale(0.3); filter: blur(6px); }
+      .pl-host.ask { --ring: rgba(255, 140, 0, 0.6); /* design-literal-ok: --fsb-ov-bar-ring */ }
 
       .pl-body {
         position: relative; display: flex; flex-direction: column; align-items: stretch;
@@ -451,17 +463,16 @@
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--ring);
         transition: box-shadow 0.4s ease;
       }
-      .pl-row { flex: none; display: flex; align-items: center; height: ${PILL_ROW_HEIGHT}px; padding: 0 14px 0 12px; white-space: nowrap; }
-      .pl-host.stoppable .pl-row { height: ${PILL_STOP_SIZE}px; }
+      .pl-row { flex: none; display: flex; align-items: center; height: ${PILL_ROW_HEIGHT}px; padding: 0 14px 0 12px; white-space: nowrap; transition: opacity 0.3s ease 0.16s; }
       .pl-mark { flex: none; display: block; width: 32px; height: 17px; color: #ffffff; }
       .pl-wm { display: block; width: 27.05px; height: 17px; overflow: visible; fill: currentColor; }
       .pl-host.waiting .pl-mark { opacity: 0.5; }
       .pl-div { flex: none; width: 1px; height: 14px; margin: 0 10px; background: rgba(255, 255, 255, 0.16); }
       /* The top line slides out from the docked edge as the seed stretches,
          and tucks back in first on the way out. */
-      .pl-div, .pl-time, .pl-ok, .pl-stop { transition: opacity 0.3s ease 0.14s, transform 0.5s var(--morph) 0.08s; }
+      .pl-div, .pl-time, .pl-ok { transition: opacity 0.3s ease 0.14s, transform 0.5s var(--morph) 0.08s; }
       .pl-time { transition-delay: 0.24s, 0.16s; }
-      .pl-host.seed .pl-div, .pl-host.seed .pl-agent, .pl-host.seed .pl-time, .pl-host.seed .pl-ok, .pl-host.seed .pl-stop {
+      .pl-host.seed .pl-div, .pl-host.seed .pl-agent, .pl-host.seed .pl-time, .pl-host.seed .pl-ok {
         opacity: 0; transform: translateX(var(--pill-reveal-x)); transition: opacity 0.14s ease, transform 0.2s ease;
       }
       .pl-agent {
@@ -470,8 +481,6 @@
         transition: width 0.52s var(--morph), opacity 0.3s ease 0.14s, transform 0.5s var(--morph) 0.08s;
       }
       .pl-name { display: block; transform-origin: left center; }
-      .pl-host.stoppable .pl-agent { flex-shrink: 1; }
-      .pl-host.stoppable .pl-name { overflow: hidden; text-overflow: ellipsis; }
       .pl-name.a { animation: plInA 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
       .pl-name.b { animation: plInB 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
       .pl-host.anon .pl-div, .pl-host.anon .pl-agent { display: none; }
@@ -479,16 +488,6 @@
       .pl-ok { display: none; flex: none; width: 12px; height: 12px; margin-right: 8px; fill: none; stroke: #34d399; stroke-width: 1.8px; stroke-linecap: round; stroke-linejoin: round; }
       .pl-host.done .pl-ok { display: block; }
       .pl-time { flex: none; font: 400 10.5px/1 ${PILL_MONO}; letter-spacing: 0.04em; color: #94a3b8; white-space: nowrap; }
-      .pl-stop {
-        display: none; flex: none; align-items: center; justify-content: center;
-        width: ${PILL_STOP_SIZE}px; height: ${PILL_STOP_SIZE}px; margin: 0 -12px 0 2px; padding: 0; border: 0; border-radius: 50%;
-        background: none; color: #ffffff; font: inherit; cursor: pointer; pointer-events: var(--fsb-pill-hit, auto);
-      }
-      .pl-host.stoppable .pl-stop { display: flex; }
-      .pl-stop span { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(255, 255, 255, 0.14); transition: background 0.15s ease; }
-      .pl-stop:hover span { background: rgba(255, 255, 255, 0.26); }
-      .pl-stop:focus-visible { outline: 2px solid #ffb45c; outline-offset: -4px; }
-      .pl-stop svg { width: 10px; height: 10px; fill: currentColor; }
 
       /* The status takes a line of its own under the name, and wraps once before
          the pill gets any wider. */
@@ -519,6 +518,21 @@
       .pl-note { display: none; height: 44px; overflow: hidden; font: 400 11.5px/17px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #f5cf8f; }
       .pl-host.k-guard .pl-note { display: block; }
 
+      /* The bar's text box, an extension frame (content/heads-up.js). It fills
+         the ask bar, and sits in a box of its own under a run's status. */
+      .pl-field { position: absolute; left: 16px; right: 14px; top: 0; bottom: 0; opacity: 0; visibility: hidden; transition: opacity 0.14s ease, transform 0.2s ease, visibility 0s linear 0.14s; }
+      .pl-field iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: dark; pointer-events: var(--fsb-pill-hit, auto); }
+      .pl-host.ask .pl-field, .pl-host.steer .pl-field { opacity: 1; visibility: visible; transition: opacity 0.3s ease 0.2s, transform 0.5s var(--morph) 0.14s, visibility 0s; }
+      .pl-host.ask .pl-row, .pl-host.ask .pl-text, .pl-host.ask .pl-more, .pl-host.ask .pl-track { opacity: 0; transition: opacity 0.14s ease; }
+      .pl-field.box { left: 8px; right: 8px; bottom: 8px; top: auto; height: var(--pill-field, ${PILL_FIELD_HEIGHT}px); border-radius: 12px; overflow: hidden; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+      .pl-host:not(.steer) .pl-field.box { transform: translateY(6px); }
+      .pl-host.typing .pl-field.box { box-shadow: inset 0 0 0 1px rgba(255, 140, 0, 0.6); }
+      .pl-host.steer .pl-in, .pl-host.steer .pl-out { -webkit-line-clamp: 1; }
+      .pl-host.steer .pl-track { opacity: 0; }
+      /* A click on the pill opens the bar; this is the same for the keyboard. */
+      .pl-open { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 18px; background: none; pointer-events: none; }
+      .pl-open:focus-visible { outline: 2px solid #ffb45c; outline-offset: 2px; }
+
       /* The toolbar icon's four motions, carried onto the pill and driven from
          one clock by script: sweep on the track, orbit and ring on the border,
          breathe on the wordmark. */
@@ -540,12 +554,12 @@
          still change, and the motions hold still. */
       @media (prefers-reduced-motion: reduce) {
         .pl-host, .pl-host.shrink { animation: none; transition: none; }
-        .pl-body, .pl-div, .pl-agent, .pl-time, .pl-ok, .pl-stop, .pl-stop span, .pl-text, .pl-more, .pl-host.more .pl-more, .pl-track, .pl-host.det .pl-fill, .pl-bead { transition: none; }
+        .pl-body, .pl-row, .pl-div, .pl-agent, .pl-time, .pl-ok, .pl-text, .pl-more, .pl-host.more .pl-more, .pl-track, .pl-host.det .pl-fill, .pl-bead, .pl-field { transition: none; }
         .pl-in.a, .pl-in.b, .pl-out.a, .pl-out.b, .pl-name.a, .pl-name.b { animation: none; }
       }
     `;
 
-  function pillMarkup(stopLabel) {
+  function pillMarkup() {
     return '' +
       '<div class="pl-body">' +
         '<div class="pl-row">' +
@@ -555,7 +569,6 @@
           '<span class="pl-gap"></span>' +
           '<svg class="pl-ok" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 L5 8.8 L9.6 3.6"></path></svg>' +
           '<span class="pl-time">0:00</span>' +
-          '<button type="button" class="pl-stop" aria-label="' + stopLabel + '"><span><svg viewBox="0 0 10 10" aria-hidden="true"><rect x="1.5" y="1.5" width="7" height="7" rx="1.5"></rect></svg></span></button>' +
         '</div>' +
         '<div class="pl-text"><span class="pl-out" aria-hidden="true"></span><span class="pl-in"></span><span class="pl-count"></span></div>' +
         '<div class="pl-more">' +
@@ -563,7 +576,9 @@
           '<div class="pl-note"></div>' +
         '</div>' +
         '<div class="pl-track"><span class="pl-fill"></span></div>' +
+        '<div class="pl-field"></div>' +
       '</div>' +
+      '<button type="button" class="pl-open"></button>' +
       '<span class="pl-ping"></span>' +
       '<svg class="pl-ring" aria-hidden="true">' +
         '<rect class="pl-bead" x="0" y="0" width="100%" height="100%" rx="18"></rect>' +
@@ -688,13 +703,16 @@
       this._paint = null;                // element refs and last painted values for the motion loop
       this._onPointerMove = null;
       this._onPointerLeave = null;
+      this._bar = null;                  // the open bar: 'ask', 'steer', or null
+      this._fieldH = PILL_FIELD_HEIGHT;  // the text box's height, as its frame reports it
+      this._pinned = false;              // the bar or an answer keeps the pill up
       this._view = this._freshView();
     }
 
     _freshView() {
       return {
         phaseTone: 'thinking', tone: 'thinking', name: '', agentId: '', time: '0:00',
-        count: '', percent: null, stop: false, kind: null, lastKind: 'who',
+        count: '', percent: null, kind: null, lastKind: 'who',
         measuredText: null, statusW: 0
       };
     }
@@ -899,11 +917,10 @@
       var v = this._view;
       var ended = !!PILL_ENDED[v.tone];
       var leaving = this._leaving > 0;
-      var seed = this._stage === 0 || this._leaving >= 2;
-      var showStop = v.stop && !seed && !leaving;
-      var rowHeight = showStop ? PILL_STOP_SIZE : PILL_ROW_HEIGHT;
+      var bar = this._bar;
+      var seed = !bar && (this._stage === 0 || this._leaving >= 2);
       var peek = this._peek && !ended && !leaving && !!v.agentId;
-      var kind = leaving ? null : (v.kind || (peek ? 'who' : null));
+      var kind = leaving || bar ? null : (v.kind || (peek ? 'who' : null));
       if (kind) v.lastKind = kind;
 
       var inEl = c.querySelector('.pl-in');
@@ -914,8 +931,7 @@
       }
       var nameW = pillMonoWidth(v.name, 7.3);
       var timeW = pillMonoWidth(v.time, 6.75) + 1;
-      var stopWidth = showStop ? PILL_STOP_SIZE + 2 - 12 : 0;
-      var headW = 12 + 32 + (v.name ? 21 + nameW : 0) + 10 + (v.tone === 'done' ? 20 : 0) + timeW + stopWidth + 14;
+      var headW = 12 + 32 + (v.name ? 21 + nameW : 0) + 10 + (v.tone === 'done' ? 20 : 0) + timeW + 14;
       var lines = 1;
       var lineW;
       if (v.count) {
@@ -927,11 +943,16 @@
       }
       // A capability call and a blocked site take the full width.
       var fullW = kind === 'cap' || kind === 'guard' ? PILL_MAX_W : lineW;
-      var fullH = rowHeight + 5 + lines * 17 + (kind === 'guard' ? 38 : kind ? 20 : 0);
+      var fullH = PILL_ROW_HEIGHT + 5 + lines * 17 + (kind === 'guard' ? 38 : kind ? 20 : 0);
       // Three shapes to morph between: the seed (wordmark only), the top line, and the full pill.
-      var head = !seed && (this._stage === 1 || this._leaving === 1 || ((this._folded || !statusText) && !kind));
+      // The open bar is a fourth: the text box, alone or under one line of status.
+      var head = !seed && !bar && (this._stage === 1 || this._leaving === 1 || ((this._folded || !statusText) && !kind));
       var w = seed ? 56 : head ? headW : fullW;
-      var h = seed || head ? rowHeight : fullH;
+      var h = seed || head ? PILL_ROW_HEIGHT : fullH;
+      if (bar) {
+        w = this._barWidth();
+        h = bar === 'ask' ? this._fieldH : PILL_ROW_HEIGHT + 5 + 17 + PILL_FIELD_GAPS.above + this._fieldH + PILL_FIELD_GAPS.below;
+      }
       var area = w * h;
       // update() can render more than once before the next frame, and the browser
       // takes the transition timing from the style it lands on then. Measure the
@@ -954,7 +975,8 @@
       c.classList.toggle('shrink', shrinking);
       c.classList.toggle('gone', this._leaving >= 3);
       c.classList.toggle('anon', !v.name);
-      c.classList.toggle('stoppable', showStop);
+      c.classList.toggle('ask', bar === 'ask');
+      c.classList.toggle('steer', bar === 'steer');
       c.classList.toggle('det', v.percent !== null && !ended);
       ['who', 'cap', 'guard'].forEach(function (k) { c.classList.toggle('k-' + k, v.lastKind === k); });
       var textEl = c.querySelector('.pl-text');
@@ -963,6 +985,87 @@
       if (agentEl) agentEl.style.width = nameW + 'px';
       c.style.width = w + 'px';
       c.style.height = h + 'px';
+      // The bar's card opens beside the pill and takes the room that is left.
+      if (this.placement) this.placement.dock.style.setProperty('--pill-height', h + 'px');
+    }
+
+    // The bar's width, less on a page too narrow for it and its buttons.
+    _barWidth() {
+      var area = this.placement && this.placement.area ? this.placement.area.clientWidth : 0;
+      if (!area) return PILL_BAR_W;
+      return Math.min(PILL_BAR_W, Math.max(PILL_BAR_MIN_W, area - PILL_BAR_SIDES));
+    }
+
+    /**
+     * Opens the pill into the bar (content/heads-up.js), or closes it: 'ask' is
+     * the text box alone, 'steer' the box under the run's status, null the pill.
+     */
+    setBar(bar) {
+      if (this._bar === bar) return;
+      this._bar = bar;
+      if (!this.container) return;
+      var field = this.container.querySelector('.pl-field');
+      // The box keeps its shape while it fades out.
+      if (field && bar) field.classList.toggle('box', bar === 'steer');
+      this._peek = false;
+      this._render();
+    }
+
+    /** The text box's height, as its frame reports it. */
+    setFieldHeight(height) {
+      var next = Math.max(PILL_FIELD_HEIGHT, Math.min(220, Math.round(Number(height) || 0)));
+      if (next === this._fieldH) return;
+      this._fieldH = next;
+      if (!this.container) return;
+      this.container.style.setProperty('--pill-field', next + 'px');
+      this._render();
+    }
+
+    /** Something is to be shown on a pill that is leaving: it comes back as it was. */
+    stay() {
+      if (!this._leaving) return;
+      this._clearBeats();
+      if (this._autoDestroyTimer !== null) {
+        clearTimeout(this._autoDestroyTimer);
+        this._autoDestroyTimer = null;
+      }
+      this._leaving = 0;
+      this._stage = 2;
+      this._render();
+    }
+
+    /** While true, no status can take the pill away: the bar or an answer is up. */
+    pin(on) {
+      this._pinned = !!on;
+    }
+
+    /**
+     * Shows how a run ended, as the worker reports it. The pill stays while it
+     * is pinned; otherwise it leaves after the hold.
+     */
+    showEnd(tone, elapsedMs) {
+      if (!this.container) return;
+      this._revive();
+      var v = this._view;
+      v.phaseTone = v.tone = PILL_ENDED[tone] ? tone : 'done';
+      v.kind = null;
+      v.percent = null;
+      if (v.name) this._setName('');
+      v.agentId = '';
+      this._frozen = true;
+      this._stopTimerLoop();
+      this._setTime(this._formatElapsed(Math.max(0, Number(elapsedMs) || 0)));
+      this._lastDetail = PILL_END_LINES[v.tone];
+      this._scheduleTextWrite({ detail: this._lastDetail, count: '' }, true);
+      if (!this._pinned) {
+        var self = this;
+        this._autoHideTimer = setTimeout(function () {
+          self._autoHideTimer = null;
+          self.dismiss();
+        }, PILL_FINAL_HOLD_MS);
+      }
+      this._render();
+      this._paintMotion(Date.now());
     }
 
     _beat(delay, fn) {
@@ -1062,9 +1165,10 @@
 
     /**
      * Create the pill in Shadow DOM if not already created. It starts as the
-     * seed and opens in two beats.
+     * seed and opens in two beats, or at once when the bar opens with it.
+     * @param {boolean} [whole] - Skip the seed
      */
-    create() {
+    create(whole) {
       if (this.host) return; // Already created
 
       // Create host element
@@ -1087,41 +1191,33 @@
       background: none !important;
     `;
 
-      // Create shadow root for complete style isolation
-      this.shadow = this.host.attachShadow({ mode: 'open' });
+      // Closed: the page can neither read the bar nor press its buttons.
+      this.shadow = this.host.attachShadow({ mode: 'closed' });
       const style = document.createElement('style');
       style.textContent = PILL_CSS;
       this.shadow.appendChild(style);
 
       this.container = document.createElement('div');
       this.container.className = 'pl-host thinking seed anon';
-      this.container.innerHTML = pillMarkup(ov('entry_stop', 'Stop'));
+      this.container.innerHTML = pillMarkup();
 
-      // Stop button: attached once here (not in update()) to avoid re-attaching
-      // listeners on every session-status tick. Reuses the extension's existing
-      // stopAutomation mechanism verbatim.
-      const stopBtn = this.container.querySelector('.pl-stop');
-      if (stopBtn) {
-        writeKeyed(stopBtn, 'entry_stop', 'Stop', null, 'aria-label');
-        stopBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          try {
-            chrome.runtime.sendMessage({ action: 'stopAutomation', sessionId: FSB.sessionId || undefined });
-          } catch (err) {
-            logger.error('Stop button sendMessage failed', { error: err.message });
-          }
-        });
+      // A tap on the pill, or Enter on it, opens the bar (content/heads-up.js).
+      const tap = () => { if (FSB.headsUp) FSB.headsUp.tap(); };
+      const openBtn = this.container.querySelector('.pl-open');
+      if (openBtn) {
+        writeKeyed(openBtn, 'headsup_open', 'Steer or stop the autopilot', null, 'aria-label');
+        openBtn.addEventListener('click', (event) => { if (event.isTrusted) tap(); });
       }
 
-      this.placement = new FSB.PillPlacement(this.shadow, this.container, true);
+      this.placement = new FSB.PillPlacement(this.shadow, this.container, tap);
       watchChrome(this.container);
 
       this._reduced = pillReducedMotion();
-      this._stage = this._reduced ? 2 : 0;
+      this._stage = this._reduced || whole ? 2 : 0;
       this._leaving = 0;
       if (FSB.iconMotion) this.setMotion(FSB.iconMotion);
       this._render();
-      if (!this._reduced) {
+      if (this._stage === 0) {
         var self = this;
         this._beat(PILL_SPAWN_BEATS[0], function () { self._stage = 1; self._render(); });
         this._beat(PILL_SPAWN_BEATS[1], function () { self._stage = 2; self._render(); });
@@ -1137,6 +1233,8 @@
         // Fallback: append to documentElement with z-index
         document.documentElement.appendChild(this.host);
       }
+      // The bar puts its buttons and cards on every pill it finds.
+      if (FSB.headsUp) FSB.headsUp.pillCreated();
     }
 
     /**
@@ -1248,7 +1346,6 @@
       if (name !== v.name) this._setName(name);
       v.agentId = overlayState.agentIdShort ? String(overlayState.agentIdShort).trim() : '';
       this._setText('.pl-who', v.agentId);
-      v.stop = !!overlayState.stoppable && !isFinal;
 
       // The third row opens for something the status line cannot carry.
       var capability = overlayState.capability || null;
@@ -1370,8 +1467,9 @@
      * Show the overlay: re-promote it so it stays above newly opened popovers.
      */
     show() {
-      // Hiding a popover or reparenting its host releases pointer capture.
-      if (this.placement?.drag) return;
+      // Hiding a popover or reparenting its host releases pointer capture, and
+      // takes the focus from the text box.
+      if (this.placement?.drag || this._bar) return;
       if (this.host && this.host.parentNode) {
         if (this._inTopLayer) {
           // Re-promote to top layer to ensure we're on top of any newly opened popovers
@@ -1390,10 +1488,10 @@
 
     /**
      * Leave: the spawn run backwards. The status folds, the pill draws back to
-     * the seed and lifts away, then it is removed.
+     * the seed and lifts away, then it is removed. The bar leaves in one beat.
      */
     dismiss() {
-      if (!this.container || this._leaving) return;
+      if (!this.container || this._leaving || this._pinned) return;
       this._clearBeats();
       this._clearFold();
       if (this._autoHideTimer !== null) {
@@ -1405,10 +1503,19 @@
         this.destroy();
         return;
       }
-      this._leaving = 1;
-      this._peek = false;
-      this._render();
       var self = this;
+      this._peek = false;
+      if (this._bar) {
+        this._leaving = 3;
+        this._render();
+        this._autoDestroyTimer = setTimeout(function () {
+          self._autoDestroyTimer = null;
+          self.destroy();
+        }, PILL_QUICK_EXIT_MS);
+        return;
+      }
+      this._leaving = 1;
+      this._render();
       this._beat(PILL_EXIT_BEATS[0], function () { self._leaving = 2; self._render(); });
       this._beat(PILL_EXIT_BEATS[1], function () { self._leaving = 3; self._render(); });
       if (this._autoDestroyTimer !== null) clearTimeout(this._autoDestroyTimer);
@@ -1485,6 +1592,9 @@
       this._stage = 2;
       this._leaving = 0;
       this._folded = false;
+      this._bar = null;
+      this._pinned = false;
+      this._fieldH = PILL_FIELD_HEIGHT;
       this._peek = false;
       this._actionInFlight = false;
       this._shownEnglish = null;

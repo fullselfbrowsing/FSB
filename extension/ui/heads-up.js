@@ -1,0 +1,791 @@
+/**
+ * The frame behind the autopilot's bar on the page (ui/heads-up.html). The bar
+ * holds two of them, one per role:
+ *   field   the text box in the status pill;
+ *   card    the card above it: answers, conversations, questions.
+ *
+ * They are extension frames because a page hears every key typed in its own
+ * document, shadow roots included (design-system/decisions/0009).
+ *
+ * A page can embed this file too. So the frame shows nothing until the worker
+ * has accepted its token: content/heads-up.js gets one from the worker and
+ * posts it here with a message port. The page can post a hello of its own, but
+ * not a token the worker knows; hellos are tried one at a time, and the port
+ * that came with the accepted one is the only one used.
+ *
+ * The worker keeps the state (utils/heads-up-controller.js, which lists the
+ * messages both ways) and sends whole views; this file draws them. When the
+ * worker sleeps its port closes, and the frame connects again only once there
+ * is something to say or the bar wakes it, so an answer left open does not
+ * keep the worker running.
+ */
+(function () {
+  'use strict';
+
+  const PORT = 'fsb-heads-up';
+  const MAX_WAITING = 8;
+  const LINE = 18;
+  const MAX_LINES = 6;
+  const BOX = 44;
+  // The card is as tall as what it holds, up to these; then it scrolls.
+  const MAX_LIST = 356;
+  const MAX_CARD = 440;
+  const WIDE = 480;
+  // Start and approve buttons take a press only after this long in plain
+  // sight, so a page cannot put one under the pointer.
+  const ARM_MS = 400;
+
+  const box = document.getElementById('box');
+  const card = document.getElementById('card');
+  const inner = document.getElementById('inner');
+
+  // ---- words ---------------------------------------------------------------
+
+  const locale = globalThis.fsbUiLocale;
+  /** A line of this surface, by its catalog key. */
+  const say = (key, english, subs) => (locale ? locale.text(key, english, subs) : english);
+  /** A line the catalogs already know by its English. */
+  const line = (english, subs) => (locale ? locale.line(english, subs) : english);
+
+  function ago(at) {
+    const seconds = Math.round((at - Date.now()) / 1000);
+    const units = [['day', 86400], ['hour', 3600], ['minute', 60]];
+    const [unit, size] = units.find((u) => Math.abs(seconds) >= u[1]) || ['minute', 60];
+    try {
+      return new Intl.RelativeTimeFormat(locale ? locale.current() : 'en', { style: 'narrow', numeric: 'auto' })
+        .format(Math.round(seconds / size), unit);
+    } catch (_error) {
+      return '';
+    }
+  }
+
+  function clock(ms) {
+    const seconds = Math.max(0, Math.round((ms || 0) / 1000));
+    return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  }
+
+  const steps = (count) => (count === 1
+    ? say('headsup_step', '$COUNT$ step', { count })
+    : say('headsup_steps', '$COUNT$ steps', { count }));
+
+  const TONES = {
+    done: () => say('headsup_tone_done', 'done'),
+    partial: () => say('headsup_tone_partial', 'partial'),
+    failed: () => say('headsup_tone_failed', 'failed'),
+    stopped: () => say('headsup_tone_stopped', 'stopped')
+  };
+
+  // ---- the worker, through its port -----------------------------------------
+
+  let role = null;
+  let accepted = null;       // the hello whose token the worker took
+  let port = null;           // to the worker
+  let trying = false;
+  let keepText = false;      // the box is newer than the draft the worker is about to send
+  const waiting = [];
+  const outbox = [];
+
+  function attempt(hello) {
+    let link;
+    try { link = chrome.runtime.connect({ name: PORT }); } catch (_error) { return; }   // the extension is gone
+    trying = true;
+    let settled = false;
+    link.onMessage.addListener((message) => {
+      if (settled) {
+        if (link === port) receive(message);
+      } else if (message?.type === 'ready') {
+        settled = true;
+        trying = false;
+        accepted = hello;
+        role = hello.role;
+        port = link;
+        waiting.length = 0;
+        begin();
+      } else if (message?.type === 'refused') {
+        settled = true;
+        trying = false;
+        if (accepted === hello) accepted = null;
+        link.disconnect();
+        next();
+      }
+    });
+    link.onDisconnect.addListener(() => {
+      void chrome.runtime.lastError;
+      if (link === port) port = null;
+      else if (!settled) {
+        settled = true;
+        trying = false;
+        next();
+      }
+    });
+    link.postMessage({ type: 'hello', role: hello.role, token: hello.token });
+  }
+
+  // Another hello waits its turn; with none left the bar is asked for a new one.
+  function next() {
+    const hello = waiting.shift();
+    if (hello) attempt(hello);
+    else if (window.parent !== window) window.parent.postMessage({ fsbHeadsUp: 'again' }, '*');
+  }
+
+  window.addEventListener('message', (event) => {
+    const hello = event.data;
+    if (event.source !== window.parent || hello?.fsbHeadsUp !== 'hello' || port) return;
+    if ((hello.role !== 'field' && hello.role !== 'card') || (role && hello.role !== role)) return;
+    if (typeof hello.token !== 'string' || hello.token.length > 96 || !event.ports[0]) return;
+    const offer = { role: hello.role, token: hello.token, bar: event.ports[0] };
+    if (!trying) attempt(offer);
+    else if (waiting.length < MAX_WAITING) waiting.push(offer);
+  });
+
+  function wake() {
+    if (!port && !trying && accepted) attempt(accepted);
+  }
+
+  function send(message) {
+    if (port) {
+      try { port.postMessage(message); return; } catch (_error) { port = null; }
+    }
+    outbox.push(message);
+    wake();
+  }
+
+  /** To the bar on the page: sizes and focus, never text. */
+  const tellBar = (message) => { if (accepted) accepted.bar.postMessage(message); };
+
+  function begin() {
+    accepted.bar.onmessage = (event) => {
+      const message = event.data || {};
+      if (message.type === 'wake') wake();
+      else if (role === 'field' && message.type === 'submit') submit(false);
+      else if (role === 'field' && message.type === 'focus') box.focus();
+    };
+    keepText = outbox.some((message) => message.type === 'draft' || message.type === 'send');
+    for (const message of outbox.splice(0)) send(message);
+  }
+
+  function receive(message) {
+    if (role === 'field') onField(message);
+    else if (message.type === 'card') draw(message);
+  }
+
+  // ---- the text box -----------------------------------------------------------
+
+  let bar = { open: null, hint: 'ask', agent: '' };
+  let hadText = null;
+
+  const HINTS = {
+    ask: () => say('headsup_ask_hint', 'Ask FSB to do something on this tab'),
+    steer: () => say('headsup_steer_hint', 'Steer: add or change an instruction'),
+    follow: () => say('headsup_follow_hint', 'Ask a follow-up'),
+    locked: () => (bar.agent
+      ? say('headsup_locked', '$NAME$ is using this tab', { name: bar.agent })
+      : say('headsup_locked_other', 'Another agent is using this tab'))
+  };
+
+  function onField(message) {
+    if (message.type === 'draft') {
+      if (keepText) { keepText = false; return; }
+      if (box.value === message.text) return;
+      box.value = message.text;
+      box.setSelectionRange(box.value.length, box.value.length);
+      fit();
+    } else if (message.type === 'state') {
+      bar = message;
+      box.hidden = false;
+      box.className = bar.hint === 'steer' ? 'steer' : '';
+      box.readOnly = bar.hint === 'locked';
+      if (!bar.open) box.blur();
+      nameBox();
+      fit();
+    }
+  }
+
+  function nameBox() {
+    box.placeholder = (HINTS[bar.hint] || HINTS.ask)();
+    box.setAttribute('aria-label', bar.hint === 'steer'
+      ? say('headsup_steer', 'Steer the autopilot') : say('headsup_field', 'Task for the autopilot'));
+  }
+
+  function fit() {
+    box.style.height = BOX + 'px';
+    const wanted = Math.max(BOX, box.value ? box.scrollHeight : 0);
+    const height = Math.min(wanted, BOX + LINE * (MAX_LINES - 1));
+    box.style.height = height + 'px';
+    box.style.overflowY = wanted > height ? 'auto' : 'hidden';
+    tellBar({ type: 'size', height });
+    const has = !!box.value.trim();
+    if (has !== hadText) {
+      hadText = has;
+      tellBar({ type: 'text', has });
+    }
+  }
+
+  function submit(queue) {
+    const text = box.value;
+    if (!text.trim() || box.readOnly) return;
+    box.value = '';
+    fit();
+    send({ type: 'send', text, queue });
+  }
+
+  box.addEventListener('input', () => {
+    fit();
+    send({ type: 'draft', text: box.value });
+  });
+  box.addEventListener('keydown', (event) => {
+    if (event.isComposing || event.keyCode === 229) return;   // still picking a character
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      submit(event.altKey && bar.hint === 'steer');
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      send({ type: 'escape' });
+    } else if (bar.hint === 'steer') {
+      send({ type: 'key' });
+    }
+  });
+  window.addEventListener('focus', () => { if (role === 'field') tellBar({ type: 'focus', on: true }); });
+  window.addEventListener('blur', () => { if (role === 'field') tellBar({ type: 'focus', on: false }); });
+
+  // ---- the card -------------------------------------------------------------------
+
+  let view = { view: null };
+  let drawn = 0;             // counts the views drawn, so a late answer knows its view is gone
+  let armed = false;         // the card has been in plain sight for ARM_MS
+  let covered = false;
+  let hidden = false;        // it was in plain sight, and now something covers it
+  let asking = false;        // "Delete this?" is up
+
+  const ICONS = {
+    close: '<path d="M6 6l12 12M18 6L6 18"></path>',
+    back: '<path d="M14.5 5.5L8 12l6.5 6.5"></path>'
+  };
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+
+  function icon(name, label, message) {
+    const button = el('button', 'icon');
+    button.type = 'button';
+    button.setAttribute('aria-label', label);
+    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + '</svg>';
+    button.dataset.does = name;
+    button.addEventListener('click', () => send(message));
+    return button;
+  }
+
+  // options: go (the main button), guard (waits until the card is in plain sight), off.
+  function button(label, press, options = {}) {
+    const node = el('button', options.go ? 'btn go' : 'btn', label);
+    node.type = 'button';
+    node.dataset.does = label;
+    if (options.guard) node.dataset.guard = 'yes';
+    node.disabled = options.off === true || (options.guard === true && !armed);
+    node.addEventListener('click', () => {
+      if (options.guard && (!armed || covered)) return;
+      press(node);
+    });
+    return node;
+  }
+
+  function cap(what, meta, options = {}) {
+    const node = el('div', 'cap' + (options.tone ? ' ' + options.tone : ''));
+    if (options.back) node.append(icon('back', say('headsup_back', 'Back to conversations'), { type: 'list' }));
+    const name = el('span', 'what', what);
+    if (options.name) name.setAttribute('translate', 'no');
+    node.append(name);
+    if (meta) node.append(el('span', 'meta', meta));
+    if (!options.plain) node.append(icon('close', say('panel_7d9eb7acb1', 'Close'), { type: 'close' }));
+    return node;
+  }
+
+  function actions(...nodes) {
+    const node = el('div', 'acts');
+    node.append(...nodes.filter(Boolean));
+    return node;
+  }
+
+  function title(text) {
+    return el('h2', '', text);
+  }
+
+  const settings = (label) => button(label || line('Open provider setup'), () => send({ type: 'settings', section: 'api-config' }));
+
+  function copyButton(label, command) {
+    return button(label, async (node) => {
+      try {
+        await navigator.clipboard.writeText(command);
+        node.textContent = say('headsup_copied', 'Copied');
+      } catch (_error) { /* the command is on the card to select */ }
+    }, { go: true });
+  }
+
+  function command(text) {
+    const node = el('code', 'command', text);
+    node.setAttribute('translate', 'no');
+    return node;
+  }
+
+  // ---- answers ----------------------------------------------------------------
+
+  const loaded = {};
+  function script(url) {
+    loaded[url] = loaded[url] || new Promise((resolve, reject) => {
+      const node = document.createElement('script');
+      node.src = url;
+      node.onload = resolve;
+      node.onerror = () => { delete loaded[url]; reject(new Error(url)); };
+      document.head.append(node);
+    });
+    return loaded[url];
+  }
+
+  // Markdown, with the chart and diagram libraries only for an answer that
+  // has one. The plain text stands until it is ready, or if that fails.
+  function answer(text, bad) {
+    const node = el('div', bad ? 'answer bad' : 'answer', text);
+    node.style.whiteSpace = 'pre-wrap';
+    if (bad || !text) return node;
+    const mine = drawn;
+    (async () => {
+      await Promise.all([script('../lib/marked.min.js'), script('../lib/purify.min.js')]);
+      await script('markdown-renderer.js');
+      if (/```mermaid\s/.test(text)) await script('../lib/mermaid.min.js');
+      if (/```chart\s/.test(text)) await script('../lib/chart.min.js');
+      if (mine !== drawn) return;
+      node.style.whiteSpace = '';
+      FSBMarkdown.applyToElement(node, text);
+      size();
+    })().catch(() => {});
+    return node;
+  }
+
+  function returnedNote() {
+    if (view.returned === 'unread') return el('p', 'say warn', line('The task ended before it read your message. It is back in the message box.'));
+    if (view.returned === 'queued') return el('p', 'say warn', line('Your queued follow-up is back in the message box.'));
+    return null;
+  }
+
+  // What a coding agent's run used, and who pays for it.
+  function usage(used) {
+    if (!used) return '';
+    const paid = {
+      included: () => say('headsup_included', 'Included in your subscription'),
+      grok: () => say('panel_ce4f452059', 'Uses your signed-in Grok account. SuperGrok usage draws from its shared weekly allowance; extra usage may apply.'),
+      usd: () => '$' + Number(used.usd).toFixed(4) + ' USD'
+    }[used.billing];
+    return [
+      used.tokens ? say('panel_88cc87e3a4', '$COUNT$ tokens', { count: Number(used.tokens).toLocaleString() }) : '',
+      paid ? paid() : ''
+    ].filter(Boolean).join(' · ');
+  }
+
+  const again = (options) => button(say('entry_mic_try', 'Try again'), () => send({ type: 'retry' }), Object.assign({ go: true, off: view.busy }, options));
+
+  function drawResult() {
+    const result = view.result || {};
+    const heads = {
+      partial: line('Partial result'),
+      failed: say('headsup_failed', 'Not finished')
+    };
+    const meta = [result.steps ? steps(result.steps) : '', result.ms ? clock(result.ms) : ''].filter(Boolean).join(' · ');
+    const failed = result.tone === 'failed';
+    const nodes = [cap(heads[result.tone] || say('headsup_result', 'Result'), meta, { tone: result.tone })];
+    nodes.push(answer(result.text || (failed ? line('$NAME$ stopped before the task was complete.', { name: { english: 'The agent' } }) : line('Completed')), failed));
+    if (result.nextStep) nodes.push(el('p', 'say soft', result.nextStep));
+    const used = usage(result.usage);
+    if (used) nodes.push(el('p', 'say soft', used));
+    nodes.push(returnedNote());
+    if (failed || result.tone === 'partial') nodes.push(actions(again()));
+    return nodes;
+  }
+
+  // ---- conversations -------------------------------------------------------------
+
+  function row(item) {
+    const node = el('button', 'row');
+    node.type = 'button';
+    node.dataset.does = item.id;
+    const words = el('span', 'two');
+    const meta = [ago(item.at), item.agent || TONES[item.tone](), item.steps ? steps(item.steps) : ''].filter(Boolean).join(' · ');
+    words.append(el('b', '', item.title || say('headsup_untitled', 'Untitled task')), el('span', '', meta));
+    node.append(el('span', 'dot ' + item.tone), words);
+    node.addEventListener('click', () => send({ type: 'open', id: item.id, kind: item.kind }));
+    return node;
+  }
+
+  function drawList() {
+    const here = view.rows.filter((item) => item.here);
+    const rest = view.rows.filter((item) => !item.here);
+    const name = say('headsup_conversations', 'Conversations');
+    if (!view.rows.length) return [cap(name, '', { plain: true }), el('p', 'say soft', say('headsup_none', 'No conversations yet'))];
+    const nodes = [];
+    if (here.length) nodes.push(cap(name, say('headsup_this_tab', 'this tab'), { plain: true }), ...here.map(row));
+    if (rest.length) nodes.push(cap(here.length ? '' : name, say('headsup_earlier', 'earlier'), { plain: true }), ...rest.map(row));
+    return nodes;
+  }
+
+  function drawConversation() {
+    const nodes = [cap(view.agent || say('headsup_conversation', 'Conversation'), '', { back: true, name: !!view.agent })];
+    if (view.notice) nodes.push(el('p', 'say warn', line(view.notice.text, view.notice.subs)));
+    for (const message of view.messages) {
+      nodes.push(message.role === 'user' ? el('div', 'asked', message.text) : answer(message.text, message.error));
+    }
+    if (view.steps.length) {
+      const list = el('ol');
+      list.append(...view.steps.map((text) => el('li', '', text)));
+      const fold = el('details', 'steps');
+      fold.append(el('summary', '', steps(view.steps.length)), list);
+      nodes.push(fold);
+    }
+    const foot = asking
+      ? [
+          button(say('panel_e2d0a54968', 'Delete'), () => send({ type: 'delete', id: view.id, kind: view.kind }), { go: true }),
+          button(line('Cancel'), () => { asking = false; draw(view); })
+        ]
+      : [
+          view.kind === 'conversation' ? button(say('headsup_new', 'New chat'), () => send({ type: 'new' }), { off: view.busy }) : null,
+          view.watch ? button(say('headsup_watch', 'Watch'), () => send({ type: 'watch', id: view.sessionId })) : null,
+          view.replay ? button(say('headsup_replay', 'Replay'), () => send({ type: 'replay', id: view.sessionId }), { off: view.busy }) : null,
+          button(say('panel_e2d0a54968', 'Delete'), () => { asking = true; draw(view); }, { off: view.busy })
+        ];
+    if (asking) nodes.push(el('p', 'say warn', say('headsup_delete_ask', 'Delete this for good?')));
+    const last = actions(...foot);
+    last.classList.add('end');
+    nodes.push(last);
+    return nodes;
+  }
+
+  // ---- why a task did not start --------------------------------------------------
+
+  const DOCTOR = 'npx -y fsb-mcp-server@latest doctor';
+  const PAIR_RESET = 'npx -y fsb-mcp-server@latest pair --reset';
+  const START_REASONS = {
+    adapter_unavailable: 'the provider became unavailable',
+    sandbox_unavailable: 'the required sandbox could not start',
+    capability_missing: 'the CLI is missing a required capability',
+    isolation_unavailable: 'the private agent configuration could not be verified',
+    binary_changed: 'the CLI changed while it was being checked',
+    spawn_failed: 'the agent process could not be started',
+    activation_failed: 'the agent process could not be verified',
+    agent_protocol_drift: 'the agent spoke an unexpected protocol',
+    route_lost: 'the connection to the local agent service was lost',
+    daemon_shutdown: 'the local agent service shut down',
+    tree_unsettled: 'an earlier agent process did not shut down',
+    runtime_cleanup_failed: 'an earlier agent run was not cleaned up',
+    cancelled: 'the start was cancelled'
+  };
+
+  function drawSetup() {
+    const agent = view.agent || { english: 'Selected provider' };
+    const code = view.code;
+    const start = cap(say('headsup_not_started', 'Not started'), '', { tone: 'partial' });
+    const doctor = (heading, body) => [
+      start, title(line(heading)), el('p', 'say', line(body)), command(DOCTOR),
+      actions(copyButton(line('Copy doctor command'), DOCTOR), again({ go: false }))
+    ];
+    const provider = (heading, body, subs) => [
+      start, title(line(heading, { name: agent })), el('p', 'say', line(body, subs || { name: agent })),
+      actions(settings(), again({ go: false }))
+    ];
+    switch (code) {
+      case 'agent_offline':
+      case 'runtime_unavailable':
+        return doctor('Agent offline', 'FSB cannot reach the local agent service. Run the doctor command, then try this message again.');
+      case 'bridge_session_unavailable':
+        return doctor('Local agent session is unavailable', 'Run the doctor command, restart the local FSB service if prompted, then try this message again.');
+      case 'agent_unpaired':
+      case 'native_host_missing': {
+        const install = FsbNativeHostInstallCommand.buildInstallCommand(chrome.runtime.id, navigator);
+        return [
+          start, title(line('Automatic connection needs the native helper')),
+          el('p', 'say', line('Install or update the FSB native helper, then try this message again. FSB will connect this browser automatically.')),
+          install ? command(install) : null,
+          actions(install ? copyButton(line('Copy install command'), install) : null, again({ go: false }))
+        ];
+      }
+      case 'extension_origin_mismatch':
+        return [
+          start, title(line('Native helper is paired with another extension')),
+          el('p', 'say', line('Reset the native helper pairing, then try this message again. FSB will pair this extension automatically.')),
+          command(PAIR_RESET), actions(copyButton(line('Copy reset command'), PAIR_RESET), again({ go: false }))
+        ];
+      case 'unsupported_provider':
+        return provider('$NAME$ cannot run browser tasks', 'The selected provider does not support agents that control browser tabs. Choose a supported agent provider, then try this message again.');
+      case 'auth_unauthenticated':
+        return provider('$NAME$ cannot start this task', 'Sign in to $NAME$ locally, then try this message again.');
+      case 'auth_unknown':
+        return provider('$NAME$ cannot start this task', '$NAME$ sign-in status could not be verified. Use Test Connection in API Configuration, then try again.');
+      case 'start_rejected': {
+        const reason = Object.prototype.hasOwnProperty.call(START_REASONS, view.detail) ? START_REASONS[view.detail] : null;
+        return reason
+          ? provider('$NAME$ cannot start this task',
+            '$NAME$ could not start a delegated browser run because $REASON$ ($CODE$). Test Connection may still succeed because it does not start a delegated run. Retry the message or review provider setup.',
+            { name: agent, reason: { english: reason }, code: view.detail })
+          : provider('$NAME$ cannot start this task',
+            '$NAME$ could not pass FSB\'s final delegated-browser start checks. Test Connection may still succeed because it does not start a delegated run. Retry the message or review provider setup.');
+      }
+      default:
+        return provider('Agent could not start this task', 'Keep this message in the composer, review the provider settings, and try again.');
+    }
+  }
+
+  function drawError() {
+    return [
+      cap(say('headsup_not_started', 'Not started'), '', { tone: 'failed' }),
+      el('p', 'say bad', view.text || say('headsup_start_failed', 'FSB could not start this task.')),
+      actions(again(), settings(say('headsup_settings', 'Open settings')))
+    ];
+  }
+
+  function drawLocked() {
+    const name = view.agent;
+    return [
+      cap(say('headsup_in_use', 'Tab in use'), '', { plain: true }),
+      el('p', 'say', name
+        ? say('headsup_locked_body', '$NAME$ is working with this tab. Take control to stop that and use the tab for your own task.', { name })
+        : say('headsup_locked_body_other', 'Another agent is working with this tab. Take control to stop that and use the tab for your own task.')),
+      view.failed ? el('p', 'say bad', say('headsup_take_failed', 'FSB could not stop the agent. Try again.')) : null,
+      actions(button(say('headsup_take', 'Take control'), () => send({ type: 'take' }), { go: true }))
+    ];
+  }
+
+  // ---- a task handed to a coding agent ---------------------------------------------
+
+  function drawConsent() {
+    const name = view.agent || { english: 'The agent' };
+    const box = el('input');
+    box.type = 'checkbox';
+    box.disabled = view.working === true;
+    const trust = el('label', 'check');
+    trust.append(box, el('span', '', line('Trust $NAME$ for future runs', { name })));
+    return [
+      cap(say('headsup_permission', 'Permission'), ''),
+      title(line('Let $NAME$ control this browser?', { name })),
+      el('p', 'say', line('$NAME$ may drive FSB browser tools for this task.', { name }) + ' '
+        + line('It cannot edit files, run shell commands, or fetch arbitrary URLs.')),
+      trust,
+      el('p', 'say soft', line('This turns off confirmation for future $NAME$ runs on this browser.', { name })),
+      view.failed ? el('p', 'say bad', line(view.failed === 'trust_storage_failed'
+        ? 'Confirmation preference could not be saved. Try again or continue without trust.'
+        : 'The agent could not be started. Review the permission and try again.')) : null,
+      coveredNote(),
+      actions(
+        button(line('Allow & start $NAME$', { name }), () => send({ type: 'consent', allow: true, trust: box.checked }), { go: true, guard: true, off: view.working }),
+        button(line('Cancel'), () => send({ type: 'consent', allow: false }), { off: view.working })
+      )
+    ];
+  }
+
+  function agentFailure(code, name) {
+    if (code === 'tree_unsettled') return say('headsup_agent_alive', 'FSB could not confirm that $NAME$ has stopped. It may still be working.', { name });
+    const lines = {
+      provider_error: '$NAME$ reported an error before completing this task. Raw provider output was not retained.',
+      daemon_restart_lost_run: 'The previous agent process was stopped and was not reattached. Start a new task when the local service is ready.',
+      resume_ownership_lost: 'FSB could not return this tab to $NAME$, so the run ended and the tab remains under your control.',
+      hold_expired: 'FSB could not return this tab to $NAME$, so the run ended and the tab remains under your control.',
+      wall_clock_timeout: '$NAME$ ran past the time limit for this task.',
+      event_silence_timeout: '$NAME$ stopped sending updates, so FSB ended the run.',
+      agent_offline: '$NAME$ is not reachable. Start the local FSB service, then try this message again.',
+      unsupported_provider: '$NAME$ cannot run browser tasks. Choose a supported agent provider in Settings.'
+    };
+    return line(Object.prototype.hasOwnProperty.call(lines, code) ? lines[code] : '$NAME$ stopped before the task was complete.', { name });
+  }
+
+  function drawAgent() {
+    const run = view.run || {};
+    const name = run.name || { english: 'The agent' };
+    const who = run.name || line(name.english);
+    if (['failed', 'restart_lost'].includes(run.state)) {
+      return [
+        cap(who, run.calls ? steps(run.calls) : '', { tone: 'failed', name: !!run.name }),
+        el('p', 'say bad', agentFailure(run.code, name)),
+        run.code ? codeNote(run.code) : null,
+        actions(again(), settings())
+      ];
+    }
+    const nodes = [cap(who, line('Working'), { name: !!run.name, plain: true })];
+    const recent = run.recent || [];
+    if (!recent.length) nodes.push(el('p', 'say soft', line('Starting agent')));
+    recent.forEach((call, index) => {
+      const item = el('div', 'row');
+      item.style.cursor = 'default';
+      const words = el('span', 'two');
+      words.append(el('b', '', call.text));
+      item.append(el('span', 'dot ' + (call.failed ? 'failed' : index === recent.length - 1 ? 'live' : 'done')), words);
+      nodes.push(item);
+    });
+    nodes.push(actions(button(say('entry_stop', 'Stop'), () => send({ type: 'stop' }))));
+    return nodes;
+  }
+
+  function codeNote(text) {
+    const node = el('p', 'say soft', text);
+    node.setAttribute('translate', 'no');
+    return node;
+  }
+
+  // ---- replaying a recorded session --------------------------------------------------
+
+  const count = (n, one, many) => line(n === 1 ? one : many, { count: n });
+
+  function drawReplay() {
+    const nodes = [cap(say('headsup_replay', 'Replay'), view.preview ? steps(view.preview.steps.length) : '')];
+    if (view.failed) nodes.push(el('p', 'say bad', line('Failed to start replay: $ERROR$', { error: { english: view.failed } })));
+    if (!view.preview) return nodes;
+    const { tabs, writes, high, executable, truncated, total } = view.preview;
+    if (truncated) {
+      nodes.push(el('p', 'say', line('This recording is inspect-only because only the latest $LATEST$ of $TOTAL$ recorded calls are available. Earlier browser state cannot be reconstructed safely.',
+        { latest: view.preview.steps.length, total })));
+    } else if (!executable) {
+      nodes.push(el('p', 'say', line('This recording is verified for inspection, but it has no executable steps.')));
+    } else {
+      nodes.push(el('p', 'say', [
+        view.requestId
+          ? count(tabs, 'An MCP client requested this replay in $COUNT$ fresh tab.', 'An MCP client requested this replay in $COUNT$ fresh tabs.')
+          : count(tabs, 'Replay this verified timeline in $COUNT$ fresh tab?', 'Replay this verified timeline in $COUNT$ fresh tabs?'),
+        high
+          ? count(high, 'One approval covers only the exact verified manifest, including $COUNT$ high-impact step.', 'One approval covers only the exact verified manifest, including $COUNT$ high-impact steps.')
+          : writes ? line('One approval covers only the exact verified manifest.') : line('The timeline contains only read and navigation steps.')
+      ].join(' ')));
+    }
+    const list = el('ol');
+    const risks = {
+      write: () => say('headsup_risk_write', 'changes something'),
+      high: () => say('headsup_risk_high', 'high impact'),
+      blocked: () => say('headsup_risk_blocked', 'not replayed')
+    };
+    for (const step of view.preview.steps) {
+      const item = el('li', '', step.label);
+      if (step.risk) item.append(' ', el('small', '', '· ' + risks[step.risk]()));
+      list.append(item);
+    }
+    const fold = el('details', 'steps');
+    fold.open = high > 0;
+    fold.append(el('summary', '', say('panel_1de3df70dd', 'Steps')), list);
+    nodes.push(fold, coveredNote());
+    const can = executable && !truncated;
+    nodes.push(actions(
+      can ? button(line('Approve replay'), () => send({ type: 'replay-go' }), { go: true, guard: true, off: view.busy || view.working }) : null,
+      button(line('Cancel'), () => send({ type: 'replay-cancel' }), { off: view.working })
+    ));
+    return nodes;
+  }
+
+  function drawDecision() {
+    const choose = (decision) => () => send({ type: 'replay-decide', decision });
+    return [
+      cap(say('headsup_replay', 'Replay'), say('headsup_paused', 'paused'), { tone: 'partial', plain: true }),
+      el('p', 'say', line('Replay paused before a potentially duplicated write.')),
+      el('p', 'say soft', view.stepNumber + '. ' + view.label + (view.error ? ': ' + view.error : '')),
+      view.failed ? el('p', 'say bad', line('Could not apply replay decision: $ERROR$', { error: { english: view.failed } })) : null,
+      actions(
+        button(line('Retry'), choose('retry'), { go: true, off: view.working }),
+        button(say('copy_28d03596d2', 'Skip'), choose('skip'), { off: view.working }),
+        button(say('entry_stop', 'Stop'), choose('stop'), { off: view.working })
+      )
+    ];
+  }
+
+  // ---- drawing ---------------------------------------------------------------------
+
+  const VIEWS = {
+    list: drawList, conversation: drawConversation, result: drawResult, locked: drawLocked, error: drawError,
+    setup: drawSetup, consent: drawConsent, agent: drawAgent, replay: drawReplay, 'replay-decision': drawDecision
+  };
+
+  const sameCard = (a, b) => a.view === b.view && (a.id || '') === (b.id || '');
+
+  function draw(message) {
+    const before = view;
+    view = message;
+    if (!Object.prototype.hasOwnProperty.call(VIEWS, view.view || '')) return;   // the bar hides the card
+    const same = sameCard(before, view);
+    if (!same) {
+      asking = false;
+      arm();
+    }
+    drawn += 1;
+    const top = card.scrollTop;
+    const held = document.activeElement && inner.contains(document.activeElement) ? document.activeElement.dataset.does : null;
+    const open = !!inner.querySelector('details[open]');
+    // Read out as it comes in, but not a list someone opened or a live feed.
+    inner.setAttribute('aria-live', ['list', 'agent'].includes(view.view) ? 'off' : 'polite');
+    card.hidden = false;
+    inner.replaceChildren(...VIEWS[view.view]().filter(Boolean));
+    if (same && open) inner.querySelector('details')?.setAttribute('open', '');
+    if (held) Array.from(inner.querySelectorAll('[data-does]')).find((node) => node.dataset.does === held)?.focus();
+    size();
+    card.scrollTop = same ? top : view.view === 'conversation' ? inner.scrollHeight : 0;
+  }
+
+  // The page's card takes its size from here. A frame that is not on screen
+  // yet runs no observers, so the first size is read right after drawing, at
+  // the width it is about to get.
+  function size() {
+    if (!drawn || !view.view) return;
+    const wide = !!inner.querySelector('table, pre, .fsb-chart, .mermaid-container');
+    if (wide && window.innerWidth < WIDE && !size.widened) inner.style.width = WIDE + 'px';
+    const height = Math.min(inner.offsetHeight, view.view === 'list' ? MAX_LIST : MAX_CARD);
+    inner.style.width = '';
+    size.widened = wide;
+    tellBar({ type: 'size', height, wide });
+  }
+  new ResizeObserver(() => { if (role === 'card') size(); }).observe(inner);
+
+  // ---- a card someone could cover -----------------------------------------------------
+
+  let armTimer = null;
+
+  function coveredNote() {
+    const node = el('p', 'say warn', say('entry_vault_sheet_covered', 'Partly covered by the page'));
+    node.id = 'covered';
+    node.hidden = !hidden;
+    return node;
+  }
+
+  function setArmed(on) {
+    armed = on;
+    for (const node of inner.querySelectorAll('[data-guard]')) node.disabled = !on || view.working === true || view.busy === true;
+  }
+
+  function arm() {
+    clearTimeout(armTimer);
+    setArmed(false);
+    if (!covered) armTimer = setTimeout(() => setArmed(true), ARM_MS);
+  }
+
+  new IntersectionObserver((entries) => {
+    const entry = entries[entries.length - 1];
+    const plain = typeof entry.isVisible === 'boolean' ? entry.isVisible : entry.isIntersecting;
+    if (covered === !plain) return;
+    covered = !plain;
+    hidden = covered && armed;
+    const note = document.getElementById('covered');
+    if (note) note.hidden = !hidden;
+    arm();
+  }, { trackVisibility: true, delay: 100, threshold: [0, 1] }).observe(card);
+
+  document.addEventListener('keydown', (event) => {
+    if (role !== 'card' || event.key !== 'Escape') return;
+    event.preventDefault();
+    if (asking) {
+      asking = false;
+      draw(view);
+    } else send({ type: 'escape' });
+  });
+
+  if (locale) {
+    const relabel = () => {
+      if (role === 'field') nameBox();
+      else if (role === 'card' && view.view) draw(view);
+    };
+    locale.boot().then(relabel).catch(() => {});
+    locale.onChange(relabel);
+  }
+})();

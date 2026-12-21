@@ -1,14 +1,14 @@
 /**
- * Saved histories of the autopilot's pi engine, one per side-panel
+ * Saved histories of the autopilot's pi engine, one per
  * conversation (ai/agent-loop-pi.js). A follow-up task in the same
  * conversation starts from the history the last run left, so the model sees
  * what it did and read, not a summary of it.
  *
  * - Image bytes are left out, and so are replies that failed or were cut
  *   short by a stop.
- * - The last 50 conversations are kept. A conversation the side panel drops
- *   from its log (fsbConversationMessages: a closed tab, its own cap of 50)
- *   is dropped here too.
+ * - The last 50 conversations are kept. A conversation dropped from
+ *   the log (fsbConversationMessages: deleted by the user, or past its own cap
+ *   of 50) is dropped here too.
  * - A history over the size cap loses its oldest runs first.
  *
  * IndexedDB in the service worker; in memory where there is none (the Node
@@ -152,8 +152,8 @@
     return queued(() => dropNow([].concat(conversationIds || [])));
   }
 
-  // The side panel's log is the list of conversations that still exist: what
-  // leaves it (a closed tab, its own cap) leaves here.
+  // The log is the list of conversations that still exist: what leaves it (the
+  // user deleted it, its own cap) leaves here.
   function followLog(storage) {
     if (!storage || !storage.onChanged || typeof storage.onChanged.addListener !== 'function') return false;
     storage.onChanged.addListener((changes, area) => {

@@ -9,7 +9,7 @@ The overlays are what FSB draws on web pages it does not own. One content script
 | Overlay | Class in `visual-feedback.js` | Driven by (`messaging.js` unless named) |
 |---|---|---|
 | Element highlight | `HighlightManager` | the `highlightElement` message; nothing sends it |
-| Status pill | `ProgressOverlay` | `sessionStatus`, carrying `buildOverlayState` from [`overlay-state.js`](../../extension/utils/overlay-state.js) |
+| Status pill | `ProgressOverlay` | `sessionStatus`, carrying `buildOverlayState` from [`overlay-state.js`](../../extension/utils/overlay-state.js); and `FSB.headsUp`, which opens it into the [Heads up](heads-up.md) bar |
 | Replay player | `ReplayPlayerOverlay` | `sessionStatus` with `overlayState.replay` |
 | Viewport glow | `ViewportGlow` | `sessionStatus`, `executeAction`, `triggerPulseStart` |
 | Trigger badge | `TriggerBadge` | `triggerPulseStart`, `triggerPulseStop` |
@@ -26,12 +26,12 @@ The overlays are what FSB draws on web pages it does not own. One content script
 
 The overlay accent is `#ff8c00`, deliberately not the panel and site orange `#ff6b35` ([decision 0003](../decisions/0003-overlay-accent-ff8c00.md)). The product palette `--fsb-*` ([`product-surface.css`](../tokens/product-surface.css)) never appears on a page.
 
-The colours are literals inside the shadow-root stylesheets of `visual-feedback.js`. [`overlay.css`](../tokens/overlay.css) catalogues them as `--fsb-ov-*` tokens; each names its source selector and property, and `checkOverlayTokens` in [`verify-design-system.mjs`](../../scripts/verify-design-system.mjs) fails when one drifts. It reads every stylesheet assigned to a `textContent`, inline or through a named constant such as `PILL_CSS`. Nothing in the extension reads these variables. Specimen: [overlay palette](../guidelines/color-overlay.card.html).
+The colours are literals inside the shadow-root stylesheets of `visual-feedback.js` and the bar's `heads-up.js`. [`overlay.css`](../tokens/overlay.css) catalogues them as `--fsb-ov-*` tokens; each names its source selector and property, and `checkOverlayTokens` in [`verify-design-system.mjs`](../../scripts/verify-design-system.mjs) fails when one drifts. It reads every stylesheet assigned to a `textContent`, inline or through a named constant such as `PILL_CSS`. Nothing in the extension reads these variables. Specimen: [overlay palette](../guidelines/color-overlay.card.html).
 
 | Overlay | Tokens | Values |
 |---|---|---|
 | Viewport glow | `--fsb-ov-thinking-*`, `--fsb-ov-acting-*`, `--fsb-ov-watching-*`, `--fsb-ov-calling-*` | `#ff8c00` to `#f59e0b`; `#ff6600` to `#ff8c00`; `#ff8c00` to `#ffa500`; `#8b5cf6` to `#a78bfa` |
-| Status pill | `--fsb-ov-pill-*`, `--fsb-ov-accent`, `--fsb-ov-progress-fill`, `--fsb-ov-done`, `--fsb-ov-error`, `--fsb-ov-guarded*` | `#000000` body, `#f1f5f9` status, `#94a3b8` name and timer, fill `#ff8c00` to `#ff6600`, done `#34d399`, error `#f87171`, blocked `#f5a524` with its note in `#f5cf8f` |
+| Status pill | `--fsb-ov-pill-*`, `--fsb-ov-accent`, `--fsb-ov-progress-fill`, `--fsb-ov-done`, `--fsb-ov-error`, `--fsb-ov-guarded*`, and the bar's in [Heads up](heads-up.md#palette-and-tokens) | `#000000` body, `#f1f5f9` status, `#94a3b8` name and timer, fill `#ff8c00` to `#ff6600`, done `#34d399`, error `#f87171`, blocked `#f5a524` with its note in `#f5cf8f` |
 | Replay player | `--fsb-ov-replay-*` | `rgba(8, 8, 8, 0.94)`, `#ff9f2e`, hover `#ffb45c`, fill `#ff8c00` |
 | Trigger badge | `--fsb-ov-badge-*` | `rgba(20, 16, 12, 0.88)`, text `#fff5e6`, orange dot |
 | Action glow | `--fsb-ov-target-border`, `--fsb-ov-target-fill` | `2.5px solid rgba(255, 140, 0, 0.8)`, orange at 4% |
@@ -44,21 +44,21 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
 | Overlay | Host | Where and size | Shadow root | Pointer events |
 |---|---|---|---|---|
 | Highlight | none; inline `!important` styles on the element | 3px solid outline, three-layer glow, `z-index: 2147483646`, `position: relative` if static | none | the element's own |
-| Status pill | `#fsb-progress-host` | at the saved edge position with a 16px minimum inset, up to 248px wide (`PILL_MAX_W`) | open | drag the pill body, click Stop |
+| Status pill | `#fsb-progress-host` | at the saved edge position, bottom center at first, with a 16px minimum inset, up to 248px wide (`PILL_MAX_W`), or 320px as the bar | closed | press or drag the pill, and the bar's buttons and card |
 | Replay player | `#fsb-replay-player-host` | bottom centre at `max(16px, env(safe-area-inset-bottom))`, `min(560px, calc(100vw - 32px))` | open | `.fsb-replay-shell` takes clicks; none while collapsed or fading |
 | Viewport glow | `#fsb-viewport-glow-host` | full viewport; four 6.5px edge bars over an inset ambient glow | closed | none |
 | Trigger badge | `#fsb-trigger-badge-host` | `.badge-root` pill 14px from bottom and right | closed | none |
 | Action glow | `#fsb-action-glow-host` | full-viewport host; `.box-overlay` or `.text-highlight` rects over the target | closed | none |
 | Inspector | `#fsb-inspector-overlay`, `#fsb-inspector-panel`, `#fsb-inspector-indicator` | dashed hover box; panel 20px from bottom and right, 350px wide, up to 400px tall; pill 10px from the top, centred | panel only, open | hover box and pill none; the panel takes clicks |
 
-`markOverlayElement` identifies FSB hosts by role. The status pill and replay player expose their controls to assistive technology.
+`markOverlayElement` identifies FSB hosts by role. The status pill, its bar and the replay player expose their controls to assistive technology.
 
 - **Status pill** (`.pl-body`): black, radius 18 at every size, and a 1px ring in the state colour drawn by its shadow, `0 8px 32px` black at 40%. Widths and heights are set in px so they ease.
-  - **Top row.** The white wordmark sits 12px from the left in a 32px slot. It uses Poppins F at 200 and S at 900 at 17px, with a drawn B. A 1×14 divider in white at 16% separates the mark from the agent name, which uses 9.6px mono capitals at 0.16em in `#94a3b8`. The row adds a check mark when done and shows the 10.5px mono `M:SS` timer. It is 36px tall and grows to 44px when Stop is visible, with a 44×44px target around the Stop glyph. On narrow pages the agent name can shorten to leave room for Stop. FSB's own autopilot omits the divider and agent name (`.anon`).
+  - **Top row.** The white wordmark sits 12px from the left in a 32px slot. It uses Poppins F at 200 and S at 900 at 17px, with a drawn B. A 1×14 divider in white at 16% separates the mark from the agent name, which uses 9.6px mono capitals at 0.16em in `#94a3b8`. The row adds a check mark when done and shows the 10.5px mono `M:SS` timer. It is 36px tall. FSB's own autopilot omits the divider and agent name (`.anon`).
   - **Status line:** system UI 500 at 12.5px on 17px in `#f1f5f9`, two lines at most, then an ellipsis. A count (10.5px mono, `#ffb45c`) sits at the right when the progress label carries a number.
   - **Third row** (`.pl-meta`, 26px): the agent id on hover (`.k-who`), or for a capability call a 24px tick in the state colour, the capability slug in `#cbd5e1` and its readiness tag in `#34d399`, amber when blocked (`.k-cap`). A blocked site shows the note instead (`.pl-note`, 44px, 11.5px on 17px in `#f5cf8f`, `.k-guard`).
   - **Track:** 2px, white at 10%, inset 12px and 14px, 4px from the bottom; a 38% fill sweeps, or `scaleX` shows a known percent.
-  - **Shapes** (`_render`). The seed is 56×36. The top row is 68px plus the timer width, with room for the name, check mark or Stop when present. The full pill takes the status line's width and uses 248px for a capability call or a blocked site. Its height includes the top row, 5px spacing and 17px per status line, plus 20px for a third row or 38px for the note.
+  - **Shapes** (`_render`). The seed is 56×36. The top row is 68px plus the timer width, with room for the name or check mark when present. The full pill takes the status line's width and uses 248px for a capability call or a blocked site. Its height includes the top row, 5px spacing and 17px per status line, plus 20px for a third row or 38px for the note. The open bar is a fourth shape ([Heads up](heads-up.md#anatomy)).
 - **Replay player.** `.fsb-replay-controls` is a `32px auto minmax(80px, 1fr) 54px` grid, at least 44px tall, 12px radius, 10px backdrop blur: a 30px round play/pause, the time, a 3px track under a range input, and a 54×28 speed pill. At 430px wide or less the time hides. Collapsed, a 3px `.fsb-replay-minimal-track` inset 8px remains.
 - **Action glow geometry** (`_buildHighlightSpec`):
   - Target: `_findHighlightTarget` keeps interactive tags and roles. Otherwise it climbs up to 5 ancestors to an interactive one or one at least 32×32, stopping when the next parent is more than 3× wider.
@@ -72,7 +72,7 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
 
 | State | Set by | Accent, ring | Look |
 |---|---|---|---|
-| Done, error, partial, stopped | `lifecycle: 'final'` with that `result`; any other result reads as done | `#34d399` at 55%; `#f87171` at 55%; `#f5a524` at 65%; `#94a3b8` with white at 22% | the timer freezes and the track fills in the accent; done adds a check mark and "Done". The pill holds 3s (`PILL_FINAL_HOLD_MS`), then leaves |
+| Done, error, partial, stopped | `lifecycle: 'final'` with that `result`; any other result reads as done | `#34d399` at 55%; `#f87171` at 55%; `#f5a524` at 65%; `#94a3b8` with white at 22% | the timer freezes and the track fills in the accent; done adds a check mark and "Done". The pill holds 3s (`PILL_FINAL_HOLD_MS`), then leaves. After a run started in the bar it stays while the answer is up (`pin`) |
 | Blocked | `overlayState.guarded` | `#f5a524`, amber at 65% | the note row with the capability's note text; it stays open until the next call |
 | Waiting | `overlayState.reconnecting`, which the page watchdog sets after 60s without a `sessionStatus` | `#94a3b8`, white at 22% | the wordmark at 50%; "Waiting for next automation update", or "Reconnecting to the active page" |
 | Capability call | phase `calling` | `#a78bfa`, violet at 45% | the third row: tick, capability slug and readiness tag ("T1 ready") |
@@ -81,7 +81,7 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
 | Thinking | any other phase | `#ff8c00`, orange at 30% | |
 
 - **Who is acting.** The top row names the MCP client (`clientLabel`), left out for FSB's own autopilot. The short agent id (`agentIdShort`) shows in the third row on hover.
-- **Stop** shows while `overlayState.stoppable` is true and the session is not final.
+- **Stop** is a round button of the bar: a press on the pill opens it beside the pill, for an outside agent too ([Heads up](heads-up.md)).
 - **Fold.** 2.6s after the status last changed, the pill folds to its top line (`PILL_FOLD_AFTER_MS`); a new status opens it again.
 - **Trigger pulses** only relabel a pill that is up. `update()` returns before a pill exists, so a pulse never creates one, and a pill that is leaving keeps leaving.
 - **Clearing.** `update()` with `lifecycle: 'cleared'` only drops a trigger watch back to thinking. Every other clear goes through `dismiss()`, which runs the exit. A frozen pill ignores updates until `reset()`.
@@ -132,7 +132,7 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
 
 | Where | English | Keys |
 |---|---|---|
-| Pill | Stop's name "Stop", "Done", the phase and detail labels such as "Watching DOM for change" | `entry_stop`, `entry_done_pill`, `entry_phase_*`, `entry_detail_*` |
+| Pill | its name "Steer or stop the autopilot", "Done", the phase and detail labels such as "Watching DOM for change" | `headsup_open`, `entry_done_pill`, `entry_phase_*`, `entry_detail_*`, `headsup_status_*` |
 | Badge | "$COUNT$ watching", "$COUNT$ fired" | `entry_watching`, `entry_fired` |
 | Replay | "Replay controls", "Pause replay", "Play replay", "Replay position, forward seek only", "Replay speed $SPEED$. Activate to change to $NEXT$" | `entry_replay_*`, `entry_pause_replay`, `entry_play_replay` |
 | Inspector | "FSB Inspector Mode (Ctrl+Shift+E to exit)", "Click an element to inspect", "Selectors FSB Would Try" | `entry_inspector`, `entry_inspect`, `entry_selectors` |
@@ -141,10 +141,10 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
 
 ## Accessibility
 
-- **Placement.** Drag the pill body 6px to start moving it. The outline marks the nearest slot. Release to save or press Escape to cancel. The six radio controls in the control panel give keyboard and single-click access to the same positions. The page receives automated pointer gestures beneath the pill. [Pill placement](../decisions/0030-pill-placement.md)
-- **Assistive technology.** The status pill exposes Stop and the replay player exposes its playback controls. Decorative overlays are hidden.
+- **Placement.** A press opens the bar; dragging the pill 6px starts moving it. The outline marks the nearest slot. Release to save or press Escape to cancel. The six radio controls in the control panel give keyboard and single-click access to the same positions. The page receives automated pointer gestures beneath the pill. [Pill placement](../decisions/0030-pill-placement.md)
+- **Assistive technology.** The status pill is a button that opens the bar, with Stop in it, and the replay player exposes its playback controls. Decorative overlays are hidden.
 - **Replay player.** `role="group"` named "Replay controls", native buttons, a named range input, a speed button whose name gives the next speed. Toggle and speed show a focus-visible border, the scrubber thumb appears on focus, and focus holds the controls open.
-- **Keyboard.** Ctrl+Shift+E toggles the inspector (the `keydown` listener checks `e.key === 'E'`). The replay controls work by keyboard.
+- **Keyboard.** Enter on the pill opens the bar. Ctrl+Shift+E toggles the inspector (the `keydown` listener checks `e.key === 'E'`). The replay controls work by keyboard.
 - **Not colour alone.** Every state also changes text or shape: the status line, "Done" and its check mark, the third row, the note.
 - **Contrast.** Overlay text sits on its own dark surface, never on page content. Gaps are below; rules in the [accessibility foundation](../foundations/accessibility.md).
 
@@ -170,13 +170,12 @@ Several pins match exact source text, comments included.
 2. **Every overlay colour is a literal.** `overlay.css` only catalogues them, and the style-literal ratchet holds their count.
 3. **The highlight has no caller.** Nothing sends `highlightElement`; only `hide()` calls remain. When used, it rewrites the element's inline `outline`, `box-shadow`, `z-index` and `position`.
 4. **Element highlight ignores reduced motion.** The highlight has no reduced-motion handling. MCP manual actions still show the viewport glow when Animated Action Highlights is off.
-5. **The pill overshoots.** The spawn pop (`cubic-bezier(0.3, 1.5, 0.5, 1)` from 30% scale), the grow curve (`1.22`) and the status line's scale-in from 110% go against the no-bounce and no scale-in rules in the [motion foundation](../foundations/motion.md). They come from the PillMotion board, so they need a recorded exception or a change.
-6. **Inspector close button.** The inspector's close button, "x", has no name.
-7. **Two pause glyphs.** `create()` writes `&#10074;&#10074;` and `update()` writes U+2161.
-8. **English left over.** "Waiting for next automation update" and "Reconnecting to the active page" come from `messaging.js`, outside the gate and `OVERLAY_LABELS`, and show in the pill's status line. The inspector's "OK", "FAIL", "[unique]" and "x" have no keys.
-9. **Keys left from the card.** `entry_automating`, `entry_initializing` and `entry_actions` stay in the ten catalogs, but no script reads them.
-10. **Silence differs by layer.** The page removes the pill 180s after the last status, while the worker's replay plan clears a stored session after 120s. The pill boards say 120s. No test pins the page watchdog.
-11. **Recordings play frame-painted motion at rest.** The viewport glow's bead and the pill's sweep, orbit, ring and breathe are painted on every animation frame, so a recording leaves them out. CSS animations and transitions replay. The replay player's clock is recorded at most once a second.
+5. **Inspector close button.** The inspector's close button, "x", has no name.
+6. **Two pause glyphs.** `create()` writes `&#10074;&#10074;` and `update()` writes U+2161.
+7. **English left over.** "Waiting for next automation update" and "Reconnecting to the active page" come from `messaging.js`, outside the gate and `OVERLAY_LABELS`, and show in the pill's status line. The inspector's "OK", "FAIL", "[unique]" and "x" have no keys.
+8. **Keys left from the card.** `entry_automating`, `entry_initializing` and `entry_actions` stay in the ten catalogs, but no script reads them.
+9. **Silence differs by layer.** The page removes the pill 180s after the last status, while the worker's replay plan clears a stored session after 120s. The pill boards say 120s. No test pins the page watchdog.
+10. **Recordings play frame-painted motion at rest.** The viewport glow's bead and the pill's sweep, orbit, ring and breathe are painted on every animation frame, so a recording leaves them out. CSS animations and transitions replay. The replay player's clock is recorded at most once a second.
 
 ## Sources
 
@@ -184,4 +183,4 @@ Several pins match exact source text, comments included.
 - Tokens and gates: [`overlay.css`](../tokens/overlay.css), [`verify-design-system.mjs`](../../scripts/verify-design-system.mjs), [`check-style-literals.mjs`](../../scripts/check-style-literals.mjs), [`verify-extension-copy.mjs`](../../scripts/verify-extension-copy.mjs).
 - The pill came in PR #173, commits `c51e39486` ("replace the progress card with the compact status pill") and `20b65e0d4`.
 - The "FSB overlays" design canvas ([sources.md](../sources.md)): Lifecycle, Progress, Glow, Target, Replay, Trigger, Inspector and Crawl (the crawl card was removed in v0.9.99 with the site crawler), and the Redesign A boards PillSpec, PillMotion and PillRules that the pill follows. The "Redesign B" (Horizon) board is superseded. The live board's 1.5s actions and 2.4s capability calls are illustrative.
-- Decisions: [0003](../decisions/0003-overlay-accent-ff8c00.md), [0006](../decisions/0006-overlays-in-shadow-dom-top-layer.md), [0008](../decisions/0008-status-pill-replaces-progress-card.md), [0027](../decisions/0027-session-recordings-show-overlays.md).
+- Decisions: [0003](../decisions/0003-overlay-accent-ff8c00.md), [0006](../decisions/0006-overlays-in-shadow-dom-top-layer.md), [0008](../decisions/0008-status-pill-replaces-progress-card.md), [0027](../decisions/0027-session-recordings-show-overlays.md), [0030](../decisions/0030-pill-placement.md), [0041](../decisions/0041-heads-up-replaces-the-side-panel.md), which records the pill's overshooting motion as an exception to the [motion foundation](../foundations/motion.md).

@@ -95,9 +95,8 @@ Onboarding uses the site palette, not the product palette ([0002](../decisions/0
 - **Copied.** `copyCommand()` marks `.install-copy.copied` or `.install-fan-item.copied` for 1600ms and shows the toast.
 - **Done.**
   - `#obPinned` toggles `.ob-confirm.done`. The icon lands in the toolbar mock (`.ob3-tb-fsb.on`) and the puzzle stops pulsing.
-  - On the MCP path, `#obOpenFsb` reads `entry_explore` and opens the control panel (`exploreFsb()`). On the others it reads `entry_open` and opens the side panel (`openFsb()`). Once used, it turns green (`.done`), reads `entry_panel_opened` or `entry_running`, and lights the wordmark (`.ob3-end-mark.is-live`).
-  - If the side panel will not open, `openPopupFallback()` opens the [popup](popup.md).
-- **Toast.** `showToast()` adds `.ob-toast.show` for 2600ms. It only confirms success: copied, opening the side panel, opened, opening the control panel, or the popup fallback. Errors stay inline in `.ob-status-msg.bad`.
+  - `#obOpenFsb` reads `entry_explore` and opens the control panel (`exploreFsb()`), on every path. Above it, the last step tells people to open a website and click FSB, which opens the [Heads up](heads-up.md) bar. Once used, the button turns green (`.done`), reads `entry_panel_opened`, and lights the wordmark (`.ob3-end-mark.is-live`).
+- **Toast.** `showToast()` adds `.ob-toast.show` for 2600ms. It only confirms success: copied, or opening the control panel. Errors stay inline in `.ob-status-msg.bad`.
 - **Theme.** `setupTheme()` reads `prefers-color-scheme: dark` and follows its `change` event. `render()` writes the theme to `.ob` with `els.root.dataset.theme`. In light theme, planes out of focus also drop to 30% opacity (`[data-theme="light"] .ob3-layer[inert]`).
 - **Fit.** `layout()` scales each plane's `.ob3-fit` down until it fits its plane, then to 95% of that (`ZOOM`).
 - **Narrow.**
@@ -197,7 +196,7 @@ Editing a hashed file means recomputing its pinned hash in the same change. Both
 | [fsb-icon-corners.test.js](../../tests/fsb-icon-corners.test.js) | `assets/onboarding/icon48.png` stays byte-identical to the extension's icon; `.ob3-tb-fsb img` and `.ob-pin-row .pi` round it at 22–25% of its size | yes |
 | [mcp-version-parity.test.js](../../tests/mcp-version-parity.test.js) | every tool count in onboarding.js equals the built server's registered tools | yes |
 | [mcp-client-identity-integration.test.js](../../tests/mcp-client-identity-integration.test.js) | onboarding.js still calls `persistCopyClick(clientId, source)` | yes |
-| [onboarding-first-run.test.js](../../tests/onboarding-first-run.test.js) | no `cdnjs`, `fonts.googleapis`, remote `<link>` or remote `@import`; model-discovery.js loads before onboarding.js; the provider key fields and install clients; the popup fallback; `resetKeyStatusIdle()` keeps input focus | no |
+| [onboarding-first-run.test.js](../../tests/onboarding-first-run.test.js) | no `cdnjs`, `fonts.googleapis`, remote `<link>` or remote `@import`; model-discovery.js loads before onboarding.js; the provider key fields and install clients; the last step's way into the control panel; `resetKeyStatusIdle()` keeps input focus | no |
 
 The design checks hold it too.
 

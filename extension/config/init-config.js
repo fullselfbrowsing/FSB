@@ -29,7 +29,6 @@ const defaultConfig = {
   elementCacheSize: 200,
   prioritizeViewport: true,
   animatedActionHighlights: true,
-  showSidepanelProgress: false,
 
   // Credential Manager (Beta)
   enableLogin: false,

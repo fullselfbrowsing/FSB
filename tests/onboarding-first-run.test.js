@@ -145,8 +145,8 @@ async function loadInitConfigHarness() {
       js.indexOf('await validateProvider(provider.id') < js.indexOf('await storageSet(patch)', js.indexOf('async function validateAndContinue')),
       'onboarding stores provider configuration only after validation succeeds'
     );
-    assert(js.includes("chrome.sidePanel.open"), 'Open FSB uses chrome.sidePanel.open');
-    assert(js.includes("url: chrome.runtime.getURL('ui/popup.html')"), 'Open FSB has popup fallback');
+    assert(js.includes("openInternalPage('ui/control_panel.html')"), 'the last button opens the Control Panel');
+    assert(!/sidePanel|popup\.html/.test(js), 'nothing in onboarding opens the removed side panel or popup');
   }
 
   console.log('--- onboarding input focus preservation ---');

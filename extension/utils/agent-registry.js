@@ -1574,13 +1574,12 @@
   };
 
   /**
-   * Phase 240 D-02 carve-out from Phase 238 D-12 (caller-id-ignored). The
-   * three legacy surfaces (popup, sidepanel, autopilot) MUST use constant
-   * agentIds 'legacy:popup' / 'legacy:sidepanel' / 'legacy:autopilot' so
+   * Phase 240 D-02 carve-out from Phase 238 D-12 (caller-id-ignored). FSB's
+   * own surfaces use constant agentIds: 'legacy:headsup' for the bar on the
+   * page and 'legacy:autopilot' for a run no surface claims, so
    * cleanup-on-reload writes the same row back. This is the ONLY API that
    * accepts a caller-supplied agentId; everything else mints fresh via
-   * registerAgent. Pitfall 4: prevents legacy:popup-{1,2,3,...} churn when
-   * popup / sidepanel views are re-opened repeatedly.
+   * registerAgent.
    *
    * Idempotent: a second call for the same surface returns the existing
    * agentId without minting a duplicate record. Unknown surfaces return an
@@ -1593,11 +1592,9 @@
    * @returns Promise<{agentId, ownershipToken: null} | {error, surface}>
    */
   AgentRegistry.prototype.getOrRegisterLegacyAgent = function(surface) {
-    var agentId = surface === 'popup'
-      ? 'legacy:popup'
-      : (surface === 'sidepanel'
-        ? 'legacy:sidepanel'
-        : (surface === 'autopilot' ? 'legacy:autopilot' : null));
+    var agentId = surface === 'headsup'
+      ? 'legacy:headsup'
+      : (surface === 'autopilot' ? 'legacy:autopilot' : null);
     if (!agentId) {
       return Promise.resolve({ error: 'unknown_legacy_surface', surface: surface });
     }
@@ -2227,7 +2224,7 @@
   /**
    * Phase 241 D-05: Install a chrome.storage.onChanged listener so the SW's
    * in-memory cap cache is refreshed whenever any other extension context
-   * (options page, popup, sidepanel) writes a new value. Read-only listener
+   * (the Control Panel) writes a new value. Read-only listener
    * (does NOT write back) so no cross-context loop is possible (Pitfall 4).
    * Best-effort; never throws if chrome.storage.onChanged is absent.
    *

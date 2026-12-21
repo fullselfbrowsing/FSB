@@ -1,0 +1,149 @@
+# Heads up
+
+Status: current. It replaced the side panel and the popup ([decision 0041](../decisions/0041-heads-up-replaces-the-side-panel.md)).
+
+## What it is
+
+Heads up is where people use the autopilot: on the page it works on. Clicking FSB in the toolbar opens a text box at the bottom of the page. The [status pill](overlays.md) shows the run, and opens into the same box to steer or stop it. Answers, conversations and questions open in one card above it.
+
+The name is for the code and the docs. It stays English in every locale and appears nowhere on screen; the copy says "FSB" and "the autopilot".
+
+| Part | Where | What it does |
+|---|---|---|
+| The bar and its round buttons | [`content/heads-up.js`](../../extension/content/heads-up.js), on the pill of [`visual-feedback.js`](../../extension/content/visual-feedback.js) (`setBar`, `showEnd`, `pin`) | draws the worker's state, reports presses |
+| The text box and the card | [`ui/heads-up.html`](../../extension/ui/heads-up.html), [`.css`](../../extension/ui/heads-up.css), [`.js`](../../extension/ui/heads-up.js), one extension frame each | what the user types and reads |
+| The state | [`utils/heads-up-controller.js`](../../extension/utils/heads-up-controller.js), in the service worker | one entry per tab: draft, queue, run, answer, card |
+| Conversations | [`utils/conversation-log.js`](../../extension/utils/conversation-log.js), [`utils/tab-conversations.js`](../../extension/utils/tab-conversations.js) | the saved messages, and which conversation a tab is in |
+
+- **How it opens.** The toolbar icon (`onIcon`): it opens the bar, and closes it when it is open. A press on the pill does the same (`tap`). On a page Chrome keeps extensions off, the icon opens the [control panel](control-panel.md).
+- **The page never gets the text.** Keys typed in a page's own document reach its listeners, shadow roots included ([0009](../decisions/0009-secret-input-in-extension-frame.md)). So the box and the card are extension frames. A frame shows nothing until the worker accepts its token, which the content script gets for the frame it made and hands over on a private message port. A page that embeds the file gets an empty frame.
+- **The page cannot press anything.** The shadow root is closed, a click the page makes up is ignored (`isTrusted`), and buttons that approve something wait until the card has been in plain sight for 400ms (`ARM_MS`).
+- **State outlives the page.** A navigation ends the frames, so the worker keeps the draft, the answer and the conversation and sends them to the next page. When a run moves to another tab, the bar goes with it.
+- **Who gets what.** A run started here can be steered and stopped. An outside agent's run (Claude Code and others, over MCP) gets Stop only. In Safari, which is MCP-only, there is no text box.
+
+Boards: "Autopilot redesign" in [sources.md](../sources.md).
+
+## Palette and tokens
+
+The overlay family, `--fsb-ov-*` in [`overlay.css`](../tokens/overlay.css). Never `#ff6b35` or `--fsb-*`.
+
+| Use | Token | Value |
+|---|---|---|
+| Pill, buttons, card | `--fsb-ov-pill-surface`, `--fsb-ov-pill-shadow` | `#000000` with a 1px ring and `0 8px 32px` black at 40% |
+| Ring of the open bar and the buttons | `--fsb-ov-bar-ring` | orange at 60% |
+| Text, quiet text | `--fsb-ov-pill-text`, `--fsb-ov-pill-muted` | `#f1f5f9`, `#94a3b8` |
+| Send with text in the box, main buttons | `--fsb-ov-accent` with `--fsb-ov-on-accent` | `#ff8c00` with `#0b0b0d` on it |
+| Focus, links | `--fsb-ov-focus` | `#ffb45c` |
+| Buttons and rows, hover, lines | `--fsb-ov-fill`, `--fsb-ov-fill-hover`, `--fsb-ov-line` | white at 8%, 13%, 14% |
+| Done, partial, failed | `--fsb-ov-done`, `--fsb-ov-guarded`, `--fsb-ov-error` | `#34d399`, `#f5a524`, `#f87171` |
+
+- **Two places hold copies.** A shadow root and an extension frame cannot read these variables. `content/heads-up.js` writes the values into its stylesheet, and `ui/heads-up.css` lists them on `:root`, each with a comment that names its token. `checkOverlayTokens` in [`verify-design-system.mjs`](../../scripts/verify-design-system.mjs) fails when a copy differs.
+- **Type.** `500 13px system-ui` for the box and the card, 19px lines for answers. Labels, times and code use the platform monospace stack ([0012](../decisions/0012-platform-mono-for-technical-text.md)); labels are 9.6px capitals at 0.16em, like the pill's agent name.
+
+## Anatomy
+
+- **The bar.** The pill grows to 320px wide (`PILL_BAR_W`), less on a page too narrow for it and its buttons (180px at least), and 44px tall. The box grows a line of 18px at a time to six lines, then scrolls.
+  - **Ask:** the box alone fills the pill.
+  - **Steer:** one line of the run's status stays on top, and the box sits below in a field of its own (white at 6%, radius 12).
+- **Round buttons** (`.hu-orb`), 44px, 8px from the pill and from each other:
+
+| Button | Shown | Does |
+|---|---|---|
+| Control panel (sliders) | while the bar is open | opens the control panel |
+| History (clock) | while the bar is open, in Chrome | opens or closes the list of conversations |
+| Send (up arrow), Steer (turn arrow) | while there is a text box | sends the text; orange once the box has text |
+| Stop (square) | while a run works | stops it |
+
+  At a center position, control panel and history are on the left, and send and stop on the right. In a corner all of them are on the inner side.
+- **The card** (`.hu-card`), 8px above the pill, or below it at a top position. It is 320px wide, or 480px for an answer with a table, code, a chart or a diagram. The list grows to 356px, the others to 440px, then the card scrolls. It has the pill's look with radius 18.
+
+| Card | Holds |
+|---|---|
+| Result | the answer as Markdown, steps and time; for a partial or failed run, what to do next and Try again |
+| Conversations | this tab's conversations, then "earlier" ones; a dot in the outcome's colour, title, age, outcome, steps |
+| Conversation | the messages, the last run's steps folded, and New chat, Watch, Replay, Delete |
+| Not started | why a task could not start, with Try again and Open settings, or a command to copy |
+| Permission | "Let $NAME$ control this browser?" for a task handed to a coding agent |
+| An agent's run | its last calls and Stop |
+| Tab in use | which agent holds the tab, and Take control |
+| Replay | what a replay would do, and Approve replay; or a step whose outcome is unclear, with Retry, Skip and Stop |
+
+  Every card has a close button except the list, Tab in use, a live agent's run and a paused replay. The last one needs an answer.
+
+## States
+
+| State | On the page | Ends when |
+|---|---|---|
+| Idle | nothing | the icon is clicked |
+| Ask | the box and the round buttons; the placeholder says what to do | text is sent, Escape, a click elsewhere, or the icon. The draft stays |
+| Running | the pill as in [overlays](overlays.md#states) | the run ends, or the pill is pressed |
+| Steer | the status line, the box, Steer and Stop | as Ask |
+| Done, partial, failed | the pill shows the outcome, the time and one line; the Result card stays | the card is closed. A press on the pill asks a follow-up |
+| Stopped | "Task stopped" | 3 seconds pass |
+| Locked | the box is read-only and names the agent that uses the tab; the Tab in use card is up | Take control, or that agent ends |
+
+- **Sending.** Enter sends, Shift+Enter makes a new line. While a run works, Alt+Enter (Option+Enter on a Mac) queues the text as the next task.
+- **Text a run did not take comes back.** A message the run never read, and a queued follow-up after a stop, go back into the box in front of any draft, with a line in the card. They never run on their own.
+- **Follow-ups.** While a Result or an opened conversation is up, the box continues it. Closing the card starts a new conversation.
+- **Typing hold** (`hold`). While the user types in the steer box, a call that needs the keyboard waits, up to 60s after the last key (`TYPING_IDLE_MS`), and the pill says "Waiting while you type". A call that acts on the page without the keyboard waits for a 600ms pause, 5s at most. Reads go on. After a click by the run, the focus goes back to the box.
+- **A sheet comes first.** While the vault's sheet asks on a tab, the icon does nothing there.
+
+## Motion
+
+| Part | Timing |
+|---|---|
+| Pill to bar and back | the pill's own shape curves: grow 0.52s `cubic-bezier(0.5, 0, 0.15, 1.22)`, shrink 0.42s. The box fades in over 0.3s after 0.2s |
+| Round buttons | out from behind the pill in 0.42s, `cubic-bezier(0.3, 1.5, 0.5, 1)`, from 30% scale and a 6px blur, after 0.3s; the outer ones 0.1s later. Back in 0.3s |
+| Card | 0.46s, `cubic-bezier(0.5, 0, 0.15, 1.22)`, from 8px lower, 96% scale and a 4px blur; out in 0.26s |
+| Leaving | the bar fades in one beat of 300ms (`PILL_QUICK_EXIT_MS`); the pill's own exit is in [overlays](overlays.md#motion) |
+
+The overshoot is the recorded exception in [0041](../decisions/0041-heads-up-replaces-the-side-panel.md). **Reduced motion:** no transitions; everything appears and goes at once.
+
+## Copy and i18n
+
+- **Helpers.** The bar uses `ov(key, english, subs)`. The frame uses `say` for its own keys and `line` for sentences other surfaces share, found by their English text in the exact maps.
+- **Keys** start with `headsup_`, in all ten catalogs.
+- **Not translated:** what the user and the model wrote, step labels a page named, agent names and codes. They carry `translate="no"` or show as sent.
+- **The gate.** [`verify-extension-copy.mjs`](../../scripts/verify-extension-copy.mjs) lists the frame's page and script and the content script in `SCOPE`.
+
+| Where | English |
+|---|---|
+| Placeholders | "Ask FSB to do something on this tab", "Steer: add or change an instruction", "Ask a follow-up", "$NAME$ is using this tab" |
+| Status line | "Reading the page", "Got it. Adjusting the plan", "Queued for when this task ends", "Waiting while you type" |
+| Labels | "Result", "Not finished", "Not started", "Conversations", "this tab", "earlier", "Tab in use", "Permission" |
+
+## Accessibility
+
+- **Keyboard.** The pill is a button (`.pl-open`) named "Steer or stop the autopilot". Focus goes to the box as the bar opens. Escape closes the list, then the bar. Closing keeps the draft.
+- **Targets** are 44px: the round buttons, rows, card buttons, and the 24px close and back icons, which carry a larger press area.
+- **Names.** Each round button has an `aria-label` that says what it does, and Send changes to "Steer the autopilot" with the state. A button that cannot act says so with `aria-disabled`. The history button says whether the list is open.
+- **Reading out.** A new card is announced politely. The list and an agent's live feed are not.
+- **Focus** is a 2px `#ffb45c` outline. When a card is drawn again, focus stays on the same button.
+- **Not colour alone.** Every outcome has a word beside its dot.
+- **High contrast.** Under `forced-colors` buttons get an edge and the dots keep their colour.
+
+## Tests that pin it
+
+- [`heads-up-controller.test.js`](../../tests/heads-up-controller.test.js): the state per tab, starting, steering, queueing, stopping, answers, the typing hold, hand-offs, replays, and who may talk to the worker.
+- [`heads-up-frame.test.js`](../../tests/heads-up-frame.test.js): the frame's handshake, the text box, every card, and that approve buttons wait.
+- [`heads-up-bar.test.js`](../../tests/heads-up-bar.test.js): the bar on the real pill: buttons per state and position, real clicks only, closing, answers that stay, giving way to another agent.
+- [`heads-up-stores.test.js`](../../tests/heads-up-stores.test.js): saved conversations and which tab is in which.
+- [`delegation-tab-follow.test.js`](../../tests/delegation-tab-follow.test.js): a handed-off run that changes tabs.
+- [`browser-editing-actions.test.mjs`](../../tests/browser-editing-actions.test.mjs), run by `pretest` in a headless Chrome: a press opens the bar, and its buttons are in view and clear of it at all six positions and in a 480px window.
+- [`action-icon-behavior.test.js`](../../tests/action-icon-behavior.test.js), [`chrome-mcp-only.test.js`](../../tests/chrome-mcp-only.test.js): what the toolbar icon does in both builds.
+- Gates: `checkOverlayTokens`, the style-literal ratchet and the copy gate.
+
+## Known issues
+
+1. **A page's modal dialog blocks it.** While a page shows a modal `<dialog>`, everything outside it takes no input, the bar included. Not yet checked in Chrome.
+2. **A tab that is still loading waits.** The bar needs FSB's content script, and FSB waits up to 5s for a loading page before it adds it.
+3. **No start from a new tab.** Chrome keeps extensions off its own pages, so the icon opens the control panel there.
+4. **No microphone.** Voice input left with the side panel and is meant to come back here.
+5. **Clear all is only in the control panel.** The card deletes one conversation at a time.
+
+## Sources
+
+- The code named above, `fsbHeadsUp` and `fsbOnActionClicked` in [`background.js`](../../extension/background.js), and [`pill-placement.js`](../../extension/content/pill-placement.js).
+- The "Autopilot redesign" canvas, 9 boards beside the prototype: StateCompose, StateTyped, StateRun, StateSteer, StateDone, StateHistory, StateMini, MotionCompose and MotionSteer. The boards draw no failed run, opened conversation, permission, replay or locked tab; those follow the same card.
+- Differences from the boards: a click outside closes the bar without a scrim, the box grows for a long task, and an answer stays up while a follow-up is written.
+- Decisions: [0008](../decisions/0008-status-pill-replaces-progress-card.md), [0009](../decisions/0009-secret-input-in-extension-frame.md), [0030](../decisions/0030-pill-placement.md), [0039](../decisions/0039-composer-stays-live-during-a-pi-run.md), [0041](../decisions/0041-heads-up-replaces-the-side-panel.md).

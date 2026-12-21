@@ -1407,8 +1407,9 @@ test('MV3 public navigation recovers owned tabs before and after keyboard input'
 });
 
 // Pointer capture, popover stacking and centered width transitions require a
-// real browser. Only the extension storage and Stop message are simulated.
-test('the live pill docks at six positions and saves only completed user drags', { skip: !chrome }, async () => {
+// real browser. Only the extension's storage, its worker and the text box's
+// frame are simulated.
+test('the live pill docks at six positions, opens into the bar and saves only completed user drags', { skip: !chrome }, async () => {
   const url = 'data:text/html,' + encodeURIComponent('<title>pill-placement</title><button>Page control</button>');
   const { ws, close } = await openFixture('pill-placement', url);
   const read = file => readFileSync(new URL('../extension/' + file, import.meta.url), 'utf8');
@@ -1432,15 +1433,20 @@ test('the live pill docks at six positions and saves only completed user drags',
             }
           }
         },
-        runtime: { sendMessage(message) { messages.push(message.action); } }
+        runtime: {
+          id: 'fixture',
+          getURL: file => 'https://fsb.invalid/' + file,
+          async sendMessage(message) { if (message.do !== 'token') messages.push(message.do || message.action); }
+        }
       };
       function choose(value) { changed({ fsbPillPosition: { newValue: value } }, 'local'); }
       ${read('utils/pill-position.js')}
       ${read('content/pill-placement.js')}
       ${read('content/visual-feedback.js')}
+      ${read('content/heads-up.js')}
       const pill = FSB.progressOverlay;
       pill.create();
-      pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Checking the page' }, stoppable: true });
+      pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Checking the page' } });
       const { area, dock, preview } = pill.placement;
     `);
     assert.equal(await evaluate(ws, 'area.hidden'), true, 'first paint waits for storage');
@@ -1463,8 +1469,9 @@ test('the live pill docks at six positions and saves only completed user drags',
     assert.ok(Math.abs(centered.left + centered.width / 2 - viewportWidth / 2) < 1, 'uneven safe insets keep the viewport midpoint');
     await evaluate(ws, "area.style.removeProperty('--pill-left');");
     await evaluate(ws, "choose('broken');");
-    assert.equal(await evaluate(ws, 'pill.placement.position'), 'top-right');
+    assert.equal(await evaluate(ws, 'pill.placement.position'), 'bottom-center');
 
+    await evaluate(ws, "choose('top-right');");
     const r = await rect();
     const x = r.x + 12, y = r.y + 16;
     await mouse('mousePressed', x, y);
@@ -1484,26 +1491,41 @@ test('the live pill docks at six positions and saves only completed user drags',
     assert.deepEqual(await evaluate(ws, 'writes'), ['bottom-left']);
     assert.equal(await evaluate(ws, 'preview.hidden'), true);
 
-    const stopBounds = () => evaluate(ws, `(() => {
-      const button = pill.shadow.querySelector('.pl-stop').getBoundingClientRect();
+    // A press that is no drag opens the bar. The worker answers with its state.
+    const at = await rect();
+    await mouse('mousePressed', at.x + 12, at.y + 16);
+    await mouse('mouseReleased', at.x + 12, at.y + 16);
+    assert.deepEqual(await evaluate(ws, 'messages'), ['open']);
+    assert.deepEqual(await evaluate(ws, 'writes'), ['bottom-left'], 'a press moves nothing');
+    await evaluate(ws, "FSB.headsUp.apply({ open: 'steer', field: true, running: true, own: true, steerable: true, canAsk: true })");
+    const buttons = () => evaluate(ws, `(() => {
       const body = pill.shadow.querySelector('.pl-body').getBoundingClientRect();
-      return {
-        button: button.toJSON(),
-        fits: button.top >= body.top && button.bottom <= body.bottom
-          && button.left >= body.left && button.right <= body.right
-      };
+      return ['send', 'stop', 'history', 'panel'].map(name => {
+        const r = pill.shadow.querySelector('.hu-' + name).getBoundingClientRect();
+        return { name, x: r.x, y: r.y, width: r.width, height: r.height,
+          inView: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight,
+          clear: r.right <= body.left || r.left >= body.right, left: r.right <= body.left };
+      });
     })()`);
-    const expanded = await stopBounds();
-    assert.ok(expanded.fits && expanded.button.width >= 44 && expanded.button.height >= 44,
-      'the expanded pill keeps the full Stop target inside its body');
-    await evaluate(ws, 'pill._folded = true; pill._render();');
-    const { button: stop, fits } = await stopBounds();
-    assert.ok(fits && stop.width >= 44 && stop.height >= 44,
-      'the folded pill keeps the full Stop target inside its body');
+    for (const position of ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right']) {
+      await evaluate(ws, `choose(${JSON.stringify(position)})`);
+      await sleep(50);
+      const all = await buttons();
+      for (const one of all) {
+        assert.ok(one.inView && one.clear && one.width === 44 && one.height === 44,
+          `${one.name} is a full 44px target beside the bar at ${position}: ${JSON.stringify(one)}`);
+      }
+      const side = position.split('-')[1];
+      assert.deepEqual(all.map(one => one.left), side === 'center' ? [false, false, true, true] : Array(4).fill(side === 'right'),
+        `the buttons are on the inner side at ${position}`);
+      assert.equal(new Set(all.map(one => Math.round(one.x))).size, 4, `no two buttons share a place at ${position}`);
+    }
+    const stop = (await buttons()).find(one => one.name === 'stop');
     await mouse('mousePressed', stop.x + stop.width / 2, stop.y + stop.height / 2);
     await mouse('mouseReleased', stop.x + stop.width / 2, stop.y + stop.height / 2);
-    assert.deepEqual(await evaluate(ws, 'messages'), ['stopAutomation']);
-    assert.deepEqual(await evaluate(ws, 'writes'), ['bottom-left']);
+    assert.deepEqual(await evaluate(ws, 'messages'), ['open', 'stop']);
+    await evaluate(ws, "pill.shadow.querySelector('.hu-stop').click()");
+    assert.deepEqual(await evaluate(ws, 'messages'), ['open', 'stop'], 'a click made up by a script does nothing');
 
     // Use the service worker's actual routing wrapper around a native click
     // at Stop's coordinates. The document under the pill should receive it.
@@ -1526,20 +1548,23 @@ test('the live pill docks at six positions and saves only completed user drags',
       await mouse('mouseReleased', stop.x + stop.width / 2, stop.y + stop.height / 2);
     });
     assert.equal(await evaluate(ws, 'pageClicks'), 1);
-    assert.deepEqual(await evaluate(ws, 'messages'), ['stopAutomation']);
+    assert.deepEqual(await evaluate(ws, 'messages'), ['open', 'stop']);
     await assert.rejects(route(1, 'cdpDrag', async () => { throw new Error('interrupted'); }), /interrupted/);
     assert.equal(await evaluate(ws, 'getComputedStyle(dock).pointerEvents'), 'auto');
 
-    await cdp(ws, 'Emulation.setDeviceMetricsOverride', { width: 240, height: 600, deviceScaleFactor: 1, mobile: false });
-    await evaluate(ws, `
-      pill.update({
-        lifecycle: 'running', phase: 'acting', clientLabel: 'Antigravity',
-        display: { detail: 'Checking a narrow page' }, stoppable: true
-      });
-    `);
-    const narrow = await stopBounds();
-    assert.ok(narrow.fits && narrow.button.width >= 44 && narrow.button.height >= 44,
-      'the Stop target remains fully visible beside a long name in a narrow viewport');
+    // A click on the page itself closes the bar.
+    await mouse('mousePressed', 5, 300);
+    await mouse('mouseReleased', 5, 300);
+    assert.deepEqual(await evaluate(ws, 'messages'), ['open', 'stop', 'close']);
+
+    await cdp(ws, 'Emulation.setDeviceMetricsOverride', { width: 480, height: 600, deviceScaleFactor: 1, mobile: false });
+    for (const position of ['bottom-center', 'bottom-right']) {
+      await evaluate(ws, `choose(${JSON.stringify(position)}); pill._render();`);
+      await sleep(50);
+      for (const one of await buttons()) {
+        assert.ok(one.inView && one.clear && one.width === 44, `${one.name} stays in a narrow window at ${position}: ${JSON.stringify(one)}`);
+      }
+    }
   } finally {
     await close();
   }

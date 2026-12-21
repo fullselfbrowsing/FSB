@@ -760,7 +760,9 @@
     if (node.nodeType !== 1) return;
     var name = String(node.localName || '');
     var lower = name.toLowerCase();
-    if (!name || lower === 'script' || lower === 'link' || lower === 'template') return;
+    if (!name || lower === 'script' || lower === 'link' || lower === 'template' || lower === 'iframe') return;
+    // The bar's buttons and cards (content/heads-up.js) are not part of a run.
+    if (hasClass(node, 'hu-part')) return;
     if (lower === 'style') {
       out.css.push(String(node.textContent || ''));
       return;

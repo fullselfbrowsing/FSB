@@ -223,7 +223,7 @@
   }
 
   // Realm detection: the SW loads this via importScripts (no `document`); the
-  // control panel + sidepanel load it via <script src> in a page realm (has
+  // control panel loads it via <script src> in a page realm (has
   // `document`). Only the SW's _storageChain can serialize append vs clear --
   // the page realm holds a separate mutex instance, so a page-side clear must
   // delegate to the SW.
@@ -247,7 +247,7 @@
   // in-flight appends (an unlocked clear-then-append could resurrect the just-
   // cleared entry, contradicting the "permanently deletes all local audit
   // entries" contract shown to the user). When called from a page realm
-  // (control panel / sidepanel), the clear delegates to the SW so it runs on
+  // (the control panel), the clear delegates to the SW so it runs on
   // the SAME _storageChain instance that append() uses; a page-realm chain
   // would be a distinct mutex and could not serialize against the SW.
   function getEntries(opts) {

@@ -1,0 +1,1365 @@
+/**
+ * Heads up: what the autopilot shows on the page, as the service worker keeps
+ * it (self.fsbHeadsUp). The user types a task in a bar at the bottom of the
+ * page, steers or stops it there, and reads the answer in a card above it.
+ *
+ * Who draws what. A page and its frames die on every navigation, so the state
+ * lives here, one entry per tab, in memory and in chrome.storage.session:
+ *   content/heads-up.js   the bar's buttons around the status pill. It gets
+ *                         `pageState` (no text the user typed and no answer)
+ *                         and sends { action: 'headsUp', do } messages;
+ *   ui/heads-up.html      two extension frames in that bar: 'field' (the text
+ *                         box) and 'card' (answers, conversations, prompts).
+ *                         Keys typed in a page's own shadow root reach the
+ *                         page's listeners (design-system/decisions/0009),
+ *                         so all text goes through these frames.
+ *
+ * Trust. A page can embed ui/heads-up.html too. A frame therefore proves
+ * itself: this worker mints a random token per tab and role, the content
+ * script hands it to the frame it made (postMessage to the extension's own
+ * origin), and the frame presents it over the 'fsb-heads-up' port. A frame
+ * without the token gets nothing and can start nothing. A token belongs to
+ * the first document that presents it.
+ *
+ * Runs. The bar starts a task with the same messages the extension's pages
+ * send (deps.dispatch), and learns how it ended from the worker's lifecycle
+ * bus. Three kinds of run show in a tab:
+ *   own      started here. The user can steer it (run.steerable) and stop it;
+ *   agent    handed to a coding agent from here (run.kind 'agent'): Stop, and
+ *            its feed in the card;
+ *   outside  another agent, over MCP: Stop only. Nothing is stored for it.
+ *
+ * Text a run never read. A message sent to a run that ended first comes back
+ * into the text box and never runs on its own; a queued follow-up runs when
+ * the task ends, or comes back after a stop.
+ *
+ * Typing hold. While the user types in the steer box, a call of the run that
+ * needs the keyboard waits (`hold`): FSB's keys and the user's would mix. It
+ * ends when the box closes, or after TYPING_IDLE_MS without a key. Other
+ * calls go on; one that acts on the page only waits for a short pause in the
+ * typing, so its click does not take the focus in the middle of a word.
+ *
+ * createHeadsUp(deps) makes an instance. deps, all from background.js:
+ *   chrome            storage, runtime and tabs;
+ *   log, tabStore     utils/conversation-log.js and utils/tab-conversations.js;
+ *   dispatch(request) runs one of the worker's message handlers, as a page of
+ *                     the extension would call it;
+ *   deliver(tabId, message, { inject })  sends to the tab's top frame;
+ *   status(tabId, data)                  the status pill's line;
+ *   restricted(url), openPanel(tab, section), openTab(url);
+ *   liveSession(tabId)       the FSB session working in a tab, or null;
+ *   sessionInfo(sessionId)   { steps } while the run is known, else null;
+ *   delegation(id)           a delegated run's snapshot, or null;
+ *   foreignOwner(tabId)      { agentId, label, working, delegationId } of the
+ *                            outside agent holding a tab, or null;
+ *   stopOutside(tabId)       stops an outside agent's use of a tab;
+ *   describe(tool, params)   a step in words;
+ *   replayLabel(step)        a recorded step in words;
+ *   restored()               settles once the worker has restored its sessions;
+ *   canAsk                   false on builds without the built-in autopilot;
+ *   now, sleep               a clock and a timer, for tests.
+ */
+(function (root) {
+  'use strict';
+
+  const PORT = 'fsb-heads-up';
+  const PAGE = 'ui/heads-up.html';
+  const KEY = 'fsbHeadsUp';
+  const ROLES = Object.freeze(['field', 'card']);
+  const MAX_TEXT = 20000;
+  const LIST_LIMIT = 60;
+  const STEP_LIMIT = 40;
+  // The hold ends this long after the last key, so a box left open cannot
+  // stop a run for good.
+  const TYPING_IDLE_MS = 60000;
+  // A call that acts on the page without typing waits for a pause this long.
+  const TYPING_PAUSE_MS = 600;
+  const TYPING_PAUSE_MAX_MS = 5000;
+  const POLL_MS = 150;
+
+  const REFUSED = 'refused';
+
+  function plainText(value, max) {
+    const text = typeof value === 'string' ? value : '';
+    return text.length > (max || MAX_TEXT) ? text.slice(0, max || MAX_TEXT) : text;
+  }
+
+  function joinText(first, second) {
+    const a = String(first || '').trim();
+    const b = String(second || '').trim();
+    return a && b ? a + '\n' + b : a || b;
+  }
+
+  function blank() {
+    return {
+      open: null,          // 'ask', 'steer' or null
+      draft: '',           // the text box, kept when it closes
+      queue: '',           // a follow-up for when the task ends
+      returned: null,      // 'unread' or 'queued': the draft holds text a run did not take
+      run: null,           // { kind, sessionId, task, startedAt, steerable, conversationId }
+      starting: null,      // { id, task } between Send and the run's first answer
+      result: null,        // { tone, text, task, steps, ms, sessionId, ... }
+      card: null,          // { view, ... }
+      locked: null,        // { agentId, label } while an outside agent holds the tab
+      seen: [],            // conversations used in this tab, newest first
+      tokens: {},          // role -> token
+      docs: {}             // role -> the document that presented it
+    };
+  }
+
+  // Tabs with nothing to remember are not stored.
+  function worthKeeping(st) {
+    return !!(st.open || st.draft || st.queue || st.run || st.result || st.card || st.seen.length);
+  }
+
+  function createHeadsUp(deps) {
+    const chromeApi = deps.chrome;
+    const log = deps.log;
+    const tabStore = deps.tabStore;
+    const now = deps.now || Date.now;
+    const sleep = deps.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    const canAsk = deps.canAsk !== false;
+
+    const tabs = new Map();      // tabId -> state
+    const ports = new Map();     // tabId -> { field, card }
+    const typing = new Map();    // tabId -> { openedAt, keyAt }
+    let loading = null;
+    let restored = false;        // the worker knows its sessions again
+    let writes = Promise.resolve();
+    let dirty = false;
+
+    function randomId() {
+      const bytes = new Uint8Array(18);
+      root.crypto.getRandomValues(bytes);
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    // ---- state ---------------------------------------------------------------
+
+    function ready() {
+      if (!loading) {
+        loading = (async () => {
+          let stored = null;
+          try { stored = (await chromeApi.storage.session.get(KEY))[KEY]; } catch (_error) { /* starts empty */ }
+          const entries = stored && stored.v === 1 && stored.tabs && typeof stored.tabs === 'object' ? stored.tabs : {};
+          for (const id of Object.keys(entries)) {
+            const tabId = Number(id);
+            if (!Number.isInteger(tabId) || tabs.has(tabId)) continue;
+            // A start that was cut off by a restart is over: its text comes back.
+            const st = Object.assign(blank(), entries[id]);
+            if (st.starting) {
+              st.draft = joinText(st.starting.task, st.draft);
+              st.starting = null;
+            }
+            tabs.set(tabId, st);
+          }
+          Promise.resolve(deps.restored && deps.restored()).then(() => { restored = true; });
+        })();
+      }
+      return loading;
+    }
+
+    function at(tabId) {
+      let st = tabs.get(tabId);
+      if (!st) {
+        st = blank();
+        tabs.set(tabId, st);
+      }
+      return st;
+    }
+
+    // One write at a time; changes made during a write go out in the next.
+    function save() {
+      if (dirty) return writes;
+      dirty = true;
+      writes = writes.then(async () => {
+        dirty = false;
+        const out = {};
+        for (const [tabId, st] of tabs) if (worthKeeping(st)) out[tabId] = st;
+        await chromeApi.storage.session.set({ [KEY]: { v: 1, tabs: out } });
+      }).catch(() => { /* the state in memory stands */ });
+      return writes;
+    }
+
+    function tabOfSession(sessionId) {
+      if (!sessionId) return null;
+      for (const [tabId, st] of tabs) if (st.run && st.run.sessionId === sessionId) return tabId;
+      return null;
+    }
+
+    function tabOfDelegation(delegationId) {
+      if (!delegationId) return null;
+      for (const [tabId, st] of tabs) if (st.run && st.run.delegationId === delegationId) return tabId;
+      return null;
+    }
+
+    // ---- what the page and the frames see --------------------------------------
+
+    // For the content script: which buttons and frames to show. No text the
+    // user typed and no answer crosses here.
+    function pageState(tabId) {
+      const st = at(tabId);
+      const running = !!st.run || !!st.starting;
+      const steerable = !!st.run && st.run.steerable === true;
+      return {
+        canAsk,
+        open: st.open,
+        field: st.open === 'ask' || (st.open === 'steer' && steerable),
+        locked: !!(st.locked && st.open === 'ask'),
+        running,
+        own: !!st.run || !!st.starting,
+        steerable,
+        card: !!st.card,
+        list: !!st.card && st.card.view === 'list',
+        result: st.result && !running
+          ? { tone: st.result.tone, ms: st.result.ms || 0, id: st.result.id || st.result.sessionId || '' }
+          : null
+      };
+    }
+
+    function fieldState(tabId) {
+      const st = at(tabId);
+      let hint = 'ask';
+      if (st.open === 'steer') hint = 'steer';
+      else if (st.locked) hint = 'locked';
+      else if (st.result || (st.card && st.card.view === 'conversation')) hint = 'follow';
+      return { type: 'state', open: st.open, hint, agent: st.locked ? st.locked.label : '' };
+    }
+
+    // A run can have a thousand entries, and the card is sent again for each new
+    // one: it gets a count and the last few.
+    function agentRun(delegationId) {
+      const snapshot = deps.delegation(delegationId);
+      if (!snapshot) return null;
+      const calls = (snapshot.entries || []).filter((entry) => entry.kind === 'tool-call' && entry.tool && entry.tool.status !== 'succeeded');
+      return {
+        name: (snapshot.provider && snapshot.provider.label) || '',
+        state: snapshot.state,
+        code: (snapshot.terminal && snapshot.terminal.code) || '',
+        calls: calls.length,
+        recent: calls.slice(-6).map((entry) => ({ text: entry.title || entry.tool.name, failed: entry.tool.status === 'failed' }))
+      };
+    }
+
+    async function cardState(tabId) {
+      const st = at(tabId);
+      const card = st.card;
+      if (!card) return { type: 'card', view: null };
+      const base = { type: 'card', view: card.view, busy: !!st.run || !!st.starting, returned: st.returned };
+      if (card.view === 'list') return Object.assign(base, { rows: await listRows(tabId) });
+      if (card.view === 'conversation') return Object.assign(base, await conversationView(tabId, card));
+      if (card.view === 'result') return Object.assign(base, { result: st.result });
+      if (card.view === 'locked') return Object.assign(base, { agent: st.locked ? st.locked.label : '', failed: card.failed === true });
+      if (card.view === 'agent') return Object.assign(base, card, { run: agentRun(card.delegationId) });
+      return Object.assign(base, card);
+    }
+
+    function post(tabId, role, message) {
+      const port = ports.get(tabId) && ports.get(tabId)[role];
+      if (!port) return false;
+      try {
+        port.postMessage(message);
+        return true;
+      } catch (_error) {
+        return false;
+      }
+    }
+
+    // Sends the tab its state. `inject` puts the content scripts in first when
+    // the page has none, which only a click by the user asks for.
+    async function push(tabId, options) {
+      const st = at(tabId);
+      save();
+      post(tabId, 'field', fieldState(tabId));
+      if (st.card) {
+        const pending = ++cardSequence;
+        cardState(tabId).then((state) => {
+          if (pending === cardSequence || state.view === (at(tabId).card && at(tabId).card.view)) post(tabId, 'card', state);
+        }).catch(() => {});
+      }
+      const inject = !!(options && options.inject);
+      return deps.deliver(tabId, { action: 'headsUp', state: pageState(tabId) }, { inject });
+    }
+    let cardSequence = 0;
+
+    function setDraft(tabId, text) {
+      at(tabId).draft = plainText(text);
+      post(tabId, 'field', { type: 'draft', text: at(tabId).draft });
+    }
+
+    // ---- conversations ---------------------------------------------------------
+
+    const withLog = (change) => log.update(chromeApi.storage.local, change);
+
+    async function append(conversationId, role, text, extra) {
+      if (!conversationId || !text) return;
+      try {
+        await withLog((envelope) => {
+          if (extra && extra.terminal && log.hasTerminalForSession(envelope, conversationId, extra.sessionId)) return false;
+          return log.appendMessage(envelope, conversationId, Object.assign({
+            role, content: text, timestamp: now(), kind: 'text'
+          }, extra || {}));
+        });
+      } catch (_error) { /* the run goes on without its transcript */ }
+    }
+
+    let storeWrites = Promise.resolve();
+    function withTabStore(change) {
+      const task = storeWrites.then(async () => {
+        const bag = await chromeApi.storage.session.get(tabStore.STORAGE_KEY);
+        const envelope = tabStore.isValidEnvelope(bag[tabStore.STORAGE_KEY]) ? bag[tabStore.STORAGE_KEY] : tabStore.emptyEnvelope();
+        const value = change(envelope);
+        await chromeApi.storage.session.set({ [tabStore.STORAGE_KEY]: envelope });
+        return value;
+      });
+      storeWrites = task.catch(() => {});
+      return task;
+    }
+
+    function noteSeen(st, conversationId) {
+      if (!conversationId) return;
+      st.seen = [conversationId].concat(st.seen.filter((id) => id !== conversationId)).slice(0, 30);
+    }
+
+    // The conversation the tab's next task belongs to, minted on first use.
+    async function conversationFor(tabId) {
+      try {
+        return await withTabStore((envelope) => tabStore.ensureTabConversation(envelope, tabId));
+      } catch (_error) {
+        return 'conv_' + now() + '_' + randomId().slice(0, 4);
+      }
+    }
+
+    async function setConversation(tabId, conversationId) {
+      try {
+        await withTabStore((envelope) => {
+          tabStore.dropTabConversation(envelope, tabId);
+          return tabStore.ensureTabConversation(envelope, tabId, conversationId ? () => conversationId : undefined);
+        });
+      } catch (_error) { /* the next task mints one */ }
+    }
+
+    async function history() {
+      const bag = await chromeApi.storage.local.get(['fsbSessionIndex', 'fsbPageRecordingIndex', log.STORAGE_KEY]);
+      const recordings = bag.fsbPageRecordingIndex && typeof bag.fsbPageRecordingIndex === 'object' ? bag.fsbPageRecordingIndex : {};
+      return {
+        sessions: (Array.isArray(bag.fsbSessionIndex) ? bag.fsbSessionIndex : []).filter((s) => s && typeof s.id === 'string'),
+        recordings,
+        envelope: log.isValidEnvelope(bag[log.STORAGE_KEY]) ? bag[log.STORAGE_KEY] : log.emptyEnvelope()
+      };
+    }
+
+    // How a finished session reads in a row: done, partial, failed or stopped.
+    function toneOf(session) {
+      const outcome = String(session.outcome || '').toLowerCase();
+      const status = String(session.status || '').toLowerCase();
+      if (outcome === 'failure' || status === 'failed' || status === 'error') return 'failed';
+      if (outcome === 'partial' || status === 'partial') return 'partial';
+      if (outcome === 'stopped' || status === 'stopped' || status === 'expired') return 'stopped';
+      return 'done';
+    }
+
+    function sessionActions(session, recordings) {
+      return {
+        watch: Object.prototype.hasOwnProperty.call(recordings, session.id),
+        replay: (session.actionCount > 0) || !!session.replayIntegrity
+      };
+    }
+
+    // One row per conversation, named after its last task; a session without
+    // one (another agent's, a replay) has a row of its own. This tab first.
+    async function listRows(tabId) {
+      const st = at(tabId);
+      const { sessions, recordings, envelope } = await history();
+      const rows = new Map();
+      for (const session of sessions) {
+        const id = typeof session.conversationId === 'string' && session.conversationId ? session.conversationId : session.id;
+        const time = session.endTime || session.lastCommandAt || session.startTime || 0;
+        const known = rows.get(id);
+        if (known && known.at >= time) {
+          known.steps += session.actionCount || 0;
+          continue;
+        }
+        rows.set(id, Object.assign({
+          id,
+          kind: id === session.id ? 'session' : 'conversation',
+          sessionId: session.id,
+          title: plainText(session.lastTask || session.task, 200),
+          at: time,
+          tone: toneOf(session),
+          steps: (session.actionCount || 0) + (known ? known.steps : 0),
+          agent: session.mode === 'mcp-agent' ? plainText(session.mcpClient || '', 60) : '',
+          here: st.seen.includes(id)
+        }, sessionActions(session, recordings)));
+      }
+      // A conversation handed to a coding agent has messages but no session.
+      for (const id of envelope.lru) {
+        if (rows.has(id)) continue;
+        const messages = log.getMessages(envelope, id);
+        const asked = messages.filter((m) => m.role === 'user').pop();
+        if (!asked) continue;
+        rows.set(id, {
+          id, kind: 'conversation', sessionId: null, title: plainText(asked.content, 200),
+          at: messages[messages.length - 1].timestamp, tone: 'done', steps: 0, agent: '',
+          here: st.seen.includes(id), watch: false, replay: false
+        });
+      }
+      return Array.from(rows.values())
+        .sort((a, b) => (a.here === b.here ? b.at - a.at : a.here ? -1 : 1))
+        .slice(0, LIST_LIMIT);
+    }
+
+    // The steps of one finished session, in words.
+    async function stepsOf(sessionId) {
+      let logs = {};
+      try { logs = (await chromeApi.storage.local.get('fsbSessionLogs')).fsbSessionLogs || {}; } catch (_error) { return []; }
+      const actions = logs[sessionId] && Array.isArray(logs[sessionId].actionHistory) ? logs[sessionId].actionHistory : [];
+      return actions.slice(-STEP_LIMIT).map((action) => {
+        try { return plainText(deps.describe(action.tool, action.params), 160); } catch (_error) { return ''; }
+      }).filter(Boolean);
+    }
+
+    async function conversationView(tabId, card) {
+      const { sessions, recordings, envelope } = await history();
+      const mine = sessions.filter((s) => (card.kind === 'session' ? s.id === card.id : s.conversationId === card.id))
+        .sort((a, b) => (a.startTime || 0) - (b.startTime || 0));
+      let messages = card.kind === 'session' ? [] : log.getMessages(envelope, card.id)
+        .filter((m) => m.kind === 'text' || m.kind === 'error')
+        .sort((a, b) => a.timestamp - b.timestamp)
+        .map((m) => ({ role: m.role, text: m.content, error: m.kind === 'error', sessionId: m.sessionId || null }));
+      if (!messages.length) {
+        // A conversation from before messages were kept: its tasks and answers.
+        for (const session of mine) {
+          const tasks = Array.isArray(session.commands) && session.commands.length ? session.commands : [session.lastTask || session.task];
+          for (const task of tasks) if (task) messages.push({ role: 'user', text: String(task), sessionId: null });
+          const answer = session.completionMessage || session.result || session.error;
+          if (answer) messages.push({ role: 'assistant', text: String(answer), error: toneOf(session) === 'failed', sessionId: session.id });
+        }
+      }
+      const last = mine[mine.length - 1] || null;
+      const asked = messages.filter((m) => m.role === 'user').pop();
+      return {
+        id: card.id,
+        kind: card.kind,
+        title: plainText(last ? last.lastTask || last.task : asked && asked.text, 200),
+        messages: messages.slice(-60),
+        steps: last ? await stepsOf(last.id) : [],
+        sessionId: last ? last.id : null,
+        agent: last && last.mode === 'mcp-agent' ? plainText(last.mcpClient || '', 60) : '',
+        watch: !!last && sessionActions(last, recordings).watch,
+        replay: !!last && sessionActions(last, recordings).replay,
+        notice: card.notice || null
+      };
+    }
+
+    // ---- opening and closing ---------------------------------------------------
+
+    // A run took its work to another tab: the bar, what was typed in it and
+    // the conversation go with it.
+    function moveRun(from, to) {
+      const old = at(from);
+      const st = at(to);
+      const run = old.run;
+      if (!run || from === to || st.run) return;
+      st.run = run;
+      st.draft = joinText(old.draft, st.draft);
+      st.queue = joinText(old.queue, st.queue);
+      st.returned = old.returned;
+      st.result = null;
+      st.card = old.card;
+      st.open = old.open;
+      if (typing.has(from)) typing.set(to, typing.get(from));
+      typing.delete(from);
+      noteSeen(st, run.conversationId);
+      Object.assign(old, { run: null, draft: '', queue: '', returned: null, card: null, open: null });
+      if (run.conversationId) setConversation(to, run.conversationId);
+      push(from);
+      push(to);
+    }
+
+    /** A session reported its status in a tab: its run belongs there. */
+    function follow(tabId, sessionId) {
+      const from = tabOfSession(sessionId);
+      if (from !== null && from !== tabId) moveRun(from, tabId);
+    }
+
+    // A run the worker no longer knows (it was restarted, say) is over.
+    function dropDead(tabId) {
+      const st = at(tabId);
+      const run = st.run;
+      if (!run || !restored) return;
+      if (run.kind === 'agent') {
+        const snapshot = deps.delegation(run.delegationId);
+        if (!snapshot) st.run = null;
+        else if (AGENT_ENDED[snapshot.state]) onDelegation(snapshot);
+      } else if (!deps.sessionInfo(run.sessionId)) {
+        st.run = null;
+      }
+    }
+
+    function lockFor(st, owner) {
+      st.locked = { agentId: plainText(owner.agentId, 200), label: plainText(owner.label, 60) };
+      st.card = { view: 'locked' };
+    }
+
+    // The steer bar while something works in the tab, the ask bar otherwise.
+    async function openBar(tabId, options) {
+      const st = at(tabId);
+      dropDead(tabId);
+      const owner = st.run || st.starting ? null : await deps.foreignOwner(tabId);
+      if (owner && owner.delegationId && tabOfDelegation(owner.delegationId) !== null) {
+        moveRun(tabOfDelegation(owner.delegationId), tabId);
+      }
+      const working = st.run || st.starting || deps.liveSession(tabId) || (owner && owner.working);
+      st.open = working ? 'steer' : canAsk ? 'ask' : null;
+      st.locked = null;
+      if (st.card && st.card.view === 'locked') st.card = null;
+      if (working) typing.set(tabId, { openedAt: now(), keyAt: 0 });
+      else if (owner && st.open) lockFor(st, owner);
+      const shown = await push(tabId, options);
+      if (shown && !working && !st.card) waitingReplay(tabId).catch(() => {});
+      return shown;
+    }
+
+    function closeBar(tabId) {
+      const st = at(tabId);
+      st.open = null;
+      st.locked = null;
+      typing.delete(tabId);
+      if (st.card && (st.card.view === 'list' || st.card.view === 'locked')) st.card = st.result ? { view: 'result' } : null;
+      return push(tabId);
+    }
+
+    // Closing an answer or a conversation ends the thread: the box says "Ask
+    // a follow-up" while one is up, and only then does a task continue it.
+    async function closeCard(tabId) {
+      const st = at(tabId);
+      const thread = st.card && (st.card.view === 'result' || st.card.view === 'conversation');
+      st.card = null;
+      st.result = null;
+      st.returned = null;
+      if (thread && !st.run && !st.starting) await setConversation(tabId, null);
+      return push(tabId);
+    }
+
+    // A click on the toolbar icon.
+    async function onIcon(tab) {
+      if (!canAsk || !tab || typeof tab.id !== 'number' || deps.restricted(tab.pendingUrl || tab.url)) return deps.openPanel(tab);
+      // The vault sheet stands where the bar would, and its question comes first.
+      if (deps.sheetOpen(tab.id)) return null;
+      await ready();
+      const st = at(tab.id);
+      if (st.open) {
+        const closed = await closeBar(tab.id);
+        if (closed) return closed;
+        st.open = null;   // the page went away under the bar: open it again below
+      }
+      const shown = await openBar(tab.id, { inject: true });
+      if (shown) return shown;
+      // A page FSB cannot draw on, such as the Web Store.
+      st.open = null;
+      save();
+      return deps.openPanel(tab);
+    }
+
+    // ---- runs --------------------------------------------------------------------
+
+    function setRun(tabId, run) {
+      const st = at(tabId);
+      st.run = run;
+      st.starting = null;
+      st.result = null;
+      noteSeen(st, run.conversationId);
+    }
+
+    function failStart(tabId, task, card) {
+      const st = at(tabId);
+      st.starting = null;
+      setDraft(tabId, joinText(task, st.draft));
+      st.open = 'ask';
+      st.card = Object.assign({ task }, card);   // Try again needs it
+      deps.status(tabId, { phase: 'ended', reason: 'not_started' });
+      return push(tabId).then(() => false);
+    }
+
+    /**
+     * Starts a task in a tab. Resolves true once it runs or was handed to a
+     * coding agent. Every other end puts the text back in the box.
+     */
+    async function start(tabId, task) {
+      const st = at(tabId);
+      const text = String(task || '').trim();
+      if (!text || st.run || st.starting) return false;
+      const owner = await deps.foreignOwner(tabId);
+      if (owner) {
+        setDraft(tabId, joinText(text, st.draft));
+        lockFor(st, owner);
+        st.open = 'ask';
+        await push(tabId);
+        return false;
+      }
+      const intent = 'intent_' + randomId();
+      st.starting = { id: intent, task: text };
+      st.open = null;
+      st.card = null;
+      st.result = null;
+      st.returned = null;
+      push(tabId);
+      deps.status(tabId, { phase: 'analyzing', taskName: text, statusText: 'Reading the page' });
+      const current = () => at(tabId).starting && at(tabId).starting.id === intent;
+
+      const checked = await deps.dispatch({ type: 'FSB_DELEGATION_PREFLIGHT', task: text, intentId: intent }).catch(() => null);
+      if (!current()) return false;
+      if (checked && checked.ok === true && checked.kind === 'agent') return handOff(tabId, text, checked, current);
+      if (!checked || checked.ok !== true || checked.kind !== 'api') {
+        return failStart(tabId, text, setupCard(checked));
+      }
+
+      const conversationId = await conversationFor(tabId);
+      const agent = await deps.dispatch({ action: 'ensureLegacyAgent', surface: 'headsup' }).catch(() => null);
+      if (!current()) return false;
+      await append(conversationId, 'user', text);
+      const reply = await deps.dispatch({
+        action: 'startAutomation', task: text, tabId, conversationId,
+        agentId: agent && agent.agentId, ownershipToken: agent && agent.ownershipToken
+      }).catch((error) => ({ success: false, error: (error && error.message) || String(error) }));
+      if (!reply || reply.success !== true) {
+        if (!current()) return false;
+        return failStart(tabId, text, { view: 'error', text: plainText((reply && reply.error) || '', 1000) });
+      }
+      if (!current()) {
+        // Stopped while it started.
+        await deps.dispatch({ action: 'stopAutomation', sessionId: reply.sessionId }).catch(() => null);
+        return false;
+      }
+      setRun(tabId, {
+        kind: 'api', sessionId: reply.sessionId, task: text, startedAt: now(),
+        steerable: reply.steerable !== false, conversationId
+      });
+      push(tabId);
+      return true;
+    }
+
+    // ---- a task handed to a coding agent -------------------------------------------
+
+    function setupCard(result) {
+      return {
+        view: 'setup',
+        code: plainText(result && result.code, 60) || 'agent_offline',
+        detail: plainText(result && result.detail, 60),
+        agent: plainText(result && result.providerLabel, 60) === 'Selected provider' ? '' : plainText(result && result.providerLabel, 60)
+      };
+    }
+
+    async function handOff(tabId, task, provider, current) {
+      const st = at(tabId);
+      const consent = await deps.dispatch({ type: 'FSB_DELEGATION_CONSENT', task }).catch(() => null);
+      if (!current()) return false;
+      if (!consent || consent.ok !== true || consent.providerId !== provider.providerId) return failStart(tabId, task, setupCard({ code: 'consent_required', providerLabel: provider.providerLabel }));
+      if (consent.trusted === true) return beginAgent(tabId, task, null, provider);
+      st.starting = null;
+      st.card = {
+        view: 'consent', task, agent: plainText(provider.providerLabel, 60),
+        providerId: provider.providerId, challengeId: consent.challengeId, failed: null
+      };
+      st.open = null;
+      setDraft(tabId, joinText(task, st.draft));
+      deps.status(tabId, { phase: 'ended', reason: 'not_started' });
+      push(tabId);
+      return false;
+    }
+
+    async function beginAgent(tabId, task, challengeId, provider) {
+      const st = at(tabId);
+      const intent = 'intent_' + randomId();
+      st.starting = { id: intent, task };
+      st.card = null;
+      st.open = null;
+      st.result = null;
+      push(tabId);
+      deps.status(tabId, { phase: 'analyzing', taskName: task, statusText: 'Starting agent' });
+      const conversationId = await conversationFor(tabId);
+      const reply = await deps.dispatch({ type: 'FSB_DELEGATION_START', challengeId, task }).catch(() => null);
+      const stillWanted = at(tabId).starting && at(tabId).starting.id === intent;
+      if (!reply || reply.ok !== true || !reply.snapshot) {
+        if (!stillWanted) return false;
+        return failStart(tabId, task, setupCard({
+          code: (reply && reply.code) || 'start_rejected', detail: reply && reply.detail, providerLabel: provider.providerLabel
+        }));
+      }
+      const delegationId = reply.snapshot.delegationId;
+      if (!stillWanted) {
+        await deps.dispatch({ type: 'FSB_DELEGATION_STOP', delegationId }).catch(() => null);
+        return false;
+      }
+      setDraft(tabId, st.draft === task ? '' : st.draft);
+      await append(conversationId, 'user', task);
+      setRun(tabId, {
+        kind: 'agent', delegationId, task, startedAt: now(), steerable: false, conversationId,
+        agent: plainText(provider.providerLabel, 60), providerId: provider.providerId, state: reply.snapshot.state
+      });
+      st.card = { view: 'agent', delegationId };
+      push(tabId);
+      return true;
+    }
+
+    // The answer to the consent card: { allow, trust }.
+    async function onConsent(tabId, answer) {
+      const st = at(tabId);
+      const card = st.card;
+      if (!card || card.view !== 'consent' || card.working) return;
+      if (!answer.allow) {
+        st.card = null;
+        st.open = 'ask';
+        push(tabId);
+        return;
+      }
+      const provider = { providerId: card.providerId, providerLabel: card.agent };
+      if (st.draft.trim() === card.task) setDraft(tabId, '');
+      if (answer.trust === true) {
+        card.working = true;
+        const trusted = await deps.dispatch({
+          type: 'FSB_DELEGATION_SET_TRUST', challengeId: card.challengeId, providerId: card.providerId, trusted: true
+        }).catch(() => null);
+        if (!trusted || trusted.ok !== true) {
+          card.working = false;
+          card.failed = (trusted && trusted.code) || 'trust_storage_failed';
+          setDraft(tabId, joinText(card.task, st.draft));
+          push(tabId);
+          return;
+        }
+        await beginAgent(tabId, card.task, null, provider);
+        return;
+      }
+      await beginAgent(tabId, card.task, card.challengeId, provider);
+    }
+
+    const AGENT_ENDED = { completed: true, failed: true, stopped: true, restart_lost: true };
+
+    /** The worker's word on a delegated run: its snapshot after a change. */
+    // What a coding agent's run used, as it reported it.
+    function usageOf(snapshot) {
+      const summary = snapshot.summary;
+      if (!summary) return null;
+      const accepted = snapshot.acceptedIdentity;
+      const billing = accepted && accepted.authState === 'oauth' ? 'grok'
+        : summary.billingKind === 'subscription' ? 'included'
+          : summary.billingKind === 'api' && Number.isFinite(summary.usd) ? 'usd' : null;
+      return { tokens: Number.isFinite(summary.totalTokens) ? summary.totalTokens : null, billing, usd: billing === 'usd' ? summary.usd : null };
+    }
+
+    async function onDelegation(snapshot) {
+      await ready();
+      if (!snapshot) return;
+      const tabId = tabOfDelegation(snapshot.delegationId);
+      if (tabId === null) return;
+      const st = at(tabId);
+      const run = st.run;
+      run.state = snapshot.state;
+      if (!AGENT_ENDED[snapshot.state]) {
+        if (st.card && st.card.view === 'agent') post(tabId, 'card', await cardState(tabId));
+        save();
+        return;
+      }
+      st.run = null;
+      const terminal = snapshot.terminal || {};
+      const answer = plainText(terminal.answer, 200000);
+      if (snapshot.state === 'stopped') {
+        flashStopped(tabId, run);
+        return;
+      }
+      if (snapshot.state === 'completed') {
+        await append(run.conversationId, 'assistant', answer || 'Done');
+        finish(tabId, { tone: 'done', text: answer, task: run.task, ms: now() - run.startedAt, id: snapshot.delegationId, usage: usageOf(snapshot) });
+        return;
+      }
+      st.result = { tone: 'failed', text: '', task: run.task, ms: now() - run.startedAt, id: snapshot.delegationId };
+      st.card = { view: 'agent', delegationId: snapshot.delegationId, task: run.task };
+      push(tabId);
+    }
+
+    // The worker is waking the local agent service for a task sent here.
+    async function onAgentWake(intentId) {
+      await ready();
+      for (const [tabId, st] of tabs) {
+        if (st.starting && st.starting.id === intentId) {
+          deps.status(tabId, { phase: 'analyzing', taskName: st.starting.task, statusText: 'Checking local agent service' });
+        }
+      }
+    }
+
+    // ---- replaying a recorded session ------------------------------------------------
+
+    // What the card says about a verified recording: its steps in words, and
+    // which of them change something or are high impact.
+    function replayView(prepared) {
+      const risks = { 'approval-once': 'write', 'approval-per-step': 'high', unsupported: 'blocked', 'needs-input': 'blocked' };
+      const steps = (Array.isArray(prepared.steps) ? prepared.steps : []).map((step) => ({
+        id: step.id,
+        label: plainText(deps.replayLabel(step), 160),
+        risk: risks[step.replay && step.replay.availability] || null
+      }));
+      return {
+        steps,
+        tabs: Math.max(1, (prepared.tabs || []).length),
+        writes: steps.filter((step) => step.risk === 'write').length,
+        high: steps.filter((step) => step.risk === 'high').length,
+        executable: (prepared.counts && prepared.counts.executable) || 0,
+        truncated: prepared.truncated === true,
+        total: prepared.totalSourceSteps || steps.length
+      };
+    }
+
+    function decisionCard(request) {
+      return {
+        view: 'replay-decision', sessionId: request.sessionId, stepNumber: request.stepNumber,
+        label: plainText(deps.replayLabel({ tool: request.tool }), 160), error: plainText(request.error, 500)
+      };
+    }
+
+    const errorOf = (reply, fallback) => plainText((reply && reply.error) || fallback, 500);
+
+    async function openReplay(tabId, sessionId) {
+      const st = at(tabId);
+      const prepared = await deps.dispatch({ action: 'prepareSessionReplay', sessionId }).catch(() => null);
+      if (!prepared || prepared.success !== true) {
+        st.card = { view: 'replay', id: sessionId, failed: errorOf(prepared, 'Replay verification failed') };
+      } else if (prepared.pendingDecision) {
+        st.card = decisionCard(prepared.pendingDecision);
+      } else {
+        st.card = { view: 'replay', id: sessionId, manifestHash: prepared.manifestHash, preview: replayView(prepared) };
+      }
+      return push(tabId);
+    }
+
+    // The one approval of the card. The replay runs in its own tab, with the
+    // player on it, so this tab's card goes.
+    async function approveReplay(tabId) {
+      const st = at(tabId);
+      const card = st.card;
+      if (!card || card.view !== 'replay' || !card.preview || card.working || st.run || st.starting) return;
+      card.working = true;
+      card.failed = null;
+      push(tabId);
+      const scopes = card.preview.steps.filter((step) => step.risk === 'high').map((step) => 'step:' + step.id);
+      if (card.preview.writes) scopes.unshift('write');
+      const reply = await deps.dispatch(card.requestId
+        ? { action: 'approveMcpReplay', requestId: card.requestId, manifestHash: card.manifestHash }
+        : { action: 'replaySession', sessionId: card.id, manifestHash: card.manifestHash, approvedScopes: scopes }).catch(() => null);
+      card.working = false;
+      if (reply && reply.success === true) {
+        if (st.card === card) st.card = null;
+      } else {
+        card.failed = errorOf(reply, 'Failed to start replay');
+      }
+      push(tabId);
+    }
+
+    async function cancelReplay(tabId) {
+      const st = at(tabId);
+      const card = st.card;
+      if (!card || card.view !== 'replay' || card.working) return;
+      if (card.requestId) await deps.dispatch({ action: 'cancelMcpReplay', requestId: card.requestId }).catch(() => null);
+      st.card = card.requestId ? null : { view: 'conversation', id: card.id, kind: 'session' };
+      push(tabId);
+    }
+
+    async function decideReplay(tabId, decision) {
+      const st = at(tabId);
+      const card = st.card;
+      if (!card || card.view !== 'replay-decision' || card.working || !['retry', 'skip', 'stop'].includes(decision)) return;
+      card.working = true;
+      card.failed = null;
+      push(tabId);
+      const reply = await deps.dispatch({ action: 'replayStepDecision', sessionId: card.sessionId, decision }).catch(() => null);
+      card.working = false;
+      if (reply && reply.success === true) {
+        if (st.card === card) st.card = null;
+      } else {
+        card.failed = errorOf(reply, 'Replay decision failed');
+      }
+      push(tabId);
+    }
+
+    /** An MCP client asks to replay a session: the user answers on the page. */
+    async function offerReplay(tabId, approval) {
+      await ready();
+      const st = at(tabId);
+      if (st.run || st.starting || (st.card && st.card.view !== 'list')) return false;
+      const before = st.card;
+      st.card = {
+        view: 'replay', id: approval.sessionId, requestId: approval.requestId,
+        manifestHash: approval.manifestHash, preview: replayView(approval.preview || {})
+      };
+      if (await push(tabId, { inject: true })) return true;
+      st.card = before;
+      save();
+      return false;
+    }
+
+    // A request that no page could show when it came waits for the bar.
+    async function waitingReplay(tabId) {
+      const reply = await deps.dispatch({ action: 'getPendingMcpReplayApprovals' }).catch(() => null);
+      const approval = reply && Array.isArray(reply.approvals) ? reply.approvals[0] : null;
+      const shown = Array.from(tabs.values()).some((st) => st.card && approval && st.card.requestId === approval.requestId);
+      if (approval && !shown) await offerReplay(tabId, approval);
+    }
+
+    /** A replay stopped before a write that may already have happened. */
+    async function onReplayDecision(request) {
+      await ready();
+      if (!request || !Number.isInteger(request.tabId)) return;
+      at(request.tabId).card = decisionCard(request);
+      await push(request.tabId, { inject: true });
+    }
+
+    // ---- while a task works --------------------------------------------------------
+
+    async function steer(tabId, text, queue) {
+      const st = at(tabId);
+      const words = String(text || '').trim();
+      const run = st.run;
+      if (!words) return false;
+      if (!run) return start(tabId, words);
+      setDraft(tabId, '');
+      st.returned = null;
+      if (!queue && run.steerable) {
+        const reply = await deps.dispatch({ action: 'steerAutomation', sessionId: run.sessionId, text: words }).catch(() => null);
+        if (reply && reply.success === true) {
+          await append(run.conversationId, 'user', words);
+          await closeBar(tabId);
+          deps.status(tabId, { phase: 'planning', taskName: run.task, statusText: 'Got it. Adjusting the plan' });
+          return true;
+        }
+      }
+      // Queued, or the run ended before the message reached it: it is the next task.
+      st.queue = joinText(st.queue, words);
+      if (!st.run) {
+        runQueued(tabId);
+        return true;
+      }
+      await closeBar(tabId);
+      deps.status(tabId, { phase: 'planning', taskName: run.task, statusText: 'Queued for when this task ends' });
+      return true;
+    }
+
+    // A queued follow-up runs once its task has ended. A draft in the box is
+    // never overwritten: the follow-up goes back in front of it instead.
+    function runQueued(tabId) {
+      const st = at(tabId);
+      const text = st.queue;
+      if (!text || st.run || st.starting) return false;
+      st.queue = '';
+      if (st.draft.trim()) {
+        setDraft(tabId, joinText(text, st.draft));
+        st.returned = 'queued';
+        return false;
+      }
+      start(tabId, text);
+      return true;
+    }
+
+    function giveBack(tabId, unread, stopped) {
+      const st = at(tabId);
+      const text = (Array.isArray(unread) ? unread : []).filter((t) => typeof t === 'string' && t.trim()).join('\n');
+      if (text) {
+        setDraft(tabId, joinText(text, st.draft));
+        st.returned = 'unread';
+      }
+      if (st.queue && (stopped || text)) {
+        setDraft(tabId, joinText(st.draft, st.queue));
+        st.queue = '';
+        st.returned = st.returned || 'queued';
+      }
+      return !!text;
+    }
+
+    function finish(tabId, result) {
+      const st = at(tabId);
+      st.run = null;
+      st.starting = null;
+      st.result = result;
+      typing.delete(tabId);
+      if (runQueued(tabId)) return;
+      st.card = { view: 'result' };
+      st.open = st.returned || (st.open === 'steer' && st.draft.trim()) ? 'ask' : null;
+      push(tabId);
+    }
+
+    // "Task stopped" shows for a moment and leaves nothing behind.
+    function flashStopped(tabId, run) {
+      const st = at(tabId);
+      st.run = null;
+      st.starting = null;
+      st.card = null;
+      typing.delete(tabId);
+      st.open = st.returned ? 'ask' : null;
+      st.result = { tone: 'stopped', task: run && run.task, ms: run ? now() - run.startedAt : 0, id: randomId().slice(0, 8) };
+      push(tabId);
+      st.result = null;
+      save();
+    }
+
+    /** The worker's lifecycle bus: automationComplete and automationError. */
+    async function onLifecycle(detail) {
+      await ready();
+      if (!detail || typeof detail.sessionId !== 'string') return;
+      for (const [tabId, st] of tabs) {
+        if (st.card && st.card.view === 'replay-decision' && st.card.sessionId === detail.sessionId) {
+          st.card = null;
+          push(tabId);
+        }
+      }
+      if (tabOfSession(detail.sessionId) === null) return;
+      if (Number.isInteger(detail.tabId)) follow(detail.tabId, detail.sessionId);
+      const tabId = tabOfSession(detail.sessionId);
+      const run = at(tabId).run;
+      const info = deps.sessionInfo(detail.sessionId) || {};
+      const byUser = detail.stopped === true && detail.reason === 'user_stopped';
+      giveBack(tabId, detail.unread, byUser);
+      if (byUser) {
+        flashStopped(tabId, run);
+        return;
+      }
+      const failed = detail.action === 'automationError' || detail.outcome === 'error';
+      const partial = !failed && (detail.partial === true || detail.stopped === true);
+      const text = plainText(String(detail.result || detail.error || ''), 200000);
+      if (run.conversationId && text) {
+        await append(run.conversationId, 'assistant', text, { sessionId: detail.sessionId, terminal: true });
+      }
+      finish(tabId, {
+        tone: failed ? 'failed' : partial ? 'partial' : 'done',
+        text, task: run.task, sessionId: detail.sessionId, id: detail.sessionId,
+        steps: Number.isFinite(info.steps) ? info.steps : null,
+        ms: now() - (run.startedAt || now()),
+        nextStep: plainText(detail.nextStep, 1000)
+      });
+    }
+
+    async function stop(tabId) {
+      const st = at(tabId);
+      if (st.starting) {
+        const starting = st.starting;
+        st.starting = null;
+        setDraft(tabId, joinText(starting.task, st.draft));
+        flashStopped(tabId, { task: starting.task, startedAt: now() });
+        return true;
+      }
+      const run = st.run;
+      if (run && run.kind === 'agent') {
+        deps.status(tabId, { phase: 'planning', taskName: run.task, statusText: 'Stopping automation' });
+        const reply = await deps.dispatch({ type: 'FSB_DELEGATION_STOP', delegationId: run.delegationId }).catch(() => null);
+        if (reply && reply.snapshot) await onDelegation(reply.snapshot);
+        const stopped = !!(reply && reply.ok);
+        // Still ours, so Stop stays on the page until the agent is known to be gone.
+        if (!stopped && at(tabId).run) deps.status(tabId, { phase: 'planning', taskName: run.task, statusText: 'Stop is not confirmed. Press Stop again.' });
+        return stopped;
+      }
+      const live = run || deps.liveSession(tabId);
+      if (live && live.sessionId) {
+        const reply = await deps.dispatch({ action: 'stopAutomation', sessionId: live.sessionId }).catch(() => null);
+        if (reply && (reply.success === true || reply.alreadyEnded === true)) {
+          // The lifecycle bus clears a run of ours. One it never knew, or that
+          // had already ended, is cleared here.
+          const left = at(tabId);
+          if (left.run && left.run.sessionId === live.sessionId && reply.alreadyEnded === true) left.run = null;
+          if (!run || reply.alreadyEnded === true) await closeBar(tabId);
+          return true;
+        }
+        return false;
+      }
+      const stopped = await deps.stopOutside(tabId).catch(() => false);
+      st.open = null;
+      typing.delete(tabId);
+      if (stopped) flashStopped(tabId, null);
+      else push(tabId);
+      return !!stopped;
+    }
+
+    // ---- messages ------------------------------------------------------------------
+
+    // From content/heads-up.js: the buttons, which the page cannot press for
+    // the user, and requests for a frame's token.
+    async function onPage(request, sender) {
+      const tabId = sender && sender.tab && sender.tab.id;
+      if (!Number.isInteger(tabId) || sender.id !== chromeApi.runtime.id || sender.frameId !== 0) return { ok: false };
+      await ready();
+      const st = at(tabId);
+      switch (request.do) {
+        case 'token': {
+          if (!ROLES.includes(request.role)) return { ok: false };
+          st.tokens[request.role] = randomId();
+          delete st.docs[request.role];
+          save();
+          return { ok: true, token: st.tokens[request.role] };
+        }
+        case 'open':
+          await openBar(tabId);
+          return { ok: true };
+        case 'close':
+          await closeBar(tabId);
+          return { ok: true };
+        case 'close-card':
+          await closeCard(tabId);
+          return { ok: true };
+        case 'history':
+          st.card = st.card && st.card.view === 'list' ? (st.result ? { view: 'result' } : null) : { view: 'list' };
+          await push(tabId);
+          return { ok: true };
+        case 'panel':
+          deps.openPanel(sender.tab);
+          return { ok: true };
+        case 'stop':
+          return { ok: await stop(tabId) };
+        case 'state':
+          return { ok: true, state: pageState(tabId) };
+        default:
+          return { ok: false };
+      }
+    }
+
+    async function onField(tabId, message) {
+      const st = at(tabId);
+      if (message.type === 'draft') {
+        st.draft = plainText(message.text);
+        if (!st.draft) st.returned = null;
+        save();
+      } else if (message.type === 'key') {
+        const held = typing.get(tabId);
+        if (held) held.keyAt = now();
+      } else if (message.type === 'send') {
+        const text = plainText(message.text);
+        if (!text.trim() || st.locked) return;
+        if (st.open === 'steer' || st.run) await steer(tabId, text, message.queue === true);
+        else {
+          setDraft(tabId, '');
+          await start(tabId, text);
+        }
+      } else if (message.type === 'escape') {
+        if (st.card && st.card.view === 'list') {
+          st.card = st.result ? { view: 'result' } : null;
+          await push(tabId);
+        } else await closeBar(tabId);
+      }
+    }
+
+    async function takeControl(tabId) {
+      const st = at(tabId);
+      const taken = await deps.stopOutside(tabId).catch(() => false);
+      if (!taken) {
+        st.card = { view: 'locked', failed: true };
+        return push(tabId);
+      }
+      st.locked = null;
+      st.card = null;
+      return openBar(tabId);
+    }
+
+    async function onCard(tabId, message) {
+      const st = at(tabId);
+      const card = st.card;
+      switch (message.type) {
+        case 'close':
+          if (card && card.view === 'consent') return onConsent(tabId, { allow: false });
+          if (card && card.view === 'replay') return cancelReplay(tabId);
+          if (card && card.view === 'replay-decision') return undefined;   // the replay waits for an answer
+          if (card && (card.view === 'list' || card.view === 'conversation') && st.result) {
+            st.card = { view: 'result' };
+            return push(tabId);
+          }
+          return closeCard(tabId);
+        case 'escape':
+          return onCard(tabId, { type: 'close' });
+        case 'list':
+          st.card = { view: 'list' };
+          return push(tabId);
+        case 'open': {
+          const id = plainText(message.id, 300);
+          if (!id) return undefined;
+          const kind = message.kind === 'session' ? 'session' : 'conversation';
+          st.card = { view: 'conversation', id, kind };
+          // Picking a conversation continues it: the next task in this tab
+          // belongs to it. A session of another agent can only be read.
+          if (kind === 'conversation' && !st.run) {
+            await setConversation(tabId, id);
+            noteSeen(st, id);
+            st.result = null;
+            st.open = 'ask';
+          }
+          return push(tabId);
+        }
+        case 'new':
+          if (st.run) return undefined;
+          await setConversation(tabId, null);
+          st.card = null;
+          st.result = null;
+          st.open = 'ask';
+          return push(tabId);
+        case 'retry': {
+          const task = (st.result && st.result.task) || (card && card.task);
+          if (!task || st.run || st.starting) return undefined;
+          if (st.draft.trim() === task) setDraft(tabId, '');
+          return start(tabId, task);
+        }
+        case 'settings':
+          return deps.openPanel(await tabOf(tabId), plainText(message.section, 40) || 'api-config');
+        case 'watch':
+          return deps.openTab(chromeApi.runtime.getURL('ui/recording-player.html?session=' + encodeURIComponent(plainText(message.id, 300))));
+        case 'delete':
+          await forget(tabId, plainText(message.id, 300), message.kind === 'session' ? 'session' : 'conversation');
+          st.card = { view: 'list' };
+          return push(tabId);
+        case 'replay':
+          return openReplay(tabId, plainText(message.id, 300));
+        case 'replay-go':
+          return approveReplay(tabId);
+        case 'replay-cancel':
+          return cancelReplay(tabId);
+        case 'replay-decide':
+          return decideReplay(tabId, message.decision);
+        case 'take':
+          return takeControl(tabId);
+        case 'consent':
+          return onConsent(tabId, { allow: message.allow === true, trust: message.trust === true });
+        case 'stop':
+          return stop(tabId);
+        default:
+          return undefined;
+      }
+    }
+
+    async function tabOf(tabId) {
+      try { return await chromeApi.tabs.get(tabId); } catch (_error) { return null; }
+    }
+
+    // Deletes a conversation: its sessions, its messages and its place in the tab.
+    async function forget(tabId, id, kind) {
+      const { sessions } = await history();
+      const mine = sessions.filter((s) => (kind === 'session' ? s.id === id : s.conversationId === id));
+      for (const session of mine) await deps.dispatch({ action: 'deleteSessionHistory', sessionId: session.id }).catch(() => null);
+      if (kind === 'session') return;
+      await withLog((envelope) => { log.dropConversationMessages(envelope, id); }).catch(() => {});
+      if (deps.forgetHistory) await Promise.resolve(deps.forgetHistory(id)).catch(() => {});
+      for (const [other, st] of tabs) {
+        if (!st.seen.includes(id)) continue;
+        st.seen = st.seen.filter((c) => c !== id);
+        if (other === tabId || !st.run) await setConversation(other, null);
+      }
+    }
+
+    /** One port of ui/heads-up.html. Nothing passes before its token is right. */
+    function servePort(port) {
+      const sender = port.sender || {};
+      const tabId = sender.tab && sender.tab.id;
+      const page = chromeApi.runtime.getURL(PAGE);
+      if (sender.id !== chromeApi.runtime.id || !Number.isInteger(tabId) || sender.frameId === 0
+          || String(sender.url || '').split(/[?#]/)[0] !== page) {
+        try { port.disconnect(); } catch (_error) { /* already gone */ }
+        return;
+      }
+      let role = null;
+      port.onMessage.addListener(async (message) => {
+        await ready();
+        if (!message || typeof message !== 'object') return;
+        const st = at(tabId);
+        if (role) {
+          if (ports.get(tabId) && ports.get(tabId)[role] !== port) return;
+          try {
+            await (role === 'field' ? onField(tabId, message) : onCard(tabId, message));
+          } catch (error) {
+            if (deps.warn) deps.warn('A message from the Heads up frame failed', error);
+          }
+          return;
+        }
+        const asked = message.type === 'hello' && ROLES.includes(message.role) ? message.role : null;
+        const known = asked && st.tokens[asked];
+        const doc = typeof sender.documentId === 'string' ? sender.documentId : '';
+        if (!known || message.token !== known || (st.docs[asked] && doc && st.docs[asked] !== doc)) {
+          try { port.postMessage({ type: REFUSED }); } catch (_error) { /* gone */ }
+          return;
+        }
+        if (doc) st.docs[asked] = doc;
+        role = asked;
+        const mine = ports.get(tabId) || {};
+        if (mine[role] && mine[role] !== port) { try { mine[role].disconnect(); } catch (_error) { /* gone */ } }
+        mine[role] = port;
+        ports.set(tabId, mine);
+        save();
+        port.postMessage({ type: 'ready', role });
+        if (role === 'field') {
+          port.postMessage({ type: 'draft', text: st.draft });
+          port.postMessage(fieldState(tabId));
+        } else {
+          port.postMessage(await cardState(tabId));
+        }
+      });
+      port.onDisconnect.addListener(() => {
+        const mine = ports.get(tabId);
+        if (role && mine && mine[role] === port) delete mine[role];
+      });
+    }
+
+    /** The page is back after a navigation, or its content scripts are new. */
+    async function restore(tabId) {
+      await ready();
+      const st = tabs.get(tabId);
+      if (!st || !(st.open || st.card || st.run || st.starting || st.result)) return;
+      await push(tabId);
+    }
+
+    async function onTabRemoved(tabId) {
+      await ready();
+      tabs.delete(tabId);
+      ports.delete(tabId);
+      typing.delete(tabId);
+      save();
+      await withTabStore((envelope) => { tabStore.dropTabConversation(envelope, tabId); }).catch(() => {});
+    }
+
+    /** Whether a run of ours works in the tab and the user may steer it. */
+    function steeringIn(tabId) {
+      const st = tabs.get(tabId);
+      return !!(st && st.open === 'steer' && st.run && st.run.steerable && typing.has(tabId));
+    }
+
+    /**
+     * Before a run's call: waits while the user types in the steer box. Resolves
+     * the ms it waited, which do not count against the run's time.
+     * options: tabId, keyboard (the call types), acts (it changes the page),
+     * stopped() (the run is over).
+     */
+    async function hold(options) {
+      const from = now();
+      let told = false;
+      while (steeringIn(options.tabId) && !options.stopped()) {
+        const held = typing.get(options.tabId);
+        const quiet = now() - Math.max(held.keyAt, options.keyboard ? held.openedAt : 0);
+        if (options.keyboard ? quiet >= TYPING_IDLE_MS : quiet >= TYPING_PAUSE_MS || now() - from >= TYPING_PAUSE_MAX_MS) break;
+        if (options.keyboard && !told) {
+          told = true;
+          deps.status(options.tabId, { phase: 'planning', statusText: 'Waiting while you type' });
+        }
+        await sleep(POLL_MS);
+      }
+      return now() - from;
+    }
+
+    /** After a run's click: the steer box takes the focus back. */
+    function settled(tabId) {
+      if (steeringIn(tabId)) deps.deliver(tabId, { action: 'headsUp', focus: true }, { inject: false });
+    }
+
+    const api = {
+      onIcon, onPage, servePort, onLifecycle, onDelegation, onAgentWake, onTabRemoved, restore, hold, settled,
+      offerReplay, onReplayDecision,
+      // For tests.
+      ready, at, push, start, stop, steer, follow, openBar, closeBar, closeCard, setRun, pageState, fieldState, cardState, tabOfSession,
+      idle: () => writes.then(() => withLog(() => false)).then(() => storeWrites)
+    };
+    return api;
+  }
+
+  const exported = { createHeadsUp, PORT, PAGE, KEY, TYPING_IDLE_MS, TYPING_PAUSE_MS, TYPING_PAUSE_MAX_MS };
+  root.FsbHeadsUp = exported;
+  if (typeof module !== 'undefined' && module.exports) module.exports = exported;
+})(typeof globalThis !== 'undefined' ? globalThis : self);

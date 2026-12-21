@@ -1,6 +1,6 @@
 // Standalone STT content script — injected into the active tab on demand.
 // Runs SpeechRecognition in the page's security context where it's allowed.
-// Communicates via chrome.runtime.sendMessage (broadcasts to side panel + background).
+// Communicates via chrome.runtime.sendMessage (broadcasts to the extension's pages).
 //
 // IDEMPOTENT: re-injection is a no-op — the listener persists across sessions.
 (function () {
