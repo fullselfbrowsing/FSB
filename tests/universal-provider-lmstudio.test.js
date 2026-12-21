@@ -106,15 +106,15 @@ assertEqual(
 );
 
 console.log('\n--- LM Studio base-URL construction sites route through normalization ---');
-// The autopilot's model question (ai/agent-loop-pi.js resolveModel) and the options test-connection path each append /v1 to the
-// stored base URL. Both must strip a pasted /v1 (LM Studio's documented
+// The model question (ai/agent-loop-pi.js resolveModel, for a run and for Test connection) and the control panel's
+// test-connection path each append /v1 to the base URL. Both must strip a pasted /v1 (LM Studio's documented
 // setting form) first -- the regression was a bare trailing-slash strip
 // producing .../v1/v1/chat/completions.
 const fs = require('fs');
 const path = require('path');
 const agentLoopSrc = fs.readFileSync(path.join(__dirname, '..', 'extension', 'ai', 'agent-loop-pi.js'), 'utf8');
 assert(
-  agentLoopSrc.indexOf("base.normalizeProviderBaseUrl('lmstudio', stored.lmstudioBaseUrl) + '/v1'") !== -1,
+  agentLoopSrc.indexOf("base.normalizeProviderBaseUrl('lmstudio', endpoint) + '/v1'") !== -1,
   'the autopilot builds the LM Studio baseUrl via normalizeProviderBaseUrl (+ /v1)'
 );
 assert(
@@ -122,8 +122,8 @@ assert(
   'the autopilot does not hand-roll a trailing-slash-only strip before appending /v1'
 );
 const optionsSrc = fs.readFileSync(path.join(__dirname, '..', 'extension', 'ui', 'options.js'), 'utf8');
-const latticeIdx = optionsSrc.indexOf('lattice-test-connection');
-const optionsTestConn = optionsSrc.slice(Math.max(0, latticeIdx - 4000), latticeIdx);
+const testIdx = optionsSrc.indexOf("action: 'test-connection'");
+const optionsTestConn = optionsSrc.slice(Math.max(0, testIdx - 4000), testIdx);
 assert(
   optionsSrc.indexOf('function normalizeLmStudioSettingsBaseUrl(') !== -1
     && optionsTestConn.indexOf('normalizeLmStudioSettingsBaseUrl(') !== -1

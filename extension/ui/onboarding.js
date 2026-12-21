@@ -1249,7 +1249,7 @@
 
   function validateProvider(provider, config) {
     return new Promise((resolve, reject) => {
-      chrome.runtime.sendMessage({ action: 'lattice-test-connection', provider, config }, (response) => {
+      chrome.runtime.sendMessage({ action: 'test-connection', provider, config }, (response) => {
         const lastError = chrome.runtime.lastError;
         if (lastError) {
           reject(new Error(lastError.message));
@@ -1478,7 +1478,6 @@
   }
 
   function getValidationBaseUrl(provider, localBaseUrl) {
-    if (provider === 'openai') return 'https://api.openai.com/v1';
     if (provider === 'lmstudio') return `${localBaseUrl.replace(/\/+$/, '')}/v1`;
     return undefined;
   }

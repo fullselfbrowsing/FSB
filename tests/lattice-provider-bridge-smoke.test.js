@@ -795,12 +795,12 @@ async function loadOffscreenHandlerSource(chromeMock) {
   await simulatedHelper();
   passAssertEqual(offscreenMock._createCount(), 1, 'hasDocument guard makes ensureLatticeOffscreen idempotent (3 calls -> 1 createDocument)');
 
-  // The bridge has one caller, the control panel's Test connection. The
-  // autopilot's model calls go over a port to offscreen/pi-host.js.
+  // The bridge has no caller left: a run's model calls and the control panel's
+  // Test connection go over a port to offscreen/pi-host.js.
   for (const file of ['agent-loop-pi.js', 'loop-provider.js', 'loop-tools.js']) {
     passAssert(!/executeViaBridge/.test(fs.readFileSync('extension/ai/' + file, 'utf8')), file + ' does not call the bridge');
   }
-  passAssertEqual((bgSource.match(/executeViaBridge\(/g) || []).length, 1, 'background.js has exactly 1 executeViaBridge call');
+  passAssertEqual((bgSource.match(/executeViaBridge\(/g) || []).length, 0, 'background.js does not call the bridge');
 
   const bridgeSource = require('fs').readFileSync('extension/ai/lattice-provider-bridge.js', 'utf8');
   passAssert(/crypto\.randomUUID/.test(bridgeSource), 'bridge uses crypto.randomUUID for requestId');
@@ -856,16 +856,14 @@ async function loadOffscreenHandlerSource(chromeMock) {
   passAssertEqual((checkBody.match(/new\s+AIIntegration/g) || []).length, 0, 'checkApiConnection body does NOT instantiate AIIntegration');
   // UAT-08 prep (quick 260606-4si): checkApiConnection no longer calls executeViaBridge
   // directly. The bridge global is SW-only (lattice-provider-bridge.js); options.js
-  // now SW-bounces via chrome.runtime.sendMessage({action:'lattice-test-connection'})
+  // now SW-bounces via chrome.runtime.sendMessage({action:'test-connection'})
   // routed through background.js master switch case (action field per FSB convention,
   // not the type field that the standalone listener variant briefly used).
   passAssertEqual((checkBody.match(/executeViaBridge\(/g) || []).length, 0, 'checkApiConnection body does NOT call executeViaBridge directly (SW-bounce contract per UAT-08 prep)');
-  passAssert(/lattice-test-connection/.test(checkBody), "checkApiConnection sends 'lattice-test-connection' SW-bounce message");
+  passAssert(/action: 'test-connection'/.test(checkBody), "checkApiConnection sends 'test-connection' to the worker");
   passAssert(/chrome\.runtime\.sendMessage/.test(checkBody), 'checkApiConnection uses chrome.runtime.sendMessage for SW-bounce');
-  // Verify SW-side listener in background.js carries the bridge call markers.
   const backgroundSrc = fs.readFileSync('extension/background.js', 'utf8');
-  passAssert(/lattice-test-connection/.test(backgroundSrc), "background.js handles 'lattice-test-connection' SW-bounce");
-  passAssert(/await executeViaBridge\(\s*provider,\s*request\.config,\s*\{ timeoutMs: timeoutMs \}\s*\)/.test(backgroundSrc), 'background.js SW handler runs the test with a bounded timeout');
+  passAssert(/case 'test-connection':/.test(backgroundSrc), "background.js handles 'test-connection'");
   passAssert(/elements\.apiKey\?\.value/.test(checkBody) || /document\.getElementById\(['"]apiKey['"]\)\?\.value/.test(checkBody), 'checkApiConnection reads xai apiKey from input field (not chrome.storage)');
   passAssert(/\.value.*\.trim\(\)/.test(checkBody), 'checkApiConnection trims input values (defense-in-depth + P1 closure)');
 

@@ -3803,60 +3803,6 @@ async function getStorageWithTimeout(keys, timeout = 3000, defaults = {}) {
 }
 
 /**
- * Summarize a task description into a short label using the AI provider.
- * Non-blocking -- returns null on failure. Skips tasks already short enough.
- * @param {string} taskText - Original task description
- * @param {Object} settings - Extension settings (for provider config)
- * @returns {Promise<string|null>}
- */
-async function summarizeTask(taskText, settings) {
-  try {
-    if (!taskText || taskText.length <= 40) return taskText;
-
-    // A local reasoning model can spend its entire tiny 50-token budget on
-    // reasoning_content and return an empty title. Avoid an extra inference
-    // entirely for LM Studio; this label is presentation-only.
-    if (settings && settings.modelProvider === 'lmstudio') {
-      const normalizedTask = String(taskText).replace(/\s+/g, ' ').trim();
-      return normalizedTask.length <= 60
-        ? normalizedTask
-        : normalizedTask.slice(0, 57).trimEnd() + '...';
-    }
-
-    const provider = new UniversalProvider(settings);
-    const requestBody = await provider.buildRequest({
-      systemPrompt: 'Summarize this browser automation task in under 10 words. Return only the summary, nothing else.',
-      userPrompt: taskText
-    }, {});
-
-    // Limit tokens for this tiny call
-    if (requestBody.max_tokens) requestBody.max_tokens = 50;
-    if (requestBody.generationConfig?.maxOutputTokens) requestBody.generationConfig.maxOutputTokens = 50;
-
-    const response = await provider.sendRequest(requestBody, { timeout: 8000 });
-
-    // Extract raw text content directly (parseResponse expects JSON, but we want plain text)
-    let summary = null;
-    const providerName = settings.modelProvider || 'xai';
-    if (providerName === 'gemini') {
-      summary = response?.candidates?.[0]?.content?.parts?.[0]?.text;
-    } else if (providerName === 'anthropic') {
-      summary = response?.content?.[0]?.text;
-    } else {
-      // xAI / OpenAI compatible
-      summary = response?.choices?.[0]?.message?.content;
-    }
-
-    summary = summary?.trim();
-    if (summary && summary.length > 0 && summary.length <= 60) return summary;
-    return summary ? summary.substring(0, 40) : null;
-  } catch (e) {
-    automationLogger.debug('Task summarization failed (non-blocking)', { error: e.message });
-    return null;
-  }
-}
-
-/**
  * PageLoadWatcher - Event-driven page load detection
  * Replaces hardcoded delays with smart waiting that proceeds immediately when ready
  */
@@ -10527,7 +10473,7 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
   armMcpBridge('runtime.onMessage');
 
   if (globalThis.FsbPlatform?.caps?.builtInAI === false && [
-    'testAPI', 'lattice-test-connection', 'getGrokBuildAuthStatus', 'beginGrokBuildAuth',
+    'test-connection', 'getGrokBuildAuthStatus', 'beginGrokBuildAuth',
     'logoutGrokBuildAuth', 'testAgentProviderConnection'
   ].includes(request.action)) {
     sendResponse(globalThis.FsbPlatform.aiUnavailable());
@@ -10949,10 +10895,6 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
       break;
     }
       
-    case 'testAPI':
-      handleTestAPI(request, sender, sendResponse);
-      return true; // Will respond asynchronously
-      
     case 'TRACK_USAGE':
       return handleTrackUsage(request, sender, sendResponse);
       
@@ -11332,69 +11274,11 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
       })();
       return true;
 
-    case 'lattice-test-connection': {
-      // UAT-08 prep: SW-bounce for options.js Test Connection.
-      // executeViaBridge is SW-only (lattice-provider-bridge.js global);
-      // control_panel.html does not script-load that file.
-      if (typeof executeViaBridge !== 'function') {
-        sendResponse({ ok: false, error: 'executeViaBridge unavailable in SW global' });
-        return true;
-      }
-      (async function () {
-        const provider = String(request.provider || '');
-        const model = String(request.config && request.config.model || '').trim();
-        const timeoutMs = provider === 'lmstudio' ? 180000 : 60000;
-        const startedAt = Date.now();
-        try {
-          if (provider === 'lmstudio' && !model) {
-            throw new Error('LM Studio model is required before testing the connection.');
-          }
-          if (typeof automationLogger !== 'undefined') {
-            automationLogger.debug('Provider connection test starting', {
-              phase: 'test-connection',
-              provider: provider,
-              model: model,
-              toolCount: 0,
-              timeoutMs: timeoutMs,
-              elapsedMs: 0
-            });
-          }
-          await executeViaBridge(
-            provider,
-            request.config,
-            { timeoutMs: timeoutMs }
-          );
-          if (typeof automationLogger !== 'undefined') {
-            automationLogger.debug('Provider connection test completed', {
-              phase: 'test-connection',
-              provider: provider,
-              model: model,
-              toolCount: 0,
-              timeoutMs: timeoutMs,
-              elapsedMs: Date.now() - startedAt
-            });
-          }
-          sendResponse({ ok: true });
-        } catch (err) {
-          if (typeof automationLogger !== 'undefined') {
-            automationLogger.error('Provider connection test failed', {
-              phase: 'test-connection',
-              provider: provider,
-              model: model,
-              toolCount: 0,
-              timeoutMs: timeoutMs,
-              elapsedMs: Date.now() - startedAt,
-              status: err && typeof err.status === 'number' ? err.status : null,
-              errorKind: err && typeof err.code === 'string'
-                ? err.code
-                : 'connection_test_failed'
-            });
-          }
-          sendResponse({ ok: false, error: (err && err.message) ? err.message : 'Unknown bridge error' });
-        }
-      })();
+    case 'test-connection':
+      handleTestConnection(request).then(sendResponse, (error) => {
+        sendResponse({ ok: false, error: error && error.message ? error.message : String(error) });
+      });
       return true;
-    }
 
     default:
       sendResponse({ error: 'Unknown action' });
@@ -11821,20 +11705,6 @@ async function handleStartAutomation(request, sender, sendResponse) {
       taskSummary: sessionData.taskSummary || null
     });
 
-    // Non-blocking task summarization (runs in parallel, does not delay start)
-    config.getAll().then(settings => {
-      summarizeTask(task, settings).then(summary => {
-        const s = activeSessions.get(sessionId);
-        if (s && summary) {
-          s.taskSummary = summary;
-        }
-      });
-    }).catch((err) => {
-      if (typeof rateLimitedWarn === 'function') {
-        rateLimitedWarn('BG', 'task-summarization', 'task summarization config fetch failed', (typeof redactForLog === 'function') ? redactForLog(err) : {});
-      }
-    });
-
     // Reset DOM state in content script to prevent stale state comparison between sessions
     try {
       await chrome.tabs.sendMessage(targetTabId, { action: 'resetDOMState', sessionId });
@@ -12012,45 +11882,35 @@ async function handleStopAutomation(request, sender, sendResponse) {
   }
 }
 
-// Handle API test
-async function handleTestAPI(request, sender, sendResponse) {
-  try {
-    // Get settings for API test
-    const settings = await config.getAll();
-    
-    // Check appropriate API key based on provider
-    const provider = settings.modelProvider || 'xai';
-    const providerApiKeyMap = {
-      xai: { key: 'apiKey', name: 'xAI' },
-      gemini: { key: 'geminiApiKey', name: 'Gemini' },
-      openai: { key: 'openaiApiKey', name: 'OpenAI' },
-      anthropic: { key: 'anthropicApiKey', name: 'Anthropic' }
-    };
-    const testProviderConfig = providerApiKeyMap[provider];
-    if (testProviderConfig && !settings[testProviderConfig.key]) {
-      sendResponse({
-        success: false,
-        error: `${testProviderConfig.name} API key not configured. Please set it in extension settings.`
-      });
-      return;
-    }
-    
-    // Create AI integration instance and test connection
-    const ai = new AIIntegration(settings);
-    const testResult = await ai.testConnection();
-    
-    sendResponse({ 
-      success: !testResult.connectionFailed && testResult.ok, 
-      result: testResult 
-    });
-    
-  } catch (error) {
-    automationLogger.error('API test error', { error: error.message });
-    sendResponse({
-      success: false,
-      error: error.message
-    });
+/**
+ * Test connection, from the control panel and the welcome screens: asks the
+ * provider, model, key and address in the form for one short reply, over the
+ * path every model call of a task takes (ai/agent-loop-pi.js ask). The provider
+ * answered: the test passed. The log keeps no text the provider sent.
+ */
+async function handleTestConnection(request) {
+  const form = request.config || {};
+  const provider = String(request.provider || '');
+  const model = String(form.model || '').trim();
+  const facts = { phase: 'test-connection', provider, model };
+  if (typeof FsbPiLoop === 'undefined') return { ok: false, error: 'The autopilot did not load. Reload FSB and try again.' };
+  if (provider === 'lmstudio' && !model) return { ok: false, error: 'LM Studio model is required before testing the connection.' };
+  const startedAt = Date.now();
+  automationLogger.debug('Provider connection test starting', facts);
+  const reply = await FsbPiLoop.ask({
+    providerKey: provider, model, endpoint: form.baseUrl, apiKey: String(form.apiKey || '').trim(),
+    text: 'Reply with the word OK.', firstWords: true,
+    maxTokens: FsbLoopProvider.LIMITS.outputCap, ms: provider === 'lmstudio' ? 180000 : 60000
+  });
+  facts.elapsedMs = Date.now() - startedAt;
+  if (reply.ok) {
+    automationLogger.debug('Provider connection test completed', facts);
+    return { ok: true };
   }
+  automationLogger.error('Provider connection test failed', Object.assign(facts, {
+    status: reply.status || null, errorKind: reply.timedOut ? 'timeout' : 'connection_test_failed'
+  }));
+  return { ok: false, error: reply.error };
 }
 
 // ==========================================

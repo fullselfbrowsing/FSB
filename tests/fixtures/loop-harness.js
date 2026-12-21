@@ -24,7 +24,9 @@
  * Before a trim the loop asks the model for a summary. That request is
  * not a step of the run, so it has a queue (model.pushSummary) and a record
  * (model.summaries) of its own. One that was not scripted gets a provider
- * error, and the run then trims without a summary.
+ * error, and the run then trims without a summary. The short title of a long
+ * task goes the same way: model.pushTitle, model.titles, and a provider error
+ * when none was scripted, which leaves the task without one.
  */
 
 const fs = require('fs');
@@ -189,10 +191,14 @@ function normalizeRequest(context) {
   return out;
 }
 
-// The request the loop makes before a trim, told by its own system prompt (loop-context.js SUMMARY_SYSTEM).
-function isSummaryRequest(context) {
+// The requests a run makes beside its steps, told by their own system prompts:
+// the summary before a trim (loop-context.js SUMMARY_SYSTEM) and the title of a
+// long task (agent-loop-pi.js titleFor).
+const ASIDES = [['summary', /^You are a context summarization assistant\./], ['title', /^Summarize this browser automation task in under 10 words\./]];
+function asideOf(context) {
   const first = ((context && context.messages) || [])[0];
-  return !!first && first.role === 'system' && /^You are a context summarization assistant\./.test(String(first.content));
+  const found = first && first.role === 'system' ? ASIDES.find(([, opening]) => opening.test(String(first.content))) : null;
+  return found ? found[0] : null;
 }
 
 // A chrome.runtime port pair. Messages are copied as JSON and arrive in order,
@@ -286,12 +292,14 @@ function createWorld(options) {
 
   // ---- scripted model --------------------------------------------------
   const queue = [];
-  const summaryQueue = [];
+  const asides = { summary: [], title: [] };
   const model = world.model = {
     requests: [],
     summaries: [],   // the summary requests, in order; `before` is how many requests the run had made
     push(...replies) { queue.push(...replies); return model; },
-    pushSummary(...replies) { summaryQueue.push(...replies); return model; },
+    titles: [],      // the title requests, the same way
+    pushSummary(...replies) { asides.summary.push(...replies); return model; },
+    pushTitle(...replies) { asides.title.push(...replies); return model; },
     remaining: () => queue.length,
     bodies: () => model.requests.map((r) => r.body),
     normalized: () => model.requests.map((r) => normalizeRequest(r.body))
@@ -324,13 +332,14 @@ function createWorld(options) {
   }
   async function streamPi(port, message, signal) {
     const request = { provider: opts.provider, model: message.model, body: message.context, options: message.options, at: clock.now() };
-    const summary = isSummaryRequest(message.context);
-    const replies = summary ? summaryQueue : queue;
-    if (summary) model.summaries.push(Object.assign(request, { before: model.requests.length })); else model.requests.push(request);
-    const n = (summary ? model.summaries : model.requests).length;
+    const aside = asideOf(message.context);
+    const replies = aside ? asides[aside] : queue;
+    const record = aside === 'summary' ? model.summaries : (aside === 'title' ? model.titles : model.requests);
+    record.push(aside ? Object.assign(request, { before: model.requests.length }) : request);
+    const n = record.length;
     const send = (event) => { try { port.postMessage({ type: 'event', event: wirePiEvent(event) }); } catch (_error) { /* the worker left */ } };
-    if (summary && replies.length === 0) {
-      send({ type: 'error', reason: 'error', error: faux.fauxAssistantMessage('', { stopReason: 'error', errorMessage: '503: scripted model: no summary was scripted' }) });
+    if (aside && replies.length === 0) {
+      send({ type: 'error', reason: 'error', error: faux.fauxAssistantMessage('', { stopReason: 'error', errorMessage: '503: scripted model: no ' + aside + ' was scripted' }) });
       return;
     }
     if (replies.length === 0) {
@@ -646,7 +655,7 @@ function createWorld(options) {
   world.terminals = (sessionId) => world.lifecycle.filter((m) => (!sessionId || m.sessionId === sessionId) && (m.action === 'automationComplete' || m.action === 'automationError'));
   world.actions = (tabId) => world.page(tabId || Array.from(world.tabs.keys())[0]).log.map((entry) => entry.verb);
   // Scripted-model strictness: every reply used, no request left unanswered.
-  world.problems = () => world.violations.concat(queue.length ? ['unused scripted replies: ' + queue.length] : [], summaryQueue.length ? ['unused scripted summaries: ' + summaryQueue.length] : []);
+  world.problems = () => world.violations.concat(queue.length ? ['unused scripted replies: ' + queue.length] : [], Object.keys(asides).filter((kind) => asides[kind].length).map((kind) => 'unused scripted replies for a ' + kind + ': ' + asides[kind].length));
   return world;
 }
 

@@ -274,7 +274,7 @@ test('the runtime router answers the built-in AI actions with the refusal', () =
   );
   assert.ok(router.includes("armMcpBridge('runtime.onMessage');"));
   assert.ok(router.includes('globalThis.FsbPlatform?.caps?.builtInAI === false'));
-  for (const action of ['testAPI', 'lattice-test-connection', 'getGrokBuildAuthStatus',
+  for (const action of ['test-connection', 'getGrokBuildAuthStatus',
     'beginGrokBuildAuth', 'logoutGrokBuildAuth', 'testAgentProviderConnection']) {
     assert.ok(router.includes(`'${action}'`), action);
   }

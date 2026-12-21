@@ -1211,6 +1211,121 @@ scenario('page text cannot speak through the summary', { wires: ['xai'], piConte
   t.ok(carried.trim().endsWith('</earlier-steps>'), 'all of it stays inside its tags');
 });
 
+// ---- one call beside the runs (ask), and the title of a long task ----------------
+// The control panel's connection test, and the short title the pill shows. Neither is
+// a run, so nothing here starts with "Task: ".
+const OK_ASK = { text: 'Reply with the word OK.', firstWords: true, maxTokens: 4096, ms: 60000 };
+const askOf = (world, want) => world.get('FsbPiLoop').ask(Object.assign({ providerKey: world.provider, model: world.modelName, apiKey: 'key-in-the-form' }, OK_ASK, want));
+const ASKED = { ok: false, text: '', error: '', status: 0, timedOut: false, input: 0, output: 0 };
+
+scenario('a connection test passes when the provider answers', { checks: { shape: false } }, async (t, world) => {
+  world.model.push(say('OK'), turn('', [], { thinking: 'The user wants OK.', stop: 'length' }));
+  t.eq(await askOf(world), Object.assign({}, ASKED, { ok: true }), 'an answer passes');
+  t.eq(await askOf(world), Object.assign({}, ASKED, { ok: true }), 'so does a model that only got as far as its reasoning');
+  const { body, options } = world.model.requests[0];
+  t.eq([H.normalizeRequest(body).turns.map((x) => [x.role, x.text]), H.normalizeRequest(body).toolNames], [[['user', 'Reply with the word OK.']], []], 'one short message, no tools');
+  t.eq([options.apiKey, options.maxRetries, options.cacheRetention, options.maxTokens, options.reasoning], ['key-in-the-form', 0, 'none', 4096, undefined], 'with the key in the form, once, and the reasoning a task would have');
+  t.eq([world.modelAsks[0].provider, world.modelAsks[0].id, world.modelAsks[0].baseUrl], [world.provider, world.modelName, undefined], 'for the provider and model in the form');
+  t.eq([world.usage.length, world.lifecycle.length], [0, 0], 'no run is told of');
+});
+
+scenario('a connection test fails with the provider\'s own words and status', { wires: ['xai'], checks: { shape: false } }, async (t, world) => {
+  const cases = [
+    [fail(401, '{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"},"request_id":"req_1"}'), 401, '401: invalid x-api-key'],
+    [fail(401, '{"message":"No auth credentials found","code":401}'), 401, '401: No auth credentials found'],
+    [fail(400, '{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT"}}'), 400, '400: API key not valid. Please pass a valid API key.'],
+    [fail(undefined, '401 "Incorrect API key provided: xa***cy."'), 401, '401: Incorrect API key provided: xa***cy.'],
+    [fail(404, 'model "nope" not found'), 404, '404: model "nope" not found'],
+    [fail(undefined, 'Connection error.: fetch failed'), 0, 'Connection error.: fetch failed']
+  ];
+  for (const [reply, status, error] of cases) {
+    world.model.push(reply);
+    const answer = await askOf(world);
+    t.eq([answer.ok, answer.status, answer.error, answer.timedOut], [false, status, error, false], error);
+  }
+});
+
+scenario('a connection test that gets no answer says so after its time', { wires: ['xai'], checks: { shape: false } }, async (t, world) => {
+  world.model.push(hang(), hang());
+  const from = world.clock.now();
+  let answer = null;
+  askOf(world).then((value) => { answer = [value, world.clock.now() - from]; });
+  await world.run();
+  t.eq(answer, [Object.assign({}, ASKED, { timedOut: true, error: 'The provider did not answer within 60 seconds.' }), 60000], 'after a minute');
+  const stop = new AbortController();
+  askOf(world, { signal: stop.signal }).then((value) => { answer = value; });
+  world.clock.setTimeout(() => stop.abort(), 1000);
+  await world.run();
+  t.eq([answer.ok, answer.timedOut], [false, false], 'one that is called off was not a timeout');
+});
+
+scenario('a connection test finds LM Studio at its address, without a key', { wires: ['lmstudio'], model: 'qwen3', checks: { shape: false } }, async (t, world) => {
+  world.model.push(say('OK'), say('OK'));
+  t.eq([(await askOf(world, { apiKey: '', endpoint: 'http://192.168.1.5:1234/' })).ok, (await askOf(world, { apiKey: '', endpoint: '' })).ok], [true, true], 'it passes');
+  t.eq(world.modelAsks.map((a) => a.baseUrl), ['http://192.168.1.5:1234/v1', 'http://localhost:1234/v1'], 'the address in the form, or the default one');
+  t.eq([world.model.requests[0].options.apiKey || '', world.model.requests[0].options.timeoutMs], ['', 300000], 'no key, and the time a local model gets');
+});
+
+scenario('a connection test for a model that nothing can reach fails, and does not throw', { wires: ['custom'], model: 'm', modelError: 'custom needs an address' }, async (t, world) => {
+  const answer = await askOf(world, { endpoint: 'https://llm.test/v1' });
+  t.eq([answer.ok, answer.error, world.modelAsks[0].baseUrl], [false, 'custom needs an address', 'https://llm.test/v1'], 'the reason comes back');
+  world.setGlobal('ensureLatticeOffscreen', async () => { throw new Error('no offscreen document'); });
+  t.eq((await askOf(world)).error, 'no offscreen document', 'as it does when the offscreen document will not open');
+});
+
+const LONG_TASK = 'Find the cheapest blue kettle on shop.test, add two of them to the cart and stop before paying';
+const titleOf = (world) => (saves(world).slice(-1)[0] || {}).taskSummary;
+scenario('a long task gets a short title from the model, beside the run', {}, async (t, world) => {
+  world.addTab();
+  world.setGlobal('fsbSecretRegistry', { scrub: (tabId, value) => value, scrubRequest: (value) => JSON.parse(JSON.stringify(value).split('two of them').join('[hidden]')) });
+  world.model.push(turn('', [click('#one')]), done('Added two'));
+  world.model.pushTitle(say('Add two blue kettles to the cart', { usage: { input: 70, output: 9 } }));
+  const heard = tokenCalls(world);
+  const id = world.go({ task: LONG_TASK });
+  await world.run();
+  t.eq([titleOf(world), only(t, world, id).result, world.model.titles.length], ['Add two blue kettles to the cart', 'Added two', 1], 'the title is on the session, asked for once');
+  const { body, options, before } = world.model.titles[0];
+  t.ok(before <= 1, 'as the run starts (after ' + before + ' of its requests)');
+  t.eq([H.normalizeRequest(body).turns.map((x) => x.text), H.normalizeRequest(body).toolNames], [[LONG_TASK.replace('two of them', '[hidden]')], []], 'the model is given the task, without the secrets in it');
+  t.eq([options.maxTokens, options.reasoning, options.maxRetries, options.cacheRetention, options.apiKey], [50, 'off', 0, 'none', 'test-key'], 'fifty tokens, none of them for reasoning, one attempt');
+  const saved = saves(world)[0];
+  t.eq([saved.iterationCount, saved.totalInputTokens, saved.totalOutputTokens, world.usage.length], [2, 70 + 1001 + 1002, 9 + 2 * 50, 3], 'it is not a step, and its tokens count with the run\'s');
+  const metered = heard.filter((entry) => entry[0] === 'response').map((entry) => entry[3].tokens);
+  t.eq([metered.sort((a, b) => a - b), heard.slice(-1)[0]], [[79, 1051, 1052], ['finish', id, 3]], 'also in FSB\'s own count of the task');
+  t.eq(world.overlay.map((o) => o.taskSummary).filter(Boolean).slice(-1), ['Add two blue kettles to the cart'], 'the pill gets it with the next update');
+});
+
+scenario('a task without a title runs as it would have', { wires: ['xai'] }, async (t, world) => {
+  world.addTab();
+  const go = async (sessionId, task, title, reply) => {
+    world.model.push(reply || done('Done'));
+    if (title) world.model.pushTitle(title);
+    const from = world.clock.now();
+    world.go({ sessionId, task });
+    await world.run();
+    return [titleOf(world), only(t, world, sessionId).result, only(t, world, sessionId).at - from];
+  };
+  t.eq((await go('session_short', '  Find  the cheapest blue kettle there is ')).slice(0, 2), [undefined, 'Done'], 'a task of forty characters is its own title');
+  t.eq(world.model.titles.length, 0, 'and nothing is asked');
+  t.eq((await go('session_refused', LONG_TASK, fail(500, 'down'))).slice(0, 2), [undefined, 'Done'], 'a provider error leaves it without one');
+  t.eq((await go('session_silent', LONG_TASK, hang())), [undefined, 'Done', 0], 'a silent provider does not hold the run up');
+  t.eq(world.logs.filter((entry) => /no title/.test(String(entry.args[0]))).map((entry) => [entry.args[1].timedOut, entry.args[1].status]), [[false, 500]], 'the log says why, unless the run was over first');
+  t.eq((await go('session_slow', LONG_TASK, hang(), after(20000, done('Done')))), [undefined, 'Done', 20000], 'nor one that never answers');
+  t.eq(world.logs.filter((entry) => /no title/.test(String(entry.args[0]))).map((entry) => entry.args[1].timedOut), [false, true], 'which is given up on after eight seconds');
+  t.eq((await go('session_wordy', LONG_TASK, say('This task is about finding the cheapest blue kettle and adding two of them'), after(10, done('Done')))).slice(0, 2), ['This task is about finding the cheapest ', 'Done'], 'a title too long for the pill is cut to forty characters');
+});
+
+scenario('LM Studio is not asked for a title: the task is cut to fit', { wires: ['lmstudio'], model: 'qwen3' }, async (t, world) => {
+  world.addTab();
+  world.model.push(done('Done'), done('Done'));
+  world.go({ task: LONG_TASK });
+  await world.run();
+  t.eq([titleOf(world), world.model.titles.length], ['Find the cheapest blue kettle on shop.test, add two of th...', 0], 'sixty characters, and no request');
+  world.go({ sessionId: 'session_fits', task: 'Find the cheapest blue kettle on   shop.test and open it' });
+  await world.run();
+  t.eq(titleOf(world), 'Find the cheapest blue kettle on shop.test and open it', 'a task that fits stays whole');
+});
+
 // ---- conversations that carry on (pi) -----------------------------------------
 const userRow = (world, content) => ({ role: 'user', content, timestamp: world.clock.now(), kind: 'text' });
 const logWith = (conversations) => ({ v: 1, byConv: Object.fromEntries(Object.entries(conversations).map(([id, messages]) => [id, { v: 1, messages }])), lru: Object.keys(conversations) });

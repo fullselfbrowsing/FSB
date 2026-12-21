@@ -61,6 +61,8 @@
     summaryShare: 0.15,            // all summaries of a run together, as a share of its time limit
     summaryLeastMs: 15000,         // with less time than this for one, the trim goes without
     summaryMargin: 4096,           // tokens of the window a summary request leaves free, as pi-ai does before it lowers maxTokens
+    titleTokens: 50,               // the short title of a long task
+    titleMs: 8000,
     modelAskMs: 10000,             // the offscreen document names the model
     outputCapMax: 16384,           // the output cap may grow to this after a reply that used it all up on reasoning
     outsideEndMs: 8000,            // how long to wait for whoever ended the session to say so
@@ -315,9 +317,8 @@
   const connect = () => chrome.runtime.connect({ name: Pi.PORT_NAME });
   const viaPort = Pi.portStreamFn({ connect, prepare: scrubbed });
 
-  // What every model call of a run asks of pi-ai besides the messages.
-  function callOptions(run, signal, maxTokens) {
-    const { providerKey, model } = run.settings;
+  // What every model call asks of pi-ai besides the messages.
+  function callOptions({ providerKey, model }, signal, maxTokens) {
     const options = {
       signal, maxTokens,
       maxRetries: LIMITS.retries, maxRetryDelayMs: LIMITS.retryDelayMaxMs, timeoutMs: providerKey === 'lmstudio' ? LIMITS.callLocalMs : LIMITS.callMs
@@ -344,7 +345,7 @@
       const left = run.deadline - Date.now();
       if (left <= 0) expire();
       const timer = left > 0 ? setTimeout(expire, left) : null;
-      const extra = callOptions(run, controller.signal, run.outputCap);
+      const extra = callOptions(run.settings, controller.signal, run.outputCap);
       if (run.wrapping) extra.toolChoice = 'none';
       const events = viaPort(model, context, Object.assign({}, options, extra));
       const settle = () => { clearTimeout(timer); if (outer) outer.removeEventListener('abort', cancel); };
@@ -388,7 +389,7 @@
         const context = Pi.normalizeContext({ systemPrompt: request.system, messages: [note(request.text)] });
         // No reasoning, where the model can go without. Found live: at the provider's default, 3 of 15 summaries spent
         // their whole allowance on it and were lost. Without it each took 2 to 5 seconds.
-        const reply = await viaPort(run.model, context, Object.assign(callOptions(run, controller.signal, maxTokens), { apiKey: run.apiKey, sessionId: run.sessionId, cacheRetention: 'none', reasoning: 'off' })).result();
+        const reply = await viaPort(run.model, context, Object.assign(callOptions(settings, controller.signal, maxTokens), { apiKey: run.apiKey, sessionId: run.sessionId, cacheRetention: 'none', reasoning: 'off' })).result();
         meter(run, reply);
         usage = (reply && reply.usage) || {};
         result = Context.readSummary(reply, budget.summaryTokens, request.text);
@@ -409,6 +410,81 @@
       });
     }
     return result.text;
+  }
+
+  // What the provider said, without the JSON pi-ai quotes it in: "401: invalid x-api-key".
+  function plainly(text) {
+    const at = text.search(/[{"]/);
+    let said = null;
+    try { said = at < 0 ? null : JSON.parse(text.slice(at)); } catch (_error) { /* not quoted */ }
+    while (said && typeof said === 'object') said = said.error || said.message;
+    const status = statusOf(text);
+    return typeof said === 'string' && said ? (status ? status + ': ' : '') + said : text;
+  }
+
+  /**
+   * One model call with no tools and no run of its own: the control panel's
+   * connection test, and the short title of a long task. It goes the way a
+   * run's calls go: the model the offscreen document resolves, its port, and
+   * the scrub of filled secrets. One attempt, so an answer or a refusal comes
+   * back at once. It never throws.
+   * @param {Object} want - { providerKey, model, endpoint, apiKey, system, text,
+   *   maxTokens, ms, signal, resolved }. `endpoint` is the user's own address,
+   *   for LM Studio and custom. `resolved` is the model of a run already going.
+   *   `reasoning: 'off'` asks for none. `firstWords` takes the first piece of a
+   *   reply as the answer and drops the rest.
+   * @returns {Promise<{ok: boolean, text: string, error: string, status: number, timedOut: boolean, input: number, output: number}>}
+   */
+  async function ask(want) {
+    const answer = { ok: false, text: '', error: '', status: 0, timedOut: false, input: 0, output: 0 };
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    if (want.signal) want.signal.addEventListener('abort', cancel, { once: true });
+    if (want.signal && want.signal.aborted) cancel();
+    const timer = setTimeout(() => { answer.timedOut = true; cancel(); }, want.ms);
+    try {
+      const model = want.resolved || await resolveModel(want);
+      if (want.resolved && typeof root.ensureLatticeOffscreen === 'function') await root.ensureLatticeOffscreen();
+      const options = Object.assign(callOptions(want, controller.signal, want.maxTokens), { apiKey: want.apiKey || '', maxRetries: 0, cacheRetention: 'none' }, want.reasoning ? { reasoning: want.reasoning } : {});
+      const events = viaPort(model, Pi.normalizeContext({ systemPrompt: want.system || '', messages: [note(want.text)] }), options);
+      if (want.firstWords) {
+        for await (const event of events) if (/_delta$/.test(event.type) && event.delta) { answer.ok = true; cancel(); return answer; }
+      }
+      const reply = await events.result();
+      const usage = reply.usage || {};
+      answer.input = (usage.input || 0) + (usage.cacheRead || 0) + (usage.cacheWrite || 0);
+      answer.output = usage.output || 0;
+      if (failedTurn(reply)) throw new Error(reply.errorMessage || 'the provider returned no reply');
+      return Object.assign(answer, { ok: true, text: textOf(reply) });
+    } catch (error) {
+      const text = String((error && error.message) || error);
+      return Object.assign(answer, { status: statusOf(text), error: answer.timedOut ? 'The provider did not answer within ' + Math.round(want.ms / 1000) + ' seconds.' : plainly(text) });
+    } finally {
+      clearTimeout(timer);
+      if (want.signal) want.signal.removeEventListener('abort', cancel);
+    }
+  }
+
+  /**
+   * The short title the pill on the page shows for a long task. It runs beside
+   * the task and never holds it up: without a title the pill shows the task
+   * itself. Its tokens and cost count for the run; it is not a step.
+   */
+  async function titleFor(run) {
+    const { session, settings } = run;
+    const task = String(session.task || '').replace(/\s+/g, ' ').trim();
+    if (task.length <= 40) return;
+    // A local reasoning model can spend all of so small an allowance on its reasoning.
+    if (settings.providerKey === 'lmstudio') { session.taskSummary = task.length <= 60 ? task : task.slice(0, 57).trimEnd() + '...'; return; }
+    const reply = await ask({
+      providerKey: settings.providerKey, model: settings.model, resolved: run.model, apiKey: run.apiKey, reasoning: 'off',
+      system: 'Summarize this browser automation task in under 10 words. Return only the summary, nothing else.', text: task,
+      maxTokens: LIMITS.titleTokens, ms: LIMITS.titleMs, signal: run.signal
+    });
+    if (reply.input || reply.output) Provider.recordUsage(run, reply, true);
+    if (reply.input || reply.output) meter(run, { usage: { input: reply.input, output: reply.output } });
+    if (reply.text) session.taskSummary = reply.text.length <= 60 ? reply.text : reply.text.slice(0, 40);
+    else if (!run.stopped()) log('debug', 'Pi loop has no title for the task', { sessionId: run.sessionId, timedOut: reply.timedOut, status: reply.status });
   }
 
   // Decides what a provider error means: { retry }, { failed: text, status }, { refused: text }.
@@ -701,16 +777,15 @@
     }
   }
 
-  // The model the offscreen document resolves for the stored provider and model id.
-  async function resolveModel(settings) {
+  // The model the offscreen document resolves for a provider and model id.
+  // `endpoint` is the user's own address, which only LM Studio and custom have.
+  async function resolveModel({ providerKey, model, endpoint, windowTokens }) {
     const platform = root.FsbPlatform;
     if (platform && platform.caps && platform.caps.builtInAI === false) throw platform.unavailable('built-in AI');
-    const stored = settings.instance.settings || {};
     const base = cjs ? cjs('./universal-provider.js') : root;
-    const baseUrl = settings.providerKey === 'custom' ? stored.customEndpoint
-      : settings.providerKey === 'lmstudio' && typeof base.normalizeProviderBaseUrl === 'function' ? base.normalizeProviderBaseUrl('lmstudio', stored.lmstudioBaseUrl) + '/v1' : undefined;
+    const baseUrl = providerKey === 'custom' ? endpoint : (providerKey === 'lmstudio' ? base.normalizeProviderBaseUrl('lmstudio', endpoint) + '/v1' : undefined);
     if (typeof root.ensureLatticeOffscreen === 'function') await root.ensureLatticeOffscreen();
-    return Pi.askOverPort(connect, { type: 'model', request: { provider: settings.providerKey, id: settings.model, baseUrl, contextWindow: settings.windowTokens, maxTokens: LIMITS.outputCapMax } }, LIMITS.modelAskMs);
+    return Pi.askOverPort(connect, { type: 'model', request: { provider: providerKey, id: model, baseUrl, contextWindow: windowTokens, maxTokens: LIMITS.outputCapMax } }, LIMITS.modelAskMs);
   }
 
   async function start(run, model) {
@@ -743,6 +818,7 @@
     run.signal.addEventListener('abort', () => run.agent.abort(), { once: true });
     if (typeof options.startKeepAlive === 'function') options.startKeepAlive();
     log('info', 'Pi loop started', { sessionId: run.sessionId, provider: settings.providerKey, model: settings.model, api: model.api, tools: run.tools.length, maxSteps: settings.maxSteps, timeLimitMs: settings.timeLimitMs, windowTokens: settings.windowTokens, earlierMessages: run.earlier ? run.earlier.length : 0 });
+    titleFor(run).catch(() => {});   // beside the run
     if (run.earlier) await fit(run, null, false);   // an earlier history may already be past the trim line
     return note(Context.firstMessage({ task: session.task, url: run.lastUrl, title: tab && tab.title, earlier: settings.earlier }));
   }
@@ -769,7 +845,8 @@
     try {
       settings = await Provider.loadSettings(session, Object.assign({ sessionId }, options));
       if (!busy) {
-        model = await resolveModel(settings);
+        const stored = settings.instance.settings;
+        model = await resolveModel(Object.assign({ endpoint: settings.providerKey === 'custom' ? stored.customEndpoint : stored.lmstudioBaseUrl }, settings));
         if (model && model.contextWindow > 0) settings.windowTokens = model.contextWindow;
       }
     } catch (error) { failure = error; }
@@ -837,7 +914,7 @@
     return state ? handBack(state) : [];
   }
 
-  const api = { run, steer, takeUnread, tabBusy, BUSY_TEXT, LIMITS, REASONS };
+  const api = { run, steer, takeUnread, tabBusy, ask, BUSY_TEXT, LIMITS, REASONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.FsbPiLoop = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

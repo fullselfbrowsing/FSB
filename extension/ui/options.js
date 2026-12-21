@@ -2965,7 +2965,6 @@ async function checkApiConnection() {
       model: modelName,
       baseUrl: provider === 'custom' ? (document.getElementById('customEndpoint')?.value || '').trim()
              : provider === 'lmstudio' ? (lmstudioConnectionBaseUrl + '/v1')
-             : provider === 'openai' ? 'https://api.openai.com/v1'
              : undefined
     };
 
@@ -2973,7 +2972,7 @@ async function checkApiConnection() {
     try {
       await new Promise((resolve, reject) => {
         chrome.runtime.sendMessage(
-          { action: 'lattice-test-connection', provider: provider, config: config },
+          { action: 'test-connection', provider: provider, config: config },
           function (response) {
             if (chrome.runtime.lastError) {
               reject(new Error(chrome.runtime.lastError.message));

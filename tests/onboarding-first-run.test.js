@@ -135,8 +135,8 @@ async function loadInitConfigHarness() {
   {
     const js = fs.readFileSync(onboardingJsPath, 'utf8');
     assert(
-      /chrome\.runtime\.sendMessage\(\{\s*action:\s*'lattice-test-connection',\s*provider,\s*config\s*\}/.test(js),
-      'BYOK validation dispatches lattice-test-connection with provider/config'
+      /chrome\.runtime\.sendMessage\(\{\s*action:\s*'test-connection',\s*provider,\s*config\s*\}/.test(js),
+      'BYOK validation dispatches test-connection with provider/config'
     );
     assert(js.includes("patch[PROVIDER_KEY_FIELDS[provider.id]] = key;"), 'BYOK validation saves selected provider key field');
     assert(js.includes("patch.lmstudioBaseUrl = baseUrl;"), 'LM Studio validation saves lmstudioBaseUrl');
