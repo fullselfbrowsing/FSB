@@ -1003,9 +1003,10 @@ async function partEndToEnd() {
         const settings = (parsed && parsed.settings) || {};
         const productionKeys = PRODUCTION_SCHEMA.keys();
         // The failure-diagnostics opt-out is a separate MCP safety switch, and
-        // showSidepanelProgress left with the side panel.
-        check(productionKeys.length === 35 && Object.keys(settings).length === productionKeys.length,
-          'read-all returns every schema key (35 today, got ' + Object.keys(settings).length + ')');
+        // showSidepanelProgress left with the side panel. The four settings
+        // nothing reads any more left the schema on 2026-12-21.
+        check(productionKeys.length === 31 && Object.keys(settings).length === productionKeys.length,
+          'read-all returns every schema key (31 today, got ' + Object.keys(settings).length + ')');
         checkDeep(Object.keys(settings).sort(), productionKeys.slice().sort(), 'read-all keys are the schema keys');
         check(settings.apiKey === '[set]', "the stored apiKey reads as '[set]'");
         // 8 since captchaApiKey, a secret, went with the 2Captcha solver.

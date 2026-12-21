@@ -38,10 +38,7 @@ class Config {
       debugMode: false,
 
       // DOM Optimization settings
-      domOptimization: true,
-      maxDOMElements: 2000,
       elementCacheSize: 200,
-      prioritizeViewport: true,
       animatedActionHighlights: true,
 
       // Credential Manager (Beta)
@@ -379,8 +376,8 @@ if (typeof module !== 'undefined' && module.exports) {
   var SAFE_RAISE = 'raise';
 
   // D-09 inventory: saveSettings' object order (options.js), then the other
-  // control-panel writers (autoAnalyzeMemories, fsbTelemetryOptOut, background
-  // rendering, the pill position and the interface language). Defaults are the
+  // control-panel writers (fsbTelemetryOptOut, background rendering, the pill
+  // position and the interface language). Defaults are the
   // effective ones the consuming code uses (D-12); Config.defaults above stays
   // unchanged.
   var PRODUCTION_ENTRIES = [
@@ -398,10 +395,7 @@ if (typeof module !== 'undefined' && module.exports) {
     { key: 'lmstudioBaseUrl', type: 'string', cls: 'endpoint', default: 'http://localhost:1234' },
     { key: 'maxIterations', type: 'integer', cls: 'writable', default: 100, min: 50, max: 500 },
     { key: 'debugMode', type: 'boolean', cls: 'writable', default: false },
-    { key: 'domOptimization', type: 'boolean', cls: 'writable', default: true },
-    { key: 'maxDOMElements', type: 'integer', cls: 'writable', default: 2000, min: 500, max: 5000 },
     { key: 'elementCacheSize', type: 'integer', cls: 'writable', default: 200, min: 10, max: 1000 },
-    { key: 'prioritizeViewport', type: 'boolean', cls: 'writable', default: true },
     { key: 'animatedActionHighlights', type: 'boolean', cls: 'writable', default: true },
     // Autopilot signs in with saved logins and pays with saved cards only while
     // these are on; turning them on is the user's call.
@@ -425,7 +419,6 @@ if (typeof module !== 'undefined' && module.exports) {
     // Page recordings show what an agent did to the pages it acted on, so, like
     // session recording, MCP may only turn them on.
     { key: 'fsbPageRecordingEnabled', type: 'boolean', cls: 'oneway', default: true, safe: true },
-    { key: 'autoAnalyzeMemories', type: 'boolean', cls: 'writable', default: true },
     // MCP may opt out of telemetry but never opt the user back in.
     { key: 'fsbTelemetryOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
     { key: 'fsbFailureDiagnosticsOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },

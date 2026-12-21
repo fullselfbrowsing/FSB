@@ -78,8 +78,7 @@ test('the switch is on in Chrome, off it refuses, and Safari never has built-in 
 test('only settings the built-in AI reads become read-only', () => {
   const ctx = context();
   for (const key of ['providerKind', 'agentProviderId', 'modelProvider', 'modelName', 'apiKey', 'customEndpoint',
-    'lmstudioBaseUrl', 'maxIterations', 'maxDOMElements', 'domOptimization', 'prioritizeViewport',
-    'sttProvider', 'voiceInputEnabled', 'autoAnalyzeMemories']) {
+    'lmstudioBaseUrl', 'maxIterations', 'sttProvider', 'voiceInputEnabled']) {
     assert.equal(ctx.FsbPlatform.isUnavailableSetting(key), true, key);
   }
   for (const key of ['enableLogin', 'enableSavedPayments', 'debugMode', 'elementCacheSize',
@@ -430,17 +429,32 @@ test('the Control Panel loads the adapter, hides API Configuration and greys out
   const options = source('ui/options.js');
   const adapterAt = html.indexOf('<script src="../utils/platform-adapter.js"></script>');
   assert.ok(adapterAt > 0 && adapterAt < html.indexOf('<script src="options.js"></script>'));
-  for (const control of ['id="domOptimization"', 'id="prioritizeViewport"']) {
-    const at = html.indexOf(control);
-    assert.ok(html.lastIndexOf('<label class="modern-toggle" data-builtin-ai>', at) > html.lastIndexOf('</label>', at), control);
-  }
   assert.ok(html.includes('<div class="settings-card" id="voiceInputSettings" data-builtin-ai hidden>'));
-  assert.ok(html.includes('<div class="auto-analyze-toggle" data-builtin-ai>'));
   assert.ok(/<!-- Automation Limits Card -->\s*<div class="settings-card" data-builtin-ai>/.test(html));
   assert.ok(/<dialog id="cardApprovalDialog"[^>]*>[\s\S]*data-i18n="copy_58723d2bab"[\s\S]*data-card-decline[\s\S]*data-card-approve disabled[\s\S]*<\/dialog>/.test(html));
   assert.ok(options.includes("    configureMcpOnlySettings();\n    initializeCardApproval();"));
   assert.ok(options.includes("hiddenSections.add('api-config');"));
   assert.ok(options.includes("port = chrome.runtime.connect({ name: 'fsb-card-approval' });"));
+});
+
+test('settings nothing reads are greyed out on every platform, with no code behind them', () => {
+  const html = source('ui/control_panel.html');
+  const options = source('ui/options.js');
+  const idle = [...html.matchAll(/<fieldset class="builtin-ai-off" disabled>([\s\S]*?)<\/fieldset>/g)].map(match => match[1]);
+  const settings = { maxDOMElementsSlider: 'maxDOMElements', domOptimization: 'domOptimization',
+    prioritizeViewport: 'prioritizeViewport', autoAnalyzeToggle: 'autoAnalyzeMemories' };
+  assert.equal(idle.length, 4);
+  for (const [id, key] of Object.entries(settings)) {
+    const row = idle.find(block => block.includes(`id="${id}"`));
+    assert.ok(row, `${id} sits in a disabled fieldset`);
+    assert.match(row, /data-idle-setting/, id);
+    assert.ok(!row.includes('data-builtin-ai'), `${id} is not wrapped a second time in MCP-only`);
+    assert.match(row, /setting-idle-note" data-i18n="panel_3c86be3eae">Temporarily unavailable</, `${id} says why it is grey`);
+    assert.ok(!/ checked/.test(row), `${id} does not show as on`);
+    for (const name of new Set([id, key])) assert.ok(!options.includes(name), `options.js does not name ${name}`);
+    assert.match(background, new RegExp(`const RETIRED_LOOP_STORAGE_KEYS = \\[[^\\]]*'${key}'`), `a saved ${key} is deleted on install and update`);
+  }
+  assert.match(source('ui/options.css'), /\.builtin-ai-off > :is\(\[data-builtin-ai\], \[data-idle-setting\]\) \{\s*opacity: 0\.55;\s*pointer-events: none;/);
 });
 
 test('a greyed-out setting keeps its row in the grouped Advanced layout', () => {

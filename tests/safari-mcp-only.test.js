@@ -101,7 +101,7 @@ test('saved provider settings cannot start discovery', async () => {
   const model = await ctx.FSBModelDiscovery.discoverModels('lmstudio', 'existing-key');
   assert.equal(model.ok, false);
   // A model call is refused in ai/agent-loop-pi.js (resolveModel); its scenario is in agent-loop-pi-e2e.test.js.
-  for (const key of ['modelName', 'customEndpoint', 'domOptimization', 'maxIterations', 'voiceInputEnabled']) {
+  for (const key of ['modelName', 'customEndpoint', 'maxIterations', 'voiceInputEnabled']) {
     assert.equal(ctx.FsbPlatform.isUnavailableSetting(key), true, key);
   }
   for (const key of ['enableLogin', 'fsbMcpSessionRecordingEnabled', 'fsbAgentCap', 'fsbTriggerCap', 'elementCacheSize']) {

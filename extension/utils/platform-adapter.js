@@ -249,9 +249,8 @@
   var aiSettings = new Set([
     'providerKind', 'agentProviderId', 'modelProvider', 'modelName', 'apiKey',
     'geminiApiKey', 'openaiApiKey', 'anthropicApiKey', 'customApiKey', 'customEndpoint',
-    'openrouterApiKey', 'lmstudioBaseUrl', 'maxIterations', 'maxDOMElements',
-    'domOptimization', 'prioritizeViewport', 'sttProvider', 'voiceInputEnabled',
-    'autoAnalyzeMemories'
+    'openrouterApiKey', 'lmstudioBaseUrl', 'maxIterations',
+    'sttProvider', 'voiceInputEnabled'
   ]);
 
   function aiUnavailable() {

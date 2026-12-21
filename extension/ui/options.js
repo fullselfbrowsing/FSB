@@ -82,10 +82,7 @@ const defaultSettings = {
   maxIterations: 100,
   debugMode: false,
   // DOM Optimization settings
-  domOptimization: true,
-  maxDOMElements: 2000,
   elementCacheSize: 200,
-  prioritizeViewport: true,
   animatedActionHighlights: true,
   // Vault (Beta): sign in with saved logins; the first saved login turns it on
   enableLogin: false,
@@ -386,7 +383,8 @@ function initializeCardApproval() {
 // its API keys have no use. The API Configuration tab goes, and a link or hash
 // naming it opens the Dashboard (normalizeSectionId). The section stays in the
 // page because the settings code reads its inputs. The other settings only the
-// built-in AI reads stay visible but disabled.
+// built-in AI reads stay visible but disabled. Settings nothing reads at all are
+// greyed out in control_panel.html itself (data-idle-setting), on every platform.
 function configureMcpOnlySettings() {
   hiddenSections.add('api-config');
   document.querySelector('.nav-item[data-section="api-config"]')?.remove();
@@ -451,10 +449,6 @@ function cacheElements() {
   elements.maxIterationsDisplay = document.getElementById('maxIterationsDisplay');
   elements.debugMode = document.getElementById('debugMode');
   // DOM Optimization elements
-  elements.domOptimization = document.getElementById('domOptimization');
-  elements.maxDOMElements = document.getElementById('maxDOMElements');
-  elements.maxDOMElementsSlider = document.getElementById('maxDOMElementsSlider');
-  elements.maxDOMElementsDisplay = document.getElementById('maxDOMElementsDisplay');
   elements.elementCacheSize = document.getElementById('elementCacheSize');
   elements.elementCacheSizePreset = document.getElementById('elementCacheSizePreset');
   elements.elementCacheSizeCustom = document.getElementById('elementCacheSizeCustom');
@@ -479,7 +473,6 @@ function cacheElements() {
   elements.fsbMcpSessionRetentionDays = document.getElementById('fsbMcpSessionRetentionDays');
   elements.fsbPageRecordingEnabled = document.getElementById('fsbPageRecordingEnabled');
   elements.fsbBackgroundRenderingEnabled = document.getElementById('fsbBackgroundRenderingEnabled');
-  elements.prioritizeViewport = document.getElementById('prioritizeViewport');
   elements.animatedActionHighlights = document.getElementById('animatedActionHighlights');
 
   // Vault switches
@@ -1022,10 +1015,7 @@ function setupEventListeners() {
     document.getElementById('customEndpoint'),
     elements.maxIterations,
     elements.debugMode,
-    elements.domOptimization,
-    elements.maxDOMElements,
     elements.elementCacheSize,
-    elements.prioritizeViewport,
     elements.animatedActionHighlights,
     // The two vault switches are not here: ui/vault-page.js saves them as
     // soon as they change, as Save waits for an AI provider.
@@ -1049,16 +1039,6 @@ function setupEventListeners() {
       const value = e.target.value;
       if (elements.maxIterations) elements.maxIterations.value = value;
       if (elements.maxIterationsDisplay) elements.maxIterationsDisplay.textContent = value;
-      markUnsavedChanges();
-    });
-  }
-
-  // Max DOM elements slider with display update
-  if (elements.maxDOMElementsSlider) {
-    elements.maxDOMElementsSlider.addEventListener('input', (e) => {
-      const value = e.target.value;
-      if (elements.maxDOMElements) elements.maxDOMElements.value = value;
-      if (elements.maxDOMElementsDisplay) elements.maxDOMElementsDisplay.textContent = value;
       markUnsavedChanges();
     });
   }
@@ -2326,15 +2306,6 @@ function loadSettings() {
     // Debug mode
     if (elements.debugMode) elements.debugMode.checked = settings.debugMode;
 
-    // DOM optimization settings
-    if (elements.domOptimization) {
-      elements.domOptimization.checked = settings.domOptimization ?? true;
-    }
-    const maxDOM = settings.maxDOMElements || 2000;
-    if (elements.maxDOMElements) elements.maxDOMElements.value = maxDOM;
-    if (elements.maxDOMElementsSlider) elements.maxDOMElementsSlider.value = maxDOM;
-    if (elements.maxDOMElementsDisplay) elements.maxDOMElementsDisplay.textContent = maxDOM;
-
     // Element Cache Size
     const cacheSize = settings.elementCacheSize || 200;
     if (elements.elementCacheSize) elements.elementCacheSize.value = cacheSize;
@@ -2388,9 +2359,6 @@ function loadSettings() {
       refreshActiveTriggerCount();
     }
 
-    if (elements.prioritizeViewport) {
-      elements.prioritizeViewport.checked = settings.prioritizeViewport ?? true;
-    }
     if (elements.animatedActionHighlights) {
       elements.animatedActionHighlights.checked = settings.animatedActionHighlights ?? true;
     }
@@ -2751,11 +2719,7 @@ function saveSettings() {
     lmstudioBaseUrl: normalizedLmStudioBaseUrl,
     maxIterations: parseInt(elements.maxIterations?.value) || 20,
     debugMode: elements.debugMode?.checked ?? false,
-    // DOM Optimization settings
-    domOptimization: elements.domOptimization?.checked ?? true,
-    maxDOMElements: parseInt(elements.maxDOMElements?.value) || 2000,
     elementCacheSize: parseInt(elements.elementCacheSize?.value) || 200,
-    prioritizeViewport: elements.prioritizeViewport?.checked ?? true,
     animatedActionHighlights: elements.animatedActionHighlights?.checked ?? true,
     // enableLogin and enableSavedPayments are saved by ui/vault-page.js as
     // they change; writing them here could undo one FSB turned on since
@@ -5265,19 +5229,6 @@ function initializeMemorySection() {
     typeFilter.addEventListener('change', () => searchMemories());
   }
 
-  // Auto-analyze toggle: load saved state and persist on change
-  const autoAnalyzeToggle = document.getElementById('autoAnalyzeToggle');
-  if (autoAnalyzeToggle) {
-    chrome.storage.local.get('autoAnalyzeMemories', (result) => {
-      autoAnalyzeToggle.checked = result.autoAnalyzeMemories !== false; // default true
-    });
-    autoAnalyzeToggle.addEventListener('change', () => {
-      if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
-      chrome.storage.local.set({ autoAnalyzeMemories: autoAnalyzeToggle.checked });
-      showToast(autoAnalyzeToggle.checked ? 'Auto-analyze enabled' : 'Auto-analyze disabled', 'info');
-    });
-  }
-
   // Overflow menu toggle
   const overflowBtn = document.getElementById('btnMemoryOverflow');
   const overflowDropdown = document.getElementById('memoryOverflowDropdown');
@@ -6819,12 +6770,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // change on #modelName itself, so typing a filter is not an edit.
   const ELEMENT_KEY_ALIASES = Object.freeze({
     maxIterationsSlider: 'maxIterations',
-    maxDOMElementsSlider: 'maxDOMElements',
     elementCacheSizePreset: 'elementCacheSize',
     elementCacheSizeCustom: 'elementCacheSize',
     fsbAgentCapReset: 'fsbAgentCap',
-    fsbTriggerCapReset: 'fsbTriggerCap',
-    autoAnalyzeToggle: 'autoAnalyzeMemories'
+    fsbTriggerCapReset: 'fsbTriggerCap'
   });
 
   // Controls that save their key the moment they change, outside Save. They
@@ -6832,7 +6781,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // control keeps following writes made outside the panel. The Vault page's
   // two switches are saved by ui/vault-page.js as they change.
   const IMMEDIATE_WRITE_IDS = Object.freeze([
-    'autoAnalyzeToggle', 'fsbTelemetryOptOut', 'fsbFailureDiagnosticsOptOut', 'enableLogin', 'enableSavedPayments', 'fsbBackgroundRenderingEnabled'
+    'fsbTelemetryOptOut', 'fsbFailureDiagnosticsOptOut', 'enableLogin', 'enableSavedPayments', 'fsbBackgroundRenderingEnabled'
   ]);
 
   // Buttons that change a value on click without an input or change event.
@@ -7117,14 +7066,6 @@ document.addEventListener('DOMContentLoaded', () => {
       refreshStepperFor(deps, 'maxIterationsSlider');
     },
     debugMode: (value, deps) => setControlChecked(deps, 'debugMode', value === true),
-    domOptimization: (value, deps) => setControlChecked(deps, 'domOptimization', value !== false),
-    maxDOMElements: (value, deps) => {
-      const maxDOM = value || 2000;
-      setControlValue(deps, 'maxDOMElements', maxDOM);
-      setControlValue(deps, 'maxDOMElementsSlider', maxDOM);
-      setControlText(deps, 'maxDOMElementsDisplay', maxDOM);
-      refreshStepperFor(deps, 'maxDOMElementsSlider');
-    },
     elementCacheSize: (value, deps) => {
       const cacheSize = value || 200;
       setControlValue(deps, 'elementCacheSize', cacheSize);
@@ -7146,7 +7087,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       return true;
     },
-    prioritizeViewport: (value, deps) => setControlChecked(deps, 'prioritizeViewport', value !== false),
     animatedActionHighlights: (value, deps) => setControlChecked(deps, 'animatedActionHighlights', value !== false),
     // The Vault page's lists follow the vault, not these switches, so a
     // refresh only moves the checkbox; ui/vault-page.js follows the same
@@ -7181,7 +7121,6 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     fsbPageRecordingEnabled: (value, deps) => setControlChecked(deps, 'fsbPageRecordingEnabled', value !== false),
     fsbBackgroundRenderingEnabled: (value, deps) => setControlChecked(deps, 'fsbBackgroundRenderingEnabled', value !== false),
-    autoAnalyzeMemories: (value, deps) => setControlChecked(deps, 'autoAnalyzeToggle', value !== false),
     fsbFailureDiagnosticsOptOut: (value, deps) => {
       const off = globalThis.FsbEnterpriseMode?.current?.values.fsbFailureDiagnosticsOptOut ?? value;
       setControlChecked(deps, 'fsbFailureDiagnosticsOptOut', off !== true);

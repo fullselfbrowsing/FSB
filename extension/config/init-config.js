@@ -24,10 +24,7 @@ const defaultConfig = {
   debugMode: false,
 
   // DOM Optimization Settings
-  domOptimization: true,
-  maxDOMElements: 2000,
   elementCacheSize: 200,
-  prioritizeViewport: true,
   animatedActionHighlights: true,
 
   // Credential Manager (Beta)

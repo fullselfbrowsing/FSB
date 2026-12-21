@@ -82,7 +82,7 @@ test('nothing of the engines before pi is left in the extension', () => {
   };
   walk('.');
   // The two settings that once picked a loop are deleted on install and update.
-  const cleanup = "const RETIRED_LOOP_STORAGE_KEYS = ['fsbLoopEngine', 'fsbLoopDriver'];";
+  const cleanup = "'fsbLoopEngine', 'fsbLoopDriver',";
   assert.deepEqual(found.filter((line) => !line.endsWith(cleanup)), []);
   assert.equal(found.length, 1, 'the clean-up itself is still there');
 });

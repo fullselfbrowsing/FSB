@@ -5117,6 +5117,11 @@ a.help-row:hover {
   background: rgba(255, 255, 255, 0.06);
 }
 
+/* Why a setting is greyed out */
+.auto-analyze-toggle .setting-idle-note {
+  margin: 0;
+}
+
 /* Auto-analyze toggle in Memory section header */
 .auto-analyze-toggle {
   display: flex;
@@ -6303,15 +6308,17 @@ html, body {
   min-width: 0;
 }
 
-/* MCP-only (options.js configureMcpOnlySettings): settings that only the
-   built-in AI reads stay visible but disabled. The fieldset keeps the native
+/* Greyed-out settings. MCP-only (options.js configureMcpOnlySettings): settings
+   that only the built-in AI reads stay visible but disabled. Everywhere: the
+   settings marked data-idle-setting in control_panel.html, which nothing reads
+   now; their note stays outside the dimmed part. The fieldset keeps the native
    disabled semantics, and display: contents keeps it out of the box tree.
    Selectors still see it as a parent, so the .adv-group rules that use > or +
    name it as well (see "Advanced settings: grouped list"). */
 .builtin-ai-off {
   display: contents;
 }
-.builtin-ai-off > [data-builtin-ai] {
+.builtin-ai-off > :is([data-builtin-ai], [data-idle-setting]) {
   opacity: 0.55;
   pointer-events: none;
 }

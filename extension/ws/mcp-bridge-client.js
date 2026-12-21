@@ -3643,7 +3643,7 @@ class MCPBridgeClient {
   async _handleGetConfig() {
     const config = await chrome.storage.local.get([
       'selectedModel', 'selectedProvider', 'defaultModel',
-      'maxIterations', 'domOptimization', 'maxDOMElements',
+      'maxIterations',
     ]);
     return { config };
   }

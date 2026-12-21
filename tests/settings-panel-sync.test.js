@@ -140,7 +140,6 @@ function buildRegistry() {
   registry.clear();
   for (const id of [
     'maxIterations', 'maxIterationsSlider', 'maxIterationsDisplay',
-    'maxDOMElements', 'maxDOMElementsSlider', 'maxDOMElementsDisplay',
     'elementCacheSize', 'elementCacheSizeDisplay', 'elementCacheSizeCustom',
     'fsbAgentCap', 'fsbAgentCapDisplay', 'fsbTriggerCap', 'fsbTriggerCapDisplay',
     'fsbMcpSessionRetentionDays', 'modelDescription', 'modelSearch',
@@ -149,10 +148,10 @@ function buildRegistry() {
     'serverUrl', 'serverHashKey'
   ]) reg(makeEl('input', id));
   for (const id of [
-    'debugMode', 'domOptimization', 'prioritizeViewport', 'animatedActionHighlights',
+    'debugMode', 'animatedActionHighlights',
     'enableLogin', 'enableSavedPayments',
     'voiceInputEnabled', 'fsbChangeReportsEnabled',
-    'fsbMcpSessionRecordingEnabled', 'fsbPageRecordingEnabled', 'autoAnalyzeToggle', 'fsbTelemetryOptOut', 'fsbFailureDiagnosticsOptOut',
+    'fsbMcpSessionRecordingEnabled', 'fsbPageRecordingEnabled', 'fsbTelemetryOptOut', 'fsbFailureDiagnosticsOptOut',
     'fsbBackgroundRenderingEnabled'
   ]) {
     const el = reg(makeEl('input', id));
@@ -263,8 +262,6 @@ section('keyForElementId');
 const ALIASES = {
   maxIterationsSlider: 'maxIterations',
   maxIterations: 'maxIterations',
-  maxDOMElementsSlider: 'maxDOMElements',
-  maxDOMElements: 'maxDOMElements',
   elementCacheSizePreset: 'elementCacheSize',
   elementCacheSizeCustom: 'elementCacheSize',
   elementCacheSize: 'elementCacheSize',
@@ -272,7 +269,6 @@ const ALIASES = {
   fsbAgentCapReset: 'fsbAgentCap',
   fsbTriggerCap: 'fsbTriggerCap',
   fsbTriggerCapReset: 'fsbTriggerCap',
-  autoAnalyzeToggle: 'autoAnalyzeMemories',
   apiKey: 'apiKey',
   debugMode: 'debugMode',
   fsbTelemetryOptOut: 'fsbTelemetryOptOut'
@@ -302,7 +298,7 @@ section('External changes, touched fields and filterForSave');
 function fullSettings(overrides) {
   return Object.assign({
     providerKind: 'api', agentProviderId: '', modelProvider: 'xai', modelName: 'grok-4-1-fast',
-    apiKey: 'k', maxIterations: 100, debugMode: false, domOptimization: true
+    apiKey: 'k', maxIterations: 100, debugMode: false, animatedActionHighlights: true
   }, overrides || {});
 }
 
@@ -571,24 +567,19 @@ check(sameJson(applied.slice().sort(), ['fsbAgentCap', 'maxIterations', 'sttProv
 buildRegistry();
 c = simpleDeps();
 sync.applyToForm({
-  debugMode: true, domOptimization: false, maxDOMElements: 3000, prioritizeViewport: false,
+  debugMode: true,
   animatedActionHighlights: false, enableLogin: false,
   fsbTriggerCap: 99,
   fsbChangeReportsEnabled: false, fsbMcpSessionRecordingEnabled: false, fsbMcpSessionRetentionDays: 400,
-  autoAnalyzeMemories: false, fsbTelemetryOptOut: true
+  fsbTelemetryOptOut: true
 }, c.deps);
 check(registry.get('debugMode').checked === true, 'debugMode checked');
-check(registry.get('domOptimization').checked === false, 'domOptimization unchecked');
-check(String(registry.get('maxDOMElements').value) === '3000' && String(registry.get('maxDOMElementsSlider').value) === '3000'
-  && String(registry.get('maxDOMElementsDisplay').textContent) === '3000', 'maxDOMElements triplet updated');
-check(registry.get('prioritizeViewport').checked === false && registry.get('animatedActionHighlights').checked === false,
-  'viewport and highlights checkboxes updated');
+check(registry.get('animatedActionHighlights').checked === false, 'highlights checkbox updated');
 check(String(registry.get('fsbTriggerCap').value) === '64' && String(registry.get('fsbTriggerCapDisplay').textContent) === '64',
   'fsbTriggerCap clamps to 64 like the load path');
 check(registry.get('fsbChangeReportsEnabled').checked === false && registry.get('fsbMcpSessionRecordingEnabled').checked === false,
   'change-report and recording toggles updated');
 check(String(registry.get('fsbMcpSessionRetentionDays').value) === '365', 'retention days clamp to 365 like the load path');
-check(registry.get('autoAnalyzeToggle').checked === false, 'autoAnalyzeToggle follows autoAnalyzeMemories');
 check(registry.get('fsbTelemetryOptOut').checked === false, 'the telemetry toggle is inverse: opted out shows unchecked');
 // A stable, localized label and the native checked state announce each privacy switch.
 check(/id="fsbTelemetryOptOut"[^>]*aria-labelledby="telemetryToggleLabel"/.test(HTML), 'the usage switch uses its translated visible label');
@@ -1000,20 +991,20 @@ const capLabel = makeEl('span');
 capLabel.closest = (selector) => (selector.indexOf('#fsbAgentCapReset') !== -1 ? resetButton : null);
 fireDocument('click', capLabel);
 check(sync.inspect().touched.indexOf('fsbAgentCap') !== -1, 'a click inside the agent-cap reset button marks fsbAgentCap touched');
-const plainClick = makeEl('div', 'maxDOMElementsSlider');
+const plainClick = makeEl('div', 'elementCacheSizeCustom');
 plainClick.closest = () => null;
 fireDocument('click', plainClick);
-check(sync.inspect().touched.indexOf('maxDOMElements') === -1, 'a plain click on a field does not mark it touched');
+check(sync.inspect().touched.indexOf('elementCacheSize') === -1, 'a plain click on a field does not mark it touched');
 
-// The Auto-Analyze and telemetry toggles save on change, outside Save. A click
+// The background rendering and telemetry toggles save on change, outside Save. A click
 // there marks nothing touched, so the toggle keeps following outside writes.
-sync.reset({ autoAnalyzeMemories: true, fsbTelemetryOptOut: true });
-registry.get('autoAnalyzeToggle').checked = false;
-fireDocument('change', registry.get('autoAnalyzeToggle'));
-fireStorage({ autoAnalyzeMemories: { oldValue: true, newValue: false } });
-check(sync.inspect().touched.indexOf('autoAnalyzeMemories') === -1, 'a change on #autoAnalyzeToggle marks nothing touched');
-fireStorage({ autoAnalyzeMemories: { oldValue: false, newValue: true } });
-check(registry.get('autoAnalyzeToggle').checked === true, 'after a click the Auto-Analyze toggle still follows an outside write');
+sync.reset({ fsbBackgroundRenderingEnabled: true, fsbTelemetryOptOut: true });
+registry.get('fsbBackgroundRenderingEnabled').checked = false;
+fireDocument('change', registry.get('fsbBackgroundRenderingEnabled'));
+fireStorage({ fsbBackgroundRenderingEnabled: { oldValue: true, newValue: false } });
+check(sync.inspect().touched.indexOf('fsbBackgroundRenderingEnabled') === -1, 'a change on #fsbBackgroundRenderingEnabled marks nothing touched');
+fireStorage({ fsbBackgroundRenderingEnabled: { oldValue: false, newValue: true } });
+check(registry.get('fsbBackgroundRenderingEnabled').checked === true, 'after a click the background rendering toggle still follows an outside write');
 registry.get('fsbTelemetryOptOut').checked = true;
 fireDocument('change', registry.get('fsbTelemetryOptOut'));
 fireStorage({ fsbTelemetryOptOut: { oldValue: true, newValue: false } });

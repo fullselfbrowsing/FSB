@@ -359,9 +359,10 @@ async function partA() {
     const response = await getSettings({ agentId: 'agent_ok' });
     check(response && response.success === true, 'read-all succeeds');
     const settings = (response && response.settings) || {};
-    // 35 keys: failure diagnostics and Enterprise mode's background rendering joined,
-    // and the side panel's step progress left with the side panel.
-    check(Object.keys(settings).length === 35, 'read-all returns the 35 schema keys (got ' + Object.keys(settings).length + ')');
+    // 31 keys: failure diagnostics and Enterprise mode's background rendering joined,
+    // the side panel's step progress left with the side panel, and the four
+    // settings nothing reads any more left on 2026-12-21.
+    check(Object.keys(settings).length === 31, 'read-all returns the 31 schema keys (got ' + Object.keys(settings).length + ')');
     check(Array.isArray(response.readOnly) && response.readOnly.length === 8, 'read-all lists the 8 read-only keys');
     checkDeep(response.readOnly, PRODUCTION_SCHEMA.readOnlyKeys(), 'readOnly is the schema read-only list');
     for (const key of SECRET_KEYS.filter((k) => k !== 'openrouterApiKey')) {
@@ -965,8 +966,9 @@ async function partA() {
 const BRIDGE_CLIENT_PATH = path.join(ROOT, 'extension', 'ws', 'mcp-bridge-client.js');
 // sha256 of the `async _handleGetConfig() {` method text (up to the next
 // `async _handleGetSiteGuides(`) at f62ab8d8e, the base the settings tool was
-// built on. fsb://config stays byte-identical (D-21).
-const HANDLE_GET_CONFIG_SHA256_BASE = '9def5ad883d52d16a42d2039727fbd200872900df19a357f6688756854ade1f8';
+// built on. fsb://config stays byte-identical (D-21). Recomputed on 2026-12-21:
+// domOptimization and maxDOMElements left the read, since nothing stores them.
+const HANDLE_GET_CONFIG_SHA256_BASE = 'd6af3f7528df7487b8e215e6d861cd5067a5c0ac9eb8a3a4848c7fd07b051b94';
 // Files under extension/ that may name the two settings message types. A new
 // holder must be a reviewed addition here; a chrome.runtime.onMessage handler
 // never may (D-06, T-66.1-11).
@@ -1250,7 +1252,7 @@ async function partB() {
     const configEnd = bridgeSource.indexOf('\n  async _handleGetSiteGuides(', configStart);
     const configText = configStart === -1 || configEnd === -1 ? '' : bridgeSource.slice(configStart, configEnd);
     const configHash = crypto.createHash('sha256').update(configText).digest('hex');
-    check(configHash === HANDLE_GET_CONFIG_SHA256_BASE, '_handleGetConfig is byte-identical to the f62ab8d8e base (got ' + configHash + ')');
+    check(configHash === HANDLE_GET_CONFIG_SHA256_BASE, '_handleGetConfig is unchanged (got ' + configHash + ')');
 
     const contracts = dispatcher.getMcpRouteContracts().messageRoutes;
     checkDeep(contracts['mcp:get-settings'], { routeFamily: 'settings', handler: 'handleGetSettingsMessageRoute' },

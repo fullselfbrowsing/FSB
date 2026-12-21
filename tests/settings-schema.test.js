@@ -5,7 +5,7 @@
  * extension/config/config.js): the single source of truth for MCP settings
  * reads and writes (D-08).
  *
- * Covers the 35-key contract (D-09), secret masking (D-10), origin-only
+ * Covers the 31-key contract (D-09), secret masking (D-10), origin-only
  * endpoint reads (D-11), the oneway safety switches, the unset value of an
  * enum (fsbUiLocale 'auto'), effective defaults and read purity (D-12), strict
  * value-free parsing (D-04, D-14), the test-only fixture factory (D-17) and
@@ -63,8 +63,10 @@ function throwsTypeError(fn) {
 
 // ---------------------------------------------------------------------------
 // The SETTINGS CONTRACT (D-09 order: the saveSettings object order, then the
-// other control-panel writers: autoAnalyzeMemories, fsbTelemetryOptOut, background
-// rendering, the pill position and the interface language).
+// other control-panel writers: fsbTelemetryOptOut, background rendering, the pill
+// position and the interface language). domOptimization, maxDOMElements,
+// prioritizeViewport and autoAnalyzeMemories left with the last code that read
+// them; the Control Panel shows them greyed out.
 // ---------------------------------------------------------------------------
 const PROVIDER_IDS = ['xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom'];
 const EXPECTED_ENTRIES = [
@@ -82,10 +84,7 @@ const EXPECTED_ENTRIES = [
   { key: 'lmstudioBaseUrl', type: 'string', cls: 'endpoint', default: 'http://localhost:1234' },
   { key: 'maxIterations', type: 'integer', cls: 'writable', default: 100, min: 50, max: 500 },
   { key: 'debugMode', type: 'boolean', cls: 'writable', default: false },
-  { key: 'domOptimization', type: 'boolean', cls: 'writable', default: true },
-  { key: 'maxDOMElements', type: 'integer', cls: 'writable', default: 2000, min: 500, max: 5000 },
   { key: 'elementCacheSize', type: 'integer', cls: 'writable', default: 200, min: 10, max: 1000 },
-  { key: 'prioritizeViewport', type: 'boolean', cls: 'writable', default: true },
   { key: 'animatedActionHighlights', type: 'boolean', cls: 'writable', default: true },
   { key: 'enableLogin', type: 'boolean', cls: 'oneway', default: false, safe: false },
   { key: 'enableSavedPayments', type: 'boolean', cls: 'oneway', default: false, safe: false },
@@ -97,7 +96,6 @@ const EXPECTED_ENTRIES = [
   { key: 'fsbMcpSessionRecordingEnabled', type: 'boolean', cls: 'oneway', default: true, safe: true },
   { key: 'fsbMcpSessionRetentionDays', type: 'integer', cls: 'oneway', default: 30, min: 1, max: 365, safe: 'raise' },
   { key: 'fsbPageRecordingEnabled', type: 'boolean', cls: 'oneway', default: true, safe: true },
-  { key: 'autoAnalyzeMemories', type: 'boolean', cls: 'writable', default: true },
   { key: 'fsbTelemetryOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
   { key: 'fsbFailureDiagnosticsOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
   { key: 'fsbBackgroundRenderingEnabled', type: 'boolean', cls: 'writable', default: true },
@@ -143,10 +141,7 @@ const CONFIG_DEFAULTS_SNAPSHOT = {
   speedMode: 'normal',
   maxIterations: 100,
   debugMode: false,
-  domOptimization: true,
-  maxDOMElements: 2000,
   elementCacheSize: 200,
-  prioritizeViewport: true,
   animatedActionHighlights: true,
   enableLogin: false,
   enableSavedPayments: false,
@@ -190,15 +185,15 @@ for (const name of ['create', 'originOnly', 'safeKeyLabel']) {
 
 // Failure diagnostics adds a separate switch that an MCP caller may only turn
 // off, and showSidepanelProgress went with the side panel.
-console.log('\n--- the 35-key contract (D-09) ---');
-checkDeep(schema.keys(), EXPECTED_KEYS, 'keys() lists the 35 contract keys in order');
-check(schema.keys().length === 35, 'there are exactly 35 keys');
+console.log('\n--- the 31-key contract (D-09) ---');
+checkDeep(schema.keys(), EXPECTED_KEYS, 'keys() lists the 31 contract keys in order');
+check(schema.keys().length === 31, 'there are exactly 31 keys');
 checkDeep(schema.readOnlyKeys(), EXPECTED_READ_ONLY, 'readOnlyKeys() lists the 6 secrets and 2 endpoints in entry order');
 check(schema.readOnlyKeys().length === 8, 'there are exactly 8 read-only keys');
-check(schema.keys().filter((key) => schema.isWritable(key)).length === 27, '27 keys are writable (7 of them oneway)');
+check(schema.keys().filter((key) => schema.isWritable(key)).length === 23, '23 keys are writable (7 of them oneway)');
 checkDeep(schema.entries.filter((entry) => entry.cls === 'oneway').map((entry) => entry.key), ONEWAY_KEYS,
   'the oneway class holds exactly the seven safety switches, in entry order');
-check(schema.entries.length === 35, 'entries holds 35 entries');
+check(schema.entries.length === 31, 'entries holds 31 entries');
 EXPECTED_ENTRIES.forEach((expected, index) => {
   const entry = schema.entries[index];
   checkDeep({ ...entry }, expected, `entry ${index + 1} ${expected.key} matches the contract`);
@@ -257,10 +252,10 @@ check(throwsTypeError(() => { schema.entries.push({ key: 'x' }); }), 'pushing in
 check(throwsTypeError(() => { schema.entries[0].key = 'hijacked'; }), 'renaming a production entry throws in strict mode');
 check(throwsTypeError(() => { schema.get('sttProvider').values.push('other'); }), 'extending an enum throws in strict mode');
 check(throwsTypeError(() => { schema.CODES.UNKNOWN_KEY = 'x'; }), 'CODES cannot be rewritten');
-check(schema.keys().length === 35 && schema.entries[0].key === 'providerKind', 'the production schema is intact after tamper attempts');
+check(schema.keys().length === 31 && schema.entries[0].key === 'providerKind', 'the production schema is intact after tamper attempts');
 const keysCopy = schema.keys();
 keysCopy.push('extra');
-check(schema.keys().length === 35, 'keys() returns a fresh array each call');
+check(schema.keys().length === 31, 'keys() returns a fresh array each call');
 
 console.log('\n--- get / isWritable / safeKeyLabel ---');
 check(schema.get('apiKey') === schema.entries[4], 'get(apiKey) returns its entry');
@@ -298,7 +293,9 @@ check(defaults.settings.fsbPillPosition === 'bottom-center' &&
 check(ONEWAY_KEYS.every((key) => !defaults.readOnly.includes(key)), 'no oneway key is listed as read-only');
 check(defaults.settings.lmstudioBaseUrl === 'http://localhost:1234', 'lmstudioBaseUrl defaults to http://localhost:1234');
 check(defaults.settings.customEndpoint === '', 'customEndpoint defaults to empty');
-check(defaults.settings.autoAnalyzeMemories === true, 'autoAnalyzeMemories defaults to true');
+for (const key of ['domOptimization', 'maxDOMElements', 'prioritizeViewport', 'autoAnalyzeMemories']) {
+  check(!schema.keys().includes(key) && !CONFIG_SOURCE.includes(key), `${key} is no longer a setting: nothing reads it`);
+}
 check(defaults.settings.fsbTelemetryOptOut === false, 'fsbTelemetryOptOut defaults to false');
 check(defaults.settings.fsbAgentCap === 8, 'fsbAgentCap falls back to 8 with no recommendation');
 check(defaults.settings.maxIterations === 100 && defaults.settings.modelName === 'grok-4-1-fast', 'plain defaults come from the entries');
@@ -555,9 +552,9 @@ const fixture = schema.create([
 check(fixture !== schema, 'create returns a new instance');
 check(Object.isFrozen(fixture) && Object.isFrozen(fixture.entries), 'the fixture instance and its entries are frozen');
 check(fixture.keys().includes(FIXTURE_KEY), 'the fixture schema lists the fixture key');
-check(fixture.keys().length === 36, 'the fixture schema has 36 keys');
+check(fixture.keys().length === 32, 'the fixture schema has 32 keys');
 check(!schema.keys().includes(FIXTURE_KEY) && schema.get(FIXTURE_KEY) === null, 'the production schema does not see the fixture key');
-check(schema.keys().length === 35, 'the production schema still has 35 keys');
+check(schema.keys().length === 31, 'the production schema still has 31 keys');
 check(fixture.isWritable(FIXTURE_KEY) === true, 'the fixture key is writable');
 check(fixture.projectAll({}, {}).settings[FIXTURE_KEY] === false, 'the fixture key reads its default');
 check(fixture.projectAll({ [FIXTURE_KEY]: true }, {}).settings[FIXTURE_KEY] === true, 'the fixture key reads a stored value');
@@ -601,7 +598,7 @@ const BAD_ENTRIES = [
 for (const [label, entries] of BAD_ENTRIES) {
   check(throwsTypeError(() => schema.create(entries)), `create rejects ${label}`);
 }
-check(schema.keys().length === 35, 'rejected create calls leave the production schema untouched');
+check(schema.keys().length === 31, 'rejected create calls leave the production schema untouched');
 
 console.log('\n--- config.js scope safety ---');
 const topLevel = CONFIG_SOURCE.split('\n').filter((line) => /^(const|let|class|function|var) /.test(line));
@@ -647,7 +644,7 @@ try {
   swError = err;
 }
 check(swError === null, `config.js loads in an SW-like scope${swError ? ` (${swError.message})` : ''}`);
-check(vm.runInContext('self.FsbSettingsSchema.keys().length', swContext) === 35, 'the SW scope exposes self.FsbSettingsSchema');
+check(vm.runInContext('self.FsbSettingsSchema.keys().length', swContext) === 31, 'the SW scope exposes self.FsbSettingsSchema');
 check(vm.runInContext('typeof FsbAgentCapRecommendation === "undefined" && typeof FsbDelegationProviders === "undefined"', swContext),
   'config.js does not need the SW-only globals at load');
 check(chromeCalls === 1, 'loading config.js makes only the Config cache listener chrome call');
@@ -1710,9 +1707,10 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   // live pill share an immediate writer in utils/pill-position.js.
   // The background rendering and Enterprise mode switches each save as they change.
   // Sign in with OpenRouter added two writes in options.js (sign in, sign out).
-  // FSB transcription added one: picking it again lifts a cool-down.
-  check(scan.sites.length === 38 && writerFiles.size === 13,
-    `the panel's scripts hold 38 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
+  // FSB transcription added one: picking it again lifts a cool-down. The
+  // Auto-Analyze switch, greyed out now, no longer saves.
+  check(scan.sites.length === 37 && writerFiles.size === 13,
+    `the panel's scripts hold 37 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
   check(report.unresolved.length === 0, `every write has resolvable keys (unresolved: ${report.unresolved.join(' | ') || 'none'})`);
   check(scan.strays.length === 0, `every other .storage token is a read, listener, guard or alias (strays: ${scan.strays.join(' | ') || 'none'})`);
   check(report.unclassified.length === 0, `every written key is a schema key or an exclusion (unclassified: ${report.unclassified.join(', ') || 'none'})`);
@@ -1732,12 +1730,13 @@ runSection('writer coverage: every control-panel storage write is a setting or a
 
   const saveKeys = extractSaveSettingsKeys(OPTIONS_SOURCE);
   check(Array.isArray(saveKeys), 'extractSaveSettingsKeys finds the saveSettings settings object');
-  // 27 keys: enableLogin and enableSavedPayments are saved by ui/vault-page.js
+  // 24 keys: enableLogin and enableSavedPayments are saved by ui/vault-page.js
   // as they change, so a Save cannot undo one the vault turned on meanwhile;
   // session playback added fsbPageRecordingEnabled; autoRefineSiteMaps went
   // with the site crawler, and captchaSolverEnabled and captchaApiKey with the
-  // 2Captcha solver, and showSidepanelProgress with the side panel.
-  check((saveKeys || []).length === 27, `saveSettings writes 27 keys (got ${(saveKeys || []).length})`);
+  // 2Captcha solver, showSidepanelProgress with the side panel, and the three
+  // page-reading settings (greyed out) with the last code that read them.
+  check((saveKeys || []).length === 24, `saveSettings writes 24 keys (got ${(saveKeys || []).length})`);
   check(!(saveKeys || []).includes('enableLogin') && !(saveKeys || []).includes('enableSavedPayments'),
     'saveSettings leaves the Vault page switches to ui/vault-page.js');
   check(new Set(saveKeys || []).size === (saveKeys || []).length, 'saveSettings lists each key once');
@@ -1879,13 +1878,11 @@ async function runDefaultParity() {
       }
     }
   }
-  check(compared >= 70, `the ordinary equality check compared ${compared} copy values`);
+  check(compared >= 62, `the ordinary equality check compared ${compared} copy values`);
   for (const [key, divergence] of Object.entries(KNOWN_DEFAULT_DIVERGENCES)) {
     const differs = ['config', 'initConfig', 'options'].some((id) => divergence[id] !== ABSENT && divergence[id] !== divergence.schema);
     check(differs, `${key}: the pinned divergence is a real disagreement`);
   }
-  check(OPTIONS_SOURCE.includes('result.autoAnalyzeMemories !== false'), 'options.js still reads autoAnalyzeMemories as default true');
-  check(schemaDefaultFor('autoAnalyzeMemories') === true, 'the schema autoAnalyzeMemories default is true');
 
   // fsbAgentCap is a computed default, not a divergence: its fallback equals options.js 8.
   check(!('fsbAgentCap' in KNOWN_DEFAULT_DIVERGENCES), 'fsbAgentCap is not in KNOWN_DEFAULT_DIVERGENCES');
@@ -1901,7 +1898,6 @@ async function runDefaultParity() {
 // D-14: the stepper input id for every integer key.
 const STEPPER_INPUT_IDS = {
   maxIterations: 'maxIterationsSlider',
-  maxDOMElements: 'maxDOMElementsSlider',
   elementCacheSize: 'elementCacheSizeCustom',
   fsbAgentCap: 'fsbAgentCap',
   fsbTriggerCap: 'fsbTriggerCap',

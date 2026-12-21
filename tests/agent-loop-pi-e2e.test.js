@@ -2476,7 +2476,7 @@ scenario('background.js runs every task on this loop', { wires: ['xai'], standal
   t.ok(guard > 0 && guard < start.indexOf('const sessionData = {'), 'a busy tab is refused before a session is created');
   t.ok(/source: source \|\| null\s+\};\s+Promise\.resolve\(FsbPiLoop\.run\(sessionId, loopOptions\)\)/.test(start), 'every task runs the loop, told whether an MCP call waits on it');
   t.eq([/\bFsbLoop\b/.test(source), start.includes('fsbLoopEngine')], [false, false], 'there is no other loop, and no setting that picks one');
-  t.eq([source.includes("const RETIRED_LOOP_STORAGE_KEYS = ['fsbLoopEngine', 'fsbLoopDriver'];"), source.includes('  await clearRetiredLoopSettings();\n')], [true, true], 'the two settings that picked one are deleted on install and update');
+  t.eq([source.includes("const RETIRED_LOOP_STORAGE_KEYS = [\n  'fsbLoopEngine', 'fsbLoopDriver',"), source.includes('  await clearRetiredLoopSettings();\n')], [true, true], 'the two settings that picked one are deleted on install and update');
   t.ok(source.indexOf("importScripts('ai/universal-provider.js');") > 0 && source.indexOf("importScripts('ai/universal-provider.js');") < source.indexOf("importScripts('ai/agent-loop-pi.js');"), 'the provider table the loop reads is loaded before it');
   t.ok(H.readExtension('offscreen/lattice-host.html').includes('<script src="../dist/offscreen/pi-host.js"></script>'), 'the offscreen page loads the pi host');
 });

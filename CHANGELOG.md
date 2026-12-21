@@ -20,6 +20,7 @@ The built-in autopilot is back in Chrome on a rewritten agent loop, in a bar on 
 - **A stopped task sends nothing more.** It used to ask the model once again, to save a memory. Saved memories, their search and the Memory tab stay.
 - **Voice input is out for now.** It left with the side panel and comes back to the bar later. Its settings are hidden and kept.
 - **Voice input uses FSB transcription by default.** Voice input stays off until you turn it on. The Speech-to-Text switch in API Configuration is now a Transcription select in the Voice Input card: FSB transcription, your browser's speech recognition, or OpenAI Whisper with your own key. An install that used the browser's recognition is switched to FSB transcription once; OpenAI Whisper stays as it was (decision 0053).
+- **Four settings are greyed out.** Element Limit, Delta Diffing, Viewport Priority and Auto-Analyze had no effect once the old loop was gone. They stay in the control panel, marked Temporarily unavailable, and the MCP `settings` tool no longer lists them.
 - **Usage reporting.** Re-enabling usage reporting starts a fresh reporting window. Activity from the disabled interval stays out of later reports.
 
 ### Fixed
