@@ -253,6 +253,24 @@ test('acks clear unacked batches; heavy back-pressure pauses then keyframes', as
   assert.equal(log.starts, startsBefore + 1, 'draining takes a fresh keyframe');
 });
 
+test('a full copy and the changes behind it do not count as back-pressure', async () => {
+  // A copy just under the capture budget used to trip the pause limit as soon as
+  // the page changed, and draining took another full copy: again and again.
+  const limits = createSandbox().sandbox.__fsbPageRecorder._state.limits;
+  const full = createSandbox({ snapshotHtml: 'x'.repeat(limits.captureSnapshotBudgetBytes - 1000) });
+  full.log.ports[0].deliver(startConfig({ limits: { batchMs: 5 } }));
+  await tick(20);
+  full.log.capture.emitMutations([{ op: 'text', nid: '1', text: 'y'.repeat(300 * 1024) }]);
+  full.log.recorder.flush();
+  await tick(20);
+  const port = full.log.ports[0];
+  const batches = port.posted.filter((m) => m.type === 'batch');
+  assert.ok(batches.length >= 2, 'the copy and the changes were both sent before an ack');
+  assert.equal(full.log.pauses, 0);
+  batches.forEach((m) => port.deliver({ type: 'ack', seq: m.seq }));
+  assert.equal(full.log.starts, 1, 'no second full copy');
+});
+
 test('settles after the page goes quiet, marks it, and keyframes', async () => {
   const { log } = createSandbox();
   log.ports[0].deliver(startConfig());
@@ -672,4 +690,80 @@ test('the scene follows the overlays visual-feedback.js draws', () => {
   assert.match(feedback, /this\._startTime = performance\.now\(\);\n\s+this\._frozen = false;/);
   assert.match(feedback, /if \(isFinal && !this\._frozen\) \{\n\s+this\._frozen = true;/);
   assert.match(feedback, /this\.host = markOverlayElement\(document\.createElement\('div'\), 'progress-host'\);/);
+});
+
+// The capture kit's size loops, from the bundle the recorder injects. They shed
+// one part of an over-budget page at a time, and used to measure the whole page
+// again after each part: one click on GitHub waited 11 s, and a page adding 6,000 rows froze for 28 s.
+function sizeLoops(names, context) {
+  const kit = fs.readFileSync(path.join(__dirname, '..', 'extension', 'dist', 'content', 'page-recorder-capture.js'), 'utf8');
+  const source = names.map((name) => {
+    const start = kit.search(new RegExp('^    function ' + name + '\\(', 'm'));
+    assert.notEqual(start, -1, name + ' is in the bundle');
+    return kit.slice(start, kit.indexOf('\n    }\n', start) + 7);
+  }).join('\n');
+  const measured = { bytes: 0 };
+  const sandbox = Object.assign({
+    TextEncoder: class { encode(text) { measured.bytes += text.length; return new TextEncoder().encode(text); } },
+    LISTED_PARTS: Array.from(kit.match(/var LISTED_PARTS = \[([^\]]+)\]/)[1].matchAll(/"(\w+)"/g), (m) => m[1])
+  }, context);
+  vm.runInNewContext(source, sandbox);
+  return { sandbox, measured };
+}
+
+const jsonBytes = (value) => Buffer.byteLength(JSON.stringify(value), 'utf8');
+
+test('the capture kit measures a payload part by part to the exact JSON size', () => {
+  const { sandbox } = sizeLoops(['wireByteLength', 'createPayloadMeter', 'cloneWireLength'], {});
+  const meter = sandbox.createPayloadMeter();
+  const payload = {
+    html: '<p title="a\\b">caf\u00e9 \u65e5\u672c \ud83d\ude00 \ud800</p>\n', nodeIds: ['1', '22'], bodyNid: 'body', truncated: false,
+    shadowRoots: [], frames: [{ frameNid: '4', html: '"' }], stylesheets: ['https://a.example/x.css', undefined],
+    inlineStyles: ['', 'p{}'], styleSources: [{ cssText: 'a{content:"\u2028"}', media: undefined }], media: undefined,
+    htmlAttrs: {}, title: '', scrollY: 1.5, width: NaN, styleStrategy: null
+  };
+  assert.equal(meter.payload(payload), jsonBytes(payload));
+  payload.styleSources.pop();
+  payload.stylesheets.pop();
+  payload.truncated = true;
+  payload.nodeIds = ['1'];
+  assert.equal(meter.payload(payload), jsonBytes(payload), 'and again after parts were shed');
+  assert.equal(sandbox.cloneWireLength(payload.html, payload.nodeIds) + meter.payload({ ...payload, html: '', nodeIds: [] }), jsonBytes(payload));
+});
+
+test('shedding stylesheets from a heavy page measures each one once', () => {
+  const { sandbox, measured } = sizeLoops(
+    ['wireByteLength', 'createPayloadMeter', 'cloneWireLength', 'markSnapshotPayloadTruncated', 'fitSnapshotPayloadForBudget'],
+    { snapshotBudgetBytes: 300_000, messageLimitBytes: 600_000 }
+  );
+  const page = {
+    html: '<p>page</p>', nodeIds: ['1'], shadowRoots: [], frames: [], stylesheets: [], inlineStyles: [], htmlAttrs: {}, bodyAttrs: {},
+    styleSources: Array.from({ length: 200 }, (_, i) => ({ sourceId: 's' + i, cssText: String(i % 10).repeat(10_000) }))
+  };
+  const fitted = sandbox.fitSnapshotPayloadForBudget(page, null, null, new Set());
+  assert.ok(jsonBytes(fitted) <= 300_000 && jsonBytes(fitted) > 280_000, 'keeps every sheet that fits');
+  assert.equal(fitted.truncated, true);
+  assert.equal(page.styleSources.length, 200, 'the caller keeps its list');
+  assert.ok(measured.bytes < 1.1 * jsonBytes(page), 'measured ' + measured.bytes + ' bytes of a ' + jsonBytes(page) + '-byte page');
+});
+
+test('a burst of page changes is measured once and split at the message limit', () => {
+  const sent = [];
+  const { sandbox, measured } = sizeLoops(['wireByteLength', 'boundMutationDiffForBudget', 'mutationPayloadForBudget', 'sendMutationDiffs'], {
+    messageLimitBytes: 50_000, streamSessionId: 's1', currentSnapshotId: 7, staleFlushCount: 0,
+    STREAM: { MUTATIONS: 'ext:dom-mutations' }, DIFF_OP: {}, logger: { warn() {} },
+    safeSend(type, payload) { sent.push(payload); }
+  });
+  const diffs = Array.from({ length: 3000 }, (_, i) => ({ op: 'attr', nid: String(i), attr: 'data-n', val: '\u00e9'.repeat(i % 40) }));
+  diffs.splice(1500, 0, { op: 'attr', nid: 'big', attr: 'x', val: 'z'.repeat(60_000) });
+  sandbox.sendMutationDiffs(diffs);
+  const kept = diffs.filter((d) => d.nid !== 'big');
+  assert.deepEqual(JSON.parse(JSON.stringify(sent.flatMap((p) => p.mutations))), kept, 'every change that fits, in order');
+  sent.forEach((payload, i) => {
+    assert.ok(jsonBytes(payload) <= 50_000);
+    if (!sent[i + 1]) return;
+    const next = { ...payload, mutations: payload.mutations.concat([sent[i + 1].mutations[0]]) };
+    assert.ok(jsonBytes(next) > 50_000, 'message ' + i + ' was full');
+  });
+  assert.ok(measured.bytes < 5 * jsonBytes(diffs), 'measured ' + measured.bytes + ' bytes of ' + jsonBytes(diffs));
 });

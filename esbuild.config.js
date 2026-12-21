@@ -169,6 +169,7 @@ const ENTRIES = [
     // the tabs an automation session acts on; never listed in the always-on
     // content-script set.
     name: 'content-page-recorder',
+    plugins: [require('./scripts/recording-player-build.cjs')],
     entryPoints: [path.join(SRC_ROOT, 'content', 'page-recorder-entry.js')],
     outfile: path.join(OUT_ROOT, 'content', 'page-recorder-capture.js'),
     format: 'iife',
