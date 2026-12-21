@@ -33,4 +33,16 @@ The three `bridge.ts` doc comments the j18 lines left stale still describe the r
 
 The files under `skills/fsb/` (`SKILL.md`, `USAGE.md`, `.mcp.json`, `.claude-plugin/plugin.json`, and `references/*.md`) were fetched read-only at the pinned commit. The build's last step, `scripts/stage-claude-skill.mjs`, reads them. No other path of that directory is vendored.
 
-Do not push this tree to fullselfbrowsing/FSB.
+## The phone work's pull request upstream
+
+On 2026-12-21 the owner asked for the phone support to go into FSB itself. It is [PR 226](https://github.com/fullselfbrowsing/FSB/pull/226), stacked on PR 212, from the branch `LakshmanTurlapati/android-phone-mcp`. That branch was made in a checkout of FSB, not from this repository, and differs from this tree in these ways:
+
+- `package.json` has no `"private": true`, and a `test` script runs the phone suite in FSB's `npm test`.
+- `install --phone` needs `--apk`, because FSB does not hold the app. Commands an agent is shown use `npx -y fsb-mcp-server@latest`.
+- `pair_phone` has an entry in `tools/annotations.ts`, titled "Pair Phone", and `pair-tool.ts` reads it.
+- The tests that read the app's Kotlin files read a copy of its words in `test/phone-words.ts`. Update that copy when `ResultWords.kt` or `SessionEnd.kt` changes.
+- Comments name no quick task, and the three stale `bridge.ts` comments above are corrected.
+
+Until PR 226 merges, this tree is still what the app is built and tested against. A server change made here has to be made there too. Once it merges, vendor again from `main`: the phone work is then upstream's own.
+
+Do not push this tree itself to fullselfbrowsing/FSB.

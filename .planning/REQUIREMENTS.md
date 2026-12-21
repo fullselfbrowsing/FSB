@@ -15,7 +15,7 @@
 - Nearby path: a fake or real device socket authenticates before any forward traffic, and the hub still refuses a non-loopback bind.
 - Nearby path: password values never appear in a snapshot, a ref miss performs no gesture, and an open confirmation gate refuses `click_at`.
 - No remote path: a pairing code or a saved binding that names an internet address is refused, and `run_task`, `stop_task` and `get_task_status` are refused on every phone.
-- Distribution path: the signed APK exists, Play is a written decision and not a submission, and this repo has no remote or PR against `fullselfbrowsing/FSB`.
+- Distribution path: the signed APK exists, Play is a written decision and not a submission, and this repo has no remote against `fullselfbrowsing/FSB`. The one PR there, [226](https://github.com/fullselfbrowsing/FSB/pull/226), was made from an FSB checkout at the owner's request on 2026-12-21.
 - A check that needs a Pixel, a Samsung, or a logged-in third-party app is logged when that thing is absent. It does not delete the requirement.
 
 ## Definition of Done
@@ -66,7 +66,7 @@ This milestone is the whole architecture except the remote phone and the task ru
 - [x] **TS-DATAMARK**: Tree-derived strings in tool results are marked untrusted content, not bare prose.
 - [x] **TS-NORETAIN**: The recorder's logs, the session journal, and anything that leaves the phone do not retain messaging-app message bodies. Stills of chat apps the agent drives stay in app-private storage under RD-PLAYBACK-GUARD and never leave the phone.
 - [x] **TS-PING**: The phone sends mcp:ping every 25 seconds and reconnects with backoff from 2 seconds to 30 seconds. Reconnect does not replay the last gesture.
-- [x] **TS-REPO**: All code stays in this repository. vendor/fsb has no .git, no upstream remote, and no publish workflow. A check fails if a plan would push or open a PR against fullselfbrowsing/FSB.
+- [x] **TS-REPO**: All code stays in this repository. vendor/fsb has no .git, no upstream remote, and no publish workflow. A check fails if a plan would push or open a PR against fullselfbrowsing/FSB. The owner made one exception on 2026-12-21, [PR 226](https://github.com/fullselfbrowsing/FSB/pull/226), opened from an FSB checkout.
 - [x] **TS-NOT-TOOL**: The manifest and service XML do not declare isAccessibilityTool. CI fails if that string appears.
 - [x] **TS-VISIBILITY**: Launchable apps come from queryIntentActivities(MAIN/LAUNCHER) and queries. QUERY_ALL_PACKAGES is absent.
 - [x] **TS-SDK-PIN**: The vendored server stays on @modelcontextprotocol/sdk 1.29.0. v2 packages are a relay front door only. No v1-to-v2 codemod.

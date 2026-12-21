@@ -11,7 +11,7 @@ The audience is the one FSB already has: a person with a terminal open and an ag
 
 ### Constraints
 
-- **Repo**: All code lands in this repository — the owner migrates the MCP server later
+- **Repo**: All code lands in this repository. The MCP server's phone support is going into FSB as [PR 226](https://github.com/fullselfbrowsing/FSB/pull/226), stacked on PR 212, at the owner's request (2026-12-21)
 - **Reuse**: Speak the existing envelope, tool names, queue, ownership, recorder, memory, vault boundary, catalog format, and trigger engine — do not invent a second agent protocol
 - **Hub**: The loopback hub stays loopback-only — reach it via `adb reverse`, or a separate authenticated LAN listener that injects device sockets
 - **Policy**: Sideload and ADB only — no Play submission, no `isAccessibilityTool`
@@ -145,7 +145,7 @@ There is no remote phone. The relay on the Fly app `fsb-server` was dropped on 2
 ## What NOT to Use
 | Avoid | Why | Use Instead |
 |-------|-----|-------------|
-| A fork, submodule, or PR against `fullselfbrowsing/FSB` | Locked. This run does not touch that repo. | Read-only snapshot into this repo. `"private": true`. |
+| A fork, submodule, or PR against `fullselfbrowsing/FSB` | Locked, with one exception the owner made on 2026-12-21: [PR 226](https://github.com/fullselfbrowsing/FSB/pull/226) takes the server's phone support upstream, stacked on PR 212. Ask before opening another. | Read-only snapshot into this repo. `"private": true`. A server change made here also goes to PR 226 until it merges. |
 | The `while-we-were-here` branch as the server base | The branch is not the pin. At research time it was unmerged and MCP 0.95.0 was not npm `latest`; PR #173 merged on 2026-12-07 and 0.95.0 was published the same day. | Server from `main`, with one exception the owner made. Since 2026-12-15 the server is PR 212's head (1.0.0), at `fd37a397` since 2026-12-21, until PR 212 merges. Tokens from the PR branch head named below. |
 | An SDK version other than upstream's as a casual upgrade | A pin that differs from the published server's makes the owner's migration unreviewable. | Keep 1.32.2, upstream's pin in 0.95.0 and in PR 212's 1.0.0. Phase 10 (D-04) moved the clone to it from 1.29.0 together with the tree, not as a bump on its own. |
 | `npx @modelcontextprotocol/codemod v1-to-v2` on `mcp/src` | Rewrites tool registration and splits Zod major versions across the queue. | Stay on the v1 SDK at upstream's pin. |
