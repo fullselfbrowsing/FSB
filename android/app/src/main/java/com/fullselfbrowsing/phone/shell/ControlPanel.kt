@@ -15,6 +15,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -157,8 +158,11 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
                 TABS.forEachIndexed { i, name ->
                     NavigationBarItem(tab == name, { helping = false; tab = name }, icon = { Icon(painterResource(listOf(R.drawable.ic_overview, R.drawable.ic_sessions, R.drawable.ic_rules, R.drawable.ic_vault, R.drawable.ic_settings)[i]), null) },
                         label = {
-                            // A long name, as German's for Settings is, gets smaller before it would break in two.
-                            Text(ShellCopy.tab(name), maxLines = 1, autoSize = TextAutoSize.StepBased(9.sp, 12.sp, 0.5.sp))
+                            // A long name, as German's for Settings is, gets smaller before it would be cut off. Five names
+                            // share the width, so the phone's larger text sizes move them only this far.
+                            val largest = with(LocalDensity.current) { minOf(12.sp.toDp(), 14.dp) }
+                            Text(ShellCopy.tab(name), maxLines = 1,
+                                autoSize = TextAutoSize.StepBased(minOf(9.dp, largest).asText(), largest.asText(), .5.sp))
                         })
                 }
             }

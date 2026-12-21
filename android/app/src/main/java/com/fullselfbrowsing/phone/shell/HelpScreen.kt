@@ -77,8 +77,8 @@ internal fun HelpScreen(back: () -> Unit, guide: () -> Unit) {
             }
             Project(HelpCopy.PROMETHEUS, HelpCopy.PROMETHEUS_CAPTION, { open(HelpLinks.PROMETHEUS) }) {
                 // The mark is letters, and the name beside it says them.
-                Text(wordmark("P", "M"), Modifier.clearAndSetSemantics { }, fontFamily = wordmarkFonts(), fontSize = 16.sp,
-                    lineHeight = 16.sp, letterSpacing = (-.3).sp)
+                Text(wordmark("P", "M"), Modifier.clearAndSetSemantics { }, fontFamily = wordmarkFonts(),
+                    fontSize = 16.dp.asText(), lineHeight = 16.dp.asText(), letterSpacing = (-.3).dp.asText())
             }
         }
         Panel {

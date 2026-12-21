@@ -43,6 +43,7 @@ The audience is the one FSB already has: a person with a terminal open and an ag
 | OkHttp | 5.5.1 | Device WebSocket | Current stable (Maven Central, 2026-10-22). The phone holds one outbound socket and speaks the FSB envelope, not MCP. | HIGH |
 | CameraX | 1.7.0 | QR scan camera | Current stable (Google Maven, 2026-11-18). Pairing is a camera scan of a terminal QR, not a network fetch of an image. | HIGH |
 | ML Kit barcode scanning (bundled) | 17.3.0 | QR decode | `com.google.mlkit:barcode-scanning`, not the Play Services variant. Last published 2024-08-07; there is no newer artifact. Bundled so an emulator or a GMS-less sideload can still pair. | HIGH |
+| ML Kit text recognition (bundled) | 16.0.1 | Card scan in the vault | `com.google.mlkit:text-recognition`, the Latin model, not the Play Services variant. Owner-approved on 2026-12-21 with the Phase 11 plan, outside the pinned stack. It reads a card's number, expiry and name on the phone; no picture is kept. It adds about 46 MB to an APK with every ABI. | HIGH |
 | AndroidX biometric | 1.1.0 | Vault unlock | Latest stable. 1.4.0-rc01 exists and is not a release. Vault work is later, but the library choice should not drift. | HIGH |
 | AndroidX core-ktx | 1.19.1 | Android KTX | Latest stable. 1.20.0 is alpha01. | HIGH |
 | kotpass | 0.13.0 | Phone vault KDBX read and write | `app.keemobile:kotpass`, MIT. Owner-approved on 2026-12-16 outside the pinned stack. Verified against FSB's engine both ways: it opens FSB's own export, and FSB's engine opens a file it wrote. | HIGH |
@@ -64,7 +65,8 @@ There is no remote phone. The relay on the Fly app `fsb-server` was dropped on 2
 | Library | Version | Purpose | When to Use |
 |---------|---------|---------|-------------|
 | `com.google.mlkit:barcode-scanning` | 17.3.0 | Decode the pairing QR | Phone app only. Bundled model. |
-| `androidx.camera:camera-camera2` / `camera-lifecycle` / `camera-view` | 1.7.0 | Camera preview for that scan | Phone app only. Same version as `camera-core`. |
+| `com.google.mlkit:text-recognition` | 16.0.1 | Read a card into the vault's card form | Phone app only. Bundled model. |
+| `androidx.camera:camera-camera2` / `camera-lifecycle` / `camera-view` | 1.7.0 | Camera preview for both scans | Phone app only. Same version as `camera-core`. |
 | `androidx.biometric:biometric` | 1.1.0 | Biometric unlock of a Keystore key | Vault phase, not the first slice. |
 | Android Keystore (`AndroidKeyStore`, AES/GCM, `setUserAuthenticationRequired`) | platform | Vault key | Vault phase. Raw secrets never go on the socket. |
 | `qrcode` | 1.5.4 | Print the pairing QR | MCP clone, `install --phone` and first pair. |
@@ -102,6 +104,8 @@ There is no remote phone. The relay on the Fly app `fsb-server` was dropped on 2
 - Body is the system sans. Technical text is the platform monospace (`Typeface.MONOSPACE`). Decision 0012 retired Space Mono. Do not bundle it.
 - Poppins 100 and 900 are the wordmark only. Vendor those two weights (OFL). Do not load Google Fonts at runtime. Do not add Font Awesome; the phone UI is not the showcase's icon set.
 - Cards are flat at rest, hairline border, no shadow until hover. Sentence case. No emoji.
+- The phone app's screens follow the owner's own design of 2026-12-21, vendored in `design/fsb/phone/` (Phase 11). Where it and the PR's older app mockups differ, it wins.
+- Every word the app shows is in `android/app/src/main/res/values/strings.xml` and in 13 more languages, and `LanguagesTest` fails when one is missing. What the agent receives, audit codes and logs stay in English.
 - Compose Material3 is allowed as click and layout behavior only. `dynamicColor` is false. Colors, type, shape, and elevation come from `FsbTokens`. There is no Material You theme to invent.
 ### How to clone `fsb-mcp-server` without forking the product
 # design tokens come from the other branch, not from this snapshot
@@ -122,6 +126,7 @@ There is no remote phone. The relay on the Fly app `fsb-server` was dropped on 2
 # implementation("androidx.camera:camera-lifecycle:1.7.0")
 # implementation("androidx.camera:camera-view:1.7.0")
 # implementation("com.google.mlkit:barcode-scanning:17.3.0")
+# implementation("com.google.mlkit:text-recognition:16.0.1")
 # implementation("androidx.core:core-ktx:1.19.1")
 # implementation("androidx.biometric:biometric:1.1.0")   # vault phase
 # implementation("app.keemobile:kotpass:0.13.0")   # vault file
@@ -136,7 +141,7 @@ There is no remote phone. The relay on the Fly app `fsb-server` was dropped on 2
 | Stay on upstream's pin for the clone, `@modelcontextprotocol/sdk@1.32.2` since Phase 10 (D-04) | Pin the SDK apart from upstream, ahead or behind | Only if a phone change is blocked on a bug fixed in a later release. A pin that differs from upstream's contaminates the owner's migration diff. Before Phase 10 the clone followed upstream 0.11.5 at 1.29.0. |
 | No v2 packages | Codemod the whole clone to `@modelcontextprotocol/server@2.4.0` | Not this milestone. The codemod rewrites every tool registration and forces Zod 4. Nearby stdio does not need 2026-07-28. |
 | OkHttp 5.5.1 WebSocket | Ktor client, or a Kotlin MCP SDK | Never for the phone hop. The phone is not an MCP peer. Ktor would be a second HTTP stack for one socket. |
-| CameraX 1.7.0 + bundled ML Kit 17.3.0 | `play-services-mlkit-barcode-scanning`, or ZXing | Play Services ML Kit fails on emulators and GMS-less sideloads. ZXing is smaller but is not the camera stack Google documents against CameraX, and this QR is the only scan the app does. |
+| CameraX 1.7.0 + bundled ML Kit 17.3.0 | `play-services-mlkit-barcode-scanning`, or ZXing | Play Services ML Kit fails on emulators and GMS-less sideloads. ZXing is smaller but is not the camera stack Google documents against CameraX, and the app's other scan, a card, uses the same camera stack. |
 | `connectedDevice` foreground type | `specialUse` | If a device rejects `connectedDevice` for an outbound socket. Still not `dataSync`. |
 | Compose for in-app screens, `View` for the overlay | Compose everywhere, or XML everywhere | XML is fine for four screens and worse for matching tokenized type and color in one theme object. Compose in the overlay window is the wrong trade. |
 | Product + overlay tokens from PR #173 | Material3 dynamic color, or the shipped extension's older UI | Forbidden. The PR's designs are final even though the PR is open. |

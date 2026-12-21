@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
@@ -94,11 +95,15 @@ internal fun LeftToRight(content: @Composable () -> Unit) =
 internal fun valueStyle(): TextStyle = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr,
     textAlign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Unspecified)
 
+/** This size for text whatever text size the person chose: letters drawn as a picture, or that would no longer fit. */
+@Composable
+internal fun Dp.asText(): TextUnit = with(LocalDensity.current) { toSp() }
+
 @Composable
 internal fun Wordmark() = LeftToRight {
     val ink = colors.onBackground
     Row(Modifier.clearAndSetSemantics { contentDescription = "FSB" }, verticalAlignment = Alignment.CenterVertically) {
-        Text(wordmark("F", "S"), fontFamily = wordmarkFonts(), color = ink, fontSize = 24.sp, letterSpacing = (-.48).sp)
+        Text(wordmark("F", "S"), fontFamily = wordmarkFonts(), color = ink, fontSize = 24.dp.asText(), letterSpacing = (-.48).dp.asText())
         Icon(painterResource(R.drawable.ic_agent), null,
             Modifier.offset(x = (-2).dp).size(21.dp), tint = ink)
     }
@@ -250,7 +255,8 @@ internal fun accentWash(): Color = orange.copy(alpha = .12f)
 /** A row that opens something: an accent icon, a title with its caption, and an arrow, or a box-arrow for a page outside the app. */
 @Composable
 internal fun LinkRow(@DrawableRes icon: Int, title: String, caption: String? = null, outside: Boolean = false, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = if (caption == null) 48.dp else 56.dp).clickable(role = Role.Button, onClick = onClick),
+    Row(Modifier.fillMaxWidth().heightIn(min = if (caption == null) 48.dp else 56.dp).clickable(role = Role.Button, onClick = onClick)
+        .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) {
             Icon(painterResource(icon), null, tint = colors.primary)

@@ -193,7 +193,7 @@ private fun PendingCard(access: AppAccessStore, revision: () -> Int, rowsLoaded:
         Text(RulesCopy.PENDING_BODY)
         if (!context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) {
             Secondary(RulesCopy.NOTIFICATIONS) {
-                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                openPage(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
             }
         }

@@ -24,7 +24,7 @@ A coding agent completes a real cross-app task on the user's own Android phone o
 - [ ] Parity layer: Keystore vault, live-observe triggers, package-keyed memory, intent/deep-link capabilities, replay, injection classifier
 - [ ] Distribution: signed GitHub Release APK plus the ADB installer as the documented default
 - [ ] Mirror-page spike produces the measurement table (tokens, fidelity, latency, ref stability) and is not the product
-- [ ] Visual design follows the final designs in FSB PR #173, "While We Were Here"
+- [ ] Visual design follows the final designs in FSB PR #173, "While We Were Here", and since Phase 11 the phone app's screens follow the owner's own design of 2026-12-21 (`design/fsb/phone/`)
 
 ### Out of Scope
 
@@ -40,6 +40,7 @@ A coding agent completes a real cross-app task on the user's own Android phone o
 - The remote phone (topology B) — dropped by the owner on 2026-12-15: there is no relay server. The relay on `fsb-server`, its OAuth, both MCP wire shapes, the `/phone` page, the `remotes[]` entry, and FCM wake were removed in quick task 261215-v1r. A phone pairs over the USB cable or the same Wi-Fi only
 - A task runner on the phone — dropped by the owner on 2026-12-15: there is no autopilot on the app. `run_task`, `stop_task`, and `get_task_status` are refused on every phone
 - WebRTC as the control channel
+- Agents working in the background on a hidden screen — only system apps can run another app there. Left out by the owner on 2026-12-21, though the design draws it
 
 ## Context
 
@@ -73,7 +74,7 @@ The mirror page (accessibility nodes rendered as ARIA DOM so unmodified FSB driv
 - **Policy**: Sideload and ADB only — no Play submission, no `isAccessibilityTool`
 - **SDK**: Minimum 30, so `takeScreenshot` exists everywhere the app runs
 - **Secrets**: Raw secrets never traverse the WebSocket bridge. The vault key is wrapped by a Keystore key usable only while the phone is unlocked, and the PIN or fingerprint guards the Vault tab. The model sees ids and masked metadata only.
-- **Design**: PR #173 is the visual source of truth
+- **Design**: PR #173 is the visual source of truth for tokens and the overlay. The phone app's screens follow the owner's design of 2026-12-21 in `design/fsb/phone/`
 - **Tests**: Written beside the code — Nyquist and the verifier, no TDD gate
 - **Review**: Deep code review after each phase, with fixes applied
 - **Device checks**: Log and continue when a Pixel, a Samsung, or a logged-in third-party app is required and not available
@@ -106,6 +107,10 @@ The mirror page (accessibility nodes rendered as ARIA DOM so unmodified FSB driv
 | Phase 10: pairing from chat | The agent calls `pair_phone` and the QR appears in the conversation, so the owner does not need a second terminal. The code works once for 60 seconds and the phone still asks its owner to allow pairing | Done in Phase 10. Not called from a real MCP client |
 | Phase 10: phone state in its own file, `~/.fsb/phone-auth.json` | A stock FSB server accepts `~/.fsb/bridge-auth.json` only with exactly its five keys, and a running server must see a session that another process stores later. Phone bindings, pairing codes, and the agent cap therefore leave that file, `bridge-auth.ts` and `native-host/bootstrap.ts` return to upstream's bytes, and a file that still holds phone keys from an earlier build is moved once, at the start of every command | Done in plan 10-07, shown by tests. No real stock FSB server was run; the step to run by hand is in `android/DEVICE-GAP.md` |
 | Quick task 261215-v1r: no remote phone and no task runner on the phone | Owner, 2026-12-15: there is no relay server and no autopilot on the app. Asked what to do with the code Phase 4 built for them, the owner chose to remove it. A pairing code or a saved binding that names an internet address is refused, and `run_task`, `stop_task`, and `get_task_status` are refused on every phone | Done: the relay, its OAuth front door, the `/phone` page, `remotes[]`, the FCM wake policy, and the phone's placeholder task handles were removed |
+| Phase 11: the phone app is rebuilt to the owner's design of 2026-12-21 | The owner redesigned the whole app, 459 screens in light and dark. It brings usage graphs, swipe to delete with undo, saving a session to the gallery, a Help page, Debug mode, a card scan and 14 languages. The Requests figures, "Kept from the agent", vault groups, the test lock screen and Auto-Login go | Done 2026-12-21, compared with the design on an emulator. Not on a phone yet; `android/DEVICE-GAP.md` has the list |
+| Phase 11: waking and unlocking the phone ships in every build, off by default | The owner's choice. It was in debug builds only. The PIN copy, one try per wake and the switch-off after a failed unlock are unchanged | Done. Not run on a phone |
+| Phase 11: the agent may use every saved login and card | The owner's choice, with the groups gone. The lock screen PIN alone is kept from it, matched by its `FSB_DevicePin` marker | Done, with tests that it is never listed or filled |
+| Phase 11: ML Kit text recognition 16.0.1 joins the pinned stack | It reads a card on the phone. Same family as the QR scanner. It takes the release APK from about 60 to 106 MB with every ABI in it | Done. ML Kit may send Google performance and usage figures, as the QR scanner's library already could; the README says so |
 
 ## Evolution
 
@@ -125,4 +130,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-15 after quick task 261215-v1r (no remote phone and no task runner on the phone)*
+*Last updated: 2026-12-21 after Phase 11 (the redesign)*

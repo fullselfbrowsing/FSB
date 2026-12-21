@@ -189,6 +189,18 @@ class ShellScreenTest {
     }
 
     @Test
+    fun theTabNamesAndTheWordmarkFitAtEveryTextSize() {
+        // Phase 11, step 12: at the largest text size the names were cut off, and the wordmark's S outgrew its B, which
+        // is a picture. Both are sized in dp, and a tab's name follows the text size up to 14 dp.
+        val panel = repoFile("$shell/ControlPanel.kt")
+        assertTrue(panel.contains("minOf(12.sp.toDp(), 14.dp)"))
+        assertTrue(panel.contains("TextAutoSize.StepBased(minOf(9.dp, largest).asText(), largest.asText(), .5.sp)"))
+        val wordmark = repoFile("$shell/ProductUi.kt").substringAfter("internal fun Wordmark()").substringBefore("\n}\n")
+        assertTrue(wordmark.contains("fontSize = 24.dp.asText()"))
+        assertFalse(wordmark.contains(".sp"))
+    }
+
+    @Test
     fun theUsageFiguresShrinkToFitRatherThanEndInAnEllipsis() {
         // Review WR-07: the figure is the content. Three columns only where every figure fits; else two to a row, and
         // a figure shrinks from 24 sp to 10 sp.

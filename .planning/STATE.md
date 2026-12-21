@@ -5,14 +5,14 @@ milestone_name: Whole architecture
 current_phase: 11
 current_phase_name: Redesign
 status: executing
-stopped_at: Phase 10 verification human_needed, awaiting the owner; vendored server on upstream PR 212 (1.0.0) since quick task 261215-udk, at its head fd37a397 since quick task 261221-3ya; qrcode bundled for the Chrome helper by quick task 261215-uvm; remote phone and phone task runner dropped by quick task 261215-v1r; pairing scanner fixed for the Wi-Fi QR by quick task 261215-vs5 and paired on the owner's phone; overlay made to follow the extension's visual session by quick task 261215-wu5 and checked on the owner's phone; screenshots allowed on every app screen but the vault by quick task 261216-0bo, not yet checked on a phone; overlay motion copied 1:1 from the extension and the pill made draggable by quick task 261216-10h, spun twice on the owner's phone, its edge bead dropped, and the spawn pop and glow fade-in made to start on their first frame on screen, that last fix installed but not yet seen on the phone
-last_updated: "2026-12-21T12:58:00.000Z"
-last_activity: 2026-12-21 -- Quick task 261221-9he showed the install ID in Settings and checked the first telemetry reports on the S24
+stopped_at: Phase 11 (Redesign) built, all 12 plans executed and reviewed; checked on the Android 15 emulator only, the phone checks wait for the owner (android/DEVICE-GAP.md, Phase 11). Phase 10 verification human_needed, awaiting the owner
+last_updated: "2026-12-21T17:15:00.000Z"
+last_activity: 2026-12-21 -- Phase 11 (Redesign) executed: the phone app rebuilt to the owner's design, in 14 languages
 progress:
   total_phases: 11
   completed_phases: 9
   total_plans: 52
-  completed_plans: 40
+  completed_plans: 52
   percent: 90
 ---
 
@@ -27,21 +27,21 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 
 ## Current Position
 
-Phase: 11 (Redesign) — EXECUTING; Phase 10 (One server) still waits for the owner's verification
-Plan: 7 of 7
+Phase: 11 (Redesign) — all 12 plans executed, waits for the owner's phone checks; Phase 10 (One server) still waits for the owner's verification
+Plan: 12 of 12
 Status: Phases 1 to 9 are complete. Phase 10's seven plans are executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md). Eight by-hand checks are in 10-HUMAN-UAT.md. The phase is not marked complete until the owner approves. Phase 9 and Phase 10 were built at the same time in two workspaces and merged by quick task 261212-li5. The milestone stays open on the audit gaps.
-Last activity: 2026-12-21 - Completed quick task 261221-9he: Settings shows the install ID, and a read counts as the client its agent last named. On the S24 the first heartbeat and the install announcement got status 200. The owner then stopped the agent there, so FSB is off in Accessibility and unpaired, and the build with the last fix is not installed. Still to check there: a failure batch leaving, the new Settings group, the pill in session playback, Resume agent, a session FSB unlocks itself, Authenticator set to Auto and the settings tool (android/DEVICE-GAP.md)
+Last activity: 2026-12-21 - Phase 11: the app rebuilt to the owner's design of 2026-12-21 on 24 pages, light and dark, with usage graphs, swipe to delete with undo, saving a session to the gallery, Help, Debug mode, a card scan, and 13 languages beside English. Waking and unlocking the phone is in every build, off by default. The plans' summaries are in .planning/phases/11-redesign/. Nothing was installed on the S24: there FSB is off in Accessibility and unpaired, with a build from before the phase. Still open there from the UAT and the telemetry tasks: a failure batch leaving, the pill in session playback, Resume agent, a session FSB unlocks itself, Authenticator set to Auto and the settings tool
 Progress: [█████████░] 90%
 
-**Current Phase:** 10
-**Current Phase Name:** One server
-**Total Phases:** 10
+**Current Phase:** 11
+**Current Phase Name:** Redesign
+**Total Phases:** 11
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 40
+- Total plans completed: 52
 - Average duration: —
 - Total execution time: 0 hours
 
@@ -60,6 +60,7 @@ Progress: [█████████░] 90%
 | 8 | 3 | - | - |
 | 9 | 3 | - | - |
 | 10 | 7 | - | - |
+| 11 | 12 | - | - |
 
 **Recent Trend:**
 
@@ -129,6 +130,11 @@ Progress: [█████████░] 90%
 - [Quick 261221-9he]: On 2026-12-21 the owner decided that `tokens_in` stays what the model read, the reverse of the extension's recorder, and that Settings shows the install ID. Erasing an install's reports and the wording of FSB's policy wait while the app is in beta.
 - [Quick 261215-uvm]: Every dependency of the vendored server is bundled, as upstream's Chrome helper installer requires. qrcode, the phone work's one added dependency, joined bundleDependencies, and native-host/runtime-integrity.json is regenerated from the lock with upstream's rule. test/phone-packaging.test.ts holds the package to the contract; FSB_WRITE_RUNTIME_INTEGRITY=1 regenerates the file.
 - [Quick 261215-v1r]: On 2026-12-15 the owner dropped the remote phone ("we are not doing relay server at all") and the task runner on the phone ("there will be no autopilot on the App"), and chose to remove the code. A phone pairs over the USB cable or the same Wi-Fi only. A pairing code, a pending code, or a saved binding that names any other purpose or address is refused; a saved one is deleted at start-up and before a reconnect, and never dialled. run_task, stop_task and get_task_status are refused on every phone: TOOL_ABSENT from the app, TOOL_NOT_ON_PHONE from the server, which sends nothing. deploy/fsb-server, vendor/fsb/mcp/src/relay, the remotes[] entry in server.json, the app's WakePolicy and docs/hardening/dumb-pipe.md are removed. There is no relay: do not create a Fly app, add routes to fsb-server, or deploy. The Fly app itself, upstream's browser autopilot, and Phase 10's local hub relay are unchanged.
+- [Phase 11]: The owner's design of 2026-12-21 is vendored in design/fsb/phone/ and is the source for the app's screens. FSB PR #173's tokens and the overlay's motion stay as they were.
+- [Phase 11]: The owner's choices: all 14 languages; no agents in the background; no blocked services row; Screenshot detail and Install ID stay beside the design's rows; the agent may use every saved login; waking and unlocking ship in every build, off by default.
+- [Phase 11]: The vault's groups are gone from the app and stay in the file. An agent is kept from the recycle bin and from the lock screen PIN alone, which is matched by its FSB_DevicePin marker.
+- [Phase 11]: Words live in res/values/strings.xml and are read through shell/Words.kt. The agent's answers, audit codes, recordings and logs stay in English. An app's name is read in the phone's own language in act/AppNames.kt alone.
+- [Phase 11]: Google ML Kit text recognition 16.0.1 (bundled) reads a card. It adds about 46 MB to an APK with every processor type.
 
 ### Roadmap Evolution
 
@@ -215,6 +221,6 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 
 ## Session Continuity
 
-Last session: 2026-12-16T06:05:00.000Z
-Stopped at: Quick task 261215-wu5 made the phone overlay behave like the Chrome extension, checked on the owner's phone; Phase 10 verification human_needed
+Last session: 2026-12-21T17:15:00.000Z
+Stopped at: Phase 11 executed; the owner's phone checks for Phases 10 and 11 are open
 Resume file: None

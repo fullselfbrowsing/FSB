@@ -7,8 +7,7 @@ package com.fullselfbrowsing.phone.session
  *   controller stops attempting and lets its own unlock poll read the result.
  * - [NOT_READY]: nothing was pressed this frame, or a partial entry was cleaned up — the keypad, the clear path or the
  *   PIN was not ready. Safe to retry on the next poll.
- * - [UNAVAILABLE]: a stable "do not try": no PIN stored, the switch off, the breaker tripped, or a release build. Stop
- *   for this wake.
+ * - [UNAVAILABLE]: a stable "do not try": no PIN stored, a switch off, or the breaker tripped. Stop for this wake.
  */
 internal enum class KeyguardAttempt { SUBMITTED, NOT_READY, UNAVAILABLE }
 
@@ -18,7 +17,7 @@ internal enum class KeyguardAttempt { SUBMITTED, NOT_READY, UNAVAILABLE }
  * every existing controller test keeps [OFF] as its default (no auto-unlock, no behaviour change from j18).
  */
 internal interface KeyguardUnlock {
-    /** True when auto-unlock may be tried: debug build, the switch and wake switch on, a PIN stored, breaker not tripped. */
+    /** True when auto-unlock may be tried: its switch and the wake switch on, a PIN stored, the breaker not tripped. */
     val enabled: Boolean
 
     /**

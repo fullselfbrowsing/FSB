@@ -35,6 +35,7 @@ import com.fullselfbrowsing.phone.record.VideoExport
 import com.fullselfbrowsing.phone.record.VideoPlan
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -42,6 +43,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
@@ -81,11 +83,12 @@ internal object VideoSaves {
         val app = context.applicationContext
         val id = request.record.sessionId
         current.value = VideoSave.Saving(id, 0)
-        job = scope.launch {
+        val made = scope.launch(start = CoroutineStart.LAZY) {
+            val mine = coroutineContext.job
             val end = try {
                 VideoSave.Saved(id, write(app, request) { percent ->
                     ensureActive()
-                    current.value = VideoSave.Saving(id, percent)
+                    show(mine, VideoSave.Saving(id, percent))
                 })
             } catch (stopped: CancellationException) {
                 throw stopped
@@ -94,14 +97,23 @@ internal object VideoSaves {
                 Log.w("fsb", "video not saved: ${failure.javaClass.simpleName} ${failure.message}")
                 VideoSave.Failed(id, failure is NoSpaceException) { start(app, request) }
             }
-            ensureActive()
-            current.value = end
+            show(mine, end)
         }
+        synchronized(this) { job = made }
+        made.start()
     }
 
+    @Synchronized
     fun stop() {
         job?.cancel()
+        job = null
         current.value = null
+    }
+
+    /** What [maker] says, unless it was stopped meanwhile: its last word must not come after Cancel, or into another's. */
+    @Synchronized
+    private fun show(maker: Job, now: VideoSave) {
+        if (job === maker) current.value = now
     }
 
     /** The person has read [seen], or its time is up. */

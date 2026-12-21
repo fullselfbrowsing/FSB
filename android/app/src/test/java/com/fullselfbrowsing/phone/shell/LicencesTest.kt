@@ -226,7 +226,7 @@ class LicencesTest {
         val version = Regex("""\b\d+\.\d+(?:\.\d+)?(?:-[A-Za-z0-9]+)?\b""")
         val checked = (indirectJars.keys + composeVersionFiles.keys).flatMap { words -> version.findAll(words).map { it.value } }.toSet() +
             shipped().mapNotNull { it.split(":").getOrNull(2) }
-        val inside = setOf("Apache Commons Lang 3, in kotpass", "Kotlin Xml Builder, in kotpass", "Font Awesome Free, vault icon")
+        val inside = setOf("Apache Commons Lang 3, in kotpass", "Kotlin Xml Builder, in kotpass", "Font Awesome Free, icons")
         for (entry in entries.filterNot { it.name in inside }) {
             val text = "${entry.name} ${entry.version} ${entry.notice}".replace(Regex("""License \d+\.\d+"""), "")
             for (shownVersion in version.findAll(text).map { it.value }) {

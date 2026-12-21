@@ -33,7 +33,7 @@ internal object OpenSourceLicences {
     val CAPTION: String get() = words(R.string.licences_caption)
     const val DIRECTORY = "licenses"
     val CLOSE: String get() = words(R.string.licences_close)
-    const val LOADING = "Loading."
+    val LOADING: String get() = words(R.string.settings_loading_price_as)
 
     private const val APACHE = "Apache License 2.0"
     private const val APACHE_TEXT = "apache-2.0.txt"
@@ -105,8 +105,8 @@ internal object OpenSourceLicences {
         add(Licence("Poppins", "Weights 100 and 900", "SIL Open Font License 1.1",
             "Copyright 2020 The Poppins Project Authors. The wordmark only.", listOf("ofl-1.1-poppins.txt"), emptyList()))
         if (hasVaultGlyph) {
-            add(Licence("Font Awesome Free, vault icon", "6.6.0", "CC BY 4.0",
-                "Icon by Fonticons, Inc. https://fontawesome.com/license/free", emptyList(), emptyList()))
+            add(Licence("Font Awesome Free, icons", "", "CC BY 4.0",
+                "Icons by Fonticons, Inc. The vault icon is from 6.6.0. https://fontawesome.com/license/free", emptyList(), emptyList()))
         }
     }
 }

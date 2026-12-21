@@ -693,3 +693,38 @@ On the S24 on 2026-12-21, with build `caba4f9`, step 1's first half passed: the 
 7. The `settings` tool reads `usageReports` and `failureReports` and answers `SETTING_READ_ONLY` to a change. It reaches a phone only through a hub of a build that has the tool.
 
 The automated cover is the `telemetry` tests in `android/app/src/test`, with `UsageMeterTest`, `BridgeClientTest`, `DriverLeaseTest`, `AgentSettingsTest`, `PhoneSettingsTest` and `SettingsCopyTest`. FSB's own validators accepted the two payloads in `android/app/src/test/resources/telemetry`. What they cannot show is Android's TLS to the real server, and the timing while the phone dozes.
+
+## Phase 11: the redesign
+
+On 2026-12-21 the app was rebuilt to the owner's design. It was run on the Android 15 emulator only, at 384 x 832 dp, where each rebuilt screen was compared with the design's pictures in light and dark. Nothing was installed on the owner's S24 Ultra or any other phone.
+
+Older checks above name things as they were then. Rules is now Safeguard, Kill Switch is Kill, the pairing page's second button says Overview, and the unlock switch is in the Vault tab as "Let the agent unlock this phone". The test lock screen, Auto-Login, the test PIN, the vault's groups, Overview's Requests and "Kept from the agent", and the app's confirm before a session is deleted are gone, so checks of those no longer apply.
+
+**Checked on the emulator:** the splash, pairing and scanner pages; Overview and its three graphs; Sessions, swipe to delete with undo, and the player; a 7.4 second session saved as a 720 x 1560 video in about 5 seconds, and Cancel leaving no file; Safeguard; Settings, Help and the dialogs; the Vault's setup, entries, forms, import and export; a wake and an unlock with a made-up PIN on Android's own lock screen, and with a wrong one: one try, then the switch goes off and says why, the same PIN is questioned, and the right one works again; three made-up cards read by the camera; the approval sheets and the notification; Delete all recordings and Price as; a session swiped away in Arabic; Overview, Safeguard, the Vault, Settings and Help at the largest text size; every tab in Arabic and Hebrew, and Settings, Safeguard and the Vault in the longest languages. An agent was given only the login of the app in front, and never the PIN.
+
+**To check by hand on a phone,** after installing a build of this source:
+
+1. Pair with a real QR in the new scanner.
+2. The notification on One UI: the one-line row with its red Kill, in the shade, opened out, and on the lock screen. Kill from each of them stops the agent. TalkBack reads Kill as a button.
+3. Turn on Allow agent to wake phone, save the lock screen PIN in the Vault tab and turn on Let the agent unlock this phone. Lock the phone, then have the agent take a snapshot: the phone unlocks, the call runs, and the phone locks again at the end. Watch the first run. This now works in a signed release build too, so repeat it there. Waking was fixed for stock Android's lock screen in this phase, and One UI's needs a look again.
+4. With a saved PIN that is not 4 to 16 digits, and with two saved PINs: the unlock switch is off and its line says why.
+5. Fingerprint unlock of the Vault tab, the one-time update of an older vault, and the card for a vault whose key is lost.
+6. A card fill, with its approval sheet at the top and at the bottom.
+7. Import a file with Replace. Too many wrong PINs start the wait.
+8. Scan a real card: a flat one, an embossed one, one with the number on the back, in poor light with the light on. Deny the camera, then allow it from Android's settings and come back to a form that is still filled.
+9. Save a long session to the gallery with the phone's own encoder. Leave the player while it saves. Play the video in the phone's gallery. Try it on a nearly full phone, and with a session whose stills changed size part way.
+10. Delete a session with TalkBack's Delete action.
+11. Overview's Reconnecting, Disconnected, Unreachable, Interrupted and "FSB is off" cards, and its placeholders while it loads.
+12. The language choice on Android 11 and 12, where the app keeps it itself. On Android 13 and later, change it in Android's own App languages while the agent is connected: the notification follows.
+13. The whole app with TalkBack. The forms, the player and the approval sheets at the largest text size.
+14. Share a reply, opened by an app that offers one.
+15. Export logs from Debug mode after a real session. Read the file: tool names, results, timings and connection events, and nothing from the screen.
+
+**Known and left as they are:**
+
+- No native speaker has checked the translations that FSB did not already have.
+- Saved videos do not have the pill's short blur as it comes in.
+- Google Clock's opened alarm shows "Google Assistant Routine" beside "Delete". The check for text aimed at an agent takes that for orders and stops the agent.
+- Android shows Kill twice when the notification is opened out: the red one, and its own as a backup.
+- Hours of calls made before this build are not in Today's graph. The totals are right.
+- The release APK grew from about 60 to 106 MB with every processor type in it.

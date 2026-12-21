@@ -70,11 +70,17 @@ internal class VideoExport(private val plan: VideoPlan, private val painters: Li
         val format = format(plan)
         val name = MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(format)
             ?: throw IOException("no encoder for ${plan.width}x${plan.height}")
-        val codec = MediaCodec.createByCodecName(name)
+        val muxer = MediaMuxer(file, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        val codec = try {
+            MediaCodec.createByCodecName(name)
+        } catch (failure: Exception) {
+            muxer.release()
+            throw failure
+        }
+        val movie = Movie(codec, muxer)
         val pictures = ArrayList<Bitmap>()
         val threads = Executors.newFixedThreadPool(painters.size)
         var input: EncoderInput? = null
-        val movie = Movie(codec, MediaMuxer(file, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4))
         try {
             codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             val surface = EncoderInput(codec.createInputSurface(), plan.width, plan.height).also { input = it }
