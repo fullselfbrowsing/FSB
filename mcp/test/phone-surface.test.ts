@@ -54,6 +54,12 @@ describe('phone surface', { concurrency: false }, () => {
     assert.equal(PHONE_PROMPT_TEXT.includes('get_task_status'), false);
   });
 
+  test('the phone offers the settings tool', () => {
+    // It reads and changes the settings of the FSB app on the phone.
+    assert.equal(advertisedPhoneTools(registeredNames()).includes('settings'), true);
+    assert.deepEqual(phoneDispatch('settings'), { forward: true });
+  });
+
   test('the phone prompt names no blocked app, only the owner\'s Off or Ask', () => {
     // Every app is Auto out of the box, and nothing is blocked.
     assert.equal(PHONE_PROMPT_TEXT.includes('no-go'), false);

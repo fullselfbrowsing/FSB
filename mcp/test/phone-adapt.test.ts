@@ -122,15 +122,12 @@ describe('the phone adapter: refusals', () => {
     }
   });
 
-  test('the task tools and settings are refused with the same code under their own names', () => {
+  test('the task tools are refused with the same code under their own names', () => {
     const cases: Array<[string, Payload, string]> = [
       ['mcp:start-automation', { task: 'book a table' }, 'run_task'],
       ['mcp:stop-automation', {}, 'stop_task'],
       ['mcp:get-status', {}, 'get_task_status'],
       ['mcp:get-task-snapshot', { agentId: 'agent-1' }, 'get_task_status'],
-      ['mcp:get-settings', {}, 'settings'],
-      ['mcp:get-settings', { key: 'modelName' }, 'settings'],
-      ['mcp:set-setting', { key: 'modelName', value: 'x' }, 'settings'],
     ];
     const hints = new Set<string>();
     for (const [type, payload, tool] of cases) {
@@ -147,13 +144,34 @@ describe('the phone adapter: refusals', () => {
     }
   });
 
+  test('the settings tool goes to a phone as upstream sends it', () => {
+    // The phone answers it for the FSB app on the phone, in the extension's shapes.
+    const frames: Array<[string, Payload]> = [
+      ['mcp:get-settings', {}],
+      ['mcp:get-settings', { key: 'theme' }],
+      ['mcp:set-setting', { key: 'theme', value: 'Dark' }],
+      // What tools/settings.ts sends for a key that is unknown or read-only: the key alone.
+      ['mcp:set-setting', { key: 'wakeForAgent' }],
+    ];
+    for (const [type, payload] of frames) {
+      const adapted = sent(adaptForPhone({ type, payload, timeout: 10_000 }));
+      assert.equal(adapted.type, type);
+      assert.deepEqual(adapted.payload, payload);
+      assert.equal(adapted.timeout, 10_000);
+      assert.equal(phoneFrameRefusal(type, payload), null);
+      const framed = { ...payload, agentId: 'agent-1' };
+      assert.deepEqual(phoneWirePayload(type, framed), framed, 'the bridge narrows nothing in it');
+    }
+    assert.equal(isPhoneAdvertised('settings'), true);
+  });
+
   test('the two replay tools are refused under their own names, with a hint that names the session tools', () => {
     // The frames tools/observability.ts sends for them.
     const cases: Array<[string, string]> = [
       ['mcp:get-session-replay', 'get_session_replay'],
       ['mcp:replay-session', 'replay_session'],
     ];
-    const general = String(refused(adaptForPhone({ type: 'mcp:get-settings', payload: {} })).hint);
+    const general = String(refused(adaptForPhone({ type: 'mcp:start-automation', payload: {} })).hint);
     const hints = new Set<string>();
     for (const [type, tool] of cases) {
       assert.equal(isPhoneAdvertised(tool), false, tool);

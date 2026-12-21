@@ -56,10 +56,14 @@ The names are the browser's. Refs from `get_page_snapshot` and `get_dom_snapshot
 | Switch app | `switch_tab` with a window ID |
 | Go home, or see recent apps | `press_key` with `home` or `recents` |
 | Go back | `go_back` |
+| Press a control by its name | `click` with `text` |
+| Choose from a list | `select_option` with the option's text as `value` |
+| Long press | `right_click` |
+| Read or change the FSB app's own settings | `settings`. The agent can change the theme, the pill's place, highlights, ripples and the screenshot size. The rest are read-only |
 | Open a settings page, shortcut or share sheet | `search_capabilities`, then `invoke_capability` |
 | Fill a login or a card from the phone's vault | `fill_credential` or `use_payment_method`, with `ref` naming the field |
 
-These tools are for browsers only. On a phone they are refused with `TOOL_NOT_ON_PHONE` and a hint, and nothing is sent to it: `drop_file`, `execute_js`, `fill_sheet`, `get_session_replay`, `get_task_status`, `go_forward`, `hover`, `read_sheet`, `refresh`, `replay_session`, `run_task`, `search`, `set_attribute`, `settings`, `stop_task` and `upload_file`.
+These tools are for browsers only. On a phone they are refused with `TOOL_NOT_ON_PHONE` and a hint, and nothing is sent to it: `drop_file`, `execute_js`, `fill_sheet`, `get_session_replay`, `get_task_status`, `go_forward`, `hover`, `read_sheet`, `refresh`, `replay_session`, `run_task`, `search`, `set_attribute`, `stop_task` and `upload_file`.
 
 `fill_credential` takes `ref` and `username_ref`, and `use_payment_method` takes `ref` and `fields`, for a phone only. A browser is never sent them. The phone fills the values itself: no password or card number passes through this server.
 

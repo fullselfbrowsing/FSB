@@ -31,7 +31,9 @@ describe('phone refusal words through the real formatter', () => {
   test('every phone code reads as its own reason, never the generic page-state refusal', () => {
     for (const { code, why, next } of PHONE_WORDS) {
       const text = textOf({ success: false, errorCode: code, error: why, recoveryHint: next });
-      assert.ok(text.includes(`Why: ${why}`), `${code}: ${text}`);
+      // The settings tool's codes are printed before their sentence (errors.ts, the SETTING_ branch).
+      const reason = code.startsWith('SETTING_') ? `${code}: ${why}` : why;
+      assert.ok(text.includes(`Why: ${reason}`), `${code}: ${text}`);
       assert.ok(!text.includes(GENERIC), `${code}: ${text}`);
       assert.ok(!text.includes('Raw error:'), `${code}: ${text}`);
       if (VAULT_CODE.test(code)) {
@@ -61,6 +63,15 @@ describe('phone refusal words through the real formatter', () => {
     assert.ok(text.includes('vault fill'), text);
     assert.ok(!text.includes('leave the FSB app'), text);
     assert.ok(!text.includes(GENERIC), text);
+  });
+
+  test('the words that go with no single code are printed as the phone sent them', () => {
+    for (const [name, { why, next }] of Object.entries(PHONE_GENERAL_WORDS)) {
+      const text = textOf({ success: false, errorCode: 'confirmation_pending', error: why, recoveryHint: next });
+      assert.ok(text.includes(`Why: ${why}`), `${name}: ${text}`);
+      assert.ok(text.includes(`Next action: ${next}`), `${name}: ${text}`);
+      assert.ok(!text.includes(GENERIC), `${name}: ${text}`);
+    }
   });
 
   test('a code outside the table still gets the general reason', () => {

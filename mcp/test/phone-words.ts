@@ -34,6 +34,51 @@ export const PHONE_WORDS: ReadonlyArray<PhoneWords & Readonly<{ code: string }>>
     next: 'Check the tool\'s parameters, fix the call, and send it again.',
   },
   {
+    code: 'selector_not_ref',
+    why: 'The phone matches no CSS selectors. An element is named by its ref, such as e5.',
+    next: 'Call get_page_snapshot and pass the element\'s ref as the selector, or call click with text.',
+  },
+  {
+    code: 'text_not_found',
+    why: 'Nothing on the current screen shows that text, so nothing was clicked.',
+    next: 'Call get_page_snapshot to read what the screen shows, scroll if it may be further down, then click a ref from it.',
+  },
+  {
+    code: 'text_ambiguous',
+    why: 'More than one element on the screen shows that text, so nothing was clicked.',
+    next: 'Call click with the ref of the one you mean, passed as the selector.',
+  },
+  {
+    code: 'option_not_found',
+    why: 'The list that opened shows no option with that text, so nothing was chosen and the list was closed.',
+    next: 'Call select_option again with the text of an option it showed. A long list shows only part of itself: click the field, scroll the list, and click the option by its ref.',
+  },
+  {
+    code: 'option_needs_approval',
+    why: 'Choosing that option needs the owner\'s approval, which select_option does not ask for, so it was not chosen. The list is still open.',
+    next: 'Call click with the option\'s ref, passed as the selector, and the phone asks its owner.',
+  },
+  {
+    code: 'edge_gesture',
+    why: 'The drag has a point on the edge of the screen, where Android reads a swipe as Back, Home or the notification shade, so it was not sent.',
+    next: 'Send the drag again with every point inside the clear part of the screen.',
+  },
+  {
+    code: 'INVALID_SCREENSHOT_ARGUMENTS',
+    why: 'The phone could not use the arguments of this screenshot. Use mode region with x, y, width and height, or mode element with a ref in selector.',
+    next: 'Fix the arguments and send it again.',
+  },
+  {
+    code: 'SCREENSHOT_REGION_OUT_OF_BOUNDS',
+    why: 'The region reaches past the phone\'s screen. The snapshot\'s Viewport gives the screen\'s size in pixels.',
+    next: 'Send it again with a region inside the screen.',
+  },
+  {
+    code: 'SCREENSHOT_TARGET_NOT_FOUND',
+    why: 'That element is not on the visible part of the screen. Call scroll_to_element with its ref, then take the screenshot again.',
+    next: 'Call scroll_to_element with its ref, then take the screenshot again.',
+  },
+  {
     code: 'tab_unavailable',
     why: 'That tab id does not match an app window on the phone now, or its app has two windows open and the phone cannot tell them apart.',
     next: 'Call list_tabs for the current windows and use one of their ids, or open_tab with an app:// url.',
@@ -170,13 +215,38 @@ export const PHONE_WORDS: ReadonlyArray<PhoneWords & Readonly<{ code: string }>>
   },
   {
     code: 'app_off',
-    why: 'The phone\'s owner set this app to Off in FSB on the phone, so the agent may not read or act in it.',
+    why: 'This app is set to Off in FSB on the phone, so the agent may not read or act in it. Authenticator apps are Off until the phone\'s owner changes that.',
     next: 'Choose a different app with open_tab, or ask the user whether to set this app to Ask or Auto in FSB on the phone. Do not retry in a loop.',
   },
   {
     code: 'app_ask',
     why: 'The phone\'s owner set this app to Ask in FSB on the phone, so the agent may use it only after the owner grants it. A request may be waiting on the phone, but there is none for a while after the owner denies one.',
     next: 'Ask the user to open FSB on the phone and, under Rules, tap Grant for this app or set it to Auto, then retry the call once. Do not retry in a loop before they do.',
+  },
+  {
+    code: 'own_app',
+    why: 'That is the FSB app itself, which is the owner\'s. The agent may not open it.',
+    next: 'Call the settings tool to read FSB\'s settings on the phone or to change the ones an agent may change. For anything else in the app, ask the user.',
+  },
+  {
+    code: 'SETTING_UNKNOWN_KEY',
+    why: 'FSB on the phone has no setting with that key.',
+    next: 'Call settings with no arguments to list the phone\'s settings.',
+  },
+  {
+    code: 'SETTING_READ_ONLY',
+    why: 'Only the phone\'s owner can change that setting.',
+    next: 'Ask the user to change it in the FSB app on the phone.',
+  },
+  {
+    code: 'SETTING_VALUE_INVALID',
+    why: 'That value does not fit the setting.',
+    next: 'Call settings with only the key to see its type and allowed values.',
+  },
+  {
+    code: 'phone_in_use',
+    why: 'Another agent is using the phone, and one agent uses it at a time, so this call did not run.',
+    next: 'The phone is free when that agent ends its task or has sent nothing for two minutes. Wait, then send the call again, or tell the user. list_browsers and list_tabs still work.',
   },
   {
     code: 'system_screen_not_in_front',
@@ -359,6 +429,11 @@ export const PHONE_WORDS: ReadonlyArray<PhoneWords & Readonly<{ code: string }>>
     next: 'Do not retry. Tell the user; the owner unlocks the phone and taps Resume agent in the FSB app before the phone takes another call.',
   },
   {
+    code: 'gesture_blocked',
+    why: 'This call needs a touch gesture, and FSB sends none while the phone is in a session it unlocked itself, so nothing was sent. The session is still open.',
+    next: 'Act through refs from get_page_snapshot, which need no gesture. If only a gesture will do, ask the owner to unlock the phone by hand, and send the call again after that.',
+  },
+  {
     code: 'gesture_required',
     why: 'This call needed a raw touch gesture, which a protected session never sends, so FSB stopped the session and locked the phone.',
     next: 'Do not retry the same call. Tell the user; the owner unlocks the phone and taps Resume agent in the FSB app, then act through refs from get_page_snapshot, which need no gesture.',
@@ -426,7 +501,10 @@ export const PHONE_WORDS: ReadonlyArray<PhoneWords & Readonly<{ code: string }>>
 ];
 
 /** The app's words that go with no single code. GENERAL is for a code outside the table. */
-export const PHONE_GENERAL_WORDS: Readonly<Record<'GENERAL' | 'OWN_SCREEN' | 'VAULT_FILL', PhoneWords>> = {
+export const PHONE_GENERAL_WORDS: Readonly<Record<
+  'GENERAL' | 'OWN_SCREEN' | 'CONTROL_PANEL' | 'OWNER_IN_APP' | 'VAULT_FILL' | 'NO_LIST' | 'SEVERAL_OPTIONS',
+  PhoneWords
+>> = {
   GENERAL: {
     why: 'The phone refused this call.',
     next: 'Call list_browsers to check the phone is still connected, and if it may be locked ask the user to unlock it before any other call. Then call get_page_snapshot and decide whether to retry.',
@@ -435,9 +513,25 @@ export const PHONE_GENERAL_WORDS: Readonly<Record<'GENERAL' | 'OWN_SCREEN' | 'VA
     why: 'The FSB app\'s own screen is open on the phone, or the phone is busy with an action the owner just approved, so it takes no other call.',
     next: 'Ask the owner to leave the FSB app on the phone, then retry. Do not retry in a loop while it is open.',
   },
+  CONTROL_PANEL: {
+    why: 'The FSB app is open on the phone. The agent may not read it or act in it, but it may leave it.',
+    next: 'Leave it with press_key home, or open another app with open_tab or navigate, then go on. To read or change FSB\'s settings, leave the app first and then call the settings tool.',
+  },
+  OWNER_IN_APP: {
+    why: 'The phone\'s owner touched the FSB app less than 15 seconds ago, so the agent may not take them out of it yet.',
+    next: 'Wait 15 seconds, then send the call again. If the owner is still using the app, ask them to tell you when they are done.',
+  },
   VAULT_FILL: {
     why: 'The phone is finishing a vault fill an agent asked for, so it takes no other call until that fill answers.',
     next: 'Wait for that fill\'s own answer, then retry this call once. Do not retry in a loop.',
+  },
+  NO_LIST: {
+    why: 'The phone clicked the field and no list opened, so nothing was chosen.',
+    next: 'Call get_page_snapshot to see what the click did. The field may need type_text, or a click on one of the choices already on the screen.',
+  },
+  SEVERAL_OPTIONS: {
+    why: 'More than one option in the list shows that text, so none was chosen. The list is still open.',
+    next: 'Call click with the ref of the one you mean, passed as the selector.',
   },
 };
 
