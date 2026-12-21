@@ -2587,13 +2587,6 @@ async function handleExecuteJsRoute({ payload } = {}) {
   return createMcpRouteError('execute_js', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: 'execute_js remains handled by the bridge client direct scripting path' });
 }
 
-async function handleGetSiteGuideRoute({ params, client }) {
-  if (!client || typeof client._handleGetSiteGuides !== 'function') {
-    return createMcpRouteError('get_site_guide', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: 'Bridge client site guide helper unavailable' });
-  }
-  return client._handleGetSiteGuides(params);
-}
-
 function boundedString(value, maxLength) {
   return String(value || '').trim().slice(0, maxLength);
 }

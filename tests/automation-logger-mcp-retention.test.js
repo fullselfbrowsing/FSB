@@ -201,19 +201,10 @@ function actionRecord(sessionId, marker) {
       fsbMcpSessionRetentionDays: 30,
       fsbSessionLogs: sessions,
       fsbSessionIndex: index,
-      fsbDOMSnapshots: {
-        'mcp-49': [{ html: 'evicted-mcp-snapshot' }],
-        'autopilot-49': [{ html: 'evicted-autopilot-snapshot' }],
-        'mcp-0': [{ html: 'retained-mcp-snapshot' }]
-      },
       automationLogs: capLogs
     }, 0);
     const logger = loadLogger(storage);
     logger.logs = clone(capLogs);
-    logger._domSnapshots = {
-      'mcp-49': [{ html: 'memory-mcp-snapshot' }],
-      'autopilot-49': [{ html: 'memory-autopilot-snapshot' }]
-    };
     logger.actionRecords = [
       actionRecord('mcp-49', 'evicted-mcp-action'),
       actionRecord('autopilot-49', 'evicted-autopilot-action'),
@@ -242,8 +233,6 @@ function actionRecord(sessionId, marker) {
     check(!storage.store.automationLogs.some((log) => log.data?.sessionId === 'mcp-49') &&
           !logger.logs.some((log) => log.data?.sessionId === 'mcp-49'),
       'MCP cap eviction removes persisted and in-memory raw logs');
-    check(!storage.store.fsbDOMSnapshots['mcp-49'] && !logger._domSnapshots['mcp-49'],
-      'MCP cap eviction removes persisted and in-memory DOM snapshots');
     check(!logger.actionRecords.some((record) => record.sessionId === 'mcp-49'),
       'MCP cap eviction removes in-memory action records');
     check(storage.store.automationLogs.some((log) => log.data?.sessionId === 'autopilot-49'),
@@ -275,8 +264,6 @@ function actionRecord(sessionId, marker) {
     check(!storage.store.automationLogs.some((log) => log.data?.sessionId === 'autopilot-49') &&
           !logger.logs.some((log) => log.data?.sessionId === 'autopilot-49'),
       'Autopilot cap eviction removes persisted and in-memory raw logs');
-    check(!storage.store.fsbDOMSnapshots['autopilot-49'] && !logger._domSnapshots['autopilot-49'],
-      'Autopilot cap eviction removes persisted and in-memory DOM snapshots');
     check(!logger.actionRecords.some((record) => record.sessionId === 'autopilot-49'),
       'Autopilot cap eviction removes in-memory action records');
     check(JSON.stringify(afterAutopilotIds) === JSON.stringify(expectedAfterAutopilotIds),
@@ -301,8 +288,6 @@ function actionRecord(sessionId, marker) {
     const index = Object.values(sessions).map((entry) => ({ ...entry }));
     index.find((entry) => entry.id === 'authoritative-autopilot').mode = 'mcp-agent';
     index.push({ id: 'orphan-mcp-old', mode: 'mcp-agent', startTime: now - 41 * DAY, endTime: now - 40 * DAY });
-    const snapshots = {};
-    for (const id of [...Object.keys(sessions), 'orphan-mcp-old']) snapshots[id] = [{ html: id }];
     const automationLogs = [
       rawLog('mcp-31d', 'expired-mcp'),
       rawLog('orphan-mcp-old', 'expired-orphan'),
@@ -314,15 +299,10 @@ function actionRecord(sessionId, marker) {
       fsbMcpSessionRecordingEnabled: false,
       fsbSessionLogs: sessions,
       fsbSessionIndex: index,
-      fsbDOMSnapshots: snapshots,
       automationLogs
     }, 0);
     const logger = loadLogger(storage);
     logger.logs = clone(automationLogs);
-    logger._domSnapshots = {
-      'mcp-31d': [{ html: 'memory-old' }],
-      'mcp-6d': [{ html: 'memory-fresh' }]
-    };
 
     const defaultResult = await logger.pruneMcpSessions(30);
     check(defaultResult.ids.includes('mcp-31d'), '30-day policy removes an MCP session older than 30 days');
@@ -330,8 +310,6 @@ function actionRecord(sessionId, marker) {
     check(!storage.store.fsbSessionLogs['mcp-31d'], 'expired MCP log entry is deleted');
     check(!storage.store.fsbSessionIndex.some((entry) => entry.id === 'mcp-31d'),
       'expired MCP index entry is deleted');
-    check(!storage.store.fsbDOMSnapshots['mcp-31d'], 'expired MCP DOM snapshots are deleted');
-    check(!logger._domSnapshots['mcp-31d'], 'expired in-memory MCP DOM snapshots are deleted');
     check(!storage.store.automationLogs.some((log) => log.data?.sessionId === 'mcp-31d'),
       'expired MCP raw automation logs are deleted from storage');
     check(!storage.store.automationLogs.some((log) => log.data?.sessionId === 'orphan-mcp-old'),
@@ -417,18 +395,10 @@ function actionRecord(sessionId, marker) {
         [keepId]: { id: keepId, mode: 'autopilot' }
       },
       fsbSessionIndex: [{ id: targetId }, { id: keepId }],
-      fsbDOMSnapshots: {
-        [targetId]: [{ html: 'delete-persisted-snapshot' }],
-        [keepId]: [{ html: 'keep-persisted-snapshot' }]
-      },
       automationLogs: logs
     }, 8);
     const logger = loadLogger(storage);
     logger.logs = clone(logs);
-    logger._domSnapshots = {
-      [targetId]: [{ html: 'delete-memory-snapshot' }],
-      [keepId]: [{ html: 'keep-memory-snapshot' }]
-    };
     logger.actionRecords = [
       actionRecord(targetId, 'delete-action'),
       actionRecord(keepId, 'keep-action'),
@@ -441,8 +411,6 @@ function actionRecord(sessionId, marker) {
     check(!storage.store.fsbSessionLogs[targetId] &&
           !storage.store.fsbSessionIndex.some((entry) => entry.id === targetId),
       'individual deletion removes the full and indexed history rows');
-    check(!storage.store.fsbDOMSnapshots[targetId] && !logger._domSnapshots[targetId],
-      'individual deletion removes persisted and in-memory snapshots');
     check(!storage.store.automationLogs.some((log) => log.data?.sessionId === targetId) &&
           !logger.logs.some((log) => log.data?.sessionId === targetId),
       'individual deletion removes persisted and in-memory raw logs after a queued persist');
@@ -465,12 +433,10 @@ function actionRecord(sessionId, marker) {
     const storage = makeStorage({
       fsbSessionLogs: { 'saved-mcp': { id: 'saved-mcp', mode: 'mcp-agent' } },
       fsbSessionIndex: [{ id: 'saved-mcp', mode: 'mcp-agent' }],
-      fsbDOMSnapshots: { 'saved-mcp': [{ html: 'saved-snapshot' }] },
       automationLogs: logs
     }, 0);
     const logger = loadLogger(storage);
     logger.logs = clone(logs);
-    logger._domSnapshots = { 'saved-mcp': [{ html: 'memory-snapshot' }] };
     logger.actionRecords = [
       actionRecord('saved-mcp', 'saved-action'),
       actionRecord('already-orphaned', 'orphan-action'),
@@ -481,9 +447,6 @@ function actionRecord(sessionId, marker) {
     check(cleared === true, 'clear-all reports success');
     check(Object.keys(storage.store.fsbSessionLogs).length === 0 && storage.store.fsbSessionIndex.length === 0,
       'clear-all empties full and indexed session history');
-    check(Object.keys(storage.store.fsbDOMSnapshots).length === 0 &&
-          Object.keys(logger._domSnapshots).length === 0,
-      'clear-all empties persisted and in-memory snapshots');
     check(storage.store.automationLogs.length === 1 &&
           storage.store.automationLogs[0].message === 'keep-global-diagnostic',
       'clear-all removes saved and already-orphaned raw session logs but preserves global diagnostics');
@@ -573,7 +536,6 @@ function actionRecord(sessionId, marker) {
     const storage = makeStorage({
       fsbSessionLogs: sessions,
       fsbSessionIndex: Object.values(sessions),
-      fsbDOMSnapshots: {},
       automationLogs: logs
     }, 8);
     const logger = loadLogger(storage);

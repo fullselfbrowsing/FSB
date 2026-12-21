@@ -29,18 +29,6 @@
   "shell_voice": {
     "message": "الإدخال الصوتي"
   },
-  "shell_confirm_payment": {
-    "message": "تأكيد ملء بيانات الدفع"
-  },
-  "shell_payment_note": {
-    "message": "سيتم ملء تفاصيل البطاقة في حقول النموذج. لن يُرسل FSB عملية الدفع."
-  },
-  "shell_allow": {
-    "message": "سماح"
-  },
-  "shell_deny": {
-    "message": "رفض"
-  },
   "shell_partial": {
     "message": "نتيجة جزئية"
   },
@@ -1590,9 +1578,6 @@
   "entry_local_nokey": {
     "message": "محلي / بدون مفتاح"
   },
-  "entry_all_clients": {
-    "message": "جميع العملاء"
-  },
   "entry_discovering": {
     "message": "جارٍ اكتشاف نماذج الدردشة المحمَّلة..."
   },
@@ -1644,35 +1629,11 @@
   "entry_paste_clip": {
     "message": "اللصق من الحافظة"
   },
-  "entry_unlock_title": {
-    "message": "فتح قفل FSB"
-  },
-  "entry_unlock_h": {
-    "message": "فتح قفل الخزنة"
-  },
-  "entry_unlock_sub": {
-    "message": "أدخل رمز PIN لفتح القفل"
-  },
   "entry_unlock": {
     "message": "فتح القفل"
   },
   "entry_unlocking": {
     "message": "جارٍ فتح القفل..."
-  },
-  "entry_unlock_failed": {
-    "message": "تعذّر فتح القفل"
-  },
-  "entry_no_vault": {
-    "message": "لم يتم إعداد خزنة. يُرجى تشغيل الإعداد أولًا."
-  },
-  "entry_bad_pin": {
-    "message": "رمز PIN غير صحيح"
-  },
-  "entry_comm_error": {
-    "message": "خطأ في الاتصال. يُرجى إعادة المحاولة."
-  },
-  "entry_first_setup": {
-    "message": "هل هذه هي المرة الأولى؟ شغّل الإعداد"
   },
   "entry_mic_title": {
     "message": "تفعيل الميكروفون في FSB"
@@ -1734,28 +1695,14 @@
   "entry_mic_manual": {
     "message": "افتح chrome://settings/content/microphone في شريط العناوين، ثم أزل إدخال FSB المحظور."
   },
-  "entry_automating": {
-    "message": "FSB ينفّذ الأتمتة"
-  },
   "entry_stop": {
     "message": "إيقاف"
   },
   "entry_planning": {
     "message": "جارٍ التخطيط"
   },
-  "entry_initializing": {
-    "message": "جارٍ التهيئة..."
-  },
   "entry_done_pill": {
     "message": "تم"
-  },
-  "entry_actions": {
-    "message": "الإجراءات: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "entry_replay_controls": {
     "message": "عناصر التحكم في إعادة التنفيذ"
@@ -4780,9 +4727,6 @@
   },
   "panel_9554c8e9f0": {
     "message": "تمييز موقع أو فئة..."
-  },
-  "panel_0599643f61": {
-    "message": "المعرفة حسب الفئة"
   },
   "panel_d62c72c60e": {
     "message": "اسحب للتدوير · قرّب إصبعين أو استخدم ⌘/Ctrl + التمرير للتكبير · مرّر المؤشر فوق إحدى العقد"

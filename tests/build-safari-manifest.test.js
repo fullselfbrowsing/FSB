@@ -73,7 +73,7 @@ function passAssertEqual(a, b, msg) { passAssert(a === b, msg + ' (got ' + JSON.
 
   console.log('\n=== 6. Safari minimum version ===');
   passAssertEqual(out.browser_specific_settings.safari.strict_min_version, '18.0',
-    'strict_min_version 18.0 (content_scripts.world:"MAIN" floor)');
+    'strict_min_version 18.0');
 
   console.log('\n=== 7. what Safari leaves out is not in web_accessible_resources ===');
   const war = (out.web_accessible_resources || []).flatMap((w) => w.resources || []);
@@ -87,7 +87,8 @@ function passAssertEqual(a, b, msg) { passAssert(a === b, msg + ' (got ' + JSON.
 
   console.log('\n=== 8. content_scripts pass through byte-identical ===');
   passAssertEqual(JSON.stringify(out.content_scripts), JSON.stringify(SRC.content_scripts),
-    'content_scripts unchanged (canvas-interceptor MAIN world at document_start)');
+    'content_scripts unchanged');
+  passAssertEqual(out.content_scripts, undefined, 'no script runs on every page: the worker injects its own where it acts');
   for (const k of ['manifest_version', 'name', 'version', 'description', 'homepage_url']) {
     passAssertEqual(JSON.stringify(out[k]), JSON.stringify(SRC[k]), `${k} unchanged`);
   }

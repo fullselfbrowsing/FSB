@@ -92,14 +92,6 @@ const phase63InstallSourceFiles = Object.freeze([
 const phase63InstallCompiledFiles = Object.freeze(
   phase63InstallSourceFiles.map((entry) => entry.replace(/\.ts$/u, '.js')),
 );
-const prePhase61ContentScripts = [
-  {
-    matches: ['<all_urls>'],
-    js: ['canvas-interceptor.js'],
-    run_at: 'document_start',
-    world: 'MAIN',
-  },
-];
 const phase59ExtErrorCodes = [
   'agent_provider_offline',
   'bridge_topology_changed',
@@ -738,8 +730,10 @@ async function run() {
     "extension CSP allows neither 'unsafe-eval' nor 'unsafe-inline', and declares no sandbox pages",
   );
   assert(
-    JSON.stringify(manifest.content_scripts) === JSON.stringify(prePhase61ContentScripts),
-    'content-script declarations remain unchanged',
+    manifest.content_scripts === undefined,
+    // canvas-interceptor.js was the only one. It logged every canvas call on every
+    // page for a reader that left with the first agent loop.
+    'no script is declared to run on every page',
   );
   assertEqual(
     manifest.permissions.filter((permission) => permission === 'nativeMessaging').length,

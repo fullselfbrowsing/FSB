@@ -29,18 +29,6 @@
   "shell_voice": {
     "message": "음성 입력"
   },
-  "shell_confirm_payment": {
-    "message": "결제 입력 확인"
-  },
-  "shell_payment_note": {
-    "message": "카드 정보는 양식 칸에 채워집니다. FSB는 결제를 제출하지 않습니다."
-  },
-  "shell_allow": {
-    "message": "허용"
-  },
-  "shell_deny": {
-    "message": "거부"
-  },
   "shell_partial": {
     "message": "부분 결과"
   },
@@ -1590,9 +1578,6 @@
   "entry_local_nokey": {
     "message": "로컬 / 키 없음"
   },
-  "entry_all_clients": {
-    "message": "모든 클라이언트"
-  },
   "entry_discovering": {
     "message": "불러온 채팅 모델을 찾는 중..."
   },
@@ -1644,35 +1629,11 @@
   "entry_paste_clip": {
     "message": "클립보드에서 붙여넣기"
   },
-  "entry_unlock_title": {
-    "message": "FSB 잠금 해제"
-  },
-  "entry_unlock_h": {
-    "message": "보관함 잠금 해제"
-  },
-  "entry_unlock_sub": {
-    "message": "잠금 해제하려면 PIN을 입력"
-  },
   "entry_unlock": {
     "message": "잠금 해제"
   },
   "entry_unlocking": {
     "message": "잠금 해제 중..."
-  },
-  "entry_unlock_failed": {
-    "message": "잠금 해제에 실패했습니다"
-  },
-  "entry_no_vault": {
-    "message": "보관함이 설정되지 않았습니다. 먼저 설정을 실행하세요."
-  },
-  "entry_bad_pin": {
-    "message": "PIN이 올바르지 않습니다"
-  },
-  "entry_comm_error": {
-    "message": "통신 오류입니다. 다시 시도하세요."
-  },
-  "entry_first_setup": {
-    "message": "처음이신가요? 설정 실행"
   },
   "entry_mic_title": {
     "message": "FSB용 마이크 사용"
@@ -1734,28 +1695,14 @@
   "entry_mic_manual": {
     "message": "주소창에서 chrome://settings/content/microphone 를 열고 차단된 FSB 항목을 제거하세요."
   },
-  "entry_automating": {
-    "message": "FSB 자동화 중"
-  },
   "entry_stop": {
     "message": "중지"
   },
   "entry_planning": {
     "message": "계획 중"
   },
-  "entry_initializing": {
-    "message": "초기화 중..."
-  },
   "entry_done_pill": {
     "message": "완료"
-  },
-  "entry_actions": {
-    "message": "동작: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "entry_replay_controls": {
     "message": "재생 컨트롤"
@@ -4780,9 +4727,6 @@
   },
   "panel_9554c8e9f0": {
     "message": "사이트나 카테고리를 강조 표시..."
-  },
-  "panel_0599643f61": {
-    "message": "카테고리별 지식"
   },
   "panel_d62c72c60e": {
     "message": "드래그하여 회전 · 핀치하거나 ⌘/Ctrl + 스크롤하여 확대 · 노드에 마우스를 올려 보십시오"

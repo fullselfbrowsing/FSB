@@ -29,18 +29,6 @@
   "shell_voice": {
     "message": "Entrada de voz"
   },
-  "shell_confirm_payment": {
-    "message": "Confirmar relleno de pago"
-  },
-  "shell_payment_note": {
-    "message": "Los datos de la tarjeta se rellenarán en los campos del formulario. FSB no enviará el pago."
-  },
-  "shell_allow": {
-    "message": "Permitir"
-  },
-  "shell_deny": {
-    "message": "Denegar"
-  },
   "shell_partial": {
     "message": "Resultado parcial"
   },
@@ -1590,9 +1578,6 @@
   "entry_local_nokey": {
     "message": "Local / sin clave"
   },
-  "entry_all_clients": {
-    "message": "Todos los clientes"
-  },
   "entry_discovering": {
     "message": "Buscando modelos de chat cargados..."
   },
@@ -1644,35 +1629,11 @@
   "entry_paste_clip": {
     "message": "Pegar del portapapeles"
   },
-  "entry_unlock_title": {
-    "message": "Desbloquear FSB"
-  },
-  "entry_unlock_h": {
-    "message": "Desbloquear la caja"
-  },
-  "entry_unlock_sub": {
-    "message": "Introduce tu PIN para desbloquear"
-  },
   "entry_unlock": {
     "message": "Desbloquear"
   },
   "entry_unlocking": {
     "message": "Desbloqueando..."
-  },
-  "entry_unlock_failed": {
-    "message": "No se pudo desbloquear"
-  },
-  "entry_no_vault": {
-    "message": "No hay una caja configurada. Ejecuta primero la configuración."
-  },
-  "entry_bad_pin": {
-    "message": "PIN incorrecto"
-  },
-  "entry_comm_error": {
-    "message": "Error de comunicación. Inténtalo de nuevo."
-  },
-  "entry_first_setup": {
-    "message": "¿Primera vez? Ejecuta la configuración"
   },
   "entry_mic_title": {
     "message": "Activar el micrófono para FSB"
@@ -1734,28 +1695,14 @@
   "entry_mic_manual": {
     "message": "Abre chrome://settings/content/microphone en la barra de direcciones y quita la entrada bloqueada de FSB."
   },
-  "entry_automating": {
-    "message": "FSB automatizando"
-  },
   "entry_stop": {
     "message": "Detener"
   },
   "entry_planning": {
     "message": "Planificando"
   },
-  "entry_initializing": {
-    "message": "Iniciando..."
-  },
   "entry_done_pill": {
     "message": "Hecho"
-  },
-  "entry_actions": {
-    "message": "Acciones: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "entry_replay_controls": {
     "message": "Controles de repetición"
@@ -4780,9 +4727,6 @@
   },
   "panel_9554c8e9f0": {
     "message": "Resalta un sitio o una categoría..."
-  },
-  "panel_0599643f61": {
-    "message": "Conocimiento por categoría"
   },
   "panel_d62c72c60e": {
     "message": "Arrastra para rotar · pellizca o usa ⌘/Ctrl + desplazamiento para acercar · pasa el cursor sobre un nodo"

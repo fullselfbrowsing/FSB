@@ -823,9 +823,8 @@ async function checkEgressPaths() {
   const logger = loggerContext.automationLogger;
   logger.info('typed ' + PASSWORD, { value: CVV, nested: { text: PASSWORD } });
   logger.logActionRecord({ tool: 'type', timestamp: Date.now(), success: true, elementFound: true, sessionId: 's1', params: { text: PASSWORD } });
-  logger._storeDOMSnapshot('s1', 1, { url: 'https://example.com', elements: [{ value: PASSWORD, text: 'x' }] });
-  check(!leaks(logger.logs) && !leaks(logger.actionRecords) && !leaks(logger._domSnapshots),
-    'the automation log, its action records and its stored page snapshots keep no filled value (get_logs reads these)');
+  check(!leaks(logger.logs) && !leaks(logger.actionRecords),
+    'the automation log and its action records keep no filled value (get_logs reads these)');
 }
 
 // ---- 2. screenshots ----------------------------------------------------------------

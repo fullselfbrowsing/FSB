@@ -108,7 +108,7 @@ const REQUIRED_REASON_APIS = {
 
   try {
     const res = mod.buildSafari({ out: tmp });
-    // 386 files since extension/test-data left.
+    // 385 files since extension/test-data and canvas-interceptor.js left.
     passAssert(res.files > 350, `build emitted ${res.files} files`);
 
     const builtFiles = walk(tmp, tmp);

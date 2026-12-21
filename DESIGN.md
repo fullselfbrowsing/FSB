@@ -318,7 +318,6 @@ These are open, or decided and not yet applied. Each has a home in a foundation 
    - `design-system/style-literals.baseline.json` records them per file, and the counts may only fall. HTML inline styles are not counted yet.
    - The conflicts named in [0013](design-system/decisions/0013-name-values-before-changing-them.md) are settled ([0014](design-system/decisions/0014-product-status-colours-one-per-role.md) to [0018](design-system/decisions/0018-brand-orange-transparencies-four-steps.md)), except shadows, which need a scale first. Shadows and focus rings keep literal alphas.
 8. **The credential sheet predates the colour decisions.** It keeps its own red, amber and orange instead of [0014](design-system/decisions/0014-product-status-colours-one-per-role.md)–[0018](design-system/decisions/0018-brand-orange-transparencies-four-steps.md). Folding it in is a visible change with contrast trade-offs, so it waits for a decision. See `@design-system/surfaces/vault.md#known-issues`.
-9. **An overlay gap against these rules:** the element highlight ignores `prefers-reduced-motion`. See `@design-system/surfaces/overlays.md#known-issues`.
 
 ## How to check, and how to make an exception
 

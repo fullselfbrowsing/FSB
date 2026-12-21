@@ -29,18 +29,6 @@
   "shell_voice": {
     "message": "קלט קולי"
   },
-  "shell_confirm_payment": {
-    "message": "אישור מילוי פרטי התשלום"
-  },
-  "shell_payment_note": {
-    "message": "פרטי הכרטיס ימולאו בשדות הטופס. FSB לא ישלח את התשלום."
-  },
-  "shell_allow": {
-    "message": "אישור"
-  },
-  "shell_deny": {
-    "message": "דחייה"
-  },
   "shell_partial": {
     "message": "תוצאה חלקית"
   },
@@ -1590,9 +1578,6 @@
   "entry_local_nokey": {
     "message": "מקומי / ללא מפתח"
   },
-  "entry_all_clients": {
-    "message": "כל הלקוחות"
-  },
   "entry_discovering": {
     "message": "מאתר מודלי צ'אט טעונים..."
   },
@@ -1644,35 +1629,11 @@
   "entry_paste_clip": {
     "message": "הדבקה מהלוח"
   },
-  "entry_unlock_title": {
-    "message": "ביטול הנעילה של FSB"
-  },
-  "entry_unlock_h": {
-    "message": "ביטול נעילת הכספת"
-  },
-  "entry_unlock_sub": {
-    "message": "הזינו את קוד ה-PIN כדי לבטל את הנעילה"
-  },
   "entry_unlock": {
     "message": "ביטול נעילה"
   },
   "entry_unlocking": {
     "message": "מבטל נעילה..."
-  },
-  "entry_unlock_failed": {
-    "message": "ביטול הנעילה נכשל"
-  },
-  "entry_no_vault": {
-    "message": "לא הוגדרה כספת. יש להפעיל קודם את ההגדרה."
-  },
-  "entry_bad_pin": {
-    "message": "קוד PIN שגוי"
-  },
-  "entry_comm_error": {
-    "message": "שגיאת תקשורת. נסו שוב."
-  },
-  "entry_first_setup": {
-    "message": "פעם ראשונה? הפעילו את ההגדרה"
   },
   "entry_mic_title": {
     "message": "הפעלת המיקרופון ל-FSB"
@@ -1734,28 +1695,14 @@
   "entry_mic_manual": {
     "message": "פתחו את chrome://settings/content/microphone בשורת הכתובת, ואז הסירו את הרשומה החסומה של FSB."
   },
-  "entry_automating": {
-    "message": "FSB מבצע אוטומציה"
-  },
   "entry_stop": {
     "message": "עצירה"
   },
   "entry_planning": {
     "message": "מתכנן"
   },
-  "entry_initializing": {
-    "message": "מאתחל..."
-  },
   "entry_done_pill": {
     "message": "הושלם"
-  },
-  "entry_actions": {
-    "message": "פעולות: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "entry_replay_controls": {
     "message": "פקדי הפעלה חוזרת"
@@ -4780,9 +4727,6 @@
   },
   "panel_9554c8e9f0": {
     "message": "הדגשת אתר או קטגוריה..."
-  },
-  "panel_0599643f61": {
-    "message": "ידע לפי קטגוריה"
   },
   "panel_d62c72c60e": {
     "message": "גררו כדי לסובב · צבטו או השתמשו ב-⌘/Ctrl + גלילה כדי להתקרב או להתרחק · העבירו את העכבר מעל צומת"

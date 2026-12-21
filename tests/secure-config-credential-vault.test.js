@@ -137,7 +137,6 @@ async function run() {
       assert(typeof secureConfig[name] !== 'function', `secureConfig.${name} no longer exists`);
     }
     assertEqual(secureConfig.normalizeDomain('https://www.example.com/login'), 'example.com', 'normalizeDomain still strips www');
-    assertEqual(secureConfig.getParentDomain('mail.google.co.uk'), 'google.co.uk', 'getParentDomain still handles multi-level TLDs');
   }
 
   console.log('\n--- empty install ---');

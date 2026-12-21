@@ -107,10 +107,13 @@ Decided by the owner on 2026-12-21: pi and nothing else, no code left from the l
 
 Left alone, on purpose:
 - `ai/engine-config.js`. Nothing runs it, but the delegation contract tests cite its limits.
-- The three DOM switches in the control panel (`domOptimization`, `maxDOMElements`, `prioritizeViewport`). They have had no reader since the first loop left. Removing visible settings is a change of its own.
-- The DOM snapshot store in `automation-logger.js` and its export message, which has no sender.
-- `content/stt-recognition.js`, which nothing loads.
-- `extension/test-data/`, 252 KB that only `token-comparator.js` read. The manifest lists it as open to web pages, so it leaves with that entry, in the Chrome and the Safari build together.
+- Voice input: `content/stt-recognition.js`, `ui/speech-to-text.js` and their settings and copy. It comes back to the bar later (design decision 0054).
+- Worker messages with contract tests of their own and no sender: `getMcpClients`, `refreshMcpCompatibility`, `reloadMcpBridgePairing`, `exportDiagnostics`, `triggerValueReport` and four `FSB_DELEGATION_*` commands.
+
+Settled later the same day, by the owner's choice:
+- Element Limit, Delta Diffing, Viewport Priority and Auto-Analyze stay in the control panel, greyed out, with a "Temporarily unavailable" note. No code stores or reads them.
+- `extension/test-data/` is gone, with its entry in the manifest's `web_accessible_resources`, in the Chrome and the Safari build together. Its hand-written prompt list, `edge-cases/edge_prompts.md`, is in git history.
+- The rest of the code nothing reached is gone too: the DOM snapshot store, content-script messages and tools with no caller, the reading of child frames over `postMessage`, the element highlight nothing asked for, seventeen unused UI strings, and `canvas-interceptor.js`. That last one ran on every page, wrapped 21 canvas methods and kept a log nothing read.
 
 ## Not in stages 0 and 1
 

@@ -29,18 +29,6 @@
   "shell_voice": {
     "message": "音声入力"
   },
-  "shell_confirm_payment": {
-    "message": "支払い入力を確認"
-  },
-  "shell_payment_note": {
-    "message": "カード情報はフォームの欄に入力されます。FSB は支払いを送信しません。"
-  },
-  "shell_allow": {
-    "message": "許可"
-  },
-  "shell_deny": {
-    "message": "拒否"
-  },
   "shell_partial": {
     "message": "部分的な結果"
   },
@@ -1590,9 +1578,6 @@
   "entry_local_nokey": {
     "message": "ローカル / 鍵なし"
   },
-  "entry_all_clients": {
-    "message": "すべてのクライアント"
-  },
   "entry_discovering": {
     "message": "読み込み済みのチャットモデルを探しています..."
   },
@@ -1644,35 +1629,11 @@
   "entry_paste_clip": {
     "message": "クリップボードから貼り付け"
   },
-  "entry_unlock_title": {
-    "message": "FSB のロックを解除"
-  },
-  "entry_unlock_h": {
-    "message": "ボールトのロックを解除"
-  },
-  "entry_unlock_sub": {
-    "message": "解除するには PIN を入力"
-  },
   "entry_unlock": {
     "message": "ロック解除"
   },
   "entry_unlocking": {
     "message": "ロック解除中..."
-  },
-  "entry_unlock_failed": {
-    "message": "ロック解除に失敗しました"
-  },
-  "entry_no_vault": {
-    "message": "ボールトが未設定です。先にセットアップを実行してください。"
-  },
-  "entry_bad_pin": {
-    "message": "PIN が違います"
-  },
-  "entry_comm_error": {
-    "message": "通信エラーです。もう一度試してください。"
-  },
-  "entry_first_setup": {
-    "message": "初めてですか？セットアップを実行"
   },
   "entry_mic_title": {
     "message": "FSB のマイクを有効にする"
@@ -1734,28 +1695,14 @@
   "entry_mic_manual": {
     "message": "アドレスバーで chrome://settings/content/microphone を開き、ブロックされた FSB を削除してください。"
   },
-  "entry_automating": {
-    "message": "FSB が自動化中"
-  },
   "entry_stop": {
     "message": "停止"
   },
   "entry_planning": {
     "message": "計画中"
   },
-  "entry_initializing": {
-    "message": "初期化しています..."
-  },
   "entry_done_pill": {
     "message": "完了"
-  },
-  "entry_actions": {
-    "message": "操作: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "entry_replay_controls": {
     "message": "再生コントロール"
@@ -4780,9 +4727,6 @@
   },
   "panel_9554c8e9f0": {
     "message": "サイトまたはカテゴリーを強調表示..."
-  },
-  "panel_0599643f61": {
-    "message": "カテゴリー別のナレッジ"
   },
   "panel_d62c72c60e": {
     "message": "ドラッグで回転 · ピンチまたは ⌘/Ctrl + スクロールでズーム · ノードにカーソルを合わせて表示"

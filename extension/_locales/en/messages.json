@@ -29,18 +29,6 @@
   "shell_voice": {
     "message": "Voice input"
   },
-  "shell_confirm_payment": {
-    "message": "Confirm Payment Fill"
-  },
-  "shell_payment_note": {
-    "message": "Card details will be filled into the form fields. FSB will not submit the payment."
-  },
-  "shell_allow": {
-    "message": "Allow"
-  },
-  "shell_deny": {
-    "message": "Deny"
-  },
   "shell_partial": {
     "message": "Partial result"
   },
@@ -1590,9 +1578,6 @@
   "entry_local_nokey": {
     "message": "Local / No Key"
   },
-  "entry_all_clients": {
-    "message": "All Clients"
-  },
   "entry_discovering": {
     "message": "Discovering loaded chat models..."
   },
@@ -1644,35 +1629,11 @@
   "entry_paste_clip": {
     "message": "Paste from clipboard"
   },
-  "entry_unlock_title": {
-    "message": "Unlock FSB"
-  },
-  "entry_unlock_h": {
-    "message": "Unlock Vault"
-  },
-  "entry_unlock_sub": {
-    "message": "Enter your PIN to unlock"
-  },
   "entry_unlock": {
     "message": "Unlock"
   },
   "entry_unlocking": {
     "message": "Unlocking..."
-  },
-  "entry_unlock_failed": {
-    "message": "Unlock failed"
-  },
-  "entry_no_vault": {
-    "message": "No vault configured. Please run setup first."
-  },
-  "entry_bad_pin": {
-    "message": "Incorrect PIN"
-  },
-  "entry_comm_error": {
-    "message": "Communication error. Please try again."
-  },
-  "entry_first_setup": {
-    "message": "First time? Run setup"
   },
   "entry_mic_title": {
     "message": "Enable microphone for FSB"
@@ -1734,28 +1695,14 @@
   "entry_mic_manual": {
     "message": "Open chrome://settings/content/microphone in the address bar, then remove the blocked FSB entry."
   },
-  "entry_automating": {
-    "message": "FSB Automating"
-  },
   "entry_stop": {
     "message": "Stop"
   },
   "entry_planning": {
     "message": "Planning"
   },
-  "entry_initializing": {
-    "message": "Initializing..."
-  },
   "entry_done_pill": {
     "message": "Done"
-  },
-  "entry_actions": {
-    "message": "Actions: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "entry_replay_controls": {
     "message": "Replay controls"
@@ -4780,9 +4727,6 @@
   },
   "panel_9554c8e9f0": {
     "message": "Highlight a site or category..."
-  },
-  "panel_0599643f61": {
-    "message": "Knowledge by category"
   },
   "panel_d62c72c60e": {
     "message": "Drag to rotate · pinch or ⌘/Ctrl + scroll to zoom · hover a node"

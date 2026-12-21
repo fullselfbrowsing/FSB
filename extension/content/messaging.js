@@ -6,9 +6,6 @@
   const FSB = window.FSB;
   const logger = FSB.logger;
 
-  // Local aliases for cross-module dependencies
-  const getClassName = FSB.getClassName;
-
   async function executeContentAction(tool, params) {
     // pointerClickAndHoldAt is the Safari DOM fallback for click_and_hold: it
     // sleeps for the caller's holdMs in-page, where the CDP original holds in
@@ -158,10 +155,7 @@
 
   // Frame context for communicating iframe hierarchy
   const frameContext = {
-    isIframe: isInIframe,
     frameId: frameId,
-    frameOrigin: window.location.origin,
-    frameSrc: window.location.href,
     parentOrigin: null,
     isCrossOrigin: false
   };
@@ -183,27 +177,6 @@
     logger.logInit('content_script', 'iframe_loaded', frameContext);
   } else {
     logger.logInit('content_script', 'main_frame_loaded', {});
-  }
-
-  // Generate frame-aware selector prefix for elements in iframes
-  function getFrameAwareSelector(selector) {
-    if (!isInIframe) {
-      return selector;
-    }
-
-    // Create a unique frame identifier for the selector
-    // Format: iframe[src*="domain"] >>> selector
-    try {
-      const frameUrl = new URL(window.location.href);
-      const frameDomain = frameUrl.hostname;
-      const framePathPart = frameUrl.pathname.split('/').slice(0, 2).join('/');
-
-      // Use CSS-like syntax for frame-aware selectors
-      return `iframe[src*="${frameDomain}${framePathPart}"] >>> ${selector}`;
-    } catch (e) {
-      // Fallback to simple frame identifier
-      return `[data-fsb-frame="${frameId}"] >>> ${selector}`;
-    }
   }
 
   // Frames whose content FSB does not read. The content scripts run in the
@@ -284,146 +257,6 @@
     }
 
     return null;
-  }
-
-  // Handle messages from parent frame for coordinated DOM extraction
-  window.addEventListener('message', (event) => {
-    // Only process FSB-specific messages
-    if (!event.data || event.data.type !== 'FSB_FRAME_REQUEST') {
-      return;
-    }
-
-    // Validate origin: only accept messages from same origin
-    if (event.origin !== window.location.origin) {
-      return;
-    }
-
-    const { action, requestId } = event.data;
-
-    if (action === 'getFrameDOM') {
-      // Parent is requesting this frame's DOM
-      try {
-        const domData = FSB.getStructuredDOM({
-          maxElements: 500, // Limit elements per frame
-          prioritizeViewport: true
-        });
-
-        // Add frame context to response
-        domData.frameContext = frameContext;
-
-        // Prefix all selectors with frame context
-        if (domData.elements) {
-          domData.elements = domData.elements.map(el => ({
-            ...el,
-            selectors: el.selectors?.map(sel => getFrameAwareSelector(sel)) || [],
-            _frameId: frameId
-          }));
-        }
-
-        // Send response back to parent (restrict to same origin)
-        window.parent.postMessage({
-          type: 'FSB_FRAME_RESPONSE',
-          requestId: requestId,
-          success: true,
-          data: domData
-        }, window.location.origin);
-      } catch (error) {
-        window.parent.postMessage({
-          type: 'FSB_FRAME_RESPONSE',
-          requestId: requestId,
-          success: false,
-          error: error.message
-        }, window.location.origin);
-      }
-    }
-  });
-
-  // Collect DOM from child iframes (only run in main frame)
-  async function collectChildFramesDom(timeout = 3000) {
-    if (isInIframe) {
-      // Child frames don't collect from other frames
-      return [];
-    }
-
-    const iframes = document.querySelectorAll('iframe');
-    if (iframes.length === 0) {
-      return [];
-    }
-
-    logger.logDOMOperation(FSB.sessionId, 'collect_iframes', { iframeCount: iframes.length });
-
-    const framePromises = [];
-    const pendingRequests = new Map();
-
-    // Set up message listener for responses
-    const responseHandler = (event) => {
-      // Validate origin of frame responses
-      if (event.origin !== window.location.origin) {
-        return;
-      }
-      if (event.data?.type === 'FSB_FRAME_RESPONSE') {
-        const { requestId, success, data, error } = event.data;
-        const resolver = pendingRequests.get(requestId);
-        if (resolver) {
-          resolver({ success, data, error });
-          pendingRequests.delete(requestId);
-        }
-      }
-    };
-
-    window.addEventListener('message', responseHandler);
-
-    for (const iframe of iframes) {
-      const requestId = `req_${Math.random().toString(36).substr(2, 9)}`;
-
-      // Create promise for this iframe's response
-      const framePromise = new Promise((resolve) => {
-        pendingRequests.set(requestId, resolve);
-
-        // Set timeout for this frame
-        setTimeout(() => {
-          if (pendingRequests.has(requestId)) {
-            pendingRequests.delete(requestId);
-            resolve({ success: false, error: 'timeout' });
-          }
-        }, timeout);
-
-        // Send request to iframe (use iframe's origin instead of wildcard)
-        try {
-          const iframeOrigin = iframe.src ? new URL(iframe.src).origin : window.location.origin;
-          iframe.contentWindow.postMessage({
-            type: 'FSB_FRAME_REQUEST',
-            action: 'getFrameDOM',
-            requestId: requestId
-          }, iframeOrigin);
-        } catch (e) {
-          // Cross-origin iframe or invalid URL, can't send message directly
-          resolve({ success: false, error: 'cross-origin' });
-        }
-      });
-
-      framePromises.push(framePromise.then(result => ({
-        iframe: {
-          src: iframe.src,
-          id: iframe.id,
-          name: iframe.name,
-          title: iframe.title
-        },
-        ...result
-      })));
-    }
-
-    // Wait for all responses
-    const results = await Promise.all(framePromises);
-
-    // Clean up listener
-    window.removeEventListener('message', responseHandler);
-
-    // Filter successful results
-    const successfulFrames = results.filter(r => r.success);
-    logger.logDOMOperation(FSB.sessionId, 'iframes_collected', { successful: successfulFrames.length, total: iframes.length });
-
-    return results;
   }
 
   // ============================================================================
@@ -844,115 +677,6 @@
   // ============================================================================
 
   /**
-   * Enhanced universal message input detection for all platforms
-   */
-  function isUniversalMessageInput(element) {
-    const className = getClassName(element).toLowerCase();
-    const id = (element.id || '').toLowerCase();
-    const ariaLabel = (element.getAttribute('aria-label') || '').toLowerCase();
-    const placeholder = (element.getAttribute('placeholder') || '').toLowerCase();
-    const dataTestId = (element.getAttribute('data-testid') || '').toLowerCase();
-    const dataTestid = (element.getAttribute('data-testid') || '').toLowerCase();
-    const role = (element.getAttribute('role') || '').toLowerCase();
-    const name = (element.getAttribute('name') || '').toLowerCase();
-    const parentClass = getClassName(element.parentElement).toLowerCase();
-    const grandParentClass = getClassName(element.parentElement?.parentElement).toLowerCase();
-
-    const messagingKeywords = [
-      'message', 'msg', 'chat', 'compose', 'write', 'text', 'comment', 'reply',
-      'post', 'tweet', 'status', 'update', 'note', 'memo', 'send', 'typing',
-      'input', 'editor', 'content', 'body', 'description', 'caption'
-    ];
-
-    const platformPatterns = {
-      linkedin: ['msg-form__contenteditable', 'msg-form__placeholder', 'compose-publisher', 'ql-editor'],
-      twitter: ['tweet-box', 'rich-editor', 'notranslate', 'draftjs-editor', 'tweet-compose'],
-      facebook: ['notranslate', '_1mf', 'composerInput', 'UFIAddCommentInput', '_5rpu'],
-      whatsapp: ['selectable-text', 'copyable-text', '_3FRCZ', '_1awRl'],
-      discord: ['textArea-', 'slateTextArea-', 'markup-', 'editor-'],
-      slack: ['ql-editor', 'msg_input', 'p-message_input'],
-      telegram: ['input-message-input', 'composer_rich_textarea'],
-      generic: ['input-field', 'text-input', 'message-input', 'chat-input', 'compose-input']
-    };
-
-    // Check for contenteditable div
-    if (element.contentEditable === 'true' || element.hasAttribute('contenteditable')) {
-      const allText = [className, id, ariaLabel, placeholder, dataTestId, parentClass, grandParentClass].join(' ');
-
-      if (messagingKeywords.some(keyword => allText.includes(keyword))) {
-        return true;
-      }
-
-      for (const [platform, patterns] of Object.entries(platformPatterns)) {
-        if (patterns.some(pattern => allText.includes(pattern))) {
-          return true;
-        }
-      }
-    }
-
-    // Check role and ARIA attributes
-    if (role === 'textbox' || role === 'combobox') {
-      return true;
-    }
-
-    const messagingAriaPatterns = [
-      'message', 'compose', 'write', 'chat', 'comment', 'reply', 'post', 'tweet',
-      'happening', 'mind', 'think', 'share', 'status', 'update', 'note'
-    ];
-
-    if (messagingAriaPatterns.some(pattern => ariaLabel.includes(pattern))) {
-      return true;
-    }
-
-    const messagingPlaceholders = [
-      'message', 'type', 'write', 'compose', 'chat', 'comment', 'reply', 'post',
-      'happening', 'mind', 'think', 'share', 'status', 'say', 'tell'
-    ];
-
-    if (messagingPlaceholders.some(pattern => placeholder.includes(pattern))) {
-      return true;
-    }
-
-    const testIdPatterns = [
-      'message', 'compose', 'chat', 'input', 'editor', 'text', 'comment', 'reply',
-      'post', 'tweet', 'status', 'dm-', 'msg-', 'chat-'
-    ];
-
-    if (testIdPatterns.some(pattern => dataTestId.includes(pattern) || dataTestid.includes(pattern))) {
-      return true;
-    }
-
-    const classPatterns = [
-      'message', 'msg', 'chat', 'compose', 'editor', 'input', 'text', 'comment',
-      'reply', 'post', 'tweet', 'status', 'contenteditable', 'rich-text', 'wysiwyg'
-    ];
-
-    if (classPatterns.some(pattern => className.includes(pattern))) {
-      return true;
-    }
-
-    const namePatterns = [
-      'message', 'msg', 'text', 'comment', 'content', 'body', 'description', 'caption'
-    ];
-
-    if (namePatterns.some(pattern => name.includes(pattern))) {
-      return true;
-    }
-
-    if (parentClass.includes('message') || parentClass.includes('compose') ||
-        parentClass.includes('chat') || parentClass.includes('input')) {
-      return true;
-    }
-
-    const wrapperPatterns = ['input-wrapper', 'text-wrapper', 'editor-wrapper', 'compose-wrapper'];
-    if (wrapperPatterns.some(pattern => parentClass.includes(pattern) || grandParentClass.includes(pattern))) {
-      return true;
-    }
-
-    return false;
-  }
-
-  /**
    * Enhanced selector generation for messaging interfaces
    */
   function generateMessagingSelectors(baseSelector) {
@@ -1083,15 +807,6 @@
             ...(mdFilter ? { truncated: mdFilter.total > mdFilter.kept, totalElements: mdFilter.total } : {}),
             ...withFramesNote({}, [])
           });
-          break;
-
-        case 'getCanvasPixelFallback':
-          const fallbackExpr = FSB.getCanvasPixelFallback ? FSB.getCanvasPixelFallback() : null;
-          if (fallbackExpr) {
-            sendResponse({ success: true, expression: fallbackExpr });
-          } else {
-            sendResponse({ success: false, error: 'getCanvasPixelFallback not available' });
-          }
           break;
 
         case 'readPage':
@@ -1332,9 +1047,8 @@
               // Invalidate cached element indexes
               FSB.invalidateElementIndexes();
 
-              // Clean up highlights
+              // Clean up the action glow
               try { FSB.actionGlowOverlay.hide(); } catch (e) { /* non-blocking */ }
-              FSB.highlightManager.hide();
               if (isManualMCP && !fsbVisualSessionRunning()) {
                 // Manual MCP with no session to return to: fade the glow out
                 try { FSB.viewportGlow.dismiss(); } catch (e) { /* non-blocking */ }
@@ -1366,7 +1080,6 @@
             } catch (actionError) {
               try {
                 FSB.actionGlowOverlay.destroy();
-                FSB.highlightManager.hide();
                 if (isManualMCP && !fsbVisualSessionRunning()) { FSB.viewportGlow.dismiss(); }
               } catch (cleanupError) {
                 // Ignore cleanup errors
@@ -1390,7 +1103,6 @@
     } catch (error) {
       try {
         FSB.actionGlowOverlay.destroy();
-        FSB.highlightManager.hide();
       } catch (cleanupError) {
         // Ignore cleanup errors
       }
@@ -1457,19 +1169,6 @@
     if (request.action === 'executeAction' || request.action === 'getDOM' || request.action === 'getMarkdownSnapshot' || request.action === 'readPage') {
       handleAsyncMessage(request, sendResponse);
       return true; // Keep message channel open for async response
-    }
-
-    // Direct login handler
-    if (request.action === 'executeDirectLogin') {
-      (async () => {
-        try {
-          const result = await FSB.executeDirectLogin(request);
-          sendResponse(result);
-        } catch (error) {
-          sendResponse({ success: false, error: 'Login execution failed' });
-        }
-      })();
-      return true;
     }
 
     switch (request.action) {
@@ -1686,22 +1385,6 @@
         // Handled above in async handler
         break;
 
-      case 'highlightElement':
-        (async () => {
-          try {
-            const element = FSB.querySelectorWithShadow(request.selector);
-            if (element) {
-              await FSB.highlightManager.show(element, { duration: request.duration || 2000 });
-              sendResponse({ success: true });
-            } else {
-              sendResponse({ success: false, error: 'Element not found' });
-            }
-          } catch (error) {
-            sendResponse({ success: false, error: error.message });
-          }
-        })();
-        return true;
-
       case 'triggerObserveStart':
         (async () => {
           try {
@@ -1913,141 +1596,6 @@
         }
         break;
 
-      case 'getFrameContext':
-        sendResponse({
-          success: true,
-          frameContext: frameContext,
-          isMainFrame: !isInIframe
-        });
-        break;
-
-      case 'detectActionOutcome':
-        try {
-          const outcome = FSB.detectActionOutcome(
-            request.preState,
-            request.postState,
-            request.actionResult
-          );
-          sendResponse(outcome);
-        } catch (error) {
-          logger.error('Error detecting action outcome', {
-            sessionId: FSB.sessionId,
-            error: error.message
-          });
-          sendResponse({ type: 'noChange', confidence: 'LOW', error: error.message });
-        }
-        break;
-
-      case 'waitForPageStability':
-        (async () => {
-          try {
-            const stabilityResult = await FSB.waitForPageStability(request.options || {});
-            sendResponse(stabilityResult);
-          } catch (error) {
-            logger.error('waitForPageStability message handler error', {
-              sessionId: FSB.sessionId,
-              error: error.message
-            });
-            sendResponse({ stable: false, error: error.message, timedOut: true });
-          }
-        })();
-        return true;
-
-      case 'waitForInteractiveElements':
-        (async () => {
-          const timeout = request.timeout || 3000;
-          const startTime = Date.now();
-          const interactiveSelector = 'button, input, a[href], [role="button"], textarea, select, [contenteditable="true"]';
-
-          try {
-            const existing = document.querySelectorAll(interactiveSelector);
-            if (existing.length > 0) {
-              sendResponse({ success: true, found: true, elementCount: existing.length, waitTime: 0 });
-              return;
-            }
-
-            const result = await new Promise((resolve) => {
-              const observer = new MutationObserver(() => {
-                const found = document.querySelectorAll(interactiveSelector);
-                if (found.length > 0) {
-                  observer.disconnect();
-                  resolve({ found: true, elementCount: found.length, waitTime: Date.now() - startTime });
-                }
-              });
-
-              observer.observe(document.body || document.documentElement, {
-                childList: true,
-                subtree: true
-              });
-
-              setTimeout(() => {
-                observer.disconnect();
-                const found = document.querySelectorAll(interactiveSelector);
-                resolve({ found: found.length > 0, elementCount: found.length, waitTime: Date.now() - startTime });
-              }, timeout);
-            });
-
-            sendResponse({ success: true, ...result });
-          } catch (error) {
-            sendResponse({ success: false, found: false, elementCount: 0, waitTime: Date.now() - startTime, error: error.message });
-          }
-        })();
-        return true;
-
-      case 'capturePageState':
-        try {
-          const pageState = {
-            url: window.location.href,
-            bodyTextLength: document.body?.innerText?.length || 0,
-            elementCount: document.querySelectorAll('*').length,
-            activeElement: document.activeElement?.tagName || null,
-            urlChanged: false,
-            timestamp: Date.now()
-          };
-          sendResponse(pageState);
-        } catch (error) {
-          logger.error('Error capturing page state', {
-            sessionId: FSB.sessionId,
-            error: error.message
-          });
-          sendResponse({ error: error.message });
-        }
-        break;
-
-      case 'toggleInspectionMode':
-        try {
-          if (FSB.elementInspector.isActive) {
-            FSB.elementInspector.disable();
-          } else {
-            FSB.elementInspector.enable();
-          }
-          sendResponse({ success: true, active: FSB.elementInspector.isActive });
-        } catch (error) {
-          logger.error('Error toggling inspection mode', {
-            sessionId: FSB.sessionId,
-            error: error.message
-          });
-          sendResponse({ success: false, error: error.message });
-        }
-        break;
-
-      case 'getInspectionModeStatus':
-        sendResponse({ active: FSB.elementInspector.isActive });
-        break;
-
-      // Handle heuristic fix requests from background.js (parallel debug fallback)
-      case 'HEURISTIC_FIX':
-        if (FSB.runHeuristicFix) {
-          FSB.runHeuristicFix(request.failedAction).then(result => {
-            sendResponse(result);
-          }).catch(err => {
-            sendResponse({ resolved: false, error: err.message });
-          });
-        } else {
-          sendResponse({ resolved: false, error: 'runHeuristicFix not available' });
-        }
-        break;
-
       default:
         sendResponse({ error: 'Unknown action' });
     }
@@ -2090,15 +1638,12 @@
   FSB.isInIframe = isInIframe;
   FSB.frameId = frameId;
   FSB.frameContext = frameContext;
-  FSB.getFrameAwareSelector = getFrameAwareSelector;
-  FSB.collectChildFramesDom = collectChildFramesDom;
   FSB.isCanvasBasedEditor = isCanvasBasedEditor;
   FSB.hasMarkdownFormatting = hasMarkdownFormatting;
   FSB.markdownToHTML = markdownToHTML;
   FSB.applyInlineFormatting = applyInlineFormatting;
   FSB.clipboardPasteHTML = clipboardPasteHTML;
   FSB.stripMarkdown = stripMarkdown;
-  FSB.isUniversalMessageInput = isUniversalMessageInput;
   FSB.generateMessagingSelectors = generateMessagingSelectors;
   FSB.handleAsyncMessage = handleAsyncMessage;
   FSB.handleBackgroundMessage = handleBackgroundMessage;

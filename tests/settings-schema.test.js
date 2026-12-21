@@ -1588,7 +1588,6 @@ const WRITER_EXCLUSIONS = {
   automationLogs: 'the automation log ring get_logs reads',
   fsbSessionLogs: 'session history and its index',
   fsbSessionIndex: 'session history and its index',
-  fsbDOMSnapshots: 'page snapshots kept with session history',
   openrouterSignIn: 'a one-way fingerprint of the key Sign in with OpenRouter issued, never the key; only that button writes it',
 };
 
@@ -1709,8 +1708,8 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   // Sign in with OpenRouter added two writes in options.js (sign in, sign out).
   // FSB transcription added one: picking it again lifts a cool-down. The
   // Auto-Analyze switch, greyed out now, no longer saves.
-  check(scan.sites.length === 37 && writerFiles.size === 13,
-    `the panel's scripts hold 37 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
+  check(scan.sites.length === 36 && writerFiles.size === 13,
+    `the panel's scripts hold 36 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
   check(report.unresolved.length === 0, `every write has resolvable keys (unresolved: ${report.unresolved.join(' | ') || 'none'})`);
   check(scan.strays.length === 0, `every other .storage token is a read, listener, guard or alias (strays: ${scan.strays.join(' | ') || 'none'})`);
   check(report.unclassified.length === 0, `every written key is a schema key or an exclusion (unclassified: ${report.unclassified.join(', ') || 'none'})`);
@@ -1995,23 +1994,11 @@ async function runAsyncChecks() {
     check(false, `D-12 default parity threw: ${err && err.message}`);
   });
 
-  console.log('\n--- PROVIDER_API_KEY parity with Config.prototype.getApiKey ---');
-  try {
-    const markerConfig = new Config();
-    const markers = {};
-    for (const key of SECRET_KEYS) markers[key] = `marker-${key}`;
-    markerConfig.loadFromStorage = async () => ({ ...markerConfig.defaults, ...markers });
-    for (const provider of PROVIDER_IDS) {
-      const got = await markerConfig.getApiKey(provider);
-      const mapped = schema.PROVIDER_API_KEY ? schema.PROVIDER_API_KEY[provider] : undefined;
-      if (mapped === null) {
-        check(got === '', `getApiKey(${provider}) returns '' and PROVIDER_API_KEY.${provider} is null`);
-      } else {
-        check(typeof mapped === 'string' && got === `marker-${mapped}`, `getApiKey(${provider}) reads ${mapped} (got ${got})`);
-      }
-    }
-  } catch (err) {
-    check(false, `PROVIDER_API_KEY parity threw: ${err && err.message}`);
+  console.log('\n--- PROVIDER_API_KEY parity with the autopilot engine ---');
+  {
+    const { PROVIDER_CONFIGS } = require('../extension/ai/universal-provider.js');
+    const engineKeys = Object.fromEntries(Object.entries(PROVIDER_CONFIGS).map(([id, entry]) => [id, entry.keyField]));
+    checkDeep(engineKeys, { ...schema.PROVIDER_API_KEY }, 'the engine reads each provider\'s key from the setting the schema names');
   }
 
   // The optional 2Captcha solver left in v0.9.99. Its two settings are gone

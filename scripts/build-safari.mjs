@@ -45,8 +45,7 @@ const PERMISSIONS_DROP = [
 // upload_file both depend on the container app.
 const PERMISSIONS_ADD = ['nativeMessaging'];
 
-// Safari baseline. content_scripts.world:"MAIN" (which canvas-interceptor.js
-// needs at document_start) landed in Safari 18.
+// Safari baseline.
 const SAFARI_MIN_VERSION = '18.0';
 
 const MCP_BRIDGE_URL = 'ws://localhost:7225';

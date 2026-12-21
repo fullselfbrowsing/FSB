@@ -66,17 +66,5 @@
         "<all_urls>"
       ]
     }
-  ],
-  "content_scripts": [
-    {
-      "matches": [
-        "<all_urls>"
-      ],
-      "js": [
-        "canvas-interceptor.js"
-      ],
-      "run_at": "document_start",
-      "world": "MAIN"
-    }
   ]
 }

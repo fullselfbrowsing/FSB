@@ -33,9 +33,7 @@ None yet. The forms card shows focus styles: [forms](../components/forms/forms.c
 ## Known gaps
 
 - **No automated accessibility tests.** No axe or pa11y runs anywhere; accessibility is only pinned by source tests (aria labels, focus-visible, reduced-motion media queries).
-- **Reduced motion is uneven.**
-  - The site has no global guard.
-  - On web pages, the element highlight ignores reduced motion ([overlays](../surfaces/overlays.md)).
+- **Reduced motion is uneven.** The site has no global guard.
 - **Weak site focus.** The site's focus treatment is a border colour change, which is weaker than a ring on dark backgrounds.
 
 ## Evidence

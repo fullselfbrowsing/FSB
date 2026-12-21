@@ -8,15 +8,14 @@ The overlays are what FSB draws on web pages it does not own. One content script
 
 | Overlay | Class in `visual-feedback.js` | Driven by (`messaging.js` unless named) |
 |---|---|---|
-| Element highlight | `HighlightManager` | the `highlightElement` message; nothing sends it |
 | Status pill | `ProgressOverlay` | `sessionStatus`, carrying `buildOverlayState` from [`overlay-state.js`](../../extension/utils/overlay-state.js); and `FSB.headsUp`, which opens it into the [Heads up](heads-up.md) bar |
 | Replay player | `ReplayPlayerOverlay` | `sessionStatus` with `overlayState.replay` |
 | Viewport glow | `ViewportGlow` | `sessionStatus`, `executeAction`, `triggerPulseStart` |
 | Trigger badge | `TriggerBadge` | `triggerPulseStart`, `triggerPulseStop` |
 | Action glow | `ActionGlowOverlay` | `executeAction` (box or text), `triggerPulseStart` (pulse) |
-| Element inspector | `ElementInspector` | Ctrl+Shift+E, or `toggleInspectionMode` |
+| Element inspector | `ElementInspector` | Ctrl+Shift+E |
 
-- **Hosting.** Every host but the highlight resets with `all: initial`. `promoteToTopLayer` sets `popover="manual"` and calls `showPopover()`. Without the Popover API, or if it throws, the host is appended to `<html>` at `z-index: 2147483647`. See [decision 0006](../decisions/0006-overlays-in-shadow-dom-top-layer.md).
+- **Hosting.** Every host resets with `all: initial`. `promoteToTopLayer` sets `popover="manual"` and calls `showPopover()`. Without the Popover API, or if it throws, the host is appended to `<html>` at `z-index: 2147483647`. See [decision 0006](../decisions/0006-overlays-in-shadow-dom-top-layer.md).
 - **Re-stacking.** `show()` on the pill, the replay player and the glow runs `hidePopover()` then `showPopover()`, so they land above popovers the page opened since. The top layer has no z-index, so the host promoted last paints on top. The glow and the target highlight call `raiseStatusChrome()` after they promote, so the pill and the replay player stay above them.
 - **What raises them.** Action tools carry `visual_reason` and `client` (`VISUAL_SESSION_FIELDS` in [`tool-definitions.js`](../../extension/ai/tool-definitions.js)). The first such call starts an implicit visual session, and `is_final: true` ends it. A later action on the same page starts a session with its own token. The worker checks expiry against the current deadline after any action tick already writing to the same tab finishes. Read-only tools such as `read_page` carry neither field, so they never raise or extend one (`_recordVisualSessionTickIfPresent` in [`mcp-bridge-client.js`](../../extension/ws/mcp-bridge-client.js)).
 - **Modal dialogs.** While a page's modal dialog is open under the pill, the pill's host is inside it, since a modal dialog makes everything outside it dead to the mouse (`reach` in [`pill-placement.js`](../../extension/content/pill-placement.js)). It moves back when the dialog closes.
@@ -37,14 +36,13 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
 | Trigger badge | `--fsb-ov-badge-*` | `rgba(20, 16, 12, 0.88)`, text `#fff5e6`, orange dot |
 | Action glow | `--fsb-ov-target-border`, `--fsb-ov-target-fill` | `2.5px solid rgba(255, 140, 0, 0.8)`, orange at 4% |
 
-- **Untokened.** The highlight (`HighlightManager.show`: `#FF8C00` outline, `rgba(255, 140, 0, 0.8)` glow) and the inspector (`#FF8C00` pill and header, white `#fff` panel, `#333` text) have no tokens. Each pill state sets its own accent and ring on `.pl-host` (`--c1`, `--ring`; see States); only the thinking and blocked accents have tokens.
+- **Untokened.** The inspector (`#FF8C00` pill and header, white `#fff` panel, `#333` text) has no tokens. Each pill state sets its own accent and ring on `.pl-host` (`--c1`, `--ring`; see States); only the thinking and blocked accents have tokens.
 - **Type.** The system stack (`-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`) everywhere but the pill. The pill's status line is `500 12.5px system-ui` (`PILL_STATUS_FONT`); its agent name, timer, count and third row use `PILL_MONO`, the platform stack of [0012](../decisions/0012-platform-mono-for-technical-text.md), which draws Monaco on macOS. A shadow root ignores `@font-face`, so the pill uses only fonts the system has, and its wordmark is drawn as outlines (`PILL_WORDMARK_SVG`).
 
 ## Anatomy
 
 | Overlay | Host | Where and size | Shadow root | Pointer events |
 |---|---|---|---|---|
-| Highlight | none; inline `!important` styles on the element | 3px solid outline, three-layer glow, `z-index: 2147483646`, `position: relative` if static | none | the element's own |
 | Status pill | `#fsb-progress-host` | at the saved edge position, bottom center until one is saved, with a 16px minimum inset, up to 248px wide (`PILL_MAX_W`), or 320px as the bar | closed | press or drag the pill, and the bar's buttons and card |
 | Replay player | `#fsb-replay-player-host` | bottom centre at `max(16px, env(safe-area-inset-bottom))`, `min(560px, calc(100vw - 32px))` | open | `.fsb-replay-shell` takes clicks; none while collapsed or fading |
 | Viewport glow | `#fsb-viewport-glow-host` | full viewport; four 6.5px edge bars over an inset ambient glow | closed | none |
@@ -167,16 +165,14 @@ Several pins match exact source text, comments included.
 
 ## Known issues
 
-1. **No tokens for the highlight and the inspector.** Their colours sit in inline styles, or in a quoted stylesheet string that `extractOverlayCss` does not read.
+1. **No tokens for the inspector.** Its colours sit in inline styles and in a quoted stylesheet string that `extractOverlayCss` does not read.
 2. **Every overlay colour is a literal.** `overlay.css` only catalogues them, and the style-literal ratchet holds their count.
-3. **The highlight has no caller.** Nothing sends `highlightElement`; only `hide()` calls remain. When used, it rewrites the element's inline `outline`, `box-shadow`, `z-index` and `position`.
-4. **Element highlight ignores reduced motion.** The highlight has no reduced-motion handling. MCP manual actions still show the viewport glow when Animated Action Highlights is off.
-5. **Inspector close button.** The inspector's close button, "x", has no name.
-6. **Two pause glyphs.** `create()` writes `&#10074;&#10074;` and `update()` writes U+2161.
-7. **English left over.** "Waiting for next automation update" and "Reconnecting to the active page" come from `messaging.js`, outside the gate and `OVERLAY_LABELS`, and show in the pill's status line. The inspector's "OK", "FAIL", "[unique]" and "x" have no keys.
-8. **Keys left from the card.** `entry_automating`, `entry_initializing` and `entry_actions` stay in the catalogs, but no script reads them.
-9. **Silence differs by layer.** The page removes the pill 180s after the last status, while the worker's replay plan clears a stored session after 120s. The pill boards say 120s. No test pins the page watchdog.
-10. **Recordings play frame-painted motion at rest.** The viewport glow's bead and the pill's sweep, orbit, ring and breathe are painted on every animation frame, so a recording leaves them out. CSS animations and transitions replay. The replay player's clock is recorded at most once a second.
+3. **The glow ignores one switch.** MCP manual actions still show the viewport glow when Animated Action Highlights is off.
+4. **Inspector close button.** The inspector's close button, "x", has no name.
+5. **Two pause glyphs.** `create()` writes `&#10074;&#10074;` and `update()` writes U+2161.
+6. **English left over.** "Waiting for next automation update" and "Reconnecting to the active page" come from `messaging.js`, outside the gate and `OVERLAY_LABELS`, and show in the pill's status line. The inspector's "OK", "FAIL", "[unique]" and "x" have no keys.
+7. **Silence differs by layer.** The page removes the pill 180s after the last status, while the worker's replay plan clears a stored session after 120s. The pill boards say 120s. No test pins the page watchdog.
+8. **Recordings play frame-painted motion at rest.** The viewport glow's bead and the pill's sweep, orbit, ring and breathe are painted on every animation frame, so a recording leaves them out. CSS animations and transitions replay. The replay player's clock is recorded at most once a second.
 
 ## Sources
 

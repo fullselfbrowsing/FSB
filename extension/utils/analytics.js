@@ -783,29 +783,6 @@ class FSBAnalytics {
     }
   }
 
-  // Format model name for display
-  formatModelName(model) {
-    const displayNames = {
-      'grok-4-0709': 'Grok 4',
-      'grok-4-1-fast-reasoning': 'Grok 4.1 Fast',
-      'grok-4-1-fast-non-reasoning': 'Grok 4.1 Fast (Non-Reasoning)',
-      'grok-4-fast-reasoning': 'Grok 4 Fast',
-      'grok-4-fast-non-reasoning': 'Grok 4 Fast (Non-Reasoning)',
-      'grok-code-fast-1': 'Grok Code Fast',
-      'grok-3': 'Grok 3',
-      'grok-3-mini': 'Grok 3 Mini',
-      // Legacy display names (for historical data)
-      'grok-4-1-fast': 'Grok 4.1 Fast',
-      'grok-4': 'Grok 4',
-      'grok-4-fast': 'Grok 4 Fast',
-      'grok-3-fast': 'Grok 3 Fast',
-      'grok-3-mini-beta': 'Grok 3 Mini',
-      'grok-3-mini-fast-beta': 'Grok 3 Mini Fast'
-    };
-
-    return displayNames[model] || model;
-  }
-
   // Start session timer
   startSessionTimer() {
     setInterval(() => {
@@ -849,12 +826,6 @@ class FSBAnalytics {
     }
     
     this.updateElement('sessionTime', timeString);
-  }
-
-  // Get model pricing info
-  getModelPricing(model) {
-    const normalizedModel = this.normalizeModelName(model);
-    return this.pricing[normalizedModel] || { input: 0, output: 0 };
   }
 }
 

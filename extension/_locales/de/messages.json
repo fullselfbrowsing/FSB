@@ -29,18 +29,6 @@
   "shell_voice": {
     "message": "Spracheingabe"
   },
-  "shell_confirm_payment": {
-    "message": "Zahlungsübernahme bestätigen"
-  },
-  "shell_payment_note": {
-    "message": "Die Kartendaten werden in die Formularfelder eingetragen. FSB sendet die Zahlung nicht ab."
-  },
-  "shell_allow": {
-    "message": "Erlauben"
-  },
-  "shell_deny": {
-    "message": "Ablehnen"
-  },
   "shell_partial": {
     "message": "Teilergebnis"
   },
@@ -1590,9 +1578,6 @@
   "entry_local_nokey": {
     "message": "Lokal / ohne Schlüssel"
   },
-  "entry_all_clients": {
-    "message": "Alle Clients"
-  },
   "entry_discovering": {
     "message": "Geladene Chatmodelle werden gesucht..."
   },
@@ -1644,35 +1629,11 @@
   "entry_paste_clip": {
     "message": "Aus der Zwischenablage einfügen"
   },
-  "entry_unlock_title": {
-    "message": "FSB entsperren"
-  },
-  "entry_unlock_h": {
-    "message": "Tresor entsperren"
-  },
-  "entry_unlock_sub": {
-    "message": "Gib deinen PIN zum Entsperren ein"
-  },
   "entry_unlock": {
     "message": "Entsperren"
   },
   "entry_unlocking": {
     "message": "Wird entsperrt..."
-  },
-  "entry_unlock_failed": {
-    "message": "Entsperren fehlgeschlagen"
-  },
-  "entry_no_vault": {
-    "message": "Kein Tresor eingerichtet. Führe zuerst die Einrichtung aus."
-  },
-  "entry_bad_pin": {
-    "message": "Falscher PIN"
-  },
-  "entry_comm_error": {
-    "message": "Kommunikationsfehler. Bitte versuche es erneut."
-  },
-  "entry_first_setup": {
-    "message": "Zum ersten Mal? Einrichtung starten"
   },
   "entry_mic_title": {
     "message": "Mikrofon für FSB aktivieren"
@@ -1734,28 +1695,14 @@
   "entry_mic_manual": {
     "message": "Öffne chrome://settings/content/microphone in der Adressleiste und entferne den blockierten FSB-Eintrag."
   },
-  "entry_automating": {
-    "message": "FSB automatisiert"
-  },
   "entry_stop": {
     "message": "Stoppen"
   },
   "entry_planning": {
     "message": "Planung"
   },
-  "entry_initializing": {
-    "message": "Wird initialisiert..."
-  },
   "entry_done_pill": {
     "message": "Fertig"
-  },
-  "entry_actions": {
-    "message": "Aktionen: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "entry_replay_controls": {
     "message": "Wiedergabesteuerung"
@@ -4780,9 +4727,6 @@
   },
   "panel_9554c8e9f0": {
     "message": "Website oder Kategorie hervorheben ..."
-  },
-  "panel_0599643f61": {
-    "message": "Wissen nach Kategorie"
   },
   "panel_d62c72c60e": {
     "message": "Ziehen zum Drehen · zum Zoomen Finger zusammenziehen oder ⌘/Strg + scrollen · über einen Knoten fahren"

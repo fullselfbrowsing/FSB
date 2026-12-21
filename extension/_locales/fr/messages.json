@@ -29,18 +29,6 @@
   "shell_voice": {
     "message": "Saisie vocale"
   },
-  "shell_confirm_payment": {
-    "message": "Confirmer le remplissage des informations de paiement"
-  },
-  "shell_payment_note": {
-    "message": "Les champs du formulaire seront remplis avec les informations de la carte. FSB ne validera pas le paiement."
-  },
-  "shell_allow": {
-    "message": "Autoriser"
-  },
-  "shell_deny": {
-    "message": "Refuser"
-  },
   "shell_partial": {
     "message": "Résultat partiel"
   },
@@ -1590,9 +1578,6 @@
   "entry_local_nokey": {
     "message": "Local / Sans clé"
   },
-  "entry_all_clients": {
-    "message": "Tous les clients"
-  },
   "entry_discovering": {
     "message": "Recherche des modèles de chat chargés..."
   },
@@ -1644,35 +1629,11 @@
   "entry_paste_clip": {
     "message": "Coller depuis le presse-papiers"
   },
-  "entry_unlock_title": {
-    "message": "Déverrouiller FSB"
-  },
-  "entry_unlock_h": {
-    "message": "Déverrouiller le coffre-fort"
-  },
-  "entry_unlock_sub": {
-    "message": "Saisissez votre code PIN pour déverrouiller"
-  },
   "entry_unlock": {
     "message": "Déverrouiller"
   },
   "entry_unlocking": {
     "message": "Déverrouillage..."
-  },
-  "entry_unlock_failed": {
-    "message": "Échec du déverrouillage"
-  },
-  "entry_no_vault": {
-    "message": "Aucun coffre-fort configuré. Lancez d'abord la configuration."
-  },
-  "entry_bad_pin": {
-    "message": "Code PIN incorrect"
-  },
-  "entry_comm_error": {
-    "message": "Erreur de communication. Veuillez réessayer."
-  },
-  "entry_first_setup": {
-    "message": "Première utilisation ? Lancer la configuration"
   },
   "entry_mic_title": {
     "message": "Activer le micro pour FSB"
@@ -1734,28 +1695,14 @@
   "entry_mic_manual": {
     "message": "Ouvrez chrome://settings/content/microphone dans la barre d'adresse, puis supprimez l'entrée FSB bloquée."
   },
-  "entry_automating": {
-    "message": "Automatisation FSB"
-  },
   "entry_stop": {
     "message": "Arrêter"
   },
   "entry_planning": {
     "message": "Planification"
   },
-  "entry_initializing": {
-    "message": "Initialisation..."
-  },
   "entry_done_pill": {
     "message": "Terminé"
-  },
-  "entry_actions": {
-    "message": "Actions : $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "entry_replay_controls": {
     "message": "Commandes de relecture"
@@ -4780,9 +4727,6 @@
   },
   "panel_9554c8e9f0": {
     "message": "Mettre en évidence un site ou une catégorie..."
-  },
-  "panel_0599643f61": {
-    "message": "Connaissances par catégorie"
   },
   "panel_d62c72c60e": {
     "message": "Faites glisser pour pivoter · pincez ou utilisez ⌘/Ctrl + défilement pour zoomer · survolez un nœud"

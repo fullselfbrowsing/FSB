@@ -29,21 +29,16 @@
  * Output layout:
  *   extension/dist/
  *     offscreen/
- *       stt.js             // existing offscreen helper (IIFE)
- *       stt.js.map
  *       lattice-host.js    // NEW in Plan 05-04 (ESM; placeholder generated
  *                          // by Plan 05-01 when the source file is absent)
  *       lattice-host.js.map
  *     content/
- *       canvas-interceptor.js   // IIFE; no sourcemap (D-04 lean payload)
- *     sidepanel/
- *       sidepanel.js       // IIFE; sourcemap external (D-04)
- *       sidepanel.js.map
+ *       page-recorder-capture.js   // IIFE; no sourcemap (D-04 lean payload)
  *
  * What this config DOES NOT bundle in Phase 5:
  *   - extension/background.js (classic SW; importScripts chain is load-order
  *     sensitive; D-17 byte-freeze).
- *   - extension/ui/sidepanel.html / control_panel.html (HTML stays in place;
+ *   - extension/ui/control_panel.html (HTML stays in place;
  *     only the JS modules they reference move through esbuild IF they are
  *     declared as entries below).
  */
@@ -149,19 +144,6 @@ const ENTRIES = [
     allowOverwrite: true,
     banner: { js: LATTICE_BUFFER_BANNER },
     plugins: [stubNodeBuiltinsPlugin()],
-  },
-  {
-    name: 'content-canvas-interceptor',
-    entryPoints: [path.join(SRC_ROOT, 'canvas-interceptor.js')],
-    outfile: path.join(OUT_ROOT, 'content', 'canvas-interceptor.js'),
-    format: 'iife',
-    sourcemap: false, // D-04: content-script bundles have NO sourcemap (lean payload)
-    platform: 'browser',
-    target: ['chrome120'],
-    bundle: true,
-    legalComments: 'none',
-    allowOverwrite: true,
-    optional: true, // canvas-interceptor.js is small + may not always be present
   },
   {
     // Session recorder: the PhantomStream capture and recorder modules for the

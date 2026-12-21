@@ -498,7 +498,6 @@ function contentHandler(click, { document = { activeElement: null } } = {}) {
     tools: { click },
     viewportGlow: { show: noop, dismiss: noop, setState: noop, destroy: noop },
     actionGlowOverlay: { show: noop, hide: noop, destroy: noop },
-    highlightManager: { hide: noop },
     progressOverlay: { noteAction: noop },
     invalidateElementIndexes: noop,
     querySelectorWithShadow: () => null

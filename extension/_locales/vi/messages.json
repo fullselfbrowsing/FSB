@@ -29,18 +29,6 @@
   "shell_voice": {
     "message": "Nhập bằng giọng nói"
   },
-  "shell_confirm_payment": {
-    "message": "Xác nhận điền thông tin thanh toán"
-  },
-  "shell_payment_note": {
-    "message": "Thông tin thẻ thanh toán sẽ được điền vào các trường của biểu mẫu. FSB sẽ không gửi khoản thanh toán."
-  },
-  "shell_allow": {
-    "message": "Cho phép"
-  },
-  "shell_deny": {
-    "message": "Từ chối"
-  },
   "shell_partial": {
     "message": "Kết quả một phần"
   },
@@ -1590,9 +1578,6 @@
   "entry_local_nokey": {
     "message": "Cục bộ / Không cần khoá"
   },
-  "entry_all_clients": {
-    "message": "Tất cả ứng dụng khách"
-  },
   "entry_discovering": {
     "message": "Đang dò tìm các mô hình trò chuyện đã tải..."
   },
@@ -1644,35 +1629,11 @@
   "entry_paste_clip": {
     "message": "Dán từ bảng nhớ tạm"
   },
-  "entry_unlock_title": {
-    "message": "Mở khoá FSB"
-  },
-  "entry_unlock_h": {
-    "message": "Mở khoá kho"
-  },
-  "entry_unlock_sub": {
-    "message": "Nhập mã PIN để mở khoá"
-  },
   "entry_unlock": {
     "message": "Mở khoá"
   },
   "entry_unlocking": {
     "message": "Đang mở khoá..."
-  },
-  "entry_unlock_failed": {
-    "message": "Không mở khoá được"
-  },
-  "entry_no_vault": {
-    "message": "Chưa thiết lập kho. Hãy chạy thiết lập trước."
-  },
-  "entry_bad_pin": {
-    "message": "Mã PIN không chính xác"
-  },
-  "entry_comm_error": {
-    "message": "Lỗi giao tiếp. Hãy thử lại."
-  },
-  "entry_first_setup": {
-    "message": "Lần đầu sử dụng? Chạy thiết lập"
   },
   "entry_mic_title": {
     "message": "Bật micrô cho FSB"
@@ -1734,28 +1695,14 @@
   "entry_mic_manual": {
     "message": "Mở chrome://settings/content/microphone trong thanh địa chỉ, rồi xoá mục FSB bị chặn."
   },
-  "entry_automating": {
-    "message": "FSB đang tự động hoá"
-  },
   "entry_stop": {
     "message": "Dừng"
   },
   "entry_planning": {
     "message": "Đang lập kế hoạch"
   },
-  "entry_initializing": {
-    "message": "Đang khởi tạo..."
-  },
   "entry_done_pill": {
     "message": "Xong"
-  },
-  "entry_actions": {
-    "message": "Thao tác: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "entry_replay_controls": {
     "message": "Điều khiển chạy lại"
@@ -4780,9 +4727,6 @@
   },
   "panel_9554c8e9f0": {
     "message": "Đánh dấu một trang web hoặc danh mục..."
-  },
-  "panel_0599643f61": {
-    "message": "Kiến thức theo danh mục"
   },
   "panel_d62c72c60e": {
     "message": "Kéo để xoay · chụm hai ngón hoặc ⌘/Ctrl + cuộn để thu phóng · di chuột lên một nút"

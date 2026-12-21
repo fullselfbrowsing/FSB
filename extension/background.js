@@ -4403,7 +4403,6 @@ restoreServiceWorkerStateOnWake();
 // Periodic cleanup of stale sessions (every 5 minutes)
 setInterval(async () => {
   const now = Date.now();
-  const STALE_THRESHOLD = 30 * 60 * 1000; // 30 minutes
   for (const [sessionId, session] of activeSessions) {
     // LIFE-01: Never delete a session that is actively running
     if (session.status === 'running') {
@@ -10821,9 +10820,6 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
       break;
     }
       
-    case 'TRACK_USAGE':
-      return handleTrackUsage(request, sender, sendResponse);
-      
     // Multi-tab management actions
     case 'openNewTab':
       handleOpenNewTab(request, sender, sendResponse);
@@ -11073,31 +11069,6 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
         }
       })();
       return true;
-
-    case 'getDOMSnapshots':
-      // Get full DOM snapshots for a session
-      (async () => {
-        try {
-          const snapshots = await automationLogger.getDOMSnapshots(request.sessionId);
-          sendResponse({ snapshots });
-        } catch (error) {
-          sendResponse({ snapshots: [], error: error.message });
-        }
-      })();
-      return true; // Will respond asynchronously
-
-    case 'exportDOMSnapshots':
-      // Export DOM snapshots in scrape-compatible format
-      (async () => {
-        try {
-          const snapshots = await automationLogger.getDOMSnapshots(request.sessionId);
-          const exported = automationLogger.exportDOMSnapshots(request.sessionId, snapshots);
-          sendResponse({ exported });
-        } catch (error) {
-          sendResponse({ exported: null, error: error.message });
-        }
-      })();
-      return true; // Will respond asynchronously
 
     case 'prepareSessionReplay':
       handlePrepareSessionReplay(request, sender, sendResponse);
@@ -11897,52 +11868,6 @@ async function fsbAutopilotSignIn(sessionId, session, options) {
     }
   }
   return '';
-}
-
-// Handle usage tracking from all contexts
-function handleTrackUsage(request, sender, sendResponse) {
-  automationLogger.debug('Usage tracking request received', {});
-
-  // Initialize analytics if not already done
-  const analytics = initializeAnalytics();
-
-  const { model, inputTokens, outputTokens, success, source, tokenSource, timestamp, provider } = request.data;
-
-  automationLogger.logAPI(null, 'analytics', 'track_request', {
-    model,
-    inputTokens,
-    outputTokens,
-    success,
-    tokenSource,
-    context: sender.tab ? 'content' : 'extension'
-  });
-
-  // Track the usage and handle response
-  analytics.trackUsage(model, inputTokens, outputTokens, success, source || 'automation', provider || '')
-    .then(() => {
-      // Broadcast update to all extension contexts
-      broadcastAnalyticsUpdate();
-
-      automationLogger.debug('Usage tracking completed', {});
-      sendResponse({ success: true, message: 'Usage tracked successfully' });
-    })
-    .catch((error) => {
-      automationLogger.error('Failed to handle usage tracking', { error: error.message });
-      sendResponse({ success: false, error: error.message });
-    });
-  
-  // Return true to indicate async response
-  return true;
-}
-
-// Broadcast analytics updates to all extension contexts
-function broadcastAnalyticsUpdate() {
-  // Send to all extension pages
-  chrome.runtime.sendMessage({
-    type: 'ANALYTICS_UPDATE'
-  }).catch(() => {
-    // Ignore errors if no listeners
-  });
 }
 
 // Multi-tab management handler functions

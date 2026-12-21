@@ -16,13 +16,6 @@
       // Cache of elements by their hash
       this.elementCache = new Map();
 
-      // Track mutations in real-time
-      this.mutationObserver = null;
-      this.pendingMutations = [];
-
-      // Changed elements since last snapshot
-      this.changedElements = new Set();
-
       // Configuration
       this.config = {
         maxUnchangedElements: 50, // Max unchanged elements to include
@@ -30,54 +23,8 @@
           'button', 'a[href]', 'input', 'textarea', 'select',
           '[role="button"]', '[onclick]', 'form', '[data-testid]'
         ],
-        textTruncateLength: 100,
-        enableMutationTracking: true
+        textTruncateLength: 100
       };
-    }
-
-    /**
-     * Initialize MutationObserver to track real-time DOM changes
-     */
-    initMutationObserver() {
-      if (!this.config.enableMutationTracking) return;
-
-      this.mutationObserver = new MutationObserver(mutations => {
-        mutations.forEach(mutation => {
-          this.recordMutation(mutation);
-        });
-      });
-
-      // PERFORMANCE: Observe with optimized config using attributeFilter
-      // Only track attributes that actually matter for automation
-      this.mutationObserver.observe(document.body, {
-        childList: true,
-        attributes: true,
-        attributeOldValue: true,
-        characterData: false, // Ignore text node changes (reduces callback noise)
-        subtree: true,
-        // PERFORMANCE: Only observe attributes that affect automation decisions
-        attributeFilter: [
-          'class', 'style', 'disabled', 'readonly', 'hidden',
-          'aria-hidden', 'aria-expanded', 'aria-selected', 'aria-checked', 'aria-pressed',
-          'aria-label', 'aria-describedby', 'aria-busy',
-          'value', 'checked', 'selected', 'href', 'src', 'data-state',
-          'data-testid', 'data-test-id', 'role', 'tabindex', 'contenteditable'
-        ]
-      });
-    }
-
-    /**
-     * Record a DOM mutation for later processing
-     */
-    recordMutation(mutation) {
-      this.pendingMutations.push({
-        type: mutation.type,
-        target: mutation.target,
-        addedNodes: Array.from(mutation.addedNodes),
-        removedNodes: Array.from(mutation.removedNodes),
-        attributeName: mutation.attributeName,
-        oldValue: mutation.oldValue
-      });
     }
 
     /**
@@ -265,10 +212,6 @@
         const hash = this.hashElement(element);
         this.elementCache.set(hash, element);
       });
-
-      // Clear pending mutations
-      this.pendingMutations = [];
-      this.changedElements.clear();
     }
 
     /**
@@ -434,20 +377,6 @@
     reset() {
       this.previousState = null;
       this.elementCache.clear();
-      this.pendingMutations = [];
-      this.changedElements.clear();
-
-      if (this.mutationObserver) {
-        this.mutationObserver.disconnect();
-      }
-    }
-
-    /**
-     * Cleanup resources
-     */
-    destroy() {
-      this.reset();
-      this.mutationObserver = null;
     }
   }
 
@@ -572,17 +501,6 @@
     invalidate() {
       this.cache.clear();
       this.stateVersion++;
-    }
-
-    /**
-     * Cleanup and disconnect observer
-     */
-    destroy() {
-      if (this.observer) {
-        this.observer.disconnect();
-        this.observer = null;
-      }
-      this.cache.clear();
     }
   }
 
@@ -765,26 +683,6 @@
   let previousDOMState = null;
   let domStateCache = new Map();
 
-  // PERF: Pre-built element type indexes for faster fallback selector matching
-  // Rebuilt on demand and invalidated by DOM mutations
-  let _elementIndexes = null;
-  let _elementIndexTimestamp = 0;
-  const _ELEMENT_INDEX_TTL = 2000; // 2 seconds -- invalidated faster than a full iteration
-
-  function getElementIndexes() {
-    const now = Date.now();
-    if (_elementIndexes && (now - _elementIndexTimestamp) < _ELEMENT_INDEX_TTL) {
-      return _elementIndexes;
-    }
-    _elementIndexes = {
-      clickable: document.querySelectorAll('button, [role="button"], input[type="submit"], input[type="button"], a.btn, a.button'),
-      input: document.querySelectorAll('input, textarea, [contenteditable="true"]'),
-      link: document.querySelectorAll('a[href]')
-    };
-    _elementIndexTimestamp = now;
-    return _elementIndexes;
-  }
-
   // Open shadow roots on the page, each host's root before the roots nested
   // in it, so plain selectors and snapshots can look inside web components.
   // Closed roots stay private to their page, and FSB's own overlay hosts are
@@ -825,8 +723,6 @@
   }
 
   function invalidateElementIndexes() {
-    _elementIndexes = null;
-    _elementIndexTimestamp = 0;
     _openShadowRoots = null;
     _openShadowRootsTimestamp = 0;
   }
@@ -841,7 +737,6 @@
   FSB.checkDocumentReady = checkDocumentReady;
   FSB.previousDOMState = previousDOMState;
   FSB.domStateCache = domStateCache;
-  FSB.getElementIndexes = getElementIndexes;
   FSB.getOpenShadowRoots = getOpenShadowRoots;
   FSB.invalidateElementIndexes = invalidateElementIndexes;
 

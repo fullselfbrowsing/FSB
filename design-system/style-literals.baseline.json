@@ -8,8 +8,8 @@
       "tokenForks": 0
     },
     "extension/content/visual-feedback.js": {
-      "colors": 153,
-      "zIndex": 9,
+      "colors": 150,
+      "zIndex": 8,
       "fontFamily": 6,
       "tokenForks": 0
     },

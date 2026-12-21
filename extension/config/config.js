@@ -222,31 +222,6 @@ class Config {
     return !('update_url' in chrome.runtime.getManifest());
   }
   
-  // Get API key based on current provider
-  async getApiKey(provider = null) {
-    const config = await this.loadFromStorage();
-    const currentProvider = provider || config.modelProvider;
-    const keyMap = {
-      xai: config.apiKey,
-      gemini: config.geminiApiKey,
-      openai: config.openaiApiKey,
-      anthropic: config.anthropicApiKey,
-      openrouter: config.openrouterApiKey,
-      lmstudio: '',
-      custom: config.customApiKey
-    };
-    if (Object.prototype.hasOwnProperty.call(keyMap, currentProvider)) {
-      return keyMap[currentProvider];
-    }
-    return config.apiKey;
-  }
-  
-  // Legacy method - returns xAI key for backward compatibility
-  async getXAIApiKey() {
-    const config = await this.loadFromStorage();
-    return config.apiKey;
-  }
-  
   // Save configuration to storage
   async save(newConfig) {
     try {
@@ -353,8 +328,8 @@ if (typeof module !== 'undefined' && module.exports) {
   var AGENT_CAP_FALLBACK = 8;
   var PROVIDERS = Object.freeze(['xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom']);
   var HOSTED_PROVIDERS = Object.freeze(['xai', 'gemini', 'openai', 'anthropic', 'openrouter']);
-  // The stored API key each provider needs; mirrors Config.prototype.getApiKey
-  // (a behavioural parity test pins it). lmstudio needs none.
+  // The stored API key each provider needs, the same as the engine's own list in
+  // ai/universal-provider.js (a parity test pins it). lmstudio needs none.
   var PROVIDER_API_KEY = Object.freeze({
     xai: 'apiKey',
     gemini: 'geminiApiKey',

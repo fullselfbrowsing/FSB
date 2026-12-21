@@ -29,18 +29,6 @@
   "shell_voice": {
     "message": "Entrada por voz"
   },
-  "shell_confirm_payment": {
-    "message": "Confirmar preenchimento do cartão"
-  },
-  "shell_payment_note": {
-    "message": "Os dados do cartão serão preenchidos no formulário. O FSB não finalizará o pagamento."
-  },
-  "shell_allow": {
-    "message": "Permitir"
-  },
-  "shell_deny": {
-    "message": "Negar"
-  },
   "shell_partial": {
     "message": "Resultado parcial"
   },
@@ -1590,9 +1578,6 @@
   "entry_local_nokey": {
     "message": "Local / sem chave"
   },
-  "entry_all_clients": {
-    "message": "Todos os clientes"
-  },
   "entry_discovering": {
     "message": "Procurando modelos de conversa carregados..."
   },
@@ -1644,35 +1629,11 @@
   "entry_paste_clip": {
     "message": "Colar da área de transferência"
   },
-  "entry_unlock_title": {
-    "message": "Desbloquear FSB"
-  },
-  "entry_unlock_h": {
-    "message": "Desbloquear cofre"
-  },
-  "entry_unlock_sub": {
-    "message": "Digite seu PIN para desbloquear"
-  },
   "entry_unlock": {
     "message": "Desbloquear"
   },
   "entry_unlocking": {
     "message": "Desbloqueando..."
-  },
-  "entry_unlock_failed": {
-    "message": "Falha ao desbloquear"
-  },
-  "entry_no_vault": {
-    "message": "Nenhum cofre configurado. Faça a configuração primeiro."
-  },
-  "entry_bad_pin": {
-    "message": "PIN incorreto"
-  },
-  "entry_comm_error": {
-    "message": "Erro de comunicação. Tente novamente."
-  },
-  "entry_first_setup": {
-    "message": "Primeiro acesso? Configure o FSB"
   },
   "entry_mic_title": {
     "message": "Ativar microfone para o FSB"
@@ -1734,28 +1695,14 @@
   "entry_mic_manual": {
     "message": "Abra chrome://settings/content/microphone na barra de endereço e remova o FSB da lista de bloqueados."
   },
-  "entry_automating": {
-    "message": "FSB automatizando"
-  },
   "entry_stop": {
     "message": "Parar"
   },
   "entry_planning": {
     "message": "Planejando"
   },
-  "entry_initializing": {
-    "message": "Iniciando..."
-  },
   "entry_done_pill": {
     "message": "Concluído"
-  },
-  "entry_actions": {
-    "message": "Ações: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "entry_replay_controls": {
     "message": "Controles de reprodução"
@@ -4780,9 +4727,6 @@
   },
   "panel_9554c8e9f0": {
     "message": "Destacar um site ou categoria..."
-  },
-  "panel_0599643f61": {
-    "message": "Conhecimento por categoria"
   },
   "panel_d62c72c60e": {
     "message": "Arraste para girar · faça o gesto de pinça ou use ⌘/Ctrl + rolagem para ajustar o zoom · passe o mouse sobre um nó"

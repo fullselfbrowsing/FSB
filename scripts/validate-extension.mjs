@@ -145,7 +145,7 @@ if (IS_SAFARI) {
 // Directories whose .js files ship to the browser as the extension. A listed
 // directory that does not exist yet is skipped (walk() checks existsSync).
 const EXT_DIRS = ['content', 'ui', 'agents', 'ws', 'offscreen', 'ai', 'utils', 'site-guides', 'shared', 'config', 'lib', 'catalog', 'vault'];
-const ROOT_FILES = ['background.js', 'canvas-interceptor.js'];
+const ROOT_FILES = ['background.js'];
 
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out;

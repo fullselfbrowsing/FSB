@@ -29,18 +29,6 @@
   "shell_voice": {
     "message": "語音輸入"
   },
-  "shell_confirm_payment": {
-    "message": "確認填寫付款資訊"
-  },
-  "shell_payment_note": {
-    "message": "卡資訊會填入表單欄位。FSB 不會提交這筆付款。"
-  },
-  "shell_allow": {
-    "message": "允許"
-  },
-  "shell_deny": {
-    "message": "拒絕"
-  },
   "shell_partial": {
     "message": "部分結果"
   },
@@ -1590,9 +1578,6 @@
   "entry_local_nokey": {
     "message": "本機 / 無金鑰"
   },
-  "entry_all_clients": {
-    "message": "所有用戶端"
-  },
   "entry_discovering": {
     "message": "正在發現已載入的聊天模型..."
   },
@@ -1644,35 +1629,11 @@
   "entry_paste_clip": {
     "message": "從剪貼簿貼上"
   },
-  "entry_unlock_title": {
-    "message": "解除 FSB 鎖定"
-  },
-  "entry_unlock_h": {
-    "message": "解除保險庫鎖定"
-  },
-  "entry_unlock_sub": {
-    "message": "輸入 PIN 以解除鎖定"
-  },
   "entry_unlock": {
     "message": "解除鎖定"
   },
   "entry_unlocking": {
     "message": "正在解除鎖定..."
-  },
-  "entry_unlock_failed": {
-    "message": "解除鎖定失敗"
-  },
-  "entry_no_vault": {
-    "message": "尚未設定保險庫。請先執行設定。"
-  },
-  "entry_bad_pin": {
-    "message": "PIN 不正確"
-  },
-  "entry_comm_error": {
-    "message": "通訊錯誤。請再試一次。"
-  },
-  "entry_first_setup": {
-    "message": "第一次使用？執行設定"
   },
   "entry_mic_title": {
     "message": "為 FSB 啟用麥克風"
@@ -1734,28 +1695,14 @@
   "entry_mic_manual": {
     "message": "在網址列開啟 chrome://settings/content/microphone，然後移除被封鎖的 FSB 項目。"
   },
-  "entry_automating": {
-    "message": "FSB 正在自動化"
-  },
   "entry_stop": {
     "message": "停止"
   },
   "entry_planning": {
     "message": "規劃中"
   },
-  "entry_initializing": {
-    "message": "正在初始化..."
-  },
   "entry_done_pill": {
     "message": "完成"
-  },
-  "entry_actions": {
-    "message": "操作：$COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "entry_replay_controls": {
     "message": "重播控制項"
@@ -4780,9 +4727,6 @@
   },
   "panel_9554c8e9f0": {
     "message": "醒目顯示網站或分類…"
-  },
-  "panel_0599643f61": {
-    "message": "依分類呈現的知識"
   },
   "panel_d62c72c60e": {
     "message": "拖曳以旋轉 · 雙指縮放或 ⌘/Ctrl + 捲動以縮放 · 將游標停在節點上檢視"
