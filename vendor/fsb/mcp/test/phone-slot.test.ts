@@ -2862,6 +2862,18 @@ describe('a phone that ends its own pairing', { concurrency: false }, () => {
     });
   });
 
+  test('an ended binding opens nothing even when its time is not up, as after the clock is set back', async () => {
+    const record = device();
+    seedForSends([{ ...record, endedBy: 'owner_unpaired' }]);
+    await withHub(async (hub) => {
+      const phone = hub.dial(record.deviceId);
+      assert.equal(await phone.opened, true);
+      phone.send(authFrame(record));
+      assert.equal((await phone.whenClosed()).code, 1008);
+      assert.deepEqual(hub.phones(), []);
+    });
+  });
+
   test('a call it was holding reads as the owner\'s Kill, and one made after it is not sent', async () => {
     const record = device();
     seedForSends([record]);
