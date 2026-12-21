@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.util.Base64
 import android.view.Display
 import androidx.core.graphics.scale
+import com.fullselfbrowsing.phone.project.Bounds
 import com.fullselfbrowsing.phone.project.CaptureMask
 import com.fullselfbrowsing.phone.project.ShownWindows
 import java.io.ByteArrayOutputStream
@@ -29,16 +30,19 @@ object ScreenshotGrab {
      * its overlays unless the agent asks for them. [mask] is read before the request and again once the picture is
      * back: every window either read names is painted black before the picture is encoded, and a refusal from either
      * read means no picture. [shortEdge] is the picture's short side from Settings; a smaller screen is never scaled up.
+     * [part] keeps only that part of the screen (quick task 261221-6gm). It is cut from the full-size picture once the
+     * windows are painted, so it is as sharp as the screen up to [shortEdge], and nothing painted out comes back.
      */
     fun grab(
         service: AccessibilityService,
         quietly: (((resume: () -> Unit) -> Unit) -> Unit)? = null,
         mask: () -> CaptureMask = { CaptureMask.NONE },
         shortEdge: Int = ScreenshotPolicy.WIDTH,
-    ): String? {
+        part: Bounds? = null,
+    ): Captured? {
         if (Looper.myLooper() == Looper.getMainLooper()) return null
         val before = mask() as? CaptureMask.Paint ?: return null
-        val size = { w: Int, h: Int -> ScreenshotPolicy.agentSize(w, h, shortEdge) }
+        val size = { w: Int, h: Int -> if (part == null) ScreenshotPolicy.agentSize(w, h, shortEdge) else w to h }
         var shot = Shot.NONE
         for (attempt in 0 until 3) {
             gate.acquire()
@@ -59,11 +63,28 @@ object ScreenshotGrab {
             if (!shot.tooSoon) break
             if (attempt == 1) gate.widen()
         }
-        val bitmap = masked(shot, before, mask()) ?: return null
+        val painted = masked(shot, before, mask()) ?: return null
+        val bitmap = if (part == null) painted else cut(painted, part, shortEdge) ?: return null
         val stream = ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.JPEG, 70, stream)
+        val captured = Captured(Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP), bitmap.width, bitmap.height)
         bitmap.recycle()
-        return Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
+        return captured
+    }
+
+    /** [part] of a full-size picture, scaled as a whole one is, or null when none of it is on the picture. */
+    private fun cut(whole: Bitmap, part: Bounds, shortEdge: Int): Bitmap? {
+        val area = ScreenshotPolicy.inside(part, Bounds(0, 0, whole.width, whole.height))
+        if (area == null) {
+            whole.recycle()
+            return null
+        }
+        val piece = Bitmap.createBitmap(whole, area.left, area.top, area.right - area.left, area.bottom - area.top)
+        if (piece !== whole) whole.recycle()
+        val (width, height) = ScreenshotPolicy.agentSize(piece.width, piece.height, shortEdge)
+        val scaled = if (piece.width == width && piece.height == height) piece else piece.scale(width, height)
+        if (scaled !== piece) piece.recycle()
+        return scaled
     }
 
     /**

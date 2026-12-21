@@ -108,12 +108,12 @@ class ScreenCaptureTest {
     fun theAgentsScreenshotHidesTheOverlayUnlessItAsksForIt() {
         val root = "android/app/src/main/java/com/fullselfbrowsing/phone"
         val service = repoFile("$root/PhoneAccessibilityService.kt").readText()
-        val sink = service.substringAfter("perception.captureSink = { overlays ->").substringBefore("perception.sheetVisible")
+        val sink = service.substringAfter("perception.captureSink = { overlays, part ->").substringBefore("perception.sheetVisible")
         assertTrue(sink.contains("badge.quietly(request)"))
         assertTrue(sink.contains("if (overlays) layerOnly else quiet"))
         val perception = repoFile("$root/act/Perception.kt").readText()
         assertTrue(perception.contains("EnvelopeCodec.flag(raw, \"include_fsb_overlays\")"))
-        assertEquals(2, Regex("""captureSink\?\.invoke\(overlays\)""").findAll(perception).count())
+        assertEquals(2, Regex("""captureSink\?\.invoke\(overlays, part\)""").findAll(perception).count())
         val grab = repoFile("$root/act/ScreenshotGrab.kt").readText()
             .substringAfter("fun grab(").substringBefore("internal fun still(")
         assertTrue(grab.contains("quietly { resume ->"))

@@ -22,6 +22,7 @@ import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import com.fullselfbrowsing.phone.act.ResultWords
 import com.fullselfbrowsing.phone.act.StaleRef
+import com.fullselfbrowsing.phone.act.TextTarget
 import com.fullselfbrowsing.phone.act.ActionEnvironment
 import com.fullselfbrowsing.phone.act.ActionExecutor
 import com.fullselfbrowsing.phone.act.ActionResult
@@ -37,6 +38,7 @@ import com.fullselfbrowsing.phone.act.RealSettle
 import com.fullselfbrowsing.phone.act.ScreenshotGrab
 import com.fullselfbrowsing.phone.act.HeldStart
 import com.fullselfbrowsing.phone.bridge.BridgeClient
+import com.fullselfbrowsing.phone.bridge.ClickTarget
 import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
 import com.fullselfbrowsing.phone.bridge.HandleResult
 import com.fullselfbrowsing.phone.bridge.PendingPair
@@ -53,8 +55,10 @@ import com.fullselfbrowsing.phone.indicator.VolumeChord
 import com.fullselfbrowsing.phone.indicator.Attached
 import com.fullselfbrowsing.phone.project.Bounds
 import com.fullselfbrowsing.phone.project.CaptureMask
+import com.fullselfbrowsing.phone.project.Element
 import com.fullselfbrowsing.phone.project.Fixture
 import com.fullselfbrowsing.phone.project.LiveTree
+import com.fullselfbrowsing.phone.project.MAX_SCREEN_NODES
 import com.fullselfbrowsing.phone.project.Projector
 import com.fullselfbrowsing.phone.project.ShownWindow
 import com.fullselfbrowsing.phone.project.ShownWindows
@@ -249,6 +253,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         BridgeClient(TokenStore(filesDir), supervisor, clock = SystemClock::elapsedRealtime).also { client ->
             client.snapshotProvider = { projectSnapshot() }
             client.contextProvider = { raw -> actionContext(raw) }
+            client.targetResolver = ::clickTarget
             client.actionHandler = ::dispatchAction
             client.perceptionHandler = { raw -> dispatchPerception(raw) }
             // Asked by the bridge before its screen guard: this answer reads no screen.
@@ -386,6 +391,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             },
             treeNow = { snapshotText(settle = false) },
             installed = { pkg -> runCatching { packageManager.getPackageInfo(pkg, 0) }.isSuccess },
+            elements = ::shownElements,
         )
     }
 
@@ -465,10 +471,13 @@ class PhoneAccessibilityService : AccessibilityService() {
         stills.sweep { recorder.journal?.ids().orEmpty() }
         platformSink.boundsOf = { ref -> liveTree.bounds(ref) }
         platformSink.scrollTargetOf = { ref, forward -> liveTree.scrollTarget(ref, forward) }
+        platformSink.scrollChainOf = { target, forward -> liveTree.scrollChain(target, forward) }
         platformSink.scrollWith = { target, action ->
             !platformSink.surfaceProtected() && liveTree.scrollWith(target, action)
         }
-        perception.captureSink = { overlays ->
+        perception.screenBounds = ::screenBounds
+        perception.boundsOf = { ref -> liveTree.bounds(ref)?.let { Bounds(it.left, it.top, it.right, it.bottom) } }
+        perception.captureSink = { overlays, part ->
             if (deviceUiVisible() || vault.containsFilledSecrets) null else {
                 // The extension hides its overlays unless include_fsb_overlays is set, so the phone does too.
                 // The touch-to-lock layer is cleared from every screenshot, the overlays asked for or not.
@@ -477,7 +486,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 val layerOnly: (((resume: () -> Unit) -> Unit) -> Unit)? = if (protectedSession.enabled || protectedSession.layerShown) {
                     { asked -> mainExecutor.execute { protectedSession.layerQuietly(asked) } }
                 } else null
-                ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx).takeUnless {
+                ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx, part).takeUnless {
                     deviceUiVisible() || vault.containsFilledSecrets || screenRefusal(readWindows()) != null
                 }
             }
@@ -827,8 +836,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         return projectSnapshot(note = false, settle = settle).payload["snapshot"]?.toString() ?: ""
     }
 
-    private fun currentFixture(): Fixture {
-        val info = settledForeground()
+    private fun currentFixture(info: Foreground = settledForeground()): Fixture {
         val nodes = readWindows()
         refs.publish(nodes)
         return Fixture(
@@ -841,15 +849,42 @@ class PhoneAccessibilityService : AccessibilityService() {
         )
     }
 
-    /** The screen in real pixels, the space click_at and scroll_at coordinates use. */
-    private fun viewport(): String {
-        return try {
-            val bounds = getSystemService(WindowManager::class.java).currentWindowMetrics.bounds
-            "${bounds.width()}x${bounds.height()}"
-        } catch (_: RuntimeException) {
-            ""
-        }
+    /**
+     * Every line the screen in front lists now, for a click by text and for the option select_option chooses. None when
+     * that screen may not be read: its app is not Auto, its window has no tree yet, or the screen guard refuses it.
+     */
+    private fun shownElements(): List<Element> {
+        val info = settledForeground()
+        if (info.rootless || AppAccess.answer(info.packageName) != null) return emptyList()
+        val fixture = currentFixture(info)
+        if (screenRefusal(fixture.nodes) != null) return emptyList()
+        return projector.collect(fixture, MAX_SCREEN_NODES).elements
     }
+
+    /**
+     * A click by text as a click on the ref it names (quick task 261221-6gm), before the call is decided. A stop, a
+     * lock, a pause, an open approval and an app that is not Auto come first and answer in their own words, so the
+     * call goes on as it came and the screen is not read for it.
+     */
+    private fun clickTarget(raw: String): ClickTarget {
+        val text = EnvelopeCodec.field(raw, "text")
+        val named = listOf("ref", "selector").any { !EnvelopeCodec.field(raw, it).isNullOrBlank() }
+        if (EnvelopeCodec.field(raw, "tool") != "click" || named || text.isNullOrBlank()) return ClickTarget(raw)
+        if (supervisor.selfDisabled || lockStops() || bridge.dropped || pauseLatch.paused || supervisor.gate.isPending) return ClickTarget(raw)
+        val info = settledForeground()
+        if (info.rootless || AppAccess.answer(info.packageName) != null) return ClickTarget(raw)
+        return TextTarget.resolve(raw, text, shownElements())
+    }
+
+    /** The screen in real pixels, the space click_at, scroll_at and a screenshot's region use. */
+    private fun screenBounds(): Bounds? = try {
+        val bounds = getSystemService(WindowManager::class.java).currentWindowMetrics.bounds
+        Bounds(0, 0, bounds.width(), bounds.height())
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    private fun viewport(): String = screenBounds()?.let { "${it.right}x${it.bottom}" }.orEmpty()
 
     /**
      * The app in front, waiting briefly when its window has no tree yet. Right after a launch, Back or
@@ -1590,7 +1625,7 @@ private fun ActionResult.toHandle(): HandleResult {
             "hadEffect" to hadEffect,
             "errorCode" to errorCode,
             "change_report" to changeReport,
-        ) + ResultWords.fields(errorCode),
+        ) + ResultWords.fields(errorCode) + detail,
     )
 }
 
@@ -1606,6 +1641,6 @@ private fun PerceptionResult.toHandle(): HandleResult {
             "elementCount" to elementCount,
             // The server reads a fail_task result as the task's outcome only when it names the tool.
             "tool" to tool,
-        ) + StaleRef.fields(errorCode),
+        ) + StaleRef.fields(errorCode) + detail,
     )
 }

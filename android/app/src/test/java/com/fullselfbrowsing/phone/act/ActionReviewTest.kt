@@ -111,10 +111,14 @@ class ActionReviewTest {
         val rig = Rig()
         rig.seed()
         rig.sink.performedOk = false
-        for (tool in listOf("pressEnter", "focus", "selectTextRange", "rightClick", "selectOption", "close_tab", "cdpDoubleClickAt", "cdpDrag", "cdpDragVariableSpeed")) {
+        for (tool in listOf("pressEnter", "focus", "selectTextRange", "rightClick", "close_tab", "cdpDoubleClickAt", "cdpDrag", "cdpDragVariableSpeed")) {
             val result = rig.executor.execute(frame(tool, """{"ref":"e5","x":5,"y":6,"startX":1,"startY":1,"endX":300,"endY":300}"""))
             assertEquals(tool, "not-ready", result.errorCode)
         }
+        // select_option without a reading of the screen first, so there is nothing to tell its options by.
+        val choose = rig.executor.execute(frame("selectOption", """{"ref":"e5","value":"English"}"""))
+        assertEquals("not-ready", choose.errorCode)
+        assertEquals(0, rig.sink.clicks)
         val ime = Rig(sdk = 33)
         ime.seed()
         ime.sink.setTextOk = false

@@ -109,6 +109,28 @@ class AdaptedToolsTest {
         assertTrue(tabs.status?.contains("LAUNCHER") == true)
     }
 
+    @Test
+    fun navigateKeepsItsBrowserTabAndOpenTabTakesANewOne() {
+        // Quick task 261221-6gm: each navigate used to leave one more tab open in Chrome.
+        val harness = harness()
+        fun go(tool: String, page: Int, agent: String = "a") {
+            val result = harness.executor.execute(
+                """{"id":"1","type":"mcp:execute-action","agentId":"$agent","payload":{"tool":"$tool","params":{"url":"https://example.com/$page"}}}""",
+            )
+            assertTrue("$tool $page", result.success)
+        }
+        go("navigate", 1)
+        go("navigate", 2)
+        go("navigate", 3)
+        assertEquals("three pages, one tab", 1, harness.sink.tabs.toSet().size)
+        go("open_tab", 4)
+        go("navigate", 5)
+        assertNotEquals(harness.sink.tabs[2], harness.sink.tabs[3])
+        assertEquals("navigate stays in the tab just opened", harness.sink.tabs[3], harness.sink.tabs[4])
+        go("navigate", 6, agent = "b")
+        assertFalse("another agent's page is left alone", harness.sink.tabs[5] in harness.sink.tabs.take(5))
+    }
+
     private fun frame(tool: String, params: String): String {
         return """{"id":"1","type":"mcp:execute-action","payload":{"tool":"$tool","params":$params}}"""
     }
@@ -154,6 +176,8 @@ class AdaptedSink : GestureSink {
     var launches = 0
     var launchedPackage = ""
     var homes = 0
+    /** The browser tab each web address was sent to. */
+    val tabs = ArrayList<String>()
     var keyTaps = 0
     var lastX = 0
     var lastStartX = 0
@@ -199,6 +223,10 @@ class AdaptedSink : GestureSink {
     override fun launch(packageName: String) {
         launchedPackage = packageName
         launches += 1
+    }
+
+    override fun openUrl(url: String, tab: String) {
+        tabs += tab
     }
 
     override fun dragRefs(source: String, target: String) {

@@ -50,6 +50,22 @@ The agent cannot open the FSB app: `open_tab`, `navigate` and `switch_tab` on it
 
 A read-only key answers `SETTING_READ_ONLY`, an unknown one `SETTING_UNKNOWN_KEY`, and a value that does not fit `SETTING_VALUE_INVALID` with the allowed values. The PIN, the vault and the pairing secret are no settings, so no answer holds them. While the agent is paused it can read settings and not change them.
 
+## How the browser's tools act on a phone
+
+An element is named by its ref from the snapshot, such as `e5`. A CSS selector answers `selector_not_ref`, a call that names no element `invalid_arguments`, and a ref whose element is gone `refStale`.
+
+| Tool | On a phone |
+|---|---|
+| `click` with `text` | Presses the element the text names in the current screen. A whole name wins over part of one, and a control over plain text. "Follow" never presses "Unfollow". No match answers `text_not_found`. Several answer `text_ambiguous` with their refs, and nothing is pressed. |
+| `select_option` | Opens the field's list and presses the option whose text is `value`. With no such option it closes the list and answers `option_not_found` with the options it saw. An option that needs your approval, such as "Delete", is not pressed: the answer gives its ref for a `click`, which asks you. |
+| `right_click` | A long press, longer than the phone's own Touch and hold delay. |
+| `scroll_to_top`, `scroll_to_bottom` | Move the list for up to 4 seconds. The answer says whether the end was reached, and the agent can call again to go on. |
+| `drag`, `drag_variable_speed`, `drag_drop` | A point on the edge of the screen, where Android reads Back, Home or the notification shade, answers `edge_gesture` with the range that is clear. A drag between two refs starts inside the element and off the edge. |
+| `capture_screenshot` | `region` and `element` return that part of the screen, in screen pixels. A phone has no `full_page` and emulates no other device: those return the screen, with a warning in the result. |
+| `navigate`, `open_tab` with a web address | `navigate` reuses the browser tab it opened before, and `open_tab` opens a new one. Each agent has a tab of its own. A browser that ignores the request opens a tab each time. |
+
+A click by text is decided as a click on the element it names, so a "Send" reached this way asks for your approval like any other.
+
 ## One agent at a time
 
 The first call that acts on the phone, such as a tap, a launch or a fill, gives the phone to its agent. Until that agent sends `complete_task`, `partial_task` or `fail_task`, sends nothing for two minutes, or the connection drops, every call from another agent answers `phone_in_use`, reads included. `list_browsers` and `list_tabs` still work for everyone. Reading a screen never takes the phone. A listing the server sends without an agent's name, such as `list_credentials` or `get_logs`, reads nothing on the screen and is answered as usual.

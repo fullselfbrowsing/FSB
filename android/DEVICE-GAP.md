@@ -630,3 +630,13 @@ On 2026-12-21, quick task 261221-5vr let the agent leave the FSB app and never o
 4. `settings` reads every setting. A write of `theme` changes an open FSB screen's theme when the app is opened again. A write of `wakeForAgent` answers `SETTING_READ_ONLY`.
 5. In a session FSB unlocked itself, `scroll` with an amount moves the list, `click_at` answers `gesture_blocked`, and the phone stays unlocked with no Resume needed. Note whether the list took the exact amount or went by pages.
 6. A `click` from a second MCP client answers `phone_in_use`. Its `list_browsers` and `list_tabs` work. It can act after the first client's `complete_task`.
+
+On 2026-12-21, quick task 261221-6gm made seven tools do what their names say. It is the third of the three. These checks run on the same build:
+
+1. `select_option` on a field with a list chooses a value it shows, and with "Nope" answers `option_not_found` with the options and leaves the list closed.
+2. `right_click` on a row that has a long-press action opens it.
+3. `scroll_to_bottom` and `scroll_to_top` in Android's Settings each answer in under about 5 seconds and say whether the end was reached. The UAT saw 12 seconds. The cause was read from the code and not traced on the phone: the container Samsung puts around the list takes the scroll action without moving. If a call is still slow, trace which list each step moves.
+4. A `drag` from x=10 answers `edge_gesture` with the clear range, and the app in front does not go back. A drag inside the range moves the screen.
+5. `click` with a text on the screen presses it. With a text two rows share it answers `text_ambiguous`, and with one nothing shows, `text_not_found`.
+6. An `element` screenshot shows that element alone, with its size in the result. A `region` past the screen answers `SCREENSHOT_REGION_OUT_OF_BOUNDS`.
+7. Three `navigate` calls to web pages leave Chrome with one more tab than before, not three. An `open_tab` adds one.

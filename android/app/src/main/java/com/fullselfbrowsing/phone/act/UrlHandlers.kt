@@ -3,6 +3,7 @@ package com.fullselfbrowsing.phone.act
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.Browser
 
 /**
  * Quick task 261216-600: the apps that would open a web address. An http or https target is checked against
@@ -10,10 +11,14 @@ import android.net.Uri
  * one [PlatformGestureSink.openUrl] launches, so the checked set and the opened set are the same.
  */
 internal object UrlHandlers {
-    /** ACTION_VIEW, browsable, in a new task. BROWSABLE keeps it to the handlers the manifest's queries can see. */
-    fun viewIntent(uri: Uri): Intent = Intent(Intent.ACTION_VIEW, uri)
+    /**
+     * ACTION_VIEW, browsable, in a new task. BROWSABLE keeps it to the handlers the manifest's queries can see. [tab]
+     * names the browser tab to reuse ([WebTabs]); it is an extra, so it does not change which app opens the address.
+     */
+    fun viewIntent(uri: Uri, tab: String? = null): Intent = Intent(Intent.ACTION_VIEW, uri)
         .addCategory(Intent.CATEGORY_BROWSABLE)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        .apply { if (tab != null) putExtra(Browser.EXTRA_APPLICATION_ID, tab) }
 
     /**
      * Pure: the default handler alone when it is one of the candidates. Otherwise the system would show its

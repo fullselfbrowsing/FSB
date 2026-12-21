@@ -15,7 +15,9 @@ import android.view.ViewConfiguration
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
+import com.fullselfbrowsing.phone.project.Bounds
 import com.fullselfbrowsing.phone.project.ScrollChoice
+import com.fullselfbrowsing.phone.project.Scrollers
 import com.fullselfbrowsing.phone.safety.AppAccess
 
 class PlatformGestureSink(
@@ -27,6 +29,8 @@ class PlatformGestureSink(
     // The list a scroll moves (LiveTree.scrollTarget), and running a scroll action on it (LiveTree.scrollWith).
     var scrollTargetOf: (String?, Boolean) -> ScrollChoice = { _, _ -> ScrollChoice.NoScroller }
     var scrollWith: (ScrollChoice.Target, (AccessibilityNodeInfo) -> Boolean) -> Boolean = { _, _ -> false }
+    // The lists a scroll to an edge works through (LiveTree.scrollChain).
+    var scrollChainOf: (ScrollChoice.Target, Boolean) -> List<Scrollers.ListState>? = { _, _ -> null }
     var surfaceProtected: () -> Boolean = { false }
     /**
      * [surfaceProtected] for what only leaves the app in front: Home, a launch and a web address. It lets them go from
@@ -86,6 +90,8 @@ class PlatformGestureSink(
     private var refused = false
     @Volatile
     private var shortNote: String? = null
+    @Volatile
+    private var safeRange: Bounds? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun arm(ref: String?, x: Int, y: Int) {
@@ -97,6 +103,7 @@ class PlatformGestureSink(
         unsure = false
         refused = false
         shortNote = null
+        safeRange = null
     }
 
     override fun atEdge(): Boolean = edge
@@ -106,6 +113,8 @@ class PlatformGestureSink(
     override fun blocked(): Boolean = refused
 
     override fun note(): String? = shortNote
+
+    override fun outside(): Bounds? = safeRange
 
     /** Whether a gesture may be sent now. One that may not is remembered for [blocked]. */
     private fun mayGesture(): Boolean = beforeGesture().also { if (!it) refused = true }
@@ -133,10 +142,15 @@ class PlatformGestureSink(
 
     override fun longClick() {
         didPerform = performOn(armedRef) { node ->
-            node.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK) || hold(node)
+            val hit = node.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)
+            if (hit) {
+                val bounds = android.graphics.Rect().also(node::getBoundsInScreen)
+                feedback(bounds, bounds.centerX(), bounds.centerY(), true)
+            }
+            hit || hold(node)
         }
         if (!didPerform && (armedX != 0 || armedY != 0)) {
-            didPerform = dispatchTap(armedX, armedY, 400)
+            didPerform = dispatchTap(armedX, armedY, longPressMs())
         }
     }
 
@@ -215,9 +229,10 @@ class PlatformGestureSink(
     }
 
     /**
-     * Scrolls one list until it can move no further that way. The list is chosen once, so a list that
-     * reaches its end does not hand over to a smaller one. A list already at that end is left alone and
-     * reported as there. The loop stops when the person touches the screen or the agent is stopped.
+     * Scrolls a list until it can move no further that way, or for [EDGE_MAX_MS]. The list is chosen once, with the
+     * containers around it, so a list that reaches its end does not hand over to another one. A list already at that
+     * end is left alone and reported as there. The loop stops when the person touches the screen or the agent is
+     * stopped. The note says whether the edge was reached (quick task 261221-6gm).
      */
     override fun scrollToEdge(forward: Boolean) {
         if (surfaceProtected()) {
@@ -233,6 +248,7 @@ class PlatformGestureSink(
             }
             ScrollChoice.NoScroller -> {
                 didPerform = swipeThrough(safeArea(), forward, 0, null)
+                if (didPerform) shortNote = "swiped once: the phone sees no list here, so it cannot tell where the end is"
                 return
             }
             ScrollChoice.Missing -> {
@@ -241,23 +257,42 @@ class PlatformGestureSink(
             }
         }
         val seen = generation
-        var swiping = false
-        val moves = EdgeLoop.run(
+        val until = SystemClock.uptimeMillis() + EDGE_MAX_MS
+        val swiped = HashSet<List<Int>>()
+        val jumped = HashSet<List<Int>>()
+        val run = EdgeLoop.toEdge(
             maxSteps = EDGE_STEPS,
             stillOurs = { seen == generation && !surfaceProtected() },
-            step = {
-                if (!swiping && scrollWith(target) { node -> node.performAction(scrollAction(forward)) }) {
-                    true
-                } else {
+            timeLeft = { SystemClock.uptimeMillis() < until },
+            look = { scrollChainOf(target, forward) },
+            push = { list ->
+                val path = list.target.path
+                val own = path !in swiped && scrollWith(list.target) { node ->
+                    node.performAction(scrollAction(forward), if (jumped.add(path)) wholeWay(node) else null)
+                }
+                if (own) true else {
                     // The list refused its scroll action. A swipe moves it, while it says it can still move.
-                    swiping = true
-                    val again = scrollTargetOf(armedRef, forward)
-                    again is ScrollChoice.Target && swipeThrough(areaOf(again.node), forward, 0, null)
+                    swiped += path
+                    swipeThrough(areaOf(list.target.node), forward, 0, null)
                 }
             },
             pause = ::pauseBetween,
         )
-        didPerform = moves > 0 && seen == generation
+        val end = if (forward) "bottom" else "top"
+        when (run.end) {
+            EdgeLoop.End.EDGE -> if (run.moves == 0) edge = true else shortNote = "at the $end"
+            EdgeLoop.End.CUT -> shortNote = "not at the $end yet: this call stops after ${EDGE_MAX_MS / 1000} seconds. Send it again to go on"
+            EdgeLoop.End.STUCK, EdgeLoop.End.GONE -> shortNote = "not at the $end: the list stopped taking the scroll"
+        }
+        didPerform = run.moves > 0 && seen == generation
+    }
+
+    /** Asks a list that takes an amount (Android 15) to go all the way in one step. Null for any other list. */
+    private fun wholeWay(node: AccessibilityNodeInfo): Bundle? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM || !node.isGranularScrollingSupported) return null
+        return Bundle().apply {
+            putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_SCROLL_AMOUNT_FLOAT, Float.POSITIVE_INFINITY)
+        }
     }
 
     /** The wait between two steps of one scroll. False on the main thread, which may not wait. */
@@ -423,7 +458,19 @@ class PlatformGestureSink(
     }
 
     override fun drag(startX: Int, startY: Int, endX: Int, endY: Int) {
-        didPerform = dragPath(DragPath(startX, startY, endX, endY), DRAG_MS)
+        didPerform = clearOfEdges(DragPath(startX, startY, endX, endY), safeArea()) &&
+            dragPath(DragPath(startX, startY, endX, endY), DRAG_MS)
+    }
+
+    /**
+     * Whether both ends of a drag keep off the edges where Android reads a system gesture: a drag that starts there is
+     * Back, Home or the notification shade, and the app gets none of it. One that does not is not sent, and
+     * [outside] gives the range that is clear (quick task 261221-6gm).
+     */
+    private fun clearOfEdges(path: DragPath, safe: Area): Boolean {
+        if (safe.holds(path.fromX, path.fromY) && safe.holds(path.toX, path.toY)) return true
+        safeRange = Bounds(safe.left, safe.top, safe.right - 1, safe.bottom - 1)
+        return false
     }
 
     /**
@@ -445,7 +492,8 @@ class PlatformGestureSink(
             didPerform = false
             return
         }
-        didPerform = dragPath(DragPath(dragStartX, dragStartY, dragEndX, dragEndY), STEP_MS * steps)
+        val path = DragPath(dragStartX, dragStartY, dragEndX, dragEndY)
+        didPerform = clearOfEdges(path, safeArea()) && dragPath(path, STEP_MS * steps)
     }
 
     override fun home() {
@@ -456,7 +504,7 @@ class PlatformGestureSink(
         didPerform = !surfaceProtected() && globalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
     }
 
-    override fun openUrl(url: String) {
+    override fun openUrl(url: String, tab: String) {
         val parsed = try {
             Uri.parse(url)
         } catch (_: Exception) {
@@ -472,7 +520,7 @@ class PlatformGestureSink(
             didPerform = false
             return
         }
-        service.startActivity(UrlHandlers.viewIntent(parsed))
+        service.startActivity(UrlHandlers.viewIntent(parsed, tab))
         didPerform = true
     }
 
@@ -498,7 +546,17 @@ class PlatformGestureSink(
             didPerform = false
             return
         }
-        didPerform = dragPath(DragPath(from.centerX(), from.centerY(), to.centerX(), to.centerY()), DRAG_MS)
+        val safe = safeArea()
+        // The finger goes down inside the element and off the system's edges. Only its start is a system gesture, so
+        // an element that lies wholly on an edge can still be dropped on.
+        val start = ScrollPaths.grip(Area(from.left, from.top, from.right, from.bottom), safe)
+        if (start == null) {
+            safeRange = Bounds(safe.left, safe.top, safe.right - 1, safe.bottom - 1)
+            didPerform = false
+            return
+        }
+        val end = ScrollPaths.grip(Area(to.left, to.top, to.right, to.bottom), safe) ?: (to.centerX() to to.centerY())
+        didPerform = dragPath(DragPath(start.first, start.second, end.first, end.second), DRAG_MS)
     }
 
     override fun key(name: String): Boolean {
@@ -657,8 +715,12 @@ class PlatformGestureSink(
         val rect = android.graphics.Rect()
         node.getBoundsInScreen(rect)
         if (rect.width() <= 0 || rect.height() <= 0) return false
-        return dispatchTap(rect.centerX(), rect.centerY(), 400)
+        return dispatchTap(rect.centerX(), rect.centerY(), longPressMs())
     }
+
+    /** Past the phone's own Touch and hold delay, or the press would be read as a tap (quick task 261221-6gm). */
+    private fun longPressMs(): Long =
+        (ViewConfiguration.getLongPressTimeout() + LONG_PRESS_EXTRA_MS).coerceIn(MIN_LONG_PRESS_MS, MAX_LONG_PRESS_MS)
 
     private fun dispatchTap(x: Int, y: Int, durationMs: Long): Boolean {
         // Read before the window check, which may wait, so a stop or the owner's touch in that wait is seen.
@@ -743,8 +805,13 @@ class PlatformGestureSink(
 
     // Internal so ActionExecutor.longestRunMs counts a gesture's time from these same numbers (review A-WR-02).
     internal companion object {
-        const val EDGE_STEPS = 20
+        /** The most one scroll to an edge takes before it says how far it got. The step count is only a backstop. */
+        const val EDGE_MAX_MS = 4_000L
+        const val EDGE_STEPS = 40
         const val EDGE_PAUSE_MS = 150L
+        const val LONG_PRESS_EXTRA_MS = 200L
+        const val MIN_LONG_PRESS_MS = 600L
+        const val MAX_LONG_PRESS_MS = 2_000L
         const val GESTURE_GRACE_MS = 500L
         const val DRAG_MS = 300L
         const val STEP_MS = 50L

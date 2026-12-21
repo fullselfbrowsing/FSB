@@ -18,6 +18,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
+/** A click with its text turned into the ref it names, or [refusal] when the text names none or several. */
+class ClickTarget(val raw: String, val refusal: HandleResult? = null)
+
 class ActionContext(
     val packageName: String? = null,
     val nodeLabel: String? = null,
@@ -98,6 +101,11 @@ class BridgeClient(
     /** What kind of work a frame starts, for the pill's motion (`_noteIconActivity`). Never gates the frame. */
     internal var onActivity: (IconActivity.Form) -> Unit = {}
     var contextProvider: (String) -> ActionContext = { ActionContext() }
+    /**
+     * Turns a click by text into a click on the ref the text names (quick task 261221-6gm). Asked before the call is
+     * decided, so the approval, the app rules, the journal and a held call all see the element that will be pressed.
+     */
+    var targetResolver: (String) -> ClickTarget = { ClickTarget(it) }
     var sessionPurpose: String = PairingPayload.PURPOSE
     var pendingDial: String = PairingPayload.LOOPBACK
     /** The certificate fingerprint from the Wi-Fi code being paired. */
@@ -203,8 +211,11 @@ class BridgeClient(
         return HandleResult(success = false, errorCode = "not-ready")
     }
 
-    private fun handleAction(raw: String, tool: String?, generation: Long): HandleResult {
+    private fun handleAction(asked: String, tool: String?, generation: Long): HandleResult {
         val disconnected = HandleResult(false, "device_disconnected")
+        val target = targetResolver(asked)
+        target.refusal?.let { return it }
+        val raw = target.raw
         val context = contextProvider(raw)
         val permission = withSession(generation) session@{
             supervisorSawActionBeforeResult = true

@@ -3,9 +3,11 @@ package com.fullselfbrowsing.phone.act
 import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
 import com.fullselfbrowsing.phone.indicator.OverlayBadge
 import com.fullselfbrowsing.phone.indicator.VisualCall
+import com.fullselfbrowsing.phone.project.Element
 import com.fullselfbrowsing.phone.project.RefTable
 import com.fullselfbrowsing.phone.project.WindowFilter
 import com.fullselfbrowsing.phone.safety.AppAccess
+import com.fullselfbrowsing.phone.safety.DataMark
 import com.fullselfbrowsing.phone.safety.EffectClassifier
 import com.fullselfbrowsing.phone.safety.Effect
 import com.fullselfbrowsing.phone.safety.MaskNode
@@ -67,6 +69,13 @@ class ActionExecutor(
      * before any request is queued or audit row written, so made-up names flood neither (review WR-02).
      */
     private val installed: (String) -> Boolean = { true },
+    /**
+     * Every line the screen in front lists now, past the snapshot's own cap, for the option select_option chooses.
+     * Empty when that screen may not be read.
+     */
+    private val elements: () -> List<Element> = { emptyList() },
+    /** The browser tab each agent's web address goes to. */
+    private val webTabs: WebTabs = WebTabs(),
 ) {
     val logSink = StringBuilder()
     private var watch = StuckWatch()
@@ -99,7 +108,8 @@ class ActionExecutor(
     ): ActionResult {
         val tool = EnvelopeCodec.field(raw, "tool") ?: ""
         val ref = EnvelopeCodec.field(raw, "ref")
-        if (invalidArguments(tool, ref, raw)) {
+        targetRefusal(tool, ref, raw)?.let { return ActionResult(success = false, errorCode = it, tool = tool) }
+        if (invalidArguments(tool, raw)) {
             return ActionResult(success = false, errorCode = "invalid_arguments", tool = tool)
         }
         if (needsRef(tool) && refs.resolve(ref ?: "") == "refStale") {
@@ -170,25 +180,111 @@ class ActionExecutor(
         // Only the action the owner approved on one of Android's two system screens may touch that screen. The sink's
         // backstop refuses every other touch in a system-screen window, in front or not (review CR-02).
         val screen = packageName?.takeIf { approved && EffectClassifier.systemScreen(it) != null }
-        val dispatched = whileConnected {
-            sink.arm(ref, coordinateValue(raw, "x"), coordinateValue(raw, "y"))
-            sink.approvedScreen = screen
-            try {
-                dispatch(tool, raw, looked).also(onDispatched)
-            } finally {
-                sink.approvedScreen = null
-            }
+        // The screen the last touch was sent on, which the wait after it compares with.
+        var from = before
+        val dispatched = if (tool == "selectOption") {
+            selectOption(raw, ref.orEmpty(), before, screen, whileConnected) { from = it }?.also(onDispatched)
+        } else {
+            send(ref, raw, screen, whileConnected) { dispatch(tool, raw, looked).also(onDispatched) }
         }
         if (dispatched == null) return disconnected
         // Nothing was sent, so there is nothing to wait for: a refusal, a sheet to confirm, or a list at its end.
         if (!dispatched.success || sink.atEdge()) return dispatched
-        val after = SettledWait(tree, clock).await(before, SettledWait.firstChangeFor(tool, EnvelopeCodec.field(raw, "key")))
+        val after = SettledWait(tree, clock).await(from, SettledWait.firstChangeFor(tool, EnvelopeCodec.field(raw, "key")))
         val report = Verifier.diff(before, after)
         logSink.append("tool=").append(tool)
         return dispatched.copy(
             hadEffect = report.hadEffect,
             changeReport = report.fields,
         )
+    }
+
+    /** One touch on [ref], while the connection holds. [screen] is the system screen the owner approved it on, if any. */
+    private fun send(
+        ref: String?,
+        raw: String,
+        screen: String?,
+        whileConnected: (() -> ActionResult) -> ActionResult?,
+        action: () -> ActionResult,
+    ): ActionResult? = whileConnected {
+        sink.arm(ref, coordinateValue(raw, "x"), coordinateValue(raw, "y"))
+        sink.approvedScreen = screen
+        try {
+            action()
+        } finally {
+            sink.approvedScreen = null
+        }
+    }
+
+    /**
+     * select_option (quick task 261221-6gm): clicks the field, waits for its list, and clicks the option whose text is
+     * the value asked for. Only what appeared after the click is an option. With no such option the list is closed
+     * with Back, and only when one opened: Back on an unchanged screen would leave it.
+     *
+     * The option is a second touch, so it is decided like one. The field's approval never covers it: an option whose
+     * label or screen needs the owner is not pressed. The list stays open and the answer names the option's ref, for a
+     * `click` that asks the owner as any click does. [settleFrom] is given the screen with the list open.
+     */
+    private fun selectOption(
+        raw: String,
+        ref: String,
+        before: String,
+        screen: String?,
+        whileConnected: (() -> ActionResult) -> ActionResult?,
+        settleFrom: (String) -> Unit,
+    ): ActionResult? {
+        val tool = "selectOption"
+        val known = elements().mapTo(HashSet()) { it.ref }
+        // With no reading of the screen before the click, everything after it would pass for an option.
+        if (known.isEmpty()) return ActionResult(false, "not-ready", tool)
+        val opened = send(ref, raw, screen, whileConnected) { acted(tool) { sink.click() } } ?: return null
+        if (!opened.success) return opened
+        val list = SettledWait(tree, clock).await(before, SettledWait.FIRST_CHANGE_MS)
+        settleFrom(list)
+        val options = elements().filter { it.ref !in known }
+        val option = when (val match = TextTarget.find(EnvelopeCodec.field(raw, "value").orEmpty(), options)) {
+            is TextMatch.One -> match.element
+            is TextMatch.Several ->
+                return ActionResult(false, "text_ambiguous", tool, detail = TextTarget.ambiguous(ResultWords.SEVERAL_OPTIONS, match.elements))
+            TextMatch.None -> {
+                if (options.isEmpty()) {
+                    return ActionResult(false, "option_not_found", tool, detail = ResultWords.fieldsOf(ResultWords.NO_LIST))
+                }
+                send(null, raw, screen, whileConnected) { acted(tool) { sink.globalBack() } } ?: return null
+                val shown = options.filter { it.interactive }.ifEmpty { options }.map { it.name }.filter { it.isNotBlank() }
+                val more = if (shown.size > MAX_OPTIONS) " and ${shown.size - MAX_OPTIONS} more" else ""
+                val seen = DataMark.wrap(shown.take(MAX_OPTIONS).joinToString(" | ") { it.take(MAX_OPTION_CHARS) } + more)
+                return ActionResult(false, "option_not_found", tool, detail = ResultWords.fieldsWith("option_not_found", "The list showed: $seen"))
+            }
+        }
+        val env = environment()
+        val packageName = packageLookup(option.ref) ?: env.packageName
+        val node = nodeLookup(option.ref)
+        val action = PhoneAction(
+            tool = tool,
+            frameType = "mcp:execute-action",
+            packageName = packageName,
+            nodeLabel = option.name,
+            node = node,
+            ref = option.ref,
+            params = mapOf("locked" to env.locked, "pairingLost" to env.pairingLost),
+        )
+        if (packageName == null) return ActionResult(false, "system_screen_not_in_front", tool)
+        val labels = listOf(option.name, node?.text.orEmpty(), node?.contentDescription.orEmpty())
+        if (supervisor.holdsForScreen(action) || labels.any { EffectClassifier.classify(it, tool) != Effect.Ordinary }) {
+            return ActionResult(
+                false, "option_needs_approval", tool,
+                detail = ResultWords.fieldsWith("option_needs_approval", "The option's ref is ${option.ref}."),
+            )
+        }
+        val allowed = whileConnected {
+            val decision = supervisor.decide(action)
+            if (decision.success) ok(tool) else ActionResult(false, decision.code, tool)
+        } ?: return null
+        if (!allowed.success) return allowed
+        badge.setActing(runCatching { targetLookup(option.ref) }.getOrNull())
+        return send(option.ref, raw, null, whileConnected) { acted(tool, status = "selected") { sink.click() } }
+            ?.let { if (it.success) it.copy(detail = mapOf("selected" to DataMark.wrap(option.name))) else it }
     }
 
     /** [looked] is the node the call was decided on: the ref's, or the focused field's for a call with no ref. */
@@ -265,7 +361,8 @@ class ActionExecutor(
                 }
                 ok(tool, status = name)
             }
-            "rightClick", "selectOption" -> acted(tool) { sink.click() }
+            // A long press is what opens a context menu on a phone.
+            "rightClick" -> acted(tool) { sink.longClick() }
             "scrollToTop", "scrollToBottom" -> {
                 val forward = tool == "scrollToBottom"
                 acted(tool, edgeStatus = edgeStatus(forward)) { sink.scrollToEdge(forward) }
@@ -345,16 +442,36 @@ class ActionExecutor(
     }
 
     /**
+     * Why a call names no element the phone can act on, or null when it names one or needs none (quick task
+     * 261221-6gm). The server turns an `eN` selector into a ref, so a selector that is left is a CSS one, which a
+     * phone app has nothing to match. A click by text comes here with its ref ([TextTarget.resolve]); one that does
+     * not was asked on a screen that could not be read. `refStale` is kept for a ref that is gone.
+     */
+    private fun targetRefusal(tool: String, ref: String?, raw: String): String? = when {
+        tool == "dragdrop" -> notARef(EnvelopeCodec.field(raw, "sourceRef")) ?: notARef(EnvelopeCodec.field(raw, "targetRef"))
+        !ref.isNullOrBlank() -> if (needsRef(tool)) notARef(ref) else null
+        !EnvelopeCodec.field(raw, "selector").isNullOrBlank() -> "selector_not_ref"
+        !needsRef(tool) -> null
+        tool == "click" && !EnvelopeCodec.field(raw, "text").isNullOrBlank() -> "text_not_found"
+        else -> "invalid_arguments"
+    }
+
+    private fun notARef(value: String?): String? = when {
+        value.isNullOrBlank() -> "invalid_arguments"
+        !REF.matches(value) -> "selector_not_ref"
+        else -> null
+    }
+
+    /**
      * Arguments the phone cannot act on, refused before anything else so they never count as a stuck repeat:
      * a scroll that is not up or down, or by a negative or unreadable amount; a variable-speed drag of fewer
-     * than two steps, which would be a tap; and scroll_to_element without a ref, since there is nothing to
-     * bring on screen and the phone has no CSS selectors to read.
+     * than two steps, which would be a tap; and select_option with no value to choose.
      */
-    private fun invalidArguments(tool: String, ref: String?, raw: String): Boolean = when (tool) {
+    private fun invalidArguments(tool: String, raw: String): Boolean = when (tool) {
         "scroll" -> EnvelopeCodec.field(raw, "direction").let { it != null && it != "up" && it != "down" } ||
             scrollAmount(raw) < 0.0
         "cdpDragVariableSpeed" -> variableSteps(raw) < 2
-        "scrollToElement" -> ref.isNullOrBlank()
+        "selectOption" -> EnvelopeCodec.field(raw, "value").isNullOrBlank()
         else -> false
     }
 
@@ -414,7 +531,7 @@ class ActionExecutor(
             supervisor.gate.open(tool, packageName, effect = effect)
             return ActionResult(success = false, errorCode = "confirmation_pending", tool = tool)
         }
-        if (http) sink.openUrl(url) else if (packageName != null) sink.launch(packageName) else {
+        if (http) sink.openUrl(url, webTabs.idFor(EnvelopeCodec.field(raw, "agentId"), fresh = tool == "open_tab")) else if (packageName != null) sink.launch(packageName) else {
             return ActionResult(success = false, errorCode = "not-ready", tool = tool)
         }
         if (!sink.performed()) return ActionResult(success = false, errorCode = "not-ready", tool = tool)
@@ -429,11 +546,16 @@ class ActionExecutor(
     /**
      * What the sink did, as a result. A list already at its end is a scroll that had nothing to do, which the
      * browser reports as done. A gesture the platform never confirmed may have run, so it gets its own code
-     * and words, and the agent reads the screen before sending it again. One a session does not send was not sent.
+     * and words, and the agent reads the screen before sending it again. One a session does not send was not sent, and
+     * neither was a drag given a point on an edge that is the system's.
      */
     private fun outcome(tool: String, status: String = "ok", edgeStatus: String? = null): ActionResult {
         if (sink.performed()) return ok(tool, status = sink.note() ?: status)
         if (edgeStatus != null && sink.atEdge()) return ok(tool, status = edgeStatus)
+        sink.outside()?.let { clear ->
+            val range = "The range that is clear is x ${clear.left} to ${clear.right} and y ${clear.top} to ${clear.bottom}."
+            return ActionResult(false, "edge_gesture", tool, detail = ResultWords.fieldsWith("edge_gesture", range))
+        }
         if (sink.unconfirmed()) return ActionResult(success = false, errorCode = ResultWords.GESTURE_UNCONFIRMED, tool = tool)
         if (sink.blocked()) return ActionResult(success = false, errorCode = "gesture_blocked", tool = tool)
         return ActionResult(success = false, errorCode = "not-ready", tool = tool)
@@ -481,7 +603,12 @@ class ActionExecutor(
             "focus",
             "selectTextRange",
             "scrollToElement",
+            "rightClick",
+            "selectOption",
         )
+        private val REF = Regex("e\\d+")
+        private const val MAX_OPTIONS = 20
+        private const val MAX_OPTION_CHARS = 60
         private const val MAX_SCROLL_PX = 10_000
         // upstream's drag_variable_speed default
         private const val DEFAULT_VARIABLE_STEPS = 20
@@ -522,7 +649,9 @@ class ActionExecutor(
          * settle wait, for the check before an approved held action starts ([HeldStart], review A-WR-02).
          *
          * A length the caller chooses counts at its cap: a click-and-hold at [MAX_HOLD_MS], a variable-speed drag at
-         * [MAX_VARIABLE_STEPS] slices. A scroll counts every swipe it may take, and a scroll to an edge every step.
+         * [MAX_VARIABLE_STEPS] slices. A scroll counts every swipe it may take. A scroll to an edge counts its own time
+         * limit and the step it may be in when that runs out. A right click counts the longest long press. A
+         * select_option is two touches with a settle wait between them, and reads the windows three times more.
          * Every other call is at most one drag, the longest of the single gestures. Each gesture may first wait
          * [BADGE_INPUT_WAIT_MS] for the pill to stand aside. The waits for an unreadable window count [WINDOW_READS]
          * times. A gesture whose result never comes is waited for GESTURE_GRACE_MS past its length and ends the call,
@@ -538,7 +667,9 @@ class ActionExecutor(
                     MAX_VARIABLE_STEPS * PlatformGestureSink.STEP_MS + aside + PlatformGestureSink.HOLD_MS + aside
                 "scroll" -> ScrollPaths.MAX_SWIPES * drag
                 "scrollToTop", "scrollToBottom" ->
-                    PlatformGestureSink.EDGE_STEPS * (drag + PlatformGestureSink.EDGE_PAUSE_MS)
+                    PlatformGestureSink.EDGE_MAX_MS + drag + PlatformGestureSink.EDGE_PAUSE_MS
+                "rightClick" -> PlatformGestureSink.MAX_LONG_PRESS_MS + aside
+                "selectOption" -> 2 * drag + SettledWait.MAX_MS + WINDOW_READS * WINDOW_READ_WAIT_MS
                 else -> drag
             }
             return run + WINDOW_READS * WINDOW_READ_WAIT_MS + PlatformGestureSink.GESTURE_GRACE_MS
@@ -553,4 +684,6 @@ data class ActionResult(
     val status: String? = null,
     val hadEffect: Boolean = false,
     val changeReport: Map<String, Any?>? = null,
+    /** What this answer says beyond its code and status, such as the safe range or the options seen. */
+    val detail: Map<String, Any?> = emptyMap(),
 )

@@ -26,6 +26,14 @@ object EnvelopeCodec {
         return value == true || value == "true"
     }
 
+    /** [text] with [name] set to [value] where a tool's own arguments are, or [text] itself when it is no frame. */
+    fun withParam(text: String, name: String, value: String): String {
+        val frame = runCatching { org.json.JSONObject(text) }.getOrNull() ?: return text
+        val payload = frame.optJSONObject("payload") ?: return text
+        (payload.optJSONObject("params") ?: payload).put(name, value)
+        return frame.toString()
+    }
+
     fun encode(id: String, type: String, payloadJson: String): String {
         return """{"id":"${escape(id)}","type":"${escape(type)}","payload":$payloadJson}"""
     }

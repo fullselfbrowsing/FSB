@@ -108,4 +108,51 @@ class ScrollersTest {
         assertTrue(WindowMapper.horizontalOnly("android.widget.HorizontalScrollView", null, emptyList()))
         assertFalse(WindowMapper.horizontalOnly("android.widget.ScrollView", null, emptyList()))
     }
+
+    @Test
+    fun aListInsideAScreenSizedContainerIsWhatMoves() {
+        // Quick task 261221-6gm: Samsung's settings put the list in a larger container that takes the scroll action
+        // and stays where it is.
+        val rows = list(Bounds(0, 400, 1080, 2200), id = "rows")
+        val container = list(Bounds(0, 0, 1080, 2340), id = "container", children = arrayOf(rows))
+        val chosen = target(Scrollers.largest(root(container), forward = true))
+        assertEquals("rows", chosen.node.resourceId)
+        assertEquals(listOf(0, 0), chosen.path)
+        // Once the inner list is at its end the container is what is left, and a small strip never is.
+        val ended = list(Bounds(0, 0, 1080, 2340), id = "container", children = arrayOf(rows.copy(canScrollForward = false)))
+        assertEquals("container", target(Scrollers.largest(root(ended), forward = true)).node.resourceId)
+        val strip = list(Bounds(0, 400, 1080, 700), id = "strip")
+        val feed = list(id = "feed", children = arrayOf(strip))
+        assertEquals("feed", target(Scrollers.largest(root(feed), forward = true)).node.resourceId)
+    }
+
+    @Test
+    fun aListBesideTheChosenOneIsNotAskedToMove() {
+        val left = list(Bounds(0, 300, 540, 2200), id = "left")
+        val right = list(Bounds(540, 300, 1080, 2200), id = "right")
+        val chosen = target(Scrollers.largest(root(left, right), forward = true))
+        val chain = Scrollers.chain(root(left, right), chosen.path, forward = true, windowId = 7)
+        assertEquals(listOf(chosen.node.resourceId), chain.map { it.target.node.resourceId })
+        assertEquals(7, chain.single().target.windowId)
+    }
+
+    @Test
+    fun theChainRunsFromTheInnerListOutAndTellsWhetherEachMoved() {
+        fun rows(first: String, forward: Boolean = true) = list(
+            Bounds(0, 400, 1080, 2200), id = "rows", forward = forward,
+            children = arrayOf(UiNode(windowId = 1, className = "android.widget.TextView", text = first, bounds = Bounds(0, 400, 1080, 600))),
+        )
+        val strip = list(Bounds(0, 2200, 1080, 2300), id = "strip")
+        fun screen(rows: UiNode) = root(list(Bounds(0, 0, 1080, 2340), id = "container", children = arrayOf(rows, strip)))
+        val before = Scrollers.chain(screen(rows("Display")), listOf(0, 0), forward = true)
+        assertEquals(listOf("rows", "container"), before.map { it.target.node.resourceId })
+        assertTrue(before.all { it.canMove })
+        val same = Scrollers.chain(screen(rows("Display")), listOf(0, 0), forward = true)
+        assertEquals(before.map { it.print }, same.map { it.print })
+        val after = Scrollers.chain(screen(rows("Battery", forward = false)), listOf(0, 0), forward = true)
+        assertFalse(after.first().canMove)
+        assertFalse(before.first().print == after.first().print)
+        // The list that was chosen is gone, and so is the chain.
+        assertEquals(emptyList<Scrollers.ListState>(), Scrollers.chain(root(), listOf(0, 0), forward = true))
+    }
 }

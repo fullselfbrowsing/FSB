@@ -80,26 +80,32 @@ class HeldStartTest {
     }
 
     @Test
-    fun aScrollCountsEverySwipeAndAScrollToAnEdgeEveryStep() {
+    fun aScrollCountsEverySwipeAndAScrollToAnEdgeItsTimeLimit() {
         val tap = ActionExecutor.longestRunMs(click)
         val scroll = ActionExecutor.longestRunMs(held("scroll", """{"direction":"down","amount":5000}"""))
         val edge = ActionExecutor.longestRunMs(held("scrollToBottom", """{"ref":"e2"}"""))
         assertEquals(edge, ActionExecutor.longestRunMs(held("scrollToTop", """{"ref":"e2"}""")))
-        assertTrue(tap < scroll && scroll < edge)
+        assertTrue(tap < scroll && tap < edge)
         val grace = PlatformGestureSink.GESTURE_GRACE_MS
         // The waits for an unreadable window count once a call, not once a swipe.
         assertEquals(ScrollPaths.MAX_SWIPES * (tap - reads - grace) + reads + grace, scroll)
-        assertEquals(
-            PlatformGestureSink.EDGE_STEPS * (tap - reads - grace + PlatformGestureSink.EDGE_PAUSE_MS) + reads + grace,
-            edge,
-        )
+        // Its own time limit, and the step it may be in when that runs out.
+        val drag = tap - reads - grace
+        assertEquals(PlatformGestureSink.EDGE_MAX_MS + drag + PlatformGestureSink.EDGE_PAUSE_MS + reads + grace, edge)
+        // A select_option is two touches with a wait for its list between them.
+        val select = ActionExecutor.longestRunMs(held("selectOption", """{"ref":"e2","value":"English"}"""))
+        assertEquals(2 * drag + SettledWait.MAX_MS + reads + reads + grace, select)
+        val press = ActionExecutor.longestRunMs(held("rightClick", """{"ref":"e2"}"""))
+        assertEquals(PlatformGestureSink.MAX_LONG_PRESS_MS + ActionExecutor.BADGE_INPUT_WAIT_MS + reads + grace, press)
+        // Counted at the longest Touch and hold delay, it can still start for as long as any approval window lasts.
+        assertTrue(HeldStart.cutoffMs(held("rightClick", """{"ref":"e2"}""")) >= PhoneSettings.APPROVAL_CHOICES.max() * 1000L)
         // Even the longest still has a moment to be approved in.
         assertTrue(HeldStart.cutoffMs(held("scrollToBottom", """{"ref":"e2"}""")) > 0)
     }
 
     @Test
     fun anActionStartedAtItsCutoffAnswersInsideTheServersWaitCountingItsOwnTime() {
-        for (raw in listOf(click, hold, held("scroll"), held("scrollToTop"), held("cdpDragVariableSpeed"))) {
+        for (raw in listOf(click, hold, held("scroll"), held("scrollToTop"), held("cdpDragVariableSpeed"), held("selectOption"), held("rightClick"))) {
             val answer = HeldStart.cutoffMs(raw) + HeldStart.FOREGROUND_WAIT_MS + ActionExecutor.longestRunMs(raw) +
                 SettledWait.MAX_MS
             assertTrue(raw, answer + HeldStart.MARGIN_MS <= HeldStart.SERVER_WAIT_MS)

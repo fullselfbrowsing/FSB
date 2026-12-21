@@ -31,7 +31,7 @@ class SettingsWiringTest {
             "volumeKill.apply(false)",
             ".registerOnSharedPreferenceChangeListener(settingsListener)",
             ".unregisterOnSharedPreferenceChangeListener(settingsListener)",
-            "ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx)",
+            "ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx, part)",
         )) {
             assertTrue(pin, service.contains(pin))
         }
@@ -147,7 +147,9 @@ class SettingsWiringTest {
         val grabber = repoFile("$main/act/ScreenshotGrab.kt").readText()
         val grab = grabber.substringAfter("    fun grab(").substringBefore("    internal fun still(")
         val still = grabber.substringAfter("    internal fun still(").substringBefore("\n    }\n")
-        assertTrue(grab.contains("val size = { w: Int, h: Int -> ScreenshotPolicy.agentSize(w, h, shortEdge) }"))
+        // A part of the screen is cut from the full-size picture and then scaled the same way (quick task 261221-6gm).
+        assertTrue(grab.contains("val size = { w: Int, h: Int -> if (part == null) ScreenshotPolicy.agentSize(w, h, shortEdge) else w to h }"))
+        assertTrue(grab.contains("val (width, height) = ScreenshotPolicy.agentSize(piece.width, piece.height, shortEdge)"))
         assertEquals(2, grab.split("send(service, ").size - 1)
         assertTrue(grab.contains("send(service, service.mainExecutor, size, pending::deliver)"))
         assertTrue(grab.contains("send(service, direct, size) {"))

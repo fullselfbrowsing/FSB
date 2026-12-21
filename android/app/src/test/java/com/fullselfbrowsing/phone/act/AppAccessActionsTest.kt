@@ -497,7 +497,7 @@ class AccessSink : GestureSink {
         launches += 1
     }
 
-    override fun openUrl(url: String) {
+    override fun openUrl(url: String, tab: String) {
         urls += 1
     }
 }

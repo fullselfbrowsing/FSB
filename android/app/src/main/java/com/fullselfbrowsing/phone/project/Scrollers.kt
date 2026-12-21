@@ -20,10 +20,13 @@ sealed class ScrollChoice {
  * down, so "scroll down" in a tabbed app moves the tab's list and does not switch tabs. Of the lists that
  * are left, the largest is the one the person is looking at. When it cannot move that way, a list of at
  * least half its size that can is used, which covers a list nested in an outer scroller of about the same
- * size. A small carousel is never used in its place: the scroll is at its edge.
+ * size. A small carousel is never used in its place: the scroll is at its edge. A list inside the chosen one that
+ * is at least that size and can move is used instead, as a finger on it would move it first: Samsung wraps a
+ * settings list in a full-screen container that takes the scroll action without moving (quick task 261221-6gm).
  */
 object Scrollers {
-    fun largest(tree: UiNode, forward: Boolean, windowId: Int = tree.windowId): ScrollChoice {
+    /** Every list on screen that moves up or down, with its path, outer lists before the ones inside them. */
+    private fun lists(tree: UiNode): List<Pair<List<Int>, UiNode>> {
         val found = ArrayList<Pair<List<Int>, UiNode>>()
         val path = ArrayList<Int>()
         fun visit(node: UiNode) {
@@ -35,6 +38,11 @@ object Scrollers {
             }
         }
         visit(tree)
+        return found
+    }
+
+    fun largest(tree: UiNode, forward: Boolean, windowId: Int = tree.windowId): ScrollChoice {
+        val found = lists(tree)
         if (found.isEmpty()) return ScrollChoice.NoScroller
         val biggest = found.maxOf { area(it.second) }
         // Pre-order, so on equal sizes the later one is the inner list, which is the one that moves.
@@ -44,8 +52,51 @@ object Scrollers {
             if (size * 2 < biggest || !canMove(candidate.second, forward)) continue
             if (best == null || size >= area(best.second)) best = candidate
         }
-        val chosen = best ?: return ScrollChoice.AtEdge
+        val outer = best ?: return ScrollChoice.AtEdge
+        val chosen = found.filter { (path, list) ->
+            path.size >= outer.first.size && within(path, outer.first) && area(list) * 2 >= biggest && canMove(list, forward)
+        }.maxBy { it.first.size }
         return ScrollChoice.Target(windowId, chosen.first, chosen.second)
+    }
+
+    /** One list a scroll to an edge works through: whether it says it can still move, and a print of what it shows. */
+    class ListState(val target: ScrollChoice.Target, val canMove: Boolean, val print: Int)
+
+    /**
+     * The lists a scroll to an edge works through, inner ones first: the list at [base], and every list around it or
+     * inside it that is at least half the size of the biggest one. A list beside it is never one of them, so a scroll
+     * that has reached its end does not hand over to a different list.
+     */
+    fun chain(tree: UiNode, base: List<Int>, forward: Boolean, windowId: Int = tree.windowId): List<ListState> {
+        val found = lists(tree)
+        val biggest = found.maxOfOrNull { area(it.second) } ?: return emptyList()
+        return found
+            .filter { (path, list) ->
+                path == base || area(list) * 2 >= biggest && (within(path, base) || within(base, path))
+            }
+            .sortedByDescending { it.first.size }
+            .map { (path, list) -> ListState(ScrollChoice.Target(windowId, path, list), canMove(list, forward), print(list)) }
+    }
+
+    /** Whether [path] is [outer] or leads through it. */
+    private fun within(path: List<Int>, outer: List<Int>): Boolean =
+        path.size >= outer.size && path.subList(0, outer.size) == outer
+
+    /** What a list shows and where, so that two reads tell whether it moved. */
+    private fun print(list: UiNode): Int {
+        var sum = 17
+        fun add(value: Any?) { sum = sum * 31 + value.hashCode() }
+        fun visit(node: UiNode) {
+            if (!node.visible) return
+            add(node.className)
+            add(node.resourceId)
+            add(node.text)
+            add(node.contentDescription)
+            add(node.bounds)
+            node.children.forEach(::visit)
+        }
+        visit(list)
+        return sum
     }
 
     /**

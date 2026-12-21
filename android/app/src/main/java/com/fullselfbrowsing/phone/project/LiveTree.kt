@@ -104,6 +104,17 @@ class LiveTree(
         }
     }
 
+    /** The lists around [base] as they are now (Scrollers.chain), or null when its window is gone. */
+    fun scrollChain(base: ScrollChoice.Target, forward: Boolean): List<Scrollers.ListState>? {
+        var lists: List<Scrollers.ListState>? = null
+        withRoots { root, windowId, windowType ->
+            if (windowId != base.windowId) return@withRoots false
+            lists = capture(root, windowId, windowType)?.let { Scrollers.chain(it, base.path, forward, windowId) }
+            true
+        }
+        return lists
+    }
+
     private fun frontScroller(forward: Boolean): ScrollChoice {
         val windows = service.getWindows() ?: return ScrollChoice.NoScroller
         try {

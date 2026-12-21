@@ -17,6 +17,8 @@ internal data class Area(val left: Int, val top: Int, val right: Int, val bottom
     val centerX: Int get() = left + (right - left) / 2
     val centerY: Int get() = top + (bottom - top) / 2
 
+    fun holds(x: Int, y: Int): Boolean = x in left until right && y in top until bottom
+
     /** The part of this area inside [other], or null when they do not overlap. */
     fun inside(other: Area): Area? {
         val l = maxOf(left, other.left)
@@ -84,6 +86,12 @@ internal object ScrollPaths {
      */
     fun pages(amount: Int, screenHeight: Int): Int =
         if (screenHeight <= 0) 1 else ((amount.toLong() + screenHeight - 1) / screenHeight).coerceIn(1L, MAX_SWIPES.toLong()).toInt()
+
+    /**
+     * Where a finger may take hold of [element] without starting a system gesture: the middle of its part inside
+     * [safe], or null when none of it is there (quick task 261221-6gm).
+     */
+    fun grip(element: Area, safe: Area): Pair<Int, Int>? = element.inside(safe)?.let { it.centerX to it.centerY }
 
     const val MAX_SWIPES = 10
 }

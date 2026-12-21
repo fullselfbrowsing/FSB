@@ -49,7 +49,7 @@ class ResultWordsTest {
         val sentences = (ResultWords.codes - "refStale").flatMap { code ->
             val fields = ResultWords.fields(code)
             listOf(fields["error"] as String, fields["recoveryHint"] as String)
-        } + listOf(ResultWords.GENERAL, ResultWords.OWN_SCREEN, ResultWords.VAULT_FILL, ResultWords.CONTROL_PANEL, ResultWords.OWNER_IN_APP).flatMap { listOf(it.why, it.next) }
+        } + listOf(ResultWords.GENERAL, ResultWords.OWN_SCREEN, ResultWords.VAULT_FILL, ResultWords.CONTROL_PANEL, ResultWords.OWNER_IN_APP, ResultWords.NO_LIST, ResultWords.SEVERAL_OPTIONS).flatMap { listOf(it.why, it.next) }
         sentences.forEach { sentence ->
             assertTrue("blank words", sentence.isNotBlank())
             assertTrue("no full stop: $sentence", sentence.endsWith("."))
@@ -238,6 +238,14 @@ class ResultWordsTest {
     }
 
     /** Every code literal in a refusal's call shape, across the app's sources. */
+    @Test
+    fun whatOneCallFoundComesAfterTheNextStepAndNeverInTheReason() {
+        // Quick task 261221-6gm: the server reads `error` for phrases of its own, and screen text could hold one.
+        val fields = ResultWords.fieldsWith("text_ambiguous", "The matches: tab not found")
+        assertEquals(ResultWords.fields("text_ambiguous")["error"], fields["error"])
+        assertEquals("${ResultWords.fields("text_ambiguous")["recoveryHint"]} The matches: tab not found", fields["recoveryHint"])
+    }
+
     private fun sentCodes(): Set<String> {
         val main = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone")
         val codes = HashSet<String>()

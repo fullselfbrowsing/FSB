@@ -1,7 +1,9 @@
 package com.fullselfbrowsing.phone.act
 
+import com.fullselfbrowsing.phone.project.Bounds
 import com.fullselfbrowsing.phone.record.VisionTokens
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -44,6 +46,18 @@ class ScreenshotPolicyTest {
         assertEquals(1_456, tokens(720, 1560, VisionTokens.STANDARD))
         assertEquals(3_276, tokens(1080, 2340, VisionTokens.HIGH_RESOLUTION))
         assertEquals(1_456, tokens(1080, 2340, VisionTokens.STANDARD))
+    }
+
+    @Test
+    fun aPartIsCutToTheScreenAndNoPartOffItIsAPicture() {
+        val screen = Bounds(0, 0, 1080, 2340)
+        assertEquals(Bounds(100, 200, 500, 900), ScreenshotPolicy.inside(Bounds(100, 200, 500, 900), screen))
+        assertEquals(Bounds(0, 2200, 1080, 2340), ScreenshotPolicy.inside(Bounds(-20, 2200, 1100, 2500), screen))
+        assertNull(ScreenshotPolicy.inside(Bounds(0, 2340, 1080, 2500), screen))
+        assertNull(ScreenshotPolicy.inside(Bounds(10, 10, 10, 50), screen))
+        // A small part keeps its own pixels, and a large one is scaled as the whole screen is.
+        assertEquals(400 to 700, ScreenshotPolicy.agentSize(400, 700, 720))
+        assertEquals(720 to 1440, ScreenshotPolicy.agentSize(1000, 2000, 720))
     }
 
     private fun tokens(w: Int, h: Int, tier: VisionTokens.Tier): Int =

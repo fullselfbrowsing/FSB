@@ -101,6 +101,23 @@ class ScrollPathsTest {
     }
 
     @Test
+    fun aDragTakesHoldInsideTheElementAndOffTheSystemsEdges() {
+        // Quick task 261221-6gm: `safe` is the screen without the strips where Android reads Back, Home and the shade.
+        assertTrue(safe.holds(safe.left, safe.top))
+        assertTrue(safe.holds(safe.right - 1, safe.bottom - 1))
+        assertFalse(safe.holds(safe.left - 1, 1000))
+        assertFalse(safe.holds(safe.right, 1000))
+        assertFalse(safe.holds(500, safe.bottom))
+        // An element clear of the edges is held by its middle.
+        assertEquals(500 to 1000, ScrollPaths.grip(Area(400, 900, 600, 1100), safe))
+        // One that starts on the edge is held inside it, further in than its own middle.
+        val handle = Area(0, 900, 40, 1000)
+        val (x, y) = ScrollPaths.grip(handle, safe)!!
+        assertTrue("$x,$y", safe.holds(x, y) && handle.holds(x, y))
+        assertNull(ScrollPaths.grip(Area(0, 900, safe.left, 1000), safe))
+    }
+
+    @Test
     fun theOverlayFlagReadsOnlyATrueValue() {
         val frame = { value: String -> """{"id":"1","type":"mcp:capture-screenshot","payload":{"include_fsb_overlays":$value}}""" }
         assertTrue(EnvelopeCodec.flag(frame("true"), "include_fsb_overlays"))

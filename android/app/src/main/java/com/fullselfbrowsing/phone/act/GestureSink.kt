@@ -1,5 +1,7 @@
 package com.fullselfbrowsing.phone.act
 
+import com.fullselfbrowsing.phone.project.Bounds
+
 interface GestureSink {
     fun click()
     fun longClick()
@@ -32,7 +34,8 @@ interface GestureSink {
     fun continueStroke(steps: Int) = Unit
     fun home() = Unit
     fun launch(packageName: String) = Unit
-    fun openUrl(url: String) = Unit
+    /** Opens a web address in the browser tab [tab] names ([WebTabs]). */
+    fun openUrl(url: String, tab: String) = Unit
     fun dragRefs(source: String, target: String) = Unit
     fun arm(ref: String?, x: Int = 0, y: Int = 0) = Unit
     fun armDrag(startX: Int, startY: Int, endX: Int, endY: Int, steps: Int) = Unit
@@ -44,6 +47,11 @@ interface GestureSink {
     fun unconfirmed(): Boolean = false
     /** Whether the last action needed a gesture that a session FSB unlocked itself does not send. Nothing was sent. */
     fun blocked(): Boolean = false
+    /**
+     * The part of the screen a drag may use, when the last drag was given a point outside it, on an edge where Android
+     * reads a system gesture. Nothing was sent. Null otherwise.
+     */
+    fun outside(): Bounds? = null
     /** What the last action did when it did less than it was asked, such as a long scroll cut short. */
     fun note(): String? = null
     /**

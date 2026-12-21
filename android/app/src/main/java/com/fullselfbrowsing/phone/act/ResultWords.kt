@@ -54,6 +54,18 @@ object ResultWords {
         "Wait for that fill's own answer, then retry this call once. Do not retry in a loop.",
     )
 
+    /** option_not_found when the click on the field opened nothing, so there was no list to choose from (261221-6gm). */
+    val NO_LIST = Words(
+        "The phone clicked the field and no list opened, so nothing was chosen.",
+        "Call get_page_snapshot to see what the click did. The field may need type_text, or a click on one of the choices already on the screen.",
+    )
+
+    /** text_ambiguous from select_option, which has opened the list by then (261221-6gm). */
+    val SEVERAL_OPTIONS = Words(
+        "More than one option in the list shows that text, so none was chosen. The list is still open.",
+        "Call click with the ref of the one you mean, passed as the selector.",
+    )
+
     private val table: Map<String, Words> = mapOf(
         "gesture_unconfirmed" to Words(
             "The phone sent the gesture but did not hear back that it finished. It may have run.",
@@ -76,6 +88,44 @@ object ResultWords {
         "invalid_arguments" to Words(
             "The phone could not use the arguments of this call: one is missing, of the wrong kind, or out of range.",
             "Check the tool's parameters, fix the call, and send it again.",
+        ),
+        // Which element a call names (quick task 261221-6gm).
+        "selector_not_ref" to Words(
+            "The phone matches no CSS selectors. An element is named by its ref, such as e5.",
+            "Call get_page_snapshot and pass the element's ref as the selector, or call click with text.",
+        ),
+        "text_not_found" to Words(
+            "Nothing on the current screen shows that text, so nothing was clicked.",
+            "Call get_page_snapshot to read what the screen shows, scroll if it may be further down, then click a ref from it.",
+        ),
+        "text_ambiguous" to Words(
+            "More than one element on the screen shows that text, so nothing was clicked.",
+            "Call click with the ref of the one you mean, passed as the selector.",
+        ),
+        "option_not_found" to Words(
+            "The list that opened shows no option with that text, so nothing was chosen and the list was closed.",
+            "Call select_option again with the text of an option it showed. A long list shows only part of itself: click the field, scroll the list, and click the option by its ref.",
+        ),
+        "option_needs_approval" to Words(
+            "Choosing that option needs the owner's approval, which select_option does not ask for, so it was not chosen. The list is still open.",
+            "Call click with the option's ref, passed as the selector, and the phone asks its owner.",
+        ),
+        "edge_gesture" to Words(
+            "The drag has a point on the edge of the screen, where Android reads a swipe as Back, Home or the notification shade, so it was not sent.",
+            "Send the drag again with every point inside the clear part of the screen.",
+        ),
+        // Screenshots of a part of the screen. The server prints only the reason for these three.
+        "INVALID_SCREENSHOT_ARGUMENTS" to Words(
+            "The phone could not use the arguments of this screenshot. Use mode region with x, y, width and height, or mode element with a ref in selector.",
+            "Fix the arguments and send it again.",
+        ),
+        "SCREENSHOT_REGION_OUT_OF_BOUNDS" to Words(
+            "The region reaches past the phone's screen. The snapshot's Viewport gives the screen's size in pixels.",
+            "Send it again with a region inside the screen.",
+        ),
+        "SCREENSHOT_TARGET_NOT_FOUND" to Words(
+            "That element is not on the visible part of the screen. Call scroll_to_element with its ref, then take the screenshot again.",
+            "Call scroll_to_element with its ref, then take the screenshot again.",
         ),
         "tab_unavailable" to Words(
             "That tab id does not match an app window on the phone now, or its app has two windows open and the phone cannot tell them apart.",
@@ -435,6 +485,11 @@ object ResultWords {
     fun wordsFor(errorCode: String): Words = table[errorCode] ?: GENERAL
 
     fun fieldsOf(words: Words): Map<String, Any?> = mapOf("error" to words.why, "recoveryHint" to words.next)
+
+    /** The words of [errorCode] with [more], what this one call found, after the next step. */
+    fun fieldsWith(errorCode: String, more: String): Map<String, Any?> = fieldsWith(wordsFor(errorCode), more)
+
+    fun fieldsWith(words: Words, more: String): Map<String, Any?> = fieldsOf(Words(words.why, "${words.next} $more"))
 
     /** `error` and `recoveryHint` for a failed call's code, none for a call without one. */
     fun fields(errorCode: String?): Map<String, Any?> = when (errorCode) {

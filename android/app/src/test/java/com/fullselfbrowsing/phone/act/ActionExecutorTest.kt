@@ -238,6 +238,66 @@ class ActionExecutorTest {
         assertFalse(service.contains("SpyGestureSink"))
     }
 
+    @Test
+    fun aCallThatNamesNoElementSaysWhichWayItWentWrong() {
+        // Quick task 261221-6gm: all of these answered refStale, which sent the agent back to the same snapshot.
+        val harness = harness()
+        seed(harness.refs)
+        val before = harness.sink.total()
+        val cases = listOf(
+            Triple("click", """{"selector":"#submit"}""", "selector_not_ref"),
+            Triple("click", """{"ref":"button.primary"}""", "selector_not_ref"),
+            Triple("type", """{"selector":"input[name=q]","text":"hi"}""", "selector_not_ref"),
+            Triple("scrollToElement", """{"selector":"#footer"}""", "selector_not_ref"),
+            Triple("dragdrop", """{"sourceRef":".card","targetRef":"e2"}""", "selector_not_ref"),
+            Triple("dragdrop", """{"sourceRef":"e1"}""", "invalid_arguments"),
+            Triple("click", """{"text":"Follow"}""", "text_not_found"),
+            Triple("click", "{}", "invalid_arguments"),
+            Triple("selectOption", """{"ref":"e5"}""", "invalid_arguments"),
+            Triple("rightClick", "{}", "invalid_arguments"),
+            // Only a ref that is gone is stale.
+            Triple("click", """{"ref":"e99"}""", "refStale"),
+            Triple("rightClick", """{"ref":"e99"}""", "refStale"),
+        )
+        for ((tool, params, code) in cases) {
+            val result = harness.executor.execute(frame(tool, params))
+            assertFalse("$tool $params", result.success)
+            assertEquals("$tool $params", code, result.errorCode)
+        }
+        assertEquals("nothing was touched", before, harness.sink.total())
+        // A call that needs no element still runs without one, or with one in ref.
+        assertTrue(harness.executor.execute(frame("scroll", """{"direction":"down"}""")).success)
+        assertTrue(harness.executor.execute(frame("scroll", """{"ref":"e5","direction":"down"}""")).success)
+    }
+
+    @Test
+    fun aRightClickIsALongPress() {
+        val harness = harness()
+        seed(harness.refs)
+        assertTrue(harness.executor.execute(frame("rightClick", """{"ref":"e5"}""")).success)
+        assertEquals(1, harness.sink.longClicks)
+        assertEquals(0, harness.sink.clicks)
+    }
+
+    @Test
+    fun aDragOnTheSystemsEdgeIsRefusedWithTheRangeThatIsClear() {
+        val harness = harness()
+        seed(harness.refs)
+        harness.sink.performedOk = false
+        harness.sink.clearOf = com.fullselfbrowsing.phone.project.Bounds(32, 120, 1047, 2279)
+        for ((tool, params) in listOf(
+            "cdpDrag" to """{"startX":10,"startY":900,"endX":600,"endY":900}""",
+            "cdpDragVariableSpeed" to """{"startX":10,"startY":900,"endX":600,"endY":900,"steps":4}""",
+            "dragdrop" to """{"sourceRef":"e1","targetRef":"e2"}""",
+        )) {
+            val result = harness.executor.execute(frame(tool, params))
+            assertFalse(tool, result.success)
+            assertEquals(tool, "edge_gesture", result.errorCode)
+            val hint = result.detail["recoveryHint"] as String
+            assertTrue(hint, hint.contains("x 32 to 1047 and y 120 to 2279"))
+        }
+    }
+
     private fun frame(tool: String, params: String): String {
         return """{"id":"1","type":"mcp:execute-action","payload":{"tool":"$tool","params":$params}}"""
     }
@@ -309,7 +369,13 @@ class RecordingSink : GestureSink {
     var unconfirmedOk = false
     var blockedOk = false
     var noteText: String? = null
+    var clearOf: com.fullselfbrowsing.phone.project.Bounds? = null
+    private var armed: String? = null
+    /** The ref each click was on. */
+    val clicked = ArrayList<String?>()
 
+    override fun arm(ref: String?, x: Int, y: Int) { armed = ref }
+    override fun outside() = clearOf
     override fun doubleTap() { doubleTaps += 1 }
     override fun stroke(x: Int, y: Int, durationMs: Long) { strokes.add(Triple(x, y, durationMs)) }
     override fun atEdge(): Boolean = edgeOk
@@ -319,6 +385,7 @@ class RecordingSink : GestureSink {
 
     override fun click() {
         clicks += 1
+        clicked.add(armed)
         onClick()
     }
 

@@ -19,6 +19,8 @@ data class Element(
     val bounds: Bounds,
     val enabled: Boolean,
     val checked: Boolean,
+    /** A control of its own, not plain text or a list. */
+    val interactive: Boolean = false,
 ) {
     fun line(): String = buildString {
         append('`').append(ref).append(": ").append(role)
@@ -193,6 +195,7 @@ class Projector(
                                 bounds = node.bounds,
                                 enabled = node.enabled && target.enabled,
                                 checked = target.checkable && target.checked,
+                                interactive = true,
                             )
                         }
                         if (merged) return

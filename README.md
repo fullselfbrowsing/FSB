@@ -236,8 +236,11 @@ A ref from the snapshot works as the selector. One more snapshot reads the versi
 | Switch app | `switch_tab` with a window id |
 | Recent apps, home | `press_key` with `recents` or `home`. `close_tab` goes home |
 | Back | `go_back` |
+| Press a control by its name | `click` with `text` |
+| Choose from a list | `select_option` |
+| Long press | `right_click` |
 | Settings pages, shortcuts, share | `search_capabilities`, then `invoke_capability` |
-| See the pixels | `capture_screenshot` |
+| See the pixels, or one element’s | `capture_screenshot` |
 | FSB’s own settings on the phone | `settings` |
 
 A phone refuses `hover`, `execute_js`, `upload_file`, `drop_file`, `set_attribute`, `fill_sheet`, `read_sheet`, `search`, `go_forward`, and `refresh` with `TOOL_NOT_ON_PHONE`, plus a hint that names what to use instead. It also refuses the task runner (`run_task`, `stop_task`, `get_task_status`) and the two replay tools. Nothing is sent to the phone. [The phone as a browser](docs/android-distribution.md#the-phone-as-a-browser) · [Capabilities and playback](docs/phone-capabilities.md)

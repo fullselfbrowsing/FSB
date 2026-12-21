@@ -272,10 +272,10 @@ class ProtectedSessionWiringTest {
     @Test
     fun theLayerIsInNoScreenshotEvenWithOverlays() {
         assertEquals(2, Regex(Regex.escape("val request = protectedSession.quietly(asked)")).findAll(service).count())
-        val sink = between(service, "perception.captureSink = { overlays ->", "perception.sheetVisible")
+        val sink = between(service, "perception.captureSink = { overlays, part ->", "perception.sheetVisible")
         assertTrue(sink.contains("badge.quietly(request)"))
         assertTrue(sink.contains("protectedSession.layerQuietly(asked)"))
-        assertTrue(sink.contains("ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx)"))
+        assertTrue(sink.contains("ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx, part)"))
         assertFalse(service.contains("if (overlays) null else quiet"))
         // Review A-IN-08: with the switch off and no layer up, an overlays-kept screenshot takes today's path, with
         // no quiet step at all; on, or with a layer still up, it clears the layer.
