@@ -38,6 +38,12 @@ const GROK_BOT_MASK = 'url("/assets/providers/grok-bot.png")';
       line-height: 1;
     }
 
+    /* A mark reads left to right on a right-to-left page too. */
+    :host-context([dir='rtl']) {
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+
     :host(.is-grok-bot) {
       width: 1.15em;
       height: 1.15em;

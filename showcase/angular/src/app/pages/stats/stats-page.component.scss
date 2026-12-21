@@ -57,7 +57,7 @@
   -webkit-backdrop-filter: blur(8px);
   text-decoration: none;
   top: 20px;
-  left: 20px;
+  inset-inline-start: 20px;
 }
 
 .stats-back-btn:hover {
@@ -104,7 +104,7 @@
   color: var(--text-muted);
   font-size: 0.6em;
   font-weight: 400;
-  margin-left: 0.5rem;
+  margin-inline-start: 0.5rem;
 }
 
 .stats-sub {
@@ -200,7 +200,7 @@
 
 .stats-fsb-summary {
   min-width: 0;
-  margin-left: auto;
+  margin-inline-start: auto;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -293,7 +293,8 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.3rem 0.7rem 0.3rem 0.5rem;
+  padding-block: 0.3rem;
+  padding-inline: 0.5rem 0.7rem;
   border: 1px solid var(--border-color);
   border-radius: 999px;
   background: color-mix(in srgb, var(--bg-elevated) 78%, transparent);
@@ -530,13 +531,13 @@
 }
 
 .stats-tab-fan-left {
-  right: calc(100% + 14px);
+  inset-inline-end: calc(100% + 14px);
   transform-origin: right center;
   transform: translateY(-50%) translateX(22px) scale(0.8);
 }
 
 .stats-tab-fan-right {
-  left: calc(100% + 14px);
+  inset-inline-start: calc(100% + 14px);
   transform-origin: left center;
   transform: translateY(-50%) translateX(-22px) scale(0.8);
 }
@@ -562,11 +563,30 @@
 }
 
 .stats-tab-fan-left.open::after {
-  right: -18px;
+  inset-inline-end: -18px;
 }
 
 .stats-tab-fan-right.open::after {
-  left: -18px;
+  inset-inline-start: -18px;
+}
+
+/* The views before the current one fan out on the reading start side, the ones after
+   it on the end side, so on a right-to-left page the two fans trade sides and fold
+   back toward the pill from there. Phones stack them instead (max-width: 820px). */
+@media (min-width: 821px) {
+  :host-context([dir='rtl']) .stats-tab-fan-left {
+    transform: translateY(-50%) translateX(-22px) scale(0.8);
+    transform-origin: left center;
+  }
+
+  :host-context([dir='rtl']) .stats-tab-fan-right {
+    transform: translateY(-50%) translateX(22px) scale(0.8);
+    transform-origin: right center;
+  }
+
+  :host-context([dir='rtl']) .stats-tab-fan.open {
+    transform: translateY(-50%) translateX(0) scale(1);
+  }
 }
 
 .stats-tab-fan-track {
@@ -803,13 +823,13 @@
 
   .stats-live-badge,
   .stats-headline {
-    margin-left: 0;
+    margin-inline-start: 0;
     align-self: flex-start;
   }
 
   .stats-fsb-summary {
     width: 100%;
-    margin-left: 0;
+    margin-inline-start: 0;
     justify-content: flex-start;
   }
 
