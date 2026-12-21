@@ -3522,7 +3522,7 @@ async function runCliOutput() {
   // The background refresh is started only by the stdio server, after the
   // transport connects and before the bridge does.
   const stdioSource = indexSource.slice(
-    indexSource.indexOf('async function runStdioServer()'),
+    indexSource.indexOf('async function runStdioServer('),
     indexSource.indexOf('async function runHttpMode('),
   );
   const connectAt = stdioSource.indexOf('await runtime.server.connect(transport);');

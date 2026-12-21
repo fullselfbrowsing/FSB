@@ -335,8 +335,14 @@ async function run() {
   await check('the schemas take no secret, and ids stay at 140 characters at most', () => {
     const fill = tools.fill_credential.schema;
     const pay = tools.use_payment_method.schema;
-    assert.deepEqual(Object.keys(fill).sort(), ['credential_id', 'domain', 'tab_id']);
-    assert.deepEqual(Object.keys(pay).sort(), ['payment_method_id', 'tab_id']);
+    // ref, username_ref and fields name the fields to fill on an Android phone.
+    // A browser is never sent them (mcp/test/phone-adapt.test.ts).
+    assert.deepEqual(Object.keys(fill).sort(), ['credential_id', 'domain', 'ref', 'tab_id', 'username_ref']);
+    assert.deepEqual(Object.keys(pay).sort(), ['fields', 'payment_method_id', 'ref', 'tab_id']);
+    for (const schema of [fill.ref, fill.username_ref, pay.ref, pay.fields]) {
+      assert.equal(schema.safeParse(undefined).success, true, 'a phone-only argument is optional');
+      assert.match(schema.description, /phone/i);
+    }
     assert.equal(fill.credential_id.safeParse('x'.repeat(141)).success, false);
     assert.equal(pay.payment_method_id.safeParse('x'.repeat(141)).success, false);
     assert.equal(pay.payment_method_id.safeParse(undefined).success, true, 'payment_method_id is optional: the user can choose the card on the page');
