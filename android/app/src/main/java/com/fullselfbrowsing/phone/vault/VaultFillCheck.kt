@@ -26,7 +26,7 @@ internal sealed interface FillCheck {
 
 /**
  * The fill check against the opened vault file, which decides over the index (it may be stale): the entry is
- * there, of this kind, for this app, visible to agents and outside a denied group; the switch for its kind is on;
+ * there, of this kind, for this app and visible to agents; the switch for its kind is on;
  * and the fields it fills hold a value. Values are read as FSB's loginSecrets and cardDetails read them. For a
  * card, wanted names the other fields the agent asked for; one that is empty refuses the whole fill.
  */
@@ -35,7 +35,6 @@ internal fun fillCheck(
     id: String,
     kind: VaultKind,
     app: String,
-    denied: Set<String>,
     switches: VaultSwitches,
     wantUsername: Boolean,
     wanted: Set<CardField> = emptySet(),
@@ -44,7 +43,7 @@ internal fun fillCheck(
     if (DevicePinEntry.isMarked(view.customData)) return FillCheck.Missing
     if (VaultModel.classify(view.fields, view.customData) != kind) return FillCheck.Missing
     if (app !in VaultModel.appsOf(view.fields)) return FillCheck.Missing
-    if (!VaultModel.isAgentVisible(view) || VaultModel.inDeniedGroup(view.groupIds, denied)) return FillCheck.Missing
+    if (!VaultModel.isAgentVisible(view)) return FillCheck.Missing
     if (kind == VaultKind.Login && !switches.agentLogins) return FillCheck.LoginsOff
     if (kind == VaultKind.Card && !switches.agentCards) return FillCheck.CardsOff
     return when (kind) {

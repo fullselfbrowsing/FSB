@@ -10,11 +10,9 @@ import android.security.keystore.UserNotAuthenticatedException
 import app.keemobile.kotpass.database.KeePassDatabase
 import app.keemobile.kotpass.database.modifiers.removeEntry
 import app.keemobile.kotpass.models.Entry
-import com.fullselfbrowsing.phone.BuildConfig
 import com.fullselfbrowsing.phone.project.WindowFilter
 import com.fullselfbrowsing.phone.shell.PhoneSettings
 import com.fullselfbrowsing.phone.shell.VaultCopy
-import org.json.JSONArray
 import java.io.File
 import java.security.InvalidKeyException
 import java.security.SecureRandom
@@ -25,8 +23,6 @@ import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import javax.crypto.Cipher
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 
 /**
  * The cipher for one operation, or why there is none. Ready's prompt says whether a fingerprint must release the
@@ -132,16 +128,11 @@ internal object VaultStore {
     }
     private val main by lazy { Handler(Looper.getMainLooper()) }
     private val random = SecureRandom()
-    private val GROUP_ID = Regex("[0-9a-f]{32}")
-    const val MAX_DENIED = 10_000
 
     fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PhoneVault.PREFS, Context.MODE_PRIVATE)
 
     fun index(context: Context): VaultIndex = VaultIndex.fromJson(prefs(context).getString(VaultIndex.INDEX, null))
-
-    /** The groups agents may not use, as 32-hex group ids (FSB's key), at most MAX_DENIED. */
-    fun denied(context: Context): Set<String> = deniedOf(runCatching { prefs(context).getString(VaultIndex.DENIED, null) }.getOrNull())
 
     fun switches(context: Context): VaultSwitches {
         val prefs = prefs(context)
@@ -149,20 +140,6 @@ internal object VaultStore {
             agentLogins = runCatching { prefs.getBoolean(VaultIndex.AGENT_LOGINS, true) }.getOrDefault(true),
             agentCards = runCatching { prefs.getBoolean(VaultIndex.AGENT_CARDS, true) }.getOrDefault(true),
         )
-    }
-
-    internal fun deniedOf(text: String?): Set<String> {
-        if (text == null) return emptySet()
-        return try {
-            val list = JSONArray(text)
-            (0 until list.length()).asSequence()
-                .mapNotNull { list.opt(it) as? String }
-                .filter(GROUP_ID::matches)
-                .take(MAX_DENIED)
-                .toSet()
-        } catch (_: Exception) {
-            emptySet()
-        }
     }
 
     /** Which key wraps the stored vault key (VaultRewrap.kindOf). Reads the prefs only. */
@@ -297,79 +274,70 @@ internal object VaultStore {
     private fun dropCopy(context: Context): Boolean = LockPinVault.clear(context)
 
     /**
-     * Whether the locked-usable copy may exist at all (D2, D5): a debug build, Let the agent unlock with the saved PIN
-     * on, and a secure screen lock. Anything it cannot read counts as no. Asks the Keystore nothing.
+     * Whether the locked-usable copy may exist at all (D2, D5): Let the agent unlock this phone is on, and the phone has
+     * a secure screen lock. Anything it cannot read counts as no. Asks the Keystore nothing.
      */
-    private fun copyAllowed(context: Context): Boolean = BuildConfig.DEBUG &&
-        runCatching { PhoneSettings.read(context).autoUnlock }.getOrDefault(false) &&
-        runCatching { VaultKeyWrap.secure(context) }.getOrDefault(false)
+    private fun copyAllowed(context: Context): Boolean =
+        runCatching { PhoneSettings.autoUnlock(context) }.getOrDefault(false) &&
+            runCatching { VaultKeyWrap.secure(context) }.getOrDefault(false)
 
     /**
-     * Moves each time Settings' switch has changed the copy (autoUnlockSwitched), so its status line reads it again.
-     * Main thread only.
+     * Let the agent unlock this phone turned off, on the Vault tab (quick task 261216-tr0, D2): the switch is stored and
+     * the copy cleared at once on the calling thread, and the copy again on the vault thread behind any run in flight,
+     * so no reconcile that read the switch before it changed can leave one. No vault is opened, and the PIN stays in
+     * the vault. done then runs on main. Turning it on is allowUnlocking, then a run like any other of the tab's.
      */
-    private val devicePinMoves = MutableStateFlow(0)
-    val devicePinChanged: StateFlow<Int> = devicePinMoves
-
-    /**
-     * Turning Let the agent unlock with the saved PIN off or on, from Settings' save (quick task 261216-tr0, D1, D2).
-     * Off clears the copy at once on the calling thread, and again on the vault thread behind any run in flight, so no
-     * reconcile that read the switch before it changed can leave one; no vault is opened. On opens the vault file once
-     * with no prompt, which the phone allows only while it is unlocked, and writes the copy from its one valid entry,
-     * or none; the breaker stays as it is (D3). Either way devicePinChanged then moves, on main.
-     */
-    fun autoUnlockSwitched(context: Context, on: Boolean) {
+    fun stopUnlocking(context: Context, done: () -> Unit) {
         val app = context.applicationContext
-        val moved = { devicePinMoves.value += 1 }
-        if (!on) {
-            dropCopy(app)
-            runCatching { executor.execute { dropCopy(app); main.post { moved() } } }
-            return
+        PhoneSettings.saveAutoUnlock(app, false)
+        dropCopy(app)
+        runCatching { executor.execute { dropCopy(app); main.post { done() } } }.onFailure { done() }
+    }
+
+    /**
+     * Stores Let the agent unlock this phone on, on the vault thread, so it lands behind any turning off still queued
+     * there. It makes no copy: the owner's save of the PIN, or VaultOps.useDevicePin, does (D1), and the tab stores the
+     * switch off again when that did not happen. done gets whether it was stored, on main.
+     */
+    fun allowUnlocking(context: Context, done: (Boolean) -> Unit) {
+        val app = context.applicationContext
+        executor.execute {
+            val stored = runCatching { PhoneSettings.saveAutoUnlock(app, true) }.getOrDefault(false)
+            main.post { done(stored) }
         }
-        runUnprompted(app, write = false, op = { OpResult(Unit, devicePin = DevicePinAction.Arm) }) { moved() }
     }
 
     /**
-     * The locked-usable copy's housekeeping at the accessibility service's start (D2, D5, D6), on the vault thread
-     * with no vault opened: a copy is removed unless the switch is on in a debug build with a secure screen lock, and a
-     * copy an older build wrote, which names no version, is removed whatever they say.
+     * The vault's housekeeping at the accessibility service's start, on the vault thread with no vault opened:
+     * - the locked-usable copy is removed unless its switch is on and the phone has a secure screen lock, and a copy an
+     *   older build wrote, which names no version, is removed whatever they say (D2, D5, D6);
+     * - the groups an earlier build let the owner turn off for agents are cleared. Nothing reads them any more.
      */
-    fun tidyDevicePin(context: Context) {
-        val app = context.applicationContext
-        runCatching { executor.execute { LockPinVault.tidy(app, copyAllowed(app)) } }
-    }
-
-    /**
-     * The Lock screen PIN as Settings' status row reads it (review 2B WR-05): what the vault holds, from the plaintext
-     * index (none while the vault's key is lost, since that vault can no longer be opened), and the copy's side
-     * (devicePinUse). Read on the vault thread behind any run or removal queued before it; done runs on main. Opens no
-     * vault and writes nothing.
-     */
-    fun devicePinStatus(context: Context, done: (held: DevicePinHeld, use: DevicePinUse) -> Unit) {
+    fun tidy(context: Context) {
         val app = context.applicationContext
         runCatching {
             executor.execute {
-                val held = runCatching {
-                    if (recoveryStep(app) == VaultRecovery.Step.OfferNewVault) DevicePinHeld.None else index(app).devicePinHeld()
-                }.getOrDefault(DevicePinHeld.None)
-                val use = devicePinUse(app)
-                main.post { done(held, use) }
+                LockPinVault.tidy(app, copyAllowed(app))
+                runCatching { forgetDenied(prefs(app)) }
             }
         }
     }
 
+    /** Removes the turned-off groups an earlier build stored; true when none is left. */
+    internal fun forgetDenied(prefs: SharedPreferences): Boolean =
+        !prefs.contains(VaultIndex.DENIED) || prefs.edit().remove(VaultIndex.DENIED).commit()
+
     /**
-     * The copy's side of the Lock screen PIN, for the Vault tab's section and Settings' row alike (review 2B WR-05):
-     * whether a copy of this version is there, whether the breaker is on, and whether Let the agent unlock with the
-     * saved PIN is on as saved. Reads only, on the calling thread: no vault is opened and nothing is written. Anything
-     * it cannot read counts as no. Never throws.
+     * The copy's side of the Lock screen PIN, for the Vault tab (review 2B WR-05): whether a copy of this version is
+     * there, whether the breaker is on, and whether Let the agent unlock this phone is on as stored. Reads only, on the
+     * calling thread: no vault is opened and nothing is written. Anything it cannot read counts as no. Never throws.
      */
     fun devicePinUse(context: Context): DevicePinUse {
         val app = context.applicationContext
         return DevicePinUse(
             copy = LockPinVault.has(app),
             tripped = LockPinVault.breakerTripped(app),
-            on = runCatching { PhoneSettings.read(app).autoUnlock }.getOrDefault(false),
+            on = runCatching { PhoneSettings.autoUnlock(app) }.getOrDefault(false),
         )
     }
 
@@ -544,7 +512,7 @@ internal object VaultStore {
     }
 
     /**
-     * Forgot PIN and Delete vault: deletes the vault file, its wrapped key, index, denied groups, switches, backup
+     * Forgot PIN and Delete vault: deletes the vault file, its wrapped key, index, switches, backup
      * record and the locked-usable copy of the Lock screen PIN, and every entry of the earlier vault
      * (VaultRecovery.reset). It asks for no fingerprint. Once the wipe succeeded, the unlocked-device key is deleted,
      * so a new vault's first write makes and tests a fresh one and never reuses a key nothing tested, and the earlier
@@ -580,36 +548,6 @@ internal object VaultStore {
                 return removed && prefs.edit().remove(VaultIndex.LEGACY_LOST).commit()
             }
         }
-    }
-
-    /** What a save of "Groups agents can use" came to. */
-    enum class DeniedSave { Saved, TooMany, Failed }
-
-    /**
-     * Applies the owner's changed ticks to the stored groups agents may not use ("Groups agents can use"), on the
-     * vault thread, as FSB's setAgentGroups does; done runs on main. Groups not named keep their stored setting, so
-     * a denied group the screen's index did not show stays denied. Only 32-hex group ids count. More than MAX_DENIED
-     * is refused with nothing written (TooMany, FSB's tooManyGroupsOff).
-     */
-    fun setDenied(context: Context, choices: List<GroupChoice>, done: (DeniedSave) -> Unit) {
-        val app = context.applicationContext
-        executor.execute {
-            val saved = applyDenied(prefs(app), choices)
-            main.post { done(saved) }
-        }
-    }
-
-    /** setDenied's work against the stored set, read and written here on the vault thread. */
-    internal fun applyDenied(prefs: SharedPreferences, choices: List<GroupChoice>): DeniedSave = try {
-        val stored = deniedOf(prefs.getString(VaultIndex.DENIED, null))
-        val next = GroupTicks.withChoices(stored, choices.filter { GROUP_ID.matches(it.id) }, MAX_DENIED)
-        when {
-            next == null -> DeniedSave.TooMany
-            prefs.edit().putString(VaultIndex.DENIED, JSONArray(next.sorted()).toString()).commit() -> DeniedSave.Saved
-            else -> DeniedSave.Failed
-        }
-    } catch (_: Exception) {
-        DeniedSave.Failed
     }
 
     /** Stores the owner's two agent switches, on the vault thread; done runs on main. */
@@ -706,7 +644,7 @@ internal object VaultStore {
     /**
      * Opens the vault file once, with no prompt and no change, so the reconcile at the end of VaultSequence.run keeps or
      * clears the locked-usable copy of the Lock screen PIN (it never sets one, D1), and a stale index is rebuilt on the
-     * way (quick task 261216-tr0, P-09). The Vault tab runs it on each unlock of a debug build. It bypasses the tab's
+     * way (quick task 261216-tr0, P-09). The Vault tab runs it on each unlock. It bypasses the tab's
      * busy flag and never prompts: a version-1 vault answers UpdatePending and is left alone. No vault key at all
      * (NoKey) means no entry can back a copy, so the copy is cleared (noVaultForgetsCopy), decided and done on the vault
      * thread, so an owner's save queued behind it is never wiped by it (review 2A WR-06). done runs on main whatever the
@@ -822,16 +760,11 @@ internal object VaultStore {
                 return ids.map { legacy.remove(it) }.all { it }
             }
 
-            override fun readDenied(): Set<String> = denied(context)
-
-            // One commit for all, so the groups, the switches and their marks an import chose land together or not
-            // at all. The marks are read here, on the vault thread, not from the preview.
-            override fun commitChoices(denied: Set<String>, turnOn: TurnOnOnce?): Boolean {
-                val kept = denied.filter(GROUP_ID::matches).sorted()
-                if (kept.size > MAX_DENIED) return false
-                val edit = prefs.edit().putString(VaultIndex.DENIED, JSONArray(kept).toString())
-                val writes = turnOn?.writes { key -> runCatching { prefs.getString(key, null) }.getOrNull() }.orEmpty()
-                for ((key, value) in writes) {
+            // One commit for all, so the switches and their marks land together or not at all. The marks are read here,
+            // on the vault thread, not from the preview.
+            override fun commitTurnOn(turnOn: TurnOnOnce): Boolean {
+                val edit = prefs.edit()
+                for ((key, value) in turnOn.writes { key -> runCatching { prefs.getString(key, null) }.getOrNull() }) {
                     when (value) {
                         is String -> edit.putString(key, value)
                         is Boolean -> edit.putBoolean(key, value)
@@ -840,40 +773,34 @@ internal object VaultStore {
                 return edit.commit()
             }
 
-            // The locked-usable copy (quick task 261216-tr0, P-04, review 2 fix pass 1), on this thread. Only a debug
-            // build reads a PIN out of db, decrypting that one entry's Password and nothing else, and only when there is
-            // a copy to compare or the owner's action writes one (review 2A WR-07); a release build decrypts nothing and
-            // only ever clears. LockPinVault zeroes the digits and never throws.
+            // The locked-usable copy (quick task 261216-tr0, P-04, review 2 fix pass 1), on this thread. The PIN is read
+            // out of db, decrypting that one entry's Password and nothing else, only when there is a copy to compare or
+            // the owner's action writes one (review 2A WR-07). LockPinVault zeroes the digits and never throws.
             override fun syncDevicePin(db: KeePassDatabase) {
-                LockPinVault.keepOrClear(context, copyAllowed(context)) { DevicePinEntry.pinFor(BuildConfig.DEBUG, db) }
+                LockPinVault.keepOrClear(context, copyAllowed(context)) { DevicePinEntry.pinOf(db) }
             }
 
             override fun dropDevicePinBefore(changed: KeePassDatabase): PinBefore? =
-                LockPinVault.before(context, copyAllowed(context)) { DevicePinEntry.pinFor(BuildConfig.DEBUG, changed) }
+                LockPinVault.before(context, copyAllowed(context)) { DevicePinEntry.pinOf(changed) }
 
             override fun armDevicePin(db: KeePassDatabase, action: DevicePinAction, before: PinBefore?): PinArm =
-                LockPinVault.arm(context, copyAllowed(context), action, before) { DevicePinEntry.pinFor(BuildConfig.DEBUG, db) }
+                LockPinVault.arm(context, copyAllowed(context), action, before) { DevicePinEntry.pinOf(db) }
         }
     }
 }
 
 /**
- * The Vault tab's operations, as pure functions over the database. New entries go into groupId, or FSB's save group
- * when it is null; a delete removes the entry for good, as FSB's does (kotpass records it as a deleted object).
+ * The Vault tab's operations, as pure functions over the database. New entries go into FSB's save group; a delete removes the entry for good, as FSB's does (kotpass records it as a deleted object).
  * draft and reveal only read: they never change the file.
  */
 internal object VaultOps {
-    /** The group to add to: null for FSB's save group; a group that is gone or in the Recycle Bin is refused. */
-    private fun groupFor(db: KeePassDatabase, groupId: String?): UUID? =
-        groupId?.let { VaultEdits.usableGroup(db, it) ?: throw VaultInvalid("group") }
-
-    fun addLogin(input: LoginInput, groupId: String? = null): (KeePassDatabase) -> OpResult<String> = { db ->
-        val created = VaultModel.createLogin(db, input, groupFor(db, groupId))
+    fun addLogin(input: LoginInput): (KeePassDatabase) -> OpResult<String> = { db ->
+        val created = VaultModel.createLogin(db, input)
         OpResult(created.id, created.db)
     }
 
-    fun addCard(input: CardInput, groupId: String? = null): (KeePassDatabase) -> OpResult<String> = { db ->
-        val created = VaultModel.createCard(db, input, group = groupFor(db, groupId))
+    fun addCard(input: CardInput): (KeePassDatabase) -> OpResult<String> = { db ->
+        val created = VaultModel.createCard(db, input)
         OpResult(created.id, created.db)
     }
 
@@ -883,9 +810,9 @@ internal object VaultOps {
     }
 
     /** VaultEdits.edit: the database to save only when the answer is Updated. */
-    fun edit(id: String, login: LoginInput?, card: CardInput?, groupId: String?, expectedModified: Long?):
+    fun edit(id: String, login: LoginInput?, card: CardInput?, expectedModified: Long?):
         (KeePassDatabase) -> OpResult<EditResult> = { db ->
-        val (result, changed) = VaultEdits.edit(db, id, login, card, groupId, expectedModified)
+        val (result, changed) = VaultEdits.edit(db, id, login, card, expectedModified)
         OpResult(result, changed)
     }
 
@@ -918,6 +845,14 @@ internal object VaultOps {
     }
 
     /**
+     * Let the agent unlock this phone turned on with a PIN already saved (D1): read only, and the answer says what it came
+     * to. The copy takes the file's one valid entry; a tripped breaker stays on, and the answer says so.
+     */
+    fun useDevicePin(): (KeePassDatabase) -> OpResult<PinArm> = {
+        OpResult(PinArm.NotArmed, devicePin = DevicePinAction.Arm, withArm = { arm -> arm })
+    }
+
+    /**
      * Use it anyway (D3): after a save the breaker kept, the owner's explicit choice to let FSB use the saved PIN. Read
      * only; it resets the breaker only while the copy already holds the file's one valid entry, and writes no copy.
      */
@@ -944,43 +879,37 @@ internal object VaultOps {
     }
 
     /**
-     * Import's Merge (FSB's importVault, mode merge): source merged into the vault, appMap's ticked apps applied,
-     * and choices stored by the same run, the file's root id read as the vault's. Choices over MAX_DENIED groups
-     * refuse the import before anything is merged or written.
+     * Import's Merge (FSB's importVault, mode merge): source merged into the vault and appMap's ticked apps applied.
      */
-    fun merge(source: KeePassDatabase, appMap: Map<String, String>, choices: ImportChoices):
-        (KeePassDatabase) -> OpResult<ImportStats> = { db -> imported(db, db, source, appMap, choices) }
+    fun merge(source: KeePassDatabase, appMap: Map<String, String>): (KeePassDatabase) -> OpResult<ImportStats> =
+        { db -> imported(db, db, source, appMap) }
 
     /**
      * Import's Replace (binding answer 1): a fresh vault with the same key, header and root, source merged into it
      * with its Recycle Bin skipped, the vault's previous entries, groups and attachments gone. Entries still in the
      * old per-entry store are not touched; the move picks them up as before.
      */
-    fun replace(source: KeePassDatabase, appMap: Map<String, String>, choices: ImportChoices):
-        (KeePassDatabase) -> OpResult<ImportStats> = { db -> imported(db, ImportMerge.emptied(db), source, appMap, choices) }
+    fun replace(source: KeePassDatabase, appMap: Map<String, String>): (KeePassDatabase) -> OpResult<ImportStats> =
+        { db -> imported(db, ImportMerge.emptied(db), source, appMap) }
 
     /**
      * own is the vault as it was, target what the import merges into (own, or Replace's emptied copy). The agent
      * switches to turn on come from the file written, never from the preview (TurnOnOnce.of). An import that leaves
      * the vault exactly as it was changes nothing: the file is not written and no change is counted, while the
-     * choices are still stored by the run.
+     * switches are still stored by the run.
      */
     private fun imported(
         own: KeePassDatabase,
         target: KeePassDatabase,
         source: KeePassDatabase,
         appMap: Map<String, String>,
-        choices: ImportChoices,
     ): OpResult<ImportStats> {
-        if (choices.refusal() != null) throw VaultInvalid("groups")
         val (merged, stats) = ImportMerge.merge(target, source, appMap)
-        val denied = ImportMerge.rootRenamed(choices.denied, source, merged)
-        val turnOn = TurnOnOnce.of(own, merged, denied)
         val same = ImportMerge.unchanged(own, merged)
         return OpResult(
             stats.copy(changedVault = !same),
             if (same) null else merged,
-            choices = choices.copy(denied = denied, turnOn = turnOn),
+            turnOn = TurnOnOnce.of(own, merged),
         )
     }
 }

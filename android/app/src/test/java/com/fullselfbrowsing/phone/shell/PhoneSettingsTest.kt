@@ -56,17 +56,18 @@ class PhoneSettingsTest {
         val chosen = PhoneSettings(
             reconnect = false, retentionDays = 7, storageMb = 512,
             volumeKill = false, approvalSeconds = 10, screenshotPx = 1080,
-            wakeForAgent = true, autoUnlock = true,
+            wakeForAgent = true,
             usageReports = false, failureReports = false,
             replayPx = 1080, changeReports = false, debugMode = true,
         )
         chosen.save(context)
-        assertEquals(chosen, PhoneSettings.read(context, debug = true))
+        assertEquals(chosen, PhoneSettings.read(context))
+        // The Vault tab's own switch is not one of these choices, so a save in Settings never writes it.
         assertEquals(
             setOf(
                 PhoneSettings.RECONNECT, PhoneSettings.RETENTION_DAYS, PhoneSettings.STORAGE_MB,
                 PhoneSettings.VOLUME_KILL, PhoneSettings.APPROVAL_SECONDS, PhoneSettings.SCREENSHOT_PX,
-                PhoneSettings.WAKE_FOR_AGENT, PhoneSettings.AUTO_UNLOCK, PhoneSettings.USAGE_REPORTS, PhoneSettings.FAILURE_REPORTS,
+                PhoneSettings.WAKE_FOR_AGENT, PhoneSettings.USAGE_REPORTS, PhoneSettings.FAILURE_REPORTS,
                 PhoneSettings.REPLAY_PX, PhoneSettings.CHANGE_REPORTS, PhoneSettings.DEBUG_MODE,
             ),
             prefs.all.keys,
@@ -98,7 +99,7 @@ class PhoneSettingsTest {
         val chosen = PhoneSettings(
             reconnect = false, retentionDays = 7, storageMb = 512,
             volumeKill = false, approvalSeconds = 10, screenshotPx = 1080,
-            wakeForAgent = true, autoUnlock = true,
+            wakeForAgent = true,
             replayPx = 1080, changeReports = false, debugMode = true,
         )
         val wrong = mapOf<String, (SharedPreferences.Editor) -> Unit>(
@@ -109,7 +110,6 @@ class PhoneSettingsTest {
             PhoneSettings.APPROVAL_SECONDS to { it.putString(PhoneSettings.APPROVAL_SECONDS, "20") },
             PhoneSettings.SCREENSHOT_PX to { it.putLong(PhoneSettings.SCREENSHOT_PX, 1080L) },
             PhoneSettings.WAKE_FOR_AGENT to { it.putInt(PhoneSettings.WAKE_FOR_AGENT, 1) },
-            PhoneSettings.AUTO_UNLOCK to { it.putInt(PhoneSettings.AUTO_UNLOCK, 1) },
             PhoneSettings.REPLAY_PX to { it.putString(PhoneSettings.REPLAY_PX, "1080") },
             PhoneSettings.CHANGE_REPORTS to { it.putString(PhoneSettings.CHANGE_REPORTS, "false") },
             PhoneSettings.DEBUG_MODE to { it.putInt(PhoneSettings.DEBUG_MODE, 1) },
@@ -118,7 +118,7 @@ class PhoneSettingsTest {
             setOf(
                 PhoneSettings.RECONNECT, PhoneSettings.RETENTION_DAYS, PhoneSettings.STORAGE_MB,
                 PhoneSettings.VOLUME_KILL, PhoneSettings.APPROVAL_SECONDS, PhoneSettings.SCREENSHOT_PX,
-                PhoneSettings.WAKE_FOR_AGENT, PhoneSettings.AUTO_UNLOCK, PhoneSettings.REPLAY_PX,
+                PhoneSettings.WAKE_FOR_AGENT, PhoneSettings.REPLAY_PX,
                 PhoneSettings.CHANGE_REPORTS, PhoneSettings.DEBUG_MODE,
             ),
             wrong.keys,
@@ -131,7 +131,7 @@ class PhoneSettingsTest {
             editor.apply()
             // The strict store does throw for this key's own typed read, so the value below is the fallback.
             val switch = key in setOf(PhoneSettings.RECONNECT, PhoneSettings.VOLUME_KILL, PhoneSettings.WAKE_FOR_AGENT,
-                PhoneSettings.AUTO_UNLOCK, PhoneSettings.CHANGE_REPORTS, PhoneSettings.DEBUG_MODE)
+                PhoneSettings.CHANGE_REPORTS, PhoneSettings.DEBUG_MODE)
             val thrown = runCatching { if (switch) strict.getBoolean(key, false) else strict.getInt(key, 0) }.exceptionOrNull()
             assertTrue(key, thrown is ClassCastException)
             val expected = when (key) {
@@ -141,19 +141,20 @@ class PhoneSettingsTest {
                 PhoneSettings.VOLUME_KILL -> chosen.copy(volumeKill = d.volumeKill)
                 PhoneSettings.APPROVAL_SECONDS -> chosen.copy(approvalSeconds = d.approvalSeconds)
                 PhoneSettings.WAKE_FOR_AGENT -> chosen.copy(wakeForAgent = d.wakeForAgent)
-                PhoneSettings.AUTO_UNLOCK -> chosen.copy(autoUnlock = d.autoUnlock)
                 PhoneSettings.REPLAY_PX -> chosen.copy(replayPx = d.replayPx)
                 PhoneSettings.CHANGE_REPORTS -> chosen.copy(changeReports = d.changeReports)
                 PhoneSettings.DEBUG_MODE -> chosen.copy(debugMode = d.debugMode)
                 else -> chosen.copy(screenshotPx = d.screenshotPx)
             }
-            assertEquals(key, expected, PhoneSettings.read(strictContext, debug = true))
+            assertEquals(key, expected, PhoneSettings.read(strictContext))
         }
         // Every key wrong at once reads as the defaults.
         val all = strict.edit()
         wrong.values.forEach { it(all) }
         all.apply()
-        assertEquals(PhoneSettings(), PhoneSettings.read(strictContext, debug = true))
+        assertEquals(PhoneSettings(), PhoneSettings.read(strictContext))
+        strict.edit().putInt(PhoneSettings.AUTO_UNLOCK, 1).apply()
+        assertFalse(PhoneSettings.autoUnlock(strictContext))
     }
 
     @Test fun aReportingSwitchOfAnotherTypeReadsAsOff() {
@@ -167,35 +168,25 @@ class PhoneSettingsTest {
         assertEquals(PhoneSettings(usageReports = false), PhoneSettings.read(strictContext))
         strict.edit().remove(PhoneSettings.USAGE_REPORTS).putInt(PhoneSettings.FAILURE_REPORTS, 1).apply()
         assertEquals(PhoneSettings(failureReports = false), PhoneSettings.read(strictContext))
-        // A release build reports as a debug one does.
-        assertEquals(PhoneSettings(), PhoneSettings.read(context, debug = false))
     }
 
     @Test fun bothProtectedSessionSwitchesAreOffByDefault() {
         // Quick task 261216-j18, D-01, and 261216-tr0: wake the phone, and unlock it.
-        val d = PhoneSettings()
-        assertFalse(d.wakeForAgent)
-        assertFalse(d.autoUnlock)
+        assertFalse(PhoneSettings().wakeForAgent)
+        assertFalse(PhoneSettings.autoUnlock(context))
         assertEquals("wakeForAgent", PhoneSettings.WAKE_FOR_AGENT)
         assertEquals("autoUnlock", PhoneSettings.AUTO_UNLOCK)
-        assertEquals(PhoneSettings(), PhoneSettings.read(context, debug = true))
-        assertEquals(PhoneSettings(), PhoneSettings.read(context, debug = false))
     }
 
-    @Test fun aReleaseBuildWakesThePhoneAndReadsAutoUnlockAsOff() {
-        prefs.edit()
-            .putBoolean(PhoneSettings.WAKE_FOR_AGENT, true)
-            .putBoolean(PhoneSettings.AUTO_UNLOCK, true)
-            .putBoolean(PhoneSettings.RECONNECT, false)
-            .apply()
-        val release = PhoneSettings.read(context, debug = false)
-        assertTrue(release.wakeForAgent)
-        assertFalse(release.autoUnlock)
-        // Only the one debug switch: every other choice reads as stored.
-        assertEquals(PhoneSettings(reconnect = false, wakeForAgent = true), release)
-        val debug = PhoneSettings.read(context, debug = true)
-        assertTrue(debug.wakeForAgent && debug.autoUnlock)
-        assertEquals(PhoneSettings(reconnect = false, wakeForAgent = true, autoUnlock = true), debug)
+    @Test fun letTheAgentUnlockIsStoredByItselfAndASaveInSettingsNeverTouchesIt() {
+        // Phase 11, step 8: the switch moved to the Vault tab, in every build, and acts at once.
+        assertTrue(PhoneSettings.saveAutoUnlock(context, true))
+        assertTrue(PhoneSettings.autoUnlock(context))
+        PhoneSettings(reconnect = false, wakeForAgent = true).save(context)
+        assertTrue(PhoneSettings.autoUnlock(context))
+        assertEquals(PhoneSettings(reconnect = false, wakeForAgent = true), PhoneSettings.read(context))
+        assertTrue(PhoneSettings.saveAutoUnlock(context, false))
+        assertFalse(PhoneSettings.autoUnlock(context))
     }
 
     @Test fun everyDefaultIsOneOfItsChoices() {

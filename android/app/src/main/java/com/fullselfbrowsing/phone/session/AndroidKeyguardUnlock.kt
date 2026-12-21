@@ -1,6 +1,5 @@
 package com.fullselfbrowsing.phone.session
 
-import com.fullselfbrowsing.phone.BuildConfig
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.shell.PhoneSettings
 import com.fullselfbrowsing.phone.vault.LockPinVault
@@ -18,11 +17,11 @@ internal class AndroidKeyguardUnlock(private val service: PhoneAccessibilityServ
     override val enabled: Boolean
         get() {
             val settings = PhoneSettings.read(service)
-            // Effective only with Allow agent to wake phone on, Let the agent unlock on, a PIN stored, breaker not tripped.
+            // Effective only with Allow agent to wake phone on, Let the agent unlock this phone on, a PIN stored, and the
+            // breaker not tripped.
             return gate(
-                debug = BuildConfig.DEBUG,
                 wakeForAgent = settings.wakeForAgent,
-                autoUnlock = settings.autoUnlock,
+                autoUnlock = PhoneSettings.autoUnlock(service),
                 has = LockPinVault.has(service),
                 tripped = LockPinVault.breakerTripped(service),
             )
@@ -46,11 +45,11 @@ internal class AndroidKeyguardUnlock(private val service: PhoneAccessibilityServ
     companion object {
         /**
          * The real-PIN gate (tr0 WR-01-B): FSB types the owner's real PIN onto the system bouncer only when ALL of these
-         * hold — a debug build, Allow agent to wake phone on, Let the agent unlock with the saved PIN on, a PIN stored,
-         * and the breaker not tripped. Pure, so every combination is table-tested off-device, and dropping any conjunct
+         * hold: Allow agent to wake phone on, Let the agent unlock this phone on, a PIN stored, and the breaker not
+         * tripped. Pure, so every combination is table-tested off-device, and dropping any conjunct
          * (e.g. leaving only wakeForAgent) fails that test instead of silently entering the real PIN.
          */
-        fun gate(debug: Boolean, wakeForAgent: Boolean, autoUnlock: Boolean, has: Boolean, tripped: Boolean): Boolean =
-            debug && wakeForAgent && autoUnlock && has && !tripped
+        fun gate(wakeForAgent: Boolean, autoUnlock: Boolean, has: Boolean, tripped: Boolean): Boolean =
+            wakeForAgent && autoUnlock && has && !tripped
     }
 }

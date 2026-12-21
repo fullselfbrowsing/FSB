@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
-import com.fullselfbrowsing.phone.BuildConfig
 
 /**
  * The choices the phone makes for the agent, set in the control panel's Settings tab. They are plain choices,
@@ -33,11 +32,6 @@ internal data class PhoneSettings(
      * instead of stopping the agent (quick task 261216-j18).
      */
     val wakeForAgent: Boolean = false,
-    /**
-     * Let the agent unlock with the saved PIN: FSB enters the phone's real PIN on the system lock screen when it wakes
-     * a securely-locked phone (quick task 261216-tr0). Debug builds only, and effective only with [wakeForAgent] on.
-     */
-    val autoUnlock: Boolean = false,
     /** Send anonymous usage data (quick task 261221-8yq). On until the owner turns it off, as in FSB's extension. */
     val usageReports: Boolean = true,
     /** Share failure diagnostics. Nothing is shared while [usageReports] is off, whatever this says. */
@@ -67,7 +61,6 @@ internal data class PhoneSettings(
             .putInt(APPROVAL_SECONDS, approvalSeconds)
             .putInt(SCREENSHOT_PX, screenshotPx)
             .putBoolean(WAKE_FOR_AGENT, wakeForAgent)
-            .putBoolean(AUTO_UNLOCK, autoUnlock)
             .putBoolean(USAGE_REPORTS, usageReports)
             .putBoolean(FAILURE_REPORTS, failureReports)
             .putInt(REPLAY_PX, replayPx)
@@ -106,11 +99,8 @@ internal data class PhoneSettings(
          * The stored choices. A value outside its choices, a hand edit or an older build's, reads as the default, and
          * so does a value stored as another type: Android's prefs throw ClassCastException for one, and the service
          * reads these on its start path and in the socket's close callback (review A-WR-03).
-         *
-         * Auto-unlock reads as stored only in a debug build ([debug]); a release build reads it as off, whatever is
-         * stored (quick task 261216-tr0).
          */
-        fun read(context: Context, debug: Boolean = BuildConfig.DEBUG): PhoneSettings = with(prefs(context)) {
+        fun read(context: Context): PhoneSettings = with(prefs(context)) {
             val d = PhoneSettings()
             PhoneSettings(
                 reconnect = orDefault(d.reconnect) { getBoolean(RECONNECT, d.reconnect) },
@@ -124,7 +114,6 @@ internal data class PhoneSettings(
                 screenshotPx = orDefault(d.screenshotPx) { getInt(SCREENSHOT_PX, d.screenshotPx) }
                     .takeIf { it in SCREENSHOT_CHOICES } ?: d.screenshotPx,
                 wakeForAgent = orDefault(d.wakeForAgent) { getBoolean(WAKE_FOR_AGENT, d.wakeForAgent) },
-                autoUnlock = debug && orDefault(d.autoUnlock) { getBoolean(AUTO_UNLOCK, d.autoUnlock) },
                 usageReports = orDefault(false) { getBoolean(USAGE_REPORTS, d.usageReports) },
                 failureReports = orDefault(false) { getBoolean(FAILURE_REPORTS, d.failureReports) },
                 replayPx = orDefault(d.replayPx) { getInt(REPLAY_PX, d.replayPx) }
@@ -133,6 +122,18 @@ internal data class PhoneSettings(
                 debugMode = orDefault(d.debugMode) { getBoolean(DEBUG_MODE, d.debugMode) },
             )
         }
+
+        /**
+         * Let the agent unlock this phone: FSB enters the phone's own PIN on the lock screen when it wakes a
+         * securely-locked phone (quick task 261216-tr0). Off until the owner turns it on, and effective only with
+         * [PhoneSettings.wakeForAgent] on. The Vault tab's switch, which acts at once, is its only writer, so it is kept
+         * beside these choices and out of the Settings draft: a Save there can never put an older value back.
+         */
+        fun autoUnlock(context: Context): Boolean = orDefault(false) { prefs(context).getBoolean(AUTO_UNLOCK, false) }
+
+        /** Stores [autoUnlock], committed before it returns; false when it could not be. */
+        fun saveAutoUnlock(context: Context, on: Boolean): Boolean =
+            prefs(context).edit().putBoolean(AUTO_UNLOCK, on).commit()
 
         /** One typed read, or [fallback] when it throws, as a value of another type makes it. */
         private inline fun <T> orDefault(fallback: T, read: () -> T): T =

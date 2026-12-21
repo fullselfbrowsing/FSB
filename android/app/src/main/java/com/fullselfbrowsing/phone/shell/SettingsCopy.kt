@@ -1,10 +1,6 @@
 package com.fullselfbrowsing.phone.shell
 
 import com.fullselfbrowsing.phone.bridge.PairingPayload
-import com.fullselfbrowsing.phone.vault.DevicePinBlock
-import com.fullselfbrowsing.phone.vault.DevicePinHeld
-import com.fullselfbrowsing.phone.vault.DevicePinStatus
-import com.fullselfbrowsing.phone.vault.DevicePinUse
 import java.time.ZoneId
 import java.util.Locale
 
@@ -150,65 +146,6 @@ internal object SettingsCopy {
     const val WAKE_HINT = "When a call needs the screen, FSB wakes the phone, waits 20 seconds for you to unlock it, " +
         "and locks it again when the agent finishes, after 60 seconds without a call, or when you touch the screen. " +
         "Off, a call on a locked phone stops the agent and removes its pairing."
-    // Real lock-screen auto-unlock (quick task 261216-tr0), in debug builds only.
-    const val AUTO_UNLOCK = "Let the agent unlock with the saved PIN"
-
-    /** Phone wording: the lock screen PIN, never seen by the agent, and gated on Allow agent to wake phone (I-e). */
-    const val AUTO_UNLOCK_HINT = "Debug only. When a protected session wakes a locked phone, " +
-        "FSB enters your lock screen PIN on the lock screen itself. The agent never sees it. " +
-        "It works only with Allow agent to wake phone on."
-
-    // The Lock screen PIN's status row (revision R3): the PIN itself is saved in the Vault tab, never here.
-    const val LOCK_PIN = "Lock screen PIN"
-    const val LOCK_PIN_SAVED = "Saved"
-    const val LOCK_PIN_NOT_SAVED = "Not saved"
-    const val LOCK_PIN_ADD = "Add your lock screen PIN in the Vault tab."
-
-    /**
-     * The circuit breaker tripped: a submitted PIN did not unlock, so auto-unlock stays off until the owner saves the
-     * Lock screen PIN in the Vault tab again. It asks for a check first, never for the same digits again (W2).
-     */
-    const val LOCK_PIN_DISABLED = "Turned off after a failed unlock. Check it matches your current lock screen PIN, " +
-        "then save it in the Vault tab."
-
-    /** The switch is off, so FSB keeps no copy of the PIN (review 2 fix pass 1, D2). */
-    const val LOCK_PIN_OFF = "While this is off, FSB keeps no copy of the PIN that works while the phone is locked."
-
-    // Review 2B WR-05, 2A IN-05: the Vault tab's entry says the same, in its own words (VaultCopy.devicePinLine).
-    const val LOCK_PIN_MANY = "More than one lock screen PIN is in the Vault tab, so FSB uses none. Delete the extra " +
-        "ones there."
-    const val LOCK_PIN_UNUSABLE = "The lock screen PIN in the Vault tab isn’t 4 to 16 digits, so FSB can’t use it. " +
-        "Change it there."
-    const val LOCK_PIN_NOT_IN_USE = "Not in use yet. To use it, save it again in the Vault tab."
-    const val LOCK_PIN_HINT = "Kept in the vault as an entry hidden from agents. While this is on, FSB also keeps one " +
-        "encrypted copy on this phone that works while it is locked. Never sent to the agent or over the bridge."
-
-    /**
-     * Saved or Not saved (R3), from the same answer the Vault tab's entry shows (DevicePinStatus.saved): Saved when the
-     * vault holds the one PIN FSB would type, as the tab's entry says Saved (review 2B WR-05). Whether FSB will type it
-     * now is the line under it.
-     */
-    fun lockPinSaved(held: DevicePinHeld, use: DevicePinUse): Boolean = DevicePinStatus.saved(held, use.copy)
-
-    /**
-     * The status row's line under Saved or Not saved, and whether it is a warning: the first reason FSB will not type
-     * the PIN (DevicePinStatus.blocks), the one the Vault tab's entry also shows. The breaker's line comes first,
-     * whatever the copy and the switch say, so a failed unlock is never hidden behind Not saved (review 2A IN-02). Then,
-     * with the switch off, that FSB keeps no copy; then what is wrong with the PIN in the Vault tab, or where to add
-     * one; then that a saved PIN is not in use yet. on is the switch as saved, the one that keeps or drops the copy;
-     * nothing when FSB will type it.
-     */
-    fun lockPinLine(held: DevicePinHeld, use: DevicePinUse, on: Boolean): Pair<String, Boolean>? =
-        when (DevicePinStatus.blocks(held, use.copy(on = on)).firstOrNull()) {
-            DevicePinBlock.Tripped -> LOCK_PIN_DISABLED to true
-            DevicePinBlock.SwitchOff -> LOCK_PIN_OFF to false
-            DevicePinBlock.Many -> LOCK_PIN_MANY to true
-            DevicePinBlock.Unusable -> LOCK_PIN_UNUSABLE to true
-            DevicePinBlock.NoPin -> LOCK_PIN_ADD to false
-            DevicePinBlock.NotInUse -> LOCK_PIN_NOT_IN_USE to true
-            null -> null
-        }
-
     // Privacy and developer.
     const val USAGE_REPORTS = "Send anonymous usage data"
     const val USAGE_REPORTS_HINT = "Tokens used, MCP client name, active agent count. No URLs, prompts or " +

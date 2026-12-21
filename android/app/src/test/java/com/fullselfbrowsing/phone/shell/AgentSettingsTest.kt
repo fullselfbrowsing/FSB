@@ -20,7 +20,7 @@ class AgentSettingsTest {
         override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = files.getOrPut(name) { MemoryPrefs() }
     }
     private val rules = mapOf("default" to "AUTO", "apps" to mapOf("com.authy.authy" to "OFF"))
-    private val settings = AgentSettings(context, { rules }, debug = true)
+    private val settings = AgentSettings(context, { rules })
 
     private fun read(key: Any? = null) = settings.handle(AgentSettings.READ, JSONObject().apply { if (key != null) put("key", key) })
     private fun write(key: Any?, value: Any? = null) =
@@ -61,7 +61,10 @@ class AgentSettingsTest {
         val stored = files.values.flatMap { it.all.keys }.toSet()
         val keys = (read().payload["settings"] as Map<*, *>).keys
         for (key in stored) assertTrue("$key", key in keys)
-        assertEquals("what the tool adds", setOf("appRules"), keys - stored)
+        // autoUnlock is stored on its own, by the Vault tab's switch, never with the rest of Settings.
+        assertEquals("what the tool adds", setOf("appRules", "autoUnlock"), keys - stored)
+        assertTrue(PhoneSettings.saveAutoUnlock(context, true))
+        assertEquals(true, read("autoUnlock").payload["value"])
     }
 
     @Test
@@ -97,7 +100,7 @@ class AgentSettingsTest {
             PhoneAppearance(theme = "Dark", pillPosition = "bottom", highlights = false, ripples = false),
             PhoneAppearance.read(context),
         )
-        assertEquals(PhoneSettings(screenshotPx = 1080), PhoneSettings.read(context, debug = true))
+        assertEquals(PhoneSettings(screenshotPx = 1080), PhoneSettings.read(context))
         val again = write("theme", "Dark")
         assertTrue(again.success)
         assertEquals(emptyList<String>(), again.payload["changed"])
@@ -106,10 +109,10 @@ class AgentSettingsTest {
 
     @Test
     fun aWriteLeavesTheOwnersChoicesAsTheyAre() {
-        val chosen = PhoneSettings(reconnect = false, retentionDays = 90, volumeKill = false, approvalSeconds = 10, wakeForAgent = true, autoUnlock = true)
+        val chosen = PhoneSettings(reconnect = false, retentionDays = 90, volumeKill = false, approvalSeconds = 10, wakeForAgent = true)
         chosen.save(context)
         write("screenshotPx", "1080")
-        assertEquals(chosen.copy(screenshotPx = 1080), PhoneSettings.read(context, debug = true))
+        assertEquals(chosen.copy(screenshotPx = 1080), PhoneSettings.read(context))
     }
 
     @Test
@@ -124,6 +127,7 @@ class AgentSettingsTest {
         }
         assertTrue((write("appRules").payload["recoveryHint"] as String).endsWith("under Safeguard."))
         assertTrue((write("wakeForAgent").payload["recoveryHint"] as String).endsWith("under Settings."))
+        assertTrue((write("autoUnlock").payload["recoveryHint"] as String).endsWith("under Vault."))
         assertTrue("nothing was stored", files.values.all { it.all.isEmpty() })
     }
 
@@ -159,11 +163,12 @@ class AgentSettingsTest {
     }
 
     @Test
-    fun aReleaseBuildReadsTheSwitchItDoesNotHaveAsOff() {
-        PhoneSettings(wakeForAgent = true, autoUnlock = true).save(context)
-        val release = AgentSettings(context, { rules }, debug = false)
-        val values = release.handle(AgentSettings.READ, JSONObject()).payload["settings"] as Map<*, *>
-        assertEquals(true, values["wakeForAgent"])
-        assertEquals(false, values["autoUnlock"])
+    fun theVaultTabsUnlockSwitchReadsAsItIsStored() {
+        fun values() = settings.handle(AgentSettings.READ, JSONObject()).payload["settings"] as Map<*, *>
+        assertEquals(false, values()["autoUnlock"])
+        PhoneSettings(wakeForAgent = true).save(context)
+        PhoneSettings.saveAutoUnlock(context, true)
+        assertEquals(true, values()["wakeForAgent"])
+        assertEquals(true, values()["autoUnlock"])
     }
 }

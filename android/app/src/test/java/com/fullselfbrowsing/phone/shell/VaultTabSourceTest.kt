@@ -1,9 +1,11 @@
 package com.fullselfbrowsing.phone.shell
 
+import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import com.fullselfbrowsing.phone.vault.IndexEntry
-import com.fullselfbrowsing.phone.vault.IndexGroup
+import com.fullselfbrowsing.phone.vault.VaultIndex
 import com.fullselfbrowsing.phone.vault.VaultKind
 import com.fullselfbrowsing.phone.vault.VaultLock
+import com.fullselfbrowsing.phone.vault.VaultStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -100,43 +102,38 @@ class VaultTabSourceTest {
         }
     }
 
-    @Test fun theDeniedGroupsAreStoredOnTheVaultThreadWithinTheirCap() {
-        val store = source("vault/VaultStore.kt")
-        val set = store.substringAfter("fun setDenied(").substringBefore("\n    }\n")
-        for (expression in listOf("executor.execute", "applyDenied(prefs(app), choices)", "main.post { done(saved) }")) {
-            assertTrue(expression, set.contains(expression))
+    /** Phase 11, step 8, the owner's choice: no group is kept from the agent, and the choices stored before are cleared. */
+    @Test fun noGroupScreenIsLeftAndTheStoredGroupChoicesAreCleared() {
+        for (file in File(repo(), "$root/shell").listFiles { file -> file.name.startsWith("Vault") }!!) {
+            for (gone in listOf("GroupTicks", "IndexGroup", "setDenied", "GroupSelect", "GroupsScreen", "VaultCopy.GROUPS")) {
+                assertFalse("${file.name} names $gone", file.readText().contains(gone))
+            }
         }
-        // The behaviour itself, against MemoryPrefs, is VaultDeniedSaveTest's.
-        val apply = store.substringAfter("internal fun applyDenied(").substringBefore("\n    }\n")
-        assertTrue(apply.indexOf("prefs.getString(VaultIndex.DENIED, null)") in 0 until apply.indexOf(".commit()"))
-        assertTrue(apply.contains("GroupTicks.withChoices(stored, choices.filter { GROUP_ID.matches(it.id) }, MAX_DENIED)"))
-        // The screen sends only the changed ticks, never a whole set built from its own index.
-        val cards = source("shell/VaultCards.kt")
-        assertTrue(cards.contains("VaultStore.setDenied(context, GroupTicks.choices(groups, on, wasOn))"))
-        assertTrue(cards.contains("val wasOn = remember(groups, denied) { GroupTicks.ticksOf(groups, denied) }"))
-        assertTrue(cards.contains("VaultStore.DeniedSave.TooMany -> error = VaultCopy.TOO_MANY_GROUPS_OFF"))
-        assertFalse(cards.contains("GroupTicks.deniedFrom("))
+        val old = MemoryPrefs()
+        assertTrue(VaultStore.forgetDenied(old))
+        old.edit().putString(VaultIndex.DENIED, "[\"${"a".repeat(32)}\"]").putBoolean(VaultIndex.AGENT_CARDS, false).commit()
+        assertTrue(VaultStore.forgetDenied(old))
+        // Only that one: the owner's two switches stay as they set them.
+        assertEquals(setOf(VaultIndex.AGENT_CARDS), old.all.keys)
     }
 
     @Test fun showDisplaysOneValueForTenSecondsAndDropsItOnLeaveOrLock() {
         val cards = source("shell/VaultCards.kt")
         for (expression in listOf(
-            "var shown by remember { mutableStateOf<Pair<String, String>?>(null) }",
-            // SHOW_MS, the one Show time (review 2B IN-10); ShowRulesTest runs the hold.
+            "var shown by remember { mutableStateOf<Shown?>(null) }",
+            // SHOW_MS, the one Show time (review 2B IN-10); ShowRulesTest runs the hold and the drops.
             "LaunchedEffect(shown) { if (shown != null) ShowRules.hideAfter { shown = null } }",
-            "LaunchedEffect(lock) { if (lock != LockState.Unlocked) shown = null }",
+            "LaunchedEffect(lock, visibleIds, shown) {\n" +
+                "        if (shown != null && !ShowRules.stays(shown, lock, VaultLock.generation, visibleIds)) shown = null\n",
             "DisposableEffect(Unit) { onDispose { shown = null } }",
-            "LaunchedEffect(visibleIds, shown) { if (shown?.first?.let { it !in visibleIds } == true) shown = null }",
             "ops.closed || VaultLock.generation != generation || VaultLock.state.value != LockState.Unlocked -> Unit",
             "VaultOps.reveal(entry.id)",
+            // The lock screen PIN reads through its own op, never the saved entries' (review 2B IN-07).
+            "reveal(id, VaultCopy.SHOW_DEVICE_PIN, VaultCopy.DEVICE_PIN_TITLE, VaultOps.revealDevicePin(id))",
             "VaultOps.draft(entry.id)",
             "VaultOps.delete(doomed.id)",
             "ops.afterPromptCloses",
             "EntryIcon(icon, title)",
-            "GroupTicks.reachableAll(",
-            "GroupTicks.ticksOf(",
-            "VaultStore.setDenied(",
-            "VaultModel.inDeniedGroup(entry.groupIds, denied)",
         )) assertTrue(expression, cards.contains(expression))
         // Reads only: Show and Edit's first prompt never write the file.
         assertTrue(cards.contains("\"shown\", write = false"))
@@ -145,7 +142,7 @@ class VaultTabSourceTest {
         assertTrue(Regex("EntryIcon\\(").findAll(cards).count() == 1)
         assertFalse(cards.contains("kind == VaultKind.Login) EntryIcon"))
         // The ids the row check reads are the rows drawn, after the chip, the search and Show more.
-        assertTrue(cards.indexOf("val visible = matches.take(rows)") in 0 until cards.indexOf("val visibleIds = visible.map { it.id }"))
+        assertTrue(cards.indexOf("val visible = matches.take(rows)") in 0 until cards.indexOf("val visibleIds = visiblePins + visible.map { it.id }"))
         // The shown value never reaches semantics: its only accessibility text is the label (B-CR-01).
         assertTrue(cards.contains("Text(value, Modifier.clearAndSetSemantics { contentDescription = heard }, fontFamily = mono"))
         assertTrue(cards.contains("val heard = if (login) VaultCopy.PASSWORD_SHOWN else VaultCopy.CARD_NUMBER_SHOWN"))
@@ -156,7 +153,7 @@ class VaultTabSourceTest {
         for (name in listOf("prefs", "putString", "Intent(", "SharedPreferences")) assertFalse(name, cards.contains(name))
     }
 
-    @Test fun theIconHelpersLiveInAppIconsAndTheTabWiresTheFormsAndGroups() {
+    @Test fun theIconHelpersLiveInAppIconsAndTheTabWiresTheForms() {
         val panel = source("shell/ControlPanel.kt")
         val icons = source("shell/AppIcons.kt")
         for (name in listOf("fun loadIcons(", "fun AppIcon(", "const val APP_ROWS")) {
@@ -167,13 +164,12 @@ class VaultTabSourceTest {
         assertTrue(icons.contains("internal fun EntryIcon(icon: ImageBitmap?, letter: String)"))
         assertTrue(source("shell/SafeguardTab.kt").contains("loadIcons(context, shown.map { it.pkg }, icons)"))
         val tab = source("shell/VaultTab.kt")
-        for (expression in listOf("EntryList(", "LoginForm(", "CardForm(", "GroupsScreen(", "Secondary(VaultCopy.GROUPS)",
-            "VaultOps.edit(draft.id, ok.value, null, groupId?.takeIf { it != draft.groupId }, draft.modified)",
-            "VaultOps.edit(draft.id, null, ok.value, groupId?.takeIf { it != draft.groupId }, draft.modified)",
-            "VaultOps.addLogin(input, groupId)", "VaultOps.addCard(input, groupId)", "groups = index?.groups ?: last?.groups.orEmpty()")) {
+        for (expression in listOf("EntryList(", "LoginForm(", "CardForm(",
+            "VaultOps.edit(draft.id, ok.value, null, draft.modified)", "VaultOps.edit(draft.id, null, ok.value, draft.modified)",
+            "VaultOps.addLogin(input)", "VaultOps.addCard(input)")) {
             assertTrue(expression, tab.contains(expression))
         }
-        // The list, forms and groups screen are plain state: the mode is not saved with the screen.
+        // The list and the forms are plain state: the mode is not saved with the screen.
         assertTrue(tab.contains("var mode by remember { mutableStateOf<EntryMode>(EntryMode.List) }"))
         val forms = source("shell/VaultForms.kt")
         for (expression in listOf("PasswordVisualTransformation()", "KeyboardType.NumberPassword", "autoCorrectEnabled = false",
@@ -185,186 +181,153 @@ class VaultTabSourceTest {
         // Cut, which Compose offers only on a field that is not a PasswordVisualTransformation.
         assertFalse(forms.contains("VisualTransformation.None"))
         assertFalse(forms.contains("import androidx.compose.ui.text.input.VisualTransformation\n"))
-        val secret = forms.substringAfter("private fun SecretField(").substringBefore("\n}\n")
+        val secret = forms.substringAfter("internal fun SecretField(").substringBefore("\n}\n")
         assertTrue(secret.contains("visualTransformation = PasswordVisualTransformation(),"))
         assertFalse(secret.contains("if (visible) VisualTransformation"))
         // The eye's preview is a line whose only semantics is the label: the typed value reaches no accessibility node.
         assertTrue(secret.contains("if (visible && value.isNotEmpty()) {"))
         assertTrue(secret.contains("Text(value, Modifier.padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = heard },"))
         assertEquals(1, secret.split("Text(value").size - 1)
-        // Each of the four secret fields says which value is shown, never the value: the password, the card number,
-        // the security code, and the Lock screen PIN (quick task 261216-tr0, plan 2).
-        for (heard in listOf("VaultCopy.PASSWORD_SHOWN,", "VaultCopy.CARD_NUMBER_SHOWN,", "VaultCopy.CODE_SHOWN,",
-            "VaultCopy.DEVICE_PIN_SHOWN,")) {
+        // Each secret field says which value is shown, never the value: the password, the card number, the security code,
+        // and the lock screen PIN's in its own dialog (quick task 261216-tr0, plan 2).
+        for (heard in listOf("VaultCopy.PASSWORD_SHOWN,", "VaultCopy.CARD_NUMBER_SHOWN,", "VaultCopy.CODE_SHOWN,")) {
             assertTrue(heard, forms.contains(heard))
         }
-        // Five uses: the password, the card number, the security code, and the Lock screen PIN twice (review 2A WR-03).
-        assertEquals(5, Regex("(?<!fun )SecretField\\(").findAll(forms).count())
+        assertEquals(3, Regex("(?<!fun )SecretField\\(").findAll(forms).count())
     }
 
     /**
-     * Quick task 261216-tr0, plan 2: the Lock screen PIN is a vault entry the owner adds, shows, changes and deletes in
-     * the Vault tab, behind the tab's own door and its window-wide capture block, in a debug build only. Show is the
-     * saved entries' Show, the form opens blank, and each unlock reconciles the locked-usable copy once.
+     * Phase 11, step 8: Let the agent unlock this phone is the third switch of the Vault tab's card, in every build. It is
+     * drawn from the one answer DevicePinStatus gives, acts at once, and never leaves the stored switch on with nothing
+     * to type.
      */
-    /**
-     * Quick task 261216-tr0, review 2 fix pass 1 (D3): a save the circuit breaker kept off, the PIN that failed or one
-     * FSB cannot compare, asks before FSB uses it again. Use it anyway is a read-only run, the only reset besides a save
-     * of a different PIN, and every sentence names no digit.
-     */
-    @Test fun aSaveTheBreakerKeptAsksBeforeUseItAnyway() {
+    @Test fun theUnlockSwitchIsDrawnFromOneAnswerAndActsAtOnce() {
         val tab = source("shell/VaultTab.kt")
-        val section = tab.substringAfter("private fun EntrySection(").substringBefore("\n}\n")
+        val unlocked = tab.substringAfter("private fun UnlockedState(").substringBefore("\n}\n")
+        val card = unlocked.substringAfter("AgentSwitches(status.switches, say)").substringBefore("if (canTransfer) {")
+        // Gone with the vault's key, as the PIN's row is: nothing in that vault is used again.
+        assertTrue(card.contains("if (!keyGone) {"))
+        assertTrue(card.contains("UnlockSwitch(status, ops, { pinDialog = it }, say, reload)"))
+        assertTrue(unlocked.contains("EntrySection(status, if (keyGone) emptyList() else status.devicePins, ops,"))
+        assertTrue(unlocked.contains("PinDialogs(pinDialog, { pinDialog = it }, ops, say, reload)"))
+        // The status takes the ids and the one Boolean from the same index read, and keeps the last when that read fails.
+        assertTrue(tab.contains("devicePins = index?.devicePins ?: last?.devicePins.orEmpty(),"))
+        assertTrue(tab.contains("devicePinUsable = if (index != null) index.devicePinUsable else last?.devicePinUsable,"))
+        assertTrue(tab.contains("devicePinUse = read(last?.devicePinUse ?: DevicePinUse()) { readers.devicePinUse() },"))
+        // Each unlock of the tab opens the file once, unprompted, so the copy follows the file.
+        assertTrue(tab.contains("LaunchedEffect(unlocked) { if (unlocked) VaultStore.reconcileDevicePin(context) { reload() } }"))
+        assertEquals(1, Regex("VaultStore\\.reconcileDevicePin\\(").findAll(tab).count())
+        assertTrue(tab.indexOf("val reload: () -> Unit = { version++ }") in 0 until tab.indexOf("VaultStore.reconcileDevicePin("))
+
+        val switch = source("shell/VaultDevicePin.kt").substringAfter("internal fun UnlockSwitch(").substringBefore("\n}\n")
+        assertTrue(switch.contains("Toggle(VaultCopy.SWITCH_UNLOCK, asked ?: DevicePinStatus.on(held, use),"))
+        assertTrue(switch.contains("val line = DevicePinStatus.line(held, use, status.wakes)"))
+        assertTrue(switch.contains("color = if (line == UnlockLine.Plain) colors.onSurfaceVariant else warningHue())"))
+        val on = switch.substringAfter("fun turnOn() {").substringBefore("\n    }\n")
+        // Asked for when none is saved, and nothing at all while the saved ones need fixing.
+        assertTrue(on.contains("if (held == DevicePinHeld.None) return open(PinDialog.Enter(null))"))
+        assertTrue(on.contains("if (held != DevicePinHeld.Usable) return"))
+        assertTrue(on.indexOf("VaultStore.allowUnlocking(context)") in 0 until on.indexOf("VaultOps.useDevicePin()"))
+        assertTrue(on.contains("PinArm.FailedBefore, PinArm.Tripped -> {\n                        asked = null\n                        open(PinDialog.KeptOff(arm))"))
+        // No copy, or a run that never happened: the stored switch goes back off.
+        assertTrue(on.contains("PinArm.NotArmed, null -> VaultStore.stopUnlocking(context) {"))
+        assertTrue(switch.contains("asked = false\n            VaultStore.stopUnlocking(context) { reload() }"))
+    }
+
+    /**
+     * The lock screen PIN is a vault entry the owner adds, shows, changes and deletes in the Vault tab, behind the tab's
+     * own door and its window-wide capture block. Its row and dialogs say what a saved entry's do; Show is the list's own.
+     */
+    @Test fun theLockScreenPinsDialogsOpenBlankAndKeepNothing() {
+        val pin = source("shell/VaultDevicePin.kt")
+        val row = pin.substringAfter("internal fun DevicePinRow(").substringBefore("\n}\n")
+        // The shown PIN never reaches semantics: its only accessibility text is the label (B-CR-01).
+        assertTrue(row.contains("Text(value, Modifier.clearAndSetSemantics { contentDescription = VaultCopy.DEVICE_PIN_SHOWN }, fontFamily = mono"))
+        assertEquals(1, Regex("Text\\(value\\b").findAll(pin).count())
+
+        val enter = pin.substringAfter("private fun EnterPin(").substringBefore("\n}\n")
         for (expression in listOf(
-            "var keptOff by remember { mutableStateOf<PinArm?>(null) }",
-            "if (stop == null && saved?.result == EditResult.Updated && saved.arm in KEPT_OFF) keptOff = saved.arm",
-            "text = { Text(if (kept == PinArm.FailedBefore) VaultCopy.DEVICE_PIN_FAILED_BEFORE else VaultCopy.DEVICE_PIN_CANNOT_TELL) },",
+            "VaultEntryRules.devicePinForm(pin, again)",
+            "VaultEntryRules.devicePinTyping(pin, again)",
+            "PinField(pin, VaultCopy.DEVICE_PIN_FIELD, !busy) { pin = it; problem = \"\" }",
+            "PinField(again, VaultCopy.DEVICE_PIN_AGAIN, !busy) { again = it; problem = \"\" }",
+            "TextButton(::save, enabled = !busy && ready)",
+            "var pin by remember { mutableStateOf(\"\") }",
+            "var again by remember { mutableStateOf(\"\") }",
+            "op = VaultOps.saveDevicePin(id, value)) { saved, stop ->",
+            // Only the first save turns the switch on, and one that left no copy turns it back off.
+            "if (id != null) return store(check.value)",
+            "if (id == null && (arm == null || arm == PinArm.NotArmed)) VaultStore.stopUnlocking(context, ::finish) else finish()",
+            "EditResult.Conflict -> VaultCopy.DEVICE_PIN_EXISTS",
+        )) assertTrue(expression, enter.contains(expression))
+        // Review 2A WR-03, IN-07: the PIN is typed twice, and neither field filters or cuts what was typed or pasted.
+        assertFalse(enter.contains(".filter"))
+        assertFalse(enter.contains(".take("))
+        // Both typed values leave the form with every save, and when it closes. It takes no saved value at all.
+        val saving = enter.substringAfter("is FormCheck.Ok -> {").substringBefore("VaultStore.allowUnlocking")
+        val closing = enter.substringAfter("onDispose {").substringBefore("}")
+        for (part in listOf(saving, closing)) {
+            assertTrue(part.contains("pin = \"\""))
+            assertTrue(part.contains("again = \"\""))
+        }
+        assertFalse(enter.contains("draft"))
+        assertEquals(1, Regex("VaultOps\\.saveDevicePin\\(").findAll(pin).count())
+        val field = pin.substringAfter("private fun PinField(").substringBefore("\n}\n")
+        assertTrue(field.contains("VaultCopy.DEVICE_PIN_SHOWN, kept = null,"))
+        assertTrue(field.contains("keyboard = KeyboardType.NumberPassword"))
+        // The tab's window-wide block covers the dialogs, which add none and never name the copy's keeper.
+        for (never in listOf("FLAG_SECURE", "LockPinVault", "lockpin", "prefs", "putString", "Intent(", "SharedPreferences",
+            "rememberSaveable", "SelectionContainer", "Clipboard", "Log.", "println")) {
+            assertFalse("VaultDevicePin.kt names $never", pin.contains(never))
+        }
+        for (name in listOf("VaultTab.kt", "VaultForms.kt", "VaultCards.kt")) {
+            assertFalse("$name names LockPinVault", source("shell/$name").contains("LockPinVault"))
+        }
+        // Deleting it asks first, and turns the switch off with it.
+        val delete = pin.substringAfter("private fun DeletePin(").substringBefore("\n}\n")
+        assertTrue(delete.contains("Text(VaultCopy.DEVICE_PIN_DELETE_BODY)"))
+        assertTrue(delete.contains("\"deleted\", write = true, op = VaultOps.delete(id)"))
+        assertTrue(delete.contains("if (gone == true) VaultStore.stopUnlocking(context) { reload() } else reload()"))
+
+        // I5: no label carries a digit; only the rule names its lengths. One owner-facing name.
+        for (label in listOf(VaultCopy.DEVICE_PIN_TITLE, VaultCopy.DEVICE_PIN_WHERE, VaultCopy.CHANGE_DEVICE_PIN,
+            VaultCopy.DEVICE_PIN_FIELD, VaultCopy.DEVICE_PIN_AGAIN, VaultCopy.SHOW_DEVICE_PIN, VaultCopy.HIDE_DEVICE_PIN,
+            VaultCopy.DEVICE_PIN_SHOWN)) {
+            assertFalse(label, label.any { it.isDigit() })
+        }
+        assertEquals("Lock screen PIN", VaultCopy.DEVICE_PIN_TITLE)
+        assertTrue(VaultCopy.DEVICE_PIN_SAVED.startsWith("Lock screen PIN"))
+        assertTrue(VaultCopy.DEVICE_PIN_DELETED.startsWith("Lock screen PIN"))
+        // Its row is searched by its two lines.
+        for (query in listOf("", " ", "lock", "PIN", "this phone")) assertTrue(query, pinMatches(query))
+        assertFalse(pinMatches("bank"))
+    }
+
+    /**
+     * Quick task 261216-tr0, review 2 fix pass 1 (D3): the PIN that failed, or one FSB cannot compare, asks before FSB
+     * uses it again. Use it anyway is a read-only run, the only reset besides a save of a different PIN.
+     */
+    @Test fun aPinTheBreakerKeptOffAsksBeforeUseItAnyway() {
+        val pin = source("shell/VaultDevicePin.kt")
+        assertTrue(pin.contains("private val KEPT_OFF = setOf(PinArm.FailedBefore, PinArm.Tripped)"))
+        val kept = pin.substringAfter("private fun KeptOff(").substringBefore("\n}\n")
+        for (expression in listOf(
+            "text = { Text(if (arm == PinArm.FailedBefore) VaultCopy.DEVICE_PIN_FAILED_BEFORE else VaultCopy.DEVICE_PIN_CANNOT_TELL) },",
             "ops.operate(VaultCopy.SAVE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, \"changed\", write = false,",
-            "op = VaultOps.useDevicePinAnyway()) { arm, stop ->",
-            "say(stop ?: if (arm == PinArm.Armed) VaultCopy.DEVICE_PIN_IN_USE else VaultCopy.DEVICE_PIN_STILL_OFF)",
+            "op = VaultOps.useDevicePinAnyway()) { now, stop ->",
+            "say(stop ?: if (now == PinArm.Armed) VaultCopy.DEVICE_PIN_IN_USE else VaultCopy.DEVICE_PIN_STILL_OFF)",
             "}, enabled = !ops.busy) { Text(VaultCopy.USE_DEVICE_PIN_ANYWAY) }",
-            "dismissButton = { TextButton({ keptOff = null }) { Text(VaultCopy.CANCEL) } },",
-        )) assertTrue(expression, section.contains(expression))
-        assertTrue(tab.contains("private val KEPT_OFF = setOf(PinArm.FailedBefore, PinArm.Tripped)"))
-        assertEquals(1, Regex("VaultOps\\.useDevicePinAnyway\\(").findAll(tab).count())
+            // A PIN FSB could not compare is not kept for the next look to compare with itself.
+            "if (arm == PinArm.Tripped) VaultStore.stopUnlocking(context) { reload() }",
+            "onDismissRequest = ::leave,",
+            "dismissButton = { TextButton(::leave) { Text(VaultCopy.CANCEL) } },",
+        )) assertTrue(expression, kept.contains(expression))
+        assertEquals(1, Regex("VaultOps\\.useDevicePinAnyway\\(").findAll(pin).count())
         assertTrue(VaultCopy.DEVICE_PIN_FAILED_BEFORE.startsWith("This is the PIN that failed"))
         for (text in listOf(VaultCopy.DEVICE_PIN_FAILED_BEFORE, VaultCopy.DEVICE_PIN_CANNOT_TELL)) {
             assertTrue(text, text.contains("Check it matches your lock screen PIN"))
         }
         assertEquals("Use it anyway", VaultCopy.USE_DEVICE_PIN_ANYWAY)
-        for (text in listOf(VaultCopy.DEVICE_PIN_FAILED_BEFORE, VaultCopy.DEVICE_PIN_CANNOT_TELL, VaultCopy.USE_DEVICE_PIN_ANYWAY,
-            VaultCopy.DEVICE_PIN_IN_USE, VaultCopy.DEVICE_PIN_STILL_OFF)) {
-            assertFalse(text, text.any { it.isDigit() })
-            assertTrue(text, text.first().isUpperCase())
-        }
-    }
-
-    @Test fun theLockScreenPinSectionIsDebugOnlyAndShowsItsPinAsTheListDoes() {
-        val tab = source("shell/VaultTab.kt")
-        val section = tab.substringAfter("private fun EntrySection(").substringBefore("\n}\n")
-        val list = section.substringAfter("EntryMode.List -> {").substringBefore("EntryMode.AddLogin ->")
-        // Above the saved entries, and only in a debug build.
-        assertTrue(list.contains("if (BuildConfig.DEBUG && status.recovery != VaultRecovery.Step.OfferNewVault) DevicePinSection(status.devicePins,"))
-        assertTrue(list.contains("DevicePinStatus.held(status.devicePins, status.devicePinUsable), status.devicePinUse, ops, say, reload,"))
-        assertTrue(list.indexOf("DevicePinSection(") in 0 until list.indexOf("EntryList("))
-        assertTrue(list.contains("onAdd = { setMode(EntryMode.DevicePin(null)) }, onChange = { setMode(EntryMode.DevicePin(it)) })"))
-        assertEquals(1, Regex("DevicePinSection\\(").findAll(tab).count())
-        // The form's save is the one op that tells the copy it was the owner's own.
-        val form = section.substringAfter("is EntryMode.DevicePin -> ")
-        for (expression in listOf(
-            "DevicePinForm(current.id != null, ops.busy, formError, onSave = { pin ->",
-            "ops.operate(VaultCopy.SAVE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, if (current.id == null) \"saved\" else \"updated\", write = true,",
-            "op = VaultOps.saveDevicePin(current.id, pin)) { saved, stop ->",
-            "edited(saved?.result, stop, VaultCopy.DEVICE_PIN_SAVED, kind, conflict = VaultCopy.DEVICE_PIN_EXISTS)",
-            "onCancel = back)",
-        )) assertTrue(expression, form.contains(expression))
-        assertEquals(1, Regex("VaultOps\\.saveDevicePin\\(").findAll(tab).count())
-        assertTrue(tab.contains("data class DevicePin(val id: String?) : EntryMode"))
-        // The status takes the ids and the one Boolean from the same index read, and keeps the last ones when that read
-        // fails; the copy's side is read only in a debug build (review 2B WR-05).
-        assertTrue(tab.contains("devicePins = index?.devicePins ?: last?.devicePins.orEmpty(),"))
-        assertTrue(tab.contains("devicePinUsable = if (index != null) index.devicePinUsable else last?.devicePinUsable,"))
-        assertTrue(tab.contains("devicePinUse = read(last?.devicePinUse ?: DevicePinUse()) { readers.devicePinUse() },"))
-        assertTrue(tab.contains(
-            "override fun devicePinUse(): DevicePinUse = if (BuildConfig.DEBUG) VaultStore.devicePinUse(context) else DevicePinUse()"))
-        // Every other result of the saved entries' forms keeps FSB's conflict sentence.
-        assertTrue(section.contains("result == EditResult.Conflict -> done(conflict, savedKind)"))
-        assertTrue(section.contains("conflict: String = VaultCopy.CONFLICT"))
-        // Each unlock of a debug build opens the file once, unprompted, so the copy follows the file.
-        assertTrue(tab.contains(
-            "LaunchedEffect(unlocked) { if (unlocked && BuildConfig.DEBUG) VaultStore.reconcileDevicePin(context) { reload() } }"))
-        assertEquals(1, Regex("VaultStore\\.reconcileDevicePin\\(").findAll(tab).count())
-        assertTrue(tab.indexOf("val reload: () -> Unit = { version++ }") in 0 until tab.indexOf("VaultStore.reconcileDevicePin("))
-
-        val pin = source("shell/VaultDevicePin.kt")
-        for (expression in listOf(
-            // Review 2B IN-08, IN-09: the hold and the drops are ShowRules', which ShowRulesTest runs.
-            "var shown by remember { mutableStateOf<Shown?>(null) }",
-            "LaunchedEffect(shown) { if (shown != null) ShowRules.hideAfter { shown = null } }",
-            "LaunchedEffect(lock, ids, shown) { if (shown != null && !ShowRules.stays(shown, lock, VaultLock.generation, ids)) shown = null }",
-            "DisposableEffect(Unit) { onDispose { shown = null } }",
-            "ops.closed || VaultLock.generation != generation || VaultLock.state.value != LockState.Unlocked -> Unit",
-            "ops.afterPromptCloses { cooling = false }",
-            "VaultOps.revealDevicePin(id)",
-            "VaultOps.delete(id)",
-            "Text(VaultCopy.DEVICE_PIN_DELETE_BODY)",
-            // Review 2B WR-05, IN-04: why Add is hidden, each reason FSB will not type the PIN, and Saved only for the
-            // one PIN it would type.
-            "} else if (held != DevicePinHeld.Many) {",
-            "Text(VaultCopy.DEVICE_PIN_ONE, fontSize = 13.sp, color = colors.onSurfaceVariant)",
-            "for (block in DevicePinStatus.blocks(held, use)) {",
-            "VaultCopy.devicePinLine(block)?.let { (text, warn) -> Text(text, color = if (warn) warningHue() else colors.onSurfaceVariant) }",
-            "val usedLine = if (DevicePinStatus.saved(held, use.copy)) VaultCopy.DEVICE_PIN_SAVED_LINE else VaultCopy.DEVICE_PIN_NOT_USED",
-            "Text(usedLine, fontFamily = mono",
-            "StatusBadge(VaultCopy.HIDDEN_FROM_AGENTS, warningHue())",
-        )) assertTrue(expression, pin.contains(expression))
-        // Show reads through the PIN's own op, never the saved entries' (review 2B IN-07).
-        assertFalse(pin.contains("VaultOps.reveal("))
-        // Show reads only; Delete writes.
-        assertTrue(pin.contains("\"shown\", write = false"))
-        assertTrue(pin.contains("\"deleted\", write = true"))
-        assertFalse(pin.contains("\"shown\", write = true"))
-        // The shown PIN never reaches semantics: its only accessibility text is the label (B-CR-01).
-        assertTrue(pin.contains(
-            "Text(value, Modifier.clearAndSetSemantics { contentDescription = VaultCopy.DEVICE_PIN_SHOWN }, fontFamily = mono"))
-        assertEquals(1, Regex("Text\\(value\\b").findAll(pin).count())
-        // Change reads nothing: it only opens the blank form.
-        assertTrue(pin.contains("onChange(id)"))
-        assertEquals(1, Regex("VaultOps\\.").findAll(pin.substringAfter("fun reveal(id: String)").substringBefore("Panel {")).count())
-        // The tab's window-wide block covers the section, which adds none and never names the copy's keeper.
-        for (never in listOf("FLAG_SECURE", "LockPinVault", "lockpin", "prefs", "putString", "Intent(", "SharedPreferences",
-            "rememberSaveable", "SelectionContainer", "Clipboard", "Log.", "println")) {
-            assertFalse("VaultDevicePin.kt names $never", pin.contains(never))
-        }
-        for (name in listOf("VaultTab.kt", "VaultForms.kt")) {
-            assertFalse("$name names LockPinVault", source("shell/$name").contains("LockPinVault"))
-        }
-
-        val forms = source("shell/VaultForms.kt")
-        val pinForm = forms.substringAfter("internal fun DevicePinForm(").substringBefore("\n}\n")
-        for (expression in listOf(
-            "VaultEntryRules.devicePinForm(pin, again)",
-            "VaultEntryRules.devicePinTyping(pin, again)",
-            "VaultCopy.DEVICE_PIN_SHOWN,",
-            "VaultCopy.DEVICE_PIN_AGAIN,",
-            "keyboard = KeyboardType.NumberPassword",
-            "kept = null",
-            "pin = typed\n",
-            "again = typed\n",
-            "saveEnabled = !busy && ready",
-            "onSave(check.value)",
-            "var pin by remember { mutableStateOf(\"\") }",
-            "var again by remember { mutableStateOf(\"\") }",
-            "onDispose {",
-        )) assertTrue(expression, pinForm.contains(expression))
-        // Review 2A WR-03, IN-07: the PIN is typed twice, and neither field filters or cuts what was typed or pasted.
-        assertEquals(2, Regex("(?<!fun )SecretField\\(").findAll(pinForm).count())
-        assertFalse(pinForm.contains(".filter"))
-        assertFalse(pinForm.contains(".take("))
-        // Both typed values are dropped after the save hands the PIN on, and both when the form closes.
-        assertTrue(pinForm.indexOf("onSave(check.value)") in 0 until pinForm.lastIndexOf("pin = \"\""))
-        assertTrue(pinForm.indexOf("onSave(check.value)") in 0 until pinForm.lastIndexOf("again = \"\""))
-        val closing = pinForm.substringAfter("onDispose {").substringBefore("}")
-        assertTrue(closing.contains("pin = \"\""))
-        assertTrue(closing.contains("again = \"\""))
-        // The edit opens blank: the form takes no saved value at all.
-        assertFalse(pinForm.substringBefore(") {").contains("draft"))
-
-        // I5: no label carries a digit; only the rule names its lengths.
-        for (label in listOf(VaultCopy.DEVICE_PIN_TITLE, VaultCopy.ADD_DEVICE_PIN, VaultCopy.CHANGE_DEVICE_PIN,
-            VaultCopy.DEVICE_PIN_FIELD, VaultCopy.DEVICE_PIN_AGAIN, VaultCopy.SHOW_DEVICE_PIN, VaultCopy.HIDE_DEVICE_PIN,
-            VaultCopy.DEVICE_PIN_SHOWN, VaultCopy.DEVICE_PIN_SAVED_LINE, VaultCopy.DEVICE_PIN_NOT_USED)) {
-            assertFalse(label, label.any { it.isDigit() })
-        }
-        assertEquals("Enter 4 to 16 digits.", VaultCopy.DEVICE_PIN_RULE)
-        // W2: the owner is told to change it here whenever they change it on the phone.
-        assertTrue(VaultCopy.DEVICE_PIN_INTRO.contains("change it here too"))
-        // Review 2B IN-03: FSB types it only with Settings' switch on, and the intro says so.
-        assertTrue(VaultCopy.DEVICE_PIN_INTRO.contains("if Let the agent unlock with the saved PIN is on in Settings"))
-        // One owner-facing name.
-        assertEquals("Lock screen PIN", VaultCopy.DEVICE_PIN_TITLE)
-        assertTrue(VaultCopy.DEVICE_PIN_SAVED.startsWith("Lock screen PIN"))
-        assertTrue(VaultCopy.DEVICE_PIN_DELETED.startsWith("Lock screen PIN"))
     }
 
     @Test fun rowsSayFsbsWordsAndSearchTitlesUsernamesAndApps() {
@@ -376,14 +339,9 @@ class VaultTabSourceTest {
         assertEquals("American Express", brandLabel("amex"))
         assertEquals("Unknown", brandLabel("unknown"))
         assertEquals("Unknown", brandLabel("nonsense"))
-        val group = IndexGroup("a".repeat(32), "", "r".repeat(32), 1, binned = false, save = false, entries = 2)
-        assertEquals("Not in a group", groupName(group.copy(name = "Root"), root = true))
-        assertEquals("Unnamed group", groupName(group, root = false))
-        assertEquals("Work", groupName(group.copy(name = "Work"), root = false))
-        assertEquals("Entries: 2", VaultCopy.groupEntries(2))
 
         val entry = IndexEntry(id = "1", apps = listOf("com.example.mail"), kind = VaultKind.Login, title = "Work mail",
-            username = "ada@example.com", group = "", groupId = "r", groupIds = listOf("r"), hidden = false)
+            username = "ada@example.com", group = "")
         val labels = mapOf("com.example.mail" to "Mail")
         for (query in listOf("", "  ", "work", "ADA@", "mail", "Mail")) assertTrue(query, entryMatches(entry, labels, query))
         assertFalse(entryMatches(entry, labels, "bank"))
@@ -519,7 +477,7 @@ class VaultTabSourceTest {
         assertTrue(on.indexOf("if (!ops.claim()) return") in 0 until on.indexOf("tabKeyPrompt("))
         assertTrue(on.contains("tabKeyPrompt(activity, started, LockState.Unlocked, VaultScreenOps.promptClosedAt, fresh = true"))
         assertTrue(on.indexOf("} finally {\n                ops.release()") > on.indexOf("VaultTabKey.proved("))
-        assertTrue(switch.contains("SwitchRow(VaultCopy.BIOMETRIC_SWITCH, on, !working && !ops.busy && (on || status.biometricAvailable))"))
+        assertTrue(switch.contains("Toggle(VaultCopy.BIOMETRIC_SWITCH, on, !working && !ops.busy && (on || status.biometricAvailable))"))
         assertFalse(tab.contains("TabPrompt.closedAt"))
         assertTrue(on.contains("title = VaultCopy.BIOMETRIC_ENABLE_TITLE"))
         assertTrue(on.indexOf("VaultTabKey.proved(") in 0 until on.indexOf("VaultLock.setBiometric(context, true)"))
@@ -555,15 +513,15 @@ class VaultTabSourceTest {
     }
 
     /**
-     * D-04 and A-06: a vault not yet updated gets a card right under the helper that opens the update's one prompt by
+     * D-04 and A-06: a vault not yet updated gets a card at the top of the tab that opens the update's one prompt by
      * itself once per unlock and again from its button, and goes once the vault is updated. With no screen lock the
      * card says to set one (A-03). The earlier key is swept at tab load and after a move (A-01).
      */
     @Test fun theTabOffersTheOneTimeUpdateOncePerUnlock() {
         val tab = source("shell/VaultTab.kt")
         val unlocked = tab.substringAfter("private fun UnlockedState(").substringBefore("\n}\n")
-        val helper = unlocked.substringAfter("Text(VaultCopy.UNLOCKED_HELPER")
-        assertTrue(helper.substringAfter("\n").trimStart().startsWith("KeyUpdate(status, ops, say, reload)"))
+        // First in the tab, before anything else is drawn.
+        assertTrue(unlocked.indexOf("KeyUpdate(status, ops, say, reload)") in 0 until unlocked.indexOf("Panel {"))
         // Above the transfer branch, so an open import or export screen still shows it.
         assertTrue(unlocked.indexOf("KeyUpdate(status, ops, say, reload)") < unlocked.indexOf("if (canTransfer && transfer != null) {"))
         assertEquals(1, Regex("(?<!fun )KeyUpdate\\(").findAll(tab).count())
@@ -648,15 +606,15 @@ class VaultTabSourceTest {
         assertTrue(unknown.contains("Panel { Text(VaultCopy.UNKNOWN_VERSION) }"))
         assertTrue(unknown.contains("return"))
         assertTrue(card.indexOf("if (status.wrapKind == WrapKind.Unknown) {") in 0 until card.indexOf("if (!status.screenLock) {"))
-        assertTrue(unlocked.contains("val canTransfer = status.recovery != VaultRecovery.Step.OfferNewVault && status.wrapKind != WrapKind.Unknown"))
-        assertTrue(unlocked.contains("if (status.recovery != VaultRecovery.Step.OfferNewVault) {\n        TextButton({ say(\"\"); confirmDelete = true }"))
+        assertTrue(unlocked.contains("val keyGone = status.recovery == VaultRecovery.Step.OfferNewVault"))
+        assertTrue(unlocked.contains("val canTransfer = !keyGone && status.wrapKind != WrapKind.Unknown"))
+        assertTrue(unlocked.contains("if (!keyGone) {\n        TextButton({ say(\"\"); confirmDelete = true }"))
         assertTrue(VaultCopy.UNKNOWN_VERSION.startsWith("This version of FSB cannot read the vault on this phone"))
         assertTrue(VaultCopy.UNKNOWN_VERSION.contains("update FSB on this phone"))
         assertTrue(VaultCopy.UNKNOWN_VERSION.endsWith("Otherwise Delete vault starts again."))
         assertFalse(VaultCopy.UNKNOWN_VERSION.contains("no key"))
         // The lines a vault not yet updated still reads stay true for it (A-06).
         assertTrue(VaultCopy.MOVE_BODY.contains("a vault not yet updated asks once more to save them"))
-        assertTrue(VaultCopy.LOAD_GROUPS_BODY.contains("a vault not yet updated asks for one fingerprint"))
     }
 
     @Test fun theFingerprintCopyIsTheOwners() {
@@ -811,11 +769,9 @@ class VaultTabSourceTest {
         assertTrue(export, measure in 0 until operate && operate < held && held < launch)
         assertTrue(export.contains("write = false"))
         assertTrue(export.contains("op = VaultOps.export(chosen, iterations)"))
-        // The import's Replace asks first, and its choices are checked before anything runs.
+        // The import's Replace asks first.
         val preview = transfer.substringAfter("private fun ImportPreview(").substringBefore("\n}\n")
-        val refusal = preview.indexOf("choices.refusal()")
-        assertTrue(refusal in 0 until preview.indexOf("ops.operate(VaultCopy.IMPORT_PROMPT"))
-        assertTrue(preview.contains("stored = status.denied,"))
+        assertTrue(preview.contains("ops.operate(VaultCopy.IMPORT_PROMPT"))
         assertTrue(preview.contains("if (mode == ImportMode.Replace) confirmReplace = true else runImport()"))
         assertTrue(preview.contains("write = true"))
     }

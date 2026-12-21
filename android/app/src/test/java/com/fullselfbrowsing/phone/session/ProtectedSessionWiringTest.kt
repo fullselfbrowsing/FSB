@@ -213,6 +213,13 @@ class ProtectedSessionWiringTest {
         assertTrue(wake.contains("setShowWhenLocked(true)"))
         assertTrue(wake.contains("setTurnScreenOn(true)"))
         assertTrue(wake.contains("requestDismissKeyguard("))
+        // Stock Android 15 drops the first request, so it is made again: a few times, only over a locked phone, only while
+        // this screen has the focus (a PIN screen that is up holds it), and never after the screen left.
+        val ask = between(wake, "private fun ask() {", "\n    }\n")
+        assertTrue(ask.contains("if (!wanted || isFinishing || !keyguard.isKeyguardLocked) return"))
+        assertTrue(ask.contains("if (asks == 0 || hasWindowFocus()) {"))
+        assertTrue(ask.contains("if (asks < ASKS) window.decorView.postDelayed(askAgain, ASK_AGAIN_MS)"))
+        assertTrue(between(wake, "override fun onPause() {", "\n    }\n").contains("removeCallbacks(askAgain)"))
         assertFalse(wake.contains("setContent"))
         assertFalse(wake.contains("setContentView"))
         val manifest = file("android/app/src/main/AndroidManifest.xml")

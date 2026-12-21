@@ -27,10 +27,6 @@ internal data class EntryView(
     val expiresAt: Instant?,
     /** Group path below the root, "Work/Mail". */
     val group: String,
-    /** 32 lowercase hex digits of the parent group's UUID, FSB's hexId. */
-    val groupId: String,
-    /** The same ids from the root down to the parent group. */
-    val groupIds: List<String>,
     val inRecycleBin: Boolean,
     /** When the entry last changed, in epoch milliseconds cut to whole seconds (VaultModel.modifiedOf); 0 for none. */
     val modified: Long = 0L,
@@ -119,10 +115,10 @@ internal data class CardMetadata(
 
 /**
  * A port of FSB's vault model (`extension/vault/vault-model.js`) and the parts of `site-match.js` it reads, at
- * upstream 83b9b3ba. Field names, aliases, the Luhn check, brands, expiry forms, kinds, agent visibility, denied
- * groups, the card-number guard and the login and card writers follow FSB line by line. What the phone adds:
- * apps (`androidapp://` in URL or KP2A_URL*, and KeePassDX's AndroidApp fields), the legacy card mode and the
- * CardField values. Pure Kotlin over kotpass models: no Android types.
+ * upstream 83b9b3ba. Field names, aliases, the Luhn check, brands, expiry forms, kinds, the card-number guard and the
+ * login and card writers follow FSB line by line. Agent visibility is the phone's own since phase 11, step 8
+ * (isAgentVisible). What the phone adds: apps (`androidapp://` in URL or KP2A_URL*, and KeePassDX's AndroidApp
+ * fields), the legacy card mode and the CardField values. Pure Kotlin over kotpass models: no Android types.
  */
 internal object VaultModel {
     object Fields {
@@ -465,25 +461,18 @@ internal object VaultModel {
         return null
     }
 
-    /** KeePassXC's BrowserHideEntry: kept out of agent lists and fills. */
-    fun isHiddenFromAgents(customData: Map<String, String>): Boolean =
+    /**
+     * KeePassXC's BrowserHideEntry, its own note to browser extensions. An import leaves such an entry out
+     * (ImportMerge); one the vault already holds is an agent's like any other (the owner's choice, 2026-12-21).
+     */
+    fun isMarkedHidden(customData: Map<String, String>): Boolean =
         customDataValue(customData, HIDE_ENTRY_KEY).lowercase() == "true"
 
-    /** Agents may list and fill an entry unless it is binned or hidden. */
-    fun isAgentVisible(view: EntryView): Boolean = !view.inRecycleBin && !isHiddenFromAgents(view.customData)
-
     /**
-     * Whether an entry sits in a group agents may not use (denied, 32-hex group ids): a group that is turned off,
-     * or any group inside one. The root's own setting covers only the entries directly in it.
+     * Agents may list and fill every entry but two kinds: one in the Recycle Bin, and the phone's Lock screen PIN, told
+     * by its own marker (DevicePinEntry), never by its title or its hide flag.
      */
-    fun inDeniedGroup(groupIds: List<String>, denied: Set<String>): Boolean {
-        if (denied.isEmpty()) return false
-        if (groupIds.size == 1) return groupIds[0] in denied
-        for (i in 1 until groupIds.size) {
-            if (groupIds[i] in denied) return true
-        }
-        return false
-    }
+    fun isAgentVisible(view: EntryView): Boolean = !view.inRecycleBin && !DevicePinEntry.isMarked(view.customData)
 
     // ---- Views --------------------------------------------------------------
 
@@ -502,10 +491,9 @@ internal object VaultModel {
         while (stack.isNotEmpty()) {
             val chain = stack.removeLast()
             val group = chain.last()
-            val groupIds = chain.map { hexId(it.uuid) }
             val path = chain.drop(1).joinToString("/") { it.name }
             val binned = bin != null && chain.any { it.uuid == bin }
-            for (entry in group.entries) views += viewOf(entry, chain, groupIds, path, binned)
+            for (entry in group.entries) views += viewOf(entry, chain, path, binned)
             for (child in group.groups.asReversed()) stack.addLast(chain + child)
         }
         return views
@@ -519,7 +507,6 @@ internal object VaultModel {
     fun viewOf(
         entry: Entry,
         chain: List<Group>,
-        groupIds: List<String> = chain.map { hexId(it.uuid) },
         path: String = chain.drop(1).joinToString("/") { it.name },
         binned: Boolean,
     ): EntryView = EntryView(
@@ -528,8 +515,6 @@ internal object VaultModel {
         customData = entry.customData.mapValues { it.value.value },
         expiresAt = entry.times?.takeIf { it.expires }?.expiryTime,
         group = path,
-        groupId = groupIds.last(),
-        groupIds = groupIds,
         inRecycleBin = binned,
         modified = modifiedOf(entry),
     )
@@ -757,51 +742,38 @@ internal object VaultModel {
         return GroupTree.rewrite(db, db.content.group.uuid) { it.copy(groups = it.groups + group) } to group.uuid
     }
 
-    private fun containsGroup(db: KeePassDatabase, uuid: UUID): Boolean {
-        val stack = ArrayDeque<Group>()
-        stack.addLast(db.content.group)
-        while (stack.isNotEmpty()) {
-            val group = stack.removeLast()
-            if (group.uuid == uuid) return true
-            group.groups.forEach(stack::addLast)
-        }
-        return false
-    }
-
     /**
-     * Adds a new entry written by write to group (FSB's save group when null). The entry is written before
-     * anything is added, so a refused write leaves the database as it was.
+     * Adds a new entry written by write to FSB's save group. The entry is written before anything is added, so a
+     * refused write leaves the database as it was.
      */
-    private fun createWith(db: KeePassDatabase, group: UUID?, write: (Entry) -> Entry): Created {
-        if (group != null && !containsGroup(db, group)) throw VaultInvalid("group")
+    private fun createWith(db: KeePassDatabase, write: (Entry) -> Entry): Created {
         val entry = write(Entry(uuid = UUID.randomUUID()))
-        val (withGroup, parent) = if (group != null) db to group else saveGroup(db)
+        val (withGroup, parent) = saveGroup(db)
         // Added without restamping the group (GroupTree), as FSB adds an entry.
         val next = GroupTree.rewrite(withGroup, parent) { it.copy(entries = it.entries + entry) }
         return Created(next, entry.uuid.toString())
     }
 
-    /** A new login in group (FSB's save group when null), written by writeLogin. */
-    fun createLogin(db: KeePassDatabase, input: LoginInput, group: UUID? = null): Created =
-        createWith(db, group) { writeLogin(it, input) }
+    /** A new login, written by writeLogin. */
+    fun createLogin(db: KeePassDatabase, input: LoginInput): Created = createWith(db) { writeLogin(it, input) }
 
     /**
-     * A new card in group (FSB's save group when null), written by writeCard. It needs a number, and, unless it is
+     * A new card, written by writeCard. It needs a number, and, unless it is
      * a legacy card moved from the phone's earlier vault, an expiry.
      */
-    fun createCard(db: KeePassDatabase, input: CardInput, legacy: Boolean = false, group: UUID? = null): Created {
+    fun createCard(db: KeePassDatabase, input: CardInput, legacy: Boolean = false): Created {
         if (input.cardNumber == null) throw VaultInvalid("cardNumber")
         if (!legacy && (input.expiryMonth == null || input.expiryYear == null)) throw VaultInvalid("expiry")
-        return createWith(db, group) { writeCard(it, input, legacy) }
+        return createWith(db) { writeCard(it, input, legacy) }
     }
 }
 
 /**
- * Tree edits that leave every group's times as they are (B-WR-03). kotpass's modifyGroup, modifyParentGroup and
- * moveEntry stamp each group they rewrite with the time now. KeePassXC's merge, and ImportMerge here, take a group's
+ * Tree edits that leave every group's times as they are (B-WR-03). kotpass's modifyGroup and modifyParentGroup stamp
+ * each group they rewrite with the time now. KeePassXC's merge, and ImportMerge here, take a group's
  * name, notes and icon from whichever side has the newer group time, so a stamp from an entry edit would revert a
- * rename made in KeePassXC since the last export. FSB (kdbxweb) touches no group's time when it adds, edits or moves
- * an entry. modifyContent stamps nothing; these rebuild only the groups on the path to the one that changes.
+ * rename made in KeePassXC since the last export. FSB (kdbxweb) touches no group's time when it adds or edits an
+ * entry. modifyContent stamps nothing; these rebuild only the groups on the path to the one that changes.
  */
 internal object GroupTree {
     /** db with the group uuid replaced by change(it), and every other group as it was; db when there is none. */
@@ -816,20 +788,6 @@ internal object GroupTree {
         }
         val root = rebuilt
         return db.modifyContent { copy(group = root) }
-    }
-
-    /**
-     * Moves entry from the group from to the group to, as kotpass's moveEntry marks it (locationChanged now, and
-     * previousParentGroup from, which KeePassXC's merge reads), with neither group's times touched. db when the
-     * entry is not in from.
-     */
-    fun moveEntry(db: KeePassDatabase, from: UUID, entry: UUID, to: UUID): KeePassDatabase {
-        val source = pathTo(db.content.group, from)?.last() ?: return db
-        val moving = source.entries.firstOrNull { it.uuid == entry } ?: return db
-        val times = moving.times?.copy(locationChanged = Instant.now()) ?: TimeData.create()
-        val moved = moving.copy(times = times, previousParentGroup = from)
-        val removed = rewrite(db, from) { group -> group.copy(entries = group.entries.filterNot { it.uuid == entry }) }
-        return rewrite(removed, to) { it.copy(entries = it.entries + moved) }
     }
 
     /** The groups from the root down to uuid, found without recursion; null when no group has it. */

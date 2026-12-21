@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +62,21 @@ internal fun pinInput(value: String, raw: String, length: Int): String {
 }
 
 /**
+ * What the row holds as of the last change, which can be ahead of the last frame drawn. Digits typed faster than the
+ * screen draws arrive as changes to a text the composition has not seen yet; compared with the drawn value, two of them
+ * would read as a paste and replace the row, losing the digits before them (phase 11, step 8).
+ */
+internal class PinTyping(var value: String) {
+    /** The row after the field reads [raw], or null when nothing changed. */
+    fun change(raw: String, length: Int): String? {
+        val next = pinInput(value, raw, length)
+        if (next == value) return null
+        value = next
+        return next
+    }
+}
+
+/**
  * FSB's PIN digit boxes over one hidden text field with the number-password keyboard (decision 0022). Input is
  * filtered to digits and cut to [length], and a paste replaces the row from the first box (pinInput). [onFull] fires
  * only on the change that fills the row. Every caller passes VaultLock.LENGTH, 6 (amendment 17): six boxes at 44 by 52 dp and
@@ -81,13 +97,17 @@ internal fun PinBoxes(
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     var focused by remember { mutableStateOf(false) }
+    val typing = remember { PinTyping(value) }
+    // The caller may have cleared the row.
+    SideEffect { typing.value = value }
     BasicTextField(
         value = value,
         onValueChange = { raw ->
-            val next = pinInput(value, raw, length)
-            if (next != value) {
+            val before = typing.value
+            val next = typing.change(raw, length)
+            if (next != null) {
                 onValueChange(next)
-                if (next.length == length && value.length < length) onFull(next)
+                if (next.length == length && before.length < length) onFull(next)
             }
         },
         modifier = Modifier.fillMaxWidth()

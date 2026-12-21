@@ -449,8 +449,9 @@ class PhoneAccessibilityService : AccessibilityService() {
             telemetry.started()
         }
         // Quick task 261216-tr0 (D2, D5, D6): the Lock screen PIN's locked-usable copy is dropped at start when the
-        // switch is off, the phone has no secure lock, or an older build wrote it. On the vault thread; no vault opens.
-        VaultStore.tidyDevicePin(this)
+        // switch is off, the phone has no secure lock, or an older build wrote it. So are the groups an earlier build let
+        // the owner turn off. On the vault thread; no vault opens.
+        VaultStore.tidy(this)
         runCatching {
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_PACKAGE_ADDED)

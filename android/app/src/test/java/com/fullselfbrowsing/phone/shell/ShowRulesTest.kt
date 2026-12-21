@@ -103,17 +103,18 @@ class ShowRulesTest {
         assertNull(shown)
     }
 
-    @Test fun bothShowsUseTheseRulesAndOneTime() {
-        val section = source("shell/VaultDevicePin.kt")
+    @Test fun everyShowUsesTheseRulesAndOneTime() {
+        // One list shows passwords, card numbers and the lock screen PIN, so there is one shown value and one rule.
+        val list = source("shell/VaultCards.kt")
         for (expression in listOf(
             "var shown by remember { mutableStateOf<Shown?>(null) }",
             "LaunchedEffect(shown) { if (shown != null) ShowRules.hideAfter { shown = null } }",
-            "LaunchedEffect(lock, ids, shown) { if (shown != null && !ShowRules.stays(shown, lock, VaultLock.generation, ids)) shown = null }",
+            "LaunchedEffect(lock, visibleIds, shown) {\n        if (shown != null && !ShowRules.stays(shown, lock, VaultLock.generation, visibleIds)) shown = null\n    }",
+            "val visibleIds = visiblePins + visible.map { it.id }",
             "DisposableEffect(Unit) { onDispose { shown = null } }",
             "else -> shown = Shown(id, value, generation)",
-        )) assertTrue(expression, section.contains(expression))
-        val list = source("shell/VaultCards.kt")
-        assertTrue(list.contains("LaunchedEffect(shown) { if (shown != null) ShowRules.hideAfter { shown = null } }"))
+        )) assertTrue(expression, list.contains(expression))
+        assertFalse(source("shell/VaultDevicePin.kt").contains("Shown("))
         // One Show time: no screen holds its own number of milliseconds.
         val shell = File(File(System.getProperty("fsb.repo.root")), "$root/shell").listFiles()!!.filter { it.name.endsWith(".kt") }
         for (file in shell) assertFalse(file.name, file.readText().contains("delay(10_000)"))

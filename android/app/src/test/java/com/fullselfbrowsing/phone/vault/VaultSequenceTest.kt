@@ -153,15 +153,10 @@ class VaultSequenceTest {
             return true
         }
 
-        override fun readDenied(): Set<String> {
-            calls += "readDenied"
-            return emptySet()
-        }
-
-        override fun commitChoices(denied: Set<String>, turnOn: TurnOnOnce?): Boolean {
-            calls += "commitChoices"
-            alive("commitChoices")
-            trace += "commitChoices"
+        override fun commitTurnOn(turnOn: TurnOnOnce): Boolean {
+            calls += "commitTurnOn"
+            alive("commitTurnOn")
+            trace += "commitTurnOn"
             return true
         }
 
@@ -264,7 +259,7 @@ class VaultSequenceTest {
     }
 
     private fun fill(id: String, username: Boolean = false): (KeePassDatabase) -> OpResult<FillCheck> = { db ->
-        OpResult(fillCheck(VaultFile.views(db), id, VaultKind.Login, APP, emptySet(), VaultSwitches(), username))
+        OpResult(fillCheck(VaultFile.views(db), id, VaultKind.Login, APP, VaultSwitches(), username))
     }
 
     private fun assertZeroed(ports: FakePorts) {
@@ -636,20 +631,20 @@ class VaultSequenceTest {
     @Test fun aMatchingIndexIsNotCommittedAgain() {
         val ports = ports()
         val id = seeded(ports)
-        // The index a write commits holds the file's group tree, built by groupsOf from the same database.
+        // The index a write commits holds the file's root, read from the same database.
         val opened = VaultFile.open(ports.file.readBytes(), checkNotNull(ports.storedKey), KeyCopies())
-        assertEquals(VaultIndex.groupsOf(opened), ports.index.groups)
-        assertTrue(ports.index.groups.isNotEmpty())
+        assertEquals(VaultIndex.rootOf(opened), ports.index.root)
+        assertTrue(ports.index.root.isNotEmpty())
         VaultSequence.run(ports, wrapping = false, fill(id))
         assertFalse("commitIndex" in ports.calls)
     }
 
-    @Test fun anIndexWithTheFilesDigestButNoGroupsIsRebuiltOnce() {
+    @Test fun anIndexWithTheFilesDigestButNoRootIsRebuiltOnce() {
         val ports = ports()
         val id = seeded(ports)
         val good = ports.index
-        // An index written before the group tree was kept: same file, same entries, no groups.
-        ports.index = good.copy(groups = emptyList())
+        // An index an earlier build wrote, which kept the group tree instead: same file, same entries, no root.
+        ports.index = good.copy(root = "")
         val outcome = VaultSequence.run(ports, wrapping = false, op = { OpResult(Unit) })
         assertEquals(Outcome.Done(Unit), outcome)
         assertEquals(1, ports.calls.count { it == "commitIndex" })
@@ -663,7 +658,7 @@ class VaultSequenceTest {
     }
 
     /**
-     * Quick task 261216-tr0, plan 2: an index an older build wrote, with the file's digest and groups but listing the
+     * Quick task 261216-tr0, plan 2: an index an older build wrote, with the file's digest and root but listing the
      * Lock screen PIN entry, is stale, so the next run rebuilds it without that entry; a matching one is left alone.
      */
     @Test fun anIndexListingTheLockScreenPinEntryIsRebuiltWithoutIt() {
@@ -673,13 +668,11 @@ class VaultSequenceTest {
             (VaultSequence.run(ports, wrapping = false, VaultOps.saveDevicePin(null, "428913")) as Outcome.Done).value.result)
         val pin = ports.index.devicePins.single()
         assertFalse(ports.index.entries.any { it.id == pin })
-        val save = ports.index.groups.single { it.save }
         val listed = IndexEntry(id = pin, apps = listOf(APP), kind = VaultKind.Login, title = "Lock screen PIN",
-            username = "", group = save.name, groupId = save.id, groupIds = listOf(ports.index.groups.first().id, save.id),
-            hidden = false)
+            username = "", group = "FSB")
         val older = ports.index.copy(entries = ports.index.entries + listed)
         assertEquals(ports.index.digest, older.digest)
-        assertEquals(ports.index.groups, older.groups)
+        assertEquals(ports.index.root, older.root)
         ports.index = older
         ports.calls.clear()
 
@@ -963,7 +956,7 @@ class VaultSequenceTest {
         // (a) No copy: a Merge brings the entry in and writes no copy.
         val fresh = ports()
         seeded(fresh)
-        assertTrue(VaultSequence.run(fresh, wrapping = false, VaultOps.merge(source, emptyMap(), ImportChoices(emptySet()))) is Outcome.Done)
+        assertTrue(VaultSequence.run(fresh, wrapping = false, VaultOps.merge(source, emptyMap())) is Outcome.Done)
         assertEquals("428913", fresh.filePin())
         assertNull(fresh.copy())
         assertFalse(fresh.trace.any { it.startsWith("arm:") })
@@ -972,14 +965,14 @@ class VaultSequenceTest {
         val id = withPin(other)
         VaultSequence.run(other, wrapping = false, VaultOps.saveDevicePin(id, "55667788"))
         assertEquals("55667788", other.copy())
-        assertTrue(VaultSequence.run(other, wrapping = false, VaultOps.replace(source, emptyMap(), ImportChoices(emptySet()))) is Outcome.Done)
+        assertTrue(VaultSequence.run(other, wrapping = false, VaultOps.replace(source, emptyMap())) is Outcome.Done)
         assertEquals("428913", other.filePin())
         assertNull(other.copy())
         // (c) The phone's own export merged back: the same entry and PIN, so the copy stays.
         val own = ports()
         withPin(own)
         val export = VaultFile.open(own.file.readBytes(), checkNotNull(own.storedKey), KeyCopies())
-        assertTrue(VaultSequence.run(own, wrapping = false, VaultOps.merge(export, emptyMap(), ImportChoices(emptySet()))) is Outcome.Done)
+        assertTrue(VaultSequence.run(own, wrapping = false, VaultOps.merge(export, emptyMap())) is Outcome.Done)
         assertEquals("428913", own.copy())
     }
 

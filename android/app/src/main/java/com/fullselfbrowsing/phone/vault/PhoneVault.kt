@@ -68,8 +68,8 @@ internal class PhoneVault(context: Context) {
 
     companion object {
         /**
-         * The vault's preferences file: the legacy entries, and the vault file's wrapped key, index, denied groups
-         * and switches. Kept out of backup and phone-to-phone transfer: the key never leaves this phone.
+         * The vault's preferences file: the legacy entries, and the vault file's wrapped key, index and switches.
+         * Kept out of backup and phone-to-phone transfer: the key never leaves this phone.
          */
         internal const val PREFS = "fsb-phone-vault"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"

@@ -39,11 +39,11 @@ class VaultEntryRulesTest {
     private fun refused(check: FormCheck<*>): String = (check as FormCheck.Refused).message
 
     private fun loginDraft(apps: List<String> = listOf(APP)) = EntryDraft(id = "id", kind = VaultKind.Login, apps = apps,
-        title = "Mail", username = "ada", notes = "first", groupId = "g", modified = 1000L)
+        title = "Mail", username = "ada", notes = "first", modified = 1000L)
 
     private fun cardDraft(apps: List<String> = listOf(SHOP), holder: String = "Ada Lovelace", month: String = "08",
         year: String = "2029") = EntryDraft(id = "id", kind = VaultKind.Card, apps = apps, title = "Everyday", username = "",
-        notes = "", groupId = "g", nickname = "Everyday", holder = holder, expiryMonth = month, expiryYear = year,
+        notes = "", nickname = "Everyday", holder = holder, expiryMonth = month, expiryYear = year,
         billingName = "Ada L", addressLine1 = "1 Main Street", city = "Springfield", country = "US", last4 = "1111",
         hasCvv = true, modified = 1000L)
 

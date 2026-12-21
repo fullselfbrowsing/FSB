@@ -1,6 +1,6 @@
 package com.fullselfbrowsing.phone.shell
 
-import com.fullselfbrowsing.phone.vault.DevicePinBlock
+import com.fullselfbrowsing.phone.vault.UnlockLine
 import com.fullselfbrowsing.phone.vault.VaultRewrap
 
 /**
@@ -10,18 +10,16 @@ import com.fullselfbrowsing.phone.vault.VaultRewrap
  * small functions, as FSB fills $COUNT$.
  */
 internal object VaultCopy {
-    // The section header and the status card.
+    // The header. CARD_TITLE is the vault's name on the tab's prompts.
     const val TITLE = "Vault"
-    const val BETA = "Beta"
     const val INTRO = "Logins and cards FSB can fill for you. Encrypted on this phone, in the KeePass format."
     const val CARD_TITLE = "FSB vault"
-    const val CHECKING = "Checking vault status..."
-    const val NO_VAULT = "No vault configured. Create one to protect saved credentials."
-    const val LOCKED = "Vault is locked."
-    const val UNLOCKED = "Vault unlocked for this session."
-    const val PILL_NOT_SET_UP = "Not set up"
-    const val PILL_LOCKED = "Locked"
-    const val PILL_UNLOCKED = "Unlocked"
+    const val CHECKING = "Checking…"
+    const val NOT_SET_UP = "Not set up"
+
+    /** What a screen reader hears for the header's lock. */
+    const val IS_LOCKED = "Locked"
+    const val IS_UNLOCKED = "Unlocked"
     const val STATUS_UNREADABLE = "FSB could not read all of this vault's status, so some of this tab may be out of date."
 
     fun wait(seconds: Long): String = "Too many tries · wait $seconds s"
@@ -29,7 +27,6 @@ internal object VaultCopy {
     // Setup. The PIN is 6 digits (amendment 17), so there is no length to choose.
     const val ENTER_PIN = "Enter PIN"
     const val CONFIRM_PIN = "Confirm PIN"
-    const val SETUP_HELPER = "Your PIN locks this tab. FSB asks for it each time you come back to the app."
     const val SETUP_RECOVER = "FSB can't recover a forgotten PIN. Keep an export if you need a backup."
     const val SETUP_EXISTING = "Your saved logins and cards stay. The PIN only locks this tab."
     const val SET_UP = "Set Up Vault"
@@ -60,7 +57,6 @@ internal object VaultCopy {
             "be deleted from this phone: ${count ?: ALL_SAVED_ENTRIES}. If you exported a .kdbx file, you can import it afterwards."
 
     // Unlocked.
-    const val UNLOCKED_HELPER = "FSB asks for your PIN again after you leave the app, or press Lock."
     const val LOCK = "Lock Vault"
     const val VAULT_LOCKED = "Vault locked"
     const val CHANGE_PIN = "Change PIN"
@@ -130,16 +126,30 @@ internal object VaultCopy {
     const val AGENTS_TITLE = "What agents see"
     const val AGENTS_SUBTITLE = "Over MCP"
     const val AGENTS_SEE = "Titles, usernames, apps; card brand, last four, name and expiry."
-    const val AGENTS_NEVER = "Never a password, code or card number."
+    const val AGENTS_NEVER = "Never a password, PIN, code or card number."
     const val SWITCH_LOGINS = "Let the agent use saved logins"
     const val SWITCH_CARDS = "Let the agent use saved cards"
 
+    // The third switch: FSB may type the saved lock screen PIN on the phone's own lock screen. Its line says why not.
+    const val SWITCH_UNLOCK = "Let the agent unlock this phone"
+    const val UNLOCK_PLAIN = "FSB types your lock screen PIN for it."
+    const val UNLOCK_MANY = "More than one lock screen PIN is saved. Delete the extra ones, then turn this on."
+    const val UNLOCK_UNUSABLE = "The saved PIN isn’t 4 to 16 digits. Edit it, then turn this on."
+    const val UNLOCK_FAILED = "Turned off after a failed unlock. Check the saved PIN, then turn this on again."
+    const val UNLOCK_NOT_WAKING = "Also turn on Allow agent to wake phone in Settings."
+
+    fun unlockLine(line: UnlockLine): String = when (line) {
+        UnlockLine.Plain -> UNLOCK_PLAIN
+        UnlockLine.Many -> UNLOCK_MANY
+        UnlockLine.Unusable -> UNLOCK_UNUSABLE
+        UnlockLine.Failed -> UNLOCK_FAILED
+        UnlockLine.NotWaking -> UNLOCK_NOT_WAKING
+    }
+
     // The saved entries.
     const val ITEMS = "Items"
-    const val NO_ENTRIES = "No saved entries."
     const val SHOW_MORE = "Show more"
     const val NO_USERNAME = "No username"
-    const val HIDDEN_FROM_AGENTS = "Hidden from agents"
     const val NO_APP = "No app"
     const val REMOVE = "Delete"
     const val DELETE_PROMPT = "Delete from phone vault"
@@ -201,7 +211,6 @@ internal object VaultCopy {
     const val USERNAME_PLACEHOLDER = "user@example.com"
     const val PASSWORD_FIELD = "Password"
     const val PASSWORD_KEPT = "Leave blank to keep the saved password"
-    const val GROUP = "Group"
     const val NOTES_FIELD = "Notes (optional)"
     const val SAVE = "Save"
     const val ENTER_SOMETHING = "Enter a password or another field"
@@ -238,17 +247,12 @@ internal object VaultCopy {
     const val BAD_EXPIRY = "Card is expired or expiry is invalid"
     const val BAD_CVV = "The security code must be 3 or 4 digits"
 
-    /** The Lock screen PIN form's one rule (quick task 261216-tr0). */
-    const val DEVICE_PIN_RULE = "Enter 4 to 16 digits."
-
-    // The Lock screen PIN section and its form, debug builds only (quick task 261216-tr0, plan 2). The owner-facing
-    // name is "Lock screen PIN" everywhere. The labels carry no digit; the rule above may.
+    // The lock screen PIN in the logins list, and its dialogs. The labels carry no digit; the rule may.
     const val DEVICE_PIN_TITLE = "Lock screen PIN"
-    /** Says when FSB types it: only with Settings' switch on (review 2B IN-03). */
-    const val DEVICE_PIN_INTRO = "Debug only. When a protected session wakes your locked phone, FSB enters this PIN on " +
-        "the lock screen itself, if Let the agent unlock with the saved PIN is on in Settings. Agents never see it, and " +
-        "FSB on your computer hides it from agents after an export. If you change your phone’s PIN, change it here too."
-    const val ADD_DEVICE_PIN = "Add lock screen PIN"
+    const val DEVICE_PIN_WHERE = "This phone"
+    const val DEVICE_PIN_RULE = "Enter 4 to 16 digits."
+    const val ENTER_DEVICE_PIN = "Enter this phone’s PIN"
+    const val ENTER_DEVICE_PIN_BODY = "Saved with your logins, plus an encrypted copy that works while the phone is locked."
     const val CHANGE_DEVICE_PIN = "Change lock screen PIN"
     const val DEVICE_PIN_FIELD = "Your phone’s PIN"
 
@@ -259,73 +263,25 @@ internal object VaultCopy {
 
     /** What accessibility hears for a shown or typed Lock screen PIN, in place of the digits (B-CR-01). */
     const val DEVICE_PIN_SHOWN = "PIN shown"
-
-    /** The entry's line when it is the one PIN FSB would type (DevicePinStatus.saved); Settings says Saved for the same. */
-    const val DEVICE_PIN_SAVED_LINE = "Saved"
-
-    /** The entry's line when FSB would not type it: it is not 4 to 16 digits, or more than one is saved. */
-    const val DEVICE_PIN_NOT_USED = "Not used"
     const val DEVICE_PIN_SAVED = "Lock screen PIN saved"
     const val DEVICE_PIN_DELETED = "Lock screen PIN deleted"
     const val DEVICE_PIN_DELETE_BODY = "Delete the saved lock screen PIN? FSB stops unlocking the phone for the agent " +
         "until you add it again."
-    const val DEVICE_PIN_MANY = "More than one lock screen PIN is saved, so FSB uses none. Delete the extra ones."
 
-    // Review 2B WR-05, IN-04, 2A IN-05: what the section says beside the entry, from the same answer Settings words
-    // (DevicePinStatus), so the two agree. None names a digit but the rule's lengths.
-    const val DEVICE_PIN_UNUSABLE = "FSB can’t use this PIN. Change it to 4 to 16 digits."
-    const val DEVICE_PIN_TRIPPED = "Auto-unlock is off after a failed unlock. Check the PIN saved here matches your " +
-        "lock screen PIN, then save it again."
-    const val DEVICE_PIN_SWITCH_OFF = "Not in use while Let the agent unlock with the saved PIN is off in Settings."
-    const val DEVICE_PIN_NOT_IN_USE = "Not in use yet. To use it, save it again with Change lock screen PIN."
-
-    /** Why there is no Add while a PIN is saved (review 2B IN-04). */
-    const val DEVICE_PIN_ONE = "FSB keeps one lock screen PIN, so Add is hidden while one is saved. To use a different " +
-        "PIN, change this one."
-
-    /** An Add that found a PIN already saved, as an index not yet rebuilt can let happen (review 2B IN-04). */
+    /** An add that found a PIN already saved, as an index not yet rebuilt can let happen (review 2B IN-04). */
     const val DEVICE_PIN_EXISTS = "A lock screen PIN is already saved. To use a different one, change it."
 
-    /**
-     * The section's line for one reason FSB will not type the PIN, and whether it is a warning; null for NoPin, which
-     * the Add button already answers.
-     */
-    fun devicePinLine(block: DevicePinBlock): Pair<String, Boolean>? = when (block) {
-        DevicePinBlock.Tripped -> DEVICE_PIN_TRIPPED to true
-        DevicePinBlock.SwitchOff -> DEVICE_PIN_SWITCH_OFF to false
-        DevicePinBlock.Many -> DEVICE_PIN_MANY to true
-        DevicePinBlock.Unusable -> DEVICE_PIN_UNUSABLE to true
-        DevicePinBlock.NoPin -> null
-        DevicePinBlock.NotInUse -> DEVICE_PIN_NOT_IN_USE to true
-    }
-
-    // After a failed unlock (quick task 261216-tr0, review 2 fix pass 1, D3): a save turns auto-unlock back on only for
-    // a different PIN. The same one, or one FSB cannot compare, asks first. None of these names a digit.
+    // After a failed unlock (quick task 261216-tr0, review 2 fix pass 1, D3): the same PIN, or one FSB cannot compare,
+    // asks before auto-unlock goes back on. None of these names a digit.
     const val DEVICE_PIN_FAILED_BEFORE = "This is the PIN that failed to unlock your phone last time, so auto-unlock " +
         "stays off. Check it matches your lock screen PIN before you use it again."
     const val DEVICE_PIN_CANNOT_TELL = "Auto-unlock is off after a failed unlock, and FSB can’t tell whether this is " +
         "the PIN that failed. Check it matches your lock screen PIN before you use it."
     const val USE_DEVICE_PIN_ANYWAY = "Use it anyway"
     const val DEVICE_PIN_IN_USE = "Auto-unlock will use the saved lock screen PIN again"
-    const val DEVICE_PIN_STILL_OFF = "Auto-unlock is still off. Check that Let the agent unlock with the saved PIN is " +
-        "on in Settings, then save the PIN again."
+    const val DEVICE_PIN_STILL_OFF = "Auto-unlock is still off. Check the saved PIN, then turn it on again."
 
     fun numberKept(last4: String): String = "Saved number ends in $last4. Leave blank to keep it."
-
-    // Groups agents can use.
-    const val GROUPS = "Groups agents can use"
-    const val GROUPS_HELP = "Agents list and fill only the logins and cards in the groups you tick. You can change " +
-        "this later on this page."
-    const val TOP_LEVEL = "Not in a group"
-    const val UNNAMED_GROUP = "Unnamed group"
-    const val GROUPS_SAVED = "Groups saved"
-    const val TOO_MANY_GROUPS_OFF = "FSB can't keep this many groups turned off. Turn fewer off, then try again."
-    const val LOAD_GROUPS = "Load groups"
-    const val LOAD_GROUPS_BODY =
-        "FSB reads this vault's groups from its file once, and a vault not yet updated asks for one fingerprint to do it."
-    const val LOAD_GROUPS_PROMPT = "Read the vault's groups"
-
-    fun groupEntries(count: Int): String = "Entries: $count"
 
     // Import a KeePass database (D-06), in FSB's words from the import modal, with app where FSB says site or website.
     const val IMPORT_HEADING = "Import a KeePass database"
@@ -343,7 +299,6 @@ internal object VaultCopy {
     const val IMPORTING = "Importing..."
     const val IMPORT_PROMPT = "Import into phone vault"
     const val IMPORT_AGENTS_SEE = "Agents can see the title, app and username of every login you import."
-    const val TOP_LEVEL_MERGE = "Not in a group, here or in your vault"
     const val SLOW_CANCEL = "Cancel stops waiting. The phone still finishes the work in the background, then discards it."
     const val MODE_MERGE = "Merge into your vault"
     const val MODE_MERGE_HELP = "Keeps your entries. Where both hold an entry, FSB keeps the newer copy and the older one in its history."
@@ -370,11 +325,11 @@ internal object VaultCopy {
     fun importNoApp(count: Int): String = "Without an app: $count. FSB fills them once you choose one."
 
     fun importHidden(count: Int): String =
-        "Hidden from browser extensions in KeePassXC: $count. FSB never lists or fills them."
+        "Hidden from browser extensions in KeePassXC: $count. FSB leaves them out."
 
     fun importBinSkipped(count: Int): String = "In the Recycle Bin: $count. FSB leaves them out."
 
-    /** What agents could use once the import is done, with the groups ticked now (checker W5). */
+    /** What agents could use once the import is done (checker W5). */
     fun usableAfter(logins: Int, cards: Int): String = "After this import, agents can use $logins logins and $cards cards."
 
     /** FSB's turnsOnBoth, turnsOnLogin and turnsOnCards, with the phone's switch names. */
@@ -406,7 +361,7 @@ internal object VaultCopy {
     const val KDF_LIMITS = "This database's key settings need more memory or time than FSB allows. In KeePassXC, lower " +
         "them under Database Settings, then try again."
     const val DAMAGED = "This database is damaged, so FSB can't read it."
-    const val TOO_MANY_ITEMS = "This file holds more entries or groups than FSB can import."
+    const val TOO_MANY_ITEMS = "This file holds more entries than FSB can import."
 
     fun kdfLanes(max: Long): String = "This database asks for more threads (Parallelism) than FSB allows. In KeePassXC, " +
         "set Parallelism to $max or fewer under Database Settings, then try again."
@@ -478,7 +433,6 @@ internal object VaultCopy {
     const val GONE = "That item is no longer in your vault."
     const val NOT_SAVED = "FSB could not save that. Nothing changed."
     const val FAILED = "Something went wrong. Nothing changed."
-    const val DONE = "Done"
     const val CANCEL = "Cancel"
 
     /**

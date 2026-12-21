@@ -16,6 +16,9 @@ import java.lang.ref.WeakReference
  * the session finishes it.
  */
 internal class WakeActivity : ComponentActivity() {
+    private var asks = 0
+    private val askAgain = Runnable { ask() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         setShowWhenLocked(true)
         setTurnScreenOn(true)
@@ -39,13 +42,31 @@ internal class WakeActivity : ComponentActivity() {
             finish()
             return
         }
-        val keyguard = getSystemService(KeyguardManager::class.java)
-        if (keyguard != null && keyguard.isKeyguardLocked) keyguard.requestDismissKeyguard(this, null)
+        asks = 0
+        window.decorView.removeCallbacks(askAgain)
+        ask()
+    }
+
+    /**
+     * Asks Android to dismiss the keyguard, and again every ASK_AGAIN_MS, ASKS times at most, while this screen still has
+     * the focus over a locked phone. Stock Android 15 drops the first request: it opens its PIN screen, then hides it as
+     * this screen settles over the lock screen, and nothing would show it again (seen on 2026-12-21, phase 11, step 8). A
+     * PIN screen that is up holds the focus, so it is never asked for twice.
+     */
+    private fun ask() {
+        val keyguard = getSystemService(KeyguardManager::class.java) ?: return
+        if (!wanted || isFinishing || !keyguard.isKeyguardLocked) return
+        if (asks == 0 || hasWindowFocus()) {
+            keyguard.requestDismissKeyguard(this, null)
+            asks += 1
+        }
+        if (asks < ASKS) window.decorView.postDelayed(askAgain, ASK_AGAIN_MS)
     }
 
     override fun onPause() {
         // Finishing: Android may take seconds to destroy it, and until then FSB's own screens would refuse the agent.
         if (isFinishing && current?.get() === this) showing = false
+        window.decorView.removeCallbacks(askAgain)
         super.onPause()
     }
 
@@ -59,6 +80,9 @@ internal class WakeActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val ASKS = 4
+        private const val ASK_AGAIN_MS = 700L
+
         @Volatile private var current: WeakReference<WakeActivity>? = null
 
         /** Set by the session before it starts the screen, and cleared by [finishIfShowing]. */

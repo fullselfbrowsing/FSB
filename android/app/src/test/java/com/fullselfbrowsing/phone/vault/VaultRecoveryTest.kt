@@ -181,7 +181,8 @@ class VaultRecoveryTest {
             .contains("then import a .kdbx file you exported earlier"))
         val tab = source("shell/VaultTab.kt")
         val unlocked = tab.substringAfter("private fun UnlockedState(").substringBefore("\n}\n")
-        assertTrue(unlocked.contains("val canTransfer = status.recovery != VaultRecovery.Step.OfferNewVault"))
+        assertTrue(unlocked.contains("val keyGone = status.recovery == VaultRecovery.Step.OfferNewVault"))
+        assertTrue(unlocked.contains("val canTransfer = !keyGone &&"))
         // The import and export screens open only behind the guard, and nowhere else.
         val screens = unlocked.substringAfter("if (canTransfer && transfer != null) {").substringBefore("\n    }\n")
         assertTrue(screens.contains("Transfer.Import -> ImportPanel("))

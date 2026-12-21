@@ -9,7 +9,6 @@ import app.keemobile.kotpass.models.EntryFields
 import app.keemobile.kotpass.models.EntryValue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -241,26 +240,18 @@ class VaultModelTest {
         }
     }
 
-    // ---- Visibility and groups ----------------------------------------------
+    // ---- Visibility ---------------------------------------------------------
 
-    @Test fun deniedGroupsFollowFsbsRootOnlyRuleAndSubgroupsInherit() {
-        val root = "r".repeat(32)
-        val work = "w".repeat(32)
-        val mail = "m".repeat(32)
-        assertFalse(model.inDeniedGroup(listOf(root, work), emptySet()))
-        assertTrue(model.inDeniedGroup(listOf(root), setOf(root)))
-        assertFalse(model.inDeniedGroup(listOf(root, work), setOf(root)))
-        assertTrue(model.inDeniedGroup(listOf(root, work), setOf(work)))
-        assertTrue(model.inDeniedGroup(listOf(root, work, mail), setOf(work)))
-        assertFalse(model.inDeniedGroup(listOf(root, work), setOf(mail)))
-        assertFalse(model.inDeniedGroup(emptyList(), setOf(root)))
-    }
-
-    @Test fun browserHideEntryAndTheRecycleBinHideAnEntryFromAgents() {
+    @Test fun onlyTheRecycleBinAndTheLockScreenPinAreKeptFromAgents() {
         assertTrue(model.isAgentVisible(view()))
-        assertFalse(model.isAgentVisible(view(customData = mapOf("BrowserHideEntry" to " TRUE "))))
-        assertTrue(model.isAgentVisible(view(customData = mapOf("BrowserHideEntry" to "false"))))
+        // Phase 11, step 8: KeePassXC's hide flag is read, for an import's sake, and no longer keeps an entry from agents.
+        assertTrue(model.isAgentVisible(view(customData = mapOf("BrowserHideEntry" to " TRUE "))))
+        assertTrue(model.isMarkedHidden(mapOf("BrowserHideEntry" to " TRUE ")))
+        assertFalse(model.isMarkedHidden(mapOf("BrowserHideEntry" to "false")))
+        assertFalse(model.isMarkedHidden(emptyMap()))
         assertFalse(model.isAgentVisible(view(inRecycleBin = true)))
+        assertFalse(model.isAgentVisible(view(customData = mapOf("FSB_DevicePin" to "1"))))
+        assertFalse(model.isAgentVisible(view(customData = mapOf("FSB_DevicePin" to "1", "BrowserHideEntry" to "true"))))
     }
 
     // ---- Writers ------------------------------------------------------------
@@ -382,7 +373,6 @@ class VaultModelTest {
         val db = VaultFile.create(ByteArray(32) { 9 }, KeyCopies())
         assertInvalid("cardNumber") { model.createCard(db, CardInput(cardNumber = "1", expiryMonth = "1", expiryYear = "30")) }
         assertTrue(db.content.group.groups.isEmpty())
-        assertInvalid("group") { model.createLogin(db, LoginInput(username = "a"), group = UUID.randomUUID()) }
     }
 
     // ---- FSB's fixtures -----------------------------------------------------
@@ -391,11 +381,8 @@ class VaultModelTest {
         val db = fixture("/kdbx/keepassxc/keepassxc-password.kdbx", "fsb-fixture-password")
         val views = VaultFile.views(db)
         assertEquals(12, views.size)
-        assertEquals("00331c882d4b51beb1e49fc83922ee76", views.first().groupIds.first())
-        val groups = views.associate { it.group to it.groupId }
-        assertEquals("7ac654b7615c525ba4bb8c563c3f43eb", groups["Web"])
-        assertEquals("fcb45c3ee5cc5723a3f01dec6289706c", groups["Cards"])
-        assertEquals("c0641b6d9aaa59a2b343072912fc6ce8", groups["Notes"])
+        assertEquals("00331c882d4b51beb1e49fc83922ee76", VaultIndex.rootOf(db))
+        assertTrue(views.map { it.group }.containsAll(listOf("Web", "Cards", "Notes")))
 
         val live = views.filterNot { it.inRecycleBin }
         assertEquals(1, views.count { it.inRecycleBin })
@@ -406,7 +393,7 @@ class VaultModelTest {
             listOf("Membership number", "Wi-Fi"),
             live.filter { model.classify(it.fields, it.customData) == null }.map { it.fields.getValue("Title") }.sorted(),
         )
-        val hidden = live.filter { model.isHiddenFromAgents(it.customData) }
+        val hidden = live.filter { model.isMarkedHidden(it.customData) }
         assertEquals(listOf("c39cb1204afb53df8683ff3c5d2cb680"), hidden.map { it.id.replace("-", "") })
 
         val logins = views.filter { model.classify(it.fields, it.customData) == VaultKind.Login && model.isAgentVisible(it) }
@@ -416,6 +403,7 @@ class VaultModelTest {
             "No auto submit" to Triple("b772d38a84505ad4a32f9dc5253e3dd3", "dana", "Web"),
             "Legacy TOTP" to Triple("3e932d36c9435dd3aece33d8c3e79559", "erin", "Web"),
             "Added by CLI" to Triple(null, "carol", "Web"),
+            "Hidden from browsers" to Triple("c39cb1204afb53df8683ff3c5d2cb680", "bob", "Web"),
         )
         assertEquals(expectedLogins.keys, logins.keys)
         for ((title, expected) in expectedLogins) {
@@ -463,20 +451,16 @@ class VaultModelTest {
     @Test fun fsbsOwnExportReadsItsLoginCardAndHiddenLogin() {
         val db = fixture("/kdbx/fsb-export.kdbx", "fsb fixture passphrase")
         val views = VaultFile.views(db)
-        val root = "40e2c42024f21ee4b250c886148bc25d"
-        val fsb = "8010ffbef683371da45c344833607362"
-        val work = "874aab7a61a1fddc469adcec993002b4"
 
         val login = views.single { it.fields["Title"] == "Example login" }
         assertEquals(VaultKind.Login, model.classify(login.fields, login.customData))
         assertTrue(model.isAgentVisible(login))
-        assertEquals(listOf(root, fsb), login.groupIds)
         assertEquals("FSB", login.group)
         assertEquals("fsb-user@example.com", model.loginMetadata(login).username)
         assertEquals(listOf("com.example.app"), model.appsOf(login.fields))
 
         val card = views.single { model.classify(it.fields, it.customData) == VaultKind.Card }
-        assertEquals(fsb, card.groupId)
+        assertEquals("FSB", card.group)
         assertEquals(
             CardMetadata(card.id, "Fixture Visa", "visa", "4242", "Ivy Fixture", "04", "31"),
             model.cardMetadata(card),
@@ -489,10 +473,9 @@ class VaultModelTest {
 
         val hidden = views.single { it.fields["Title"] == "Hidden login" }
         assertEquals(VaultKind.Login, model.classify(hidden.fields, hidden.customData))
-        assertFalse(model.isAgentVisible(hidden))
-        assertEquals(listOf(root, work), hidden.groupIds)
+        assertTrue(model.isMarkedHidden(hidden.customData))
+        assertTrue(model.isAgentVisible(hidden))
         assertEquals("Work", hidden.group)
-        assertNotNull(VaultFile.views(db).firstOrNull { it.groupId == work })
     }
 
     // ---- Helpers ------------------------------------------------------------
@@ -503,7 +486,7 @@ class VaultModelTest {
         inRecycleBin: Boolean = false,
     ) = EntryView(
         id = UUID.randomUUID().toString(), fields = fields, customData = customData, expiresAt = null,
-        group = "", groupId = "0".repeat(32), groupIds = listOf("0".repeat(32)), inRecycleBin = inRecycleBin,
+        group = "", inRecycleBin = inRecycleBin,
     )
 
     private fun entryOf(db: KeePassDatabase, id: String): Entry {

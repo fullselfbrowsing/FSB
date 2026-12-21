@@ -17,22 +17,22 @@ import javax.crypto.spec.GCMParameterSpec
 
 /**
  * The one locked-usable copy of the vault's Lock screen PIN entry (quick task 261216-tr0, revision R2), so a protected
- * agent session can enter the PIN on the system bouncer when it wakes a securely-locked phone. Debug-only, opt-in, off
- * by default. The source of truth is the hidden, marked entry in the vault file ([DevicePinEntry]); the vault file
+ * agent session can enter the PIN on the system bouncer when it wakes a securely-locked phone. Opt-in and off by
+ * default, in every build (the owner's choice, 2026-12-21). The source of truth is the marked entry in the vault file ([DevicePinEntry]); the vault file
  * opens only while the phone is unlocked, and this copy is what the wake path reads while it is locked.
  *
  * Every rule fails closed: when unsure, the copy is removed, which the owner recovers by saving again; a PIN that may
  * be wrong is never kept or written (review 2, fix pass 1).
  * - Only an explicit owner action on this phone sets or changes it ([arm], D1): the Vault tab's save of the entry, or
- *   turning on Let the agent unlock with the saved PIN. Every automatic reconcile ([keepOrClear], [before]) keeps a
+ *   turning on Let the agent unlock this phone. Every automatic reconcile ([keepOrClear], [before]) keeps a
  *   copy that already equals the file's one valid entry, or removes it; it never writes one.
- * - It exists only while that switch is on, in a debug build, on a phone with a secure screen lock (D2, D5). The
+ * - It exists only while that switch is on, on a phone with a secure screen lock (D2, D5). The
  *   caller says so in allowed; anything else removes it.
  * - Before a write that may change the entry, the copy is kept only when it already holds the new PIN ([before],
  *   CR-01), so a process death between the file write and the owner's [arm] leaves no copy, never the old PIN.
  * - Its JSON names [VERSION] and its ciphertext is bound to that version, so a copy an older build wrote (plan 1's
  *   Settings field) never decrypts here, reads as no PIN, and is removed at the first reconcile (D6).
- * Every write of the copy runs on the fsb-vault thread, except the removals a Settings save and a lost key make.
+ * Every write of the copy runs on the fsb-vault thread, except the removals the switch turned off and a lost key make.
  *
  * The ciphertext lives in the vault's own prefs ([PhoneVault.PREFS]) under the reserved key [LOCKPIN], a dotted,
  * no-dash key that [VaultMigration.legacyKeys] never counts, so [PhoneVault.entries], fillCheck and list_credentials
@@ -41,7 +41,7 @@ import javax.crypto.spec.GCMParameterSpec
  * Its Keystore key is a DEDICATED alias, [KEY_ALIAS], not the vault's key: AES-256/GCM with
  * `setUserAuthenticationRequired(false)` and NO unlocked-device-required opt-in, so the wake path decrypts it with
  * no one present, including while the phone is locked. The owner accepted the trade (anything driving the FSB process
- * could unlock unattended); it is a conscious, debug-only deviation from the CLAUDE.md "Keystore plus biometric"
+ * could unlock unattended); it is a conscious deviation from the CLAUDE.md "Keystore plus biometric"
  * wording, recorded in the summary, and it is scoped to this copy alone. The agent still never sees the PIN.
  *
  * A cross-wake circuit breaker ([TRIPPED]) disables auto-unlock after a submitted PIN failed to unlock, bounding
@@ -100,8 +100,8 @@ internal object LockPinVault {
 
     /**
      * Keeps the copy only when it already holds the PIN of the file's one valid marked entry, else removes it; never
-     * writes one (D1). [allowed] is a debug build with the switch on and a secure screen lock (D2, D5); without it the
-     * copy goes. [pin] is read only when there is a copy to compare, so a phone with none, and a release build, decrypt
+     * writes one (D1). [allowed] is the switch on and a secure screen lock (D2, D5); without it the
+     * copy goes. [pin] is read only when there is a copy to compare, so a phone with none decrypts
      * nothing; its array is zeroed here. Called by every run that opened the file, at its end. False when a removal
      * did not commit. Never throws.
      */
@@ -215,7 +215,8 @@ internal object LockPinVault {
      *   absent). A tripped breaker is reset in the same commit only when the copy before the write was one of this
      *   version that read back as a DIFFERENT PIN, and no trip landed since ([PinBefore.trips]); a save of the PIN that
      *   failed is FailedBefore, and one FSB cannot compare is Tripped, both with the breaker kept (D3).
-     * - Arm, the switch turned on: the copy takes the PIN; the breaker is never reset (Tripped while it is on).
+     * - Arm, the switch turned on: the copy takes the PIN; the breaker is never reset. While it is on, a copy that
+     *   already held the PIN is the one that failed, FailedBefore, and any other is Tripped.
      * - Confirm, Use it anyway: the breaker is reset only for a copy that already holds the PIN; it never writes one.
      * A key or encode that throws, or a commit that answers false (Android keeps the change in memory when its disk
      * write fails), removes the copy in its own commit and puts a breaker it took off back: NotArmed. The digits and
@@ -284,7 +285,7 @@ internal object LockPinVault {
             held = true
             return when {
                 !tripped || reset -> PinArm.Armed
-                action == DevicePinAction.Save && before?.same == true -> PinArm.FailedBefore
+                (if (action == DevicePinAction.Save) before?.same == true else same) -> PinArm.FailedBefore
                 else -> PinArm.Tripped
             }
         } catch (_: Exception) {

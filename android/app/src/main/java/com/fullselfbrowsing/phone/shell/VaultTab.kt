@@ -7,20 +7,13 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.activity.result.ActivityResultLauncher
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,27 +31,21 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import com.fullselfbrowsing.phone.BuildConfig
 import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.vault.BackupNudge
-import com.fullselfbrowsing.phone.vault.DevicePinStatus
 import com.fullselfbrowsing.phone.vault.DevicePinUse
 import com.fullselfbrowsing.phone.vault.EditResult
 import com.fullselfbrowsing.phone.vault.EntryDraft
 import com.fullselfbrowsing.phone.vault.IndexEntry
-import com.fullselfbrowsing.phone.vault.IndexGroup
 import com.fullselfbrowsing.phone.vault.LockState
 import com.fullselfbrowsing.phone.vault.PhoneVault
-import com.fullselfbrowsing.phone.vault.PinArm
 import com.fullselfbrowsing.phone.vault.PinResult
 import com.fullselfbrowsing.phone.vault.PromptGap
 import com.fullselfbrowsing.phone.vault.VaultFile
@@ -94,11 +81,8 @@ internal data class VaultStatus(
     val recovery: VaultRecovery.Step,
     val legacyLost: Boolean,
     val switches: VaultSwitches,
-    val denied: Set<String>,
     val backupAt: Long,
     val pinLength: Int,
-    /** The file's group tree from the same index; empty for an index from before it was kept. */
-    val groups: List<IndexGroup> = emptyList(),
     /** Whether the owner turned on fingerprint unlock of the tab (amendment 18). */
     val biometric: Boolean = false,
     /** Whether a strong biometric is enrolled and usable now, so the switch can be turned on. */
@@ -124,8 +108,10 @@ internal data class VaultStatus(
     val devicePins: List<String> = emptyList(),
     /** The same index's one Boolean: whether FSB can use the one entry (VaultIndex.devicePinUsable), never its value. */
     val devicePinUsable: Boolean? = null,
-    /** The locked-usable copy's side, debug builds only (VaultStore.devicePinUse): whether FSB would type it now. */
+    /** The locked-usable copy's side (VaultStore.devicePinUse): whether FSB would type it now. */
     val devicePinUse: DevicePinUse = DevicePinUse(),
+    /** Settings' Allow agent to wake phone: without it FSB never reaches the lock screen to type the PIN. */
+    val wakes: Boolean = false,
 )
 
 /**
@@ -138,7 +124,6 @@ internal interface StatusReaders {
     fun recovery(): VaultRecovery.Step
     fun legacyLost(): Boolean
     fun switches(): VaultSwitches
-    fun denied(): Set<String>
     fun backupAt(): Long
     fun backupChanges(): Int
     fun pinLength(): Int
@@ -148,8 +133,9 @@ internal interface StatusReaders {
     fun wrapKind(): WrapKind
     fun screenLock(): Boolean
 
-    /** The Lock screen PIN copy's side (quick task 261216-tr0, review 2B WR-05); nothing in a release build. */
+    /** The Lock screen PIN copy's side (quick task 261216-tr0, review 2B WR-05). */
     fun devicePinUse(): DevicePinUse = DevicePinUse()
+    fun wakes(): Boolean = false
 }
 
 /** The phone's readers: the plaintext index and the prefs, the earlier vault, and the two Keystore keys. */
@@ -159,7 +145,6 @@ internal fun statusReaders(context: Context): StatusReaders = object : StatusRea
     override fun recovery(): VaultRecovery.Step = VaultStore.recoveryStep(context)
     override fun legacyLost(): Boolean = VaultStore.legacyLost(context)
     override fun switches(): VaultSwitches = VaultStore.switches(context)
-    override fun denied(): Set<String> = VaultStore.denied(context)
     override fun backupAt(): Long = VaultStore.prefs(context).getLong(VaultIndex.BACKUP_AT, 0L)
     override fun backupChanges(): Int = VaultStore.prefs(context).getInt(VaultIndex.BACKUP_CHANGES, 0)
     override fun pinLength(): Int = VaultLock.pinLength(context)
@@ -168,7 +153,8 @@ internal fun statusReaders(context: Context): StatusReaders = object : StatusRea
     override fun hasFile(): Boolean = File(context.filesDir, VaultFile.NAME).exists()
     override fun wrapKind(): WrapKind = VaultStore.wrapKind(context)
     override fun screenLock(): Boolean = VaultStore.screenLock(context)
-    override fun devicePinUse(): DevicePinUse = if (BuildConfig.DEBUG) VaultStore.devicePinUse(context) else DevicePinUse()
+    override fun devicePinUse(): DevicePinUse = VaultStore.devicePinUse(context)
+    override fun wakes(): Boolean = PhoneSettings.read(context).wakeForAgent
 }
 
 /**
@@ -196,10 +182,8 @@ internal fun loadVaultStatus(readers: StatusReaders, last: VaultStatus?): VaultS
         recovery = read(last?.recovery ?: VaultRecovery.Step.None) { readers.recovery() },
         legacyLost = read(last?.legacyLost ?: false) { readers.legacyLost() },
         switches = read(last?.switches ?: VaultSwitches(agentLogins = true, agentCards = true)) { readers.switches() },
-        denied = read(last?.denied ?: emptySet()) { readers.denied() },
         backupAt = read(last?.backupAt ?: 0L) { readers.backupAt() },
         pinLength = read(last?.pinLength ?: 0) { readers.pinLength() },
-        groups = index?.groups ?: last?.groups.orEmpty(),
         biometric = read(last?.biometric ?: false) { readers.biometric() },
         biometricAvailable = read(last?.biometricAvailable ?: false) { readers.biometricAvailable() },
         backupChanges = read(last?.backupChanges ?: 0) { readers.backupChanges() },
@@ -215,6 +199,7 @@ internal fun loadVaultStatus(readers: StatusReaders, last: VaultStatus?): VaultS
         devicePins = index?.devicePins ?: last?.devicePins.orEmpty(),
         devicePinUsable = if (index != null) index.devicePinUsable else last?.devicePinUsable,
         devicePinUse = read(last?.devicePinUse ?: DevicePinUse()) { readers.devicePinUse() },
+        wakes = read(last?.wakes ?: false) { readers.wakes() },
         unreadable = failed,
     )
 }
@@ -222,16 +207,12 @@ internal fun loadVaultStatus(readers: StatusReaders, last: VaultStatus?): VaultS
 /** The import or export screen, open in place of the Unlocked tab's body. */
 private enum class Transfer { Import, Export }
 
-/** What the Unlocked tab shows below its settings: the list, a form, or the groups screen. */
+/** What the Unlocked tab shows below its settings: the list, or a form. */
 private sealed interface EntryMode {
     data object List : EntryMode
     data object AddLogin : EntryMode
     data object AddCard : EntryMode
     data class Edit(val draft: EntryDraft) : EntryMode
-    data object Groups : EntryMode
-
-    /** The Lock screen PIN form, debug builds only: id is the entry it changes, null to add one. */
-    data class DevicePin(val id: String?) : EntryMode
 }
 
 /**
@@ -296,9 +277,9 @@ internal fun VaultTab() {
     // unlocked" does not outlive the unlock it reported.
     var said by remember { mutableStateOf(Said("", VaultLock.generation)) }
     val reload: () -> Unit = { version++ }
-    // Quick task 261216-tr0, plan 2 (P-09): each unlock of a debug build opens the vault file once, with no prompt and
-    // no change, so the locked-usable copy of the Lock screen PIN follows the file and a stale index is rebuilt.
-    LaunchedEffect(unlocked) { if (unlocked && BuildConfig.DEBUG) VaultStore.reconcileDevicePin(context) { reload() } }
+    // Quick task 261216-tr0, plan 2 (P-09): each unlock opens the vault file once, with no prompt and no change, so the
+    // locked-usable copy of the lock screen PIN follows the file and a stale index is rebuilt.
+    LaunchedEffect(unlocked) { if (unlocked) VaultStore.reconcileDevicePin(context) { reload() } }
     val say = { text: String -> said = Said(text, VaultLock.generation) }
     DisposableEffect(activity) {
         // A lock while already Locked (a leave) changes no state, so nothing recomposes: a return drops the old line.
@@ -317,12 +298,8 @@ internal fun VaultTab() {
         reload()
     }
 
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(VaultCopy.TITLE, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-        Badge(VaultCopy.BETA)
-    }
+    VaultHeader(lock)
     Text(VaultCopy.INTRO, color = colors.onSurfaceVariant)
-    StatusCard(lock)
     val message = said.text.takeIf { said.generation == VaultLock.generation }.orEmpty()
     if (message.isNotEmpty()) Text(message)
     val current = status
@@ -337,36 +314,20 @@ internal fun VaultTab() {
     }
 }
 
-/** A line under the status card, and the lock generation it was said in. */
+/** A line under the intro, and the lock generation it was said in. */
 private class Said(val text: String, val generation: Int)
 
-/** FSB's status card: the vault glyph in a 32 dp orange box, "FSB vault", the status line and its pill. */
+/** The vault mark, "Vault", then what the vault is: Checking, Not set up, or its lock, closed or open. */
 @Composable
-private fun StatusCard(lock: LockState) {
-    Panel {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(32.dp).background(orange, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_vault), null, Modifier.size(width = 18.dp, height = 16.dp), tint = Color.White)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(VaultCopy.CARD_TITLE, fontWeight = FontWeight.SemiBold)
-                Text(
-                    when (lock) {
-                        LockState.Checking -> VaultCopy.CHECKING
-                        LockState.NotSetUp -> VaultCopy.NO_VAULT
-                        LockState.Locked -> VaultCopy.LOCKED
-                        LockState.Unlocked -> VaultCopy.UNLOCKED
-                    },
-                    fontSize = 13.sp,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-            when (lock) {
-                LockState.Checking -> Unit
-                LockState.NotSetUp -> StatusBadge(VaultCopy.PILL_NOT_SET_UP, dangerHue())
-                LockState.Locked -> StatusBadge(VaultCopy.PILL_LOCKED, warningHue())
-                LockState.Unlocked -> StatusBadge(VaultCopy.PILL_UNLOCKED, successHue())
-            }
+private fun VaultHeader(lock: LockState) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(painterResource(R.drawable.ic_vault), null, Modifier.size(width = 24.dp, height = 21.3.dp), tint = colors.onSurface)
+        Text(VaultCopy.TITLE, fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold)
+        when (lock) {
+            LockState.Checking -> Text(VaultCopy.CHECKING, fontSize = 14.sp, color = colors.onSurfaceVariant)
+            LockState.NotSetUp -> Text(VaultCopy.NOT_SET_UP, fontSize = 14.sp, color = colors.onSurfaceVariant)
+            LockState.Locked -> Icon(painterResource(R.drawable.ic_lock), VaultCopy.IS_LOCKED, tint = orange)
+            LockState.Unlocked -> Icon(painterResource(R.drawable.ic_lock_open), VaultCopy.IS_UNLOCKED, tint = successHue())
         }
     }
 }
@@ -435,7 +396,6 @@ private fun SetupState(status: VaultStatus?, say: (String) -> Unit, reload: () -
     PinRow(VaultCopy.ENTER_PIN, pin, !working) { pin = it; error = "" }
     PinRow(VaultCopy.CONFIRM_PIN, confirm, !working) { confirm = it; error = "" }
     if (error.isNotEmpty()) Text(error, color = dangerHue())
-    Text(VaultCopy.SETUP_HELPER, color = colors.onSurfaceVariant)
     Text(VaultCopy.SETUP_RECOVER, color = colors.onSurfaceVariant)
     if (status != null && status.total + status.legacy > 0) Text(VaultCopy.SETUP_EXISTING, color = colors.onSurfaceVariant)
     Primary(if (working) VaultCopy.CREATING else VaultCopy.SET_UP, enabled = !working) { setUp(thenImport = false) }
@@ -728,12 +688,12 @@ private suspend fun awaitPromptGap(activity: ComponentActivity, since: Long) {
 }
 
 /**
- * Unlocked, in FSB's order: the helper and the update card (or the screen-lock line), Groups agents can use with
- * Import .kdbx and Export .kdbx, Lock Vault, Change PIN, Delete vault, what agents see, the two switches, the backup
- * nudge and line, then the recovery panel, the earlier vault's move and the saved entries, or the form or groups
- * screen in their place. An open import or export screen takes the place of all of it but the helper and the card.
- * Import, Export and the nudge need a vault the key still opens: once its key is gone, or its stored key is in a form
- * this version cannot read, none of them shows.
+ * Unlocked, in the design's order: the update card (or the screen-lock line), what agents see, the three switches,
+ * Import .kdbx and Export .kdbx, Lock Vault and Change PIN, fingerprint unlock, Delete vault, the backup nudge and
+ * line, then the recovery panel, the earlier vault's move and the saved entries, or a form in their place. An open
+ * import or export screen takes the place of all of it but the update card. Import, Export and the nudge need a vault
+ * the key still opens: once its key is gone, or its stored key is in a form this version cannot read, none of them
+ * shows. Once the key is gone the lock screen PIN's switch and row go too: nothing in that vault is used again.
  */
 @Composable
 private fun UnlockedState(
@@ -750,12 +710,13 @@ private fun UnlockedState(
     var confirmDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var mode by remember { mutableStateOf<EntryMode>(EntryMode.List) }
+    var pinDialog by remember { mutableStateOf<PinDialog?>(null) }
+    val keyGone = status.recovery == VaultRecovery.Step.OfferNewVault
     // Import, Export and the nudge need a vault this version opens: not one whose key is gone, nor one stored in a
     // form it cannot read (review IN-02).
-    val canTransfer = status.recovery != VaultRecovery.Step.OfferNewVault && status.wrapKind != WrapKind.Unknown
+    val canTransfer = !keyGone && status.wrapKind != WrapKind.Unknown
     // An import asked for from Setup while recovery offers a new vault is dropped here, not opened later unasked.
     LaunchedEffect(canTransfer) { if (!canTransfer) setTransfer(null) }
-    Text(VaultCopy.UNLOCKED_HELPER, color = colors.onSurfaceVariant)
     KeyUpdate(status, ops, say, reload)
     if (canTransfer && transfer != null) {
         when (transfer) {
@@ -770,10 +731,17 @@ private fun UnlockedState(
         mode = EntryMode.List
         setTransfer(next)
     }
-    Secondary(VaultCopy.GROUPS) {
-        if (!ops.busy) {
-            say("")
-            mode = EntryMode.Groups
+    Panel {
+        Text(VaultCopy.AGENTS_TITLE, fontWeight = FontWeight.SemiBold)
+        Text(VaultCopy.AGENTS_SUBTITLE, fontSize = 13.sp, color = colors.onSurfaceVariant)
+        Text(VaultCopy.AGENTS_SEE)
+        Text(VaultCopy.AGENTS_NEVER)
+    }
+    Panel {
+        AgentSwitches(status.switches, say)
+        if (!keyGone) {
+            HorizontalDivider(color = colors.outlineVariant)
+            UnlockSwitch(status, ops, { pinDialog = it }, say, reload)
         }
     }
     if (canTransfer) {
@@ -796,7 +764,7 @@ private fun UnlockedState(
     }
     if (changing) ChangePinPanel(say, close = { changing = false }, reload = reload)
     if (status.pinLength > 0) FingerprintSwitch(status, ops, say, reload)
-    if (status.recovery != VaultRecovery.Step.OfferNewVault) {
+    if (!keyGone) {
         TextButton({ say(""); confirmDelete = true }, enabled = !deleting && !ops.busy) {
             Text(VaultCopy.DELETE_VAULT, color = dangerHue())
         }
@@ -820,19 +788,14 @@ private fun UnlockedState(
             dismissButton = { TextButton({ confirmDelete = false }) { Text(VaultCopy.CANCEL) } },
         )
     }
-    Panel {
-        Text(VaultCopy.AGENTS_TITLE, fontWeight = FontWeight.SemiBold)
-        Text(VaultCopy.AGENTS_SUBTITLE, fontSize = 13.sp, color = colors.onSurfaceVariant)
-        Text(VaultCopy.AGENTS_SEE)
-        Text(VaultCopy.AGENTS_NEVER)
-    }
-    AgentSwitches(status.switches, say)
     val nudge = canTransfer &&
         needsBackup(BackupNudge.armed, status.backupAt, status.backupChanges, status.total, System.currentTimeMillis())
     BackupLine(status.backupAt, nudge) { open(Transfer.Export) }
     RecoveryPanel(status, ops, say, reload)
     LegacyMoveRow(status, ops, reload)
-    EntrySection(status, ops, mode, { mode = it }, say, reload)
+    // Not while the vault's key is gone: that vault can no longer be opened, so nothing in it is used.
+    EntrySection(status, if (keyGone) emptyList() else status.devicePins, ops, mode, { mode = it }, { pinDialog = it }, say, reload)
+    PinDialogs(pinDialog, { pinDialog = it }, ops, say, reload)
 }
 
 /**
@@ -1022,7 +985,7 @@ private fun FingerprintSwitch(status: VaultStatus, ops: VaultScreenOps, say: (St
     }
 
     Panel {
-        SwitchRow(VaultCopy.BIOMETRIC_SWITCH, on, !working && !ops.busy && (on || status.biometricAvailable)) {
+        Toggle(VaultCopy.BIOMETRIC_SWITCH, on, !working && !ops.busy && (on || status.biometricAvailable)) {
             if (it) turnOn() else turnOff()
         }
         Text(if (status.biometricAvailable) VaultCopy.BIOMETRIC_HELP else VaultCopy.BIOMETRIC_UNAVAILABLE,
@@ -1030,7 +993,7 @@ private fun FingerprintSwitch(status: VaultStatus, ops: VaultScreenOps, say: (St
     }
 }
 
-/** The owner's two switches from 4ct, stored on the vault thread. */
+/** The owner's two switches over what agents may fill, stored on the vault thread. */
 @Composable
 private fun AgentSwitches(saved: VaultSwitches, say: (String) -> Unit) {
     val context = LocalContext.current
@@ -1049,23 +1012,9 @@ private fun AgentSwitches(saved: VaultSwitches, say: (String) -> Unit) {
             }
         }
     }
-    Panel {
-        SwitchRow(VaultCopy.SWITCH_LOGINS, switches.agentLogins, !saving) { store(switches.copy(agentLogins = it)) }
-        HorizontalDivider(color = colors.outlineVariant)
-        SwitchRow(VaultCopy.SWITCH_CARDS, switches.agentCards, !saving) { store(switches.copy(agentCards = it)) }
-    }
-}
-
-@Composable
-private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, change: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = change),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, Modifier.weight(1f))
-        Switch(checked, null, enabled = enabled)
-    }
+    Toggle(VaultCopy.SWITCH_LOGINS, switches.agentLogins, !saving) { store(switches.copy(agentLogins = it)) }
+    HorizontalDivider(color = colors.outlineVariant)
+    Toggle(VaultCopy.SWITCH_CARDS, switches.agentCards, !saving) { store(switches.copy(agentCards = it)) }
 }
 
 /**
@@ -1156,60 +1105,54 @@ private fun LegacyMoveRow(status: VaultStatus, ops: VaultScreenOps, reload: () -
 }
 
 /**
- * The saved logins and cards (EntryList), a login or card form in their place, or Groups agents can use. A debug
- * build draws the Lock screen PIN section above the list, and its form in the list's place (quick task 261216-tr0,
- * plan 2); a release build draws neither. Every finished operation reloads the status. On an updated vault a save or an edit asks for nothing; on a vault not yet
- * updated a save takes one biometric, and an edit took one to read the entry and takes one more to save it. A save
- * that did not happen keeps the form open with its sentence; a conflict or a gone entry closes it with FSB's copy.
+ * The saved logins and cards (EntryList), or a login or card form in their place. pins are the lock screen PIN entries'
+ * ids, which the list shows above the logins. Every finished operation reloads the status. On an updated vault a save
+ * or an edit asks for nothing; on a vault not yet updated a save takes one biometric, and an edit took one to read the
+ * entry and takes one more to save it. A save that did not happen keeps the form open with its sentence; a conflict or
+ * a gone entry closes it with FSB's copy.
  */
 @Composable
 private fun EntrySection(
     status: VaultStatus,
+    pins: List<String>,
     ops: VaultScreenOps,
     mode: EntryMode,
     setMode: (EntryMode) -> Unit,
+    openPin: (PinDialog) -> Unit,
     say: (String) -> Unit,
     reload: () -> Unit,
 ) {
     var kind by remember { mutableStateOf(VaultKind.Login) }
     var formError by remember(mode) { mutableStateOf("") }
-    // Quick task 261216-tr0, D3: a Lock screen PIN save the circuit breaker kept off, until the owner answers.
-    var keptOff by remember { mutableStateOf<PinArm?>(null) }
     val back = { setMode(EntryMode.List) }
     fun done(sentence: String, savedKind: VaultKind) {
         say(sentence)
         kind = savedKind
         setMode(EntryMode.List)
     }
-    fun edited(result: EditResult?, stop: String?, updated: String, savedKind: VaultKind, conflict: String = VaultCopy.CONFLICT) {
+    fun edited(result: EditResult?, stop: String?, updated: String, savedKind: VaultKind) {
         when {
             stop != null -> formError = stop
             result == EditResult.Updated -> done(updated, savedKind)
-            result == EditResult.Conflict -> done(conflict, savedKind)
+            result == EditResult.Conflict -> done(VaultCopy.CONFLICT, savedKind)
             else -> done(VaultCopy.GONE, savedKind)
         }
         reload()
     }
     when (val current = mode) {
-        EntryMode.List -> {
-            // Not while the vault's key is lost: that vault can no longer be opened, so nothing in it is used.
-            if (BuildConfig.DEBUG && status.recovery != VaultRecovery.Step.OfferNewVault) DevicePinSection(status.devicePins,
-                DevicePinStatus.held(status.devicePins, status.devicePinUsable), status.devicePinUse, ops, say, reload,
-                onAdd = { setMode(EntryMode.DevicePin(null)) }, onChange = { setMode(EntryMode.DevicePin(it)) })
-            EntryList(status, ops, kind, { kind = it }, say, reload,
-                onAdd = { setMode(if (it == VaultKind.Login) EntryMode.AddLogin else EntryMode.AddCard) },
-                onEdit = { setMode(EntryMode.Edit(it)) })
-        }
-        EntryMode.AddLogin -> LoginForm(null, status.groups, ops.busy, formError, onSave = { ok, groupId ->
+        EntryMode.List -> EntryList(status, pins, ops, kind, { kind = it }, openPin, say, reload,
+            onAdd = { setMode(if (it == VaultKind.Login) EntryMode.AddLogin else EntryMode.AddCard) },
+            onEdit = { setMode(EntryMode.Edit(it)) })
+        EntryMode.AddLogin -> LoginForm(null, ops.busy, formError, onSave = { ok ->
             formError = ""
             val input = ok.value
             ops.operate(VaultCopy.SAVE_PROMPT, input.title ?: input.app.orEmpty(), "saved", write = true,
-                op = VaultOps.addLogin(input, groupId)) { _, stop ->
+                op = VaultOps.addLogin(input)) { _, stop ->
                 if (stop != null) formError = stop else done(VaultCopy.LOGIN_SAVED, VaultKind.Login)
                 reload()
             }
         }, onCancel = back)
-        EntryMode.AddCard -> CardForm(null, status.groups, ops.busy, formError, onSave = { ok, groupId ->
+        EntryMode.AddCard -> CardForm(null, ops.busy, formError, onSave = { ok ->
             formError = ""
             val input = ok.value
             // The prompt is SystemUI's, outside this window's capture block: a nickname holding the card's number is
@@ -1217,70 +1160,30 @@ private fun EntrySection(
             val detail = input.nickname
                 ?.takeUnless { VaultModel.holdsCardNumber(it, VaultModel.cardDigits(input.cardNumber.orEmpty())) }
                 ?: VaultCopy.CARD
-            ops.operate(VaultCopy.SAVE_PROMPT, detail, "saved", write = true,
-                op = VaultOps.addCard(input, groupId)) { _, stop ->
+            ops.operate(VaultCopy.SAVE_PROMPT, detail, "saved", write = true, op = VaultOps.addCard(input)) { _, stop ->
                 if (stop != null) formError = stop else done(VaultCopy.CARD_SAVED, VaultKind.Card)
                 reload()
             }
         }, onCancel = back)
         is EntryMode.Edit -> {
             val draft = current.draft
-            // The group goes only when the owner changed it: an untouched select never moves the entry back from
-            // wherever it is now.
             if (draft.kind == VaultKind.Login) {
-                LoginForm(draft, status.groups, ops.busy, formError, onSave = { ok, groupId ->
+                LoginForm(draft, ops.busy, formError, onSave = { ok ->
                     formError = ""
                     ops.operate(VaultCopy.SAVE_PROMPT, draft.title, "updated", write = true,
-                        op = VaultOps.edit(draft.id, ok.value, null, groupId?.takeIf { it != draft.groupId }, draft.modified)) { result, stop ->
+                        op = VaultOps.edit(draft.id, ok.value, null, draft.modified)) { result, stop ->
                         edited(result, stop, VaultCopy.LOGIN_UPDATED, VaultKind.Login)
                     }
                 }, onCancel = back)
             } else {
-                CardForm(draft, status.groups, ops.busy, formError, onSave = { ok, groupId ->
+                CardForm(draft, ops.busy, formError, onSave = { ok ->
                     formError = ""
                     ops.operate(VaultCopy.SAVE_PROMPT, draft.nickname.ifEmpty { VaultCopy.CARD }, "updated", write = true,
-                        op = VaultOps.edit(draft.id, null, ok.value, groupId?.takeIf { it != draft.groupId }, draft.modified)) { result, stop ->
+                        op = VaultOps.edit(draft.id, null, ok.value, draft.modified)) { result, stop ->
                         edited(result, stop, VaultCopy.CARD_UPDATED, VaultKind.Card)
                     }
                 }, onCancel = back)
             }
         }
-        EntryMode.Groups -> GroupsScreen(status.groups, status.denied, status.total > 0 || status.entries.isNotEmpty(), ops, say,
-            reload, onDone = back)
-        // The form opens blank and the saved PIN is never read into it. Only this save tells the copy it was the
-        // owner's own. After a failed unlock it turns auto-unlock back on only for a different PIN; the same one, or one
-        // FSB cannot compare, asks first (D3).
-        is EntryMode.DevicePin -> DevicePinForm(current.id != null, ops.busy, formError, onSave = { pin ->
-            formError = ""
-            ops.operate(VaultCopy.SAVE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, if (current.id == null) "saved" else "updated", write = true,
-                op = VaultOps.saveDevicePin(current.id, pin)) { saved, stop ->
-                // An Add that finds a PIN already saved says so, never that an item changed (review 2B IN-04).
-                edited(saved?.result, stop, VaultCopy.DEVICE_PIN_SAVED, kind, conflict = VaultCopy.DEVICE_PIN_EXISTS)
-                if (stop == null && saved?.result == EditResult.Updated && saved.arm in KEPT_OFF) keptOff = saved.arm
-            }
-        }, onCancel = back)
-    }
-
-    // D3: the breaker stays on until the owner, having checked the PIN, chooses Use it anyway. The answer names no digit.
-    val kept = keptOff
-    if (kept != null) {
-        AlertDialog(
-            onDismissRequest = { keptOff = null },
-            text = { Text(if (kept == PinArm.FailedBefore) VaultCopy.DEVICE_PIN_FAILED_BEFORE else VaultCopy.DEVICE_PIN_CANNOT_TELL) },
-            confirmButton = {
-                TextButton({
-                    keptOff = null
-                    ops.operate(VaultCopy.SAVE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, "changed", write = false,
-                        op = VaultOps.useDevicePinAnyway()) { arm, stop ->
-                        say(stop ?: if (arm == PinArm.Armed) VaultCopy.DEVICE_PIN_IN_USE else VaultCopy.DEVICE_PIN_STILL_OFF)
-                        reload()
-                    }
-                }, enabled = !ops.busy) { Text(VaultCopy.USE_DEVICE_PIN_ANYWAY) }
-            },
-            dismissButton = { TextButton({ keptOff = null }) { Text(VaultCopy.CANCEL) } },
-        )
     }
 }
-
-/** What a Lock screen PIN save can come to with the circuit breaker kept on (D3). */
-private val KEPT_OFF = setOf(PinArm.FailedBefore, PinArm.Tripped)

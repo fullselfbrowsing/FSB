@@ -17,8 +17,8 @@ import java.util.UUID
  * anything down.
  *
  * Agents never reach it, on three layers:
- * 1. save always writes KeePassXC's BrowserHideEntry = "true", so FSB's isAgentVisible is false, here and on the
- *    desktop after an export;
+ * 1. VaultModel.isAgentVisible is false for a marked entry, whatever its hide flag says, and save always writes
+ *    KeePassXC's BrowserHideEntry = "true" too, so FSB on the desktop never offers it after an export;
  * 2. VaultIndex leaves every marked entry out of its entries, so list_credentials and the id a fill resolves never
  *    hold it, and VaultSequence rebuilds an index that still lists one;
  * 3. fillCheck refuses a marked entry as Missing, whatever its hide flag or apps say.
@@ -92,9 +92,6 @@ internal object DevicePinEntry {
         if (!valid(text)) return null
         return text.toCharArray()
     }
-
-    /** pinOf in a debug build; null otherwise, with nothing decrypted, so a release build only ever clears. */
-    fun pinFor(debug: Boolean, db: KeePassDatabase): CharArray? = if (debug) pinOf(db) else null
 
     /** One marked entry of a file, and whether it sits in the Recycle Bin. */
     private class Marked(val entry: Entry, val binned: Boolean)

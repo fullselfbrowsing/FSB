@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.fullselfbrowsing.phone.BuildConfig
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.bridge.TokenStore
@@ -63,7 +62,6 @@ import com.fullselfbrowsing.phone.record.DebugLog
 import com.fullselfbrowsing.phone.record.UsageMeter
 import com.fullselfbrowsing.phone.telemetry.InstallIdentity
 import com.fullselfbrowsing.phone.telemetry.TelemetryGate
-import com.fullselfbrowsing.phone.vault.VaultStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -83,26 +81,15 @@ internal data class SettingsDraft(val look: PhoneAppearance, val phone: PhoneSet
     /**
      * Each store fires its listeners only for values that changed, so saving the same values is quiet.
      *
-     * Let the agent unlock with the saved PIN (quick task 261216-tr0, D1, D2): a save with it off clears the Lock screen
-     * PIN's locked-usable copy at once, and one that turns it on writes the copy from the vault's one valid entry, the
-     * only way besides the Vault tab's own save that one is written. Turning it off and on never resets the breaker.
-     * [switched] is VaultStore.autoUnlockSwitched, which a test replaces.
-     *
      * A flipped reporting switch clears what was counted before it here, and Debug mode turned off deletes its log, as
      * the service's listener does, because the service may be off (quick task 261221-8yq).
      */
-    fun save(
-        context: Context,
-        switched: (Context, Boolean) -> Unit = { into, on -> VaultStore.autoUnlockSwitched(into, on) },
-    ) {
-        val wasOn = PhoneSettings.read(context).autoUnlock
+    fun save(context: Context) {
         look.save(context)
         phone.save(context)
         runCatching { TelemetryGate.of(context).check() }
         runCatching { DebugLog.of(context).follow(phone.debugMode) }
         if (priceAsRead) UsageMeter.savePriceAs(context, priceAs)
-        if (!phone.autoUnlock) switched(context, false)
-        else if (!wasOn) switched(context, true)
     }
 }
 
@@ -241,7 +228,6 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
                 draft.phone.approvalSeconds, SettingsCopy::approvalLabel) { setPhone(draft.phone.copy(approvalSeconds = it)) }
             Toggle(SettingsCopy.WAKE, draft.phone.wakeForAgent) { setPhone(draft.phone.copy(wakeForAgent = it)) }
             Hint(SettingsCopy.WAKE_HINT)
-            if (BuildConfig.DEBUG) SavedPinUnlock(draft.phone) { setPhone(it) }
             Toggle(SettingsCopy.CHANGES, draft.phone.changeReports) { setPhone(draft.phone.copy(changeReports = it)) }
             Hint(SettingsCopy.CHANGES_HINT)
             Pick(SettingsCopy.SCREENSHOT, SettingsCopy.SCREENSHOT_HINT, PhoneSettings.SCREENSHOT_CHOICES,
@@ -370,17 +356,6 @@ private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
 @Composable
 internal fun Hint(text: String, warn: Boolean = false) {
     Text(text, fontSize = 12.sp, lineHeight = 16.sp, color = if (warn) warningHue() else colors.onSurfaceVariant)
-}
-
-/**
- * Let the agent unlock with the saved PIN, off by default and saved through the draft, and the PIN's own state. Shown in
- * debug builds only, as only they act on it.
- */
-@Composable
-private fun SavedPinUnlock(phone: PhoneSettings, set: (PhoneSettings) -> Unit) {
-    Toggle(SettingsCopy.AUTO_UNLOCK, phone.autoUnlock) { set(phone.copy(autoUnlock = it)) }
-    Hint(SettingsCopy.AUTO_UNLOCK_HINT)
-    LockPinRow()
 }
 
 /** A Connection fact: the label on the left, the value on the right, in monospace for a name or an address. */

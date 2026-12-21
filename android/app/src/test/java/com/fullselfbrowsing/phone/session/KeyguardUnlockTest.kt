@@ -158,17 +158,16 @@ class KeyguardUnlockTest {
 
     @Test
     fun theRealPinGateIsTrueOnlyWhenEveryGuardHolds() {
-        // tr0 WR-01-B: the single boolean that decides whether FSB types the owner's REAL PIN. Table-test all 32
+        // tr0 WR-01-B: the single boolean that decides whether FSB types the owner's REAL PIN. Table-test all 16
         // combinations so dropping any conjunct (e.g. leaving only wakeForAgent) fails here instead of silently
         // entering the PIN whenever "Allow agent to wake phone" is on.
-        for (mask in 0 until 32) {
-            val debug = mask and 1 != 0
-            val wake = mask and 2 != 0
-            val auto = mask and 4 != 0
-            val has = mask and 8 != 0
-            val tripped = mask and 16 != 0
-            val expected = debug && wake && auto && has && !tripped
-            assertEquals("mask=$mask", expected, AndroidKeyguardUnlock.gate(debug, wake, auto, has, tripped))
+        for (mask in 0 until 16) {
+            val wake = mask and 1 != 0
+            val auto = mask and 2 != 0
+            val has = mask and 4 != 0
+            val tripped = mask and 8 != 0
+            val expected = wake && auto && has && !tripped
+            assertEquals("mask=$mask", expected, AndroidKeyguardUnlock.gate(wake, auto, has, tripped))
         }
     }
 

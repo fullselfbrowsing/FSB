@@ -21,7 +21,6 @@ import app.keemobile.kotpass.xml.DefaultXmlContentParser
 import app.keemobile.kotpass.xml.XmlContentParser
 import com.fullselfbrowsing.phone.act.AppCatalog
 import com.fullselfbrowsing.phone.act.Launchable
-import com.fullselfbrowsing.phone.shell.VaultCopy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import okio.ByteString
@@ -580,12 +579,11 @@ internal class Opened(val source: KeePassDatabase, val preview: Preview, val loc
 }
 
 /**
- * What the preview reads from the phone's own vault, without a fingerprint: the plaintext index, the denied groups,
- * the switches, and the launcher apps for app suggestions. toString holds counts only.
+ * What the preview reads from the phone's own vault, without a fingerprint: the plaintext index, the switches, and
+ * the launcher apps for app suggestions. toString holds counts only.
  */
 internal data class OwnVault(
     val index: VaultIndex,
-    val denied: Set<String>,
     val switches: VaultSwitches,
     val launchables: List<Launchable>,
     /** The root id each agent switch was last turned on for by an import (TurnOnOnce's marks), or "". */
@@ -593,7 +591,7 @@ internal data class OwnVault(
     val cardsMark: String = "",
 ) {
     override fun toString(): String =
-        "OwnVault(entries=${index.entries.size}, groups=${index.groups.size}, denied=${denied.size}, apps=${launchables.size})"
+        "OwnVault(entries=${index.entries.size}, apps=${launchables.size})"
 
     companion object {
         /** Blocking: prefs and the package manager. Call it off the main thread, as ImportRunner does. */
@@ -602,7 +600,6 @@ internal data class OwnVault(
             fun mark(key: String) = runCatching { prefs.getString(key, null) }.getOrNull().orEmpty()
             return OwnVault(
                 VaultStore.index(context),
-                VaultStore.denied(context),
                 VaultStore.switches(context),
                 runCatching { AppCatalog().query(context.packageManager) }.getOrDefault(emptyList()),
                 loginsMark = mark(TurnOnOnce.LOGINS_MARK),
@@ -986,16 +983,8 @@ internal object ImportRunner {
 
 // ---- The preview ------------------------------------------------------------------
 
-/** Logins and cards agents may use: outside the root, and (for the own vault) directly in its root. */
-internal data class Usable(val logins: Int, val cards: Int, val rootLogins: Int = 0, val rootCards: Int = 0)
-
-/**
- * One group of the file for the preview's tick tree. logins and cards count those agents could use directly in it
- * (not hidden, not in the Recycle Bin); group.entries counts every entry directly in it. toString holds counts only.
- */
-internal data class GroupCount(val group: IndexGroup, val logins: Int, val cards: Int) {
-    override fun toString(): String = "GroupCount(entries=${group.entries}, logins=$logins, cards=$cards)"
-}
+/** Logins and cards agents may use. */
+internal data class Usable(val logins: Int, val cards: Int)
 
 /**
  * Which agent switches an import could turn on (FSB's settingsToTurnOn): off now, never turned on by an import for
@@ -1013,42 +1002,34 @@ internal data class AppSuggestion(val id: String, val kind: VaultKind, val title
 internal enum class ImportMode { Merge, Replace }
 
 /**
- * What an import would bring, for its preview: FSB's summarize counts (a Recycle Bin entry counts only there),
- * what the vault already holds (FSB's importPreview and usableHeld), the file's groups with what agents could use
- * in each, and app suggestions. Built without the vault's key: the own side comes from the plaintext index. Ids
- * of groups are FSB's hexId. toString holds counts only.
+ * What an import would bring, for its preview: FSB's summarize counts (a Recycle Bin entry counts only there, and an
+ * entry KeePassXC hides from browser extensions only as hidden, since the import leaves both out), what the vault
+ * already holds (FSB's importPreview and usableHeld), and app suggestions. Built without the vault's key: the own
+ * side comes from the plaintext index. toString holds counts only.
  */
 internal data class Preview(
     val logins: Int,
     val cards: Int,
     val other: Int,
-    /** KeePassXC's BrowserHideEntry. */
+    /** Entries left out (ImportMerge.leftOut): KeePassXC's BrowserHideEntry, the Lock screen PIN's own excepted. */
     val hidden: Int,
     /** Logins and cards that name no app; on the phone an entry without one is never offered to an agent. */
     val noApp: Int,
     val recycleBin: Int,
     val total: Int,
-    /** File entries, outside its Recycle Bin, that the vault's index already lists. */
+    /** Entries the file would bring that the vault's index already lists. */
     val existing: Int,
     val vaultEmpty: Boolean,
-    /** The file's groups, root first, each before its subgroups, the Recycle Bin left out. */
-    val groups: List<GroupCount>,
-    val fileRootId: String,
-    /** The vault's root, or "" when the phone has no vault file yet (or an index that cannot say). */
-    val ownRootId: String,
-    /** Entries directly in the vault's root and not in the file; in a merge the file's root row covers them too. */
-    val ownRootEntries: Int,
+    /** The logins and cards the file brings that agents may use: all but the Lock screen PIN. */
+    val usable: Usable,
     /** The vault's logins and cards agents may use now, those also in the file left out (they count there). */
     val ownUsable: Usable,
-    /** The shown group ids (the file's) that the vault denies now, the file's root read from the vault's root. */
-    val ownDenied: Set<String>,
     val turnsOnPossible: TurnsOn,
     val suggestions: List<AppSuggestion>,
 ) {
     override fun toString(): String =
         "Preview(logins=$logins, cards=$cards, other=$other, hidden=$hidden, noApp=$noApp, recycleBin=$recycleBin, " +
-            "total=$total, existing=$existing, vaultEmpty=$vaultEmpty, groups=${groups.size}, " +
-            "ownRootEntries=$ownRootEntries, ownUsable=$ownUsable, ownDenied=${ownDenied.size}, " +
+            "total=$total, existing=$existing, vaultEmpty=$vaultEmpty, usable=$usable, ownUsable=$ownUsable, " +
             "suggestions=${suggestions.size})"
 
     companion object {
@@ -1064,20 +1045,26 @@ internal data class Preview(
                 throw VaultUnreadable(ImportRunner.TOO_MANY_ITEMS)
             }
             val views = VaultModel.viewsOf(source)
-            val tree = VaultIndex.groupsOf(source)
             var logins = 0
             var cards = 0
             var other = 0
             var hidden = 0
             var noApp = 0
             var recycleBin = 0
-            val perGroup = HashMap<String, IntArray>()
+            var usableLogins = 0
+            var usableCards = 0
+            // The ids the file would bring.
+            val inFile = HashSet<String>()
             for (view in views) {
                 if (view.inRecycleBin) {
                     recycleBin += 1
                     continue
                 }
-                if (VaultModel.isHiddenFromAgents(view.customData)) hidden += 1
+                if (ImportMerge.leftOut(view.customData)) {
+                    hidden += 1
+                    continue
+                }
+                inFile += view.id
                 val kind = VaultModel.classify(view.fields, view.customData)
                 when (kind) {
                     VaultKind.Login -> logins += 1
@@ -1089,18 +1076,7 @@ internal data class Preview(
                 // apps say, and needs no app: it counts toward neither (review 2B WR-06).
                 if (DevicePinEntry.isMarked(view.customData)) continue
                 if (VaultModel.appsOf(view.fields).isEmpty()) noApp += 1
-                if (VaultModel.isAgentVisible(view)) {
-                    val row = perGroup.getOrPut(view.groupId) { IntArray(2) }
-                    row[if (kind == VaultKind.Login) 0 else 1] += 1
-                }
-            }
-            val inFile = views.filterNot { it.inRecycleBin }.mapTo(HashSet()) { it.id }
-            val fileRootId = VaultModel.hexId(source.content.group.uuid)
-            val ownRootId = ownRootOf(own.index)
-            val rename = { id: String -> if (ownRootId.isNotEmpty() && id == fileRootId) ownRootId else id }
-            val groups = tree.filterNot { it.binned }.map { group ->
-                val row = perGroup[group.id]
-                GroupCount(group, row?.get(0) ?: 0, row?.get(1) ?: 0)
+                if (kind == VaultKind.Login) usableLogins += 1 else usableCards += 1
             }
             return Preview(
                 logins = logins,
@@ -1112,22 +1088,19 @@ internal data class Preview(
                 total = views.size,
                 existing = own.index.entries.count { it.id in inFile },
                 vaultEmpty = own.index.entries.isEmpty() && own.index.total == 0,
-                groups = groups,
-                fileRootId = fileRootId,
-                ownRootId = ownRootId,
-                ownRootEntries = ownRootEntries(own.index, ownRootId, inFile),
-                ownUsable = usableHeld(own.index, own.denied, ownRootId, inFile),
-                ownDenied = groups.map { it.group.id }.filterTo(LinkedHashSet()) { rename(it) in own.denied },
-                turnsOnPossible = turnsOnPossible(own, ownRootId),
+                usable = Usable(usableLogins, usableCards),
+                ownUsable = usableHeld(own.index, inFile),
+                turnsOnPossible = turnsOnPossible(own),
                 suggestions = suggestApps(views, own.launchables, allowed),
             )
         }
 
         /** FSB's settingsToTurnOn over the vault as the preview sees it; TurnOnOnce.writes decides for real. */
-        private fun turnsOnPossible(own: OwnVault, ownRootId: String): TurnsOn {
+        private fun turnsOnPossible(own: OwnVault): TurnsOn {
+            // "" when the phone has no vault file yet, or an index that cannot say.
+            val root = own.index.root
             fun possible(on: Boolean, mark: String, kind: VaultKind): Boolean =
-                !on && (ownRootId.isEmpty() || mark != ownRootId) &&
-                    own.index.entries.none { it.kind == kind && !it.hidden }
+                !on && (root.isEmpty() || mark != root) && own.index.entries.none { it.kind == kind && !it.binned }
             return TurnsOn(
                 logins = possible(own.switches.agentLogins, own.loginsMark, VaultKind.Login),
                 cards = possible(own.switches.agentCards, own.cardsMark, VaultKind.Card),
@@ -1149,111 +1122,21 @@ internal data class Preview(
             return entries to groups
         }
 
-        /** The vault's root group id: the index's root, or the first id of any entry's chain; "" when neither says. */
-        private fun ownRootOf(index: VaultIndex): String =
-            index.groups.firstOrNull { it.parentId == null }?.id
-                ?: index.entries.firstOrNull()?.groupIds?.firstOrNull()
-                ?: ""
-
-        private fun ownRootEntries(index: VaultIndex, rootId: String, inFile: Set<String>): Int {
-            if (rootId.isEmpty()) return 0
-            val listed = index.entries.filter { it.groupId == rootId }
-            val root = index.groups.firstOrNull { it.id == rootId }
-                ?: return listed.count { it.id !in inFile }
-            // The group's count holds every entry in it; the index lists only logins and cards.
-            return (root.entries - listed.count { it.id in inFile }).coerceAtLeast(0)
-        }
-
-        /** FSB's usableHeld over the index: the root counted apart, whatever its own setting. */
-        private fun usableHeld(index: VaultIndex, denied: Set<String>, rootId: String, inFile: Set<String>): Usable {
-            var logins = 0
-            var cards = 0
-            var rootLogins = 0
-            var rootCards = 0
-            for (entry in index.entries) {
-                if (entry.hidden || entry.id in inFile) continue
-                val login = entry.kind == VaultKind.Login
-                if (rootId.isNotEmpty() && entry.groupId == rootId) {
-                    if (login) rootLogins += 1 else rootCards += 1
-                } else if (!VaultModel.inDeniedGroup(entry.groupIds, denied)) {
-                    if (login) logins += 1 else cards += 1
-                }
-            }
-            return Usable(logins, cards, rootLogins, rootCards)
+        /** FSB's usableHeld over the index. */
+        private fun usableHeld(index: VaultIndex, inFile: Set<String>): Usable {
+            val held = index.entries.filter { !it.binned && it.id !in inFile }
+            return Usable(held.count { it.kind == VaultKind.Login }, held.count { it.kind == VaultKind.Card })
         }
     }
 }
 
 /**
- * The logins and cards agents could use after the import, with the file's groups ticked as on (an id it does not
- * name is ticked; the root follows its own tick only, as GroupTicks.allowed reads it). Merge adds what the vault
- * holds now, and its root's entries when the file's root row is ticked. Replace counts the file only, since it
- * deletes the vault's entries, so a switch is never turned on for entries Replace removes.
+ * The logins and cards agents could use after the import. Merge adds what the vault holds now. Replace counts the
+ * file only, since it deletes the vault's entries, so a switch is never turned on for entries Replace removes.
  */
-internal fun usableAfter(preview: Preview, mode: ImportMode, on: Map<String, Boolean>): Usable {
-    val groups = preview.groups.map { it.group }
-    var logins = 0
-    var cards = 0
-    for (row in preview.groups) {
-        if (!GroupTicks.allowed(groups, on, row.group.id)) continue
-        logins += row.logins
-        cards += row.cards
-    }
-    if (mode == ImportMode.Merge) {
-        logins += preview.ownUsable.logins
-        cards += preview.ownUsable.cards
-        if (GroupTicks.allowed(groups, on, preview.fileRootId)) {
-            logins += preview.ownUsable.rootLogins
-            cards += preview.ownUsable.rootCards
-        }
-    }
-    return Usable(logins, cards)
-}
-
-/**
- * The denied set after an import, pure. The file's root id is first renamed to the vault's root in shown and
- * unticked, in both modes, as FSB's importVault renames it on write (`vault-service.js:2240`): neither Merge nor
- * Replace keeps the file's root, so a choice stored under its id would never apply. ownRootId "" (no vault file
- * yet) leaves the id as it is; VaultOps renames it to the root the import actually writes. Merge: every shown
- * group follows its tick and the rest keep their setting. Replace: exactly the unticked groups.
- */
-internal fun deniedAfter(
-    mode: ImportMode,
-    current: Set<String>,
-    shown: Set<String>,
-    unticked: Set<String>,
-    fileRootId: String,
-    ownRootId: String,
-): Set<String> {
-    val rename = { id: String -> if (ownRootId.isNotEmpty() && id == fileRootId) ownRootId else id }
-    val shownHere = shown.mapTo(LinkedHashSet(), rename)
-    val untickedHere = unticked.mapTo(LinkedHashSet(), rename)
-    return when (mode) {
-        ImportMode.Merge -> (current - shownHere) + untickedHere
-        ImportMode.Replace -> untickedHere
-    }
-}
-
-/**
- * The preview's choices, stored by the import's own run (VaultSequence): denied is the whole denied set after the
- * import (deniedAfter). turnOn is null from the preview; the import's op fills it in from the file it wrote
- * (TurnOnOnce.of), so no switch is set from a snapshot the preview took. stored is the denied set as the preview
- * read it, for refusal only.
- */
-internal data class ImportChoices(
-    val denied: Set<String>,
-    val turnOn: TurnOnOnce? = null,
-    val stored: Set<String> = emptySet(),
-) {
-    /**
-     * FSB's group-choices limit (`groupChoicesOf`), checked before anything runs: null when the choices fit, or
-     * FSB's tooManyGroupsOff when more than VaultStore.MAX_DENIED groups would be off. The run first stores the
-     * stricter union of the stored set and the new one, so that union is what must fit; one that does not is the
-     * groups sentence here, not a failure of the run.
-     */
-    fun refusal(): String? = if ((stored + denied).size > VaultStore.MAX_DENIED) VaultCopy.TOO_MANY_GROUPS_OFF else null
-
-    override fun toString(): String = "ImportChoices(denied=${denied.size}, stored=${stored.size}, turnOn=$turnOn)"
+internal fun usableAfter(preview: Preview, mode: ImportMode): Usable = when (mode) {
+    ImportMode.Merge -> Usable(preview.usable.logins + preview.ownUsable.logins, preview.usable.cards + preview.ownUsable.cards)
+    ImportMode.Replace -> preview.usable
 }
 
 /**
@@ -1263,8 +1146,7 @@ internal data class ImportChoices(
  * already: an off the owner sets later sticks, and later imports leave it alone. root is the 32-hex id of the root
  * the import wrote, which is the vault's identity across imports (Replace keeps it). A kind the vault held
  * agent-visible entries of before the import counts as turned on before, as FSB marks a kind on the save that left
- * usable entries of it; that reading ignores the vault's group choices, so it errs toward leaving a switch off.
- * The marks live in the vault's prefs, read by writes in the same run that stores the import's choices. toString
+ * usable entries of it. The marks live in the vault's prefs, read by writes in the same run that imports. toString
  * names no id.
  */
 internal data class TurnOnOnce(
@@ -1301,26 +1183,25 @@ internal data class TurnOnOnce(
         const val CARDS_MARK = "vault.agent.cards.auto"
 
         /**
-         * The import's turnOn: the kinds agents could use in merged, outside a group in denied (the denied set
-         * after the import, in merged's ids), and the kinds own, the vault before the import, already held
-         * agent-visible. null when merged leaves agents nothing to use.
+         * The import's turnOn: the kinds agents could use in merged, and the kinds own, the vault before the import,
+         * already held agent-visible. null when merged leaves agents nothing to use.
          */
-        fun of(own: KeePassDatabase, merged: KeePassDatabase, denied: Set<String>): TurnOnOnce? {
-            val after = kinds(merged) { !VaultModel.inDeniedGroup(it.groupIds, denied) }
+        fun of(own: KeePassDatabase, merged: KeePassDatabase): TurnOnOnce? {
+            val after = kinds(merged)
             if (!after.first && !after.second) return null
-            val before = kinds(own) { true }
+            val before = kinds(own)
             return TurnOnOnce(VaultModel.hexId(merged.content.group.uuid), after.first, after.second, before.first, before.second)
         }
 
         /**
-         * Whether db holds an agent-visible login, and a card, that counts. The Lock screen PIN entry never does, so it
-         * never turns an agent switch on (quick task 261216-tr0, review 2B WR-06).
+         * Whether db holds an agent-visible login, and a card. The Lock screen PIN entry is neither, so it never turns
+         * an agent switch on (quick task 261216-tr0, review 2B WR-06).
          */
-        private fun kinds(db: KeePassDatabase, counts: (EntryView) -> Boolean): Pair<Boolean, Boolean> {
+        private fun kinds(db: KeePassDatabase): Pair<Boolean, Boolean> {
             var logins = false
             var cards = false
             for (view in VaultModel.viewsOf(db)) {
-                if (!VaultModel.isAgentVisible(view) || DevicePinEntry.isMarked(view.customData) || !counts(view)) continue
+                if (!VaultModel.isAgentVisible(view)) continue
                 when (VaultModel.classify(view.fields, view.customData)) {
                     VaultKind.Login -> logins = true
                     VaultKind.Card -> cards = true
@@ -1339,7 +1220,7 @@ private const val MIN_HOST_LABEL = 3
 private val SECOND_LEVEL = setOf("co", "com", "net", "org", "gov", "edu", "ac", "or", "ne", "go")
 
 /**
- * A launcher app for each login or card, outside the Recycle Bin, that names no app: the one app whose label equals
+ * A launcher app for each login or card the import takes that names no app: the one app whose label equals
  * the entry's title, ignoring case, or else the one app whose package contains the registrable label of the
  * entry's first web address (netflix.com and com.netflix.mediaclient). Only apps allowed passes (the save rule,
  * VaultEntryRules.appAllowed) are offered, and an entry two apps match equally gets none. Each starts unticked. The
@@ -1354,7 +1235,7 @@ internal fun suggestApps(
     if (apps.isEmpty()) return emptyList()
     val out = ArrayList<AppSuggestion>()
     for (view in entries) {
-        if (view.inRecycleBin || DevicePinEntry.isMarked(view.customData)) continue
+        if (view.inRecycleBin || ImportMerge.leftOut(view.customData) || DevicePinEntry.isMarked(view.customData)) continue
         val kind = VaultModel.classify(view.fields, view.customData) ?: continue
         if (VaultModel.appsOf(view.fields).isNotEmpty()) continue
         val title = VaultModel.fieldText(view.fields, VaultModel.Fields.TITLE)
@@ -1392,7 +1273,8 @@ private fun hostOf(url: String): String? {
 
 /**
  * What a merge did, in FSB's mergeInto shape, plus mapped: entries given the app the owner ticked. total counts the
- * file's entries outside its Recycle Bin; skippedRecycleBin those inside it. changedVault is false when the import
+ * file's entries the import takes; skippedRecycleBin those in its Recycle Bin, skippedHidden those KeePassXC hides
+ * from browser extensions, both left out. changedVault is false when the import
  * left the vault exactly as it was, so its run wrote nothing, counted no change and arms no backup nudge. toString
  * holds counts only.
  */
@@ -1407,6 +1289,7 @@ internal data class ImportStats(
     val total: Int = 0,
     val mapped: Int = 0,
     val changedVault: Boolean = true,
+    val skippedHidden: Int = 0,
 )
 
 /**
@@ -1416,8 +1299,9 @@ internal data class ImportStats(
  * newer copy by modification time wins and the older goes into its history unless a copy with that time is there,
  * trimmed to the target's HistoryMaxItems (a new entry keeps all of its own). An entry the file moved more recently
  * follows it (locationChanged). A newer group of the file gives its data to the target's, except the root. The
- * file's deletion records are ignored and its Recycle Bin is skipped. Custom icons and database custom data the
- * target lacks are added, FSB_* data excepted, and every attachment an entry refers to joins the target's pool.
+ * file's deletion records are ignored, and its Recycle Bin and the entries leftOut names are skipped. Custom icons and
+ * database custom data the target lacks are added, FSB_* data excepted, and every attachment an entry refers to joins
+ * the target's pool.
  * kotpass's entry and group modifiers that reset times or overwrite the deletion records are not used.
  */
 internal object ImportMerge {
@@ -1497,6 +1381,14 @@ internal object ImportMerge {
     }
 
     /**
+     * Whether an import leaves the entry carrying customData out: KeePassXC hides it from browser extensions
+     * (BrowserHideEntry), which the preview says and counts. The phone's Lock screen PIN carries that flag too, so the
+     * desktop never offers it, and still comes in, since only its own marker keeps it from agents.
+     */
+    fun leftOut(customData: Map<String, String>): Boolean =
+        VaultModel.isMarkedHidden(customData) && !DevicePinEntry.isMarked(customData)
+
+    /**
      * source merged into target, then appMap (entry id to package) applied to the entries that name no app yet and
      * sit outside the target's Recycle Bin, through VaultModel's writers. A package allowed refuses is skipped.
      */
@@ -1535,6 +1427,7 @@ internal object ImportMerge {
         // reached, then its entries, then its subgroups one after another.
         val stack = ArrayDeque<Pair<Group, Node?>>()
         stack.addLast(source.content.group to null)
+        var skippedHidden = 0
         while (stack.isNotEmpty()) {
             val (from, parent) = stack.removeLast()
             val into = if (parent == null) {
@@ -1554,6 +1447,10 @@ internal object ImportMerge {
                 }
             }
             for (entry in from.entries) {
+                if (leftOut(entry.customData.mapValues { it.value.value })) {
+                    skippedHidden += 1
+                    continue
+                }
                 total += 1
                 var node = entryAt[entry.uuid]
                 if (node != null) {
@@ -1631,7 +1528,8 @@ internal object ImportMerge {
         }
         val merged = target.modifyContent { copy(group = rebuilt, meta = meta.copy(customIcons = icons, customData = data)) }
             .let { db -> if (missing.isEmpty()) db else db.modifyBinaries { it + missing } }
-        return merged to ImportStats(added, updated, unchanged, moved, inRecycleBin, skipped, groupsAdded, total, mapped)
+        return merged to ImportStats(added, updated, unchanged, moved, inRecycleBin, skipped, groupsAdded, total, mapped,
+            skippedHidden = skippedHidden)
     }
 
     /**
@@ -1737,18 +1635,5 @@ internal object ImportMerge {
             stack.addAll(group.groups)
         }
         return hashes
-    }
-
-    /**
-     * denied with the file's root id renamed to merged's root, when the file's root is not the vault's and no other
-     * group of merged carries that id: the rename deniedAfter makes, done again with the root the import wrote, for
-     * a vault with no file yet whose root did not exist at preview time.
-     */
-    fun rootRenamed(denied: Set<String>, source: KeePassDatabase, merged: KeePassDatabase): Set<String> {
-        val fileRoot = VaultModel.hexId(source.content.group.uuid)
-        val ownRoot = VaultModel.hexId(merged.content.group.uuid)
-        if (fileRoot == ownRoot || fileRoot !in denied) return denied
-        if (VaultIndex.groupsOf(merged).any { it.parentId != null && it.id == fileRoot }) return denied
-        return denied - fileRoot + ownRoot
     }
 }

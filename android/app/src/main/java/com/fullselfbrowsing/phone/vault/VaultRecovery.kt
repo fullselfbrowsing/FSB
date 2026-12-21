@@ -53,8 +53,8 @@ internal object VaultRecovery {
         /** Deletes the vault file and its temp file; true when neither is left. */
         fun deleteFile(): Boolean
         /**
-         * Removes the wrapped key, the index, the denied groups, the two switches, which read as on again, and the
-         * backup record.
+         * Removes the wrapped key, the index, the groups an earlier build let the owner turn off, the two switches,
+         * which read as on again, and the backup record.
          */
         fun clearState(): Boolean
         /**

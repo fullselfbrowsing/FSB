@@ -239,7 +239,8 @@ class LockPinVaultTest {
     /**
      * D3: only the Vault tab resets the breaker. A save of a different PIN does, in the same commit as the copy; a save
      * of the PIN that failed does not (FailedBefore); a save with no copy to compare does not (Tripped); turning the
-     * switch on never does; Use it anyway does, for the copy as it is. A trip keeps the copy.
+     * switch on never does, and says whether the copy already held that PIN; Use it anyway does, for the copy as it is. A
+     * trip keeps the copy.
      */
     @Test
     fun theBreakerResetsOnlyForADifferentPinOrUseItAnyway() {
@@ -257,8 +258,8 @@ class LockPinVaultTest {
         // An automatic reconcile never resets it.
         assertTrue(keep(prefs, key, "246810"))
         assertTrue(LockPinVault.breakerTripped(prefs))
-        // Turning the switch on never resets it.
-        assertEquals(PinArm.Tripped, LockPinVault.arm(prefs, { key }, true, DevicePinAction.Arm, null, { "246810".toCharArray() }, gen))
+        // Turning the switch on never resets it. The copy it finds is the PIN that failed, so it can say so.
+        assertEquals(PinArm.FailedBefore, LockPinVault.arm(prefs, { key }, true, DevicePinAction.Arm, null, { "246810".toCharArray() }, gen))
         assertTrue(LockPinVault.breakerTripped(prefs))
         // Use it anyway does, and writes nothing.
         assertEquals(PinArm.Armed, LockPinVault.arm(prefs, { key }, true, DevicePinAction.Confirm, null, { "246810".toCharArray() }, gen))
@@ -522,18 +523,20 @@ class LockPinVaultTest {
         }
         assertEquals(1, mainCode.values.sumOf { lines -> lines.count { it.contains("VaultFile.save(") } })
 
-        // The ports: only a debug build reads a PIN out of db, and only an owner's action can write the copy.
+        // The ports: the one PIN pinOf answers, and only an owner's action can write the copy.
         val store = main("vault/VaultStore.kt")
         val ports = store.substringAfter("private fun ports(context: Context, cipher: Cipher): VaultPorts {").substringBefore("\n    }\n")
         assertTrue(ports.contains("override fun syncDevicePin(db: KeePassDatabase) {"))
-        assertTrue(ports.contains("LockPinVault.keepOrClear(context, copyAllowed(context)) { DevicePinEntry.pinFor(BuildConfig.DEBUG, db) }"))
-        assertTrue(ports.contains("LockPinVault.before(context, copyAllowed(context)) { DevicePinEntry.pinFor(BuildConfig.DEBUG, changed) }"))
-        assertTrue(ports.contains("LockPinVault.arm(context, copyAllowed(context), action, before) { DevicePinEntry.pinFor(BuildConfig.DEBUG, db) }"))
-        // The copy may exist only in a debug build, with the switch on and a secure screen lock (D2, D5).
+        assertTrue(ports.contains("LockPinVault.keepOrClear(context, copyAllowed(context)) { DevicePinEntry.pinOf(db) }"))
+        assertTrue(ports.contains("LockPinVault.before(context, copyAllowed(context)) { DevicePinEntry.pinOf(changed) }"))
+        assertTrue(ports.contains("LockPinVault.arm(context, copyAllowed(context), action, before) { DevicePinEntry.pinOf(db) }"))
+        // The copy may exist only with the owner's switch on and a secure screen lock (D2, D5), in every build since
+        // phase 11, step 8.
         val allowed = store.substringAfter("private fun copyAllowed(context: Context): Boolean =").substringBefore("\n\n")
-        for (part in listOf("BuildConfig.DEBUG", "PhoneSettings.read(context).autoUnlock", "VaultKeyWrap.secure(context)")) {
+        for (part in listOf("PhoneSettings.autoUnlock(context)", "VaultKeyWrap.secure(context)")) {
             assertTrue(part, allowed.contains(part))
         }
+        assertFalse(store.contains("BuildConfig"))
         // The reset drops the copy before the file, and its one commit takes the copy again with the key and the index.
         val reset = store.substringAfter("private fun resetPorts(context: Context): VaultRecovery.ResetPorts {").substringBefore("\n    }\n")
         assertTrue(reset.contains("override fun dropDevicePin(): Boolean = dropCopy(context)"))
@@ -580,9 +583,10 @@ class LockPinVaultTest {
         val write = run.indexOf("ports.writeFile(")
         val save = run.indexOf("if (action == DevicePinAction.Save) armed = arm(ports, changed, action, pinBefore)")
         assertTrue(drop in 0 until write)
-        assertTrue(run.indexOf("if (pinBefore == null) {") in drop until write)
+        // A copy that could not be cleared stops the run there, before the write.
+        assertTrue(run.contains("val pinBefore = dropBefore(ports, changed) ?: return Outcome.Failed(VaultFailure.OpError)"))
         assertTrue(save > run.indexOf("held = changed"))
-        assertTrue(save < run.indexOf("if (choices != null) keep(ports, choices.denied, choices.turnOn)"))
+        assertTrue(save < run.indexOf("turnOn(ports, answer.turnOn)"))
         assertTrue(save < run.indexOf("ports.commitIndex(VaultIndex.build(VaultFile.views(changed)"))
         assertTrue(run.contains("if (action == DevicePinAction.Arm || action == DevicePinAction.Confirm) armed = arm(ports, opened, action, null)"))
         val end = run.substringAfter("} finally {").lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("//") }
@@ -633,12 +637,15 @@ class LockPinVaultTest {
     }
 
     @Test
-    fun theSettingsSwitchDefaultsOffAndReadsOffInRelease() {
+    fun theSwitchDefaultsOffAndOnlyTheVaultTabTurnsItOn() {
         val source = main("shell/PhoneSettings.kt")
-        assertTrue(source.contains("val autoUnlock: Boolean = false"))
-        assertTrue(source.contains("const val AUTO_UNLOCK ="))
-        assertTrue(source.contains(".putBoolean(AUTO_UNLOCK, autoUnlock)"))
-        assertTrue(source.contains("autoUnlock = debug && orDefault(d.autoUnlock) { getBoolean(AUTO_UNLOCK, d.autoUnlock) }"))
+        assertTrue(source.contains("orDefault(false) { prefs(context).getBoolean(AUTO_UNLOCK, false) }"))
+        assertEquals(1, codeLines(source).count { it.contains("putBoolean(AUTO_UNLOCK") })
+        // Stored on by the store's allowUnlocking alone, which only the Vault tab's switch and its first save call.
+        val on = mainFiles().filter { file -> codeLines(file.readText()).any { it.contains("saveAutoUnlock(") && it.contains("true") } }
+        assertEquals(listOf("VaultStore.kt"), on.map { it.name })
+        val callers = mainFiles().filter { file -> codeLines(file.readText()).any { it.contains("VaultStore.allowUnlocking(") } }
+        assertEquals(listOf("VaultDevicePin.kt"), callers.map { it.name })
     }
 
     /**

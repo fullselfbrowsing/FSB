@@ -50,7 +50,6 @@ import com.fullselfbrowsing.phone.safety.AppAccessStore
 import com.fullselfbrowsing.phone.vault.CardInput
 import com.fullselfbrowsing.phone.vault.EntryDraft
 import com.fullselfbrowsing.phone.vault.FormCheck
-import com.fullselfbrowsing.phone.vault.IndexGroup
 import com.fullselfbrowsing.phone.vault.LoginInput
 import com.fullselfbrowsing.phone.vault.VaultEntryRules
 import com.fullselfbrowsing.phone.vault.VaultModel
@@ -59,19 +58,18 @@ import kotlinx.coroutines.withContext
 import java.time.YearMonth
 
 /**
- * FSB's login form (saveLoginModal at 83b9b3ba), inline in the Vault tab, with the phone's app picker first and a
- * group select: App, Title, Username / Email, Password, Group, Notes, then Cancel and Save. draft is null for a new
- * login. Save runs VaultEntryRules.loginForm; only an Ok reaches onSave, with the chosen group (null for FSB's save
- * group). Every field is plain remember state, never saved with the screen; the password is cleared after each
- * save and every field when the form closes. error is the last save's sentence from the tab.
+ * FSB's login form (saveLoginModal at 83b9b3ba), inline in the Vault tab, with the phone's app picker first: App,
+ * Title, Username / Email, Password, Notes, then Cancel and Save. draft is null for a new login, which goes to FSB's
+ * save group; an edited one stays in its own. Save runs VaultEntryRules.loginForm; only an Ok reaches onSave. Every
+ * field is plain remember state, never saved with the screen; the password is cleared after each save and every field
+ * when the form closes. error is the last save's sentence from the tab.
  */
 @Composable
 internal fun LoginForm(
     draft: EntryDraft?,
-    groups: List<IndexGroup>,
     busy: Boolean,
     error: String,
-    onSave: (FormCheck.Ok<LoginInput>, String?) -> Unit,
+    onSave: (FormCheck.Ok<LoginInput>) -> Unit,
     onCancel: () -> Unit,
 ) {
     val access = appAccess()
@@ -81,7 +79,6 @@ internal fun LoginForm(
     var username by remember { mutableStateOf(draft?.username.orEmpty()) }
     var password by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf(draft?.notes.orEmpty()) }
-    var groupId by remember { mutableStateOf(draft?.groupId ?: defaultGroup(groups)) }
     var problem by remember { mutableStateOf("") }
     val keptLabels = appLabels(draft?.apps.orEmpty())
     DisposableEffect(Unit) {
@@ -109,7 +106,6 @@ internal fun LoginForm(
             kept = if (draft != null) VaultCopy.PASSWORD_KEPT else null, keyboard = KeyboardType.Password, enabled = !busy) {
             password = it
         }
-        GroupSelect(groups, groupId, newEntry = draft == null, enabled = !busy) { groupId = it }
         PlainField(notes, VaultCopy.NOTES_FIELD, !busy, singleLine = false) { notes = it }
         FormEnd(problem.ifEmpty { error }, VaultCopy.SAVE, saveEnabled = !busy && access != null, cancelEnabled = !busy,
             onCancel = onCancel) {
@@ -119,7 +115,7 @@ internal fun LoginForm(
                 is FormCheck.Refused -> problem = check.message
                 is FormCheck.Ok -> {
                     problem = ""
-                    onSave(check, groupId)
+                    onSave(check)
                     // Typed secrets leave the form with every save, as FSB's do.
                     password = ""
                 }
@@ -131,17 +127,16 @@ internal fun LoginForm(
 /**
  * FSB's card form (saveCardModal at 83b9b3ba), inline in the Vault tab, in FSB's order with the phone's app picker
  * first: App, Nickname, Cardholder Name, Card Number with its live brand badge, Expiry Month and Year, Security
- * code, the billing fields, Group, FSB's storage note, then Cancel and Save Card. On edit the number and the code
+ * code, the billing fields, FSB's storage note, then Cancel and Save Card. On edit the number and the code
  * start blank, and blank keeps them. Save runs VaultEntryRules.cardForm; only an Ok reaches onSave. The number and
  * code are cleared after each save, and every field when the form closes.
  */
 @Composable
 internal fun CardForm(
     draft: EntryDraft?,
-    groups: List<IndexGroup>,
     busy: Boolean,
     error: String,
-    onSave: (FormCheck.Ok<CardInput>, String?) -> Unit,
+    onSave: (FormCheck.Ok<CardInput>) -> Unit,
     onCancel: () -> Unit,
 ) {
     val access = appAccess()
@@ -160,7 +155,6 @@ internal fun CardForm(
     var region by remember { mutableStateOf(draft?.stateRegion.orEmpty()) }
     var postal by remember { mutableStateOf(draft?.postalCode.orEmpty()) }
     var country by remember { mutableStateOf(draft?.country.orEmpty()) }
-    var groupId by remember { mutableStateOf(draft?.groupId ?: defaultGroup(groups)) }
     var problem by remember { mutableStateOf("") }
     DisposableEffect(Unit) {
         onDispose {
@@ -220,7 +214,6 @@ internal fun CardForm(
         PlainField(region, VaultCopy.STATE_FIELD, open) { region = it }
         PlainField(postal, VaultCopy.POSTAL_FIELD, open) { postal = it }
         PlainField(country, VaultCopy.COUNTRY_FIELD, open) { country = it }
-        GroupSelect(groups, groupId, newEntry = draft == null, enabled = open) { groupId = it }
         Text(VaultCopy.CARD_NOTE, fontSize = 13.sp, color = colors.onSurfaceVariant)
         FormEnd(problem.ifEmpty { error }, VaultCopy.SAVE_CARD, saveEnabled = open && access != null, cancelEnabled = open,
             onCancel = onCancel) {
@@ -230,74 +223,9 @@ internal fun CardForm(
                 is FormCheck.Refused -> problem = check.message
                 is FormCheck.Ok -> {
                     problem = ""
-                    onSave(check, groupId)
+                    onSave(check)
                     number = ""
                     cvv = ""
-                }
-            }
-        }
-    }
-}
-
-/**
- * The Lock screen PIN form (quick task 261216-tr0, plan 2), inline in a debug build's Vault tab: the phone's own PIN
- * in one secret field and again in a second, then Cancel and Save. changing says whether a saved entry is being
- * changed; either way the form opens blank, since the saved PIN is never read into it.
- *
- * Each field keeps exactly what was typed or pasted: nothing is filtered or cut, so the PIN saved is the PIN entered
- * (review 2A IN-07). While the owner types, VaultEntryRules.devicePinTyping says the rule ("Enter 4 to 16 digits.") for
- * anything but ASCII digits or more than 16 of them, and says so when the two entries differ. Save is enabled only
- * once both hold the same 4 to 16 ASCII digits (review 2A WR-03, 2B IN-05), and runs VaultEntryRules.devicePinForm
- * again; only an Ok reaches onSave, so a mismatch saves nothing. error is the last save's sentence from the tab.
- *
- * Known limit, carried from plan 1: a Compose text field keeps the typed String, and one more String per keystroke, in
- * heap state nothing can zero before garbage collection. The form drops both fields' state after each save and when
- * it closes, the state is plain remember state that is never saved with the screen, and the save hands the value
- * straight to kotpass's protected value.
- */
-@Composable
-internal fun DevicePinForm(
-    changing: Boolean,
-    busy: Boolean,
-    error: String,
-    onSave: (String) -> Unit,
-    onCancel: () -> Unit,
-) {
-    var pin by remember { mutableStateOf("") }
-    var again by remember { mutableStateOf("") }
-    var problem by remember { mutableStateOf("") }
-    DisposableEffect(Unit) {
-        onDispose {
-            pin = ""
-            again = ""
-            problem = ""
-        }
-    }
-    // Read from what is typed, on every change: the rule or the mismatch, and whether Save may run at all.
-    val typing = VaultEntryRules.devicePinTyping(pin, again)
-    val ready = VaultEntryRules.devicePinForm(pin, again) is FormCheck.Ok
-    Panel {
-        Text(if (changing) VaultCopy.CHANGE_DEVICE_PIN else VaultCopy.ADD_DEVICE_PIN, fontWeight = FontWeight.SemiBold)
-        SecretField(pin, VaultCopy.DEVICE_PIN_FIELD, VaultCopy.SHOW_DEVICE_PIN, VaultCopy.HIDE_DEVICE_PIN, VaultCopy.DEVICE_PIN_SHOWN,
-            kept = null, keyboard = KeyboardType.NumberPassword, enabled = !busy) { typed ->
-            pin = typed
-            problem = ""
-        }
-        SecretField(again, VaultCopy.DEVICE_PIN_AGAIN, VaultCopy.SHOW_DEVICE_PIN, VaultCopy.HIDE_DEVICE_PIN, VaultCopy.DEVICE_PIN_SHOWN,
-            kept = null, keyboard = KeyboardType.NumberPassword, enabled = !busy) { typed ->
-            again = typed
-            problem = ""
-        }
-        FormEnd(problem.ifEmpty { typing ?: error }, VaultCopy.SAVE, saveEnabled = !busy && ready, cancelEnabled = !busy,
-            onCancel = onCancel) {
-            when (val check = VaultEntryRules.devicePinForm(pin, again)) {
-                is FormCheck.Refused -> problem = check.message
-                is FormCheck.Ok -> {
-                    problem = ""
-                    onSave(check.value)
-                    // Both typed values leave the form with every save.
-                    pin = ""
-                    again = ""
                 }
             }
         }
@@ -314,9 +242,6 @@ private fun appAccess(): AppAccessStore? {
     val loaded by produceState(AppAccess.current) { value = withContext(Dispatchers.IO) { AppAccess.install(context) } }
     return loaded
 }
-
-/** FSB's save group when the file has one; null otherwise, which makes it on the first save. */
-private fun defaultGroup(groups: List<IndexGroup>): String? = groups.firstOrNull { it.save && !it.binned }?.id
 
 @Composable
 private fun PlainField(
@@ -366,7 +291,7 @@ internal fun brandAsTyped(text: String): String {
  * the line cannot be selected or copied. TalkBack hears the label, not the value.
  */
 @Composable
-private fun SecretField(
+internal fun SecretField(
     value: String,
     label: String,
     show: String,
@@ -506,51 +431,6 @@ private fun AppPicker(access: AppAccessStore?, onDismiss: () -> Unit, pick: (Str
     )
 }
 
-/**
- * The group select: every group outside the Recycle Bin, indented by depth, the root as FSB's "Not in a group" and a
- * group with no name as "Unnamed group". A new entry starts in FSB's save group, offered as "FSB" until the file has
- * one. Hidden while the index has no group tree yet: the entry then goes to the save group, or stays where it is.
- */
-@Composable
-private fun GroupSelect(groups: List<IndexGroup>, selected: String?, newEntry: Boolean, enabled: Boolean, select: (String?) -> Unit) {
-    val listed = remember(groups) { groups.filterNot { it.binned } }
-    if (listed.isEmpty()) return
-    val root = groups.first().id
-    val offerSave = newEntry && listed.none { it.save }
-    var open by remember { mutableStateOf(false) }
-    val current = groupSelectLabel(listed, root, selected, offerSave)
-    Text(VaultCopy.GROUP, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
-    Box {
-        Secondary(current) { if (enabled) open = true }
-        DropdownMenu(open, { open = false }) {
-            if (offerSave) {
-                DropdownMenuItem(text = { Text(VaultModel.SAVE_GROUP_NAME) }, onClick = { open = false; select(null) })
-            }
-            for (group in listed) {
-                DropdownMenuItem(
-                    text = {
-                        Text(groupName(group, group.id == root), Modifier.padding(start = (minOf(group.depth, MAX_INDENT) * 12).dp),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    },
-                    onClick = { open = false; select(group.id) },
-                )
-            }
-        }
-    }
-}
-
-/**
- * The group select's button: the selected group's name, FSB's save group when a new entry will make it, and "Not in
- * a group" with nothing selected. A group the index does not list (a stale index) reads "Unnamed group", never "Not
- * in a group": the entry sits in a group, and saving leaves it there.
- */
-internal fun groupSelectLabel(listed: List<IndexGroup>, root: String, selected: String?, offerSave: Boolean): String =
-    listed.firstOrNull { it.id == selected }?.let { groupName(it, it.id == root) } ?: when {
-        selected == null && offerSave -> VaultModel.SAVE_GROUP_NAME
-        selected == null -> VaultCopy.TOP_LEVEL
-        else -> VaultCopy.UNNAMED_GROUP
-    }
-
 /** FSB's month select: 01 to 12, "Month" until one is chosen. */
 @Composable
 private fun MonthSelect(month: String, enabled: Boolean, select: (String) -> Unit) {
@@ -568,6 +448,3 @@ private fun MonthSelect(month: String, enabled: Boolean, select: (String) -> Uni
         }
     }
 }
-
-/** How far the group select and the groups screen indent a deep group, in steps. */
-internal const val MAX_INDENT = 6

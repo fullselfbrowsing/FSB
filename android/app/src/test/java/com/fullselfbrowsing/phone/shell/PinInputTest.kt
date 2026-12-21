@@ -21,4 +21,17 @@ class PinInputTest {
         // A paste over a selection is the field as it now reads.
         assertEquals("777777", pinInput("123456", "777777", 6))
     }
+
+    @Test fun digitsTypedWithinOneFrameAreEachKept() {
+        // The field reads each key at once; the row is drawn, and handed back, only once a frame.
+        val row = PinTyping("1")
+        assertEquals("13", row.change("13", 6))
+        assertEquals("135", row.change("135", 6))
+        assertEquals("1357", row.change("1357", 6))
+        assertEquals(null, row.change("1357", 6))
+        // A paste still replaces the row, and a row the caller cleared starts again.
+        assertEquals("654321", row.change("1357654321", 6))
+        row.value = ""
+        assertEquals("9", row.change("9", 6))
+    }
 }

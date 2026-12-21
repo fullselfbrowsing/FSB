@@ -4,8 +4,8 @@ import app.keemobile.kotpass.cryptography.EncryptedValue
 import app.keemobile.kotpass.database.Credentials
 import app.keemobile.kotpass.database.KeePassDatabase
 import app.keemobile.kotpass.database.modifiers.modifyEntries
-import app.keemobile.kotpass.database.modifiers.modifyGroup
-import app.keemobile.kotpass.models.CustomDataValue
+import app.keemobile.kotpass.models.EntryValue
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,26 +18,20 @@ class VaultIndexTest {
     private val noApp = setOf("No auto submit", "Strongbox card")
 
     @Test fun theIndexHoldsNoSecretFromTheKeePassXcFixture() {
-        // Built as VaultSequence builds it, the group tree included, so the groups JSON is scanned too.
+        // Built as VaultSequence builds it, with the root's id.
         val db = keepassxcDatabase()
-        val index = VaultIndex.build(VaultFile.views(db), "digest-of-the-file", VaultIndex.groupsOf(db))
-        assertTrue(index.groups.isNotEmpty())
+        val index = VaultIndex.build(VaultFile.views(db), "digest-of-the-file", VaultIndex.rootOf(db))
         val json = index.toJson()
-        // Nothing beside the entries and the tree: every top-level key, and every key a group may have.
-        assertEquals(setOf("v", "digest", "total", "entries", "groups"), JSONObject(json).keys().asSequence().toSet())
-        val tree = JSONObject(json).getJSONArray("groups")
-        assertEquals(index.groups.size, tree.length())
-        for (i in 0 until tree.length()) {
-            val keys = tree.getJSONObject(i).keys().asSequence().toSet()
-            assertTrue("$keys", setOf("id", "name", "parent", "depth", "bin", "save", "entries").containsAll(keys))
-        }
+        // Nothing beside the entries: every top-level key.
+        assertEquals(setOf("v", "digest", "total", "entries", "root"), JSONObject(json).keys().asSequence().toSet())
+        assertEquals("00331c882d4b51beb1e49fc83922ee76", index.root)
         // FSB's FIXTURE_SECRETS (tests/helpers/kdbx-fixtures.js), and the billing values.
         for (secret in FIXTURE_SECRETS + listOf("1 Main Street", "Flat 2", "Springfield", "62701", "canary")) {
             assertFalse(secret, json.contains(secret))
         }
         // Short secrets (CVVs, PINs) are checked by key, as FSB checks them.
-        val allowed = setOf("id", "apps", "kind", "title", "username", "group", "groupId", "groupIds", "hidden",
-            "binned", "cardBrand", "last4", "holder", "expiry", "has", "modified")
+        val allowed = setOf("id", "apps", "kind", "title", "username", "group", "binned",
+            "cardBrand", "last4", "holder", "expiry", "has", "modified")
         val entries = JSONObject(json).getJSONArray("entries")
         for (i in 0 until entries.length()) {
             val keys = entries.getJSONObject(i).keys().asSequence().toSet()
@@ -57,31 +51,30 @@ class VaultIndexTest {
             assertEquals(emptyList<String>(), entry.apps)
             for (pkg in listOf(app, "com.example.other", "")) {
                 for (kind in VaultKind.entries) {
-                    assertFalse(title, index.agentEntries(pkg, kind, emptySet()).any { it.id == entry.id })
+                    assertFalse(title, index.agentEntries(pkg, kind).any { it.id == entry.id })
                 }
             }
         }
         assertEquals(
-            setOf("Example", "Legacy TOTP", "Added by CLI"),
-            index.agentEntries(app, VaultKind.Login, emptySet()).map { it.title }.toSet(),
+            setOf("Example", "Legacy TOTP", "Added by CLI", "Hidden from browsers"),
+            index.agentEntries(app, VaultKind.Login).map { it.title }.toSet(),
         )
         assertEquals(
             setOf("Everyday Visa", "KeePassDX card", "Bitwarden card"),
-            index.agentEntries(app, VaultKind.Card, emptySet()).map { it.title }.toSet(),
+            index.agentEntries(app, VaultKind.Card).map { it.title }.toSet(),
         )
-        assertEquals(emptyList<IndexEntry>(), index.agentEntries("com.example.other", VaultKind.Login, emptySet()))
+        assertEquals(emptyList<IndexEntry>(), index.agentEntries("com.example.other", VaultKind.Login))
     }
 
-    @Test fun hiddenBinnedAndDeniedEntriesAreIndexedButNotAgentEntries() {
+    @Test fun aHiddenEntryIsOfferedAndABinnedOneIsNot() {
         val index = keepassxcIndex()
         val hidden = index.entries.single { it.title == "Hidden from browsers" }
         val binned = index.entries.single { it.title == "Old login" }
-        assertTrue(hidden.hidden)
-        assertTrue(binned.hidden)
         assertEquals(listOf(app), hidden.apps)
         assertEquals(listOf(app), binned.apps)
-        val logins = index.agentEntries(app, VaultKind.Login, emptySet()).map { it.id }
-        assertFalse(hidden.id in logins)
+        val logins = index.agentEntries(app, VaultKind.Login).map { it.id }
+        // Phase 11, step 8, the owner's choice: KeePassXC's hide flag no longer keeps a login from the phone's agent.
+        assertTrue(hidden.id in logins)
         assertFalse(binned.id in logins)
         // The owner's list leaves the Recycle Bin out, as agents never see it, and keeps a hidden entry.
         assertTrue(binned.binned)
@@ -102,15 +95,34 @@ class VaultIndexTest {
         for (screen in screens) {
             assertFalse(screen.name, Regex("VaultStore\\.index\\([^)]*\\)\\.entries").containsMatchIn(screen.readText()))
         }
+    }
 
-        val web = "7ac654b7615c525ba4bb8c563c3f43eb"
-        val cards = "fcb45c3ee5cc5723a3f01dec6289706c"
-        val root = "00331c882d4b51beb1e49fc83922ee76"
-        assertEquals(emptyList<IndexEntry>(), index.agentEntries(app, VaultKind.Login, setOf(web)))
-        assertEquals(3, index.agentEntries(app, VaultKind.Card, setOf(web)).size)
-        assertEquals(emptyList<IndexEntry>(), index.agentEntries(app, VaultKind.Card, setOf(cards)))
-        // Denying the root covers only the entries directly in it.
-        assertEquals(3, index.agentEntries(app, VaultKind.Login, setOf(root)).size)
+    /** The one entry no agent may have: the phone's own lock screen PIN, whatever its flags, fields or place say. */
+    @Test fun theLockScreenPinIsNeverListedEvenWithoutTheHideFlag() {
+        var db: KeePassDatabase = VaultFile.create(ByteArray(32) { 5 }, KeyCopies())
+        db = VaultModel.createLogin(db, LoginInput(title = "Mail", username = "ada", password = "pw", app = app)).db
+        db = checkNotNull(DevicePinEntry.save(db, null, "482913").second)
+        val pin = DevicePinEntry.ids(db).single()
+        // As another tool could leave it: the marker alone, naming an app and with a username, like any login.
+        val bare = db.modifyEntries {
+            if (uuid.toString() != pin) this
+            else copy(
+                fields = VaultModel.withApp(fields, app) + ("UserName" to EntryValue.Plain("me")),
+                customData = customData - VaultModel.HIDE_ENTRY_KEY,
+            )
+        }
+        for (file in listOf(db, bare)) {
+            assertFalse(VaultModel.isAgentVisible(VaultFile.views(file).single { it.id == pin }))
+            val index = VaultIndex.build(VaultFile.views(file), "digest", VaultIndex.rootOf(file))
+            assertEquals(listOf(pin), index.devicePins)
+            assertEquals(listOf("Mail"), index.agentEntries(app, VaultKind.Login).map { it.title })
+            assertFalse(index.ownerEntries().any { it.id == pin })
+            assertFalse(index.toJson().contains("482913"))
+        }
+        // Even an index that listed it among its entries would not offer it.
+        val wrong = VaultIndex("digest", listOf(IndexEntry(pin, listOf(app), VaultKind.Login, "Lock screen PIN", "", "FSB")),
+            devicePins = listOf(pin))
+        assertEquals(emptyList<IndexEntry>(), wrong.agentEntries(app, VaultKind.Login))
     }
 
     @Test fun metadataHasExactlyFsbsKeys() {
@@ -224,80 +236,32 @@ class VaultIndexTest {
         assertEquals(emptyList<IndexEntry>(), small.ownerEntries())
     }
 
-    @Test fun groupsAndModificationTimesSurviveJsonAndAnOlderIndexReadsWithoutThem() {
+    @Test fun theRootAndModificationTimesSurviveJsonAndAnOlderIndexReadsWithoutThem() {
         val db = keepassxcDatabase()
         val views = VaultFile.views(db)
-        val index = VaultIndex.build(views, "digest-of-the-file", VaultIndex.groupsOf(db))
-        assertTrue(index.groups.isNotEmpty())
+        val index = VaultIndex.build(views, "digest-of-the-file", VaultIndex.rootOf(db))
+        assertEquals(VaultModel.hexId(db.content.group.uuid), index.root)
         assertTrue(index.entries.all { it.modified > 0L && it.modified % 1000 == 0L })
         assertEquals(views.associate { it.id to it.modified }.filterKeys { id -> index.entries.any { it.id == id } },
             index.entries.associate { it.id to it.modified })
         val read = VaultIndex.fromJson(index.toJson())
         assertEquals(index, read)
-        assertEquals(index.groups, read.groups)
-        // The root has no parent key; every other group names its parent.
-        val tree = JSONObject(index.toJson()).getJSONArray("groups")
-        assertFalse(tree.getJSONObject(0).has("parent"))
-        for (i in 1 until tree.length()) assertTrue(tree.getJSONObject(i).has("parent"))
-        assertEquals(setOf("id", "name", "parent", "depth", "bin", "save", "entries"), tree.getJSONObject(1).keys().asSequence().toSet())
+        assertEquals(index.root, read.root)
 
-        // An index written before groups and times were kept reads with empty defaults, still at v 1.
+        // An index an earlier build wrote, with the group tree and no root or times, reads at v 1 with what it has; the
+        // missing root is what makes the next open rebuild it (VaultSequence).
         assertEquals(1, JSONObject(index.toJson()).getInt("v"))
         val older = JSONObject(index.toJson())
-        older.remove("groups")
+        older.remove("root")
+        older.put("groups", JSONArray().put(JSONObject().put("id", index.root).put("name", "Root")))
         val entries = older.getJSONArray("entries")
-        for (i in 0 until entries.length()) entries.getJSONObject(i).remove("modified")
+        for (i in 0 until entries.length()) entries.getJSONObject(i).put("hidden", true).put("groupId", index.root).remove("modified")
         val fallback = VaultIndex.fromJson(older.toString())
-        assertEquals(emptyList<IndexGroup>(), fallback.groups)
+        assertEquals("", fallback.root)
+        assertFalse(fallback.toJson().contains("groups"))
         assertTrue(fallback.entries.all { it.modified == 0L })
         assertEquals(index.entries.map { it.id }, fallback.entries.map { it.id })
         assertEquals(VaultIndex("d", emptyList()), VaultIndex.fromJson("{\"v\":1,\"digest\":\"d\",\"entries\":[]}"))
-    }
-
-    @Test fun groupsOfMarksTheBinTheSaveGroupDepthParentsAndCounts() {
-        val (withSave, save) = VaultModel.saveGroup(keepassxcDatabase())
-        val db = withSave
-        val groups = VaultIndex.groupsOf(db)
-        val views = VaultFile.views(db)
-        val root = groups.first()
-        assertEquals(VaultModel.hexId(db.content.group.uuid), root.id)
-        assertEquals(null, root.parentId)
-        assertEquals(0, root.depth)
-        assertFalse(root.binned)
-        // Every group once, each after its parent, one deeper.
-        assertEquals(groups.size, groups.map { it.id }.toSet().size)
-        for ((at, group) in groups.withIndex().drop(1)) {
-            val parent = groups.indexOfFirst { it.id == group.parentId }
-            assertTrue(group.name, parent in 0 until at)
-            assertEquals(groups[parent].depth + 1, group.depth)
-        }
-        // Counts are the entries directly in each group, every kind.
-        for (group in groups) assertEquals(group.name, views.count { it.groupId == group.id }, group.entries)
-        assertEquals(views.size, groups.sumOf { it.entries })
-        // The Recycle Bin and anything inside it are binned; nothing else is.
-        val bin = VaultModel.hexId(checkNotNull(db.content.meta.recycleBinUuid))
-        val binned = groups.filter { it.binned }.map { it.id }.toSet()
-        assertTrue(bin in binned)
-        for (group in groups) {
-            var up: IndexGroup? = group
-            var inBin = false
-            while (up != null) {
-                if (up.id == bin) inBin = true
-                up = groups.firstOrNull { it.id == up?.parentId }
-            }
-            assertEquals(group.name, inBin, group.binned)
-        }
-        for (view in views) assertEquals(view.inRecycleBin, view.groupId in binned)
-        // The save group is the one marked FSB_SaveGroup outside the bin.
-        assertEquals(listOf(VaultModel.hexId(save)), groups.filter { it.save }.map { it.id })
-        assertEquals(VaultModel.SAVE_GROUP_NAME, groups.single { it.save }.name)
-        // A save group marked inside the bin is not the save group.
-        val binnedSave = keepassxcDatabase().let { file ->
-            file.modifyGroup(checkNotNull(file.content.meta.recycleBinUuid)) {
-                copy(customData = customData + (VaultModel.CustomData.SAVE_GROUP to CustomDataValue("1")))
-            }
-        }
-        assertTrue(VaultIndex.groupsOf(binnedSave).none { it.save })
     }
 
     // ---- Helpers ------------------------------------------------------------

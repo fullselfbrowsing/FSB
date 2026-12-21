@@ -79,8 +79,8 @@ class VaultSafetyTest {
             mapOf("KPEX_LayoutType" to "CreditCard"),
         )
         val index = VaultIndex.build(listOf(login, card), "digest")
-        val loginList = index.agentEntries(app, VaultKind.Login, emptySet()).map { it.metadata(app) }
-        val cardList = index.agentEntries(app, VaultKind.Card, emptySet()).map { it.metadata(app) }
+        val loginList = index.agentEntries(app, VaultKind.Login).map { it.metadata(app) }
+        val cardList = index.agentEntries(app, VaultKind.Card).map { it.metadata(app) }
         assertEquals(listOf(listOf("id", "package", "title", "username", "group")), loginList.map { it.keys.toList() })
         assertEquals(
             listOf(listOf("id", "package", "title", "cardBrand", "last4", "cardholderName", "expiryMonth", "expiryYearLast2")),
@@ -119,8 +119,8 @@ class VaultSafetyTest {
         assertTrue(blocked in 0 until logins)
         assertTrue(logins < cards)
         assertTrue(cards < list)
-        // The list is read from the index, for the app in front, past the denied groups.
-        val choices = handle.indexOf("val choices = VaultStore.index(service).agentEntries(target.app, kind, VaultStore.denied(service))")
+        // The list is read from the index, for the app in front, which leaves out the Recycle Bin and the lock screen PIN.
+        val choices = handle.indexOf("val choices = VaultStore.index(service).agentEntries(target.app, kind)")
         assertTrue(cards < choices && choices < list)
         assertTrue(handle.contains("choices.map { it.metadata(target.app) }"))
     }
@@ -136,15 +136,14 @@ class VaultSafetyTest {
         id: String,
         fields: Map<String, String>,
         customData: Map<String, String> = emptyMap(),
-        groupIds: List<String> = listOf(ROOT, SAVE),
         binned: Boolean = false,
-    ) = EntryView(id, fields, customData, null, "FSB", groupIds.last(), groupIds, binned)
+    ) = EntryView(id, fields, customData, null, "FSB", binned)
 
     private fun loginView(username: String = "ada", password: String = "pw", customData: Map<String, String> = emptyMap(),
-        groupIds: List<String> = listOf(ROOT, SAVE), binned: Boolean = false) = view(
+        binned: Boolean = false) = view(
         loginId,
         mapOf("Title" to "Mail", "UserName" to username, "Password" to password, "URL" to "androidapp://$mail"),
-        customData, groupIds, binned,
+        customData, binned,
     )
 
     private fun cardView(number: String? = "4111111111111111", extra: Map<String, String> = emptyMap()) = view(
@@ -160,9 +159,9 @@ class VaultSafetyTest {
     )
 
     private fun check(views: List<EntryView>, id: String = loginId, kind: VaultKind = VaultKind.Login, app: String = mail,
-        denied: Set<String> = emptySet(), switches: VaultSwitches = VaultSwitches(), wantUsername: Boolean = false,
+        switches: VaultSwitches = VaultSwitches(), wantUsername: Boolean = false,
         wanted: Set<CardField> = emptySet()) =
-        fillCheck(views, id, kind, app, denied, switches, wantUsername, wanted)
+        fillCheck(views, id, kind, app, switches, wantUsername, wanted)
 
     private fun cardCheck(view: EntryView, wanted: Set<CardField>) =
         check(listOf(view), id = cardId, kind = VaultKind.Card, app = shop, wanted = wanted)
@@ -173,14 +172,16 @@ class VaultSafetyTest {
         assertEquals(FillCheck.Missing, check(listOf(login), id = cardId))
         assertEquals(FillCheck.Missing, check(listOf(login), kind = VaultKind.Card))
         assertEquals(FillCheck.Missing, check(listOf(login), app = shop))
-        assertEquals(FillCheck.Missing, check(listOf(loginView(customData = mapOf("BrowserHideEntry" to "true")))))
         assertEquals(FillCheck.Missing, check(listOf(loginView(binned = true))))
-        assertEquals(FillCheck.Missing, check(listOf(login), denied = setOf(SAVE)))
-        assertEquals(FillCheck.Missing, check(listOf(loginView(groupIds = listOf(ROOT, SAVE, CHILD))), denied = setOf(SAVE)))
+        // Phase 11, step 8, the owner's choice: an entry KeePassXC hides from browser extensions fills like any other.
+        assertTrue(check(listOf(loginView(customData = mapOf("BrowserHideEntry" to "true")))) is FillCheck.Ready)
+        // The phone's lock screen PIN never does, whatever else it says, hide flag or not (FSB_DevicePin alone).
+        for (marks in listOf(mapOf("FSB_DevicePin" to "1"), mapOf("FSB_DevicePin" to "1", "BrowserHideEntry" to "true"))) {
+            assertEquals(FillCheck.Missing, check(listOf(loginView(customData = marks))))
+        }
         val noApp = view(loginId, mapOf("Title" to "Mail", "UserName" to "ada", "Password" to "pw"))
         assertEquals(FillCheck.Missing, check(listOf(noApp)))
-        // The root's own setting covers only the entries directly in it (FSB's subgroup rule).
-        assertTrue(check(listOf(login), denied = setOf(ROOT)) is FillCheck.Ready)
+        assertTrue(check(listOf(login)) is FillCheck.Ready)
     }
 
     @Test
@@ -727,7 +728,7 @@ class VaultSafetyTest {
         assertTrue(move.indexOf("if (gone()) {", move.indexOf("authenticateVault(")) in 0 until move.indexOf("vault.use(entry, authenticated)"))
         // The card handlers read busy when tapped, not the value captured when the row was drawn.
         val cards = mainSource("shell/VaultCards.kt")
-        for (handler in listOf("fun reveal(entry: IndexEntry) {", "fun edit(entry: IndexEntry) {")) {
+        for (handler in listOf("fun reveal(id: String, prompt: String, title: String, read: (KeePassDatabase) -> OpResult<Found<String>>) {", "fun edit(entry: IndexEntry) {")) {
             assertTrue(handler, cards.substringAfter(handler).trimStart().startsWith("if (ops.busy || cooling) return"))
         }
         val close = screen.substringAfter("fun close() {").substringBefore("\n    }\n")
@@ -916,8 +917,5 @@ class VaultSafetyTest {
         java.io.File(System.getProperty("fsb.repo.root"), "android/app/src/main/java/com/fullselfbrowsing/phone/$name").readText()
 
     private companion object {
-        const val ROOT = "00000000000000000000000000000001"
-        const val SAVE = "00000000000000000000000000000002"
-        const val CHILD = "00000000000000000000000000000003"
     }
 }

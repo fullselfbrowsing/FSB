@@ -9,6 +9,7 @@ import app.keemobile.kotpass.database.header.KdfParameters
 import app.keemobile.kotpass.database.modifiers.binaries
 import app.keemobile.kotpass.database.modifiers.modifyCredentials
 import app.keemobile.kotpass.database.modifiers.modifyEntry
+import app.keemobile.kotpass.database.modifiers.modifyGroup
 import app.keemobile.kotpass.database.modifiers.modifyParentGroup
 import app.keemobile.kotpass.models.CustomDataValue
 import app.keemobile.kotpass.models.Entry
@@ -297,10 +298,11 @@ class VaultFileTest {
         val hidden = VaultModel.createLogin(
             db,
             LoginInput(title = "Hidden login", username = "hidden-user", password = "hidden-password", app = "com.example.work"),
-            group = work.uuid,
         )
-        db = hidden.db.modifyEntry(UUID.fromString(hidden.id)) {
-            copy(customData = customData + (VaultModel.HIDE_ENTRY_KEY to CustomDataValue("true")))
+        val save = checkNotNull(VaultModel.findSaveGroup(hidden.db))
+        val marked = save.entries.single { it.uuid.toString() == hidden.id }
+        db = hidden.db.modifyGroup(save.uuid) { copy(entries = entries - marked) }.modifyGroup(work.uuid) {
+            copy(entries = entries + marked.copy(customData = marked.customData + (VaultModel.HIDE_ENTRY_KEY to CustomDataValue("true"))))
         }
 
         // As the phone keeps it: saved, then opened with its key.
@@ -330,7 +332,9 @@ class VaultFileTest {
         val check = VaultFile.decode(bytes, Credentials.from(EncryptedValue.fromString(EXPORT_PASSWORD)), own = false)
         val views = VaultFile.views(check)
         assertEquals(listOf("Phone login", "Visa 4242", "Hidden login"), views.map { it.fields.getValue("Title") })
-        assertEquals(listOf(true, true, false), views.map(VaultModel::isAgentVisible))
+        // KeePassXC's hide flag goes with the file, and no longer keeps an entry from the phone's agent.
+        assertEquals(listOf(false, false, true), views.map { VaultModel.isMarkedHidden(it.customData) })
+        assertEquals(listOf(true, true, true), views.map(VaultModel::isAgentVisible))
         assertEquals("Work", views.last().group)
 
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")

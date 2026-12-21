@@ -26,8 +26,9 @@ import java.util.UUID
 
 /**
  * The phone's Lock screen PIN as a hidden, marked entry of the vault file (quick task 261216-tr0, plan 2, R1): what
- * the Vault tab's save writes, the one PIN FSB would ever use, and the three layers that keep it from agents (the
- * hide flag, the index, and fillCheck), on real kotpass databases.
+ * the Vault tab's save writes, the one PIN FSB would ever use, and the layers that keep it from agents (its marker, the
+ * index, and fillCheck), on real kotpass databases. The hide flag it also carries is for KeePassXC's browser add-on;
+ * since phase 11, step 8, it keeps nothing from the phone's agent.
  */
 class DevicePinEntryTest {
     private val key = ByteArray(VaultFile.KEY_BYTES) { 7 }
@@ -114,7 +115,7 @@ class DevicePinEntryTest {
         assertTrue(written.history.isEmpty())
         assertTrue(DevicePinEntry.isMarked(written))
         assertArrayEquals(PIN.toCharArray(), DevicePinEntry.pinOf(db))
-        // The view agents' code reads: binned no, hidden yes.
+        // The view agents' code reads: the marker alone refuses it.
         val view = VaultFile.views(db).single { it.id == id }
         assertFalse(VaultModel.isAgentVisible(view))
     }
@@ -229,9 +230,6 @@ class DevicePinEntryTest {
         // A value that is not 4 to 16 ASCII digits, as an imported file may hold.
         val (letters, _) = marked(vault.db, "12ab")
         assertNull("12ab", DevicePinEntry.pinOf(letters))
-        // A release build never answers one.
-        assertNull(DevicePinEntry.pinFor(false, one))
-        assertArrayEquals(PIN.toCharArray(), DevicePinEntry.pinFor(true, one))
     }
 
     /**
@@ -270,8 +268,6 @@ class DevicePinEntryTest {
         val save = text.substringAfter("    fun save(").substringBefore("\n    }\n")
         assertFalse(save.contains("viewsOf"))
         assertTrue(save.contains("val live = ids(db)"))
-        // A release build decrypts nothing: the gate is checked before pinOf is called.
-        assertTrue(text.contains("fun pinFor(debug: Boolean, db: KeePassDatabase): CharArray? = if (debug) pinOf(db) else null"))
         // The run's stale-index check and the store's reconcile read the database, never its views.
         val sequence = source("vault/VaultSequence.kt")
         assertTrue(sequence.contains("DevicePinEntry.indexListsMarked(stored, opened)"))
@@ -291,37 +287,37 @@ class DevicePinEntryTest {
             )
         }
         val exposedView = VaultFile.views(exposed).single { it.id == id }
-        assertTrue("the variant would be agent-visible by the hide flag alone", VaultModel.isAgentVisible(exposedView))
+        assertFalse("no hide flag is left to refuse it", VaultModel.isMarkedHidden(exposedView.customData))
+        assertFalse("the marker refuses it by itself", VaultModel.isAgentVisible(exposedView))
         assertTrue(APP in VaultModel.appsOf(exposedView.fields))
 
         for ((name, db) in listOf("tab" to tab, "exposed" to exposed)) {
             val views = VaultFile.views(db)
-            val index = VaultIndex.build(views, "digest", VaultIndex.groupsOf(db))
+            val index = VaultIndex.build(views, "digest", VaultIndex.rootOf(db))
             assertFalse(name, index.ownerEntries().any { it.id == id })
             assertFalse(name, index.entries.any { it.id == id })
-            val agent = index.agentEntries(APP, VaultKind.Login, emptySet())
+            val agent = index.agentEntries(APP, VaultKind.Login)
             assertFalse(name, agent.any { it.id == id })
             assertEquals(name, listOf(vault.login), agent.map { it.id })
             assertEquals(name, listOf(id), index.devicePins)
-            // The save group's "Entries: N" leaves it out; total counts everything the file holds.
-            assertEquals(name, 1, index.groups.single { it.save }.entries)
+            // total counts everything the file holds, the PIN included.
             assertEquals(name, 2, index.total)
             assertEquals(name, FillCheck.Missing,
-                fillCheck(views, id, VaultKind.Login, APP, emptySet(), VaultSwitches(), wantUsername = false))
+                fillCheck(views, id, VaultKind.Login, APP, VaultSwitches(), wantUsername = false))
             // The login beside it still fills.
-            assertTrue(name, fillCheck(views, vault.login, VaultKind.Login, APP, emptySet(), VaultSwitches(), wantUsername = false)
+            assertTrue(name, fillCheck(views, vault.login, VaultKind.Login, APP, VaultSwitches(), wantUsername = false)
                 is FillCheck.Ready)
         }
 
         // Without the marker the same entry would fill: the marker is what refuses it.
         val unmarked = rewrite(exposed, id) { it.copy(customData = it.customData - VaultModel.CustomData.DEVICE_PIN) }
-        assertTrue(fillCheck(VaultFile.views(unmarked), id, VaultKind.Login, APP, emptySet(), VaultSwitches(), wantUsername = false)
+        assertTrue(fillCheck(VaultFile.views(unmarked), id, VaultKind.Login, APP, VaultSwitches(), wantUsername = false)
             is FillCheck.Ready)
 
         // The fill resolves its id among the index's agent entries and refuses any other before the file is opened.
         val controller = source("vault/VaultController.kt")
         val handle = controller.substringAfter("fun handle(raw: String)").substringBefore("\n    }\n")
-        val choices = handle.indexOf("val choices = VaultStore.index(service).agentEntries(target.app, kind, VaultStore.denied(service))")
+        val choices = handle.indexOf("val choices = VaultStore.index(service).agentEntries(target.app, kind)")
         val refused = handle.indexOf("val entry = choices.find { it.id == input.entryId } ?: return failure(\"vault_entry_unavailable\")")
         val probe = handle.indexOf("VaultStore.probeFill(")
         assertTrue(choices >= 0)
@@ -340,11 +336,11 @@ class DevicePinEntryTest {
         val (withBin, bin) = withBin(vault.db)
         val (binned, binnedId) = marked(withBin, "2468", hide = false, app = APP, group = bin)
         val (db, liveId) = marked(binned, "1357")
-        val index = VaultIndex.build(VaultFile.views(db), "digest", VaultIndex.groupsOf(db))
+        val index = VaultIndex.build(VaultFile.views(db), "digest", VaultIndex.rootOf(db))
         assertEquals(listOf(vault.login), index.entries.map { it.id })
         assertFalse(index.ownerEntries().any { it.id == binnedId || it.id == liveId })
         assertEquals(listOf(liveId), index.devicePins)
-        for (kind in VaultKind.entries) assertTrue(index.agentEntries(APP, kind, emptySet()).none { it.id == binnedId })
+        for (kind in VaultKind.entries) assertTrue(index.agentEntries(APP, kind).none { it.id == binnedId })
         // An index an older build wrote, listing the binned one, is stale.
         val older = index.copy(entries = index.entries + index.entries.single().copy(id = binnedId))
         assertTrue(DevicePinEntry.indexListsMarked(older, db))
@@ -363,10 +359,10 @@ class DevicePinEntryTest {
         val (db, id) = marked(binned, PIN, hide = false, app = APP)
         assertNull(VaultEdits.draftOf(db, id))
         assertNull(VaultEdits.secretOf(db, id))
-        assertEquals(EditResult.Gone to null, VaultEdits.edit(db, id, LoginInput(password = "0000"), null, null, null))
+        assertEquals(EditResult.Gone to null, VaultEdits.edit(db, id, LoginInput(password = "0000"), null, null))
         assertNull(VaultOps.draft(id)(db).value.value)
         assertNull(VaultOps.reveal(id)(db).value.value)
-        val edited = VaultOps.edit(id, LoginInput(password = "0000"), null, null, null)(db)
+        val edited = VaultOps.edit(id, LoginInput(password = "0000"), null, null)(db)
         assertEquals(EditResult.Gone, edited.value)
         assertNull(edited.changed)
         // The login beside it is still drafted, shown and edited as before.
@@ -392,14 +388,14 @@ class DevicePinEntryTest {
 
     @Test fun theIndexJsonKeepsTheDevicePinIdsAndAnIndexWithoutThemHasNoSuchKey() {
         val (db, id) = saved(vault().db)
-        val index = VaultIndex.build(VaultFile.views(db), "digest", VaultIndex.groupsOf(db))
+        val index = VaultIndex.build(VaultFile.views(db), "digest", VaultIndex.rootOf(db))
         val json = index.toJson()
         assertEquals(listOf(id), VaultIndex.fromJson(json).devicePins)
         assertEquals(index, VaultIndex.fromJson(json))
         assertEquals(id, JSONObject(json).getJSONArray("devicePins").getString(0))
         assertFalse("no value", json.contains(PIN))
         val other = vault().db
-        val plain = VaultIndex.build(VaultFile.views(other), "digest", VaultIndex.groupsOf(other))
+        val plain = VaultIndex.build(VaultFile.views(other), "digest", VaultIndex.rootOf(other))
         assertFalse(JSONObject(plain.toJson()).has("devicePins"))
         assertTrue(VaultIndex.fromJson(plain.toJson()).devicePins.isEmpty())
         // Review 2B WR-05: one Boolean says whether FSB can use it, never the value, and none without an entry.
@@ -426,7 +422,7 @@ class DevicePinEntryTest {
         val base = vault().db
         for (value in listOf("1234 ", "12ab", "123", "1".repeat(17), "")) {
             val (db, _) = marked(base, value)
-            val index = VaultIndex.build(VaultFile.views(db), "digest", VaultIndex.groupsOf(db))
+            val index = VaultIndex.build(VaultFile.views(db), "digest", VaultIndex.rootOf(db))
             assertEquals(value.length.toString(), false, index.devicePinUsable)
             assertEquals(DevicePinHeld.Unusable, index.devicePinHeld())
             assertNull(DevicePinEntry.pinOf(db))
@@ -437,7 +433,7 @@ class DevicePinEntryTest {
         assertEquals(DevicePinEntry.pinOf(one) != null, DevicePinEntry.usable(VaultFile.views(one)))
         val (two, _) = marked(one, "1357")
         assertEquals(false, DevicePinEntry.usable(VaultFile.views(two)))
-        assertEquals(DevicePinHeld.Many, VaultIndex.build(VaultFile.views(two), "digest", VaultIndex.groupsOf(two)).devicePinHeld())
+        assertEquals(DevicePinHeld.Many, VaultIndex.build(VaultFile.views(two), "digest", VaultIndex.rootOf(two)).devicePinHeld())
         // A binned one does not count.
         val (withBin, bin) = withBin(one)
         val (binned, _) = marked(withBin, "1357", group = bin)
@@ -573,15 +569,15 @@ class DevicePinEntryTest {
         // Nothing the form can say names a digit.
         for (text in listOf(differ)) assertFalse(text, text.any { it.isDigit() })
         // The form keeps the raw entry: no filter, no cut, two fields, and Save only once both match.
-        val forms = File(System.getProperty("fsb.repo.root"), "android/app/src/main/java/com/fullselfbrowsing/phone/shell/VaultForms.kt").readText()
-        val form = forms.substringAfter("internal fun DevicePinForm(").substringBefore("\n}\n")
+        val forms = File(System.getProperty("fsb.repo.root"), "android/app/src/main/java/com/fullselfbrowsing/phone/shell/VaultDevicePin.kt").readText()
+        val form = forms.substringAfter("private fun EnterPin(").substringBefore("\n}\n")
         assertFalse(form.contains(".filter"))
         assertFalse(form.contains(".take("))
-        assertTrue(form.contains("pin = typed\n"))
-        assertTrue(form.contains("again = typed\n"))
-        assertTrue(form.contains("saveEnabled = !busy && ready"))
+        assertTrue(form.contains("{ pin = it; problem = \"\" }"))
+        assertTrue(form.contains("{ again = it; problem = \"\" }"))
+        assertTrue(form.contains("TextButton(::save, enabled = !busy && ready)"))
         assertTrue(form.contains("val ready = VaultEntryRules.devicePinForm(pin, again) is FormCheck.Ok"))
-        assertTrue(form.contains("problem.ifEmpty { typing ?: error }"))
+        assertTrue(form.contains("problem.ifEmpty { typing.orEmpty() }"))
     }
 
     // ---- (k) The model writes nothing down ----------------------------------

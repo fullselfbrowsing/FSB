@@ -1,7 +1,6 @@
 package com.fullselfbrowsing.phone.shell
 
 import android.content.Context
-import com.fullselfbrowsing.phone.BuildConfig
 import com.fullselfbrowsing.phone.bridge.HandleResult
 import com.fullselfbrowsing.phone.indicator.PillPosition
 import org.json.JSONObject
@@ -20,7 +19,6 @@ internal class AgentSettings(
     private val context: Context,
     /** The owner's app rules: the default, and each app set apart from it. */
     private val rules: () -> Map<String, Any>,
-    private val debug: Boolean = BuildConfig.DEBUG,
 ) {
     private class Stored(val look: PhoneAppearance, val phone: PhoneSettings)
 
@@ -56,7 +54,7 @@ internal class AgentSettings(
         Entry("volumeKill", BOOLEAN, read = { it.phone.volumeKill }),
         Entry("approvalSeconds", INTEGER, PhoneSettings.APPROVAL_CHOICES, { it.phone.approvalSeconds }),
         Entry("wakeForAgent", BOOLEAN, read = { it.phone.wakeForAgent }),
-        Entry("autoUnlock", BOOLEAN, read = { it.phone.autoUnlock }),
+        Entry("autoUnlock", BOOLEAN, read = { PhoneSettings.autoUnlock(context) }),
         Entry("usageReports", BOOLEAN, read = { it.phone.usageReports }),
         Entry("failureReports", BOOLEAN, read = { it.phone.failureReports }),
         Entry("replayPx", INTEGER, PhoneSettings.REPLAY_CHOICES, { it.phone.replayPx }),
@@ -90,7 +88,7 @@ internal class AgentSettings(
     private fun write(entry: Entry, raw: Any?): HandleResult {
         val save = entry.write ?: return HandleResult(false, "SETTING_READ_ONLY", mapOf(
             "error" to "${entry.key} can be changed only by the phone's owner.",
-            "recoveryHint" to "Ask the user to change it in the FSB app on the phone, under ${if (entry.key == APP_RULES) "Safeguard" else "Settings"}.",
+            "recoveryHint" to "Ask the user to change it in the FSB app on the phone, under ${tab(entry.key)}.",
         ))
         val value = parse(entry, raw) ?: return HandleResult(false, "SETTING_VALUE_INVALID", mapOf(
             "error" to "That value does not fit ${entry.key}. Allowed: ${allowed(entry)}.",
@@ -105,6 +103,13 @@ internal class AgentSettings(
         ))
     }
 
+    /** The tab of the app that holds a setting only the owner changes. */
+    private fun tab(key: String): String = when (key) {
+        APP_RULES -> "Safeguard"
+        "autoUnlock" -> "Vault"
+        else -> "Settings"
+    }
+
     /** The exact value a write asks for, or null. The server sends every value as a string. */
     private fun parse(entry: Entry, raw: Any?): Any? = when (entry.type) {
         BOOLEAN -> (raw as? String)?.toBooleanStrictOrNull()
@@ -114,7 +119,7 @@ internal class AgentSettings(
 
     private fun allowed(entry: Entry): String = (entry.values ?: listOf(true, false)).joinToString(", ")
 
-    private fun stored() = Stored(PhoneAppearance.read(context), PhoneSettings.read(context, debug))
+    private fun stored() = Stored(PhoneAppearance.read(context), PhoneSettings.read(context))
 
     companion object {
         const val READ = "mcp:get-settings"

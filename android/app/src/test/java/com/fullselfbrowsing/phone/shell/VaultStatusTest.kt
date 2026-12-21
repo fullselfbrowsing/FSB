@@ -2,7 +2,6 @@ package com.fullselfbrowsing.phone.shell
 
 import com.fullselfbrowsing.phone.vault.DevicePinUse
 import com.fullselfbrowsing.phone.vault.IndexEntry
-import com.fullselfbrowsing.phone.vault.IndexGroup
 import com.fullselfbrowsing.phone.vault.VaultIndex
 import com.fullselfbrowsing.phone.vault.VaultKind
 import com.fullselfbrowsing.phone.vault.VaultRecovery
@@ -21,8 +20,7 @@ import java.security.UnrecoverableKeyException
  */
 class VaultStatusTest {
     private val entry = IndexEntry(id = "1", apps = listOf("com.example.mail"), kind = VaultKind.Login, title = "Mail",
-        username = "ada", group = "", groupId = "r", groupIds = listOf("r"), hidden = false)
-    private val group = IndexGroup("r".repeat(32), "Root", null, 0, binned = false, save = false, entries = 1)
+        username = "ada", group = "")
 
     /** Readers that answer, except the ones named in failing, which throw. */
     private class Readers(
@@ -44,7 +42,6 @@ class VaultStatusTest {
         override fun recovery() = answer("recovery", VaultRecovery.Step.OfferNewVault)
         override fun legacyLost() = answer("legacyLost", true)
         override fun switches() = answer("switches", VaultSwitches(agentLogins = false, agentCards = true))
-        override fun denied() = answer("denied", setOf("d".repeat(32)))
         override fun backupAt() = answer("backupAt", 1_700_000_000_000L)
         override fun backupChanges() = answer("backupChanges", 3)
         override fun pinLength() = answer("pinLength", 6)
@@ -53,12 +50,13 @@ class VaultStatusTest {
         override fun hasFile() = answer("hasFile", file)
         override fun wrapKind() = answer("wrapKind", WrapKind.Biometric)
         override fun screenLock() = answer("screenLock", false)
+        override fun wakes() = answer("wakes", true)
     }
 
-    private val everything = setOf("index", "legacy", "recovery", "legacyLost", "switches", "denied", "backupAt",
-        "backupChanges", "pinLength", "biometric", "biometricAvailable", "hasFile", "wrapKind", "screenLock")
+    private val everything = setOf("index", "legacy", "recovery", "legacyLost", "switches", "backupAt",
+        "backupChanges", "pinLength", "biometric", "biometricAvailable", "hasFile", "wrapKind", "screenLock", "wakes")
 
-    private fun fullIndex() = VaultIndex("digest", listOf(entry), total = 3, groups = listOf(group))
+    private fun fullIndex() = VaultIndex("digest", listOf(entry), total = 3)
 
     /**
      * Quick task 261216-tr0, review 2B WR-05: the Lock screen PIN's status comes from the same index read (its ids and
@@ -81,7 +79,7 @@ class VaultStatusTest {
         assertEquals(false, kept.devicePinUsable)
         assertEquals(use, kept.devicePinUse)
         assertTrue(kept.unreadable)
-        // Readers that do not read the copy, as a release build's, answer that there is none.
+        // With no reader for the copy, none is there.
         assertEquals(DevicePinUse(), loadVaultStatus(Readers(index = index), last = null).devicePinUse)
     }
 
@@ -94,7 +92,6 @@ class VaultStatusTest {
         assertEquals(1, reads)
         assertEquals(listOf(entry), status.entries)
         assertEquals(3, status.total)
-        assertEquals(listOf(group), status.groups)
         assertEquals(VaultRecovery.Step.OfferNewVault, status.recovery)
         assertEquals(2, status.legacy)
         assertEquals(6, status.pinLength)
@@ -102,6 +99,8 @@ class VaultStatusTest {
         // The update card reads which key wraps the vault key, and whether the phone has a screen lock.
         assertEquals(WrapKind.Biometric, status.wrapKind)
         assertFalse(status.screenLock)
+        // The unlock switch's line reads whether FSB may wake the phone.
+        assertTrue(status.wakes)
         assertFalse(status.unreadable)
     }
 
@@ -145,7 +144,7 @@ class VaultStatusTest {
      */
     @Test fun theLockScreenPinIdsComeFromTheIndexAndFallBackToTheLastStatus() {
         val pin = "0b6f3c2e-5d7a-4e11-9a0c-3f2b1d4e5a6b"
-        val withPin = VaultIndex("digest", listOf(entry), total = 4, groups = listOf(group), devicePins = listOf(pin))
+        val withPin = VaultIndex("digest", listOf(entry), total = 4, devicePins = listOf(pin))
         val status = loadVaultStatus(Readers(index = withPin), last = null)
         assertEquals(listOf(pin), status.devicePins)
         // The marked entry is not in the list, and still counts in total.
@@ -192,6 +191,10 @@ class VaultStatusTest {
         val readers = tab.substringAfter("internal fun statusReaders(").substringBefore("\n}\n")
         assertTrue(readers.contains("override fun wrapKind(): WrapKind = VaultStore.wrapKind(context)"))
         assertTrue(readers.contains("override fun screenLock(): Boolean = VaultStore.screenLock(context)"))
+        // The lock screen PIN's status is read in every build (phase 11, step 8).
+        assertTrue(readers.contains("override fun devicePinUse(): DevicePinUse = VaultStore.devicePinUse(context)"))
+        assertTrue(readers.contains("override fun wakes(): Boolean = PhoneSettings.read(context).wakeForAgent"))
+        assertFalse(tab.contains("BuildConfig"))
         val load = tab.substringAfter("internal fun loadVaultStatus(").substringBefore("\n}\n")
         assertTrue(load.contains("wrapKind = read(last?.wrapKind ?: WrapKind.None) { readers.wrapKind() }"))
         assertTrue(load.contains("screenLock = read(last?.screenLock ?: true) { readers.screenLock() }"))

@@ -39,13 +39,8 @@ internal interface VaultPorts {
     fun readIndex(): VaultIndex
     fun commitIndex(index: VaultIndex): Boolean
     fun removeLegacy(ids: List<String>): Boolean
-    /** The groups agents may not use, as stored now. */
-    fun readDenied(): Set<String>
-    /**
-     * Stores denied as the groups agents may not use, and turnOn's switches and marks (TurnOnOnce.writes) unless it
-     * is null, in one commit. False when nothing was stored, more than VaultStore.MAX_DENIED groups included.
-     */
-    fun commitChoices(denied: Set<String>, turnOn: TurnOnOnce?): Boolean
+    /** Stores an import's agent switches and marks (TurnOnOnce.writes) in one commit; false when nothing was stored. */
+    fun commitTurnOn(turnOn: TurnOnOnce): Boolean
     /**
      * Reconciles the locked-usable copy of the Lock screen PIN with db, the database the file holds when the run ends
      * (quick task 261216-tr0, R2): the copy is kept only when it already holds the PIN of db's one valid marked entry,
@@ -81,7 +76,7 @@ internal enum class DevicePinAction {
     /** The Vault tab's save of the entry, honoured only once written: the copy takes it, and the breaker may reset (D3). */
     Save,
 
-    /** Let the agent unlock with the saved PIN turned on: the copy takes the one valid entry's PIN; the breaker stays (D3). */
+    /** Let the agent unlock this phone turned on: the copy takes the one valid entry's PIN; the breaker stays (D3). */
     Arm,
 
     /** Use it anyway, after a save the breaker kept: the breaker resets for the copy as it is; no copy is written (D3). */
@@ -99,7 +94,7 @@ internal enum class PinArm {
     /** The copy holds the entry's PIN, and the breaker stays on: FSB cannot tell it from the one that failed (D3). */
     Tripped,
 
-    /** No copy: the switch is off, a release build, no secure screen lock, no single valid entry, or a failed write. */
+    /** No copy: the switch is off, no secure screen lock, no single valid entry, or a failed write. */
     NotArmed,
 }
 
@@ -112,13 +107,13 @@ internal data class PinBefore(val known: Boolean, val same: Boolean, val trips: 
 
 /**
  * An operation's answer: value, the database to save when it changed, legacy entries now safe to delete, and an
- * import's group choices and switches, stored by the same run (see VaultSequence.run).
+ * import's agent switches to turn on, stored by the same run (see VaultSequence.run).
  */
 internal data class OpResult<T>(
     val value: T,
     val changed: KeePassDatabase? = null,
     val legacyIds: List<String> = emptyList(),
-    val choices: ImportChoices? = null,
+    val turnOn: TurnOnOnce? = null,
     /**
      * The owner's own action on the Lock screen PIN this run carries out: Save only for the Vault tab's save of that
      * entry (VaultOps.saveDevicePin), honoured only once written; Arm and Confirm only for the read-only runs that turn
@@ -178,7 +173,7 @@ internal object VaultSequence {
      * - before writeFile, the copy is kept only when it already holds the PIN being written, else cleared in its own
      *   commit (CR-01); a copy that could not be cleared stops the write, so no process death can leave the file and
      *   the copy disagreeing;
-     * - right after writeFile returns, an owner's save sets the copy (armDevicePin), before the choices, the index and
+     * - right after writeFile returns, an owner's save sets the copy (armDevicePin), before the switches, the index and
      *   the legacy entries; a read-only owner's action does so after its operation;
      * - in the finally, every run that opened the file keeps or clears the copy once, from the database the file then
      *   holds: the changed one once writeFile returned, else the opened one. A run that never opened the file has
@@ -241,12 +236,12 @@ internal object VaultSequence {
             held = opened
             val digest = bytes?.let(VaultFile::digest).orEmpty()
             val stored = ports.readIndex()
-            // An index from another file, one written before it kept the group tree (every index built from a file
-            // holds at least the root), or one left listing entries after the file went, is rebuilt. So is one that
+            // An index from another file, one written before it named the file's root group, or one left listing
+            // entries after the file went, is rebuilt. So is one that
             // lists an entry the file marks as the Lock screen PIN, as an older build wrote it; that check reads only
             // the entries' ids and markers, never a value (review 2A WR-07), and can never fail the run. So is one that
             // lists a Lock screen PIN without saying whether FSB can use it (review 2B WR-05).
-            val stale = (if (bytes != null) stored.digest != digest || stored.groups.isEmpty() else stored != VaultIndex.EMPTY) ||
+            val stale = (if (bytes != null) stored.digest != digest || stored.root.isEmpty() else stored != VaultIndex.EMPTY) ||
                 runCatching { DevicePinEntry.indexListsMarked(stored, opened) }.getOrDefault(false) ||
                 stored.devicePinUnknown()
 
@@ -259,68 +254,47 @@ internal object VaultSequence {
                 return Outcome.Failed(VaultFailure.OpError)
             }
 
-            // An import's group choices, as FSB's importVault keeps them: the groups it turns off are off before the
-            // file changes, so no failure or process death past here leaves one open to agents. The exact choice
-            // follows the file, before the index lists what it brought. A file that is not written puts the earlier
-            // set back, so the choices are not kept; a set that cannot be put back stays the stricter one.
-            val choices = answer.choices
-            val before = if (choices == null) null else try {
-                ports.readDenied()
-            } catch (_: Exception) {
-                return Outcome.Failed(VaultFailure.OpError)
-            }
-            if (choices != null && !keep(ports, checkNotNull(before) + choices.denied, null)) {
-                return Outcome.Failed(VaultFailure.OpError)
-            }
-
             var indexed = true
             val changed = answer.changed
             val action = answer.devicePin
             // What an owner's action on the Lock screen PIN came to; NotArmed for every other run.
             var armed = PinArm.NotArmed
-            if (changed == null && choices != null) keep(ports, choices.denied, choices.turnOn)
             if (changed != null) {
                 // CR-01: before the file can change, the copy is kept only when it already holds the PIN being written.
-                val pinBefore = dropBefore(ports, changed)
-                if (pinBefore == null) {
-                    before?.let { keep(ports, it, null) }
-                    return Outcome.Failed(VaultFailure.OpError)
-                }
+                val pinBefore = dropBefore(ports, changed) ?: return Outcome.Failed(VaultFailure.OpError)
                 val written = try {
                     ports.writeFile(changed, unlocked, copies)
                 } catch (_: Exception) {
-                    before?.let { keep(ports, it, null) }
                     return Outcome.Failed(VaultFailure.OpError)
                 } catch (_: OutOfMemoryError) {
                     // The save, or its reopen, ran out of heap; the old file stays.
-                    before?.let { keep(ports, it, null) }
                     return Outcome.Failed(VaultFailure.OpError)
                 } catch (_: StackOverflowError) {
                     // The save, or its reopen, nested deeper than the stack holds; the old file stays.
-                    before?.let { keep(ports, it, null) }
                     return Outcome.Failed(VaultFailure.OpError)
                 }
                 // The file now holds the change, so the reconcile reads it, and the owner's save counts only from here:
                 // its copy is written at once, before anything else this run commits (CR-01).
                 held = changed
                 if (action == DevicePinAction.Save) armed = arm(ports, changed, action, pinBefore)
-                if (choices != null) keep(ports, choices.denied, choices.turnOn)
+                turnOn(ports, answer.turnOn)
                 // The file is the truth, and it now holds the change: the operation happened. An index that did
                 // not commit is stale, and the next run rebuilds it from the file's digest. Saying nothing was
                 // saved would only invite the owner to add the same entry twice.
                 indexed = try {
-                    ports.commitIndex(VaultIndex.build(VaultFile.views(changed), written, VaultIndex.groupsOf(changed)))
+                    ports.commitIndex(VaultIndex.build(VaultFile.views(changed), written, VaultIndex.rootOf(changed)))
                 } catch (_: Exception) {
                     false
                 }
             } else {
+                turnOn(ports, answer.turnOn)
                 // A read-only owner's action: turning the switch on, or Use it anyway. A save that wrote nothing is not one.
                 if (action == DevicePinAction.Arm || action == DevicePinAction.Confirm) armed = arm(ports, opened, action, null)
                 if (stale) {
                     indexed = try {
-                        // With no file there is nothing to list, so the index is EMPTY again, groups included.
-                        val groups = if (bytes != null) VaultIndex.groupsOf(opened) else emptyList()
-                        ports.commitIndex(VaultIndex.build(VaultFile.views(opened), digest, groups))
+                        // With no file there is nothing to list, so the index is EMPTY again, its root included.
+                        val root = if (bytes != null) VaultIndex.rootOf(opened) else ""
+                        ports.commitIndex(VaultIndex.build(VaultFile.views(opened), digest, root))
                     } catch (_: Exception) {
                         false
                     }
@@ -403,10 +377,11 @@ internal object VaultSequence {
         }
     }
 
-    /** ports.commitChoices, false for a throw as for a refusal. */
-    private fun keep(ports: VaultPorts, denied: Set<String>, turnOn: TurnOnOnce?): Boolean = try {
-        ports.commitChoices(denied, turnOn)
-    } catch (_: Exception) {
-        false
+    /**
+     * An import's agent switches, once the file holds what it brought (or needed no change). One that does not commit
+     * leaves the switches as the owner had them, which the tab shows; the import itself stands.
+     */
+    private fun turnOn(ports: VaultPorts, turnOn: TurnOnOnce?) {
+        if (turnOn != null) runCatching { ports.commitTurnOn(turnOn) }
     }
 }

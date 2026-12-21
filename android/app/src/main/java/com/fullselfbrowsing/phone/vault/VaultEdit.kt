@@ -8,7 +8,7 @@ import java.util.UUID
 /**
  * What the Vault tab's edit forms start from, read with no fingerprint once the vault is updated, or with one
  * biometric on a vault not yet updated: FSB's loginForm and cardForm (`extension/vault/vault-model.js` at 83b9b3ba,
- * 827 and 857) plus the entry's apps, group and kind. Never a password, card number, security code or card PIN:
+ * 827 and 857) plus the entry's apps and kind. Never a password, card number, security code or card PIN:
  * last4 and hasCvv only say what is saved, so a blank field keeps it. A title or holder that could hold the card's
  * number reads as empty, as it does for agents. Held in plain memory by the open form and dropped with it; toString
  * names fields, never values.
@@ -20,8 +20,6 @@ internal data class EntryDraft(
     val title: String,
     val username: String,
     val notes: String,
-    /** The entry's parent group, FSB's hexId. */
-    val groupId: String,
     val nickname: String = "",
     val holder: String = "",
     /** MM, or "" when the card has no expiry. */
@@ -42,12 +40,12 @@ internal data class EntryDraft(
     val modified: Long = 0L,
 ) {
     override fun toString(): String =
-        "EntryDraft(id, kind, apps, title, username, notes, groupId, nickname, holder, expiryMonth, expiryYear, " +
+        "EntryDraft(id, kind, apps, title, username, notes, nickname, holder, expiryMonth, expiryYear, " +
             "billingName, addressLine1, addressLine2, city, stateRegion, postalCode, country, cardBrand, last4, " +
             "hasCvv, modified)"
 }
 
-/** How an edit ended. Gone: no such entry outside the Recycle Bin. Conflict: it changed, or its new group went. */
+/** How an edit ended. Gone: no such entry outside the Recycle Bin. Conflict: it changed since it was read. */
 internal enum class EditResult { Updated, Gone, Conflict }
 
 /** What a read-only operation found, or null when the entry is gone. toString never shows the value. */
@@ -58,7 +56,7 @@ internal class Found<out T>(val value: T?) {
 /**
  * Edit, and the reads that come before it, as pure functions over the database (RESEARCH Q5, FSB's updateLogin and
  * updateCard). An edit keeps the entry where it is and its UUID, pushes the old copy into its history as FSB's
- * pushHistory does, and moves it when its group changes. kotpass's modifyEntry is never used, since it moves the
+ * pushHistory does. kotpass's modifyEntry is never used, since it moves the
  * entry to the end of its group and resets its times, nor removeGroup, which overwrites the deleted objects.
  *
  * None of them reaches the Lock screen PIN entry (DevicePinEntry, quick task 261216-tr0, review 2B IN-07). The index
@@ -96,23 +94,6 @@ internal object VaultEdits {
         return null
     }
 
-    /** The group whose hexId is id, and whether it is in the Recycle Bin; null when the file has none. */
-    private fun groupOf(db: KeePassDatabase, id: String): Pair<Group, Boolean>? {
-        val bin = VaultModel.recycleBinOf(db)
-        val stack = ArrayDeque<Pair<Group, Boolean>>()
-        stack.addLast(db.content.group to (db.content.group.uuid == bin))
-        while (stack.isNotEmpty()) {
-            val (group, binned) = stack.removeLast()
-            if (VaultModel.hexId(group.uuid) == id) return group to binned
-            for (child in group.groups.asReversed()) stack.addLast(child to (binned || child.uuid == bin))
-        }
-        return null
-    }
-
-    /** The UUID of the group whose hexId is id, when it exists outside the Recycle Bin; null otherwise. */
-    fun usableGroup(db: KeePassDatabase, id: String): UUID? =
-        groupOf(db, id)?.takeUnless { it.second }?.first?.uuid
-
     /**
      * The form's starting values for a login or card outside the Recycle Bin; null for anything else, the Lock screen
      * PIN entry included.
@@ -128,7 +109,6 @@ internal object VaultEdits {
             title = fields[VaultModel.Fields.TITLE].orEmpty(),
             username = fields[VaultModel.Fields.USERNAME].orEmpty(),
             notes = fields[VaultModel.Fields.NOTES].orEmpty(),
-            groupId = view.groupId,
             modified = view.modified,
         )
         return when (VaultModel.classify(fields, view.customData)) {
@@ -163,10 +143,9 @@ internal object VaultEdits {
     }
 
     /**
-     * Edits a login (login) or a card (card), exactly one of them, and moves it to groupId when that names another
-     * group. Gone: no such entry outside the Recycle Bin, one of the other kind, or the Lock screen PIN entry.
+     * Edits a login (login) or a card (card), exactly one of them. Gone: no such entry outside the Recycle Bin, one of the other kind, or the Lock screen PIN entry.
      * Conflict: expectedModified is
-     * not the entry's time now, or groupId names no group, or one in the Recycle Bin. Nothing changes unless the
+     * not the entry's time now. Nothing changes unless the
      * answer is Updated, with the new database. A refused input throws VaultInvalid, as the writers do.
      */
     fun edit(
@@ -174,7 +153,6 @@ internal object VaultEdits {
         id: String,
         login: LoginInput?,
         card: CardInput?,
-        groupId: String?,
         expectedModified: Long?,
     ): Pair<EditResult, KeePassDatabase?> {
         require((login == null) != (card == null)) { "one input" }
@@ -185,9 +163,6 @@ internal object VaultEdits {
         if (expectedModified != null && expectedModified != VaultModel.modifiedOf(found.entry)) {
             return EditResult.Conflict to null
         }
-        val parent = found.parent
-        val target = if (groupId == null || groupId == VaultModel.hexId(parent.uuid)) null
-            else usableGroup(db, groupId) ?: return EditResult.Conflict to null
 
         // FSB's pushHistory: the copy as it was, with no history of its own, then the oldest beyond the file's
         // HistoryMaxItems dropped (-1 keeps them all). Custom data and attachments go with the copy.
@@ -200,12 +175,9 @@ internal object VaultEdits {
         // In place, so the entry keeps its position and the times the writer set. No group's time moves (GroupTree):
         // KeePassXC's merge takes a group's name from the side with the newer group time, so a stamp here would
         // revert a rename made there. FSB's edit touches only the entry.
-        var next = GroupTree.rewrite(db, parent.uuid) { group ->
+        return EditResult.Updated to GroupTree.rewrite(db, found.parent.uuid) { group ->
             group.copy(entries = group.entries.map { if (it.uuid == uuid) updated else it })
         }
-        // The entry's locationChanged and previousParentGroup are set, which KeePassXC's merge reads; no group's time.
-        if (target != null) next = GroupTree.moveEntry(next, parent.uuid, uuid, target)
-        return EditResult.Updated to next
     }
 
     /**

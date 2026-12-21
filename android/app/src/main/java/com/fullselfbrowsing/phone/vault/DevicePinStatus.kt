@@ -20,17 +20,20 @@ internal enum class DevicePinHeld {
 
 /**
  * The locked-usable copy's side of the Lock screen PIN, for the Vault tab and Settings: whether a copy of this
- * version is there, whether the circuit breaker is on, and whether Let the agent unlock with the saved PIN is on as
- * saved. No value.
+ * version is there, whether the circuit breaker is on, and whether Let the agent unlock this phone is on as
+ * stored. No value.
  */
 internal data class DevicePinUse(val copy: Boolean = false, val tripped: Boolean = false, val on: Boolean = false)
+
+/** The line under the Vault tab's Let the agent unlock this phone. All but Plain are warnings. */
+internal enum class UnlockLine { Plain, Many, Unusable, Failed, NotWaking }
 
 /** Why FSB will not type the Lock screen PIN at the next wake, in the order the owner should act on it. */
 internal enum class DevicePinBlock {
     /** A PIN FSB typed did not unlock the phone, so the circuit breaker keeps auto-unlock off. */
     Tripped,
 
-    /** Let the agent unlock with the saved PIN is off, so FSB keeps no copy (D2). */
+    /** Let the agent unlock this phone is off, so FSB keeps no copy (D2). */
     SwitchOff,
 
     /** More than one Lock screen PIN is saved. */
@@ -83,8 +86,26 @@ internal object DevicePinStatus {
     }
 
     /**
-     * "Saved", on the Vault tab's entry and in Settings alike: the vault holds the one PIN FSB would type, or a copy is
-     * there beside an index not yet rebuilt. Anything else is "Not saved" in Settings and "Not used" on the entry.
+     * Whether the Vault tab draws Let the agent unlock this phone on: only while nothing in the vault stops FSB typing
+     * the PIN, so a stored switch with no usable copy, or one a failed unlock turned off, is drawn off.
+     */
+    fun on(held: DevicePinHeld, use: DevicePinUse): Boolean = blocks(held, use).isEmpty()
+
+    /**
+     * The switch's line. What the owner must fix in the saved PIN comes first, then a failed unlock while a PIN is
+     * there to check, then, with the switch on, that FSB may not wake the phone ([wakes], Settings' own switch).
+     */
+    fun line(held: DevicePinHeld, use: DevicePinUse, wakes: Boolean): UnlockLine = when {
+        held == DevicePinHeld.Many -> UnlockLine.Many
+        held == DevicePinHeld.Unusable -> UnlockLine.Unusable
+        use.tripped && saved(held, use.copy) -> UnlockLine.Failed
+        on(held, use) && !wakes -> UnlockLine.NotWaking
+        else -> UnlockLine.Plain
+    }
+
+    /**
+     * Whether the PIN FSB would type is there: the vault holds one usable entry, or a copy is there beside an index not
+     * yet rebuilt.
      */
     fun saved(held: DevicePinHeld, copy: Boolean): Boolean =
         held == DevicePinHeld.Usable || (held == DevicePinHeld.None && copy)

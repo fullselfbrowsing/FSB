@@ -91,7 +91,7 @@ class TelemetryGateTest {
         val context = object : ContextWrapper(null) {
             override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = files.getOrPut(name) { MemoryPrefs() }
         }
-        fun save(phone: PhoneSettings) = SettingsDraft(PhoneAppearance(), phone, null, priceAsRead = false).save(context) { _, _ -> }
+        fun save(phone: PhoneSettings) = SettingsDraft(PhoneAppearance(), phone, null, priceAsRead = false).save(context)
         val telemetry = TelemetryGate.storeOf(context)
         val before = TelemetryGate.of(context).check()
         assertTrue("both are on until the owner says otherwise", before.usage && before.failures)

@@ -36,13 +36,13 @@ class ScreenCaptureTest {
     fun theVaultIsTheOnlyScreenTheOwnerCannotCapture() {
         val main = repoFile("android/app/src/main/java")
         val secure = main.walk().filter { it.isFile && it.readText().contains(secureFlag) }.map { it.name }.toList()
-        // Quick task 261216-tr0, plan 2 (P-10): the Lock screen PIN is typed and shown in the Vault tab, under its
-        // block. Settings' row only reads its status, so it takes no digits, needs no block, and writes no copy.
         assertEquals(listOf("VaultTab.kt"), secure)
-        val lockPin = repoFile("$shell/LockPinRow.kt").readText()
-        for (never in listOf("FLAG_SECURE", "OutlinedTextField", "LockPinVault.sync(", "LockPinVault.clear(")) {
-            assertFalse(never, lockPin.contains(never))
-        }
+        // Quick task 261216-tr0, plan 2 (P-10): the Lock screen PIN is typed and shown only inside the Vault tab, under
+        // its block, dialogs included. Phase 11, step 8, moved its switch there too, so Settings names none of it.
+        val shows = main.walk().filter { it.isFile && Regex("""(?<!fun )(UnlockSwitch|DevicePinRow|PinDialogs)\(""").containsMatchIn(it.readText()) }
+            .map { it.name }.toSet()
+        assertEquals(setOf("VaultTab.kt", "VaultCards.kt"), shows)
+        assertFalse(repoFile("$shell/SettingsTab.kt").readText().contains("DevicePin"))
         // The Vault tab blocks capture while it is shown and lifts the block when it leaves the screen.
         val tab = repoFile("$shell/VaultTab.kt").readText()
         assertTrue(tab.contains("activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)"))

@@ -19,7 +19,7 @@ import java.util.UUID
 
 /**
  * Edit, draft and Show's read on real kotpass databases: the entry keeps its place and UUID, its old copy goes into
- * its history as FSB's pushHistory puts it there, a new group moves it, and the reads change nothing.
+ * its history as FSB's pushHistory puts it there, and the reads change nothing.
  */
 class VaultEditTest {
     private val key = ByteArray(VaultFile.KEY_BYTES) { 7 }
@@ -44,8 +44,10 @@ class VaultEditTest {
         val card = VaultModel.createCard(db, CardInput(nickname = "Everyday", cardholderName = "Ada Lovelace",
             cardNumber = "4242 4242 4242 4242", expiryMonth = "08", expiryYear = "2029", cvv = "987",
             billingName = "Ada L", addressLine1 = "1 Main Street", city = "Springfield", postalCode = "62701",
-            country = "US", app = shop), group = work.uuid)
-        db = card.db
+            country = "US", app = shop))
+        // The card sits in Work, as KeePassXC could have filed it. FSB saves to its own group and moves nothing.
+        val filed = group(card.db, save).entries.single { it.uuid.toString() == card.id }
+        db = card.db.modifyGroup(save) { copy(entries = entries - filed) }.modifyGroup(work.uuid) { copy(entries = listOf(filed)) }
         // Every entry last changed long ago, so an edit's new time is always later, whatever the clock's second.
         db = db.modifyGroup(save) { copy(entries = entries.map(::aged)) }.modifyGroup(work.uuid) { copy(entries = entries.map(::aged)) }
         return Vault(db, logins, card.id, save, work.uuid)
@@ -74,11 +76,9 @@ class VaultEditTest {
             error("no entry")
         }
 
-    private fun hex(uuid: UUID) = VaultModel.hexId(uuid)
-
     private fun edited(db: KeePassDatabase, id: String, login: LoginInput? = null, card: CardInput? = null,
-        groupId: String? = null, expected: Long? = null): KeePassDatabase {
-        val (result, next) = VaultEdits.edit(db, id, login, card, groupId, expected)
+        expected: Long? = null): KeePassDatabase {
+        val (result, next) = VaultEdits.edit(db, id, login, card, expected)
         assertEquals(EditResult.Updated, result)
         return checkNotNull(next)
     }
@@ -127,25 +127,17 @@ class VaultEditTest {
         assertTrue(entry(none, id).history.isEmpty())
     }
 
-    @Test fun aNewGroupMovesTheEntryAndMarksItsLocationChange() {
+    /** Phase 11, step 8: the form has no group to pick, so an entry keeps the group another app filed it in. */
+    @Test fun anEditLeavesTheEntryInItsOwnGroup() {
         val vault = vault()
-        val id = vault.logins[2]
-        val next = edited(vault.db, id, login = LoginInput(title = "Moved"), groupId = hex(vault.work))
-        assertFalse(group(next, vault.save).entries.any { it.uuid.toString() == id })
-        val moved = group(next, vault.work).entries.single { it.uuid.toString() == id }
-        assertEquals(vault.save, moved.previousParentGroup)
-        assertNotNull(moved.times?.locationChanged)
-        assertTrue(checkNotNull(moved.times?.locationChanged) > old)
-        assertEquals("Moved", moved.fields[VaultModel.Fields.TITLE]?.content)
-        assertEquals(listOf(VaultModel.hexId(next.content.group.uuid), hex(vault.work)),
-            VaultFile.views(next).single { it.id == id }.groupIds)
-        // The same group, by id, moves nothing.
-        val stays = edited(vault.db, id, login = LoginInput(title = "Kept"), groupId = hex(vault.save))
-        assertEquals(3, group(stays, vault.save).entries.size)
-        assertNull(entry(stays, id).previousParentGroup)
+        val next = edited(vault.db, vault.card, card = CardInput(nickname = "Daily"))
+        assertEquals(listOf(vault.card), group(next, vault.work).entries.map { it.uuid.toString() })
+        assertEquals(vault.logins, group(next, vault.save).entries.map { it.uuid.toString() })
+        assertNull(entry(next, vault.card).previousParentGroup)
+        assertEquals("Work", VaultFile.views(next).single { it.id == vault.card }.group)
     }
 
-    @Test fun anEditAMoveAndAnAddLeaveEveryGroupsTimesAsTheyWere() {
+    @Test fun anEditAndAnAddLeaveEveryGroupsTimesAsTheyWere() {
         val vault = vault()
         // Every group last changed long ago, as a rename made in KeePassXC and then imported would leave it.
         fun aged(group: Group): Group = group.copy(times = group.times?.copy(lastModificationTime = old, lastAccessTime = old),
@@ -158,14 +150,11 @@ class VaultEditTest {
         assertTrue(before.values.all { it?.lastModificationTime == old })
         // An edit in place.
         assertEquals(before, times(edited(db, vault.logins[0], login = LoginInput(username = "ada2"))))
-        // A move: the entry's location changes, and neither group's, nor the root's, time does.
-        val moved = edited(db, vault.logins[1], login = LoginInput(title = "Moved"), groupId = hex(vault.work))
-        assertEquals(before, times(moved))
-        assertEquals(vault.save, entry(moved, vault.logins[1]).previousParentGroup)
-        // A new login in the save group, and a card in Work.
+        assertEquals(before, times(edited(db, vault.card, card = CardInput(nickname = "Daily"))))
+        // A new login and a new card, both in the save group.
         assertEquals(before, times(VaultModel.createLogin(db, LoginInput(title = "New", username = "new", password = "pw", app = app)).db))
         assertEquals(before, times(VaultModel.createCard(db, CardInput(cardNumber = "4111 1111 1111 1111", expiryMonth = "01",
-            expiryYear = "2031"), group = vault.work).db))
+            expiryYear = "2031")).db))
         // Every other group, and every entry the edit did not touch, is the same object as before.
         val edited = edited(db, vault.logins[0], login = LoginInput(username = "ada3"))
         assertTrue(group(edited, vault.work) === group(db, vault.work))
@@ -195,36 +184,36 @@ class VaultEditTest {
         assertEquals("Springfield", VaultModel.cardValue(view(next), CardField.BillingCity))
     }
 
-    @Test fun anEditThatLeavesTheGroupAloneKeepsAMoveMadeSinceItsDraft() {
+    @Test fun anEditKeepsAMoveMadeElsewhereSinceItsDraft() {
         val vault = vault()
         val id = vault.logins[0]
         // Read for the form while in the save group, then moved to Work elsewhere; no entry time moves with it.
         val draft = checkNotNull(VaultEdits.draftOf(vault.db, id))
-        val movedSince = GroupTree.moveEntry(vault.db, vault.save, UUID.fromString(id), vault.work)
-        // The form sends no group when its select was not touched, so the save leaves the entry in Work.
-        val next = edited(movedSince, id, login = LoginInput(username = "ada2"), groupId = null, expected = draft.modified)
+        val moving = entry(vault.db, id)
+        val movedSince = vault.db.modifyGroup(vault.save) { copy(entries = entries.filterNot { it.uuid == moving.uuid }) }
+            .modifyGroup(vault.work) { copy(entries = entries + moving) }
+        // The save finds the entry by its id and leaves it where it now is.
+        val next = edited(movedSince, id, login = LoginInput(username = "ada2"), expected = draft.modified)
         assertTrue(group(next, vault.work).entries.any { it.uuid.toString() == id })
         assertFalse(group(next, vault.save).entries.any { it.uuid.toString() == id })
     }
 
-    @Test fun aStaleTimeOrAMissingGroupIsAConflictAndAnUnknownOrBinnedEntryIsGone() {
+    @Test fun aStaleTimeIsAConflictAndAnUnknownOrBinnedEntryIsGone() {
         val vault = vault()
         val id = vault.logins[0]
         val draft = checkNotNull(VaultEdits.draftOf(vault.db, id))
         assertEquals(old.toEpochMilli(), draft.modified)
-        assertEquals(EditResult.Updated, VaultEdits.edit(vault.db, id, LoginInput(username = "x"), null, null, draft.modified).first)
-        assertEquals(EditResult.Conflict to null, VaultEdits.edit(vault.db, id, LoginInput(username = "x"), null, null, draft.modified + 1000))
-        assertEquals(EditResult.Conflict to null, VaultEdits.edit(vault.db, id, LoginInput(username = "x"), null, "0".repeat(32), null))
-        assertEquals(EditResult.Gone to null, VaultEdits.edit(vault.db, UUID.randomUUID().toString(), LoginInput(username = "x"), null, null, null))
-        assertEquals(EditResult.Gone to null, VaultEdits.edit(vault.db, "not-a-uuid", LoginInput(username = "x"), null, null, null))
+        assertEquals(EditResult.Updated, VaultEdits.edit(vault.db, id, LoginInput(username = "x"), null, draft.modified).first)
+        assertEquals(EditResult.Conflict to null, VaultEdits.edit(vault.db, id, LoginInput(username = "x"), null, draft.modified + 1000))
+        assertEquals(EditResult.Gone to null, VaultEdits.edit(vault.db, UUID.randomUUID().toString(), LoginInput(username = "x"), null, null))
+        assertEquals(EditResult.Gone to null, VaultEdits.edit(vault.db, "not-a-uuid", LoginInput(username = "x"), null, null))
         // A login edit on a card, or a card edit on a login, finds no entry of that kind.
-        assertEquals(EditResult.Gone to null, VaultEdits.edit(vault.db, vault.card, LoginInput(username = "x"), null, null, null))
-        assertEquals(EditResult.Gone to null, VaultEdits.edit(vault.db, id, null, CardInput(nickname = "x"), null, null))
+        assertEquals(EditResult.Gone to null, VaultEdits.edit(vault.db, vault.card, LoginInput(username = "x"), null, null))
+        assertEquals(EditResult.Gone to null, VaultEdits.edit(vault.db, id, null, CardInput(nickname = "x"), null))
 
-        // With Work as the Recycle Bin, the card in it is gone and Work is no group to move to.
+        // With Work as the Recycle Bin, the card in it is gone.
         val binned = vault.db.modifyMeta { copy(recycleBinUuid = vault.work) }
-        assertEquals(EditResult.Gone to null, VaultEdits.edit(binned, vault.card, null, CardInput(nickname = "x"), null, null))
-        assertEquals(EditResult.Conflict to null, VaultEdits.edit(binned, id, LoginInput(username = "x"), null, hex(vault.work), null))
+        assertEquals(EditResult.Gone to null, VaultEdits.edit(binned, vault.card, null, CardInput(nickname = "x"), null))
         assertNull(VaultEdits.draftOf(binned, vault.card))
         assertNull(VaultEdits.secretOf(binned, vault.card))
     }
@@ -258,10 +247,10 @@ class VaultEditTest {
         assertEquals(before, VaultFile.views(vault.db))
         assertEquals("Found", reveal.value.toString())
         // An edit that is not Updated has nothing to save.
-        val conflict = VaultOps.edit(vault.logins[0], LoginInput(username = "x"), null, null, 1L)(vault.db)
+        val conflict = VaultOps.edit(vault.logins[0], LoginInput(username = "x"), null, 1L)(vault.db)
         assertEquals(EditResult.Conflict, conflict.value)
         assertNull(conflict.changed)
-        assertNotNull(VaultOps.edit(vault.logins[0], LoginInput(username = "x"), null, null, null)(vault.db).changed)
+        assertNotNull(VaultOps.edit(vault.logins[0], LoginInput(username = "x"), null, null)(vault.db).changed)
     }
 
     @Test fun draftsHoldFsbsFormValuesAndNeverASecret() {
@@ -272,7 +261,6 @@ class VaultEditTest {
         assertEquals("Mail ada", login.title)
         assertEquals("ada", login.username)
         assertEquals("notes-ada", login.notes)
-        assertEquals(hex(vault.save), login.groupId)
 
         val card = checkNotNull(VaultEdits.draftOf(vault.db, vault.card))
         assertEquals(VaultKind.Card, card.kind)
@@ -290,12 +278,11 @@ class VaultEditTest {
         assertEquals("visa", card.cardBrand)
         assertEquals("4242", card.last4)
         assertTrue(card.hasCvv)
-        assertEquals(hex(vault.work), card.groupId)
 
         for (draft in listOf(login, card)) {
             val text = draft.toString()
             for (value in listOf("Mail ada", "ada", "notes-ada", "pw-ada", "Everyday", "Ada Lovelace", "08", "2029",
-                "1 Main Street", "Springfield", "62701", "4242", "987", "visa", app, shop, draft.id, draft.groupId)) {
+                "1 Main Street", "Springfield", "62701", "4242", "987", "visa", app, shop, draft.id)) {
                 assertFalse("$value in $text", text.contains(value))
             }
         }
@@ -308,8 +295,7 @@ class VaultEditTest {
     @Test fun anEditedVaultEncodesAndReopensWithTheSameIds() {
         val vault = vault()
         var db = edited(vault.db, vault.logins[0], login = LoginInput(username = "ada2", password = "new-pw"))
-        db = edited(db, vault.card, card = CardInput(nickname = "Daily", expiryMonth = "09", expiryYear = "2031"),
-            groupId = hex(vault.save))
+        db = edited(db, vault.card, card = CardInput(nickname = "Daily", expiryMonth = "09", expiryYear = "2031"))
         val reopened = VaultFile.open(VaultFile.encode(db), key, KeyCopies())
         assertEquals(VaultFile.views(db).map { it.id }.toSet(), VaultFile.views(reopened).map { it.id }.toSet())
         // Times are whole seconds in the file, so the edit's time reads back the same.
@@ -319,19 +305,13 @@ class VaultEditTest {
         val card = checkNotNull(VaultEdits.draftOf(reopened, vault.card))
         assertEquals("Daily", card.nickname)
         assertEquals("09", card.expiryMonth)
-        assertEquals(hex(vault.save), card.groupId)
     }
 
-    @Test fun addingToAGroupNeedsOneOutsideTheRecycleBin() {
+    @Test fun aNewEntryGoesToFsbsOwnGroup() {
         val vault = vault()
-        val added = VaultOps.addLogin(LoginInput(username = "dee", password = "pw", app = app), hex(vault.work))(vault.db)
-        assertEquals(hex(vault.work), VaultFile.views(checkNotNull(added.changed)).single { it.id == added.value }.groupId)
+        val added = VaultOps.addLogin(LoginInput(username = "dee", password = "pw", app = app))(vault.db)
+        assertTrue(group(checkNotNull(added.changed), vault.save).entries.any { it.uuid.toString() == added.value })
         val saved = VaultOps.addCard(CardInput(cardNumber = "4111111111111111", expiryMonth = "1", expiryYear = "2030", app = shop))(vault.db)
-        assertEquals(hex(vault.save), VaultFile.views(checkNotNull(saved.changed)).single { it.id == saved.value }.groupId)
-        val binned = vault.db.modifyMeta { copy(recycleBinUuid = vault.work) }
-        for (target in listOf(hex(vault.work), "0".repeat(32), "not hex")) {
-            val refused = runCatching { VaultOps.addLogin(LoginInput(username = "dee", app = app), target)(binned) }
-            assertTrue(target, refused.exceptionOrNull() is VaultInvalid)
-        }
+        assertTrue(group(checkNotNull(saved.changed), vault.save).entries.any { it.uuid.toString() == saved.value })
     }
 }

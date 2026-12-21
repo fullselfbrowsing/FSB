@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -53,8 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fullselfbrowsing.phone.vault.BackupNudge
 import com.fullselfbrowsing.phone.vault.ExportFile
-import com.fullselfbrowsing.phone.vault.GroupTicks
-import com.fullselfbrowsing.phone.vault.ImportChoices
 import com.fullselfbrowsing.phone.vault.ImportMode
 import com.fullselfbrowsing.phone.vault.ImportRunner
 import com.fullselfbrowsing.phone.vault.ImportStage
@@ -69,7 +66,6 @@ import com.fullselfbrowsing.phone.vault.VaultOps
 import com.fullselfbrowsing.phone.vault.VaultStore
 import com.fullselfbrowsing.phone.vault.VaultUnreadable
 import com.fullselfbrowsing.phone.vault.calibrateIterations
-import com.fullselfbrowsing.phone.vault.deniedAfter
 import com.fullselfbrowsing.phone.vault.exportFileName
 import com.fullselfbrowsing.phone.vault.generatePassphrase
 import com.fullselfbrowsing.phone.vault.measureOneIteration
@@ -93,7 +89,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * file, key file and export bytes.
  */
 
-/** Rows of groups or app suggestions shown before Show more, as the tab's other lists. */
+/** App suggestions shown before Show more, as the tab's other lists. */
 private const val TRANSFER_ROWS = 30
 
 /** No picker answer is awaited. Lock generations start at 0. */
@@ -210,9 +206,8 @@ private fun readAndOpen(context: Context, file: Uri, key: Uri?, password: CharAr
  * (Pitfall 8). Then the database password, typed here, and an optional key file; Open reads both, capped, and hands
  * them to ImportRunner, which checks the header before any key derivation, asks above about 120 s, and opens the
  * file on its own thread while the screen is kept on (amendment 16). The preview follows, in FSB's words with app
- * for site, with Merge or Replace, the groups agents can use, what agents could use after it, and app suggestions.
- * Import runs through ops, with no fingerprint once the vault is updated or one biometric on a vault not yet
- * updated, and stores the group choices with the file. Cancel is always offered; leaving the screen drops the import.
+ * for site, with Merge or Replace, what agents could use after it, and app suggestions. Import runs through ops, with
+ * no fingerprint once the vault is updated or one biometric on a vault not yet updated. Cancel is always offered; leaving the screen drops the import.
  */
 @Composable
 internal fun ImportPanel(status: VaultStatus, ops: VaultScreenOps, say: (String) -> Unit, reload: () -> Unit, close: () -> Unit) {
@@ -387,11 +382,9 @@ internal fun ImportPanel(status: VaultStatus, ops: VaultScreenOps, say: (String)
 
 /**
  * FSB's import preview (`extension/ui/vault-page.js` 2349 to 2400 at 83b9b3ba) over Preview: the counts, Merge or
- * Replace while the vault holds entries, "Groups agents can use" as a tick tree that starts from the vault's own
- * choices, what agents could use after the import and which switches it turns on, and app suggestions, each
- * unticked. Import builds the choices first, refuses FSB's tooManyGroupsOff without running anything, asks Replace's
- * confirm, then runs Merge or Replace, with no fingerprint once the vault is updated, or behind one biometric on a
- * vault not yet updated.
+ * Replace while the vault holds entries, what agents could use after the import and which switches it turns on, and
+ * app suggestions, each unticked. Import asks Replace's confirm, then runs Merge or Replace, with no fingerprint once
+ * the vault is updated, or behind one biometric on a vault not yet updated.
  */
 @Composable
 private fun ImportPreview(
@@ -404,18 +397,15 @@ private fun ImportPreview(
     close: () -> Unit,
 ) {
     val preview = opened.preview
-    val groups = remember(opened) { preview.groups.map { it.group } }
-    var on by remember(opened) { mutableStateOf(GroupTicks.ticksOf(groups, preview.ownDenied)) }
     var mode by remember(opened) { mutableStateOf(ImportMode.Merge) }
     var picked by remember(opened) { mutableStateOf(emptySet<String>()) }
-    var rows by remember(opened) { mutableIntStateOf(TRANSFER_ROWS) }
     var appRows by remember(opened) { mutableIntStateOf(TRANSFER_ROWS) }
     var confirmReplace by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     // Into an empty vault the two modes are one: the file is all there is.
     val adopt = preview.vaultEmpty
     val merge = mode == ImportMode.Merge
-    val usable = usableAfter(preview, mode, on)
+    val usable = usableAfter(preview, mode)
     val turnLogins = preview.turnsOnPossible.logins && usable.logins > 0
     val turnCards = preview.turnsOnPossible.cards && usable.cards > 0
 
@@ -425,20 +415,10 @@ private fun ImportPreview(
             error = VaultCopy.FAILED
             return
         }
-        val shown = current.preview.groups.mapTo(LinkedHashSet()) { it.group.id }
-        val unticked = GroupTicks.deniedFrom(groups, on)
-        // The switches are not set from here: the import's run turns one on, once per vault, from what it wrote.
-        val choices = ImportChoices(
-            deniedAfter(mode, status.denied, shown, unticked, current.preview.fileRootId, current.preview.ownRootId),
-            stored = status.denied,
-        )
-        choices.refusal()?.let {
-            error = it
-            return
-        }
         val appMap = current.preview.suggestions.filter { it.id in picked }.associate { it.id to it.app }
-        val op = if (mode == ImportMode.Merge) VaultOps.merge(current.source, appMap, choices)
-            else VaultOps.replace(current.source, appMap, choices)
+        // The switches are not set from here: the import's run turns one on, once per vault, from what it wrote.
+        val op = if (mode == ImportMode.Merge) VaultOps.merge(current.source, appMap)
+            else VaultOps.replace(current.source, appMap)
         error = ""
         say("")
         ops.operate(VaultCopy.IMPORT_PROMPT, fileName.ifEmpty { VaultCopy.CARD_TITLE }, "imported", write = true, op = op) { stats, stop ->
@@ -469,39 +449,6 @@ private fun ImportPreview(
     }
     Text(VaultCopy.usableAfter(usable.logins, usable.cards))
     if (turnLogins || turnCards) Text(VaultCopy.turnsOn(turnLogins, turnCards), fontSize = 13.sp, color = colors.onSurfaceVariant)
-
-    Text(VaultCopy.GROUPS, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
-    Text(VaultCopy.GROUPS_HELP, fontSize = 13.sp, color = colors.onSurfaceVariant)
-    val root = groups.firstOrNull()?.id
-    val reach = remember(groups, on) { GroupTicks.reachableAll(groups, on) }
-    for (row in preview.groups.take(rows)) {
-        val group = row.group
-        val isRoot = group.id == root
-        val enabled = reach[group.id] != false && !ops.busy
-        val checked = reach[group.id] != false && on[group.id] != false
-        // In a merge the file's top level lands in the vault's, so its row covers the vault's own top-level entries.
-        val count = group.entries + if (isRoot && merge && !adopt) preview.ownRootEntries else 0
-        val label = when {
-            !isRoot -> groupName(group, root = false)
-            merge && !adopt -> VaultCopy.TOP_LEVEL_MERGE
-            else -> VaultCopy.TOP_LEVEL
-        }
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .toggleable(value = checked, enabled = enabled, role = Role.Checkbox) { on = on + (group.id to it) }
-                .padding(start = (minOf(group.depth, MAX_INDENT) * 16).dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Checkbox(checked, null, enabled = enabled)
-            Text(label, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            // The number is for the eye; a screen reader hears "Entries: N".
-            val spoken = VaultCopy.groupEntries(count)
-            Text(count.toString(), Modifier.clearAndSetSemantics { contentDescription = spoken }, fontFamily = mono,
-                fontSize = 13.sp, color = colors.onSurfaceVariant)
-        }
-    }
-    if (preview.groups.size > rows) Secondary(VaultCopy.SHOW_MORE) { rows += TRANSFER_ROWS }
 
     if (preview.suggestions.isNotEmpty()) {
         Text(VaultCopy.SUGGESTED_APPS, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)

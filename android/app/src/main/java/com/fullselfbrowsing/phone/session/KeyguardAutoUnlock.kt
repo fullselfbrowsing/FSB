@@ -63,7 +63,6 @@ internal object KeyguardAutoUnlock {
      * caller latches "a PIN was attempted this wake" before the physical key lands (tr0 BL-02).
      */
     fun attempt(service: PhoneAccessibilityService, pin: CharArray, onAttempt: () -> Unit): KeyguardAttempt {
-        if (!BuildConfig.DEBUG) return KeyguardAttempt.UNAVAILABLE
         if (service.supervisor.selfDisabled) return KeyguardAttempt.NOT_READY
         val keyguard = service.getSystemService(KeyguardManager::class.java) ?: return KeyguardAttempt.NOT_READY
         val windows = runCatching { service.windows }.getOrNull() ?: return KeyguardAttempt.NOT_READY

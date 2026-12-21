@@ -23,7 +23,6 @@ import app.keemobile.kotpass.models.XmlContext
 import app.keemobile.kotpass.xml.DefaultXmlContentParser
 import app.keemobile.kotpass.xml.XmlContentParser
 import com.fullselfbrowsing.phone.act.Launchable
-import com.fullselfbrowsing.phone.shell.VaultCopy
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -48,7 +47,7 @@ import java.util.UUID
 
 /**
  * The import core: the stream guard, the runner's order (header, key file, sample, estimate, decode, preview), the
- * preview's counts, Merge and Replace, and the import's group choices stored by the vault's own run.
+ * preview's counts, Merge and Replace, and the agent switches an import turns on, stored by the vault's own run.
  */
 class VaultImportTest {
     @get:Rule val temp = TemporaryFolder()
@@ -382,22 +381,18 @@ class VaultImportTest {
         }
     }
 
-    @Test fun aStackOverflowInTheVaultsRunIsAFailureAndPutsTheEarlierChoicesBack() {
-        val ports = ChoicePorts(temp.newFolder())
+    @Test fun aStackOverflowInTheVaultsRunIsAFailureAndTurnsNothingOn() {
+        val ports = ImportPorts(temp.newFolder())
         assertEquals(Outcome.Failed(VaultFailure.OpError), VaultSequence.run<Unit>(ports, wrapping = false, op = { throw StackOverflowError() }))
 
-        val before = "a".repeat(32)
-        val writing = ChoicePorts(temp.newFolder()).apply {
-            denied = setOf(before)
-            writeOverflows = true
-        }
-        val outcome = VaultSequence.run(writing, wrapping = false, VaultOps.merge(keepass(), emptyMap(), ImportChoices(setOf(WEB), null)))
+        val writing = ImportPorts(temp.newFolder()).apply { writeOverflows = true }
+        val outcome = VaultSequence.run(writing, wrapping = false, VaultOps.merge(keepass(), emptyMap()))
         assertEquals(Outcome.Failed(VaultFailure.OpError), outcome)
-        assertEquals(setOf(before), writing.denied)
+        assertTrue(writing.stored.isEmpty())
         assertFalse(writing.file.exists())
 
         // The vault's own file nested past the cap is unreadable, not a crash.
-        val deep = ChoicePorts(temp.newFolder())
+        val deep = ImportPorts(temp.newFolder())
         deep.file.writeBytes(VaultFile.encode(nestedVault(deep.key.copyOf(), StreamGuard.MAX_DEPTH)))
         assertEquals(Outcome.Failed(VaultFailure.Unreadable), VaultSequence.run(deep, wrapping = false, op = { OpResult(Unit) }))
     }
@@ -545,7 +540,7 @@ class VaultImportTest {
         ImportRunner.proceed()
         assertEquals(ImportStage.Preview, ImportRunner.stage.value)
         assertTrue(again.all { it == '\u0000' })
-        assertEquals(5, checkNotNull(ImportRunner.opened()).preview.logins)
+        assertEquals(4, checkNotNull(ImportRunner.opened()).preview.logins)
         ImportRunner.finish()
         assertNull(ImportRunner.opened())
         assertEquals(ImportStage.Idle, ImportRunner.stage.value)
@@ -723,25 +718,18 @@ class VaultImportTest {
     @Test fun thePreviewOfTheKeePassXcFileHoldsFsbsCounts() {
         val source = keepass()
         val preview = Preview.of(source, EMPTY_OWN)
-        assertEquals(5, preview.logins)
+        // KeePassXC's hidden entry counts only as hidden: the import leaves it out, as it does the Recycle Bin.
+        assertEquals(4, preview.logins)
         assertEquals(4, preview.cards)
         assertEquals(2, preview.other)
         assertEquals(1, preview.hidden)
-        assertEquals(9, preview.noApp)
+        assertEquals(8, preview.noApp)
         assertEquals(1, preview.recycleBin)
         assertEquals(12, preview.total)
         assertEquals(0, preview.existing)
         assertTrue(preview.vaultEmpty)
-        assertEquals(FILE_ROOT, preview.fileRootId)
-        assertEquals("", preview.ownRootId)
-        assertEquals(listOf("KeePassXC fixture", "Web", "Cards", "Notes"), preview.groups.map { it.group.name })
-        assertEquals(
-            listOf(Triple(FILE_ROOT, 0, 0), Triple(WEB, 4, 0), Triple(CARDS, 0, 4), Triple(NOTES, 0, 0)),
-            preview.groups.map { Triple(it.group.id, it.logins, it.cards) },
-        )
-        assertEquals(listOf(0, 5, 5, 1), preview.groups.map { it.group.entries })
+        assertEquals(Usable(4, 4), preview.usable)
         assertEquals(Usable(0, 0), preview.ownUsable)
-        assertEquals(emptySet<String>(), preview.ownDenied)
         assertEquals(TurnsOn(logins = false, cards = false), preview.turnsOnPossible)
         assertEquals(emptyList<AppSuggestion>(), preview.suggestions)
 
@@ -751,9 +739,8 @@ class VaultImportTest {
         // The same file once it is the vault: every login and card is there, and none counts twice.
         val (merged, _) = ImportMerge.merge(VaultFile.create(newKey(), KeyCopies()), source)
         val again = Preview.of(source, ownOf(merged))
-        assertEquals(9, again.existing)
+        assertEquals(8, again.existing)
         assertFalse(again.vaultEmpty)
-        assertEquals(VaultModel.hexId(merged.content.group.uuid), again.ownRootId)
         assertEquals(Usable(0, 0), again.ownUsable)
     }
 
@@ -763,28 +750,46 @@ class VaultImportTest {
         assertUnreadable(ImportRunner.TOO_MANY_ITEMS) { Preview.of(wide, EMPTY_OWN) }
     }
 
-    @Test fun usableAfterFollowsTheTicksAndCountsTheRootApart() {
-        val own = ownWithRootAndSavedLogins()
-        val preview = Preview.of(keepass(), ownOf(own))
-        val ownRoot = VaultModel.hexId(own.content.group.uuid)
-        assertEquals(ownRoot, preview.ownRootId)
-        assertEquals(Usable(logins = 1, cards = 0, rootLogins = 1, rootCards = 0), preview.ownUsable)
-        assertEquals(1, preview.ownRootEntries)
-
-        assertEquals(Usable(6, 4), usableAfter(preview, ImportMode.Merge, emptyMap()))
-        assertEquals(Usable(5, 4), usableAfter(preview, ImportMode.Merge, mapOf(FILE_ROOT to false)))
-        assertEquals(Usable(2, 4), usableAfter(preview, ImportMode.Merge, mapOf(WEB to false)))
-        assertEquals(Usable(6, 0), usableAfter(preview, ImportMode.Merge, mapOf(CARDS to false)))
+    @Test fun usableAfterCountsTheVaultForAMergeAndTheFileAloneForAReplace() {
+        val preview = Preview.of(keepass(), ownOf(ownWithRootAndSavedLogins()))
+        assertEquals(Usable(logins = 2, cards = 0), preview.ownUsable)
+        assertEquals(Usable(6, 4), usableAfter(preview, ImportMode.Merge))
         // Replace deletes what the vault holds, so only the file counts.
-        assertEquals(Usable(4, 4), usableAfter(preview, ImportMode.Replace, emptyMap()))
-        assertEquals(Usable(4, 4), usableAfter(preview, ImportMode.Replace, mapOf(FILE_ROOT to false)))
-        assertEquals(Usable(0, 4), usableAfter(preview, ImportMode.Replace, mapOf(WEB to false)))
+        assertEquals(Usable(4, 4), usableAfter(preview, ImportMode.Replace))
+    }
 
-        // A vault group that is off is left out, and the vault's root reads as the file's root row.
-        val saveGroup = checkNotNull(VaultModel.findSaveGroup(own)).uuid
-        val denied = Preview.of(keepass(), ownOf(own, denied = setOf(VaultModel.hexId(saveGroup), ownRoot)))
-        assertEquals(Usable(logins = 0, cards = 0, rootLogins = 1, rootCards = 0), denied.ownUsable)
-        assertEquals(setOf(FILE_ROOT), denied.ownDenied)
+    /** What the preview says: an entry KeePassXC hides stays in the file it came from. The phone's own PIN still comes in. */
+    @Test fun aHiddenEntryIsLeftOutAndTheLockScreenPinIsNot() {
+        val source = keepass()
+        assertNotNull(entry(source, HIDDEN))
+        for (own in listOf(VaultFile.create(newKey(), KeyCopies()), ownWithRootAndSavedLogins())) {
+            val (merged, stats) = ImportMerge.merge(own, source)
+            assertEquals(1, stats.skippedHidden)
+            assertTrue(VaultFile.views(merged).none { it.id == HIDDEN.toString() })
+        }
+        // One the vault already holds stays as it is, whatever the file's copy says.
+        val held = VaultFile.create(newKey(), KeyCopies()).let { db ->
+            db.modifyContent { copy(group = group.copy(entries = listOf(entry(source, HIDDEN)))) }
+        }
+        val newer = source.withEntry(HIDDEN) {
+            it.copy(fields = it.fields + ("UserName" to EntryValue.Plain("someone else")),
+                times = it.times?.copy(lastModificationTime = Instant.now().plusSeconds(60)))
+        }
+        val (kept, _) = ImportMerge.merge(held, newer)
+        assertEquals(entry(held, HIDDEN), entry(kept, HIDDEN))
+        // Nothing is suggested for it, though its title is an app's name.
+        val apps = listOf(Launchable("com.hidden.app", "Hidden from browsers"))
+        assertEquals(emptyList<AppSuggestion>(), suggestApps(VaultModel.viewsOf(source), apps, { true }))
+
+        // The PIN's entry carries the same flag, so a desktop never offers it, and the phone's own export brings it back.
+        val withPin = checkNotNull(DevicePinEntry.save(VaultFile.create(newKey(), KeyCopies()), null, "428913").second)
+        val pin = VaultFile.views(withPin).single()
+        assertTrue(VaultModel.isMarkedHidden(pin.customData))
+        assertFalse(ImportMerge.leftOut(pin.customData))
+        assertEquals(0, Preview.of(withPin, EMPTY_OWN).hidden)
+        val (restored, stats) = ImportMerge.merge(VaultFile.create(newKey(), KeyCopies()), withPin)
+        assertEquals(0, stats.skippedHidden)
+        assertEquals(listOf(pin.id), DevicePinEntry.ids(restored))
     }
 
     @Test fun appSuggestionsMatchALabelOrAHostAndStartUnticked() {
@@ -817,9 +822,10 @@ class VaultImportTest {
         val own = VaultFile.create(key, KeyCopies())
         val source = keepass().modifyMeta { copy(customData = customData + ("FSB_Setting" to CustomDataValue("x"))) }
         val (merged, stats) = ImportMerge.merge(own, source)
-        assertEquals(ImportStats(added = 11, updated = 0, unchanged = 0, skippedRecycleBin = 1, groupsAdded = 3, total = 11), stats)
+        assertEquals(ImportStats(added = 10, updated = 0, unchanged = 0, skippedRecycleBin = 1, groupsAdded = 3, total = 10,
+            skippedHidden = 1), stats)
         assertEquals(own.content.group.uuid, merged.content.group.uuid)
-        val ids = VaultModel.viewsOf(source).filterNot { it.inRecycleBin }.map { it.id }
+        val ids = VaultModel.viewsOf(source).filterNot { it.inRecycleBin || it.id == HIDDEN.toString() }.map { it.id }
         assertEquals(ids.sorted(), VaultModel.viewsOf(merged).map { it.id }.sorted())
         assertTrue(VaultModel.viewsOf(merged).none { it.inRecycleBin })
         assertEquals(listOf("Web", "Cards", "Notes"), merged.content.group.groups.map { it.name })
@@ -838,7 +844,7 @@ class VaultImportTest {
 
         // The second merge of the same file changes nothing.
         val (twice, again) = ImportMerge.merge(merged, source)
-        assertEquals(ImportStats(added = 0, updated = 0, unchanged = 11, skippedRecycleBin = 1, total = 11), again)
+        assertEquals(ImportStats(added = 0, updated = 0, unchanged = 10, skippedRecycleBin = 1, total = 10, skippedHidden = 1), again)
         assertEquals(VaultModel.viewsOf(merged), VaultModel.viewsOf(twice))
     }
 
@@ -880,7 +886,7 @@ class VaultImportTest {
 
         val (fileWon, fileStats) = ImportMerge.merge(merged, source.withEntry(EXAMPLE, change))
         assertEquals(1, fileStats.updated)
-        assertEquals(10, fileStats.unchanged)
+        assertEquals(9, fileStats.unchanged)
         val updated = entry(fileWon, EXAMPLE)
         assertEquals("canary-password-newer", password(updated))
         // The file's two older copies are the vault's; the vault's current copy, of another time, joins them.
@@ -888,7 +894,7 @@ class VaultImportTest {
 
         val (vaultWon, vaultStats) = ImportMerge.merge(merged.withEntry(EXAMPLE, change), source)
         assertEquals(0, vaultStats.updated)
-        assertEquals(11, vaultStats.unchanged)
+        assertEquals(10, vaultStats.unchanged)
         val kept = entry(vaultWon, EXAMPLE)
         assertEquals("canary-password-newer", password(kept))
         assertEquals(listOf("canary-password-example-old", "canary-password-example", "canary-password-example"), kept.history.map(::password))
@@ -912,7 +918,7 @@ class VaultImportTest {
         val later = Instant.now().plusSeconds(60)
         val (moved, stats) = ImportMerge.merge(merged, source.moveEntry(EXAMPLE, "Cards", later))
         assertEquals(1, stats.moved)
-        assertEquals(11, stats.unchanged)
+        assertEquals(10, stats.unchanged)
         val view = VaultModel.viewsOf(moved).single { it.id == EXAMPLE.toString() }
         assertEquals("Cards", view.group)
         val example = entry(moved, EXAMPLE)
@@ -927,10 +933,12 @@ class VaultImportTest {
     }
 
     @Test fun tickedAppsApplyOnlyToAllowedEntriesThatNameNone() {
+        val byCli = VaultModel.viewsOf(keepass()).single { it.fields["Title"] == "Added by CLI" }.id
         val appMap = mapOf(
             EXAMPLE.toString() to "com.example.app",
             VISA.toString() to "com.example.bank",
-            HIDDEN.toString() to "com.blocked.app",
+            byCli to "com.blocked.app",
+            HIDDEN.toString() to "com.example.hidden",
             BIN_ENTRY.toString() to "com.example.bin",
             "not-an-id" to "com.example.other",
         )
@@ -939,7 +947,7 @@ class VaultImportTest {
         fun appsOf(id: UUID) = VaultModel.appsOf(VaultModel.textOf(entry(merged, id).fields))
         assertEquals(listOf("com.example.app"), appsOf(EXAMPLE))
         assertEquals(listOf("com.example.bank"), appsOf(VISA))
-        assertEquals(emptyList<String>(), appsOf(HIDDEN))
+        assertEquals(emptyList<String>(), appsOf(UUID.fromString(byCli)))
         assertEquals("Everyday Visa", VaultModel.textOf(entry(merged, VISA).fields)["Title"])
     }
 
@@ -949,13 +957,12 @@ class VaultImportTest {
         val key = newKey()
         val own = ownWithRootAndSavedLogins(key)
         val ownIds = VaultModel.viewsOf(own).map { it.id }
-        val choices = ImportChoices(emptySet(), null)
-        val result = VaultOps.replace(keepass(), emptyMap(), choices)(own)
+        val result = VaultOps.replace(keepass(), emptyMap())(own)
         val replaced = checkNotNull(result.changed)
         // The switches come from the file Replace wrote; the vault held logins before it, so only cards could turn on.
         val turnOn = TurnOnOnce(VaultModel.hexId(own.content.group.uuid), logins = true, cards = true, heldLogins = true)
-        assertEquals(choices.copy(turnOn = turnOn), result.choices)
-        assertEquals(11, result.value.added)
+        assertEquals(turnOn, result.turnOn)
+        assertEquals(10, result.value.added)
         assertEquals(own.header, replaced.header)
         assertEquals(own.content.group.uuid, replaced.content.group.uuid)
 
@@ -967,11 +974,9 @@ class VaultImportTest {
         val reopened = VaultFile.open(bytes, key.copyOf(), KeyCopies())
         val ids = VaultModel.viewsOf(reopened).map { it.id }
         assertTrue(ids.none { it in ownIds })
-        assertEquals(VaultModel.viewsOf(keepass()).filterNot { it.inRecycleBin }.map { it.id }.sorted(), ids.sorted())
+        assertEquals(VaultModel.viewsOf(keepass()).filterNot { it.inRecycleBin || it.id == HIDDEN.toString() }.map { it.id }.sorted(), ids.sorted())
         assertNull(VaultModel.findSaveGroup(reopened))
     }
-
-    // ---- Group choices ------------------------------------------------------------------
 
     @Test fun replaceLeavesNoRecycleBinNamedThatIsNoLongerThere() {
         val key = newKey()
@@ -984,50 +989,10 @@ class VaultImportTest {
         val emptied = ImportMerge.emptied(own, at)
         assertNull(emptied.content.meta.recycleBinUuid)
         assertEquals(at, emptied.content.meta.recycleBinChanged)
-        val replaced = checkNotNull(VaultOps.replace(keepass(), emptyMap(), ImportChoices(emptySet()))(own).changed)
+        val replaced = checkNotNull(VaultOps.replace(keepass(), emptyMap())(own).changed)
         assertNull(VaultModel.recycleBinOf(replaced))
         // A vault that names no bin keeps its meta as it was.
         assertEquals(created.content.meta, ImportMerge.emptied(created, at).content.meta)
-    }
-
-    @Test fun deniedAfterReadsTheFilesRootAsTheVaultsInBothModes() {
-        val own = "a".repeat(32)
-        val file = "b".repeat(32)
-        val web = "c".repeat(32)
-        val other = "d".repeat(32)
-        val shown = setOf(file, web)
-        // Unticking the root row denies the vault's root, never the file's.
-        assertEquals(setOf(own), deniedAfter(ImportMode.Merge, emptySet(), shown, setOf(file), file, own))
-        assertEquals(setOf(own), deniedAfter(ImportMode.Replace, setOf(other), shown, setOf(file), file, own))
-        // Re-ticking it in a Merge clears the vault's own-root denial; groups the file does not name keep theirs.
-        assertEquals(setOf(other), deniedAfter(ImportMode.Merge, setOf(own, other), shown, emptySet(), file, own))
-        assertEquals(setOf(other, web), deniedAfter(ImportMode.Merge, setOf(own, other), shown, setOf(web), file, own))
-        // Replace keeps exactly the unticked groups.
-        assertEquals(setOf(web), deniedAfter(ImportMode.Replace, setOf(own, other), shown, setOf(web), file, own))
-        // The phone's own export again: the ids are equal and nothing is renamed.
-        assertEquals(setOf(own, other), deniedAfter(ImportMode.Merge, setOf(own, other), setOf(own, web), setOf(own), own, own))
-        // No vault file yet: the id stays the file's, and the run renames it.
-        assertEquals(setOf(file), deniedAfter(ImportMode.Merge, emptySet(), shown, setOf(file), file, ""))
-    }
-
-    @Test fun choicesOverTheLimitRefuseTheImportBeforeAnythingRuns() {
-        val tooMany = (0..VaultStore.MAX_DENIED).map { "%032x".format(it) }.toSet()
-        val choices = ImportChoices(tooMany, null)
-        assertEquals(VaultCopy.TOO_MANY_GROUPS_OFF, choices.refusal())
-        assertNull(ImportChoices(tooMany.drop(1).toSet(), null).refusal())
-        assertEquals("ImportChoices(denied=10001, stored=0, turnOn=null)", choices.toString())
-        // The run stores the union with the groups off now first, so that union must fit too.
-        val half = tooMany.take(6_000).toSet()
-        val otherHalf = (20_000..25_000).map { "%032x".format(it) }.toSet()
-        assertNull(ImportChoices(half).refusal())
-        assertEquals(VaultCopy.TOO_MANY_GROUPS_OFF, ImportChoices(half, stored = otherHalf).refusal())
-        assertNull(ImportChoices(half, stored = half).refusal())
-
-        val ports = ChoicePorts(temp.newFolder())
-        val outcome = VaultSequence.run(ports, wrapping = false, VaultOps.merge(keepass(), emptyMap(), choices))
-        assertEquals(Outcome.Failed(VaultFailure.OpError), outcome)
-        assertTrue(ports.calls.none { it in setOf("readDenied", "commitChoices", "writeFile", "commitIndex") })
-        assertFalse(ports.file.exists())
     }
 
     /**
@@ -1060,7 +1025,7 @@ class VaultImportTest {
         // label is its title.
         val apps = listOf(Launchable("com.example.android", DevicePinEntry.TITLE))
         val preview = Preview.of(source, EMPTY_OWN.copy(launchables = apps), { true })
-        assertTrue(preview.groups.all { it.logins == 0 && it.cards == 0 })
+        assertEquals(Usable(0, 0), preview.usable)
         assertEquals(0, preview.noApp)
         assertEquals(emptyList<AppSuggestion>(), preview.suggestions)
         assertEquals(emptyList<AppSuggestion>(), suggestApps(VaultFile.views(source), apps, { true }))
@@ -1072,9 +1037,9 @@ class VaultImportTest {
         assertEquals(emptyList<String>(), VaultModel.appsOf(VaultModel.textOf(added.fields)))
         assertEquals(emptyList<Entry>(), added.history)
         assertEquals("2222", password(added))
-        assertNull(TurnOnOnce.of(empty, merged, emptySet()))
+        assertNull(TurnOnOnce.of(empty, merged))
         // The index lists it only as the PIN.
-        val index = VaultIndex.build(VaultFile.views(merged), "digest", VaultIndex.groupsOf(merged))
+        val index = VaultIndex.build(VaultFile.views(merged), "digest", VaultIndex.rootOf(merged))
         assertEquals(emptyList<IndexEntry>(), index.entries)
         assertEquals(listOf(id.toString()), index.devicePins)
 
@@ -1094,64 +1059,51 @@ class VaultImportTest {
     @Test fun anImportThroughTheRunNeverSetsTheLockScreenPinCopy() {
         val pinned = VaultFile.create(newKey(), KeyCopies())
         val withPin = checkNotNull(DevicePinEntry.save(pinned, null, "428913").second)
-        // No copy: the Merge brings the PIN entry in, and the run writes no copy (ChoicePorts' arm would fail the test).
-        val fresh = ChoicePorts(temp.newFolder())
-        assertTrue(VaultSequence.run(fresh, wrapping = false, VaultOps.merge(withPin, emptyMap(), ImportChoices(emptySet()))) is Outcome.Done)
+        // No copy: the Merge brings the PIN entry in, and the run writes no copy (ImportPorts' arm would fail the test).
+        val fresh = ImportPorts(temp.newFolder())
+        assertTrue(VaultSequence.run(fresh, wrapping = false, VaultOps.merge(withPin, emptyMap())) is Outcome.Done)
         assertNull(fresh.pinCopy)
         assertEquals(listOf<String?>("428913"), fresh.pinSyncs)
         // A copy of another PIN: dropped before the write.
-        val other = ChoicePorts(temp.newFolder()).apply { pinCopy = "55667788" }
-        assertTrue(VaultSequence.run(other, wrapping = false, VaultOps.replace(withPin, emptyMap(), ImportChoices(emptySet()))) is Outcome.Done)
+        val other = ImportPorts(temp.newFolder()).apply { pinCopy = "55667788" }
+        assertTrue(VaultSequence.run(other, wrapping = false, VaultOps.replace(withPin, emptyMap())) is Outcome.Done)
         assertNull(other.pinCopy)
         // A copy of the very PIN the import brings: kept, never rewritten.
-        val same = ChoicePorts(temp.newFolder()).apply { pinCopy = "428913" }
-        assertTrue(VaultSequence.run(same, wrapping = false, VaultOps.merge(withPin, emptyMap(), ImportChoices(emptySet()))) is Outcome.Done)
+        val same = ImportPorts(temp.newFolder()).apply { pinCopy = "428913" }
+        assertTrue(VaultSequence.run(same, wrapping = false, VaultOps.merge(withPin, emptyMap())) is Outcome.Done)
         assertEquals("428913", same.pinCopy)
     }
 
-    @Test fun aMergeStoresItsChoicesInTheSameRunTheStricterSetFirst() {
-        val before = "a".repeat(32)
-        val after = "b".repeat(32)
-        val ports = ChoicePorts(temp.newFolder()).apply { denied = setOf(before) }
-        val outcome = VaultSequence.run(ports, wrapping = false, VaultOps.merge(keepass(), emptyMap(), ImportChoices(setOf(after))))
-        assertEquals(11, (outcome as Outcome.Done).value.added)
-        assertEquals(
-            listOf("readDenied", "commitChoices", "writeFile", "commitChoices", "commitIndex"),
-            ports.calls.filter { it in setOf("readDenied", "commitChoices", "writeFile", "commitIndex") },
-        )
+    @Test fun aMergeTurnsTheAgentSwitchesOnInTheSameRunOnceTheFileIsWritten() {
+        val ports = ImportPorts(temp.newFolder())
+        val outcome = VaultSequence.run(ports, wrapping = false, VaultOps.merge(keepass(), emptyMap()))
+        assertEquals(10, (outcome as Outcome.Done).value.added)
+        assertEquals(listOf("writeFile", "commitTurnOn", "commitIndex"),
+            ports.calls.filter { it in setOf("commitTurnOn", "writeFile", "commitIndex") })
         val root = VaultModel.hexId(VaultFile.open(ports.file.readBytes(), ports.key.copyOf(), KeyCopies()).content.group.uuid)
         // The switches come from the file the run wrote: both kinds are usable there, and the vault held neither.
-        val turnOn = TurnOnOnce(root, logins = true, cards = true)
-        assertEquals(listOf(setOf(before, after) to null, setOf(after) to turnOn), ports.commits)
-        assertEquals(setOf(after), ports.denied)
+        assertEquals(listOf(TurnOnOnce(root, logins = true, cards = true)), ports.commits)
         assertEquals(
             mapOf(TurnOnOnce.LOGINS_MARK to root, VaultIndex.AGENT_LOGINS to true, TurnOnOnce.CARDS_MARK to root, VaultIndex.AGENT_CARDS to true),
             ports.stored,
         )
-        // The index lists the nine logins and cards, of eleven entries.
-        assertEquals(9, ports.index.entries.size)
-        assertEquals(11, ports.index.total)
+        // The index lists the eight logins and cards, of ten entries.
+        assertEquals(8, ports.index.entries.size)
+        assertEquals(10, ports.index.total)
     }
 
-    @Test fun aFileThatIsNotWrittenLeavesTheEarlierChoices() {
-        val before = "a".repeat(32)
-        val after = "b".repeat(32)
-        val ports = ChoicePorts(temp.newFolder()).apply {
-            denied = setOf(before)
-            writeFails = true
-        }
-        val outcome = VaultSequence.run(ports, wrapping = false, VaultOps.merge(keepass(), emptyMap(), ImportChoices(setOf(after))))
-        assertEquals(Outcome.Failed(VaultFailure.OpError), outcome)
-        assertEquals(listOf(setOf(before, after) to null, setOf(before) to null), ports.commits)
-        assertEquals(setOf(before), ports.denied)
+    @Test fun aFileThatIsNotWrittenTurnsNothingOnAndSwitchesThatDoNotCommitLeaveTheImportStanding() {
+        val ports = ImportPorts(temp.newFolder()).apply { writeFails = true }
+        assertEquals(Outcome.Failed(VaultFailure.OpError), VaultSequence.run(ports, wrapping = false, VaultOps.merge(keepass(), emptyMap())))
+        assertTrue(ports.commits.isEmpty())
         assertTrue(ports.stored.isEmpty())
         assertFalse(ports.calls.contains("commitIndex"))
 
-        // A stricter set that cannot be stored stops the import before the file changes.
-        val refusing = ChoicePorts(temp.newFolder()).apply { commitsFail = true }
-        val refused = VaultSequence.run(refusing, wrapping = false, VaultOps.merge(keepass(), emptyMap(), ImportChoices(setOf(after), null)))
-        assertEquals(Outcome.Failed(VaultFailure.OpError), refused)
-        assertFalse(refusing.calls.contains("writeFile"))
+        // The file is written by then, so the import happened; the switches stay as the owner had them.
+        val refusing = ImportPorts(temp.newFolder()).apply { commitsFail = true }
+        assertTrue(VaultSequence.run(refusing, wrapping = false, VaultOps.merge(keepass(), emptyMap())) is Outcome.Done)
+        assertTrue(refusing.stored.isEmpty())
+        assertEquals(8, refusing.index.entries.size)
     }
 
     @Test fun anImportTurnsASwitchOnOnlyTheFirstTimeForThisVaultAndALaterOffSticks() {
@@ -1169,26 +1121,26 @@ class VaultImportTest {
         assertEquals(emptyMap<String, Any>(), TurnOnOnce(WEB, logins = false, cards = false).writes { null })
 
         // Through the run: the first import marks both kinds and turns them on.
-        val ports = ChoicePorts(temp.newFolder())
-        assertTrue(VaultSequence.run(ports, wrapping = false, VaultOps.merge(keepass(), emptyMap(), ImportChoices(emptySet()))) is Outcome.Done)
+        val ports = ImportPorts(temp.newFolder())
+        assertTrue(VaultSequence.run(ports, wrapping = false, VaultOps.merge(keepass(), emptyMap())) is Outcome.Done)
         val root = VaultModel.hexId(VaultFile.open(ports.file.readBytes(), ports.key.copyOf(), KeyCopies()).content.group.uuid)
         assertEquals(true, ports.stored[VaultIndex.AGENT_LOGINS])
         assertEquals(root, ports.stored[TurnOnOnce.LOGINS_MARK])
         // The owner turns logins off; the next import, with new logins in it, leaves the switch off.
         ports.stored[VaultIndex.AGENT_LOGINS] = false
         val more = keepass().mapEntries { it.copy(uuid = UUID.randomUUID()) }
-        val again = VaultSequence.run(ports, wrapping = false, VaultOps.merge(more, emptyMap(), ImportChoices(emptySet())))
+        val again = VaultSequence.run(ports, wrapping = false, VaultOps.merge(more, emptyMap()))
         assertTrue((again as Outcome.Done).value.added > 0)
         assertEquals(false, ports.stored[VaultIndex.AGENT_LOGINS])
         // Replace keeps the vault's root, so it is the same vault: the off sticks there too.
-        assertTrue(VaultSequence.run(ports, wrapping = false, VaultOps.replace(more, emptyMap(), ImportChoices(emptySet()))) is Outcome.Done)
+        assertTrue(VaultSequence.run(ports, wrapping = false, VaultOps.replace(more, emptyMap())) is Outcome.Done)
         assertEquals(false, ports.stored[VaultIndex.AGENT_LOGINS])
 
         // A vault that held logins before its first import keeps the owner's off: its save turned them on once.
-        val held = ChoicePorts(temp.newFolder())
+        val held = ImportPorts(temp.newFolder())
         VaultFile.save(ownWithRootAndSavedLogins(held.key.copyOf()), held.dir, held.key.copyOf(), KeyCopies())
         held.stored[VaultIndex.AGENT_LOGINS] = false
-        assertTrue(VaultSequence.run(held, wrapping = false, VaultOps.merge(keepass(), emptyMap(), ImportChoices(emptySet()))) is Outcome.Done)
+        assertTrue(VaultSequence.run(held, wrapping = false, VaultOps.merge(keepass(), emptyMap())) is Outcome.Done)
         assertEquals(false, held.stored[VaultIndex.AGENT_LOGINS])
         assertEquals(true, held.stored[VaultIndex.AGENT_CARDS])
 
@@ -1198,7 +1150,7 @@ class VaultImportTest {
         val emptyOwn = VaultFile.create(newKey(), KeyCopies())
         val emptyRoot = VaultModel.hexId(emptyOwn.content.group.uuid)
         val offEmpty = ownOf(emptyOwn).copy(switches = VaultSwitches(agentLogins = false, agentCards = false))
-        assertEquals(emptyRoot, Preview.of(source, offEmpty).ownRootId)
+        assertEquals(emptyRoot, offEmpty.index.root)
         assertEquals(TurnsOn(logins = true, cards = true), Preview.of(source, offEmpty).turnsOnPossible)
         assertEquals(TurnsOn(logins = false, cards = true), Preview.of(source, offEmpty.copy(loginsMark = emptyRoot)).turnsOnPossible)
         assertEquals(TurnsOn(logins = true, cards = true), Preview.of(source, offEmpty.copy(loginsMark = WEB)).turnsOnPossible)
@@ -1220,43 +1172,41 @@ class VaultImportTest {
     }
 
     @Test fun anImportThatChangesNothingWritesNothingAndArmsNoNudge() {
-        val ports = ChoicePorts(temp.newFolder())
-        val first = VaultSequence.run(ports, wrapping = false, VaultOps.merge(keepass(), emptyMap(), ImportChoices(emptySet())))
+        val ports = ImportPorts(temp.newFolder())
+        val first = VaultSequence.run(ports, wrapping = false, VaultOps.merge(keepass(), emptyMap()))
         assertTrue((first as Outcome.Done).value.changedVault)
         val written = ports.file.readBytes()
         ports.calls.clear()
 
-        // The same file again: every entry is unchanged, so the run writes nothing and counts no change, while the
-        // group choices are still stored.
-        val again = VaultSequence.run(ports, wrapping = false, VaultOps.merge(keepass(), emptyMap(), ImportChoices(setOf(WEB))))
+        // The same file again: every entry is unchanged, so the run writes nothing and counts no change.
+        val again = VaultSequence.run(ports, wrapping = false, VaultOps.merge(keepass(), emptyMap()))
         val stats = (again as Outcome.Done).value
         assertFalse(stats.changedVault)
-        assertEquals(11, stats.unchanged)
+        assertEquals(10, stats.unchanged)
         assertFalse(ports.calls.contains("writeFile"))
         assertArrayEquals(written, ports.file.readBytes())
-        assertEquals(setOf(WEB), ports.denied)
 
         // The phone's own fresh export, imported back, changes nothing either, in Merge and in Replace.
         val own = VaultFile.open(ports.file.readBytes(), ports.key.copyOf(), KeyCopies())
         val passphrase = "an export passphrase for the round trip"
         val export = VaultExport.write(own, passphrase, ExportKdf.MIN_ITERATIONS)
         val source = VaultFile.decode(export.bytes, Credentials.from(EncryptedValue.fromString(passphrase)), own = false)
-        val merged = VaultOps.merge(source, emptyMap(), ImportChoices(emptySet()))(own)
+        val merged = VaultOps.merge(source, emptyMap())(own)
         assertNull(merged.changed)
         assertFalse(merged.value.changedVault)
-        val replaced = VaultOps.replace(source, emptyMap(), ImportChoices(emptySet()))(own)
+        val replaced = VaultOps.replace(source, emptyMap())(own)
         assertNull(replaced.changed)
         assertFalse(replaced.value.changedVault)
 
         // Anything new is a change: an entry, a newer copy, a ticked app, or an entry Replace drops.
         val added = source.mapEntries { if (it.uuid == EXAMPLE) it.copy(uuid = UUID.randomUUID()) else it }
-        assertNotNull(VaultOps.merge(added, emptyMap(), ImportChoices(emptySet()))(own).changed)
+        assertNotNull(VaultOps.merge(added, emptyMap())(own).changed)
         val newer = source.withEntry(EXAMPLE) { it.copy(times = it.times?.copy(lastModificationTime = Instant.now().plusSeconds(60))) }
-        assertNotNull(VaultOps.merge(newer, emptyMap(), ImportChoices(emptySet()))(own).changed)
+        assertNotNull(VaultOps.merge(newer, emptyMap())(own).changed)
         val fewer = source.mapEntries { it }.let { db ->
             db.modifyContent { copy(group = group.copy(groups = group.groups.drop(1))) }
         }
-        assertNotNull(VaultOps.replace(fewer, emptyMap(), ImportChoices(emptySet()))(own).changed)
+        assertNotNull(VaultOps.replace(fewer, emptyMap())(own).changed)
         // The unchanged test reads values, not masks: one protected value with another text is a change.
         val retyped = source.withEntry(EXAMPLE) {
             it.copy(fields = it.fields + ("Password" to EntryValue.Encrypted(EncryptedValue.fromString("another"))))
@@ -1264,37 +1214,16 @@ class VaultImportTest {
         assertFalse(ImportMerge.unchanged(own, ImportMerge.merge(ImportMerge.emptied(own), retyped).first))
     }
 
-    @Test fun theFilesRootIsStoredAsTheRootTheImportWrote() {
-        val ports = ChoicePorts(temp.newFolder())
-        val source = keepass()
-        val preview = Preview.of(source, EMPTY_OWN)
-        val denied = deniedAfter(ImportMode.Merge, emptySet(), preview.groups.map { it.group.id }.toSet(), setOf(FILE_ROOT, NOTES), preview.fileRootId, preview.ownRootId)
-        assertEquals(setOf(FILE_ROOT, NOTES), denied)
-        assertTrue(VaultSequence.run(ports, wrapping = false, VaultOps.merge(source, emptyMap(), ImportChoices(denied, null))) is Outcome.Done)
-        val written = VaultFile.open(ports.file.readBytes(), ports.key.copyOf(), KeyCopies())
-        val root = VaultModel.hexId(written.content.group.uuid)
-        assertTrue(root != FILE_ROOT)
-        assertEquals(setOf(root, NOTES), ports.denied)
-    }
-
-    @Test fun replaceThroughTheRunStoresExactlyTheUntickedGroups() {
-        val ports = ChoicePorts(temp.newFolder()).apply { denied = setOf("a".repeat(32)) }
-        val outcome = VaultSequence.run(ports, wrapping = false, VaultOps.replace(keepass(), emptyMap(), ImportChoices(setOf(WEB), null)))
-        assertTrue(outcome is Outcome.Done)
-        assertEquals(setOf(WEB), ports.denied)
-    }
-
     // ---- What may be printed --------------------------------------------------------------
 
-    @Test fun previewsStatsAndChoicesPrintCountsOnly() {
+    @Test fun previewsAndStatsPrintCountsOnly() {
         val source = keepass()
         val preview = Preview.of(source, EMPTY_OWN)
         val printed = listOf(
             preview.toString(),
-            preview.groups.joinToString(),
             ImportStats(1, 2, 3).toString(),
             Opened(source, preview, 0).toString(),
-            ImportChoices(setOf(WEB), TurnOnOnce(FILE_ROOT, logins = true, cards = true)).toString(),
+            TurnOnOnce(FILE_ROOT, logins = true, cards = true).toString(),
             TurnOnOnce(WEB, logins = true, cards = false, heldLogins = true).toString(),
             EMPTY_OWN.toString(),
         ).joinToString("\n")
@@ -1305,13 +1234,12 @@ class VaultImportTest {
 
     // ---- Helpers ------------------------------------------------------------------------
 
-    /** Ports for the import's run: a stored key, a real file in dir, and the denied set and switches in memory. */
-    private class ChoicePorts(val dir: File) : VaultPorts {
+    /** Ports for the import's run: a stored key, a real file in dir, and the switches in memory. */
+    private class ImportPorts(val dir: File) : VaultPorts {
         val key = ByteArray(VaultFile.KEY_BYTES).also(SecureRandom()::nextBytes)
         val calls = mutableListOf<String>()
-        val commits = mutableListOf<Pair<Set<String>, TurnOnOnce?>>()
-        var denied: Set<String> = emptySet()
-        /** The switches and marks the choices wrote, as the vault's prefs would hold them. */
+        val commits = mutableListOf<TurnOnOnce>()
+        /** The switches and marks an import wrote, as the vault's prefs would hold them. */
         val stored = HashMap<String, Any>()
         var index: VaultIndex = VaultIndex.EMPTY
         var writeFails = false
@@ -1347,14 +1275,11 @@ class VaultImportTest {
 
         override fun removeLegacy(ids: List<String>): Boolean = true.also { calls += "removeLegacy" }
 
-        override fun readDenied(): Set<String> = denied.also { calls += "readDenied" }
-
-        override fun commitChoices(denied: Set<String>, turnOn: TurnOnOnce?): Boolean {
-            calls += "commitChoices"
-            if (commitsFail || denied.size > VaultStore.MAX_DENIED) return false
-            commits += denied to turnOn
-            this.denied = denied
-            turnOn?.writes { stored[it] as? String }?.let(stored::putAll)
+        override fun commitTurnOn(turnOn: TurnOnOnce): Boolean {
+            calls += "commitTurnOn"
+            if (commitsFail) return false
+            commits += turnOn
+            stored += turnOn.writes { stored[it] as? String }
             return true
         }
 
@@ -1412,14 +1337,16 @@ class VaultImportTest {
     /** A vault with one login in its root and one in FSB's save group. */
     private fun ownWithRootAndSavedLogins(key: ByteArray = newKey()): KeePassDatabase {
         var own = VaultFile.create(key, KeyCopies())
-        own = VaultModel.createLogin(own, LoginInput(title = "Root", username = "r", password = "pw-r", app = APP), own.content.group.uuid).db
+        // Saved by FSB, then moved to the root, as another KeePass app can.
+        val root = VaultModel.createLogin(own, LoginInput(title = "Root", username = "r", password = "pw-r", app = APP))
+        val moving = entry(root.db, UUID.fromString(root.id))
+        own = own.modifyContent { copy(group = group.copy(entries = group.entries + moving)) }
         own = VaultModel.createLogin(own, LoginInput(title = "Saved", username = "s", password = "pw-s", app = APP)).db
         return own
     }
 
-    private fun ownOf(db: KeePassDatabase, denied: Set<String> = emptySet()) = OwnVault(
-        VaultIndex.build(VaultFile.views(db), "digest", VaultIndex.groupsOf(db)),
-        denied,
+    private fun ownOf(db: KeePassDatabase) = OwnVault(
+        VaultIndex.build(VaultFile.views(db), "digest", VaultIndex.rootOf(db)),
         VaultSwitches(),
         emptyList(),
     )
@@ -1573,14 +1500,13 @@ class VaultImportTest {
         const val FILE_ROOT = "00331c882d4b51beb1e49fc83922ee76"
         const val WEB = "7ac654b7615c525ba4bb8c563c3f43eb"
         const val CARDS = "fcb45c3ee5cc5723a3f01dec6289706c"
-        const val NOTES = "c0641b6d9aaa59a2b343072912fc6ce8"
         val EXAMPLE: UUID = UUID.fromString("3cb3e326-295c-5f89-b4f3-849fe668f3da")
         val HIDDEN: UUID = UUID.fromString("c39cb120-4afb-53df-8683-ff3c5d2cb680")
         val VISA: UUID = UUID.fromString("419a1ff6-3c1f-5494-b1d2-70c05a4d091e")
         val BIN_ENTRY: UUID = UUID.fromString("a96bbc57-ad52-5802-9066-738de090688c")
 
         val FAST = KdfSample(aesPairNanos = 1.0, argon2MsPerMiB = 0.001)
-        val EMPTY_OWN = OwnVault(VaultIndex.EMPTY, emptySet(), VaultSwitches(), emptyList())
+        val EMPTY_OWN = OwnVault(VaultIndex.EMPTY, VaultSwitches(), emptyList())
 
         val EXECUTE = ImportRunner.execute
         val SAMPLER = ImportRunner.sampler

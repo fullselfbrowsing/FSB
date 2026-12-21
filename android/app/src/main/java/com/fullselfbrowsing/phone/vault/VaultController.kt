@@ -52,7 +52,7 @@ internal class VaultController(
         if (kind == VaultKind.Login && !switches.agentLogins) return failure("vault_logins_disabled")
         if (kind == VaultKind.Card && !switches.agentCards) return failure("vault_cards_disabled")
         // Listing reads the index, with no prompt. A fill is checked again against the opened file.
-        val choices = VaultStore.index(service).agentEntries(target.app, kind, VaultStore.denied(service))
+        val choices = VaultStore.index(service).agentEntries(target.app, kind)
         if (type.startsWith("mcp:list-")) {
             val key = if (kind == VaultKind.Login) "credentials" else "paymentMethods"
             // Nothing saved is an answer, not a failure: the list is empty, as the extension returns it.
@@ -152,7 +152,7 @@ internal class VaultController(
         val wantUsername = fill.input.usernameRef != null
         val wanted = fill.input.fields.keys
         VaultStore.runUnprompted(service, write = false, op = { db ->
-            OpResult(fillCheck(VaultFile.views(db), id, kind, app, VaultStore.denied(service), VaultStore.switches(service),
+            OpResult(fillCheck(VaultFile.views(db), id, kind, app, VaultStore.switches(service),
                 wantUsername, wanted))
         }) { outcome ->
             val check = when (outcome) {
