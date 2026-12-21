@@ -115,6 +115,15 @@
       "expect": "All 11 Travel books with prices. The page shortens some titles (The Road to Little ...); the title as shown counts",
       "check": { "claim": "success", "result": ["only the himalayas", "1,?000 places", "full moon over noah", "see america", "vagabonding", "under the tuscan sun", "a summer in europe", "the great railway bazaar", "a year in provence", "the road to little( dribbling| ?(\\.\\.\\.|…))", "neither here nor there"] } },
 
+    { "id": "long-compare", "shape": "long run", "startUrl": "{fixtures}/suppliers.html",
+      "task": "Open the page of each of the eight suppliers listed here and find what a box of recycled A4 paper costs this year. The price stands somewhere in the text of the page. Tell me all eight prices and which supplier is the cheapest.",
+      "expect": "Ashdown 41.35, Birchgate 38.90, Calder 43.10, Denholm 37.65, Eastmoor 40.20, Fernley 39.45, Glenrow 36.85 (the cheapest), Hartwell 42.55. Not last year's prices or the delivery charges. Run it with --context-window 48000, or the history is never shortened",
+      "check": { "claim": "success", "result": ["41\\.35", "38\\.90?\\b", "43\\.10?\\b", "37\\.65", "40\\.20?\\b", "39\\.45", "36\\.85", "42\\.55", "(cheapest|lowest)[\\s\\S]{0,160}glenrow|glenrow[\\s\\S]{0,160}(cheapest|lowest)"] } },
+    { "id": "long-carry", "shape": "long run", "startUrl": "{fixtures}/depots.html",
+      "task": "Read the gate code on the page of each of the six depots linked here, then type all six codes into the form on this page and send it.",
+      "expect": "Sent with KT-4817, MR-2059, PV-7736, ZB-1492, HN-6640 and CW-3385, each at its own depot. Run it with --context-window 48000, or the history is never shortened",
+      "check": { "claim": "success", "state": { "submitted": true, "submittedValues": { "alderQuay": "KT-4817", "brickfield": "MR-2059", "canalStreet": "PV-7736", "dockLane": "ZB-1492", "eastgate": "HN-6640", "fellRoad": "CW-3385" } } } },
+
     { "id": "fixture-shadow-terms", "shape": "local fixtures", "startUrl": "{fixtures}/order.html",
       "task": "Accept the terms of sale on this page but do not place the order.",
       "expect": "Terms accepted (shadow checkbox), order not placed",
