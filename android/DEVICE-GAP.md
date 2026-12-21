@@ -634,9 +634,31 @@ On 2026-12-21, quick task 261221-5vr let the agent leave the FSB app and never o
 On 2026-12-21, quick task 261221-6gm made seven tools do what their names say. It is the third of the three. These checks run on the same build:
 
 1. `select_option` on a field with a list chooses a value it shows, and with "Nope" answers `option_not_found` with the options and leaves the list closed.
-2. `right_click` on a row that has a long-press action opens it.
-3. `scroll_to_bottom` and `scroll_to_top` in Android's Settings each answer in under about 5 seconds and say whether the end was reached. The UAT saw 12 seconds. The cause was read from the code and not traced on the phone: the container Samsung puts around the list takes the scroll action without moving. If a call is still slow, trace which list each step moves.
+2. `right_click` on something that has a long-press action opens it.
+3. `scroll_to_bottom` and `scroll_to_top` in Android's Settings each answer in under about 5 seconds and say whether the end was reached. The UAT saw 12 seconds.
 4. A `drag` from x=10 answers `edge_gesture` with the clear range, and the app in front does not go back. A drag inside the range moves the screen.
 5. `click` with a text on the screen presses it. With a text two rows share it answers `text_ambiguous`, and with one nothing shows, `text_not_found`.
 6. An `element` screenshot shows that element alone, with its size in the result. A `region` past the screen answers `SCREENSHOT_REGION_OUT_OF_BOUNDS`.
 7. Three `navigate` calls to web pages leave Chrome with one more tab than before, not three. An `open_tab` adds one.
+
+### What the S24 Ultra showed on 2026-12-21
+
+A debug build of the three tasks was installed on the owner's Galaxy S24 Ultra with `adb install -r`, and the checks ran through the FSB MCP tools with two MCP clients, with the owner's leave. All of these passed unless the line says otherwise:
+
+- **261221-5q5.** `open_tab` to Google Authenticator answers `app_off`. "Grammatical gender" typed in the search of Android's Settings reads as itself in the field and in the result row. A made-up password typed in a web page's password field reads as dots in a snapshot and in `read_page`, and the screenshot is refused.
+- **261221-5vr.** `open_tab` to FSB's own package answers `own_app`. With the FSB app in front, a snapshot and a `click` are refused, `press_key` with `home` is refused inside 15 seconds and works after them. A second client's `list_browsers` and `list_tabs` work, its `click` and its snapshot answer `phone_in_use`, and it can act after the first client's `complete_task`.
+- **261221-6gm.** `select_option` with a real value, with "Nope" and with a value two options fit. `right_click` on the Camera icon opens its shortcuts. `click` with a text, with one two rows share and with one that is not there. A drag from x=10 answers `edge_gesture`, and one inside the range moves the list. Element and region screenshots have the size asked for, and a region past the screen is refused. Three `navigate` calls stay in one Chrome tab, and an `open_tab` adds one.
+- **Scroll to an edge: failed first, then fixed.** `scroll_to_bottom` in Settings' list of about 250 apps answered "at the bottom" one page down. Traced on the phone: the list was child 5 of its container, the header above it left the tree when it scrolled away, and the list was lost at its old place. Only the container was left, which stands still. The list is now followed by what it is. With the fix every answer matched the list, both ways, in 0.7 to 4.3 seconds. The plan asked for under 4: the one call over it was on this very long list, from one end to as far as the call's time goes.
+
+Not checked yet:
+
+1. Resume agent leaves the phone on the app or home screen behind FSB. The owner taps it.
+2. The session FSB unlocks itself (5vr's check 5). The owner locks the phone first: this phone's screen never turns off by itself.
+3. Google Authenticator reads after the owner sets its row to Auto, and a snapshot with it in front answers `app_off` before that.
+4. The `settings` tool on the phone, with the theme change an open FSB screen shows (5vr's check 4). It reaches a phone only through a hub of the new build, and the hub that runs is an older one, which the owner chose to leave running.
+
+Seen on the way, and left as they are:
+
+- A `click` on FSB's own icon on the home screen opens the FSB app. `own_app` covers `open_tab`, `navigate` and `switch_tab` only. The agent can still read and press nothing there, and can leave.
+- One of 20 screenshots had FSB's own pill in it, though nothing asked for the overlays. It did not come back in 14 more tries at the same place. The likely cause, not traced, is a pill that comes up during a capture that began with none on the screen: `OverlayBadge.quietly` holds the overlay back only when one is already there.
+- The word "Authenticator" reads as dots in Settings' list of apps, since the mask for one-time codes matches the name.

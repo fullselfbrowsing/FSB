@@ -131,7 +131,7 @@ class ScrollersTest {
         val left = list(Bounds(0, 300, 540, 2200), id = "left")
         val right = list(Bounds(540, 300, 1080, 2200), id = "right")
         val chosen = target(Scrollers.largest(root(left, right), forward = true))
-        val chain = Scrollers.chain(root(left, right), chosen.path, forward = true, windowId = 7)
+        val chain = Scrollers.chain(root(left, right), chosen, forward = true, windowId = 7)!!
         assertEquals(listOf(chosen.node.resourceId), chain.map { it.target.node.resourceId })
         assertEquals(7, chain.single().target.windowId)
     }
@@ -144,15 +144,39 @@ class ScrollersTest {
         )
         val strip = list(Bounds(0, 2200, 1080, 2300), id = "strip")
         fun screen(rows: UiNode) = root(list(Bounds(0, 0, 1080, 2340), id = "container", children = arrayOf(rows, strip)))
-        val before = Scrollers.chain(screen(rows("Display")), listOf(0, 0), forward = true)
+        val base = target(Scrollers.largest(screen(rows("Display")), forward = true))
+        fun chain(tree: UiNode) = Scrollers.chain(tree, base, forward = true)
+        val before = chain(screen(rows("Display")))!!
         assertEquals(listOf("rows", "container"), before.map { it.target.node.resourceId })
         assertTrue(before.all { it.canMove })
-        val same = Scrollers.chain(screen(rows("Display")), listOf(0, 0), forward = true)
-        assertEquals(before.map { it.print }, same.map { it.print })
-        val after = Scrollers.chain(screen(rows("Battery", forward = false)), listOf(0, 0), forward = true)
+        assertEquals(before.map { it.print }, chain(screen(rows("Display")))!!.map { it.print })
+        val after = chain(screen(rows("Battery", forward = false)))!!
         assertFalse(after.first().canMove)
         assertFalse(before.first().print == after.first().print)
-        // The list that was chosen is gone, and so is the chain.
-        assertEquals(emptyList<Scrollers.ListState>(), Scrollers.chain(root(), listOf(0, 0), forward = true))
+        // The list that was chosen is gone, and so is the chain: what is left on the screen is not taken for it.
+        assertNull(chain(root()))
+        assertNull(chain(root(list(id = "another"))))
+    }
+
+    @Test
+    fun aListIsFollowedWhenAHeaderLeavesTheScreenAboveIt() {
+        // Traced on the S24 on 2026-12-21: Settings' app list went from child 5 of its container to another place after
+        // one step, was lost, and the scroll answered "at the bottom" one page down.
+        fun header(name: String) = UiNode(windowId = 1, className = "android.widget.TextView", text = name, bounds = Bounds(0, 100, 1080, 200))
+        fun rows(top: Int) = list(Bounds(0, top, 1080, 2340), id = "apps")
+        fun screen(vararg children: UiNode) = root(list(Bounds(0, 0, 1080, 2340), id = "container", children = arrayOf(*children)))
+        val base = target(Scrollers.largest(screen(header("Apps"), header("Choose default apps"), rows(801)), forward = true))
+        assertEquals(listOf(0, 2), base.path)
+        val before = Scrollers.chain(screen(header("Apps"), header("Choose default apps"), rows(801)), base, forward = true)!!
+        val scrolled = screen(rows(0))
+        assertEquals(listOf(0, 0), Scrollers.follow(scrolled, base))
+        val after = Scrollers.chain(scrolled, base, forward = true)!!
+        assertEquals(listOf("apps", "container"), after.map { it.target.node.resourceId })
+        assertEquals("the key is the list's, not its place's", before.map { it.key }, after.map { it.key })
+        // Of two lists of one kind, side by side, it is the one that was there.
+        val left = list(Bounds(0, 300, 540, 2200), id = "pane")
+        val right = list(Bounds(540, 300, 1080, 2200), id = "pane")
+        val pane = ScrollChoice.Target(1, listOf(2), right)
+        assertEquals(listOf(1), Scrollers.follow(root(left, right), pane))
     }
 }

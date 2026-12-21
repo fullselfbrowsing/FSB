@@ -258,21 +258,20 @@ class PlatformGestureSink(
         }
         val seen = generation
         val until = SystemClock.uptimeMillis() + EDGE_MAX_MS
-        val swiped = HashSet<List<Int>>()
-        val jumped = HashSet<List<Int>>()
+        val swiped = HashSet<String>()
+        val jumped = HashSet<String>()
         val run = EdgeLoop.toEdge(
             maxSteps = EDGE_STEPS,
             stillOurs = { seen == generation && !surfaceProtected() },
             timeLeft = { SystemClock.uptimeMillis() < until },
             look = { scrollChainOf(target, forward) },
             push = { list ->
-                val path = list.target.path
-                val own = path !in swiped && scrollWith(list.target) { node ->
-                    node.performAction(scrollAction(forward), if (jumped.add(path)) wholeWay(node) else null)
+                val own = list.key !in swiped && scrollWith(list.target) { node ->
+                    node.performAction(scrollAction(forward), if (jumped.add(list.key)) wholeWay(node) else null)
                 }
                 if (own) true else {
                     // The list refused its scroll action. A swipe moves it, while it says it can still move.
-                    swiped += path
+                    swiped += list.key
                     swipeThrough(areaOf(list.target.node), forward, 0, null)
                 }
             },
@@ -282,6 +281,7 @@ class PlatformGestureSink(
         when (run.end) {
             EdgeLoop.End.EDGE -> if (run.moves == 0) edge = true else shortNote = "at the $end"
             EdgeLoop.End.CUT -> shortNote = "not at the $end yet: this call stops after ${EDGE_MAX_MS / 1000} seconds. Send it again to go on"
+            EdgeLoop.End.STILL -> shortNote = "the list stopped moving but says there is more: read the screen to see whether this is the $end"
             EdgeLoop.End.STUCK, EdgeLoop.End.GONE -> shortNote = "not at the $end: the list stopped taking the scroll"
         }
         didPerform = run.moves > 0 && seen == generation
@@ -806,7 +806,7 @@ class PlatformGestureSink(
     // Internal so ActionExecutor.longestRunMs counts a gesture's time from these same numbers (review A-WR-02).
     internal companion object {
         /** The most one scroll to an edge takes before it says how far it got. The step count is only a backstop. */
-        const val EDGE_MAX_MS = 4_000L
+        const val EDGE_MAX_MS = 3_000L
         const val EDGE_STEPS = 40
         const val EDGE_PAUSE_MS = 150L
         const val LONG_PRESS_EXTRA_MS = 200L

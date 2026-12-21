@@ -46,7 +46,7 @@ class EdgeLoopTest {
     private class Rows(val path: List<Int>, val rows: Int, val step: Int = 1, val takes: Boolean = true, val lies: Boolean = false) {
         var at = 0
         var pushes = 0
-        fun state() = Scrollers.ListState(ScrollChoice.Target(1, path, UiNode(windowId = 1, bounds = Bounds(0, 0, 10, 10))), lies || at < rows, at)
+        fun state() = Scrollers.ListState(ScrollChoice.Target(1, path, UiNode(windowId = 1, bounds = Bounds(0, 0, 10, 10))), lies || at < rows, at, path.toString())
         fun push(): Boolean {
             pushes += 1
             if (takes) at = minOf(rows, at + step)
@@ -98,6 +98,27 @@ class EdgeLoopTest {
         }, push = { slow.push() }, pause = { true })
         assertEquals(EdgeLoop.End.EDGE, late.end)
         assertEquals(2, slow.pushes)
+    }
+
+    @Test
+    fun aContainerStandingStillIsNotTheEndWhileTheListInItIsNotThere() {
+        // The list itself says there is more and does not move: nothing proves it is the end, so it is not called one.
+        val still = Rows(listOf(0, 1), rows = 0, lies = true)
+        val run = toEdge(still, Rows(listOf(0), rows = 2))
+        assertEquals(EdgeLoop.End.STILL, run.end)
+        assertEquals(2, run.moves)
+    }
+
+    @Test
+    fun aListThatChangesPlaceIsStillTheSameList() {
+        val list = Rows(listOf(0, 5), rows = 6)
+        var place = 5
+        val run = EdgeLoop.toEdge(40, { true }, { true }, look = {
+            listOf(list.state().let { Scrollers.ListState(ScrollChoice.Target(1, listOf(0, place), it.target.node), it.canMove, 7, "apps#1") })
+        }, push = { place -= 1; list.push() }, pause = { true })
+        // Its print never changes here, so its steps are counted against it whatever place it is at.
+        assertEquals(2, list.pushes)
+        assertEquals(EdgeLoop.End.STILL, run.end)
     }
 
     @Test

@@ -90,8 +90,20 @@ class ToolFidelityWiringTest {
             "look = { scrollChainOf(target, forward) }",
             "if (run.moves == 0) edge = true else shortNote = \"at the \$end\"",
             "EdgeLoop.End.CUT -> shortNote = \"not at the \$end yet",
+            "EdgeLoop.End.STILL -> shortNote = \"the list stopped moving but says there is more",
             "EdgeLoop.End.STUCK, EdgeLoop.End.GONE -> shortNote = \"not at the \$end:",
         )) assertTrue(pin, edge.contains(pin))
+    }
+
+    @Test
+    fun aListIsLookedForWhenItIsNoLongerWhereItWas() {
+        val tree = read("$main/project/LiveTree.kt")
+        assertTrue(tree.contains("Scrollers.chain(it, base, forward, windowId)"))
+        assertInOrder(
+            tree.body("fun scrollWith(target: ScrollChoice.Target"),
+            "onList(root, windowId, windowType, target.path, target.node, action)",
+            "Scrollers.follow(it, target)",
+        )
     }
 
     @Test

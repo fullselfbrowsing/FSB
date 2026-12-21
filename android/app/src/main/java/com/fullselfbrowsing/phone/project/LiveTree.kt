@@ -90,26 +90,42 @@ class LiveTree(
 
     /**
      * Runs [action] on a scroll target, after checking that the node at its path is still the same list,
-     * so a list that rebinds between the choice and the action is not mistaken for another.
+     * so a list that rebinds between the choice and the action is not mistaken for another. A list that is at another
+     * path by now, as after a header left the screen, is looked for once (Scrollers.follow).
      */
     fun scrollWith(target: ScrollChoice.Target, action: (AccessibilityNodeInfo) -> Boolean): Boolean {
         return withRoots { root, windowId, windowType ->
             if (windowId != target.windowId) return@withRoots false
-            val node = descend(root, target.path) ?: return@withRoots false
-            try {
-                node.isScrollable && same(node, windowId, windowType, target.node) && action(node)
-            } finally {
-                if (node !== root) node.recycle()
-            }
+            onList(root, windowId, windowType, target.path, target.node, action)
+                ?: capture(root, windowId, windowType)?.let { Scrollers.follow(it, target) }?.takeIf { it != target.path }
+                    ?.let { onList(root, windowId, windowType, it, target.node, action) }
+                ?: false
         }
     }
 
-    /** The lists around [base] as they are now (Scrollers.chain), or null when its window is gone. */
+    /** What [action] answered on the list at [path], or null when the node there is not [list]. */
+    private fun onList(
+        root: AccessibilityNodeInfo,
+        windowId: Int,
+        windowType: Int,
+        path: List<Int>,
+        list: UiNode,
+        action: (AccessibilityNodeInfo) -> Boolean,
+    ): Boolean? {
+        val node = descend(root, path) ?: return null
+        return try {
+            if (node.isScrollable && same(node, windowId, windowType, list)) action(node) else null
+        } finally {
+            if (node !== root) node.recycle()
+        }
+    }
+
+    /** The lists around [base] as they are now (Scrollers.chain), or null when it is gone. */
     fun scrollChain(base: ScrollChoice.Target, forward: Boolean): List<Scrollers.ListState>? {
         var lists: List<Scrollers.ListState>? = null
         withRoots { root, windowId, windowType ->
             if (windowId != base.windowId) return@withRoots false
-            lists = capture(root, windowId, windowType)?.let { Scrollers.chain(it, base.path, forward, windowId) }
+            lists = capture(root, windowId, windowType)?.let { Scrollers.chain(it, base, forward, windowId) }
             true
         }
         return lists

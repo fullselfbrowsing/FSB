@@ -59,24 +59,52 @@ object Scrollers {
         return ScrollChoice.Target(windowId, chosen.first, chosen.second)
     }
 
-    /** One list a scroll to an edge works through: whether it says it can still move, and a print of what it shows. */
-    class ListState(val target: ScrollChoice.Target, val canMove: Boolean, val print: Int)
+    /**
+     * One list a scroll to an edge works through: whether it says it can still move, and a print of what it shows.
+     * [key] names the same list in every read, which its path does not.
+     */
+    class ListState(val target: ScrollChoice.Target, val canMove: Boolean, val print: Int, val key: String)
 
     /**
-     * The lists a scroll to an edge works through, inner ones first: the list at [base], and every list around it or
-     * inside it that is at least half the size of the biggest one. A list beside it is never one of them, so a scroll
-     * that has reached its end does not hand over to a different list.
+     * The lists a scroll to an edge works through, inner ones first: [base], and every list around it or inside it
+     * that is at least half the size of the biggest one. A list beside it is never one of them, so a scroll that has
+     * reached its end does not hand over to a different list. Null when [base] is not on the screen any more.
      */
-    fun chain(tree: UiNode, base: List<Int>, forward: Boolean, windowId: Int = tree.windowId): List<ListState> {
+    fun chain(tree: UiNode, base: ScrollChoice.Target, forward: Boolean, windowId: Int = tree.windowId): List<ListState>? {
+        val at = follow(tree, base) ?: return null
         val found = lists(tree)
-        val biggest = found.maxOfOrNull { area(it.second) } ?: return emptyList()
+        val biggest = found.maxOf { area(it.second) }
+        val named = HashMap<String, Int>()
         return found
             .filter { (path, list) ->
-                path == base || area(list) * 2 >= biggest && (within(path, base) || within(base, path))
+                path == at || area(list) * 2 >= biggest && (within(path, at) || within(at, path))
             }
-            .sortedByDescending { it.first.size }
-            .map { (path, list) -> ListState(ScrollChoice.Target(windowId, path, list), canMove(list, forward), print(list)) }
+            // Outer lists first, so two of one kind keep their numbers from read to read.
+            .map { (path, list) ->
+                val kind = "${list.className}|${list.resourceId}"
+                val number = named.merge(kind, 1, Int::plus)
+                ListState(ScrollChoice.Target(windowId, path, list), canMove(list, forward), print(list), "$kind#$number")
+            }
+            .sortedByDescending { it.target.path.size }
     }
+
+    /**
+     * Where the list [was] is in [tree] now, or null when it is gone. A path counts children, and a header that
+     * scrolls out of view leaves the tree, so the same list can be at another path after one step (traced on Samsung's
+     * Settings, quick task 261221-6gm). It is known by its class and id. Of several, the one that covers most of the
+     * place it had is it.
+     */
+    fun follow(tree: UiNode, was: ScrollChoice.Target): List<Int>? {
+        val alike = lists(tree).filter { (_, list) ->
+            list.className == was.node.className && list.resourceId == was.node.resourceId &&
+                list.uniqueId == was.node.uniqueId && list.packageName == was.node.packageName
+        }
+        return alike.maxByOrNull { shared(it.second.bounds, was.node.bounds) }?.first
+    }
+
+    private fun shared(a: Bounds, b: Bounds): Long =
+        (minOf(a.right, b.right) - maxOf(a.left, b.left)).coerceAtLeast(0).toLong() *
+            (minOf(a.bottom, b.bottom) - maxOf(a.top, b.top)).coerceAtLeast(0)
 
     /** Whether [path] is [outer] or leads through it. */
     private fun within(path: List<Int>, outer: List<Int>): Boolean =
