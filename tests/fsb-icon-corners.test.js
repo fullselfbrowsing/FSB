@@ -150,8 +150,8 @@ async function main() {
       `radius/size ${t.radius}/${t.size} is outside ${BAND.join('-')}; match the icon's 30/128`);
   }
   const toolbarTiles = tiles.filter((t) => t.size === 128);
-  // Four in 0.9.91, and since 2026-12-21 the 1.0.0 tile that holds the Apple mark.
-  check('release notes: the four 0.9.91 toolbar icon tiles and the 1.0.0 Apple tile use the icon\'s own 30px',
+  // Four in 0.9.91, and since 2026-12-21 the 1.0.0 tile that holds the Safari compass.
+  check('release notes: the four 0.9.91 toolbar icon tiles and the 1.0.0 Safari tile use the icon\'s own 30px',
     toolbarTiles.length === 5 && toolbarTiles.every((t) => t.radius === corners.RADIUS_128),
     toolbarTiles.map((t) => `${t.size}px@${t.radius}`).join(', ') || 'none found');
   check('release notes 0.9.91: the reading tile\'s inset plate follows the same curve (30 - 5)',

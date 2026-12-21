@@ -58,8 +58,6 @@
   "libraries": {
     "fontAwesome": {
       "icons": {
-        "fa-android": "f17b",
-        "fa-apple": "f179",
         "fa-arrow-left": "f060",
         "fa-arrow-right": "f061",
         "fa-arrow-right-long": "f178",
@@ -174,8 +172,6 @@
             "e61b",
             "e63c",
             "f09b",
-            "f179",
-            "f17b",
             "f267",
             "f268",
             "f26a",
@@ -186,7 +182,7 @@
             "f413",
             "f41b"
           ],
-          "unicodeRange": "U+20,U+23,U+2B,U+E007,U+E61B,U+E63C,U+F09B,U+F179,U+F17B,U+F267,U+F268,U+F26A,U+F282,U+F3B8,U+F3D3,U+F3D4,U+F413,U+F41B"
+          "unicodeRange": "U+20,U+23,U+2B,U+E007,U+E61B,U+E63C,U+F09B,U+F267,U+F268,U+F26A,U+F282,U+F3B8,U+F3D3,U+F3D4,U+F413,U+F41B"
         },
         {
           "family": "Font Awesome 6 Free",
@@ -347,8 +343,8 @@
   ],
   "files": {
     "fa-brands-400.subset.woff2": {
-      "bytes": 4440,
-      "sha256": "da2f648c6a062d943f7d9b97070107baec050fb999120799dedd988157871b95"
+      "bytes": 4208,
+      "sha256": "0c6e326893093bfec159667e5d0f4612e3afd9d726427843c8bf9a27dcc8bc85"
     },
     "fa-regular-400.subset.woff2": {
       "bytes": 2896,
@@ -363,8 +359,8 @@
       "sha256": "00728036f6b3fdbfe549c1367e2bc8b8a28f3b19fc101957f5838ddf8d328d15"
     },
     "icons.generated.css": {
-      "bytes": 8494,
-      "sha256": "5144e109b397658f549ef724888e6e68e9925489a82f11c462ef6b96285bf80c"
+      "bytes": 8410,
+      "sha256": "f46f74b5050380b1ebae3b300ab8462ef6281d2ffdffef39411da449b4c032f0"
     }
   },
   "licenses": {

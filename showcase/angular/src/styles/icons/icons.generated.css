@@ -93,18 +93,16 @@
 .fa-sr-only,.fa-sr-only-focusable:not(:focus),.sr-only,.sr-only-focusable:not(:focus){position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border-width:0}
 :host,:root{--fa-style-family-brands:"Font Awesome 6 Brands";--fa-font-brands:normal 400 1em/1 "Font Awesome 6 Brands"}
 @font-face{font-family:"Font Awesome 6 Brands";font-style:normal;font-weight:400;font-display:block;src:url("./upstream/font-awesome/fa-brands-400.woff2") format("woff2");unicode-range:U+0-1F,U+21-10FFFF}
-@font-face{font-family:"Font Awesome 6 Brands";font-style:normal;font-weight:400;font-display:block;src:url("./fa-brands-400.subset.woff2") format("woff2");unicode-range:U+20,U+23,U+2B,U+E007,U+E61B,U+E63C,U+F09B,U+F179,U+F17B,U+F267,U+F268,U+F26A,U+F282,U+F3B8,U+F3D3,U+F3D4,U+F413,U+F41B}
+@font-face{font-family:"Font Awesome 6 Brands";font-style:normal;font-weight:400;font-display:block;src:url("./fa-brands-400.subset.woff2") format("woff2");unicode-range:U+20,U+23,U+2B,U+E007,U+E61B,U+E63C,U+F09B,U+F267,U+F268,U+F26A,U+F282,U+F3B8,U+F3D3,U+F3D4,U+F413,U+F41B}
 .fa-brands,.fab{font-weight:400}
 .fa-brave:before{content:"\e63c"}
 .fa-edge:before{content:"\f282"}
 .fa-safari:before{content:"\f267"}
 .fa-chrome:before{content:"\f268"}
-.fa-apple:before{content:"\f179"}
 .fa-react:before{content:"\f41b"}
 .fa-opera:before{content:"\f26a"}
 .fa-x-twitter:before{content:"\e61b"}
 .fa-yandex:before{content:"\f413"}
-.fa-android:before{content:"\f17b"}
 .fa-js:before{content:"\f3b8"}
 .fa-github:before{content:"\f09b"}
 .fa-firefox-browser:before{content:"\e007"}
