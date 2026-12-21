@@ -12,10 +12,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.bridge.TokenStore
@@ -82,6 +85,9 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
     }
     // Above the player, so returning from it keeps the list where it was.
     val scroll = rememberScrollState()
+    // Above the player too: a session swiped away can come back while another is watched.
+    val bin = remember { SessionBin() }
+    UndoTime(bin)
     BackHandler(watching != null) { watching = null }
     val open = watching
     if (open != null) {
@@ -91,19 +97,25 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
     }
     Surface(Modifier.fillMaxSize(), color = colors.background) {
         Column(Modifier.safeDrawingPadding()) {
-            Column(Modifier.weight(1f).verticalScroll(scroll).padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Header(overviewStatus(bound, reconnecting, paused, pairedButOff, waiting))
-                when (tab) {
-                    "Overview" -> Overview(bound, paused, reconnecting, pairFailed, unreachable, agent, pairingStatus,
-                        binding, pairedButOff, now, scan, stop)
-                    "Sessions" -> Sessions { watching = it }
-                    "Safeguard" -> Safeguard()
-                    "Vault" -> VaultTab()
-                    else -> {
-                        SettingsTab(draft, binding, now) { draft = it }
+            Box(Modifier.weight(1f)) {
+                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Header(overviewStatus(bound, reconnecting, paused, pairedButOff, waiting))
+                    when (tab) {
+                        "Overview" -> Overview(bound, paused, reconnecting, pairFailed, unreachable, agent, pairingStatus,
+                            binding, pairedButOff, now, scan, stop)
+                        "Sessions" -> Sessions(bin) { watching = it }
+                        "Safeguard" -> Safeguard()
+                        "Vault" -> VaultTab()
+                        else -> {
+                            SettingsTab(draft, binding, now) { draft = it }
+                        }
                     }
                 }
+                val foot = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 12.dp)
+                if (bin.waiting != null) MessageBar(SessionBin.DELETED, foot, SessionBin.UNDO) { bin.undo() }
+                // A video goes on being saved after the player is closed.
+                else SaveMessage(foot)
             }
             if (draft != saved) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Unsaved changes", Modifier.weight(1f))
@@ -125,6 +137,23 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
             }
         }
     }
+}
+
+/**
+ * Ends Undo when its time is up, longer for someone who asked the system for more time to act, and when the person leaves
+ * the app or this panel.
+ */
+@Composable
+private fun UndoTime(bin: SessionBin) {
+    val access = LocalAccessibilityManager.current
+    val waiting = bin.waiting
+    LaunchedEffect(waiting) {
+        if (waiting == null) return@LaunchedEffect
+        delay(access?.calculateRecommendedTimeoutMillis(SessionBin.UNDO_MS, containsText = true, containsControls = true) ?: SessionBin.UNDO_MS)
+        bin.empty()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { bin.empty() }
+    DisposableEffect(bin) { onDispose { bin.empty() } }
 }
 
 @Composable

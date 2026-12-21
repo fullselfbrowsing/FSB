@@ -71,4 +71,4 @@ The zip's PNG exports and editable sources are not in git. The files are byte fo
 The app's icons for these pages, in `android/app/src/main/res/drawable/`, are drawn from the SVGs in that HTML:
 
 - Font Awesome Free icons, by Fonticons, Inc., CC BY 4.0 (`icons/fontawesome-LICENSE.txt`): `ic_back`, `ic_bug`, `ic_chart_line`, `ic_chevron`, `ic_code`, `ic_discord`, `ic_external`, `ic_file`, `ic_flask`, `ic_gavel`, `ic_help`, `ic_history`, `ic_life_ring`, `ic_robot`, `ic_rocket`, `ic_route`, `ic_scale`, `ic_shield_half`, `ic_webwright` and `ic_x`. Each file says so in its first comment.
-- The owner's own marks and line icons: `ic_concierge`, `ic_lattice`, `ic_no_recording`, `ic_phantomstream`, `ic_phantomstream_light`, `ic_qr`, `ic_trash` and `ic_version`.
+- The owner's own marks and line icons: `ic_check`, `ic_concierge`, `ic_download`, `ic_exit_full_screen`, `ic_full_screen`, `ic_lattice`, `ic_no_recording`, `ic_phantomstream`, `ic_phantomstream_light`, `ic_play_badge`, `ic_qr`, `ic_trash` and `ic_version`.

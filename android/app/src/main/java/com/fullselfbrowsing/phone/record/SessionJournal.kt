@@ -213,7 +213,7 @@ internal class SessionJournal(
                 if (tool == "click") "Opened or changed a chat view" else "Interacted with a chat")
             effect != Effect.Ordinary -> SessionStep(pkg, "manual", "Performed an action requiring approval")
             tool in textTools -> SessionStep(pkg, "manual", "Entered text")
-            tool == "navigate" && launchPackage != null && PackageMemory.packagePattern.matches(launchPackage) ->
+            (tool == "navigate" || tool == "open_tab") && launchPackage != null && PackageMemory.packagePattern.matches(launchPackage) ->
                 SessionStep(launchPackage, "launch", "Opened app")
             tool == "click" -> SessionStep(pkg, "tap", "Tapped control")
             tool == "back" || tool == "go_back" -> SessionStep(pkg, "back", "Went back")

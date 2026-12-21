@@ -120,7 +120,7 @@ class IndicatorTest {
         val dir = "android/app/src/main/java/com/fullselfbrowsing/phone"
         val files = listOf(
             "indicator/FeedbackPainter.kt", "indicator/OverlayBadge.kt", "indicator/GlowMath.kt",
-            "shell/RecordingPlayer.kt", "record/Storyboard.kt",
+            "shell/RecordingPlayer.kt", "shell/PlaybackPainter.kt", "record/Storyboard.kt",
         )
         for (file in files) {
             val source = repoFile("$dir/$file").readText()

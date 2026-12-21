@@ -1,8 +1,10 @@
 package com.fullselfbrowsing.phone.shell
 
 import android.text.format.DateFormat
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -27,6 +29,12 @@ internal object Dates {
     fun hour(hour: Int, hour24: Boolean): String {
         val pattern = if (hour24) "HH:mm" else best("ha", "h a")
         return DateTimeFormatter.ofPattern(pattern, locale).format(LocalTime.of(hour, 0))
+    }
+
+    /** "Dec 21, 1:02 AM", or "Dec 21, 13:02" on a phone set to a 24-hour clock. */
+    fun dayAndTime(at: Long, hour24: Boolean, zone: ZoneId = ZoneId.systemDefault()): String {
+        val pattern = if (hour24) best("MMMdHm", "MMM d, HH:mm") else best("MMMdhm", "MMM d, h:mm a")
+        return DateTimeFormatter.ofPattern(pattern, locale).format(Instant.ofEpochMilli(at).atZone(zone))
     }
 
     private fun format(date: LocalDate, skeleton: String, english: String): String =

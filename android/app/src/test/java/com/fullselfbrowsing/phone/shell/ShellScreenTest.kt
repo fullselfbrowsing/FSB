@@ -177,7 +177,7 @@ class ShellScreenTest {
     fun theSessionsTabSaysFsbIsOffRatherThanThatThereAreNoRecordings() {
         // Review WR-06: the panel opens with the service off, after a Kill for one, and the recordings are still kept.
         assertEquals("Turn FSB on in Accessibility to list recorded sessions.", SESSIONS_NEED_SERVICE)
-        val sessions = repoFile("$shell/SessionsTab.kt").substringAfter("internal fun Sessions(watch: (String) -> Unit) {").substringBefore("\n}\n")
+        val sessions = repoFile("$shell/SessionsTab.kt").substringAfter("internal fun Sessions(bin: SessionBin, watch: (String) -> Unit) {").substringBefore("\n}\n")
         assertTrue(sessions.contains("val service = PhoneAccessibilityService.activeState.collectAsState().value"))
         assertTrue(sessions.contains("service?.sessionRows().orEmpty()"))
         val off = sessions.indexOf("if (service == null) {")
@@ -313,7 +313,7 @@ class ShellScreenTest {
         // One draft for the Settings tab, under the unchanged Save bar.
         assertTrue(panel.contains("val saved = savedSettings()"))
         assertTrue(panel.contains("var draft by remember(saved) { mutableStateOf(saved) }"))
-        assertTrue(panel.contains("                    else -> {\n                        SettingsTab(draft, binding, now) { draft = it }\n                    }\n"))
+        assertTrue(panel.contains("                        else -> {\n                            SettingsTab(draft, binding, now) { draft = it }\n                        }\n"))
         assertTrue(panel.contains("if (draft != saved)"))
         // Save writes off the main thread, then says so.
         assertTrue(panel.contains("val saving = draft\n                    scope.launch {\n                        withContext(Dispatchers.IO) { saving.save(context) }\n                        Toast.makeText(context, \"Settings saved\", Toast.LENGTH_SHORT).show()"))

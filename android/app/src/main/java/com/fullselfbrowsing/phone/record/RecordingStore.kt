@@ -60,6 +60,9 @@ internal class RecordingStore(
         return File(dir(sessionId) ?: return null, name).takeIf { it.isFile }
     }
 
+    /** The first picture a recording kept, for its row in the list. Null when it kept none. */
+    fun cover(sessionId: String): File? = dir(sessionId)?.let(::stills)?.minByOrNull { it.name }
+
     @Synchronized
     fun delete(sessionId: String): Boolean = dir(sessionId)?.deleteRecursively() ?: false
 

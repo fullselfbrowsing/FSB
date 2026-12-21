@@ -246,9 +246,12 @@ internal fun GoesTo(outside: Boolean) {
 internal fun Modifier.autoMirror(): Modifier =
     if (LocalLayoutDirection.current == LayoutDirection.Rtl) this then Modifier.scale(scaleX = -1f, scaleY = 1f) else this
 
-/** A message over the page's foot, with one thing to do about it. TalkBack reads it when it comes. */
+/**
+ * A message over the page's foot, with one thing to do about it. TalkBack reads it when it comes, and again when it
+ * changes, so a message that counts gives the words that stay the same as [said].
+ */
 @Composable
-internal fun MessageBar(text: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) {
+internal fun MessageBar(text: String, modifier: Modifier = Modifier, action: String? = null, said: String = text, onAction: () -> Unit = {}) {
     val dark = colors.background.luminance() < .5f
     // Dark in both themes, as the system's own toasts are, so it stands off the page behind it.
     Surface(modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, shape = shape,
@@ -256,7 +259,7 @@ internal fun MessageBar(text: String, modifier: Modifier = Modifier, action: Str
         shadowElevation = 6.dp, border = if (dark) BorderStroke(1.dp, Color.White.copy(alpha = .1f)) else null) {
         Row(Modifier.heightIn(min = 48.dp).padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text(text, Modifier.weight(1f), fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = .25.sp)
+            Text(text, Modifier.weight(1f).semantics { if (said != text) contentDescription = said }, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = .25.sp)
             if (action != null) TextButton(onAction, colors = ButtonDefaults.textButtonColors(contentColor = if (dark) orange else FsbTokens.color(FsbTokens.productTint))) { Text(action) }
         }
     }

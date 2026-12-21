@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.shell
 
+import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.record.RecordingTimeline
 import java.util.Locale
 
@@ -12,6 +13,14 @@ internal object PlaybackCopy {
     const val missing = "No recording was found for this session."
     const val truncated = "This recording was cut short because it reached its size limit."
     const val footnote = "Playback is look-only: nothing here can tap, type or send on this phone."
+    const val FULL = "Full screen"
+    const val EXIT_FULL = "Exit full screen"
+    const val SHOW_CONTROLS = "Show controls"
+    const val HIDE_CONTROLS = "Hide controls"
+    const val SAVE = "Save to gallery"
+    const val SAVING_SAID = "Saving video"
+    const val SAVED_SAID = "Saved"
+    const val SAVED = "Saved to gallery"
     val speeds = listOf("0.5×", "1×", "2×", "4×")
 
     /** The Rules tab's Session playback line, naming the retention chosen in Settings. */
@@ -37,11 +46,21 @@ internal object PlaybackCopy {
 
     fun labelOf(speed: Float): String = speeds.firstOrNull { speedOf(it) == speed } ?: speeds[1]
 
-    /** "N stills · X MB" for a Sessions row. */
-    fun size(stills: Int, bytes: Long): String {
-        val count = if (stills == 1) "1 still" else "$stills stills"
-        val amount = if (bytes < 1024L * 1024) "${((bytes + 1023) / 1024).coerceAtLeast(1)} KB"
-            else String.format(Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024))
-        return "$count · $amount"
-    }
+    /** The speed after [speed], and the slowest after the fastest: the full screen has one button for them all. */
+    fun nextSpeed(speed: Float): Float = speedOf(speeds[(speeds.indexOf(labelOf(speed)) + 1) % speeds.size])
+
+    fun saving(percent: Int): String = "Saving video… $percent%"
+
+    /** Only a full phone gets the advice to free up space. */
+    fun notSaved(noSpace: Boolean): String = "Could not save the video." + if (noSpace) " Free up some space." else ""
+
+    fun speedSaid(speed: Float): String = "Speed, ${labelOf(speed)}"
+
+    /** "1.4 MB · 3 actions" under a session's name. [bytes] is null where no recording is kept. */
+    fun rowDetail(bytes: Long?, actions: Int): String =
+        (if (bytes == null) "No recording" else size(bytes)) + " · " + wordsFor(R.plurals.sessions_actions, actions)
+
+    private fun size(bytes: Long): String =
+        if (bytes < 1024L * 1024) "${((bytes + 1023) / 1024).coerceAtLeast(1)} KB"
+        else String.format(Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024))
 }

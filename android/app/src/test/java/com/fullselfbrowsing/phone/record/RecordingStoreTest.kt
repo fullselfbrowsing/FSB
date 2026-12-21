@@ -66,6 +66,15 @@ class RecordingStoreTest {
         assertNull(store.still(ids[0], "0009.webp"))
     }
 
+    @Test fun aRowsPictureIsTheFirstOneTheRecordingKept() {
+        val store = store()
+        record(store, ids[0], stills = 3)
+        assertEquals("0001.webp", store.cover(ids[0])?.name)
+        record(store, ids[1], stills = 0)
+        assertEquals(null, store.cover(ids[1]))
+        assertEquals(null, store.cover("../elsewhere"))
+    }
+
     @Test fun sweepRemovesRecordingsWithNoJournalRowAndUnfinishedOnes() {
         val store = store()
         record(store, ids[0])

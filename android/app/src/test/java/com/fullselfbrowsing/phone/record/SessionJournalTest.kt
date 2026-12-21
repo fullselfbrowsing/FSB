@@ -12,6 +12,15 @@ import java.io.File
 class SessionJournalTest {
     @get:Rule val tmp = TemporaryFolder()
 
+    @Test
+    fun openingAnAppBelongsToThatAppWhicheverToolOpenedIt() {
+        // The session's row names the app of its first step, so it must not be the home screen the agent left.
+        for (tool in listOf("navigate", "open_tab")) {
+            val step = SessionJournal.describe("com.example.launcher", tool, Effect.Ordinary, "com.example.clock")
+            assertEquals(SessionStep("com.example.clock", "launch", "Opened app"), step)
+        }
+    }
+
     @Test fun newRowsAreUnsignedAndCarryOnlySanitizedSteps() {
         val file = File(tmp.root, "sessions")
         val journal = SessionJournal(file) { 100L }
