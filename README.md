@@ -32,6 +32,8 @@
 
 </div>
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-fullselfbrowsing-fsb-afa01c17/badge.svg)](https://www.tensorblock.co/mcp/servers/github-fullselfbrowsing-fsb-afa01c17)
+
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
 <a id="connect-your-agent"></a>
