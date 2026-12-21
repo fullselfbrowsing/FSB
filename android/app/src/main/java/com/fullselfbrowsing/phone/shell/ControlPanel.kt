@@ -183,6 +183,8 @@ private fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pai
     agent: String, pairingStatus: String, serviceOn: Boolean, binding: Pair<Long?, Boolean>?, pairedButOff: Boolean,
     now: Long, scan: () -> Unit, openVault: () -> Unit, stop: () -> Unit) {
     val context = LocalContext.current
+    // Resume agent hands the phone back to the agent, so FSB's app, which the agent may not use, goes to the back.
+    val activity = LocalActivity.current
     Panel {
         if (bound) {
             Text(agent, fontSize = 22.sp)
@@ -193,10 +195,16 @@ private fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pai
             Text(if (interrupted) OverviewCopy.INTERRUPTED else if (reconnecting && waiting) OverviewCopy.DISCONNECTED else if (reconnecting) ConsentCopy.reconnectingText(unreachable)
                 else if (paused) OverviewCopy.PAUSED
                 else OverviewCopy.BOUND)
-            if (interrupted) Primary("Resume agent") { PhoneAccessibilityService.active?.protectedSession?.resume() } else {
+            if (interrupted) Primary("Resume agent") {
+                PhoneAccessibilityService.active?.protectedSession?.resume()
+                activity?.moveTaskToBack(true)
+            } else {
             // With Reconnect automatically off, nothing retries after a drop: this dials the stored binding once.
             if (reconnecting && waiting) Primary(OverviewCopy.RECONNECT) { PhoneAccessibilityService.active?.reconnectNow() }
-            if (paused) Primary("Resume agent") { PhoneAccessibilityService.active?.pauseLatch?.clearFromResumeControl() }
+            if (paused) Primary("Resume agent") {
+                PhoneAccessibilityService.active?.pauseLatch?.clearFromResumeControl()
+                activity?.moveTaskToBack(true)
+            }
             else Secondary("Pause agent") {
                 PhoneAccessibilityService.active?.apply {
                     gestureSink.cancelInFlight()

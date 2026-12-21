@@ -4,6 +4,8 @@ import com.fullselfbrowsing.phone.Diagnostics
 import com.fullselfbrowsing.phone.act.HeldStart
 import com.fullselfbrowsing.phone.act.ResultWords
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
+import com.fullselfbrowsing.phone.session.DriverLease
+import com.fullselfbrowsing.phone.shell.OwnScreen
 import okhttp3.Request
 import okhttp3.WebSocket
 import okio.ByteString
@@ -52,6 +54,92 @@ class BridgeFilterTest {
         assertEquals(1, asked.size)
         client.callFilter = { _, _, _, _ -> null }
         assertEquals("confirmation_pending", client.handle(SNAPSHOT).errorCode)
+    }
+
+    @Test
+    fun aSecondAgentIsRefusedBeforeTheSessionSeesItsCall() {
+        // Quick task 261221-5vr: a protected session would end, and lock the phone, on another agent's call.
+        val asked = ArrayList<String?>()
+        client.callFilter = { raw, _, _, _ ->
+            asked += EnvelopeCodec.field(raw, "id")
+            null
+        }
+        client.actionHandler = { _, _ -> HandleResult(true, null) }
+        client.snapshotProvider = { HandleResult(true, null) }
+        fun call(id: String, type: String, agent: String?, tool: String? = null): HandleResult =
+            client.handle("""{"id":"$id","type":"$type",${if (agent == null) "" else "\"agentId\":\"$agent\","}"payload":{${if (tool == null) "" else "\"tool\":\"$tool\",\"ref\":\"e1\""}}}""")
+        assertTrue(call("a1", "mcp:execute-action", "a", "click").success)
+        assertEquals("phone_in_use", call("b1", "mcp:execute-action", "b", "click").errorCode)
+        assertEquals("phone_in_use", call("b2", "mcp:get-page-snapshot", "b").errorCode)
+        assertEquals("phone_in_use", call("n1", "mcp:get-page-snapshot", null).errorCode)
+        assertEquals("not-ready", call("b3", "mcp:get-tabs", "b").errorCode)
+        assertTrue(call("a2", "mcp:get-page-snapshot", "a").success)
+        assertEquals("the session never saw a refused call", listOf<String?>("a1", "b3", "a2"), asked)
+        // A replayed call was asked about when it arrived.
+        assertTrue(client.handle("""{"id":"b4","type":"mcp:get-page-snapshot","agentId":"b","payload":{}}""", filtered = false).success)
+        now += DriverLease.IDLE_MS
+        assertTrue(call("b5", "mcp:execute-action", "b", "click").success)
+        assertEquals("phone_in_use", call("a3", "mcp:execute-action", "a", "click").errorCode)
+    }
+
+    @Test
+    fun aDroppedSocketLetsThePhoneGo() {
+        try {
+            val socket = open()
+            assertFalse(client.lease.refuses("mcp:execute-action", "click", "a", now))
+            assertTrue(client.lease.refuses("mcp:execute-action", "click", "b", now))
+            sockets.events().onClosed(socket)
+            assertFalse(client.lease.refuses("mcp:execute-action", "click", "b", now))
+        } finally {
+            client.shutDown()
+        }
+    }
+
+    @Test
+    fun aQuietControlPanelLetsGoOfACallThatOnlyLeavesIt() {
+        // Quick task 261221-5vr. Nothing on FSB's own screens is read or tapped.
+        client.actionHandler = { _, _ -> HandleResult(true, null) }
+        client.perceptionHandler = { HandleResult(true, null, mapOf("tabs" to emptyList<Any>())) }
+        client.snapshotProvider = { error("FSB's screen was read") }
+        client.privateSurfaceVisible = { true }
+        client.privateSurfaceWords = { ResultWords.CONTROL_PANEL }
+        val read = """{"id":"r1","type":"mcp:get-page-snapshot","payload":{}}"""
+        val leave = listOf(
+            """{"id":"l1","type":"mcp:execute-action","payload":{"tool":"keyPress","params":{"key":"home"}}}""",
+            """{"id":"l2","type":"mcp:execute-action","payload":{"tool":"open_tab","params":{"url":"app://com.example.mail"}}}""",
+            """{"id":"l3","type":"mcp:execute-action","payload":{"tool":"close_tab"}}""",
+            """{"id":"l4","type":"mcp:get-tabs","payload":{}}""",
+        )
+        val stay = listOf(
+            read,
+            """{"id":"k1","type":"mcp:execute-action","payload":{"tool":"click","params":{"ref":"e1"}}}""",
+            """{"id":"k2","type":"mcp:execute-action","payload":{"tool":"keyPress","params":{"key":"back"}}}""",
+            """{"id":"k3","type":"mcp:get-settings","payload":{}}""",
+            """{"id":"k4","type":"mcp:go-back","payload":{}}""",
+        )
+        client.ownScreen = { OwnScreen.LEAVABLE }
+        for (raw in leave) assertTrue(raw, client.handle(raw).success)
+        for (raw in stay) {
+            val refused = client.handle(raw)
+            assertEquals(raw, "confirmation_pending", refused.errorCode)
+            assertEquals(ResultWords.CONTROL_PANEL.why, refused.payload["error"])
+        }
+        // The owner is in the app: the call that would take them out of it says to wait.
+        client.ownScreen = { OwnScreen.IN_USE }
+        for (raw in leave) {
+            val refused = client.handle(raw)
+            assertEquals(raw, "confirmation_pending", refused.errorCode)
+            assertEquals(ResultWords.OWNER_IN_APP.why, refused.payload["error"])
+        }
+        assertEquals(ResultWords.CONTROL_PANEL.why, client.handle(read).payload["error"])
+        // Anything else of FSB's holds every call, as it did.
+        client.privateSurfaceWords = { ResultWords.OWN_SCREEN }
+        client.ownScreen = { OwnScreen.CLOSED }
+        for (raw in leave + stay) {
+            val refused = client.handle(raw)
+            assertEquals(raw, "confirmation_pending", refused.errorCode)
+            assertEquals(ResultWords.OWN_SCREEN.why, refused.payload["error"])
+        }
     }
 
     @Test

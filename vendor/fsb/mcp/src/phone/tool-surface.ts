@@ -66,6 +66,7 @@ export const PHONE_ALLOWLIST = [
   'close_tab',
   'get_dom_snapshot',
   'capture_screenshot',
+  'settings',
   ...PHONE_TOOLS.map((tool) => tool.name),
 ] as const;
 

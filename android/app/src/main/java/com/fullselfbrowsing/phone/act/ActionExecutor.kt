@@ -4,6 +4,7 @@ import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
 import com.fullselfbrowsing.phone.indicator.OverlayBadge
 import com.fullselfbrowsing.phone.indicator.VisualCall
 import com.fullselfbrowsing.phone.project.RefTable
+import com.fullselfbrowsing.phone.project.WindowFilter
 import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.EffectClassifier
 import com.fullselfbrowsing.phone.safety.Effect
@@ -156,7 +157,9 @@ class ActionExecutor(
         }
         // Leaving an app that is not Auto: its screen reads as nothing each time, which is not the same screen
         // again, so a run of Back out of its back stack is never stuck (review WR-01).
-        val leaving = tool in AppAccess.LEAVE_TOOLS && ref.isNullOrBlank() && env.packageName?.let(AppAccess::answer) != null
+        // FSB's own app is never read either.
+        val leaving = tool in AppAccess.LEAVE_TOOLS && ref.isNullOrBlank() &&
+            (env.packageName == WindowFilter.OWN_PACKAGE || env.packageName?.let(AppAccess::answer) != null)
         val stuck = if (leaving) null else watch.note(treeNow())
         if (stuck == "force-stop" || stuck == "stuck") {
             return ActionResult(success = false, errorCode = stuck, tool = tool)
@@ -273,6 +276,7 @@ class ActionExecutor(
                 val tab = EnvelopeCodec.field(raw, "tabId")?.toIntOrNull()
                 val pkg = tab?.let(windowPackage)
                     ?: return ActionResult(false, "tab_unavailable", tool)
+                if (pkg == WindowFilter.OWN_PACKAGE) return ActionResult(false, "own_app", tool)
                 AppAccess.answerTarget(pkg)?.let { code ->
                     AppAccess.noteRefusal(pkg, tool, code, "ordinary")
                     return ActionResult(false, code, tool)
@@ -387,6 +391,8 @@ class ActionExecutor(
         val http = url.startsWith("http://") || url.startsWith("https://")
         val packageName = if (http) null else url.removePrefix("app://").substringBefore("/").ifBlank { null }
         val effect = EffectClassifier.classify(url, tool)
+        // The agent may leave FSB's app and never opens it: the settings tool is its way to FSB's settings.
+        if (packageName == WindowFilter.OWN_PACKAGE) return ActionResult(success = false, errorCode = "own_app", tool = tool)
         if (packageName != null) {
             if (!installed(packageName)) return ActionResult(success = false, errorCode = "not-ready", tool = tool)
             AppAccess.answerTarget(packageName)?.let { code ->
@@ -423,12 +429,13 @@ class ActionExecutor(
     /**
      * What the sink did, as a result. A list already at its end is a scroll that had nothing to do, which the
      * browser reports as done. A gesture the platform never confirmed may have run, so it gets its own code
-     * and words, and the agent reads the screen before sending it again.
+     * and words, and the agent reads the screen before sending it again. One a session does not send was not sent.
      */
     private fun outcome(tool: String, status: String = "ok", edgeStatus: String? = null): ActionResult {
         if (sink.performed()) return ok(tool, status = sink.note() ?: status)
         if (edgeStatus != null && sink.atEdge()) return ok(tool, status = edgeStatus)
         if (sink.unconfirmed()) return ActionResult(success = false, errorCode = ResultWords.GESTURE_UNCONFIRMED, tool = tool)
+        if (sink.blocked()) return ActionResult(success = false, errorCode = "gesture_blocked", tool = tool)
         return ActionResult(success = false, errorCode = "not-ready", tool = tool)
     }
 

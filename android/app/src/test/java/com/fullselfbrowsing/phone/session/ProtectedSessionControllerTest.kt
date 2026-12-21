@@ -13,6 +13,7 @@ import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -484,7 +485,7 @@ class ProtectedSessionControllerTest {
         assertFalse(session.recordingBlocked)
         assertFalse(session.screenUnsafe())
         // Nothing to do for the gesture and approval checks either: today's pause-on-touch stays in charge.
-        assertFalse(session.gestureRequired())
+        assertFalse(session.gestureRefused())
         assertFalse(session.approvalRequired())
         assertEquals(0, clock.pending())
     }
@@ -560,14 +561,28 @@ class ProtectedSessionControllerTest {
     // Edges.
 
     @Test
-    fun aGestureDuringASessionLocksAsGestureRequired() {
+    fun aGestureIsRefusedInASessionAndTheSessionGoesOn() {
+        // Quick task 261221-5vr amends D-04 of 261216-j18, which ended the session and locked the phone.
         val session = active()
-        assertTrue(session.gestureRequired())
-        assertTrue(log.contains("cancelInFlight"))
-        clock.advance(ProtectedSessionController.POLL_MS)
-        assertEquals("gesture_required", outlet.answers.single().third.errorCode)
-        assertEquals(Reason.GESTURE_REQUIRED, store.kept()!!.reason)
-        assertTrue(session.gestureRequired())
+        val before = ArrayList(log)
+        assertTrue(session.gestureRefused())
+        assertTrue(session.gestureRefused())
+        assertEquals("nothing is cancelled, locked or stored", before, log)
+        assertEquals(State.ACTIVE, session.state)
+        assertTrue("no call is answered for the session", outlet.answers.isEmpty())
+        assertNull(store.kept())
+        // The call's own refusal goes out as it is, and the session takes the next one.
+        val own = HandleResult(false, "gesture_blocked")
+        assertSame(own, session.after("s1", own))
+        assertNull(session.send(snapshot("s2")))
+        // From the wake until the session is over, a gesture stays refused.
+        session.interrupt(Reason.UNEXPECTED_TOUCH)
+        assertTrue(session.gestureRefused())
+        clock.advance(ProtectedSessionController.VERIFY_MS)
+        assertEquals(State.INTERRUPTED, session.state)
+        assertTrue(session.gestureRefused())
+        session.stop()
+        assertFalse(session.gestureRefused())
     }
 
     @Test
@@ -703,6 +718,32 @@ class ProtectedSessionControllerTest {
         assertEquals(State.ACTIVE, session.state)
         assertTrue(outlet.answers.isEmpty())
         assertFalse(log.contains("requestLock"))
+    }
+
+    @Test
+    fun anotherAgentsListTabsNeitherEndsTheSessionNorKeepsIt() {
+        // Quick task 261221-5vr: list_tabs is every agent's while one of them drives the phone.
+        val session = active()
+        session.after("s1", HandleResult(true, null))
+        clock.advance(ProtectedSessionController.IDLE_MS - 1_000)
+        assertNull(session.send(frame("g1", "mcp:get-tabs", agent = OTHER)))
+        val answer = HandleResult(true, null)
+        assertSame("its answer goes out as it is", answer, session.after("g1", answer))
+        assertEquals(State.ACTIVE, session.state)
+        assertTrue(outlet.answers.isEmpty())
+        assertFalse(log.contains("requestLock"))
+        // It was no call of the session's, so the quiet minute runs on.
+        clock.advance(2_000)
+        assertNotEquals(State.ACTIVE, session.state)
+    }
+
+    @Test
+    fun anotherAgentsListTabsOnANewSocketStillEndsTheSession() {
+        val session = active()
+        session.after("s1", HandleResult(true, null))
+        val raw = frame("g1", "mcp:get-tabs", agent = OTHER)
+        assertTrue(session.before(raw, "mcp:get-tabs", 99L, clock.now)!!.hold)
+        assertNotEquals(State.ACTIVE, session.state)
     }
 
     @Test

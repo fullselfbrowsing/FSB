@@ -170,7 +170,7 @@ interface Fixture extends Agent {
 
 async function withFixture(
   fn: (fixture: Fixture) => Promise<void>,
-  options: { extension?: boolean } = {},
+  options: { extension?: boolean; phoneAnswer?: (frame: Frame) => Frame } = {},
 ): Promise<void> {
   // A fresh pairing file: a new session secret, no pinned extension, one phone binding.
   const record: DeviceRecord = {
@@ -251,7 +251,7 @@ async function withFixture(
 
     const phoneSocket = new WebSocket(`ws://127.0.0.1:${port}`, [], { origin: `fsb-device://${record.deviceId}` });
     sockets.push(phoneSocket);
-    const phone = new Fake(phoneSocket, phoneAnswer);
+    const phone = new Fake(phoneSocket, options.phoneAnswer ?? phoneAnswer);
     assert.equal(await phone.opened, true, 'a device Origin is accepted for upgrade');
     phone.send({ id: 'auth', type: 'device:auth', payload: { secret: record.secret, origin: `fsb-device://${record.deviceId}` } });
     await phone.settle();
@@ -502,12 +502,11 @@ describe('a phone as one of the browsers', { concurrency: false }, () => {
         assert.match(refused.text, /It was not sent\./, name);
         assert.match(refused.text, instead, name);
       }
-      // The task runner and the settings tool have no phone meaning either.
+      // The task runner has no phone meaning either.
       for (const [name, args] of [
         ['run_task', { task: 'Book a table for two' }],
         ['stop_task', {}],
         ['get_task_status', {}],
-        ['settings', { action: 'get' }],
       ] as Array<[string, Frame]>) {
         const refused = await fixture.call(name, args);
         assert.equal(refused.isError, true, name);
@@ -557,7 +556,7 @@ describe('a phone as one of the browsers', { concurrency: false }, () => {
         ['execute_js', { code: 'document.title', ...VISUAL }, fixture.phoneKey],
         ['hover', { selector: 'e3', ...VISUAL }, 'android'],
         ['read_sheet', { range: 'A1:B2' }, 'android'],
-        ['settings', { action: 'get' }, fixture.phoneKey],
+        ['get_session_replay', { sessionId: 'session-1' }, fixture.phoneKey],
         ['run_task', { task: 'Book a table for two', browser: 'android' }, undefined],
       ];
       for (const [name, args, startIn] of refusedFirst) {
@@ -653,6 +652,71 @@ describe('a phone as one of the browsers', { concurrency: false }, () => {
       await extension.settle();
       assert.deepEqual(extension.requests(), []);
     });
+  });
+
+  test('settings reads and changes the FSB app on the phone, and its refusals keep the phone\'s words', async () => {
+    const answers: Record<string, Frame> = {
+      '': { success: true, settings: { theme: 'System', wakeForAgent: false }, readOnly: ['wakeForAgent'] },
+      theme: { success: true, key: 'theme', value: 'System', type: 'enum', writable: true, values: ['System', 'Dark', 'Light'] },
+      wakeForAgent: { success: true, key: 'wakeForAgent', value: false, type: 'boolean', writable: false },
+      nope: {
+        success: false,
+        errorCode: 'SETTING_UNKNOWN_KEY',
+        error: 'FSB on the phone has no setting with that key.',
+        recoveryHint: 'Call settings with no arguments to list the phone\'s settings.',
+      },
+    };
+    const answer = (frame: Frame): Frame => {
+      const { key, value } = (frame.payload ?? {}) as { key?: string; value?: string };
+      if (frame.type === 'mcp:get-settings') return answers[key ?? ''];
+      if (frame.type !== 'mcp:set-setting') return phoneAnswer(frame);
+      if (key === 'nope') return answers.nope;
+      if (value === undefined) {
+        return {
+          success: false,
+          errorCode: 'SETTING_READ_ONLY',
+          error: `${key} can be changed only by the phone's owner.`,
+          recoveryHint: 'Ask the user to change it in the FSB app on the phone, under Settings.',
+        };
+      }
+      return { success: true, key, value, previous: 'System', changed: [key], untold: 'not a field of the tool' };
+    };
+    await withFixture(async (fixture) => {
+      const extension = extensionOf(fixture);
+      const onPhone = await fixture.openAgent(fixture.phoneKey);
+
+      const all = await onPhone.call('settings', {});
+      assert.equal(all.isError, false, all.text);
+      assert.deepEqual(all.json, { settings: { theme: 'System', wakeForAgent: false }, readOnly: ['wakeForAgent'] });
+      const read = fixture.phone.last('mcp:get-settings');
+      assert.equal(typeof payloadOf(read).agentId, 'string', 'the phone knows whose call it is');
+      assert.equal(read.agentId, payloadOf(read).agentId);
+
+      const one = await onPhone.call('settings', { key: 'theme' });
+      assert.deepEqual(one.json, { key: 'theme', value: 'System', type: 'enum', writable: true, values: ['System', 'Dark', 'Light'] });
+
+      const written = await onPhone.call('settings', { key: 'theme', value: 'Dark' });
+      assert.equal(written.isError, false, written.text);
+      assert.deepEqual(written.json, { key: 'theme', value: 'Dark', previous: 'System', changed: ['theme'] });
+      assert.equal(payloadOf(fixture.phone.last('mcp:set-setting')).value, 'Dark');
+
+      // An owner's setting: the value never leaves this process, and the phone's sentences reach the client.
+      const owners = await onPhone.call('settings', { key: 'wakeForAgent', value: true });
+      assert.equal(owners.isError, true);
+      assert.equal(Object.hasOwn(payloadOf(fixture.phone.last('mcp:set-setting')), 'value'), false);
+      assert.match(owners.text, /SETTING_READ_ONLY/);
+      assert.match(owners.text, /wakeForAgent can be changed only by the phone's owner\./);
+      assert.match(owners.text, /under Settings\./);
+
+      const unknown = await onPhone.call('settings', { key: 'nope' });
+      assert.equal(unknown.isError, true);
+      assert.match(unknown.text, /SETTING_UNKNOWN_KEY/);
+      assert.match(unknown.text, /FSB on the phone has no setting with that key\./);
+
+      await extension.settle();
+      assert.deepEqual(extension.requests('mcp:get-settings'), []);
+      assert.deepEqual(extension.requests('mcp:set-setting'), []);
+    }, { phoneAnswer: answer });
   });
 
   test('fill_credential without ref sends a browser the payload upstream sends', async () => {

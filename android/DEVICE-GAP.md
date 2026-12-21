@@ -621,3 +621,12 @@ On 2026-12-21, quick task 261221-5q5 set authenticator apps to Off out of the bo
 
 1. Under Rules, Google Authenticator shows Off with the line "Authenticator apps start Off", unless the owner set it before. `open_tab` to it and a snapshot with it in front answer `app_off`. After the owner sets the row to Auto, the snapshot reads and the line is gone.
 2. Type "Grammatical gender" in the search of Android's Settings. The result row reads as itself, not as dots. A password typed in a password field is still masked.
+
+On 2026-12-21, quick task 261221-5vr let the agent leave the FSB app and never open it, answered the `settings` tool on the phone, stopped ending a protected session on a gesture, and gave the phone to one agent at a time. It is the second of the three. These checks run on the same build:
+
+1. With the FSB app in front and untouched for 15 seconds, `press_key` with `home` goes home. Before the 15 seconds are up it answers that the owner is using the app. A snapshot is refused in both cases. With an approval sheet, an open Vault tab or the pairing scan up, `press_key` is refused too.
+2. `open_tab` with `app://com.fullselfbrowsing.phone` answers `own_app`.
+3. Resume agent, after a pause and after an interrupted session, leaves the phone on the app or home screen behind FSB.
+4. `settings` reads every setting. A write of `theme` changes an open FSB screen's theme when the app is opened again. A write of `wakeForAgent` answers `SETTING_READ_ONLY`.
+5. In a session FSB unlocked itself, `scroll` with an amount moves the list, `click_at` answers `gesture_blocked`, and the phone stays unlocked with no Resume needed. Note whether the list took the exact amount or went by pages.
+6. A `click` from a second MCP client answers `phone_in_use`. Its `list_browsers` and `list_tabs` work. It can act after the first client's `complete_task`.

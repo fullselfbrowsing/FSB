@@ -51,6 +51,17 @@ class ScrollPathsTest {
     }
 
     @Test
+    fun aDistanceWithNoSwipeIsOnePageForEachScreenHeightOfIt() {
+        // Quick task 261221-5vr: a session FSB unlocked itself scrolls by the list's own action.
+        assertEquals(1, ScrollPaths.pages(1, 2340))
+        assertEquals(1, ScrollPaths.pages(2340, 2340))
+        assertEquals(2, ScrollPaths.pages(2341, 2340))
+        assertEquals(3, ScrollPaths.pages(7000, 2340))
+        assertEquals(ScrollPaths.MAX_SWIPES, ScrollPaths.pages(Int.MAX_VALUE, 2340))
+        assertEquals("a screen that says no height", 1, ScrollPaths.pages(5000, 0))
+    }
+
+    @Test
     fun aSwipeMovesTheFingerAgainstTheScrollAndAddsTheSlop() {
         val area = Area(0, 200, 1080, 2200)
         val forward = ScrollPaths.swipes(area, forward = true, amount = 0, minTravel = minTravel)

@@ -866,7 +866,18 @@ class VaultSafetyTest {
             "!PairScanActivity.awaitingCameraPermission", "!ConsentActivity.awaitingNotificationPermission")) {
             assertTrue(screen, words.contains(screen))
         }
-        assertTrue(words.contains("return if (fillAlone) ResultWords.VAULT_FILL else ResultWords.OWN_SCREEN"))
+        assertTrue(words.contains("fillAlone -> ResultWords.VAULT_FILL"))
+        assertTrue(words.contains("else -> ResultWords.OWN_SCREEN"))
+        // Quick task 261221-5vr: the agent may leave the control panel, never an open Vault tab, its picker or prompt.
+        val own = service.substringAfter("private fun ownScreen(): OwnScreen {").substringBefore("\n    }\n")
+        assertTrue(own.contains("val vaultHolds = vault.busy || VaultSurface.prompting ||\n            (VaultSurface.visible && VaultLock.state.value != LockState.Locked)"))
+        assertTrue(own.contains("val held = vaultHolds || "))
+        for (screen in listOf("gateVisible", "ConfirmationActivity.isShowing()", "approvedAction != null", "capabilities.busy",
+            "ReplyGrantActivity.isShowing()", "PairScanActivity.showing", "PairScanActivity.awaitingCameraPermission",
+            "ConsentActivity.awaitingNotificationPermission", "protectedSession.ownScreenShowing")) {
+            assertTrue(screen, own.contains(screen))
+        }
+        assertTrue(own.contains("OwnScreen.of(ConsentActivity.showing && ConsentActivity.panelShown, held, ConsentActivity.quietMs)"))
         val surface = mainSource("shell/VaultSurface.kt")
         assertTrue(surface.contains("val visible: Boolean get() = count.get() > 0 || pickerOpen(clock())"))
         assertTrue(surface.contains("internal var pickerOpen: (Long) -> Boolean = VaultLock::pickerOpen"))

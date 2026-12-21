@@ -11,6 +11,8 @@ import org.json.JSONObject
  */
 internal enum class Reason(val wire: String, val kind: Kind) {
     UNEXPECTED_TOUCH("unexpected_touch", Kind.INTERRUPTION),
+
+    /** Only read, from an end an earlier build stored. A gesture is refused and ends nothing since 261221-5vr. */
     GESTURE_REQUIRED("gesture_required", Kind.INTERRUPTION),
     APPROVAL_REQUIRED("approval_required", Kind.INTERRUPTION),
     CONNECTION_LOST("connection_lost", Kind.INTERRUPTION),

@@ -48,7 +48,7 @@ class ProtectedSessionWiringTest {
         val tabs = body("private fun listAppWindows(")
         assertTrue(
             tabs.indexOf("if (locked() && protectedSession.enabled) return HandleResult(false, ProtectedSessionController.PHONE_ASLEEP)") in
-                0 until tabs.indexOf("if (recordingBlocked()) return HandleResult(false, \"observation_unavailable\")"),
+                0 until tabs.indexOf("if (recordingBlocked(ownUi = ownUiHolds())) return HandleResult(false, \"observation_unavailable\")"),
         )
     }
 
@@ -111,10 +111,21 @@ class ProtectedSessionWiringTest {
         val sink = main("act/PlatformGestureSink.kt")
         assertTrue(sink.contains("var beforeGesture: () -> Boolean = { true }"))
         val dispatch = between(sink, "fun dispatch(gesture: GestureDescription", "\n    }\n")
-        val asked = dispatch.indexOf("if (!beforeGesture()) return false")
+        val asked = dispatch.indexOf("if (!mayGesture()) return false")
+        assertTrue(sink.contains("private fun mayGesture(): Boolean = beforeGesture().also { if (!it) refused = true }"))
         assertTrue(asked >= 0 && asked < dispatch.indexOf("hold(gesture, durationMs)"))
         assertTrue(dispatch.indexOf("if (surfaceProtected() ||") in 0 until asked)
-        assertTrue(service.contains("platformSink.beforeGesture = { !protectedSession.gestureRequired() }"))
+        assertTrue(service.contains("platformSink.beforeGesture = { !protectedSession.gestureRefused() }"))
+        // Quick task 261221-5vr: a gesture is refused and nothing raises gesture_required any more.
+        for (file in repoFile("android/app/src/main/java").walkTopDown().filter { it.extension == "kt" && it.name != "SessionEnd.kt" }) {
+            val code = file.readLines().filterNot { it.trimStart().startsWith("*") }
+            assertFalse(file.name, code.any { it.contains("GESTURE_REQUIRED") })
+        }
+        // Leaving meets every check but the control panel's.
+        val leave = between(service, "platformSink.leaveProtected = {", "\n        }\n")
+        for (check in listOf("supervisor.selfDisabled || ownUiHolds()", "protectedSession.screenUnsafe()", "(protectedSession.enabled && asleepOrLocked())")) {
+            assertTrue(check, leave.contains(check))
+        }
         val surface = between(service, "platformSink.surfaceProtected = {", "\n        }\n")
         assertTrue(surface.contains("supervisor.selfDisabled || deviceUiVisible()"))
         assertTrue(surface.contains("protectedSession.screenUnsafe()"))
@@ -300,12 +311,16 @@ class ProtectedSessionWiringTest {
         val overview = between(main("shell/ControlPanel.kt"), "private fun Overview(", "\n}\n")
         assertTrue(overview.contains("val interrupted by HandsetState.interrupted.collectAsState()"))
         assertTrue(overview.contains("Text(if (interrupted) OverviewCopy.INTERRUPTED else if (reconnecting && waiting) OverviewCopy.DISCONNECTED else"))
-        assertTrue(overview.contains("if (interrupted) Primary(\"Resume agent\") { PhoneAccessibilityService.active?.protectedSession?.resume() } else {"))
+        val resume = between(overview, "if (interrupted) Primary(\"Resume agent\") {", "} else {")
+        assertTrue(resume.indexOf("PhoneAccessibilityService.active?.protectedSession?.resume()") in 0 until resume.indexOf("activity?.moveTaskToBack(true)"))
+        // Quick task 261221-5vr: the pause's Resume agent hands the phone back the same way.
+        val unpause = between(overview, "if (paused) Primary(\"Resume agent\") {", "}\n")
+        assertTrue(unpause.indexOf("pauseLatch?.clearFromResumeControl()") in 0 until unpause.indexOf("activity?.moveTaskToBack(true)"))
         // The hhy pins.
         assertTrue(overview.contains("if (reconnecting && waiting) OverviewCopy.DISCONNECTED else"))
         assertTrue(overview.contains("if (reconnecting && waiting) Primary(OverviewCopy.RECONNECT) { PhoneAccessibilityService.active?.reconnectNow() }"))
         // Reconnect, Resume and Pause all sit in the else: while interrupted, Resume agent is the only control.
-        val rest = between(overview, "protectedSession?.resume() } else {", "\n        } else {")
+        val rest = between(overview, "protectedSession?.resume()", "\n        } else {")
         assertTrue(rest.indexOf("Primary(OverviewCopy.RECONNECT)") >= 0)
         assertTrue(rest.indexOf("Secondary(\"Pause agent\")") >= 0)
         assertTrue(main("shell/HandsetState.kt").contains("val interrupted = MutableStateFlow(false)"))

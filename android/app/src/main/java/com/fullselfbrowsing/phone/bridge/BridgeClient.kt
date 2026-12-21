@@ -7,6 +7,8 @@ import com.fullselfbrowsing.phone.indicator.IconActivity
 import com.fullselfbrowsing.phone.indicator.VisualCall
 import com.fullselfbrowsing.phone.safety.PhoneAction
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
+import com.fullselfbrowsing.phone.session.DriverLease
+import com.fullselfbrowsing.phone.shell.OwnScreen
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -45,6 +47,10 @@ class BridgeClient(
     var privateSurfaceVisible: () -> Boolean = { false }
     /** The words for a call [privateSurfaceVisible] refused: the FSB screen's, unless the service names another cause. */
     var privateSurfaceWords: () -> ResultWords.Words = { ResultWords.OWN_SCREEN }
+    /** What the FSB screen [privateSurfaceVisible] saw allows a call that only leaves it (quick task 261221-5vr). */
+    internal var ownScreen: () -> OwnScreen = { OwnScreen.CLOSED }
+    /** Which agent drives the phone. Asked about every agent frame but the ping, before the protected session. */
+    internal val lease = DriverLease()
     var screenGuard: () -> String? = { null }
     var onAuthSocketOpened: () -> Unit = {}
     var onPaired: () -> Unit = {}
@@ -153,6 +159,11 @@ class BridgeClient(
         if (type == "mcp:ping") {
             return HandleResult(success = true, errorCode = null, payload = mapOf("pong" to true))
         }
+        // Before the protected session, which would lock the phone on a second agent's call. A replayed call was asked
+        // about when it arrived.
+        if (filtered && lease.refuses(type, tool, EnvelopeCodec.field(raw, "agentId"), clock())) {
+            return HandleResult(false, "phone_in_use")
+        }
         // Before the own-screen check: the wake screen and the test lock are FSB's own, and a call meanwhile is the
         // session's to answer.
         if (filtered) callFilter?.invoke(raw, type, generation, requestArrivedAt)?.let { return it }
@@ -160,7 +171,12 @@ class BridgeClient(
         IconActivity.of(type, tool)?.let { form -> runCatching { onActivity(form) } }
         // Nothing was asked of the owner here, so the words say what is in the way instead of an approval.
         if (privateSurfaceVisible()) {
-            return HandleResult(false, "confirmation_pending", ResultWords.fieldsOf(privateSurfaceWords()))
+            // The control panel, once its owner has left it alone, lets go of a call that only leaves it.
+            val own = if (OwnScreen.leaves(type, tool, EnvelopeCodec.field(raw, "key"))) ownScreen() else OwnScreen.CLOSED
+            if (own != OwnScreen.LEAVABLE) {
+                val words = if (own == OwnScreen.IN_USE) ResultWords.OWNER_IN_APP else privateSurfaceWords()
+                return HandleResult(false, "confirmation_pending", ResultWords.fieldsOf(words))
+            }
         }
         if (supervisor.selfDisabled) return HandleResult(false, "self_disabled")
         // The question about the phone itself carries no screen content, so it reads no
@@ -529,6 +545,7 @@ class BridgeClient(
 
     private fun endSession() {
         dropped = true
+        lease.clear()
         onDisconnected()
     }
 

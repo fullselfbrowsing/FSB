@@ -31,6 +31,29 @@ Nothing in a recording leaves the phone. Recordings are excluded from backup and
 
 Each row in the Sessions tab has Watch, when a recording is kept, and Delete, which asks once and removes the row and its recording. Turning off "Record sessions" stops new recordings. Recordings already kept stay until they are deleted or reach the retention set in Settings (30 days by default). Settings also offers Delete all recordings, which keeps a session being recorded.
 
+## The FSB app and its settings
+
+The agent cannot open the FSB app: `open_tab`, `navigate` and `switch_tab` on it answer `own_app`. It reads and taps nothing in it either. With the app in front every call answers `confirmation_pending`, with one exception. When only the control panel shows and nobody has touched it for 15 seconds, the calls that leave it go through: `press_key` with `home`, `open_tab`, `navigate`, `switch_tab`, `close_tab` and `list_tabs`. Before the 15 seconds are up they answer that the owner is using the app. An approval sheet, an open Vault tab, a picker or prompt of the vault, pairing, a permission question and a running capability hold every call. Resume agent sends the app to the background.
+
+`settings` works on a phone as it does in a browser. With no arguments it returns every setting and names the read-only ones. With `key` it returns one setting, its type and what it takes. With `key` and `value` it sets one.
+
+| Setting | Values | Agent may change it |
+|---|---|---|
+| `theme` | `System`, `Dark`, `Light` | Yes |
+| `pillPosition` | `top`, `bottom` | Yes |
+| `highlights`, `ripples` | `true`, `false` | Yes |
+| `screenshotPx` | `720`, `1080` | Yes |
+| `recording`, `reconnect`, `volumeKill` | `true`, `false` | No |
+| `retentionDays`, `storageMb`, `approvalSeconds` | The choices in Settings | No |
+| `wakeForAgent`, `autoUnlock`, `autoLogin`, `testLock` | `true`, `false`; always `false` in a release build | No |
+| `appRules` | The default, and each app whose rule is another one | No |
+
+A read-only key answers `SETTING_READ_ONLY`, an unknown one `SETTING_UNKNOWN_KEY`, and a value that does not fit `SETTING_VALUE_INVALID` with the allowed values. The PIN, the vault and the pairing secret are no settings, so no answer holds them. While the agent is paused it can read settings and not change them.
+
+## One agent at a time
+
+The first call that acts on the phone, such as a tap, a launch or a fill, gives the phone to its agent. Until that agent sends `complete_task`, `partial_task` or `fail_task`, sends nothing for two minutes, or the connection drops, every call from another agent answers `phone_in_use`, reads included. `list_browsers` and `list_tabs` still work for everyone. Reading a screen never takes the phone. A listing the server sends without an agent's name, such as `list_credentials` or `get_logs`, reads nothing on the screen and is answered as usual.
+
 ## Protected sessions
 
 Protected sessions are in debug builds only. A release build shows none of this in Settings and reads every switch below as off, so a call on a locked phone stops the agent and removes its pairing, as it always has.
@@ -44,13 +67,14 @@ No other call wakes the phone. On an asleep or locked phone, a call that acts on
 While the agent works on the unlocked phone, a full-screen layer reading "Agent working · Touch to lock" covers the screen and keeps it on. The layer is in no snapshot, no screenshot (with or without `include_fsb_overlays`) and no recording still. The agent acts through accessibility node actions only. FSB locks the phone, checks that the lock took, and stops the session as an interruption when:
 
 - someone touches the screen (`unexpected_touch`);
-- a call needs a raw touch gesture (`gesture_required`), before any gesture is sent;
 - a call needs your approval (`approval_required`), before any approval sheet opens;
 - the connection to the computer drops (`connection_lost`);
-- another agent, or the same agent on a new connection, sends a call (`another_agent`). So does a call that reads the screen, acts on it, needs your approval or ends a task and names no agent at all, such as a read of the `browser://dom/snapshot` resource. A listing that names no agent, such as `get_logs` or a vault list, reads nothing on the screen and is answered as usual;
+- another agent, or the same agent on a new connection, sends a call (`another_agent`). While the session's agent holds the phone (see [One agent at a time](#one-agent-at-a-time)) another agent's call is refused before the session sees it, and its `list_tabs` is answered, so neither ends the session. So does a call that reads the screen, acts on it, needs your approval or ends a task and names no agent at all, such as a read of the `browser://dom/snapshot` resource. A listing that names no agent, such as `get_logs` or a vault list, reads nothing on the screen and is answered as usual;
 - the layer cannot stay on the screen (`protection_unavailable`);
 - the screen turns off while the agent works, by the power key or otherwise (`screen_off`). While FSB still waits for your unlock, the screen turning off ends the wait instead, as `authentication_timeout`, with no Resume needed;
 - FSB restarts while it still owes the phone a lock (`service_restart`). It locks the phone before it takes any call.
+
+A call that needs a raw touch gesture, such as `click_at` or a drag, is refused with `gesture_blocked`. Nothing is sent, and the session goes on. `scroll` with an amount uses the list's own scroll action instead: the exact amount where the list takes one (Android 15 and later), else one page for each screen height of it, at most 10, and the result says it went by pages. (Before 2026-12-21 and quick task 261221-5vr such a call ended the session as `gesture_required` and locked the phone. An end stored by an older build is still reported under that name.)
 
 `complete_task`, `partial_task` and `fail_task` end the session cleanly, as `task_complete` or `task_failed`, and so do 60 seconds without a call, or a new task from the same agent, as `idle_timeout`. A clean end locks the phone and checks the lock the same way, and needs no Resume. A task end's result keeps its own status and adds the session's fields under `protected_session`.
 

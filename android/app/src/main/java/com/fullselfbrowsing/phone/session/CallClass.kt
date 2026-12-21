@@ -17,7 +17,7 @@ internal enum class CallClass {
 
     companion object {
         private val PASSING = setOf("mcp:ping", "mcp:get-diagnostics")
-        private val READS = setOf("mcp:get-page-snapshot", "mcp:read-page", "mcp:get-dom", "mcp:capture-screenshot")
+        internal val READS = setOf("mcp:get-page-snapshot", "mcp:read-page", "mcp:get-dom", "mcp:capture-screenshot")
         private val WAKING_TOOLS = setOf("navigate", "open_tab", "switch_tab", "getText", "capture_screenshot")
         private val OWNERS = setOf("mcp:fill-credential", "mcp:use-payment-method", "mcp:capabilities-invoke")
 

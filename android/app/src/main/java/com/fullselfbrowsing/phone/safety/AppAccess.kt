@@ -244,6 +244,18 @@ object AppAccess {
         return if (s != null) s.answerTarget(pkg) else refusal(pkg, Policy(), true)
     }
 
+    /**
+     * The owner's rules, for the settings tool: the default, and each app of [packages] whose mode is another one. An
+     * app it does not name follows the default (quick task 261221-5vr).
+     */
+    fun rules(packages: Collection<String>): Map<String, Any> {
+        val s = current
+        val policy = s?.policy ?: Policy()
+        val apps = packages.filter { it != WindowFilter.OWN_PACKAGE }.toSortedSet()
+            .associateWith { s?.mode(it) ?: modeOf(it, policy) }.filterValues { it != policy.default }
+        return mapOf("default" to policy.default.name, "apps" to apps.mapValues { (_, mode) -> mode.name })
+    }
+
     /** Hidden from listings: an app set to Off. An Ask app stays listed so its refusal can queue a request. */
     fun hidden(pkg: String): Boolean = answer(pkg) == APP_OFF
 

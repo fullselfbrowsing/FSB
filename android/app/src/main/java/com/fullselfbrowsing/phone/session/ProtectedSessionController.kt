@@ -127,8 +127,8 @@ internal interface ProtectedSession {
     fun after(id: String, result: HandleResult): HandleResult
     fun interrupt(reason: Reason)
 
-    /** A raw gesture is about to be sent. True when it must not be. */
-    fun gestureRequired(): Boolean
+    /** Whether a raw gesture must not be sent now. Asking changes nothing: a session goes on (quick task 261221-5vr). */
+    fun gestureRefused(): Boolean
 
     /** The approval gate is about to open. True when it must not. */
     fun approvalRequired(): Boolean
@@ -331,10 +331,17 @@ internal class ProtectedSessionController(
         if (caller == null && cls !in NAMED) return null
         val callerRun = EnvelopeCodec.field(raw, "recordingRunId")
         var live = true
+        var listing = false
         var ending: Ending? = null
         synchronized(lock) {
             if (current != State.ACTIVE) {
                 live = false
+                return@synchronized
+            }
+            // Quick task 261221-5vr: list_tabs is every agent's while one of them drives the phone (DriverLease), so
+            // another agent's neither ends this session nor counts as a call of it.
+            if (type == DriverLease.LIST_TABS && caller != agent && generation == this.generation) {
+                listing = true
                 return@synchronized
             }
             val call = Tracked(id, generation, caller, arrivedAt, cls, tool, HeldStart.serverWaitMs(raw))
@@ -356,6 +363,7 @@ internal class ProtectedSessionController(
         }
         // The session ended between the two reads: answer as the state it is in now.
         if (!live) return before(raw, type, generation, arrivedAt)
+        if (listing) return null
         val started = ending
         if (started != null) {
             startEnd(started)
@@ -391,16 +399,19 @@ internal class ProtectedSessionController(
         startEnd(ending)
     }
 
-    override fun gestureRequired(): Boolean = required(Reason.GESTURE_REQUIRED)
+    /**
+     * True from the wake until the session is over. The touch-to-lock layer takes every touch in between, so a gesture
+     * of the agent's would lock the phone as the owner's touch does. Until 2026-12-21 a gesture ended the session as
+     * [Reason.GESTURE_REQUIRED] (D-04 of quick task 261216-j18). Now the call alone is refused.
+     */
+    override fun gestureRefused(): Boolean = state.let { it != State.IDLE && it != State.STOPPED }
 
-    override fun approvalRequired(): Boolean = required(Reason.APPROVAL_REQUIRED)
-
-    private fun required(reason: Reason): Boolean {
+    override fun approvalRequired(): Boolean {
         var ending: Ending? = null
         val refused = synchronized(lock) {
             when (current) {
                 State.ACTIVE -> {
-                    ending = beginEnd(reason, null)
+                    ending = beginEnd(Reason.APPROVAL_REQUIRED, null)
                     true
                 }
                 State.WAKING, State.AWAITING_AUTHENTICATION, State.RELOCKING, State.INTERRUPTED -> true

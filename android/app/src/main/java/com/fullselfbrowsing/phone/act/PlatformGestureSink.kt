@@ -28,7 +28,15 @@ class PlatformGestureSink(
     var scrollTargetOf: (String?, Boolean) -> ScrollChoice = { _, _ -> ScrollChoice.NoScroller }
     var scrollWith: (ScrollChoice.Target, (AccessibilityNodeInfo) -> Boolean) -> Boolean = { _, _ -> false }
     var surfaceProtected: () -> Boolean = { false }
-    /** Asked before any gesture is sent: false refuses it. A protected session ends on it (quick task 261216-j18). */
+    /**
+     * [surfaceProtected] for what only leaves the app in front: Home, a launch and a web address. It lets them go from
+     * FSB's own control panel once its owner has left it alone (quick task 261221-5vr).
+     */
+    var leaveProtected: () -> Boolean = { surfaceProtected() }
+    /**
+     * Asked before any gesture is sent: false refuses it, and the call answers gesture_blocked. A session FSB unlocked
+     * itself sends none, and goes on (quick task 261221-5vr).
+     */
     var beforeGesture: () -> Boolean = { true }
     // The platform's global actions (Back, Home, Recents). A seam, so which action each key name
     // asks for can be checked on the JVM without a running service.
@@ -75,6 +83,8 @@ class PlatformGestureSink(
     @Volatile
     private var unsure = false
     @Volatile
+    private var refused = false
+    @Volatile
     private var shortNote: String? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -85,6 +95,7 @@ class PlatformGestureSink(
         didPerform = false
         edge = false
         unsure = false
+        refused = false
         shortNote = null
     }
 
@@ -92,7 +103,12 @@ class PlatformGestureSink(
 
     override fun unconfirmed(): Boolean = unsure
 
+    override fun blocked(): Boolean = refused
+
     override fun note(): String? = shortNote
+
+    /** Whether a gesture may be sent now. One that may not is remembered for [blocked]. */
+    private fun mayGesture(): Boolean = beforeGesture().also { if (!it) refused = true }
 
     override fun armDrag(startX: Int, startY: Int, endX: Int, endY: Int, steps: Int) {
         dragStartX = startX
@@ -239,16 +255,16 @@ class PlatformGestureSink(
                     again is ScrollChoice.Target && swipeThrough(areaOf(again.node), forward, 0, null)
                 }
             },
-            pause = {
-                if (Looper.myLooper() == Looper.getMainLooper()) {
-                    false
-                } else {
-                    SystemClock.sleep(EDGE_PAUSE_MS)
-                    true
-                }
-            },
+            pause = ::pauseBetween,
         )
         didPerform = moves > 0 && seen == generation
+    }
+
+    /** The wait between two steps of one scroll. False on the main thread, which may not wait. */
+    private fun pauseBetween(): Boolean {
+        if (Looper.myLooper() == Looper.getMainLooper()) return false
+        SystemClock.sleep(EDGE_PAUSE_MS)
+        return true
     }
 
     /**
@@ -266,12 +282,13 @@ class PlatformGestureSink(
      * One scroll: the list's own scroll action when it takes one, otherwise swipes through the middle of the
      * list, or of the screen when nothing on it scrolls. Swipes of [amount] pixels when the caller asked for
      * a distance. A list already at its end that way is not swiped: that would pull to refresh, or open the
-     * notification shade or the app drawer.
+     * notification shade or the app drawer. Where no gesture may be sent, a distance goes by [scrollWithoutSwipe].
      */
     private fun scrollOnce(forward: Boolean, amount: Int, choice: ScrollChoice): Boolean {
         return when (choice) {
-            is ScrollChoice.Target -> {
-                (amount <= 0 && scrollWith(choice) { node -> node.performAction(scrollAction(forward)) }) ||
+            is ScrollChoice.Target -> when {
+                amount > 0 && !beforeGesture() -> scrollWithoutSwipe(forward, amount, choice)
+                else -> (amount <= 0 && scrollWith(choice) { node -> node.performAction(scrollAction(forward)) }) ||
                     swipeThrough(areaOf(choice.node), forward, amount, choice)
             }
             ScrollChoice.AtEdge -> {
@@ -284,10 +301,44 @@ class PlatformGestureSink(
     }
 
     /**
+     * Scrolls [list] by [amount] pixels with its own scroll action, in a session FSB unlocked itself. A list that takes
+     * an amount (Android 15) moves that far. Any other moves a page for each screen height of it, and the result says
+     * so. A list that takes no scroll action needs a gesture, so the call is refused as one.
+     */
+    private fun scrollWithoutSwipe(forward: Boolean, amount: Int, list: ScrollChoice.Target): Boolean {
+        val action = scrollAction(forward)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            val height = areaOf(list.node).height.coerceAtLeast(1)
+            val exact = scrollWith(list) { node ->
+                node.isGranularScrollingSupported && node.performAction(
+                    action,
+                    Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_SCROLL_AMOUNT_FLOAT, amount.toFloat() / height) },
+                )
+            }
+            if (exact) return true
+        }
+        val pages = ScrollPaths.pages(amount, service.resources?.displayMetrics?.heightPixels ?: 0)
+        val seen = generation
+        val moves = EdgeLoop.run(
+            maxSteps = pages,
+            stillOurs = { seen == generation && !surfaceProtected() },
+            step = { scrollWith(list) { node -> node.performAction(action) } },
+            pause = ::pauseBetween,
+        )
+        if (moves == 0) {
+            refused = true
+            return false
+        }
+        shortNote = "scrolled by pages, $moves of $pages: a session FSB unlocked sends no swipe"
+        return seen == generation
+    }
+
+    /**
      * Swipes through [area]. Each swipe after the first runs only while the list still says it can move that
      * way. A long amount cut short by the swipe cap says how far it went.
      */
     private fun swipeThrough(area: Area, forward: Boolean, amount: Int, list: ScrollChoice.Target?): Boolean {
+        if (!mayGesture()) return false
         val inside = area.inside(safeArea()) ?: return false
         val plan = ScrollPaths.swipes(inside, forward, amount, minTravel())
         if (plan.paths.isEmpty()) return false
@@ -398,7 +449,7 @@ class PlatformGestureSink(
     }
 
     override fun home() {
-        didPerform = !surfaceProtected() && globalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+        didPerform = !leaveProtected() && globalAction(AccessibilityService.GLOBAL_ACTION_HOME)
     }
 
     private fun recents() {
@@ -411,7 +462,7 @@ class PlatformGestureSink(
         } catch (_: Exception) {
             null
         }
-        if (surfaceProtected() || parsed == null || (parsed.scheme != "https" && parsed.scheme != "http")) {
+        if (leaveProtected() || parsed == null || (parsed.scheme != "https" && parsed.scheme != "http")) {
             didPerform = false
             return
         }
@@ -426,7 +477,7 @@ class PlatformGestureSink(
     }
 
     override fun launch(packageName: String) {
-        if (surfaceProtected() || AppAccess.answerTarget(packageName) != null) {
+        if (leaveProtected() || AppAccess.answerTarget(packageName) != null) {
             didPerform = false
             return
         }
@@ -503,7 +554,7 @@ class PlatformGestureSink(
      */
     fun dispatch(gesture: GestureDescription, strokes: Int, durationMs: Long, start: Pair<Int, Int>?, seen: Int): Boolean {
         if (surfaceProtected() || strokes <= 0 || strokes > 20 || durationMs > 60_000L) return false
-        if (!beforeGesture()) return false
+        if (!mayGesture()) return false
         val release = hold(gesture, durationMs)
         val wait = GestureWait()
         inFlight = wait

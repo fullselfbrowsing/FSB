@@ -49,6 +49,7 @@ class AppAccessActionsTest {
             when (id) {
                 21 -> "com.example.off"
                 22 -> "com.example.ask"
+                23 -> "com.fullselfbrowsing.phone"
                 else -> null
             }
         },
@@ -99,6 +100,27 @@ class AppAccessActionsTest {
         assertEquals("app_off", run("open_tab", """{"url":"app://com.example.off"}""").errorCode)
         assertEquals("app_ask", run("open_tab", """{"url":"app://com.example.ask"}""").errorCode)
         assertEquals(0, sink.launches)
+        assertFalse(supervisor.selfDisabled)
+    }
+
+    @Test
+    fun fsbsOwnAppIsLeftButNeverOpened() {
+        // Quick task 261221-5vr. The settings tool is the agent's way to FSB's settings.
+        for (url in listOf("app://com.fullselfbrowsing.phone", "app://com.fullselfbrowsing.phone/", "com.fullselfbrowsing.phone")) {
+            assertEquals(url, "own_app", run("open_tab", """{"url":"$url"}""").errorCode)
+            assertEquals(url, "own_app", run("navigate", """{"url":"$url"}""").errorCode)
+        }
+        assertEquals("own_app", run("switch_tab", """{"tabId":23}""").errorCode)
+        assertEquals(0, sink.launches)
+        assertTrue(asked.isEmpty())
+        assertTrue((ResultWords.fields("own_app")["recoveryHint"] as String).contains("settings tool"))
+        // From FSB's own app, home, close_tab and another app work, and a run of them is never stuck.
+        front = "com.fullselfbrowsing.phone"
+        repeat(8) {
+            assertTrue(run("open_tab", """{"url":"app://com.example.mail"}""").success)
+            assertTrue(run("close_tab", "{}").success)
+            assertTrue(run("keyPress", """{"key":"home"}""").success)
+        }
         assertFalse(supervisor.selfDisabled)
     }
 

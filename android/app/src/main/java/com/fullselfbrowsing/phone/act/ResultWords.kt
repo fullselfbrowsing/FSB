@@ -33,6 +33,18 @@ object ResultWords {
         "Ask the owner to leave the FSB app on the phone, then retry. Do not retry in a loop while it is open.",
     )
 
+    /** confirmation_pending while the FSB app's control panel alone is in front, which the agent may leave (261221-5vr). */
+    val CONTROL_PANEL = Words(
+        "The FSB app is open on the phone. The agent may not read it or act in it, but it may leave it.",
+        "Leave it with press_key home, or open another app with open_tab or navigate, then go on. To read or change FSB's settings, leave the app first and then call the settings tool.",
+    )
+
+    /** confirmation_pending for a call that would leave the control panel while its owner is using it (261221-5vr). */
+    val OWNER_IN_APP = Words(
+        "The phone's owner touched the FSB app less than 15 seconds ago, so the agent may not take them out of it yet.",
+        "Wait 15 seconds, then send the call again. If the owner is still using the app, ask them to tell you when they are done.",
+    )
+
     /**
      * confirmation_pending while a vault fill is in flight and no FSB screen is in front. A login fill shows nothing
      * on the phone, so OWN_SCREEN's words would send the owner to leave a screen that is not open (review IN-06).
@@ -186,6 +198,27 @@ object ResultWords {
             "The phone's owner set this app to Ask in FSB on the phone, so the agent may use it only after the owner grants it. A request may be waiting on the phone, but there is none for a while after the owner denies one.",
             "Ask the user to open FSB on the phone and, under Rules, tap Grant for this app or set it to Auto, then retry the call once. Do not retry in a loop before they do.",
         ),
+        // FSB's own app, its settings, and one agent at a time (quick task 261221-5vr).
+        "own_app" to Words(
+            "That is the FSB app itself, which is the owner's. The agent may not open it.",
+            "Call the settings tool to read FSB's settings on the phone or to change the ones an agent may change. For anything else in the app, ask the user.",
+        ),
+        "SETTING_UNKNOWN_KEY" to Words(
+            "FSB on the phone has no setting with that key.",
+            "Call settings with no arguments to list the phone's settings.",
+        ),
+        "SETTING_READ_ONLY" to Words(
+            "Only the phone's owner can change that setting.",
+            "Ask the user to change it in the FSB app on the phone.",
+        ),
+        "SETTING_VALUE_INVALID" to Words(
+            "That value does not fit the setting.",
+            "Call settings with only the key to see its type and allowed values.",
+        ),
+        "phone_in_use" to Words(
+            "Another agent is using the phone, and one agent uses it at a time, so this call did not run.",
+            "The phone is free when that agent ends its task or has sent nothing for two minutes. Wait, then send the call again, or tell the user. list_browsers and list_tabs still work.",
+        ),
         "system_screen_not_in_front" to Words(
             "That point or element is on Android's permission screen or package installer, which is not the app in front, or on a window the phone could not read yet, which may be one of them, so the phone did not touch it. A tap on either screen needs the owner's approval, and the phone asks for it only while that screen is the app in front.",
             "Wait a moment, then call get_page_snapshot. Send the tap again only if the snapshot now lists the element at that point in an ordinary app. Otherwise ask the user what is on the screen: if the permission screen or the installer should get the tap, the user brings it to the front, you send the tap again, and the owner approves it on the phone.",
@@ -337,6 +370,11 @@ object ResultWords {
             "Someone touched the phone while the agent was working, so FSB stopped the agent's session and locked the phone.",
             "Do not retry. Tell the user; the owner unlocks the phone and taps Resume agent in the FSB app before the phone takes another call.",
         ),
+        "gesture_blocked" to Words(
+            "This call needs a touch gesture, and FSB sends none while the phone is in a session it unlocked itself, so nothing was sent. The session is still open.",
+            "Act through refs from get_page_snapshot, which need no gesture. If only a gesture will do, ask the owner to unlock the phone by hand, and send the call again after that.",
+        ),
+        // An end that a build before 261221-5vr stored.
         "gesture_required" to Words(
             "This call needed a raw touch gesture, which a protected session never sends, so FSB stopped the session and locked the phone.",
             "Do not retry the same call. Tell the user; the owner unlocks the phone and taps Resume agent in the FSB app, then act through refs from get_page_snapshot, which need no gesture.",

@@ -91,14 +91,18 @@ import com.fullselfbrowsing.phone.session.AndroidProtectedSession
 import com.fullselfbrowsing.phone.session.ProtectedSessionController
 import com.fullselfbrowsing.phone.session.Reason
 import com.fullselfbrowsing.phone.session.TestLockScreen
+import com.fullselfbrowsing.phone.shell.AgentSettings
 import com.fullselfbrowsing.phone.shell.ConfirmationActivity
 import com.fullselfbrowsing.phone.shell.ConsentActivity
+import com.fullselfbrowsing.phone.shell.OwnScreen
 import com.fullselfbrowsing.phone.shell.PairScanActivity
 import com.fullselfbrowsing.phone.shell.ReplyGrantActivity
 import com.fullselfbrowsing.phone.shell.VaultSurface
 import com.fullselfbrowsing.phone.trigger.LiveTriggers
+import com.fullselfbrowsing.phone.vault.LockState
 import com.fullselfbrowsing.phone.vault.VaultController
 import com.fullselfbrowsing.phone.vault.VaultForeground
+import com.fullselfbrowsing.phone.vault.VaultLock
 import com.fullselfbrowsing.phone.vault.VaultStore
 import com.fullselfbrowsing.phone.shell.HandsetState
 import com.fullselfbrowsing.phone.shell.PhoneAppearance
@@ -161,6 +165,14 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
     private val memory by lazy { PackageMemory(File(filesDir, PackageMemory.FILE)) }
     private val triggers = LiveTriggers(refs, secrets)
+    /** The settings tool. The app rules it reads cover every app with a launcher icon, as the Rules tab does. */
+    private val agentSettings by lazy {
+        AgentSettings(this, rules = {
+            catalog.refreshIfOlder(packageManager, SystemClock.elapsedRealtime())
+            feedLaunchable()
+            AppAccess.rules(catalog.list().map { it.packageName })
+        })
+    }
     private val changedPackages = PendingContentChanges()
     private val observationThread = HandlerThread("fsb-screen-observation")
     private lateinit var observationHandler: Handler
@@ -250,6 +262,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             }
             // A login fill shows nothing, so it is not worded as the FSB app's screen in front (review IN-06).
             client.privateSurfaceWords = { privateSurfaceWords() }
+            client.ownScreen = { ownScreen() }
             client.screenGuard = { screenRefusal(readWindows()) }
             // The protected session sees every call but the ping first, and every answer it did not write itself.
             client.callFilter = { raw, type, generation, arrivedAt -> protectedSession.before(raw, type, generation, arrivedAt) }
@@ -425,8 +438,12 @@ class PhoneAccessibilityService : AccessibilityService() {
         platformSink.surfaceProtected = {
             supervisor.selfDisabled || deviceUiVisible() || protectedSession.screenUnsafe() || (protectedSession.enabled && asleepOrLocked())
         }
-        // A raw gesture ends a protected session before it is sent, and is refused while one wakes or relocks.
-        platformSink.beforeGesture = { !protectedSession.gestureRequired() }
+        // The same, but for FSB's own control panel once its owner has left it alone: the agent may leave that.
+        platformSink.leaveProtected = {
+            supervisor.selfDisabled || ownUiHolds() || protectedSession.screenUnsafe() || (protectedSession.enabled && asleepOrLocked())
+        }
+        // A raw gesture is refused from the wake of a protected session until it is over, and the session goes on.
+        platformSink.beforeGesture = { !protectedSession.gestureRefused() }
         platformSink.pointRefused = { x, y ->
             ShownWindows.touchRefused(settledWindows(x, y), x, y, AppAccess::answer, platformSink.approvedScreen)
         }
@@ -676,6 +693,9 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val type = event?.eventType ?: return
+        // A touch in a dialog of the control panel, or on the keyboard, reaches no activity (quick task 261221-5vr).
+        if (ConsentActivity.showing && (type == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START ||
+                type in OWNER_INPUT && event.packageName?.toString() == packageName)) ConsentActivity.touched()
         // During a protected session the touch-to-lock layer takes the touch, so it is not a pause too.
         if (type == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START && !protectedSession.active) {
             val app = foregroundInfo().packageName
@@ -866,7 +886,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                 val switched = if (dispatched.tool == "switch_tab") {
                     EnvelopeCodec.field(raw, "tabId")?.toIntOrNull()?.let(::packageForWindow)
                 } else null
-                memory.observed(launchPackage ?: switched ?: pkg, dispatched.tool)
+                // Leaving FSB's own app is nothing done in it.
+                (launchPackage ?: switched ?: pkg).takeIf { it != packageName }?.let { memory.observed(it, dispatched.tool) }
                 if (journal != null && session != null) {
                     journal.record(pkg, dispatched.tool, EffectClassifier.classify(label, dispatched.tool), launchPackage)
                         ?.let { stills.afterAction(session, dispatched.tool, it.summary, it.packageName) }
@@ -1067,9 +1088,11 @@ class PhoneAccessibilityService : AccessibilityService() {
         memory.clear()
     }
 
-    private fun recordingBlocked(foregroundPackage: String = foregroundInfo().packageName): Boolean =
-        supervisor.selfDisabled || locked() || bridge.dropped || deviceUiVisible() ||
-            AppAccess.hidden(foregroundPackage)
+    private fun recordingBlocked(
+        foregroundPackage: String = foregroundInfo().packageName,
+        ownUi: Boolean = deviceUiVisible(),
+    ): Boolean =
+        supervisor.selfDisabled || locked() || bridge.dropped || ownUi || AppAccess.hidden(foregroundPackage)
 
     private fun dispatchPerception(raw: String): HandleResult {
         val type = EnvelopeCodec.field(raw, "type")
@@ -1090,7 +1113,8 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     private fun listAppWindows(): HandleResult {
         if (locked() && protectedSession.enabled) return HandleResult(false, ProtectedSessionController.PHONE_ASLEEP)
-        if (recordingBlocked()) return HandleResult(false, "observation_unavailable")
+        // The listing names no window of FSB's, so it may be read from the control panel to leave it.
+        if (recordingBlocked(ownUi = ownUiHolds())) return HandleResult(false, "observation_unavailable")
         val tabs = appWindows().map { window ->
             tabRow(window.id, window.pkg, window.active, AppAccess.answer(window.pkg) == AppAccess.APP_ASK) {
                 val label = runCatching {
@@ -1208,10 +1232,22 @@ class PhoneAccessibilityService : AccessibilityService() {
             }
         }
 
+    /** The app of one window, or null when the id names none or its app has two. A window of FSB's own app is FSB's. */
     private fun packageForWindow(id: Int): String? {
+        if (ownWindow(id)) return packageName
         val windows = appWindows()
         val target = windows.firstOrNull { it.id == id } ?: return null
         return target.pkg.takeIf { pkg -> windows.count { it.pkg == pkg } == 1 }
+    }
+
+    private fun ownWindow(id: Int): Boolean {
+        val current = getWindows().orEmpty()
+        return try {
+            val root = current.firstOrNull { it.id == id && it.type == AccessibilityWindowInfo.TYPE_APPLICATION }?.root ?: return false
+            try { root.packageName?.toString() == packageName } finally { root.recycle() }
+        } finally {
+            current.forEach { it.recycle() }
+        }
     }
 
     private fun appWindows(): List<AppWindow> {
@@ -1273,6 +1309,9 @@ class PhoneAccessibilityService : AccessibilityService() {
                 HandleResult(true, null, mapOf("memories" to matches))
             }
             "mcp:get-memory" -> HandleResult(true, null, mapOf("stats" to memory.stats(domain)))
+            AgentSettings.READ -> agentSettings.handle(type, payload)
+            AgentSettings.WRITE ->
+                if (pauseLatch.paused) HandleResult(false, "paused") else agentSettings.handle(type, payload)
             else -> {
                 val named = requested ?: return HandleResult(false, "guide_not_found")
                 val guide = PackageGuides.text[named] ?: return HandleResult(false, "guide_not_found")
@@ -1408,8 +1447,30 @@ class PhoneAccessibilityService : AccessibilityService() {
         val fillAlone = vault.busy && !VaultSurface.visible && !capabilities.busy && approvedAction == null &&
             !ReplyGrantActivity.isShowing() && !ConsentActivity.showing && !PairScanActivity.showing &&
             !PairScanActivity.awaitingCameraPermission && !ConsentActivity.awaitingNotificationPermission
-        return if (fillAlone) ResultWords.VAULT_FILL else ResultWords.OWN_SCREEN
+        return when {
+            fillAlone -> ResultWords.VAULT_FILL
+            ownScreen() != OwnScreen.CLOSED -> ResultWords.CONTROL_PANEL
+            else -> ResultWords.OWN_SCREEN
+        }
     }
+
+    /**
+     * What FSB's own screens allow a call that only leaves them (quick task 261221-5vr). A Vault tab behind its PIN
+     * shows nothing of the vault, so it counts as the control panel it is part of. An open one, a picker it opened, and
+     * a prompt of its own do not.
+     */
+    private fun ownScreen(): OwnScreen {
+        val vaultHolds = vault.busy || VaultSurface.prompting ||
+            (VaultSurface.visible && VaultLock.state.value != LockState.Locked)
+        val held = vaultHolds || gateVisible || ConfirmationActivity.isShowing() || approvedAction != null ||
+            capabilities.busy || ReplyGrantActivity.isShowing() || PairScanActivity.showing ||
+            PairScanActivity.awaitingCameraPermission || ConsentActivity.awaitingNotificationPermission ||
+            protectedSession.ownScreenShowing
+        return OwnScreen.of(ConsentActivity.showing && ConsentActivity.panelShown, held, ConsentActivity.quietMs)
+    }
+
+    /** An FSB screen is up that the agent may not leave now. */
+    private fun ownUiHolds(): Boolean = deviceUiVisible() && ownScreen() != OwnScreen.LEAVABLE
 
     private fun deviceUiVisible(): Boolean =
         vaultSurfaceProtected() || ReplyGrantActivity.isShowing() || ConsentActivity.showing ||
@@ -1430,7 +1491,13 @@ class PhoneAccessibilityService : AccessibilityService() {
     companion object {
         private val observationTypes = setOf(
             "mcp:trigger", "mcp:stop-trigger", "mcp:get-trigger-status", "mcp:list-triggers",
-            "mcp:search-memory", "mcp:get-memory", "mcp:get-site-guides",
+            "mcp:search-memory", "mcp:get-memory", "mcp:get-site-guides", AgentSettings.READ, AgentSettings.WRITE,
+        )
+
+        /** What the owner does in a dialog or on the keyboard, as events of FSB's own package. */
+        private val OWNER_INPUT = setOf(
+            AccessibilityEvent.TYPE_VIEW_CLICKED, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED,
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
         )
         private val connected = MutableStateFlow<PhoneAccessibilityService?>(null)
 

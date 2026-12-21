@@ -130,9 +130,10 @@ The tool names are the browser's. On a phone they mean:
 | Recent apps, home | `press_key` with `recents` or `home`; `close_tab` goes home |
 | Back | `go_back` |
 | Settings pages, shortcuts, share | `search_capabilities`, then `invoke_capability` |
+| FSB's own settings on the phone | `settings`; it changes only the safe ones |
 | Browser-only tools | Refused with `TOOL_NOT_ON_PHONE` and a hint; nothing is sent |
 
-The browser-only tools are `hover`, `execute_js`, `upload_file`, `drop_file`, `set_attribute`, `fill_sheet`, `read_sheet`, `search`, `go_forward`, and `refresh`. The task runner (`run_task`, `stop_task`, `get_task_status`), `settings`, and the two replay tools `get_session_replay` and `replay_session` are refused on a phone the same way. A phone's recordings are watched on the phone, so the hint for a replay tool names `list_sessions`, `get_session_detail` and `get_logs`. A refused call sends nothing to the phone and nothing to any browser. The separate `back` tool an earlier build had is gone. `go_back` does the same thing.
+The browser-only tools are `hover`, `execute_js`, `upload_file`, `drop_file`, `set_attribute`, `fill_sheet`, `read_sheet`, `search`, `go_forward`, and `refresh`. The task runner (`run_task`, `stop_task`, `get_task_status`) and the two replay tools `get_session_replay` and `replay_session` are refused on a phone the same way. A phone's recordings are watched on the phone, so the hint for a replay tool names `list_sessions`, `get_session_detail` and `get_logs`. A refused call sends nothing to the phone and nothing to any browser. The separate `back` tool an earlier build had is gone. `go_back` does the same thing.
 
 `capture_screenshot` on a phone returns the screen as the JPEG or PNG image the app sends. An answer whose image is missing, or whose bytes are not of the type it names, is returned as the error `SCREENSHOT_CAPTURE_FAILED` and not as an image. A browser's screenshot is read as before.
 

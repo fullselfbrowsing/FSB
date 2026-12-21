@@ -57,7 +57,9 @@ describe('phone refusal words through the real formatter', () => {
   test('every phone code reads as its own reason, never the generic page-state refusal', () => {
     for (const { code, why, next } of entries) {
       const text = textOf({ success: false, errorCode: code, error: why, recoveryHint: next });
-      assert.ok(text.includes(`Why: ${why}`), `${code}: ${text}`);
+      // The settings tool's codes are printed before their sentence (errors.ts, the SETTING_ branch).
+      const reason = code.startsWith('SETTING_') ? `${code}: ${why}` : why;
+      assert.ok(text.includes(`Why: ${reason}`), `${code}: ${text}`);
       assert.ok(!text.includes(GENERIC), `${code}: ${text}`);
       assert.ok(!text.includes('Raw error:'), `${code}: ${text}`);
       if (VAULT_CODE.test(code)) {

@@ -176,7 +176,7 @@ internal class AndroidProtectedSession(
         controller.before(raw, type, generation, arrivedAt)
     override fun after(id: String, result: HandleResult): HandleResult = controller.after(id, result)
     override fun interrupt(reason: Reason): Unit = controller.interrupt(reason)
-    override fun gestureRequired(): Boolean = controller.gestureRequired()
+    override fun gestureRefused(): Boolean = controller.gestureRefused()
     override fun approvalRequired(): Boolean = controller.approvalRequired()
     override fun authSocketOpened(): Unit = controller.authSocketOpened()
     override fun connectionLost(): Unit = controller.connectionLost()

@@ -60,6 +60,30 @@ class ActionExecutorTest {
     }
 
     @Test
+    fun aGestureASessionDoesNotSendIsNeverReportedAsDone() {
+        // Quick task 261221-5vr.
+        val harness = harness()
+        seed(harness.refs)
+        harness.sink.performedOk = false
+        harness.sink.blockedOk = true
+        val calls = listOf(
+            "cdpClickAt" to """{"x":10,"y":20}""", "cdpDoubleClickAt" to """{"x":10,"y":20}""",
+            "cdpDrag" to """{"startX":10,"startY":20,"endX":200,"endY":400}""", "scroll" to """{"direction":"down","amount":400}""",
+            "cdpScrollAt" to """{"x":10,"y":20,"deltaY":400}""", "doubleClick" to """{"ref":"e5"}""",
+        )
+        for ((tool, params) in calls) {
+            val result = harness.executor.execute(frame(tool, params))
+            assertFalse(tool, result.success)
+            assertEquals(tool, "gesture_blocked", result.errorCode)
+        }
+        // One the platform took and never confirmed keeps its own words, and one that ran is done.
+        harness.sink.unconfirmedOk = true
+        assertEquals(ResultWords.GESTURE_UNCONFIRMED, harness.executor.execute(frame("cdpClickAt", """{"x":11,"y":20}""")).errorCode)
+        harness.sink.performedOk = true
+        assertTrue(harness.executor.execute(frame("cdpClickAt", """{"x":12,"y":20}""")).success)
+    }
+
+    @Test
     fun theHighlightLooksUpOnlyARefAndItsFailureNeverFailsTheAction() {
         val asked = mutableListOf<String>()
         val harness = harness(targetLookup = { ref ->
@@ -283,12 +307,14 @@ class RecordingSink : GestureSink {
     val strokes = ArrayList<Triple<Int, Int, Long>>()
     var edgeOk = false
     var unconfirmedOk = false
+    var blockedOk = false
     var noteText: String? = null
 
     override fun doubleTap() { doubleTaps += 1 }
     override fun stroke(x: Int, y: Int, durationMs: Long) { strokes.add(Triple(x, y, durationMs)) }
     override fun atEdge(): Boolean = edgeOk
     override fun unconfirmed(): Boolean = unconfirmedOk
+    override fun blocked(): Boolean = blockedOk
     override fun note(): String? = noteText
 
     override fun click() {

@@ -157,6 +157,7 @@ class ConsentActivity : ComponentActivity() {
         LaunchedEffect(rulesRequest) { hold { onRulesRequest(rulesRequest) } }
         LaunchedEffect(bound) { hold { onBound(bound) } }
         LaunchedEffect(unpairs) { hold { onUnpairs(unpairs) } }
+        SideEffect { panelShown = shellScreen(stopped.isNotEmpty(), qr != null, bound, panel) == ShellScreen.Panel }
         when (shellScreen(stopped.isNotEmpty(), qr != null, bound, panel)) {
             ShellScreen.Stopped -> Page {
                 Header("Stopped")
@@ -292,9 +293,16 @@ class ConsentActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        touched()
         showing = true
         // Back within a picker hold keeps the Vault tab unlocked; back after it, or with the clock gone back, locks it.
         VaultLock.cameBack(SystemClock.elapsedRealtime())
+    }
+
+    /** A touch or a key in this window. The service adds what a dialog's window or the keyboard takes. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        touched()
     }
 
     override fun onStop() {
@@ -342,6 +350,20 @@ class ConsentActivity : ComponentActivity() {
     companion object {
         @Volatile internal var showing = false
             private set
+
+        /** The shell shows the control panel: not pairing, not a code under review, not the stop screen. */
+        @Volatile internal var panelShown = false
+            private set
+
+        /** When the owner last touched this app or came back to it, in elapsed realtime (quick task 261221-5vr). */
+        @Volatile private var touchedAt = 0L
+
+        internal fun touched() {
+            touchedAt = SystemClock.elapsedRealtime()
+        }
+
+        /** How long this app has been left alone. */
+        internal val quietMs: Long get() = SystemClock.elapsedRealtime() - touchedAt
 
         private const val NOTIFICATION_ASK = "notification-ask-opened-at"
 

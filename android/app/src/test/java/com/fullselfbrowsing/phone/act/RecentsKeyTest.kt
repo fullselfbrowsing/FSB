@@ -41,10 +41,10 @@ class RecentsKeyTest {
         assertTrue(sink.contains("\"keycode_app_switch\""))
         val action = sink.lines().filter { it.contains("GLOBAL_ACTION_RECENTS") }
         assertEquals(1, action.size)
-        // The same guard home uses: nothing is performed over the app's own protected screens.
+        // Nothing is performed over the app's own protected screens. Home alone may leave a quiet control panel (261221-5vr).
         assertTrue(action.single().contains("!surfaceProtected() &&"))
         val home = sink.lines().single { it.contains("GLOBAL_ACTION_HOME") }
-        assertEquals(home.replace("GLOBAL_ACTION_HOME", "GLOBAL_ACTION_RECENTS"), action.single())
+        assertEquals(home.replace("GLOBAL_ACTION_HOME", "GLOBAL_ACTION_RECENTS").replace("leaveProtected", "surfaceProtected"), action.single())
     }
 
     @Test
@@ -74,7 +74,13 @@ class RecentsKeyTest {
         sink.surfaceProtected = { true }
         assertFalse(sink.key("recents"))
         assertFalse(sink.key("keycode_app_switch"))
+        assertFalse("without its own check, home is refused with the rest", sink.key("home"))
         assertEquals(emptyList<Int>(), asked)
+        sink.leaveProtected = { false }
+        assertTrue(sink.key("home"))
+        assertFalse(sink.key("back"))
+        assertFalse(sink.key("recents"))
+        assertEquals(listOf(AccessibilityService.GLOBAL_ACTION_HOME), asked)
     }
 
     /** A service that is never bound. The platform's own calls are not reached: the sink's seam answers them. */

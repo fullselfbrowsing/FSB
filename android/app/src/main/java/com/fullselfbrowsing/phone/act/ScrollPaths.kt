@@ -78,5 +78,12 @@ internal object ScrollPaths {
         return SwipePlan(paths, moved)
     }
 
+    /**
+     * How many of a list's own one-page scrolls stand in for [amount] pixels where no swipe may be sent: one for each
+     * screen height of it, at least one and at most [MAX_SWIPES].
+     */
+    fun pages(amount: Int, screenHeight: Int): Int =
+        if (screenHeight <= 0) 1 else ((amount.toLong() + screenHeight - 1) / screenHeight).coerceIn(1L, MAX_SWIPES.toLong()).toInt()
+
     const val MAX_SWIPES = 10
 }

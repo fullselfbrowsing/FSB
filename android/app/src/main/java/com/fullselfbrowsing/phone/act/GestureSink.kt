@@ -42,6 +42,8 @@ interface GestureSink {
     fun atEdge(): Boolean = false
     /** Whether the last gesture was taken by the platform and never confirmed. It may have run. */
     fun unconfirmed(): Boolean = false
+    /** Whether the last action needed a gesture that a session FSB unlocked itself does not send. Nothing was sent. */
+    fun blocked(): Boolean = false
     /** What the last action did when it did less than it was asked, such as a long scroll cut short. */
     fun note(): String? = null
     /**
