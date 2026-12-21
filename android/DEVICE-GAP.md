@@ -719,6 +719,8 @@ Older checks above name things as they were then. Rules is now Safeguard, Kill S
 13. The whole app with TalkBack. The forms, the player and the approval sheets at the largest text size.
 14. Share a reply, opened by an app that offers one.
 15. Export logs from Debug mode after a real session. Read the file: tool names, results, timings and connection events, and nothing from the screen.
+16. With FSB in a language other than English, have the agent open Wi-Fi settings through `invoke_capability`: the approval is in that language, except the app's package name. A shared reply that ends in "?" keeps "Confirm this action?" as its title, with the message under it.
+17. On Android 13 or later with the phone in Português (Brasil), choose Português (Brasil) in Settings and save: "Unsaved changes" goes away. Do the same back to Same as phone.
 
 **Known and left as they are:**
 

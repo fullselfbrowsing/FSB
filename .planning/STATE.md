@@ -212,6 +212,7 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 | 261221-84k | Show the status pill in session playback again: the player draws it with the live pill's own code from what each action's recording keeps; older recordings play without it; not yet checked on the S24 | 2026-12-21 | 4a5a148 | [261221-84k-show-the-status-pill-in-session-playback](./quick/261221-84k-show-the-status-pill-in-session-playback/) |
 | 261221-8yq | Anonymous telemetry on the phone app, the same as the extension's in PR 212: usage beats and failure diagnostics while a terminal is connected, with two switches in Settings; not yet checked on the S24 | 2026-12-21 | e273207 | [261221-8yq-anonymous-telemetry-on-the-phone-app-usa](./quick/261221-8yq-anonymous-telemetry-on-the-phone-app-usa/) |
 | 261221-9he | Show the install ID in Settings, and count a read as the client its agent last named; the first reports checked on the S24, the rest cut short when the owner stopped the agent | 2026-12-21 | 88229f4 | [261221-9he-show-the-install-id-in-settings](./quick/261221-9he-show-the-install-id-in-settings/) |
+| 261221-gbv | Fix the three findings of the branch review: a capability's approval in the app's language, only the supervisor's own question as the sheet's title, and the Save bar closed after every language choice; not run on a phone | 2026-12-21 | 00930bd | [261221-gbv-fix-the-review-findings-approvals-in-the](./quick/261221-gbv-fix-the-review-findings-approvals-in-the/) |
 
 ## Deferred Items
 
