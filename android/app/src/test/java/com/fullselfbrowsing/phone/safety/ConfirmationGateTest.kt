@@ -174,6 +174,19 @@ class ConfirmationGateTest {
         assertTrue(vault.contains("if (error == \"vault_timed_out\") ConfirmationGate.TIMEOUT else ConfirmationGate.CANCELLED"))
     }
 
+    /** A capability's details end with the agent's own text, so a question there is not the sheet's question. */
+    @Test
+    fun onlyTheSupervisorsOwnQuestionIsTheSheetsTitle() {
+        assertEquals("Send this message?", ApprovalCopy.title(payment = false, details = "Send this message?"))
+        assertEquals("Approve this deletion?", ApprovalCopy.title(payment = false, details = "Approve this deletion?"))
+        assertEquals("Fill your card?", ApprovalCopy.title(payment = true, details = "Work card, Visa 4242"))
+        val asked = "Confirm this action?"
+        assertEquals(asked, ApprovalCopy.title(payment = false, details = ApprovalCopy.reply("com.example.chat", "Family", "Are you free tonight?")))
+        assertEquals(asked, ApprovalCopy.title(payment = false, details = ApprovalCopy.opens("Find a place in Google Maps", "com.example.maps", "Where is the station?")))
+        assertEquals(asked, ApprovalCopy.title(payment = false, details = "Review the requested action on your phone."))
+        assertEquals(asked, ApprovalCopy.title(payment = false, details = null))
+    }
+
     /**
      * D-01: the approval sheet answers the prompt and nothing else. It has Decline and its confirm button (Allow, Send
      * or Fill card) only, no Stop, and never ends the pairing; the Kill Switch, the notification's Kill and the volume

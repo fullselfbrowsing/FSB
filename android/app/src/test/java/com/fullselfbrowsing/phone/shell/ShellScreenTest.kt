@@ -356,6 +356,21 @@ class ShellScreenTest {
         assertTrue(panel.contains("internal fun Toggle(label: String, checked: Boolean, enabled: Boolean = true, change: (Boolean) -> Unit)"))
     }
 
+    /**
+     * Android 13 and later say nothing to the app when a chosen language is the one it is already in, so Save would
+     * leave "Unsaved changes" up. A JVM test has no LocaleManager: this holds the wiring, android/DEVICE-GAP.md the check.
+     */
+    @Test
+    fun theSavedLanguageIsReadAgainAfterEveryChoice() {
+        val saved = repoFile("$shell/SettingsTab.kt").substringAfter("internal fun savedSettings()").substringBefore("\n}\n")
+        assertTrue(saved.contains("val choices by Languages.choices.collectAsState()"))
+        assertTrue(saved.contains("remember(LocalConfiguration.current, choices) { Languages.chosen(context) }"))
+        val choose = repoFile("$shell/Languages.kt").substringAfter("fun choose(").substringBefore("\n    }\n")
+        assertTrue(choose.trimEnd().endsWith("made.value++"))
+        // No way out before it, also for a choice that was already stored.
+        assertFalse(choose.contains("return"))
+    }
+
     private fun repoFile(relative: String): String {
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
         return File(root, relative).readText()

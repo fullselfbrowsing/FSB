@@ -8,6 +8,8 @@ import android.os.Build
 import android.os.LocaleList
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.act.AppNames
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
 
 /** A language the app's words are in: its tag, and its own name for itself. */
@@ -40,6 +42,14 @@ internal object Languages {
     /** The choice of the phone's own language, whichever that is. */
     const val PHONE = ""
 
+    private val made = MutableStateFlow(0)
+
+    /**
+     * How many choices were made here. A screen that shows the choice reads it again with each one: the system makes no
+     * screen again for a language the app is already in, such as Brazilian Portuguese chosen on a phone set to it.
+     */
+    val choices: StateFlow<Int> = made
+
     /** Where Android 11 and 12 keep the choice, in [PhoneAppearance.prefs]. */
     private const val KEY = "language"
 
@@ -69,7 +79,11 @@ internal object Languages {
 
     /** Keeps the choice and shows it at once, on [context]'s own screen and in the notification. */
     fun choose(context: Context, tag: String) {
-        if (tag == chosen(context)) return
+        if (tag != chosen(context)) keep(context, tag)
+        made.value++
+    }
+
+    private fun keep(context: Context, tag: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             context.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(tag)
             return

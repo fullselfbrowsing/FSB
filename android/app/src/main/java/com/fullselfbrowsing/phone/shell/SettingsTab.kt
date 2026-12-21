@@ -98,14 +98,15 @@ internal data class SettingsDraft(val look: PhoneAppearance, val phone: PhoneSet
     }
 }
 
-/** What is stored now, re-read whenever any of the three stores changes, so the panel's draft follows a save. */
+/** What is stored now, re-read whenever a store changes or a language is chosen, so the panel's draft follows a save. */
 @Composable
 internal fun savedSettings(): SettingsDraft {
     val look = appearance()
     val phone = phoneSettings()
     val (priceAsRead, priceAs) = savedPriceAs()
     val context = LocalContext.current
-    val language = remember(LocalConfiguration.current) { Languages.chosen(context) }
+    val choices by Languages.choices.collectAsState()
+    val language = remember(LocalConfiguration.current, choices) { Languages.chosen(context) }
     return remember(look, phone, priceAs, priceAsRead, language) { SettingsDraft(look, phone, priceAs, priceAsRead, language) }
 }
 

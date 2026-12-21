@@ -20,18 +20,41 @@ internal object ApprovalCopy {
         "Review the requested action on your phone." to R.string.approval_review,
     )
 
+    /** What each capability does, as `CapabilityCatalog` tells the agent. A shortcut an app names itself is not here. */
+    private val does = mapOf(
+        "Open Wi-Fi settings" to R.string.approval_does_wifi,
+        "Open display and brightness settings" to R.string.approval_does_display,
+        "Open Bluetooth settings" to R.string.approval_does_bluetooth,
+        "Open network and internet settings" to R.string.approval_does_network,
+        "Open airplane mode settings" to R.string.approval_does_airplane,
+        "Open NFC settings" to R.string.approval_does_nfc,
+        "Open sound and vibration settings" to R.string.approval_does_sound,
+        "Open battery saver settings" to R.string.approval_does_battery_saver,
+        "Open battery usage" to R.string.approval_does_battery_usage,
+        "Open storage settings" to R.string.approval_does_storage,
+        "Open date and time settings" to R.string.approval_does_date,
+        "Open language settings" to R.string.approval_does_language,
+        "Open about phone" to R.string.approval_does_about,
+        "Open cast settings" to R.string.approval_does_cast,
+        "Find a place in Google Maps" to R.string.approval_does_maps,
+        "Open an app shortcut" to R.string.approval_does_shortcut,
+    )
+
     val CARD_BODY: String get() = words(R.string.approval_card_body)
     val WAITING: String get() = words(R.string.approval_waiting)
     val DECLINE: String get() = words(R.string.approval_decline)
 
-    /** What is asked: the supervisor's question, or a plain one where [details] is not a question. */
+    /**
+     * What is asked: the supervisor's question, or a plain one where [details] is not one of its questions. A capability's
+     * details end with the agent's own text, which may be a question too.
+     */
     fun title(payment: Boolean, details: String?): String = when {
         payment -> words(R.string.approval_card)
-        details?.endsWith("?") == true -> details(details)
+        details != null && details in said && details.endsWith("?") -> details(details)
         else -> words(R.string.approval_other)
     }
 
-    /** The supervisor's sentence in the app's language. A card's name or a message to send is shown as it is. */
+    /** The supervisor's sentence in the app's language. A card's or a capability's details are in it already. */
     fun details(details: String): String = said[details]?.let { words(it) } ?: details
 
     fun confirm(payment: Boolean, details: String?): String = when {
@@ -39,6 +62,16 @@ internal object ApprovalCopy {
         details == "Send this message?" -> words(R.string.approval_do_send)
         else -> words(R.string.approval_allow)
     }
+
+    /** A capability's details: what it does, the app, and what the agent searches for there. */
+    fun opens(description: String, app: String, search: String? = null): String {
+        val what = "${does[description]?.let { words(it) } ?: description}\n${replyApp(app)}"
+        return if (search == null) what else "$what\n\n${words(R.string.approval_search, search)}"
+    }
+
+    /** A reply's details: the app, the conversation its owner shared, and the agent's message as it is. */
+    fun reply(app: String, conversation: String, message: String): String =
+        "${words(R.string.approval_reply, app)}\n${replyConversation(conversation)}\n\n${words(R.string.approval_message)}\n$message"
 
     /** A card fill's details: the card, then the other fields it fills. */
     fun cardAlso(card: String, fields: List<CardField>): String =

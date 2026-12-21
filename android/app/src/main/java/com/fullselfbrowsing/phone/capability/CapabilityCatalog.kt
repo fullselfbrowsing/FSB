@@ -11,6 +11,7 @@ import android.provider.Settings
 import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.DataMark
 import com.fullselfbrowsing.phone.safety.Effect
+import com.fullselfbrowsing.phone.shell.ApprovalCopy
 import org.json.JSONObject
 import java.util.Locale
 import java.util.UUID
@@ -63,6 +64,7 @@ internal data class ResolvedCapability(
     val capability: Capability,
     val identity: String,
     val effect: Effect,
+    /** What the owner reads and approves, in the app's language ([ApprovalCopy]). */
     val details: String,
     val launch: () -> Unit,
 )
@@ -97,10 +99,9 @@ internal class CapabilityCatalog(private val context: Context) {
             Backing.Intent, Backing.DeepLink -> {
                 val intent = activity(capability, parameter) ?: return null
                 val component = intent.component ?: return null
-                val query = if (capability.parameter != null) "\n\nSearch: $parameter" else ""
                 ResolvedCapability(
                     capability, component.flattenToString(), Effect.Unsure,
-                    "${capability.description}\nApp: $service$query",
+                    ApprovalCopy.opens(capability.description, service, parameter.takeIf { capability.parameter != null }),
                     { context.startActivity(intent) },
                 )
             }
@@ -110,7 +111,7 @@ internal class CapabilityCatalog(private val context: Context) {
                 if (capability !in shortcuts(service)) return null
                 ResolvedCapability(
                     capability, "$service/$shortcutId/${capability.shortcutRevision}", Effect.Unsure,
-                    "${capability.description}\nApp: $service",
+                    ApprovalCopy.opens(capability.description, service),
                     { source.startShortcut(service, shortcutId, null, null, Process.myUserHandle()) },
                 )
             }
@@ -118,7 +119,7 @@ internal class CapabilityCatalog(private val context: Context) {
                 if (reply?.capability != capability || !reply.isValid(context)) return null
                 ResolvedCapability(
                     capability, reply.id, Effect.Send,
-                    "Send a reply using $service\nConversation selected in the app: ${reply.destination}\n\nMessage:\n$parameter",
+                    ApprovalCopy.reply(service, reply.destination, parameter),
                     { reply.send(context, parameter) },
                 )
             }
@@ -158,7 +159,7 @@ internal class CapabilityCatalog(private val context: Context) {
         val found = runCatching { source.getShortcuts(query, Process.myUserHandle()) }.getOrNull().orEmpty()
         return found.asSequence().filter { it.isEnabled && it.getPackage() == service }.take(20).map {
             val label = it.shortLabel?.toString()?.takeIf { value -> visibleText(value, 100) }
-                ?: "Open an app shortcut"
+                ?: UNNAMED_SHORTCUT
             val id = UUID.nameUUIDFromBytes(it.id.toByteArray(Charsets.UTF_8))
             Capability(
                 "shortcut.$service.$id", service, label, Backing.Shortcut,
@@ -169,6 +170,9 @@ internal class CapabilityCatalog(private val context: Context) {
 
     internal companion object {
         private const val SETTINGS = "com.android.settings"
+
+        /** What a shortcut with no label fit to show is called. */
+        const val UNNAMED_SHORTCUT = "Open an app shortcut"
 
         /** The code a capability that cannot be reached answers, by how it is backed. */
         fun unavailableCode(definition: Capability): String = when (definition.backing) {

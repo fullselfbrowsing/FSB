@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
 import com.fullselfbrowsing.phone.R
+import com.fullselfbrowsing.phone.capability.CapabilityCatalog
 import com.fullselfbrowsing.phone.indicator.KillSwitch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -155,6 +156,30 @@ class LanguagesTest {
                 assertNotEquals(status, ShellCopy.status(status))
             for (theme in listOf("System", "Dark", "Light")) assertNotEquals(theme, ShellCopy.theme(theme))
         }
+    }
+
+    /** The agent reads a capability in English. Its approval says it in the app's language, around the agent's own text. */
+    @Test fun `every capability's approval is in the app's language`() {
+        val does = CapabilityCatalog.staticCapabilities.map { it.description } + CapabilityCatalog.UNNAMED_SHORTCUT
+        assertEquals(16, does.toSet().size)
+        for (what in does) assertEquals("$what\nApp: com.example.app", ApprovalCopy.opens(what, "com.example.app"))
+        assertEquals("Find a place in Google Maps\nApp: maps\n\nSearch: 50% off?", ApprovalCopy.opens("Find a place in Google Maps", "maps", "50% off?"))
+        assertEquals("Send a reply using chat\nConversation selected in the app: Family\n\nMessage:\nOn my way", ApprovalCopy.reply("chat", "Family", "On my way"))
+        for (tag in translated.keys) inLanguage(tag) {
+            for (what in does) assertFalse("$tag $what", what in ApprovalCopy.opens(what, "com.example.app"))
+            val search = ApprovalCopy.opens("Find a place in Google Maps", "maps", "50% off?")
+            assertTrue(tag, search.endsWith("50% off?") && "maps" in search && "Search:" !in search)
+            val reply = ApprovalCopy.reply("chat", "Family", "On my way")
+            assertTrue(tag, reply.endsWith("\nOn my way") && "chat" in reply && "Family" in reply)
+            for (english in listOf("Send a reply", "Conversation selected")) assertFalse("$tag $english", english in reply)
+            // A shortcut an app names itself is shown as the app names it.
+            assertTrue(tag, ApprovalCopy.opens("New chat with Ana", "chat").startsWith("New chat with Ana\n"))
+        }
+        // Nothing that reaches the sheet is written where the capability is resolved.
+        val resolve = File(StringsFile.res.parentFile, "java/com/fullselfbrowsing/phone/capability/CapabilityCatalog.kt").readText()
+            .substringAfter("fun resolve(").substringBefore("private fun activity(")
+        assertEquals(3, Regex("ApprovalCopy\\.(opens|reply)\\(").findAll(resolve).count())
+        assertEquals(emptyList<String>(), Regex("\"[^\"\n]*[A-Z][a-z]+[ :][^\"\n]*\"").findAll(resolve).map { it.value }.toList())
     }
 
     @Test fun `a card's last digits, a file ending and a size keep their order where words read right to left`() {
