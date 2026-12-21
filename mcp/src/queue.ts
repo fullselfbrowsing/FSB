@@ -69,6 +69,10 @@ export class TaskQueue {
       return fn();
     }
 
+    return this.enqueueMutation(fn);
+  }
+
+  enqueueMutation<T>(fn: () => Promise<T>): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       this.queue.push({
         // The previous mutation drains the queue in its own async context.

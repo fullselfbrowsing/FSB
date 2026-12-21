@@ -1582,7 +1582,7 @@
     "message": "في 17 فئة"
   },
   "entry_feat_tools": {
-    "message": "71 أداة MCP"
+    "message": "72 أداة MCP"
   },
   "entry_feat_tools_sub": {
     "message": "عبر وكيلك"
@@ -1657,7 +1657,7 @@
     "message": "يضيف FSB نفسه إلى إعدادات MCP لدى وكيلك."
   },
   "entry_mcp_2b": {
-    "message": "71 أداة"
+    "message": "72 أداة"
   },
   "entry_mcp_2c": {
     "message": "، دون أي تعديل يدوي على JSON."
@@ -1779,7 +1779,7 @@
     "message": "الأدوات"
   },
   "entry_sum_68": {
-    "message": "71 أداة متاحة"
+    "message": "72 أداة متاحة"
   },
   "entry_sum_access": {
     "message": "الوصول"

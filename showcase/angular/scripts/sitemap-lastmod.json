@@ -1,22 +1,22 @@
 {
   "/": {
-    "hash": "77c62135c57216162b08bb34fd26fef67263813d20915b2c7a3620a207544591",
-    "lastmod": "2026-12-10"
+    "hash": "675d9a2fa0da4fb95115318a12da78039e3ee7d9f8d20e2a003e5710abce1901",
+    "lastmod": "2026-12-21"
   },
   "/about": {
-    "hash": "d8c1ab9e25dfa3e83b00953aaee13fcf35a5944d2c199e52269252a5b34c838a",
-    "lastmod": "2026-12-11"
+    "hash": "8329b381ce0fa4a158fc8d285a554ded04a0c1f11a90d367ac4228337a37190e",
+    "lastmod": "2026-12-21"
   },
   "/support": {
-    "hash": "5968f19d260d96a1e09387541b08b4c76beac58f955a922d4ceb85862b003782",
-    "lastmod": "2026-12-10"
+    "hash": "1482703cb7b65e716dd56854d4cbea9055a945e3e6c650ee2906fd4fd912b6c6",
+    "lastmod": "2026-12-21"
   },
   "/privacy": {
     "hash": "0b7d4f1d1d90b132d4cd2979c7f6732a5c31fc92ea7616a0406650611c885a92",
     "lastmod": "2026-12-21"
   },
   "/release-notes": {
-    "hash": "c9714e04253647bc425f940f73213e2ecc883b6771b6e222cdb692083e4c5447",
+    "hash": "654f8f9df8fdf9262105185ac07c2c9d2fa8dce7e9f23f83372acea30f9532ed",
     "lastmod": "2026-12-21"
   },
   "/lattice": {

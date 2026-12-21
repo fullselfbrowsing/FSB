@@ -30,7 +30,8 @@ repeat the action within a minute: FSB accepts the next dialog on that tab.
 
 | Tool | Key parameters | When to use it |
 |---|---|---|
-| `list_browsers` | None | Find a connected browser/profile before choosing it. A Safari whose FSB is asleep or closed is listed under sleeping. |
+| `list_browsers` | None | Find a connected browser/profile before choosing it. A Safari whose FSB is asleep or closed is listed under sleeping. A paired Android phone is listed too, with its own usage note. |
+| `pair_phone` | `mode` | Show a single-use code that pairs an Android phone, only when the user asks. Show them the returned image. |
 | `open_tab` | `url`, `active`, `browser` | Open and claim a tab. Pass a URL. Background by default. Returns tabId, `status: "loading"` while the page is still loading, and rendersInBackground when FSB keeps the page drawing in the background. |
 | `list_tabs` | `browser` | Returns owned tabs as id, title and domain. Choosing a browser sets the route for later calls. Tabs an agent opened and left when its session ended are listed under orphanTabs. |
 | `switch_tab` | `tabId`, `active` | Select an owned tab by tabId, or take over one listed under orphanTabs. Set active to true to focus the tab and its window. |
@@ -98,9 +99,9 @@ repeat the action within a minute: FSB accepts the next dialog on that tab.
 | `fill_sheet` | `startCell`, `csvData`, `sheetName`, `tab_id` | Write CSV at the specified starting cell, optionally on a named sheet. |
 | `read_sheet` | `range`, `tab_id` | Read back an A1 range. |
 | `list_credentials` | None | List saved login metadata. A locked vault requires an on-page unlock. |
-| `fill_credential` | `credential_id`, `domain`, `tab_id` | Fill login fields or a saved one-time code for the actual site. |
+| `fill_credential` | `credential_id`, `domain`, `tab_id`, `ref`, `username_ref` | Fill login fields or a saved one-time code for the actual site. The refs are for an Android phone only. |
 | `list_payment_methods` | None | List non-secret card metadata. |
-| `use_payment_method` | `payment_method_id`, `tab_id` | Request a card fill on an HTTPS checkout. The user chooses or approves on the page. |
+| `use_payment_method` | `payment_method_id`, `tab_id`, `ref`, `fields` | Request a card fill on an HTTPS checkout. The user chooses or approves on the page. `ref` and `fields` are for an Android phone only. |
 | `search_capabilities` | `query`, `origin`, `tab_id`, `topN` | Find a catalog entry by intent. Inspect readiness and side effects. |
 | `invoke_capability` | `slug`, `params`, `tab_id` | Invoke a ready slug on its matching origin with the advertised arguments. |
 | `settings` | `key`, `value` | List settings, read a key, or make an authorized change. |

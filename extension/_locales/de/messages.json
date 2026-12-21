@@ -1582,7 +1582,7 @@
     "message": "In 17 Kategorien"
   },
   "entry_feat_tools": {
-    "message": "71 MCP-Werkzeuge"
+    "message": "72 MCP-Werkzeuge"
   },
   "entry_feat_tools_sub": {
     "message": "Von deinem Agenten"
@@ -1657,7 +1657,7 @@
     "message": "FSB schreibt sich selbst in die MCP-Konfiguration deines Agenten."
   },
   "entry_mcp_2b": {
-    "message": "71 Werkzeuge"
+    "message": "72 Werkzeuge"
   },
   "entry_mcp_2c": {
     "message": ", kein manuelles JSON."
@@ -1779,7 +1779,7 @@
     "message": "Werkzeuge"
   },
   "entry_sum_68": {
-    "message": "71 verfügbar"
+    "message": "72 verfügbar"
   },
   "entry_sum_access": {
     "message": "Zugriff"

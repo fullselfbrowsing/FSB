@@ -190,8 +190,10 @@ for (const [english, key] of Object.entries(locale.exact)) {
 // relayAgentReleaseGraceMs and agentReleaseFlushDelayMs bridge options) and
 // telling relays which Safari is asleep (the optional sleepingBrowsers field
 // of relay welcome and state). Both additive.
+// Re-pinned for Android phones: the browser kind 'android', the link a phone
+// came in on, two bridge options and the phone listener kinds. All additive.
 check(
-  sha256('mcp/src/types.ts') === 'b7603cf5a0d99f0e953cddd3a5261aed198e77c32eef815cd396a917094d67c6',
+  sha256('mcp/src/types.ts') === 'ee609005972c844ccc2b4db69bf934b42c288a93426a0ebf9a5b6b5229f99fae',
   'mcp/src/types.ts is byte-stable'
 );
 // Rolled when AUTOPILOT_VAULT_TOOLS (autopilot's list_payment_methods and

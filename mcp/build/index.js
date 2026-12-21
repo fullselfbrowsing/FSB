@@ -11,6 +11,8 @@ import { createProductionNativeHostCliOperations, inspectProductionNativeHost, }
 import { pushMcpClientInventory } from './client-inventory.js';
 import { shutdownWhenStdinEnds } from './stdin-shutdown.js';
 import { FSB_EXT_PROTOCOL, formatPairingCode, readBridgeAuthState, resetBridgePairing, rotateBridgeSessionSecret, } from './bridge-auth.js';
+import { migratePhoneStateAtStart, phoneStateRefusesStart } from './phone/phone-auth.js';
+import { readPhoneFlags } from './phone/cli-flags.js';
 const productionNativeHostCliOperations = createProductionNativeHostCliOperations();
 const productionNativeHostDiagnostics = Object.freeze({
     inspectNativeHost: inspectProductionNativeHost,
@@ -99,18 +101,31 @@ Usage:
   fsb-mcp-server stdio              Start the stdio MCP server
   fsb-mcp-server serve              Start a local Streamable HTTP MCP server
   fsb-mcp-server pair [--reset]     Diagnostic/backward-compatible bridge credential command
+  fsb-mcp-server pair --phone [--host <ipv4>] [--usb]
+                                 Print a 60-second pairing QR for a phone on the same Wi-Fi.
+                                 --usb prints the USB code instead (adb reverse tcp:7225 tcp:7228).
+                                 The server needs no phone flag: --phone on the server is accepted and ignored, and a paired phone appears in list_browsers.
+  fsb-mcp-server pair --phone --forget <name>
+                                 Remove a stored phone pairing by the name list_browsers shows (android-1a2b3c4d). That phone has to pair again.
   fsb-mcp-server status             Show bridge and extension status
   fsb-mcp-server doctor             Diagnose the primary MCP failure layer
   fsb-mcp-server setup              Print install snippets for common MCP clients
   fsb-mcp-server wait-for-extension Wait until the extension connects
   fsb-mcp-server install             Install FSB to an MCP client config (22 platforms)
+  fsb-mcp-server install --phone --apk <path> [--serial <id>] [--usb] [--host <ipv4>]
+                                 Install the FSB for Android APK (github.com/fullselfbrowsing/FSB-for-Android), reverse tcp:7225 on the phone to tcp:7228 here, and print a 60-second QR.
+                                 A connected phone gets a Wi-Fi code. An emulator, or --usb, gets the cable code.
+                                 Open App info and tap Allow restricted settings. Restricted Settings still requires that tap.
   fsb-mcp-server install --list      Show all platforms with detection status
   fsb-mcp-server uninstall           Remove FSB from an MCP client config
   fsb-mcp-server install --native-host [--browser <chrome|edge|brave|chromium>] [--extension-id <id>] Install the selected browser native messaging host
   fsb-mcp-server uninstall --native-host [--browser <chrome|edge|brave|chromium>] Remove the selected browser native messaging host
 
 Options:
-  --host <host>       HTTP listen host for \`serve\` (default: ${DEFAULT_HTTP_HOST})
+  --host <host>       HTTP listen host for \`serve\` (default: ${DEFAULT_HTTP_HOST}).
+                      With \`pair --phone\` or \`install --phone\`: this computer's private IPv4 address, when the wrong one is picked.
+  --usb               With \`pair --phone\` or \`install --phone\`: pair over the USB cable instead of Wi-Fi
+  --no-lan            Do not open the Wi-Fi listener for a paired phone
   --port <port>       HTTP listen port for \`serve\` (default: ${DEFAULT_HTTP_PORT})
   --timeout <ms>      Wait timeout for diagnostics / wait-for-extension
   --watch             Continuously refresh \`status\`
@@ -348,7 +363,7 @@ function printSetup() {
     }
     console.log(lines.join('\n'));
 }
-async function runStdioServer() {
+async function runStdioServer(flags = {}) {
     // A stdio server lives only as long as its MCP client, so it gives way to
     // the long-lived local service on DEFAULT_HTTP_PORT: it joins that
     // service's hub as a relay, and hands the hub port over when asked.
@@ -366,6 +381,19 @@ async function runStdioServer() {
     setImmediate(() => {
         startNativeHostAutoRefresh({ entryPath: fileURLToPath(import.meta.url) });
     });
+    // A client config from before a phone was one of the browsers may still
+    // pass --phone. It is accepted and changes nothing. The line goes to
+    // stderr: stdout is the MCP channel.
+    const { phoneFlagNotice, startPhoneListeners } = await import('./phone/lan-start.js');
+    const notice = phoneFlagNotice(flags);
+    if (notice)
+        process.stderr.write(notice);
+    // A phone does not dial the hub. On the same Wi-Fi it dials a separate TLS
+    // listener, and on the cable its tunnel ends at a separate loopback
+    // listener. Each takes a phone and nothing else, and opens when this
+    // machine has a paired phone or a pairing code for it, and not otherwise.
+    // The hub above stays on loopback, and --no-lan keeps the Wi-Fi one closed.
+    const phoneListeners = startPhoneListeners(runtime.bridge, readPhoneFlags('stdio', flags));
     // Runs once. The client's agents are released first, so the tabs it opened
     // become orphans another agent may close; releaseAll is capped and never
     // throws, so a stalled bridge cannot keep the process alive.
@@ -381,6 +409,7 @@ async function runStdioServer() {
             catch {
                 // best-effort: the extension's own disconnect grace still applies
             }
+            void phoneListeners.close().catch(() => { });
             runtime.bridge.disconnect();
             process.exit(0);
         })();
@@ -422,8 +451,89 @@ async function runHttpMode(flags) {
     console.error(`[FSB MCP] Streamable HTTP server started at ${lifecycle.endpoint}`);
     console.error(`[FSB MCP] Health endpoint: ${lifecycle.healthEndpoint}`);
     console.error(`[FSB MCP] Extension bridge mode: ${lifecycle.bridge.currentMode}`);
+    // This mode serves pair_phone too, so it sets up for a phone what the stdio
+    // server sets up, from its own flags: the Wi-Fi listener and the cable listener.
+    // With --no-lan the Wi-Fi listener stays closed here as well, and a tool
+    // call cannot open it.
+    if (lifecycle.bridge instanceof WebSocketBridge) {
+        const { startPhoneListeners } = await import('./phone/lan-start.js');
+        const phoneListeners = startPhoneListeners(lifecycle.bridge, readPhoneFlags('serve', flags));
+        const closePhoneListeners = () => {
+            void phoneListeners.close().catch(() => { });
+        };
+        process.once('SIGTERM', closePhoneListeners);
+        process.once('SIGINT', closePhoneListeners);
+    }
 }
-export function runPair(flags) {
+async function runPhonePair(flags) {
+    // --forget <name> removes a stored pairing and issues no code.
+    if (Object.hasOwn(flags, 'forget')) {
+        const { runForgetPhone } = await import('./phone/forget-phone.js');
+        process.exitCode = runForgetPhone(flags.forget, (line) => { process.stdout.write(line); }, (line) => { process.stderr.write(line); });
+        return;
+    }
+    const { issuePairingToken, renderTerminal } = await import('./phone/pair-qr.js');
+    const window = process.stdout.isTTY
+        ? { rows: process.stdout.rows, columns: process.stdout.columns }
+        : {};
+    const print = (qr) => {
+        process.stdout.write(qr.endsWith('\n') ? qr : `${qr}\n`);
+    };
+    if (readPhoneFlags('pair', flags).usb) {
+        const { CABLE_DIAL, CABLE_PORT, CABLE_REVERSE } = await import('./phone/lan-address.js');
+        const payload = issuePairingToken({ now: Date.now(), dial: CABLE_DIAL });
+        const qr = await renderTerminal(payload, window);
+        process.stdout.write('FSB device pairing over USB. This code expires in 60 seconds and works once.\n');
+        print(qr);
+        // Said every time, and no port is asked about: the phone's dial is
+        // carried to the cable listener of a running server, not to the hub.
+        process.stdout.write(`The phone reaches this computer through: adb ${CABLE_REVERSE.join(' ')}\n`);
+        process.stdout.write(`A running FSB MCP server opens its cable listener on port ${CABLE_PORT} when it sees this code. Start your agent if it is not running.\n`);
+        return;
+    }
+    // The address is settled before anything is written, so a refused --host
+    // leaves no token and no identity file behind.
+    const { resolveLanAddress } = await import('./phone/lan-address.js');
+    const resolved = await resolveLanAddress(flags.host);
+    if (!resolved.ok) {
+        console.error(resolved.reason === 'host-not-private'
+            ? '--host must be this computer\'s private IPv4 address on the Wi-Fi, for example 192.168.1.23.'
+            : 'No Wi-Fi or local network address was found on this computer. Pass --host <ipv4>, or pair over the cable with --usb.');
+        process.exitCode = 1;
+        return;
+    }
+    const { loadOrCreateLanIdentity } = await import('./phone/lan-identity.js');
+    const { LAN_PORT, waitForListener } = await import('./phone/lan-start.js');
+    let fingerprint;
+    try {
+        fingerprint = loadOrCreateLanIdentity().fingerprint;
+    }
+    catch {
+        console.error('The Wi-Fi identity file under ~/.fsb could not be read or created. Pair over the cable with --usb.');
+        process.exitCode = 1;
+        return;
+    }
+    const payload = issuePairingToken({
+        now: Date.now(),
+        dial: `wss://${resolved.address}:${LAN_PORT}`,
+        purpose: 'fsb-device-lan',
+        fp: fingerprint,
+    });
+    const qr = await renderTerminal(payload, window);
+    process.stdout.write('FSB device pairing over Wi-Fi. This code expires in 60 seconds and works once.\n');
+    print(qr);
+    process.stdout.write(`This computer: ${resolved.address}, port ${LAN_PORT}.\n`);
+    process.stdout.write('The phone must be on the same Wi-Fi network as this computer.\n');
+    // A running server opens the listener when it sees this code, about a second after it is written.
+    if (!(await waitForListener(LAN_PORT))) {
+        process.stdout.write(`Nothing is listening on port ${LAN_PORT} yet. A running FSB MCP server opens it when it sees this code. Start your agent if it is not running.\n`);
+    }
+}
+export async function runPair(flags) {
+    if (readPhoneFlags('pair', flags).phone) {
+        await runPhonePair(flags);
+        return;
+    }
     let state = readBridgeAuthState();
     if (!state) {
         console.error('No current bridge session. Start `fsb-mcp-server serve` first.');
@@ -527,9 +637,29 @@ async function runWaitForExtension(flags) {
 }
 async function main() {
     const { command, flags } = parseArgs(process.argv.slice(2));
+    // First, before any command reads bridge-auth.json: phone keys an earlier
+    // build left in that file are moved to phone-auth.json. A start that still
+    // found them there would see no browser session, and serve would replace it.
+    const phoneState = migratePhoneStateAtStart();
+    // --no-lan, --phone and --usb are read by whether they were written, not by
+    // the value parseArgs gave them. A line that cannot be what was
+    // meant is said, and nothing is started.
+    const phoneFlags = readPhoneFlags(command, flags);
+    if (phoneFlags.usage) {
+        console.error(phoneFlags.usage);
+        process.exitCode = 2;
+        return;
+    }
+    // Phone keys still in the shared file, which the call above has said in a
+    // line of its own: serve and http would replace that file, so they do not
+    // start. Every other command does.
+    if (phoneStateRefusesStart(command, phoneState)) {
+        process.exitCode = 1;
+        return;
+    }
     switch (command) {
         case 'stdio':
-            await runStdioServer();
+            await runStdioServer(flags);
             return;
         case 'serve':
         case 'http':
@@ -542,7 +672,7 @@ async function main() {
             await runDoctor(flags);
             return;
         case 'pair':
-            runPair(flags);
+            await runPair(flags);
             return;
         case 'setup':
             printSetup();
@@ -554,6 +684,18 @@ async function main() {
             printHelp();
             return;
         case 'install':
+            if (phoneFlags.phone) {
+                const { installPhone } = await import('./phone/install-phone.js');
+                const code = await installPhone({
+                    serial: typeof flags.serial === 'string' ? flags.serial : undefined,
+                    apk: typeof flags.apk === 'string' ? flags.apk : undefined,
+                    usb: phoneFlags.usb,
+                    host: flags.host,
+                });
+                if (code !== 0)
+                    process.exitCode = code;
+                return;
+            }
             await runInstall(flags, productionNativeHostCliOperations);
             return;
         case 'uninstall':

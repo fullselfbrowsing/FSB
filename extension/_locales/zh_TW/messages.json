@@ -1582,7 +1582,7 @@
     "message": "涵蓋 17 個類別"
   },
   "entry_feat_tools": {
-    "message": "71 個 MCP 工具"
+    "message": "72 個 MCP 工具"
   },
   "entry_feat_tools_sub": {
     "message": "來自你的代理"
@@ -1657,7 +1657,7 @@
     "message": "FSB 會把自己寫入代理的 MCP 設定。"
   },
   "entry_mcp_2b": {
-    "message": "71 個工具"
+    "message": "72 個工具"
   },
   "entry_mcp_2c": {
     "message": "，無需手寫 JSON。"
@@ -1779,7 +1779,7 @@
     "message": "工具"
   },
   "entry_sum_68": {
-    "message": "71 個可用"
+    "message": "72 個可用"
   },
   "entry_sum_access": {
     "message": "存取"

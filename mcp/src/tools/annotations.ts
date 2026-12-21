@@ -43,6 +43,11 @@ export const TOOL_ANNOTATIONS: Readonly<Record<string, ToolAnnotationEntry>> = O
   // An explicit browser selects the session's profile for subsequent calls.
   list_tabs: { title: 'List Tabs', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 
+  // Opens a listener on the local network, changes adb state, and issues a
+  // credential an outside device redeems. It needs no browser, so runtime.ts
+  // registers it before the wrapper below and pair-tool.ts applies this entry.
+  pair_phone: { title: 'Pair Phone', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+
   // Read-only, reading FSB's own state.
   get_site_guide: { title: 'Get Site Guide', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   get_task_status: { title: 'Get Autopilot Task Status', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
