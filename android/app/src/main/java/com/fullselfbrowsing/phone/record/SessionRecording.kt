@@ -105,9 +105,12 @@ internal class SessionRecording(
         current?.mark = Mark(bounds, x, y, tapped)
     }
 
-    /** Called when an action has been dispatched. [summary] is the journal's sanitized sentence. */
+    /**
+     * Called when an action has been dispatched. [summary] is the journal's sanitized sentence, and [pill] the
+     * overlay's status pill now. No still holds the pill, because a capture clears the overlay, so the player draws it.
+     */
     @Synchronized
-    fun afterAction(sessionId: String, tool: String, summary: String, packageName: String) {
+    fun afterAction(sessionId: String, tool: String, summary: String, packageName: String, pill: RecordedPill? = null) {
         val take = open(sessionId) ?: return
         val mark = take.mark
         take.mark = null
@@ -118,7 +121,7 @@ internal class SessionRecording(
         }
         take.actions.add(RecordedAction(
             take.elapsed(), tool, summary, packageName,
-            mark?.bounds, mark?.x ?: 0, mark?.y ?: 0, mark?.tapped ?: false, mark != null,
+            mark?.bounds, mark?.x ?: 0, mark?.y ?: 0, mark?.tapped ?: false, mark != null, pill,
         ))
         take.cancelAfter?.invoke()
         take.afterDue = now() + AFTER_MS
@@ -134,10 +137,10 @@ internal class SessionRecording(
 
     /**
      * Ends the session's recording. With [keep] it is written for playback once the last action's picture
-     * is taken; without, or with no action in it, it is deleted. [journalIds] names the sessions that still
-     * have a journal row.
+     * is taken; without, or with no action in it, it is deleted. [pill] is the status pill as the session closes,
+     * null when it has already gone. [journalIds] names the sessions that still have a journal row.
      */
-    fun finish(status: String, keep: Boolean, journalIds: () -> Set<String>) {
+    fun finish(status: String, keep: Boolean, pill: RecordedPill? = null, journalIds: () -> Set<String>) {
         val take: Take
         val takeAfter: Boolean
         val delay: Long
@@ -157,7 +160,7 @@ internal class SessionRecording(
                     if (take.frames.isEmpty()) take.frames.add(RecordedFrame(0, slate = RecordingTimeline.UNAVAILABLE))
                     val timeline = RecordingTimeline(
                         take.id, take.startedAt, take.info.width, take.info.height, take.info.density,
-                        take.frames.toList(), take.actions.toList(), take.truncated, status,
+                        take.frames.toList(), take.actions.toList(), take.truncated, status, pill,
                     )
                     if (!take.writer.save(timeline)) take.writer.discard()
                 } else {

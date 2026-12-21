@@ -3,6 +3,7 @@ package com.fullselfbrowsing.phone.indicator
 import com.fullselfbrowsing.phone.indicator.VisualSession.Glow
 import com.fullselfbrowsing.phone.indicator.VisualSession.Result
 import com.fullselfbrowsing.phone.indicator.VisualSession.Tone
+import com.fullselfbrowsing.phone.record.RecordedPill
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -112,6 +113,38 @@ class VisualSessionTest {
         session.finish(Result.DONE)
         assertEquals(VisualSession.DONE_TEXT, session.view().status)
         assertEquals(Tone.DONE, session.view().tone)
+    }
+
+    @Test
+    fun aRecordingGetsTheLineTheAgentAskedForNotTheOneThePillStillHolds() {
+        assertNull(session.recorded())
+        act("Opening WhatsApp")
+        assertEquals(RecordedPill("CLAUDE", "Opening WhatsApp", 400), session.recorded())
+        clock += 300
+        session.tick(call("Typing the reply"))
+        session.actionStarted()
+        // The write cadence holds the new line back, and the step being recorded is the new one.
+        assertEquals("Opening WhatsApp", session.view().status)
+        assertEquals(RecordedPill("CLAUDE", "Typing the reply", 700), session.recorded())
+        // A pause changes what the pill says, not what the agent was doing.
+        session.setPaused(true)
+        assertEquals("Typing the reply", session.recorded()?.status)
+    }
+
+    @Test
+    fun aRecordingGetsNoPillOnceTheSessionHasEndedOrShowsItsResult() {
+        act("Tapping Send", final = true)
+        assertNull(session.recorded())
+        act("Opening WhatsApp")
+        session.finish(Result.DONE)
+        assertTrue(session.view().pill)
+        assertNull(session.recorded())
+        // The next call starts a session of its own, with its own timer.
+        clock += 500
+        session.tick(call("Finding Rory"))
+        assertEquals(RecordedPill("CLAUDE", "Finding Rory", 0), session.recorded())
+        at(clock + VisualSession.DEATH_MS)
+        assertNull(session.recorded())
     }
 
     @Test

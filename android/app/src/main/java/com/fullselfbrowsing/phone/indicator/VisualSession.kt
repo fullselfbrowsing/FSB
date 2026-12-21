@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.indicator
 
 import com.fullselfbrowsing.phone.record.PackageMemory
+import com.fullselfbrowsing.phone.record.RecordedPill
 import org.json.JSONObject
 import java.util.Locale
 
@@ -259,6 +260,13 @@ internal class VisualSession(private val now: () -> Long) {
         )
     }
 
+    /**
+     * The pill for a session's recording, or null when no session runs. The status is the one the agent asked for:
+     * the pill itself may still hold the line before it, for the write cadence.
+     */
+    fun recorded(): RecordedPill? =
+        if (running) RecordedPill(client.uppercase(Locale.ROOT), status, now() - startedAt) else null
+
     private fun start(t: Long, label: String) {
         clear()
         startedAt = t
@@ -359,6 +367,7 @@ internal class VisualSession(private val now: () -> Long) {
         /** How long one bridge frame keeps the pill's motion going (ACTIVITY_TTL_MS). */
         const val ACTIVITY_TTL_MS = 60_000L
         const val DONE_TEXT = "Done"
+        const val FAILED_TEXT = "Task failed"
         const val PAUSED_TEXT = "Paused · Waiting for you"
         const val RECONNECTING_TEXT = "Reconnecting to terminal"
         private const val NONE = -1L

@@ -13,10 +13,11 @@ class RecordingTimelineTest {
             RecordedFrame(1_250, slate = RecordingTimeline.SECRET),
         ),
         actions = listOf(
-            RecordedAction(350, "click", "Tapped control", "com.android.settings", Box(40, 300, 1040, 420), 540, 360, true, true),
+            RecordedAction(350, "click", "Tapped control", "com.android.settings", Box(40, 300, 1040, 420), 540, 360, true, true,
+                RecordedPill("CLAUDE", "Opening Display", 340)),
             RecordedAction(900, "press_key", "Interacted with the app", "com.android.settings"),
         ),
-        truncated = true, status = "completed",
+        truncated = true, status = "completed", pill = RecordedPill("CLAUDE", "Going back", 1_900),
     )
 
     @Test fun aTimelineRoundTrips() {
@@ -35,9 +36,26 @@ class RecordingTimelineTest {
         collect(json)
         assertEquals(
             setOf("v", "sessionId", "startedAt", "width", "height", "density", "truncated", "status", "frames", "actions",
-                "at", "still", "w", "h", "slate", "tool", "summary", "package", "x", "y", "tapped", "bounds"),
+                "at", "still", "w", "h", "slate", "tool", "summary", "package", "x", "y", "tapped", "bounds",
+                "pill", "title", "elapsed"),
             keys,
         )
+    }
+
+    @Test fun aRecordingFromBeforeThePillWasKeptStillOpens() {
+        // Quick task 261221-84k added the pill to the same version of the file, so older recordings play as they did.
+        val json = JSONObject(timeline.toJson())
+        assertEquals(1, json.getInt("v"))
+        json.remove("pill")
+        json.getJSONArray("actions").getJSONObject(0).remove("pill")
+        val parsed = RecordingTimeline.parse(json.toString())!!
+        assertNull(parsed.pill)
+        assertEquals(listOf(null, null), parsed.actions.map { it.pill })
+        assertEquals(timeline.actions.map { it.copy(pill = null) }, parsed.actions)
+        // And one with no pill writes no field for it.
+        val written = JSONObject(parsed.toJson())
+        assertFalse(written.has("pill"))
+        assertFalse(written.getJSONArray("actions").getJSONObject(0).has("pill"))
     }
 
     @Test fun inputThatIsNotATimelineParsesToNull() {

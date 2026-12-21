@@ -662,3 +662,18 @@ Seen on the way, and left as they are:
 - A `click` on an app's icon opens it, whatever its row says. For FSB's own app, `own_app` covers `open_tab`, `navigate` and `switch_tab` only. In FSB's app and in one set to Off the agent can still read and press nothing. It can leave the first with `press_key` or `open_tab`, and the second with `open_tab` only.
 - One of 20 screenshots had FSB's own pill in it, though nothing asked for the overlays. It did not come back in 14 more tries at the same place. The likely cause, not traced, is a pill that comes up during a capture that began with none on the screen: `OverlayBadge.quietly` holds the overlay back only when one is already there.
 - The word "Authenticator" reads as dots in Settings' list of apps and in the phone's app search, since the mask for one-time codes matches the name.
+
+### The status pill in session playback
+
+On 2026-12-21, quick task 261221-84k made session playback show the status pill. Nothing was installed or launched for it, so these checks were not run on a phone:
+
+1. Record a session of a few actions, with one approval among them, that ends in `complete_task`. Then the owner opens Sessions > Watch, since the agent cannot use FSB's own app. The pill is up before Play, with the first action's line.
+2. Play it. The line changes with each action, the approved one included, and after the last action the pill says "Done".
+3. Next and Previous show the line of the action the caption names. Dragged back to a place seen before, the pill looks the same.
+4. With the pill set to Bottom it plays at the bottom, clear of the navigation bar. With Highlights off it holds still.
+5. No still has a second pill under the drawn one. One of the agent's screenshots once did have the pill in it (above).
+6. A recording made before this build plays as it did, without a pill.
+7. The live pill pops in, changes its line, folds, drags to the other edge and leaves as before. Its drawing moved to a file it now shares with the player.
+8. The 30 fps check of Phase 9 (RD-PLAYBACK-FPS, still unmeasured) now has the pill in every frame.
+
+The automated cover is `PillReelTest`, `IndicatorTest`, `VisualSessionTest`, `AdaptedToolsTest`, `SessionRecordingTest`, `RecordingTimelineTest`, `RecordingPlayerTest` and `SafetySupervisorTest` in `android/app/src/test`. Text has no width there, so how the pill's text looks in the player is seen on a phone only.

@@ -86,6 +86,25 @@ class AdaptedToolsTest {
     }
 
     @Test
+    fun aStepIsRecordedWithItsOwnLineAlsoWhenItEndsTheSessionOrRunsUnderFsbsOwnCard() {
+        // Quick task 261221-84k: the recorder reads the pill as the action reports, which is after the call's line went on
+        // it and before is_final takes it away.
+        val harness = harness()
+        val lines = ArrayList<String?>()
+        fun open(reason: String, final: Boolean) = harness.executor.execute(
+            """{"id":"1","type":"mcp:execute-action","payload":{"tool":"open_tab","params":{"url":"app://com.example.mail"},""" +
+                """"visualSession":{"visualReason":"$reason","client":"Claude","isFinal":$final}}}""",
+            onDispatched = { lines.add(harness.badge.recorded()?.status) },
+        )
+        assertTrue(open("Opening com.example.mail", final = false).success)
+        // An approved action runs while the approval card holds the overlay back.
+        harness.badge.suppress(true)
+        assertTrue(open("Opening the reply", final = true).success)
+        assertEquals(listOf("Opening Mail", "Opening the reply"), lines)
+        assertEquals(null, harness.badge.recorded())
+    }
+
+    @Test
     fun navigateRefusesAnOffAppAndCloseTabGoesHome() {
         val harness = harness()
         AppAccess.use(AppAccessStore(MemoryPrefs()).apply { setMode("com.example.off", AppAccess.Mode.Off) })

@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
 import android.animation.ValueAnimator
+import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.graphics.RectF
 import androidx.compose.foundation.Canvas
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -42,6 +44,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.withSave
 import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.indicator.FeedbackPainter
+import com.fullselfbrowsing.phone.indicator.PillPainter
+import com.fullselfbrowsing.phone.indicator.PillPosition
+import com.fullselfbrowsing.phone.indicator.PillReel
 import com.fullselfbrowsing.phone.record.RecordedFrame
 import com.fullselfbrowsing.phone.record.RecordingStore
 import com.fullselfbrowsing.phone.record.RecordingTimeline
@@ -55,7 +60,8 @@ import kotlin.math.roundToInt
 
 /**
  * Look-only playback of a recorded session. It reads the recording from this app's private storage and
- * draws it: the stills, and FSB's overlay drawn again over them by the painter the live overlay uses.
+ * draws it: the stills, and FSB's overlay, its status pill included, drawn again over them by the painters
+ * the live overlay uses.
  * It has no way to reach the agent, the bridge, or another app.
  */
 @Composable
@@ -196,6 +202,8 @@ private fun Scrubber(story: Storyboard?, position: MutableLongState, ready: Bool
 /** How far ahead of the position to decode stills: one beat and a half of playback. */
 private val AHEAD = listOf(0L, 250L, 600L, 1_100L, 1_350L, 1_600L, 1_850L, 2_400L)
 
+private val NO_BARS = WindowInsets(0, 0, 0, 0)
+
 @Composable
 private fun ColumnScope.Stage(
     record: RecordingTimeline?,
@@ -209,7 +217,11 @@ private fun ColumnScope.Stage(
     toggle: () -> Unit,
 ) {
     val painter = remember { FeedbackPainter() }
+    val reel = remember(record, story) { if (record == null || story == null) null else PillReel(record, story.ticks) }
     val look = appearance()
+    // What the live pill keeps clear of. It fits a still taken with the phone held as it is now.
+    val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val wide = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val measurer = rememberTextMeasurer()
     val ink = colors.onSurfaceVariant
     val slateFill = colors.surface
@@ -240,6 +252,13 @@ private fun ColumnScope.Stage(
                 val area = fit(source)
                 if (area.width <= 0f || source.width <= 0f) return@Canvas
                 val scale = area.width / source.width
+                val safe = if ((source.width > source.height) == wide) bars else NO_BARS
+                val pillLook = PillReel.Look(
+                    PillPainter.Screen.of(source.width / record.density, source.height / record.density,
+                        safe.getLeft(this, layoutDirection) / density, safe.getTop(this) / density,
+                        safe.getRight(this, layoutDirection) / density, safe.getBottom(this) / density),
+                    PillPosition.of(look.pillPosition), look.highlights, animate,
+                )
                 drawIntoCanvas { canvas ->
                     val native = canvas.nativeCanvas
                     native.withSave {
@@ -257,6 +276,8 @@ private fun ColumnScope.Stage(
                                 action.x.toFloat(), action.y.toFloat(), action.tapped, look.highlights, look.ripples,
                                 source.width, source.height)
                         }
+                        // Last, as live: the pill's window is above the glow's.
+                        reel?.draw(this, position.longValue, pillLook)
                     }
                 }
             }

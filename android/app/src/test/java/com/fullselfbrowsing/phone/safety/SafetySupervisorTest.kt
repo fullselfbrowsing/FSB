@@ -6,6 +6,40 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SafetySupervisorTest {
+    @Test fun aRecordedStatusLineKeepsItsWordsAndLosesWhatWasTypedOrIsSecret() {
+        // Quick task 261221-84k: a recording keeps the agent's line for the pill. Quoted text goes, as in the extension.
+        val secrets = TypedSecrets()
+        fun kept(line: String) = PasswordMask.redactStatus(line, secrets)
+        assertEquals("Opening WhatsApp to reply to Rory", kept("Opening WhatsApp to reply to Rory"))
+        for (typed in listOf("\"see you at six\"", "“see you at six”", "‘don’t wait’", "'don't wait'", "„bis um sechs“",
+            "”vi ses”", "«à six heures»", "»bis um sechs«", "\"it's 'fine'\"")) {
+            assertEquals("Typing “…” to Rory", kept("Typing $typed to Rory"))
+        }
+        // A line cut at its length limit can end inside a quote.
+        for (cut in listOf("\"a long message that's cut", "“a long message that’s cut", "'a long message that's cut",
+            "‘a long message that’s cut", "„eine lange Nach")) {
+            assertEquals("Typing “…”", kept("Typing $cut"))
+        }
+        // An apostrophe is not a quote mark.
+        for (line in listOf("Opening Rory's chat in Sam's group", "Opening Rory’s chat in Sam’s group",
+            "Opening the Browns' chat", "Opening the Browns’ chat")) {
+            assertEquals(line, kept(line))
+        }
+        assertEquals("Opening Sam's “…” chat", kept("Opening Sam's 'Family' chat"))
+        assertEquals("Opening “…”'s chat", kept("Opening \"Rory\"'s chat"))
+        // The words of a line that names a code stay, and its numbers go.
+        assertEquals("Opening Authenticator", kept("Opening Authenticator"))
+        assertEquals("Entering the code ••••", kept("Entering the code 482913"))
+        assertEquals("Entering the verification code •••• now", kept("Entering the verification code 482 913 now"))
+        assertEquals("Setting the alarm for 1830", kept("Setting the alarm for 1830"))
+        // What the phone knows as secret goes, the longest first, so a longer one leaves no tail.
+        secrets.remember("hunter")
+        secrets.remember("hunter2-blue")
+        secrets.rememberVaultValue("4111111111111111", digits = true)
+        assertEquals("Signing in with ••••", kept("Signing in with hunter2-blue"))
+        assertEquals("Paying with ••••", kept("Paying with 4111 1111 1111 1111"))
+    }
+
     @Test fun anExecuteActionFrameNamingAnOwnDeadlineToolOpensNoPrompt() {
         // Review A-IN-07: the gate's 40 s window is for the card and capability controllers, which time their own
         // prompts. The same name as an execute-action verb is refused before any prompt opens.

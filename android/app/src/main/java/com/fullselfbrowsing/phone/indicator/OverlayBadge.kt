@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import com.fullselfbrowsing.phone.record.RecordedPill
 import com.fullselfbrowsing.phone.shell.FsbTokens
 import com.fullselfbrowsing.phone.shell.HandsetState
 import com.fullselfbrowsing.phone.shell.PhoneAppearance
@@ -101,6 +102,12 @@ class OverlayBadge {
 
     /** A task result: shown on a session that is up, then the pill leaves. */
     internal fun finish(outcome: VisualSession.Result, text: String = "") = change { session.finish(outcome, text) }
+
+    /**
+     * The pill for a session's recording, or null when no session runs. An overlay held back does not count: an
+     * approved action runs while FSB's own card still covers the screen, and its step has a pill in playback too.
+     */
+    internal fun recorded(): RecordedPill? = synchronized(lock) { session.recorded() }
 
     /** Ends the session at once. */
     fun endSession() = change { session.clear() }

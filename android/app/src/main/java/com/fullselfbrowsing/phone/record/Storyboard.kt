@@ -113,9 +113,10 @@ internal class Storyboard(timeline: RecordingTimeline) {
         const val TAIL_MS = 600L
         /** The settle and the crossfade use the medium motion token. */
         const val FADE_MS = 250L
-        private const val SETTLE_MS = FADE_MS
-        /** The highlight lasts as long as it does live. */
-        private const val MARK_END_MS = SETTLE_MS + 850L
+        /** Where in a beat the highlight starts. */
+        const val SETTLE_MS = FADE_MS
+        /** Where it ends: it lasts as long as it does live. */
+        const val MARK_END_MS = SETTLE_MS + 850L
         private const val FADE_END_MS = MARK_END_MS + FADE_MS
         private const val BACK_MS = 300L
 

@@ -68,6 +68,7 @@ import com.fullselfbrowsing.phone.record.PackageGuides
 import com.fullselfbrowsing.phone.record.PackageMemory
 import com.fullselfbrowsing.phone.record.Box
 import com.fullselfbrowsing.phone.record.DisplayInfo
+import com.fullselfbrowsing.phone.record.RecordedPill
 import com.fullselfbrowsing.phone.record.RecordingStore
 import com.fullselfbrowsing.phone.record.RecordingTimeline
 import com.fullselfbrowsing.phone.record.RecordingTools
@@ -88,6 +89,7 @@ import com.fullselfbrowsing.phone.safety.Effect
 import com.fullselfbrowsing.phone.safety.EffectClassifier
 import com.fullselfbrowsing.phone.safety.InjectionHook
 import com.fullselfbrowsing.phone.safety.HookResult
+import com.fullselfbrowsing.phone.safety.PasswordMask
 import com.fullselfbrowsing.phone.safety.PauseLatch
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import com.fullselfbrowsing.phone.safety.TypedSecrets
@@ -466,7 +468,8 @@ class PhoneAccessibilityService : AccessibilityService() {
         platformSink.inputStart = { bounds -> badge.beginInput(bounds) }
         platformSink.inputDone = { badge.endInput() }
         recorder.onClosed = { saved, status ->
-            stills.finish(status, keep = saved != null) { recorder.journal?.ids().orEmpty() }
+            // Before a result reaches the pill, so a pill still up is seen here as the session left it.
+            stills.finish(status, keep = saved != null, pill = recordedPill()) { recorder.journal?.ids().orEmpty() }
         }
         stills.sweep { recorder.journal?.ids().orEmpty() }
         platformSink.boundsOf = { ref -> liveTree.bounds(ref) }
@@ -925,7 +928,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 (launchPackage ?: switched ?: pkg).takeIf { it != packageName }?.let { memory.observed(it, dispatched.tool) }
                 if (journal != null && session != null) {
                     journal.record(pkg, dispatched.tool, EffectClassifier.classify(label, dispatched.tool), launchPackage)
-                        ?.let { stills.afterAction(session, dispatched.tool, it.summary, it.packageName) }
+                        ?.let { stills.afterAction(session, dispatched.tool, it.summary, it.packageName, recordedPill()) }
                 }
             }
         }) { operation ->
@@ -999,8 +1002,13 @@ class PhoneAccessibilityService : AccessibilityService() {
     internal fun recordManualStep(pkg: String, tool: String) {
         val journal = recorder.journal?.takeIf { PhoneAppearance.read(this).recording } ?: return
         val session = journal.session()
-        journal.record(pkg, tool, Effect.Unsure, null)?.let { stills.afterAction(session, tool, it.summary, it.packageName) }
+        journal.record(pkg, tool, Effect.Unsure, null)
+            ?.let { stills.afterAction(session, tool, it.summary, it.packageName, recordedPill()) }
     }
+
+    /** The overlay's pill for the recording, its line cleared of quoted text and of every secret known here. */
+    private fun recordedPill(): RecordedPill? =
+        badge.recorded()?.let { it.copy(status = PasswordMask.redactStatus(it.status, secrets)) }
 
     /**
      * Why the screen must not be kept as a still right now, or null when it may be. These are the
@@ -1139,7 +1147,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 when (it) {
                     "completed" -> badge.finish(VisualSession.Result.DONE)
                     "partial" -> badge.finish(VisualSession.Result.PARTIAL, "Task partially completed")
-                    "failed" -> badge.finish(VisualSession.Result.ERROR, "Task failed")
+                    "failed" -> badge.finish(VisualSession.Result.ERROR, VisualSession.FAILED_TEXT)
                 }
             }
         }

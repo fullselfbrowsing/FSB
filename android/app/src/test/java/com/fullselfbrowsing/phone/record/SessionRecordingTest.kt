@@ -225,6 +225,36 @@ class SessionRecordingTest {
         assertTrue(worker.delayed.isEmpty())
     }
 
+    @Test fun thePillIsKeptWithEachActionAndAsTheSessionCloses() {
+        val recording = recording()
+        val opening = RecordedPill("CLAUDE", "Opening Display", 0)
+        val back = RecordedPill("CLAUDE", "Going back", 900)
+        recording.beforeAction(id)
+        recording.afterAction(id, "click", "Tapped control", "com.android.settings", opening)
+        // A step with no session up, as from a server that sends no reason, has none.
+        recording.afterAction(id, "click", "Tapped control", "com.android.settings")
+        recording.finish("completed", true, back) { setOf(id) }
+        worker.runDelayed()
+        val timeline = store().timeline(id)!!
+        assertEquals(listOf(opening, null), timeline.actions.map { it.pill })
+        assertEquals(back, timeline.pill)
+    }
+
+    @Test fun theServiceHandsEveryStepAndTheCloseThePillWithItsLineCleared() {
+        val service = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt").readText()
+        val steps = Regex("stills\\.afterAction\\((.*)\\)").findAll(service).map { it.groupValues[1] }.toList()
+        assertEquals(2, steps.size)
+        for (step in steps) assertTrue(step, step.contains("recordedPill()"))
+        val closed = service.substringAfter("recorder.onClosed = {").substringBefore("\n        }\n")
+        assertTrue(closed.contains("stills.finish(status, keep = saved != null, pill = recordedPill())"))
+        val pill = service.substringAfter("private fun recordedPill()").substringBefore("\n\n")
+        assertTrue(pill.contains("badge.recorded()"))
+        assertTrue(pill.contains("PasswordMask.redactStatus(it.status, secrets)"))
+        // The recorder closes before the result reaches the pill: after it there is no running session to ask.
+        val status = service.substringAfter("private fun dispatchPerception(").substringBefore("\n    }\n")
+        assertTrue(status.indexOf("perception.handle(raw)") in 0 until status.indexOf("badge.finish("))
+    }
+
     @Test fun aStoppedAgentsRecordingIsWrittenAtOnceWithNoFurtherPicture() {
         val recording = recording()
         recording.act()

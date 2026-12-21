@@ -44,10 +44,29 @@ class IndicatorTest {
     }
 
     @Test
+    fun theLivePillAndPlaybackDrawThroughOnePainter() {
+        // Quick task 261221-84k: a capture clears the pill, so no recorded still holds it and playback draws it again.
+        // Both go through PillPainter, which takes its time, screen and motion setting from its host.
+        val dir = "android/app/src/main/java/com/fullselfbrowsing/phone/indicator"
+        assertTrue(repoFile("$dir/PillView.kt").readText().contains("PillPainter(density, screen())"))
+        assertTrue(repoFile("$dir/PillReel.kt").readText().contains("PillPainter(density,"))
+        for (file in listOf("PillPainter.kt", "PillReel.kt")) {
+            val source = repoFile("$dir/$file").readText()
+            for (banned in listOf("SystemClock", "uptimeMillis", "currentTimeMillis", "drawingTime", "ValueAnimator",
+                "android.view", "ComposeView", "Context")) {
+                assertFalse("$file: $banned", source.contains(banned))
+            }
+        }
+        // The window side draws nothing of its own.
+        val view = repoFile("$dir/PillView.kt").readText()
+        for (own in listOf("Paint(", "canvas.draw", "RenderNode", "StaticLayout")) assertFalse(own, view.contains(own))
+    }
+
+    @Test
     fun overlayMotionCopiesTheExtensionsTimings() {
         // The overlay copies the extension's motion 1:1, its pop, overshoot and scale-in included
         // (owner, 2026-12-16). The no-bounce rule covers the app's own screens.
-        val pill = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/PillView.kt").readText()
+        val pill = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/PillPainter.kt").readText()
         for (pinned in listOf(
             "SPAWN_BEATS = longArrayOf(240L, 560L)", "EXIT_BEATS = longArrayOf(300L, 760L, 1080L)",
             "POP_MS = 400L", "TEXT_IN_MS = 420L", "TEXT_OUT_MS = 300L", "GROW_MS = 520L", "SHRINK_MS = 420L",
@@ -70,7 +89,8 @@ class IndicatorTest {
         assertEquals(6f, PillGeometry.DRAG_THRESHOLD, 0f)
         assertEquals(.8f, PillGeometry.MAX_SHARE, 0f)
         // The overlay's accent stays the overlay's: no product orange inside it.
-        for (file in listOf("PillView.kt", "FeedbackPainter.kt", "CssMotion.kt", "GlowMath.kt", "PillGeometry.kt")) {
+        for (file in listOf("PillPainter.kt", "PillView.kt", "PillReel.kt", "FeedbackPainter.kt", "CssMotion.kt", "GlowMath.kt",
+            "PillGeometry.kt")) {
             assertFalse(file, repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/$file").readText().contains("ff6b35"))
         }
     }
@@ -79,7 +99,7 @@ class IndicatorTest {
     fun theSweepsFillIsSolidOrangeNotTheTracksTenPercent() {
         // `.pl-fill` is a solid #ff8c00 to #ff6600 gradient over a 10% white track. Android draws a shader at
         // the paint's alpha, and the fill once took the track's: on the S24 it showed at a tenth (2026-12-16).
-        val pill = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/PillView.kt").readText()
+        val pill = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/PillPainter.kt").readText()
         assertTrue(pill.contains("TRACK_BG = 0x1affffff"))
         assertTrue(pill.contains("SWEEP_FROM = 0xffff8c00.toInt()"))
         assertTrue(pill.contains("SWEEP_TO = 0xffff6600.toInt()"))
@@ -191,15 +211,19 @@ class IndicatorTest {
         val pill = repoFile("$dir/PillView.kt").readText()
         // Every time the pill reads goes through its clock; nothing takes the frame clock directly.
         assertEquals(0, Regex("val now = (drawingTime|SystemClock\\.uptimeMillis\\(\\))").findAll(pill).count())
-        val apply = pill.substringAfter("fun apply(view: VisualSession.View").substringBefore("if (!visible) {")
-        assertTrue(apply.contains("if (visible && !exists) pillClock.start(frameTime)"))
+        val apply = pill.substringAfter("fun apply(view: VisualSession.View").substringBefore("\n    }\n")
+        assertTrue(apply.contains("if (visible && !painter.up) pillClock.start(frameTime)"))
         assertTrue(apply.indexOf("pillClock.start(") in 0 until apply.indexOf("val now = pillClock.at(frameTime)"))
-        assertTrue(pill.substringAfter("override fun onDraw(canvas: Canvas) {").substringBefore("runBeats(now)")
-            .contains("val now = pillClock.frame(drawingTime, inView = alpha >= 1f)"))
+        assertTrue(apply.contains("painter.apply(view, visible, at, motion, now,"))
+        val frame = pill.substringAfter("override fun onDraw(canvas: Canvas) {").substringBefore("painter.draw(canvas, now)")
+        assertTrue(frame.indexOf("val now = pillClock.frame(drawingTime, inView = alpha >= 1f)") in 0 until
+            frame.indexOf("painter.step(now)"))
         assertTrue(pill.substringAfter("fun touch(event: MotionEvent)").substringBefore("when (event.actionMasked)")
             .contains("pillClock.at(SystemClock.uptimeMillis())"))
         // The sweep and the orbit keep their phase on the frame clock their start comes from.
-        assertTrue(pill.substringAfter("private fun cycle(").substringBefore("\n\n").contains("now + pillClock.lag - formStart"))
+        assertTrue(frame.indexOf("painter.lag = pillClock.lag") in 0 until frame.indexOf("painter.step(now)"))
+        val painter = repoFile("$dir/PillPainter.kt").readText()
+        assertTrue(painter.substringAfter("private fun cycle(").substringBefore("\n\n").contains("now + lag - formStart"))
         // The glow: vgIn starts again on its first frame that is not quiet, before that frame is drawn.
         val badge = repoFile("$dir/OverlayBadge.kt").readText()
         val show = badge.substringAfter("fun show(state: VisualSession.Glow, now: Long) {").substringBefore("setState(state, now)")

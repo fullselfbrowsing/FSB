@@ -19,8 +19,15 @@ internal data class RecordedFrame(
 )
 
 /**
+ * The overlay's status pill at one moment: the client's name as the pill shows it, the agent's own line with quoted
+ * text and secrets cleared (PasswordMask.redactStatus), and how long the pill's timer had run.
+ */
+internal data class RecordedPill(val title: String, val status: String, val elapsedMs: Long)
+
+/**
  * One agent action. [summary] is the journal's sanitized sentence: it never holds typed text or the
- * label of what was tapped. [marked] says whether the live overlay drew a highlight for it.
+ * label of what was tapped. [marked] says whether the live overlay drew a highlight for it. [pill] is the
+ * status pill while it ran, null when no session was up or the recording is older than the field.
  */
 internal data class RecordedAction(
     val at: Long,
@@ -32,9 +39,13 @@ internal data class RecordedAction(
     val y: Int = 0,
     val tapped: Boolean = false,
     val marked: Boolean = false,
+    val pill: RecordedPill? = null,
 )
 
-/** A recorded session: frames and actions on one clock that starts at zero. It never leaves the phone. */
+/**
+ * A recorded session: frames and actions on one clock that starts at zero. It never leaves the phone.
+ * [pill] is the status pill as the session closed, null when it had already gone.
+ */
 internal data class RecordingTimeline(
     val sessionId: String,
     val startedAt: Long,
@@ -45,6 +56,7 @@ internal data class RecordingTimeline(
     val actions: List<RecordedAction>,
     val truncated: Boolean = false,
     val status: String? = null,
+    val pill: RecordedPill? = null,
 ) {
     fun toJson(): String = JSONObject()
         .put("v", VERSION)
@@ -55,6 +67,7 @@ internal data class RecordingTimeline(
         .put("density", density.toDouble())
         .put("truncated", truncated)
         .apply { status?.let { put("status", it) } }
+        .apply { pill?.let { put("pill", json(it)) } }
         .put("frames", JSONArray(frames.map { frame ->
             JSONObject().put("at", frame.at).apply {
                 if (frame.still != null) put("still", frame.still).put("w", frame.width).put("h", frame.height)
@@ -68,6 +81,7 @@ internal data class RecordingTimeline(
                         put("x", action.x).put("y", action.y).put("tapped", action.tapped)
                         action.bounds?.let { put("bounds", JSONArray(listOf(it.left, it.top, it.right, it.bottom))) }
                     }
+                    action.pill?.let { put("pill", json(it)) }
                 }
         }))
         .toString()
@@ -84,6 +98,12 @@ internal data class RecordingTimeline(
         val SLATES = setOf(SECRET, FSB, LOCKED, BLOCKED_APP, PAUSED, LIMIT, UNAVAILABLE)
         val STILL_NAME = Regex("[0-9]{4}\\.webp")
         private const val MAX_FRAMES = 1_000
+
+        private fun json(pill: RecordedPill) =
+            JSONObject().put("title", pill.title).put("status", pill.status).put("elapsed", pill.elapsedMs)
+
+        private fun pill(json: JSONObject?): RecordedPill? =
+            json?.let { RecordedPill(it.optString("title"), it.optString("status"), it.optLong("elapsed")) }
 
         /** Null when the text is not a timeline this version wrote. A frame it cannot trust becomes a slate. */
         fun parse(text: String): RecordingTimeline? = runCatching {
@@ -113,10 +133,12 @@ internal data class RecordingTimeline(
                         at = action.optLong("at"), tool = action.optString("tool"), summary = action.optString("summary"),
                         packageName = action.optString("package"), bounds = bounds, x = action.optInt("x"), y = action.optInt("y"),
                         tapped = action.optBoolean("tapped"), marked = action.has("x") && action.has("y"),
+                        pill = pill(action.optJSONObject("pill")),
                     )
                 },
                 truncated = json.optBoolean("truncated"),
                 status = json.optString("status").ifEmpty { null },
+                pill = pill(json.optJSONObject("pill")),
             )
         }.getOrNull()
     }

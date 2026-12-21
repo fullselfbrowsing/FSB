@@ -17,6 +17,19 @@ class RecordingPlayerTest {
         assertTrue(player.contains("stateAt"))
     }
 
+    @Test fun thePlayerDrawsTheStatusPillLastFromThePosition() {
+        // Quick task 261221-84k: the stills hold no pill, because a capture clears the overlay.
+        val stage = repoFile("$shell/RecordingPlayer.kt").readText()
+            .substringAfter("private fun ColumnScope.Stage(").substringBefore("\n}\n")
+        val pill = stage.indexOf("reel?.draw(this, position.longValue, pillLook)")
+        assertTrue(stage.indexOf("painter.edge(") in 0 until stage.indexOf("painter.mark("))
+        assertTrue(stage.indexOf("painter.mark(") in 0 until pill)
+        // Inside the block that maps the recorded screen to the stage, so the pill scales with the still.
+        assertTrue(stage.indexOf("native.withSave {") in 0 until pill)
+        // It follows the settings the live pill follows, as the highlights and ripples do.
+        assertTrue(stage.contains("PillPosition.of(look.pillPosition), look.highlights, animate"))
+    }
+
     @Test fun thePlayerHasNoWayToActOnThePhone() {
         val player = repoFile("$shell/RecordingPlayer.kt").readText()
         for (needle in listOf("dispatchGesture", "performAction", "GestureSink", "BridgeClient", "ACTION_SEND",
