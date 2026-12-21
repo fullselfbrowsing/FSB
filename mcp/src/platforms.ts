@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { FSB_SERVER_NAME } from './version.js';
 
 /** Supported config file formats */
@@ -38,6 +38,18 @@ export interface PlatformConfig {
   osRestriction?: 'darwin' | 'win32' | 'linux';
   /** Settings the client stores on the server entry itself; a reinstall keeps them. */
   preservedEntryKeys?: readonly string[];
+  /**
+   * The user-level folder this client loads agent skills from, as its own
+   * documentation gives it. Absent when the client has no such folder, or
+   * takes skills by upload only.
+   */
+  skillsDir?: string;
+  /**
+   * Detect the client by its config file alone. Set when the folder that
+   * holds the file is shared with another client, so the folder existing
+   * says nothing about this one.
+   */
+  detectByFileOnly?: boolean;
 }
 
 /** Structured target resolution returned to the installer */
@@ -65,6 +77,13 @@ function vsCodeGlobalStorage(publisherId: string, settingsFile: string): Platfor
 }
 
 const CLINE_MCP_SETTINGS_FILE = 'cline_mcp_settings.json';
+
+/**
+ * The cross-agent skills folder. Each client mapped to it documents it as a
+ * user-level location, so one copy of the skill serves all of them and none
+ * of them sees the skill twice.
+ */
+const SHARED_SKILLS_DIR: string = join(home, '.agents', 'skills');
 
 /**
  * Cline's VS Code extension, JetBrains plugin, and CLI all read one MCP
@@ -97,6 +116,27 @@ const CLINE_LEGACY_VSCODE_PATHS: PlatformPaths = vsCodeGlobalStorage('saoudrizwa
  * asks for 1800: the smallest preset in Cline's timeout picker above that.
  */
 export const CLINE_TIMEOUT_SECONDS = 1800;
+
+/**
+ * T3 Code keeps its settings in userdata/settings.json under ~/.t3, or under
+ * T3CODE_HOME when that is set. Its desktop app and its CLI share the folder.
+ * T3 trims the variable, expands a leading ~ and resolves the result, so this
+ * does the same.
+ */
+function t3CodeSettingsPaths(): PlatformPaths {
+  const override = process.env.T3CODE_HOME?.trim();
+  let baseDir = join(home, '.t3');
+  if (override) {
+    const expanded = override === '~'
+      ? home
+      : override.startsWith('~/') || override.startsWith('~\\')
+        ? join(home, override.slice(2))
+        : override;
+    baseDir = resolve(expanded);
+  }
+  const settingsPath = join(baseDir, 'userdata', 'settings.json');
+  return { darwin: settingsPath, win32: settingsPath, linux: settingsPath };
+}
 
 /**
  * Platform registry mapping all MCP-capable platforms to their
@@ -138,8 +178,10 @@ export const PLATFORMS: PlatformRegistry = {
     mergeStrategy: 'object-map',
   },
 
+  // Cursor was renamed Grok Build in November 2026. Its desktop app still reads
+  // ~/.cursor/mcp.json, so the key, the flag and the paths keep the old name.
   'cursor': {
-    displayName: 'Cursor',
+    displayName: 'Grok Build (Cursor)',
     flag: 'cursor',
     format: 'json',
     serverMapKey: 'mcpServers',
@@ -150,6 +192,7 @@ export const PLATFORMS: PlatformRegistry = {
     },
     installMode: 'file',
     mergeStrategy: 'object-map',
+    skillsDir: SHARED_SKILLS_DIR,
   },
 
   'vscode': {
@@ -164,6 +207,7 @@ export const PLATFORMS: PlatformRegistry = {
     },
     installMode: 'file',
     mergeStrategy: 'object-map',
+    skillsDir: join(home, '.copilot', 'skills'),
   },
 
   'antigravity': {
@@ -178,6 +222,7 @@ export const PLATFORMS: PlatformRegistry = {
     },
     installMode: 'file',
     mergeStrategy: 'object-map',
+    skillsDir: join(home, '.gemini', 'config', 'skills'),
   },
 
   'cline': {
@@ -188,6 +233,7 @@ export const PLATFORMS: PlatformRegistry = {
     configPath: clineMcpSettingsPaths(),
     installMode: 'file',
     mergeStrategy: 'object-map',
+    skillsDir: join(home, '.cline', 'skills'),
     // Cline's MCP panel writes these onto the entry: the server toggle,
     // per-tool auto-approval, and the timeout picker.
     preservedEntryKeys: ['timeout', 'disabled', 'autoApprove'],
@@ -205,6 +251,7 @@ export const PLATFORMS: PlatformRegistry = {
     },
     installMode: 'file',
     mergeStrategy: 'object-map',
+    skillsDir: SHARED_SKILLS_DIR,
   },
 
   'codex': {
@@ -219,6 +266,7 @@ export const PLATFORMS: PlatformRegistry = {
     },
     installMode: 'file',
     mergeStrategy: 'object-map',
+    skillsDir: SHARED_SKILLS_DIR,
   },
 
   'gemini': {
@@ -233,6 +281,10 @@ export const PLATFORMS: PlatformRegistry = {
     },
     installMode: 'file',
     mergeStrategy: 'object-map',
+    skillsDir: SHARED_SKILLS_DIR,
+    // ~/.gemini also holds Antigravity's configs, so only settings.json itself
+    // shows that Gemini CLI is installed.
+    detectByFileOnly: true,
   },
 
   'continue': {
@@ -249,7 +301,7 @@ export const PLATFORMS: PlatformRegistry = {
     mergeStrategy: 'named-array',
   },
 
-  // ── New file-based platforms (7) ────────────���────────────────────────
+  // ── New file-based platforms (8) ────────────���────────────────────────
 
   'roo-code': {
     displayName: 'Roo Code',
@@ -259,6 +311,7 @@ export const PLATFORMS: PlatformRegistry = {
     configPath: vsCodeGlobalStorage('rooveterinaryinc.roo-cline', 'mcp_settings.json'),
     installMode: 'file',
     mergeStrategy: 'object-map',
+    skillsDir: SHARED_SKILLS_DIR,
   },
 
   'kilo-code': {
@@ -269,6 +322,7 @@ export const PLATFORMS: PlatformRegistry = {
     configPath: vsCodeGlobalStorage('kilocode.kilo-code', 'mcp_settings.json'),
     installMode: 'file',
     mergeStrategy: 'object-map',
+    skillsDir: SHARED_SKILLS_DIR,
   },
 
   'goose': {
@@ -283,6 +337,7 @@ export const PLATFORMS: PlatformRegistry = {
     },
     installMode: 'file',
     mergeStrategy: 'named-array',
+    skillsDir: SHARED_SKILLS_DIR,
   },
 
   'amazon-q': {
@@ -311,6 +366,7 @@ export const PLATFORMS: PlatformRegistry = {
     },
     installMode: 'file',
     mergeStrategy: 'object-map',
+    skillsDir: SHARED_SKILLS_DIR,
   },
 
   'boltai': {
@@ -340,6 +396,24 @@ export const PLATFORMS: PlatformRegistry = {
     },
     installMode: 'file',
     mergeStrategy: 'object-map',
+    skillsDir: SHARED_SKILLS_DIR,
+  },
+
+  't3-code': {
+    displayName: 'T3 Code',
+    flag: 't3-code',
+    // T3 reads the file as lenient JSON, so a hand edit may hold comments or
+    // trailing commas. It writes the file back as plain JSON, as this does.
+    format: 'jsonc',
+    serverMapKey: 'mcpServers',
+    configPath: t3CodeSettingsPaths(),
+    installMode: 'file',
+    mergeStrategy: 'object-map',
+    // T3 Code has no skills folder of its own. Each agent it runs loads skills
+    // from its own folders, and most of them read ~/.agents/skills.
+    skillsDir: SHARED_SKILLS_DIR,
+    // "enabled": false switches a server off in T3 Code; a reinstall keeps it.
+    preservedEntryKeys: ['enabled'],
   },
 
   // ── Instructions-only platforms (4) ─────────────��────────────────────
@@ -405,6 +479,7 @@ export function getServerEntry(): ServerEntry {
  *   - cline: adds a request timeout in seconds (see CLINE_TIMEOUT_SECONDS)
  *   - goose: uses { name, type, cmd, args } for its extensions array
  *   - opencode: uses { type: "local", command: [...] } with command as array
+ *   - t3-code: uses { enabled, transport: { type: "stdio", command, args, env } }
  */
 export function getEntryForPlatform(platformKey: string): Record<string, unknown> {
   const base = getServerEntry();
@@ -417,6 +492,11 @@ export function getEntryForPlatform(platformKey: string): Record<string, unknown
       return { name: FSB_SERVER_NAME, type: 'stdio', cmd: base.command, args: base.args };
     case 'opencode':
       return { type: 'local', command: [base.command, ...base.args] };
+    case 't3-code':
+      // T3 Code reads { command, args } too, but saves every server in this
+      // shape whenever any setting changes. Writing that shape keeps a later
+      // install from reporting a change after T3 has saved the file.
+      return { enabled: true, transport: { type: 'stdio', command: base.command, args: base.args, env: [] } };
     default:
       return { ...base };
   }
@@ -500,14 +580,18 @@ export function getPlatformTargetCandidates(platformKey: string, platform: Platf
   ];
 }
 
-function findDetectedCandidate(candidates: PlatformTargetCandidate[]): PlatformTargetCandidate | undefined {
+function findDetectedCandidate(
+  candidates: PlatformTargetCandidate[],
+  fileOnly: boolean = false,
+): PlatformTargetCandidate | undefined {
   return candidates.find((candidate) => existsSync(candidate.configPath))
-    ?? candidates.find((candidate) => existsSync(dirname(candidate.configPath)));
+    ?? (fileOnly ? undefined : candidates.find((candidate) => existsSync(dirname(candidate.configPath))));
 }
 
 /**
  * Resolve the best config target for a platform on the current OS.
- * Prefers an existing config file first, then an existing parent directory,
+ * Prefers an existing config file first, then an existing parent directory
+ * (unless the platform is detected by its config file only),
  * consulting fallback candidates only when no other candidate is detected,
  * and finally falls back to the default documented path for dry-run/help output.
  *
@@ -532,8 +616,9 @@ export function resolvePlatformTarget(platformKey: string): PlatformTarget {
     };
   }
 
-  const detected = findDetectedCandidate(candidates.filter((candidate) => !candidate.fallback))
-    ?? findDetectedCandidate(candidates.filter((candidate) => candidate.fallback));
+  const fileOnly = platform.detectByFileOnly === true;
+  const detected = findDetectedCandidate(candidates.filter((candidate) => !candidate.fallback), fileOnly)
+    ?? findDetectedCandidate(candidates.filter((candidate) => candidate.fallback), fileOnly);
   const target = detected ?? candidates[0];
   return {
     platformKey,
@@ -543,6 +628,23 @@ export function resolvePlatformTarget(platformKey: string): PlatformTarget {
     variant: target.variant,
     detected: detected !== undefined,
   };
+}
+
+/**
+ * The folder a platform loads agent skills from, or null when it has none.
+ * Antigravity's older releases keep skills beside their older config file.
+ *
+ * @param platformKey - Platform key (e.g., 'cursor', 'antigravity')
+ * @param variant - Variant of the resolved config target, if any
+ * @returns Absolute path to the skills folder, or null
+ */
+export function resolvePlatformSkillsDir(platformKey: string, variant: string | null = null): string | null {
+  const skillsDir = PLATFORMS[platformKey]?.skillsDir;
+  if (!skillsDir) return null;
+  if (platformKey === 'antigravity' && variant === 'legacy') {
+    return join(home, '.gemini', 'antigravity', 'skills');
+  }
+  return skillsDir;
 }
 
 /**

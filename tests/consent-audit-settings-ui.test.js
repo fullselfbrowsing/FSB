@@ -20,7 +20,7 @@
  *   - audit log (auditLogTable as a table+thead, the SEVEN column headers,
  *     auditExportBtn/auditClearBtn with Export Log/Clear Log, NO secret column),
  *   - wiring (cacheElements ids, click handlers on export+clear, storage.onChanged),
- *   - legal (Legal & Service Policy, LEGAL.md, privacy.html, blocked services),
+ *   - legal (Legal & Service Policy, LEGAL.md, the privacy policy, blocked services),
  *   - no emoji anywhere in the new surface.
  *
  * Run: node tests/consent-audit-settings-ui.test.js
@@ -136,7 +136,9 @@ function ok(cond, msg) {
   // ---- Legal ----
   ok(/Legal & Service Policy/.test(html), 'string "Legal & Service Policy" present');
   ok(/LEGAL\.md/.test(html), 'a LEGAL.md reference is present');
-  ok(/privacy\.html/.test(html), 'a privacy.html link is present');
+  // The legal card links the privacy policy at /privacy. The site redirects
+  // the old /privacy.html there, so the panel no longer links the .html path.
+  ok(/href="https:\/\/full-selfbrowsing\.com\/privacy"/.test(html), 'a privacy policy link is present');
   ok(/service-denylist\.json/.test(html) || /blocked services/i.test(html) || /View blocked services/.test(html),
     'a blocked-services (service-denylist.json / deniedOrigins) reference is present');
 

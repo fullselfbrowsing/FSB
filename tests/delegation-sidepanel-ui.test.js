@@ -768,12 +768,15 @@ assert.equal((htmlSource.match(/id="delegationControlBar"/g) || []).length, 0,
 assert.equal(sha256(htmlSource
   .replace(delegationProviderScript, '')
   .replace(nativeHostInstallScript, '')),
+  // Includes the Safari shim and bundled font alongside the vault UI.
   // Rolled for the UI locale work: ui-locale.js and copy-exact.js scripts and
   // data-i18n keys on static copy. Rolled again when the card check overlay
   // became a sheet built by sidepanel.js. Rolled again for one script tag:
-  // pin-input.js, which draws the vault prompts' PIN digit boxes. No
-  // delegation control was added.
-  '1cb6ef0db53651543e04382c98c14e1f101ecd36e3e82cbc73d3b5a2ac425867',
+  // pin-input.js, which draws the vault prompts' PIN digit boxes. Rolled
+  // again when Safari went MCP-only: platform-adapter.js no longer installs
+  // Safari stand-ins, so the comment above its script tag now says only that
+  // it loads first. No delegation control was added.
+  '7bbc9610fe401cd9d4485cb1e067438def6f33651924576c0bdcd480211c4c45',
   'the side-panel HTML includes only the intended helpers and tab-scoped ownership treatment');
 const replayCssStart = cssSource.indexOf('.history-status.idle-closed {');
 const replayCssEnd = cssSource.indexOf('/* Phase 11 FINT-20', replayCssStart);
@@ -794,11 +797,20 @@ const delegationCssSource = cssSource.slice(0, replayCssStart) + cssSource.slice
 // of the earlier credential provider's; no rule or value changed. Rolled
 // again when the vault prompts' PIN became one box per digit: new .vp
 // .vp-pin rules only, built from the .vp tokens. No delegation or ownership
-// rule changed. Rolled again when the Reconnaissance suggestion went with
-// the site crawler: its .recon-* rules were removed and nothing else
-// changed.
+// rule changed. Includes the Safari viewport height and wide panel cap.
+// Rolled again for a comment only when Safari went MCP-only: the note above
+// the wide panel cap no longer says the workspace opens as a Safari popup
+// window; no rule or value changed. Rolled again when the Reconnaissance
+// suggestion went with the site crawler: its .recon-* rules were removed and
+// nothing else changed. Rolled again when PR #173 merged into the Safari
+// port: the file holds both changes above and nothing else.
+// Rolled again when PR #212 (background tabs) merged into the Safari port:
+// it brought the right-to-left (Hebrew) pass, where physical left/right
+// properties became their logical twins and [dir="rtl"] rules were
+// appended. No delegation or ownership rule changed its left-to-right
+// rendering.
 assert.equal(sha256(delegationCssSource),
-  '851c7b70c25736386b3f6367b08259d6f3583a3ca537f99943088b5168fc8b63',
+  '93356dacb30e01b247f1d64403af93b3b33ce283c1de85b5b93c75fb11caec21',
   'the intentional delegated and ownership-status CSS deltas remain exact outside replay UI');
 
 {
@@ -923,9 +935,9 @@ assert(cssSource.includes('.delegation-action:focus-visible')
 assert(cssSource.includes('[data-delegation-tone="success"]')
     && cssSource.includes('[data-delegation-tone="warning"]')
     && cssSource.includes('[data-delegation-tone="danger"]')
-    && cssSource.includes('border-left: 4px solid var(--fsb-success)')
-    && cssSource.includes('border-left: 4px solid var(--fsb-warning)')
-    && cssSource.includes('border-left: 4px solid var(--fsb-danger)'),
+    && cssSource.includes('border-inline-start: 4px solid var(--fsb-success)')
+    && cssSource.includes('border-inline-start: 4px solid var(--fsb-warning)')
+    && cssSource.includes('border-inline-start: 4px solid var(--fsb-danger)'),
   'closed state tones map to exact semantic color tokens');
 assert(!/\.delegation-entry-tool-call\s*\{[^}]*var\(--fsb-primary\)/s.test(cssSource),
   'tool rows no longer spend the primary accent');
@@ -1268,7 +1280,7 @@ assert(!/_delegationAction|createElement\(['"]button|success|toast/i.test(native
 assert(!htmlSource.includes('nativeWake') && !htmlSource.includes('native-wake'),
   'checking adds no static card or live region to sidepanel.html');
 
-assert(/\.delegation-state-card\[data-delegation-state="native-wake-checking"\][^{]*\{[^}]*border-left-color:\s*var\(--fsb-info\)/s.test(cssSource),
+assert(/\.delegation-state-card\[data-delegation-state="native-wake-checking"\][^{]*\{[^}]*border-inline-start-color:\s*var\(--fsb-info\)/s.test(cssSource),
   'checking card spends only the existing info token');
 assert(/\.delegation-native-wake-spinner\s*\{[^}]*color:\s*var\(--fsb-info\)[^}]*animation:\s*delegation-native-wake-spin/s.test(cssSource),
   'checking spinner uses the info token and one named motion cue');

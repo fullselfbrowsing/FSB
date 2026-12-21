@@ -731,6 +731,8 @@ export async function startServeDelegation(
     handleExtRequest,
     daemon: true,
   });
+  // Remember when Safari was last attached, so a call can wait for it to wake.
+  (bridge as { rememberBrowsers?: () => void }).rememberBrowsers?.();
   const queue = dependencies.createQueue();
 
   try {

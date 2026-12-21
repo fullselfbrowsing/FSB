@@ -80,8 +80,9 @@ function _resetChrome(beforeUrl, afterUrl) {
 
   // Queue stubbed results from chrome.scripting.executeScript:
   //   1st invoke: harvest start -> { ok:true, beforeState }
-  //   2nd invoke: wait stable    -> true
-  //   3rd invoke: harvest stop   -> { ok:true, mutations:[dialog open], afterState, settle_ms }
+  //   2nd invoke: harvest stop, which first waits for the page to settle
+  //               (the action did not settle it itself)
+  //                             -> { ok:true, mutations:[dialog open], afterState, settle_ms }
   const beforeState = {
     url: 'https://example.com/page-before',
     title: 'Before',
@@ -115,7 +116,6 @@ function _resetChrome(beforeUrl, afterUrl) {
   };
 
   _scriptingResults.push({ ok: true, beforeState });
-  _scriptingResults.push(true);
   _scriptingResults.push({ ok: true, mutations: [dialogMutation], afterState, settle_ms: 120 });
 
   let executeFnCalled = false;

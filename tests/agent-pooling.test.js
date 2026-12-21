@@ -195,6 +195,13 @@ function installAgentActionOnCreatedListenerFromSource() {
       const meta = reg.getTabMetadata(200);
       assert.ok(meta, 'metadata exists for tab 200');
       assert.strictEqual(meta.forced, true, 'tab metadata for 200 has forced === true');
+      // The child is marked as spawned by the agent: when A leaves it, the
+      // tab becomes an orphan other agents may close. The opener, bound
+      // without an origin here, is not.
+      await reg.releaseAgent(A);
+      assert.strictEqual(reg.isOrphanTab(200), true, 'the spawned child turns orphan when A is released');
+      assert.strictEqual(reg.listOrphanTabs().find((row) => row.tabId === 200).origin, 'spawned');
+      assert.strictEqual(reg.isOrphanTab(100), false, 'a tab bound without an origin never turns orphan');
     } finally {
       delete globalThis.fsbAgentRegistryInstance;
       teardownDiagnosticCapture();

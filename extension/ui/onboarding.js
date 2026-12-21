@@ -3,6 +3,10 @@
 
   const ASSET_ROOT = '../assets/onboarding';
   const VERSION = chrome.runtime.getManifest().version;
+  // The list behind "FSB Verified" on the Memory tab and the About page, so the
+  // welcome step shows the same count (lib/visualization/fsb-knowledge-data.js).
+  const VERIFIED_SITE_COUNT = (globalThis.FSB_TESTED_SITES || [])
+    .reduce((sum, category) => sum + category.sites.length, 0);
   const BASE_INSTALL_COMMAND = 'npx -y fsb-mcp-server@latest install';
   const ROTATE_MS = 1800;
   const KEY_ACCEPT_MS = 520;
@@ -14,10 +18,12 @@
   // 'setup' is only a placeholder on the route before a path is chosen; it has no plane.
   // While the built-in AI is off (MCP-only), there is no path to choose and no
   // in-browser track; the Pin step stays, since the toolbar icon now opens the
-  // Control Panel.
+  // Control Panel. Safari skips it: the step shows Chrome's puzzle-piece menu,
+  // and Safari puts an enabled extension in its toolbar already.
   const mcpOnly = globalThis.FsbPlatform?.caps?.builtInAI === false;
+  const isSafari = globalThis.FsbPlatform?.id === 'safari';
   const STEPS = mcpOnly
-    ? ['welcome', 'mcp', 'pin', 'done']
+    ? ['welcome', 'mcp', 'pin', 'done'].filter(step => !(isSafari && step === 'pin'))
     : ['welcome', 'path', 'mcp', 'provider', 'apikey', 'pin', 'done'];
   // Steps of the two setup tracks. Switching between them is a sidestep, not a flight:
   // Agent lives to the left, in-browser to the right, as the two cards sit on the path step.
@@ -475,8 +481,8 @@
           <p class="ob-sub" data-di="0.3">${escapeHtml(ob('entry_welcome_sub', "You made the right call. Your agents are about to experience the best autonomous browsing engine of their lifetime. Pure DOM precision, no vision, no guessing. They'll never go back to clicking blind."))}</p>
           <div class="ob-feat-row">
             <div class="ob-feat" data-di="0.5"><i class="fa-solid fa-bolt"></i><b>${escapeHtml(ob('entry_feat_api', 'Direct API'))}</b><span>${escapeHtml(ob('entry_feat_api_sub', 'Talks to apps, not just clicks'))}</span></div>
-            <div class="ob-feat" data-di="0.58"><i class="fa-solid fa-compass"></i><b>${escapeHtml(ob('entry_feat_guides', '130+ guides'))}</b><span>${escapeHtml(ob('entry_feat_guides_sub', 'Across 17 categories'))}</span></div>
-            <div class="ob-feat" data-di="0.66"><i class="fa-solid fa-plug"></i><b>${escapeHtml(mcpOnly ? ob('entry_label_mcp', 'MCP') : ob('entry_feat_tools', '71 MCP tools'))}</b><span>${escapeHtml(ob('entry_feat_tools_sub', 'From your agent'))}</span></div>
+            <div class="ob-feat" data-di="0.58"><i class="fa-solid fa-circle-check"></i><b>${escapeHtml(ob('panel_12c2018e38', 'FSB Verified'))}</b><span>${escapeHtml(ob('entry_feat_sites_sub', 'On $COUNT$ sites', { count: VERIFIED_SITE_COUNT }))}</span></div>
+            <div class="ob-feat" data-di="0.66"><i class="fa-solid fa-plug"></i><b>${escapeHtml(mcpOnly ? ob('entry_label_mcp', 'MCP') : ob('entry_feat_tools', '72 MCP tools'))}</b><span>${escapeHtml(ob('entry_feat_tools_sub', 'From your agent'))}</span></div>
           </div>
           <div class="ob-nav ob-nav-center" data-di="0.8"><button class="ob-btn ob-btn-primary ob-btn-wide" id="obGetStarted" type="button" data-door="primary">${escapeHtml(ob('entry_get_started', 'Get started'))} <i class="fa-solid fa-arrow-right"></i></button></div>
           <button class="ob-skip ob-skip-center" id="obWelcomeSkip" type="button" data-di="0.9">${escapeHtml(ob('entry_skip_setup', 'Skip setup for now'))}</button>
@@ -544,7 +550,7 @@
           </div>
           <div class="ob-mcp-steps">
             <div class="ob-mcp-step" data-di="0.5"><span class="n">1</span><span>${escapeHtml(ob('entry_mcp_1a', 'Run the command in your terminal.'))} <b>${escapeHtml(ob('entry_mcp_1b', 'Hover copy'))}</b> ${escapeHtml(ob('entry_mcp_1c', 'to pick a specific client.'))}</span></div>
-            <div class="ob-mcp-step" data-di="0.57"><span class="n">2</span><span>${escapeHtml(ob('entry_mcp_2a', "FSB writes itself into your agent's MCP config."))}${mcpOnly ? '' : ` <b>${escapeHtml(ob('entry_mcp_2b', '71 tools'))}</b>${escapeHtml(ob('entry_mcp_2c', ', zero manual JSON.'))}`}</span></div>
+            <div class="ob-mcp-step" data-di="0.57"><span class="n">2</span><span>${escapeHtml(ob('entry_mcp_2a', "FSB writes itself into your agent's MCP config."))}${mcpOnly ? '' : ` <b>${escapeHtml(ob('entry_mcp_2b', '72 tools'))}</b>${escapeHtml(ob('entry_mcp_2c', ', zero manual JSON.'))}`}</span></div>
             <div class="ob-mcp-step" data-di="0.64"><span class="n">3</span><span>${escapeHtml(ob('entry_mcp_3', "Ask your agent to browse. It drives FSB's DOM engine for you."))}</span></div>
           </div>
           <a class="ob-claw" href="${AGENTS_PAGE_URL}" target="_blank" rel="noopener" data-di="0.72">
@@ -672,7 +678,7 @@
         <span class="version-tag" translate="no">v${escapeHtml(VERSION)}</span>
         <div class="ob-done-links">
           <a href="https://github.com/fullselfbrowsing/FSB" target="_blank" rel="noopener"><i class="fa-brands fa-github"></i> GitHub</a>
-          <a href="https://discord.gg/fullselfbrowsing" target="_blank" rel="noopener"><i class="fa-brands fa-discord"></i> Discord</a>
+          <a href="https://discord.gg/xRbj6JQpY" target="_blank" rel="noopener"><i class="fa-brands fa-discord"></i> Discord</a>
           <a href="https://full-selfbrowsing.com" target="_blank" rel="noopener"><i class="fa-solid fa-book"></i> ${escapeHtml(ob('entry_docs', 'Docs'))}</a>
         </div>
       </div>
@@ -1369,8 +1375,9 @@
       return [
         { k: ob('entry_sum_setup', 'Setup'), v: ob('entry_sum_mcp', 'MCP server') },
         { k: ob('entry_sum_command', 'Command'), v: 'fsb-mcp-server', mono: true },
-        ...(mcpOnly ? [] : [{ k: ob('entry_sum_tools', 'Tools'), v: ob('entry_sum_68', '71 available') }]),
-        { k: ob('entry_sum_access', 'Access'), v: ob('entry_sum_granted', 'Granted on install'), ok: true },
+        ...(mcpOnly ? [] : [{ k: ob('entry_sum_tools', 'Tools'), v: ob('entry_sum_68', '72 available') }]),
+        // Safari grants site access per website, not on install.
+        ...(isSafari ? [] : [{ k: ob('entry_sum_access', 'Access'), v: ob('entry_sum_granted', 'Granted on install'), ok: true }]),
         { k: ob('entry_sum_version', 'Version'), v: `v${VERSION}`, mono: true }
       ];
     }

@@ -1,4 +1,4 @@
-# FSB multi-agent contract (current as of v0.9.99)
+# FSB multi-agent contract (current as of v1.0.0)
 
 ## Identity and ownership
 
@@ -13,6 +13,11 @@ Use an existing tab only when it is the user's intended target. Ownership is pin
 a normal window. TAB_NOT_OWNED, TAB_OUT_OF_SCOPE and TAB_INCOGNITO_NOT_SUPPORTED mean
 to use an owned tab in that normal window. Keep other agents' and the user's tabs intact.
 
+When a session ends, FSB releases its agent. The tabs it opened stay open as orphans: any
+agent sees them under orphanTabs in `list_tabs`, and may close one with `close_tab` or take
+it over with `switch_tab` or `navigate`. Once the user brings an orphan forward or navigates
+it, the tab is the user's again.
+
 | Where | Tab identifier |
 |---|---|
 | Result of `open_tab`, input to `switch_tab` | `tabId` |
@@ -26,7 +31,9 @@ it. A child tab opened by a link or script can inherit ownership and become sele
 After a click that opens a window, call `list_tabs`. Keep the explicit ID for each
 tab. NO_OWNED_TAB calls for a new tab. AMBIGUOUS_TAB calls for an explicit ID.
 
-Foreground input needs the active tab in the focused window. Tell the user before
+A tab renders in the background while `open_tab` and `switch_tab` report
+`rendersInBackground: true`; native input and capture then work where the tab is. Without
+it, native input and capture need the active tab in the focused window. Tell the user before
 bringing it forward. For example, in Codex with owned tab 42:
 
 ```json
@@ -46,5 +53,8 @@ with that browser. Tab numbers can collide across profiles.
 - AMBIGUOUS_TAB_BROWSER: call `list_tabs` with the intended browser, then retry.
 - BROWSER_NOT_CONNECTED: reopen the named profile with FSB enabled. Check the reported
   refusal reason before changing pairing. Switching profiles can change the signed-in account.
+  When Why says FSB in Safari is asleep or closed, the call already waited up to a minute
+  for it: ask the user to click FSB in Safari's toolbar or load any page in Safari, then
+  retry. Meanwhile `list_browsers` lists that Safari under sleeping.
 - BROWSER_CHOICE_UNAVAILABLE: restart the MCP clients with the current server so the
   bridge owner supports browser routing. [Setup and pairing](setup.md)

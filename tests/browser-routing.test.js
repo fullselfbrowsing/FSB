@@ -220,6 +220,7 @@ async function main() {
 
     checkEqual(tabIdsIn({ tabId: 4, activeTabId: 5, tab: { id: 6 }, tabs: [{ id: 7 }, { tabId: 8 }, null, { id: 'x' }] }).join(','), '4,5,6,7,8', 'tab ids are collected from a result');
     checkEqual(tabIdsIn(null).length + tabIdsIn({ tabId: -1, tabs: 'no' }).length, 0, 'and nothing from a result that has none');
+    checkEqual(tabIdsIn({ tabs: [{ id: 3 }], orphanTabs: [{ id: 9 }, { id: 'y' }, null] }).join(','), '3,9', 'tabs list_tabs offers as orphans are collected too, so a close_tab on one goes to their browser');
     const failure = browserRouteFailure(absent);
     check(failure.success === false && failure.code === 'BROWSER_NOT_CONNECTED' && failure.errorCode === 'BROWSER_NOT_CONNECTED' && failure.browser === 'safari', 'a refusal becomes a tool failure carrying its code');
   }
@@ -264,6 +265,47 @@ async function main() {
     scope.reset();
     checkEqual(scope.browserSession().current, null, 'resetting the session forgets where it was');
     check(scope.forBrowser('chrome') !== chrome, 'and its per-browser identities');
+
+    // A session that ends releases its agent in every browser it registered
+    // in, so the tabs those agents opened become orphans another agent may close.
+    const ending = createBridge();
+    ending.responders.push(async (message) => (message.type === 'agent:release' ? { success: true, released: true } : undefined));
+    const endingScope = new AgentScope({ environment: {} });
+    const rootId = await endingScope.ensure(ending);
+    const safariAgent = await endingScope.forBrowser('safari').ensure(ending);
+    endingScope.forBrowser('chrome');
+    checkEqual(await endingScope.forBrowser('chrome').releaseAll(ending, 'mcp-client-exited'), 2, 'releaseAll, asked of any of its scopes, releases the session in each browser it registered in');
+    const releases = ending.sent('agent:release');
+    checkEqual(
+      JSON.stringify(releases.map((call) => [call.browser || null, call.payload.agentId, call.payload.reason])),
+      JSON.stringify([[null, rootId, 'mcp-client-exited'], ['safari', safariAgent, 'mcp-client-exited']]),
+      'one release per registered identity, each in its own browser; a browser it never registered in is skipped',
+    );
+    check(releases.every((call) => call.sendOptions && call.sendOptions.timeout === 1500), 'each release gives up quickly, so an exit is not held up');
+
+    const olderHub = createBridge({ roster: null });
+    olderHub.responders.push(async (message) => (message.type === 'agent:release' ? { success: true, released: true } : undefined));
+    const olderScope = new AgentScope({ environment: {} });
+    await olderScope.forBrowser('safari').ensure(olderHub);
+    await olderScope.releaseAll(olderHub);
+    checkEqual(JSON.stringify(olderHub.sent('agent:release').map((call) => call.browser === undefined)), '[true]', 'a hub with no roster is sent a release that names no browser, as its register was');
+    checkEqual(olderHub.sent('agent:release')[0].payload.reason, 'mcp-session-closed', 'the reason defaults to the session closing');
+
+    const failing = createBridge();
+    const failingScope = new AgentScope({ environment: {} });
+    await failingScope.ensure(failing);
+    failing.responders.push(async (message) => {
+      if (message.type === 'agent:release') throw new Error('Extension disconnected');
+      return undefined;
+    });
+    checkEqual(await failingScope.releaseAll(failing), 0, 'a release that fails is not counted, and releaseAll does not throw');
+    checkEqual(await new AgentScope({ environment: {} }).releaseAll(failing), 0, 'a session that never registered sends nothing');
+
+    const delegatedBridge = createBridge();
+    const delegated = new AgentScope({ environment: { FSB_DELEGATION_ID: 'delegation_1234' } });
+    await delegated.ensure(delegatedBridge);
+    checkEqual(await delegated.releaseAll(delegatedBridge), 0, 'a delegated run is left to its controller');
+    checkEqual(delegatedBridge.sent('agent:release').length, 0, 'so nothing is released for it');
   }
 
   console.log('\n=== 3. the tools, with chrome and safari attached ===');
@@ -351,20 +393,31 @@ async function main() {
   {
     const bridge = createBridge();
     const session = createSession(bridge);
-    await session.call('list_tabs'); // the session is in chrome
+    await session.call('list_tabs', { browser: 'safari' });
+    for (const params of [{ browser: 'safari' }, {}]) {
+      const result = await session.call('run_task', { task: 'look around', ...params });
+      check(result.isError && JSON.parse(textOf(result)).errorCode === 'capability_unavailable', 'Safari refuses explicit and implicit Autopilot');
+    }
+    checkEqual(bridge.sent('mcp:start-automation').length, 0, 'Safari refusals never reach a worker');
 
     let finishTask;
     bridge.responders.push((message) => (message.type === 'mcp:start-automation'
       ? new Promise((resolve) => { finishTask = () => resolve({ success: true, status: 'complete' }); })
       : undefined));
-    const running = session.call('run_task', { task: 'look around', browser: 'safari' });
+    const running = session.call('run_task', { task: 'look around', browser: 'chrome' });
     while (!finishTask) await new Promise((resolve) => setTimeout(resolve, 5));
-    checkEqual(bridge.last().type + ':' + bridge.last().browser, 'mcp:start-automation:safari', 'run_task with browser set starts in that browser');
+    checkEqual(bridge.last().type + ':' + bridge.last().browser, 'mcp:start-automation:chrome', 'run_task with browser set starts in that browser');
     checkEqual(Object.prototype.hasOwnProperty.call(bridge.last().payload, 'browser'), false, 'and the argument is not part of the task');
-    checkEqual(session.agentScope.browserSession().current, 'chrome', 'while it runs, the session is still where it was');
+    checkEqual(session.agentScope.browserSession().current, 'safari', 'while it runs, the session is still where it was');
+    const safariWhileBusy = await Promise.race([
+      session.call('run_task', { task: 'look around' }),
+      new Promise(resolve => setImmediate(() => resolve(null))),
+    ]);
+    check(safariWhileBusy?.isError && JSON.parse(textOf(safariWhileBusy)).errorCode === 'capability_unavailable',
+      'Safari refuses immediately even while Chromium occupies the task queue');
     await session.call('stop_task');
-    checkEqual(bridge.last().type + ':' + bridge.last().browser, 'mcp:stop-automation:safari', 'stop_task goes to the browser running the task');
-    checkEqual(session.agentScope.browserSession().current, 'chrome', 'without moving the session there: the agent did not choose it');
+    checkEqual(bridge.last().type + ':' + bridge.last().browser, 'mcp:stop-automation:chrome', 'stop_task goes to the browser running the task');
+    checkEqual(session.agentScope.browserSession().current, 'safari', 'without moving the session there: the agent did not choose it');
     finishTask();
     await running;
     bridge.responders.length = 0;
@@ -375,12 +428,12 @@ async function main() {
       if (message.type === 'mcp:get-task-snapshot') return { success: true, snapshot: { status: 'in_progress', last_heartbeat_at: 5 } };
       return undefined;
     });
-    await session.call('list_tabs', { browser: 'chrome' });
-    const evicted = JSON.parse(textOf(await session.call('run_task', { task: 'again', browser: 'safari' })));
+    await session.call('list_tabs', { browser: 'safari' });
+    const evicted = JSON.parse(textOf(await session.call('run_task', { task: 'again', browser: 'chrome' })));
     const snapshot = bridge.sent('mcp:get-task-snapshot')[0];
     checkEqual(evicted.sw_evicted, true, 'a disconnect during run_task still reports sw_evicted');
-    checkEqual(snapshot.browser, 'safari', 'and its snapshot is asked of the browser that ran it');
-    check(String(snapshot.payload.agentId).startsWith('agent-safari-'), 'with the identity registered there');
+    checkEqual(snapshot.browser, 'chrome', 'and its snapshot is asked of the browser that ran it');
+    check(String(snapshot.payload.agentId).startsWith('agent-chrome-'), 'with the identity registered there');
     bridge.responders.length = 0;
 
     await session.call('list_tabs', { browser: 'safari' });
@@ -1009,6 +1062,7 @@ async function main() {
       body: JSON.stringify(body),
     });
     // One delegated agent: an MCP session opened with its run's id, then one tool call.
+    let lastSessionId = null;
     const delegatedListTabs = async (delegationId) => {
       const initialize = await rpc(null, {
         jsonrpc: '2.0',
@@ -1017,6 +1071,7 @@ async function main() {
         params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'delegated-agent', version: '1' } },
       }, delegationId ? { 'x-fsb-delegation-id': delegationId } : {});
       const sessionId = initialize.headers.get('mcp-session-id');
+      lastSessionId = sessionId;
       await initialize.json();
       await rpc(sessionId, { jsonrpc: '2.0', method: 'notifications/initialized' });
       const called = await rpc(sessionId, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'list_tabs', arguments: {} } });
@@ -1060,6 +1115,25 @@ async function main() {
       await delegatedListTabs(RUN_HOME);
       checkEqual(bridge.calls.slice(beforeBoth).map((call) => call.browser).join(','), `${HOME},${HOME}`, 'a run\'s own id decides before the endpoint does');
       running.endpoint = endpoint;
+
+      // A session that ends releases its agent, so the tabs it opened become
+      // orphans another agent may close. A delegated run is its controller's to end.
+      const endSession = async (sessionId) => {
+        const before = bridge.sent('agent:release').length;
+        await fetch(running.endpoint, { method: 'DELETE', headers: { 'mcp-session-id': sessionId } });
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        return bridge.sent('agent:release').slice(before);
+      };
+      await delegatedListTabs(null);
+      const plainAgent = `agent-${WORK}-${bridge.sent('agent:register').length}`;
+      const plainReleases = await endSession(lastSessionId);
+      checkEqual(
+        JSON.stringify(plainReleases.map((call) => [call.browser, call.payload.agentId, call.payload.reason])),
+        JSON.stringify([[WORK, plainAgent, 'mcp-session-closed']]),
+        'a session that ends releases its agent in the browser it worked in',
+      );
+      await delegatedListTabs(RUN_HOME);
+      checkEqual((await endSession(lastSessionId)).length, 0, 'a delegated run\'s session ending releases nothing');
     } finally {
       await running.close();
     }

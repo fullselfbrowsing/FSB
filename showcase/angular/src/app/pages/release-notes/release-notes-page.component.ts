@@ -17,6 +17,7 @@ import { pageSchema } from '../../core/seo/page-schema';
 import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
 import { APP_VERSION } from '../../core/seo/version';
+import { SpeedBarsDirective } from './speed-bars.directive';
 
 const ROUTE_PATH = '/release-notes';
 const OG_IMAGE = `${HOST}/assets/fsb_logo_dark.png`;
@@ -36,6 +37,7 @@ interface ReleaseEntry {
 @Component({
   selector: 'app-release-notes-page',
   standalone: true,
+  imports: [SpeedBarsDirective],
   templateUrl: './release-notes-page.component.html',
   styleUrl: './release-notes-page.component.scss',
 })
@@ -55,6 +57,7 @@ export class ReleaseNotesPageComponent implements OnInit, OnDestroy {
   readonly capRow2: readonly CapabilityApp[] = CAPABILITY_ROW_2;
 
   readonly releases: readonly ReleaseEntry[] = [
+    { version: '1.0.0', milestone: true },
     { version: '0.9.99' },
     { version: '0.9.95' },
     { version: '0.9.92' },
@@ -155,7 +158,7 @@ export class ReleaseNotesPageComponent implements OnInit, OnDestroy {
    column, and deriving one list from the other would make that impossible.
    Declared in the module tail so it does not shift the $localize line pins above. */
 const DOCUMENTED_VERSIONS: ReadonlySet<string> = new Set([
-  '0.9.99', '0.9.95', '0.9.92', '0.9.91', '0.9.90', '0.9.70', '0.9.60', '0.9.50',
+  '1.0.0', '0.9.99', '0.9.95', '0.9.92', '0.9.91', '0.9.90', '0.9.70', '0.9.60', '0.9.50',
   '0.9.30', '0.9.20', '0.9.8', '0.9.4', '0.9.1', '0.9.0', '0.3', '0.2', '0.1',
 ]);
 

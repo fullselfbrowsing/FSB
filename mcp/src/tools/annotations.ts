@@ -1,3 +1,4 @@
+import { withTaskContext } from '../task-accounting.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 /**
@@ -41,6 +42,11 @@ export const TOOL_ANNOTATIONS: Readonly<Record<string, ToolAnnotationEntry>> = O
 
   // An explicit browser selects the session's profile for subsequent calls.
   list_tabs: { title: 'List Tabs', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+
+  // Opens a listener on the local network, changes adb state, and issues a
+  // credential an outside device redeems. It needs no browser, so runtime.ts
+  // registers it before the wrapper below and pair-tool.ts applies this entry.
+  pair_phone: { title: 'Pair Phone', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
 
   // Read-only, reading FSB's own state.
   get_site_guide: { title: 'Get Site Guide', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -184,12 +190,36 @@ function applyAnnotations(name: unknown, handle: unknown): void {
 }
 
 /**
+ * Runs before a tool's handler. It returns the tool's result when the call
+ * cannot go on, and null (or undefined) to let the handler run.
+ */
+export type BeforeToolCall = (tool: string, args: unknown, extra: unknown) => Promise<unknown>;
+
+/**
+ * Put `beforeCall` in front of a handler. A tool with an input schema is
+ * called with (args, extra), one without it with (extra) alone.
+ */
+function withBeforeCall(tool: string, handler: RegistrationMethod, beforeCall: BeforeToolCall): RegistrationMethod {
+  return async function (this: unknown, ...callArgs: unknown[]): Promise<unknown> {
+    const extra = callArgs.at(-1);
+    const toolArgs = callArgs.length > 1 ? callArgs[0] : undefined;
+    const answered = await beforeCall(tool, toolArgs, extra);
+    if (answered !== null && answered !== undefined) return answered;
+    return handler.apply(this, callArgs);
+  };
+}
+
+/**
  * Wrap this server instance's tool() and registerTool() so every tool gets its
  * title and hints as it is registered. Call it before any tool is registered.
  * Only the instance is patched, never McpServer.prototype, because serve mode
  * builds one server per session.
+ *
+ * `beforeCall` runs before every handler, ahead of the handler's own checks
+ * and the task queue: the runtime waits there for a sleeping Safari, so the
+ * wait never holds up another session's calls.
  */
-export function annotateTools(server: McpServer): void {
+export function annotateTools(server: McpServer, options: { beforeCall?: BeforeToolCall } = {}): void {
   if (annotatedServers.has(server)) return;
   annotatedServers.add(server);
   const methods = server as unknown as Record<string, unknown>;
@@ -197,6 +227,13 @@ export function annotateTools(server: McpServer): void {
     const original = methods[method];
     if (typeof original !== 'function') continue;
     methods[method] = function annotatedRegistration(...args: unknown[]): unknown {
+      const handler = args.at(-1);
+      if (typeof args[0] === 'string' && typeof handler === 'function') {
+        const gated = options.beforeCall
+          ? withBeforeCall(args[0], handler as RegistrationMethod, options.beforeCall)
+          : handler as RegistrationMethod;
+        args[args.length - 1] = withTaskContext(args[0], gated);
+      }
       const handle = (original as RegistrationMethod).apply(server, args);
       applyAnnotations(args[0], handle);
       return handle;

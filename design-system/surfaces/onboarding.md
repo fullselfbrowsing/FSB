@@ -44,7 +44,7 @@ Onboarding uses the site palette, not the product palette ([0002](../decisions/0
   - Poppins draws the wordmark's `.fsb-f` and `.fsb-s`, in the top bar and in the done plane's `.ob3-end-mark`.
   - `--font-mono`, the platform stack, sets every monospace label ([0012](../decisions/0012-platform-mono-for-technical-text.md)): `.ob-top-tag`, `.ob-ver`, `.ob-eyebrow`, `.version-tag`, `.ob-mcp-step .n`, `.mono`, the rail's `.fsb-depth-go`, the key and URL inputs (`.ob-input`), and the install commands and flags (`.install-cmd`, `.install-fan-flag`).
   - Body text uses the system stack.
-- **Icons.** onboarding.html links a vendored Font Awesome from `extension/assets/onboarding/fontawesome`, the same release the other pages fetch from cdnjs ([iconography.md](../foundations/iconography.md), [0005](../decisions/0005-font-awesome-icons-no-emoji.md)).
+- **Icons.** onboarding.html links the vendored Font Awesome in `extension/assets/vendor/fontawesome`, the copy every extension page loads ([iconography.md](../foundations/iconography.md), [0005](../decisions/0005-font-awesome-icons-no-emoji.md)).
 - **Client and provider marks.** Client and agent marks are CSS masks: `.install-glyph` with one of thirteen `.ob-lg-*` classes. Provider logos are `<img>` files from `assets/onboarding/providers`; LM Studio uses Font Awesome's `fa-cube`.
 
 ## Anatomy
@@ -210,7 +210,7 @@ The design checks hold it too.
 - **Ignores the theme setting.** `setupTheme()` follows the OS only. A user who picked Dark or Light in the control panel (`fsb-theme` in `localStorage`, `fsbThemePreference` in storage) still gets the OS theme here.
 - **Theme scope.** The theme attribute sits on `.ob`, not `<html>`, so `body` keeps the dark `--bg-body` in light theme.
 - **Site status colours.** Onboarding uses the site's success `#22c55e` and danger `#ef4444`, not the product's `#10b981` and `#dc2626`. The site palette was outside [0014](../decisions/0014-product-status-colours-one-per-role.md).
-- **Counts in copy.** `entry_feat_tools`, `entry_feat_guides`, `entry_feat_guides_sub`, `entry_mcp_2b` and the Tools row of `getSummary()` (`entry_sum_68`, whose key and English already disagree on the count) hard-code counts. [`mcp-version-parity.test.js`](../../tests/mcp-version-parity.test.js) holds the tool counts in onboarding.js's English to the built server. Nothing checks the ten catalogs, which are what the page shows, or the guide and category counts.
+- **Counts in copy.** `entry_feat_tools`, `entry_mcp_2b` and the Tools row of `getSummary()` (`entry_sum_68`, whose key and English already disagree on the count) hard-code counts. [`mcp-version-parity.test.js`](../../tests/mcp-version-parity.test.js) holds the tool counts in onboarding.js's English to the built server. Nothing checks the catalogs, which are what the page shows. The site count under **FSB Verified** is not one of these: it is counted from `fsb-knowledge-data.js`, the list the Memory tab and the About page use.
 - **English outside the catalog.**
   - `discoverLmStudioModels()` builds `'Loaded model: '` and `' chat models found — choose one'`.
   - `getSummary()` writes `'Local endpoint'`.

@@ -2,7 +2,7 @@
 
 const express = require('express');
 const rateLimit = require('express-rate-limit');
-const { validateBatch } = require('../telemetry/failure-diagnostics-schema');
+const { validateBatch } = require('../../../../extension/shared/failure-diagnostics-schema');
 const { createFailureRecorder } = require('../telemetry/failure-diagnostics');
 
 function createFailureDiagnosticsRouter(db) {

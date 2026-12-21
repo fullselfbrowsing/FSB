@@ -115,9 +115,9 @@ function createRuntimeOnMessageMock() {
   };
 }
 
-function createChromeMock(initialSession = {}) {
+function createChromeMock(initialSession = {}, localSeed = {}) {
   const session = createStorageArea(initialSession);
-  const local = createStorageArea();
+  const local = createStorageArea(localSeed);
   const alarms = new Map();
   const cleared = [];
   return {
@@ -213,7 +213,7 @@ function createFakeWebSocketClass(options = {}) {
 }
 
 function buildClientHarness(options = {}) {
-  const chrome = createChromeMock(options.session);
+  const chrome = createChromeMock(options.session, options.storageLocalSeed);
   const timers = createFakeTimers();
   const FakeWebSocket = createFakeWebSocketClass(options);
   const deterministicMath = Object.create(Math);
@@ -227,6 +227,7 @@ function buildClientHarness(options = {}) {
     Date,
     EventTarget,
     CustomEvent,
+    TextEncoder,
     setTimeout: timers.setTimeout,
     clearTimeout: timers.clearTimeout,
     setInterval: timers.setInterval,
@@ -254,6 +255,15 @@ function buildClientHarness(options = {}) {
     };
   }
 
+  // Transport selection reads globalThis.FsbPlatform. It is undefined on
+  // Chrome and in every other harness here, which is exactly what keeps the
+  // Chrome path at `new WebSocket(...)` with no policy machinery at all.
+  if (options.platform === 'safari') {
+    context.FsbPlatform = { id: 'safari', caps: { cdp: false, trustedInput: false } };
+  }
+  if (options.nativeSocketClass) {
+    context.FsbNativeBridgeSocket = options.nativeSocketClass;
+  }
   // background.js supplies the attachment metadata and Chrome the windows API.
   // Without them the client sends no state frame, as every other case expects.
   if (options.getMcpAttachmentMetadata) {
@@ -964,6 +974,149 @@ function runBackgroundArmingSourceCase() {
   for (const snippet of visualSessionSnippets) {
     assert(backgroundSource.includes(snippet), `background.js includes ${snippet}`);
   }
+}
+
+/**
+ * Safari transport selection (ws probe -> native pin), including the TTL.
+ *
+ * The pin is remembered in chrome.storage.local for 7 days. _transportPlan()
+ * stops honouring it once it ages out and goes back to probing ws -- so the
+ * outcome recorder MUST score those attempts. When it did not, an expired
+ * native pin was permanent in one direction and unreachable in the other: the
+ * plan said ws, the recorder said "already native, nothing to score", and the
+ * bridge retried a transport that cannot work on that browser forever.
+ */
+async function runSafariTransportPolicyCase() {
+  console.log('\n--- Safari transport policy ---');
+  const TTL = 7 * 24 * 60 * 60 * 1000;
+  const KEY = 'fsbMcpTransportPolicy';
+
+  async function clientWith(policy) {
+    const harness = buildClientHarness({
+      platform: 'safari',
+      storageLocalSeed: policy ? { [KEY]: policy } : undefined
+    });
+    const client = new harness.exports.MCPBridgeClient();
+    await client._policyHydrating;
+    await flushMicrotasks();
+    return { harness, client };
+  }
+
+  // 1. A fresh native pin is honoured.
+  {
+    const { client } = await clientWith({ decided: 'native', decidedAt: Date.now(), wsAttempts: 2 });
+    assertEqual(client._transportPlan(), 'native', 'fresh native pin selects the native transport');
+  }
+
+  // 2. An expired pin re-probes ws.
+  {
+    const { client } = await clientWith({ decided: 'native', decidedAt: Date.now() - TTL - 1, wsAttempts: 2 });
+    assertEqual(client._transportPlan(), 'ws', 'expired native pin falls back to probing ws');
+
+    // ...and the re-probe is scored. Two strikes, from zero -- not inherited
+    // from the attempt count that pinned it last time.
+    client._activeTransport = 'ws';
+    client._recordTransportOutcome('fail', 'socket_close');
+    assertEqual(client._transportPlan(), 'ws', 'one failed re-probe does not re-pin');
+    client._recordTransportOutcome('fail', 'socket_close');
+    assertEqual(client._transportPlan(), 'native', 'a second failure re-pins to native');
+    assert(client._transportPolicy.decidedAt > Date.now() - 5000, 'the renewed pin carries a fresh timestamp');
+  }
+
+  // 3. A working ws under an expired pin wins outright.
+  {
+    const { client } = await clientWith({ decided: 'native', decidedAt: Date.now() - TTL - 1, wsAttempts: 2 });
+    client._activeTransport = 'ws';
+    client._recordTransportOutcome('open');
+    assertEqual(client._transportPlan(), 'ws', 'a successful ws re-probe pins ws');
+  }
+
+  // 4. A live native pin still suppresses scoring, so a plain server outage
+  //    cannot flap the transport back to ws.
+  {
+    const { client } = await clientWith({ decided: 'native', decidedAt: Date.now(), wsAttempts: 2 });
+    client._activeTransport = 'native';
+    client._recordTransportOutcome('fail', 'socket_close');
+    assertEqual(client._transportPlan(), 'native', 'native failures never re-enable ws');
+  }
+
+  // 5. Chrome never enters any of it.
+  {
+    const harness = buildClientHarness();
+    const client = new harness.exports.MCPBridgeClient();
+    assertEqual(client._policyHydrating, null, 'Chrome does not hydrate a transport policy');
+    assertEqual(client._transportPlan(), 'ws', 'Chrome always plans ws');
+    client._recordTransportOutcome('fail', 'security');
+    assertEqual(client._transportPolicy, null, 'Chrome never records a transport policy');
+  }
+
+  // 6. A LIVE ws pin suppresses scoring, symmetrically with the native pin.
+  //
+  //    Without this the probe is one-way: ws gets pinned on first success, then
+  //    the very next time the MCP server is stopped -- a separate local process
+  //    the user starts on demand -- two failed reconnects (~4s at base backoff)
+  //    demote a transport this browser has already PROVEN, for the full 7-day
+  //    TTL. The onclose guard cannot catch it: `!this._connected` only describes
+  //    the current attempt, not "ws has worked here before".
+  {
+    const { client } = await clientWith({ decided: 'ws', decidedAt: Date.now(), wsAttempts: 0 });
+    client._activeTransport = 'ws';
+    client._recordTransportOutcome('fail', 'socket_close');
+    client._recordTransportOutcome('fail', 'socket_close');
+    assertEqual(client._transportPlan(), 'ws',
+      'a live ws pin survives a server outage instead of demoting to native');
+    assertEqual(client._transportPolicy.wsAttempts, 0,
+      'failures under a live ws pin are not scored at all');
+  }
+
+  // 7. Every successful open RENEWS the ws pin. A pin that only ever got its
+  //    timestamp on the first connect ages out while the transport is plainly
+  //    working, which reopens case 6 the moment the TTL lapses.
+  {
+    const aging = Date.now() - TTL + 60_000;
+    const { client } = await clientWith({ decided: 'ws', decidedAt: aging, wsAttempts: 0 });
+    client._activeTransport = 'ws';
+    client._recordTransportOutcome('open');
+    assert(client._transportPolicy.decidedAt > aging, 'a successful open refreshes an aging ws pin');
+    assert(client._policyIsFresh(client._transportPolicy), 'the renewed ws pin is fresh again');
+  }
+}
+
+/**
+ * The native transport's payload ceiling is a BYTE budget, so the guard in
+ * _sendResult has to measure bytes. JSON.stringify(...).length counts UTF-16
+ * units, which under-reports a CJK or emoji payload by up to 3x -- exactly the
+ * oversized result the guard exists to refuse would sail through it and get
+ * base64-chunked over XPC anyway.
+ *
+ * softPayloadLimit is an own property of the native transport and undefined on
+ * a real WebSocket, so Chrome never reaches any of this.
+ */
+async function runNativePayloadCapCase() {
+  console.log('\n--- native payload cap is measured in bytes ---');
+
+  const harness = buildClientHarness({ platform: 'safari' });
+  const client = new harness.exports.MCPBridgeClient();
+
+  const CAP = 1000;
+  const sent = [];
+  client._ws = { softPayloadLimit: CAP, readyState: 1, send: (s) => sent.push(s) };
+
+  // 600 CJK chars = 1800 UTF-8 bytes: under the cap by .length, over it by bytes.
+  const text = '\u6587'.repeat(600);
+  assert(text.length < CAP, 'fixture is under the cap by UTF-16 length');
+  assert(new TextEncoder().encode(text).length > CAP, 'fixture is over the cap in UTF-8 bytes');
+
+  client._sendResult('req-1', { text });
+  assertEqual(sent.length, 1, 'exactly one frame goes out');
+  const frame = JSON.parse(sent[0]);
+  assertEqual(frame.type, 'mcp:error', 'an over-cap multibyte result is refused, not chunked');
+  assert(/payload_too_large/.test(frame.payload.error), 'the refusal names payload_too_large');
+
+  // An ASCII result that genuinely fits still goes through untouched.
+  sent.length = 0;
+  client._sendResult('req-2', { text: 'a'.repeat(100) });
+  assertEqual(JSON.parse(sent[0]).type, 'mcp:result', 'an in-budget result is still delivered');
 }
 
 const VALID_PAIRING_CODE = 'fsb-auth.' + 'A'.repeat(43);
@@ -2018,6 +2171,98 @@ async function runReconnectAlarmBackstopCase() {
   assertEqual(alarm.periodInMinutes, 1, 'the alarm repeats so one onopen clear cannot end the eviction backstop');
 }
 
+// Safari ends an idle extension's worker within a minute of each wake and on
+// its own wakes it again only every few minutes. While connected, Safari keeps
+// the reconnect alarm armed every 30 s so a wake lands soon after the worker
+// is ended. Chrome keeps clearing it, as before.
+async function runSafariWakeBeatCase() {
+  console.log('\n--- safari keeps a wake beat while connected ---');
+
+  const harness = buildClientHarness({ platform: 'safari' });
+  const client = harness.exports.mcpBridgeClient;
+  await client._policyHydrating;
+  client.connect();
+  await flushMicrotasks();
+  const socket = harness.sockets[0];
+  assert(!!socket, 'safari opens a WebSocket');
+  if (socket) socket.open();
+  await flushMicrotasks();
+
+  assertEqual(client._connected, true, 'safari is connected');
+  const beat = harness.chrome.alarms._created().find((entry) => entry.name === 'fsb-mcp-bridge-reconnect');
+  assert(!!beat, 'connecting in safari leaves the reconnect alarm armed');
+  assertEqual(beat && beat.delayInMinutes, 0.5, 'the first beat comes 30 s after connecting');
+  assertEqual(beat && beat.periodInMinutes, 0.5, 'and it repeats every 30 s');
+  assertEqual(harness.chrome.alarms._cleared().includes('fsb-mcp-bridge-reconnect'), false, 'safari does not clear it on connect');
+
+  client.connect();
+  await flushMicrotasks();
+  assertEqual(harness.sockets.length, 1, 'a beat while connected opens no second socket');
+
+  client.disconnect();
+  await flushMicrotasks();
+  assert(harness.chrome.alarms._cleared().includes('fsb-mcp-bridge-reconnect'), 'an intentional disconnect stops the beat');
+
+  const chromeHarness = buildClientHarness();
+  chromeHarness.exports.mcpBridgeClient.connect();
+  await flushMicrotasks();
+  chromeHarness.sockets[0].open();
+  await flushMicrotasks();
+  assert(chromeHarness.chrome.alarms._cleared().includes('fsb-mcp-bridge-reconnect'), 'chrome still clears the reconnect alarm on connect');
+  assertEqual(
+    chromeHarness.chrome.alarms._created().some((entry) => entry.name === 'fsb-mcp-bridge-reconnect'),
+    false,
+    'and keeps no beat while connected',
+  );
+}
+
+// Agents are stamped with the bridge connection only when they register. A
+// reconnect, or a worker restart, re-stamps them onto the new connection, so
+// that connection's close still stages their release.
+async function runConnectionRestampCase() {
+  console.log('\n--- reconnect re-stamps registered agents ---');
+
+  const registryPath = require.resolve('../extension/utils/agent-registry.js');
+  delete require.cache[registryPath];
+  const { AgentRegistry } = require(registryPath);
+  const registry = new AgentRegistry();
+  const settleRegistry = () => new Promise((resolve) => setTimeout(resolve, 20));
+  const openFresh = async (harness) => {
+    harness.exports.mcpBridgeClient.connect();
+    await flushMicrotasks();
+    harness.sockets[harness.sockets.length - 1].open();
+    await settleRegistry();
+    return harness.exports.mcpBridgeClient._connectionId;
+  };
+  const stampOf = (agentId) => registry.listAgents().find((row) => row.agentId === agentId).connectionId;
+
+  const harness = buildClientHarness({ globals: { fsbAgentRegistryInstance: registry } });
+  const first = await openFresh(harness);
+  const agentId = (await registry.registerAgent()).agentId;
+  registry.stampConnectionId(agentId, first);
+
+  harness.sockets[harness.sockets.length - 1].finishClose();
+  await settleRegistry();
+  assert(registry._stagedReleases.has(first), 'the first close stages the agent');
+
+  const second = await openFresh(harness);
+  assert(second && second !== first, 'the reconnect mints a new connection id');
+  assertEqual(registry._stagedReleases.has(first), false, 'the reconnect cancels the staged release');
+  assertEqual(stampOf(agentId), second, 'the reconnect re-stamps the agent onto the new connection');
+
+  harness.sockets[harness.sockets.length - 1].finishClose();
+  await settleRegistry();
+  const staged = registry._stagedReleases.get(second);
+  assert(!!staged && staged.agentIds.includes(agentId), 'the second close stages the agent again');
+  await registry.cancelStagedRelease(second);
+
+  // A restarted worker has no record of the previous connection id.
+  const restarted = buildClientHarness({ globals: { fsbAgentRegistryInstance: registry } });
+  const third = await openFresh(restarted);
+  assertEqual(stampOf(agentId), third, 'a restarted worker re-stamps the agent too');
+  await registry.releaseAgent(agentId);
+}
+
 // One MCP hub can hold several browsers, and a call that names none goes to the
 // one used last. Each extension says when a window of its browser last had
 // focus, in the state frame it already sends on connect and on every keepalive.
@@ -2107,6 +2352,8 @@ async function runBrowserFocusReportCase() {
 }
 
 async function run() {
+  await runSafariTransportPolicyCase();
+  await runNativePayloadCapCase();
   await runBrowserFirstReconnectCase();
   await runServiceWorkerWakeCase();
   await runInboundAuthorityReadinessCase();
@@ -2134,7 +2381,9 @@ async function run() {
   await runOrdinaryKeepaliveLivenessCase();
   await runStalledKeepaliveCloseCase();
   await runReconnectAlarmBackstopCase();
+  await runSafariWakeBeatCase();
   await runBrowserFocusReportCase();
+  await runConnectionRestampCase();
 
   console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);
   process.exit(failed > 0 ? 1 : 0);

@@ -4,7 +4,7 @@ import { bridgeDisconnectReason, isBridgeDisconnectError, type WebSocketBridge }
 import type { TaskQueue } from '../queue.js';
 import type { MCPResponse } from '../types.js';
 import { AgentScope } from '../agent-scope.js';
-import { isBridgeConnectedTo, sendAgentScopedBridgeMessage } from '../agent-bridge.js';
+import { isBridgeConnectedTo, routeBrowserCall, sendAgentScopedBridgeMessage } from '../agent-bridge.js';
 import { mapFSBError } from '../errors.js';
 import { browserArgument } from './schema-bridge.js';
 import { isReadOnlyTool } from './annotations.js';
@@ -46,6 +46,14 @@ export function registerAutopilotTools(
     async ({ task, browser }, extra) => {
       if (!bridge.isConnected) {
         return mapFSBError({ success: false, error: 'extension_not_connected' });
+      }
+      // Resolve before joining the mutation queue: a Chromium task may occupy
+      // it for minutes, while an MCP-only Safari profile can answer immediately.
+      const routed = routeBrowserCall(bridge, agentScope, { browser });
+      if (!routed.ok) return mapFSBError(routed.failure);
+      if (bridge.browserRoster?.some(entry => entry.key === routed.browser && entry.kind === 'safari')) {
+        return mapFSBError({ success: false, errorCode: 'capability_unavailable', feature: 'autopilot',
+          error: 'Safari has no built-in Autopilot. Use the direct MCP browser tools, such as open_tab, read_page and click.' });
       }
       return queue.enqueue('run_task', async () => {
         // Phase 239 plan 02 -- onProgress now re-shapes Phase 239 heartbeat
@@ -144,7 +152,7 @@ export function registerAutopilotTools(
               timeout: 600_000, // Phase 239 plan 03 -- 600s safety net (was 300_000); CONTEXT.md D-04 + ROADMAP SC#1
               onProgress,
               onAgentId: (agentId) => { agentIdForSnapshot = agentId; },
-              browser,
+              browser: routed.browser ?? browser,
               onBrowser: (chosen) => {
                 taskBrowser = chosen;
                 runningTaskBrowser = chosen;

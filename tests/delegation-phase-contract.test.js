@@ -129,8 +129,10 @@ const PHASE65_NEW_ROOT_COMMANDS = Object.freeze([
 ]);
 
 const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
-  'node --test tests/failure-diagnostics-server.test.js',
+  'node --test tests/failure-diagnostics-collector.test.js tests/failure-diagnostics-capture.test.js tests/failure-diagnostics-server.test.js',
   'node tests/server-session-tokens.test.js',
+  'node tests/session-token-accounting.test.js',
+  'node tests/enterprise-mode.test.js',
   'node tests/mcp-bridge-events.test.js',
   'node tests/mcp-agent-connection-test.test.js',
   'node tests/lmstudio-agent-request.test.js',
@@ -166,6 +168,8 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node scripts/check-style-literals.mjs',
   'node tests/design-system-checks.test.js',
   'node tests/benchmark-assets-parity.test.js',
+  'node tests/execute-js-trusted-types.test.js',
+  'node tests/drag-drop-selector-resolution.test.js',
   'node tests/showcase-static-cache-policy.test.js',
   'node tests/showcase-capability-logos.test.js',
   'node tests/about-knowledge-categories-parity.test.js',
@@ -216,10 +220,23 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/server-telemetry-ip-hash-compact.test.js',
   'node tests/overlay-top-layer-order.test.js',
   'node tests/browser-routing.test.js',
+  'node tests/mcp-browser-wake.test.js',
   'node tests/browser-profiles.test.js',
   'node tests/claude-plugin-spec.test.js',
   'node tests/chrome-mcp-only.test.js',
   'node tests/mcp-tool-annotations.test.js',
+  'npm --prefix mcp test',
+  'node tests/visibility-lease.test.js',
+  'node tests/hidden-tab-readiness.test.js',
+  'node tests/background-tab-results.test.js',
+  'node tests/hover-native-pointer.test.js',
+  'node tests/read-tools-plumbing.test.js',
+  'node tests/mcp-action-navigation.test.js',
+  'node tests/enter-submits-forms.test.js',
+  'node tests/navigation-history-results.test.js',
+  'node tests/refusal-hints.test.js',
+  'node tests/dialog-watch.test.js',
+  'node tests/mcp-action-settle.test.js',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([

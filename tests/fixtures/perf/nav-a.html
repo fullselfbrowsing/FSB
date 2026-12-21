@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FSB perf: page A</title>
+</head>
+<body>
+<!-- scripts/perf/mcp-bench.mjs: the first action on a document that just loaded. -->
+<main>
+<h1>Page A</h1>
+<p><button id="ok">Mark page A</button></p>
+<p id="marked"></p>
+<p><a id="go" href="nav-b.html">Go to page B</a></p>
+</main>
+<script>
+  document.getElementById('ok').addEventListener('click', () => {
+    document.getElementById('marked').textContent = 'Marked';
+  });
+</script>
+</body>
+</html>

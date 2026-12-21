@@ -4,14 +4,16 @@ const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
-// The released extension still draws the earlier site knowledge snapshot. Its Memory tab joins
-// this check when it moves to the tested sites.
 execFileSync(process.execPath, ['scripts/build-tested-sites.mjs', '--check'], { cwd: root });
 const categories = JSON.parse(read('showcase/js/tested-sites.json'));
+const context = { window: {} };
+vm.runInNewContext(read('extension/lib/visualization/fsb-knowledge-data.js'), context);
+assert.deepEqual(JSON.parse(JSON.stringify(context.window.FSB_TESTED_SITES)), categories);
 
 const sites = categories.flatMap(category => category.sites);
 assert.equal(new Set(sites.map(site => site.host)).size, sites.length);
@@ -26,6 +28,7 @@ const credited = verdicts.filter(task => task.reviewed_composite_credit === 1);
 assert.equal(sites.reduce((total, site) => total + (site.passed || 0), 0), credited.length);
 const creditedHosts = new Set(credited.map(task => new URL(task.website).hostname.replace(/^www\./, '')));
 const byHost = new Map(sites.map(site => [site.host, site]));
+const options = read('extension/ui/options.js');
 const component = read('showcase/angular/src/app/pages/about/about-page.component.ts');
 for (const { host, exampleKey, subject } of recorded) {
   assert.equal(new URL('https://' + host).hostname, host);
@@ -36,6 +39,7 @@ for (const { host, exampleKey, subject } of recorded) {
   assert.equal(site.attempted, undefined, host);
   assert.equal(site.exampleKey, exampleKey);
   assert.equal(site.subject, subject);
+  assert.ok(options.includes(exampleKey + ": fsbUiLine('" + site.example + "')"), exampleKey);
   assert.ok(component.includes('@@about.coverage.' + exampleKey + ':' + site.example), exampleKey);
 }
 assert.equal(byHost.get('rcsb.org').subject, '4HHB');
@@ -45,4 +49,4 @@ assert.match(component, /import TESTED_SITES from '.*tested-sites.json'/);
 assert.match(component, /readonly categories = TESTED_SITES.map/);
 assert.match(component, /win.FSB_TESTED_SITES = TESTED_SITES/);
 
-console.log('The About graph uses the reviewed site evidence and prerendered category data.');
+console.log('Both graphs use the reviewed site evidence and prerendered category data.');

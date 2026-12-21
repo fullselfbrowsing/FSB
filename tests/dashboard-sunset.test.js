@@ -403,7 +403,7 @@ const optionsSource = read('extension/ui/options.js');
   const options = read('extension/ui/options.js');
   check(!options.includes('revealRetiredAgentsNote') && !options.includes('retired-agents'),
     'options.js has no scroll helper for the removed note');
-  const catalogs = ['en', 'es', 'de', 'pt_BR', 'id', 'ru', 'ja', 'ko', 'zh_CN', 'zh_TW'];
+  const catalogs = ['en', 'es', 'de', 'fr', 'pt_BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh_CN', 'zh_TW'];
   const noteKeys = ['panel_75d0625c55', 'panel_d17d0cfd98', 'panel_5a694f4532', 'panel_6e34781c2f',
     'panel_e76c360683', 'panel_1a58d9154d', 'panel_582ba53e9e'];
   const stale = [];

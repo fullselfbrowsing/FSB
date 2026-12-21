@@ -7,11 +7,11 @@
     'top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'
   ]);
   const listeners = new Set();
-  let position = 'top-right';
+  let position = 'bottom-center';
   let loaded = false;
 
   function receive(value) {
-    const next = positions.includes(value) ? value : 'top-right';
+    const next = positions.includes(value) ? value : 'bottom-center';
     if (loaded && next === position) return;
     loaded = true;
     position = next;

@@ -491,6 +491,77 @@
     };
   }
 
+  // A hidden document (any tab that is not the active one in its window) gets
+  // no animation frames and does not run smooth scrolls. Both are needed
+  // before an action on an element outside the viewport, so each has a
+  // fallback: a short timer stands in for the frame, and the scroll is instant.
+  const FRAME_FALLBACK_MS = 100;
+  const HIDDEN_FRAME_MS = 16;
+
+  function documentIsHidden() {
+    return typeof document !== 'undefined' && document.visibilityState === 'hidden';
+  }
+
+  /**
+   * Added to a "not visible" or "zero dimensions" failure when the whole tab
+   * is hidden. Pages often render or size content only while visible, so the
+   * hidden tab is usually the real cause, and re-reading the page will not
+   * change it. content/messaging.js finds this text in a failed action's error
+   * and gives the result the TAB_HIDDEN code.
+   */
+  const HIDDEN_TAB_NOTE = 'The tab is in the background (document.visibilityState is "hidden"), and pages often render or size content only while visible. Bring the tab forward with switch_tab active:true, then retry';
+
+  function hiddenTabNote() {
+    return documentIsHidden() ? '. ' + HIDDEN_TAB_NOTE : '';
+  }
+
+  /** 'instant' in a hidden document, where a smooth scroll never moves; otherwise 'smooth'. */
+  function scrollBehavior() {
+    return documentIsHidden() ? 'instant' : 'smooth';
+  }
+
+  /**
+   * Resolves once a scroll has finished: after 300 ms at the earliest, then as
+   * soon as the element has held its position over two 50 ms samples, and after
+   * maxMs at the latest. A smooth scroll over a long distance takes over a
+   * second, so a fixed 300 ms wait left the element still moving and the
+   * stability check that follows failed the action.
+   */
+  async function waitForScrollToSettle(element, maxMs = 2000) {
+    const startedAt = Date.now();
+    if (documentIsHidden()) {
+      // The scroll was instant, and a hidden page's timers wake once a second.
+      await new Promise(r => setTimeout(r, 300));
+      return;
+    }
+    const position = () => {
+      const rect = element.getBoundingClientRect();
+      return [rect.top, rect.left];
+    };
+    let last = position();
+    let still = 0;
+    while (Date.now() - startedAt < maxMs) {
+      await new Promise(r => setTimeout(r, 50));
+      const now = position();
+      still = (Math.abs(now[0] - last[0]) < 1 && Math.abs(now[1] - last[1]) < 1) ? still + 1 : 0;
+      last = now;
+      if (still >= 2 && Date.now() - startedAt >= 300) return;
+    }
+  }
+
+  /** Run callback once: on the next animation frame, or after a short timer when no frame arrives. */
+  function afterNextFrame(callback) {
+    let done = false;
+    const run = () => {
+      if (done) return;
+      done = true;
+      callback();
+    };
+    const hidden = documentIsHidden();
+    if (!hidden && typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+    setTimeout(run, hidden ? HIDDEN_FRAME_MS : FRAME_FALLBACK_MS);
+  }
+
   /**
    * Check if element position is stable (not animating)
    * @param {Element} element - The DOM element to check
@@ -512,7 +583,7 @@
     // Check position after one frame
     const checkAfterFrame = () => {
       return new Promise(resolve => {
-        requestAnimationFrame(() => {
+        afterNextFrame(() => {
           const newPosition = getPosition();
           const delta = {
             top: Math.abs(newPosition.top - initialPosition.top),
@@ -925,11 +996,11 @@
       };
     }
 
-    // Need to scroll - use smooth scroll to center
-    element.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+    // Need to scroll to center: smooth when the page is visible, instant when it is hidden
+    element.scrollIntoView({ behavior: scrollBehavior(), block: 'center', inline: 'center' });
 
-    // Wait for scroll animation (300ms)
-    await new Promise(r => setTimeout(r, 300));
+    // Wait for the scroll to finish, however long the page animates it.
+    await waitForScrollToSettle(element);
 
     // Compensate for fixed/sticky headers: if element is behind a header, scroll to clear it
     const postScrollHeaderHeight = getStickyHeaderHeight();
@@ -1271,8 +1342,9 @@
     result.checks.visible = visibleCheck;
     if (!visibleCheck.passed) {
       result.ready = false;
-      result.failureReason = visibleCheck.reason;
+      result.failureReason = visibleCheck.reason + hiddenTabNote();
       result.failureDetails = visibleCheck.details;
+      result.tabHidden = documentIsHidden();
       return result;
     }
 
@@ -1349,6 +1421,14 @@
       }
     }
 
+    // FSB's hover leaves the pointer on the element it hovered, so a menu that
+    // opens on hover stays open and can cover this target. Moving the pointer
+    // off closes such a menu.
+    if (!eventsCheck.passed && actionType !== 'hover' && typeof FSB.releaseParkedPointer === 'function'
+        && await FSB.releaseParkedPointer()) {
+      eventsCheck = checkElementReceivesEvents(element);
+    }
+
     result.checks.receivesEvents = eventsCheck;
     if (!eventsCheck.passed) {
       result.ready = false;
@@ -1393,6 +1473,8 @@
   FSB.checkElementVisibility = checkElementVisibility;
   FSB.checkElementEnabled = checkElementEnabled;
   FSB.checkElementStable = checkElementStable;
+  FSB.scrollBehavior = scrollBehavior;
+  FSB.HIDDEN_TAB_NOTE = HIDDEN_TAB_NOTE;
   FSB.detectCodeEditor = detectCodeEditor;
   FSB.checkElementReceivesEvents = checkElementReceivesEvents;
   FSB.checkElementEditable = checkElementEditable;

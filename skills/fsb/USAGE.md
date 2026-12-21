@@ -6,7 +6,16 @@ provide the connection.
 
 ## Install the skill
 
-For Claude Code on the browser's machine, run:
+On the browser's machine, run:
+
+```sh
+npx -y fsb-mcp-server@latest install
+```
+
+With no flag, the installer finds the agents on the machine, adds the FSB server to each, and places this skill in each agent's skills folder. To set up one agent, name it, as in `install --codex` or `install --cursor`. `install --list` shows every flag and which agents get the skill. Restart the agent and check that it offers the FSB tools.
+[Skill folders by agent](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/clients.md#agent-skill)
+
+For Claude Code alone, run:
 
 ```sh
 npx -y fsb-mcp-server@latest install --claude-code
@@ -14,7 +23,7 @@ npx -y fsb-mcp-server@latest install --claude-code
 
 Reload Claude Code and check `/mcp` for the browser tools. The release that bundles the skill also installs it through this command. Or install the Full Self Browsing plugin, which carries this skill and a pinned server: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. Keep one of the two. [Release compatibility](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md)
 
-For other skill installations:
+For other skill installations, where the installer has no skills folder for the agent:
 
 - With the [skills CLI](https://github.com/vercel-labs/skills), run
   `npx skills add https://github.com/fullselfbrowsing/FSB/tree/main/skills/fsb`.

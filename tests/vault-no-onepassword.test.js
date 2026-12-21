@@ -173,7 +173,12 @@ function main() {
   const missing = [];
   for (const file of files) {
     try {
-      sources.set(file, fs.readFileSync(path.join(ROOT, file), 'utf8'));
+      const filename = path.join(ROOT, file);
+      // Git tracks the link text for Safari's generated Resources directory.
+      const source = fs.lstatSync(filename).isSymbolicLink()
+        ? fs.readlinkSync(filename)
+        : fs.readFileSync(filename, 'utf8');
+      sources.set(file, source);
     } catch (error) {
       // Deleted in the working tree but not yet in the index: nothing to read.
       if (error && error.code === 'ENOENT') missing.push(file);

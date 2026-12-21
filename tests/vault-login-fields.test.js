@@ -166,6 +166,17 @@ async function scans() {
     const scan = await p.scan();
     check(roles(scan) === 'identifier,birthdate' && scan.fields[1].format === 'parts', 'a date of birth in day, month and year selects');
   }
+  // "Ngày sinh" (date of birth) holds the Vietnamese word for day, and "Ngày
+  // tháng năm sinh" all three; a label the three selects share must not make
+  // each of them the day.
+  for (const [label, html] of [
+    ['Ngày sinh', '<span id="dob">Ngày sinh</span><select aria-labelledby="dob" name="day"><option>1</option></select><select aria-labelledby="dob" name="month"><option>1</option></select><select aria-labelledby="dob" name="year"><option>1980</option></select>'],
+    ['Ngày tháng năm sinh', '<select aria-label="Ngày tháng năm sinh" name="dob_day"><option>1</option></select><select aria-label="Ngày tháng năm sinh" name="dob_month"><option>1</option></select><select aria-label="Ngày tháng năm sinh" name="dob_year"><option>1980</option></select>'],
+  ]) {
+    const p = page('<form><label for="c">Mã khách hàng</label><input id="c">' + html + '<button>Đăng nhập</button></form>');
+    const scan = await p.scan();
+    check(roles(scan) === 'identifier,birthdate' && scan.fields[1].format === 'parts', 'Vietnamese day, month and year selects under one "' + label + '" label');
+  }
   {
     const p = page('<form><p>Enter characters from your memorable information</p><label for="a">Character 2</label><select id="a"><option>a</option></select><label for="b">Character 5</label><select id="b"></select><label for="c">Character 7</label><select id="c"></select></form>');
     const scan = await p.scan();
@@ -276,6 +287,19 @@ async function scans() {
     ['id', '<form><label for="u">Nama pengguna</label><input id="u"><label for="p">Kata sandi</label><input id="p" type="password"><label for="c">Kode pos</label><input id="c"><button>Masuk</button></form>', 'username,password,postcode'],
     ['ja', '<form><label for="k">お客さま番号</label><input id="k"><label for="p">ログイン暗証番号</label><input id="p" type="password"><button>ログイン</button></form>', 'identifier,pin'],
     ['ko', '<form><label for="k">고객번호</label><input id="k"><label for="p">비밀번호</label><input id="p" type="password"><button>로그인</button></form>', 'identifier,password'],
+    ['he', '<form><label for="k">מספר זהות</label><input id="k"><label for="u">שם משתמש</label><input id="u"><label for="p">סיסמה</label><input id="p" type="password"><label for="c">מיקוד</label><input id="c"><button>כניסה</button></form>', 'identifier,username,password,postcode'],
+    ['he', '<form><label for="t">ת"ז</label><input id="t"><label for="s">קוד סודי</label><input id="s" type="password"><button>התחברות</button></form>', 'identifier,pin'],
+    ['fr', '<form><label for="k">Numéro client</label><input id="k"><label for="u">Nom d\'utilisateur</label><input id="u"><label for="p">Mot de passe</label><input id="p" type="password"><label for="c">Code postal</label><input id="c"><button>Se connecter</button></form>', 'identifier,username,password,postcode'],
+    // A typographic apostrophe, as French sites usually write it.
+    ['fr', '<form><label for="u">Nom d’utilisateur</label><input id="u"><label for="s">Code confidentiel</label><input id="s" type="password"><button>Connexion</button></form>', 'username,pin'],
+    ['ar', '<form><label for="k">رقم العميل</label><input id="k"><label for="u">اسم المستخدم</label><input id="u"><label for="p">كلمة المرور</label><input id="p" type="password"><label for="c">الرمز البريدي</label><input id="c"><button>تسجيل الدخول</button></form>', 'identifier,username,password,postcode'],
+    // Hamza, vowel marks and ى spelled as sites write them.
+    ['ar', '<form><label for="u">البريد الإلكتروني</label><input id="u"><label for="s">الرَّقم السِّرّي</label><input id="s" type="password"><button>دخول</button></form>', 'username,pin'],
+    ['ar', '<form><label for="t">رقم الهوية الوطنية</label><input id="t"><label for="b">تاريخ الميلاد</label><input id="b"><label for="p">كلمة السر</label><input id="p" type="password"><button>متابعة</button></form>', 'identifier,birthdate,password'],
+    ['vi', '<form><label for="k">Mã khách hàng</label><input id="k"><label for="u">Tên đăng nhập</label><input id="u"><label for="p">Mật khẩu</label><input id="p" type="password"><label for="c">Mã bưu chính</label><input id="c"><button>Đăng nhập</button></form>', 'identifier,username,password,postcode'],
+    // Capital Đ has no decomposition, so it folds to d by hand.
+    ['vi', '<form><label for="u">TÊN ĐĂNG NHẬP</label><input id="u"><label for="s">Mã PIN</label><input id="s" type="password"><button>ĐĂNG NHẬP</button></form>', 'username,pin'],
+    ['vi', '<form><label for="t">Số căn cước công dân</label><input id="t"><label for="b">Ngày sinh</label><input id="b"><label for="p">Mật khẩu</label><input id="p" type="password"><button>Tiếp tục</button></form>', 'identifier,birthdate,password'],
     ['ru', '<form><label for="k">Номер клиента</label><input id="k"><label for="p">ПИН-код</label><input id="p" type="password"><button>Войти</button></form>', 'identifier,pin'],
     ['zh-CN', '<form><label for="k">客户号</label><input id="k"><label for="p">密码</label><input id="p" type="password"><button>登录</button></form>', 'identifier,password'],
     ['zh-TW', '<form><label for="k">客戶編號</label><input id="k"><label for="p">密碼</label><input id="p" type="password"><button>登入</button></form>', 'identifier,password'],

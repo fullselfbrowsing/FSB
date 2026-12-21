@@ -359,8 +359,8 @@ async function partA() {
     const response = await getSettings({ agentId: 'agent_ok' });
     check(response && response.success === true, 'read-all succeeds');
     const settings = (response && response.settings) || {};
-    // 34 keys: the 2Captcha solver's two settings left, and pill position joined.
-    check(Object.keys(settings).length === 34, 'read-all returns the 34 schema keys (got ' + Object.keys(settings).length + ')');
+    // Failure diagnostics adds an independent, one-way opt-out setting.
+    check(Object.keys(settings).length === 36, 'read-all returns the 36 schema keys (got ' + Object.keys(settings).length + ')');
     check(Array.isArray(response.readOnly) && response.readOnly.length === 8, 'read-all lists the 8 read-only keys');
     checkDeep(response.readOnly, PRODUCTION_SCHEMA.readOnlyKeys(), 'readOnly is the schema read-only list');
     for (const key of SECRET_KEYS.filter((k) => k !== 'openrouterApiKey')) {
@@ -375,6 +375,37 @@ async function partA() {
     check(!hasSentinel(response), 'no stored secret, userinfo or query text appears in the read-all reply');
     check(fakeStorage.setCalls.length === 0, 'read-all makes no storage write');
     checkDeep(Object.keys(response).sort(), ['readOnly', 'settings', 'success'], 'read-all reply carries success, settings and readOnly only');
+  });
+
+  await runSection('diagnostics reads follow the effective privacy controls', async () => {
+    const savedPolicy = globalThis.FsbEnterpriseMode;
+    const savedNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    const key = 'fsbFailureDiagnosticsOptOut';
+    const policy = { enabled: false, values: { fsbTelemetryOptOut: true, [key]: true } };
+    try {
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { globalPrivacyControl: false } });
+      globalThis.FsbEnterpriseMode = { ready: Promise.resolve(), current: policy };
+      resetStorage({ fsbTelemetryOptOut: true, [key]: false });
+      const all = await getSettings({});
+      const one = await getSettings({ key });
+      check(all.settings[key] === true && one.value === true, 'master opt-out suppresses diagnostics in both reads');
+      check(!all.readOnly.includes(key) && one.writable, 'the child preference can still be strengthened');
+      check(fakeStorage.setCalls.length === 0, 'effective reads do not overwrite the child preference');
+
+      resetStorage({ fsbTelemetryOptOut: false, [key]: false });
+      policy.values = { fsbTelemetryOptOut: false, [key]: false };
+      globalThis.navigator.globalPrivacyControl = true;
+      check((await getSettings({ key })).value === true, 'GPC takes effect even after the last policy snapshot');
+      globalThis.navigator.globalPrivacyControl = false;
+      check((await getSettings({ key })).value === false, 'the enabled child preference is visible after the override ends');
+      delete globalThis.FsbEnterpriseMode;
+      check((await getSettings({ key })).value === true, 'missing consent authority agrees with the fail-closed collector');
+    } finally {
+      if (savedNavigator) Object.defineProperty(globalThis, 'navigator', savedNavigator);
+      else delete globalThis.navigator;
+      if (savedPolicy) globalThis.FsbEnterpriseMode = savedPolicy;
+      else delete globalThis.FsbEnterpriseMode;
+    }
   });
 
   await runSection('agent cap recommendation is awaited (D-12)', async () => {
@@ -572,7 +603,7 @@ async function partA() {
     const autoAgain = await setSetting(writePayload('fsbUiLocale', 'auto'));
     checkDeep(autoAgain && autoAgain.changed, [], 'auto with nothing stored changes nothing');
     check(fakeStorage.removeCalls.length === 1, 'and makes no remove call');
-    const unknown = await setSetting(writePayload('fsbUiLocale', 'fr'));
+    const unknown = await setSetting(writePayload('fsbUiLocale', 'it'));
     check(isFailure(unknown, 'SETTING_VALUE_INVALID') && Array.isArray(unknown.values) && unknown.values.includes('zh-TW'),
       'an unknown language is SETTING_VALUE_INVALID with the allowed values');
   });

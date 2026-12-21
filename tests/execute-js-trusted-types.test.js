@@ -1,0 +1,261 @@
+/**
+ * execute_js on pages that enforce Trusted Types.
+ *
+ * execute_js runs the caller's code with new Function(code) in the page's MAIN
+ * world. Under require-trusted-types-for 'script' (YouTube, among others) a
+ * plain string is refused: "Refused to evaluate a string as JavaScript because
+ * this document requires a 'Trusted Type' assignment." The page function now
+ * routes the code through a Trusted Types policy it creates once per page.
+ *
+ * Real enforcement only exists in a browser; this was run in WebKit (Safari
+ * 26.5's engine) with a YouTube-style header and with trusted-types 'none'.
+ * Here the same function, cut from extension/ws/mcp-bridge-client.js, is run
+ * in a VM with a fake trustedTypes to lock the wiring:
+ *   1. without trustedTypes the plain path is unchanged;
+ *   2. the policy is named fsb-execute-js, created once, and handed the code;
+ *   3. a policy the page refuses falls back to the plain string;
+ *   4. a Trusted Types refusal carries a hint saying why;
+ *   5. only a compile the page's policy refused is marked blockedByPolicy,
+ *      never code that already ran;
+ *   6. Chrome's debugger path (background.js) keeps the page function's
+ *      results, limits the run to 10 s and hands the session back;
+ *   7. only an agent's own non-incognito Chrome tab takes that path; Safari
+ *      and other tabs get EXECUTE_JS_BLOCKED_BY_CSP with the tools to use.
+ *
+ * Run: node tests/execute-js-trusted-types.test.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+let passed = 0;
+let failed = 0;
+function passAssert(cond, msg) {
+  if (cond) { passed++; console.log('  PASS:', msg); }
+  else { failed++; console.error('  FAIL:', msg); }
+}
+function passAssertEqual(a, b, msg) { passAssert(a === b, msg + ' (got ' + JSON.stringify(a) + ')'); }
+
+const src = fs.readFileSync(path.join(__dirname, '..', 'extension', 'ws', 'mcp-bridge-client.js'), 'utf8');
+const start = src.indexOf('func: (userCode) => {');
+const end = src.indexOf('\n        },\n        args: [code],', start);
+const FN_SOURCE = start >= 0 && end > start ? src.slice(start + 'func: '.length, end + '\n        }'.length) : null;
+
+function pageFunction(globals) {
+  const context = vm.createContext(Object.assign({}, globals));
+  return vm.runInContext(`(${FN_SOURCE})`, context);
+}
+
+passAssert(!!FN_SOURCE, 'execute_js page function found in mcp-bridge-client.js');
+
+console.log('\n=== 1. no Trusted Types API: unchanged ===');
+{
+  const run = pageFunction({});
+  passAssertEqual(run('return 6 * 7').value, '42', 'returns the value');
+  passAssertEqual(run('return { a: 1 }').value, '{"a":1}', 'objects are JSON');
+  passAssertEqual(run('throw new Error("boom")').error, 'boom', 'errors are reported');
+}
+
+console.log('\n=== 2. the code goes through one cached policy ===');
+{
+  const created = [];
+  const scripts = [];
+  const trustedTypes = {
+    createPolicy(name, rules) {
+      created.push(name);
+      return {
+        createScript(code) {
+          scripts.push(code);
+          const value = rules.createScript(code);
+          return { toString() { return value; } };
+        }
+      };
+    }
+  };
+  const run = pageFunction({ trustedTypes });
+  passAssertEqual(run('return 6 * 7').value, '42', 'a TrustedScript body runs');
+  passAssertEqual(run('return 1 + 1').value, '2', 'and again');
+  passAssertEqual(created.length, 1, 'the policy is created once per page');
+  passAssertEqual(created[0], 'fsb-execute-js', 'under the fsb-execute-js name');
+  passAssertEqual(scripts[0], 'return 6 * 7', 'createScript receives the caller\'s code unchanged');
+}
+
+console.log('\n=== 3. a refused policy falls back to the plain string ===');
+{
+  const trustedTypes = { createPolicy() { throw new TypeError('Policy "fsb-execute-js" disallowed.'); } };
+  const run = pageFunction({ trustedTypes });
+  passAssertEqual(run('return 6 * 7').value, '42', 'still runs where strings are allowed');
+}
+
+console.log('\n=== 4. a Trusted Types refusal says why ===');
+{
+  const run = pageFunction({});
+  const res = run('throw new EvalError("Refused to evaluate a string as JavaScript because this document requires a \'Trusted Type\' assignment.")');
+  passAssert(/did not allow FSB to create a policy/.test(res.error || ''), 'the refusal carries the hint');
+  passAssert(/Refused to evaluate/.test(res.error || ''), 'and keeps the browser\'s own message');
+}
+
+console.log('\n=== 5. only a compile the page refused is marked blockedByPolicy ===');
+{
+  // GitHub-style CSP: script-src without 'unsafe-eval' refuses new Function.
+  const context = vm.createContext({});
+  vm.runInContext('globalThis.Function = function () { throw new EvalError("Refused to evaluate a string as JavaScript because \'unsafe-eval\' is not an allowed source of script in the following Content Security Policy directive: \\"script-src \'self\'\\"."); };', context);
+  const refused = vm.runInContext(`(${FN_SOURCE})`, context)('return document.title');
+  passAssertEqual(refused.blockedByPolicy, true, 'a CSP refusal to compile is marked');
+  passAssert(/unsafe-eval/.test(refused.error || ''), 'and keeps the browser\'s message');
+
+  const run = pageFunction({});
+  const syntax = run('return 1 +');
+  passAssert(!!syntax.error && syntax.blockedByPolicy === undefined, 'a syntax error is not a policy refusal');
+  const thrown = run('throw new EvalError("Refused to evaluate a string as JavaScript")');
+  passAssert(!!thrown.error && thrown.blockedByPolicy === undefined, 'code that already ran is never marked for another run');
+}
+
+// ---- the debugger path (extension/background.js) ---------------------------
+
+const bg = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+const helperStart = bg.indexOf('const EXECUTE_JS_DEBUGGER_TIMEOUT_MS');
+const helperFn = bg.indexOf('async function evaluateExecuteJsWithDebugger(', helperStart);
+const helperEnd = helperFn >= 0 ? bg.indexOf('\n}\n', helperFn) + 3 : -1;
+const HELPER_SOURCE = helperStart >= 0 && helperEnd > helperFn ? bg.slice(helperStart, helperEnd) : null;
+passAssert(!!HELPER_SOURCE, 'evaluateExecuteJsWithDebugger found in background.js');
+
+function loadHelper({ sendCommand, attach = async () => {}, instantTimeout = false }) {
+  const calls = { sent: [], detached: 0, leases: [] };
+  const context = vm.createContext({
+    chrome: { debugger: {
+      sendCommand: (target, method, params) => { calls.sent.push({ target, method, params }); return sendCommand(params); },
+      detach: async () => {}
+    } },
+    FsbCdpLease: { run: async (tabId, operation, options) => { calls.leases.push({ tabId, options }); return operation(); } },
+    FsbDebuggerSessions: { detach: async () => { calls.detached += 1; } },
+    attachFsbDebugger: attach,
+    setTimeout: instantTimeout ? (fn) => { Promise.resolve().then(fn); return 1; } : setTimeout,
+    clearTimeout,
+  });
+  context.globalThis = context;
+  vm.runInContext(`${HELPER_SOURCE}\nthis.__evaluate = evaluateExecuteJsWithDebugger;`, context);
+  return { evaluate: context.__evaluate, calls };
+}
+
+async function debuggerCases() {
+  console.log('\n=== 6. the debugger runs the code where the page refused it ===');
+  {
+    const { evaluate, calls } = loadHelper({ sendCommand: async () => ({ result: { value: { value: '42' } } }) });
+    const res = await evaluate(7, 'return 6 * 7');
+    passAssertEqual(res.success, true, 'a value comes back as success');
+    passAssertEqual(res.result, '42', 'with the page function\'s serialization');
+    const sent = calls.sent[0];
+    passAssertEqual(sent && sent.method, 'Runtime.evaluate', 'through Runtime.evaluate');
+    passAssert(sent && sent.params.returnByValue === true && sent.params.awaitPromise === false, 'by value, without awaiting promises');
+    passAssertEqual(sent && sent.params.timeout, 10000, 'with a 10 s limit');
+    passAssertEqual(calls.leases.length, 1, 'under the tab\'s CDP lease');
+    passAssertEqual(calls.detached, 1, 'and hands the session back afterwards');
+
+    // The wrapper itself, evaluated as Runtime.evaluate would.
+    const wrap = (code) => { const { calls: c, evaluate: e } = loadHelper({ sendCommand: async () => ({}) }); return e(1, code).then(() => c.sent[0].params.expression); };
+    passAssertEqual(vm.runInNewContext(await wrap('return 6 * 7')).value, '42', 'the wrapper returns values');
+    passAssertEqual(vm.runInNewContext(await wrap('return { a: 1 }')).value, '{"a":1}', 'objects as JSON');
+    passAssertEqual(vm.runInNewContext(await wrap('throw new Error("x")')).error, 'x', 'and a thrown error by its message');
+  }
+  {
+    const { evaluate, calls } = loadHelper({ sendCommand: async () => ({ exceptionDetails: { text: 'Uncaught', exception: { description: 'SyntaxError: Unexpected end of input\n    at <anonymous>:1:1' } } }) });
+    const res = await evaluate(7, 'return 1 +');
+    passAssertEqual(res.success, false, 'a compile error fails');
+    passAssertEqual(res.error, 'SyntaxError: Unexpected end of input', 'with the first line of the exception');
+    passAssertEqual(calls.detached, 1, 'and the session is handed back');
+  }
+  {
+    const { evaluate } = loadHelper({ sendCommand: async () => ({ result: { value: { error: 'boom' } } }) });
+    const res = await evaluate(7, 'throw new Error("boom")');
+    passAssert(res.success === false && res.error === 'boom', 'a runtime error comes back by its message');
+  }
+  {
+    const { evaluate, calls } = loadHelper({ sendCommand: () => new Promise(() => {}), instantTimeout: true });
+    const res = await evaluate(7, 'while (true) {}');
+    passAssert(res.success === false && res.outcome === 'unknown' && res.mayHaveExecuted === true, 'a run that does not finish has an unknown outcome');
+    passAssertEqual(calls.detached, 1, 'and the session is still handed back');
+  }
+  {
+    const { evaluate } = loadHelper({ sendCommand: async () => { throw new Error('Debugger is not attached to the tab'); } });
+    const res = await evaluate(7, 'return 1');
+    passAssert(res.success === false && res.mayHaveExecuted === true, 'a lost session mid-call may have run the code');
+  }
+  {
+    const { evaluate, calls } = loadHelper({ sendCommand: async () => ({}), attach: async () => { throw new Error('busy'); } });
+    let threw = false;
+    try { await evaluate(7, 'return 1'); } catch (_error) { threw = true; }
+    passAssert(threw && calls.sent.length === 0, 'no debugger: it throws before anything ran');
+  }
+}
+
+// ---- which calls take the debugger path (extension/ws/mcp-bridge-client.js) -
+
+function loadBridgeClient({ cdp, owner = 'agent_a', incognito = false, pageResult, helper }) {
+  const noop = () => {};
+  const helperCalls = [];
+  const context = {
+    console, Date, Math, EventTarget, CustomEvent, setTimeout, clearTimeout,
+    setInterval: () => 0, clearInterval: noop,
+    WebSocket: class { constructor() { this.readyState = 0; } send() {} close() {} },
+    chrome: {
+      runtime: { id: 'execute-js-test', onMessage: { addListener: noop }, sendMessage: noop },
+      storage: { local: { get: async () => ({}), set: async () => {} }, session: { get: async () => ({}), set: async () => {} } },
+      alarms: { create: async () => {}, clear: async () => true, getAll: async () => [] },
+      scripting: { executeScript: async () => [{ result: pageResult }] }
+    },
+    FsbPlatform: { id: cdp ? 'chrome' : 'safari', caps: { cdp } },
+    fsbAgentRegistryInstance: {
+      isOwnedBy: (tabId, agentId) => owner === agentId,
+      getTabMetadata: () => ({ incognito })
+    },
+    evaluateExecuteJsWithDebugger: async (tabId, code) => { helperCalls.push({ tabId, code }); return helper(); }
+  };
+  context.globalThis = context;
+  const source = fs.readFileSync(path.join(__dirname, '..', 'extension', 'ws', 'mcp-bridge-client.js'), 'utf8');
+  vm.runInNewContext(`${source}\nthis.__bridge = { MCPBridgeClient };`, context, { filename: 'ws/mcp-bridge-client.js' });
+  const client = new context.__bridge.MCPBridgeClient({ inboundAuthorityReady: false, delegationAuthorityReady: false });
+  return { client, helperCalls };
+}
+
+async function routingCases() {
+  console.log('\n=== 7. Chrome takes the debugger path on the agent\'s own tab; Safari explains ===');
+  const blocked = { error: "Refused to evaluate a string as JavaScript because 'unsafe-eval' is not an allowed source of script", blockedByPolicy: true };
+  const tab = { id: 7, incognito: false };
+  const route = { agentId: 'agent_a' };
+  {
+    const { client, helperCalls } = loadBridgeClient({ cdp: true, pageResult: blocked, helper: async () => ({ success: true, result: 'GitHub', tool: 'execute_js' }) });
+    const res = await client._handleExecuteJS(tab, { code: 'return document.title' }, route);
+    passAssertEqual(res.result, 'GitHub', 'Chrome: the agent\'s own tab runs the code through the debugger');
+    passAssert(helperCalls.length === 1 && helperCalls[0].tabId === 7 && helperCalls[0].code === 'return document.title', 'with the same tab and code');
+  }
+  for (const [label, options] of [
+    ['a tab another agent owns', { cdp: true, owner: 'agent_b' }],
+    ['an incognito tab', { cdp: true, incognito: true }],
+    ['Safari', { cdp: false }]
+  ]) {
+    const { client, helperCalls } = loadBridgeClient({ ...options, pageResult: blocked, helper: async () => ({ success: true }) });
+    const res = await client._handleExecuteJS(tab, { code: 'return 1' }, route);
+    passAssertEqual(res.errorCode, 'EXECUTE_JS_BLOCKED_BY_CSP', `${label}: fails with the policy code`);
+    passAssert(/unsafe-eval/.test(res.error || '') && /read_page/.test(res.recoveryHint || '') && /type_text/.test(res.recoveryHint || ''),
+      `${label}: keeps the browser's sentence and names the tools that need no page code`);
+    passAssertEqual(helperCalls.length, 0, `${label}: no debugger`);
+  }
+  {
+    const { client, helperCalls } = loadBridgeClient({ cdp: true, pageResult: { error: 'boom' }, helper: async () => ({ success: true }) });
+    const res = await client._handleExecuteJS(tab, { code: 'throw new Error("boom")' }, route);
+    passAssert(res.success === false && res.error === 'boom' && helperCalls.length === 0, 'an ordinary error is never run a second time');
+  }
+}
+
+debuggerCases()
+  .then(routingCases)
+  .catch((error) => { failed++; console.error('  FAIL: harness error', error); })
+  .finally(() => {
+    console.log('\n---');
+    console.log('passed:', passed, 'failed:', failed);
+    if (failed > 0) process.exit(1);
+  });

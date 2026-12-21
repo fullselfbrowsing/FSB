@@ -274,6 +274,22 @@
    pasted from a design handoff with its own inline geometry fails
    tests/fsb-wordmark-parity.test.js. */
 
+/* ---------- 1.0.0 speed bars ----------
+   SpeedBarsDirective puts the running count in data-now. It is drawn over the finished
+   time, which stays in the page, invisible, so the row does not shift and assistive
+   technology reads only the result. */
+.rn-time-label { position: relative; }
+.rn-time-label[data-now] { -webkit-text-fill-color: transparent; }
+.rn-time-label[data-now]::after {
+  content: attr(data-now);
+  content: attr(data-now) / '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  unicode-bidi: plaintext; /* as styles.scss sets on the label itself, whose rule cannot reach here */
+  -webkit-text-fill-color: currentColor;
+}
+
 /* ---------- Ported from the handoff's page stylesheet ---------- */
 img[src*="xai"] { filter: invert(1); }
 :host-context([data-theme="light"]) img[src*="xai"] { filter: none; }

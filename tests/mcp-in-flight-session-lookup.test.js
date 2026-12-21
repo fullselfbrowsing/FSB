@@ -157,6 +157,88 @@ async function runCompletedReplayLookupCase() {
   }
 }
 
+// MCP sessions live in the lattice journal. list_sessions lists them through
+// their index rows, so get_session_detail must read the journal too, and must
+// not pass on what the calls carried.
+async function runJournalSessionDetailCase() {
+  console.log('\n--- get_session_detail reads MCP sessions from the journal ---');
+
+  const { dispatcher, context } = buildHarness();
+  const id = 'session_1797396851376_7aebe43d_fd741c2406a3';
+  const secret = 'hunter2-do-not-leak';
+  const summary = {
+    id, task: 'MCP agent session', status: 'completed', startTime: 100, endTime: 200,
+    actionCount: 3, storageBackend: 'journal-v2', recordingState: 'healthy', replayIntegrity: 'verified'
+  };
+  const call = (sequence, tool, request, success, result) => ({
+    sequence, kind: 'tool.call', timestamp: new Date(1000 + sequence).toISOString(),
+    metadata: { tool, success, request: { storage: 'inline', inline: request }, result: { storage: 'inline', inline: result } }
+  });
+  const pages = [
+    { session: summary, hasMore: true, nextSequence: 2, events: [
+      { sequence: 0, kind: 'recording.start', timestamp: new Date(1000).toISOString(), metadata: {} },
+      call(1, 'type', { selector: '#password', text: secret }, true, { success: true, typed: secret }),
+      call(2, 'navigate', { url: 'https://example.com/account?token=' + secret }, true, { success: true })
+    ] },
+    { session: summary, hasMore: false, nextSequence: null, events: [
+      call(3, 'click', { selector: '#missing' }, false, { success: false, error: 'Element not found' })
+    ] }
+  ];
+  const requests = [];
+  context.FsbMcpLatticeJournal = {
+    hasSession: async (sessionId) => sessionId === id,
+    getSessionDetail: async (input) => {
+      requests.push(input);
+      return input.afterSequence === 2 ? pages[1] : pages[0];
+    },
+    getReplayMetadata: async () => ({ integrity: 'verified', provenance: 'capture', manifestHash: 'abc', receipt: { secret }, counts: { executable: 2 } }),
+    exportHumanReadable: async () => 'FSB MCP SESSION REPORT\nSession ID: ' + id + '\n[OK] Call 1: type'
+  };
+
+  const json = await dispatcher.dispatchMcpMessageRoute({ type: 'mcp:get-session', payload: { sessionId: id } });
+  const history = json && json.session && json.session.actionHistory;
+  assert(json && json.success === true && json.session.sessionId === id && json.session.final === true,
+    'a journal session listed by list_sessions is found');
+  assert(requests.length === 2 && requests[1].afterSequence === 2,
+    'detail pages through the journal to the last call');
+  assert(Array.isArray(history) && history.length === 3 && json.session.callCount === 3
+    && history[0].tool === 'type' && history[0].selector === '#password'
+    && history[1].domain === 'example.com'
+    && history[2].result.success === false && history[2].result.error === 'Element not found',
+    'each call reports its tool, target, success and error');
+  assert(!JSON.stringify(json).includes(secret), 'nothing a call typed or received reaches the detail');
+  assert(json.session.replaySummary && json.session.replaySummary.integrity === 'verified' && !('replay' in json.session),
+    'the replay record is summarised, its receipt left out');
+
+  const text = await dispatcher.dispatchMcpMessageRoute({ type: 'mcp:get-session', payload: { sessionId: id, format: 'text' } });
+  assert(text && text.success === true && text.format === 'text' && text.text.includes('Session ID: ' + id),
+    'the text format is the journal\'s own report');
+}
+
+async function runIndexOnlySessionDetailCase() {
+  console.log('\n--- get_session_detail answers with the summary of an index-only session ---');
+
+  const { dispatcher, context } = buildHarness();
+  const id = 'session_1797396851376_degraded_0123456789ab';
+  context.automationLogger.listSessions = async () => [
+    { id: 'other', task: 'Other', status: 'completed' },
+    { id, task: 'Gap session', status: 'completed', recordingState: 'degraded', degradedReason: 'journal_append_failed', journalGap: true }
+  ];
+
+  const json = await dispatcher.dispatchMcpMessageRoute({ type: 'mcp:get-session', payload: { sessionId: id } });
+  assert(json && json.success === true && json.session.sessionId === id && json.session.task === 'Gap session'
+    && Array.isArray(json.session.actionHistory) && json.session.actionHistory.length === 0
+    && typeof json.session.note === 'string',
+    'an index-only session returns its summary and says its calls were not kept');
+
+  const text = await dispatcher.dispatchMcpMessageRoute({ type: 'mcp:get-session', payload: { sessionId: id, format: 'text' } });
+  assert(text && text.success === true && text.text.includes('Degraded: journal_append_failed'),
+    'the text format names why the calls are missing');
+
+  const missing = await dispatcher.dispatchMcpMessageRoute({ type: 'mcp:get-session', payload: { sessionId: 'session_unknown' } });
+  assert(missing && missing.errorCode === 'session_not_found', 'an id in no store is still session_not_found');
+}
+
 async function runStopTaskInFlightCase() {
   console.log('\n--- stop_task resolves in-flight session when no sessionId provided ---');
 
@@ -257,6 +339,8 @@ async function run() {
   await runGetSessionDetailFallbackCase();
   await runGetSessionDetailMissingCase();
   await runCompletedReplayLookupCase();
+  await runJournalSessionDetailCase();
+  await runIndexOnlySessionDetailCase();
   await runStopTaskInFlightCase();
   await runStopTaskNoSessionCase();
   await runLateModelResponseCase();

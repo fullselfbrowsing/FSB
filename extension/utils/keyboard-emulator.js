@@ -215,6 +215,25 @@ class KeyboardEmulator {
    * @returns {Promise<boolean>} Success status
    */
   async attachDebugger(tabId) {
+    // Safari has no chrome.debugger at all. Without this early return, the
+    // 3-attempt retry loop below (150ms backoff each) would run for EVERY
+    // keystroke against a shim that always rejects -- a latency storm, not a
+    // graceful degradation. Callers already treat `false` as "no CDP", and
+    // content/actions.js falls through to its untrusted KeyboardEvent path.
+    //
+    // globalThis.FsbPlatform is undefined on Chrome and in every Node test
+    // harness, so the existing behaviour there is untouched.
+    // The refusal says why (code capability_unavailable), so content/actions.js
+    // keyPress can carry out Enter's default action itself.
+    if (globalThis.FsbPlatform && globalThis.FsbPlatform.caps &&
+        globalThis.FsbPlatform.caps.cdp === false) {
+      this.lastAttachError = typeof globalThis.FsbPlatform.unavailable === 'function'
+        ? globalThis.FsbPlatform.unavailable('chrome.debugger')
+        : Object.assign(new Error('capability_unavailable: chrome.debugger is not supported on this platform'),
+          { code: 'capability_unavailable' });
+      return false;
+    }
+
     // If already attached to THIS tab, reuse
     if (this.isAttachedTo(tabId)) {
       return true;
@@ -402,6 +421,13 @@ class KeyboardEmulator {
         } else {
           params.text = keyData.key;
         }
+      }
+      // Enter carries its character too. Chrome submits a form implicitly, and
+      // breaks a line in a text area or an editable region, only for an Enter
+      // with text; without it the page sees the key but nothing happens. A
+      // shortcut such as Ctrl+Enter stays a bare key, as above.
+      if (type === 'keyDown' && keyData.key === 'Enter' && !hasShortcutModifier) {
+        params.text = '\r';
       }
 
       commandSent = true;

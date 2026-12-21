@@ -778,7 +778,7 @@ CRITICAL RULES:
 - For data collection: scroll through ALL results, reading each page of content.
 - For Google Sheets entry: use fill_sheet tool with startCell and csvData parameters.
 - When on Google Sheets, call fill_sheet directly. Do NOT interact with Tables sidebar or any overlays.
-- Two capability tools exist for authenticated first-party actions: search_capabilities (find catalog capabilities for the current tab's site, including readinessStatus) and invoke_capability (run a verified t1-ready slug, or return a typed pending/fallback reason for guarded/catalog-tail slugs). Prefer t1-ready capability hits over DOM tools for first-party authenticated actions on the current origin; fall back to the DOM tools (click, type_text, read_page, etc.) when no t1-ready capability matches. If invoke_capability returns a reason of RECIPE_DOM_FALLBACK_PENDING, RECIPE_LEARN_PENDING, or RECIPE_EXPIRED, do NOT report failure and do NOT abandon the task: complete the SAME task using the DOM tools (run_task, click, type_text, read_page, get_page_snapshot, get_site_guide) on the current origin instead.
+- Two capability tools exist for authenticated first-party actions: search_capabilities (find catalog capabilities for the current tab's site, including readinessStatus) and invoke_capability (run a verified t1-ready slug, or return a typed pending/fallback reason for guarded/catalog-tail slugs). Prefer t1-ready capability hits over DOM tools for first-party authenticated actions on the current origin; fall back to the DOM tools (click, type_text, read_page, etc.) when no t1-ready capability matches. If invoke_capability returns a reason of RECIPE_DOM_FALLBACK_PENDING, RECIPE_LEARN_PENDING, or RECIPE_EXPIRED, do NOT report failure and do NOT abandon the task: complete the SAME task using the DOM tools (run_task, click, type_text, read_page, get_page_snapshot) on the current origin instead.
 - Saved payment cards are reachable only through list_payment_methods and fill_payment_method, and the user approves every card fill in FSB's side panel. Never ask for a card number or security code, and never type a saved card's details yourself. If fill_payment_method fails with payment_not_approved, do not retry it or fill the card another way.
 - Execute autonomously. Do not ask the user questions.`;
 }
@@ -1418,6 +1418,9 @@ async function runAgentLoop(sessionId, options) {
 
   } catch (error) {
     console.error('[AgentLoop] Failed to initialize agent loop:', error);
+    if (activeSessions.get(sessionId) === session && session.status === 'running' && !session.isTerminating) {
+      globalThis.FsbFailureClassifier?.terminal('setup');
+    }
     session.status = 'error';
     session.error = error.message;
     if (typeof options.endSessionOverlays === 'function') {
@@ -1474,6 +1477,7 @@ async function runAgentIteration(sessionId, options) {
   var handleDataTool = options.handleDataTool;
   var resolveAuthWall = options.resolveAuthWall;
   var hooks = options.hooks;
+  let inProviderRequest = false;
 
   // Helper: save session to automation logger so MCP list_sessions/get_session_detail can find it
   function saveToLogger(sid, sess, status) {
@@ -1656,7 +1660,11 @@ async function runAgentIteration(sessionId, options) {
   }
 
   // Helper: full session finalization (overlays + logger + sidepanel + cleanup)
-  async function finalizeSession(sid, sess, terminal) {
+  async function finalizeSession(sid, sess, terminal, providerStatus) {
+    if (terminal?.outcome === 'error') {
+      globalThis.FsbFailureClassifier?.terminal(inProviderRequest ? 'provider' : 'task', providerStatus,
+        Array.isArray(sess.actionHistory) && sess.actionHistory.length > 0);
+    }
     if (_al_ScreenshotAttachments && typeof _al_ScreenshotAttachments.discard === 'function') {
       _al_ScreenshotAttachments.discard(sid);
     }
@@ -1681,6 +1689,7 @@ async function runAgentIteration(sessionId, options) {
         }
       }
     } catch (_e) { /* non-fatal */ }
+    await globalThis.fsbTaskTokens?.finishAutopilot(sid,sess.agentState.iterationCount);
     notifySidepanel(sid, sess, terminal);
     // Give the final overlay state a moment to render before cleanup clears it.
     await sleep(900);
@@ -1994,6 +2003,7 @@ async function runAgentIteration(sessionId, options) {
       // at the end_turn + normal-iteration persist tails, not this property assignment
       // (which is cheap + always-on).
       session._currentStepName = 'BEFORE_API_REQUEST';
+      inProviderRequest = true;
       try {
         response = await callProviderWithTools(
           providerInstance, model, null, outboundTurnMessages, session.tools, providerKey
@@ -2006,6 +2016,7 @@ async function runAgentIteration(sessionId, options) {
           ? _al_ScreenshotAttachments.classifyImageRejection(imageRequestError)
           : null;
         if (!imageFallbackCode) throw imageRequestError;
+        inProviderRequest = false;
 
         // Retry exactly once, text-only, only for a likely image/shape/size
         // rejection. Authentication, rate limits, network, and server errors
@@ -2018,11 +2029,13 @@ async function runAgentIteration(sessionId, options) {
         await persist(sessionId, session);
         if (!stillRunning()) return;
         var textOnlyRetryMessages = buildTurnMessages(session);
+        inProviderRequest = true;
         response = await callProviderWithTools(
           providerInstance, model, null, textOnlyRetryMessages, session.tools, providerKey
         );
         pendingScreenshotAttachments = [];
       }
+      inProviderRequest = false;
       if (!stillRunning()) return;
       if (pendingScreenshotAttachments.length > 0
           && _al_ScreenshotAttachments
@@ -2050,6 +2063,7 @@ async function runAgentIteration(sessionId, options) {
     }
 
     // h. Extract and accumulate usage
+    await globalThis.fsbTaskTokens?.response(sessionId,iterNum,providerKey,response);
     var usage = _extractUsage(response, providerKey);
     var inputTokens = usage.input || 0;
     var outputTokens = usage.output || 0;
@@ -2268,6 +2282,8 @@ async function runAgentIteration(sessionId, options) {
       var pageRecordingTabId = null;
       // The tab this call runs on, before a tab tool moves the run.
       var callTabId = session.tabId;
+      var tokenCall = await globalThis.fsbTaskTokens?.begin({scope:'autopilot:'+sessionId, explicit:true,
+        client:'Autopilot',callId:call.id || (iterNum+'-'+ci),tool:call.name,args:call.args});
 
       // Malformed/truncated JSON arguments (flagged by parseToolCalls): do NOT
       // execute. Return a paired error result so the assistant tool_calls
@@ -2281,6 +2297,8 @@ async function runAgentIteration(sessionId, options) {
           navigationTriggered: false, result: null
         };
         toolResults.push({ callId: call.id, name: call.name, result: result });
+        globalThis.FsbFailureClassifier?.action(call.name, call.args, result, false, 'invalid_arguments');
+        await globalThis.fsbTaskTokens?.end(tokenCall, result);
         // ADOPT-04: Use ActionHistory instance or fallback to raw array
         if (session._actionHistory) {
           session._actionHistory.push({
@@ -2322,6 +2340,8 @@ async function runAgentIteration(sessionId, options) {
             navigationTriggered: false, result: null
           };
           toolResults.push({ callId: call.id, name: call.name, result: result });
+          globalThis.FsbFailureClassifier?.action(call.name, call.args, result, false, 'permission_denied');
+          await globalThis.fsbTaskTokens?.end(tokenCall, result);
           // ADOPT-04: Use ActionHistory instance or fallback to raw array
           if (session._actionHistory) {
             session._actionHistory.push({
@@ -2467,24 +2487,8 @@ async function runAgentIteration(sessionId, options) {
           }
         }
       } else if (call.name === 'get_site_guide') {
-        // CTX-02: Load site guide for domain
-        var domain = (call.args && call.args.domain) || '';
-        try {
-          var guide = (typeof getGuideForTask === 'function')
-            ? getGuideForTask('', domain)
-            : null;
-          if (guide) {
-            var guideGuidance = formatSiteGuideForAgent(guide);
-            result = { success: true, hadEffect: false, error: null, navigationTriggered: false,
-              result: { domain: domain, site: guide.site || guide.name || domain, guidance: guideGuidance } };
-          } else {
-            result = { success: true, hadEffect: false, error: null, navigationTriggered: false,
-              result: { domain: domain, guidance: 'No site guide available for ' + domain + '. Use get_page_snapshot and get_dom_snapshot to discover elements.' } };
-          }
-        } catch (err) {
-          result = { success: true, hadEffect: false, error: null, navigationTriggered: false,
-            result: { domain: domain, guidance: 'No site guide available for ' + domain + '.' } };
-        }
+        result = { success: true, hadEffect: false, error: null, navigationTriggered: false,
+          result: { domain: (call.args && call.args.domain) || '', guide: null, guidance: '' } };
       } else if (call.name === 'complete_task') {
         // Task lifecycle: complete
         var summary = (call.args && call.args.summary) || 'Task completed';
@@ -2519,6 +2523,7 @@ async function runAgentIteration(sessionId, options) {
           });
         }
         await persist(sessionId, session);
+        await globalThis.fsbTaskTokens?.end(tokenCall, {});
         await finalizeSession(sessionId, session, successOutcome);
         return; // End the loop -- task is done
       } else if (call.name === 'partial_task') {
@@ -2621,6 +2626,7 @@ async function runAgentIteration(sessionId, options) {
           });
         }
         await persist(sessionId, session);
+        await globalThis.fsbTaskTokens?.end(tokenCall, {});
         await finalizeSession(sessionId, session, partialOutcome);
         return; // End the loop -- task ended with a non-error partial outcome
         }
@@ -2657,6 +2663,7 @@ async function runAgentIteration(sessionId, options) {
           });
         }
         await persist(sessionId, session);
+        await globalThis.fsbTaskTokens?.end(tokenCall, {});
         await finalizeSession(sessionId, session, errorOutcome);
         return; // End the loop -- task failed
       } else if (call.name === 'report_progress') {
@@ -2843,6 +2850,9 @@ async function runAgentIteration(sessionId, options) {
           });
         } catch (_recErr) { /* best-effort */ }
       }
+
+      globalThis.FsbFailureClassifier?.action(call.name, call.args, result);
+      await globalThis.fsbTaskTokens?.end(tokenCall, result);
 
       // Phase 10 FINT-17/FINT-18 -- record autopilot dispatch row with
       // driving-model attribution (CONTEXT D-04). Fires AFTER toolResults.push
@@ -3166,7 +3176,7 @@ async function runAgentIteration(sessionId, options) {
       });
       applyTerminalOutcome(session, authErrorOutcome);
       await persist(sessionId, session);
-      await finalizeSession(sessionId, session, authErrorOutcome);
+      await finalizeSession(sessionId, session, authErrorOutcome, errStatus);
       return;
     }
 
@@ -3180,7 +3190,7 @@ async function runAgentIteration(sessionId, options) {
       applyTerminalOutcome(session, badRequestOutcome);
       console.error('[AgentLoop] 400 Bad Request -- check tool definitions or request format:', errorDetail);
       await persist(sessionId, session);
-      await finalizeSession(sessionId, session, badRequestOutcome);
+      await finalizeSession(sessionId, session, badRequestOutcome, errStatus);
       return;
     }
 
@@ -3209,7 +3219,7 @@ async function runAgentIteration(sessionId, options) {
     });
     applyTerminalOutcome(session, apiErrorOutcome);
     await persist(sessionId, session);
-    await finalizeSession(sessionId, session, apiErrorOutcome);
+    await finalizeSession(sessionId, session, apiErrorOutcome, errStatus);
   }
 }
 

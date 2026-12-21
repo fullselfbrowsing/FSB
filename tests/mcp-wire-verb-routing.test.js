@@ -12,6 +12,13 @@ const start = bridgeSource.indexOf('  async _handleExecuteAction(payload) {');
 const end = bridgeSource.indexOf('\n  /**\n   * Handle background-routed tools directly', start);
 assert(start >= 0 && end > start);
 const method = bridgeSource.slice(start, end);
+const background = fs.readFileSync(path.join(__dirname, '../extension/background.js'), 'utf8');
+const directStart = background.indexOf('async function executeCDPToolDirectUnlocked(');
+assert(directStart >= 0);
+const directEnd = background.indexOf('\n}', directStart) + 2;
+assert(directEnd > directStart);
+const directHandler = background.slice(directStart, directEnd);
+const { FsbPlatform } = require('../extension/utils/platform-adapter.js');
 
 test('every manual wire verb resolves to its public registry definition', () => {
   for (const tool of definitions.TOOL_REGISTRY.filter((entry) => entry._readOnly === false)) {
@@ -52,4 +59,57 @@ test('real bridge action method dispatches CDP verbs and rejects unknown verbs',
   const unknown = await handler.call(client, { tool: 'cdpDoesNotExist', params: {} });
   assert.equal(unknown.errorCode, 'mcp_route_unavailable');
   assert.equal(calls.length, 2);
+});
+
+test('Safari MCP input reaches DOM fallbacks through the real direct handler', async () => {
+  const calls = [];
+  let url = 'https://example.test/';
+  let refused = false;
+  const context = {
+    FsbPlatform: { ...FsbPlatform, caps: { trustedInput: false } },
+    getToolByNameOrVerb: definitions.getToolByNameOrVerb,
+    MCP_DISPATCHER_SYNTHETIC_CHANGE_REPORT_TOOLS: new Set(),
+    resolveAgentTabOrError: async () => refused
+      ? { success: false, code: 'TAB_NOT_OWNED' } : { success: true, tabId: 42 },
+    chrome: { tabs: { get: async () => ({ url }) } },
+    sendMessageWithRetry: async (tabId, message) => {
+      calls.push({ tabId, message });
+      return { success: true, trusted: false, degraded: true };
+    },
+    FsbScreenshotCapture: { capture: async () => ({ success: true, image_data: 'png' }) },
+  };
+  context.globalThis = context;
+  context.executeCDPToolDirect = vm.runInNewContext(
+    `${directHandler}\nexecuteCDPToolDirectUnlocked`, context);
+  const handler = vm.runInNewContext(`({${method}})._handleExecuteAction`, context);
+  const client = {
+    _recordVisualSessionTickIfPresent: async () => {},
+    _resolveMcpSessionRecordTarget: async () => null,
+    _recordMcpSessionAction() {},
+    _clearVisualSessionIfFinal: async () => {},
+  };
+  const params = { x: 10, y: 20, text: 'hello', holdMs: 15000 };
+  for (const [verb, domVerb] of Object.entries(FsbPlatform.CDP_DOM_FALLBACKS)) {
+    for (const tool of [verb, definitions.getToolByNameOrVerb(verb).name]) {
+      const result = await handler.call(client, { tool, params });
+      assert.equal(result.success, true, tool);
+      assert.equal(result.trusted, false);
+      assert.equal(result.degraded, true);
+      assert.equal(calls.at(-1).tabId, 42);
+      assert.equal(calls.at(-1).message.tool, domVerb);
+      assert.equal(calls.at(-1).message.params, params);
+    }
+  }
+  const count = calls.length;
+  const screenshot = await handler.call(client, { tool: 'capture_screenshot', params: {} });
+  assert.equal(screenshot.image_data, 'png');
+  refused = true;
+  assert.equal((await handler.call(client, { tool: 'click_at', params })).code, 'TAB_NOT_OWNED');
+  refused = false;
+  context.fsbVaultFill = { sheetGuard: () => ({ success: false, errorCode: 'sheet_open' }) };
+  assert.equal((await handler.call(client, { tool: 'click_at', params })).errorCode, 'sheet_open');
+  delete context.fsbVaultFill;
+  url = 'safari-web-extension://installation/ui/control_panel.html';
+  assert.equal((await handler.call(client, { tool: 'click_at', params })).errorCode, 'restricted_active_tab');
+  assert.equal(calls.length, count, 'guards and screenshots never dispatch DOM input');
 });

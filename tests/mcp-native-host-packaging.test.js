@@ -43,6 +43,7 @@ const knownSections = new Set([
 
 const bundledProductionDependencies = Object.freeze([
   '@modelcontextprotocol/sdk',
+  'qrcode',
   'smol-toml',
   'strip-json-comments',
   'ws',
@@ -52,6 +53,7 @@ const bundledProductionDependencies = Object.freeze([
 
 const exactProductionDependencies = Object.freeze({
   '@modelcontextprotocol/sdk': '1.32.2',
+  qrcode: '1.5.4',
   'smol-toml': '1.9.1',
   'strip-json-comments': '5.0.3',
   ws: '8.23.0',
