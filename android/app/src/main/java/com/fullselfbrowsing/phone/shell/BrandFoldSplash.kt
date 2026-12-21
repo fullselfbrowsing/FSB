@@ -3,8 +3,15 @@ package com.fullselfbrowsing.phone.shell
 import android.animation.ValueAnimator
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,6 +22,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
@@ -25,6 +33,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.flow.first
@@ -93,6 +103,15 @@ internal fun BrandFoldSplash(bound: Boolean, onDone: () -> Unit) {
         Canvas(Modifier.fillMaxSize()) {
             val frame = BrandFold.frame(elapsed, reduced, fadeFrom)
             drawIntoCanvas { painter.draw(it.nativeCanvas, frame, size.width, size.height, density) }
+        }
+        // Still while the name folds: what is installed, and that it is a beta.
+        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            VersionLine()
+            val accent = colors.primary
+            Text("BETA", Modifier.border(1.dp, accent.copy(alpha = .5f), CircleShape).background(accent.copy(alpha = .14f), CircleShape)
+                .padding(start = 9.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), color = accent, fontFamily = mono, fontSize = 10.sp,
+                lineHeight = 12.sp, letterSpacing = 1.4.sp)
         }
     }
 }

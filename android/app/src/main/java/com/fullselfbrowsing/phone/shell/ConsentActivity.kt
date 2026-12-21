@@ -59,7 +59,7 @@ class ConsentActivity : ComponentActivity() {
             HandsetState.pairFailed.value = false
             val raw = result.data?.getStringExtra(PairScanActivity.RESULT_QR)
             scanned = raw?.let { PairingPayload.parse(it, System.currentTimeMillis()) }?.takeIf { it.ok }
-            pairingStatus = if (scanned == null) "This pairing code expired. Scan a fresh code." else ""
+            pairingStatus = if (scanned == null) ConsentCopy.EXPIRED_SCAN_FRESH else ""
         }
     }
 
@@ -163,17 +163,17 @@ class ConsentActivity : ComponentActivity() {
                 Header("Stopped")
                 Panel(border = Color(0x73EF4444)) {
                     Text("■", color = Color(0xFFEF4444))
-                    Hero("Agent stopped", "")
+                    Hero(ConsentCopy.STOPPED_TITLE)
                     Text(stopped)
-                    Text("Control is back with you. Pair again when you want the agent back.", color = colors.onSurfaceVariant)
+                    Text(ConsentCopy.STOPPED_BODY, color = colors.onSurfaceVariant)
                 }
                 Panel {
-                    Text("FSB also stops on its own when", color = colors.onSurfaceVariant)
-                    for (reason in listOf("Advanced Protection is on", "the phone is locked",
-                        "pairing is lost", "the screen holds instructions aimed at the agent")) Text("•  $reason")
+                    Text(ConsentCopy.STOPS_ON_ITS_OWN, color = colors.onSurfaceVariant)
+                    for (reason in listOf(ConsentCopy.STOPS_PROTECTION, ConsentCopy.STOPS_LOCKED,
+                        ConsentCopy.STOPS_LOST, ConsentCopy.STOPS_INSTRUCTIONS)) Text("•  $reason")
                 }
-                Primary("Pair again") { HandsetState.dismiss(this@ConsentActivity); panel = false; scan() }
-                Secondary("Done") { HandsetState.dismiss(this@ConsentActivity); finish() }
+                Primary(ConsentCopy.PAIR_AGAIN) { HandsetState.dismiss(this@ConsentActivity); panel = false; scan() }
+                Secondary(ConsentCopy.DONE) { HandsetState.dismiss(this@ConsentActivity); finish() }
             }
             ShellScreen.Panel -> ControlPanel(scan, stop, rulesRequest, pairingStatus)
             ShellScreen.Review -> PairingPage(qr, pairFailed, scan) { panel = true }
@@ -249,8 +249,8 @@ class ConsentActivity : ComponentActivity() {
         Page {
             val label = ConsentCopy.agentLabel
             Header(if (qr == null) "Not paired" else "Review pairing")
-            Badge(if (qr == null) label else "Code scanned")
-            if (qr == null) Hero("Give your agent a real ", "phone.") else Hero("Pair with ", label)
+            Badge(if (qr == null) label else ConsentCopy.CODE_SCANNED)
+            Hero(if (qr == null) ConsentCopy.HERO_PAIR else ConsentCopy.reviewHero(label))
             var remaining by remember(qr) { mutableLongStateOf(secondsRemaining(qr?.exp ?: 0L, System.currentTimeMillis())) }
             LaunchedEffect(qr) {
                 if (qr != null) while (remaining > 0) {
@@ -258,25 +258,25 @@ class ConsentActivity : ComponentActivity() {
                     remaining = secondsRemaining(qr.exp, System.currentTimeMillis())
                 }
             }
-            if (qr != null) Text("Code expires in %d:%02d".format(remaining / 60, remaining % 60), fontFamily = mono)
-            Facts("What will run" to ConsentCopy.whatWillRun,
-                "Task" to ConsentCopy.taskFor(qr?.purpose.orEmpty(), qr?.dial.orEmpty()),
-                "Allowed packages" to ConsentCopy.allowedPackages, "Duration" to ConsentCopy.duration)
+            if (qr != null) Text(ConsentCopy.expiresIn(remaining), fontFamily = mono)
+            Facts(ConsentCopy.WHAT_WILL_RUN to ConsentCopy.whatWillRun,
+                ConsentCopy.TASK to ConsentCopy.taskFor(qr?.purpose.orEmpty(), qr?.dial.orEmpty()),
+                ConsentCopy.ALLOWED_PACKAGES to ConsentCopy.allowedPackages, ConsentCopy.DURATION to ConsentCopy.duration)
             val status = ConsentCopy.pairingStatus(pairingStatus, pairFailed && qr == null)
             if (status.isNotBlank()) Text(status)
             if (qr == null) {
                 Text(ConsentCopy.restrictedSettings, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                Primary("Scan pairing QR", onClick = scan)
+                Primary(ConsentCopy.SCAN, onClick = scan)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Secondary("Accessibility settings", Modifier.weight(1f)) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    Secondary("Control panel", Modifier.weight(1f), openPanel)
+                    Secondary(ConsentCopy.ACCESSIBILITY, Modifier.weight(1f)) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    Secondary(ConsentCopy.OVERVIEW, Modifier.weight(1f), openPanel)
                 }
             } else {
                 if (remaining == 0L) {
-                    Text("This pairing code expired.")
-                    Primary("Scan a fresh code", onClick = scan)
-                } else Primary("Allow pairing", onClick = ::authorizePair)
-                Secondary("Cancel") { scanned = null }
+                    Text(ConsentCopy.EXPIRED)
+                    Primary(ConsentCopy.SCAN_FRESH, onClick = scan)
+                } else Primary(ConsentCopy.ALLOW, onClick = ::authorizePair)
+                Secondary(ConsentCopy.CANCEL) { scanned = null }
             }
         }
     }
@@ -332,18 +332,18 @@ class ConsentActivity : ComponentActivity() {
         val qr = scanned ?: return
         scanned = null
         if (System.currentTimeMillis() > qr.exp) {
-            pairingStatus = "This pairing code expired. Scan a fresh code."
+            pairingStatus = ConsentCopy.EXPIRED_SCAN_FRESH
             return
         }
         val service = PhoneAccessibilityService.active
         if (service == null) {
             PendingPair.save(filesDir, qr.token, qr.dial, qr.purpose, qr.exp, qr.fingerprint)
-            pairingStatus = "Enable Full Self Browsing in Accessibility before the code expires."
+            pairingStatus = ConsentCopy.ENABLE_FIRST
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } else {
             service.pauseLatch.clearFromResumeControl()
             service.beginPair(qr.token, qr.dial, qr.purpose, qr.fingerprint)
-            pairingStatus = "Pairing request sent."
+            pairingStatus = ConsentCopy.SENT
         }
     }
 

@@ -199,7 +199,7 @@ class RulesCopyTest {
     }
 
     @Test fun theConsentFactsDescribePerAppAccess() {
-        assertTrue(ConsentCopy.allowedPackages.contains("Auto under Rules"))
+        assertTrue(ConsentCopy.allowedPackages.contains("Auto under Safeguard"))
         assertFalse(ConsentCopy.allowedPackages.contains("no-go"))
         // Quick task 261221-5q5: only authenticator apps are kept from the agent out of the box.
         assertTrue(ConsentCopy.allowedPackages.contains("every app but authenticator apps"))

@@ -139,7 +139,6 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
             Column(Modifier.weight(1f).verticalScroll(scroll).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Header(overviewStatus(bound, reconnecting, paused, pairedButOff, waiting))
-                Hero("Control ", "panel")
                 when (tab) {
                     "Overview" -> Overview(bound, paused, reconnecting, pairFailed, unreachable, agent, pairingStatus,
                         serviceOn, binding, pairedButOff, now, scan, openVault, stop)

@@ -106,7 +106,7 @@ class ShellScreenTest {
             "ShellScreen.Panel -> ControlPanel(scan, stop, rulesRequest, pairingStatus)",
             "ShellScreen.Review -> PairingPage(qr, pairFailed, scan) { panel = true }",
             "ShellScreen.Pairing ->",
-            "Secondary(\"Control panel\", Modifier.weight(1f), openPanel)",
+            "Secondary(ConsentCopy.OVERVIEW, Modifier.weight(1f), openPanel)",
             "val stop = { PhoneAccessibilityService.active?.stopAgent(); Unit }",
             "AppAccess.EXTRA_OPEN_RULES",
         )) assertTrue(expression, consent.contains(expression))

@@ -71,8 +71,8 @@ class PairScanActivity : ComponentActivity() {
         setContent {
             FsbProductTheme {
                 Page {
-                    Hero("Scan pairing ", "QR")
-                    Text("The camera reads the pairing code from your computer.", color = colors.onSurfaceVariant)
+                    Hero(ConsentCopy.HERO_SCAN)
+                    Text(ConsentCopy.SCAN_BODY, color = colors.onSurfaceVariant)
                     Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(shape).background(Color.Black)) {
                         if (cameraGranted) AndroidView(factory = {
                             PreviewView(this@PairScanActivity).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE }.also(::bindCamera)
@@ -95,14 +95,14 @@ class PairScanActivity : ComponentActivity() {
                     if (scanStatus.isNotEmpty()) Text(scanStatus)
                     if (!cameraGranted) {
                         val needsSettings = permissionResultReceived && !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)
-                        Primary(if (needsSettings) "Open camera permission settings" else "Allow camera") {
+                        Primary(if (needsSettings) ConsentCopy.CAMERA_SETTINGS else ConsentCopy.ALLOW_CAMERA) {
                             if (needsSettings) openCameraSettings() else requestCamera()
                         }
                     }
-                    Panel { Text("IN YOUR TERMINAL", fontFamily = mono); Text("fsb-mcp-server pair --phone", fontFamily = mono)
-                        Text("Or ask your agent to pair a phone.")
-                        Text("The code expires in about 60 seconds.") }
-                    Secondary("Cancel") { finish() }
+                    Panel { Text(ConsentCopy.IN_TERMINAL, fontFamily = mono); Text(ConsentCopy.PAIR_COMMAND, fontFamily = mono)
+                        Text(ConsentCopy.OR_ASK)
+                        Text(ConsentCopy.CODE_LASTS) }
+                    Secondary(ConsentCopy.CANCEL) { finish() }
                 }
             }
         }
@@ -173,7 +173,7 @@ class PairScanActivity : ComponentActivity() {
                     }
                 }
                 camera.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
-            }.onFailure { scanStatus = "Could not start the camera." }
+            }.onFailure { scanStatus = ConsentCopy.CAMERA_FAILED }
         }, mainExecutor)
     }
 
@@ -194,20 +194,20 @@ class PairScanActivity : ComponentActivity() {
 
     private fun frameRead() {
         failedFrames = 0
-        if (scanStatus == CAMERA_UNREADABLE) scanStatus = ""
+        if (scanStatus == ConsentCopy.CAMERA_UNREADABLE) scanStatus = ""
     }
 
     /** A scanner that fails on every frame says so, instead of looking like it is still searching. */
     private fun frameFailed(error: Exception) {
         failedFrames++
         if (failedFrames == 1 || failedFrames == FAILED_FRAMES_SHOWN) Log.w(TAG, "Frame not read: ${error.javaClass.simpleName}")
-        if (failedFrames >= FAILED_FRAMES_SHOWN && !finishedScan) scanStatus = CAMERA_UNREADABLE
+        if (failedFrames >= FAILED_FRAMES_SHOWN && !finishedScan) scanStatus = ConsentCopy.CAMERA_UNREADABLE
     }
 
     private fun accept(raw: String) {
         if (finishedScan) return
         if (!PairingPayload.parse(raw, System.currentTimeMillis()).ok) {
-            scanStatus = "This pairing code is invalid or expired."
+            scanStatus = ConsentCopy.CODE_INVALID
             return
         }
         finishedScan = true
@@ -233,7 +233,6 @@ class PairScanActivity : ComponentActivity() {
         private const val TAG = "FsbPairScan"
         private val ANALYSIS_SIZE = Size(1920, 1080)
         private const val FAILED_FRAMES_SHOWN = 30
-        private const val CAMERA_UNREADABLE = "The scanner could not read the camera. Close this screen and try again."
         private const val CAMERA_RESULT = "camera-permission-result"
         private const val CAMERA_REQUEST = "requesting-camera"
         const val RESULT_QR = "fsb-pairing-code"
