@@ -386,10 +386,10 @@ class UsageMeterTest {
         meter.resultSent("r2", true, "x".repeat(40) + image, image)
         meter.resultSent("r1", false, "x".repeat(8), null)
         assertEquals(listOf(listOf("Codex", codex, 10L + 1296L, 0L), listOf("Claude", claude, 2L, 0L)), told)
-        // A result nobody asked for has no client.
+        // A result nobody asked for has no client, and so no model.
         told.clear()
         meter.resultSent("r1", true, "x".repeat(4), null)
-        assertEquals(listOf(null, codex, 1L, 0L), told.single())
+        assertEquals(listOf(null, UsageMeter.UNKNOWN, 1L, 0L), told.single())
         // Together they are the meter's own count, and a listener that throws costs it nothing.
         val before = meter.totals(UsageRange.Today)
         meter.onCounted = { _, _, _, _ -> error("no") }
@@ -400,6 +400,23 @@ class UsageMeterTest {
         assertEquals(before.requests + 1, after.requests)
         meter.onCounted = null
         meter.resultSent("r4", true, "{}", null)
+    }
+
+    @Test
+    fun priceAsIsNeverTheModelThatIsTold() {
+        val meter = meter(MapStore())
+        val told = mutableListOf<List<Any?>>()
+        meter.onCounted = { client, model, _, _ -> told += listOf(client, model) }
+        meter.setPriceAs("claude-opus-5-5")
+        meter.inbound("r1", "mcp:read-page", 4, "Codex")
+        meter.resultSent("r1", true, "{}", null)
+        // An agent FSB has no default model for is unknown, not the last agent's model.
+        meter.inbound("r2", "mcp:read-page", 4, "Some agent")
+        meter.resultSent("r2", true, "{}", null)
+        val codex = listOf("Codex", pricing.modelFor("Codex"))
+        val other = listOf("Some agent", UsageMeter.UNKNOWN)
+        assertEquals(listOf(codex, codex, other, other), told)
+        assertEquals(setOf("claude-opus-5-5"), meter.totals(UsageRange.Today).models)
     }
 
     @Test

@@ -146,9 +146,9 @@ private fun storedPriceAs(prefs: SharedPreferences): String? =
 
 /**
  * The control panel's Settings tab, in six groups: Appearance, Connection, Sessions and storage, Agent and safety,
- * Privacy and telemetry, and Data and about, with the version line last. Every choice goes through [change], so the panel's Save bar saves
- * it. The four actions, Unpair, Delete all recordings, Clear app memory and Reset usage metrics, ask once, run at
- * once and say what came of them.
+ * Privacy and telemetry, and Data and about, with the version line last. Every choice goes through [change], so the
+ * panel's Save bar saves it. The four actions, Unpair, Delete all recordings, Clear app memory and Reset usage
+ * metrics, ask once, run at once and say what came of them.
  *
  * [binding] is the panel's stored expiry and whether a secret exists, and [now] is the panel's one clock.
  */

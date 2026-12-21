@@ -276,9 +276,10 @@ class UsageMeter(
     }
 
     /**
-     * Told of every request and result as it is counted, with its client's label or null, the model it is priced at,
-     * and the tokens that model read and wrote. For the anonymous usage beats (quick task 261221-8yq). The meter's own
-     * days, and Reset usage metrics, know nothing of it.
+     * Told of every request and result as it is counted, with its client's label or null, that client's own default
+     * model or [UNKNOWN], and the tokens the model read and wrote. For the anonymous usage beats (quick task
+     * 261221-8yq). "Price as" is the owner's choice for this phone's own costs, so it is never the model told here.
+     * The meter's own days, and Reset usage metrics, know nothing of it.
      */
     @Volatile
     var onCounted: ((client: String?, model: String, modelInput: Long, modelOutput: Long) -> Unit)? = null
@@ -308,7 +309,7 @@ class UsageMeter(
         val text = textTokens(chars)
         add(model) { textOut += text }
         if (id != null) pending[id] = Asked(client, model)
-        runCatching { onCounted?.invoke(client, model, 0, text) }
+        runCatching { onCounted?.invoke(client, reportedModel(client), 0, text) }
     }
 
     /**
@@ -333,7 +334,7 @@ class UsageMeter(
             requests += 1
             if (success) ok += 1
         }
-        runCatching { onCounted?.invoke(asked?.client, model, text + (shot ?: 0), 0) }
+        runCatching { onCounted?.invoke(asked?.client, reportedModel(asked?.client), text + (shot ?: 0), 0) }
     }
 
     /** The buckets of the last [range] local days, today included, priced per model. */
@@ -386,6 +387,10 @@ class UsageMeter(
         store.remove(store.read().keys.filter { KEY.matches(it) })
         changes.value = changes.value + 1
     }
+
+    /** The client's default model when it has a price, as FSB's `estimateMcpCost` resolves a call that names no model. */
+    private fun reportedModel(client: String?): String =
+        pricing.modelFor(client)?.takeIf { pricing.rate(it) != null && MODEL.matches(it) } ?: UNKNOWN
 
     private fun knownPriceAs(): String? = priceAsModel?.takeIf { pricing.rate(it) != null && MODEL.matches(it) }
 
