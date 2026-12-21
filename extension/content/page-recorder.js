@@ -50,7 +50,10 @@
   var DEFAULT_LIMITS = {
     batchMs: 250,
     batchBytes: 256 * 1024,
-    pauseUnackedBytes: 4 * MIB,
+    // Above captureSnapshotBudgetBytes, with room for changes: a full copy that
+    // tipped the limit by itself would pause, resume with another full copy, and
+    // go round again for as long as the page kept changing.
+    pauseUnackedBytes: 8 * MIB,
     settleQuietMs: 300,
     settleMaxMs: 1500,
     keyframeMinGapMs: 3000,

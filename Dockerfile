@@ -29,6 +29,8 @@ RUN npm ci --production
 # Copy server source
 COPY showcase/server/server.js ./
 COPY showcase/server/src/ ./src/
+# Keep the extension's shared wire schema at the path resolved by the server.
+COPY extension/shared/failure-diagnostics-schema.js /extension/shared/failure-diagnostics-schema.js
 
 # Copy Angular showcase build output from build stage
 COPY --from=angular-build /dist/showcase-angular/browser/ ./public/

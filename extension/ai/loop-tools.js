@@ -34,9 +34,10 @@
 
   // ---- the tool list -----------------------------------------------------
   // Registry tools the loop does not offer: the raw DOM dump, closing tabs,
-  // narration (the overlay shows each action's visual_reason), memory, and the
-  // four trigger tools, which only suit a caller that waits for a fire.
-  const NOT_DECLARED = ['get_dom_snapshot', 'close_tab', 'report_progress', 'search_memory', 'trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'];
+  // narration (the overlay shows each action's visual_reason), memory, site
+  // guides (FSB no longer ships any, so the tool answers "no guide" for every
+  // site), and the four trigger tools, which only suit a caller that waits for a fire.
+  const NOT_DECLARED = ['get_dom_snapshot', 'close_tab', 'report_progress', 'search_memory', 'get_site_guide', 'trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'];
   // Fields that exist for MCP callers. The loop owns the tab and the visual
   // session; the model gives visual_reason with each action, as they do.
   const HIDDEN_FIELDS = ['client', 'is_final', 'session_token', 'tab_id'];
@@ -71,10 +72,11 @@
   };
 
   // Text this loop's model reads in place of the shared text. The shared
-  // execute_js text is for MCP clients: "PRIMARY INTERACTION TOOL: try
-  // execute_js FIRST". Found live: this loop's model did, passed snapshot refs
-  // such as e25 to querySelector and re-enabled a disabled button. For this
-  // loop it is a fallback, listed after the page tools (project).
+  // execute_js text is for MCP clients and used to say "try execute_js FIRST".
+  // Found live: this loop's model did, passed snapshot refs such as e25 to
+  // querySelector and re-enabled a disabled button. The shared text now sends
+  // actions to the native tools, but still shows querySelector patterns and a
+  // JS click. For this loop it is a fallback, listed after the page tools (project).
   const LOOP_TEXT = {
     execute_js: {
       description: 'Run JavaScript in the page. A fallback: use it only when a page tool cannot do the job (read_page or get_page_snapshot to read, click, type_text, select_option or check_box to act). Refs such as e12 come from get_page_snapshot and are not CSS selectors, so querySelector cannot find them. The code runs as a function body: use return to send a value back. Promises are not awaited. Its effect is not checked, so read the page afterwards. Never use it to submit a form or to force a disabled control: meet the page\'s precondition, or report the block.',
@@ -95,7 +97,7 @@
    * The tools declared to the model: the registry minus NOT_DECLARED, without
    * the MCP-only fields, with execute_js moved after the other registry tools,
    * then the two vault card tools, then the two capability tools unless
-   * switched off. 57 - 8 + 2 + 2 = 53.
+   * switched off. 57 - 9 + 2 + 2 = 52.
    */
   function project(options) {
     const shared = registry();
@@ -277,6 +279,23 @@
     return failed(errorText || r.reason || r.code || (r.found === false ? 'the element did not appear in time' : ''));
   }
 
+  // What a call that did not work adds to FSB's failure diagnostics: fixed
+  // labels only, never page text or arguments (utils/failure-classifier.js).
+  // `refused` says why a call never ran.
+  function noteFailure(call, raw, outcome, left, refused) {
+    const classifier = root.FsbFailureClassifier;
+    if (!classifier || outcome.kind === 'ok' || (left && left.expired)) return;   // expired: the run's time was up, not the tool's
+    const late = left && left.late ? (isRead(call.name) ? { success: false, code: 'ACTION_RESPONSE_TIMEOUT' } : { success: false, outcome: 'unknown' }) : null;
+    try { classifier.action(call.name, call.args, late || raw || { success: false }, false, refused || null); } catch (_error) { /* diagnostics never break a run */ }
+  }
+
+  // The same for a call pi refused before it reached execute: a name that is
+  // not declared, or arguments that do not fit the tool.
+  function noteRefusal(run, name) {
+    const known = run.declared.has(name);
+    noteFailure({ name, args: null }, known ? null : local(false, null, 'Unknown tool: '), failed(''), null, known ? 'invalid_arguments' : null);
+  }
+
   // ---- result text -------------------------------------------------------
   const DROP_KEYS = { success: 1, tool: 1, executionTime: 1, verification: 1, elementInfo: 1, elementSnapshot: 1, diagnostic: 1, stack: 1, hadEffect: 1, error: 1, reason: 1, action: 1 };
 
@@ -304,7 +323,6 @@
       if (name === 'read_page') return typeof r.text === 'string' ? r.text : '';
       if (name === 'get_page_snapshot') return r.snapshot || '';
       if (name === 'get_text') return String(r.text || r.value || '');
-      if (name === 'get_site_guide') return String(r.guidance || '');
       // An unset attribute reads as null. What a field holds after typing, and
       // whether a box is ticked, live on the element, not in its attributes.
       if (name === 'get_attribute') {
@@ -468,11 +486,6 @@
         ? local(true, { snapshot: reply.markdownSnapshot, elementCount: reply.elementCount || 0 })
         : local(false, null, (reply && reply.error) || 'Snapshot unavailable');
     }
-    if (call.name === 'get_site_guide') {
-      const guide = typeof root.getGuideForTask === 'function' ? root.getGuideForTask('', args.domain || '') : null;
-      const guidance = guide && typeof root.formatSiteGuideForAgent === 'function' ? root.formatSiteGuideForAgent(guide) : 'No site guide available for ' + (args.domain || 'this site') + '. Use get_page_snapshot to find elements.';
-      return local(true, { domain: args.domain || '', guidance });
-    }
     if (call.name === 'switch_tab' && !scope(run).has(Number(args.tabId))) {
       return local(false, null, 'Tab ' + args.tabId + ' is not one of this task\'s tabs. Use list_tabs to see them.');
     }
@@ -559,8 +572,9 @@
         isError: outcome.kind === 'failed' || outcome.kind === 'undelivered' || outcome.kind === 'unknown'
       };
     };
-    if (call.argsParseError) return done(failed('the arguments were not valid JSON (' + call.argsParseError + '). Send the call again with complete arguments.'));
-    if (!run.declared.has(call.name)) return done(failed('unknown tool "' + call.name + '". Use one of the declared tools.'));
+    const refuse = (outcome, raw, why) => { noteFailure(call, raw, outcome, null, why); return done(outcome); };
+    if (call.argsParseError) return refuse(failed('the arguments were not valid JSON (' + call.argsParseError + '). Send the call again with complete arguments.'), null, 'invalid_arguments');
+    if (!run.declared.has(call.name)) return refuse(failed('unknown tool "' + call.name + '". Use one of the declared tools.'), local(false, null, 'Unknown tool: '));
     const session = run.session;
     const tabId = session.tabId;
     const def = definition(call.name);
@@ -568,7 +582,7 @@
     // first; a blank one gets here.
     const reason = Context.reasonOf(call);
     if (!reason && def && ((def.inputSchema && def.inputSchema.required) || []).indexOf('visual_reason') >= 0) {
-      return done(failed('visual_reason is missing. Send the call again with a few words on what it is for, for example "Opening the first result".'));
+      return refuse(failed('visual_reason is missing. Send the call again with a few words on what it is for, for example "Opening the first result".'), null, 'invalid_arguments');
     }
     if (reason) run.reason = scrub(tabId, reason);
     const acts = !isRead(call.name);
@@ -616,6 +630,7 @@
     const movedBefore = before && before.url && run.lastUrl && before.url !== run.lastUrl
       ? 'The page address had already changed to ' + before.url + ' when this call ran. Refs from earlier snapshots no longer apply.\n' : '';
     const outcome = classify(call.name, raw, facts);
+    noteFailure(call, raw, outcome, left);
     noteSideEffects(run, call, outcome);
     // Give the page script a chance to come up before the model tries again.
     if (outcome.kind === 'undelivered' && def && def._route === 'content') await settle(run, landed);
@@ -624,7 +639,7 @@
     return done(outcome, movedBefore + detail(call.name, raw, outcome, facts));
   }
 
-  const api = { LIMITS, NOT_DECLARED, HIDDEN_FIELDS, CAPABILITY_TOOLS, OUTCOME, project, definition, isRead, isTerminal, usesKeyboard, bounded, pause, settle, scope, newTabs, tabInfo, classify, detail, scrub, endRecording, signIn, giveBack, statusLine, execute };
+  const api = { LIMITS, NOT_DECLARED, HIDDEN_FIELDS, CAPABILITY_TOOLS, OUTCOME, project, definition, isRead, isTerminal, usesKeyboard, bounded, pause, settle, scope, newTabs, tabInfo, classify, detail, noteRefusal, scrub, endRecording, signIn, giveBack, statusLine, execute };
   root.FsbLoopTools = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

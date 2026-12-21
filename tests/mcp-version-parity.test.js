@@ -52,6 +52,7 @@ const phase63ExtensionPermissions = [
 ];
 const phase63ExactProductionDependencies = Object.freeze({
   '@modelcontextprotocol/sdk': '1.32.2',
+  qrcode: '1.5.4',
   'smol-toml': '1.9.1',
   'strip-json-comments': '5.0.3',
   ws: '8.23.0',
@@ -60,6 +61,7 @@ const phase63ExactProductionDependencies = Object.freeze({
 });
 const phase63BundleDependencies = Object.freeze([
   '@modelcontextprotocol/sdk',
+  'qrcode',
   'smol-toml',
   'strip-json-comments',
   'ws',
@@ -446,6 +448,8 @@ async function run() {
   console.log('\n--- Phase 57 additive wire freeze ---');
   const messageTypes = extractMcpMessageTypes(typesSource);
   const mergedAdditiveMessageTypes = [
+    // Host completion reports add an optional bridge message.
+    'mcp:task-accounting',
     'mcp:task-status',
     'mcp:capture-screenshot',
     'mcp:get-session-replay',
@@ -490,7 +494,8 @@ async function run() {
     "type: 'ext:event';",
     "type: 'ext:response'; payload: Record<string, unknown>; error?: never",
     "type: 'ext:response'; error: ExtError; payload?: never",
-    "export type BridgeCapability = 'agent-spawn';",
+    // A hub that takes phones adds its listeners to the capability list.
+    "export type BridgeCapability = 'agent-spawn' | 'phone-wifi' | 'phone-cable';",
     'capabilities?: BridgeCapability[];',
   ]) {
     assert(typesSource.includes(shape), `Phase 59 additive wire shape remains exact: ${shape}`);

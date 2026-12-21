@@ -172,6 +172,25 @@ export class StatsPageComponent implements OnInit, OnDestroy {
   private latestFsbHeadline: FSBTelemetryHeadline | null = null;
   private latestFsbSeries: FSBTelemetrySeries | null = null;
 
+  // Read the headline and its chart from one public snapshot so a late
+  // measurement never switches the counter before the chart.
+  sessionSummary: FSBTelemetryHeadline['session_tokens'];
+  sessionPoints: Array<{day_utc: string; session_tokens: number}> = [];
+
+  private updateSessionSummary(): void {
+    const summary = this.latestFsbHeadline?.session_tokens;
+    const series = summary?.d30;
+    if (!summary?.since || !series?.length) return;
+    for (const bucket of [summary.cumulative, summary.last_24h]) {
+      if (![bucket.by_source, bucket.by_task_type, bucket.by_client].every(values =>
+        Object.values(values).reduce((sum, count) => sum + count, 0) === bucket.tokens)) return;
+    }
+    if (series[0].day_utc === summary.since &&
+        series.reduce((sum, day) => sum + day.session_tokens, 0) !== summary.cumulative.tokens) return;
+    this.sessionSummary = summary;
+    this.sessionPoints = series.slice(-30);
+  }
+
   get fsbHeadline(): FSBTelemetryHeadline | null {
     return this.latestFsbHeadline;
   }
@@ -207,7 +226,7 @@ export class StatsPageComponent implements OnInit, OnDestroy {
   get hasFsbHeadlineSnapshot(): boolean {
     if (this.latestFsbHeadline === null) return false;
     const activeState = selectedStatsViewState('fsb-active-now', this.sourceStates);
-    return activeState.kind === 'ready' || activeState.kind === 'partial' ||
+    return !!this.latestFsbHeadline.session_tokens || activeState.kind === 'ready' || activeState.kind === 'partial' ||
       this.hasFsbAggregateSnapshot;
   }
 
@@ -281,9 +300,9 @@ export class StatsPageComponent implements OnInit, OnDestroy {
           value: this.fmtNum(point.total),
         }));
       case 'fsb-tokens':
-        return (this.latestFsbSeries?.d30 ?? []).map((point) => ({
+        return this.sessionPoints.map((point) => ({
           label: point.day_utc,
-          value: this.fmtBig(point.tokens),
+          value: this.fmtBig(point.session_tokens ?? 0),
         }));
       case 'fsb-popular-mcp':
         return (this.latestFsbHeadline?.popular_mcp_clients ?? []).map((item) => ({
@@ -359,11 +378,16 @@ export class StatsPageComponent implements OnInit, OnDestroy {
           },
         ];
       }
-      case 'fsb-tokens':
+      case 'fsb-tokens': {
+        const data = this.sessionSummary;
+        if (!data?.since) return [];
         return [
-          { label: $localize`:@@stats.metric.tokensLifetime:tokens`, value: this.fmtBig(headline?.tokens_total_lifetime ?? 0) },
-          { label: $localize`:@@stats.metric.tokens24h:tokens (24h)`, value: this.fmtBig(headline?.tokens_24h ?? 0) },
+          { label: $localize`:@@stats.session.since:Since`, value: data.since },
+          { label: $localize`:@@stats.session.estimated:Estimated`, value: this.percent(data.cumulative.by_source.estimated, data.cumulative.tokens) },
+          ...(data.cumulative.cache_known_tokens ? [{label: $localize`:@@stats.session.cached:Cache hits (known usage)`,
+            value:this.percent(data.cumulative.cached_tokens, data.cumulative.cache_known_tokens)}] : []),
         ];
+      }
       case 'fsb-popular-mcp': {
         const list = headline?.popular_mcp_clients ?? [];
         const top = list[0];
@@ -398,7 +422,36 @@ export class StatsPageComponent implements OnInit, OnDestroy {
   }
 
   get formattedFsbTokens(): string {
-    return this.fmtBig(this.latestFsbHeadline?.tokens_24h ?? 0);
+    const data = this.sessionSummary;
+    return data?.since ? this.fmtBig(data.cumulative.tokens) : this.awaitingSessionData;
+  }
+
+  get awaitingSessionData(): string {
+    return $localize`:@@stats.session.awaiting:Awaiting session data`;
+  }
+
+  private percent(value: number, total: number): string {
+    return total ? new Intl.NumberFormat(this.localeId, {style:'percent',maximumFractionDigits:1}).format(value / total) : '—';
+  }
+
+  get sessionBreakdowns() {
+    const data = this.sessionSummary;
+    if (!data?.since) return [];
+    const full = data.cumulative;
+    const recent = data.last_24h;
+    const row = (label: string, lifetime: number, day: number) => ({
+      label, lifetime: this.fmtNum(lifetime), day: this.fmtNum(day),
+    });
+    return [
+      row($localize`:@@stats.session.total:Total`,full.tokens,recent.tokens),
+      ...Object.keys(full.by_client).sort().map(client =>
+        row(client === 'unknown' ? this.displayLabel(client) : client,full.by_client[client],recent.by_client[client] ?? 0)),
+      row($localize`:@@stats.session.exclusive:FSB-only`,full.by_task_type.fsb_only,recent.by_task_type.fsb_only),
+      row($localize`:@@stats.session.mixed:Mixed`,full.by_task_type.mixed,recent.by_task_type.mixed),
+      row($localize`:@@stats.session.unclassified:Unknown task type`,full.by_task_type.unknown,recent.by_task_type.unknown),
+      row($localize`:@@stats.session.measured:Measured`,full.by_source.measured,recent.by_source.measured),
+      row($localize`:@@stats.session.estimated:Estimated`,full.by_source.estimated,recent.by_source.estimated),
+    ];
   }
 
   get activeViewLabel(): string {
@@ -717,6 +770,7 @@ export class StatsPageComponent implements OnInit, OnDestroy {
   private onFsbHeadlineUpdate(state: FSBDatasetState<FSBTelemetryHeadline>): void {
     if (state.kind === 'ready') {
       this.latestFsbHeadline = state.data;
+      this.updateSessionSummary();
       this.onSourceState(
         'fsb-active',
         activeSnapshotDatasetState(state.data, state.availability)
@@ -1021,14 +1075,14 @@ export class StatsPageComponent implements OnInit, OnDestroy {
       // buildChartConfig for that view).
       // -----------------------------------------------------------------
       case 'fsb-tokens': {
-        const pts = this.latestFsbSeries?.d30 ?? [];
+        const pts = this.sessionPoints;
         return {
           type: 'line',
           data: {
             datasets: [
               {
                 label: $localize`:@@SHOWCASE_STATS_FSB_CHART_TOKENS_LEGEND:Tokens (last 30 days)`,
-                data: pts.map((p) => point(p.day_utc, p.tokens)),
+                data: pts.map((p) => point(p.day_utc, p.session_tokens ?? 0)),
                 borderColor: tokens.primary,
                 backgroundColor: tokens.primarySoft,
                 fill: true,

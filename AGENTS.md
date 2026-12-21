@@ -6,7 +6,7 @@ Guidance for coding agents working in this repository. Contributors who use Clau
 
 | Path | What it is |
 |---|---|
-| `extension/` | The Chrome MV3 extension: `ui/` (control panel, onboarding, and the frames of the bar and the vault sheet on pages), `content/` (scripts, overlays and the autopilot's bar on web pages), `shared/fsb-ui-core.css` (product tokens), `_locales/` (UI copy in ten locales) |
+| `extension/` | The Chrome MV3 extension: `ui/` (control panel, onboarding, and the frames of the bar and the vault sheet on pages), `content/` (scripts, overlays and the autopilot's bar on web pages), `shared/fsb-ui-core.css` (product tokens), `_locales/` (UI copy in fourteen locales) |
 | `showcase/angular/` | The showcase site (Angular). `src/styles.scss` holds the site tokens |
 | `showcase/server/` | The server for the showcase on Fly |
 | `mcp/` | The MCP server |

@@ -656,8 +656,14 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // and its controller (utils/heads-up-controller.js) in one call -> 318. The
   // loop before pi leaves with its format adapter (agent-loop-next.js,
   // tool-use-adapter.js), two loads -> 316.
+  // Main's 1.0.0 work, merged after that: the visibility lease
+  // (utils/visibility-lease.js) loads just before the debugger session manager
+  // that takes it, and the dialog watch (utils/dialog-watch.js) right after it.
+  // Enterprise mode resolves the privacy policy before telemetry and recorders load.
   const importScriptsCount = (bgSource.match(/importScripts/g) || []).length;
-  passAssertEqual(importScriptsCount, 316, 'background.js importScripts count with pi as the only loop');
+  // Retiring the site guide registry and its guidance files removes 94 worker imports.
+  // Failure diagnostics loads its schema, collector and classifier together.
+  passAssertEqual(importScriptsCount, 227, 'background.js retains its remaining worker loads');
   // Companion call-site-only count (regex requires open paren): Phase 5 baseline
   // was 150 actual importScripts() calls; Phase 6 adds 1 -> 151; Phase 8 adds 1 -> 152;
   // Phase 14 adds 2 (trigger-store + trigger-lifecycle) -> 154; Phase 15 adds 2
@@ -714,8 +720,12 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // -> 323. Retiring the old autopilot loop removes its nine loads -> 314.
   // The guarded load of the pi engine -> 315. The bar on the page -> 316. The
   // loop before pi and its format adapter leave -> 314.
+  // Main's 1.0.0 work: the visibility lease, the dialog watch and the shared
+  // Enterprise mode controller add one each.
   const importScriptsCallSites = (bgSource.match(/importScripts\(/g) || []).length;
-  passAssertEqual(importScriptsCallSites, 314, 'background.js importScripts() call sites with pi as the only loop');
+  // Retiring the site guide registry and its guidance files removes 94 worker imports.
+  // The diagnostics modules share a single worker import.
+  passAssertEqual(importScriptsCallSites, 225, 'background.js retains its remaining worker import calls');
   passAssertEqual((bgSource.match(/importScripts\(['"]utils\/debugger-sessions\.js['"]\)/g) || []).length, 1,
     'debugger session manager is loaded exactly once');
   const lineLease = bgLines.findIndex(line => /importScripts\(['"]utils\/cdp-lease\.js['"]\)/.test(line));

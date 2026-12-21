@@ -2,7 +2,7 @@
 
 FSB gives your AI agent tools to work in the browser you’re already signed into. The client’s model chooses actions. A local MCP server passes calls to the extension, and the agent can read the results in the task tab.
 
-Source versions: FSB v0.9.99 (extension) with fsb-mcp-server 0.95.0. Check the [release guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) for the feature set that belongs to each release.
+Source versions: FSB v1.0.0 (extension) with fsb-mcp-server 1.0.0. Check the [release guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) for the feature set that belongs to each release.
 
 License: [MIT License](https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE).
 
@@ -21,7 +21,7 @@ On the [About page](https://full-selfbrowsing.com/about), the heading reads **FS
 The calling agent opens a task tab with `open_tab` and passes its returned `tabId` as `tab_id` on subsequent reads. Actions carry the host’s `client` label and a short `visual_reason` for the on-page status pill. Use a snapshot to locate an element, `get_text` for rendered text, and `get_attribute` for an anchor’s `href`. [First task with JSON arguments](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/README.md#try-your-first-task)
 
 - **Page actions.** Navigate, click, type, work with forms, upload a selected file, or capture the visible page. Inspect the result in the task tab.
-- **Site knowledge.** Site guides describe page layouts and common workflows. The memory explorer and session history are available from the extension control panel.
+- **Verified sites.** The About page and the control panel’s Memory tab list the sites where FSB has completed a task, with an example for each. The memory explorer and session history are available from the extension control panel.
 - **Capabilities.** `search_capabilities` looks up an app operation. `invoke_capability` uses the returned slug and its validated arguments in an agent-owned tab for that origin. The search result includes readiness and consent information.
 - **Watchers.** `trigger` watches an element in an open tab. The agent can inspect its status or stop it. In-page watches observe changes and refresh-poll watches reload the page on their schedule.
 - **Session records.** Inspect actions and timing in the session detail. Available recordings can be opened in the player. Replaying actions from MCP asks for approval in the side panel.
@@ -38,7 +38,7 @@ The server offers resources for DOM state, tabs, site guides, memory, and config
 
 Use Node.js 18.20+ for the MCP package and desktop Chromium 116+ for the extension. Most clients launch `npx` with the arguments `-y fsb-mcp-server@latest` over stdio. The extension connects to the local WebSocket bridge on port 7225. Optional Streamable HTTP serves a local MCP endpoint. Use `npx -y fsb-mcp-server@latest doctor` for a diagnostic and `npx -y fsb-mcp-server@latest status --watch` to follow the connection. [Client configurations](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/clients.md) · [Local service](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/runtime.md)
 
-The installable FSB Agent Skill explains the fields for each action, tab ownership, verification, and vault-backed fills. Its package includes local reference files. Frontmatter ships with `name: fsb`, `version: 0.9.99` under metadata, and the project homepage. [Install the skill](https://github.com/fullselfbrowsing/FSB/blob/main/skills/fsb/USAGE.md)
+The installable FSB Agent Skill explains the fields for each action, tab ownership, verification, and vault-backed fills. Its package includes local reference files. Frontmatter ships with `name: fsb`, `version: 1.0.0` under metadata, and the project homepage. [Install the skill](https://github.com/fullselfbrowsing/FSB/blob/main/skills/fsb/USAGE.md)
 
 ## Use the extension directly
 

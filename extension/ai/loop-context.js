@@ -206,7 +206,7 @@
   }
 
   const SNAPSHOT_TOOLS = { get_page_snapshot: 1 };
-  const READ_TOOLS = { read_page: 1, get_text: 1, get_attribute: 1, read_sheet: 1, get_site_guide: 1, search_capabilities: 1, list_tabs: 1 };
+  const READ_TOOLS = { read_page: 1, get_text: 1, get_attribute: 1, read_sheet: 1, search_capabilities: 1, list_tabs: 1 };
   const isAssistant = (m) => m && m.role === 'assistant';
 
   // Every tool result in the history as { name, get, set }. A result's text is

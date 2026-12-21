@@ -38,7 +38,7 @@ body { overflow: hidden; color: var(--text); font: 500 13px/1 system-ui, -apple-
   position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; padding: 0 8px;
   background: var(--surface); color: var(--muted); font: 400 9.6px/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase;
 }
-.cap .meta { margin-left: auto; white-space: nowrap; }
+.cap .meta { margin-inline-start: auto; white-space: nowrap; }
 .cap.partial .what { color: var(--partial); }
 .cap.failed .what { color: var(--failed); }
 .cap .what { min-width: 0; overflow: hidden; line-height: 14px; white-space: nowrap; text-overflow: ellipsis; }
@@ -48,7 +48,7 @@ body { overflow: hidden; color: var(--text); font: 500 13px/1 system-ui, -apple-
 .icon:hover { color: var(--text); }
 .icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-.row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0; padding: 6px 8px; box-sizing: border-box; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0; padding: 6px 8px; box-sizing: border-box; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .row:hover { background: var(--fill); }
 .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
 .dot.done { background: var(--done); }
@@ -76,10 +76,10 @@ p.say.warn { color: var(--partial); }
 .row:focus-visible, .btn:focus-visible, .icon:focus-visible, .check:has(:focus-visible), summary:focus-visible, .answer a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .row:focus-visible { outline-offset: -2px; }
 
-.asked { margin: 8px 8px 4px 40px; padding: 8px 12px; border-radius: 12px; background: var(--fill); font-weight: 400; line-height: 19px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.asked { margin-block: 8px 4px; margin-inline: 40px 8px; padding: 8px 12px; border-radius: 12px; background: var(--fill); font-weight: 400; line-height: 19px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .steps { margin: 4px 0; color: var(--muted); }
 .steps summary { min-height: 44px; padding: 0 8px; border-radius: 12px; line-height: 44px; cursor: pointer; }
-.steps ol { margin: 0; padding: 0 8px 8px 32px; font-weight: 400; line-height: 20px; overflow-wrap: anywhere; }
+.steps ol { margin: 0; padding-block: 0 8px; padding-inline: 32px 8px; font-weight: 400; line-height: 20px; overflow-wrap: anywhere; }
 .steps small { font: 400 10px/1 var(--mono); }
 
 /* ---- an answer: Markdown ---- */
@@ -90,18 +90,24 @@ p.say.warn { color: var(--partial); }
 .answer p { margin: 8px 0; }
 .answer h1, .answer h2, .answer h3, .answer h4, .answer h5, .answer h6 { margin: 12px 0 4px; padding: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
 .answer strong { font-weight: 600; }
-.answer ul, .answer ol { margin: 8px 0; padding-left: 20px; }
+.answer ul, .answer ol { margin: 8px 0; padding-inline-start: 20px; }
 .answer li { margin: 4px 0; }
 .answer a { color: var(--focus); text-decoration: underline; text-underline-offset: 2px; border-radius: 4px; }
 .answer hr { height: 1px; margin: 12px 0; border: 0; background: var(--line); }
-.answer blockquote { margin: 8px 0; padding-left: 12px; border-left: 2px solid var(--line); color: var(--muted); }
+.answer blockquote { margin: 8px 0; padding-inline-start: 12px; border-inline-start: 2px solid var(--line); color: var(--muted); }
 .answer code { padding: 1px 4px; border-radius: 4px; background: var(--fill); font: 400 11.5px/1 var(--mono); }
 .answer pre { max-height: 300px; margin: 8px 0; padding: 12px; border-radius: 10px; background: var(--fill); overflow: auto; }
 .answer pre code { padding: 0; background: none; line-height: 18px; white-space: pre; }
 .answer table { display: block; width: max-content; max-width: 100%; margin: 8px 0; border-collapse: collapse; overflow-x: auto; }
-.answer th, .answer td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.answer th, .answer td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
 .answer th { color: var(--muted); font-weight: 600; }
 .answer .mermaid-container, .answer .fsb-chart { margin: 8px 0; overflow-x: auto; }
+
+/* What someone typed, and what a model or a page wrote, reads in the direction
+   of its own script, line by line. Commands and code read left to right. */
+[dir="rtl"] :is(#box, .asked, .two b, .steps li, .answer),
+[dir="rtl"] .answer :is(p, li, h1, h2, h3, h4, h5, h6, blockquote, th, td) { unicode-bidi: plaintext; }
+[dir="rtl"] :is(.command, .answer code, .answer pre, .answer .mermaid-container, .answer .fsb-chart) { direction: ltr; unicode-bidi: isolate; text-align: left; }
 
 /* High contrast drops backgrounds: buttons get an edge, dots keep their colour. */
 @media (forced-colors: active) {

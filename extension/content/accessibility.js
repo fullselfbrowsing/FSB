@@ -535,6 +535,19 @@
     return typeof document !== 'undefined' && document.visibilityState === 'hidden';
   }
 
+  /**
+   * Added to a "not visible" or "zero dimensions" failure when the whole tab
+   * is hidden. Pages often render or size content only while visible, so the
+   * hidden tab is usually the real cause, and re-reading the page will not
+   * change it. content/messaging.js finds this text in a failed action's error
+   * and gives the result the TAB_HIDDEN code.
+   */
+  const HIDDEN_TAB_NOTE = 'The tab is in the background (document.visibilityState is "hidden"), and pages often render or size content only while visible. Bring the tab forward with switch_tab active:true, then retry';
+
+  function hiddenTabNote() {
+    return documentIsHidden() ? '. ' + HIDDEN_TAB_NOTE : '';
+  }
+
   /** 'instant' in a hidden document, where a smooth scroll never moves; otherwise 'smooth'. */
   function scrollBehavior() {
     return documentIsHidden() ? 'instant' : 'smooth';
@@ -1366,8 +1379,9 @@
     result.checks.visible = visibleCheck;
     if (!visibleCheck.passed) {
       result.ready = false;
-      result.failureReason = visibleCheck.reason;
+      result.failureReason = visibleCheck.reason + hiddenTabNote();
       result.failureDetails = visibleCheck.details;
+      result.tabHidden = documentIsHidden();
       return result;
     }
 
@@ -1444,6 +1458,14 @@
       }
     }
 
+    // FSB's hover leaves the pointer on the element it hovered, so a menu that
+    // opens on hover stays open and can cover this target. Moving the pointer
+    // off closes such a menu.
+    if (!eventsCheck.passed && actionType !== 'hover' && typeof FSB.releaseParkedPointer === 'function'
+        && await FSB.releaseParkedPointer()) {
+      eventsCheck = checkElementReceivesEvents(element);
+    }
+
     result.checks.receivesEvents = eventsCheck;
     if (!eventsCheck.passed) {
       result.ready = false;
@@ -1488,6 +1510,8 @@
   FSB.checkElementVisibility = checkElementVisibility;
   FSB.checkElementEnabled = checkElementEnabled;
   FSB.checkElementStable = checkElementStable;
+  FSB.scrollBehavior = scrollBehavior;
+  FSB.HIDDEN_TAB_NOTE = HIDDEN_TAB_NOTE;
   FSB.detectCodeEditor = detectCodeEditor;
   FSB.checkElementReceivesEvents = checkElementReceivesEvents;
   FSB.checkElementEditable = checkElementEditable;

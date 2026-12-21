@@ -44,7 +44,7 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
 | Overlay | Host | Where and size | Shadow root | Pointer events |
 |---|---|---|---|---|
 | Highlight | none; inline `!important` styles on the element | 3px solid outline, three-layer glow, `z-index: 2147483646`, `position: relative` if static | none | the element's own |
-| Status pill | `#fsb-progress-host` | at the saved edge position, bottom center at first, with a 16px minimum inset, up to 248px wide (`PILL_MAX_W`), or 320px as the bar | closed | press or drag the pill, and the bar's buttons and card |
+| Status pill | `#fsb-progress-host` | at the saved edge position, bottom center until one is saved, with a 16px minimum inset, up to 248px wide (`PILL_MAX_W`), or 320px as the bar | closed | press or drag the pill, and the bar's buttons and card |
 | Replay player | `#fsb-replay-player-host` | bottom centre at `max(16px, env(safe-area-inset-bottom))`, `min(560px, calc(100vw - 32px))` | open | `.fsb-replay-shell` takes clicks; none while collapsed or fading |
 | Viewport glow | `#fsb-viewport-glow-host` | full viewport; four 6.5px edge bars over an inset ambient glow | closed | none |
 | Trigger badge | `#fsb-trigger-badge-host` | `.badge-root` pill 14px from bottom and right | closed | none |
@@ -126,7 +126,7 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
 
 ## Copy and i18n
 
-- **Helper.** Every string goes through `ov(key, english, subs)`, which asks `fsbUiLocale.text` and falls back to the English with `$NAME$` substitution. Keys live in the ten catalogs under `extension/_locales/` ([English](../../extension/_locales/en/messages.json)).
+- **Helper.** Every string goes through `ov(key, english, subs)`, which asks `fsbUiLocale.text` and falls back to the English with `$NAME$` substitution. Keys live in the catalogs under `extension/_locales/` ([English](../../extension/_locales/en/messages.json)).
 - **Labels from the worker.** `OVERLAY_LABELS` translates only exact English labels ("Acting…" keeps its ellipsis). Task titles, model summaries and AI status text show as sent.
 - **Language change.** `writeLabel` and `writeKeyed` remember each source string; `refreshOwnedChrome` redraws them on `fsbUiLocale.onChange` and sets `lang` on the root.
 
@@ -173,7 +173,7 @@ Several pins match exact source text, comments included.
 5. **Inspector close button.** The inspector's close button, "x", has no name.
 6. **Two pause glyphs.** `create()` writes `&#10074;&#10074;` and `update()` writes U+2161.
 7. **English left over.** "Waiting for next automation update" and "Reconnecting to the active page" come from `messaging.js`, outside the gate and `OVERLAY_LABELS`, and show in the pill's status line. The inspector's "OK", "FAIL", "[unique]" and "x" have no keys.
-8. **Keys left from the card.** `entry_automating`, `entry_initializing` and `entry_actions` stay in the ten catalogs, but no script reads them.
+8. **Keys left from the card.** `entry_automating`, `entry_initializing` and `entry_actions` stay in the catalogs, but no script reads them.
 9. **Silence differs by layer.** The page removes the pill 180s after the last status, while the worker's replay plan clears a stored session after 120s. The pill boards say 120s. No test pins the page watchdog.
 10. **Recordings play frame-painted motion at rest.** The viewport glow's bead and the pill's sweep, orbit, ring and breathe are painted on every animation frame, so a recording leaves them out. CSS animations and transitions replay. The replay player's clock is recorded at most once a second.
 
@@ -183,4 +183,4 @@ Several pins match exact source text, comments included.
 - Tokens and gates: [`overlay.css`](../tokens/overlay.css), [`verify-design-system.mjs`](../../scripts/verify-design-system.mjs), [`check-style-literals.mjs`](../../scripts/check-style-literals.mjs), [`verify-extension-copy.mjs`](../../scripts/verify-extension-copy.mjs).
 - The pill came in PR #173, commits `c51e39486` ("replace the progress card with the compact status pill") and `20b65e0d4`.
 - The "FSB overlays" design canvas ([sources.md](../sources.md)): Lifecycle, Progress, Glow, Target, Replay, Trigger, Inspector and Crawl (the crawl card was removed in v0.9.99 with the site crawler), and the Redesign A boards PillSpec, PillMotion and PillRules that the pill follows. The "Redesign B" (Horizon) board is superseded. The live board's 1.5s actions and 2.4s capability calls are illustrative.
-- Decisions: [0003](../decisions/0003-overlay-accent-ff8c00.md), [0006](../decisions/0006-overlays-in-shadow-dom-top-layer.md), [0008](../decisions/0008-status-pill-replaces-progress-card.md), [0027](../decisions/0027-session-recordings-show-overlays.md), [0030](../decisions/0030-pill-placement.md), [0041](../decisions/0041-heads-up-replaces-the-side-panel.md), which records the pill's overshooting motion as an exception to the [motion foundation](../foundations/motion.md).
+- Decisions: [0003](../decisions/0003-overlay-accent-ff8c00.md), [0006](../decisions/0006-overlays-in-shadow-dom-top-layer.md), [0008](../decisions/0008-status-pill-replaces-progress-card.md), [0027](../decisions/0027-session-recordings-show-overlays.md), [0030](../decisions/0030-pill-placement.md), [0054](../decisions/0054-heads-up-replaces-the-side-panel.md), which records the pill's overshooting motion as an exception to the [motion foundation](../foundations/motion.md).

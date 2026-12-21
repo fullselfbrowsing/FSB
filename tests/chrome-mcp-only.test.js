@@ -1,7 +1,7 @@
 // FSB runs MCP-only wherever FsbPlatform.caps.builtInAI is false
 // (extension/utils/platform-adapter.js): Safari always, and Chrome when
 // CHROME_BUILT_IN_AI is set to false (decision 0029; Chrome ships with it on
-// again since decision 0038). MCP-only means no ask box on the page and no
+// again since decision 0051). MCP-only means no ask box on the page and no
 // built-in autopilot, run_task included. The toolbar opens the Control Panel,
 // and replay_session starts without an approval card.
 //
@@ -350,7 +350,9 @@ test('MCP lists the built-in AI settings as read-only and refuses a write to the
 });
 
 test('replay_session starts without an approval card, with the scopes the card would grant', async () => {
-  const ctx = context({ runtime: { id: 'ext' } });
+  // fsbReplayIsTrustedUiSender reads the extension's origin from getURL(''),
+  // which is how Safari's safari-web-extension://<uuid>/ pages match too.
+  const ctx = context({ runtime: { id: 'ext', getURL: (rel) => 'chrome-extension://ext/' + rel } });
   const started = [];
   Object.assign(ctx, {
     prepareSessionReplay: async sessionId => ({ sessionId, replay: { manifestHash: 'hash-1' }, steps: [] }),

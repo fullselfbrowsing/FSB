@@ -169,7 +169,8 @@ There are three palettes, each tied to where it ships ([decision 0002](design-sy
 ## Typography
 
 - **System stack** for every readable word.
-- **Poppins 100 and 900** only in the wordmark. The GitHub and npm READMEs center the version-free mark and draw on the showcase’s pixel loader and browser connection diagram. [README wordmark and motion](design-system/decisions/0025-readme-wordmark-and-showcase-motion.md)
+- **Poppins 100 and 900** only in the wordmark. The GitHub and npm READMEs fold the full name into the centered mark once on load. [README logo fold](design-system/decisions/0042-readme-logo-fold.md) They also draw on the showcase’s pixel loader and browser connection diagram. [README wordmark and motion](design-system/decisions/0025-readme-wordmark-and-showcase-motion.md) The repository README adds a language row, rotating product screens, a Chrome and Safari badge, and a Mermaid architecture chart in place of the drawn diagram. [README languages, screens and badges](design-system/decisions/0038-readme-languages-rotating-screens-and-live-badges.md)
+- The showcase navigation on Home, About, Privacy and Support folds Full Self-Browsing into the FSB wordmark. [Depth navigation logo](design-system/decisions/0041-depth-navigation-brand-fold.md)
 - **The platform monospace stack** (`--font-mono`: SF Mono, Monaco, Cascadia Code and on) for code, selectors, tool names, version tags and eyebrows, marked `translate="no"`. No web font; Chrome on a Mac draws it in Monaco ([decision 0012](design-system/decisions/0012-platform-mono-for-technical-text.md)).
 - **Site headings** are 700 and fluid; pages that track them use -0.02em (home, about and support do not):
 
@@ -190,6 +191,7 @@ Rules: `@design-system/foundations/typography.md`.
 - **Sections.** 80px apart; 48px on phones.
 - **Nav.** 64px tall; 56px on phones.
 - **Spacing.** A 4px grid: 4, 8, 12, 16, 20, 24, 32, 48.
+- **Reading direction.** Hebrew and Arabic pages run right to left. Layout that follows reading direction uses logical properties (`margin-inline-start`, `text-align: start`), forward and back arrows mirror, and code, URLs and keys stay left to right. Overlays on other sites keep their frame and turn only their text ([decision 0037](design-system/decisions/0037-hebrew-and-right-to-left-layout.md), [0035](design-system/decisions/0035-arabic.md)).
 - **Heads up.** The bar and its buttons fit a 480px window.
 - **Depth pages** (home, about, privacy, support) are fixed 3D stages. On phones:
   - on home, about and support, every plane fits one screen (privacy stays a scrolling document);
@@ -219,9 +221,10 @@ Rules: `@design-system/foundations/elevation.md`.
 ## Motion & Micro-interaction
 
 - **Durations:** 150ms for colour, 250ms for transform and state, 400ms for slow reveals, all eased.
-- **Hover:** cards lift 4px, buttons 2px. No bounce, spring or scale-in. The status pill and the Heads up bar on it are the one recorded exception ([decision 0041](design-system/decisions/0041-heads-up-replaces-the-side-panel.md)).
+- **Hover:** cards lift 4px, buttons 2px. No bounce, spring or scale-in. The status pill and the Heads up bar on it are the one recorded exception ([decision 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)).
 - **Reduced motion:** honour `prefers-reduced-motion` everywhere.
 - **Plan motion toward the end state.** When someone names the parts of a motion that feel wrong, every part they name goes.
+- **Pointer motion is a hint.** Parallax and tilt that follow the pointer stay within about 10px and 1.5°. A hover that dims its neighbours keeps them readable: opacity .7 or higher, never blur.
 - **Showcase keyframes:** prefix the names per page. Never put an `animation` in an Angular inline style; it silently does nothing.
 
 Rules: `@design-system/foundations/motion.md`.
@@ -236,7 +239,8 @@ Font Awesome 6.6 Free; showcase glyphs go through the self-hosted subset (`node 
 - **Tone:** confident, technical, specific. A claim, then a mechanism or a number from its source of truth.
 - **Casing:** sentence case everywhere. Uppercase only for eyebrows, footer column titles and the `recommended` flag.
 - **Feedback:** a toast confirms an action with no visible trace. Errors appear inline, next to their control.
-- **Numbers:** never type a version, a tool count or a benchmark figure into a page by hand.
+- **Numbers:** never type a version, a tool count or a benchmark figure into a page by hand. Release notes may give measured times and a rough speed-up over the previous build, such as "0.47 seconds instead of 2.4, about 80% sooner", with a note on how they were measured. Bars that show speed share one scale and move in real time ([decision 0049](design-system/decisions/0049-release-notes-give-measured-times.md)).
+- The tested sites graph on the showcase and in Memory names sites where FSB completed a reviewed benchmark task or a documented session workflow. Each site includes an example. [Tested sites](design-system/decisions/0039-tested-sites.md)
 - **Other apps' names:** on web-page surfaces the vault is the "FSB vault". KeePassXC and KeePass appear in plain text only, as the file format ("a KeePass database") or as apps that open or make the file, never as a brand of FSB's vault and never as a logo, icon or colour. Buttons name the file type (`.kdbx`) ([decision 0019](design-system/decisions/0019-name-keepass-as-a-format.md)).
 - **Extension copy** goes through `extension/_locales` (checked by `scripts/verify-extension-copy.mjs`).
 - **Showcase copy** carries Angular i18n markers (checked by `lint:i18n`). Terms that stay English are listed in `showcase/angular/src/locale/DO-NOT-TRANSLATE.md`.
@@ -248,7 +252,7 @@ Rules: `@design-system/foundations/voice-and-copy.md`.
 FSB has no component library. The design tool's prototyping kit lives in `design-system/components/` for canvases only. `@design-system/components/README.md` maps each prototype to the shipped CSS class or Angular template and lists where they differ. The surfaces are documented one page each:
 
 - [showcase](design-system/surfaces/showcase.md)
-- [Heads up](design-system/surfaces/heads-up.md), the autopilot's bar on the page, which the toolbar icon opens in Chrome ([decision 0041](design-system/decisions/0041-heads-up-replaces-the-side-panel.md))
+- [Heads up](design-system/surfaces/heads-up.md), the autopilot's bar on the page, which the toolbar icon opens in Chrome ([decision 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md))
 - [control panel](design-system/surfaces/control-panel.md), which the toolbar icon opens instead wherever FSB runs MCP-only (Safari), and on pages Chrome keeps extensions off
 - [onboarding](design-system/surfaces/onboarding.md)
 - [overlays](design-system/surfaces/overlays.md)
@@ -261,7 +265,7 @@ FSB has no component library. The design tool's prototyping kit lives in `design
 - **Fonts** inside a shadow root are ignored, so overlays use the system stack or draw outlines. The status pill sets its labels in the platform monospace stack.
 - **Silence:** after 60s without an update the page's overlays show a waiting state, and the page removes them 120s after that, 180s after the last update (the overlay watchdog in `extension/content/messaging.js`). The service worker keeps its own 60s and 120s clocks (`MCP_VISUAL_SESSION_DEGRADE_AFTER_MS`, `MCP_VISUAL_SESSION_ORPHAN_CLEAR_AFTER_MS` in `extension/utils/mcp-visual-session.js`).
 - **What raises an overlay:** action tools, which carry a visual reason and the calling client. Reads such as `read_page` stay silent.
-- **The status pill** replaced the progress card ([decision 0008](design-system/decisions/0008-status-pill-replaces-progress-card.md)). It grows inward from one of six positions along the top and bottom edges. A drag or the control panel sets the position for every site and for vault prompts. Bottom center is the default. A press opens it into the [Heads up](design-system/surfaces/heads-up.md) bar. The pill plays the toolbar icon's motions on one clock. [Pill placement](design-system/decisions/0030-pill-placement.md)
+- **The status pill** replaced the progress card ([decision 0008](design-system/decisions/0008-status-pill-replaces-progress-card.md)). It grows inward from one of six positions along the top and bottom edges. A drag or the control panel sets the position for every site and for vault prompts. Bottom center is the default ([decision 0050](design-system/decisions/0050-pill-starts-at-the-bottom-center.md)). A press opens it into the [Heads up](design-system/surfaces/heads-up.md) bar. The pill plays the toolbar icon's motions on one clock. [Pill placement](design-system/decisions/0030-pill-placement.md)
 - **Session recordings** keep the overlays, with quoted text blanked, and the player draws them back. Its "Show FSB overlays" switch hides them. The vault pill and the element inspector are never recorded ([decision 0027](design-system/decisions/0027-session-recordings-show-overlays.md)).
 
 Detail: `@design-system/surfaces/overlays.md`.

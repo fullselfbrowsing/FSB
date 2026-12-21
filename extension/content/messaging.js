@@ -10,7 +10,11 @@
   const getClassName = FSB.getClassName;
 
   async function executeContentAction(tool, params) {
-    const longTimeoutTools = ['fillsheet', 'readsheet', 'sheetsSession'];
+    // pointerClickAndHoldAt is the Safari DOM fallback for click_and_hold: it
+    // sleeps for the caller's holdMs in-page, where the CDP original holds in
+    // the service worker with no cap, so the default 10s would fail any hold
+    // at or above that.
+    const longTimeoutTools = ['fillsheet', 'readsheet', 'sheetsSession', 'pointerClickAndHoldAt'];
     const actionTimeout = longTimeoutTools.includes(tool) ? 120000 : 10000;
     let actionTimer;
     const timeout = new Promise((_, reject) => {
@@ -28,6 +32,98 @@
     }
   }
 
+  // Safari has no debugger to hold a JavaScript dialog open while an agent
+  // decides, so in a tab an agent owns a guard in the page answers alert,
+  // confirm and prompt at once (background.js fsbDialogGuardInPage) and
+  // reports each on document as an fsb-dialog-answered event. The last 20 are
+  // kept, so an action's answer can say which opened while it ran.
+  const fsbDialogsSeen = [];
+  let fsbDialogSeq = 0;
+  let fsbDialogListening = false;
+
+  function fsbListenForDialogs() {
+    if (fsbDialogListening || typeof document === 'undefined' || !document
+        || typeof document.addEventListener !== 'function') return;
+    fsbDialogListening = true;
+    document.addEventListener('fsb-dialog-answered', (event) => {
+      let dialog = null;
+      try { dialog = JSON.parse(event.detail); } catch (_e) { return; }
+      if (!dialog || !['alert', 'confirm', 'prompt'].includes(dialog.type)) return;
+      const seen = {
+        seq: ++fsbDialogSeq,
+        type: dialog.type,
+        message: String(dialog.message || '').slice(0, 200),
+        answer: dialog.type === 'alert' ? 'closed' : (dialog.answer === 'accepted' ? 'accepted' : 'dismissed')
+      };
+      if (dialog.type === 'prompt') seen.defaultPrompt = String(dialog.defaultPrompt || '').slice(0, 200);
+      fsbDialogsSeen.push(seen);
+      while (fsbDialogsSeen.length > 20) fsbDialogsSeen.shift();
+    });
+  }
+
+  // Before an action: arms the guard when the agent asked to accept the next
+  // dialog (the request's dialogPolicy, from utils/dialog-watch.js
+  // takeArmed), and returns the mark the action's dialogs count from.
+  function fsbDialogMark(policy) {
+    fsbListenForDialogs();
+    if (policy && typeof policy === 'object' && policy.accept === true && typeof document !== 'undefined'
+        && document && typeof document.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      const arm = { ttlMs: 60000 };
+      if (typeof policy.promptText === 'string') arm.promptText = policy.promptText;
+      try {
+        document.dispatchEvent(new CustomEvent('fsb-dialog-arm', { detail: JSON.stringify(arm) }));
+      } catch (_e) { /* the guard keeps its default answer */ }
+    }
+    return fsbDialogSeq;
+  }
+
+  function fsbDialogName(dialog) {
+    const text = dialog.message ? ` ("${dialog.message}")` : '';
+    if (dialog.type === 'confirm') return `A JavaScript confirm dialog${text}`;
+    if (dialog.type === 'prompt') return `A JavaScript prompt${text}`;
+    return `A JavaScript alert${text}`;
+  }
+
+  // After an action: the dialogs answered while it ran, and a note saying
+  // how each was answered and how to accept one; {} when none opened.
+  function fsbDialogsSince(mark) {
+    const dialogs = fsbDialogsSeen.filter((dialog) => dialog.seq > mark).map((dialog) => {
+      const shown = { type: dialog.type, message: dialog.message, answer: dialog.answer };
+      if (dialog.type === 'prompt') shown.defaultPrompt = dialog.defaultPrompt;
+      return shown;
+    });
+    if (dialogs.length === 0) return {};
+    const note = dialogs.map((dialog) => {
+      if (dialog.type === 'alert') return `${fsbDialogName(dialog)} opened and was closed.`;
+      if (dialog.answer === 'accepted') return `${fsbDialogName(dialog)} opened and was accepted, as asked.`;
+      return `${fsbDialogName(dialog)} opened and was answered with Cancel, so the page went on as if it was cancelled. `
+        + `To accept it instead, ${dialog.type === 'prompt' ? 'set the reply with insert_text if one is needed, then ' : ''}`
+        + 'call press_key Enter, then repeat this action.';
+    }).join(' ');
+    return { dialogs, note };
+  }
+
+  // An action's answer with the dialogs that opened while it ran. A dialog
+  // is the action's effect, so an action that was dispatched but could not
+  // confirm an effect otherwise (outcome unknown: a click whose button only
+  // calls confirm()) did run, and answers as a success, as Chrome's debugger
+  // flow does for an action that opens a dialog. Any other failure keeps its
+  // error and lists them too, so utils/dialog-watch.js still hears of them.
+  function fsbWithDialogs(result, report) {
+    const note = [result.note, report.note].filter(Boolean).join(' ');
+    if (result.success === false && (result.outcome === 'unknown' || result.mayHaveExecuted === true)) {
+      const { error: _error, outcome: _outcome, mayHaveExecuted: _mayHaveExecuted, ...rest } = result;
+      return {
+        ...rest,
+        success: true,
+        ...('hadEffect' in result ? { hadEffect: true } : {}),
+        dialogs: report.dialogs,
+        note
+      };
+    }
+    return { ...result, dialogs: report.dialogs, note };
+  }
+
   // True while a visual session (MCP or autopilot) owns the status pill.
   function fsbVisualSessionRunning() {
     return Boolean(FSB.overlayState && FSB.overlayState.lifecycle === 'running');
@@ -41,6 +137,15 @@
     const nextSessionToken = overlayState.sessionToken || null;
     return Boolean(previousSessionToken || nextSessionToken) &&
       previousSessionToken !== nextSessionToken;
+  }
+
+  // An action that failed because the hidden tab never rendered its target
+  // carries the note from accessibility.js. The code tells the MCP server to
+  // advise bringing the tab forward instead of reading the page again.
+  function hiddenTabCode(result) {
+    const note = FSB.HIDDEN_TAB_NOTE;
+    if (!note || !result || result.success !== false || result.errorCode || result.code) return null;
+    return String(result.error || '').includes(note) ? { errorCode: 'TAB_HIDDEN' } : null;
   }
 
   // ============================================================================
@@ -99,6 +204,63 @@
       // Fallback to simple frame identifier
       return `[data-fsb-frame="${frameId}"] >>> ${selector}`;
     }
+  }
+
+  // Frames whose content FSB does not read. The content scripts run in the
+  // top document only, so text and fields inside a frame are missing from
+  // read_page and the snapshots, and actions cannot reach them. Tracking
+  // pixels and hidden helper frames are not counted.
+  function skippedFrames() {
+    if (isInIframe) return null;
+    const frames = [];
+    let count = 0;
+    for (const frame of document.querySelectorAll('iframe, frame')) {
+      try {
+        if (FSB.isFsbElement && FSB.isFsbElement(frame)) continue;
+        const rect = frame.getBoundingClientRect();
+        if (rect.width < 20 || rect.height < 20) continue;
+        const style = getComputedStyle(frame);
+        if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) === 0) continue;
+      } catch (e) {
+        continue;
+      }
+      count++;
+      if (frames.length < 5) {
+        frames.push({
+          src: String(frame.getAttribute('src') || '').slice(0, 200),
+          title: String(frame.getAttribute('title') || frame.getAttribute('name') || '').slice(0, 80)
+        });
+      }
+    }
+    return count > 0 ? { count, frames } : null;
+  }
+
+  function skippedFramesNote(skipped) {
+    return skipped.count === 1
+      ? 'This page has 1 frame that FSB does not read: text and fields inside it are not included.'
+      : `This page has ${skipped.count} frames that FSB does not read: text and fields inside them are not included.`;
+  }
+
+  // An element an action could not find may sit inside a frame.
+  function frameNotFoundNote(result) {
+    if (!result || result.success !== false || !/not found/i.test(String(result.error || ''))) return null;
+    const skipped = skippedFrames();
+    if (!skipped) return null;
+    const error = String(result.error).trim();
+    return {
+      error: `${error}${/[.!?]$/.test(error) ? '' : '.'} The element may be inside a frame on this page, which FSB cannot reach.`,
+      framesSkipped: skipped
+    };
+  }
+
+  function withFramesNote(fields, notes) {
+    const skipped = skippedFrames();
+    if (skipped) {
+      fields.framesSkipped = skipped;
+      notes.push(skippedFramesNote(skipped));
+    }
+    if (notes.length > 0) fields.note = notes.join(' ');
+    return fields;
   }
 
   function fsbClassifyTriggerReadBlockedPage() {
@@ -894,17 +1056,21 @@
               compressionRatio: (result.optimization?.compressionRatio * 100).toFixed(1) + '%'
             });
           }
-          sendResponse({ success: true, structuredDOM: result });
+          sendResponse({ success: true, structuredDOM: result, ...withFramesNote({}, []) });
           break;
 
         case 'getMarkdownSnapshot':
           const mdGuideSelectors = request.options?.guideSelectors || null;
           const mdStart = Date.now();
+          FSB.lastElementFilter = null;
           const mdResult = FSB.buildMarkdownSnapshot({
             guideSelectors: mdGuideSelectors,
             charBudget: request.options?.charBudget || 12000,
             maxElements: request.options?.maxElements || 80
           });
+          // Written by the element filter during the synchronous call above:
+          // how many elements qualified and how many the snapshot kept.
+          const mdFilter = FSB.lastElementFilter || null;
           const mdTime = Date.now() - mdStart;
           logger.logTiming(FSB.sessionId, 'DOM', 'buildMarkdownSnapshot', mdTime, {
             elements: mdResult.elementCount
@@ -913,7 +1079,9 @@
             success: true,
             markdownSnapshot: mdResult.snapshot,
             refGeneration: mdResult.refGeneration,
-            elementCount: mdResult.elementCount
+            elementCount: mdResult.elementCount,
+            ...(mdFilter ? { truncated: mdFilter.total > mdFilter.kept, totalElements: mdFilter.total } : {}),
+            ...withFramesNote({}, [])
           });
           break;
 
@@ -999,17 +1167,37 @@
             charCount: rpText.length,
             stabilityWaited: rpStabilityWaited
           });
+          // A default read covers the screen only. Say so when the page holds
+          // more than one screen, so a caller does not take it for the page.
+          const rpNotes = [];
+          const rpFields = {};
+          const rpPageHeight = Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight || 0);
+          if (!rpFull && rpPageHeight > window.innerHeight + 1) {
+            rpFields.viewportOnly = true;
+            rpNotes.push('Only the part of the page on screen was read. Call read_page with full: true to read the whole page.');
+          }
           sendResponse({
             success: true,
             text: rpText || '[No readable text content on page]',
             charCount: rpText ? rpText.length : 0,
-            stabilityWaited: rpStabilityWaited
+            stabilityWaited: rpStabilityWaited,
+            ...withFramesNote(rpFields, rpNotes)
           });
           break;
 
         case 'executeAction':
           const { tool, params, visualContext, source } = request;
           const isManualMCP = source === 'mcp-manual';
+          // The service worker can hand an MCP action the wait its change
+          // report would add after it (ws/mcp-tool-dispatcher.js
+          // wrapWithChangeReport). The action's last wait then stands for
+          // that one (actions.js waitForPageStability, option settle), and
+          // the answer says so with _fsbSettled. One window at a time: an
+          // action that arrives while another holds one runs without.
+          const settleWindow = isManualMCP && request.settleWindow && !FSB._mcpSettleWindow
+            && Number.isFinite(request.settleWindow.minMs)
+            ? { minMs: Math.min(Math.max(0, request.settleWindow.minMs), 2000), consumed: false }
+            : null;
           const SENSITIVE_TOOLS = new Set([
             'fillCredentialFields',
             'fillPaymentFields',
@@ -1131,9 +1319,12 @@
               // The status pill stays open while the action runs and folds a
               // little after it ends.
               try { FSB.progressOverlay.noteAction(true); } catch (e) { /* non-blocking */ }
+              if (settleWindow) FSB._mcpSettleWindow = settleWindow;
+              const dialogMark = fsbDialogMark(request.dialogPolicy);
               try {
                 result = await executeContentAction(tool, params);
               } finally {
+                if (settleWindow && FSB._mcpSettleWindow === settleWindow) FSB._mcpSettleWindow = null;
                 try { FSB.progressOverlay.noteAction(false); } catch (e) { /* non-blocking */ }
               }
               logger.logTiming(FSB.sessionId, 'ACTION', tool, Date.now() - execStart, { success: result?.success });
@@ -1161,8 +1352,13 @@
                   executionTime: Date.now() - startTime
                 });
               } else {
+                const dialogReport = fsbDialogsSince(dialogMark);
+                if (dialogReport.dialogs) result = fsbWithDialogs(result, dialogReport);
                 sendResponse({
                   ...result,
+                  ...hiddenTabCode(result),
+                  ...frameNotFoundNote(result),
+                  ...(settleWindow && settleWindow.consumed ? { _fsbSettled: true } : {}),
                   tool: tool,
                   executionTime: Date.now() - startTime
                 });
@@ -1216,8 +1412,40 @@
   // MAIN MESSAGE HANDLER
   // ============================================================================
 
+  // Answers by delivery id, shared by every instance of this script in the
+  // page: a re-injection clears window.FSB, not this.
+  function fsbDeliveries() {
+    if (!(globalThis.__fsbDeliveries instanceof Map)) globalThis.__fsbDeliveries = new Map();
+    return globalThis.__fsbDeliveries;
+  }
+
+  // A Safari message carries a delivery id (background.js
+  // fsbSendToMainFrame). The first handler to see it carries it out, and its
+  // answer is kept for the last 20 ids. null when another handler already
+  // has it: a second instance of this script left by a re-injection.
+  function fsbClaimDelivery(request, sendResponse) {
+    const id = request && typeof request._fsbDeliveryId === 'string' ? request._fsbDeliveryId : '';
+    if (!id) return sendResponse;
+    const deliveries = fsbDeliveries();
+    if (deliveries.has(id)) return null;
+    let settle;
+    deliveries.set(id, new Promise((resolve) => { settle = resolve; }));
+    while (deliveries.size > 20) deliveries.delete(deliveries.keys().next().value);
+    let answered = false;
+    return (response) => {
+      if (!answered) {
+        answered = true;
+        settle(response);
+      }
+      sendResponse(response);
+    };
+  }
+
   // Named message handler function - allows Chrome to dedupe on re-injection
   function handleBackgroundMessage(request, sender, sendResponse) {
+    sendResponse = fsbClaimDelivery(request, sendResponse);
+    if (!sendResponse) return false;
+
     // Store sessionId from any incoming message for logging
     if (request.sessionId) {
       FSB.sessionId = request.sessionId;
@@ -1826,6 +2054,31 @@
 
   // Register the named function - Chrome deduplicates identical function references
   chrome.runtime.onMessage.addListener(handleBackgroundMessage);
+
+  // Safari can answer the service worker's messages with nothing while this
+  // script still runs. The worker then calls this through
+  // scripting.executeScript and awaits its promise (background.js
+  // fsbCallContentScriptDirectly). A global of its own, because a
+  // re-injection clears window.FSB; the newest instance answers. A message
+  // that already arrived gets the answer it got and is not carried out twice.
+  globalThis.__fsbDirectMessage = (request) => {
+    const id = request && typeof request._fsbDeliveryId === 'string' ? request._fsbDeliveryId : '';
+    const known = id ? fsbDeliveries().get(id) : null;
+    if (known) return known.then((response) => (response === undefined ? null : response));
+    return new Promise((resolve) => {
+      let answered = false;
+      const respond = (response) => {
+        if (answered) return;
+        answered = true;
+        resolve(response === undefined ? null : response);
+      };
+      try {
+        if (handleBackgroundMessage(request, { direct: true }, respond) !== true) respond(null);
+      } catch (error) {
+        respond({ success: false, error: error && error.message ? error.message : String(error) });
+      }
+    });
+  };
 
   // ============================================================================
   // EXPORT TO NAMESPACE

@@ -22,6 +22,8 @@ Thumbs.db
 # IDE files
 .vscode/
 .idea/
+# Xcode's per-user state for safari/FSB (window layout, scheme order)
+xcuserdata/
 
 # Logs
 *.log

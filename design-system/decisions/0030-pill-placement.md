@@ -17,7 +17,7 @@ A status pill in a fixed corner can cover the part of a page someone is watching
 
 The pill body accepts a drag after 6px of movement. The top and bottom edges each offer left, center and right positions. An outline shows the nearest destination. Releasing settles the pill there over 200ms. Escape or a cancelled gesture restores the saved position. Reduced motion places it immediately.
 
-Top right was the initial position until [0041](0041-heads-up-replaces-the-side-panel.md) made it bottom center. A completed drag or a control panel selection saves the position for every site in the profile. Vault prompts follow it, including when a field has focus.
+Top right was the initial position until [0050](0050-pill-starts-at-the-bottom-center.md) made it bottom center. A completed drag or a control panel selection saves the position for every site in the profile. Vault prompts follow it, including when a field has focus.
 
 ## Consequences
 

@@ -12,7 +12,7 @@
  *      a draft typed while the worker sleeps is not overwritten.
  *   3. The card: what each view shows and sends, its size, and that approve
  *      buttons wait until the card has been in plain sight.
- *   4. Every line is in the ten catalogs, and the stylesheet draws controls
+ *   4. Every line is in every catalog, and the stylesheet draws controls
  *      44px tall with a visible focus.
  *
  * Run: node tests/heads-up-frame.test.js
@@ -449,9 +449,9 @@ test('a live card keeps the focus and an opened list across a redraw', async () 
 
 // ---- 4. Words and looks ----------------------------------------------------------------
 
-test('every line the frames can say is in all ten catalogs', async () => {
+test('every line the frames can say is in every catalog', async () => {
   const locales = fs.readdirSync(path.join(root, 'extension/_locales'), { withFileTypes: true }).filter((one) => one.isDirectory()).map((one) => one.name);
-  assert.strictEqual(locales.length, 10);
+  assert.strictEqual(locales.length, 14);
   const keys = new Set(Array.from(SCRIPT.matchAll(/say\('(\w+)'/g), (m) => m[1]));
   assert.ok(keys.size > 40);
   for (const code of locales) {
@@ -459,6 +459,13 @@ test('every line the frames can say is in all ten catalogs', async () => {
     for (const key of keys) assert.ok(catalog[key] && catalog[key].message, code + ' lacks ' + key);
   }
   for (const f of opened) assert.deepStrictEqual(f.missing, []);
+});
+
+test('the layout follows the reading direction', async () => {
+  assert.ok(!/(?:margin|padding|border)-(?:left|right):|text-align: right/.test(CSS.replace(/#box\.steer \{[^}]*\}/, '')), 'one-sided spacing uses logical properties');
+  const left = CSS.match(/[^\n]*text-align: left[^\n]*/g);
+  assert.ok(left.length === 1 && left[0].startsWith('[dir="rtl"]') && /\.command/.test(left[0]) && /direction: ltr/.test(left[0]), 'only commands and code are pinned left to right');
+  assert.match(CSS, /\[dir="rtl"\] :is\([^)]*\.asked[^)]*\.answer\)[^}]*unicode-bidi: plaintext/);
 });
 
 test('controls are 44px tall, focus shows, and secrets have no field here', async () => {

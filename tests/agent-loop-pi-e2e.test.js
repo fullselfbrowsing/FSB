@@ -1896,7 +1896,7 @@ scenario('the model is asked for once, and each call has its own port, closed af
   t.eq(options.map((o) => [o.maxTokens, o.temperature, o.apiKey, o.sessionId]), [[4096, 0, 'test-key', id], [4096, 0, 'test-key', id]], 'cap, temperature, key and session id on every call');
   t.eq(options.map((o) => Object.keys(o).filter((key) => /signal|onPayload|fetch/.test(key))), [[], []], 'nothing that cannot cross a port is sent');
   const system = world.model.requests[0].body.messages[0];
-  t.eq([system.role, (system.toolsAdded || []).length, system.toolsAdded.some((tool) => tool.name === 'complete_task')], ['system', 53, true], 'the 53 tools are declared, the three closing tools among them');
+  t.eq([system.role, (system.toolsAdded || []).length, system.toolsAdded.some((tool) => tool.name === 'complete_task')], ['system', 52, true], 'the 52 tools are declared, the three closing tools among them');
 });
 
 scenario('the first request: a fixed system prompt, the task as the first user message', {}, async (t, world) => {
@@ -1918,15 +1918,15 @@ scenario('the first request: a fixed system prompt, the task as the first user m
   for (const word of ['ok · page changed', 'ok · value set', 'ok · not checked', 'sent · no change seen', 'error: delivery unknown', 'error: not delivered']) t.ok(first.system.includes(word), 'the prompt explains "' + word + '"');
 });
 
-scenario('53 tools are declared, visual_reason on each action, without the other MCP-only fields', { checks: { system: false } }, async (t, world) => {
+scenario('52 tools are declared, visual_reason on each action, without the other MCP-only fields', { checks: { system: false } }, async (t, world) => {
   world.addTab();
   world.model.push(done(), done());
   world.go({});
   await world.run();
   const names = world.model.normalized()[0].toolNames;
-  t.eq(names.length, 53, 'the registry\'s 57, minus 8, plus the 2 card tools and the 2 capability tools');
+  t.eq(names.length, 52, 'the registry\'s 57, minus 9, plus the 2 card tools and the 2 capability tools');
   t.eq(names.slice(-4, -2), ['list_payment_methods', 'fill_payment_method'], 'the two card tools come before the capability tools');
-  t.eq(['get_dom_snapshot', 'close_tab', 'report_progress', 'search_memory', 'trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'].filter((name) => names.includes(name)), [], 'the eight are not offered');
+  t.eq(['get_dom_snapshot', 'close_tab', 'report_progress', 'search_memory', 'get_site_guide', 'trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'].filter((name) => names.includes(name)), [], 'the nine are not offered');
   t.eq(names.slice(-2), ['search_capabilities', 'invoke_capability'], 'the two capability tools come last');
   const tools = sent(world, 0);
   t.eq(['session_token', '"tab_id"', '"is_final"', 'Accepted: Claude', 'TAB_NOT_OWNED', 'get_dom_snapshot'].filter((word) => tools.includes(word)), [], 'nothing meant only for MCP callers is sent');
@@ -1946,12 +1946,13 @@ scenario('53 tools are declared, visual_reason on each action, without the other
   t.eq([names.slice(-5, -4), names.indexOf('execute_js') > names.indexOf('upload_file')], [['execute_js'], true], 'execute_js comes after every page tool');
   t.eq(['try execute_js FIRST', 'PRIMARY INTERACTION TOOL', "querySelector('button').click()"].filter((words) => tools.includes(words)), [], 'nothing tells the autopilot\'s model to act with execute_js first');
   t.eq(['are not CSS selectors', 'read the page afterwards', 'to force a disabled control'].filter((words) => !tools.includes(words)), [], 'its own text calls it a fallback, says refs are not selectors and its effect is not checked');
-  t.eq([js.description.includes('try execute_js FIRST'), world.get('TOOL_REGISTRY')[0].name], [true, 'execute_js'], 'MCP callers\' text and order are unchanged');
+  // Since 1.0.0 the shared text sends actions to the native tools too, but it still shows querySelector patterns.
+  t.eq([js.description.includes("querySelector('h1')"), world.get('TOOL_REGISTRY')[0].name], [true, 'execute_js'], 'MCP callers\' text and order are unchanged');
   await world.chrome.storage.local.set({ fsbLoopCapabilityTools: false });
   world.go({ sessionId: 'session_plain', task: 'Second' });
   await world.run();
   const plain = world.model.normalized()[1];
-  t.eq([plain.toolNames.length, plain.toolNames.some((name) => /capabilit/.test(name)), /search_capabilities/.test(plain.system)], [51, false, false], 'the switch removes both tools and their prompt line');
+  t.eq([plain.toolNames.length, plain.toolNames.some((name) => /capabilit/.test(name)), /search_capabilities/.test(plain.system)], [50, false, false], 'the switch removes both tools and their prompt line');
 });
 
 scenario('context window: discovery value, then model prefix, then a default', { wires: ['xai'], checks: { terminals: false } }, async (t, world) => {
@@ -2105,6 +2106,96 @@ scenario('a session ended by something that sends no message still gets one', {}
   const end = only(t, world, id);
   t.eq([end.outcome, end.reason, end.at - startedAt], ['stopped', 'session_closed', 9000], 'after waiting 8 s for someone else to say so, the run says it');
   t.eq(world.actions(), [], 'nothing ran after the session was taken away');
+});
+
+// ---- what FSB counts about a run ------------------------------------------------------------
+// Fixed labels, through the real classifier (extension/utils/failure-classifier.js).
+function failureRows(world) {
+  const rows = [];
+  const realm = vm.createContext({ fsbFailureDiagnostics: { record: (row) => { rows.push(row); } } });
+  vm.runInContext(fs.readFileSync(path.join(H.EXTENSION_ROOT, 'utils/failure-classifier.js'), 'utf8'), realm);
+  world.setGlobal('FsbFailureClassifier', realm.FsbFailureClassifier);
+  return rows;
+}
+// What reaches extension/utils/session-accounting.js, in order.
+function tokenCalls(world) {
+  const heard = [];
+  world.setGlobal('fsbTaskTokens', {
+    begin: async (entry) => { heard.push(['begin', entry.scope, entry.explicit, entry.client, entry.tool]); return { id: entry.callId }; },
+    end: async (handle, result) => { heard.push(['end', handle.id, typeof result.text]); },
+    response: async (id, n, provider, data) => { heard.push(['response', id, n, normalizeUsage(provider, data.usage)]); },
+    finishAutopilot: async (id, calls) => { heard.push(['finish', id, calls]); }
+  });
+  return heard;
+}
+const normalizeUsage = require('../extension/utils/session-accounting.js').normalize;
+
+scenario('a run reports its tokens by model call, the summary before a trim among them', { piContextWindow: 32000 }, async (t, world) => {
+  const tab = world.addTab();
+  const heard = tokenCalls(world);
+  world.model.push(...longReads(tab, 4), done('Read four pages'));
+  world.model.pushSummary(say('## Facts Found\n- one', { usage: { input: 7000, output: 300 } }));
+  const id = world.go({ task: 'Collect the prices' });
+  await world.run();
+  only(t, world, id);
+  const calls = world.model.requests.length + world.model.summaries.length;
+  const responses = heard.filter((entry) => entry[0] === 'response');
+  t.eq([responses.length, responses.map((entry) => entry[2]), responses.every((entry) => entry[1] === id)], [calls, Array.from({ length: calls }, (_, i) => i + 1), true], 'one entry for each call, numbered in order');
+  t.eq(responses.reduce((sum, entry) => sum + entry[3].tokens, 0), world.usage.reduce((sum, entry) => sum + entry[1] + entry[2], 0), 'and they add up to what the run used');
+  t.eq(heard.filter((entry) => entry[0] === 'begin').map((entry) => entry.slice(1)), [1, 2, 3, 4].map(() => ['autopilot:' + id, true, 'Autopilot', 'read_page']), 'each tool call is counted under the same task');
+  t.eq(heard.filter((entry) => entry[0] === 'end').map((entry) => entry[2]), ['string', 'string', 'string', 'string'], 'and closed with what the model was given');
+  t.eq(heard.slice(-1)[0], ['finish', id, calls], 'the last word is how many calls the run made, so a missing one shows');
+});
+
+scenario('a call that broke off has no token count, and one the provider refused was free', { wires: ['xai'] }, async (t, world) => {
+  world.addTab();
+  const heard = tokenCalls(world);
+  world.model.push(turn('', [click('#a')]), fail(undefined, 'the connection dropped'));
+  const first = world.go({});
+  await world.run();
+  t.eq(heard.filter((entry) => entry[0] === 'response').map((entry) => !!entry[3]), [true, false], 'a dropped connection leaves its tokens unknown');
+  t.eq(heard.slice(-1)[0], ['finish', first, 2], 'and still counts as a call, so the task is estimated');
+  heard.length = 0;
+  world.model.push(turn('', [click('#a')]), fail(400, 'bad request'));
+  const second = world.go({ sessionId: 'session_refused', task: 'Second' });
+  await world.run();
+  t.eq([heard.filter((entry) => entry[0] === 'response').length, heard.slice(-1)[0]], [1, ['finish', second, 1]], 'a refused request is not a call that used tokens');
+});
+
+scenario('what failed reaches the failure diagnostics, as fixed labels', {}, async (t, world) => {
+  const tab = world.addTab();
+  const rows = failureRows(world);
+  const brief = () => rows.splice(0).map((row) => [row.stage, row.tool, row.reason]);
+  tab.page.on.click = (params) => (params.selector === '#gone' ? PAGE.notFound() : PAGE.noEffect());
+  world.model.push(turn('', [click('#gone')]), turn('', [click('#quiet')]), turn('', [call('get_text', {})]), turn('', [call('no_such_tool', {})]), turn('', [call('read_page', {})]), done('Tried'));
+  world.go({});
+  await world.run();
+  t.eq(brief(), [['browser_action', 'click', 'target_not_found'], ['effect_verification', 'click', 'effect_uncertain'], ['setup', 'read_page', 'invalid_arguments'], ['setup', 'other', 'route_unavailable']], 'a missing target, an unseen effect, bad arguments, an unknown tool; a finished run adds nothing');
+  world.model.push(fail(401, 'invalid key'));
+  world.go({ sessionId: 'session_key', task: 'Second' });
+  await world.run();
+  t.eq(brief(), [['setup', 'provider', 'provider_auth']], 'a key refused before any action');
+  tab.page.on.click = undefined;
+  world.model.push(turn('', [click('#a')]), fail(503, 'overloaded'));
+  world.go({ sessionId: 'session_busy_provider', task: 'Third' });
+  await world.run();
+  t.eq(brief(), [['task', 'provider', 'provider_error']], 'a provider that failed mid-task');
+  world.model.push(turn('', [call('fail_task', { reason: 'The site is down' })]));
+  world.go({ sessionId: 'session_gave_up', task: 'Fourth' });
+  await world.run();
+  t.eq(brief(), [['task', 'task', 'task_failed']], 'a task the model gave up on');
+});
+
+scenario('a run that cannot start is a setup failure, and a busy tab is none', { wires: ['xai'], modelError: 'No such model' }, async (t, world) => {
+  const tab = world.addTab();
+  const rows = failureRows(world);
+  const id = world.go({});
+  await world.run();
+  t.eq([only(t, world, id).outcome, rows.splice(0).map((row) => [row.stage, row.tool, row.reason])], ['error', [['setup', 'task', 'task_failed']]], 'no model');
+  world.activeSessions.set('session_other', { status: 'running', tabId: tab.id, _loopStarted: true });
+  const busy = world.go({ sessionId: 'session_second', task: 'Second', tabId: tab.id });
+  await world.run();
+  t.eq([only(t, world, busy).reason, rows], ['tab_busy', []], 'a refusal the user can act on is not a failure of FSB');
 });
 
 // ---- one task per tab -----------------------------------------------------------------------

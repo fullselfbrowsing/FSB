@@ -86,7 +86,7 @@ The plan left some choices open, and the review of stage 1 changed a few. They a
 
 ## Pi is the only loop
 
-Decided by the owner on 2026-12-21, while the side panel gave way to the bar on the page (`design-system/decisions/0041-heads-up-replaces-the-side-panel.md`). The bar can steer a running task, and only the loop built on pi can read a message mid-run.
+Decided by the owner on 2026-12-21, while the side panel gave way to the bar on the page (`design-system/decisions/0054-heads-up-replaces-the-side-panel.md`). The bar can steer a running task, and only the loop built on pi can read a message mid-run.
 
 - `extension/ai/agent-loop-pi.js` runs every task. `agent-loop-next.js`, `tool-use-adapter.js`, the request half of `loop-provider.js`, the autopilot branch of `offscreen/lattice-host.js` and the `fsbLoopEngine` and `fsbLoopDriver` settings are deleted; stored values of the two are removed on install and update.
 - The comparison of the two on the 28 tasks (`PLAN-PI-ENGINE.md`, step 5) was skipped on the owner's call. What is known of pi on real pages comes from the smaller live runs.

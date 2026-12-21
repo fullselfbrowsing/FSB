@@ -97,7 +97,7 @@ function checkNames() {
       declaredIn.get(name).push(rel);
     }
   }
-  // About 1,000 names; the side panel's code took a few dozen with it (decision 0041).
+  // About 1,000 names; the side panel's code took a few dozen with it (decision 0054).
   check(declaredIn.size > 900, 'the scan sees the worker\'s declarations (' + declaredIn.size + ' names)');
   const clashes = [];
   for (const [name, where] of declaredIn) {

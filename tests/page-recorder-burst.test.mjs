@@ -3,8 +3,8 @@
 // PhantomStream 0.3.0 encodes the whole batch again for every change in it, so
 // one burst cost the square of its length: 3,000 attribute changes encoded
 // 322 MiB and froze the page for most of a second, and YouTube's home page
-// froze for minutes. scripts/patches/phantom-stream-0.3.0-capture.patch keeps a
-// running count instead. These checks count bytes and changes; nothing is timed.
+// froze for minutes. scripts/patches/phantom-stream-0.3.0-replay.patch keeps a
+// running count instead (its capture/index.js part). These checks count bytes and changes; nothing is timed.
 //
 // The browser checks need Chrome and are skipped without it.
 // Run: node tests/page-recorder-burst.test.mjs (npm run build first when the kit or the patch changes).
@@ -27,7 +27,7 @@ const { ENTRIES } = require('../esbuild.config.js');
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const BUNDLE = join(ROOT, 'extension/dist/content/page-recorder-capture.js');
-const PATCH = join(ROOT, 'scripts/patches/phantom-stream-0.3.0-capture.patch');
+const PATCH = join(ROOT, 'scripts/patches/phantom-stream-0.3.0-replay.patch');
 const chrome = [process.env.FSB_CHROME_BIN,
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/chromium'].find((value) => value && existsSync(value));
@@ -137,7 +137,7 @@ after(async () => {
 });
 
 test('the patch applies to the installed kit, and the committed bundle is built with it', async () => {
-  const [patch] = parsePatch(readFileSync(PATCH, 'utf8'));
+  const patch = parsePatch(readFileSync(PATCH, 'utf8')).find((part) => part.oldFileName === 'capture/index.js');
   const source = join(ROOT, 'node_modules/@full-self-browsing/phantom-stream/src', patch.oldFileName);
   assert.notEqual(applyPatch(readFileSync(source, 'utf8'), patch), false,
     'the patch no longer matches: if the package now sizes its batches with a running count, drop the patch and its plugin');

@@ -18,10 +18,13 @@ import type {
   ExtRequestHandler,
   MCPMessage,
   MCPResponse,
+  PhoneListenerKind,
+  PhoneListenerRole,
   RelayExtRoute,
   RelayHello,
   RelayState,
   RelayWelcome,
+  SleepingBrowserEntry,
 } from './types.js';
 import { FSB_ERROR_MESSAGES } from './errors.js';
 import {
@@ -31,6 +34,7 @@ import {
   readBridgeAuthState,
 } from './bridge-auth.js';
 import { logBridgeEvent } from './bridge-events.js';
+import { BrowserPresence } from './browser-presence.js';
 import { probeDaemonHealth } from './daemon-health.js';
 import { makeExtError, parseExtFrame } from './ext-protocol.js';
 import { NATIVE_HOST_HEALTH_TIMEOUT_MS } from './native-host/constants.js';
@@ -42,6 +46,13 @@ import {
   isBrowserKind,
   pickDefaultBrowser,
 } from './browser-routing.js';
+import { phoneClientLabel, phoneFrameRefusal, phoneWirePayload, stampPhoneClient } from './phone/adapt.js';
+import { compareSecret, parseDeviceOrigin, stampDevice } from './phone/device-session.js';
+import { noteHubPortPhone } from './phone/hub-port-notice.js';
+import { INTERRUPTION_FRAME, noteInterruption, takeInterruption } from './phone/interruption.js';
+import { AGENT_IDLE_RELEASE_MS, claimAgent, releaseAgent, type ClaimResult } from './phone/ownership-cap.js';
+import { consumePairingToken } from './phone/pair-qr.js';
+import { findDevice, lookupDevice, updatePhoneAuthState, type DeviceRecord } from './phone/phone-auth.js';
 
 interface PendingRequest {
   resolve: (value: MCPResponse) => void;
@@ -49,6 +60,7 @@ interface PendingRequest {
   timeout: ReturnType<typeof setTimeout>;
   // Hub mode: the browser this request went to. Only that browser may answer
   // it, and only that browser going away fails it. Null in relay mode.
+  // Set in every mode for a call to a phone this process holds itself.
   browser: string | null;
   // Relay requests use the hub's roster to learn that their target went away.
   relayBrowser?: string | null;
@@ -76,7 +88,75 @@ interface ExtensionSlot {
   lastBrowserStateAt: number;
   connectedAt: number;
   since: number;
+  // A phone only (kind 'android'): the paired device this slot is, and the
+  // link it is on, which is what a model is shown: 'usb' is the cable, 'wifi'
+  // is the Wi-Fi.
+  deviceId?: string;
+  link?: 'usb' | 'wifi';
+  // A phone only: how its socket came in, which is not the same question as
+  // its link. 'hub-port' is the hub's own socket server: the socket is one of
+  // the hub's and closes with it. 'listener' is a listener of this process
+  // that handed the socket over (attachAuthenticatedDevice), the Wi-Fi
+  // listener or the cable listener: the socket is held by this process
+  // outside the hub's server, in every mode, and stays when the hub's
+  // sockets close.
+  cameIn?: 'hub-port' | 'listener';
+  // A phone only: the agents registered against this slot, and for each who
+  // registered it and when it last sent the phone anything. Each holds a place
+  // under the agent cap until its session releases it, the slot's socket
+  // closes, the relay that registered it goes away, or it has been idle long
+  // enough for a newcomer to be given its place. A frame that carries an agent
+  // id not in this map is not sent (_preparePhoneSend).
+  agentIds?: Map<string, AgentPlace>;
+  // A phone that came in through a listener of this relay, now being handed
+  // to a hub that takes phones (releaseListenerPhones). It is sent no new
+  // call and is not listed. Its calls in flight are answered first, and then
+  // its socket is closed so that the phone dials the hub's listener.
+  leaving?: boolean;
 }
+
+/** One agent's place against a phone's slot. */
+interface AgentPlace {
+  // The relay whose frame registered the agent, by its instance id, or
+  // 'local' for a session of this process: the same names a route's origin has.
+  owner: string;
+  lastUsedAt: number;
+  // FSB's label for the MCP client that registered the agent, from the
+  // clientInfo agent:register carried (phoneClientLabel), or null. Every frame
+  // the agent sends a phone carries it as the top-level `client`.
+  client: string | null;
+}
+
+/**
+ * What becomes of a frame on its way to a phone (_preparePhoneSend).
+ *   send       -- `frame` is what to write to the phone's socket.
+ *   registered -- the frame was agent:register. The bridge answers it with
+ *                 this agent id and the phone is sent nothing.
+ *   cap        -- the frame was agent:register and the agent cap is reached.
+ *   released   -- the frame was agent:release. The bridge answers it and the
+ *                 phone is sent nothing. `released` is whether the agent held
+ *                 a place against this slot, which it has now given back.
+ *   refused    -- the frame is of a type a phone is never sent, or it is from
+ *                 an agent that has an interruption kept for it, and `refusal`
+ *                 is then that interruption. The phone is sent nothing, and the
+ *                 caller is answered with `refusal`.
+ *   unregistered -- the frame carries an agent id that holds no place against
+ *                 this slot. The phone is sent nothing, and the caller is
+ *                 told so it can register again under the cap.
+ *   unpaired   -- the phone's pairing has ended and its slot is being closed.
+ *   unreadable -- the pairing file could not be read, so whether the phone is
+ *                 still paired is not known. This frame is not sent and the
+ *                 slot is kept: the next send asks the file again.
+ */
+type PhoneSend<T> =
+  | { outcome: 'send'; frame: T }
+  | { outcome: 'registered'; agentId: string }
+  | { outcome: 'cap'; claim: Extract<ClaimResult, { ok: false }> }
+  | { outcome: 'released'; released: boolean }
+  | { outcome: 'refused'; refusal: Record<string, unknown> }
+  | { outcome: 'unregistered' }
+  | { outcome: 'unpaired' }
+  | { outcome: 'unreadable' };
 
 /**
  * An extension socket the hub has accepted but cannot name yet. Two profiles
@@ -99,6 +179,8 @@ interface ExtensionStateReport {
 interface MessageRoute {
   origin: string; // a relay's instanceId, or 'local'
   browser: string;
+  // A relay's agent:register: its answer names the agent the relay now holds.
+  registers?: boolean;
 }
 
 export interface BrowserNotConnectedError extends Error {
@@ -119,10 +201,32 @@ const LEGACY_RELAY_BINDING_GRACE_MS = 60_000;
 // (a current build attached under the wrong name until it reconnects) and
 // being slow is not: only those older builds ever wait it out.
 const EXTENSION_IDENTIFY_TIMEOUT_MS = 4_000;
+// Safari is given longer. On 2026-12-14 a Safari 1.0.0 worker that had just
+// been started sent its state frame more than 4s after the upgrade, twice, so
+// it was attached as safari-legacy and kept that name until it reconnected.
+// No Safari build predates the frame, and each one sends it again with every
+// 25s keepalive, so the wait runs past the first keepalive. A socket waits
+// here only while it has not said which install it is.
+const SAFARI_IDENTIFY_TIMEOUT_MS = 30_000;
 // A browser that comes back this soon after going away is the one that was
 // here before (a worker restart, an extension reload), and keeps its place in
 // the order the default is chosen by.
 const BROWSER_SENIORITY_GRACE_MS = 60_000;
+// A relay that crashed or was killed never releases its agents, so the tabs
+// they opened would stay theirs. The hub releases them for it once the relay
+// has been gone this long without coming back.
+const RELAY_AGENT_RELEASE_GRACE_MS = 30_000;
+// Releases held for a browser that was asleep go out this long after it
+// attaches, once its extension can act on them.
+const AGENT_RELEASE_FLUSH_DELAY_MS = 2_000;
+const AGENT_RELEASE_ATTEMPTS = 3;
+// Safari ends an idle extension's background worker, and FSB in Safari comes
+// back when Safari wakes it. The hub remembers this many Safari browsers that
+// went quiet, each for a day; past that one is taken to be gone.
+const MAX_SLEEPING_BROWSERS = 8;
+const SLEEPING_BROWSER_TTL_MS = 24 * 60 * 60_000;
+const RELAY_AGENT_LIMIT = 64;
+const QUEUED_AGENT_RELEASE_LIMIT = 128;
 const MAX_BROWSER_SLOTS = 16;
 const MAX_BROWSER_REFUSALS = 8;
 const MAX_REMEMBERED_IDENTITIES = 256;
@@ -136,9 +240,26 @@ const MAX_REFUSAL_REASON_LENGTH = 64;
 const BROWSER_REFUSAL_TTL_MS = 120_000;
 const PIN_REFUSAL = 'extension_origin_pin_mismatch';
 const SAFARI_EXTENSION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*(?: \([A-Za-z0-9]+\))?$/;
+// A phone's Origin is this and its device id. The slot it becomes keeps that
+// Origin, so no browser Origin can ever be mistaken for it.
+const DEVICE_ORIGIN_PREFIX = 'fsb-device://';
+// Compared against when a device has no binding, so that a device id nobody
+// paired takes as long to refuse as a wrong secret. It is not a valid secret
+// for anything: a match against it is still refused for want of a binding.
+const NO_DEVICE_SECRET = 'A'.repeat(43);
 
 function browserKindOf(origin: string): BrowserKind {
   return origin.startsWith('safari-web-extension://') ? 'safari' : 'chrome';
+}
+
+/** A Chromium extension pin restricts Chromium peers, not Safari automation.
+ * Safari retains its separate admission/default-routing rules and gains no
+ * reverse-channel authority from another browser's pairing.
+ */
+function outsideBrowserPin(origin: string, pinnedOrigin: string | null): boolean {
+  return pinnedOrigin !== null
+    && browserKindOf(origin) === browserKindOf(pinnedOrigin)
+    && origin !== pinnedOrigin;
 }
 
 interface AcceptedSocketMetadata {
@@ -149,6 +270,9 @@ interface AcceptedSocketMetadata {
   // The browser this socket was attached as. Kept after the socket is
   // replaced, so its late answers are still known to come from that browser.
   browserKey?: string | null;
+  // Set for a phone's socket and for no other. Such a socket has no browser
+  // Origin and never holds extension authority.
+  deviceId?: string;
 }
 
 interface ActiveExtRequest {
@@ -263,6 +387,19 @@ const HUB_HANDOFF_RECONNECT_MS = 50;
 // so a service that is up but not taking the port cannot leave nobody as hub.
 const DAEMON_DEFERRAL_LIMIT = 3;
 const DAEMON_DEFERRAL_RECONNECT_MS = 250;
+// How long a relay that lost its hub waits for the next hub before it may hold
+// a phone listener itself. A promotion or a reconnect settles in a few seconds.
+// The wait keeps two processes from taking the phone in turn while that
+// happens. Once it runs out, a process that finds no hub at all still takes
+// the phone.
+const PHONE_LISTENER_WAIT_MS = 15_000;
+// How often a relay handing its phones to the hub looks whether their calls in
+// flight have ended.
+const PHONE_HANDOVER_POLL_MS = 100;
+// The close a phone gets when it is handed to the hub. The app reconnects on
+// any close; 1012 says the service is restarting, which is the nearest code.
+const PHONE_HANDOVER_CLOSE_CODE = 1012;
+const PHONE_HANDOVER_CLOSE_REASON = 'Moving to the hub';
 
 function hubHandoffProof(
   sessionSecret: string,
@@ -363,6 +500,8 @@ function parseRoster(value: unknown): BrowserRosterEntry[] | null {
       focusedAt: nonNegativeInteger(entry.focusedAt),
       connectedAt,
       ...(since === null ? {} : { since }),
+      // A phone says how it reached the hub. Any other value is dropped.
+      ...(entry.kind === 'android' && (entry.link === 'usb' || entry.link === 'wifi') ? { link: entry.link } : {}),
     });
   }
   return roster;
@@ -391,6 +530,32 @@ function parseRefusals(value: unknown): BrowserRefusal[] {
   return refusals;
 }
 
+/** A Safari that went quiet, as this process knows it. */
+export interface SleepingBrowser extends SleepingBrowserEntry {
+  // A wait for it ran out after it was last seen: calls for it fail at once
+  // until it is back.
+  wakeTimedOut: boolean;
+}
+
+function parseSleeping(value: unknown): SleepingBrowserEntry[] {
+  if (!Array.isArray(value)) return [];
+  const entries: SleepingBrowserEntry[] = [];
+  for (const raw of value.slice(0, MAX_SLEEPING_BROWSERS)) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const entry = raw as Record<string, unknown>;
+    const lastSeenAt = nonNegativeInteger(entry.lastSeenAt);
+    if (
+      typeof entry.key !== 'string'
+      || !BROWSER_KEY_PATTERN.test(entry.key)
+      || !isBrowserKind(entry.kind)
+      || lastSeenAt === null
+      || lastSeenAt === 0
+    ) continue;
+    entries.push({ key: entry.key, kind: entry.kind, lastSeenAt });
+  }
+  return entries;
+}
+
 /**
  * Whether a refusal still describes a browser that is trying to attach. One
  * for the pin is not aged: it lasts as long as the pin does, because that
@@ -413,7 +578,10 @@ export class WebSocketBridge {
   private promotionJitterMs: number;
   private maxReconnectDelayMs: number;
   private legacyRelayBindingGraceMs: number;
+  private relayAgentReleaseGraceMs: number;
+  private agentReleaseFlushDelayMs: number;
   private extensionIdentifyTimeoutMs: number;
+  private safariIdentifyTimeoutMs: number;
   private browserRefusalTtlMs: number;
   private allowedBrowserOrigins: string[];
   private capabilities: Set<BridgeCapability>;
@@ -438,12 +606,38 @@ export class WebSocketBridge {
   // this process's own (msgId), settled once the old socket closes.
   private routesOnReplacedSocket = new WeakMap<WsWebSocket, { relayRoutes: Map<string, string>; localIds: Set<string> }>();
   private handshakeTimers = new Map<WsWebSocket, ReturnType<typeof setTimeout>>();
+  // Phones on the hub port still waiting to authenticate (_holdDeviceCandidate),
+  // each with the step that ends its wait. Closed when the hub gives up its sockets.
+  private deviceCandidates = new Map<WsWebSocket, () => boolean>();
+  // Sockets on the hub port that had not said what they are when the hub gave
+  // up its sockets. One may still turn out to be a relay, which is allowed,
+  // but none of them may pair a phone to a process that is no longer the hub.
+  private releasedCandidates = new WeakSet<WsWebSocket>();
   private acceptedSocketMetadata = new WeakMap<WsWebSocket, AcceptedSocketMetadata>();
   private legacyRelayBrowsers = new Map<string, string>(); // relay instanceId -> the browser it was given
   private legacyBindingTimers = new Set<ReturnType<typeof setTimeout>>();
   private slotGoneAt = new Map<string, number>(); // browser key -> when its slot last closed
   private browserRefusals = new Map<string, BrowserRefusal>(); // Origin -> why it was turned away
   private lastFocusedAt = new Map<string, number>(); // browser key -> last reported focus, kept across a reconnect
+  // The agents each relay holds, by browser, learned from the frames this hub
+  // forwards for it. A relay that goes away and does not come back within
+  // relayAgentReleaseGraceMs has them released here, so the tabs they opened
+  // become orphans other agents may close.
+  private relayAgents = new Map<string, Map<string, string>>(); // relay instanceId -> agentId -> browser key
+  private relayAgentReleaseTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  // Releases due in a browser that was not attached (Safari asleep), with the
+  // attempts made so far. Sent once it attaches again.
+  private queuedAgentReleases = new Map<string, Map<string, number>>(); // browser key -> agentId -> attempts
+  private agentReleaseFlushTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  // Safari browsers this hub saw go quiet: key -> when the socket closed.
+  private sleepingSafari = new Map<string, number>();
+  // The same, as this process's hub reports it while it is a relay.
+  private relaySleepingBrowsers: SleepingBrowserEntry[] = [];
+  // Waits for a browser that ran out in this process: key -> when.
+  private wakeTimedOutAt = new Map<string, number>();
+  // The record on disk of when each Safari was last attached. Off until
+  // rememberBrowsers() turns it on.
+  private presence: BrowserPresence | null = null;
 
   // Relay mode state
   private hubConnection: WebSocket | null = null;
@@ -494,6 +688,22 @@ export class WebSocketBridge {
   private retiredHubConnection: WebSocket | null = null;
   private retiredHubSockets = new WeakSet<WebSocket>();
   private retiredRequestIds = new Set<string>();
+  // How long an agent registered against a phone may send it nothing before
+  // its place under the agent cap may be given to a newcomer.
+  private phoneAgentIdleMs: number;
+
+  // Which process holds the phone listeners. As the hub: the listeners this
+  // process serves, told to its relays as 'phone-wifi' and 'phone-cable'. As
+  // a relay: the ones its hub said it serves. A relay holds no listener its
+  // hub serves, so a phone attaches to the hub and every process lists it.
+  private phoneListenerOffer = new Set<PhoneListenerKind>();
+  private relayHubPhoneListeners = new Set<PhoneListenerKind>();
+  private phoneListenerWaitMs: number;
+  // When this relay lost its hub, while it is still finding the next one.
+  private phoneRoleWaitSince: number | null = null;
+  private phoneRoleWaitTimer: ReturnType<typeof setTimeout> | null = null;
+  private phoneRoleListeners = new Set<() => void>();
+  private lastPhoneRoles = '';
 
   constructor(options: WebSocketBridgeOptions = {}) {
     this.port = options.port ?? 7225;
@@ -514,11 +724,22 @@ export class WebSocketBridge {
     this.promotionJitterMs = options.promotionJitterMs ?? 500;
     this.maxReconnectDelayMs = options.maxReconnectDelayMs ?? 30_000;
     this.legacyRelayBindingGraceMs = options.legacyRelayBindingGraceMs ?? LEGACY_RELAY_BINDING_GRACE_MS;
+    const validWait = (value: unknown): value is number => typeof value === 'number'
+      && Number.isFinite(value) && value >= 0;
     const identifyTimeout = options.extensionIdentifyTimeoutMs;
-    this.extensionIdentifyTimeoutMs = typeof identifyTimeout === 'number'
-      && Number.isFinite(identifyTimeout) && identifyTimeout >= 0
+    this.extensionIdentifyTimeoutMs = validWait(identifyTimeout)
       ? identifyTimeout
       : EXTENSION_IDENTIFY_TIMEOUT_MS;
+    const safariTimeout = options.safariIdentifyTimeoutMs;
+    this.safariIdentifyTimeoutMs = validWait(safariTimeout)
+      ? safariTimeout
+      : validWait(identifyTimeout) ? identifyTimeout : SAFARI_IDENTIFY_TIMEOUT_MS;
+    this.relayAgentReleaseGraceMs = validWait(options.relayAgentReleaseGraceMs)
+      ? options.relayAgentReleaseGraceMs
+      : RELAY_AGENT_RELEASE_GRACE_MS;
+    this.agentReleaseFlushDelayMs = validWait(options.agentReleaseFlushDelayMs)
+      ? options.agentReleaseFlushDelayMs
+      : AGENT_RELEASE_FLUSH_DELAY_MS;
     const refusalTtl = options.browserRefusalTtlMs;
     this.browserRefusalTtlMs = typeof refusalTtl === 'number'
       && Number.isFinite(refusalTtl) && refusalTtl >= 0
@@ -552,6 +773,12 @@ export class WebSocketBridge {
     this.hubHandoffDrainMs = options.hubHandoffDrainMs ?? DEFAULT_HUB_HANDOFF_DRAIN_MS;
     this.hubClaimRetryMs = options.hubClaimRetryMs ?? DEFAULT_HUB_CLAIM_RETRY_MS;
     this.hubClaimRetryDelayMs = this.hubClaimRetryMs;
+    const agentIdle = options.phoneAgentIdleMs;
+    this.phoneAgentIdleMs = typeof agentIdle === 'number' && Number.isFinite(agentIdle) && agentIdle >= 0
+      ? agentIdle
+      : AGENT_IDLE_RELEASE_MS;
+    const listenerWait = options.phoneListenerWaitMs;
+    this.phoneListenerWaitMs = validWait(listenerWait) ? listenerWait : PHONE_LISTENER_WAIT_MS;
   }
 
   private static isLoopbackBindHost(host: string): boolean {
@@ -627,6 +854,10 @@ export class WebSocketBridge {
         this.hubConnection = null;
       }
     }
+    // A phone that came in through a listener of this process, the Wi-Fi
+    // listener or the cable listener, is held in every mode and outlives a
+    // hub that only gives up its port. A shutdown is where it goes.
+    this._closeLocalPhones();
     if (this.retiredHubConnection) {
       this.retiredHubConnection.close();
       this.retiredHubConnection = null;
@@ -653,6 +884,7 @@ export class WebSocketBridge {
     this.relayCount = 0;
     this._clearBrowserState();
     this.mode = 'disconnected';
+    this._notePhoneListenerRole();
     console.error(`[FSB Bridge ${this.instanceId}] Disconnected`);
   }
 
@@ -664,7 +896,16 @@ export class WebSocketBridge {
     msg: Omit<MCPMessage, 'id'>,
     options?: { timeout?: number; onProgress?: (p: MCPResponse) => void },
   ): Promise<Record<string, unknown>> {
-    if (!this.connected) {
+    // A call that names a phone does not wait on this bridge's view of an
+    // extension. A phone this process holds itself is reached on its own
+    // socket in every mode (_localPhone), and one in the hub's roster is the
+    // hub's to carry (_hubListsPhone).
+    const held = this._localPhone(msg.browser);
+    // A phone this relay is handing to the hub takes no new call. Once the hub
+    // lists it the call goes there; until then it is not connected.
+    if (held?.leaving && !this._hubListsPhone(msg.browser)) throw this._phoneLeavingError(held);
+    const phone = held?.leaving ? null : held;
+    if (!this.connected && !phone && !this._hubListsPhone(msg.browser)) {
       console.error(`[FSB Bridge ${this.instanceId}] sendAndWait: NOT CONNECTED (mode=${this.mode})`);
       throw new Error(FSB_ERROR_MESSAGES['extension_not_connected']);
     }
@@ -675,14 +916,19 @@ export class WebSocketBridge {
 
     // Chosen before anything is registered: a browser that is not attached must
     // fail the call here, not after a pending entry and its timer exist.
-    let slot: ExtensionSlot | null = null;
-    if (this.mode === 'hub') {
+    let slot: ExtensionSlot | null = phone;
+    if (!slot && this.mode === 'hub') {
       slot = browser ? this.slots.get(browser) ?? null : this._defaultSlot();
       if (!slot) throw this._browserNotConnectedError(browser);
     }
 
+    // A phone is sent nothing until its pairing is checked, and a registration
+    // addressed to one is answered here and never sent (_preparePhoneSend).
+    const phoneSend = slot?.kind === 'android' ? this._prepareLocalPhoneSend(slot, body) : null;
+    if (phoneSend && 'answer' in phoneSend) return phoneSend.answer;
+
     const id = this.generateId();
-    const fullMsg: MCPMessage = { id, ...body };
+    const fullMsg: MCPMessage = { id, ...(phoneSend?.frame ?? body) };
     const timeoutMs = options?.timeout ?? 30_000;
 
     console.error(`[FSB Bridge ${this.instanceId}] >> Sending: ${msg.type} (id=${id}, mode=${this.mode}, timeout=${timeoutMs}ms)`);
@@ -691,7 +937,7 @@ export class WebSocketBridge {
       const timer = setTimeout(() => {
         this.pendingRequests.delete(id);
         this.progressListeners.delete(id);
-        if (this.mode === 'hub') this.messageOrigin.delete(id);
+        if (this.mode === 'hub' || slot) this.messageOrigin.delete(id);
         console.error(`[FSB Bridge ${this.instanceId}] TIMEOUT: ${msg.type} (id=${id}) after ${timeoutMs}ms`);
         reject(new Error(`Request ${id} (${msg.type}) timed out after ${timeoutMs}ms`));
       }, timeoutMs);
@@ -706,7 +952,7 @@ export class WebSocketBridge {
         reject,
         timeout: timer,
         browser: slot ? slot.key : null,
-        ...(this.mode === 'relay' ? { relayBrowser: browser } : {}),
+        ...(this.mode === 'relay' && !slot ? { relayBrowser: browser } : {}),
       });
 
       if (options?.onProgress) {
@@ -730,7 +976,11 @@ export class WebSocketBridge {
 
   /** Whether this bridge can reach an extension (directly or via relay). */
   get isConnected(): boolean {
-    return this.topology.extensionConnected;
+    // A phone counts. It is no extension, so the single-extension view says
+    // nothing of it, and a server with only a phone must still take a call
+    // that names it.
+    return this.topology.extensionConnected
+      || (this.browserRoster ?? []).some((entry) => entry.kind === 'android');
   }
 
   /** Whether one named browser is attached. False against a hub with no roster. */
@@ -744,7 +994,18 @@ export class WebSocketBridge {
    */
   get browserRoster(): BrowserRosterEntry[] | null {
     if (this.mode === 'hub') return this._hubRoster();
-    return this.mode === 'relay' ? this.relayBrowsers : null;
+    return this._withLocalPhones(this.mode === 'relay' ? this.relayBrowsers : null);
+  }
+
+  /**
+   * True while this process relays through a hub that predates the roster.
+   * With no phone held here browserRoster says so by being null. With one
+   * held here it lists that phone alone, which is not everything that can be
+   * reached: the hub still serves its one browser and still takes no name.
+   * This is how the routing layer goes on knowing what its hub is.
+   */
+  get hubTakesNoBrowser(): boolean {
+    return this.mode === 'relay' && this.hubConnected && this.relayBrowsers === null;
   }
 
   /** Browsers that tried to attach and were turned away, with the reason. */
@@ -789,8 +1050,152 @@ export class WebSocketBridge {
     }
   }
 
+  /** The port the hub is bound to, or 0 when this process is not listening. */
+  listeningPort(): number {
+    const address = this.httpServer?.address();
+    return address && typeof address === 'object' ? address.port : 0;
+  }
+
+  /**
+   * Take in a phone socket that another listener of this process has already
+   * authenticated: the Wi-Fi listener or the cable listener, which check the
+   * pairing code or the stored secret themselves. The caller vouches for the
+   * device with `authenticated: true`, and nothing else gets a socket in this
+   * way. `link` is what the phone's roster entry says of how it is reached:
+   * `wifi` when left out, `usb` from the cable listener. Whatever the link,
+   * a socket taken in here is held by this process outside the hub's own
+   * socket server.
+   *
+   * True when the socket now holds a slot. False when it was turned away: it
+   * has then been closed and nothing was registered. 1008 when the device has
+   * no live binding in the phone pairing file, 1013 when there is no room.
+   */
+  attachAuthenticatedDevice(
+    socket: WsWebSocket,
+    identity: { authenticated: true; deviceId: string; link?: 'usb' | 'wifi' },
+  ): boolean {
+    if (
+      identity?.authenticated !== true
+      || typeof identity.deviceId !== 'string'
+      || parseDeviceOrigin(`${DEVICE_ORIGIN_PREFIX}${identity.deviceId}`) === null
+    ) {
+      throw new Error('identity is not authenticated');
+    }
+    if (identity.link !== undefined && identity.link !== 'usb' && identity.link !== 'wifi') {
+      throw new Error('identity link is not usb or wifi');
+    }
+    // The caller's word is not taken for the binding: a device that is not
+    // paired here, or whose pairing has run out, gets no slot and is sent nothing.
+    if (!this._deviceBindingLive(identity.deviceId)) {
+      this._closeDeviceUnauthenticated(socket);
+      return false;
+    }
+    return this._attachDevice(socket, identity.deviceId, identity.link ?? 'wifi', 'listener');
+  }
+
+  /**
+   * Whether a phone that holds no slot yet could be given one. The Wi-Fi
+   * listener asks this before it spends a pairing code, as the hub port does
+   * (_acceptDevicePair), so a full hub leaves the code good for a later try.
+   */
+  hasRoomForNewDevice(): boolean {
+    return !this._noFreeBrowserSlot();
+  }
+
+  /**
+   * Which phone listeners this process serves when it is the hub. Its relays
+   * are told, in relay:welcome and relay:state, and then hold neither of
+   * them: a phone attaches to the hub, and every process lists and reaches it
+   * through the hub. Set by the listener controllers a server starts
+   * (lan-start.ts), and withdrawn when they close.
+   */
+  offerPhoneListener(listener: PhoneListenerKind, offered: boolean): void {
+    const had = this.phoneListenerOffer.has(listener);
+    if (offered === had) return;
+    if (offered) this.phoneListenerOffer.add(listener);
+    else this.phoneListenerOffer.delete(listener);
+    if (this.mode === 'hub') this._broadcastRelayState();
+  }
+
+  /**
+   * What this process does with a phone listener now (PhoneListenerRole).
+   *
+   * The hub serves. So does a process that is not connected, and a relay of
+   * a hub that does not serve that listener, which is how a relay of an older
+   * hub keeps a phone of its own. A relay of a hub that serves it leaves it.
+   * A relay that lost its hub waits for the next one, and serves once the
+   * wait has run out with no hub found.
+   */
+  phoneListenerRole(listener: PhoneListenerKind): PhoneListenerRole {
+    if (this.mode !== 'relay') return 'serve';
+    if (this.hubConnected) return this.relayHubPhoneListeners.has(listener) ? 'leave' : 'serve';
+    const since = this.phoneRoleWaitSince;
+    return since !== null && Date.now() - since >= this.phoneListenerWaitMs ? 'serve' : 'wait';
+  }
+
+  /** Calls `onChange` when phoneListenerRole may have changed. Returns the step that stops it. */
+  onPhoneListenerRole(onChange: () => void): () => void {
+    this.phoneRoleListeners.add(onChange);
+    return () => {
+      this.phoneRoleListeners.delete(onChange);
+    };
+  }
+
+  /**
+   * Hand the phones that came in through one of this process's listeners to
+   * the hub, once the hub serves that listener. Each is sent no new call and
+   * is no longer listed. Its calls in flight are left to end, with the
+   * phone's answer or their own timeout. Then its places under the agent cap
+   * are given back and its socket is closed with 1012. The app reconnects on
+   * any close, and its next dial reaches the hub's listener.
+   *
+   * True when the phones were handed over or there were none. False when the
+   * hub stopped serving the listener before their calls ended: the phones
+   * stay, and are listed and sent calls again.
+   */
+  async releaseListenerPhones(listener: PhoneListenerKind): Promise<boolean> {
+    const link = listener === 'cable' ? 'usb' : 'wifi';
+    const leaving = [...this.slots.values()].filter((slot) => (
+      slot.kind === 'android' && slot.cameIn === 'listener' && slot.link === link
+    ));
+    if (leaving.length === 0) return true;
+    for (const slot of leaving) slot.leaving = true;
+    const current = (slot: ExtensionSlot): boolean => this.slots.get(slot.key) === slot;
+    while (
+      this.phoneListenerRole(listener) === 'leave'
+      && leaving.some((slot) => current(slot) && this._phoneCallInFlight(slot))
+    ) {
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, PHONE_HANDOVER_POLL_MS);
+        timer.unref?.();
+      });
+    }
+    if (this.phoneListenerRole(listener) !== 'leave') {
+      for (const slot of leaving) slot.leaving = false;
+      return false;
+    }
+    for (const slot of leaving) {
+      if (!current(slot)) continue;
+      this._releasePhoneClaims(slot);
+      if (slot.socket.readyState !== WebSocket.OPEN) continue;
+      console.error(`[FSB Bridge ${this.instanceId}] Handing ${slot.key} to the hub, which takes phones on the ${listener} listener`);
+      slot.socket.close(PHONE_HANDOVER_CLOSE_CODE, PHONE_HANDOVER_CLOSE_REASON);
+    }
+    return true;
+  }
+
   get topology(): BridgeTopologyState {
-    const extensionConnected = this.mode === 'hub' ? this.connected : this.relayExtensionConnected;
+    // Whether a browser's extension is attached. A phone is none: it is in
+    // the roster below and is not what this field is about. As the hub that
+    // is the default slot, the same answer the hub gives its relays
+    // (_relayView). As a relay it is what the hub's roster says, less a
+    // roster of phones alone. With no phone attached anywhere both are what
+    // they always were: a hub's flag is true exactly when it holds a slot,
+    // and a relay's when its hub lists a browser.
+    const extensionConnected = this.mode === 'hub'
+      ? this._defaultSlot() !== null
+      : this.relayExtensionConnected
+        && (this.relayBrowsers === null || this.relayBrowsers.some((entry) => entry.kind !== 'android'));
     return {
       instanceId: this.instanceId,
       mode: this.mode,
@@ -867,7 +1272,28 @@ export class WebSocketBridge {
       focusedAt: slot.focusedAt,
       connectedAt: slot.connectedAt,
       since: slot.since,
+      ...(slot.kind === 'android' ? this._phoneRosterFields(slot) : {}),
     }));
+  }
+
+  /**
+   * What a phone's roster entry says in place of an extension's fields. A
+   * phone has no extension, reports no windows and no focus, and is named
+   * after its device. It is authorized because it proved its own secret:
+   * the socket flag the browsers' answer reads is about extension authority,
+   * which a phone never has.
+   */
+  private _phoneRosterFields(slot: ExtensionSlot): Partial<BrowserRosterEntry> {
+    return {
+      kind: 'android',
+      extensionId: null,
+      extensionVersion: null,
+      installInstanceId: slot.deviceId ?? null,
+      windows: null,
+      authorized: true,
+      focusedAt: null,
+      ...(slot.link ? { link: slot.link } : {}),
+    };
   }
 
   /**
@@ -943,7 +1369,7 @@ export class WebSocketBridge {
     if ([...this.browserRefusals.values()].some((refusal) => refusal.reason === PIN_REFUSAL)) {
       const pinnedOrigin = readBridgeAuthState()?.allowedExtensionOrigin ?? null;
       for (const [origin, refusal] of this.browserRefusals) {
-        if (refusal.reason === PIN_REFUSAL && (pinnedOrigin === null || pinnedOrigin === origin)) {
+        if (refusal.reason === PIN_REFUSAL && !outsideBrowserPin(origin, pinnedOrigin)) {
           this.browserRefusals.delete(origin);
         }
       }
@@ -962,6 +1388,7 @@ export class WebSocketBridge {
     this.relayBrowsers = null;
     this.relayRefusedBrowsers = [];
     this.relayHubVersion = null;
+    this.relayHubPhoneListeners.clear();
     this.legacyRelayBrowsers.clear();
     this.slotGoneAt.clear();
     this.browserRefusals.clear();
@@ -983,7 +1410,15 @@ export class WebSocketBridge {
     return new Promise<void>((resolve, reject) => {
       const wss = new WebSocketServer({
         noServer: true,
-        handleProtocols: (protocols) => protocols.has(FSB_EXT_PROTOCOL) ? FSB_EXT_PROTOCOL : false,
+        handleProtocols: (protocols, request) => {
+          // The phone app offers no subprotocol. A phone that does offer some
+          // is answered as it always was, so its upgrade completes: it is not
+          // an extension whichever one it is given (_classifyUpgrade).
+          if (this._deviceIdOfUpgrade(request) !== null && !protocols.has(FSB_EXT_PROTOCOL)) {
+            return protocols.values().next().value || false;
+          }
+          return protocols.has(FSB_EXT_PROTOCOL) ? FSB_EXT_PROTOCOL : false;
+        },
       });
       const httpServer = createServer((_req, res) => {
         res.writeHead(404, { 'content-type': 'text/plain' });
@@ -1013,12 +1448,19 @@ export class WebSocketBridge {
       httpServer.on('listening', () => {
         startupSettled = true;
         this.mode = 'hub';
+        // A Safari the old hub knew to be asleep is still asleep.
+        for (const entry of this.relaySleepingBrowsers) {
+          if (!this.sleepingSafari.has(entry.key)) this.sleepingSafari.set(entry.key, entry.lastSeenAt);
+        }
         this.hubConnected = true;
         this.activeHubInstanceId = this.instanceId;
         this.relayExtensionConnected = false;
         this.relayCount = 0;
         this.lastDisconnectReason = null;
+        this.relayHubPhoneListeners.clear();
         console.error(`[FSB Bridge ${this.instanceId}] Hub mode: WebSocket server listening on ${this.host}:${this.port}`);
+        // As the hub this process serves the phone listeners.
+        this._notePhoneListenerRole();
         resolve();
       });
 
@@ -1117,11 +1559,16 @@ export class WebSocketBridge {
   /** Close every socket and server this process holds as hub. */
   private _closeHubSockets(): void {
     this._clearHubHandoff();
+    this._clearAgentReleases();
     for (const [id, ws] of this.relayClients) {
       ws.close();
       this.relayClients.delete(id);
       this.relayCapabilities.delete(id);
     }
+    // A phone that came in through a listener of this process, the Wi-Fi
+    // listener or the cable listener, is not one of the hub's sockets. It is
+    // taken out here and put back below, so it stays when the port goes.
+    const listenerPhones = this._takeListenerPhones();
     // Cleared before close() so each socket's own close handler sees a stale
     // slot and leaves the bridge state to the caller.
     const slots = [...this.slots.values()];
@@ -1130,6 +1577,18 @@ export class WebSocketBridge {
       this._stopSlotLiveness(slot);
       slot.socket.close();
     }
+    for (const slot of listenerPhones) this.slots.set(slot.key, slot);
+    // A phone that came in by the port is gone from this process now, and so
+    // are the places its agents held under the cap: its socket may take ws's
+    // 30 seconds to finish closing. Given back with the kept phones in the
+    // map again, so an agent that is also on one of them keeps its place.
+    for (const slot of slots) {
+      if (slot.kind === 'android') this._releasePhoneClaims(slot);
+    }
+    // Every relay's socket was closed above, taken out of the map first, so
+    // none of their close handlers gives back what its relay had registered
+    // against a phone that stays.
+    this._releaseRelayPhoneClaims(null);
     const pending = [...this.pendingExtensions];
     this.pendingExtensions.clear();
     for (const [socket, waiting] of pending) {
@@ -1139,6 +1598,14 @@ export class WebSocketBridge {
     for (const timer of this.legacyBindingTimers) clearTimeout(timer);
     this.legacyBindingTimers.clear();
     this._closeHubServers();
+    // A phone waiting to authenticate came in through the port this process
+    // gives up. It is closed with its deadline, so it cannot attach later to
+    // a process that is no longer the hub. A relay candidate is left
+    // open, and is only kept from pairing a phone.
+    for (const [socket, endWait] of [...this.deviceCandidates]) {
+      if (endWait()) socket.close(1001, 'Hub closed');
+    }
+    for (const socket of this.handshakeTimers.keys()) this.releasedCandidates.add(socket);
     for (const [, timer] of this.handshakeTimers) {
       clearTimeout(timer);
     }
@@ -1164,9 +1631,14 @@ export class WebSocketBridge {
       this._abortExtRoute(route);
     }
     this._closeHubSockets();
+    // Only the phones that came in through a listener of this process are
+    // still held. A call in flight to one of them is not failed with the
+    // hub's own calls below.
+    const putBackHeldPhoneCalls = this._setAsideHeldPhoneCalls();
     this._rejectPendingRequests('Bridge disconnected', reason);
     this.progressListeners.clear();
     this.messageOrigin.clear();
+    putBackHeldPhoneCalls();
     this.relayCapabilities.clear();
     this.activeExtRequests.clear();
     this.connected = false;
@@ -1175,6 +1647,48 @@ export class WebSocketBridge {
     this._clearBrowserState();
     this.mode = 'disconnected';
     this.lastDisconnectReason = reason;
+    this._notePhoneListenerRole();
+  }
+
+  /** Whether a pending call went to a phone this process holds itself, on that phone's own socket. */
+  private _heldPhoneCall(pending: PendingRequest): boolean {
+    return pending.browser !== null && this._localPhone(pending.browser) !== null;
+  }
+
+  /**
+   * Take the calls in flight to a phone this process holds out of the three
+   * maps a change of hub empties (the pending calls, their progress
+   * listeners, their routes), and hand back the step that puts them in again.
+   *
+   * A phone that came in through the Wi-Fi listener or the cable listener is
+   * none of the hub's sockets. Its socket stays open when the hub is lost,
+   * handed over, or left, the phone goes on to do what it was asked, and its
+   * answer has to find its caller. Failing
+   * such a call as a lost connection tells the caller to repeat something
+   * that was carried out. It still ends as any call to a phone does: with the
+   * phone's answer, with its own timeout, or when the phone's socket closes.
+   */
+  private _setAsideHeldPhoneCalls(): () => void {
+    const held: Array<{
+      id: string;
+      pending: PendingRequest;
+      progress: ((progress: MCPResponse) => void) | undefined;
+      route: MessageRoute | undefined;
+    }> = [];
+    for (const [id, pending] of this.pendingRequests) {
+      if (!this._heldPhoneCall(pending)) continue;
+      held.push({ id, pending, progress: this.progressListeners.get(id), route: this.messageOrigin.get(id) });
+      this.pendingRequests.delete(id);
+      this.progressListeners.delete(id);
+      this.messageOrigin.delete(id);
+    }
+    return () => {
+      for (const { id, pending, progress, route } of held) {
+        this.pendingRequests.set(id, pending);
+        if (progress) this.progressListeners.set(id, progress);
+        if (route) this.messageOrigin.set(id, route);
+      }
+    };
   }
 
   private _activePort(): number {
@@ -1255,11 +1769,21 @@ export class WebSocketBridge {
       return null;
     }
 
+    // A phone names its device in its Origin. It is asked first: the browser
+    // parser below refuses the scheme, and the extension-origin pin is about
+    // browsers only. The socket is no extension candidate and holds no
+    // extension authority. It proves itself with its first frame
+    // (_holdDeviceCandidate) before it is anything at all.
+    const deviceId = this._deviceIdOfUpgrade(req);
+    if (deviceId !== null) {
+      return { browserOrigin: null, extAuthorized: false, sessionId: null, unauthorizedSent: false, deviceId };
+    }
+
     const browserOrigin = this._parseBrowserOrigin(req);
     if (browserOrigin === false) return null;
     const state = readBridgeAuthState();
 
-    if (browserOrigin && state?.allowedExtensionOrigin && state.allowedExtensionOrigin !== browserOrigin) {
+    if (browserOrigin && outsideBrowserPin(browserOrigin, state?.allowedExtensionOrigin ?? null)) {
       // This rejection is a bare 403 with no WebSocket, no close code and no
       // reason, so the extension sees an indistinguishable generic failure and
       // retries forever. Naming the pin and its cure here is the only place the
@@ -1269,11 +1793,11 @@ export class WebSocketBridge {
         event: 'upgrade_rejected_origin_pin',
         instanceId: this.instanceId,
         origin: browserOrigin,
-        pinnedOrigin: state.allowedExtensionOrigin,
+        pinnedOrigin: state?.allowedExtensionOrigin,
       })) {
         console.error(
           `[FSB Bridge ${this.instanceId}] Refusing upgrade from ${browserOrigin}: `
-          + `bridge pairing is bound to ${state.allowedExtensionOrigin}. `
+          + `bridge pairing is bound to ${state?.allowedExtensionOrigin}. `
           + 'Cure: npx -y fsb-mcp-server@latest pair --reset',
         );
       }
@@ -1374,10 +1898,27 @@ export class WebSocketBridge {
       return;
     }
 
+    // A phone that is already paired. It is held for its device:auth frame and
+    // never becomes an extension candidate.
+    if (metadata.deviceId) {
+      this._holdDeviceCandidate(ws, metadata.deviceId);
+      return;
+    }
+
     if (metadata.browserOrigin) {
       this._acceptExtensionSocket(ws, metadata.browserOrigin);
       return;
     }
+
+    // A frame that breaks the protocol makes ws emit 'error' on the socket,
+    // and an 'error' event nobody listens for is thrown. Until this socket
+    // says what it is it has no other listener, and one whose pairing code is
+    // refused never gets one. A relay keeps the handler it is given when it
+    // registers. Anything else is dropped at once: a socket that has proved
+    // nothing, or a phone that paired here. Nothing the peer sent is logged.
+    ws.on('error', () => {
+      if (![...this.relayClients.values()].includes(ws)) ws.terminate();
+    });
 
     let identified = false;
 
@@ -1387,6 +1928,16 @@ export class WebSocketBridge {
       identified = true;
       clearTimeout(handshakeTimer);
       this.handshakeTimers.delete(ws);
+      // A phone pairing with a code has no device id yet, so no Origin either.
+      if (this._isDevicePairFrame(raw)) {
+        if (this.releasedCandidates.has(ws)) {
+          // It came in before this process gave up the hub: it is closed, and the code stays unspent.
+          ws.close(1001, 'Hub closed');
+          return;
+        }
+        this._acceptDevicePair(ws, raw);
+        return;
+      }
       const hello = this._parseRelayHello(raw);
       if (!hello) {
         ws.close(1008, 'Relay handshake required');
@@ -1423,6 +1974,7 @@ export class WebSocketBridge {
    */
   private _acceptExtensionSocket(ws: WsWebSocket, origin: string): void {
     if (this.slots.size + this.pendingExtensions.size >= MAX_BROWSER_SLOTS) {
+      ws.on('error', () => ws.terminate()); // A refused socket is closing, and a frame that breaks the protocol on it must not be an 'error' nobody hears.
       this._refuseExtension(ws, origin, 'browser_limit_reached', 'Too many browsers attached');
       return;
     }
@@ -1442,7 +1994,10 @@ export class WebSocketBridge {
       this._abortRoutesForOrigin(ws);
     });
 
-    if (this.extensionIdentifyTimeoutMs <= 0) {
+    const identifyTimeout = browserKindOf(origin) === 'safari'
+      ? this.safariIdentifyTimeoutMs
+      : this.extensionIdentifyTimeoutMs;
+    if (identifyTimeout <= 0) {
       this._attachExtension(ws, origin, null);
       return;
     }
@@ -1451,7 +2006,7 @@ export class WebSocketBridge {
       if (!waiting) return;
       waiting.timer = null;
       this._attachExtension(ws, origin, null);
-    }, this.extensionIdentifyTimeoutMs);
+    }, identifyTimeout);
     timer.unref?.();
     this.pendingExtensions.set(ws, { origin, timer });
   }
@@ -1494,7 +2049,7 @@ export class WebSocketBridge {
     // pin here, when it would become a browser, so the outcome is the same
     // whichever of them came first.
     const pinnedOrigin = readBridgeAuthState()?.allowedExtensionOrigin ?? null;
-    if (pinnedOrigin !== null && pinnedOrigin !== origin) {
+    if (outsideBrowserPin(origin, pinnedOrigin)) {
       this._refuseExtension(ws, origin, 'extension_origin_pin_mismatch', 'Bridge pairing is bound to another browser');
       // Relays learn why at once, as they do for a refused upgrade.
       this._broadcastRelayState();
@@ -1514,8 +2069,8 @@ export class WebSocketBridge {
     // told to be FSB. Even that one may be another extension, which is why a
     // Safari install never takes the default from a Chromium browser, however
     // recently it says it was focused (pickDefaultBrowser). A paired socket is
-    // past this: it has proved itself, and attaching it closes whatever is
-    // outside its pin.
+    // past this: it has proved itself, and attaching it closes same-family
+    // origins outside its pin. A Chromium pin grants Safari no authority.
     const stranger = [...this.slots.values()].some((slot) => slot.kind === kind
       && (kind === 'safari' ? slot.identity !== identity : slot.origin !== origin));
     if (stranger && !this._isCurrentExtAuthority(ws)) {
@@ -1547,7 +2102,7 @@ export class WebSocketBridge {
     if (previous) {
       this._stopSlotLiveness(previous);
       console.error(`[FSB Bridge ${this.instanceId}] New extension connected, closing previous`);
-      this.lastDisconnectReason = 'extension_replaced';
+      if (this.mode === 'hub') this.lastDisconnectReason = 'extension_replaced';
       previous.closeCause = 'extension_replaced';
       logBridgeEvent({
         event: 'extension_replaced',
@@ -1597,14 +2152,21 @@ export class WebSocketBridge {
     if (metadata) metadata.browserKey = key;
     this.slots.set(key, slot);
     this.slotGoneAt.delete(key);
+    this.sleepingSafari.delete(key);
+    if (kind === 'safari') this.presence?.recordSeen(key, kind);
     this.browserRefusals.delete(origin);
     if (report) this._applyFocus(slot, report.focusedAt);
-    this.connected = true;
-    this.lastDisconnectReason = null;
+    // Only a hub's view of itself changes with its slots. A phone that
+    // attaches to a relay, or before connect() has resolved, leaves what this
+    // bridge knows of its hub as it is, and so does that phone leaving.
+    if (this.mode === 'hub') this.connected = true;
+    if (this.mode === 'hub') this.lastDisconnectReason = null;
     console.error(`[FSB Bridge ${this.instanceId}] Extension connected (${key})`);
     if (metadata?.extAuthorized) this._closeSlotsOutsidePin(slot);
     this._broadcastRelayState();
     this._startExtensionLiveness(slot);
+    // Releases that fell due while this browser was away.
+    this._scheduleAgentReleaseFlush(key);
 
     ws.on('close', (code: number) => {
       if (this.slots.get(key) !== slot) {
@@ -1633,8 +2195,13 @@ export class WebSocketBridge {
       });
       this.slots.delete(key);
       this.slotGoneAt.set(key, Date.now());
-      this.connected = this.slots.size > 0;
-      this.lastDisconnectReason = cause;
+      // Safari ends an idle extension's worker, and FSB comes back when Safari
+      // wakes it. One turned away by policy or by the pin does not.
+      if (kind === 'safari' && cause !== 'extension_policy_closed' && cause !== 'extension_origin_pin_mismatch') {
+        this._noteSleepingBrowser(key);
+      }
+      if (this.mode === 'hub') this.connected = this.slots.size > 0;
+      if (this.mode === 'hub') this.lastDisconnectReason = cause;
       if ([...this.legacyRelayBrowsers.values()].includes(key)) this._scheduleLegacyBindingExpiry();
 
       // Fail only what this browser was holding. Calls in another browser go on.
@@ -1657,9 +2224,9 @@ export class WebSocketBridge {
   }
 
   /**
-   * A paired browser owns the bridge: once its origin is pinned, the upgrade
-   * gate refuses every other origin. A browser that attached before the pin
-   * was bound is closed here, so the outcome is the same whoever came first.
+   * Pairing excludes other extension origins in the same browser family.
+   * Close those that attached before the pin was bound as well. Safari keeps
+   * its ordinary automation slot when Chromium pairs, whichever came first.
    * One still saying which install it is is held to the pin in
    * _attachExtension, when it would become a browser.
    */
@@ -1667,8 +2234,12 @@ export class WebSocketBridge {
     const pinnedOrigin = this.acceptedSocketMetadata.get(paired.socket)?.browserOrigin ?? null;
     for (const other of [...this.slots.values()]) {
       if (other === paired) continue;
+      // The pin says which browser extension owns the bridge. A phone is not
+      // an extension and proved its own secret, so it is outside the pin: it
+      // has no browser Origin to compare, and is not closed for lacking one.
+      if (other.kind === 'android') continue;
       const origin = this.acceptedSocketMetadata.get(other.socket)?.browserOrigin ?? null;
-      if (origin === pinnedOrigin) continue;
+      if (!origin || !outsideBrowserPin(origin, pinnedOrigin)) continue;
       other.closeCause = 'extension_origin_pin_mismatch';
       if (origin) this._noteBrowserRefusal(origin, 'extension_origin_pin_mismatch');
       logBridgeEvent({
@@ -1778,8 +2349,868 @@ export class WebSocketBridge {
     ws.terminate();
   }
 
+  // --------------------------------------------------------------------------
+  // Phones
+  // --------------------------------------------------------------------------
+  //
+  // A paired phone is a browser of kind 'android' in the same slots map. What
+  // is here gets a phone's socket as far as the slot code above and no
+  // further: which device it is, that it proved it, and what it may say once
+  // it is attached. Registration, replacement, liveness, the roster broadcast
+  // and the close handling are _registerExtensionClient's, as for a browser.
+
+  /** The device a socket's Origin names, or null when its Origin is anything else. */
+  private _deviceIdOfUpgrade(req: IncomingMessage): string | null {
+    const originHeader = this._singleRawHeader(req, 'origin');
+    // Absent, sent twice, or not what Node parsed: not a phone's. The browser
+    // parser is asked next and refuses whatever it does not know.
+    if (!originHeader || originHeader !== req.headers.origin) return null;
+    const origin = parseDeviceOrigin(originHeader);
+    return origin === null ? null : origin.slice(DEVICE_ORIGIN_PREFIX.length);
+  }
+
+  /**
+   * Hold a socket whose Origin names a device until its first frame, which
+   * has to be device:auth with that device's stored secret. Until then it is
+   * sent nothing and nothing is routed to it.
+   */
+  private _holdDeviceCandidate(ws: WsWebSocket, originDeviceId: string): void {
+    let identified = false;
+    const finish = (): boolean => {
+      if (identified) return false;
+      identified = true;
+      clearTimeout(timer);
+      this.handshakeTimers.delete(ws);
+      this.deviceCandidates.delete(ws);
+      return true;
+    };
+    const onMessage = (data: Buffer | string): void => {
+      if (!finish()) return;
+      ws.off('message', onMessage);
+      this._authenticateDevice(ws, originDeviceId, typeof data === 'string' ? data : data.toString());
+    };
+    const timer = setTimeout(() => {
+      if (!finish()) return;
+      ws.off('message', onMessage);
+      this._closeDeviceUnauthenticated(ws);
+    }, this.handshakeTimeoutMs);
+    this.handshakeTimers.set(ws, timer);
+    this.deviceCandidates.set(ws, finish);
+    ws.on('message', onMessage);
+    ws.on('close', () => {
+      finish();
+    });
+    ws.on('error', () => {
+      // Network errors only. Nothing the socket sent is logged.
+    });
+  }
+
+  private _authenticateDevice(ws: WsWebSocket, originDeviceId: string, raw: string): void {
+    let parsed: Record<string, unknown> | null = null;
+    try {
+      const value = JSON.parse(raw) as unknown;
+      if (value && typeof value === 'object' && !Array.isArray(value)) {
+        parsed = value as Record<string, unknown>;
+      }
+    } catch {
+      parsed = null;
+    }
+    const payload = parsed?.payload;
+    const secret = payload && typeof payload === 'object' && !Array.isArray(payload)
+      ? (payload as Record<string, unknown>).secret
+      : undefined;
+    if (
+      parsed?.type !== 'device:auth'
+      || typeof secret !== 'string'
+      || !this._deviceSecretMatches(originDeviceId, secret)
+    ) {
+      this._closeDeviceUnauthenticated(ws);
+      return;
+    }
+    this._attachDevice(ws, originDeviceId, 'usb');
+  }
+
+  /** A device's stored binding, or null when it was never paired or has been removed. */
+  private _deviceBinding(deviceId: string): DeviceRecord | null {
+    return findDevice(deviceId);
+  }
+
+  /** Whether a device is still paired: it has a binding, and the binding has not run out. */
+  private _deviceBindingLive(deviceId: string, record = this._deviceBinding(deviceId)): boolean {
+    return record !== null && !(typeof record.expiresAt === 'number' && Date.now() > record.expiresAt);
+  }
+
+  private _deviceSecretMatches(deviceId: string, secret: string): boolean {
+    const record = this._deviceBinding(deviceId);
+    const matches = compareSecret(record?.secret ?? NO_DEVICE_SECRET, secret);
+    return matches && this._deviceBindingLive(deviceId, record);
+  }
+
+  /** Where every failed pairing or authentication ends: closed, and sent nothing. */
+  private _closeDeviceUnauthenticated(ws: WsWebSocket, reason = 'authentication failed'): void {
+    if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+      ws.close(1008, reason);
+    }
+  }
+
+  private _isDevicePairFrame(raw: string): boolean {
+    try {
+      const parsed = JSON.parse(raw) as Record<string, unknown> | null;
+      return parsed !== null && typeof parsed === 'object' && parsed.type === 'device:pair';
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * An Origin-less socket whose first frame is device:pair. A live code is
+   * spent once and the binding it makes is stored. The phone is then told its
+   * device id and its secret, on this socket and on no other: the secret is
+   * in no log line and in no frame to anything else.
+   */
+  private _acceptDevicePair(ws: WsWebSocket, raw: string): void {
+    let token = '';
+    try {
+      const payload = (JSON.parse(raw) as Record<string, unknown>).payload;
+      if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+        const value = (payload as Record<string, unknown>).token;
+        if (typeof value === 'string') token = value;
+      }
+    } catch {
+      token = '';
+    }
+    // A new pairing is a new device and needs a slot of its own. Asked before
+    // the code is spent, so a full hub leaves the code good for a later try.
+    if (this._noFreeBrowserSlot()) {
+      ws.close(1013, 'Too many browsers attached');
+      return;
+    }
+    // Spending a code writes the phone pairing file, and that write throws on
+    // a full disk or a directory that refuses it. This runs inside a socket's
+    // message listener, where a throw would end the process and every
+    // browser session with it. The line names neither the code nor a device.
+    let result: ReturnType<typeof consumePairingToken>;
+    try {
+      // The hub port is a cable way in: a code issued for Wi-Fi is refused here and left unspent.
+      result = consumePairingToken({ token, now: Date.now(), transport: 'hub' });
+    } catch {
+      console.error(`[FSB Bridge ${this.instanceId}] Pairing could not be stored`);
+      ws.close(1011, 'Pairing could not be stored');
+      return;
+    }
+    if (!result.ok) {
+      this._closeDeviceUnauthenticated(ws, 'Pairing token rejected');
+      return;
+    }
+    // The binding is stored by now. A socket that was turned away, or that
+    // dies before it is told the secret, leaves a binding no phone holds.
+    if (!this._attachDevice(ws, result.deviceId, 'usb')) {
+      this._forgetUnheldBinding(result.deviceId);
+      return;
+    }
+    ws.send(JSON.stringify({
+      type: 'device:paired',
+      payload: {
+        deviceId: result.deviceId,
+        secret: result.secret,
+        expiresAt: result.expiresAt,
+      },
+    }), (error) => {
+      if (error) this._forgetUnheldBinding(result.deviceId);
+    });
+  }
+
+  /**
+   * Remove a binding that a pairing code has just made, when the phone it
+   * was made for was never told its secret. Nothing can sign in as that
+   * device, and left in the file it is listed as a paired phone until it
+   * expires. A binding that is not stored is left alone and nothing is
+   * written. A write that fails is logged without the device and is not
+   * thrown: this runs inside a socket's own callbacks.
+   */
+  private _forgetUnheldBinding(deviceId: string): void {
+    try {
+      if (findDevice(deviceId) === null) return;
+      updatePhoneAuthState((state) => ({
+        ...state,
+        devices: state.devices.filter((entry) => entry.deviceId !== deviceId),
+      }));
+    } catch {
+      console.error(`[FSB Bridge ${this.instanceId}] A pairing no phone holds could not be removed`);
+    }
+  }
+
+  /**
+   * Whether a phone that holds no slot would be one browser too many. Counted
+   * as the extension gate counts: an extension that has upgraded and is still
+   * saying which install it is holds its place, so a phone cannot take it and
+   * leave the hub with more browsers than a roster may list.
+   */
+  private _noFreeBrowserSlot(): boolean {
+    return this.slots.size + this.pendingExtensions.size >= MAX_BROWSER_SLOTS;
+  }
+
+  /**
+   * Make an authenticated phone socket a browser of kind android. Every way
+   * in ends here: device:auth and device:pair on the hub port (link 'usb',
+   * came in by the hub port), and a socket a listener of this process hands
+   * over (came in by a listener: link 'wifi' from the Wi-Fi listener, 'usb'
+   * from the cable listener). The key comes from the same rules as a
+   * browser's and the registration is the same code, so the same device
+   * coming back takes its slot over under the key it had.
+   *
+   * False when the socket was turned away. It is then closed with 1013 and
+   * nothing was registered.
+   */
+  private _attachDevice(
+    ws: WsWebSocket,
+    deviceId: string,
+    link: 'usb' | 'wifi',
+    cameIn: 'hub-port' | 'listener' = 'hub-port',
+  ): boolean {
+    if (ws.readyState !== WebSocket.OPEN) return false;
+    const origin = `${DEVICE_ORIGIN_PREFIX}${deviceId}`;
+    const installId = compactInstallId(deviceId);
+    const identity = this._identityOf('android', origin, installId);
+
+    // A phone takes one of the hub's browser slots. The same device coming
+    // back takes its own over and needs no free one.
+    const held = this.identityKeys.get(identity);
+    if (!(held !== undefined && this.slots.has(held)) && this._noFreeBrowserSlot()) {
+      ws.close(1013, 'Too many browsers attached');
+      return false;
+    }
+    const key = this._keyFor('android', origin, identity, installId);
+    if (!key) {
+      ws.close(1013, 'No browser key available');
+      return false;
+    }
+
+    // Written for every phone socket, also one the hub port classified. A
+    // socket from a listener of this process was never through this server's
+    // upgrade gate and has no entry at all, and the registration needs one to record
+    // which browser the socket answers as. Whatever was there, a phone's
+    // socket has no browser Origin and no extension authority.
+    this.acceptedSocketMetadata.set(ws, {
+      browserOrigin: null,
+      extAuthorized: false,
+      sessionId: null,
+      unauthorizedSent: false,
+      deviceId,
+    });
+
+    ws.removeAllListeners('message');
+    ws.on('message', (data: Buffer | string) => {
+      this._handlePhoneMessage(ws, typeof data === 'string' ? data : data.toString());
+    });
+    if (ws.listenerCount('error') === 0) {
+      ws.on('error', () => {
+        // Network errors only. Nothing the phone sent is logged.
+      });
+    }
+
+    // The slot is built from this name, so the device and its link are on it
+    // by the time the registration broadcasts the roster.
+    const named: Pick<ExtensionSlot, 'key' | 'kind' | 'origin' | 'identity' | 'deviceId' | 'link' | 'cameIn'> = {
+      key,
+      kind: 'android',
+      origin,
+      identity,
+      deviceId,
+      link,
+      cameIn,
+    };
+    // The same device coming back replaces its slot, and the agents on the
+    // slot it replaces give their places back now, not when that socket has
+    // finished closing. A phone comes back mostly because its network went
+    // away, and then its old socket never answers the close and ws waits 30
+    // seconds for it. Until then an agent registering again on the new socket
+    // would be refused by its own old place under the cap.
+    const replaced = this.slots.get(key);
+    if (replaced !== undefined) this._releasePhoneClaims(replaced);
+    this._registerExtensionClient(ws, named, null);
+    const slot = this.slots.get(key);
+    if (slot?.socket !== ws) return false;
+    // Agents registered against this slot hold their place under the cap for
+    // as long as this socket is open, and no longer. When the same device
+    // replaces it, or the hub's port goes with it (_closeHubSockets), they
+    // have given their places back already, and this close finds nothing
+    // left: it never takes a place from the slot that replaced this one.
+    ws.on('close', () => {
+      this._releasePhoneClaims(slot);
+    });
+    // Only a tunnel an earlier build set up still brings a phone to the hub
+    // port, and every app on that phone can reach the hub through it. One
+    // line per process says so, with nothing from the phone in it.
+    if (cameIn === 'hub-port') noteHubPortPhone(this.listeningPort());
+    return true;
+  }
+
+  /**
+   * Everything an attached phone sends comes here first, and only what is
+   * named here goes any further. A phone is an untrusted peer with no
+   * extension authority, so this is a list of what it may say:
+   *
+   *   - its own heartbeat. The app sends an envelope, {id, type: 'mcp:ping',
+   *     payload}, not the {type, ts, nonce?} frame of an extension. That
+   *     strict form (_parseHeartbeatPing) stays the browsers' alone, and is
+   *     not a heartbeat when a phone sends it;
+   *   - device:interruption, the alert that something interrupted the agent's
+   *     protected session (phone/interruption.ts). It is taken only from the
+   *     socket the phone's slot holds, and it settles no pending call;
+   *   - an answer to a request. The extension handler routes it by its own
+   *     rule: only the browser that was asked may answer.
+   *
+   * Anything else is dropped: no reply, no close, no state change. So an
+   * ext: frame and a state frame from a phone never reach that handler.
+   */
+  private _handlePhoneMessage(ws: WsWebSocket, raw: string): void {
+    let type: unknown;
+    let id: unknown;
+    let payload: unknown;
+    let heartbeat = false;
+    try {
+      const parsed = JSON.parse(raw) as Record<string, unknown> | null;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+      type = parsed.type;
+      id = parsed.id;
+      payload = parsed.payload;
+      heartbeat = type === 'mcp:ping'
+        && typeof parsed.id === 'string'
+        && payload !== null && typeof payload === 'object' && !Array.isArray(payload);
+    } catch {
+      return;
+    }
+
+    if (heartbeat) {
+      const heartbeatAt = Date.now();
+      // As for a browser: a socket just replaced is still answered, but must
+      // not refresh the slot its successor holds.
+      const pinged = this._slotOf(ws);
+      if (pinged) {
+        pinged.lastHeartbeatAt = heartbeatAt;
+        pinged.heartbeatCount += 1;
+      }
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'mcp:pong', ts: heartbeatAt }));
+      }
+      return;
+    }
+
+    // A protected session's alert, taken only from the socket the phone's slot holds.
+    if (type === INTERRUPTION_FRAME) {
+      const from = this._slotOf(ws);
+      if (from?.kind === 'android' && from.deviceId) noteInterruption(from.deviceId, payload);
+      return;
+    }
+    if (type !== 'mcp:result' && type !== 'mcp:error' && type !== 'mcp:progress') return;
+    // Only an answer to something this phone was asked goes on. As a hub the
+    // handler below holds every browser to that through the route each
+    // request leaves. A relay's own calls to its hub leave no route here, so
+    // without this a phone attached to that relay could settle one of them
+    // by naming its id. Every frame a phone is sent leaves a route that
+    // names it, in every mode, and that is what is asked for.
+    const key = this.acceptedSocketMetadata.get(ws)?.browserKey ?? null;
+    if (key === null || this.messageOrigin.get(id as string)?.browser !== key) return;
+    this._handleExtensionMessage(ws, raw);
+  }
+
+  /**
+   * Every frame on its way to a phone comes through here before anything is
+   * written or recorded: this process's own calls (sendAndWait) and the
+   * frames a relay forwards alike. `frame` is the message without the hub's
+   * `browser` routing field, which no phone is sent.
+   *
+   *   1. agent:release. The bridge answers it and the phone never sees it: the
+   *      bridge took the registration, so the place is the bridge's to give
+   *      back. It comes before the pairing is asked. Nothing is sent, and a
+   *      session that is ending does not try again.
+   *   2. The pairing. A device whose binding has run out or has been removed
+   *      from the phone pairing file is sent nothing more: its slot is closed.
+   *   3. agent:register. The bridge answers it and the phone never sees it.
+   *      The app has no handler for it, and a phone is not what says who an
+   *      agent is. The id is the caller's when it gave one, and is minted
+   *      here otherwise. It is claimed against the agent cap and remembered
+   *      against the slot, with who registered it (`owner`: 'local', or the
+   *      relay whose frame this is) and FSB's label for its MCP client
+   *      (`client`, from the clientInfo it sent; phoneClientLabel). When the
+   *      cap is reached, places whose agents have long sent nothing are given
+   *      back first.
+   *   4. What a phone may be sent. The routed senders refuse a tool a phone
+   *      does not offer before they send anything (phoneHook), but not every
+   *      frame comes through them: a relay built from another version, the
+   *      client inventory push, a doctor probe. So the type is asked here
+   *      for all of them (phoneFrameRefusal), and a frame the adapter would
+   *      not have sent is answered TOOL_NOT_ON_PHONE and not written.
+   *   5. An interruption kept for the agent the frame says it is from. It is
+   *      given back once, as the answer to this frame, and the phone is sent
+   *      nothing. It comes before the next step so that it also reaches an
+   *      agent whose place went with the phone's old socket.
+   *   6. The agent a frame says it is from. An id in the payload that holds
+   *      no place against this slot is not carried: the phone came back on a
+   *      new socket, or the place was given back. The caller is answered
+   *      AGENT_NOT_REGISTERED and registers again, under the cap.
+   *   7. Anything else is narrowed to what the phone's handler reads
+   *      (phoneWirePayload) and stamped with the slot's own device, in place
+   *      of any `device` the caller put at the top level or in the payload.
+   *      A frame from a registered agent also carries that agent's client
+   *      label as the top-level `client`, and the agent's own id, as checked
+   *      in step 6, as the top-level `agentId` (stampPhoneClient). Any
+   *      top-level `client` or `agentId` the caller put there is removed
+   *      either way.
+   */
+  private _preparePhoneSend<T extends Record<string, unknown>>(
+    slot: ExtensionSlot,
+    frame: T,
+    owner = 'local',
+  ): PhoneSend<T> {
+    if (frame.type === 'agent:release') {
+      return { outcome: 'released', released: this._releasePhoneAgent(slot, this._payloadAgentId(frame.payload)) };
+    }
+
+    const deviceId = slot.deviceId ?? '';
+    // A file that could not be read is not a binding that was removed: this
+    // one frame is refused and the phone stays attached.
+    const binding = lookupDevice(deviceId);
+    if (binding.kind === 'unreadable') return { outcome: 'unreadable' };
+    if (!this._deviceBindingLive(deviceId, binding.kind === 'found' ? binding.record : null)) {
+      this._closeUnpairedPhone(slot);
+      return { outcome: 'unpaired' };
+    }
+
+    if (frame.type === 'agent:register') {
+      const supplied = this._payloadAgentId(frame.payload);
+      const agentId = supplied ?? randomBytes(16).toString('hex');
+      // Claiming an id that is already claimed changes nothing, so the same
+      // agent registering again holds one place.
+      let claim = claimAgent(agentId);
+      // The cap counts agents that are there. One that registered and then
+      // went away without a release (an HTTP client that never closed its
+      // session, an identity that was reset) would hold its place until the
+      // phone next dropped its socket.
+      if (!claim.ok && this._releaseIdlePhoneClaims()) claim = claimAgent(agentId);
+      if (!claim.ok) return { outcome: 'cap', claim };
+      // Who the agent is, as FSB names it, for the phone to price its calls.
+      // Only the label is kept: never the raw name or version. A registration
+      // that names no client FSB knows keeps the label this agent already had,
+      // so registering again without clientInfo does not erase it.
+      const payload = frame.payload;
+      const clientInfo = payload !== null && typeof payload === 'object' && !Array.isArray(payload)
+        ? (payload as Record<string, unknown>).clientInfo
+        : undefined;
+      const places = (slot.agentIds ??= new Map());
+      places.set(agentId, {
+        owner,
+        lastUsedAt: Date.now(),
+        client: phoneClientLabel(clientInfo) ?? places.get(agentId)?.client ?? null,
+      });
+      return { outcome: 'registered', agentId };
+    }
+
+    // Asked before the agent is looked at: a frame a phone is never sent is
+    // refused whoever it is from, and its sender has nothing to register for.
+    const refusal = phoneFrameRefusal(frame.type, frame.payload);
+    if (refusal !== null) return { outcome: 'refused', refusal };
+
+    const carried = this._payloadAgentId(frame.payload);
+    const owed = carried === null ? null : takeInterruption(deviceId, carried, frame.type);
+    if (owed !== null) return { outcome: 'refused', refusal: owed };
+    let client: string | null = null;
+    if (carried !== null) {
+      const place = slot.agentIds?.get(carried);
+      if (!place) return { outcome: 'unregistered' };
+      place.lastUsedAt = Date.now();
+      client = place.client;
+    }
+
+    return {
+      outcome: 'send',
+      frame: stampDevice(
+        stampPhoneClient({ ...frame, payload: phoneWirePayload(frame.type, frame.payload) }, client, carried),
+        deviceId,
+      ),
+    };
+  }
+
+  /** What the bridge answers agent:register with on a phone's behalf. */
+  private _phoneRegistration(agentId: string): Record<string, unknown> {
+    return { success: true, agentId, agentIdShort: agentId.slice(0, 8) };
+  }
+
+  /** The agent id a payload carries: a string that is not empty, or null. */
+  private _payloadAgentId(payload: unknown): string | null {
+    if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) return null;
+    const agentId = (payload as Record<string, unknown>).agentId;
+    return typeof agentId === 'string' && agentId.length > 0 ? agentId : null;
+  }
+
+  /**
+   * What a frame is answered with when the agent it names holds no place
+   * against the phone. It is a result, not a thrown error: the routed senders
+   * read this code, forget the stale identity and register again
+   * (isAgentNotRegistered in agent-bridge.ts), which is where the cap is asked.
+   */
+  private _phoneAgentNotRegistered(): Record<string, unknown> {
+    return {
+      success: false,
+      error: 'AGENT_NOT_REGISTERED',
+      errorCode: 'AGENT_NOT_REGISTERED',
+      code: 'AGENT_NOT_REGISTERED',
+    };
+  }
+
+  /**
+   * What a frame is answered with when the pairing file could not be read
+   * to check the phone's binding. The phone is sent nothing and stays
+   * attached. It names the file and carries nothing that is in it.
+   */
+  private _phonePairingUnreadable(): Record<string, unknown> {
+    return {
+      success: false,
+      error: 'The phone pairing file ~/.fsb/phone-auth.json could not be read, so nothing was sent to the phone. It is still attached; try the call again.',
+      errorCode: 'PHONE_PAIRING_UNREADABLE',
+      code: 'PHONE_PAIRING_UNREADABLE',
+    };
+  }
+
+  /**
+   * The preparation step for a call this process makes itself. An ended
+   * pairing and a reached cap are thrown, as sendAndWait throws for a browser
+   * that is not attached. A registration or a release comes back as the
+   * answer the call resolves with, and so do the answer to a frame a phone is
+   * never sent, the answer to an agent that holds no place, and the answer
+   * when the pairing file could not be read. Anything else comes back as the
+   * frame to send.
+   */
+  private _prepareLocalPhoneSend<T extends Record<string, unknown>>(
+    slot: ExtensionSlot,
+    frame: T,
+  ): { frame: T } | { answer: Record<string, unknown> } {
+    const prepared = this._preparePhoneSend(slot, frame);
+    switch (prepared.outcome) {
+      case 'unpaired':
+        throw this._phoneUnpairedError(slot);
+      case 'cap':
+        throw Object.assign(new Error('AGENT_CAP_REACHED'), prepared.claim);
+      case 'registered':
+        return { answer: this._phoneRegistration(prepared.agentId) };
+      case 'released':
+        return { answer: { success: true, released: prepared.released } };
+      case 'refused':
+        return { answer: prepared.refusal };
+      case 'unregistered':
+        return { answer: this._phoneAgentNotRegistered() };
+      case 'unreadable':
+        return { answer: this._phonePairingUnreadable() };
+      default:
+        return { frame: prepared.frame };
+    }
+  }
+
+  /**
+   * The phone a call names, when this process holds that phone itself. It is
+   * reached on its own socket whatever the bridge's mode: as the hub, as a
+   * relay of any hub, before connect() has resolved, and after a promotion
+   * that left the hub with no extension. That is what lets a phone on the
+   * Wi-Fi listener or the cable listener work while another server process
+   * owns the hub port.
+   */
+  private _localPhone(browser: unknown): ExtensionSlot | null {
+    const slot = typeof browser === 'string' && browser ? this.slots.get(browser) : undefined;
+    return slot?.kind === 'android' ? slot : null;
+  }
+
+  /**
+   * The roster of a bridge that is not the hub: what its hub lists, and the
+   * phones this process holds itself. A key held here is this process's own,
+   * so a hub's entry under the same key gives way to it. With no phone held
+   * here the hub's roster is returned as it is, null included: a null roster
+   * is how a session knows a hub that takes no browser name.
+   */
+  private _withLocalPhones(hubRoster: BrowserRosterEntry[] | null): BrowserRosterEntry[] | null {
+    // A phone being handed to the hub is not this process's own any more: it
+    // is not listed from here, and the hub's entry for it, once the phone has
+    // dialed there, is not hidden by the slot that is still closing here.
+    const own = (key: string): boolean => {
+      const slot = this.slots.get(key);
+      return slot !== undefined && slot.leaving !== true;
+    };
+    const local = this._hubRoster().filter((entry) => entry.kind === 'android' && own(entry.key));
+    if (local.length === 0) return hubRoster;
+    return [...(hubRoster ?? []).filter((entry) => !own(entry.key)), ...local];
+  }
+
+  /** Whether a call to a phone's slot is still waiting for the phone: one of this process's own, or one a relay sent. */
+  private _phoneCallInFlight(slot: ExtensionSlot): boolean {
+    for (const pending of this.pendingRequests.values()) {
+      if (pending.browser === slot.key) return true;
+    }
+    for (const route of this.messageOrigin.values()) {
+      if (route.browser === slot.key) return true;
+    }
+    return false;
+  }
+
+  /** The error for a call to a phone this relay is handing to the hub, before the hub lists it. */
+  private _phoneLeavingError(slot: ExtensionSlot): BrowserNotConnectedError {
+    const error = this._browserNotConnectedError(slot.key);
+    error.connectedBrowsers = (this.browserRoster ?? [])
+      .map((entry) => entry.key)
+      .filter((key) => key !== slot.key);
+    return error;
+  }
+
+  /**
+   * Tell the listener controllers when phoneListenerRole may have changed.
+   * Called wherever the mode, the hub connection, or the hub's offer
+   * changes. It also starts the wait of a relay that lost its hub, and ends
+   * that wait with one more call, so a wait that runs out is noticed.
+   */
+  private _notePhoneListenerRole(): void {
+    const waiting = this.mode === 'relay' && !this.hubConnected;
+    if (waiting && this.phoneRoleWaitSince === null) {
+      this.phoneRoleWaitSince = Date.now();
+      const timer = setTimeout(() => {
+        if (this.phoneRoleWaitTimer === timer) this.phoneRoleWaitTimer = null;
+        this._notePhoneListenerRole();
+      }, this.phoneListenerWaitMs + 10);
+      timer.unref?.();
+      this.phoneRoleWaitTimer = timer;
+    } else if (!waiting) {
+      this.phoneRoleWaitSince = null;
+      if (this.phoneRoleWaitTimer) {
+        clearTimeout(this.phoneRoleWaitTimer);
+        this.phoneRoleWaitTimer = null;
+      }
+    }
+    const roles = `${this.phoneListenerRole('wifi')} ${this.phoneListenerRole('cable')}`;
+    if (roles === this.lastPhoneRoles) return;
+    this.lastPhoneRoles = roles;
+    for (const onChange of [...this.phoneRoleListeners]) {
+      try {
+        onChange();
+      } catch {
+        // A controller's failure is its own; the bridge goes on.
+      }
+    }
+  }
+
+  /**
+   * Take the phones that came in through a listener of this process out of
+   * the slots map and hand them back to the caller, which is closing the
+   * hub's own sockets. They did not come in through the hub's port and do
+   * not go with it. Which listener it was, and so what the phone's link is,
+   * makes no difference: a phone on the cable listener is kept as one on the
+   * Wi-Fi listener is.
+   */
+  /**
+   * Whether every slot left is a phone held through a listener of this
+   * process, and no relay is waiting on one of them. A drain then has nothing
+   * left to wait for: a call of this process's own to such a phone outlives
+   * the handover (_setAsideHeldPhoneCalls), and nothing else can complete.
+   */
+  private _onlyListenerPhonesLeft(): boolean {
+    if (this.slots.size === 0) return false;
+    for (const slot of this.slots.values()) {
+      if (!(slot.kind === 'android' && slot.cameIn === 'listener')) return false;
+    }
+    for (const route of this.messageOrigin.values()) {
+      if (route.origin !== 'local' && this.slots.has(route.browser)) return false;
+    }
+    return true;
+  }
+
+  private _takeListenerPhones(): ExtensionSlot[] {
+    const kept = [...this.slots.values()].filter((slot) => slot.kind === 'android' && slot.cameIn === 'listener');
+    for (const slot of kept) this.slots.delete(slot.key);
+    return kept;
+  }
+
+  /**
+   * Close every slot still held when the bridge shuts down. After the hub's
+   * own sockets are closed, or in a mode that never had any, these are the
+   * phones that came in through a listener of this process.
+   */
+  private _closeLocalPhones(): void {
+    // Cleared before close(), as for the hub's sockets: each socket's close
+    // handler then sees a stale slot and leaves the bridge state alone.
+    const slots = [...this.slots.values()];
+    this.slots.clear();
+    for (const slot of slots) {
+      this._stopSlotLiveness(slot);
+      this._releasePhoneClaims(slot);
+      slot.socket.close();
+    }
+  }
+
+  /**
+   * A relay's frame for a phone it named. What the preparation step refuses
+   * or answers is answered to that relay here and never forwarded, in the
+   * frames a relay already reads: a registration or a release as mcp:result,
+   * a reached cap, a frame a phone is never sent, an agent that holds no
+   * place, a pairing file that could not be read, or an ended pairing as
+   * mcp:error, the last in the shape the hub gives any named browser that is
+   * not attached.
+   * Anything else is recorded as a browser's frame is, so the phone's answer
+   * finds its relay, and written to the phone stamped, narrowed, and without
+   * the `browser` field. An agent the relay registers is the relay's: its
+   * place is given back when the relay goes away.
+   */
+  private _forwardRelayFrameToPhone(clientId: string, slot: ExtensionSlot, parsed: Record<string, unknown>): void {
+    const { browser: _routing, ...frame } = parsed;
+    const prepared = this._preparePhoneSend(slot, frame, clientId);
+    if (prepared.outcome === 'send') {
+      this.messageOrigin.set(parsed.id as string, { origin: clientId, browser: slot.key });
+      slot.socket.send(JSON.stringify(prepared.frame));
+      return;
+    }
+
+    let reply: Pick<MCPResponse, 'type' | 'payload'>;
+    if (prepared.outcome === 'registered') {
+      reply = { type: 'mcp:result', payload: this._phoneRegistration(prepared.agentId) };
+    } else if (prepared.outcome === 'released') {
+      reply = { type: 'mcp:result', payload: { success: true, released: prepared.released } };
+    } else if (prepared.outcome === 'cap') {
+      const { errorCode, cap, active } = prepared.claim;
+      reply = { type: 'mcp:error', payload: { success: false, error: errorCode, errorCode, code: errorCode, cap, active } };
+    } else if (prepared.outcome === 'refused') {
+      reply = { type: 'mcp:error', payload: prepared.refusal };
+    } else if (prepared.outcome === 'unregistered') {
+      reply = { type: 'mcp:error', payload: this._phoneAgentNotRegistered() };
+    } else if (prepared.outcome === 'unreadable') {
+      reply = { type: 'mcp:error', payload: this._phonePairingUnreadable() };
+    } else {
+      const gone = this._phoneUnpairedError(slot);
+      reply = {
+        type: 'mcp:error',
+        payload: {
+          success: false,
+          error: gone.message,
+          code: gone.code,
+          browser: gone.browser,
+          connectedBrowsers: gone.connectedBrowsers,
+        },
+      };
+    }
+    const relayWs = this.relayClients.get(clientId);
+    if (relayWs) relayWs.send(JSON.stringify({ id: parsed.id, ...reply }));
+  }
+
+  /**
+   * Whether a call names a phone in the roster of the hub this process
+   * relays through, while that hub can be reached. Such a call is the hub's
+   * to carry or refuse: it does not wait on this relay's `connected` flag. A
+   * hub that holds only phones reports no extension. This relay counts any
+   * roster entry as connected (_applyRelayState), so today the flag is
+   * already true whenever this is. Asking here keeps a phone reachable
+   * however that flag comes to be derived.
+   */
+  private _hubListsPhone(browser: unknown): boolean {
+    return this.mode === 'relay'
+      && this.hubConnection?.readyState === WebSocket.OPEN
+      && (this.relayBrowsers ?? []).some((entry) => entry.kind === 'android' && entry.key === browser);
+  }
+
+  /**
+   * The error for a call to a phone whose pairing has ended. Its slot stays in
+   * the map until its socket has closed, and it is not listed as connected in
+   * the meantime: nothing more can be sent to it. What is listed is what a
+   * call can still name from here: as the hub its own slots, and as a relay
+   * the hub's browsers beside the phones this process holds.
+   */
+  private _phoneUnpairedError(slot: ExtensionSlot): BrowserNotConnectedError {
+    const error = this._browserNotConnectedError(slot.key);
+    error.connectedBrowsers = (this.browserRoster ?? [])
+      .map((entry) => entry.key)
+      .filter((key) => key !== slot.key);
+    return error;
+  }
+
+  /**
+   * Close a phone whose pairing has ended, as a socket that fails to
+   * authenticate is closed: 1008, and nothing sent. The slot's own close
+   * handler then fails what the phone was still holding and tells the relays.
+   */
+  private _closeUnpairedPhone(slot: ExtensionSlot): void {
+    this._releasePhoneClaims(slot);
+    if (slot.socket.readyState !== WebSocket.OPEN) return;
+    slot.closeCause = 'device_binding_ended';
+    console.error(`[FSB Bridge ${this.instanceId}] Closing ${slot.key}: its pairing has ended`);
+    slot.socket.close(1008, 'Pairing ended');
+  }
+
+  /**
+   * Give back every place under the agent cap that was claimed against a
+   * slot. The cap counts agents, not registrations, so an agent that another
+   * attached phone's slot also remembers keeps its place: the same agent on
+   * two phones, or one that registered again with the socket that has just
+   * replaced this one.
+   */
+  private _releasePhoneClaims(slot: ExtensionSlot): void {
+    if (!slot.agentIds) return;
+    const others = [...this.slots.values()].filter((other) => other !== slot);
+    for (const agentId of slot.agentIds.keys()) {
+      if (!others.some((other) => other.agentIds?.has(agentId))) releaseAgent(agentId);
+    }
+    slot.agentIds.clear();
+  }
+
+  /**
+   * Give back the place one agent holds against a slot, because its session
+   * released it. As above, an agent another attached phone's slot also
+   * remembers keeps its place under the cap. False when it held none here.
+   */
+  private _releasePhoneAgent(slot: ExtensionSlot, agentId: string | null): boolean {
+    if (agentId === null || !slot.agentIds?.delete(agentId)) return false;
+    if (![...this.slots.values()].some((other) => other.agentIds?.has(agentId))) releaseAgent(agentId);
+    return true;
+  }
+
+  /**
+   * Take the places that pass `gone` away from every phone's slot. An agent
+   * no slot remembers any more gives its place under the cap back. Its next
+   * frame, if it ever sends one, is answered AGENT_NOT_REGISTERED and it
+   * registers again. True when a place was taken.
+   */
+  private _dropPhoneClaims(gone: (place: AgentPlace) => boolean): boolean {
+    const dropped = new Set<string>();
+    for (const slot of this.slots.values()) {
+      if (!slot.agentIds) continue;
+      for (const [agentId, place] of slot.agentIds) {
+        if (!gone(place)) continue;
+        slot.agentIds.delete(agentId);
+        dropped.add(agentId);
+      }
+    }
+    for (const agentId of dropped) {
+      if (![...this.slots.values()].some((slot) => slot.agentIds?.has(agentId))) releaseAgent(agentId);
+    }
+    return dropped.size > 0;
+  }
+
+  /**
+   * Give back the places of agents a relay registered, when that relay has
+   * gone: its sessions went with it. With no relay named, the places of
+   * every relay, for a hub that is closing all of their sockets.
+   */
+  private _releaseRelayPhoneClaims(relayId: string | null): void {
+    this._dropPhoneClaims((place) => (relayId === null ? place.owner !== 'local' : place.owner === relayId));
+  }
+
+  /**
+   * Give back the places of agents that have sent their phone nothing for
+   * the idle time. Asked only when the cap would refuse a registration, so
+   * an agent that is merely quiet keeps its place while there is room.
+   */
+  private _releaseIdlePhoneClaims(): boolean {
+    const now = Date.now();
+    return this._dropPhoneClaims((place) => now - place.lastUsedAt > this.phoneAgentIdleMs);
+  }
+
   private _registerRelayClient(ws: WsWebSocket, hello: RelayHello): void {
     const clientId = hello.instanceId;
+    // Back in time: its agents carry on.
+    this._cancelRelayAgentRelease(clientId);
     const capabilities = new Set<BridgeCapability>(
       Array.isArray(hello.capabilities) && hello.capabilities.includes('agent-spawn')
         ? ['agent-spawn']
@@ -1813,11 +3244,18 @@ export class WebSocketBridge {
 
     ws.on('close', () => {
       console.error(`[FSB Bridge ${this.instanceId}] Relay client ${clientId} disconnected`);
+      // The successor taking the hub over keeps its agents.
+      const handingOver = this.hubHandoff?.socket === ws;
       if (this.relayClients.get(clientId) === ws) {
         this.relayClients.delete(clientId);
         this.relayCapabilities.delete(clientId);
         this.legacyRelayBrowsers.delete(clientId);
         this._settleRoutesForRelay(clientId);
+        if (!handingOver) this._scheduleRelayAgentRelease(clientId);
+        // The agents this relay registered against a phone were its
+        // sessions. A socket that was only replaced is the same process
+        // coming back, and is not this branch.
+        this._releaseRelayPhoneClaims(clientId);
       }
       if (this.hubHandoff?.socket === ws) this._onHandoffSuccessorClosed(this.hubHandoff);
 
@@ -1858,6 +3296,16 @@ export class WebSocketBridge {
       browsers: this._hubRoster(),
       refusedBrowsers: refusals,
       hubVersion: FSB_MCP_VERSION,
+      ...this._sleepingView(),
+      // Left out when this hub serves no phone listener, so the frame is the
+      // one an older hub sends.
+      ...(this.phoneListenerOffer.size > 0
+        ? {
+            capabilities: [...this.phoneListenerOffer].sort().map(
+              (listener): BridgeCapability => (listener === 'wifi' ? 'phone-wifi' : 'phone-cable'),
+            ),
+          }
+        : {}),
     };
   }
 
@@ -2075,12 +3523,224 @@ export class WebSocketBridge {
       }
     } else {
       // Forward to relay client
+      if (route?.registers === true && resp.payload?.success === true) {
+        this._noteRelayAgent(origin, resp.payload.agentId, route.browser);
+      }
       const relayWs = this.relayClients.get(origin);
       if (relayWs) {
         relayWs.send(raw);
       }
       this.messageOrigin.delete(resp.id);
     }
+  }
+
+  // --------------------------------------------------------------------------
+  // Safari asleep
+  // --------------------------------------------------------------------------
+
+  /**
+   * Keep a record on disk of when each Safari was last attached
+   * (~/.fsb/agent-runtime/browsers-seen.json, or the given folder), so a
+   * server that starts while Safari is asleep knows to wait for it. The MCP
+   * servers turn it on. A bridge built for a test or a one-off command does
+   * not, and never reads or writes the file.
+   */
+  rememberBrowsers(rootPath?: string): void {
+    this.presence = new BrowserPresence(rootPath ? { rootPath } : {});
+  }
+
+  /** A Safari went quiet. Remembered so a call for it can wait for it to wake. */
+  private _noteSleepingBrowser(key: string): void {
+    if (this.mode !== 'hub') return;
+    this.sleepingSafari.delete(key);
+    this.sleepingSafari.set(key, Date.now());
+    while (this.sleepingSafari.size > MAX_SLEEPING_BROWSERS) {
+      const oldest = this.sleepingSafari.keys().next().value;
+      if (oldest === undefined) break;
+      this.sleepingSafari.delete(oldest);
+    }
+    this.presence?.recordSeen(key, 'safari');
+  }
+
+  /** What a relay is told about them: only when there are some. */
+  private _sleepingView(): { sleepingBrowsers?: SleepingBrowserEntry[] } {
+    const now = Date.now();
+    const entries: SleepingBrowserEntry[] = [];
+    for (const [key, lastSeenAt] of this.sleepingSafari) {
+      if (this.slots.has(key) || now - lastSeenAt > SLEEPING_BROWSER_TTL_MS) continue;
+      entries.push({ key, kind: 'safari', lastSeenAt });
+    }
+    return entries.length > 0 ? { sleepingBrowsers: entries } : {};
+  }
+
+  /**
+   * Safari browsers that were attached and have gone quiet, newest first:
+   * what this hub saw, what the hub said as a relay, and the record on disk.
+   * One attached now is not listed, nor one last seen more than a day ago.
+   */
+  get sleepingBrowsers(): SleepingBrowser[] {
+    const now = Date.now();
+    const merged = new Map<string, SleepingBrowserEntry & { waitedOutAt?: number }>();
+    const add = (key: string, kind: BrowserKind, lastSeenAt: number, waitedOutAt?: number): void => {
+      if (kind !== 'safari') return;
+      const known = merged.get(key);
+      const entry = known ?? { key, kind, lastSeenAt };
+      entry.lastSeenAt = Math.max(entry.lastSeenAt, lastSeenAt);
+      if (waitedOutAt !== undefined) entry.waitedOutAt = Math.max(entry.waitedOutAt ?? 0, waitedOutAt);
+      merged.set(key, entry);
+    };
+    if (this.mode === 'hub') {
+      for (const [key, lastSeenAt] of this.sleepingSafari) add(key, 'safari', lastSeenAt);
+    } else if (this.mode === 'relay') {
+      for (const entry of this.relaySleepingBrowsers) add(entry.key, entry.kind, entry.lastSeenAt);
+    }
+    for (const sighting of this.presence?.read() ?? []) {
+      add(sighting.key, sighting.kind, sighting.lastSeenAt, sighting.waitedOutAt);
+    }
+    for (const [key, at] of this.wakeTimedOutAt) {
+      const entry = merged.get(key);
+      if (entry) entry.waitedOutAt = Math.max(entry.waitedOutAt ?? 0, at);
+    }
+    const attached = new Set((this.browserRoster ?? []).map((entry) => entry.key));
+    return [...merged.values()]
+      .filter((entry) => !attached.has(entry.key) && now - entry.lastSeenAt <= SLEEPING_BROWSER_TTL_MS)
+      .sort((a, b) => b.lastSeenAt - a.lastSeenAt)
+      .map((entry) => ({
+        key: entry.key,
+        kind: entry.kind,
+        lastSeenAt: entry.lastSeenAt,
+        wakeTimedOut: entry.waitedOutAt !== undefined && entry.waitedOutAt >= entry.lastSeenAt,
+      }));
+  }
+
+  /**
+   * A call waited for this browser and it did not come. Calls for it fail at
+   * once from now until it is seen again, here and, through the record on
+   * disk, in every other server.
+   */
+  noteWakeTimedOut(browser: string): void {
+    if (typeof browser !== 'string' || !BROWSER_KEY_PATTERN.test(browser)) return;
+    const known = this.sleepingBrowsers.find((entry) => entry.key === browser);
+    this.wakeTimedOutAt.delete(browser);
+    this.wakeTimedOutAt.set(browser, Date.now());
+    while (this.wakeTimedOutAt.size > MAX_SLEEPING_BROWSERS) {
+      const oldest = this.wakeTimedOutAt.keys().next().value;
+      if (oldest === undefined) break;
+      this.wakeTimedOutAt.delete(oldest);
+    }
+    if (known) this.presence?.recordWaitedOut(browser, known.kind, known.lastSeenAt);
+  }
+
+  // --------------------------------------------------------------------------
+  // Releasing a departed relay's agents
+  // --------------------------------------------------------------------------
+
+  /** Remember that a relay holds an agent in a browser. */
+  private _noteRelayAgent(relayId: string, agentId: unknown, browser: string): void {
+    if (typeof agentId !== 'string'
+      || agentId.length === 0
+      || agentId.length > 128
+      || agentId.startsWith('legacy:')) return;
+    let agents = this.relayAgents.get(relayId);
+    if (!agents) {
+      agents = new Map();
+      this.relayAgents.set(relayId, agents);
+    }
+    if (!agents.has(agentId) && agents.size >= RELAY_AGENT_LIMIT) {
+      const oldest = agents.keys().next().value;
+      if (oldest !== undefined) agents.delete(oldest);
+    }
+    agents.set(agentId, browser);
+  }
+
+  /** The relay released this agent itself. */
+  private _forgetRelayAgent(relayId: string, agentId: unknown): void {
+    if (typeof agentId !== 'string') return;
+    const agents = this.relayAgents.get(relayId);
+    if (!agents) return;
+    agents.delete(agentId);
+    if (agents.size === 0) this.relayAgents.delete(relayId);
+  }
+
+  private _cancelRelayAgentRelease(relayId: string): void {
+    const timer = this.relayAgentReleaseTimers.get(relayId);
+    if (timer) clearTimeout(timer);
+    this.relayAgentReleaseTimers.delete(relayId);
+  }
+
+  /** A relay went away. Unless it comes back in time, release its agents. */
+  private _scheduleRelayAgentRelease(relayId: string): void {
+    this._cancelRelayAgentRelease(relayId);
+    if (!this.relayAgents.has(relayId)) return;
+    const timer = setTimeout(() => {
+      this.relayAgentReleaseTimers.delete(relayId);
+      const agents = this.relayAgents.get(relayId);
+      this.relayAgents.delete(relayId);
+      if (!agents) return;
+      console.error(`[FSB Bridge ${this.instanceId}] Relay ${relayId} did not come back; releasing ${agents.size} agent(s)`);
+      for (const [agentId, browser] of agents) this._releaseAgentIn(browser, agentId, 0);
+    }, this.relayAgentReleaseGraceMs);
+    timer.unref?.();
+    this.relayAgentReleaseTimers.set(relayId, timer);
+  }
+
+  /**
+   * Release one agent in one browser. A browser that is not attached gets the
+   * release when it attaches again; a failed release is tried again then, up
+   * to AGENT_RELEASE_ATTEMPTS in all.
+   */
+  private _releaseAgentIn(browser: string, agentId: string, attempts: number): void {
+    if (!this.slots.has(browser)) {
+      this._queueAgentRelease(browser, agentId, attempts);
+      return;
+    }
+    const retry = (): void => {
+      if (attempts + 1 >= AGENT_RELEASE_ATTEMPTS) return;
+      this._queueAgentRelease(browser, agentId, attempts + 1);
+      if (this.slots.has(browser)) this._scheduleAgentReleaseFlush(browser);
+    };
+    this.sendAndWait(
+      { type: 'agent:release', payload: { agentId, reason: 'relay-disconnected' }, browser },
+      { timeout: 10_000 },
+    ).then((result) => {
+      if (!result || result.success !== true) retry();
+    }, retry);
+  }
+
+  private _queueAgentRelease(browser: string, agentId: string, attempts: number): void {
+    let queued = this.queuedAgentReleases.get(browser);
+    if (!queued) {
+      queued = new Map();
+      this.queuedAgentReleases.set(browser, queued);
+    }
+    if (!queued.has(agentId) && queued.size >= QUEUED_AGENT_RELEASE_LIMIT) {
+      const oldest = queued.keys().next().value;
+      if (oldest !== undefined) queued.delete(oldest);
+    }
+    queued.set(agentId, attempts);
+  }
+
+  /** Send the releases held for a browser, shortly after it attaches. */
+  private _scheduleAgentReleaseFlush(browser: string): void {
+    if (!this.queuedAgentReleases.has(browser) || this.agentReleaseFlushTimers.has(browser)) return;
+    const timer = setTimeout(() => {
+      this.agentReleaseFlushTimers.delete(browser);
+      const queued = this.queuedAgentReleases.get(browser);
+      if (!queued || !this.slots.has(browser)) return;
+      this.queuedAgentReleases.delete(browser);
+      for (const [agentId, attempts] of queued) this._releaseAgentIn(browser, agentId, attempts);
+    }, this.agentReleaseFlushDelayMs);
+    timer.unref?.();
+    this.agentReleaseFlushTimers.set(browser, timer);
+  }
+
+  private _clearAgentReleases(): void {
+    for (const timer of this.relayAgentReleaseTimers.values()) clearTimeout(timer);
+    for (const timer of this.agentReleaseFlushTimers.values()) clearTimeout(timer);
+    this.relayAgentReleaseTimers.clear();
+    this.agentReleaseFlushTimers.clear();
+    this.relayAgents.clear();
+    this.queuedAgentReleases.clear();
   }
 
   private _parseHeartbeatPing(
@@ -2417,8 +4077,24 @@ export class WebSocketBridge {
       return;
     }
 
+    // A phone is reached only by name. Its frame takes the same step as this
+    // process's own calls before anything is recorded or forwarded.
+    if (target.slot.kind === 'android') {
+      this._forwardRelayFrameToPhone(clientId, target.slot, parsed);
+      return;
+    }
+
     // Track origin so we can route the response back
-    this.messageOrigin.set(msg.id, { origin: clientId, browser: target.slot.key });
+    this.messageOrigin.set(msg.id, {
+      origin: clientId,
+      browser: target.slot.key,
+      ...(msg.type === 'agent:register' ? { registers: true } : {}),
+    });
+    const frameAgentId = msg.payload && typeof msg.payload === 'object'
+      ? (msg.payload as { agentId?: unknown }).agentId
+      : undefined;
+    if (msg.type === 'agent:release') this._forgetRelayAgent(clientId, frameAgentId);
+    else this._noteRelayAgent(clientId, frameAgentId, target.slot.key);
 
     // Forward to the browser. `browser` is this hub's own routing: an
     // extension is sent the frame without it.
@@ -2488,6 +4164,7 @@ export class WebSocketBridge {
     const previouslyConnected = this.relayExtensionConnected;
     this.relayBrowsers = parseRoster(state.browsers);
     this.relayRefusedBrowsers = parseRefusals(state.refusedBrowsers);
+    this.relaySleepingBrowsers = parseSleeping(state.sleepingBrowsers);
     this.relayHubVersion = typeof state.hubVersion === 'string' && state.hubVersion.length <= 32
       ? state.hubVersion
       : null;
@@ -2511,6 +4188,16 @@ export class WebSocketBridge {
         this._rejectOnBrowserDisconnect(id, pending, this.lastDisconnectReason);
       }
     }
+    // Only the two phone listener names are read. Anything else a hub lists
+    // there, or a list that is not a list, says nothing of the phone.
+    this.relayHubPhoneListeners.clear();
+    if (Array.isArray(state.capabilities)) {
+      for (const capability of state.capabilities as unknown[]) {
+        if (capability === 'phone-wifi') this.relayHubPhoneListeners.add('wifi');
+        if (capability === 'phone-cable') this.relayHubPhoneListeners.add('cable');
+      }
+    }
+    this._notePhoneListenerRole();
   }
 
   private _rejectOnBrowserDisconnect(id: string, pending: PendingRequest, cause: string | null): void {
@@ -2537,6 +4224,8 @@ export class WebSocketBridge {
       this.activeHubInstanceId = null;
       this.relayExtensionConnected = false;
       this.connected = false;
+      this.relayHubPhoneListeners.clear();
+      this._notePhoneListenerRole();
 
       let welcomed = false;
       let handshakeSettled = false;
@@ -2679,16 +4368,28 @@ export class WebSocketBridge {
         this.relayBrowsers = null;
         this.relayRefusedBrowsers = [];
         this.relayHubVersion = null;
+        this.relayHubPhoneListeners.clear();
         this.lastDisconnectReason = 'hub_disconnected';
         console.error(`[FSB Bridge ${this.instanceId}] Relay mode: disconnected from hub`);
+        // Until the next hub is found, a phone listener this process holds
+        // stays and none is opened (phoneListenerRole 'wait').
+        this._notePhoneListenerRole();
 
         // Reject all pending requests
+        // A call in flight to a phone this process holds was never the
+        // hub's to carry. It is set aside and goes on waiting for the phone.
+        const putBackHeldPhoneCalls = this._setAsideHeldPhoneCalls();
         for (const [id, pending] of this.pendingRequests) {
           clearTimeout(pending.timeout);
           pending.reject(new Error('Lost connection to hub'));
           this.pendingRequests.delete(id);
+          // A call that went out on a socket of this process's own left a
+          // route. Where its caller has been failed the route goes too, or
+          // isIdle() stays false.
+          this.messageOrigin.delete(id);
         }
         this.progressListeners.clear();
+        putBackHeldPhoneCalls();
 
         if (this.intentionalClose) return;
         if (handedOff) {
@@ -2821,6 +4522,10 @@ export class WebSocketBridge {
    * Handle a response message routed from the hub back to this relay client.
    */
   private _handleRelayResponse(resp: MCPResponse): void {
+    // A call that went to a phone this process holds is that phone's to
+    // answer. A frame from the hub that names its id settles nothing.
+    if (this.messageOrigin.get(resp.id)?.origin === 'local') return;
+
     // Progress notifications
     if (resp.type === 'mcp:progress') {
       const listener = this.progressListeners.get(resp.id);
@@ -3069,6 +4774,11 @@ export class WebSocketBridge {
     this.retiredHubSockets.add(hubSocket);
     this.retiredHubConnection = hubSocket;
     this.retiredRequestIds = new Set(this.pendingRequests.keys());
+    // A call to a phone this process holds is not the old hub's to answer,
+    // and does not fail when the old hub's socket closes.
+    for (const [id, pending] of this.pendingRequests) {
+      if (this._heldPhoneCall(pending)) this.retiredRequestIds.delete(id);
+    }
     if (this.hubConnection === hubSocket) this.hubConnection = null;
     // No extension is attached to this hub yet; it moves here once the old
     // hub closes its socket. As a hub this process reads its own slots, which
@@ -3077,6 +4787,7 @@ export class WebSocketBridge {
     this.relayLastExtensionHeartbeatAt = null;
     this.relayExtensionAttachment = null;
     this.relayBrowsers = null;
+    this.relayHubPhoneListeners.clear();
     this.reconnectDelay = 0;
     this.daemonDeferrals = 0;
     this._cancelHubClaimRetry();
@@ -3123,6 +4834,10 @@ export class WebSocketBridge {
       clearTimeout(pending.timeout);
       this.pendingRequests.delete(id);
       this.progressListeners.delete(id);
+      // A call to a held phone is not noted at the takeover (_takeOverHub).
+      // Should a call that left a route here be failed all the same, its
+      // route goes with it.
+      if (this.messageOrigin.get(id)?.origin === 'local') this.messageOrigin.delete(id);
       pending.reject(new Error('Lost connection to hub'));
     }
     this.retiredRequestIds.clear();
@@ -3252,6 +4967,11 @@ export class WebSocketBridge {
    */
   private _advanceHubHandoff(handoff: HubHandoff): void {
     if (this.hubHandoff !== handoff || this.mode !== 'hub') return;
+    // A phone held through a listener of this process is not handed over and stays in slots, so it does not keep a drain going.
+    if (handoff.phase === 'draining' && this._onlyListenerPhonesLeft()) {
+      this._finishHubHandoff(handoff);
+      return;
+    }
     if (
       handoff.phase === 'draining'
       && (

@@ -10,7 +10,7 @@
  *   - getOrCreateInstallUuid() -> Promise<string|null>
  *       Lazy-mint or reuse the install UUID; null on storage error.
  *   - isTelemetryOptedOut() -> Promise<boolean>
- *       Returns true ONLY when the user has explicitly toggled OFF; default false.
+ *       Returns true on opt-out or an unreadable preference.
  *   - setTelemetryOptOut(value) -> Promise<void>
  *       Writes Boolean(value) under fsbTelemetryOptOut.
  *   - FSB_INSTALL_UUID_KEY = 'fsbInstallUuid'
@@ -126,21 +126,17 @@ function getOrCreateInstallUuid() {
  * Read the current telemetry opt-out state.
  *
  * Default is false (telemetry ON) -- per D-02 the consent model is OPT-OUT.
- * Returns true ONLY when chrome.storage.local.fsbTelemetryOptOut === true.
- *
- * On storage error: returns false (treat as ON; the downstream collector gates
- * on a null UUID separately, so a storage failure doesn't accidentally leak
- * data -- the UUID read in getOrCreateInstallUuid() returns null on the same
- * failure mode, which makes the collector no-op upstream of this check).
+ * A missing preference enables reporting. An unreadable or malformed preference
+ * suspends it until the next successful read.
  *
  * @returns {Promise<boolean>} true if user has opted out; false otherwise.
  */
 async function isTelemetryOptedOut() {
   try {
     var data = await chrome.storage.local.get([FSB_TELEMETRY_OPT_OUT_KEY]);
-    return !!(data && data[FSB_TELEMETRY_OPT_OUT_KEY] === true);
+    return !data || (data[FSB_TELEMETRY_OPT_OUT_KEY] !== undefined && data[FSB_TELEMETRY_OPT_OUT_KEY] !== false);
   } catch (_e) {
-    return false;
+    return true;
   }
 }
 
@@ -156,7 +152,13 @@ async function isTelemetryOptedOut() {
  * @returns {Promise<void>}
  */
 async function setTelemetryOptOut(value) {
-  await chrome.storage.local.set({ [FSB_TELEMETRY_OPT_OUT_KEY]: Boolean(value) });
+  // Persist the new window with the switch even if the worker is asleep.
+  await chrome.storage.local.set({
+    [FSB_TELEMETRY_OPT_OUT_KEY]: Boolean(value),
+    fsbUsageReportingSince: Date.now(),
+    fsbTelemetryQueue: [],
+    fsbFailureDiagnosticsConsentGeneration: crypto.randomUUID()
+  });
 }
 
 // ---------------------------------------------------------------------------

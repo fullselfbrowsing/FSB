@@ -44,6 +44,9 @@
    * @param {boolean} [options.allowUnownedClaim] Permit a recovery caller to
    *                           continue with a tab that has no owner. This does
    *                           not permit cross-agent access.
+   * @param {boolean} [options.allowOrphanTarget] Permit close_tab to target an
+   *                           orphan: a tab an agent opened and then left.
+   *                           Tabs the user opened are never orphans.
    * @returns {Promise<{tabId:number, ownershipToken:string|null, skipGate:boolean}
    *           | {success:false, code:string, agentId?:string, tabIds?:number[]}>}
    */
@@ -99,6 +102,14 @@
           && options.allowUnownedClaim === true
           && hasOwnerAuthority
           && ownerAgentId === null) {
+        return { tabId: explicitTabId, ownershipToken: null, skipGate: false };
+      }
+      if (options
+          && options.allowOrphanTarget === true
+          && hasOwnerAuthority
+          && ownerAgentId === null
+          && typeof reg.isOrphanTab === 'function'
+          && reg.isOrphanTab(explicitTabId)) {
         return { tabId: explicitTabId, ownershipToken: null, skipGate: false };
       }
       return {

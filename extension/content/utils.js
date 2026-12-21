@@ -100,7 +100,8 @@
     if (FSB_HOST_IDS.has(el.id)) return true;
     // data-fsb-id is not a marker for FSB's own UI: get_dom_snapshot stamps it
     // on the page elements it reports. Treating it as one hid every reported
-    // element from later page snapshots and read_page.
+    // element from later page snapshots and read_page, and let a stamped page
+    // overlay pass the obstruction checks.
     // Walk up to check if any ancestor is an FSB host
     if (el.closest) {
       for (const id of FSB_HOST_IDS) {

@@ -908,13 +908,13 @@
 
     while (node && node !== document) {
       if (node.nodeType === Node.ELEMENT_NODE) {
-        let selector = node.tagName.toLowerCase();
+        let selector = CSS.escape(node.tagName.toLowerCase());
         if (node.id) {
           selector = `#${CSS.escape(node.id)}`;
         } else if (node.className && typeof node.className === 'string') {
           const classes = node.className.trim().split(/\s+/).filter(c => c);
           if (classes.length > 0) {
-            selector += `.${classes[0]}`;
+            selector += `.${CSS.escape(classes[0])}`;
           }
         }
         path.unshift(selector);
@@ -1864,11 +1864,11 @@
       prioritizeViewport = true,
       taskType = 'general',
       guideSelectors = null,
-      viewportComplete = false,
-      shadowRoots = false
+      viewportComplete = false
     } = options;
 
-    // Stage 1: Get potentially relevant elements
+    // Stage 1: Get potentially relevant elements, including those inside the
+    // page's open shadow roots (web components)
     const candidateSelector =
       'button, a, input, select, textarea, ' +
       '[role="button"], [role="link"], [role="textbox"], [role="checkbox"], [role="radio"], ' +
@@ -1876,11 +1876,14 @@
       '[onclick], [tabindex]:not([tabindex="-1"]), ' +
       'label, [contenteditable="true"], summary, details';
     const candidates = document.querySelectorAll(candidateSelector);
+    const candidateArray = Array.from(candidates);
+    if (typeof FSB.getOpenShadowRoots === 'function') {
+      for (const root of FSB.getOpenShadowRoots({ fresh: true })) {
+        candidateArray.push(...root.querySelectorAll(candidateSelector));
+      }
+    }
 
     // Stage 1b: Inject canvas-based editor elements
-    const candidateArray = Array.from(candidates);
-    // The page snapshot also lists controls inside open shadow roots (see renderedChildren).
-    if (shadowRoots) candidateArray.push(...inOpenShadowRoots(candidateSelector));
     // Access isCanvasBasedEditor via FSB namespace (defined in messaging.js)
     if (FSB.isCanvasBasedEditor && FSB.isCanvasBasedEditor()) {
       const canvasEditorSelectors = [
@@ -1992,6 +1995,7 @@
         }
       });
       if (relaxed.length > 0) {
+        FSB.lastElementFilter = { total: relaxed.length, kept: Math.min(relaxed.length, maxElements) };
         return relaxed.slice(0, maxElements);
       }
     }
@@ -2005,6 +2009,8 @@
     // Sort by score descending, take top maxElements
     scored.sort((a, b) => b.score - a.score);
     const topElements = scored.slice(0, maxElements);
+    // The page snapshot reports from this whether it left elements out.
+    FSB.lastElementFilter = { total: scored.length, kept: topElements.length };
 
     // Ensure contenteditable editors aren't crowded out
     const hasContentEditable = topElements.some(
@@ -2023,6 +2029,15 @@
   }
 
 
+  // Landmark regions, in priority order: most specific first
+  const REGION_SELECTORS = [
+    ['dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]', '@dialog'],
+    ['nav, [role="navigation"]', '@nav'],
+    ['header, [role="banner"]', '@header'],
+    ['footer, [role="contentinfo"]', '@footer'],
+    ['aside, [role="complementary"]', '@aside']
+  ];
+
   /**
    * Classify an element into a landmark region using element.closest().
    * Returns a region string like @dialog, @nav, @header, @footer, @aside, @main.
@@ -2031,13 +2046,36 @@
    * @returns {string} Region tag
    */
   function getRegion(el) {
-    // Priority order: most specific first
-    if (el.closest('dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]')) return '@dialog';
-    if (el.closest('nav, [role="navigation"]')) return '@nav';
-    if (el.closest('header, [role="banner"]')) return '@header';
-    if (el.closest('footer, [role="contentinfo"]')) return '@footer';
-    if (el.closest('aside, [role="complementary"]')) return '@aside';
+    for (const [selector, region] of REGION_SELECTORS) {
+      // closest() stops at a shadow root, so a web component's content takes
+      // the region its host sits in.
+      for (let node = el; node; node = node.getRootNode().host) {
+        if (node.closest(selector)) return region;
+      }
+    }
     return '@main'; // default fallback
+  }
+
+  /**
+   * The nodes a page walk visits under `node`: the content of its open shadow
+   * root when it has one (that root's slots show the light children assigned
+   * to them), otherwise its own children. Closed roots stay private.
+   * @param {Element} node
+   * @returns {NodeList}
+   */
+  function renderedChildNodes(node) {
+    return node.shadowRoot ? node.shadowRoot.childNodes : node.childNodes;
+  }
+
+  /**
+   * The nodes a <slot> shows: those assigned to it or, with none, its own
+   * fallback content.
+   * @param {HTMLSlotElement} slot
+   * @returns {Node[]|NodeList}
+   */
+  function slotContent(slot) {
+    const assigned = typeof slot.assignedNodes === 'function' ? slot.assignedNodes({ flatten: true }) : [];
+    return assigned.length > 0 ? assigned : slot.childNodes;
   }
 
 
@@ -2164,9 +2202,8 @@
       // getComputedStyle can fail for detached nodes
     }
 
-    // Skip zero-dimension elements (but allow zero-size inline elements like <br>,
-    // and a <slot>, which draws no box of its own while the nodes it shows do)
-    if (tag !== 'br' && tag !== 'hr' && tag !== 'slot') {
+    // Skip zero-dimension elements (but allow zero-size inline elements like <br>)
+    if (tag !== 'br' && tag !== 'hr') {
       try {
         const rect = node.getBoundingClientRect();
         if (rect.width === 0 && rect.height === 0 && node.children.length === 0) return false;
@@ -2179,46 +2216,6 @@
   }
 
   /**
-   * The children a page walker visits, as the page shows them: an open shadow
-   * root's content stands in for the element's own children, and a <slot>
-   * gives the nodes assigned to it, else its fallback content. Closed roots
-   * stay out, and so do FSB's own overlays.
-   * Found live: a terms checkbox inside a custom element's open shadow root
-   * never reached the snapshot or read_page, so the model could not tick it
-   * and the order button stayed disabled.
-   * @param {Node} node
-   * @returns {ArrayLike<Node>}
-   */
-  function renderedChildren(node) {
-    if (node.shadowRoot && !isFsbElement(node)) return node.shadowRoot.childNodes;
-    if (node.localName === 'slot' && typeof node.assignedNodes === 'function') {
-      const assigned = node.assignedNodes({ flatten: true });
-      if (assigned.length) return assigned;
-    }
-    return node.childNodes;
-  }
-
-  /**
-   * Elements matching a selector inside the page's open shadow roots, nested
-   * roots included. document.querySelectorAll never looks inside them.
-   * @param {string} selector
-   * @returns {Element[]}
-   */
-  function inOpenShadowRoots(selector) {
-    const found = [];
-    const search = (root) => {
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
-      for (let el = walker.nextNode(); el; el = walker.nextNode()) {
-        if (!el.shadowRoot || isFsbElement(el)) continue;
-        found.push(...el.shadowRoot.querySelectorAll(selector));
-        search(el.shadowRoot);
-      }
-    };
-    if (document.documentElement) search(document.documentElement);
-    return found;
-  }
-
-  /**
    * Format an interactive element as an inline backtick reference.
    * Format: `e5: button "Submit" [disabled]`
    * @param {Element} node - DOM element
@@ -2228,22 +2225,17 @@
    */
   function formatInlineRef(node, refMap, guideAnnotations) {
     // Find ref for this element
-    let ref = null;
-    for (const [r, entry] of refMap.map.entries()) {
-      const el = entry.element.deref();
-      if (el === node) {
-        ref = r;
-        break;
-      }
-    }
+    const ref = refMap.refFor(node);
     if (!ref) return '';
 
     const tag = node.tagName.toLowerCase();
-    const role = getImplicitRole(node) || tag;
+    // Role and name as buildMarkdownSnapshot registered them, earlier in the
+    // same synchronous pass, so the page cannot have changed in between.
+    const entry = refMap.map.get(ref);
+    const role = entry ? entry.role : (getImplicitRole(node) || tag);
 
     // Accessible name (truncated to 60 chars)
-    const accName = computeAccessibleName(node);
-    const name = accName?.name || '';
+    const name = entry ? entry.fullName : (computeAccessibleName(node)?.name || '');
     const truncName = name.length > 60 ? name.substring(0, 57) + '...' : name;
 
     let parts = [`${ref}: ${role}`];
@@ -2381,7 +2373,7 @@
   function walkDOMToMarkdown(root, interactiveSet, refMap, guideAnnotations) {
     function containsOtherInteractive(node) {
       for (const other of interactiveSet) {
-        if (other !== node && node.contains(other)) return true;
+        if (other !== node && FSB.composedContains(node, other)) return true;
       }
       return false;
     }
@@ -2424,6 +2416,13 @@
 
       if (node.nodeType !== Node.ELEMENT_NODE) return;
 
+      // A slot draws no box of its own, so it is read before the visibility
+      // check: it shows the light-DOM nodes assigned to it.
+      if (node.localName === 'slot') {
+        for (const child of slotContent(node)) visit(child);
+        return;
+      }
+
       // Skip hidden elements (entire subtree)
       if (!isVisibleForSnapshot(node)) return;
 
@@ -2452,7 +2451,7 @@
           currentLine += refStr;
         }
         if (containsOtherInteractive(node)) {
-          for (const child of renderedChildren(node)) {
+          for (const child of renderedChildNodes(node)) {
             visit(child);
           }
         }
@@ -2554,8 +2553,8 @@
       // Lists: increment depth
       if (tag === 'ul' || tag === 'ol') listDepth++;
 
-      // Recurse children
-      for (const child of renderedChildren(node)) {
+      // Recurse children (a web component's open shadow root in place of them)
+      for (const child of renderedChildNodes(node)) {
         visit(child);
       }
 
@@ -2637,8 +2636,7 @@
       viewportComplete: true,
       prioritizeViewport: true,
       taskType: 'general',
-      guideSelectors,
-      shadowRoots: true
+      guideSelectors
     });
 
     // c. Build interactiveSet and register each in refMap
@@ -2646,16 +2644,20 @@
     let elementCount = 0;
 
     for (const el of elements) {
-      const sels = generateSelectors(el);
-      const cssSelector = sels.find(s => typeof s === 'string' ? !s.startsWith('//') : !s.selector?.startsWith('//'));
-      // Inside a shadow root a plain selector finds nothing from the document; a
-      // ">>>" path does, so a stale ref still resolves (querySelectorWithShadow).
-      const primarySelector = isInShadowDOM(el) ? getShadowPath(el)
-        : (typeof cssSelector === 'string' ? cssSelector : (cssSelector?.selector || sels[0]?.selector || sels[0] || ''));
+      // An element inside a web component gets a ">>>" path through its
+      // hosts: a selector generated for it alone matches nothing in the page.
+      let primarySelector;
+      if (isInShadowDOM(el)) {
+        primarySelector = getShadowPath(el);
+      } else {
+        const sels = generateSelectors(el);
+        const cssSelector = sels.find(s => typeof s === 'string' ? !s.startsWith('//') : !s.selector?.startsWith('//'));
+        primarySelector = typeof cssSelector === 'string' ? cssSelector : (cssSelector?.selector || sels[0]?.selector || sels[0] || '');
+      }
       const role = getImplicitRole(el) || el.tagName.toLowerCase();
       const accName = computeAccessibleName(el);
       const nameStr = accName?.name || '';
-      refMap.register(el, primarySelector, role, nameStr.substring(0, 60));
+      refMap.register(el, primarySelector, role, nameStr.substring(0, 60), nameStr);
       interactiveSet.add(el);
       elementCount++;
     }
@@ -2752,13 +2754,8 @@
     // Include focused element ref if applicable
     const active = document.activeElement;
     if (active && active !== document.body && active !== document.documentElement) {
-      for (const [ref, entry] of refMap.map.entries()) {
-        const el = entry.element.deref();
-        if (el && el === active) {
-          metaHeader += ` | Focus: ${ref}`;
-          break;
-        }
-      }
+      const focusRef = refMap.refFor(active);
+      if (focusRef) metaHeader += ` | Focus: ${focusRef}`;
     }
 
     // g. Organize output by regions with ## headings
@@ -2862,9 +2859,20 @@
     let listDepth = 0;
     let totalChars = 0;
     let truncated = false;
+    // The list number, bullet, heading or quote mark that opened the current
+    // line. A line holding only that mark belongs to an element whose content
+    // was skipped (off screen, hidden, or placed in child blocks), so it is
+    // not written.
+    let lineMarker = null;
+    // True right after an opening ** / * / ` mark, so the text that follows
+    // is not separated from it by a space.
+    let markOpened = false;
 
     function flushLine() {
-      if (currentLine.trim()) {
+      const trimmed = currentLine.trim();
+      // A line of nothing but ** / * / ` marks is formatting around content
+      // that was written on other lines.
+      if (trimmed && currentLine !== lineMarker && !/^[*`]+$/.test(trimmed)) {
         const line = currentLine.trimEnd();
         totalChars += line.length + 1; // +1 for newline
         if (totalChars > MAX_CHARS) {
@@ -2874,6 +2882,8 @@
         lines.push(line);
       }
       currentLine = '';
+      lineMarker = null;
+      markOpened = false;
     }
 
     function getListIndex(node) {
@@ -2893,15 +2903,23 @@
       if (node.nodeType === Node.TEXT_NODE) {
         const text = node.textContent.replace(/\s+/g, ' ').trim();
         if (text) {
-          if (currentLine && !currentLine.endsWith(' ') && !currentLine.endsWith('\n')) {
+          if (currentLine && !markOpened && !currentLine.endsWith(' ') && !currentLine.endsWith('\n')) {
             currentLine += ' ';
           }
           currentLine += text;
+          markOpened = false;
         }
         return;
       }
 
       if (node.nodeType !== Node.ELEMENT_NODE) return;
+
+      // A slot draws no box of its own, so it is read before the visibility
+      // check: it shows the light-DOM nodes assigned to it.
+      if (node.localName === 'slot') {
+        for (const child of slotContent(node)) visit(child);
+        return;
+      }
 
       // Skip hidden elements
       if (!isVisibleForSnapshot(node)) return;
@@ -2923,7 +2941,10 @@
       // Image handling (alt text only)
       if (tag === 'img') {
         const alt = node.getAttribute('alt') || '';
-        if (alt) currentLine += `[Image: ${alt}]`;
+        if (alt) {
+          currentLine += `[Image: ${alt}]`;
+          markOpened = false;
+        }
         return;
       }
 
@@ -2934,12 +2955,15 @@
         if (/^h[1-6]$/.test(tag)) {
           const level = parseInt(tag[1]);
           currentLine = '#'.repeat(level) + ' ';
+          lineMarker = currentLine;
         } else if (tag === 'li') {
           const parent = node.parentElement?.tagName.toLowerCase();
           const prefix = parent === 'ol' ? `${getListIndex(node)}. ` : '- ';
           currentLine = '  '.repeat(listDepth) + prefix;
+          lineMarker = currentLine;
         } else if (tag === 'blockquote') {
           currentLine = '> ';
+          lineMarker = currentLine;
         } else if (tag === 'hr') {
           lines.push('---');
           return;
@@ -2985,10 +3009,17 @@
         return;
       }
 
-      // Inline formatting
-      if (tag === 'strong' || tag === 'b') currentLine += '**';
-      if (tag === 'em' || tag === 'i') currentLine += '*';
-      if (tag === 'code') currentLine += '`';
+      // Inline formatting. An element with no text of its own (an icon font
+      // <i>, say) gets no marks: five empty star icons read as "**********".
+      const inlineMark = (tag === 'strong' || tag === 'b') ? '**'
+        : (tag === 'em' || tag === 'i') ? '*'
+          : tag === 'code' ? '`' : '';
+      const marked = inlineMark !== '' && node.textContent.trim() !== '';
+      if (marked) {
+        if (currentLine && !markOpened && !currentLine.endsWith(' ')) currentLine += ' ';
+        currentLine += inlineMark;
+        markOpened = true;
+      }
 
       // Links (text with URL)
       if (tag === 'a') {
@@ -2997,8 +3028,10 @@
         if (linkText && href && href !== '#') {
           const truncHref = href.length > 60 ? href.substring(0, 57) + '...' : href;
           currentLine += `[${linkText}](${truncHref})`;
+          markOpened = false;
         } else if (linkText) {
           currentLine += linkText;
+          markOpened = false;
         }
         return;
       }
@@ -3006,17 +3039,23 @@
       // Lists
       if (tag === 'ul' || tag === 'ol') listDepth++;
 
-      // Recurse
-      for (const child of renderedChildren(node)) {
+      // Recurse (a web component's open shadow root in place of its children)
+      for (const child of renderedChildNodes(node)) {
         visit(child);
       }
 
       if (tag === 'ul' || tag === 'ol') listDepth--;
 
       // Inline formatting close
-      if (tag === 'code') currentLine += '`';
-      if (tag === 'em' || tag === 'i') currentLine += '*';
-      if (tag === 'strong' || tag === 'b') currentLine += '**';
+      if (marked) {
+        if (markOpened && currentLine.endsWith(inlineMark)) {
+          // Nothing was written inside (its text was skipped): drop the mark.
+          currentLine = currentLine.slice(0, -inlineMark.length);
+        } else {
+          currentLine += inlineMark;
+        }
+        markOpened = false;
+      }
 
       if (isBlockElement(tag)) flushLine();
     }

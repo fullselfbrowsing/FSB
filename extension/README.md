@@ -1,6 +1,6 @@
 # FSB Chrome Extension
 
-`extension/` is the unpacked Chrome extension package for FSB v0.9.99. Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) for automatic updates. To connect an existing agent, follow the [MCP quick start](../mcp/README.md#quick-start).
+`extension/` is the unpacked Chrome extension package for FSB v1.0.0. Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) for automatic updates. To connect an existing agent, follow the [MCP quick start](../mcp/README.md#quick-start).
 
 ## Give FSB a task
 
@@ -8,7 +8,7 @@ Open any website and click FSB in the toolbar. A bar opens at the bottom of the 
 
 In the control panel choose an AI provider, select a model, and test the connection first. Hosted providers use your configured API key. LM Studio uses a reachable local model endpoint. Local CLI delegation has its own connection settings for Claude Code and Grok Build.
 
-The Safari build runs MCP-only: an agent you connect through the [MCP quick start](../mcp/README.md#quick-start) drives the browser, the pill shows what it does, and the toolbar icon opens the control panel. A Chrome build can run the same way with `CHROME_BUILT_IN_AI` in `utils/platform-adapter.js` set to `false` ([decision 0038](../design-system/decisions/0038-autopilot-back-on-in-chrome.md)).
+The Safari build runs MCP-only: an agent you connect through the [MCP quick start](../mcp/README.md#quick-start) drives the browser, the pill shows what it does, and the toolbar icon opens the control panel. A Chrome build can run the same way with `CHROME_BUILT_IN_AI` in `utils/platform-adapter.js` set to `false` ([decision 0051](../design-system/decisions/0051-autopilot-back-on-in-chrome.md)).
 
 Try “Open FSB’s About page in a new tab. Find the demo trailer and give me its title and YouTube link.” The pill shows progress while the extension reads the page. The control panel's Memory page holds your session history and what FSB has learned. Open a past session there to inspect its steps, or choose Watch to play back its page recording.
 
@@ -46,7 +46,6 @@ Google Sheets capabilities reuse an already signed-in, agent-owned spreadsheet t
 | `ws/` | Local MCP bridge client and MCP tool dispatcher. |
 | `vault/` | The FSB vault: site matching, one-time codes, the KeePass (KDBX 4) engine, storage, the PIN and its key, the service-worker vault and fills, and the Vault page's import and export helpers. |
 | `lib/` | Vendored libraries (including kdbxweb, hash-wasm's Argon2, and xmldom for the vault, listed in `lib/vault-libs.json`) plus memory and visualization subsystems. |
-| `site-guides/` | Domain and category-specific automation guidance. |
 | `config/` | Defaults, migration, and secure encrypted configuration. |
 | `assets/` | Icons, logos, and screenshots. |
 

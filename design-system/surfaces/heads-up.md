@@ -1,6 +1,6 @@
 # Heads up
 
-Status: current. It replaced the side panel and the popup ([decision 0041](../decisions/0041-heads-up-replaces-the-side-panel.md)).
+Status: current. It replaced the side panel and the popup ([decision 0054](../decisions/0054-heads-up-replaces-the-side-panel.md)).
 
 ## What it is
 
@@ -97,12 +97,13 @@ The overlay family, `--fsb-ov-*` in [`overlay.css`](../tokens/overlay.css). Neve
 | Card | 0.46s, `cubic-bezier(0.5, 0, 0.15, 1.22)`, from 8px lower, 96% scale and a 4px blur; out in 0.26s |
 | Leaving | the bar fades in one beat of 300ms (`PILL_QUICK_EXIT_MS`); the pill's own exit is in [overlays](overlays.md#motion) |
 
-The overshoot is the recorded exception in [0041](../decisions/0041-heads-up-replaces-the-side-panel.md). **Reduced motion:** no transitions; everything appears and goes at once.
+The overshoot is the recorded exception in [0054](../decisions/0054-heads-up-replaces-the-side-panel.md). **Reduced motion:** no transitions; everything appears and goes at once.
 
 ## Copy and i18n
 
 - **Helpers.** The bar uses `ov(key, english, subs)`. The frame uses `say` for its own keys and `line` for sentences other surfaces share, found by their English text in the exact maps.
-- **Keys** start with `headsup_`, in all ten catalogs.
+- **Keys** start with `headsup_`, in every catalog.
+- **Reading direction.** The frame takes `dir` from the interface language, and its layout uses logical properties. In Hebrew and Arabic, what the user and the model wrote reads in the direction of its own script, and commands and code stay left to right ([decision 0037](../decisions/0037-hebrew-and-right-to-left-layout.md)). The bar on the page keeps its geometry in every language: it follows the corner the user docked the pill to.
 - **Not translated:** what the user and the model wrote, step labels a page named, agent names and codes. They carry `translate="no"` or show as sent.
 - **The gate.** [`verify-extension-copy.mjs`](../../scripts/verify-extension-copy.mjs) lists the frame's page and script and the content script in `SCOPE`.
 
@@ -146,4 +147,4 @@ The overshoot is the recorded exception in [0041](../decisions/0041-heads-up-rep
 - The code named above, `fsbHeadsUp` and `fsbOnActionClicked` in [`background.js`](../../extension/background.js), and [`pill-placement.js`](../../extension/content/pill-placement.js).
 - The "Autopilot redesign" canvas, 9 boards beside the prototype: StateCompose, StateTyped, StateRun, StateSteer, StateDone, StateHistory, StateMini, MotionCompose and MotionSteer. The boards draw no failed run, opened conversation, permission, replay or locked tab; those follow the same card.
 - Differences from the boards: a click outside closes the bar without a scrim, the box grows for a long task, and an answer stays up while a follow-up is written.
-- Decisions: [0008](../decisions/0008-status-pill-replaces-progress-card.md), [0009](../decisions/0009-secret-input-in-extension-frame.md), [0030](../decisions/0030-pill-placement.md), [0039](../decisions/0039-composer-stays-live-during-a-pi-run.md), [0041](../decisions/0041-heads-up-replaces-the-side-panel.md).
+- Decisions: [0008](../decisions/0008-status-pill-replaces-progress-card.md), [0009](../decisions/0009-secret-input-in-extension-frame.md), [0030](../decisions/0030-pill-placement.md), [0052](../decisions/0052-composer-stays-live-during-a-pi-run.md), [0054](../decisions/0054-heads-up-replaces-the-side-panel.md).

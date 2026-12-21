@@ -225,6 +225,9 @@ export async function startHttpServer(options: HttpServerOptions): Promise<Runni
           if (transport.sessionId) {
             sessions.delete(transport.sessionId);
           }
+          // The session's agents end with it, so the tabs they opened become
+          // orphans another agent may close.
+          void runtime.agentScope.releaseAll(runtime.bridge, 'mcp-session-closed').catch(() => {});
         };
 
         if (startBrowser) runtime.agentScope.startIn(startBrowser);

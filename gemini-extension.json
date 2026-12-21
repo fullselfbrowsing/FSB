@@ -1,13 +1,13 @@
 {
   "name": "fsb",
-  "version": "0.95.0",
+  "version": "1.0.0",
   "description": "FSB (Full Self Browsing): drive your real, signed-in Chrome through MCP. DOM-first browser automation; needs the FSB Chrome extension.",
   "mcpServers": {
     "fsb": {
       "command": "npx",
       "args": [
         "-y",
-        "fsb-mcp-server"
+        "fsb-mcp-server@latest"
       ]
     }
   },

@@ -1059,11 +1059,13 @@ export async function waitForExtensionConnection(
   pollMs = 100,
 ): Promise<boolean> {
   const deadline = Date.now() + timeoutMs;
+  // The extension, as the name says. isConnected is also true for a phone,
+  // which is no extension. With no phone attached the two are the same.
   while (Date.now() < deadline) {
-    if (bridge.isConnected) return true;
+    if (bridge.topology.extensionConnected) return true;
     await sleep(pollMs);
   }
-  return bridge.isConnected;
+  return bridge.topology.extensionConnected;
 }
 
 export async function collectBridgeDiagnostics(options: {

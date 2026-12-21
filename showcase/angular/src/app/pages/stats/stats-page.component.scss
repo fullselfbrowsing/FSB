@@ -189,6 +189,21 @@
   box-shadow: none;
 }
 
+.session-token-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+
+  th, td {
+    padding: 0.4rem;
+    text-align: end;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  th:first-child { text-align: start; }
+}
+
 .stats-tab-metrics {
   flex: 0 1 auto;
   min-width: 0;

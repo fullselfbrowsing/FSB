@@ -30,7 +30,24 @@ export interface FSBTelemetryRegion {
  * request-time snapshot of installs seen in the preceding ten minutes. Active
  * agent totals include only installs that supplied a trusted v2 registry count.
  */
+export interface SessionTokenTotals {
+  tokens: number;
+  tasks: number;
+  cached_tokens: number;
+  cache_known_tokens: number;
+  by_client: Record<string, number>;
+  by_task_type: Record<'fsb_only' | 'mixed' | 'unknown', number>;
+  by_source: Record<'measured' | 'estimated', number>;
+}
+
 export interface FSBTelemetryHeadline {
+  session_tokens?: {
+    version: 1;
+    since: string | null;
+    cumulative: SessionTokenTotals;
+    last_24h: SessionTokenTotals;
+    d30: Array<{day_utc: string; session_tokens: number}>;
+  };
   /** Request-time active snapshot timestamp. */
   generated_at: string;
   /** Latest aggregate UTC day, or null while aggregate tables are empty. */
@@ -57,7 +74,7 @@ export interface FSBTelemetryHeadline {
   active_metric_semantics?: 'reported_registry_count_v2';
   /** Deprecated compatibility alias for users_365d; not a lifetime count. */
   total_users: number;
-  /** Distinct installs represented in the retained 365-day rollup window. */
+  /** Distinct installs seen in the past 365 UTC days. */
   users_365d: number;
   /** Deprecated unavailable field; anonymous telemetry cannot count lifetime agents. */
   total_agents_lifetime: number | null;
@@ -76,7 +93,7 @@ export interface FSBTelemetryHeadline {
   /** Latest day's coarse region aggregate with a k>=5 floor. */
   popular_regions: FSBTelemetryRegion[];
   /**
-   * Last-known coarse region per install across the retained 365-day rollups,
+   * Last-known coarse region per install over the past 365 UTC days,
    * k>=5 floored (city, else state, else country, else 'Other'). Powers the
    * globe so location survives the 7-day raw-event wipe.
    */
@@ -99,6 +116,7 @@ export interface FSBTelemetryHeadline {
  * server collapses them so the client never sees a 2-D bar.
  */
 export interface FSBTelemetrySeriesPoint {
+  session_tokens?: number;
   /** ISO calendar date in UTC, format YYYY-MM-DD. */
   day_utc: string;
   unique_installs: number;
@@ -124,6 +142,7 @@ export interface FSBTelemetrySeriesPoint {
  * these numeric series and are only present on the headline endpoint.
  */
 export interface FSBTelemetrySeries {
+  session_series?: Array<{day_utc:string; session_tokens:number}>;
   /** Time at which this response was assembled. */
   generated_at: string;
   /** Latest aggregate UTC day, or null while aggregate tables are empty. */

@@ -1,6 +1,6 @@
 # FSB guides
 
-FSB connects an AI agent to the browser profile you use. Start with the [agent setup guide](../README.md#connect-your-agent), then follow the guide for your task.
+FSB connects an AI agent to the browser profile you use. Start with the [agent setup guide](../README.md#connect-your-agent), then follow the guide for your task. The README is also in [Español](../README.es.md), [Deutsch](../README.de.md), [Português (Brasil)](../README.pt-BR.md), [Bahasa Indonesia](../README.id.md), [Русский](../README.ru.md), [日本語](../README.ja.md), [한국어](../README.ko.md), [简体中文](../README.zh-CN.md) and [繁體中文](../README.zh-TW.md).
 
 | I want to… | Guide |
 | --- | --- |
@@ -8,6 +8,7 @@ FSB connects an AI agent to the browser profile you use. Start with the [agent s
 | Configure a particular client or install the agent skill | [Client configurations](../mcp/docs/clients.md) · [Agent Skill](../skills/fsb/USAGE.md) · [Grok Bot plugin](../plugins/grok-bot/README.md) |
 | Choose a profile, read a page, or work across tabs | [Browser tools and tab ownership](../mcp/docs/browser-tools.md) |
 | Watch a page, run an app operation, or review a session | [Watchers, capabilities, and replay](../mcp/docs/browser-tools.md#tools) · [Google Sheets operations](google-sheets-api.md) |
+| Pair an Android phone and drive its apps | [Android phones](../mcp/docs/android.md) |
 | Understand how a login or card reaches the page | [Vault tools](../mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards) · [Site permissions and audit records](LEGAL.md) |
 | See which sign-ins the vault fills, worldwide (PINs, customer numbers, security questions, two-step sign-ins) | [Sign-in types around the world](vault-login-types.md) |
 | Give a task directly to the extension | [The bar on the page, providers, memory, and local data](../extension/README.md) |

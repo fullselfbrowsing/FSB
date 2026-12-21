@@ -11,7 +11,7 @@ Confident, technical, specific. Make a claim, then back it.
   - the benchmark comes from `showcase/angular/src/app/core/seo/online-mind2web.json`;
   - versions come from `package.json`.
 
-  **MUST NOT** type a version, a count of tools or a benchmark figure into a page by hand; tests pin several of them to their sources.
+  **MUST NOT** type a version, a count of tools or a benchmark figure into a page by hand; tests pin several of them to their sources. The one exception: release notes may give measured times beside a rough speed-up over the previous build, rounded to a multiple of 5% ("0.47 seconds instead of 2.4, about 80% sooner"), with a note on how they were measured. Name what the user does, not the tool an agent calls. See [0049](../decisions/0049-release-notes-give-measured-times.md).
 - **Staccato rhythm** for emphasis, sparingly. *"Faster. Cheaper. More accurate."*
 - **Second person, active.** Speak to the user. *"Tell it what to do, and watch it browse for you."* Use **você** in Brazilian Portuguese and **Anda** in Indonesian.
 - **Casing.** Sentence case for headings, buttons and labels. Uppercase is only for eyebrows, footer column titles and the `recommended` flag, always letter-spaced.

@@ -136,6 +136,7 @@
       summaryLeft: Math.floor(settings.timeLimitMs * LIMITS.summaryShare),   // time the summaries before a trim may still take
       failures: 0, tally: {}, debt: null, refusalAsked: false, lastUrl: '', lastLine: '', reason: '', persistedTab: session.tabId,
       usage: { input: 0, output: 0, cost: 0 }, ended: false,
+      modelCalls: 0, metering: Promise.resolve(),   // for meter()
       agent: null, model: null, batch: null, ending: null, limit: null, wrapping: null, report: '',
       // The conversation this run continues; MCP run_task runs have none.
       conversation: session.conversationId && options.source !== 'mcp' ? session.conversationId : null,
@@ -191,6 +192,24 @@
     } catch (_error) { /* the overlay is presentation only */ }
   }
 
+  // ---- what the task used ----------------------------------------------------
+  // FSB's own count of a task's tokens (utils/session-accounting.js), which it
+  // keeps by task. Every model call is one entry, a summary before a trim as
+  // well. A call that broke off has tokens nobody reported, so it goes in
+  // without a number and the task is then estimated. A call the provider
+  // refused with an HTTP error used none.
+  const accountOf = (run) => 'autopilot:' + run.sessionId;
+  function meter(run, reply) {
+    const tokens = root.fsbTaskTokens;
+    if (!tokens || (failedTurn(reply) && statusOf(String(reply.errorMessage || '')) >= 400)) return;
+    const u = (!failedTurn(reply) && reply && reply.usage) || {};
+    const total = (u.input || 0) + (u.cacheRead || 0) + (u.cacheWrite || 0) + (u.output || 0);
+    run.modelCalls += 1;
+    // 'pi': its usage has one shape for every provider, already added up here.
+    const counted = tokens.response(run.sessionId, run.modelCalls, 'pi', total ? { usage: { totalTokens: total, cachedReadTokens: u.cacheRead || 0 } } : {});
+    run.metering = Promise.all([run.metering, counted]).catch(() => {});
+  }
+
   // ---- endings -------------------------------------------------------------
   /**
    * Ends the run: records the outcome on the session, writes the result to the
@@ -202,6 +221,8 @@
     const { session, sessionId, options } = run;
     const text = Context.resultText(end);
     const failed = end.outcome === 'error';
+    // Fixed labels for FSB's failure diagnostics (utils/failure-classifier.js). A tab that is busy is a refusal, not a failure.
+    if (failed && end.reason !== 'tab_busy' && root.FsbFailureClassifier) root.FsbFailureClassifier.terminal(end.stage || 'task', end.status, (session.actionHistory || []).length > 0);
     const stopped = end.outcome === 'stopped';
     const details = { outcome: end.outcome, reason: end.reason || null, summary: end.summary || null, blocker: end.blocker || null, nextStep: end.nextStep || null, result: text, error: failed ? text : null };
     Object.assign(session, {
@@ -239,6 +260,10 @@
       }, unread.length ? { unread } : {}));
       if (sent && typeof sent.catch === 'function') sent.catch(() => {});
     } catch (error) { log('warn', 'Pi loop could not send its terminal message', { sessionId, error: error && error.message }); }
+    if (root.fsbTaskTokens && run.modelCalls) {
+      await run.metering;
+      await root.fsbTaskTokens.finishAutopilot(sessionId, run.modelCalls);
+    }
     await sleep(LIMITS.finalOverlayMs);   // let the final overlay state render before cleanup clears it
     await Tools.endRecording(sessionId);   // after that final frame (cleanupSession repeats this)
     try { if (typeof options.cleanupSession === 'function') await options.cleanupSession(sessionId, end.keepOverlay ? { preserveFinalOverlay: true } : undefined); } catch (_error) { /* non-fatal */ }
@@ -364,6 +389,7 @@
         // No reasoning, where the model can go without. Found live: at the provider's default, 3 of 15 summaries spent
         // their whole allowance on it and were lost. Without it each took 2 to 5 seconds.
         const reply = await viaPort(run.model, context, Object.assign(callOptions(run, controller.signal, maxTokens), { apiKey: run.apiKey, sessionId: run.sessionId, cacheRetention: 'none', reasoning: 'off' })).result();
+        meter(run, reply);
         usage = (reply && reply.usage) || {};
         result = Context.readSummary(reply, budget.summaryTokens, request.text);
       }
@@ -385,13 +411,13 @@
     return result.text;
   }
 
-  // Decides what a provider error means: { retry }, { failed: text }, { refused: text }.
+  // Decides what a provider error means: { retry }, { failed: text, status }, { refused: text }.
   async function recover(run, message) {
     const text = String(message.errorMessage || 'the provider returned no reply');
     const status = statusOf(text);
     const error = { status, message: text, providerError: text };
     if (REFUSALS.test(String(message.rawStopReason || '')) || /prompt blocked/i.test(text)) return { refused: textOf(message) || text };
-    if (status === 401 || status === 403) return { failed: 'API key invalid or expired. Please check your API key in settings.' };
+    if (status === 401 || status === 403) return { failed: 'API key invalid or expired. Please check your API key in settings.', status };
     const messages = run.agent.state.messages;
     const sentImages = messages.some((m) => m.role === 'toolResult' && Array.isArray(m.content) && m.content.some((b) => b && b.type === 'image'));
     if (sentImages && Provider.imageRejection(error)) {
@@ -412,9 +438,9 @@
       run.overflowTrimmed = true;                                    // the history was larger than estimated: shorten hard, once
       if (await fit(run, null, true)) return { retry: true };
     }
-    if (status === 400 || status === 404 || status === 413 || status === 422) return { failed: 'API rejected request (' + status + '): ' + Context.clip(text, 300) };
-    if (status === 429) return { failed: 'The model provider is rate limiting this key. The run stopped after ' + (LIMITS.retries + 1) + ' attempts. Wait a minute and try again.' };
-    return { failed: 'API call failed: ' + text };
+    if (status === 400 || status === 404 || status === 413 || status === 422) return { failed: 'API rejected request (' + status + '): ' + Context.clip(text, 300), status };
+    if (status === 429) return { failed: 'The model provider is rate limiting this key. The run stopped after ' + (LIMITS.retries + 1) + ' attempts. Wait a minute and try again.', status };
+    return { failed: 'API call failed: ' + text, status };
   }
 
   // ---- counters: notes for the model, never a stop --------------------------
@@ -465,7 +491,10 @@
         return { content: [{ type: 'text', text: STEERED_HOLD }], details: { outcome: 'held' }, isError: true };
       }
     }
-    const result = await Tools.execute(run, call);
+    const tokens = root.fsbTaskTokens;
+    const counted = tokens ? await tokens.begin({ scope: accountOf(run), explicit: true, client: 'Autopilot', callId: call.id, tool: call.name, args: call.args }) : null;
+    let result = null;
+    try { result = await Tools.execute(run, call); } finally { if (counted) await tokens.end(counted, { text: result ? result.text : '' }); }
     if (bar) bar.settled(run.session.tabId);
     if (result.stopped) { batch.halted = Context.NOTES.skipped; return { content: [{ type: 'text', text: result.text }], details: { stopped: true }, isError: true }; }
     count(run, call, result.outcome, result.text);
@@ -528,7 +557,11 @@
       if (input > 0 && !run.shots.some((shot) => shot.data)) run.tokenScale = Math.max(1, input / (run.budget.headTokens + estimate(run.agent.state.messages.slice(0, -1))));
       Provider.recordUsage(run, { input, output: u.output || 0 });
     }
-    if (event.type === 'tool_execution_end' && event.isError && run.batch && !run.batch.halted) run.batch.halted = Context.NOTES.skipped;
+    if (event.type === 'message_end' && event.message && event.message.role === 'assistant') meter(run, event.message);
+    if (event.type === 'tool_execution_end' && event.isError && run.batch && !run.batch.halted) {
+      run.batch.halted = Context.NOTES.skipped;
+      if (!run.ending && !run.wrapping) Tools.noteRefusal(run, event.toolName);
+    }
   }
 
   // What changed while the model was not looking: the address, new tabs.
@@ -662,7 +695,7 @@
       dropFailedTail(agent);
       const next = await recover(run, last);
       if (next.refused) return finalize(run, { outcome: 'error', reason: 'model_refused', error: 'The model declined to continue with this task. It said: ' + Context.clip(next.refused, 300) });
-      if (next.failed) return finalize(run, { outcome: 'error', reason: 'error', error: next.failed });
+      if (next.failed) return finalize(run, { outcome: 'error', reason: 'error', error: next.failed, stage: 'provider', status: next.status });
       log('warn', 'Pi loop sending the model call again', { sessionId: run.sessionId, step: run.step, error: Context.clip(last.errorMessage || '', 200) });
       await agent.continue();
     }
@@ -753,7 +786,7 @@
       if (busy) {
         await finalize(state, { outcome: 'error', reason: 'tab_busy', keepOverlay: true, error: BUSY_TEXT });
       } else if (failure) {
-        await finalize(state, { outcome: 'error', reason: 'error', error: (failure && failure.message) || String(failure) });
+        await finalize(state, { outcome: 'error', reason: 'error', error: (failure && failure.message) || String(failure), stage: 'setup' });
       } else {
         await drive(state, await start(state, model));
         // Something took the session away mid-run. A user stop or a closed tab

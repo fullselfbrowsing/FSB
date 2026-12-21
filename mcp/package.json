@@ -1,6 +1,6 @@
 {
   "name": "fsb-mcp-server",
-  "version": "0.95.0",
+  "version": "1.0.0",
   "description": "FSB Browser Automation MCP Server",
   "license": "MIT",
   "author": "Lakshman Turlapati",
@@ -48,6 +48,7 @@
     "build": "npm run clean && tsc && node ../scripts/verify-native-host-boundary.mjs --compiled && cp ../extension/ai/tool-definitions.js ai/tool-definitions.cjs && node ../scripts/stage-claude-skill.mjs",
     "postbuild": "node -e \"try{require('fs').chmodSync('build/index.js',0o755)}catch{}\"",
     "dev": "tsx src/index.ts",
+    "test": "node --import tsx --test test/*.test.ts",
     "doctor": "node build/index.js doctor",
     "serve": "node build/index.js serve",
     "setup": "node build/index.js setup",
@@ -57,6 +58,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
+    "qrcode": "1.5.4",
     "smol-toml": "1.9.1",
     "strip-json-comments": "5.0.3",
     "ws": "8.23.0",
@@ -65,6 +67,7 @@
   },
   "bundleDependencies": [
     "@modelcontextprotocol/sdk",
+    "qrcode",
     "smol-toml",
     "strip-json-comments",
     "ws",

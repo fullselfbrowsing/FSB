@@ -54,6 +54,12 @@
   var FSB_OWNERSHIP_TOKEN_MAX_LENGTH = 256;
   var FSB_CONNECTION_ID_MAX_LENGTH = 128;
   var FSB_STAGED_RELEASE_MAX_FUTURE_MS = 5 * 60 * 1000;
+  // Tabs an MCP agent opened (open_tab, navigate with no tab) or that its
+  // actions spawned are remembered here, so that when the agent leaves, the
+  // tab becomes an orphan any agent may list, close or take over. Tabs the
+  // user opened are never marked and stay closed to agents.
+  var FSB_AGENT_OPENED_TAB_LIMIT = 200;
+  var FSB_AGENT_OPENED_TAB_ORIGINS = ['opened', 'spawned'];
   // Chrome tab ids are signed integers. A release count cannot truthfully
   // exceed the complete positive id space, so reject larger persisted proof.
   var FSB_DELEGATION_RELEASED_TAB_COUNT_MAX = 0x7fffffff;
@@ -520,6 +526,30 @@
     return { staged: staged, changed: changed };
   }
 
+  // The agentOpenedTabs block is a convenience, not authority: a bad row is
+  // dropped instead of quarantining the registry, and a missing block means
+  // no tab is an orphan. Never throws.
+  function canonicalPersistedAgentOpenedTabs(value) {
+    var out = new Map();
+    if (!isPlainObject(value)) return out;
+    Object.keys(value).forEach(function(tabIdKey) {
+      if (out.size >= FSB_AGENT_OPENED_TAB_LIMIT) return;
+      if (!/^[1-9][0-9]*$/.test(tabIdKey)) return;
+      var tabId = Number(tabIdKey);
+      var row = value[tabIdKey];
+      if (!isPositiveInteger(tabId)
+        || String(tabId) !== tabIdKey
+        || !hasExactKeys(row, ['origin', 'orphanedAt'])
+        || FSB_AGENT_OPENED_TAB_ORIGINS.indexOf(row.origin) === -1
+        || (row.orphanedAt !== null
+          && (!Number.isSafeInteger(row.orphanedAt) || row.orphanedAt < 0))) {
+        return;
+      }
+      out.set(tabId, { origin: row.origin, orphanedAt: row.orphanedAt });
+    });
+    return out;
+  }
+
   function isDelegationId(value) {
     return typeof value === 'string' && FSB_DELEGATION_ID_PATTERN.test(value);
   }
@@ -605,6 +635,14 @@
     // Persisted shape (sans timeoutId) lives under the registry envelope's
     // stagedReleases sibling block per Q2 resolution.
     this._stagedReleases = new Map();
+    // tabId -> { origin: 'opened'|'spawned', orphanedAt: number|null }.
+    // orphanedAt is set when the agent holding the tab is released; an
+    // unowned tab with orphanedAt set is an orphan. Persisted with the
+    // envelope as agentOpenedTabs.
+    this._agentOpenedTabs = new Map();
+    // tabId -> agentId while close_tab closes an orphan. Memory only: bindTab
+    // refuses a claimed tab, so a close and a takeover cannot interleave.
+    this._orphanCloseClaims = new Map();
     // Best-effort cross-context subscriber. Guards on chrome.storage.onChanged
     // availability so Node test harnesses without the API still construct.
     this._subscribeToCapChanges();
@@ -633,8 +671,38 @@
       }
     });
     this._stagedReleases.clear();
+    this._agentOpenedTabs.clear();
+    this._orphanCloseClaims.clear();
     this._hydrated = false;
     this._hydrationFailed = true;
+  };
+
+  // Marks the tabs an agent leaves behind as orphans. Called with the lock
+  // held, before the agent's owner rows are deleted.
+  AgentRegistry.prototype._orphanAgentTabs = function(agentId) {
+    var self = this;
+    var ownedTabs = this._tabsByAgent.get(agentId);
+    if (!ownedTabs) return;
+    var now = Date.now();
+    ownedTabs.forEach(function(tabId) {
+      var marker = self._agentOpenedTabs.get(tabId);
+      if (marker && self._tabOwners.get(tabId) === agentId) marker.orphanedAt = now;
+    });
+  };
+
+  // Keeps at most FSB_AGENT_OPENED_TAB_LIMIT markers, dropping the oldest
+  // orphan first, then the oldest marker. A dropped marker only makes its
+  // tab count as the user's.
+  AgentRegistry.prototype._capAgentOpenedTabs = function() {
+    var self = this;
+    while (this._agentOpenedTabs.size > FSB_AGENT_OPENED_TAB_LIMIT) {
+      var victim = null;
+      this._agentOpenedTabs.forEach(function(marker, tabId) {
+        if (victim === null && Number.isSafeInteger(marker.orphanedAt)) victim = tabId;
+      });
+      if (victim === null) victim = this._agentOpenedTabs.keys().next().value;
+      self._agentOpenedTabs.delete(victim);
+    }
   };
 
   // ---- Public API ---------------------------------------------------------
@@ -718,6 +786,7 @@
         // delegated agent, active or held. Exact cleanup requires both ids.
         return false;
       }
+      self._orphanAgentTabs(agentId);
       var ownedTabs = self._tabsByAgent.get(agentId);
       if (ownedTabs) {
         ownedTabs.forEach(function(tabId) {
@@ -999,6 +1068,10 @@
         agentIds: Array.isArray(entry.agentIds) ? entry.agentIds.slice() : []
       });
     });
+    shadow._agentOpenedTabs = new Map();
+    this._agentOpenedTabs.forEach(function(marker, tabId) {
+      shadow._agentOpenedTabs.set(tabId, { origin: marker.origin, orphanedAt: marker.orphanedAt });
+    });
     shadow._hydrationFailed = this._hydrationFailed;
     return shadow;
   };
@@ -1014,9 +1087,14 @@
     this._heldTabDelegations = shadow._heldTabDelegations;
     this._heldTabTokens = shadow._heldTabTokens;
     this._delegationReleaseReceipts = shadow._delegationReleaseReceipts;
+    if (shadow._agentOpenedTabs instanceof Map) this._agentOpenedTabs = shadow._agentOpenedTabs;
     this._hydrationFailed = shadow._hydrationFailed === true;
     if (typeof globalThis !== 'undefined' && globalThis.FsbDebuggerSessions) {
       globalThis.FsbDebuggerSessions.releaseUnowned().catch(() => {});
+    }
+    // Safari: a tab no agent owns lets the user's own dialogs through again.
+    if (typeof globalThis !== 'undefined' && typeof globalThis.fsbReleaseUnownedDialogGuards === 'function') {
+      globalThis.fsbReleaseUnownedDialogGuards().catch(function() {});
     }
   };
 
@@ -1647,11 +1725,21 @@
    * (chrome.tabs.onCreated forced-pool) from explicit tool-triggered binds.
    * Plan 02 wires the call site; the registry simply records the flag.
    *
+   * `opts.origin` ('opened' or 'spawned') marks a tab the agent created, so
+   * the tab becomes an orphan when the agent leaves (_orphanAgentTabs).
+   * Binding an orphan takes it over: the mark stays and the tab is no longer
+   * an orphan. A tab bound to a delegated run or a legacy surface loses its
+   * mark: it is the user's from then on. A tab that close_tab is closing
+   * (claimOrphanForClose) cannot be bound.
+   *
    * @returns Promise<{agentId, tabId, ownershipToken} | false>
    */
   AgentRegistry.prototype.bindTab = function(agentId, tabId, opts) {
     var self = this;
     var forced = !!(opts && opts.forced === true);
+    var origin = (opts && FSB_AGENT_OPENED_TAB_ORIGINS.indexOf(opts.origin) !== -1)
+      ? opts.origin
+      : null;
     return withRegistryLock(async function() {
       self._assertWritable();
       if (typeof agentId !== 'string' || !self._agents.has(agentId)) {
@@ -1670,6 +1758,9 @@
         return false;
       }
       if (self._heldTabDelegations.has(tabId)) {
+        return false;
+      }
+      if (self._orphanCloseClaims.has(tabId)) {
         return false;
       }
       // If another agent already owns this tab, refuse silently. Phase 240
@@ -1732,6 +1823,16 @@
         boundAt: Date.now(),
         forced: forced
       });
+      var userRun = !!(record && record.legacy === true) || self._delegationByAgent.has(agentId);
+      var marker = self._agentOpenedTabs.get(tabId);
+      if (userRun || incognitoFlag) {
+        self._agentOpenedTabs.delete(tabId);
+      } else if (origin) {
+        self._agentOpenedTabs.set(tabId, { origin: origin, orphanedAt: null });
+        self._capAgentOpenedTabs();
+      } else if (marker) {
+        marker.orphanedAt = null;
+      }
 
       await self._persist();
       if (!incognitoFlag && typeof globalThis !== 'undefined' && globalThis.FsbDebuggerSessions) {
@@ -1760,8 +1861,12 @@
     var self = this;
     return withRegistryLock(async function() {
       self._assertWritable();
+      // A released or closed tab is no longer an agent's tab, orphan or not.
+      var hadMarker = self._agentOpenedTabs.delete(tabId);
       if (self._heldTabDelegations.has(tabId) || !self._tabOwners.has(tabId)) {
-        // No-op path: do NOT persist. Idempotency guarantee.
+        // No-op path: do NOT persist. Idempotency guarantee. Forgetting an
+        // orphan's mark is the one change written back.
+        if (hadMarker) await self._persist();
         return false;
       }
       var agentId = self._tabOwners.get(tabId);
@@ -1930,6 +2035,117 @@
   };
 
   /**
+   * Move every MCP agent still stamped with an older bridge connection onto
+   * the current one. stampConnectionId runs only when an agent registers, so
+   * without this a reconnect leaves stale stamps and the next disconnect
+   * stages no release at all. Agents in a pending staged release keep their
+   * stamp (that release decides them), as do delegated runs. Nothing is
+   * re-stamped once the current connection has itself been staged.
+   *
+   * @returns Promise<number> how many agents were re-stamped
+   */
+  AgentRegistry.prototype.restampStaleConnections = function(connectionId) {
+    var self = this;
+    return withRegistryLock(async function() {
+      self._assertWritable();
+      if (typeof connectionId !== 'string'
+        || connectionId.length === 0
+        || connectionId.length > FSB_CONNECTION_ID_MAX_LENGTH
+        || self._stagedReleases.has(connectionId)) return 0;
+      var staged = new Set();
+      self._stagedReleases.forEach(function(entry) {
+        if (entry && Array.isArray(entry.agentIds)) {
+          entry.agentIds.forEach(function(agentId) { staged.add(agentId); });
+        }
+      });
+      var restamped = 0;
+      self._agents.forEach(function(record, agentId) {
+        if (!record
+          || typeof record.connectionId !== 'string'
+          || record.connectionId === connectionId
+          || staged.has(agentId)
+          || self._delegationByAgent.has(agentId)) return;
+        record.connectionId = connectionId;
+        restamped += 1;
+      });
+      if (restamped > 0) await self._persist();
+      return restamped;
+    });
+  };
+
+  /**
+   * Synchronous read: is this tab an orphan, a tab an agent opened and then
+   * left? Any registered agent may close or take over an orphan.
+   */
+  AgentRegistry.prototype.isOrphanTab = function(tabId) {
+    if (this._hydrationFailed === true) return false;
+    var marker = this._agentOpenedTabs.get(tabId);
+    return !!(marker
+      && Number.isSafeInteger(marker.orphanedAt)
+      && !this._tabOwners.has(tabId)
+      && !this._heldTabDelegations.has(tabId));
+  };
+
+  /**
+   * Synchronous read: every orphan tab, ordered by tab id.
+   *
+   * @returns {Array<{tabId:number, origin:string, orphanedAt:number}>}
+   */
+  AgentRegistry.prototype.listOrphanTabs = function() {
+    var self = this;
+    var out = [];
+    this._agentOpenedTabs.forEach(function(marker, tabId) {
+      if (self.isOrphanTab(tabId)) {
+        out.push({ tabId: tabId, origin: marker.origin, orphanedAt: marker.orphanedAt });
+      }
+    });
+    return out.sort(function(a, b) { return a.tabId - b.tabId; });
+  };
+
+  /**
+   * The user brought an unowned agent tab forward or navigated it: from now
+   * on it is the user's, and agents may no longer close it. A tab an agent
+   * holds keeps its mark.
+   *
+   * @returns Promise<boolean> true when a mark was dropped
+   */
+  AgentRegistry.prototype.forgetOrphanTab = function(tabId) {
+    var self = this;
+    return withRegistryLock(async function() {
+      if (self._hydrationFailed === true) return false;
+      if (!self._agentOpenedTabs.has(tabId) || self._tabOwners.has(tabId)) return false;
+      self._agentOpenedTabs.delete(tabId);
+      await self._persist();
+      return true;
+    });
+  };
+
+  /**
+   * Reserve an orphan for close_tab. While reserved, bindTab refuses the tab,
+   * so no agent takes it over mid-close. Fails when the tab is not an orphan
+   * or another close holds it.
+   *
+   * @returns Promise<boolean>
+   */
+  AgentRegistry.prototype.claimOrphanForClose = function(tabId, agentId) {
+    var self = this;
+    return withRegistryLock(async function() {
+      if (self._hydrationFailed === true) return false;
+      if (typeof agentId !== 'string' || !self._agents.has(agentId)) return false;
+      if (self._orphanCloseClaims.has(tabId) || !self.isOrphanTab(tabId)) return false;
+      self._orphanCloseClaims.set(tabId, agentId);
+      return true;
+    });
+  };
+
+  /** Drop a close reservation taken by claimOrphanForClose. */
+  AgentRegistry.prototype.releaseOrphanCloseClaim = function(tabId, agentId) {
+    if (this._orphanCloseClaims.get(tabId) !== agentId) return false;
+    this._orphanCloseClaims.delete(tabId);
+    return true;
+  };
+
+  /**
    * Phase 241 D-08: Stage a deferred release for ALL agents currently stamped
    * with the given connectionId. Uses setTimeout (the Chrome alarms API
    * minimum is 30s, below the 10s default grace window). Persists the deadline +
@@ -2057,6 +2273,7 @@
         if (record.connectionId !== connectionId) return;
         var mappedDelegation = self._delegationByAgent.get(agentId);
         if (mappedDelegation) return;
+        self._orphanAgentTabs(agentId);
         var ownedTabs = self._tabsByAgent.get(agentId);
         var poolSize = ownedTabs ? ownedTabs.size : 0;
         if (ownedTabs) {
@@ -2661,6 +2878,34 @@
         });
       });
 
+      // Orphan marks are a convenience, not authority: a bad row is dropped
+      // and rewritten, never a reason to quarantine. A mark on a tab an agent
+      // holds is not an orphan, and a delegated run's or held tab is the
+      // user's.
+      var agentOpenedTabsChanged = false;
+      if (payload && Object.prototype.hasOwnProperty.call(payload, 'agentOpenedTabs')) {
+        var restoredMarks = canonicalPersistedAgentOpenedTabs(payload.agentOpenedTabs);
+        if (!isPlainObject(payload.agentOpenedTabs)
+          || Object.keys(payload.agentOpenedTabs).length !== restoredMarks.size) {
+          agentOpenedTabsChanged = true;
+        }
+        restoredMarks.forEach(function(marker, tabId) {
+          var holder = self._tabOwners.get(tabId);
+          var holderRecord = holder ? self._agents.get(holder) : null;
+          if (self._heldTabDelegations.has(tabId)
+            || (holder && (self._delegationByAgent.has(holder)
+              || (holderRecord && holderRecord.legacy === true)))) {
+            agentOpenedTabsChanged = true;
+            return;
+          }
+          if (holder && marker.orphanedAt !== null) {
+            marker.orphanedAt = null;
+            agentOpenedTabsChanged = true;
+          }
+          self._agentOpenedTabs.set(tabId, marker);
+        });
+      }
+
       // Phase 241 Pitfall 1 -- recover staged releases before any early return
       // from the chrome.tabs unavailability paths below. Recovery does not
       // require chrome.tabs.query.
@@ -2736,6 +2981,14 @@
         }
       });
 
+      // Marks of tabs that closed while the worker slept.
+      self._agentOpenedTabs.forEach(function(_marker, tabId) {
+        if (!liveTabIds.has(tabId)) {
+          self._agentOpenedTabs.delete(tabId);
+          agentOpenedTabsChanged = true;
+        }
+      });
+
       // Step 4: emit one diagnostic event per reaped record (rate-limited).
       reapedThisWake.forEach(function(reap) {
         emitAgentReapedEvent(reap.agentId, reap.tabId, reap.reason);
@@ -2743,6 +2996,7 @@
 
       // Step 5: write reconciled snapshot back if anything changed.
       if (reapedThisWake.length > 0
+        || agentOpenedTabsChanged
         || tabMetadataStateChanged
         || stagedReleaseResult.changed
         || holdLeaseStateChanged
@@ -3007,12 +3261,32 @@
       hasHoldLeases = true;
     });
 
+    // Orphan marks: written only while there are any, so an envelope with
+    // none keeps its earlier shape.
+    var agentOpenedTabs = Object.create(null);
+    var hasAgentOpenedTabs = false;
+    if (this._agentOpenedTabs instanceof Map) {
+      this._agentOpenedTabs.forEach(function(marker, tabId) {
+        if (!isPositiveInteger(tabId)
+          || !marker
+          || FSB_AGENT_OPENED_TAB_ORIGINS.indexOf(marker.origin) === -1) return;
+        agentOpenedTabs[String(tabId)] = {
+          origin: marker.origin,
+          orphanedAt: Number.isSafeInteger(marker.orphanedAt) && marker.orphanedAt >= 0
+            ? marker.orphanedAt
+            : null
+        };
+        hasAgentOpenedTabs = true;
+      });
+    }
+
     var extras = null;
     if (hasTabMetadata
       || hasStagedReleases
       || hasDelegations
       || hasDelegationReleaseReceipts
-      || hasHoldLeases) {
+      || hasHoldLeases
+      || hasAgentOpenedTabs) {
       extras = {};
       if (hasTabMetadata) extras.tabMetadata = tabMetadata;
       if (hasStagedReleases) extras.stagedReleases = stagedReleases;
@@ -3021,12 +3295,17 @@
         extras.delegationReleaseReceipts = delegationReleaseReceipts;
       }
       if (hasHoldLeases) extras.holdLeases = holdLeases;
+      if (hasAgentOpenedTabs) extras.agentOpenedTabs = agentOpenedTabs;
     }
     await writePersistedAgentRegistry(records, extras, strict === true);
     await this._reconcileActiveAgentCount();
     if (typeof globalThis !== 'undefined' && globalThis.FsbDebuggerSessions) {
       // Do not hold the registry mutex while waiting for an in-flight CDP operation.
       globalThis.FsbDebuggerSessions.releaseUnowned().catch(() => {});
+    }
+    // Safari: a tab no agent owns lets the user's own dialogs through again.
+    if (typeof globalThis !== 'undefined' && typeof globalThis.fsbReleaseUnownedDialogGuards === 'function') {
+      globalThis.fsbReleaseUnownedDialogGuards().catch(function() {});
     }
   };
 
@@ -3058,6 +3337,8 @@
       });
       this._stagedReleases.clear();
     }
+    if (this._agentOpenedTabs) this._agentOpenedTabs.clear();
+    if (this._orphanCloseClaims) this._orphanCloseClaims.clear();
     this._hydrated = false;
     this._hydrationFailed = false;
   };

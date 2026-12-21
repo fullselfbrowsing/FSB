@@ -117,10 +117,71 @@ function autopilotTriggerHadEffect(toolName, response) {
  * @param {'eval'|'function'} __fsbMode - 'eval' returns the completion value
  *   (autopilot shape), or runs code with a top-level return as a function
  *   body; 'function' runs the code as a function body (MCP shape)
+ * @param {Function} [__fsbCompiled] - The code already compiled, in place of
+ *   __fsbCode: background.js evaluateExecuteJsWithDebugger writes it into the
+ *   expression it evaluates, on a page whose policy refuses to compile a string
  * @returns {Object} The caller's usual result shape, plus `blocked` when an
- *   activation was dropped
+ *   activation was dropped, or `blockedByPolicy` when the page's policy refused
+ *   to compile the code ('function' mode only) and none of it ran
  */
-function fsbRunGuardedPageScript(__fsbCode, __fsbMode) {
+function fsbRunGuardedPageScript(__fsbCode, __fsbMode, __fsbCompiled) {
+  function __fsbDescribe(error) {
+    var message = (error && error.message) || String(error);
+    if (/Trusted ?Type/i.test(message)) {
+      return message + ' This page enforces Trusted Types and did not allow FSB to create a policy, so execute_js cannot run code here.';
+    }
+    return message;
+  }
+
+  // Compiling and running are kept apart. Only a compile the page's policy
+  // refused (a Content Security Policy without 'unsafe-eval', or Trusted
+  // Types) comes back as blockedByPolicy: none of the code ran, so FSB may run
+  // it another way. Code that started running is never run a second time.
+  var __fsbBody = typeof __fsbCompiled === 'function' ? __fsbCompiled : null;
+  if (__fsbMode === 'function' && !__fsbBody) {
+    // A page that enforces Trusted Types (require-trusted-types-for 'script',
+    // e.g. YouTube) refuses to turn a plain string into code. A policy that
+    // hands back the caller's own code passes that gate and adds nothing, since
+    // this function already runs in the page. It is created once per page
+    // because a trusted-types directive can forbid duplicate names; a page
+    // whose directive forbids new names keeps the plain string and gets the
+    // page's own refusal.
+    var __fsbSource = __fsbCode;
+    var __fsbPolicy = null;
+    var __fsbTypes = globalThis.trustedTypes;
+    if (__fsbTypes && typeof __fsbTypes.createPolicy === 'function') {
+      var __fsbPolicyKey = Symbol.for('fsb.executeJsPolicy');
+      try {
+        if (!globalThis[__fsbPolicyKey]) {
+          Object.defineProperty(globalThis, __fsbPolicyKey, {
+            value: __fsbTypes.createPolicy('fsb-execute-js', { createScript: function(s) { return s; } }),
+            configurable: true
+          });
+        }
+        __fsbPolicy = globalThis[__fsbPolicyKey];
+        __fsbSource = __fsbPolicy.createScript(__fsbCode);
+      } catch (_policyError) { /* the page's directive refused the policy */ }
+    }
+    try {
+      try {
+        // Function constructor: return values and multi-statement code.
+        __fsbBody = new Function(__fsbSource);
+      } catch (functionError) {
+        // An engine that accepts TrustedScript in eval but not in the Function
+        // constructor compiles the same body through eval.
+        if (!__fsbPolicy || !(functionError instanceof EvalError)) throw functionError;
+        __fsbBody = (0, eval)(__fsbPolicy.createScript('(function () {\n' + __fsbCode + '\n})'));
+      }
+    } catch (compileError) {
+      var __fsbCompileText = (compileError && compileError.message) || String(compileError);
+      var __fsbRefused = compileError instanceof EvalError
+        || /Content Security Policy|unsafe-eval|Trusted ?Type/i.test(__fsbCompileText);
+      return __fsbRefused && !(compileError instanceof SyntaxError)
+        ? { error: __fsbDescribe(compileError), blockedByPolicy: true }
+        : { error: __fsbDescribe(compileError) };
+    }
+  }
+
   var __fsbGuard = (function installDisabledControlGuard() {
     var CONTROL_TAGS = { BUTTON: true, INPUT: true, SELECT: true, TEXTAREA: true, OPTION: true, OPTGROUP: true };
     var ACTIVATION_EVENTS = { click: true, dblclick: true, auxclick: true };
@@ -325,7 +386,7 @@ function fsbRunGuardedPageScript(__fsbCode, __fsbMode) {
   var __fsbOutcome;
   try {
     if (__fsbMode === 'function') {
-      var __fsbValue = new Function(__fsbCode)();
+      var __fsbValue = __fsbBody();
       if (__fsbValue === undefined) __fsbOutcome = { value: 'undefined' };
       else if (__fsbValue === null) __fsbOutcome = { value: 'null' };
       else if (typeof __fsbValue === 'object') {
@@ -363,7 +424,7 @@ function fsbRunGuardedPageScript(__fsbCode, __fsbMode) {
     }
   } catch (__fsbError) {
     var __fsbMessage = (__fsbError && __fsbError.message) || String(__fsbError);
-    __fsbOutcome = __fsbMode === 'function' ? { error: __fsbMessage } : { success: false, error: __fsbMessage };
+    __fsbOutcome = __fsbMode === 'function' ? { error: __fsbDescribe(__fsbError) } : { success: false, error: __fsbMessage };
   } finally {
     __fsbGuard.remove();
   }
@@ -382,6 +443,23 @@ function describeBlockedPageActivations(blocked) {
   return 'execute_js did not ' + first.action + ' ' + label + ': the page has it disabled. ' +
     'The page is blocking this action, so do not report it as done. ' +
     'Satisfy the page\'s precondition first (for example fill the required fields and wait for the control to enable) or call fail_task.';
+}
+
+/**
+ * MCP's execute_js result when the guard dropped an activation. The page and
+ * the debugger path (background.js evaluateExecuteJsWithDebugger) share it.
+ * @param {Object} value - fsbRunGuardedPageScript() result with `blocked`
+ * @returns {Object}
+ */
+function blockedPageScriptResult(value) {
+  return {
+    success: false,
+    tool: 'execute_js',
+    errorCode: 'TARGET_DISABLED',
+    error: describeBlockedPageActivations(value.blocked),
+    blocked: value.blocked,
+    result: value.error ? undefined : value.value
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -485,6 +563,38 @@ async function executeContentTool(tool, params, tabId) {
  * @returns {Promise<Object>} Structured result
  */
 async function executeCdpTool(tool, params, tabId, cdpHandler) {
+  // Safari has no chrome.debugger, so there is no trusted-input path for the
+  // seven _route:'cdp' tools. Rather than hard-fail them, route to the DOM
+  // equivalents in content/actions.js. Those return trusted:false + degraded:
+  // true, so the agent still sees honestly that the input was untrusted.
+  //
+  // The mapping lives in utils/platform-adapter.js rather than on the tool
+  // definitions because tests/tool-definitions-parity.test.js pins a SHA-256
+  // over the whole registry (cross-checked against mcp/ai/tool-definitions.cjs);
+  // adding a field there would break both files. For the same reason the tool
+  // object is SHALLOW-CLONED here -- mutating the shared registry entry would
+  // change that hash at runtime.
+  //
+  // globalThis.FsbPlatform is undefined on Chrome and in the Node test
+  // harnesses, so Chrome always falls through to the cdpHandler path below.
+  const platform = globalThis.FsbPlatform;
+  if (platform && platform.caps && platform.caps.trustedInput === false) {
+    const domVerb = platform.CDP_DOM_FALLBACKS && platform.CDP_DOM_FALLBACKS[tool._cdpVerb];
+    if (domVerb) {
+      return executeContentTool(Object.assign({}, tool, { _contentVerb: domVerb }), params, tabId);
+    }
+    // A verb whose handler carries its own non-CDP path (screenshots through
+    // tabs.captureVisibleTab) still goes to the handler below.
+    const handled = Array.isArray(platform.CDP_PLATFORM_HANDLED)
+      && platform.CDP_PLATFORM_HANDLED.indexOf(tool._cdpVerb) !== -1;
+    if (!handled) {
+      return makeResult({
+        success: false,
+        error: `capability_unavailable: ${tool.name} requires chrome.debugger, which this browser does not provide`
+      });
+    }
+  }
+
   if (typeof cdpHandler !== 'function') {
     return makeResult({
       success: false,
@@ -1349,5 +1459,5 @@ function isReadOnly(name) {
 
 // CommonJS for Chrome extension context and Node.js require()
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { executeTool, isReadOnly, executeCapabilityToolForAutopilot, executeVaultToolForAutopilot, fsbRunGuardedPageScript, describeBlockedPageActivations };
+  module.exports = { executeTool, isReadOnly, executeCapabilityToolForAutopilot, executeVaultToolForAutopilot, fsbRunGuardedPageScript, describeBlockedPageActivations, blockedPageScriptResult };
 }
