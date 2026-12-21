@@ -40,6 +40,16 @@ class InstallIdentityTest {
     }
 
     @Test
+    fun lookingAtTheIdMakesNone() {
+        assertNull(InstallIdentity(store).stored())
+        assertEquals("nothing written", 0, store.writes)
+        store.map[TelemetryStore.INSTALL] = "nope"
+        assertNull(InstallIdentity(store).stored())
+        store.map[TelemetryStore.INSTALL] = INSTALL_ID
+        assertEquals(INSTALL_ID, InstallIdentity(store).stored())
+    }
+
+    @Test
     fun callersAtOnceGetOneId() {
         val start = CountDownLatch(1)
         val ids = java.util.Collections.synchronizedSet(HashSet<String?>())

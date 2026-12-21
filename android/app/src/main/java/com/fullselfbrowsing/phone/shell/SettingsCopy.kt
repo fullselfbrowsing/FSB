@@ -231,6 +231,9 @@ internal object SettingsCopy {
     const val FAILURE_REPORTS_HINT = "Help us make FSB better by sharing counts of failed actions and their causes. These " +
         "reports exclude screen content, transcripts and tool inputs."
     const val FAILURE_REPORTS_OFF = "Disabled while usage reporting is off"
+    const val INSTALL_ID = "Install ID"
+    const val INSTALL_ID_HINT = "The random ID your usage data carries. You need it to ask for that data to be deleted. Tap to copy."
+    const val INSTALL_ID_COPIED = "Install ID copied"
     const val POLICY = "Read full policy"
     const val NO_BROWSER = "This phone could not open that page."
 

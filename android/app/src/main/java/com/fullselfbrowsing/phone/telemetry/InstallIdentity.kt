@@ -16,12 +16,15 @@ internal class InstallIdentity(
      * the disk, and then nothing is reported: an id lost with the process would count this phone twice.
      */
     fun getOrCreate(): String? = TelemetryGate.locked {
-        store.get(TelemetryStore.INSTALL)?.takeIf(::valid)?.let { return@locked it }
+        stored()?.let { return@locked it }
         val made = mint()
         if (store.put(mapOf(TelemetryStore.INSTALL to made), durable = true)) return@locked made
         store.put(mapOf(TelemetryStore.INSTALL to null))
         null
     }
+
+    /** The kept id, for the owner to see in Settings, or null when none was needed yet. It makes none. */
+    fun stored(): String? = store.get(TelemetryStore.INSTALL)?.takeIf(::valid)
 
     companion object {
         private val UUID_V4 = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", RegexOption.IGNORE_CASE)

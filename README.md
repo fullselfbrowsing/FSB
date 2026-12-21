@@ -281,7 +281,7 @@ flowchart LR
 - **Connection.** The name the terminal lists this phone under, its address, when the binding expires, Reconnect automatically, and Unpair this phone. Unpair never turns FSB on or off in Accessibility, and keeps the recordings, saved logins and app memory. Remove the phone on the terminal with `pair --phone --forget`.
 - **Sessions and storage.** Record sessions, keep recordings for 7, 30 or 90 days, a 128, 256 or 512 MB limit, Delete all recordings, and Clear app memory.
 - **Agent and safety.** Volume down ×3 kills the agent, an approval timeout of 10, 15 or 20 seconds (card payments and capabilities keep their own limits), Standard or Sharper agent screenshots, up to 720 or 1080 px on the short edge, and Price as, the model that usage is priced at.
-- **Privacy and telemetry.** Send anonymous usage data and Share failure diagnostics, both on until you turn them off, and a link to FSB’s policy. [What is sent](#telemetry)
+- **Privacy and telemetry.** Send anonymous usage data and Share failure diagnostics, both on until you turn them off, your install ID, and a link to FSB’s policy. [What is sent](#telemetry)
 - **Data and about.** Reset usage metrics, notifications, Accessibility settings, open-source licences and the version.
 
 The agent reads every one of these choices, and your app rules, with the `settings` tool. It can change only the theme, the pill’s place, highlights, ripples and the screenshot size.
@@ -329,7 +329,7 @@ The app sends the same anonymous reports to `full-selfbrowsing.com` as FSB’s b
 
 Neither holds screen content, app names, prompts, typed text, or anything from the vault. The reports go out about every five minutes while a terminal is connected. Without one the phone sends nothing, except a single report that the app was installed.
 
-To stop them, open **Settings** in the app, turn off **Send anonymous usage data** under **Privacy and telemetry**, and tap **Save**. That stops both reports and discards whatever was not sent yet. **Share failure diagnostics** turns off the second one alone. An agent can read both switches and change neither. The ID stays on the phone, out of backups and phone transfers, and goes when you uninstall the app or clear its data.
+To stop them, open **Settings** in the app, turn off **Send anonymous usage data** under **Privacy and telemetry**, and tap **Save**. That stops both reports and discards whatever was not sent yet. **Share failure diagnostics** turns off the second one alone. An agent can read both switches and change neither. **Install ID**, in the same place, shows the random ID, and a tap copies it: FSB needs it to delete an install’s reports. The ID is left out of backups and phone transfers, and goes when you uninstall the app or clear its data.
 
 [FSB’s privacy policy](https://full-selfbrowsing.com/privacy#telemetry-disclosure) says how long the reports are kept, and what the server does with the network address they come from: it looks up a rough region and does not keep the address. The policy is written for the browser extension.
 

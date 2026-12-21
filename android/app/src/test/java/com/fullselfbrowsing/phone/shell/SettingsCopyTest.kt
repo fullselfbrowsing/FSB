@@ -219,6 +219,7 @@ class SettingsCopyTest {
             "Toggle(SettingsCopy.FAILURE_REPORTS, usage && draft.phone.failureReports, enabled = usage) {",
             "setPhone(draft.phone.copy(failureReports = it))",
             "Hint(if (usage) SettingsCopy.FAILURE_REPORTS_HINT else SettingsCopy.FAILURE_REPORTS_OFF)",
+            "InstallIdRow()",
             "Secondary(SettingsCopy.POLICY) {",
             "openPage(context, Intent(Intent.ACTION_VIEW, Uri.parse(POLICY_URL)), SettingsCopy.NO_BROWSER)",
         )
@@ -230,6 +231,12 @@ class SettingsCopyTest {
         val toggle = repoFile("$shell/ControlPanel.kt").substringAfter("internal fun Toggle(").substringBefore("\n}\n")
         assertTrue(toggle.contains(".toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = change)"))
         assertTrue(toggle.contains("Switch(checked, null, enabled = enabled)"))
+        // The install ID is only read, shown whatever the switches say, and never given to an agent's settings tool.
+        val row = tab.substringAfter("private fun InstallIdRow() {").substringBefore("\n}\n")
+        assertTrue(row.contains("InstallIdentity(TelemetryGate.storeOf(context)).stored()"))
+        assertTrue(row.contains("ClipData.newPlainText(SettingsCopy.INSTALL_ID, id)"))
+        assertFalse(row.contains("getOrCreate"))
+        assertFalse(repoFile("$shell/AgentSettings.kt").contains("nstallId"))
         // The save applies a flip itself, after it is stored: the service may be off.
         val save = tab.substringAfter("    fun save(\n        context: Context,").substringBefore("\n    }\n")
         assertTrue(save.indexOf("phone.save(context)") in 0 until save.indexOf("TelemetryGate.of(context).check()"))

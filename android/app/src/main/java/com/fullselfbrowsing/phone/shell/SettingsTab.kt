@@ -2,6 +2,8 @@ package com.fullselfbrowsing.phone.shell
 
 import android.Manifest
 import android.app.NotificationManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -57,6 +59,7 @@ import com.fullselfbrowsing.phone.bridge.TokenStore
 import com.fullselfbrowsing.phone.indicator.AgentNotifier
 import com.fullselfbrowsing.phone.record.UsageMeter
 import com.fullselfbrowsing.phone.session.TestLockPin
+import com.fullselfbrowsing.phone.telemetry.InstallIdentity
 import com.fullselfbrowsing.phone.telemetry.TelemetryGate
 import com.fullselfbrowsing.phone.vault.VaultStore
 import kotlinx.coroutines.Dispatchers
@@ -256,6 +259,7 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
                 setPhone(draft.phone.copy(failureReports = it))
             }
             Hint(if (usage) SettingsCopy.FAILURE_REPORTS_HINT else SettingsCopy.FAILURE_REPORTS_OFF)
+            InstallIdRow()
             Secondary(SettingsCopy.POLICY) {
                 openPage(context, Intent(Intent.ACTION_VIEW, Uri.parse(POLICY_URL)), SettingsCopy.NO_BROWSER)
             }
@@ -281,6 +285,32 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
                 fontSize = 12.sp, color = colors.onSurfaceVariant)
         }
     }
+}
+
+/**
+ * The random id the usage reports carry, which FSB's erasure steps ask for, so it shows with reporting off too. It is
+ * only read here: with nothing reported yet there is none, and no row. A tap copies it, which Android 13 and later
+ * show themselves.
+ */
+@Composable
+private fun InstallIdRow() {
+    val context = LocalContext.current
+    var resumes by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }
+    val stored by produceState<String?>(null, resumes) {
+        value = withContext(Dispatchers.IO) { InstallIdentity(TelemetryGate.storeOf(context)).stored() }
+    }
+    val id = stored ?: return
+    Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) {
+        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(SettingsCopy.INSTALL_ID, id))
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(context.applicationContext, SettingsCopy.INSTALL_ID_COPIED, Toast.LENGTH_SHORT).show()
+        }
+    }, verticalArrangement = Arrangement.Center) {
+        Text(SettingsCopy.INSTALL_ID)
+        Text(id, fontFamily = mono, fontSize = 12.sp, color = colors.onSurfaceVariant)
+    }
+    Hint(SettingsCopy.INSTALL_ID_HINT)
 }
 
 /** One group: a panel with its title. */
