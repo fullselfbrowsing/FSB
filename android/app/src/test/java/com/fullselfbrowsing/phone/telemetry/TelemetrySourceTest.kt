@@ -104,7 +104,8 @@ class TelemetrySourceTest {
         val dropped = lazy.substringAfter("client.onDisconnected = {").substringBefore("\n            }\n")
         assertTrue(dropped.contains("telemetry.disconnected()"))
         assertEquals("only the binding's own socket starts it", 1, service.split("telemetry.connected()").size - 1)
-        assertTrue(lazy.contains("client.onAnswered = { type, tool, argKeys, result -> telemetry.answered(type, tool, argKeys, result) }"))
+        val answered = lazy.substringAfter("client.onAnswered = { type, tool, argKeys, result, tookMs ->").substringBefore("\n            }\n")
+        assertTrue(answered.contains("telemetry.answered(type, tool, argKeys, result)"))
         assertTrue(service.contains("if (bridge.lease.held(SystemClock.elapsedRealtime())) 1 else 0"))
 
         val connected = service.substringAfter("override fun onServiceConnected() {").substringBefore("\n    }\n")

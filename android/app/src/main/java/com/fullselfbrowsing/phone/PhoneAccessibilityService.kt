@@ -65,6 +65,7 @@ import com.fullselfbrowsing.phone.project.ShownWindows
 import com.fullselfbrowsing.phone.project.UiNode
 import com.fullselfbrowsing.phone.project.WindowMapper
 import com.fullselfbrowsing.phone.record.PackageGuides
+import com.fullselfbrowsing.phone.record.DebugLog
 import com.fullselfbrowsing.phone.record.PackageMemory
 import com.fullselfbrowsing.phone.record.Box
 import com.fullselfbrowsing.phone.record.DisplayInfo
@@ -136,10 +137,11 @@ class PhoneAccessibilityService : AccessibilityService() {
     private val liveTree = LiveTree(this, refs)
     private val projector = Projector(refs, secrets)
     private val recorder by lazy { SessionRecorder(secrets, File(filesDir, SessionJournal.FILE)) }
-    /** Its storage limit and retention are the owner's Settings choices, read again at every sweep. */
+    /** Its storage limit, its retention and what one recording may take follow the owner's Settings choices. */
     private val recordings by lazy {
         RecordingStore(
             File(filesDir, RecordingStore.DIRECTORY),
+            maxRecordingBytes = { RecordingStore.limitFor(PhoneSettings.read(this).replayPx) },
             maxTotalBytes = { PhoneSettings.read(this).storageBytes },
             maxAgeMs = { PhoneSettings.read(this).retentionMs },
         )
@@ -155,7 +157,8 @@ class PhoneAccessibilityService : AccessibilityService() {
         SessionRecording(
             store = recordings,
             capture = { taken ->
-                ScreenshotGrab.still(this, { asked -> val request = protectedSession.quietly(asked); mainExecutor.execute { badge.quietly(request) } }, taken, ::captureMask)
+                ScreenshotGrab.still(this, { asked -> val request = protectedSession.quietly(asked); mainExecutor.execute { badge.quietly(request) } }, taken, ::captureMask,
+                    PhoneSettings.read(this).replayPx)
             },
             refusal = ::stillRefusal,
             display = { resources.displayMetrics.let { DisplayInfo(it.widthPixels, it.heightPixels, it.density) } },
@@ -169,6 +172,8 @@ class PhoneAccessibilityService : AccessibilityService() {
             now = SystemClock::elapsedRealtime,
         )
     }
+    /** Debug mode's log. It keeps nothing while the switch is off. */
+    private val debugLog by lazy { DebugLog.of(this) }
     private val memory by lazy { PackageMemory(File(filesDir, PackageMemory.FILE)) }
     private val triggers = LiveTriggers(refs, secrets)
     /** The settings tool. The app rules it reads cover every app with a launcher icon, as the Safeguard tab does. */
@@ -280,12 +285,14 @@ class PhoneAccessibilityService : AccessibilityService() {
             client.callFilter = { raw, type, generation, arrivedAt -> protectedSession.before(raw, type, generation, arrivedAt) }
             client.resultFilter = { id, result -> protectedSession.after(id, result) }
             client.onPairFailed = {
+                debugLog.event("pairing failed")
                 // The sentence is about Wi-Fi. The cable keeps its own status.
                 if (client.sessionPurpose == com.fullselfbrowsing.phone.bridge.PairingPayload.LAN) {
                     HandsetState.pairFailed.value = true
                 }
             }
             client.onReconnectStalled = {
+                debugLog.event("terminal still not reached")
                 if (client.sessionPurpose == com.fullselfbrowsing.phone.bridge.PairingPayload.LAN) {
                     HandsetState.unreachable.value = true
                 }
@@ -293,6 +300,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             // Settings, read at every drop. Off, nothing is retried and the Overview offers Reconnect.
             client.autoReconnect = { PhoneSettings.read(this).reconnect }
             client.onReconnectSkipped = {
+                debugLog.event("waiting for Reconnect")
                 HandsetState.waiting.value = HandsetState.bound.value
                 // Nothing retries, so the pill must not go on saying "Reconnecting to terminal" while the header and
                 // the notification say Disconnected (answer 8, review A-WR-01). Its session ends; the agent's next
@@ -302,6 +310,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 refreshNotification()
             }
             client.onPaired = {
+                debugLog.event("paired")
                 // A new pairing may be another computer: nothing the last one's agents did carries over.
                 recentApps.clear()
                 runs.clear()
@@ -312,6 +321,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             client.onAuthSocketOpened = {
                 // Back within the grace period: the session goes on. A new run id still ends it.
                 grace.back()
+                debugLog.event("connected", if (client.sessionPurpose == com.fullselfbrowsing.phone.bridge.PairingPayload.LAN) "over Wi-Fi" else "over USB")
                 HandsetState.reconnecting.value = false
                 HandsetState.unreachable.value = false
                 HandsetState.waiting.value = false
@@ -321,6 +331,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 protectedSession.authSocketOpened()
             }
             client.onDisconnected = {
+                debugLog.event("disconnected")
                 HandsetState.reconnecting.value = HandsetState.bound.value
                 badge.refresh()
                 refreshNotification()
@@ -353,7 +364,11 @@ class PhoneAccessibilityService : AccessibilityService() {
             client.onResultSent = { id, result, json ->
                 UsageMeter.current?.resultSent(id, result.success, json, result.payload["image"] as? String)
             }
-            client.onAnswered = { type, tool, argKeys, result -> telemetry.answered(type, tool, argKeys, result) }
+            client.onAsked = { type, tool -> debugLog.asked(type, tool) }
+            client.onAnswered = { type, tool, argKeys, result, tookMs ->
+                debugLog.answered(type, tool, result.success, result.errorCode, tookMs)
+                telemetry.answered(type, tool, argKeys, result)
+            }
             client.onRefusal = { code ->
                 if (code == "locked" || code == "pairing_lost" || code == "advanced_protection") {
                     stopAgent(when (code) {
@@ -595,6 +610,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
         volumeKill.apply(PhoneSettings.read(this).volumeKill)
         PhoneSettings.prefs(this).registerOnSharedPreferenceChangeListener(settingsListener)
+        debugLog.event("service on")
         val client = bridge
         val pending = PendingPair.take(filesDir)
         if (pending != null) {
@@ -784,6 +800,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         capabilities.disconnect()
         volumeKill.apply(false)
         PhoneSettings.prefs(this).unregisterOnSharedPreferenceChangeListener(settingsListener)
+        debugLog.event("service off")
         if (telemetryLazy.isInitialized()) {
             // Only its own: the next instance of the service may have put its own there.
             UsageMeter.current?.let { if (it.onCounted === telemetry.counted) it.onCounted = null }
@@ -962,7 +979,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
         if (supervisor.selfDisabled) return HandleResult(false, "self_disabled")
         noteRecent(result.success)
-        return result.toHandle()
+        return result.toHandle(PhoneSettings.read(this).changeReports)
     }
 
     /**
@@ -1055,8 +1072,8 @@ class PhoneAccessibilityService : AccessibilityService() {
      * A Settings choice changed, on the main thread. Volume down x3 attaches or releases the chord's MediaSession, a
      * retention or storage change sweeps the recordings at once. Reconnect automatically turned back on while the
      * binding waits dials it, and turned off cancels a retry already queued. A reporting switch clears what was counted
-     * before it and cancels a report in flight. It never touches the pairing, the vault, the recordings' rows or app
-     * memory.
+     * before it and cancels a report in flight. Debug mode starts its log, or deletes it. It never touches the pairing,
+     * the vault, the recordings' rows or app memory.
      */
     private fun settingChanged(key: String?) {
         when (key) {
@@ -1072,6 +1089,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                     observationHandler.post { bridge.cancelRetry() }
                 }
             PhoneSettings.USAGE_REPORTS, PhoneSettings.FAILURE_REPORTS -> telemetry.switched()
+            PhoneSettings.DEBUG_MODE -> debugLog.follow(PhoneSettings.read(this).debugMode)
         }
     }
 
@@ -1473,6 +1491,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     private fun repostNotification() = synchronized(notificationLock) { if (active === this && ::notifier.isInitialized && !supervisor.selfDisabled) notifier.repost() }
 
     internal fun stopAgent(reason: String = "You stopped the agent.") {
+        debugLog.event("agent stopped:", reason)
         HandsetState.stop(this, reason)
         mainExecutor.execute { if (::notifier.isInitialized) notifier.showStopped(reason) }
         synchronized(notificationLock) { supervisor.selfDisabled = true }
@@ -1641,7 +1660,8 @@ private const val ROOTLESS_WAIT_MS = 100L
 
 
 
-private fun ActionResult.toHandle(): HandleResult {
+/** [changes] false leaves `change_report` out, as Action change reports off asks. The result says the rest as always. */
+internal fun ActionResult.toHandle(changes: Boolean): HandleResult {
     return HandleResult(
         success = success,
         errorCode = errorCode,
@@ -1650,7 +1670,7 @@ private fun ActionResult.toHandle(): HandleResult {
             "status" to status,
             "hadEffect" to hadEffect,
             "errorCode" to errorCode,
-            "change_report" to changeReport,
+            "change_report" to changeReport.takeIf { changes },
         ) + ResultWords.fields(errorCode) + detail,
     )
 }

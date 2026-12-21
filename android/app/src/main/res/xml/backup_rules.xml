@@ -10,6 +10,7 @@
     <exclude domain="file" path="fsb-phone-vault.kdbx.tmp" />
     <exclude domain="file" path="phone-audit.json" />
     <exclude domain="file" path="phone-audit.json.new" />
+    <exclude domain="file" path="debug-log" />
     <exclude domain="sharedpref" path="phone-settings.xml" />
     <exclude domain="sharedpref" path="protected-session.xml" />
     <exclude domain="sharedpref" path="phone-telemetry.xml" />

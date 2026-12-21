@@ -13,6 +13,8 @@ import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,14 +51,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.fullselfbrowsing.phone.BuildConfig
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
+import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.bridge.TokenStore
 import com.fullselfbrowsing.phone.indicator.AgentNotifier
+import com.fullselfbrowsing.phone.record.DebugLog
 import com.fullselfbrowsing.phone.record.UsageMeter
 import com.fullselfbrowsing.phone.telemetry.InstallIdentity
 import com.fullselfbrowsing.phone.telemetry.TelemetryGate
@@ -85,8 +88,8 @@ internal data class SettingsDraft(val look: PhoneAppearance, val phone: PhoneSet
      * only way besides the Vault tab's own save that one is written. Turning it off and on never resets the breaker.
      * [switched] is VaultStore.autoUnlockSwitched, which a test replaces.
      *
-     * A flipped reporting switch clears what was counted before it here, as the service's listener does, because the
-     * service may be off (quick task 261221-8yq).
+     * A flipped reporting switch clears what was counted before it here, and Debug mode turned off deletes its log, as
+     * the service's listener does, because the service may be off (quick task 261221-8yq).
      */
     fun save(
         context: Context,
@@ -96,6 +99,7 @@ internal data class SettingsDraft(val look: PhoneAppearance, val phone: PhoneSet
         look.save(context)
         phone.save(context)
         runCatching { TelemetryGate.of(context).check() }
+        runCatching { DebugLog.of(context).follow(phone.debugMode) }
         if (priceAsRead) UsageMeter.savePriceAs(context, priceAs)
         if (!phone.autoUnlock) switched(context, false)
         else if (!wasOn) switched(context, true)
@@ -145,15 +149,16 @@ private fun storedPriceAs(prefs: SharedPreferences): String? =
     prefs.getString(UsageMeter.PRICE_AS, null)?.trim()?.takeIf { it.isNotEmpty() }
 
 /**
- * The control panel's Settings tab, in six groups: Appearance, Connection, Sessions and storage, Agent and safety,
- * Privacy and telemetry, and Data and about, with the version line last. Every choice goes through [change], so the
- * panel's Save bar saves it. The four actions, Unpair, Delete all recordings, Clear app memory and Reset usage
- * metrics, ask once, run at once and say what came of them.
+ * The control panel's Settings tab, in seven groups: Appearance, Connection, Session replay, Agent and safety,
+ * Privacy and developer, App and data, and Help and legal, with the version line last. Every choice goes through
+ * [change], so the panel's Save bar saves it. The four actions, Unpair, Delete all recordings, Reset usage metrics and
+ * Clear app memory, ask once, run at once and say what came of them. [help] opens the Help screen.
  *
  * [binding] is the panel's stored expiry and whether a secret exists, and [now] is the panel's one clock.
  */
 @Composable
-internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, now: Long, change: (SettingsDraft) -> Unit) {
+internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, now: Long, help: () -> Unit,
+    change: (SettingsDraft) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // The application's context, so an outcome shown after the tab or the activity has gone still shows.
@@ -210,6 +215,8 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
 
         Group(SettingsCopy.SESSIONS) {
             Toggle(SettingsCopy.RECORD, draft.look.recording) { setLook(draft.look.copy(recording = it)) }
+            Pick(SettingsCopy.DETAIL, SettingsCopy.DETAIL_HINT, PhoneSettings.REPLAY_CHOICES, draft.phone.replayPx,
+                SettingsCopy::detailLabel) { setPhone(draft.phone.copy(replayPx = it)) }
             Pick(SettingsCopy.KEEP, SettingsCopy.KEEP_HINT, PhoneSettings.RETENTION_CHOICES, draft.phone.retentionDays,
                 SettingsCopy::retentionLabel) { setPhone(draft.phone.copy(retentionDays = it)) }
             Pick(SettingsCopy.STORAGE, SettingsCopy.STORAGE_HINT, PhoneSettings.STORAGE_CHOICES, draft.phone.storageMb,
@@ -224,27 +231,22 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
                     }
                 }
             }
-            DangerAction(SettingsCopy.CLEAR_MEMORY, SettingsCopy.CLEAR_MEMORY_TITLE, SettingsCopy.CLEAR_MEMORY_BODY,
-                SettingsCopy.CLEAR_MEMORY_CONFIRM) {
-                scope.launch {
-                    withContext(NonCancellable) {
-                        withContext(Dispatchers.IO) { SettingsActions.clearAppMemory(context) }
-                        toast(SettingsCopy.MEMORY_CLEARED)
-                    }
-                }
-            }
         }
 
         Group(SettingsCopy.AGENT) {
             Toggle(SettingsCopy.VOLUME, draft.phone.volumeKill) { setPhone(draft.phone.copy(volumeKill = it)) }
-            // With the chord off and no notification, Kill Switch on Overview is the only kill left: said in warning.
+            // With the chord off and no notification, Kill on Overview is the only kill left: said in warning.
             Hint(SettingsCopy.volumeHint(notificationShows), warn = !draft.phone.volumeKill && notificationShows == false)
             Pick(SettingsCopy.APPROVAL, SettingsCopy.APPROVAL_HINT, PhoneSettings.APPROVAL_CHOICES,
                 draft.phone.approvalSeconds, SettingsCopy::approvalLabel) { setPhone(draft.phone.copy(approvalSeconds = it)) }
+            Toggle(SettingsCopy.WAKE, draft.phone.wakeForAgent) { setPhone(draft.phone.copy(wakeForAgent = it)) }
+            Hint(SettingsCopy.WAKE_HINT)
+            if (BuildConfig.DEBUG) SavedPinUnlock(draft.phone) { setPhone(it) }
+            Toggle(SettingsCopy.CHANGES, draft.phone.changeReports) { setPhone(draft.phone.copy(changeReports = it)) }
+            Hint(SettingsCopy.CHANGES_HINT)
             Pick(SettingsCopy.SCREENSHOT, SettingsCopy.SCREENSHOT_HINT, PhoneSettings.SCREENSHOT_CHOICES,
-                draft.phone.screenshotPx, SettingsCopy::screenshotLabel) { setPhone(draft.phone.copy(screenshotPx = it)) }
+                draft.phone.screenshotPx, SettingsCopy::detailLabel) { setPhone(draft.phone.copy(screenshotPx = it)) }
             PriceAsRow(draft.priceAs, draft.priceAsRead) { change(draft.copy(priceAs = it)) }
-            if (BuildConfig.DEBUG) ProtectedSessions(draft.phone) { setPhone(it) }
         }
 
         Group(SettingsCopy.PRIVACY) {
@@ -257,12 +259,17 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
             }
             Hint(if (usage) SettingsCopy.FAILURE_REPORTS_HINT else SettingsCopy.FAILURE_REPORTS_OFF)
             InstallIdRow()
-            Secondary(SettingsCopy.POLICY) {
-                openPage(context, Intent(Intent.ACTION_VIEW, Uri.parse(POLICY_URL)), SettingsCopy.NO_BROWSER)
-            }
+            Toggle(SettingsCopy.DEBUG, draft.phone.debugMode) { setPhone(draft.phone.copy(debugMode = it)) }
+            Hint(if (draft.phone.debugMode) SettingsCopy.DEBUG_HINT_ON else SettingsCopy.DEBUG_HINT)
+            // The log exists once the switch is saved.
+            if (draft.phone.debugMode && phoneSettings().debugMode) ExportLogs()
         }
 
         Group(SettingsCopy.DATA) {
+            NotificationsRow(notificationShows)
+            Secondary(SettingsCopy.ACCESSIBILITY) {
+                openPage(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
             DangerAction(SettingsCopy.RESET_USAGE, SettingsCopy.RESET_TITLE, SettingsCopy.RESET_BODY,
                 SettingsCopy.RESET_CONFIRM) {
                 scope.launch {
@@ -272,14 +279,55 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
                     }
                 }
             }
-            NotificationsRow(notificationShows)
-            Secondary(SettingsCopy.ACCESSIBILITY) {
-                openPage(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            DangerAction(SettingsCopy.CLEAR_MEMORY, SettingsCopy.CLEAR_MEMORY_TITLE, SettingsCopy.CLEAR_MEMORY_BODY,
+                SettingsCopy.CLEAR_MEMORY_CONFIRM) {
+                scope.launch {
+                    withContext(NonCancellable) {
+                        withContext(Dispatchers.IO) { SettingsActions.clearAppMemory(context) }
+                        toast(SettingsCopy.MEMORY_CLEARED)
+                    }
+                }
             }
-            LicencesRow()
-            Text("▽" + remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() },
-                Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = mono, letterSpacing = 0.4.em,
-                fontSize = 12.sp, color = colors.onSurfaceVariant)
+        }
+
+        Group(SettingsCopy.HELP) {
+            Column {
+                LinkRow(R.drawable.ic_help, HelpCopy.TITLE, SettingsCopy.HELP_CAPTION, onClick = help)
+                LinkRow(R.drawable.ic_scale, SettingsCopy.LEGAL, SettingsCopy.LEGAL_CAPTION, outside = true) {
+                    openLink(context, HelpLinks.LEGAL)
+                }
+                LinkRow(R.drawable.ic_shield_half, HelpCopy.PRIVACY, HelpCopy.PRIVACY_CAPTION, outside = true) {
+                    openLink(context, HelpLinks.PRIVACY)
+                }
+                LicencesRow()
+            }
+            VersionLine(Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp))
+        }
+    }
+}
+
+/** Debug mode's log, saved as a text file wherever the owner picks. */
+@Composable
+private fun ExportLogs() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) scope.launch {
+            withContext(NonCancellable) {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use(DebugLog.of(context)::export)
+                    }.getOrDefault(false)
+                }
+                Toast.makeText(context.applicationContext,
+                    if (ok) SettingsCopy.LOGS_EXPORTED else SettingsCopy.LOGS_EXPORT_FAILED, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    Secondary(SettingsCopy.EXPORT_LOGS) {
+        // A phone without a file picker says so, rather than taking the app down.
+        runCatching { export.launch(DebugLog.fileName(System.currentTimeMillis())) }.onFailure {
+            Toast.makeText(context.applicationContext, SettingsCopy.LOGS_EXPORT_FAILED, Toast.LENGTH_SHORT).show()
         }
     }
 }
@@ -325,16 +373,11 @@ internal fun Hint(text: String, warn: Boolean = false) {
 }
 
 /**
- * Protected sessions (quick task 261216-j18, D-01), shown in debug builds only: Allow agent to wake phone and Let the
- * agent unlock with the saved PIN, each off by default and saved through the draft. A release build reads both as off
- * whatever is stored.
+ * Let the agent unlock with the saved PIN, off by default and saved through the draft, and the PIN's own state. Shown in
+ * debug builds only, as only they act on it.
  */
 @Composable
-private fun ProtectedSessions(phone: PhoneSettings, set: (PhoneSettings) -> Unit) {
-    Spacer(Modifier.height(8.dp))
-    Text(SettingsCopy.PROTECTED)
-    Toggle(SettingsCopy.WAKE, phone.wakeForAgent) { set(phone.copy(wakeForAgent = it)) }
-    Hint(SettingsCopy.WAKE_HINT)
+private fun SavedPinUnlock(phone: PhoneSettings, set: (PhoneSettings) -> Unit) {
     Toggle(SettingsCopy.AUTO_UNLOCK, phone.autoUnlock) { set(phone.copy(autoUnlock = it)) }
     Hint(SettingsCopy.AUTO_UNLOCK_HINT)
     LockPinRow()
@@ -504,16 +547,17 @@ private fun NotificationsRow(shows: Boolean?) {
     }
 }
 
-/** FSB's privacy policy, at its part about usage statistics and failure diagnostics. */
-private const val POLICY_URL = "https://full-selfbrowsing.com/privacy#telemetry-disclosure"
-
 /**
- * Opens one of Android's settings pages, or the policy in the browser. A build without that page says so in a toast,
+ * Opens one of Android's settings pages, or a web page in the browser. A build without that page says so in a toast,
  * rather than throwing out of the click and taking the app's process, and the accessibility service in it, down
  * (review B-IN-05).
  */
-private fun openPage(context: Context, intent: Intent, missing: String = SettingsCopy.NO_SETTINGS_PAGE) {
+internal fun openPage(context: Context, intent: Intent, missing: String = SettingsCopy.NO_SETTINGS_PAGE) {
     runCatching { context.startActivity(intent) }.onFailure {
         Toast.makeText(context.applicationContext, missing, Toast.LENGTH_SHORT).show()
     }
 }
+
+/** [url], one of [HelpLinks], in the browser. */
+internal fun openLink(context: Context, url: String) =
+    openPage(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)), SettingsCopy.NO_BROWSER)

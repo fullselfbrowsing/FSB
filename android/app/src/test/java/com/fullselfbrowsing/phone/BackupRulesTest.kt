@@ -26,6 +26,7 @@ class BackupRulesTest {
         "file" to VaultFile.TEMP_NAME,
         "file" to AuditLog.FILE,
         "file" to AuditLog.TEMP,
+        "file" to com.fullselfbrowsing.phone.record.DebugLog.DIRECTORY,
         "sharedpref" to com.fullselfbrowsing.phone.shell.PhoneSettings.PREFS + ".xml",
         "sharedpref" to com.fullselfbrowsing.phone.session.ProtectedSessionStore.PREFS + ".xml",
         "sharedpref" to com.fullselfbrowsing.phone.telemetry.TelemetryStore.PREFS + ".xml",

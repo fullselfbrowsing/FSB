@@ -134,7 +134,8 @@ class ShellScreenTest {
         for (expression in listOf(
             // Collected from the service's own state, so it follows the service while the panel is open (WR-01).
             "val serviceOn = PhoneAccessibilityService.activeState.collectAsState().value != null",
-            "Header(overviewStatus(bound, reconnecting, paused, pairedButOff, waiting))",
+            "val status = overviewStatus(bound, reconnecting, paused, pairedButOff, waiting)",
+            "Header(status)",
             "val pairedButOff = OverviewCopy.pairedButOff(bound, serviceOn, binding?.first, binding?.second == true, now)",
         )) assertTrue(expression, panel.contains(expression))
         for (expression in listOf(
@@ -307,13 +308,27 @@ class ShellScreenTest {
     }
 
     @Test
+    fun helpAndGuidedSetupStackOverSettingsAndBackUnstacksThem() {
+        val panel = repoFile("$shell/ControlPanel.kt")
+        assertTrue(panel.contains("else -> if (helping) HelpScreen({ helping = false }) { guided = true }"))
+        assertTrue(panel.contains("BackHandler(helping && !guided) { helping = false }"))
+        assertTrue(panel.contains("BackHandler(guided) { guided = false }"))
+        // A tab leaves Help, and so does a request for Safeguard, which also leaves the pairing page.
+        assertTrue(panel.contains("NavigationBarItem(tab == name, { helping = false; tab = name }"))
+        val asked = panel.substringAfter("handledRulesRequests[owner] = rulesRequest").substringBefore("tab = \"Safeguard\"")
+        for (step in listOf("watching = null", "helping = false", "guided = false")) assertTrue(step, asked.contains(step))
+        // Each tab keeps its own place on its page.
+        assertTrue(panel.contains("val places = (TABS + HELP).associateWith { rememberScrollState() }"))
+    }
+
+    @Test
     fun theSettingsTabSitsInThePanelUnderItsSaveBar() {
         // Quick task 261216-hhy, Task 2.
         val panel = repoFile("$shell/ControlPanel.kt")
         // One draft for the Settings tab, under the unchanged Save bar.
         assertTrue(panel.contains("val saved = savedSettings()"))
         assertTrue(panel.contains("var draft by remember(saved) { mutableStateOf(saved) }"))
-        assertTrue(panel.contains("                        else -> {\n                            SettingsTab(draft, binding, now) { draft = it }\n                        }\n"))
+        assertTrue(panel.contains("else SettingsTab(draft, binding, now, { helping = true }) { draft = it }\n"))
         assertTrue(panel.contains("if (draft != saved)"))
         // Save writes off the main thread, then says so.
         assertTrue(panel.contains("val saving = draft\n                    scope.launch {\n                        withContext(Dispatchers.IO) { saving.save(context) }\n                        Toast.makeText(context, \"Settings saved\", Toast.LENGTH_SHORT).show()"))

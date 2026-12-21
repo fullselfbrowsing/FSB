@@ -26,6 +26,10 @@ class SettingsWiringTest {
             "client.onReconnectSkipped = {",
             "maxTotalBytes = { PhoneSettings.read(this).storageBytes }",
             "maxAgeMs = { PhoneSettings.read(this).retentionMs }",
+            "maxRecordingBytes = { RecordingStore.limitFor(PhoneSettings.read(this).replayPx) }",
+            "taken, ::captureMask,\n                    PhoneSettings.read(this).replayPx)",
+            "return result.toHandle(PhoneSettings.read(this).changeReports)",
+            "PhoneSettings.DEBUG_MODE -> debugLog.follow(PhoneSettings.read(this).debugMode)",
             "supervisor.gate.timeoutMs = { PhoneSettings.read(app).approvalMs }",
             "volumeKill.apply(PhoneSettings.read(this).volumeKill)",
             "volumeKill.apply(false)",
@@ -154,7 +158,7 @@ class SettingsWiringTest {
         assertTrue(grab.contains("send(service, service.mainExecutor, size, pending::deliver)"))
         assertTrue(grab.contains("send(service, direct, size) {"))
         assertFalse(grab.contains("stillSize"))
-        assertTrue(still.contains("send(service, direct, ScreenshotPolicy::stillSize)"))
+        assertTrue(still.contains("send(service, direct, { w, h -> ScreenshotPolicy.stillSize(w, h, wide) })"))
         assertFalse(still.contains("agentSize"))
     }
 

@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.record
 
+import com.fullselfbrowsing.phone.act.ScreenshotPolicy
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -19,12 +20,12 @@ internal data class RecordingStats(val available: Boolean, val stills: Int, val 
  * size, count and age, and nothing here is ever handed to the bridge.
  *
  * [maxTotalBytes] and [maxAgeMs] are read at the start of every sweep, so a limit changed in Settings holds
- * from the next sweep on.
+ * from the next sweep on. [maxRecordingBytes] is read once for each recording, as it starts.
  */
 internal class RecordingStore(
     private val root: File,
     private val now: () -> Long = System::currentTimeMillis,
-    private val maxRecordingBytes: Long = MAX_RECORDING_BYTES,
+    private val maxRecordingBytes: () -> Long = { MAX_RECORDING_BYTES },
     private val maxTotalBytes: () -> Long = { MAX_TOTAL_BYTES },
     private val maxRecordings: Int = MAX_RECORDINGS,
     private val maxAgeMs: () -> Long = { MAX_AGE_MS },
@@ -124,6 +125,7 @@ internal class RecordingStore(
         private var bytes = 0L
         private var lastHash: ByteArray? = null
         private var lastName: String? = null
+        private val limit = maxRecordingBytes()
 
         /**
          * Stores a still and returns its file name. A still identical to the last one is stored once.
@@ -132,7 +134,7 @@ internal class RecordingStore(
         fun add(still: ByteArray): String? {
             val hash = MessageDigest.getInstance("SHA-256").digest(still)
             lastName?.let { if (hash.contentEquals(lastHash)) return it }
-            if (bytes + still.size > maxRecordingBytes || count >= MAX_STILLS) return null
+            if (bytes + still.size > limit || count >= MAX_STILLS) return null
             val name = String.format(Locale.ROOT, "%04d.webp", count + 1)
             val file = File(dir, name)
             try {
@@ -166,8 +168,13 @@ internal class RecordingStore(
     }
 
     companion object {
+        /** What one recording may take: a picture's size grows with its area, so the limit does too. */
+        fun limitFor(wide: Int): Long =
+            MAX_RECORDING_BYTES * wide * wide / (ScreenshotPolicy.WIDTH * ScreenshotPolicy.WIDTH)
+
         /** Under the app's private files directory. */
         const val DIRECTORY = "recordings"
+        /** For pictures [ScreenshotPolicy.WIDTH] across. [limitFor] gives a sharper recording as many pictures. */
         const val MAX_RECORDING_BYTES = 16L * 1024 * 1024
         const val MAX_TOTAL_BYTES = 256L * 1024 * 1024
         const val MAX_RECORDINGS = 30

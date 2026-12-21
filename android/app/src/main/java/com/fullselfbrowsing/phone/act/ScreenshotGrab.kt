@@ -91,12 +91,14 @@ object ScreenshotGrab {
      * The session recorder's capture. It gives way to the agent: inside the system's interval it takes nothing.
      * [quietly] runs the request on the main thread with the live overlay cleared. [taken] is called as soon as
      * the screen has been read, before the picture is encoded. [mask] is read as for [grab]; a refusal fails the still.
+     * [wide] is how many pixels the picture is across, from Settings.
      */
     internal fun still(
         service: AccessibilityService,
         quietly: ((resume: () -> Unit) -> Unit) -> Unit,
         taken: () -> Unit = {},
         mask: () -> CaptureMask = { CaptureMask.NONE },
+        wide: Int = ScreenshotPolicy.WIDTH,
     ): StillResult {
         if (Looper.myLooper() == Looper.getMainLooper()) return StillResult.Skipped
         val before = mask() as? CaptureMask.Paint ?: return StillResult.Failed
@@ -104,7 +106,7 @@ object ScreenshotGrab {
         val pending = Pending()
         quietly { resume ->
             gate.stamp()
-            send(service, direct, ScreenshotPolicy::stillSize) { shot ->
+            send(service, direct, { w, h -> ScreenshotPolicy.stillSize(w, h, wide) }) { shot ->
                 resume()
                 taken()
                 pending.deliver(shot)

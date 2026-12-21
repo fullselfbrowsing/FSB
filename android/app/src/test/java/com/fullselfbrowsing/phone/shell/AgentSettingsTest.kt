@@ -30,7 +30,7 @@ class AgentSettingsTest {
     private val writable = listOf("theme", "pillPosition", "highlights", "ripples", "screenshotPx")
     private val owners = listOf(
         "recording", "reconnect", "retentionDays", "storageMb", "volumeKill", "approvalSeconds", "wakeForAgent",
-        "autoUnlock", "usageReports", "failureReports", "appRules",
+        "autoUnlock", "usageReports", "failureReports", "replayPx", "changeReports", "debugMode", "appRules",
     )
 
     @Test
@@ -159,11 +159,11 @@ class AgentSettingsTest {
     }
 
     @Test
-    fun aReleaseBuildReadsTheSwitchesItDoesNotHaveAsOff() {
+    fun aReleaseBuildReadsTheSwitchItDoesNotHaveAsOff() {
         PhoneSettings(wakeForAgent = true, autoUnlock = true).save(context)
         val release = AgentSettings(context, { rules }, debug = false)
         val values = release.handle(AgentSettings.READ, JSONObject()).payload["settings"] as Map<*, *>
-        assertEquals(false, values["wakeForAgent"])
+        assertEquals(true, values["wakeForAgent"])
         assertEquals(false, values["autoUnlock"])
     }
 }

@@ -97,7 +97,7 @@ class ShownWindowsTest {
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
         val service = File(root, "android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt").readText()
         assertTrue(service.contains("ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx, part)"))
-        assertTrue(service.contains("ScreenshotGrab.still(this, { asked -> val request = protectedSession.quietly(asked); mainExecutor.execute { badge.quietly(request) } }, taken, ::captureMask)"))
+        assertTrue(service.contains("ScreenshotGrab.still(this, { asked -> val request = protectedSession.quietly(asked); mainExecutor.execute { badge.quietly(request) } }, taken, ::captureMask,"))
         assertTrue(service.contains("perception.windowsRefusal = { (captureMask() as? CaptureMask.Refuse)?.code }"))
         assertTrue(service.contains("windowPackageAt = { x, y -> ShownWindows.at(shownWindows(), x, y)?.pkg }"))
         assertTrue(service.contains("platformSink.pointRefused = { x, y ->"))

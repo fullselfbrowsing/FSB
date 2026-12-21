@@ -280,7 +280,7 @@ class LicencesTest {
     fun theDialogLooksTheGlyphUpByNameAndReadsTextsOffTheMainThread() {
         val source = repoFile("$shell/LicencesDialog.kt").readText()
         assertTrue(source.contains("getIdentifier(\"ic_vault\", \"drawable\""))
-        assertFalse("the glyph may not exist, so R cannot name it", source.contains("R.drawable"))
+        assertFalse("the glyph may not exist, so R cannot name it", source.contains("R.drawable.ic_vault"))
         val reads = Regex("""assets\.open\(""").findAll(source).map { it.range.first }.toList()
         assertEquals(1, reads.size)
         val io = blocks(source, "withContext(Dispatchers.IO) {")
@@ -289,23 +289,24 @@ class LicencesTest {
         assertTrue(source.indexOf("produceState") in 0 until source.indexOf("withContext(Dispatchers.IO) {"))
         assertTrue(source.contains("DialogProperties(usePlatformDefaultWidth = false)"))
         assertTrue(source.contains("LazyColumn"))
-        assertTrue(source.contains("Secondary(OpenSourceLicences.TITLE)"))
+        assertTrue(source.contains("LinkRow(R.drawable.ic_file, OpenSourceLicences.TITLE, OpenSourceLicences.CAPTION)"))
     }
 
     @Test
     fun theSettingsTabOpensTheListDirectlyAboveTheVersion() {
         val lines = repoFile("$shell/SettingsTab.kt").readLines()
-        val version = lines.indexOfFirst { it.trim().startsWith("Text(\"▽\"") }
+        val version = lines.indexOfFirst { it.trim().startsWith("VersionLine(") }
         assertTrue(version > 0)
-        assertEquals("LicencesRow()", lines[version - 1].trim())
+        // The last row of its card's list, whose brace closes between the two.
+        assertEquals(listOf("LicencesRow()", "}"), lines.subList(version - 2, version).map { it.trim() })
         assertEquals(1, lines.count { it.contains("LicencesRow()") })
-        val data = lines.indexOfFirst { it.contains("Group(SettingsCopy.DATA)") }
+        val data = lines.indexOfFirst { it.contains("Group(SettingsCopy.HELP)") }
         assertTrue(data in 0 until version - 1)
     }
 
     @Test
     fun theWordsAreSentenceCaseWithNoEmojiOrExclamation() {
-        for (word in listOf(OpenSourceLicences.TITLE, OpenSourceLicences.CLOSE, OpenSourceLicences.LOADING)) {
+        for (word in listOf(OpenSourceLicences.TITLE, OpenSourceLicences.CAPTION, OpenSourceLicences.CLOSE, OpenSourceLicences.LOADING)) {
             assertTrue(word, word.isNotEmpty() && word.first().isUpperCase() && !word.contains("!") && !hasEmoji(word))
         }
         for (entry in OpenSourceLicences.all(true)) {

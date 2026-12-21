@@ -86,10 +86,13 @@ class BridgeClient(
     var onResultSent: ((id: String, result: HandleResult, json: String) -> Unit)? = null
     /**
      * The same result with what was asked: the frame's type, its tool, and the names of its arguments, never their
-     * values. For the anonymous failure counts (quick task 261221-8yq).
+     * values, and how long the phone took over it. For the anonymous failure counts (quick task 261221-8yq) and the
+     * debug log.
      */
-    var onAnswered: ((type: String, tool: String?, argKeys: Set<String>, result: HandleResult) -> Unit)? = null
-    private class Asked(val type: String, val tool: String?, val argKeys: Set<String>)
+    var onAnswered: ((type: String, tool: String?, argKeys: Set<String>, result: HandleResult, tookMs: Long) -> Unit)? = null
+    /** An agent frame [onAnswered] will name when it is answered. */
+    var onAsked: ((type: String, tool: String?) -> Unit)? = null
+    private class Asked(val type: String, val tool: String?, val argKeys: Set<String>, val at: Long)
     /** What each unanswered frame asked, by its id, for [onAnswered]. The oldest goes past 256. */
     private val asked = object : LinkedHashMap<String, Asked>() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Asked>?): Boolean = size > MAX_ASKED
@@ -319,10 +322,10 @@ class BridgeClient(
     private fun noteSent(id: String, answer: HandleResult, json: String) {
         runCatching { onResultSent?.invoke(id, answer, json) }
         val was = synchronized(asked) { asked.remove(id) } ?: return
-        runCatching { onAnswered?.invoke(was.type, was.tool, was.argKeys, answer) }
+        runCatching { onAnswered?.invoke(was.type, was.tool, was.argKeys, answer, clock() - was.at) }
     }
 
-    private fun noteAsked(type: String, text: String) {
+    private fun noteAsked(type: String, text: String, arrivedAt: Long) {
         if (onAnswered == null) return
         runCatching {
             val frame = org.json.JSONObject(text)
@@ -330,7 +333,9 @@ class BridgeClient(
             val payload = frame.optJSONObject("payload")
             val args = payload?.optJSONObject("params") ?: payload
             val keys = args?.keys()?.asSequence()?.toSet().orEmpty()
-            synchronized(asked) { asked[id] = Asked(type, payload?.opt("tool") as? String, keys) }
+            val tool = payload?.opt("tool") as? String
+            synchronized(asked) { asked[id] = Asked(type, tool, keys, arrivedAt) }
+            onAsked?.invoke(type, tool)
         }
     }
 
@@ -488,7 +493,7 @@ class BridgeClient(
         val metered = type.startsWith("mcp:") && type != "mcp:ping"
         if (metered) {
             runCatching { onInbound?.invoke(EnvelopeCodec.field(text, "id"), type, text.length, clientOf(text)) }
-            noteAsked(type, text)
+            noteAsked(type, text, arrivedAt)
         }
         val refusals = mutableListOf<String>()
         val result = serializeRequest {

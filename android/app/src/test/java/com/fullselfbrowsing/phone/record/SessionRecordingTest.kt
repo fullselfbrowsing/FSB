@@ -38,7 +38,7 @@ class SessionRecordingTest {
     }
 
     private fun root() = File(tmp.root, "recordings")
-    private fun store(limit: Long = RecordingStore.MAX_RECORDING_BYTES) = RecordingStore(root(), { 1_000L }, limit)
+    private fun store(limit: Long = RecordingStore.MAX_RECORDING_BYTES) = RecordingStore(root(), { 1_000L }, { limit })
     private fun recording(store: RecordingStore = store(), worker: StillWorker = this.worker) = SessionRecording(
         store = store,
         capture = { taken -> captures += 1; taken(); result() },

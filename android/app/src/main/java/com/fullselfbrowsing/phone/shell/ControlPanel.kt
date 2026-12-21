@@ -40,10 +40,12 @@ private val handledRulesRequests = WeakHashMap<Any, Int>()
  * the activity was asked to open Safeguard (a request notification, or a Grant the service turned away). Only a request
  * this panel has not handled switches to the Safeguard tab, so a later opening of the panel starts on Overview as usual.
  * [pairingStatus] is the last pairing attempt's outcome, which the unpaired Overview shows, since a scan started
- * there comes back to the panel and not to the pairing page (review WR-03).
+ * there comes back to the panel and not to the pairing page (review WR-03). [guide] is the pairing page, which Help's
+ * Guided setup shows over the panel: the header's status, then what its Overview button does.
  */
 @Composable
-internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int = 0, pairingStatus: String = "") {
+internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int = 0, pairingStatus: String = "",
+    guide: @Composable (status: String, toOverview: () -> Unit) -> Unit = { _, _ -> }) {
     var tab by rememberSaveable { mutableStateOf("Overview") }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -75,16 +77,20 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
     val saved = savedSettings()
     var draft by remember(saved) { mutableStateOf(saved) }
     var watching by rememberSaveable { mutableStateOf<String?>(null) }
+    var helping by rememberSaveable { mutableStateOf(false) }
+    var guided by rememberSaveable { mutableStateOf(false) }
     val owner: Any = LocalActivity.current ?: context
     LaunchedEffect(rulesRequest) {
         if (rulesRequest > (handledRulesRequests[owner] ?: 0)) {
             handledRulesRequests[owner] = rulesRequest
             watching = null
+            helping = false
+            guided = false
             tab = "Safeguard"
         }
     }
-    // Above the player, so returning from it keeps the list where it was.
-    val scroll = rememberScrollState()
+    // Above the player, so returning from it keeps the list where it was. Each tab, and Help, keeps its own place.
+    val places = (TABS + HELP).associateWith { rememberScrollState() }
     // Above the player too: a session swiped away can come back while another is watched.
     val bin = remember { SessionBin() }
     UndoTime(bin)
@@ -95,21 +101,32 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
         RecordingPlayer(open) { watching = null }
         return
     }
+    val status = overviewStatus(bound, reconnecting, paused, pairedButOff, waiting)
+    // Back goes from the pairing page to Help, and from Help to Settings.
+    BackHandler(helping && !guided) { helping = false }
+    BackHandler(guided) { guided = false }
+    if (guided) {
+        guide(status) {
+            guided = false
+            helping = false
+            tab = "Overview"
+        }
+        return
+    }
     Surface(Modifier.fillMaxSize(), color = colors.background) {
         Column(Modifier.safeDrawingPadding()) {
             Box(Modifier.weight(1f)) {
-                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(24.dp),
+                Column(Modifier.fillMaxSize().verticalScroll(places.getValue(if (helping) HELP else tab)).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Header(overviewStatus(bound, reconnecting, paused, pairedButOff, waiting))
+                    Header(status)
                     when (tab) {
                         "Overview" -> Overview(bound, paused, reconnecting, pairFailed, unreachable, agent, pairingStatus,
                             binding, pairedButOff, now, scan, stop)
                         "Sessions" -> Sessions(bin) { watching = it }
                         "Safeguard" -> Safeguard()
                         "Vault" -> VaultTab()
-                        else -> {
-                            SettingsTab(draft, binding, now) { draft = it }
-                        }
+                        else -> if (helping) HelpScreen({ helping = false }) { guided = true }
+                            else SettingsTab(draft, binding, now, { helping = true }) { draft = it }
                     }
                 }
                 val foot = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 12.dp)
@@ -130,14 +147,17 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
                 }) { Text("Save") }
             }
             NavigationBar(containerColor = colors.surface) {
-                listOf("Overview", "Sessions", "Safeguard", "Vault", "Settings").forEachIndexed { i, name ->
-                    NavigationBarItem(tab == name, { tab = name }, icon = { Icon(painterResource(listOf(R.drawable.ic_overview, R.drawable.ic_sessions, R.drawable.ic_rules, R.drawable.ic_vault, R.drawable.ic_settings)[i]), null) },
+                TABS.forEachIndexed { i, name ->
+                    NavigationBarItem(tab == name, { helping = false; tab = name }, icon = { Icon(painterResource(listOf(R.drawable.ic_overview, R.drawable.ic_sessions, R.drawable.ic_rules, R.drawable.ic_vault, R.drawable.ic_settings)[i]), null) },
                         label = { Text(name) })
                 }
             }
         }
     }
 }
+
+private val TABS = listOf("Overview", "Sessions", "Safeguard", "Vault", "Settings")
+private const val HELP = "Help"
 
 /**
  * Ends Undo when its time is up, longer for someone who asked the system for more time to act, and when the person leaves

@@ -22,14 +22,14 @@ class VaultTabSourceTest {
     @Test fun theVaultIsTheFourthTab() {
         val panel = source("shell/ControlPanel.kt")
         for (expression in listOf(
-            "listOf(\"Overview\", \"Sessions\", \"Safeguard\", \"Vault\", \"Settings\")",
+            "private val TABS = listOf(\"Overview\", \"Sessions\", \"Safeguard\", \"Vault\", \"Settings\")",
             "listOf(R.drawable.ic_overview, R.drawable.ic_sessions, R.drawable.ic_rules, R.drawable.ic_vault, R.drawable.ic_settings)",
             "\"Vault\" -> VaultTab(",
         )) assertTrue(expression, panel.contains(expression))
         assertFalse(panel.contains("vault: () -> Unit"))
         // Before the Settings branch, which is the else.
         val branches = panel.substringAfter("when (tab) {")
-        assertTrue(branches.indexOf("\"Vault\" -> VaultTab(") in 0 until branches.indexOf("else -> {"))
+        assertTrue(branches.indexOf("\"Vault\" -> VaultTab(") in 0 until branches.indexOf("else -> if (helping)"))
     }
 
     @Test fun noVaultScreenKeepsCopiesOrLogsAndTheLockLogsNothing() {

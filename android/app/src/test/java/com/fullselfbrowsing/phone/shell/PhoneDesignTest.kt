@@ -41,21 +41,16 @@ class PhoneDesignTest {
         for (x in listOf(0, 511)) for (y in listOf(0, 511)) assertEquals(0xFF000000.toInt(), image.getRGB(x, y))
     }
 
-    @Test fun theVersionIsCentredWithNoSpaceAfterTheGlyph() {
-        // D-05: as FSB's options page writes it, the glyph then the version, centred, monospace, 0.4 em apart.
-        // Quick task 261216-hhy moved it from the control panel to the Settings tab, as the tab's last line.
+    @Test fun theVersionIsTheSettingsTabsLastLineAndIsDrawnOneWay() {
+        // The design's line: the outlined triangle, then the version, centred, monospace and spaced out.
         val shell = File(System.getProperty("fsb.repo.root"), "android/app/src/main/java/com/fullselfbrowsing/phone/shell")
         val tab = File(shell, "SettingsTab.kt").readText()
-        assertTrue(tab.contains("Text(\"\u25BD\" + remember {"))
-        assertTrue(tab.contains("textAlign = TextAlign.Center"))
-        assertTrue(tab.contains("letterSpacing = 0.4.em"))
-        assertFalse(tab.contains("\"\u25BD "))
-        // After the last of the five groups, and the tab's last statement: only closing braces follow it.
-        val groups = listOf("APPEARANCE", "CONNECTION", "SESSIONS", "AGENT", "DATA").map { tab.indexOf("Group(SettingsCopy.$it)") }
-        assertTrue(groups.toString(), groups.all { it >= 0 })
-        assertTrue(tab.indexOf("Text(\"\u25BD\"") > groups.max())
-        val after = tab.substringAfter("Text(\"\u25BD\"").substringAfter("color = colors.onSurfaceVariant)").substringBefore("\n}\n")
+        assertTrue(tab.contains("VersionLine(Modifier.align(Alignment.CenterHorizontally)"))
+        val after = tab.substringAfter("internal fun SettingsTab(").substringBefore("\n}\n").substringAfter("VersionLine(").substringAfter("\n")
         assertTrue(after, after.all { it == '}' || it.isWhitespace() })
-        assertFalse(File(shell, "ControlPanel.kt").readText().contains("Text(\"\u25BD\""))
+        val line = File(shell, "ProductUi.kt").readText().substringAfter("internal fun VersionLine(").substringBefore("\n}\n")
+        assertTrue(line.contains("R.drawable.ic_version"))
+        assertTrue(line.contains("fontFamily = mono, letterSpacing = 4.7.sp"))
+        for (file in shell.listFiles().orEmpty()) assertFalse(file.name, file.readText().contains("\"\u25BD"))
     }
 }

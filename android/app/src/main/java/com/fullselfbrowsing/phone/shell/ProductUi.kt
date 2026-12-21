@@ -79,16 +79,22 @@ fun FsbProductTheme(content: @Composable () -> Unit) {
 @Composable
 internal fun Wordmark() {
     val ink = colors.onBackground
-    val fonts = remember { FontFamily(Font(R.font.poppins_100, FontWeight.Thin), Font(R.font.poppins_900, FontWeight.Black)) }
     Row(Modifier.clearAndSetSemantics { contentDescription = "FSB" }, verticalAlignment = Alignment.CenterVertically) {
-        Text(buildAnnotatedString {
-            withStyle(SpanStyle(fontWeight = FontWeight.Thin)) { append("F") }
-            withStyle(SpanStyle(fontWeight = FontWeight.Black)) { append("S") }
-        }, fontFamily = fonts, color = ink, fontSize = 24.sp, letterSpacing = (-.48).sp)
+        Text(wordmark("F", "S"), fontFamily = wordmarkFonts(), color = ink, fontSize = 24.sp, letterSpacing = (-.48).sp)
         Icon(painterResource(R.drawable.ic_agent), null,
             Modifier.offset(x = (-2).dp).size(21.dp), tint = ink)
     }
 }
+
+/** The brand's two-weight letters: [thin], then [heavy]. FSB's wordmark, and its sister project's mark in Help. */
+internal fun wordmark(thin: String, heavy: String): AnnotatedString = buildAnnotatedString {
+    withStyle(SpanStyle(fontWeight = FontWeight.Thin)) { append(thin) }
+    withStyle(SpanStyle(fontWeight = FontWeight.Black)) { append(heavy) }
+}
+
+@Composable
+internal fun wordmarkFonts(): FontFamily =
+    remember { FontFamily(Font(R.font.poppins_100, FontWeight.Thin), Font(R.font.poppins_900, FontWeight.Black)) }
 
 @Composable
 internal fun Page(content: @Composable ColumnScope.() -> Unit) {
@@ -219,7 +225,7 @@ internal fun LinkRow(@DrawableRes icon: Int, title: String, caption: String? = n
     Row(Modifier.fillMaxWidth().heightIn(min = if (caption == null) 48.dp else 56.dp).clickable(role = Role.Button, onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), null, tint = orange)
+            Icon(painterResource(icon), null, tint = colors.primary)
         }
         LinkWords(title, caption, Modifier.weight(1f))
         GoesTo(outside)

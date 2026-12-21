@@ -28,6 +28,7 @@ internal data class Licence(
  */
 internal object OpenSourceLicences {
     const val TITLE = "Open-source licences"
+    const val CAPTION = "What FSB is built with"
     const val DIRECTORY = "licenses"
     const val CLOSE = "Close"
     const val LOADING = "Loading."

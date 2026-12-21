@@ -59,6 +59,9 @@ internal class AgentSettings(
         Entry("autoUnlock", BOOLEAN, read = { it.phone.autoUnlock }),
         Entry("usageReports", BOOLEAN, read = { it.phone.usageReports }),
         Entry("failureReports", BOOLEAN, read = { it.phone.failureReports }),
+        Entry("replayPx", INTEGER, PhoneSettings.REPLAY_CHOICES, { it.phone.replayPx }),
+        Entry("changeReports", BOOLEAN, read = { it.phone.changeReports }),
+        Entry("debugMode", BOOLEAN, read = { it.phone.debugMode }),
         Entry(APP_RULES, "object", read = { rules() }),
     )
 

@@ -965,7 +965,7 @@ class BridgeClientTest {
         for (accepts in listOf(false, true)) {
             metered(accepts) { client, socket, events, _, _ ->
                 val answered = mutableListOf<List<Any?>>()
-                client.onAnswered = { type, tool, keys, result -> answered += listOf(type, tool, keys, result.errorCode, result.success) }
+                client.onAnswered = { type, tool, keys, result, _ -> answered += listOf(type, tool, keys, result.errorCode, result.success) }
                 client.diagnosticsHandler = { raw -> if (raw.contains("held")) HandleResult(false, "locked", hold = true) else HandleResult(true, null) }
                 events.onMessage(socket, """{"id":"p","type":"mcp:ping","payload":{}}""")
                 events.onMessage(socket, """{"id":"a","type":"mcp:get-diagnostics","agentId":"x","payload":{"key":"v"}}""")
@@ -990,7 +990,7 @@ class BridgeClientTest {
     fun theAnswerToldIsTheOneThatWasSentAndAHookThatThrowsCostsNothing() {
         metered(true) { client, socket, events, _, results ->
             val answered = mutableListOf<String?>()
-            client.onAnswered = { _, _, _, result -> answered += result.errorCode; error("no") }
+            client.onAnswered = { _, _, _, result, _ -> answered += result.errorCode; error("no") }
             client.resultFilter = { _, _ -> HandleResult(false, "screen_off") }
             events.onMessage(socket, """{"id":"a","type":"mcp:get-diagnostics","payload":{}}""")
             client.sendResult("b", HandleResult(true, null), client.connectionGeneration)

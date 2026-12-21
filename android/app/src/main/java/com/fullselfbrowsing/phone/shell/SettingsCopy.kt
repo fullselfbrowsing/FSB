@@ -28,13 +28,14 @@ private const val PHONE_KEY_MAX_ID = 128
 internal object SettingsCopy {
     const val APPEARANCE = "Appearance"
     const val CONNECTION = "Connection"
-    const val SESSIONS = "Sessions and storage"
+    const val SESSIONS = "Session replay"
     const val AGENT = "Agent and safety"
-    const val PRIVACY = "Privacy and telemetry"
-    const val DATA = "Data and about"
+    const val PRIVACY = "Privacy and developer"
+    const val DATA = "App and data"
+    const val HELP = "Help and legal"
 
-    /** The groups, in the order the tab shows them (D-01). */
-    val GROUPS = listOf(APPEARANCE, CONNECTION, SESSIONS, AGENT, PRIVACY, DATA)
+    /** The groups, in the order the tab shows them. */
+    val GROUPS = listOf(APPEARANCE, CONNECTION, SESSIONS, AGENT, PRIVACY, DATA, HELP)
 
     // Appearance: the labels the tab had before.
     const val THEME = "Theme"
@@ -51,10 +52,10 @@ internal object SettingsCopy {
     const val WIFI = "Wi-Fi"
     const val RECONNECT = "Reconnect automatically"
     const val RECONNECT_HINT = "Off: after a drop, the phone waits until you tap Reconnect on Overview."
-    const val UNPAIR = "Unpair this phone"
-    const val UNPAIR_TITLE = "Unpair this phone?"
+    const val UNPAIR = "Unpair this agent"
+    const val UNPAIR_TITLE = "Unpair this agent?"
     const val UNPAIR_CONFIRM = "Unpair"
-    const val UNPAIRED = "Phone unpaired"
+    const val UNPAIRED = "Agent unpaired"
 
     private const val UNPAIR_DISCONNECTS = "This phone forgets its pairing and disconnects from the terminal."
     private const val UNPAIR_NOT_CONNECTED = "This phone forgets its stored pairing. It is not connected to the terminal now."
@@ -78,18 +79,15 @@ internal object SettingsCopy {
         "The terminal lists this phone as $name, or a longer form of it, until you run pair --phone --forget $name there.",
     ).joinToString(" ")
 
-    // Sessions and storage.
+    // Session replay.
     const val RECORD = "Record sessions"
+    const val DETAIL = "Detail"
+    const val DETAIL_HINT = "Sharper is 1080 px wide instead of 720 px and takes more storage."
     const val KEEP = "Keep recordings for"
     const val KEEP_HINT = "At most 30 sessions are kept."
     const val STORAGE = "Storage limit"
 
-    /**
-     * What the limit means against the other caps (review B-IN-09): "MB" here counts 1024 x 1024 bytes, and at most
-     * 30 recordings of up to 16 MiB each are kept, so the largest limit is never reached.
-     */
-    const val STORAGE_HINT = "The oldest recordings go first. Sizes are in MiB. At most 30 recordings of up to 16 MiB " +
-        "each are kept, so 512 MB is never reached."
+    const val STORAGE_HINT = "The oldest recordings go first."
     const val DELETE_ALL = "Delete all recordings"
     const val DELETE_ALL_TITLE = "Delete all recordings?"
     const val DELETE_ALL_BODY = "Every saved session and its screenshots are deleted from this phone. A session being " +
@@ -114,17 +112,17 @@ internal object SettingsCopy {
 
     // Agent and safety.
     const val VOLUME = "Volume down ×3 kills the agent"
-    const val VOLUME_HINT = "Kill Switch on Overview always works."
-    const val VOLUME_HINT_NOTIFIED = "Kill Switch on Overview always works, and Kill in the notification works while " +
+    const val VOLUME_HINT = "Kill on Overview always works."
+    const val VOLUME_HINT_NOTIFIED = "Kill on Overview always works, and Kill in the notification works while " +
         "notifications stay on."
-    const val VOLUME_HINT_UNNOTIFIED = "Kill Switch on Overview always works. Notifications are off, so the " +
+    const val VOLUME_HINT_UNNOTIFIED = "Kill on Overview always works. Notifications are off, so the " +
         "notification shows no Kill."
 
     /**
-     * Under the volume switch: what still stops the agent with the chord off. Kill Switch on Overview is there
+     * Under the volume switch: what still stops the agent with the chord off. Kill on Overview is there
      * whenever FSB runs. The notification's Kill exists only while FSB may post notifications and the Agent channel
      * is not blocked, so it is named only when [notificationShows] says so, and never promised (review B-WR-01).
-     * Null, before the first read, names Kill Switch alone.
+     * Null, before the first read, names Kill on Overview alone.
      */
     fun volumeHint(notificationShows: Boolean?): String = when (notificationShows) {
         true -> VOLUME_HINT_NOTIFIED
@@ -146,8 +144,8 @@ internal object SettingsCopy {
     const val LOADING_MODELS = "Loading models."
     const val LOADING_PRICE_AS = "Loading"
 
-    // Agent and safety: the Protected sessions block, in debug builds only (quick task 261216-j18, D-01).
-    const val PROTECTED = "Protected sessions"
+    const val CHANGES = "Action change reports"
+    const val CHANGES_HINT = "Each action tells the agent what changed, so it doesn’t have to read the screen again."
     const val WAKE = "Allow agent to wake phone"
     const val WAKE_HINT = "When a call needs the screen, FSB wakes the phone, waits 20 seconds for you to unlock it, " +
         "and locks it again when the agent finishes, after 60 seconds without a call, or when you touch the screen. " +
@@ -211,21 +209,28 @@ internal object SettingsCopy {
             null -> null
         }
 
-    // Privacy and telemetry (quick task 261221-8yq): the extension's own labels, with the phone's words in the hints.
+    // Privacy and developer.
     const val USAGE_REPORTS = "Send anonymous usage data"
-    const val USAGE_REPORTS_HINT = "Tokens used, MCP client name, active agent count. No screen content, app names, " +
-        "prompts or typed text."
+    const val USAGE_REPORTS_HINT = "Tokens used, MCP client name, active agent count. No URLs, prompts or " +
+        "screen content."
     const val FAILURE_REPORTS = "Share failure diagnostics"
-    const val FAILURE_REPORTS_HINT = "Help us make FSB better by sharing counts of failed actions and their causes. These " +
-        "reports exclude screen content, transcripts and tool inputs."
+    const val FAILURE_REPORTS_HINT = "Counts of failed actions and their causes. No browsing history, transcripts " +
+        "or tool inputs."
     const val FAILURE_REPORTS_OFF = "Disabled while usage reporting is off"
     const val INSTALL_ID = "Install ID"
     const val INSTALL_ID_HINT = "The random ID your usage data carries. You need it to ask for that data to be deleted. Tap to copy."
     const val INSTALL_ID_COPIED = "Install ID copied"
-    const val POLICY = "Read full policy"
-    const val NO_BROWSER = "This phone could not open that page."
+    const val DEBUG = "Debug mode"
+    const val DEBUG_HINT = "Writes detailed logs for troubleshooting."
 
-    // Data and about.
+    /** While it is on, what is kept and how it goes: the owner may be about to hand the file to someone. */
+    const val DEBUG_HINT_ON = "Tool names, results, timings and connection events. No screen content or typed text. " +
+        "Turning this off deletes the logs."
+    const val EXPORT_LOGS = "Export logs"
+    const val LOGS_EXPORTED = "Logs exported"
+    const val LOGS_EXPORT_FAILED = "Log export failed"
+
+    // App and data.
     const val RESET_USAGE = "Reset usage metrics"
     const val RESET_TITLE = "Reset usage metrics?"
     const val RESET_BODY = "Token, cost and request counts on Overview go back to zero. Price as, recordings and app " +
@@ -235,6 +240,12 @@ internal object SettingsCopy {
     const val NOTIFICATIONS = "Notifications"
     const val ACCESSIBILITY = "Accessibility settings"
     const val NO_SETTINGS_PAGE = "This phone could not open that settings page."
+
+    // Help and legal.
+    const val HELP_CAPTION = "Guides, issues, research and community"
+    const val LEGAL = "Legal posture"
+    const val LEGAL_CAPTION = "Automation, audit retention and consent"
+    const val NO_BROWSER = "This phone could not open that page."
 
     const val CANCEL = "Cancel"
 
@@ -273,9 +284,13 @@ internal object SettingsCopy {
 
     fun approvalLabel(seconds: Int): String = "$seconds s"
 
+    const val STANDARD = "Standard"
+    const val SHARPER = "Sharper"
+
     /**
-     * Standard is the smallest short edge offered, 720 px; anything larger is Sharper. The sizes are in
-     * [SCREENSHOT_HINT], so the two chips fit one row on a 360 dp phone at a larger font (review B-IN-08).
+     * Standard is the smallest size offered, 720 px, for the agent's screenshots and for recordings alike; anything
+     * larger is Sharper. The sizes are in the hints, so the two chips fit one row on a 360 dp phone at a larger font
+     * (review B-IN-08).
      */
-    fun screenshotLabel(px: Int): String = if (px > PhoneSettings.SCREENSHOT_CHOICES.first()) "Sharper" else "Standard"
+    fun detailLabel(px: Int): String = if (px > PhoneSettings.SCREENSHOT_CHOICES.first()) SHARPER else STANDARD
 }

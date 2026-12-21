@@ -282,7 +282,7 @@ class ProtectedSessionWiringTest {
         assertTrue(sink.contains("val layerOnly: (((resume: () -> Unit) -> Unit) -> Unit)? = if (protectedSession.enabled || protectedSession.layerShown) {"))
         assertTrue(sink.contains("{ asked -> mainExecutor.execute { protectedSession.layerQuietly(asked) } }\n                } else null"))
         assertTrue(adapter.contains("val layerShown: Boolean get() = layer.shown"))
-        assertTrue(service.contains("ScreenshotGrab.still(this, { asked -> val request = protectedSession.quietly(asked); mainExecutor.execute { badge.quietly(request) } }, taken, ::captureMask)"))
+        assertTrue(service.contains("ScreenshotGrab.still(this, { asked -> val request = protectedSession.quietly(asked); mainExecutor.execute { badge.quietly(request) } }, taken, ::captureMask,"))
         // The layer clears its drawing and keeps its window, so a touch during a grab is still caught.
         val quiet = between(layer, "fun quietly(capture: (resume: () -> Unit) -> Unit) {", "\n    private fun pill(")
         assertTrue(quiet.contains("view.alpha = 0f"))

@@ -40,6 +40,15 @@ class ScreenshotPolicyTest {
     }
 
     @Test
+    fun aSharperStillIsAsWideAsAskedAndNoWiderThanTheScreen() {
+        assertEquals(1080 to 2340, ScreenshotPolicy.stillSize(1440, 3120, 1080))
+        assertEquals(1080 to 498, ScreenshotPolicy.stillSize(2340, 1080, 1080))
+        // Nothing is gained above the screen's own pixels, and a small screen's still is what it always was.
+        assertEquals(900 to 1950, ScreenshotPolicy.stillSize(900, 1950, 1080))
+        assertEquals(720 to 1536, ScreenshotPolicy.stillSize(600, 1280, 1080))
+    }
+
+    @Test
     fun theSharperSizeCostsAboutTwiceOnHighResolutionModelsOnly() {
         // The Overview meter reads the JPEG's own bounds, so its count follows the size that was sent.
         assertEquals(1_456, tokens(720, 1560, VisionTokens.HIGH_RESOLUTION))

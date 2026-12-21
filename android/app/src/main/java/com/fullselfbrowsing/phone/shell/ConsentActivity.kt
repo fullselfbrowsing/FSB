@@ -175,7 +175,9 @@ class ConsentActivity : ComponentActivity() {
                 Primary(ConsentCopy.PAIR_AGAIN) { HandsetState.dismiss(this@ConsentActivity); panel = false; scan() }
                 Secondary(ConsentCopy.DONE) { HandsetState.dismiss(this@ConsentActivity); finish() }
             }
-            ShellScreen.Panel -> ControlPanel(scan, stop, rulesRequest, pairingStatus)
+            ShellScreen.Panel -> ControlPanel(scan, stop, rulesRequest, pairingStatus) { status, toOverview ->
+                PairingPage(null, pairFailed, scan, status, toOverview)
+            }
             ShellScreen.Review -> PairingPage(qr, pairFailed, scan) { panel = true }
             ShellScreen.Pairing -> {
                 AskForNotificationsOnce()
@@ -243,12 +245,15 @@ class ConsentActivity : ComponentActivity() {
         }
     }
 
-    /** The pairing page, and the review of a scanned code. Unpaired, its second row opens the control panel. */
+    /**
+     * The pairing page, and the review of a scanned code. Its second row opens the control panel. [status] is the
+     * header's, for the page as Guided setup shows it on a phone that may be paired already.
+     */
     @Composable
-    private fun PairingPage(qr: ParsedQr?, pairFailed: Boolean, scan: () -> Unit, openPanel: () -> Unit) {
+    private fun PairingPage(qr: ParsedQr?, pairFailed: Boolean, scan: () -> Unit, status: String = "Not paired", openPanel: () -> Unit) {
         Page {
             val label = ConsentCopy.agentLabel
-            Header(if (qr == null) "Not paired" else "Review pairing")
+            Header(if (qr == null) status else "Review pairing")
             Badge(if (qr == null) label else ConsentCopy.CODE_SCANNED)
             Hero(if (qr == null) ConsentCopy.HERO_PAIR else ConsentCopy.reviewHero(label))
             var remaining by remember(qr) { mutableLongStateOf(secondsRemaining(qr?.exp ?: 0L, System.currentTimeMillis())) }
@@ -262,8 +267,8 @@ class ConsentActivity : ComponentActivity() {
             Facts(ConsentCopy.WHAT_WILL_RUN to ConsentCopy.whatWillRun,
                 ConsentCopy.TASK to ConsentCopy.taskFor(qr?.purpose.orEmpty(), qr?.dial.orEmpty()),
                 ConsentCopy.ALLOWED_PACKAGES to ConsentCopy.allowedPackages, ConsentCopy.DURATION to ConsentCopy.duration)
-            val status = ConsentCopy.pairingStatus(pairingStatus, pairFailed && qr == null)
-            if (status.isNotBlank()) Text(status)
+            val outcome = ConsentCopy.pairingStatus(pairingStatus, pairFailed && qr == null)
+            if (outcome.isNotBlank()) Text(outcome)
             if (qr == null) {
                 Text(ConsentCopy.restrictedSettings, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 Primary(ConsentCopy.SCAN, onClick = scan)

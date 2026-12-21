@@ -12,7 +12,7 @@ class RecordingStoreTest {
     private val ids = (1..9).map { "0000000$it-0000-4000-8000-000000000000" }
     private fun root() = File(tmp.root, "recordings")
     private fun store(recording: Long = 1_000, total: Long = 10_000, count: Int = 30, age: Long = 1_000_000) =
-        RecordingStore(root(), { time }, recording, { total }, count, { age })
+        RecordingStore(root(), { time }, { recording }, { total }, count, { age })
 
     private fun record(store: RecordingStore, id: String, stills: Int = 1, size: Int = 100, savedAt: Long = time) {
         val writer = store.writer(id)!!
@@ -42,6 +42,9 @@ class RecordingStoreTest {
 
     @Test fun theLimitsAreTheOnesTheOwnerApproved() {
         assertEquals(16L * 1024 * 1024, RecordingStore.MAX_RECORDING_BYTES)
+        // A sharper recording's pictures cover more, so it may take more, and holds about as many of them.
+        assertEquals(RecordingStore.MAX_RECORDING_BYTES, RecordingStore.limitFor(720))
+        assertEquals(36L * 1024 * 1024, RecordingStore.limitFor(1080))
         assertEquals(256L * 1024 * 1024, RecordingStore.MAX_TOTAL_BYTES)
         assertEquals(30, RecordingStore.MAX_RECORDINGS)
         assertEquals(200, RecordingStore.MAX_ACTIONS)
@@ -96,7 +99,7 @@ class RecordingStoreTest {
         // Settings can shorten the age or lower the size limit between two sweeps; the next sweep keeps to it.
         var age = 10_000L
         var total = 10_000L
-        val store = RecordingStore(root(), { time }, 1_000, { total }, 30, { age })
+        val store = RecordingStore(root(), { time }, { 1_000 }, { total }, 30, { age })
         record(store, ids[0], savedAt = time - 5_000)
         record(store, ids[1], savedAt = time - 100)
         record(store, ids[2], savedAt = time - 50)

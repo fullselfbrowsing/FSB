@@ -36,12 +36,13 @@ object ScreenshotPolicy {
         return cut.takeIf { it.right > it.left && it.bottom > it.top }
     }
 
-    /** A recording still's size: [WIDTH] wide whatever the orientation, as stills have always been. */
-    fun stillSize(width: Int, height: Int): Pair<Int, Int> {
-        val sourceWidth = width
-        val sourceHeight = height
-        val scaledWidth = WIDTH
-        val scaledHeight = ((sourceHeight * (scaledWidth.toFloat() / sourceWidth.coerceAtLeast(1))).toInt()).coerceAtLeast(1)
+    /**
+     * A recording still's size: [wide] pixels across whatever the orientation, as Session replay's Detail says. A
+     * wider choice than [WIDTH] stops at the screen's own width, where more pixels would only take storage.
+     */
+    fun stillSize(width: Int, height: Int, wide: Int = WIDTH): Pair<Int, Int> {
+        val scaledWidth = wide.coerceAtMost(width.coerceAtLeast(WIDTH))
+        val scaledHeight = ((height * (scaledWidth.toFloat() / width.coerceAtLeast(1))).toInt()).coerceAtLeast(1)
         return scaledWidth to scaledHeight
     }
 }

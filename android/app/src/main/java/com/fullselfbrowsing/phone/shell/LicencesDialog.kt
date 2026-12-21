@@ -33,11 +33,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.fullselfbrowsing.phone.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The Settings tab's Open-source licences button, the list it opens, and a full-screen viewer for each licence text.
+ * The Settings tab's Open-source licences row, the list it opens, and a full-screen viewer for each licence text.
  *
  * The vault glyph's Font Awesome credit is listed only when the app carries `res/drawable/ic_vault.xml`, so the list
  * stays right whether the Vault tab has landed or not. It is looked up by name because this source cannot name a
@@ -52,7 +53,7 @@ internal fun LicencesRow() {
     val hasVaultGlyph = remember(context) {
         context.resources.getIdentifier("ic_vault", "drawable", context.packageName) != 0
     }
-    Secondary(OpenSourceLicences.TITLE) { open = true }
+    LinkRow(R.drawable.ic_file, OpenSourceLicences.TITLE, OpenSourceLicences.CAPTION) { open = true }
     if (open) {
         LicencesList(remember(hasVaultGlyph) { OpenSourceLicences.all(hasVaultGlyph) }, close = { open = false }) {
             viewing = it

@@ -30,7 +30,7 @@ internal data class PhoneSettings(
     val screenshotPx: Int = 720,
     /**
      * Allow agent to wake phone: a call that needs the screen wakes an asleep or locked phone into a protected session
-     * instead of stopping the agent (quick task 261216-j18). Debug builds only; a release build reads it as off.
+     * instead of stopping the agent (quick task 261216-j18).
      */
     val wakeForAgent: Boolean = false,
     /**
@@ -42,6 +42,12 @@ internal data class PhoneSettings(
     val usageReports: Boolean = true,
     /** Share failure diagnostics. Nothing is shared while [usageReports] is off, whatever this says. */
     val failureReports: Boolean = true,
+    /** How wide a session recording's pictures are, in pixels. */
+    val replayPx: Int = 720,
+    /** Every action's result carries `change_report`, what the action changed on the screen. */
+    val changeReports: Boolean = true,
+    /** Debug mode: the phone keeps [com.fullselfbrowsing.phone.record.DebugLog]. */
+    val debugMode: Boolean = false,
 ) {
     /** [retentionDays] in milliseconds. */
     val retentionMs: Long get() = retentionDays * DAY_MS
@@ -64,6 +70,9 @@ internal data class PhoneSettings(
             .putBoolean(AUTO_UNLOCK, autoUnlock)
             .putBoolean(USAGE_REPORTS, usageReports)
             .putBoolean(FAILURE_REPORTS, failureReports)
+            .putInt(REPLAY_PX, replayPx)
+            .putBoolean(CHANGE_REPORTS, changeReports)
+            .putBoolean(DEBUG_MODE, debugMode)
             .apply()
     }
 
@@ -79,11 +88,15 @@ internal data class PhoneSettings(
         const val AUTO_UNLOCK = "autoUnlock"
         const val USAGE_REPORTS = "usageReports"
         const val FAILURE_REPORTS = "failureReports"
+        const val REPLAY_PX = "replayPx"
+        const val CHANGE_REPORTS = "changeReports"
+        const val DEBUG_MODE = "debugMode"
 
         val RETENTION_CHOICES = listOf(7, 30, 90)
         val STORAGE_CHOICES = listOf(128, 256, 512)
         val APPROVAL_CHOICES = listOf(10, 15, 20)
         val SCREENSHOT_CHOICES = listOf(720, 1080)
+        val REPLAY_CHOICES = listOf(720, 1080)
 
         private const val DAY_MS = 24L * 60 * 60 * 1000
 
@@ -94,8 +107,8 @@ internal data class PhoneSettings(
          * so does a value stored as another type: Android's prefs throw ClassCastException for one, and the service
          * reads these on its start path and in the socket's close callback (review A-WR-03).
          *
-         * The protected-session switches read as stored only in a debug build ([debug]); a release build reads them
-         * all as off, whatever is stored (quick task 261216-j18, D-01; auto-unlock added by 261216-tr0).
+         * Auto-unlock reads as stored only in a debug build ([debug]); a release build reads it as off, whatever is
+         * stored (quick task 261216-tr0).
          */
         fun read(context: Context, debug: Boolean = BuildConfig.DEBUG): PhoneSettings = with(prefs(context)) {
             val d = PhoneSettings()
@@ -110,10 +123,14 @@ internal data class PhoneSettings(
                     .takeIf { it in APPROVAL_CHOICES } ?: d.approvalSeconds,
                 screenshotPx = orDefault(d.screenshotPx) { getInt(SCREENSHOT_PX, d.screenshotPx) }
                     .takeIf { it in SCREENSHOT_CHOICES } ?: d.screenshotPx,
-                wakeForAgent = debug && orDefault(d.wakeForAgent) { getBoolean(WAKE_FOR_AGENT, d.wakeForAgent) },
+                wakeForAgent = orDefault(d.wakeForAgent) { getBoolean(WAKE_FOR_AGENT, d.wakeForAgent) },
                 autoUnlock = debug && orDefault(d.autoUnlock) { getBoolean(AUTO_UNLOCK, d.autoUnlock) },
                 usageReports = orDefault(false) { getBoolean(USAGE_REPORTS, d.usageReports) },
                 failureReports = orDefault(false) { getBoolean(FAILURE_REPORTS, d.failureReports) },
+                replayPx = orDefault(d.replayPx) { getInt(REPLAY_PX, d.replayPx) }
+                    .takeIf { it in REPLAY_CHOICES } ?: d.replayPx,
+                changeReports = orDefault(d.changeReports) { getBoolean(CHANGE_REPORTS, d.changeReports) },
+                debugMode = orDefault(d.debugMode) { getBoolean(DEBUG_MODE, d.debugMode) },
             )
         }
 
