@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Resources
@@ -77,6 +78,8 @@ class ConsentActivity : ComponentActivity() {
 
     /** Whether this launch plays the brand fold, so the notification ask waits until it is done. */
     private var splashPlays = false
+
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Languages.context(base))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -164,7 +167,7 @@ class ConsentActivity : ComponentActivity() {
                 Panel(border = Color(0x73EF4444)) {
                     Text("■", color = Color(0xFFEF4444))
                     Hero(ConsentCopy.STOPPED_TITLE)
-                    Text(stopped)
+                    Text(ShellCopy.stopReason(stopped))
                     Text(ConsentCopy.STOPPED_BODY, color = colors.onSurfaceVariant)
                 }
                 Panel {
@@ -252,7 +255,7 @@ class ConsentActivity : ComponentActivity() {
     @Composable
     private fun PairingPage(qr: ParsedQr?, pairFailed: Boolean, scan: () -> Unit, status: String = "Not paired", openPanel: () -> Unit) {
         Page {
-            val label = ConsentCopy.agentLabel
+            val label = ShellCopy.agent(ConsentCopy.agentLabel)
             Header(if (qr == null) status else "Review pairing")
             Badge(if (qr == null) label else ConsentCopy.CODE_SCANNED)
             Hero(if (qr == null) ConsentCopy.HERO_PAIR else ConsentCopy.reviewHero(label))
@@ -272,9 +275,9 @@ class ConsentActivity : ComponentActivity() {
             if (qr == null) {
                 Text(ConsentCopy.restrictedSettings, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 Primary(ConsentCopy.SCAN, onClick = scan)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Secondary(ConsentCopy.ACCESSIBILITY, Modifier.weight(1f)) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    Secondary(ConsentCopy.OVERVIEW, Modifier.weight(1f), onClick = openPanel)
+                ButtonPair { half ->
+                    Secondary(ConsentCopy.ACCESSIBILITY, half) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    Secondary(ConsentCopy.OVERVIEW, half, onClick = openPanel)
                 }
             } else {
                 if (remaining == 0L) {

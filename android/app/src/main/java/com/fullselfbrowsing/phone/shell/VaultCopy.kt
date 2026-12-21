@@ -1,7 +1,22 @@
 package com.fullselfbrowsing.phone.shell
 
+import androidx.annotation.StringRes
+import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.vault.UnlockLine
 import com.fullselfbrowsing.phone.vault.VaultRewrap
+
+/** What an operation on the vault was going to do, and the sentence for when it did not. */
+internal enum class VaultAct(@StringRes val not: Int) {
+    Show(R.string.vault_not_shown),
+    Open(R.string.vault_not_opened),
+    Delete(R.string.vault_not_deleted),
+    Change(R.string.vault_not_changed),
+    Save(R.string.vault_not_saved_op),
+    Update(R.string.vault_not_updated),
+    Move(R.string.vault_not_moved),
+    Import(R.string.vault_not_imported),
+    Export(R.string.vault_not_exported),
+}
 
 /**
  * Every string the Vault tab shows. FSB's own words (extension/ui/vault-page.js COPY, and control_panel.html's vault
@@ -10,133 +25,134 @@ import com.fullselfbrowsing.phone.vault.VaultRewrap
  * small functions, as FSB fills $COUNT$.
  */
 internal object VaultCopy {
+    /** Why an operation did not run, then what did not happen: "The screen closed. Nothing was saved." */
+    fun stopped(@StringRes why: Int, act: VaultAct): String = sentences(words(why), words(act.not))
+
     // The header. CARD_TITLE is the vault's name on the tab's prompts.
-    const val TITLE = "Vault"
-    const val INTRO = "Logins and cards FSB can fill for you. Encrypted on this phone, in the KeePass format."
-    const val CARD_TITLE = "FSB vault"
-    const val CHECKING = "Checking…"
-    const val NOT_SET_UP = "Not set up"
+    val TITLE: String get() = words(R.string.vault_title)
+    val INTRO: String get() = words(R.string.vault_intro)
+    val CARD_TITLE: String get() = words(R.string.vault_card_title)
+    val CHECKING: String get() = words(R.string.vault_checking)
+    val NOT_SET_UP: String get() = words(R.string.vault_not_set_up)
 
     /** What a screen reader hears for the header's lock. */
-    const val IS_LOCKED = "Locked"
-    const val IS_UNLOCKED = "Unlocked"
-    const val STATUS_UNREADABLE = "FSB could not read all of this vault's status, so some of this tab may be out of date."
+    val IS_LOCKED: String get() = words(R.string.vault_is_locked)
+    val IS_UNLOCKED: String get() = words(R.string.vault_is_unlocked)
+    val STATUS_UNREADABLE: String get() = words(R.string.vault_status_unreadable)
 
-    fun wait(seconds: Long): String = "Too many tries · wait $seconds s"
+    fun wait(seconds: Long): String = words(R.string.vault_wait, seconds)
 
     // Setup. The PIN is 6 digits (amendment 17), so there is no length to choose.
-    const val ENTER_PIN = "Enter PIN"
-    const val CONFIRM_PIN = "Confirm PIN"
-    const val SETUP_RECOVER = "FSB can't recover a forgotten PIN. Keep an export if you need a backup."
-    const val SETUP_EXISTING = "Your saved logins and cards stay. The PIN only locks this tab."
-    const val SET_UP = "Set Up Vault"
-    const val CREATING = "Creating..."
-    const val VAULT_CREATED = "Vault created"
-    const val PINS_DIFFER = "PINs do not match"
+    val ENTER_PIN: String get() = words(R.string.vault_enter_pin)
+    val CONFIRM_PIN: String get() = words(R.string.vault_confirm_pin)
+    val SETUP_RECOVER: String get() = words(R.string.vault_setup_recover)
+    val SETUP_EXISTING: String get() = words(R.string.vault_setup_existing)
+    val SET_UP: String get() = words(R.string.vault_set_up)
+    val CREATING: String get() = words(R.string.vault_creating)
+    val VAULT_CREATED: String get() = words(R.string.vault_vault_created)
+    val PINS_DIFFER: String get() = words(R.string.vault_pins_differ)
 
-    fun allDigits(count: Int): String = "Enter all $count digits"
+    fun allDigits(count: Int): String = words(R.string.vault_all_digits, count)
 
     // Locked.
-    const val UNLOCK_LABEL = "Enter your PIN to unlock"
-    const val LOCKED_HELPER = "Unlock to view, edit or save logins and cards."
-    const val UNLOCK = "Unlock Vault"
-    const val UNLOCKING = "Unlocking..."
-    const val VAULT_UNLOCKED = "Vault unlocked"
-    const val FORGOT = "Forgot PIN?"
+    val UNLOCK_LABEL: String get() = words(R.string.vault_unlock_label)
+    val LOCKED_HELPER: String get() = words(R.string.vault_locked_helper)
+    val UNLOCK: String get() = words(R.string.vault_unlock)
+    val UNLOCKING: String get() = words(R.string.vault_unlocking)
+    val VAULT_UNLOCKED: String get() = words(R.string.vault_vault_unlocked)
+    val FORGOT: String get() = words(R.string.vault_forgot)
 
-    fun wrongPin(count: Int): String = "Wrong PIN · tries left: $count"
+    /** What a screen reader hears for one box of a PIN. */
+    fun digitOf(digit: Int, of: Int): String = words(R.string.vault_digit_of, digit, of)
+
+    fun wrongPin(count: Int): String = words(R.string.vault_wrong_pin, count)
 
     // Forgot PIN.
-    const val RESET_TITLE = "Reset your vault?"
-    const val RESET_CONFIRM = "Delete everything and reset"
-    const val VAULT_RESET = "Vault reset"
+    val RESET_TITLE: String get() = words(R.string.vault_reset_title)
+    val RESET_CONFIRM: String get() = words(R.string.vault_reset_confirm)
+    val VAULT_RESET: String get() = words(R.string.vault_vault_reset)
 
     /** count is null when the tab cannot count the vault's entries (VaultStatus.countUnknown). */
     fun resetBody(count: Int?): String =
-        "FSB can't recover a forgotten PIN. Resetting deletes every login and card in this vault. Entries that will " +
-            "be deleted from this phone: ${count ?: ALL_SAVED_ENTRIES}. If you exported a .kdbx file, you can import it afterwards."
+        words(R.string.vault_reset_body, count ?: ALL_SAVED_ENTRIES)
 
     // Unlocked.
-    const val LOCK = "Lock Vault"
-    const val VAULT_LOCKED = "Vault locked"
-    const val CHANGE_PIN = "Change PIN"
-    const val CURRENT_PIN = "Current PIN"
-    const val NEW_PIN = "New PIN"
-    const val PIN_CHANGED = "PIN changed"
-    const val DELETE_VAULT = "Delete vault"
-    const val VAULT_DELETED = "Vault deleted"
+    val LOCK: String get() = words(R.string.vault_lock)
+    val VAULT_LOCKED: String get() = words(R.string.vault_vault_locked)
+    val CHANGE_PIN: String get() = words(R.string.vault_change_pin)
+    val CURRENT_PIN: String get() = words(R.string.vault_current_pin)
+    val NEW_PIN: String get() = words(R.string.vault_new_pin)
+    val PIN_CHANGED: String get() = words(R.string.vault_pin_changed)
+    val DELETE_VAULT: String get() = words(R.string.vault_delete_vault)
+    val VAULT_DELETED: String get() = words(R.string.vault_vault_deleted)
 
     // Fingerprint unlock of the tab (amendment 18). Only a strong biometric counts, which on a Galaxy is a
     // fingerprint. The PIN stays the fallback.
-    const val BIOMETRIC_SWITCH = "Unlock with fingerprint or face"
-    const val BIOMETRIC_HELP = "Your PIN still works, and FSB still asks for it to change the PIN or export."
-    const val BIOMETRIC_UNAVAILABLE = "Set up a fingerprint in Android settings to use this."
-    const val BIOMETRIC_ENABLE_TITLE = "Turn on fingerprint unlock"
-    const val BIOMETRIC_ENABLE_DETAIL = "Unlock this tab with your fingerprint. Your PIN still works."
-    const val BIOMETRIC_ON = "Fingerprint unlock is on"
-    const val BIOMETRIC_OFF = "Fingerprint unlock is off"
-    const val BIOMETRIC_NOT_ON = "Fingerprint unlock was not turned on."
-    const val BIOMETRIC_UNLOCK = "Unlock with fingerprint"
-    const val BIOMETRIC_UNLOCK_TITLE = "Unlock the vault"
-    const val USE_PIN = "Use PIN"
-    const val BIOMETRIC_CHANGED = "Your fingerprints changed. Enter your PIN, then turn on fingerprint unlock again."
-    const val BIOMETRIC_NOT_NOW = "Fingerprint unlock is not available right now. Enter your PIN."
+    val BIOMETRIC_SWITCH: String get() = words(R.string.vault_biometric_switch)
+    val BIOMETRIC_HELP: String get() = words(R.string.vault_biometric_help)
+    val BIOMETRIC_UNAVAILABLE: String get() = words(R.string.vault_biometric_unavailable)
+    val BIOMETRIC_ENABLE_TITLE: String get() = words(R.string.vault_biometric_enable_title)
+    val BIOMETRIC_ENABLE_DETAIL: String get() = words(R.string.vault_biometric_enable_detail)
+    val BIOMETRIC_ON: String get() = words(R.string.vault_biometric_on)
+    val BIOMETRIC_OFF: String get() = words(R.string.vault_biometric_off)
+    val BIOMETRIC_NOT_ON: String get() = words(R.string.vault_biometric_not_on)
+    val BIOMETRIC_UNLOCK: String get() = words(R.string.vault_biometric_unlock)
+    val BIOMETRIC_UNLOCK_TITLE: String get() = words(R.string.vault_biometric_unlock_title)
+    val USE_PIN: String get() = words(R.string.vault_use_pin)
+    val BIOMETRIC_CHANGED: String get() = words(R.string.vault_biometric_changed)
+    val BIOMETRIC_NOT_NOW: String get() = words(R.string.vault_biometric_not_now)
 
     // The one-time update of a vault not yet updated (D-04): its key moves to one the unlocked phone opens with no
     // fingerprint, behind one prompt. The new key needs a secure screen lock (A-03).
-    const val UPDATE_TITLE = "Update the vault to work without a fingerprint"
-    const val UPDATE_BODY = "One fingerprint now, then agents fill logins with no prompt, cards still ask on the " +
-        "approval sheet, and this tab asks for no fingerprint once it is unlocked."
-    const val UPDATE_BUTTON = "Update vault"
-    const val UPDATE_CANCELLED = "Not updated. The tab offers the update again."
-    const val NO_SCREEN_LOCK = "Set a screen lock (a PIN, pattern or password) in Android settings to use the vault."
+    val UPDATE_TITLE: String get() = words(R.string.vault_update_title)
+    val UPDATE_BODY: String get() = words(R.string.vault_update_body)
+    val UPDATE_BUTTON: String get() = words(R.string.vault_update_button)
+    val UPDATE_CANCELLED: String get() = words(R.string.vault_update_cancelled)
+    val NO_SCREEN_LOCK: String get() = words(R.string.vault_no_screen_lock)
 
     // A stored vault key in a form this version cannot read: a newer FSB's, or a damaged one (review IN-02). Nothing
     // opens it here, so there is no export to offer; a newer FSB may still read it, so no new vault is offered either.
-    const val UNKNOWN_VERSION = "This version of FSB cannot read the vault on this phone, so its entries cannot be " +
-        "shown, exported or filled. If a newer FSB saved it, update FSB on this phone. Otherwise Delete vault starts again."
+    val UNKNOWN_VERSION: String get() = words(R.string.vault_unknown_version)
 
     /** What the one-time update came to, in the tab's words. */
     fun updateResult(result: VaultRewrap.Result): String = when (result) {
-        VaultRewrap.Result.Updated -> "Vault updated. It works without a fingerprint now."
-        VaultRewrap.Result.NotPending -> "The vault is already updated."
+        VaultRewrap.Result.Updated -> words(R.string.vault_update_done)
+        VaultRewrap.Result.NotPending -> words(R.string.vault_update_not_pending)
         VaultRewrap.Result.NoScreenLock -> NO_SCREEN_LOCK
-        VaultRewrap.Result.Refused -> "This phone refused the vault's new key, so the vault was not updated."
-        VaultRewrap.Result.Failed -> "The vault could not be updated. Nothing changed."
+        VaultRewrap.Result.Refused -> words(R.string.vault_update_refused)
+        VaultRewrap.Result.Failed -> words(R.string.vault_update_failed)
     }
 
     /** count is null when the tab cannot count the vault's entries (VaultStatus.countUnknown). */
     fun deleteVaultBody(count: Int?): String =
-        "Delete your vault? Entries that will be deleted from this phone: ${count ?: ALL_SAVED_ENTRIES}. Export a " +
-            ".kdbx file first if you want to keep them."
+        words(R.string.vault_delete_body, count ?: ALL_SAVED_ENTRIES)
 
     /** Where a delete confirm's count goes when the index cannot give one. */
-    const val ALL_SAVED_ENTRIES = "all saved entries"
+    val ALL_SAVED_ENTRIES: String get() = words(R.string.vault_all_saved_entries)
 
-    const val LAST_BACKUP = "Last backup: "
-    const val NO_BACKUP = "No backup yet"
+    val NO_BACKUP: String get() = words(R.string.vault_no_backup)
 
-    fun lastBackup(date: String): String = LAST_BACKUP + date
+    fun lastBackup(date: String): String = words(R.string.vault_last_backup, date)
 
     // The backup nudge (amendment 14).
-    const val BACKUP_NUDGE_TITLE = "Save a backup now"
-    const val BACKUP_NUDGE_BODY = "FSB can't recover a forgotten PIN. Export your vault to a .kdbx file and keep it somewhere safe."
+    val BACKUP_NUDGE_TITLE: String get() = words(R.string.vault_backup_nudge_title)
+    val BACKUP_NUDGE_BODY: String get() = words(R.string.vault_backup_nudge_body)
 
     // What agents see, and the owner's two switches.
-    const val AGENTS_TITLE = "What agents see"
-    const val AGENTS_SUBTITLE = "Over MCP"
-    const val AGENTS_SEE = "Titles, usernames, apps; card brand, last four, name and expiry."
-    const val AGENTS_NEVER = "Never a password, PIN, code or card number."
-    const val SWITCH_LOGINS = "Let the agent use saved logins"
-    const val SWITCH_CARDS = "Let the agent use saved cards"
+    val AGENTS_TITLE: String get() = words(R.string.vault_agents_title)
+    val AGENTS_SUBTITLE: String get() = words(R.string.vault_agents_subtitle)
+    val AGENTS_SEE: String get() = words(R.string.vault_agents_see)
+    val AGENTS_NEVER: String get() = words(R.string.vault_agents_never)
+    val SWITCH_LOGINS: String get() = words(R.string.vault_switch_logins)
+    val SWITCH_CARDS: String get() = words(R.string.vault_switch_cards)
 
     // The third switch: FSB may type the saved lock screen PIN on the phone's own lock screen. Its line says why not.
-    const val SWITCH_UNLOCK = "Let the agent unlock this phone"
-    const val UNLOCK_PLAIN = "FSB types your lock screen PIN for it."
-    const val UNLOCK_MANY = "More than one lock screen PIN is saved. Delete the extra ones, then turn this on."
-    const val UNLOCK_UNUSABLE = "The saved PIN isn’t 4 to 16 digits. Edit it, then turn this on."
-    const val UNLOCK_FAILED = "Turned off after a failed unlock. Check the saved PIN, then turn this on again."
-    const val UNLOCK_NOT_WAKING = "Also turn on Allow agent to wake phone in Settings."
+    val SWITCH_UNLOCK: String get() = words(R.string.vault_switch_unlock)
+    val UNLOCK_PLAIN: String get() = words(R.string.vault_unlock_plain)
+    val UNLOCK_MANY: String get() = words(R.string.vault_unlock_many)
+    val UNLOCK_UNUSABLE: String get() = words(R.string.vault_unlock_unusable)
+    val UNLOCK_FAILED: String get() = words(R.string.vault_unlock_failed)
+    val UNLOCK_NOT_WAKING: String get() = words(R.string.vault_unlock_not_waking)
 
     fun unlockLine(line: UnlockLine): String = when (line) {
         UnlockLine.Plain -> UNLOCK_PLAIN
@@ -147,219 +163,215 @@ internal object VaultCopy {
     }
 
     // The saved entries.
-    const val ITEMS = "Items"
-    const val SHOW_MORE = "Show more"
-    const val NO_USERNAME = "No username"
-    const val NO_APP = "No app"
-    const val REMOVE = "Delete"
-    const val DELETE_PROMPT = "Delete from phone vault"
-    const val LOGIN_DELETED = "Credential deleted"
-    const val CARD_DELETED = "Payment method deleted"
-    const val CARD_DELETE_BODY = "Delete this payment method? This cannot be undone."
+    val ITEMS: String get() = words(R.string.vault_items)
+    val SHOW_MORE: String get() = words(R.string.vault_show_more)
+    val NO_USERNAME: String get() = words(R.string.vault_no_username)
+    val NO_APP: String get() = words(R.string.vault_no_app)
+    val REMOVE: String get() = words(R.string.common_delete)
+    val DELETE_PROMPT: String get() = words(R.string.vault_delete_prompt)
+    val LOGIN_DELETED: String get() = words(R.string.vault_login_deleted)
+    val CARD_DELETED: String get() = words(R.string.vault_card_deleted)
+    val CARD_DELETE_BODY: String get() = words(R.string.vault_card_delete_body)
 
-    fun loginDeleteBody(title: String): String = "Delete saved credential for \"$title\"? This cannot be undone."
+    fun loginDeleteBody(title: String): String = words(R.string.vault_login_delete_body, title)
 
     // Logins and Cards (FSB's vault items).
-    const val LOGINS = "Logins"
-    const val CARDS = "Cards"
-    const val SEARCH = "Search titles, usernames and apps"
-    const val ADD_LOGIN = "Add login"
-    const val EDIT_LOGIN = "Edit login"
-    const val ADD_CARD = "Add card"
-    const val EDIT_CARD = "Edit card"
-    const val NO_LOGINS = "No saved logins yet. Add one here."
-    const val NO_CARDS = "No saved cards yet. Add one here so FSB can offer it at checkout."
-    const val NO_MATCH = "Nothing matches your search"
-    const val SHOW_PASSWORD = "Show password"
-    const val HIDE_PASSWORD = "Hide password"
-    const val SHOW_CARD_NUMBER = "Show card number"
-    const val HIDE_CARD_NUMBER = "Hide card number"
+    val LOGINS: String get() = words(R.string.vault_logins)
+    val CARDS: String get() = words(R.string.vault_cards)
+    val SEARCH: String get() = words(R.string.vault_search)
+    val ADD_LOGIN: String get() = words(R.string.vault_add_login)
+    val EDIT_LOGIN: String get() = words(R.string.vault_edit_login)
+    val ADD_CARD: String get() = words(R.string.vault_add_card)
+    val EDIT_CARD: String get() = words(R.string.vault_edit_card)
+    val NO_LOGINS: String get() = words(R.string.vault_no_logins)
+    val NO_CARDS: String get() = words(R.string.vault_no_cards)
+    val NO_MATCH: String get() = words(R.string.vault_no_match)
+    val SHOW_PASSWORD: String get() = words(R.string.vault_show_password)
+    val HIDE_PASSWORD: String get() = words(R.string.vault_hide_password)
+    val SHOW_CARD_NUMBER: String get() = words(R.string.vault_show_card_number)
+    val HIDE_CARD_NUMBER: String get() = words(R.string.vault_hide_card_number)
 
     /**
      * What accessibility hears for a shown value, in place of the value (B-CR-01): the label, never the secret, so no
      * accessibility service and no uiautomator dump reads it. TalkBack cannot read a shown value aloud.
      */
-    const val PASSWORD_SHOWN = "Password shown"
-    const val CARD_NUMBER_SHOWN = "Card number shown"
-    const val CODE_SHOWN = "Security code shown"
-    const val PASSPHRASE_SHOWN = "Passphrase shown"
-    const val EDIT = "Edit"
-    const val CARD = "Card"
-    const val UNKNOWN_BRAND = "Unknown"
-    const val LOGIN_SAVED = "Credential saved"
-    const val LOGIN_UPDATED = "Credential updated"
-    const val CARD_SAVED = "Payment method saved"
-    const val CARD_UPDATED = "Payment method updated"
-    const val SAVE_PROMPT = "Save to phone vault"
-    const val LOGINS_COUNT = "Logins "
-    const val CARDS_COUNT = "Cards "
+    val PASSWORD_SHOWN: String get() = words(R.string.vault_password_shown)
+    val CARD_NUMBER_SHOWN: String get() = words(R.string.vault_card_number_shown)
+    val CODE_SHOWN: String get() = words(R.string.vault_code_shown)
+    val PASSPHRASE_SHOWN: String get() = words(R.string.vault_passphrase_shown)
+    val EDIT: String get() = words(R.string.vault_edit)
+    val CARD: String get() = words(R.string.vault_card)
+    val UNKNOWN_BRAND: String get() = words(R.string.vault_unknown_brand)
+    val LOGIN_SAVED: String get() = words(R.string.vault_login_saved)
+    val LOGIN_UPDATED: String get() = words(R.string.vault_login_updated)
+    val CARD_SAVED: String get() = words(R.string.vault_card_saved)
+    val CARD_UPDATED: String get() = words(R.string.vault_card_updated)
+    val SAVE_PROMPT: String get() = words(R.string.vault_save_prompt)
+    fun loginsCount(n: Int): String = words(R.string.vault_logins_count, n)
+    fun cardsCount(n: Int): String = words(R.string.vault_cards_count, n)
 
     /** A card by its last four digits. */
-    fun lastFour(last4: String): String = "•••• $last4"
+    fun lastFour(last4: String): String = leftToRight("•••• $last4")
 
     /** FSB's "•••• 4242 · Exp 08/2029": the last four, then the expiry (MM/YYYY, as the index keeps it). */
     fun cardLine(last4: String, expiry: String): String = listOfNotNull(
         last4.takeIf { it.isNotEmpty() }?.let(::lastFour),
-        expiry.takeIf { it.isNotEmpty() }?.let { "Exp $it" },
+        expiry.takeIf { it.isNotEmpty() }?.let { words(R.string.vault_expires, it) },
     ).joinToString(" · ")
 
     // The login and card forms, in FSB's order and words, with the phone's app picker first.
-    const val APP = "App"
-    const val CHOOSE_APP = "Choose an app"
-    const val ADD_APP = "Add an app"
-    const val SEARCH_APPS = "Search apps"
-    const val LOADING_APPS = "Loading apps."
-    const val TITLE_FIELD = "Title (optional)"
-    const val USERNAME_FIELD = "Username / Email"
+    val APP: String get() = words(R.string.vault_app)
+    val CHOOSE_APP: String get() = words(R.string.vault_choose_app)
+    val ADD_APP: String get() = words(R.string.vault_add_app)
+    val SEARCH_APPS: String get() = words(R.string.vault_search_apps)
+    val LOADING_APPS: String get() = words(R.string.vault_loading_apps)
+    val TITLE_FIELD: String get() = words(R.string.vault_title_field)
+    val USERNAME_FIELD: String get() = words(R.string.vault_username_field)
     const val USERNAME_PLACEHOLDER = "user@example.com"
-    const val PASSWORD_FIELD = "Password"
-    const val PASSWORD_KEPT = "Leave blank to keep the saved password"
-    const val NOTES_FIELD = "Notes (optional)"
-    const val SAVE = "Save"
-    const val ENTER_SOMETHING = "Enter a password or another field"
-    const val NICKNAME_FIELD = "Nickname (optional)"
-    const val NICKNAME_HELP = "Shown in the card picker and saved-cards list."
-    const val HOLDER_FIELD = "Cardholder Name"
-    const val HOLDER_PLACEHOLDER = "Name on card"
-    const val NUMBER_FIELD = "Card Number"
+    val PASSWORD_FIELD: String get() = words(R.string.vault_password_field)
+    val PASSWORD_KEPT: String get() = words(R.string.vault_password_kept)
+    val NOTES_FIELD: String get() = words(R.string.vault_notes_field)
+    val SAVE: String get() = words(R.string.vault_save)
+    val ENTER_SOMETHING: String get() = words(R.string.vault_enter_something)
+    val NICKNAME_FIELD: String get() = words(R.string.vault_nickname_field)
+    val NICKNAME_HELP: String get() = words(R.string.vault_nickname_help)
+    val HOLDER_FIELD: String get() = words(R.string.vault_holder_field)
+    val HOLDER_PLACEHOLDER: String get() = words(R.string.vault_holder_placeholder)
+    val NUMBER_FIELD: String get() = words(R.string.vault_number_field)
     const val NUMBER_PLACEHOLDER = "1234 5678 9012 3456"
-    const val MONTH_FIELD = "Expiry Month"
-    const val MONTH_PLACEHOLDER = "Month"
-    const val YEAR_FIELD = "Expiry Year"
+    val MONTH_FIELD: String get() = words(R.string.vault_month_field)
+    val MONTH_PLACEHOLDER: String get() = words(R.string.vault_month_placeholder)
+    val YEAR_FIELD: String get() = words(R.string.vault_year_field)
     const val YEAR_PLACEHOLDER = "2029"
-    const val CVV_FIELD = "Security code (optional)"
+    val CVV_FIELD: String get() = words(R.string.vault_cvv_field)
 
     /** American Express prints a code of four digits, on the front. */
-    const val CVV_FIELD_FOUR = "4-digit code (optional)"
+    val CVV_FIELD_FOUR: String get() = words(R.string.vault_cvv_field_four)
     const val CVV_PLACEHOLDER = "123"
     const val CVV_PLACEHOLDER_FOUR = "1234"
-    const val CVV_KEPT = "Leave blank to keep the saved code"
-    const val SHOW_CODE = "Show security code"
-    const val HIDE_CODE = "Hide security code"
-    const val BILLING_NAME_FIELD = "Billing Name"
-    const val BILLING_NAME_PLACEHOLDER = "Billing profile name"
-    const val LINE1_FIELD = "Billing Address Line 1"
-    const val LINE2_FIELD = "Billing Address Line 2 (optional)"
-    const val LINE2_PLACEHOLDER = "Apt, suite, unit"
-    const val CITY_FIELD = "City"
-    const val STATE_FIELD = "State / Region"
-    const val POSTAL_FIELD = "Postal Code"
-    const val COUNTRY_FIELD = "Country"
-    const val CARD_NOTE = "CVV and billing profile data are stored encrypted inside your local vault. Review local " +
-        "device security before using this feature."
-    const val SAVE_CARD = "Save Card"
-    const val CARD_REQUIRED = "Enter the card number, expiry and cardholder name"
-    const val BAD_CARD_NUMBER = "Invalid card number"
-    const val BAD_EXPIRY = "Card is expired or expiry is invalid"
-    const val BAD_CVV = "The security code must be 3 or 4 digits"
+    val CVV_KEPT: String get() = words(R.string.vault_cvv_kept)
+    val SHOW_CODE: String get() = words(R.string.vault_show_code)
+    val HIDE_CODE: String get() = words(R.string.vault_hide_code)
+    val BILLING_NAME_FIELD: String get() = words(R.string.vault_billing_name_field)
+    val BILLING_NAME_PLACEHOLDER: String get() = words(R.string.vault_billing_name_placeholder)
+    val LINE1_FIELD: String get() = words(R.string.vault_line1_field)
+    val LINE2_FIELD: String get() = words(R.string.vault_line2_field)
+    val LINE2_PLACEHOLDER: String get() = words(R.string.vault_line2_placeholder)
+    val CITY_FIELD: String get() = words(R.string.vault_city_field)
+    val STATE_FIELD: String get() = words(R.string.vault_state_field)
+    val POSTAL_FIELD: String get() = words(R.string.vault_postal_field)
+    val COUNTRY_FIELD: String get() = words(R.string.vault_country_field)
+    val CARD_NOTE: String get() = words(R.string.vault_card_note)
+    val SAVE_CARD: String get() = words(R.string.vault_save_card)
+    val CARD_REQUIRED: String get() = words(R.string.vault_card_required)
+    val BAD_CARD_NUMBER: String get() = words(R.string.vault_bad_card_number)
+    val BAD_EXPIRY: String get() = words(R.string.vault_bad_expiry)
+    val BAD_CVV: String get() = words(R.string.vault_bad_cvv)
 
     // Reading a card with the camera. The words between asterisks take the accent.
-    const val SCAN_CARD = "Scan card"
-    const val SCAN_AGAIN = "Scan again"
-    const val SCAN_FILLED = "Filled from your card. Check it before you save."
-    const val HERO_SCAN = "Scan *card*"
-    const val SCAN_INTRO = "Read on this phone. No photo is kept."
-    const val SCAN_LOOKING = "Hold the card in the frame"
-    const val SCAN_STEADY = "Keep it still"
-    const val SCAN_HARD = "Can’t read it yet. Try more light, or turn the card over."
-    const val SCAN_DONE = "Got it"
-    const val SCAN_NUMBER = "Number"
-    const val SCAN_EXPIRY = "Expiry"
-    const val SCAN_NAME = "Name"
-    const val CAMERA_VIEW = "Camera view"
-    const val LIGHT = "Light"
-    const val TYPE_INSTEAD = "Type it instead"
+    val SCAN_CARD: String get() = words(R.string.vault_scan_card)
+    val SCAN_AGAIN: String get() = words(R.string.vault_scan_again)
+    val SCAN_FILLED: String get() = words(R.string.vault_scan_filled)
+    val HERO_SCAN: String get() = words(R.string.vault_hero_scan)
+    val SCAN_INTRO: String get() = words(R.string.vault_scan_intro)
+    val SCAN_LOOKING: String get() = words(R.string.vault_scan_looking)
+    val SCAN_STEADY: String get() = words(R.string.vault_scan_steady)
+    val SCAN_HARD: String get() = words(R.string.vault_scan_hard)
+    val SCAN_DONE: String get() = words(R.string.vault_scan_done)
+    val SCAN_NUMBER: String get() = words(R.string.vault_scan_number)
+    val SCAN_EXPIRY: String get() = words(R.string.vault_scan_expiry)
+    val SCAN_NAME: String get() = words(R.string.vault_scan_name)
+    val CAMERA_VIEW: String get() = words(R.string.vault_camera_view)
+    val LIGHT: String get() = words(R.string.vault_light)
+    val TYPE_INSTEAD: String get() = words(R.string.vault_type_instead)
 
     // The lock screen PIN in the logins list, and its dialogs. The labels carry no digit; the rule may.
-    const val DEVICE_PIN_TITLE = "Lock screen PIN"
-    const val DEVICE_PIN_WHERE = "This phone"
-    const val DEVICE_PIN_RULE = "Enter 4 to 16 digits."
-    const val ENTER_DEVICE_PIN = "Enter this phone’s PIN"
-    const val ENTER_DEVICE_PIN_BODY = "Saved with your logins, plus an encrypted copy that works while the phone is locked."
-    const val CHANGE_DEVICE_PIN = "Change lock screen PIN"
-    const val DEVICE_PIN_FIELD = "Your phone’s PIN"
+    val DEVICE_PIN_TITLE: String get() = words(R.string.vault_device_pin_title)
+    val DEVICE_PIN_WHERE: String get() = words(R.string.vault_device_pin_where)
+    val DEVICE_PIN_RULE: String get() = words(R.string.vault_device_pin_rule)
+    val ENTER_DEVICE_PIN: String get() = words(R.string.vault_enter_device_pin)
+    val ENTER_DEVICE_PIN_BODY: String get() = words(R.string.vault_enter_device_pin_body)
+    val CHANGE_DEVICE_PIN: String get() = words(R.string.vault_change_device_pin)
+    val DEVICE_PIN_FIELD: String get() = words(R.string.vault_device_pin_field)
 
     /** The form's second field: the same PIN again, so a typo is caught before FSB ever types it (review 2A WR-03). */
-    const val DEVICE_PIN_AGAIN = "Enter it again"
-    const val SHOW_DEVICE_PIN = "Show PIN"
-    const val HIDE_DEVICE_PIN = "Hide PIN"
+    val DEVICE_PIN_AGAIN: String get() = words(R.string.vault_device_pin_again)
+    val SHOW_DEVICE_PIN: String get() = words(R.string.vault_show_device_pin)
+    val HIDE_DEVICE_PIN: String get() = words(R.string.vault_hide_device_pin)
 
     /** What accessibility hears for a shown or typed Lock screen PIN, in place of the digits (B-CR-01). */
-    const val DEVICE_PIN_SHOWN = "PIN shown"
-    const val DEVICE_PIN_SAVED = "Lock screen PIN saved"
-    const val DEVICE_PIN_DELETED = "Lock screen PIN deleted"
-    const val DEVICE_PIN_DELETE_BODY = "Delete the saved lock screen PIN? FSB stops unlocking the phone for the agent " +
-        "until you add it again."
+    val DEVICE_PIN_SHOWN: String get() = words(R.string.vault_device_pin_shown)
+    val DEVICE_PIN_SAVED: String get() = words(R.string.vault_device_pin_saved)
+    val DEVICE_PIN_DELETED: String get() = words(R.string.vault_device_pin_deleted)
+    val DEVICE_PIN_DELETE_BODY: String get() = words(R.string.vault_device_pin_delete_body)
 
     /** An add that found a PIN already saved, as an index not yet rebuilt can let happen (review 2B IN-04). */
-    const val DEVICE_PIN_EXISTS = "A lock screen PIN is already saved. To use a different one, change it."
+    val DEVICE_PIN_EXISTS: String get() = words(R.string.vault_device_pin_exists)
 
     // After a failed unlock (quick task 261216-tr0, review 2 fix pass 1, D3): the same PIN, or one FSB cannot compare,
     // asks before auto-unlock goes back on. None of these names a digit.
-    const val DEVICE_PIN_FAILED_BEFORE = "This is the PIN that failed to unlock your phone last time, so auto-unlock " +
-        "stays off. Check it matches your lock screen PIN before you use it again."
-    const val DEVICE_PIN_CANNOT_TELL = "Auto-unlock is off after a failed unlock, and FSB can’t tell whether this is " +
-        "the PIN that failed. Check it matches your lock screen PIN before you use it."
-    const val USE_DEVICE_PIN_ANYWAY = "Use it anyway"
-    const val DEVICE_PIN_IN_USE = "Auto-unlock will use the saved lock screen PIN again"
-    const val DEVICE_PIN_STILL_OFF = "Auto-unlock is still off. Check the saved PIN, then turn it on again."
+    val DEVICE_PIN_FAILED_BEFORE: String get() = words(R.string.vault_device_pin_failed_before)
+    val DEVICE_PIN_CANNOT_TELL: String get() = words(R.string.vault_device_pin_cannot_tell)
+    val USE_DEVICE_PIN_ANYWAY: String get() = words(R.string.vault_use_device_pin_anyway)
+    val DEVICE_PIN_IN_USE: String get() = words(R.string.vault_device_pin_in_use)
+    val DEVICE_PIN_STILL_OFF: String get() = words(R.string.vault_device_pin_still_off)
 
-    fun numberKept(last4: String): String = "Saved number ends in $last4. Leave blank to keep it."
+    fun numberKept(last4: String): String = words(R.string.vault_number_kept, last4)
 
     // Import a KeePass database (D-06), in FSB's words from the import modal, with app where FSB says site or website.
-    const val IMPORT_HEADING = "Import a KeePass database"
-    const val IMPORT_KDBX = "Import .kdbx"
-    const val DATABASE_PASSWORD = "Database password"
-    const val KEY_FILE = "Key file (optional)"
-    const val CHOOSE_KEY_FILE = "Choose key file"
-    const val REMOVE_KEY_FILE = "Remove key file"
-    const val KEY_FILE_HELP = "Only if you use one with this database."
-    const val OPEN = "Open"
-    const val IMPORT_IT = "Import"
-    const val CONTINUE = "Continue"
-    const val OPENING = "Opening the database..."
-    const val READING = "Reading the database..."
-    const val IMPORTING = "Importing..."
-    const val IMPORT_PROMPT = "Import into phone vault"
-    const val IMPORT_AGENTS_SEE = "Agents can see the title, app and username of every login you import."
-    const val SLOW_CANCEL = "Cancel stops waiting. The phone still finishes the work in the background, then discards it."
-    const val MODE_MERGE = "Merge into your vault"
-    const val MODE_MERGE_HELP = "Keeps your entries. Where both hold an entry, FSB keeps the newer copy and the older one in its history."
-    const val MODE_REPLACE = "Replace your vault"
-    const val MODE_REPLACE_HELP = "Deletes the entries in your vault, then brings in the file's."
-    const val REPLACE_TITLE = "Replace vault"
-    const val REPLACE_CONFIRM = "Replace"
-    const val SUGGESTED_APPS = "Apps for entries without one"
-    const val SUGGESTED_HELP = "Tick an app to let FSB fill that entry in it."
-    const val UNTITLED = "Untitled entry"
+    val IMPORT_HEADING: String get() = words(R.string.vault_import_heading)
+    val IMPORT_KDBX: String get() = words(R.string.vault_import_kdbx)
+    val DATABASE_PASSWORD: String get() = words(R.string.vault_database_password)
+    val KEY_FILE: String get() = words(R.string.vault_key_file)
+    val CHOOSE_KEY_FILE: String get() = words(R.string.vault_choose_key_file)
+    val REMOVE_KEY_FILE: String get() = words(R.string.vault_remove_key_file)
+    val KEY_FILE_HELP: String get() = words(R.string.vault_key_file_help)
+    val OPEN: String get() = words(R.string.vault_open)
+    val IMPORT_IT: String get() = words(R.string.vault_import_it)
+    val CONTINUE: String get() = words(R.string.vault_continue)
+    val OPENING: String get() = words(R.string.vault_opening)
+    val READING: String get() = words(R.string.vault_reading)
+    val IMPORTING: String get() = words(R.string.vault_importing)
+    val IMPORT_PROMPT: String get() = words(R.string.vault_import_prompt)
+    val IMPORT_AGENTS_SEE: String get() = words(R.string.vault_import_agents_see)
+    val SLOW_CANCEL: String get() = words(R.string.vault_slow_cancel)
+    val MODE_MERGE: String get() = words(R.string.vault_mode_merge)
+    val MODE_MERGE_HELP: String get() = words(R.string.vault_mode_merge_help)
+    val MODE_REPLACE: String get() = words(R.string.vault_mode_replace)
+    val MODE_REPLACE_HELP: String get() = words(R.string.vault_mode_replace_help)
+    val REPLACE_TITLE: String get() = words(R.string.vault_replace_title)
+    val REPLACE_CONFIRM: String get() = words(R.string.vault_replace_confirm)
+    val SUGGESTED_APPS: String get() = words(R.string.vault_suggested_apps)
+    val SUGGESTED_HELP: String get() = words(R.string.vault_suggested_help)
+    val UNTITLED: String get() = words(R.string.vault_untitled)
 
     /** The over-budget question (binding answer 2): the estimate in whole minutes, rounded up. */
-    fun slowOpen(minutes: Long): String = "Opening this database will take about $minutes minutes on this phone."
+    fun slowOpen(minutes: Long): String = wordsFor(R.plurals.vault_slow_open, minutes)
 
     /** FSB's importCounts, without its one-time codes clause: the phone does not keep them. */
-    fun importCounts(logins: Int, cards: Int): String = "Logins: $logins. Cards: $cards."
+    fun importCounts(logins: Int, cards: Int): String = words(R.string.vault_import_counts, logins, cards)
 
-    fun importOther(count: Int): String = "Other entries, such as notes: $count. FSB keeps them and never fills them."
+    fun importOther(count: Int): String = words(R.string.vault_import_other, count)
 
     fun importExisting(count: Int): String =
-        "Already in your vault: $count. FSB keeps the newer copy of each, and the older one in its history."
+        words(R.string.vault_import_existing, count)
 
     /** FSB's importNoWebsite, in phone words. */
-    fun importNoApp(count: Int): String = "Without an app: $count. FSB fills them once you choose one."
+    fun importNoApp(count: Int): String = words(R.string.vault_import_no_app, count)
 
     fun importHidden(count: Int): String =
-        "Hidden from browser extensions in KeePassXC: $count. FSB leaves them out."
+        words(R.string.vault_import_hidden, count)
 
-    fun importBinSkipped(count: Int): String = "In the Recycle Bin: $count. FSB leaves them out."
+    fun importBinSkipped(count: Int): String = words(R.string.vault_import_bin, count)
 
     /** What agents could use once the import is done (checker W5). */
-    fun usableAfter(logins: Int, cards: Int): String = "After this import, agents can use $logins logins and $cards cards."
+    fun usableAfter(logins: Int, cards: Int): String = words(R.string.vault_usable_after, logins, cards)
 
     /** FSB's turnsOnBoth, turnsOnLogin and turnsOnCards, with the phone's switch names. */
     fun turnsOn(logins: Boolean, cards: Boolean): String = when {
-        logins && cards -> "Importing turns on \"$SWITCH_LOGINS\" and \"$SWITCH_CARDS\"."
-        logins -> "Importing turns on \"$SWITCH_LOGINS\"."
-        else -> "Importing turns on \"$SWITCH_CARDS\"."
+        logins && cards -> words(R.string.vault_turns_on_both, SWITCH_LOGINS, SWITCH_CARDS)
+        logins -> words(R.string.vault_turns_on_one, SWITCH_LOGINS)
+        else -> words(R.string.vault_turns_on_one, SWITCH_CARDS)
     }
 
     /** One app suggestion: the entry's title, then the app it would fill in. */
@@ -367,29 +379,24 @@ internal object VaultCopy {
 
     /** Replace's confirm (checker W3), in deleteVaultBody's style; the earlier vault's entries stay to be moved. */
     fun replaceBody(count: Int, legacy: Boolean): String =
-        "Replace your vault? Entries that will be deleted from this phone: $count." +
-            if (legacy) " Saved entries from the earlier vault stay, ready to move." else ""
+        words(R.string.vault_replace_body, count).let { if (legacy) sentences(it, words(R.string.vault_replace_legacy)) else it }
 
     fun importDone(added: Int, updated: Int, unchanged: Int): String =
-        "Import done. Added: $added. Updated: $updated. Unchanged: $unchanged."
+        words(R.string.vault_import_done, added, updated, unchanged)
 
     // FSB's open refusals (openErrorCopy), mapped from VaultUnreadable's reasons.
-    const val BAD_KEY = "Wrong password or key file. Databases that need a YubiKey can't be opened in FSB."
-    const val BAD_KEY_FILE = "That key file can't be read."
-    const val NOT_KDBX = "This file is not a KeePass database."
-    const val TWOFISH = "This database uses Twofish encryption, which FSB can't open. In KeePassXC, switch it to AES-256 or " +
-        "ChaCha20, save, and try again."
-    const val UNSUPPORTED = "This database uses settings FSB can't read. In KeePassXC, save it with the default " +
-        "encryption settings, then try again."
-    const val KDF_LIMITS = "This database's key settings need more memory or time than FSB allows. In KeePassXC, lower " +
-        "them under Database Settings, then try again."
-    const val DAMAGED = "This database is damaged, so FSB can't read it."
-    const val TOO_MANY_ITEMS = "This file holds more entries than FSB can import."
+    val BAD_KEY: String get() = words(R.string.vault_bad_key)
+    val BAD_KEY_FILE: String get() = words(R.string.vault_bad_key_file)
+    val NOT_KDBX: String get() = words(R.string.vault_not_kdbx)
+    val TWOFISH: String get() = words(R.string.vault_twofish)
+    val UNSUPPORTED: String get() = words(R.string.vault_unsupported)
+    val KDF_LIMITS: String get() = words(R.string.vault_kdf_limits)
+    val DAMAGED: String get() = words(R.string.vault_damaged)
+    val TOO_MANY_ITEMS: String get() = words(R.string.vault_too_many_items)
 
-    fun kdfLanes(max: Long): String = "This database asks for more threads (Parallelism) than FSB allows. In KeePassXC, " +
-        "set Parallelism to $max or fewer under Database Settings, then try again."
+    fun kdfLanes(max: Long): String = words(R.string.vault_kdf_lanes, max)
 
-    fun tooLarge(megabytes: Long): String = "This file is too large. FSB imports files up to $megabytes MB."
+    fun tooLarge(megabytes: Long): String = words(R.string.vault_too_large, megabytes)
 
     /**
      * FSB's openErrorCopy for a file that did not open: reason is a VaultUnreadable reason, "too_many_items" or
@@ -410,53 +417,47 @@ internal object VaultCopy {
     }
 
     // Export your vault (D-07), in FSB's words from the export modal.
-    const val EXPORT_KDBX = "Export .kdbx"
-    const val EXPORT_TITLE = "Export your vault"
-    const val EXPORT_INTRO = "Creates a .kdbx file that KeePassXC and other KeePass apps can open. Anyone with the " +
-        "file and its password can read every login and card in it."
-    const val FILE_PASSWORD = "File password"
-    const val USE_GENERATED = "Use a generated password"
-    const val SUGGEST_ANOTHER = "Suggest another"
-    const val TYPE_EXACTLY = "Type it exactly as shown, dashes included."
-    const val WRITE_IT_DOWN = "Write it down or keep it in another password manager. FSB does not keep it and cannot " +
-        "show it again."
-    const val SAVED_IT = "I have saved this password"
-    const val USE_OWN = "Use my own password"
-    const val CONFIRM_PASSWORD = "Confirm password"
-    const val OWN_HELP = "At least 14 characters. Don't reuse your PIN."
-    const val EXPORT_DELETIONS = "Deleted items are not marked as deleted in the file. Merging it into a KeePassXC " +
-        "database adds and updates entries; it never removes any."
-    const val EXPORT_PIN = "Enter your PIN to export"
-    const val EXPORT = "Export"
-    const val EXPORTING = "Exporting..."
-    const val EXPORT_PROMPT = "Export from phone vault"
-    const val EXPORT_SAVE_FIRST = "Save the password first, then tick the box."
-    const val PASSWORDS_DIFFER = "The passwords do not match"
+    val EXPORT_KDBX: String get() = words(R.string.vault_export_kdbx)
+    val EXPORT_TITLE: String get() = words(R.string.vault_export_title)
+    val EXPORT_INTRO: String get() = words(R.string.vault_export_intro)
+    val FILE_PASSWORD: String get() = words(R.string.vault_file_password)
+    val USE_GENERATED: String get() = words(R.string.vault_use_generated)
+    val SUGGEST_ANOTHER: String get() = words(R.string.vault_suggest_another)
+    val TYPE_EXACTLY: String get() = words(R.string.vault_type_exactly)
+    val WRITE_IT_DOWN: String get() = words(R.string.vault_write_it_down)
+    val SAVED_IT: String get() = words(R.string.vault_saved_it)
+    val USE_OWN: String get() = words(R.string.vault_use_own)
+    val CONFIRM_PASSWORD: String get() = words(R.string.vault_confirm_password)
+    val OWN_HELP: String get() = words(R.string.vault_own_help)
+    val EXPORT_DELETIONS: String get() = words(R.string.vault_export_deletions)
+    val EXPORT_PIN: String get() = words(R.string.vault_export_pin)
+    val EXPORT: String get() = words(R.string.vault_export)
+    val EXPORTING: String get() = words(R.string.vault_exporting)
+    val EXPORT_PROMPT: String get() = words(R.string.vault_export_prompt)
+    val EXPORT_SAVE_FIRST: String get() = words(R.string.vault_export_save_first)
+    val PASSWORDS_DIFFER: String get() = words(R.string.vault_passwords_differ)
 
-    fun passwordTooShort(count: Int): String = "Use at least $count characters"
+    fun passwordTooShort(count: Int): String = words(R.string.vault_password_short, count)
 
     /** FSB's exportDone, without "your downloads": the system picker chose the folder. */
-    fun exportDone(file: String, count: Int): String = "Saved $file. Entries in it: $count."
+    fun exportDone(file: String, count: Int): String = words(R.string.vault_export_done, file, count)
 
     // The earlier vault's entries, moved here from VaultActivity, which quick task 261216-pn6 removed on 2026-12-16.
-    const val LEGACY_LOST_BODY =
-        "A new fingerprint enrollment locked them on this phone, so they cannot be read. They stay where they were."
-    const val MOVE_BODY =
-        "Each saved entry asks for your fingerprint once to read it, and a vault not yet updated asks once more to " +
-            "save them. Until then the agent cannot use them."
+    val LEGACY_LOST_BODY: String get() = words(R.string.vault_legacy_lost_body)
+    val MOVE_BODY: String get() = words(R.string.vault_move_body)
 
-    fun legacyLost(count: Int): String = "$count saved ${VaultScreenOps.entriesWord(count)} from the earlier vault cannot be moved"
+    fun legacyLost(count: Int): String = wordsFor(R.plurals.vault_legacy_lost, count)
 
-    fun moveTitle(count: Int): String = "Move $count ${VaultScreenOps.entriesWord(count)} to the new vault"
+    fun moveTitle(count: Int): String = wordsFor(R.plurals.vault_move_title, count)
 
-    fun moveButton(count: Int): String = "Move ${VaultScreenOps.entriesWord(count)}"
+    fun moveButton(count: Int): String = wordsFor(R.plurals.vault_move_button, count)
 
     // General results.
-    const val CONFLICT = "This item changed since you opened it. Open it again."
-    const val GONE = "That item is no longer in your vault."
-    const val NOT_SAVED = "FSB could not save that. Nothing changed."
-    const val FAILED = "Something went wrong. Nothing changed."
-    const val CANCEL = "Cancel"
+    val CONFLICT: String get() = words(R.string.vault_conflict)
+    val GONE: String get() = words(R.string.vault_gone)
+    val NOT_SAVED: String get() = words(R.string.vault_not_saved)
+    val FAILED: String get() = words(R.string.vault_failed)
+    val CANCEL: String get() = words(R.string.common_cancel)
 
     /**
      * After the vault's key is gone (4ct WR-04): the panel and its confirm, moved from VaultActivity, which quick task
@@ -466,17 +467,14 @@ internal object VaultCopy {
      * locked file cannot be read. Nothing else goes here.
      */
     object Recovery {
-        const val PANEL_TITLE = "A new fingerprint enrollment or a removed screen lock locked the vault on this phone. " +
-            "Its saved entries cannot be opened here."
-        const val PANEL_TITLE_LOST = "The vault's key is no longer on this phone, for example after its screen lock " +
-            "was removed. Its saved entries cannot be opened here."
-        const val PANEL_BODY = "Start a new vault to save entries again, then import a .kdbx file you exported earlier, if " +
-            "you have one. The saved entries in the locked vault are deleted."
-        const val START = "Start a new vault"
-        const val NEW_VAULT_TITLE = "Start a new vault?"
-        const val NEW_VAULT_BODY = "The saved entries in the locked vault will be deleted from this phone. This cannot be undone."
-        const val NEW_VAULT_CONFIRM = "Delete and start new"
-        const val STARTED = "A new, empty vault is ready."
-        const val START_FAILED = "The new vault could not be started. Try again."
+        val PANEL_TITLE: String get() = words(R.string.vault_recovery_panel_title)
+        val PANEL_TITLE_LOST: String get() = words(R.string.vault_recovery_panel_title_lost)
+        val PANEL_BODY: String get() = words(R.string.vault_recovery_panel_body)
+        val START: String get() = words(R.string.vault_recovery_start)
+        val NEW_VAULT_TITLE: String get() = words(R.string.vault_recovery_new_vault_title)
+        val NEW_VAULT_BODY: String get() = words(R.string.vault_recovery_new_vault_body)
+        val NEW_VAULT_CONFIRM: String get() = words(R.string.vault_recovery_new_vault_confirm)
+        val STARTED: String get() = words(R.string.vault_recovery_started)
+        val START_FAILED: String get() = words(R.string.vault_recovery_start_failed)
     }
 }

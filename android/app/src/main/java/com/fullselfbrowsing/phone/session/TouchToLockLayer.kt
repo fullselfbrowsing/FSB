@@ -15,10 +15,11 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.fullselfbrowsing.phone.shell.FsbTokens
+import com.fullselfbrowsing.phone.shell.NoticeCopy
 
 /**
  * The protected session's touch-to-lock layer (quick task 261216-j18, D-04): one full-screen accessibility overlay
- * that takes every touch while the agent works on an unlocked phone, with one pill saying [LABEL] in the overlay
+ * that takes every touch while the agent works on an unlocked phone, with one pill saying [NoticeCopy.TOUCH_TO_LOCK] in the overlay
  * palette (decision 0003). The first touch it receives calls [touched], which locks the phone. It reads only the
  * kind of touch, never where it landed.
  *
@@ -134,7 +135,7 @@ internal class TouchToLockLayer(
             }
         }
         val text = TextView(service).apply {
-            text = LABEL
+            text = NoticeCopy.TOUCH_TO_LOCK
             setTextColor(argb(FsbTokens.overlayText))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             includeFontPadding = false
@@ -163,7 +164,7 @@ internal class TouchToLockLayer(
         gravity = Gravity.TOP or Gravity.START
         fitInsetsTypes = 0
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-        title = LABEL
+        title = NoticeCopy.TOUCH_TO_LOCK
     }
 
     private fun dp(value: Int): Int = (value * service.resources.displayMetrics.density).toInt()
@@ -178,8 +179,6 @@ internal class TouchToLockLayer(
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-
-        const val LABEL = "Agent working · Touch to lock"
 
         // The badge's own quiet timings (OverlayBadge.quietly), mirrored rather than shared: the badge is left as it is.
         private const val QUIET_SETTLE_MS = 34L

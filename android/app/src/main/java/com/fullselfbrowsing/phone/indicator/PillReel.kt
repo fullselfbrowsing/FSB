@@ -5,6 +5,7 @@ import com.fullselfbrowsing.phone.indicator.VisualSession.Tone
 import com.fullselfbrowsing.phone.record.RecordedPill
 import com.fullselfbrowsing.phone.record.RecordingTimeline
 import com.fullselfbrowsing.phone.record.Storyboard
+import com.fullselfbrowsing.phone.shell.NoticeCopy
 
 /**
  * The status pill of a recorded session, drawn in playback by the live pill's own code ([PillPainter]). No still
@@ -92,8 +93,8 @@ internal class PillReel(timeline: RecordingTimeline, ticks: List<Long>) {
         private fun end(timeline: RecordingTimeline, motion: VisualSession.Motion?): VisualSession.View {
             val pill = timeline.pill ?: return GONE
             return when (timeline.status) {
-                "completed" -> shown(pill, VisualSession.DONE_TEXT, Tone.DONE, null)
-                "failed" -> shown(pill, VisualSession.FAILED_TEXT, Tone.ERROR, null)
+                "completed" -> shown(pill, NoticeCopy.PILL_DONE, Tone.DONE, null)
+                "failed" -> shown(pill, NoticeCopy.PILL_FAILED, Tone.ERROR, null)
                 else -> shown(pill, pill.status, Tone.THINKING, motion)
             }
         }

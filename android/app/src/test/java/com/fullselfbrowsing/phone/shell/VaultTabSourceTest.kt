@@ -136,8 +136,8 @@ class VaultTabSourceTest {
             "EntryIcon(icon, title)",
         )) assertTrue(expression, cards.contains(expression))
         // Reads only: Show and Edit's first prompt never write the file.
-        assertTrue(cards.contains("\"shown\", write = false"))
-        assertTrue(cards.contains("\"opened\", write = false"))
+        assertTrue(cards.contains("VaultAct.Show, write = false"))
+        assertTrue(cards.contains("VaultAct.Open, write = false"))
         // One row composable draws logins and cards alike, so both get the icon or letter tile.
         assertTrue(Regex("EntryIcon\\(").findAll(cards).count() == 1)
         assertFalse(cards.contains("kind == VaultKind.Login) EntryIcon"))
@@ -334,7 +334,7 @@ class VaultTabSourceTest {
         // Deleting it asks first, and turns the switch off with it.
         val delete = pin.substringAfter("private fun DeletePin(").substringBefore("\n}\n")
         assertTrue(delete.contains("Text(VaultCopy.DEVICE_PIN_DELETE_BODY)"))
-        assertTrue(delete.contains("\"deleted\", write = true, op = VaultOps.delete(id)"))
+        assertTrue(delete.contains("VaultAct.Delete, write = true, op = VaultOps.delete(id)"))
         assertTrue(delete.contains("if (gone == true) VaultStore.stopUnlocking(context) { reload() } else reload()"))
 
         // I5: no label carries a digit; only the rule names its lengths. One owner-facing name.
@@ -361,7 +361,7 @@ class VaultTabSourceTest {
         val kept = pin.substringAfter("private fun KeptOff(").substringBefore("\n}\n")
         for (expression in listOf(
             "text = { Text(if (arm == PinArm.FailedBefore) VaultCopy.DEVICE_PIN_FAILED_BEFORE else VaultCopy.DEVICE_PIN_CANNOT_TELL) },",
-            "ops.operate(VaultCopy.SAVE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, \"changed\", write = false,",
+            "ops.operate(VaultCopy.SAVE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, VaultAct.Change, write = false,",
             "op = VaultOps.useDevicePinAnyway()) { now, stop ->",
             "say(stop ?: if (now == PinArm.Armed) VaultCopy.DEVICE_PIN_IN_USE else VaultCopy.DEVICE_PIN_STILL_OFF)",
             "}, enabled = !ops.busy) { Text(VaultCopy.USE_DEVICE_PIN_ANYWAY) }",
@@ -490,7 +490,7 @@ class VaultTabSourceTest {
         val tab = source("shell/VaultTab.kt")
         val add = tab.substringAfter("EntryMode.AddCard -> CardForm(").substringBefore("}, onCancel")
         assertTrue(add.contains("?.takeUnless { VaultModel.holdsCardNumber(it, VaultModel.cardDigits(input.cardNumber.orEmpty())) }"))
-        assertTrue(add.contains("ops.operate(VaultCopy.SAVE_PROMPT, detail, \"saved\""))
+        assertTrue(add.contains("ops.operate(VaultCopy.SAVE_PROMPT, detail, VaultAct.Save"))
         assertFalse(tab.contains("input.nickname ?: VaultCopy.CARD"))
         // The guard catches a nickname that is the number, typed in either shape.
         val number = com.fullselfbrowsing.phone.vault.VaultModel.cardDigits("4242 4242 4242 4242")
@@ -617,15 +617,15 @@ class VaultTabSourceTest {
         // Review IN-09: a prompt the tab's lock cancelled says the screen closed, and leaves no offer of the update on
         // the Locked tab; a success already queued then updates nothing.
         val answered = prompt.substringAfter("{ authenticated ->")
-        assertTrue(answered.indexOf("if (stale()) return@authenticateVault finish(closedSentence(\"updated\"))") in
+        assertTrue(answered.indexOf("if (stale()) return@authenticateVault finish(closed(VaultAct.Update))") in
             0 until answered.indexOf("if (authenticated == null)"))
         assertTrue(answered.indexOf("if (authenticated == null)") in 0 until answered.indexOf("VaultStore.updateKey(activity, authenticated)"))
         assertTrue(prompt.contains("if (authenticated == null) return@authenticateVault finish(VaultCopy.UPDATE_CANCELLED)"))
         assertTrue(prompt.contains("VaultStore.updateKey(activity, authenticated) { result -> finish(VaultCopy.updateResult(result)) }"))
         // Every refusal the cipher can meet says why, and an error it does not name says nothing changed.
         val arms = prompt.substringAfter("prepared.getOrElse { error ->").substringBefore("})")
-        for (arm in listOf("is KeyPermanentlyInvalidatedException -> invalidated(\"updated\")",
-            "is UnrecoverableKeyException -> invalidated(\"updated\")", "is VaultKeyLostException -> invalidated(\"updated\")",
+        for (arm in listOf("is KeyPermanentlyInvalidatedException -> invalidated(VaultAct.Update)",
+            "is UnrecoverableKeyException -> invalidated(VaultAct.Update)", "is VaultKeyLostException -> invalidated(VaultAct.Update)",
             "is NoScreenLockException -> VaultCopy.NO_SCREEN_LOCK",
             "else -> VaultCopy.updateResult(VaultRewrap.Result.Failed)")) {
             assertTrue(arm, arms.contains(arm))

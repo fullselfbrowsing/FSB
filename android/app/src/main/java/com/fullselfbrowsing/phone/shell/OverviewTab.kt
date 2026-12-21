@@ -76,9 +76,9 @@ internal fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pa
     val expiresAt = binding?.first
     val hasSecret = binding?.second == true
     UsageCard(
-        tokens = Figure(OverviewCopy.tokensLabel(range), totals?.let { UsageMeter.formatTokens(it.tokens) }, blank = 93.dp),
-        cost = Figure(OverviewCopy.costLabel(range), totals?.let { UsageMeter.formatCost(it.costUsd) }, blank = 93.dp),
-        success = Figure(OverviewCopy.SUCCESS_RATE, totals?.let { UsageMeter.formatRate(it.ok, it.requests) }, blank = 67.dp),
+        tokens = Figure(OverviewCopy.tokensLabel(range), totals?.let { Figures.grouped(it.tokens) }, blank = 93.dp),
+        cost = Figure(OverviewCopy.costLabel(range), totals?.let { Figures.cost(it.costUsd) }, blank = 93.dp),
+        success = Figure(OverviewCopy.SUCCESS_RATE, totals?.let { Figures.rate(it.ok, it.requests) }, blank = 67.dp),
         bindingLeft = Figure(OverviewCopy.BINDING, binding?.let { OverviewCopy.bindingValue(expiresAt, hasSecret, now) },
             OverviewCopy.bindingCaption(expiresAt, hasSecret, now, ZoneId.systemDefault()), blank = 48.dp),
         replay = Figure(OverviewCopy.SESSION_REPLAY, stored?.let { OverviewCopy.storage(it) }, OverviewCopy.storageLimit(limit), blank = 75.dp),
@@ -194,7 +194,7 @@ private fun UsageCard(tokens: Figure, cost: Figure, success: Figure, bindingLeft
         val value = figureValue
         fun width(text: String, style: TextStyle): Dp =
             if (text.isEmpty()) 0.dp else with(density) { measurer.measure(text, style, softWrap = false, maxLines = 1).size.width.toDp() } + 1.dp
-        fun width(f: Figure): Dp = maxOf(width(f.label.uppercase(Dates.locale), label), f.value?.let { width(it, value) } ?: f.blank, width(f.caption, label))
+        fun width(f: Figure): Dp = maxOf(width(f.label.uppercase(Words.locale), label), f.value?.let { width(it, value) } ?: f.blank, width(f.caption, label))
         val first = width(success)
         val second = width(bindingLeft)
         val third = maxOf(width(cost), width(replay))
@@ -225,7 +225,7 @@ private val figureMinSize = 10.sp
 @Composable
 private fun FigureCell(figure: Figure, modifier: Modifier, shrink: Boolean = false) {
     Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(figure.label.uppercase(Dates.locale), Modifier.alpha(.9f), style = figureLabel)
+        Text(figure.label.uppercase(Words.locale), Modifier.alpha(.9f), style = figureLabel)
         if (figure.value == null) Blank(figure.blank, 18.dp, 28.5.dp)
         else if (shrink) Text(figure.value, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
             autoSize = TextAutoSize.StepBased(minFontSize = figureMinSize, maxFontSize = 24.sp))

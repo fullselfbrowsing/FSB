@@ -117,9 +117,10 @@ private fun LicenceText(name: String, close: () -> Unit) {
                 if (loaded == null) {
                     Text(OpenSourceLicences.LOADING, Modifier.padding(16.dp), color = colors.onSurfaceVariant)
                 } else {
-                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
+                    // Every licence is in English.
+                    LeftToRight { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
                         items(loaded) { line -> Text(line, fontFamily = mono, fontSize = 12.sp, lineHeight = 16.sp) }
-                    }
+                    } }
                 }
             }
         }

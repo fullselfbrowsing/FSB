@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.safety
 
+import com.fullselfbrowsing.phone.shell.ApprovalCopy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -185,10 +186,16 @@ class ConfirmationGateTest {
         assertEquals(2, Regex("\\bButton\\(").findAll(sheet).count())
         assertTrue(sheet.contains("Button(onDismiss,"))
         assertTrue(sheet.contains("Button(onConfirm,"))
-        assertTrue(sheet.contains("Text(\"Decline\")"))
-        assertTrue(sheet.contains("\"FSB fills the saved card on this phone. You decide whether to pay.\""))
+        assertTrue(sheet.contains("Text(ApprovalCopy.DECLINE)"))
+        assertEquals("Decline", ApprovalCopy.DECLINE)
+        assertTrue(sheet.contains("if (payment) Text(ApprovalCopy.CARD_BODY)"))
+        assertEquals("FSB fills the saved card on this phone. You decide whether to pay.", ApprovalCopy.CARD_BODY)
         assertFalse(sheet.contains("biometric", ignoreCase = true))
-        for (label in listOf("\"Fill card\"", "\"Send\"", "\"Allow\"")) assertTrue(label, sheet.contains(label))
+        assertTrue(sheet.contains("Text(ApprovalCopy.confirm(payment, details))"))
+        assertEquals("Fill card", ApprovalCopy.confirm(payment = true, details = "Work card, Visa 4242"))
+        assertEquals("Send", ApprovalCopy.confirm(payment = false, details = "Send this message?"))
+        assertEquals("Allow", ApprovalCopy.confirm(payment = false, details = "Approve this deletion?"))
+        assertEquals("Allow", ApprovalCopy.confirm(payment = false, details = null))
         // Fill card, Send and Allow still arm after 700 ms, and a back press is still a decline.
         assertTrue(sheet.contains("val armAt = SystemClock.elapsedRealtime() + 700"))
         assertTrue(sheet.contains("LaunchedEffect(Unit) { delay(700); armed = true }"))

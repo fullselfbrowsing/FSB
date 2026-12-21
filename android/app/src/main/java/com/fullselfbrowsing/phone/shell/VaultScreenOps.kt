@@ -10,6 +10,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.keemobile.kotpass.database.KeePassDatabase
+import com.fullselfbrowsing.phone.R
+import com.fullselfbrowsing.phone.act.AppNames
 import com.fullselfbrowsing.phone.vault.KeyStep
 import com.fullselfbrowsing.phone.vault.LegacyRecord
 import com.fullselfbrowsing.phone.vault.NoScreenLockException
@@ -77,15 +79,15 @@ internal class VaultScreenOps(private val activity: ComponentActivity, private v
     fun <T : Any> operate(
         prompt: String,
         detail: String,
-        verb: String,
+        act: VaultAct,
         write: Boolean,
         op: (KeePassDatabase) -> OpResult<T>,
         done: (T?, String?) -> Unit,
     ) {
-        if (stale()) return done(null, closedSentence(verb))
+        if (stale()) return done(null, closed(act))
         // Two taps in one frame: the first owns the operation, and its prompt's cancel signal, on a vault not yet
         // updated, stays the one close() cancels.
-        if (busy) return done(null, "Another vault operation is still running, so nothing was $verb.")
+        if (busy) return done(null, VaultCopy.stopped(R.string.vault_stop_busy, act))
         val finish = { value: T?, stop: String? -> busy = false; done(value, stop) }
         busy = true
         offMain {
@@ -97,9 +99,9 @@ internal class VaultScreenOps(private val activity: ComponentActivity, private v
             onMain {
                 val step = prepared.getOrNull()
                 // An updated vault opens no prompt, so there is no gap after the last one to wait for.
-                if (step is KeyStep.Ready && !step.prompt) unprompted(step, verb, op, finish)
+                if (step is KeyStep.Ready && !step.prompt) unprompted(step, act, op, finish)
                 // Any tab prompt that closed just now, this one's own or the fingerprint switch's, gets its gap.
-                else whenGapAllows(promptClosedAt) { prompted(prompt, detail, verb, prepared, op, finish) }
+                else whenGapAllows(promptClosedAt) { prompted(prompt, detail, act, prepared, op, finish) }
             }
         }
     }
@@ -111,15 +113,15 @@ internal class VaultScreenOps(private val activity: ComponentActivity, private v
      */
     private fun <T : Any> unprompted(
         step: KeyStep.Ready,
-        verb: String,
+        act: VaultAct,
         op: (KeePassDatabase) -> OpResult<T>,
         finish: (T?, String?) -> Unit,
     ) {
-        if (stale() || activity.isFinishing || activity.isDestroyed) return finish(null, closedSentence(verb))
+        if (stale() || activity.isFinishing || activity.isDestroyed) return finish(null, closed(act))
         VaultStore.run(activity, step, step.cipher, op) { outcome ->
             when (outcome) {
                 is Outcome.Done -> finish(outcome.value, null)
-                is Outcome.Failed -> finish(null, stopped(outcome.failure, verb))
+                is Outcome.Failed -> finish(null, stopped(outcome.failure, act))
             }
         }
     }
@@ -131,26 +133,26 @@ internal class VaultScreenOps(private val activity: ComponentActivity, private v
     private fun <T : Any> prompted(
         prompt: String,
         detail: String,
-        verb: String,
+        act: VaultAct,
         prepared: Result<KeyStep>,
         op: (KeePassDatabase) -> OpResult<T>,
         finish: (T?, String?) -> Unit,
     ) {
         val step = prepared.getOrElse { error ->
             return finish(null, when (error) {
-                is KeyPermanentlyInvalidatedException -> invalidated(verb)
+                is KeyPermanentlyInvalidatedException -> invalidated(act)
                 // As VaultKeyWrap.invalidated(prefs) reads it, so the sentence agrees with the recovery panel.
-                is UnrecoverableKeyException -> invalidated(verb)
+                is UnrecoverableKeyException -> invalidated(act)
                 // The version-1 key is gone, as after a removed screen lock (review 2 WR-01).
-                is VaultKeyLostException -> invalidated(verb)
-                else -> "Biometric authorization is unavailable, so nothing was $verb."
+                is VaultKeyLostException -> invalidated(act)
+                else -> VaultCopy.stopped(R.string.vault_stop_biometric, act)
             })
         }
         // The tab locked while the cipher was made: no prompt opens.
-        if (stale() || activity.isFinishing || activity.isDestroyed) return finish(null, closedSentence(verb))
+        if (stale() || activity.isFinishing || activity.isDestroyed) return finish(null, closed(act))
         when (step) {
-            KeyStep.Refused -> return finish(null, stopped(VaultFailure.NoKey, verb))
-            is KeyStep.Blocked -> return finish(null, stopped(step.failure, verb))
+            KeyStep.Refused -> return finish(null, stopped(VaultFailure.NoKey, act))
+            is KeyStep.Blocked -> return finish(null, stopped(step.failure, act))
             is KeyStep.Ready -> Unit
         }
         val signal = CancellationSignal().also { cancel = it }
@@ -163,19 +165,19 @@ internal class VaultScreenOps(private val activity: ComponentActivity, private v
                 // The tab locked, even with the activity stopped and close() not yet run: a success already queued reads
                 // and writes nothing, and a prompt the lock cancelled says the screen closed, not that it was
                 // dismissed (review IN-09, review 2 WR-03).
-                if (stale()) return@authenticateVault finish(null, closedSentence(verb))
-                if (authenticated == null) return@authenticateVault finish(null, "Not unlocked, so nothing was $verb.")
+                if (stale()) return@authenticateVault finish(null, closed(act))
+                if (authenticated == null) return@authenticateVault finish(null, VaultCopy.stopped(R.string.vault_stop_not_unlocked, act))
                 VaultStore.run(activity, step, authenticated, op) { outcome ->
                     when (outcome) {
                         is Outcome.Done -> finish(outcome.value, null)
-                        is Outcome.Failed -> finish(null, stopped(outcome.failure, verb))
+                        is Outcome.Failed -> finish(null, stopped(outcome.failure, act))
                     }
                 }
             }
         } catch (_: Exception) {
             shown()
             cancel = null
-            finish(null, "Biometric authorization is unavailable, so nothing was $verb.")
+            finish(null, VaultCopy.stopped(R.string.vault_stop_biometric, act))
         }
     }
 
@@ -187,8 +189,8 @@ internal class VaultScreenOps(private val activity: ComponentActivity, private v
      * gets the sentence the tab shows.
      */
     fun updateKey(done: (String) -> Unit) {
-        if (stale()) return done(closedSentence("updated"))
-        if (busy) return done("Another vault operation is still running, so nothing was updated.")
+        if (stale()) return done(closed(VaultAct.Update))
+        if (busy) return done(VaultCopy.stopped(R.string.vault_stop_busy, VaultAct.Update))
         val finish = { sentence: String -> busy = false; done(sentence) }
         busy = true
         offMain {
@@ -206,18 +208,18 @@ internal class VaultScreenOps(private val activity: ComponentActivity, private v
     private fun promptUpdate(prepared: Result<Cipher?>, finish: (String) -> Unit) {
         val cipher = prepared.getOrElse { error ->
             return finish(when (error) {
-                is KeyPermanentlyInvalidatedException -> invalidated("updated")
+                is KeyPermanentlyInvalidatedException -> invalidated(VaultAct.Update)
                 // As VaultKeyWrap.invalidated(prefs) reads it, so the sentence agrees with the recovery panel.
-                is UnrecoverableKeyException -> invalidated("updated")
+                is UnrecoverableKeyException -> invalidated(VaultAct.Update)
                 // The version-1 key is gone, as after a removed screen lock: no update can run (review 2 WR-01).
-                is VaultKeyLostException -> invalidated("updated")
+                is VaultKeyLostException -> invalidated(VaultAct.Update)
                 is NoScreenLockException -> VaultCopy.NO_SCREEN_LOCK
                 // A missing version-1 key, or any other Keystore refusal: nothing was written.
                 else -> VaultCopy.updateResult(VaultRewrap.Result.Failed)
             })
         } ?: return finish(VaultCopy.updateResult(VaultRewrap.Result.NotPending))
         // The tab locked while the cipher was made: no prompt opens.
-        if (stale() || activity.isFinishing || activity.isDestroyed) return finish(closedSentence("updated"))
+        if (stale() || activity.isFinishing || activity.isDestroyed) return finish(closed(VaultAct.Update))
         val signal = CancellationSignal().also { cancel = it }
         val shown = VaultSurface.promptOpened()
         try {
@@ -228,14 +230,14 @@ internal class VaultScreenOps(private val activity: ComponentActivity, private v
                 // The tab locked, even with the activity stopped and close() not yet run: a success already queued
                 // updates nothing, and a prompt the lock cancelled leaves no offer of the update on the Locked tab
                 // (review IN-09, review 2 WR-03).
-                if (stale()) return@authenticateVault finish(closedSentence("updated"))
+                if (stale()) return@authenticateVault finish(closed(VaultAct.Update))
                 if (authenticated == null) return@authenticateVault finish(VaultCopy.UPDATE_CANCELLED)
                 VaultStore.updateKey(activity, authenticated) { result -> finish(VaultCopy.updateResult(result)) }
             }
         } catch (_: Exception) {
             shown()
             cancel = null
-            finish("Biometric authorization is unavailable, so nothing was updated.")
+            finish(VaultCopy.stopped(R.string.vault_stop_biometric, VaultAct.Update))
         }
     }
 
@@ -248,8 +250,8 @@ internal class VaultScreenOps(private val activity: ComponentActivity, private v
      * prompts run on it.
      */
     fun moveLegacy(done: (String) -> Unit) {
-        if (stale()) return done(closedSentence("moved"))
-        if (busy) return done("Another vault operation is still running, so nothing was moved.")
+        if (stale()) return done(closed(VaultAct.Move))
+        if (busy) return done(VaultCopy.stopped(R.string.vault_stop_busy, VaultAct.Move))
         busy = true
         LegacyMove(done).start()
     }
@@ -282,7 +284,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity, private v
         private fun next(index: Int) {
             if (gone()) {
                 records.clear()
-                return finish("The screen closed, so nothing was moved.")
+                return finish(VaultCopy.stopped(R.string.vault_stop_closed, VaultAct.Move))
             }
             // A reader that could not be made read no entries, so this only guards the type.
             val vault = legacy ?: return write()
@@ -303,12 +305,12 @@ internal class VaultScreenOps(private val activity: ComponentActivity, private v
         private fun promptFor(vault: PhoneVault, index: Int, entry: VaultEntry, prepared: Result<Cipher>) {
             if (gone()) {
                 records.clear()
-                return finish("The screen closed, so nothing was moved.")
+                return finish(VaultCopy.stopped(R.string.vault_stop_closed, VaultAct.Move))
             }
             val cipher = prepared.getOrElse { error ->
                 if (error is KeyPermanentlyInvalidatedException) {
                     records.clear()
-                    return finish("A new fingerprint enrollment locked the earlier vault's entries on this phone, so they cannot be moved. They stay where they were.")
+                    return finish(words(R.string.vault_move_lost))
                 }
                 // This entry cannot be read; it stays where it is and the rest move.
                 return next(index + 1)
@@ -316,19 +318,19 @@ internal class VaultScreenOps(private val activity: ComponentActivity, private v
             val signal = CancellationSignal().also { cancel = it }
             val shown = VaultSurface.promptOpened()
             try {
-                authenticateVault(activity, "Move saved entry ${index + 1} of ${entries.size}", "${entry.app}  ${entry.masked}",
+                authenticateVault(activity, words(R.string.vault_move_entry, index + 1, entries.size), "${entry.app}  ${entry.masked}",
                     cipher, signal) { authenticated ->
                     shown()
                     promptClosedAt = SystemClock.uptimeMillis()
                     if (cancel === signal) cancel = null
                     if (authenticated == null) {
                         records.clear()
-                        return@authenticateVault finish("Not unlocked, so nothing was moved.")
+                        return@authenticateVault finish(VaultCopy.stopped(R.string.vault_stop_not_unlocked, VaultAct.Move))
                     }
                     // A success already queued when the tab locked decrypts nothing.
                     if (gone()) {
                         records.clear()
-                        return@authenticateVault finish("The screen closed, so nothing was moved.")
+                        return@authenticateVault finish(VaultCopy.stopped(R.string.vault_stop_closed, VaultAct.Move))
                     }
                     offMain {
                         runCatching {
@@ -345,19 +347,19 @@ internal class VaultScreenOps(private val activity: ComponentActivity, private v
                 shown()
                 cancel = null
                 records.clear()
-                finish("Biometric authorization is unavailable, so nothing was moved.")
+                finish(VaultCopy.stopped(R.string.vault_stop_biometric, VaultAct.Move))
             }
         }
 
         private fun write() {
-            if (records.isEmpty()) return finish("No saved entry could be read, so nothing was moved.")
+            if (records.isEmpty()) return finish(VaultCopy.stopped(R.string.vault_move_none, VaultAct.Move))
             val batch = records.toList()
             records.clear()
             offMain {
                 val labels = batch.map { it.app }.distinct().associateWith(::appLabel)
                 onMain {
                     busy = false
-                    operate("Save to phone vault", "${batch.size} saved ${entriesWord(batch.size)}", "moved", write = true,
+                    operate(VaultCopy.SAVE_PROMPT, wordsFor(R.plurals.vault_move_count, batch.size), VaultAct.Move, write = true,
                         op = { db -> VaultMigration.migrate(db, batch) { labels[it] } }) { _, stop ->
                         if (stop != null) return@operate done(stop)
                         busy = true
@@ -366,7 +368,7 @@ internal class VaultScreenOps(private val activity: ComponentActivity, private v
                             onMain {
                                 // An entry that could not be read, or one whose old copy was kept because the index did
                                 // not commit, is still in the earlier vault, and a later move finishes it.
-                                finish(if (left == 0) "Every saved entry is in the new vault." else "$left saved ${entriesWord(left)} stayed in the earlier vault and can be moved again.")
+                                finish(if (left == 0) words(R.string.vault_move_done) else wordsFor(R.plurals.vault_move_left, left))
                             }
                         }
                     }
@@ -425,29 +427,24 @@ internal class VaultScreenOps(private val activity: ComponentActivity, private v
         main.post(work)
     }
 
-    private fun closedSentence(verb: String): String = "The screen closed, so nothing was $verb."
+    private fun closed(act: VaultAct): String = VaultCopy.stopped(R.string.vault_stop_closed, act)
 
-    private fun appLabel(pkg: String): String? = runCatching {
-        val pm = activity.packageManager
-        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
-    }.getOrNull()?.takeIf { it.isNotBlank() && it != pkg }
+    private fun appLabel(pkg: String): String? = runCatching { AppNames.of(activity.packageManager, pkg) }.getOrNull()?.takeIf { it.isNotBlank() && it != pkg }
 
-    private fun invalidated(verb: String): String =
-        "A new fingerprint enrollment or a removed screen lock locked the vault on this phone, so nothing was $verb. " +
-            "You can start a new vault on this screen."
+    private fun invalidated(act: VaultAct): String =
+        sentences(VaultCopy.stopped(R.string.vault_stop_invalidated, act), words(R.string.vault_stop_start_new))
 
-    private fun stopped(failure: VaultFailure, verb: String): String = when (failure) {
-        VaultFailure.KeyRace -> "The vault changed while this was saving, so nothing was $verb. Try again."
-        VaultFailure.Unreadable -> "The vault file could not be opened, so nothing was $verb."
-        VaultFailure.OpError -> "Nothing was $verb."
-        VaultFailure.NoKey -> "The vault file on this phone has no key, so nothing was $verb."
-        VaultFailure.UpdatePending -> "The vault needs its one-time update first, so nothing was $verb."
-        VaultFailure.NoScreenLock -> "This phone has no screen lock, so nothing was $verb. ${VaultCopy.NO_SCREEN_LOCK}"
-        VaultFailure.DeviceLocked -> "The phone was locked, so nothing was $verb."
-        VaultFailure.KeyLost ->
-            "The vault's key is no longer on this phone, so nothing was $verb. You can start a new vault on this screen."
-        VaultFailure.KeyRefused -> "This phone refused the vault's key, so nothing was $verb."
-        VaultFailure.UnknownVersion -> "This version of FSB cannot read the vault on this phone, so nothing was $verb."
+    private fun stopped(failure: VaultFailure, act: VaultAct): String = when (failure) {
+        VaultFailure.KeyRace -> sentences(VaultCopy.stopped(R.string.vault_stop_key_race, act), words(R.string.vault_stop_try_again))
+        VaultFailure.Unreadable -> VaultCopy.stopped(R.string.vault_stop_unreadable, act)
+        VaultFailure.OpError -> words(act.not)
+        VaultFailure.NoKey -> VaultCopy.stopped(R.string.vault_stop_no_key, act)
+        VaultFailure.UpdatePending -> VaultCopy.stopped(R.string.vault_stop_update_first, act)
+        VaultFailure.NoScreenLock -> sentences(VaultCopy.stopped(R.string.vault_stop_no_screen_lock, act), VaultCopy.NO_SCREEN_LOCK)
+        VaultFailure.DeviceLocked -> VaultCopy.stopped(R.string.consent_stop_locked, act)
+        VaultFailure.KeyLost -> sentences(VaultCopy.stopped(R.string.vault_stop_key_lost, act), words(R.string.vault_stop_start_new))
+        VaultFailure.KeyRefused -> VaultCopy.stopped(R.string.vault_stop_key_refused, act)
+        VaultFailure.UnknownVersion -> VaultCopy.stopped(R.string.vault_stop_unknown, act)
     }
 
     companion object {
@@ -459,7 +456,5 @@ internal class VaultScreenOps(private val activity: ComponentActivity, private v
         @Volatile var promptClosedAt = 0L
 
         private val worker = Executors.newSingleThreadExecutor { task -> Thread(task, "fsb-vault-screen").apply { isDaemon = true } }
-
-        fun entriesWord(count: Int): String = if (count == 1) "entry" else "entries"
     }
 }

@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.shell
 
+import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.record.RecordingTimeline
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -91,7 +92,7 @@ class RecordingPlayerTest {
         assertEquals("Could not save the video. Free up some space.", PlaybackCopy.notSaved(noSpace = true))
         assertEquals("Could not save the video.", PlaybackCopy.notSaved(noSpace = false))
         // TalkBack does not read every percent.
-        assertTrue(save.contains("MessageBar(PlaybackCopy.saving(save.percent), modifier, \"Cancel\", PlaybackCopy.SAVING_SAID)"))
+        assertTrue(save.contains("MessageBar(PlaybackCopy.saving(save.percent), modifier, PlaybackCopy.CANCEL, PlaybackCopy.SAVING_SAID)"))
         // A video the person chose to save goes on when they close the player, and its message follows them.
         assertTrue(repoFile("$shell/ControlPanel.kt").readText().contains("else SaveMessage(foot)"))
     }
@@ -114,7 +115,8 @@ class RecordingPlayerTest {
 
     @Test fun aRowIsSwipedAwayAndEveryWayToDeleteHasUndo() {
         val sessions = repoFile("$shell/SessionsTab.kt").readText()
-        assertTrue(sessions.contains("Recorded on this phone. Playback is look-only."))
+        assertTrue(sessions.contains("Text(words(R.string.sessions_caption)"))
+        assertEquals("Recorded on this phone. Playback is look-only.", words(R.string.sessions_caption))
         val row = sessions.substringAfter("private fun SessionRow(").substringBefore("\n}\n")
         // The swipe, TalkBack's action and a keyboard's Delete key all go through the same bin.
         assertTrue(row.contains("if (leaves) delete()"))

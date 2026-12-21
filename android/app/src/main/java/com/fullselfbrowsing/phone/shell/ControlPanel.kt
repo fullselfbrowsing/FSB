@@ -7,6 +7,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,11 +24,11 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.bridge.TokenStore
+import java.util.WeakHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.WeakHashMap
 
 /**
  * The last Safeguard request each activity's panel handled. The panel leaves the composition whenever it closes, which
@@ -139,21 +140,26 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
                 else SaveMessage(foot)
             }
             if (draft != saved) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Unsaved changes", Modifier.weight(1f))
-                TextButton({ draft = saved }) { Text("Discard") }
+                Text(ShellCopy.UNSAVED, Modifier.weight(1f))
+                TextButton({ draft = saved }) { Text(ShellCopy.DISCARD) }
                 Button({
                     // Off the main thread: Price as writes the usage store, which may wait on the disk.
                     val saving = draft
                     scope.launch {
                         withContext(Dispatchers.IO) { saving.save(context) }
-                        Toast.makeText(context, "Settings saved", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, ShellCopy.SAVED, Toast.LENGTH_SHORT).show()
+                        // Last: a new language makes the screen again in it.
+                        Languages.choose(context, saving.language)
                     }
-                }) { Text("Save") }
+                }) { Text(ShellCopy.SAVE) }
             }
             NavigationBar(containerColor = colors.surface) {
                 TABS.forEachIndexed { i, name ->
                     NavigationBarItem(tab == name, { helping = false; tab = name }, icon = { Icon(painterResource(listOf(R.drawable.ic_overview, R.drawable.ic_sessions, R.drawable.ic_rules, R.drawable.ic_vault, R.drawable.ic_settings)[i]), null) },
-                        label = { Text(name) })
+                        label = {
+                            // A long name, as German's for Settings is, gets smaller before it would break in two.
+                            Text(ShellCopy.tab(name), maxLines = 1, autoSize = TextAutoSize.StepBased(9.sp, 12.sp, 0.5.sp))
+                        })
                 }
             }
         }
@@ -181,10 +187,12 @@ private fun UndoTime(bin: SessionBin) {
     DisposableEffect(bin) { onDispose { bin.empty() } }
 }
 
+/** One of [options], each shown by its [name]. */
 @Composable
-internal fun Choice(options: List<String>, selected: String, enabled: Boolean = true, select: (String) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        options.forEach { FilterChip(it == selected, { select(it) }, label = { Text(it) }, enabled = enabled) }
+internal fun Choice(options: List<String>, selected: String, enabled: Boolean = true, name: (String) -> String = { it },
+    select: (String) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        options.forEach { FilterChip(it == selected, { select(it) }, label = { Text(name(it)) }, enabled = enabled) }
     }
 }
 
@@ -193,7 +201,7 @@ internal fun Toggle(label: String, checked: Boolean, enabled: Boolean = true, ch
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
         .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = change),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), color = if (enabled) Color.Unspecified else colors.onSurfaceVariant)
+        Text(label, Modifier.weight(1f).padding(end = 12.dp), color = if (enabled) Color.Unspecified else colors.onSurfaceVariant)
         Switch(checked, null, enabled = enabled)
     }
 }

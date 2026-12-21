@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.shell
 
+import android.content.Context
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
@@ -27,6 +28,8 @@ import java.lang.ref.WeakReference
 import kotlinx.coroutines.delay
 
 class ConfirmationActivity : ComponentActivity() {
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Languages.context(base))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         blankRecentsPreview()
@@ -103,8 +106,7 @@ private fun ConfirmationSheet(
 ) {
     var armed by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(700); armed = true }
-    val title = when { payment -> "Fill your card?"; details?.endsWith("?") == true -> details; else -> "Confirm this action?" }
-    val confirm = when { payment -> "Fill card"; details == "Send this message?" -> "Send"; else -> "Allow" }
+    val title = ApprovalCopy.title(payment, details)
     Box(Modifier.fillMaxSize().background(Color(0x2E14120E)).safeDrawingPadding().padding(12.dp),
         // The sheet sits at the pill's edge.
         contentAlignment = PillPosition.of(appearance().pillPosition).alignment()) {
@@ -115,22 +117,22 @@ private fun ConfirmationSheet(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(androidx.compose.ui.res.painterResource(com.fullselfbrowsing.phone.R.drawable.fsb_overlay_mark),
                         contentDescription = "FSB", tint = Color.White)
-                    Text(HandsetState.agent.collectAsState().value.uppercase(), Modifier.weight(1f).padding(start = 10.dp),
+                    Text(ShellCopy.agent(HandsetState.agent.collectAsState().value).uppercase(), Modifier.weight(1f).padding(start = 10.dp),
                         fontFamily = mono, fontSize = 10.sp, color = Color(0xFF94A3B8))
                 }
                 Text(title, fontSize = 18.sp)
                 packageName?.let { Text(it, fontFamily = mono, color = Color(0xFF94A3B8)) }
-                details?.takeUnless { it == title }?.let { Text(it) }
-                if (payment) Text("FSB fills the saved card on this phone. You decide whether to pay.")
-                if (!payment && details == null) Text("The agent is waiting for your approval.")
+                details?.let(ApprovalCopy::details)?.takeUnless { it == title }?.let { Text(it) }
+                if (payment) Text(ApprovalCopy.CARD_BODY)
+                if (!payment && details == null) Text(ApprovalCopy.WAITING)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onDismiss, Modifier.weight(1f).heightIn(min = 44.dp), shape = shape,
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF242424), contentColor = Color.White)) {
-                        Text("Decline")
+                        Text(ApprovalCopy.DECLINE)
                     }
                     Button(onConfirm, Modifier.weight(1f).heightIn(min = 44.dp), enabled = armed, shape = shape,
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF7A1A), contentColor = Color(0xFF0B0B0D),
-                            disabledContainerColor = Color(0xFF503018), disabledContentColor = Color.LightGray)) { Text(confirm) }
+                            disabledContainerColor = Color(0xFF503018), disabledContentColor = Color.LightGray)) { Text(ApprovalCopy.confirm(payment, details)) }
                 }
             }
         }

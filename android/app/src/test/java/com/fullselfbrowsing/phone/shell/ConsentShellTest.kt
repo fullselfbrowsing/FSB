@@ -130,8 +130,10 @@ class ConsentShellTest {
         // Overview's "Kept from the agent" row went with the redesign (Phase 11).
         val consent = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/ConsentActivity.kt").readText()
         val panel = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/OverviewTab.kt").readText()
-        assertFalse(consent.contains("Never opened by the agent"))
-        assertFalse(panel.contains("Never opened by the agent"))
+        for (gone in listOf("Never opened by the agent", "always blocked", "a blocked app comes to the front", "would stop the agent")) {
+            assertFalse(gone, TestWords.english.every().any { it.contains(gone) })
+            for (page in listOf(consent, panel)) assertFalse(gone, page.contains(gone))
+        }
         val readme = repoFile("README.md").readText()
         assertFalse(readme.contains("new apps follow a default"))
         assertTrue(readme.contains("an app you have not set follows a default you choose"))
@@ -143,7 +145,6 @@ class ConsentShellTest {
         assertTrue(ConsentCopy.allowedPackages.contains("Off or Ask"))
         assertFalse(ConsentCopy.allowedPackages.contains("always blocked"))
         assertFalse(ConsentCopy.allowedPackages.contains("start Off"))
-        assertFalse(consent.contains("a blocked app comes to the front"))
         val ask = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/NotificationAsk.kt").readText()
         assertFalse(ask.contains("always blocked"))
         assertFalse(ask.contains("would stop the agent"))

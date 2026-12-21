@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -61,6 +62,8 @@ class PairScanActivity : ComponentActivity() {
         if (hasWindowFocus()) awaitingCameraPermission = false
         cameraGranted = it
     }
+
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Languages.context(base))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

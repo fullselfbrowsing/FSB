@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.media.session.MediaSession
 import android.os.Build
 import android.os.Handler
@@ -20,6 +21,7 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
+import com.fullselfbrowsing.phone.act.AppNames
 import com.fullselfbrowsing.phone.act.ResultWords
 import com.fullselfbrowsing.phone.act.StaleRef
 import com.fullselfbrowsing.phone.act.TextTarget
@@ -100,10 +102,13 @@ import com.fullselfbrowsing.phone.session.Reason
 import com.fullselfbrowsing.phone.shell.AgentSettings
 import com.fullselfbrowsing.phone.shell.ConfirmationActivity
 import com.fullselfbrowsing.phone.shell.ConsentActivity
+import com.fullselfbrowsing.phone.shell.NoticeCopy
 import com.fullselfbrowsing.phone.shell.OwnScreen
 import com.fullselfbrowsing.phone.shell.PairScanActivity
 import com.fullselfbrowsing.phone.shell.ReplyGrantActivity
+import com.fullselfbrowsing.phone.shell.ShellCopy
 import com.fullselfbrowsing.phone.shell.VaultSurface
+import com.fullselfbrowsing.phone.shell.Words
 import com.fullselfbrowsing.phone.telemetry.Telemetry
 import com.fullselfbrowsing.phone.trigger.LiveTriggers
 import com.fullselfbrowsing.phone.vault.LockState
@@ -116,6 +121,7 @@ import com.fullselfbrowsing.phone.shell.PhoneAppearance
 import com.fullselfbrowsing.phone.shell.PhoneSettings
 import com.fullselfbrowsing.phone.shell.ConsentCopy
 import com.fullselfbrowsing.phone.shell.RulesCopy
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -251,6 +257,9 @@ class PhoneAccessibilityService : AccessibilityService() {
     private val protectedSessionLazy = lazy { AndroidProtectedSession(this) }
     internal val protectedSession by protectedSessionLazy
     private lateinit var notifier: AgentNotifier
+
+    /** The language the notification is in. */
+    private var spoken: Locale? = null
     /** The volume chord's MediaSession, which exists only while Volume down x3 is on in Settings. */
     private val volumeKill = Attached({ VolumeChord { stopAgent() }.attach(this) }, MediaSession::release)
     /** Anonymous usage and failure counts (quick task 261221-8yq). It sends on a thread of its own, never on a caller's. */
@@ -372,9 +381,9 @@ class PhoneAccessibilityService : AccessibilityService() {
             client.onRefusal = { code ->
                 if (code == "locked" || code == "pairing_lost" || code == "advanced_protection") {
                     stopAgent(when (code) {
-                        "locked" -> "The phone was locked."
-                        "advanced_protection" -> "Advanced Protection is enabled."
-                        else -> "The pairing connection was lost."
+                        "locked" -> KillSwitch.LOCKED
+                        "advanced_protection" -> KillSwitch.PROTECTION
+                        else -> KillSwitch.LOST
                     })
                 }
             }
@@ -579,16 +588,13 @@ class PhoneAccessibilityService : AccessibilityService() {
             }
         }
         notifier = AgentNotifier(this, badge)
+        spoken = Words.locale
         notifier.startBound()
         supervisor.onInjectionBlocked = { result ->
             mainExecutor.execute {
-                val explanation = if (result == HookResult.Flag) {
-                    "The screen contained instructions aimed at the agent."
-                } else {
-                    "The agent could not verify that the screen instructions were safe."
-                }
+                val explanation = if (result == HookResult.Flag) KillSwitch.INSTRUCTIONS else KillSwitch.UNVERIFIED
                 if (active === this) {
-                    runCatching { Toast.makeText(this, "Agent stopped. $explanation", Toast.LENGTH_LONG).show() }
+                    runCatching { Toast.makeText(this, ShellCopy.stoppedBecause(explanation), Toast.LENGTH_LONG).show() }
                     stopAgent(explanation)
                 }
             }
@@ -602,11 +608,11 @@ class PhoneAccessibilityService : AccessibilityService() {
         protectedSession.recover(TokenStore(filesDir).let { it.readDeviceId() != null && it.readSecret() != null })
         try {
             if (AdvancedProtectionProbe.enabled(this) == true) {
-                stopAgent("Advanced Protection is enabled.")
+                stopAgent(KillSwitch.PROTECTION)
                 return
             }
         } catch (failed: AdvancedProtectionQueryFailed) {
-            stopAgent("Advanced Protection status could not be verified.")
+            stopAgent(KillSwitch.PROTECTION_UNKNOWN)
             return
         }
         volumeKill.apply(PhoneSettings.read(this).volumeKill)
@@ -782,6 +788,19 @@ class PhoneAccessibilityService : AccessibilityService() {
                 }
             }
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        languageChanged()
+    }
+
+    /** The notification follows a new language at once, the phone's or the app's own. */
+    internal fun languageChanged() {
+        val now = Words.locale
+        if (now == spoken) return
+        spoken = now
+        synchronized(notificationLock) { if (active === this && ::notifier.isInitialized && !supervisor.selfDisabled) notifier.renew() }
     }
 
     override fun onInterrupt() {
@@ -1186,8 +1205,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                 memory.finish(foregroundInfo().packageName, it)
                 when (it) {
                     "completed" -> badge.finish(VisualSession.Result.DONE)
-                    "partial" -> badge.finish(VisualSession.Result.PARTIAL, "Task partially completed")
-                    "failed" -> badge.finish(VisualSession.Result.ERROR, VisualSession.FAILED_TEXT)
+                    "partial" -> badge.finish(VisualSession.Result.PARTIAL, NoticeCopy.PILL_PARTIAL)
+                    "failed" -> badge.finish(VisualSession.Result.ERROR, NoticeCopy.PILL_FAILED)
                 }
             }
         }
@@ -1201,7 +1220,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         val tabs = appWindows().map { window ->
             tabRow(window.id, window.pkg, window.active, AppAccess.answer(window.pkg) == AppAccess.APP_ASK) {
                 val label = runCatching {
-                    packageManager.getApplicationLabel(packageManager.getApplicationInfo(window.pkg, 0)).toString()
+                    AppNames.of(packageManager, window.pkg)
                 }.getOrDefault(window.pkg)
                 DataMark.wrap(secrets.redactVault(label))
             }
@@ -1359,8 +1378,8 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (locked() && protectedSession.enabled) return HandleResult(false, ProtectedSessionController.PHONE_ASLEEP)
         if (lockStops() || bridge.dropped) {
             val reason = when {
-                lockStops() -> "The phone was locked."
-                else -> "The pairing connection was lost."
+                lockStops() -> KillSwitch.LOCKED
+                else -> KillSwitch.LOST
             }
             mainExecutor.execute { stopAgent(reason) }
             return HandleResult(false, "observation_unavailable")
@@ -1463,7 +1482,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             val pkg = root?.packageName?.toString()?.takeIf { it.isNotEmpty() } ?: packageName
             val activity = root?.className?.toString()?.substringAfterLast('.')?.let { ".$it" } ?: ".Unknown"
             val label = try {
-                packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+                AppNames.of(packageManager, pkg)
             } catch (_: PackageManager.NameNotFoundException) {
                 pkg
             }

@@ -2,6 +2,7 @@ package com.fullselfbrowsing.phone.vault
 
 import com.fullselfbrowsing.phone.project.VaultField
 import com.fullselfbrowsing.phone.safety.TypedSecrets
+import com.fullselfbrowsing.phone.shell.ApprovalCopy
 
 /** The owner's two switches for the agent, both on unless turned off. Unit 4 adds their screen. */
 internal data class VaultSwitches(val agentLogins: Boolean = true, val agentCards: Boolean = true)
@@ -97,7 +98,7 @@ internal fun cardName(entry: IndexEntry): String {
 internal fun cardApprovalDetails(entry: IndexEntry, fields: Collection<CardField>): String {
     val card = cardName(entry)
     val named = CardField.entries.filter { it in fields }
-    return if (named.isEmpty()) card else "$card. Also fills ${named.joinToString(", ") { it.wire }}."
+    return if (named.isEmpty()) card else ApprovalCopy.cardAlso(card, named)
 }
 
 /**

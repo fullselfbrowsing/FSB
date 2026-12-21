@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.shell
 
+import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.record.Pricing
 import com.fullselfbrowsing.phone.record.UsageMeter
 import com.fullselfbrowsing.phone.record.UsageRange
@@ -9,20 +10,20 @@ import java.util.Locale
 
 /** The Overview's words: the status sentences, the usage labels, the graph, the binding and the controls. */
 internal object OverviewCopy {
-    const val PAIR = "Pair"
+    val PAIR: String get() = words(R.string.overview_pair)
 
     /** What Pair does, for TalkBack: the button has room for one word. */
-    const val PAIR_SAID = "Pair a new terminal"
-    const val PAUSE = "Pause"
-    const val RESUME = "Resume agent"
-    const val KILL = "Kill"
+    val PAIR_SAID: String get() = words(R.string.overview_pair_said)
+    val PAUSE: String get() = words(R.string.overview_pause)
+    val RESUME: String get() = words(R.string.overview_resume)
+    val KILL: String get() = words(R.string.overview_kill)
 
-    const val KILL_CAPTION = "Kill stops the agent, ends the pairing and turns FSB off in Accessibility."
+    val KILL_CAPTION: String get() = words(R.string.overview_kill_caption)
 
-    const val NOT_PAIRED = "Not paired. Scan the pairing QR your terminal prints to bind this phone."
+    val NOT_PAIRED: String get() = words(R.string.overview_not_paired)
 
     /** A stored binding with time left while FSB is off in Accessibility (review IN-01). */
-    const val PAIRED_BUT_OFF = "Paired, but FSB is off in Accessibility. Turn it on to reconnect."
+    val PAIRED_BUT_OFF: String get() = words(R.string.overview_paired_but_off)
 
     /**
      * Whether the phone holds a binding the service would reconnect with, but FSB is off in Accessibility: not bound,
@@ -32,84 +33,83 @@ internal object OverviewCopy {
     fun pairedButOff(bound: Boolean, serviceOn: Boolean, expiresAt: Long?, hasSecret: Boolean, now: Long): Boolean =
         !bound && !serviceOn && hasSecret && (expiresAt == null || expiresAt > now)
 
-    const val PAUSED = "The agent is paused. Resume when you’re ready for it to act again."
+    val PAUSED: String get() = words(R.string.overview_paused)
 
     /** A protected session was interrupted and FSB locked the phone (quick task 261216-j18). */
-    const val INTERRUPTED =
-        "The agent’s session was stopped and the phone was locked. Unlock the phone, then tap Resume agent to let the agent use it again."
+    val INTERRUPTED: String get() = words(R.string.overview_interrupted)
 
     /** The binding dropped while Reconnect automatically is off: nothing retries until the owner taps [RECONNECT]. */
-    const val DISCONNECTED = "Disconnected. Reconnect automatically is off."
+    val DISCONNECTED: String get() = words(R.string.overview_disconnected)
 
     /** Dials the stored binding once. */
-    const val RECONNECT = "Reconnect"
+    val RECONNECT: String get() = words(R.string.overview_reconnect)
 
-    const val TODAY = "Today"
+    val TODAY: String get() = words(R.string.overview_today)
 
     /** The range chips, in order, with what each one counts. */
-    val ranges: List<Pair<String, UsageRange>> =
-        listOf(TODAY to UsageRange.Today, "7 days" to UsageRange.Week, "30 days" to UsageRange.Month)
+    val ranges: List<Pair<String, UsageRange>>
+        get() = listOf(TODAY to UsageRange.Today, words(R.string.overview_range_week) to UsageRange.Week,
+            words(R.string.overview_range_month) to UsageRange.Month)
 
     val defaultRange = UsageRange.Month
 
-    fun tokensLabel(range: UsageRange): String = "Tokens" + rangeSuffix(range)
+    fun tokensLabel(range: UsageRange): String = words(when (range) {
+        UsageRange.Today -> R.string.overview_tokens_today
+        UsageRange.Week -> R.string.overview_tokens_week
+        UsageRange.Month -> R.string.overview_tokens_month
+    })
 
-    fun costLabel(range: UsageRange): String = "Cost" + rangeSuffix(range)
+    fun costLabel(range: UsageRange): String = words(when (range) {
+        UsageRange.Today -> R.string.overview_cost_today
+        UsageRange.Week -> R.string.overview_cost_week
+        UsageRange.Month -> R.string.overview_cost_month
+    })
 
-    private fun rangeSuffix(range: UsageRange): String = when (range) {
-        UsageRange.Today -> " today"
-        UsageRange.Week -> " (7 days)"
-        UsageRange.Month -> " (30 days)"
-    }
-
-    const val SUCCESS_RATE = "Success rate"
-    const val BINDING = "Binding"
-    const val SESSION_REPLAY = "Session replay"
-    const val LOADING = "Loading usage"
+    val SUCCESS_RATE: String get() = words(R.string.overview_success_rate)
+    val BINDING: String get() = words(R.string.overview_binding)
+    val SESSION_REPLAY: String get() = words(R.string.common_session_replay)
+    val LOADING: String get() = words(R.string.overview_loading)
 
     /** The graph's tabs, in order. */
-    val graphs: List<Pair<GraphKind, String>> =
-        listOf(GraphKind.Tokens to "Tokens", GraphKind.Cost to "Cost", GraphKind.Success to SUCCESS_RATE)
+    val graphs: List<Pair<GraphKind, String>>
+        get() = listOf(GraphKind.Tokens to words(R.string.overview_tokens), GraphKind.Cost to words(R.string.overview_cost),
+            GraphKind.Success to SUCCESS_RATE)
 
-    fun graphTitle(kind: GraphKind, hours: Boolean): String = when (kind) {
-        GraphKind.Tokens -> if (hours) "Tokens per hour" else "Tokens per day"
-        GraphKind.Cost -> if (hours) "Cost per hour" else "Cost per day"
-        GraphKind.Success -> if (hours) "Success rate per hour" else "Success rate per day"
-    }
+    fun graphTitle(kind: GraphKind, hours: Boolean): String = words(when (kind) {
+        GraphKind.Tokens -> if (hours) R.string.overview_tokens_per_hour else R.string.overview_tokens_per_day
+        GraphKind.Cost -> if (hours) R.string.overview_cost_per_hour else R.string.overview_cost_per_day
+        GraphKind.Success -> if (hours) R.string.overview_success_per_hour else R.string.overview_success_per_day
+    })
 
-    fun average(figure: String): String = "Average $figure"
+    fun average(figure: String): String = words(R.string.overview_average, figure)
 
-    fun mostAt(hour: String): String = "Most at $hour"
+    fun mostAt(hour: String): String = words(R.string.overview_most_at, hour)
 
-    fun callsFailed(n: Long): String = when (n) {
-        0L -> "None failed"
-        1L -> "1 call failed"
-        else -> "${UsageMeter.formatTokens(n)} calls failed"
-    }
+    fun callsFailed(n: Long): String =
+        if (n == 0L) words(R.string.overview_none_failed) else wordsFor(R.plurals.overview_calls_failed, n, Figures.grouped(n))
 
-    fun tokensSaid(n: Long): String = if (n == 1L) "1 token" else UsageMeter.formatTokens(n) + " tokens"
+    fun tokensSaid(n: Long): String = wordsFor(R.plurals.overview_tokens_said, n, Figures.grouped(n))
 
-    const val NO_CALLS = "No calls"
+    val NO_CALLS: String get() = words(R.string.overview_no_calls)
 
-    fun noCalls(range: UsageRange): String = when (range) {
-        UsageRange.Today -> "No calls yet today"
-        UsageRange.Week -> "No calls in 7 days"
-        UsageRange.Month -> "No calls in 30 days"
-    }
+    fun noCalls(range: UsageRange): String = words(when (range) {
+        UsageRange.Today -> R.string.overview_no_calls_today
+        UsageRange.Week -> R.string.overview_no_calls_week
+        UsageRange.Month -> R.string.overview_no_calls_month
+    })
 
     /** What the graph's slider moves over, for TalkBack. */
-    fun graphStep(hours: Boolean): String = if (hours) "Hour" else "Day"
+    fun graphStep(hours: Boolean): String = words(if (hours) R.string.overview_hour else R.string.overview_day)
 
     private const val MB = 1024.0 * 1024
 
     /** What the recordings take: "0 MB", "1.4 MB", "128 MB". Anything at all is at least 0.1 MB. */
     fun storage(bytes: Long): String {
-        if (bytes <= 0) return "0 MB"
-        val mb = maxOf(.1, bytes / MB)
-        return if (mb < 99.95) String.format(Locale.US, "%.1f MB", mb).replace(".0 ", " ") else "${mb.toInt()} MB"
+        val mb = if (bytes <= 0) 0.0 else maxOf(.1, bytes / MB)
+        return words(R.string.size_mb, if (mb < 99.95) Figures.upTo(mb, 1) else mb.toInt().toString())
     }
 
-    fun storageLimit(mb: Int): String = "of $mb MB"
+    fun storageLimit(mb: Int): String = words(R.string.overview_storage_of, words(R.string.size_mb, mb.toString()))
 
     private const val HOUR_MS = 3_600_000L
     private const val DAY_MS = 24 * HOUR_MS
@@ -120,15 +120,15 @@ internal object OverviewCopy {
      */
     fun bindingValue(expiresAt: Long?, hasSecret: Boolean, now: Long): String = when {
         !hasSecret || expiresAt == null -> "—"
-        expiresAt <= now -> "Expired"
-        expiresAt - now >= DAY_MS -> "${(expiresAt - now) / DAY_MS} d"
-        else -> "${maxOf(1L, (expiresAt - now) / HOUR_MS)} h"
+        expiresAt <= now -> words(R.string.overview_expired)
+        expiresAt - now >= DAY_MS -> words(R.string.overview_days_short, (expiresAt - now) / DAY_MS)
+        else -> words(R.string.overview_hours_short, maxOf(1L, (expiresAt - now) / HOUR_MS))
     }
 
     /** "until 14 Feb" for a binding with time left, otherwise nothing. */
     fun bindingCaption(expiresAt: Long?, hasSecret: Boolean, now: Long, zone: ZoneId): String =
         if (!hasSecret || expiresAt == null || expiresAt <= now) ""
-        else "until " + Dates.day(Instant.ofEpochMilli(expiresAt).atZone(zone).toLocalDate())
+        else words(R.string.overview_until, Dates.day(Instant.ofEpochMilli(expiresAt).atZone(zone).toLocalDate()))
 
     private val DATE_SUFFIX = Regex("^\\d{8}$")
     private val NUMBER = Regex("^\\d+$")
@@ -152,10 +152,10 @@ internal object OverviewCopy {
 
     private fun capitalised(word: String): String = word.replaceFirstChar { it.titlecase(Locale.ENGLISH) }
 
-    const val APPROXIMATE = "Tokens and pricing are approximate."
+    val APPROXIMATE: String get() = words(R.string.overview_approximate)
 
     /** Calls the phone counts and cannot price: from an agent it cannot name, or at a model its table has no price for. */
-    const val APPROXIMATE_UNPRICED = "Approximate. Unnamed agents aren’t priced."
+    val APPROXIMATE_UNPRICED: String get() = words(R.string.overview_approximate_unpriced)
 
     fun footnote(models: Set<String>, pricing: Pricing): String =
         if (models.any { pricing.rate(it) == null }) APPROXIMATE_UNPRICED else APPROXIMATE

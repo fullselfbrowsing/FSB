@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.session
 
 import android.view.WindowManager
+import com.fullselfbrowsing.phone.shell.NoticeCopy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -29,7 +30,7 @@ class ProtectedSessionWiringTest {
         assertTrue(environment.contains("locked = lockStops(),"))
         val observation = body("private fun dispatchObservation(")
         assertTrue(observation.contains("if (lockStops() || bridge.dropped) {"))
-        assertTrue(observation.contains("lockStops() -> \"The phone was locked.\""))
+        assertTrue(observation.contains("lockStops() -> KillSwitch.LOCKED"))
         assertTrue(observation.contains("mainExecutor.execute { stopAgent(reason) }"))
         // With the switch on, the observation answers phone_asleep before the stop is ever reached.
         assertTrue(
@@ -38,7 +39,7 @@ class ProtectedSessionWiringTest {
         )
         // The refusal that stops the agent, and the stop itself, are as they were.
         assertTrue(service.contains("if (code == \"locked\" || code == \"pairing_lost\" || code == \"advanced_protection\") {"))
-        assertTrue(service.contains("\"locked\" -> \"The phone was locked.\""))
+        assertTrue(service.contains("\"locked\" -> KillSwitch.LOCKED"))
         assertTrue(body("internal fun stopAgent(").contains("KillSwitch.revoke(filesDir) { disableSelf() }"))
         val supervisor = main("safety/SafetySupervisor.kt")
         assertEquals(2, Regex("""return Decision\.refuse\("locked"\)""").findAll(supervisor).count())
@@ -179,7 +180,7 @@ class ProtectedSessionWiringTest {
             assertEquals(flag, flags and flag)
         }
         assertEquals(0, flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
-        assertEquals("Agent working · Touch to lock", TouchToLockLayer.LABEL)
+        assertEquals("Agent working · Touch to lock", NoticeCopy.TOUCH_TO_LOCK)
         assertTrue(layer.contains("WindowManager.LayoutParams.MATCH_PARENT,\n        WindowManager.LayoutParams.MATCH_PARENT,"))
         assertTrue(layer.contains("PixelFormat.TRANSLUCENT"))
         // The overlay palette (decision 0003), never the product accent.

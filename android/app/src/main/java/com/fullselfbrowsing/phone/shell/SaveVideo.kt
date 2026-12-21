@@ -205,12 +205,12 @@ internal fun SaveMessage(modifier: Modifier = Modifier) {
         VideoSaves.close(save)
     }
     when (save) {
-        is VideoSave.Saving -> MessageBar(PlaybackCopy.saving(save.percent), modifier, "Cancel", PlaybackCopy.SAVING_SAID) { VideoSaves.stop() }
-        is VideoSave.Saved -> MessageBar(PlaybackCopy.SAVED, modifier, "Open") {
+        is VideoSave.Saving -> MessageBar(PlaybackCopy.saving(save.percent), modifier, PlaybackCopy.CANCEL, PlaybackCopy.SAVING_SAID) { VideoSaves.stop() }
+        is VideoSave.Saved -> MessageBar(PlaybackCopy.SAVED, modifier, PlaybackCopy.OPEN) {
             VideoSaves.close(save)
             openVideo(context, save.video)
         }
-        is VideoSave.Failed -> MessageBar(PlaybackCopy.notSaved(save.noSpace), modifier, "Try again") { save.again() }
+        is VideoSave.Failed -> MessageBar(PlaybackCopy.notSaved(save.noSpace), modifier, PlaybackCopy.TRY_AGAIN) { save.again() }
     }
 }
 

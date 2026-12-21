@@ -1,53 +1,55 @@
 package com.fullselfbrowsing.phone.shell
 
+import com.fullselfbrowsing.phone.R
+
 /** The Help screen's words, and the pages its rows open. The names of projects and sites are the same in every language. */
 internal object HelpCopy {
-    const val TITLE = "Help"
-    const val BACK = "Back to Settings"
+    val TITLE: String get() = words(R.string.help_title)
+    val BACK: String get() = words(R.string.help_back)
 
-    const val START = "Getting started"
-    const val START_CAPTION = "Learn the basics"
-    const val SETUP = "Guided setup"
-    const val SETUP_CAPTION = "Pair this phone again"
-    const val PRIVACY = "Privacy policy"
-    const val PRIVACY_CAPTION = "How FSB handles data"
-    const val SUPPORT = "Support & FAQ"
-    const val SUPPORT_CAPTION = "Fix common issues"
+    val START: String get() = words(R.string.help_start)
+    val START_CAPTION: String get() = words(R.string.help_start_caption)
+    val SETUP: String get() = words(R.string.help_setup)
+    val SETUP_CAPTION: String get() = words(R.string.help_setup_caption)
+    val PRIVACY: String get() = words(R.string.help_privacy)
+    val PRIVACY_CAPTION: String get() = words(R.string.help_privacy_caption)
+    val SUPPORT: String get() = words(R.string.help_support)
+    val SUPPORT_CAPTION: String get() = words(R.string.help_support_caption)
 
-    const val PROJECT = "Project"
-    const val SOURCE = "Source code"
-    const val SOURCE_CAPTION = "View the code and contribute"
-    const val ISSUES = "Issues"
-    const val ISSUES_CAPTION = "Report bugs and request features"
-    const val RELEASES = "Release notes"
-    const val RELEASES_CAPTION = "What’s new in each release"
-    const val STATS = "Stats"
-    const val STATS_CAPTION = "Live adoption and usage numbers"
-    const val LICENSE = "License"
-    const val LICENSE_CAPTION = "Open source under MIT"
+    val PROJECT: String get() = words(R.string.help_project)
+    val SOURCE: String get() = words(R.string.help_source)
+    val SOURCE_CAPTION: String get() = words(R.string.help_source_caption)
+    val ISSUES: String get() = words(R.string.help_issues)
+    val ISSUES_CAPTION: String get() = words(R.string.help_issues_caption)
+    val RELEASES: String get() = words(R.string.help_releases)
+    val RELEASES_CAPTION: String get() = words(R.string.help_releases_caption)
+    val STATS: String get() = words(R.string.help_stats)
+    val STATS_CAPTION: String get() = words(R.string.help_stats_caption)
+    val LICENSE: String get() = words(R.string.help_license)
+    val LICENSE_CAPTION: String get() = words(R.string.help_license_caption)
 
-    const val RESEARCH = "Research"
-    const val RESEARCH_BODY = "The other projects we are building"
+    val RESEARCH: String get() = words(R.string.help_research)
+    val RESEARCH_BODY: String get() = words(R.string.help_research_body)
     const val LATTICE = "Lattice"
-    const val LATTICE_CAPTION = "Routes AI requests across providers and runs tools"
+    val LATTICE_CAPTION: String get() = words(R.string.help_lattice_caption)
     const val CONCIERGE = "Concierge"
-    const val CONCIERGE_CAPTION = "Typed, consent-checked actions that web apps publish for agents"
+    val CONCIERGE_CAPTION: String get() = words(R.string.help_concierge_caption)
     const val PHANTOM_STREAM = "PhantomStream"
-    const val PHANTOM_STREAM_CAPTION = "Mirrors a live tab from DOM snapshots instead of video"
+    val PHANTOM_STREAM_CAPTION: String get() = words(R.string.help_phantom_stream_caption)
     const val PROMETHEUS = "Prometheus"
-    const val PROMETHEUS_CAPTION = "A native browser built for AI agents"
+    val PROMETHEUS_CAPTION: String get() = words(R.string.help_prometheus_caption)
 
-    const val BLOG = "Blog"
-    const val ALL_POSTS = "All posts"
-    const val POST_RESEARCH = "Independent research"
+    val BLOG: String get() = words(R.string.help_blog)
+    val ALL_POSTS: String get() = words(R.string.help_all_posts)
+    val POST_RESEARCH: String get() = words(R.string.help_post_research)
     const val POST_WEBWRIGHT = "Webwright"
     const val POST_GROK = "Grok Bot"
 
-    const val COMMUNITY = "Community"
+    val COMMUNITY: String get() = words(R.string.help_community)
     const val X = "X"
-    const val X_CAPTION = "Follow along for updates"
+    val X_CAPTION: String get() = words(R.string.help_x_caption)
     const val DISCORD = "Discord"
-    const val DISCORD_CAPTION = "Temporarily unavailable"
+    val DISCORD_CAPTION: String get() = words(R.string.help_discord_caption)
 }
 
 /** Every page outside the app that Settings and Help open. */

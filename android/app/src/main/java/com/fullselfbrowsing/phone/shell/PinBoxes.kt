@@ -31,12 +31,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -94,6 +96,7 @@ internal fun PinBoxes(
     enabled: Boolean = true,
     onFull: (String) -> Unit = {},
 ) {
+    val start = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Alignment.End else Alignment.Start
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     var focused by remember { mutableStateOf(false) }
@@ -134,7 +137,8 @@ internal fun PinBoxes(
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Box(Modifier.size(1.dp).alpha(0f)) { innerTextField() }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GAP.dp)) {
+                // Digits fill from the left in every language.
+                LeftToRight { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GAP.dp, start)) {
                     repeat(length) { index ->
                         val filled = index < value.length
                         val active = focused && index == value.length.coerceAtMost(length - 1)
@@ -155,13 +159,13 @@ internal fun PinBoxes(
                                     }
                                 }
                                 .border(2.dp, if (filled || active) orange else colors.outlineVariant, boxShape)
-                                .semantics { contentDescription = "Digit ${index + 1} of $length" },
+                                .semantics { contentDescription = VaultCopy.digitOf(index + 1, length) },
                             contentAlignment = Alignment.Center,
                         ) {
                             if (filled) Text("•", fontFamily = mono, fontSize = 24.sp, color = colors.onSurface)
                         }
                     }
-                }
+                } }
             }
         },
     )

@@ -4,6 +4,7 @@ import com.fullselfbrowsing.phone.indicator.VisualSession.Glow
 import com.fullselfbrowsing.phone.indicator.VisualSession.Result
 import com.fullselfbrowsing.phone.indicator.VisualSession.Tone
 import com.fullselfbrowsing.phone.record.RecordedPill
+import com.fullselfbrowsing.phone.shell.NoticeCopy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -111,7 +112,7 @@ class VisualSessionTest {
         session.tick(call("Tapping Send"))
         assertEquals("Typing the reply", session.view().status)
         session.finish(Result.DONE)
-        assertEquals(VisualSession.DONE_TEXT, session.view().status)
+        assertEquals(NoticeCopy.PILL_DONE, session.view().status)
         assertEquals(Tone.DONE, session.view().tone)
     }
 
@@ -332,7 +333,7 @@ class VisualSessionTest {
         session.setPaused(true)
         val paused = at(clock + 30_000L)
         assertEquals(Tone.GUARDED, paused.tone)
-        assertEquals(VisualSession.PAUSED_TEXT, paused.status)
+        assertEquals(NoticeCopy.PILL_PAUSED, paused.status)
         assertFalse(paused.folded)
         assertNull(paused.glow)
         session.setPaused(false)
@@ -340,7 +341,7 @@ class VisualSessionTest {
         session.setReconnecting(true)
         val waiting = at(clock + 10_000L)
         assertEquals(Tone.WAITING, waiting.tone)
-        assertEquals(VisualSession.RECONNECTING_TEXT, waiting.status)
+        assertEquals(NoticeCopy.PILL_RECONNECTING, waiting.status)
         assertFalse(waiting.folded)
     }
 

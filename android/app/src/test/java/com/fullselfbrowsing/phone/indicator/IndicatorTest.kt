@@ -1,6 +1,8 @@
 package com.fullselfbrowsing.phone.indicator
 
 import com.fullselfbrowsing.phone.shell.FsbTokens
+import com.fullselfbrowsing.phone.shell.NoticeCopy
+import com.fullselfbrowsing.phone.shell.OverviewCopy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -301,7 +303,7 @@ class IndicatorTest {
         for (paused in listOf(true, false)) assertEquals("Reconnecting", notificationState(true, true, paused))
         assertEquals("Agent paused", notificationState(bound = true, reconnecting = false, paused = true))
         assertEquals("Agent connected", notificationState(bound = true, reconnecting = false, paused = false))
-        assertEquals("Kill stops the agent and turns FSB off.", KILL_EXPLAINS)
+        assertEquals("Kill stops the agent and turns FSB off.", NoticeCopy.KILL_EXPLAINS)
     }
 
     /** The redesign (Phase 11): the owner's own stop is one line; any other stop still says why. */
@@ -325,8 +327,9 @@ class IndicatorTest {
         val notifier = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/AgentNotifier.kt").readText()
         val status = notifier.substringAfter("private fun statusNotification(): Notification {").substringBefore("\n    }\n")
         // The button and the action under it say Kill, and nothing on the notification says Stop.
-        assertTrue(status.contains("\"Kill\", kill).build()"))
-        assertTrue(status.contains("setTextViewText(R.id.agent_kill_label, \"Kill\")"))
+        assertTrue(status.contains("OverviewCopy.KILL, kill).build()"))
+        assertTrue(status.contains("setTextViewText(R.id.agent_kill_label, OverviewCopy.KILL)"))
+        assertEquals("Kill", OverviewCopy.KILL)
         assertFalse(notifier.contains("\"Stop\""))
         assertTrue(status.contains("setAction(KillSwitch.ACTION)"))
         // The redesign (Phase 11): the row keeps Android's own colours and only the Kill button on it is red, exactly
@@ -339,7 +342,8 @@ class IndicatorTest {
         // FSB's own, Android 15 makes a view with no Kill on it.
         assertTrue(status.contains(".setCustomBigContentView(line)"))
         assertTrue(status.contains("setOnClickPendingIntent(R.id.agent_kill, kill)"))
-        assertTrue(status.contains("setContentDescription(R.id.agent_kill, \"Kill the agent\")"))
+        assertTrue(status.contains("setContentDescription(R.id.agent_kill, NoticeCopy.KILL_SAID)"))
+        assertEquals("Kill the agent", NoticeCopy.KILL_SAID)
         val line = repoFile("android/app/src/main/res/layout/notification_agent.xml").readText()
         assertTrue(line.contains("@drawable/notification_kill"))
         assertTrue(line.substringAfter("@+id/agent_kill\"").substringBefore(">").contains("android:layout_height=\"48dp\""))
@@ -351,7 +355,7 @@ class IndicatorTest {
         assertTrue(status.contains("if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) " +
             "builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)"))
         assertTrue(status.contains(".setContentTitle(state)"))
-        assertTrue(status.contains(".setContentText(KILL_EXPLAINS)"))
+        assertTrue(status.contains(".setContentText(NoticeCopy.KILL_EXPLAINS)"))
         // Android stacks an app's notifications by itself, and a stack shows no buttons: the agent's and each request
         // stand in groups of their own.
         assertTrue(status.contains(".setGroup(CHANNEL)"))
@@ -370,7 +374,7 @@ class IndicatorTest {
         assertFalse(requests.contains("_REQUEST = 6"))
         // The channel keeps its id and importance, so the owner's settings for it stay.
         assertTrue(notifier.contains("const val CHANNEL = \"fsb-agent\""))
-        assertTrue(notifier.contains("NotificationChannel(CHANNEL, \"Agent\", NotificationManager.IMPORTANCE_DEFAULT)"))
+        assertTrue(notifier.contains("NotificationChannel(CHANNEL, NoticeCopy.CHANNEL, NotificationManager.IMPORTANCE_DEFAULT)"))
         // The re-post is the foreground notification again, with a plain update as the fallback.
         val again = notifier.substringAfter("fun repost() {").substringBefore("\n    }\n")
         assertTrue(again.contains(

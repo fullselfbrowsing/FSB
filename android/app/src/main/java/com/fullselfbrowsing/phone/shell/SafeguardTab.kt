@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import com.fullselfbrowsing.phone.act.AppCatalog
+import com.fullselfbrowsing.phone.act.AppNames
 import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.AppAccessStore
 import com.fullselfbrowsing.phone.safety.AuditLog
@@ -45,7 +46,7 @@ internal fun Safeguard() {
     val loaded by produceState(AppAccess.current) { value = withContext(Dispatchers.IO) { AppAccess.install(context) } }
     val access = loaded
     if (access == null) {
-        Text("Loading safeguards.", color = colors.onSurfaceVariant)
+        Text(RulesCopy.LOADING, color = colors.onSurfaceVariant)
         return
     }
     RulesLoaded(access)
@@ -103,7 +104,7 @@ private fun RulesLoaded(access: AppAccessStore) {
     Panel {
         Text(RulesCopy.DEFAULT_TITLE, fontWeight = FontWeight.SemiBold)
         Text(RulesCopy.DEFAULT_BODY)
-        Choice(RulesCopy.modes, policy.default.name) {
+        Choice(RulesCopy.modes, policy.default.name, name = RulesCopy::mode) {
             access.setDefault(AppAccess.Mode.valueOf(it))
             revision++
         }
@@ -115,7 +116,7 @@ private fun RulesLoaded(access: AppAccessStore) {
 
     Panel {
         Text(RulesCopy.APPS_TITLE, fontWeight = FontWeight.SemiBold)
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search apps") },
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text(RulesCopy.SEARCH_APPS) },
             singleLine = true, shape = shape)
         val warning = warningHue()
         RulesCopy.systemRows.filter { it.label.contains(query.trim(), ignoreCase = true) }.forEach { row ->
@@ -128,7 +129,7 @@ private fun RulesLoaded(access: AppAccessStore) {
                 }
             }
         }
-        if (rows == null) Text("Loading apps.", color = colors.onSurfaceVariant)
+        if (rows == null) Text(RulesCopy.LOADING_APPS, color = colors.onSurfaceVariant)
         shown.forEach { row ->
             val badge = RulesCopy.badge(row.pkg)
             HorizontalDivider(color = colors.outlineVariant)
@@ -140,7 +141,7 @@ private fun RulesLoaded(access: AppAccessStore) {
                 revision++
             }
         }
-        if (!allApps && matches.size > APP_ROWS) Secondary("Show all apps") { allApps = true }
+        if (!allApps && matches.size > APP_ROWS) Secondary(RulesCopy.ALL_APPS) { allApps = true }
     }
 
     AuditCard(audit, labels)
@@ -174,9 +175,7 @@ private fun PendingCard(access: AppAccessStore, revision: () -> Int, rowsLoaded:
         for (request in pending) {
             if (request.pkg in labels || request.pkg in pendingLabels) continue
             val label = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(request.pkg, 0)).toString()
-                }.getOrNull()
+                runCatching { AppNames.of(context.packageManager, request.pkg) }.getOrNull()
             }?.takeIf { it.isNotBlank() } ?: continue
             pendingLabels[request.pkg] = label
         }
@@ -193,7 +192,7 @@ private fun PendingCard(access: AppAccessStore, revision: () -> Int, rowsLoaded:
         }
         Text(RulesCopy.PENDING_BODY)
         if (!context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) {
-            Secondary("Enable agent notifications") {
+            Secondary(RulesCopy.NOTIFICATIONS) {
                 context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
             }
@@ -206,7 +205,7 @@ private fun PendingCard(access: AppAccessStore, revision: () -> Int, rowsLoaded:
                         if (grant) AppAccess.grant(context, request.pkg) else AppAccess.deny(context, request.pkg)
                     }
                     answered()
-                    val said = if (!done) RulesCopy.NO_LONGER_PENDING else if (grant) "Access granted" else "Request denied"
+                    val said = if (!done) RulesCopy.NO_LONGER_PENDING else if (grant) RulesCopy.GRANTED else RulesCopy.DENIED
                     Toast.makeText(context, said, Toast.LENGTH_SHORT).show()
                 }
                 Unit
@@ -220,8 +219,8 @@ private fun PendingCard(access: AppAccessStore, revision: () -> Int, rowsLoaded:
                     Text(RulesCopy.askedAgo(request.at, now), fontSize = 13.sp, color = colors.onSurfaceVariant)
                 }
                 // Primary fills its width; the box holds it to the width of its label.
-                Box(Modifier.width(IntrinsicSize.Max)) { Primary("Grant") { answer(true) } }
-                TextButton({ answer(false) }, Modifier.heightIn(min = 48.dp)) { Text("Deny") }
+                Box(Modifier.width(IntrinsicSize.Max)) { Primary(RulesCopy.GRANT) { answer(true) } }
+                TextButton({ answer(false) }, Modifier.heightIn(min = 48.dp)) { Text(RulesCopy.DENY) }
             }
         }
     }
@@ -243,7 +242,7 @@ private fun AccessRow(icon: ImageBitmap?, label: String, badge: String?, hue: Co
             }
         }
         if (hint != null) Text(hint, fontSize = 13.sp, color = colors.onSurfaceVariant)
-        Choice(RulesCopy.modes, mode, select = select)
+        Choice(RulesCopy.modes, mode, name = RulesCopy::mode, select = select)
     }
 }
 
@@ -261,7 +260,7 @@ private fun AuditCard(audit: AuditLog, labels: Map<String, String>) {
     }
     var showAll by rememberSaveable { mutableStateOf(false) }
     var clearing by rememberSaveable { mutableStateOf(false) }
-    val format = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
+    val format = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Words.locale) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
             val ok = withContext(Dispatchers.IO) {
@@ -271,25 +270,25 @@ private fun AuditCard(audit: AuditLog, labels: Map<String, String>) {
                     }
                 }.isSuccess
             }
-            Toast.makeText(context, if (ok) "Audit log exported" else "Audit log export failed", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, if (ok) RulesCopy.EXPORTED else RulesCopy.EXPORT_FAILED, Toast.LENGTH_SHORT).show()
         }
     }
     Panel {
         Text(RulesCopy.AUDIT_TITLE, fontWeight = FontWeight.SemiBold)
         Text(RulesCopy.AUDIT_BODY)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Secondary("Export log", Modifier.weight(1f)) { export.launch(RulesCopy.exportFileName(System.currentTimeMillis())) }
-            TextButton({ clearing = true }, Modifier.heightIn(min = 48.dp)) { Text("Clear log") }
+            Secondary(RulesCopy.EXPORT, Modifier.weight(1f)) { export.launch(RulesCopy.exportFileName(System.currentTimeMillis())) }
+            TextButton({ clearing = true }, Modifier.heightIn(min = 48.dp)) { Text(RulesCopy.CLEAR) }
         }
         val list = entries.orEmpty()
         if (entries != null && list.isEmpty()) Text(RulesCopy.AUDIT_EMPTY, color = colors.onSurfaceVariant)
         (if (showAll) list else list.take(AUDIT_ROWS)).forEach { entry ->
-            val app = labels[entry.pkg] ?: entry.pkg.ifEmpty { "No app" }
+            val app = labels[entry.pkg] ?: entry.pkg.ifEmpty { VaultCopy.NO_APP }
             Text(RulesCopy.auditLine(format.format(Date(entry.time)), app, entry), fontFamily = mono, fontSize = 12.sp,
                 lineHeight = 16.sp)
         }
         if (list.size > AUDIT_ROWS) TextButton({ showAll = !showAll }, Modifier.heightIn(min = 48.dp)) {
-            Text(if (showAll) "Show fewer" else "Show all")
+            Text(if (showAll) RulesCopy.SHOW_FEWER else RulesCopy.SHOW_ALL)
         }
     }
     if (clearing) {
@@ -301,10 +300,10 @@ private fun AuditCard(audit: AuditLog, labels: Map<String, String>) {
                 TextButton({
                     clearing = false
                     audit.clear()
-                    Toast.makeText(context, "Audit log cleared", Toast.LENGTH_SHORT).show()
-                }) { Text("Clear log") }
+                    Toast.makeText(context, RulesCopy.CLEARED, Toast.LENGTH_SHORT).show()
+                }) { Text(RulesCopy.CLEAR) }
             },
-            dismissButton = { TextButton({ clearing = false }) { Text("Cancel") } },
+            dismissButton = { TextButton({ clearing = false }) { Text(SettingsCopy.CANCEL) } },
         )
     }
 }

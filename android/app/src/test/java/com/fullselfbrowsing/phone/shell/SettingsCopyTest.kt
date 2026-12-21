@@ -109,17 +109,14 @@ class SettingsCopyTest {
 
     @Test
     fun everyStringIsSentenceCaseWithNoExclamationAndNoEmoji() {
-        val fields = SettingsCopy::class.java.declaredFields.filter {
-            Modifier.isStatic(it.modifiers) && it.type == String::class.java
-        }
-        assertTrue("found ${fields.size}", fields.size >= 50)
-        for (field in fields) {
-            field.isAccessible = true
-            val text = field.get(null) as String
-            assertTrue(field.name, text.isNotEmpty())
-            assertFalse(field.name, text.contains("!"))
-            assertTrue(field.name, text.first().isUpperCase())
-            assertFalse(field.name, hasEmoji(text))
+        val texts = TestWords.english.text.filterKeys { it.startsWith("settings_") }
+        assertTrue("found ${texts.size}", texts.size >= 100)
+        for ((name, text) in texts) {
+            assertTrue(name, text.isNotEmpty())
+            assertFalse(name, text.contains("!"))
+            // Two start with a figure of their own: "59 d", "10 s".
+            assertTrue(name, text.first().isUpperCase() || text.startsWith("%1$"))
+            assertFalse(name, hasEmoji(text))
         }
         val unpairs = listOf(true, false).flatMap { on -> listOf(true, false).map { SettingsCopy.unpairBody("android-3f2a9c1d", on, it) } }
         for (text in unpairs + listOf(SettingsCopy.deletedRecordings(2), OverviewCopy.DISCONNECTED, OverviewCopy.RECONNECT,
@@ -412,7 +409,7 @@ class SettingsCopyTest {
         assertTrue(installs >= 1)
         assertEquals(installs, Regex(Regex.escape("withContext(Dispatchers.IO) { UsageMeter.install(")).findAll(tab).count())
         // One draft through the panel's Save bar: every choice goes through change.
-        assertTrue(tab.contains("internal data class SettingsDraft(val look: PhoneAppearance, val phone: PhoneSettings, val priceAs: String?,\n    val priceAsRead: Boolean = true)"))
+        assertTrue(tab.contains("internal data class SettingsDraft(val look: PhoneAppearance, val phone: PhoneSettings, val priceAs: String?,\n    val priceAsRead: Boolean = true, val language: String = Languages.PHONE)"))
         assertTrue(tab.contains("if (priceAsRead) UsageMeter.savePriceAs(context, priceAs)"))
         // No clock of its own: the panel's now is passed in. Only an exported log's name asks for the day.
         assertEquals(1, Regex(Regex.escape("System.currentTimeMillis()")).findAll(tab).count())
@@ -443,8 +440,7 @@ class SettingsCopyTest {
         assertEquals("Action change reports", SettingsCopy.CHANGES)
         // The design's two rows the owner left out, and the sentence that says what is blocked: nothing is.
         for (absent in listOf("Background agents", "Blocked services")) {
-            assertFalse(absent, repoFile("$shell/SettingsCopy.kt").contains(absent))
-            assertFalse(absent, repoFile("$shell/HelpCopy.kt").contains(absent))
+            assertFalse(absent, TestWords.english.every().any { it.contains(absent) })
         }
     }
 
@@ -479,10 +475,10 @@ class SettingsCopyTest {
         assertTrue(help.contains("HelpCopy.SETUP_CAPTION, outside = false, onClick = guide)"))
         assertFalse(help.contains("discord.g"))
         assertTrue(repoFile("$shell/ConsentActivity.kt").contains("PairingPage(null, pairFailed, scan, status, toOverview)"))
-        for (field in HelpCopy::class.java.declaredFields.filter { it.type == String::class.java }) {
-            field.isAccessible = true
-            val text = field.get(null) as String
-            assertTrue(field.name, text.isNotEmpty() && text.first().isUpperCase() && !text.contains("!") && !hasEmoji(text))
+        val texts = TestWords.english.text.filterKeys { it.startsWith("help_") }
+        assertTrue("found ${texts.size}", texts.size >= 30)
+        for ((name, text) in texts) {
+            assertTrue(name, text.isNotEmpty() && text.first().isUpperCase() && !text.contains("!") && !hasEmoji(text))
         }
     }
 

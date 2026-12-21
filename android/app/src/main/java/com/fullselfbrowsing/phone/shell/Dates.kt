@@ -9,12 +9,11 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Short dates and hours, in the language the app's words are in. English reads "22 Nov" and "Wed, 16 Dec", as the design
+ * Short dates and hours, in the language of the words on screen. English reads "22 Nov" and "Wed, 16 Dec", as the design
  * writes them; another language takes its own order from the system.
  */
 internal object Dates {
-    /** The language of the words on screen, which is English where the phone's own language is not one the app has. */
-    val locale: Locale get() = Locale.ENGLISH
+    private val locale: Locale get() = Words.locale
 
     /** "22 Nov". */
     fun day(date: LocalDate): String = format(date, "dMMM", "d MMM")

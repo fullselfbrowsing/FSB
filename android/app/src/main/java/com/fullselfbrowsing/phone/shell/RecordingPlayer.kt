@@ -167,7 +167,7 @@ internal fun RecordingPlayer(sessionId: String, back: () -> Unit) {
                         Text(PlaybackCopy.title, style = MaterialTheme.typography.headlineSmall)
                         if (title != null) Text(title, color = colors.onSurfaceVariant, fontSize = 13.sp)
                     }
-                    TextButton(back, Modifier.heightIn(min = 48.dp)) { Text("Back") }
+                    TextButton(back, Modifier.heightIn(min = 48.dp)) { Text(PlaybackCopy.BACK) }
                 }
                 if (record?.truncated == true) Text(PlaybackCopy.truncated, color = colors.onSurfaceVariant)
                 Stage(playback, loading, painter?.let { { modifier -> Picture(it, position, images, look, bars, modifier) } },
@@ -197,10 +197,6 @@ internal fun sessionTitle(at: Long, app: String?): String {
     return Dates.dayAndTime(at, hour24) + if (app.isNullOrEmpty()) "" else " · $app"
 }
 
-@Composable
-private fun LeftToRight(content: @Composable () -> Unit) =
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr, content = content)
-
 /** Previous action, play or pause, next action. */
 @Composable
 private fun Transport(story: Storyboard?, playback: Playback, tint: Color = LocalContentColor.current) {
@@ -208,13 +204,13 @@ private fun Transport(story: Storyboard?, playback: Playback, tint: Color = Loca
     val position = playback.position
     val inks = IconButtonDefaults.iconButtonColors(contentColor = tint)
     IconButton({ story?.let { position.longValue = it.previous(position.longValue) } }, Modifier.size(48.dp), ready, colors = inks) {
-        Icon(painterResource(R.drawable.ic_previous), "Previous action")
+        Icon(painterResource(R.drawable.ic_previous), PlaybackCopy.PREVIOUS)
     }
     IconButton({ playback.playing = !playback.playing }, Modifier.size(48.dp), ready, colors = inks) {
-        Icon(painterResource(if (playback.playing) R.drawable.ic_pause else R.drawable.ic_play), if (playback.playing) "Pause" else "Play")
+        Icon(painterResource(if (playback.playing) R.drawable.ic_pause else R.drawable.ic_play), if (playback.playing) PlaybackCopy.PAUSE else PlaybackCopy.PLAY)
     }
     IconButton({ story?.let { position.longValue = it.next(position.longValue) } }, Modifier.size(48.dp), ready, colors = inks) {
-        Icon(painterResource(R.drawable.ic_next), "Next action")
+        Icon(painterResource(R.drawable.ic_next), PlaybackCopy.NEXT)
     }
 }
 
@@ -246,7 +242,7 @@ private fun Scrubber(story: Storyboard?, position: MutableLongState, active: Col
             state.value = it
             position.longValue = it.toLong()
         },
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Seek" },
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = PlaybackCopy.SEEK },
         enabled = story != null,
         colors = SliderDefaults.colors(thumbColor = active),
         track = { ScrubTrack(it, ticks, active, inactive, tickInk) },
@@ -299,7 +295,7 @@ private fun ColumnScope.Stage(
     Box(Modifier.weight(1f).fillMaxWidth().clip(shape).background(colors.surfaceVariant)) {
         // The stage is a picture, not the recorded app. Touching it only plays or pauses.
         Box(Modifier.matchParentSize().clickable(remember { MutableInteractionSource() }, null, enabled = picture != null,
-            onClickLabel = if (playback.playing) "Pause" else "Play") { playback.playing = !playback.playing }) {
+            onClickLabel = if (playback.playing) PlaybackCopy.PAUSE else PlaybackCopy.PLAY) { playback.playing = !playback.playing }) {
             when {
                 loading -> Text(PlaybackCopy.loading, Modifier.align(Alignment.Center), color = ink)
                 picture == null ->
@@ -327,8 +323,8 @@ private fun StageButton(@DrawableRes icon: Int, label: String, tint: Color, modi
 private fun shownAction(record: RecordingTimeline?, story: Storyboard?, position: MutableLongState): Pair<String, String> {
     val index by remember(story, position) { derivedStateOf { story?.actionAt(position.longValue) ?: -1 } }
     val action = record?.actions?.getOrNull(index)
-    return (action?.summary ?: PlaybackCopy.start) to
-        if (action == null) "at 0:00" else "${action.tool} · at ${story?.elapsedLabel(index)}"
+    return (action?.summary?.let(PlaybackCopy::did) ?: PlaybackCopy.start) to
+        if (action == null) PlaybackCopy.AT_START else PlaybackCopy.at(action.tool, story?.elapsedLabel(index).orEmpty())
 }
 
 @Composable

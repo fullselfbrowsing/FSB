@@ -30,6 +30,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,10 +47,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -70,15 +73,17 @@ import java.time.ZoneId
 
 /**
  * Every choice the Settings tab offers, as one draft for the control panel's Save bar: the appearance, the phone's
- * own settings, and the "Price as" model. Data class equality drives the bar, so a draft equal to what is stored
+ * own settings, the "Price as" model, and the language's tag. Data class equality drives the bar, so a draft equal to what is stored
  * shows no bar.
  *
  * [priceAsRead] is false until the stored "Price as" has been read off the main thread. Until then the draft does
  * not know it, so Save leaves it as it is stored and the Price as row waits (review B-WR-02).
  */
 internal data class SettingsDraft(val look: PhoneAppearance, val phone: PhoneSettings, val priceAs: String?,
-    val priceAsRead: Boolean = true) {
+    val priceAsRead: Boolean = true, val language: String = Languages.PHONE) {
     /**
+     * The language is not saved here: [Languages.choose] makes the screen again, so the panel calls it last.
+     *
      * Each store fires its listeners only for values that changed, so saving the same values is quiet.
      *
      * A flipped reporting switch clears what was counted before it here, and Debug mode turned off deletes its log, as
@@ -99,7 +104,9 @@ internal fun savedSettings(): SettingsDraft {
     val look = appearance()
     val phone = phoneSettings()
     val (priceAsRead, priceAs) = savedPriceAs()
-    return remember(look, phone, priceAs, priceAsRead) { SettingsDraft(look, phone, priceAs, priceAsRead) }
+    val context = LocalContext.current
+    val language = remember(LocalConfiguration.current) { Languages.chosen(context) }
+    return remember(look, phone, priceAs, priceAsRead, language) { SettingsDraft(look, phone, priceAs, priceAsRead, language) }
 }
 
 /**
@@ -163,7 +170,8 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Group(SettingsCopy.APPEARANCE) {
             Text(SettingsCopy.THEME)
-            Choice(listOf("System", "Dark", "Light"), draft.look.theme) { setLook(draft.look.copy(theme = it)) }
+            Choice(listOf("System", "Dark", "Light"), draft.look.theme, name = ShellCopy::theme) { setLook(draft.look.copy(theme = it)) }
+            LanguageRow(draft.language) { change(draft.copy(language = it)) }
             Spacer(Modifier.height(8.dp))
             PillPositionPicker(draft.look.pillPosition) { setLook(draft.look.copy(pillPosition = it)) }
             Toggle(SettingsCopy.HIGHLIGHTS, draft.look.highlights) { setLook(draft.look.copy(highlights = it)) }
@@ -339,7 +347,7 @@ private fun InstallIdRow() {
         }
     }, verticalArrangement = Arrangement.Center) {
         Text(SettingsCopy.INSTALL_ID)
-        Text(id, fontFamily = mono, fontSize = 12.sp, color = colors.onSurfaceVariant)
+        Text(id, fontFamily = mono, fontSize = 12.sp, color = colors.onSurfaceVariant, style = valueStyle())
     }
     Hint(SettingsCopy.INSTALL_ID_HINT)
 }
@@ -361,10 +369,8 @@ internal fun Hint(text: String, warn: Boolean = false) {
 /** A Connection fact: the label on the left, the value on the right, in monospace for a name or an address. */
 @Composable
 private fun ConnectionRow(label: String, value: String, monospace: Boolean) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), color = colors.onSurfaceVariant)
-        Text(value, fontFamily = if (monospace) mono else null)
-    }
+    Ends(start = { Text(label, color = colors.onSurfaceVariant) },
+        end = { Text(value, fontFamily = if (monospace) mono else null, textAlign = TextAlign.End) })
 }
 
 /** A choice among [choices], shown by [name], with its hint under it. */
@@ -400,6 +406,39 @@ private fun DangerAction(label: String, title: String, body: String, confirm: St
     }
 }
 
+/** The app's language: the phone's own, or one of the app's, each under its own name. */
+@Composable
+private fun LanguageRow(selected: String, choose: (String) -> Unit) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    Ends(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { choosing = true },
+        start = { Text(SettingsCopy.LANGUAGE) }, end = { Text(Languages.nameOf(selected), textAlign = TextAlign.End) })
+    if (choosing) AlertDialog(
+        onDismissRequest = { choosing = false },
+        title = { Text(SettingsCopy.LANGUAGE) },
+        text = {
+            Options(458.dp, listOf(Languages.PHONE) + Languages.all.map { it.tag }, selected, {
+                choose(it)
+                choosing = false
+            }) { Text(Languages.nameOf(it), color = colors.onSurface, style = MaterialTheme.typography.bodyLarge) }
+        },
+        confirmButton = { TextButton({ choosing = false }) { Text(SettingsCopy.CANCEL) } },
+    )
+}
+
+/** A dialog's list, where picking one is the answer. It scrolls past [height]. */
+@Composable
+private fun <T> Options(height: Dp, options: List<T>, selected: T, choose: (T) -> Unit, option: @Composable (T) -> Unit) {
+    Column(Modifier.heightIn(max = height).verticalScroll(rememberScrollState()).selectableGroup()) {
+        options.forEach {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(it == selected, role = Role.RadioButton) { choose(it) },
+                verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(it == selected, null)
+                Column(Modifier.padding(start = 8.dp)) { option(it) }
+            }
+        }
+    }
+}
+
 /**
  * "Price as": each agent's default model, or one priced model for every call from now on. Until the stored model has
  * been [read], the row says it is loading and does not open.
@@ -407,10 +446,8 @@ private fun DangerAction(label: String, title: String, body: String, confirm: St
 @Composable
 private fun PriceAsRow(selected: String?, read: Boolean, choose: (String?) -> Unit) {
     var choosing by rememberSaveable { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = read, role = Role.Button) { choosing = true },
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(SettingsCopy.PRICE_AS, Modifier.weight(1f))
-        Column(horizontalAlignment = Alignment.End) {
+    Ends(Modifier.heightIn(min = 48.dp).clickable(enabled = read, role = Role.Button) { choosing = true },
+        start = { Text(SettingsCopy.PRICE_AS) }, end = { Column(horizontalAlignment = Alignment.End) {
             when {
                 !read -> Text(SettingsCopy.LOADING_PRICE_AS, textAlign = TextAlign.End, color = colors.onSurfaceVariant)
                 selected == null -> Text(SettingsCopy.EACH_AGENT_DEFAULT, textAlign = TextAlign.End)
@@ -419,8 +456,7 @@ private fun PriceAsRow(selected: String?, read: Boolean, choose: (String?) -> Un
                     Text(selected, fontFamily = mono, fontSize = 12.sp, color = colors.onSurfaceVariant)
                 }
             }
-        }
-    }
+        } })
     Hint(SettingsCopy.PRICE_AS_HINT)
     if (choosing && read) {
         PriceAsDialog(selected, close = { choosing = false }) {
@@ -448,23 +484,14 @@ private fun PriceAsDialog(selected: String?, close: () -> Unit, choose: (String?
             } else {
                 val models = remember(meter) { meter.pricing.models() }
                 val entries = listOf<String?>(null) + listOfNotNull(selected?.takeIf { it !in models }) + models
-                Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()).selectableGroup()) {
-                    entries.forEach { id ->
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .selectable(id == selected, role = Role.RadioButton) { choose(id) },
-                            verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(id == selected, null)
-                            Column(Modifier.padding(start = 8.dp)) {
-                                when {
-                                    id == null -> Text(SettingsCopy.EACH_AGENT_DEFAULT)
-                                    id in models -> {
-                                        Text(OverviewCopy.modelName(id))
-                                        Text(id, fontFamily = mono, fontSize = 12.sp, color = colors.onSurfaceVariant)
-                                    }
-                                    else -> Text(id, fontFamily = mono)
-                                }
-                            }
+                Options(400.dp, entries, selected, choose) { id ->
+                    when {
+                        id == null -> Text(SettingsCopy.EACH_AGENT_DEFAULT)
+                        id in models -> {
+                            Text(OverviewCopy.modelName(id))
+                            Text(id, fontFamily = mono, fontSize = 12.sp, color = colors.onSurfaceVariant)
                         }
+                        else -> Text(id, fontFamily = mono)
                     }
                 }
             }

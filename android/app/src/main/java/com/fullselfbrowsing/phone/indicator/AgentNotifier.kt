@@ -12,40 +12,51 @@ import android.os.Build
 import android.widget.RemoteViews
 import com.fullselfbrowsing.phone.shell.ConsentActivity
 import com.fullselfbrowsing.phone.R
+import com.fullselfbrowsing.phone.shell.ConsentCopy
 import com.fullselfbrowsing.phone.shell.HandsetState
+import com.fullselfbrowsing.phone.shell.NoticeCopy
+import com.fullselfbrowsing.phone.shell.OverviewCopy
+import com.fullselfbrowsing.phone.shell.ShellCopy
 
 /**
  * The agent notification's one line, in the order the notification has always checked it. A dropped binding that waits
  * for the owner, with Reconnect automatically off, is "Agent disconnected", since nothing retries.
  */
 internal fun notificationState(bound: Boolean, reconnecting: Boolean, paused: Boolean, waiting: Boolean = false): String = when {
-    !bound -> "Waiting to pair"
-    reconnecting -> if (waiting) "Agent disconnected" else "Reconnecting"
-    paused -> "Agent paused"
-    else -> "Agent connected"
+    !bound -> NoticeCopy.WAITING
+    reconnecting -> if (waiting) NoticeCopy.DISCONNECTED else NoticeCopy.RECONNECTING
+    paused -> NoticeCopy.PAUSED
+    else -> NoticeCopy.CONNECTED
 }
-
-/** What Kill does: the notification's text, for whatever shows it without its layout, such as a watch. */
-internal const val KILL_EXPLAINS = "Kill stops the agent and turns FSB off."
 
 /**
  * The stopped notification: its title, and the text under it. The owner's own stop is one line, since they know
  * why; any other stop keeps its reason.
  */
 internal fun stoppedNotice(reason: String): Pair<String, String?> =
-    if (reason == KillSwitch.BY_OWNER) "You stopped the agent" to null else "Agent stopped" to reason
+    if (reason == KillSwitch.BY_OWNER) NoticeCopy.YOU_STOPPED to null else ConsentCopy.STOPPED_TITLE to ShellCopy.stopReason(reason)
 
 class AgentNotifier(
     private val service: Service,
     private val badge: OverlayBadge,
 ) {
     fun startBound() {
-        val manager = service.getSystemService(NotificationManager::class.java)
-        val channel = NotificationChannel(CHANNEL, "Agent", NotificationManager.IMPORTANCE_DEFAULT)
-        channel.description = "Shows while a nearby agent can drive other apps"
-        manager.createNotificationChannel(channel)
+        channel()
         service.startForeground(ID, statusNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         badge.show(service)
+    }
+
+    /** Makes the channel, or gives it its name in the words' language now. */
+    private fun channel() {
+        val channel = NotificationChannel(CHANNEL, NoticeCopy.CHANNEL, NotificationManager.IMPORTANCE_DEFAULT)
+        channel.description = NoticeCopy.CHANNEL_ABOUT
+        service.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+    }
+
+    /** The notification and its channel again, in the words' language now. */
+    fun renew() {
+        channel()
+        refresh()
     }
 
     fun refresh() {
@@ -84,14 +95,14 @@ class AgentNotifier(
         // In a group of its own: Android otherwise stacks it with an app request, and the stack hides Kill.
         val line = RemoteViews(service.packageName, R.layout.notification_agent).apply {
             setTextViewText(R.id.agent_state, state)
-            setTextViewText(R.id.agent_kill_label, "Kill")
-            setContentDescription(R.id.agent_kill, "Kill the agent")
+            setTextViewText(R.id.agent_kill_label, OverviewCopy.KILL)
+            setContentDescription(R.id.agent_kill, NoticeCopy.KILL_SAID)
             setOnClickPendingIntent(R.id.agent_kill, kill)
         }
         val builder = Notification.Builder(service, CHANNEL)
             .setSmallIcon(R.drawable.ic_agent)
             .setContentTitle(state)
-            .setContentText(KILL_EXPLAINS)
+            .setContentText(NoticeCopy.KILL_EXPLAINS)
             .setStyle(Notification.DecoratedCustomViewStyle())
             .setCustomContentView(line)
             .setCustomBigContentView(line)
@@ -101,7 +112,7 @@ class AgentNotifier(
             .setDeleteIntent(repost)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .addAction(Notification.Action.Builder(Icon.createWithResource(service, R.drawable.ic_agent), "Kill", kill).build())
+            .addAction(Notification.Action.Builder(Icon.createWithResource(service, R.drawable.ic_agent), OverviewCopy.KILL, kill).build())
         // minSdk is 30; Android 12 and later may otherwise hold a foreground service's notification back for seconds.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         return builder.build()

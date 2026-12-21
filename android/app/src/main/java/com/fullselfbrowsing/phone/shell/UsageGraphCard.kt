@@ -57,12 +57,12 @@ internal fun UsageGraphCard(series: List<UsagePoint>?, range: UsageRange, today:
             GraphTabs(kind) { kindName = it.name }
             Column(Modifier.sheen(series == null, if (colors.background.luminance() < .5f) .09f else .75f).padding(start = 15.dp, top = 12.dp, end = 15.dp, bottom = 11.dp)) {
                 val small = LocalTextStyle.current.copy(fontSize = 13.sp, lineHeight = 20.sp, letterSpacing = .2.sp)
-                Row(Modifier.fillMaxWidth().heightIn(min = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(at?.let { graph.points[it].name } ?: graph.title, Modifier.weight(1f), style = small, color = colors.onSurfaceVariant)
+                Ends(Modifier.heightIn(min = 20.dp), start = {
+                    Text(at?.let { graph.points[it].name } ?: graph.title, style = small, color = colors.onSurfaceVariant)
+                }, end = {
                     if (series == null) Box(Modifier.size(92.dp, 10.dp).background(colors.onSurface.copy(alpha = .13f), RoundedCornerShape(5.dp)))
                     else Text(at?.let { graph.points[it].said } ?: graph.summary, style = small, fontWeight = FontWeight.Medium, textAlign = TextAlign.End)
-                }
+                })
                 Spacer(Modifier.height(6.dp))
                 Graph(graph, at, loading = series == null) { picked = it }
             }

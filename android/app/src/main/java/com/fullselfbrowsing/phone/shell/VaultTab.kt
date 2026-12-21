@@ -61,17 +61,17 @@ import com.fullselfbrowsing.phone.vault.VaultTabKey
 import com.fullselfbrowsing.phone.vault.WrapKind
 import com.fullselfbrowsing.phone.vault.authenticateVault
 import com.fullselfbrowsing.phone.vault.needsBackup
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
+import javax.crypto.Cipher
+import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.text.DateFormat
-import java.util.Date
-import javax.crypto.Cipher
-import kotlin.coroutines.resume
 
 /** What the tab shows, read off the main thread. Names, counts and switches only: never a secret. */
 internal data class VaultStatus(
@@ -745,19 +745,19 @@ private fun UnlockedState(
         }
     }
     if (canTransfer) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Secondary(VaultCopy.IMPORT_KDBX, Modifier.weight(1f)) { open(Transfer.Import) }
-            Secondary(VaultCopy.EXPORT_KDBX, Modifier.weight(1f)) { open(Transfer.Export) }
+        ButtonPair { half ->
+            Secondary(VaultCopy.IMPORT_KDBX, half) { open(Transfer.Import) }
+            Secondary(VaultCopy.EXPORT_KDBX, half) { open(Transfer.Export) }
         }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Secondary(VaultCopy.LOCK, Modifier.weight(1f)) {
+    ButtonPair { half ->
+        Secondary(VaultCopy.LOCK, half) {
             VaultLock.lock()
             // The owner locked it: the fingerprint prompt does not open by itself for this lock.
             TabPrompt.settled = VaultLock.generation
             say(VaultCopy.VAULT_LOCKED)
         }
-        Secondary(VaultCopy.CHANGE_PIN, Modifier.weight(1f)) {
+        Secondary(VaultCopy.CHANGE_PIN, half) {
             say("")
             changing = !changing
         }
@@ -1031,7 +1031,7 @@ private fun BackupLine(backupAt: Long, nudge: Boolean, export: () -> Unit) {
         }
     }
     val text = if (backupAt <= 0L) VaultCopy.NO_BACKUP
-        else VaultCopy.lastBackup(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(backupAt)))
+        else VaultCopy.lastBackup(DateFormat.getDateInstance(DateFormat.MEDIUM, Words.locale).format(Date(backupAt)))
     Text(text, fontSize = 13.sp, color = colors.onSurfaceVariant)
 }
 
@@ -1146,7 +1146,7 @@ private fun EntrySection(
         EntryMode.AddLogin -> LoginForm(null, ops.busy, formError, onSave = { ok ->
             formError = ""
             val input = ok.value
-            ops.operate(VaultCopy.SAVE_PROMPT, input.title ?: input.app.orEmpty(), "saved", write = true,
+            ops.operate(VaultCopy.SAVE_PROMPT, input.title ?: input.app.orEmpty(), VaultAct.Save, write = true,
                 op = VaultOps.addLogin(input)) { _, stop ->
                 if (stop != null) formError = stop else done(VaultCopy.LOGIN_SAVED, VaultKind.Login)
                 reload()
@@ -1160,7 +1160,7 @@ private fun EntrySection(
             val detail = input.nickname
                 ?.takeUnless { VaultModel.holdsCardNumber(it, VaultModel.cardDigits(input.cardNumber.orEmpty())) }
                 ?: VaultCopy.CARD
-            ops.operate(VaultCopy.SAVE_PROMPT, detail, "saved", write = true, op = VaultOps.addCard(input)) { _, stop ->
+            ops.operate(VaultCopy.SAVE_PROMPT, detail, VaultAct.Save, write = true, op = VaultOps.addCard(input)) { _, stop ->
                 if (stop != null) formError = stop else done(VaultCopy.CARD_SAVED, VaultKind.Card)
                 reload()
             }
@@ -1170,7 +1170,7 @@ private fun EntrySection(
             if (draft.kind == VaultKind.Login) {
                 LoginForm(draft, ops.busy, formError, onSave = { ok ->
                     formError = ""
-                    ops.operate(VaultCopy.SAVE_PROMPT, draft.title, "updated", write = true,
+                    ops.operate(VaultCopy.SAVE_PROMPT, draft.title, VaultAct.Update, write = true,
                         op = VaultOps.edit(draft.id, ok.value, null, draft.modified)) { result, stop ->
                         edited(result, stop, VaultCopy.LOGIN_UPDATED, VaultKind.Login)
                     }
@@ -1178,7 +1178,7 @@ private fun EntrySection(
             } else {
                 CardForm(draft, ops.busy, formError, onSave = { ok ->
                     formError = ""
-                    ops.operate(VaultCopy.SAVE_PROMPT, draft.nickname.ifEmpty { VaultCopy.CARD }, "updated", write = true,
+                    ops.operate(VaultCopy.SAVE_PROMPT, draft.nickname.ifEmpty { VaultCopy.CARD }, VaultAct.Update, write = true,
                         op = VaultOps.edit(draft.id, null, ok.value, draft.modified)) { result, stop ->
                         edited(result, stop, VaultCopy.CARD_UPDATED, VaultKind.Card)
                     }

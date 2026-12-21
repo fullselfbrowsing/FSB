@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.vault
 
+import com.fullselfbrowsing.phone.shell.SettingsCopy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -84,7 +85,8 @@ class VaultTabKeyTest {
 
     @Test fun everyOtherPromptKeepsItsCancelButton() {
         val biometric = source("vault/VaultBiometric.kt")
-        assertTrue(biometric.contains("negative: String = \"Cancel\","))
+        assertTrue(biometric.contains("negative: String = SettingsCopy.CANCEL,"))
+        assertEquals("Cancel", SettingsCopy.CANCEL)
         assertTrue(biometric.contains(".setNegativeButton(negative, activity.mainExecutor)"))
         assertTrue(biometric.contains(".setAllowedAuthenticators(BIOMETRIC_STRONG)"))
         // The fill and the tab's operations pass no negative text, so theirs still reads Cancel.

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import android.hardware.biometrics.BiometricPrompt
 import android.os.CancellationSignal
+import com.fullselfbrowsing.phone.shell.SettingsCopy
 import javax.crypto.Cipher
 
 /**
@@ -17,7 +18,7 @@ internal fun authenticateVault(
     detail: String,
     cipher: Cipher,
     cancellation: CancellationSignal,
-    negative: String = "Cancel",
+    negative: String = SettingsCopy.CANCEL,
     done: (Cipher?) -> Unit,
 ) {
     val prompt = BiometricPrompt.Builder(activity)

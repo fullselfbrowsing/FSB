@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.vault
 
 import com.fullselfbrowsing.phone.act.ResultWords
+import com.fullselfbrowsing.phone.shell.TestWords
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -146,19 +147,18 @@ class VaultRecoveryTest {
         assertFalse(text.contains("restore"))
         // The tab's new-vault panel may say to import an export saved earlier (binding answer 6), and nothing else
         // about exports: the locked file cannot be read, so exporting it now is impossible.
-        val copy = source("shell/VaultCopy.kt")
         val tab = source("shell/VaultTab.kt")
-        val recovery = copy.substringAfter("object Recovery {").substringBefore("\n    }\n") +
+        val recovery = TestWords.english.text.filterKeys { it.startsWith("vault_recovery_") }.values.joinToString("\n") +
             tab.substringAfter("private fun RecoveryPanel(").substringBefore("\n}\n")
         val left = recovery.replace("then import a .kdbx file you exported earlier", "")
         for (word in listOf("export", "Export", ".kdbx", "restore")) assertFalse(word, left.contains(word))
-        for (file in listOf(copy, tab)) assertFalse(Regex("(?i)export (it |your vault |the vault )?now").containsMatchIn(file))
+        for (file in TestWords.english.every() + tab) assertFalse(Regex("(?i)export (it |your vault |the vault )?now").containsMatchIn(file))
         // A-05: an updated vault's key is lost another way than a new enrollment, such as a removed screen lock, so its
         // title names no fingerprint. It sits in Recovery, so the scan above reads it too. The enrollment words stay for
         // a vault not yet updated, and for the agent's vault_key_invalidated above.
         val lost = com.fullselfbrowsing.phone.shell.VaultCopy.Recovery.PANEL_TITLE_LOST
         assertFalse(lost, lost.contains("fingerprint", ignoreCase = true))
-        assertTrue(recovery.contains("const val PANEL_TITLE_LOST"))
+        assertTrue(recovery.contains(lost))
         assertTrue(com.fullselfbrowsing.phone.shell.VaultCopy.Recovery.PANEL_TITLE.contains("A new fingerprint enrollment"))
         val panelTitle = tab.substringAfter("private fun RecoveryPanel(").substringBefore("\n}\n")
         assertTrue(panelTitle.contains(

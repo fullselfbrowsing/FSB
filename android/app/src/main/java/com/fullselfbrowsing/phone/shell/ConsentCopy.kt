@@ -1,27 +1,30 @@
 package com.fullselfbrowsing.phone.shell
 
+import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.bridge.PairingPayload
-import java.util.Locale
 
 internal object ConsentCopy {
-    /** Every pairing is with a nearby terminal: over the cable or on the same Wi-Fi. */
+    /**
+     * Every pairing is with a nearby terminal: over the cable or on the same Wi-Fi. Kept with the pairing, so it stays
+     * English; [ShellCopy.agent] says it on screen.
+     */
     const val agentLabel = "Nearby terminal"
 
-    const val whatWillRun = "An accessibility service a coding agent drives."
+    val whatWillRun: String get() = words(R.string.consent_what_will_run_text)
 
-    const val task = "A nearby coding agent over stdio."
+    val task: String get() = words(R.string.consent_task_text)
 
     /** The Wi-Fi wording names the address so the person can check it against the terminal. */
     fun taskFor(purpose: String = "", dial: String = ""): String {
         if (purpose == PairingPayload.LAN) {
-            PairingPayload.lanHost(dial)?.let { return "A nearby coding agent over Wi-Fi at $it." }
+            PairingPayload.lanHost(dial)?.let { return words(R.string.consent_task_wifi, it) }
         }
         return task
     }
 
-    const val pairFailed = "Could not reach the computer on this Wi-Fi. Scan a fresh code."
+    val pairFailed: String get() = words(R.string.consent_pair_failed)
 
-    const val reconnecting = "The phone is reconnecting to the paired terminal."
+    val reconnecting: String get() = words(R.string.consent_reconnecting)
 
     /** A Wi-Fi binding that keeps failing has usually lost its address. A fresh code carries the new one. */
     fun reconnectingText(unreachable: Boolean): String = if (unreachable) pairFailed else reconnecting
@@ -29,63 +32,57 @@ internal object ConsentCopy {
     /** The line under the pairing facts. A failed Wi-Fi attempt replaces "Pairing request sent." */
     fun pairingStatus(status: String, failed: Boolean): String = if (failed) pairFailed else status
 
-    const val allowedPackages =
-        "Apps set to Auto under Safeguard, which is every app but authenticator apps until you change it. Nothing else is " +
-            "kept from the agent until you set an app, or the default, to Off or Ask."
+    val allowedPackages: String get() = words(R.string.consent_allowed_packages_text)
 
-    const val duration = "The binding lasts 60 days or until revoke."
+    val duration: String get() = words(R.string.consent_duration_text)
 
-    const val restrictedSettings =
-        "Open App info and tap Allow restricted settings. That tap is still required."
+    val restrictedSettings: String get() = words(R.string.consent_restricted_settings)
 
     // The pairing page and the review of a scanned code. A hero's accent words are between asterisks.
-    const val HERO_PAIR = "Give your agent a real *phone.*"
-    const val HERO_REVIEW = "Pair with *%1\$s*"
-    const val CODE_SCANNED = "Code scanned"
-    const val WHAT_WILL_RUN = "What will run"
-    const val TASK = "Task"
-    const val ALLOWED_PACKAGES = "Allowed packages"
-    const val DURATION = "Duration"
-    const val SCAN = "Scan pairing QR"
-    const val SCAN_FRESH = "Scan a fresh code"
-    const val ACCESSIBILITY = "Accessibility settings"
-    const val OVERVIEW = "Overview"
-    const val EXPIRED = "This pairing code expired."
-    const val EXPIRED_SCAN_FRESH = "This pairing code expired. Scan a fresh code."
-    const val ENABLE_FIRST = "Enable Full Self Browsing in Accessibility before the code expires."
-    const val SENT = "Pairing request sent."
-    const val ALLOW = "Allow pairing"
-    const val CANCEL = "Cancel"
+    val HERO_PAIR: String get() = words(R.string.consent_hero_pair)
+    val CODE_SCANNED: String get() = words(R.string.consent_code_scanned)
+    val WHAT_WILL_RUN: String get() = words(R.string.consent_what_will_run)
+    val TASK: String get() = words(R.string.consent_task)
+    val ALLOWED_PACKAGES: String get() = words(R.string.consent_allowed_packages)
+    val DURATION: String get() = words(R.string.consent_duration)
+    val SCAN: String get() = words(R.string.consent_scan)
+    val SCAN_FRESH: String get() = words(R.string.consent_scan_fresh)
+    val ACCESSIBILITY: String get() = words(R.string.common_accessibility)
+    val OVERVIEW: String get() = words(R.string.consent_overview)
+    val EXPIRED: String get() = words(R.string.consent_expired)
+    val EXPIRED_SCAN_FRESH: String get() = words(R.string.consent_expired_scan_fresh)
+    val ENABLE_FIRST: String get() = words(R.string.consent_enable_first)
+    val SENT: String get() = words(R.string.consent_sent)
+    val ALLOW: String get() = words(R.string.consent_allow)
+    val CANCEL: String get() = words(R.string.common_cancel)
 
-    fun reviewHero(agent: String): String = String.format(HERO_REVIEW, agent)
+    fun reviewHero(agent: String): String = words(R.string.consent_hero_review, agent)
 
-    fun expiresIn(seconds: Long): String = String.format(Locale.ROOT, EXPIRES_IN, seconds / 60, seconds % 60)
-
-    private const val EXPIRES_IN = "Code expires in %1\$d:%2\$02d"
+    fun expiresIn(seconds: Long): String = words(R.string.consent_expires_in, seconds / 60, seconds % 60)
 
     // The agent stopped.
-    const val STOPPED_TITLE = "Agent stopped"
-    const val STOPPED_BODY = "Control is back with you. Pair again when you want the agent back."
-    const val STOPS_ON_ITS_OWN = "FSB also stops on its own when"
-    const val STOPS_PROTECTION = "Advanced Protection is on"
-    const val STOPS_LOCKED = "the phone is locked"
-    const val STOPS_LOST = "pairing is lost"
-    const val STOPS_INSTRUCTIONS = "the screen holds instructions aimed at the agent"
-    const val PAIR_AGAIN = "Pair again"
-    const val DONE = "Done"
+    val STOPPED_TITLE: String get() = words(R.string.consent_stopped_title)
+    val STOPPED_BODY: String get() = words(R.string.consent_stopped_body)
+    val STOPS_ON_ITS_OWN: String get() = words(R.string.consent_stops_on_its_own)
+    val STOPS_PROTECTION: String get() = words(R.string.consent_stops_protection)
+    val STOPS_LOCKED: String get() = words(R.string.consent_stops_locked)
+    val STOPS_LOST: String get() = words(R.string.consent_stops_lost)
+    val STOPS_INSTRUCTIONS: String get() = words(R.string.consent_stops_instructions)
+    val PAIR_AGAIN: String get() = words(R.string.consent_pair_again)
+    val DONE: String get() = words(R.string.consent_done)
 
     // The scanner.
-    const val HERO_SCAN = "Scan pairing *QR*"
-    const val SCAN_BODY = "The camera reads the pairing code from your computer."
-    const val CAMERA_FAILED = "Could not start the camera."
-    const val CAMERA_UNREADABLE = "The scanner could not read the camera. Close this screen and try again."
-    const val CODE_INVALID = "This pairing code is invalid or expired."
-    const val ALLOW_CAMERA = "Allow camera"
-    const val CAMERA_SETTINGS = "Open camera permission settings"
-    const val IN_TERMINAL = "IN YOUR TERMINAL"
+    val HERO_SCAN: String get() = words(R.string.consent_hero_scan)
+    val SCAN_BODY: String get() = words(R.string.consent_scan_body)
+    val CAMERA_FAILED: String get() = words(R.string.consent_camera_failed)
+    val CAMERA_UNREADABLE: String get() = words(R.string.consent_camera_unreadable)
+    val CODE_INVALID: String get() = words(R.string.consent_code_invalid)
+    val ALLOW_CAMERA: String get() = words(R.string.consent_allow_camera)
+    val CAMERA_SETTINGS: String get() = words(R.string.consent_camera_settings)
+    val IN_TERMINAL: String get() = words(R.string.consent_in_terminal)
 
     /** What to type in the terminal: a command, so the same in every language. */
     const val PAIR_COMMAND = "fsb-mcp-server pair --phone"
-    const val OR_ASK = "Or ask your agent to pair a phone."
-    const val CODE_LASTS = "The code expires in about 60 seconds."
+    val OR_ASK: String get() = words(R.string.consent_or_ask)
+    val CODE_LASTS: String get() = words(R.string.consent_code_lasts)
 }

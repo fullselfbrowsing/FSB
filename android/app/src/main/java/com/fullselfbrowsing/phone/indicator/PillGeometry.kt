@@ -7,9 +7,9 @@ import kotlin.math.hypot
  * positions (`utils/pill-position.js`); a phone has these two (owner, 2026-12-16). Top is the
  * default and the fallback for anything unknown.
  */
-internal enum class PillPosition(val key: String, val label: String) {
-    TOP("top", "Top"),
-    BOTTOM("bottom", "Bottom");
+internal enum class PillPosition(val key: String) {
+    TOP("top"),
+    BOTTOM("bottom");
 
     val top: Boolean get() = this == TOP
 

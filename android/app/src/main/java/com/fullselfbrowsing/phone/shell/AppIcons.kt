@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.fullselfbrowsing.phone.R
+import com.fullselfbrowsing.phone.act.AppNames
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -81,7 +82,7 @@ internal fun appLabels(packages: List<String>): Map<String, String> {
         value = withContext(Dispatchers.IO) {
             val pm = context.packageManager
             packages.associateWith { pkg ->
-                runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrNull()
+                runCatching { AppNames.of(pm, pkg) }.getOrNull()
                     ?.takeIf { it.isNotBlank() } ?: pkg
             }
         }

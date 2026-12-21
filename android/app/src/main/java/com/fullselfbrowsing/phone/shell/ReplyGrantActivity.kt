@@ -2,6 +2,7 @@ package com.fullselfbrowsing.phone.shell
 
 import android.app.PendingIntent
 import android.app.RemoteInput
+import android.content.Context
 import android.os.Bundle
 import android.os.Parcelable
 import androidx.activity.ComponentActivity
@@ -25,6 +26,8 @@ import com.fullselfbrowsing.phone.capability.ReplyGrant
 
 class ReplyGrantActivity : ComponentActivity() {
     private var registered = false
+
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Languages.context(base))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,15 +62,15 @@ class ReplyGrantActivity : ComponentActivity() {
                     Column(
                         Modifier.windowInsetsPadding(WindowInsets.systemBars).verticalScroll(rememberScrollState()).padding(24.dp),
                     ) {
-                        Text("Share a reply action", color = colors.primary)
-                        Text("App: ${reply.packageName}")
-                        Text("Conversation selected in the app: ${reply.destination}")
-                        Text("Sharing resumes the paired agent. You will review the message before it sends.")
+                        Text(ApprovalCopy.REPLY_TITLE, color = colors.primary)
+                        Text(ApprovalCopy.replyApp(reply.packageName))
+                        Text(ApprovalCopy.replyConversation(reply.destination))
+                        Text(ApprovalCopy.REPLY_BODY)
                         Button(onClick = {
                             if (hasWindowFocus() && service.acceptReplyGrant(reply)) setResult(RESULT_OK)
                             finish()
-                        }) { Text("Share and resume agent") }
-                        Button(onClick = { finish() }) { Text("Cancel") }
+                        }) { Text(ApprovalCopy.REPLY_SHARE) }
+                        Button(onClick = { finish() }) { Text(SettingsCopy.CANCEL) }
                     }
                 }
             }

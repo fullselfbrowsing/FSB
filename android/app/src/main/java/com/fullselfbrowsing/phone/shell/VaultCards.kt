@@ -156,7 +156,7 @@ internal fun EntryList(
         say("")
         shown = null
         val generation = VaultLock.generation
-        ops.operate(prompt, title, "shown", write = false, op = read) { found, stop ->
+        ops.operate(prompt, title, VaultAct.Show, write = false, op = read) { found, stop ->
             settle()
             val value = found?.value
             when {
@@ -177,7 +177,7 @@ internal fun EntryList(
         shown = null
         val generation = VaultLock.generation
         val prompt = if (entry.kind == VaultKind.Login) VaultCopy.EDIT_LOGIN else VaultCopy.EDIT_CARD
-        ops.operate(prompt, shownTitle(entry, labels), "opened", write = false, op = VaultOps.draft(entry.id)) { found, stop ->
+        ops.operate(prompt, shownTitle(entry, labels), VaultAct.Open, write = false, op = VaultOps.draft(entry.id)) { found, stop ->
             val draft = found?.value
             reload()
             when {
@@ -203,8 +203,8 @@ internal fun EntryList(
 
     Text(VaultCopy.ITEMS.uppercase(), fontFamily = mono, fontSize = 12.sp, color = colors.onSurfaceVariant)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        FilterChip(kind == VaultKind.Login, { onKind(VaultKind.Login) }, label = { Text(VaultCopy.LOGINS_COUNT + (pins.size + logins.size)) })
-        FilterChip(kind == VaultKind.Card, { onKind(VaultKind.Card) }, label = { Text(VaultCopy.CARDS_COUNT + cards.size) })
+        FilterChip(kind == VaultKind.Login, { onKind(VaultKind.Login) }, label = { Text(VaultCopy.loginsCount(pins.size + logins.size)) })
+        FilterChip(kind == VaultKind.Card, { onKind(VaultKind.Card) }, label = { Text(VaultCopy.cardsCount(cards.size)) })
     }
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text(VaultCopy.SEARCH) }, singleLine = true,
         shape = shape)
@@ -247,7 +247,7 @@ internal fun EntryList(
                 TextButton({
                     target = null
                     if (shown?.id == doomed.id) shown = null
-                    ops.operate(VaultCopy.DELETE_PROMPT, shownTitle(doomed, labels), "deleted", write = true, op = VaultOps.delete(doomed.id)) { gone, stop ->
+                    ops.operate(VaultCopy.DELETE_PROMPT, shownTitle(doomed, labels), VaultAct.Delete, write = true, op = VaultOps.delete(doomed.id)) { gone, stop ->
                         settle()
                         say(stop ?: when {
                             gone != true -> VaultCopy.GONE
@@ -300,7 +300,7 @@ private fun EntryRow(
         if (value != null) {
             val heard = if (login) VaultCopy.PASSWORD_SHOWN else VaultCopy.CARD_NUMBER_SHOWN
             Text(if (login) value else groupedNumber(value), Modifier.clearAndSetSemantics { contentDescription = heard },
-                fontFamily = mono, fontSize = 16.sp)
+                fontFamily = mono, fontSize = 16.sp, style = valueStyle())
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             val showLabel = when {

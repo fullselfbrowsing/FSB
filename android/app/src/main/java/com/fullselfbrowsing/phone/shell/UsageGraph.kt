@@ -4,7 +4,6 @@ import com.fullselfbrowsing.phone.record.UsageMeter
 import com.fullselfbrowsing.phone.record.UsagePoint
 import com.fullselfbrowsing.phone.record.UsageRange
 import java.time.LocalDate
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -86,16 +85,16 @@ internal class UsageGraph private constructor(
 
         private fun said(kind: GraphKind, p: UsagePoint): String = when (kind) {
             GraphKind.Tokens -> OverviewCopy.tokensSaid(p.tokens)
-            GraphKind.Cost -> UsageMeter.formatCost(p.costUsd)
-            GraphKind.Success -> if (p.requests == 0L) OverviewCopy.NO_CALLS else UsageMeter.formatRate(p.ok, p.requests)
+            GraphKind.Cost -> Figures.cost(p.costUsd)
+            GraphKind.Success -> if (p.requests == 0L) OverviewCopy.NO_CALLS else Figures.rate(p.ok, p.requests)
         }
 
         private fun summary(kind: GraphKind, hours: Boolean, points: List<UsagePoint>, names: List<String>, mark: Int?): String = when {
             kind == GraphKind.Success -> OverviewCopy.callsFailed(points.sumOf { it.requests - it.ok.coerceAtMost(it.requests) })
             hours -> mark?.let { OverviewCopy.mostAt(names[it]) }.orEmpty()
             kind == GraphKind.Tokens ->
-                OverviewCopy.average(UsageMeter.formatTokens((points.sumOf { it.tokens }.toDouble() / points.size).roundToLong()))
-            else -> OverviewCopy.average(UsageMeter.formatCost(points.sumOf { it.costUsd } / points.size))
+                OverviewCopy.average(Figures.grouped((points.sumOf { it.tokens }.toDouble() / points.size).roundToLong()))
+            else -> OverviewCopy.average(Figures.cost(points.sumOf { it.costUsd } / points.size))
         }
 
         private fun labels(range: UsageRange, points: List<UsagePoint>, today: LocalDate, hour24: Boolean): List<Label> = when (range) {
@@ -140,23 +139,21 @@ internal class UsageGraph private constructor(
                 lowest >= 50 -> 50.0
                 else -> 0.0
             }
-            return Scale(floor, 100.0, listOf(floor, (floor + 100) / 2, 100.0).map { Tick(it, "${trim(it, 1)}%") }) { "${trim(it, 1)}%" }
+            return Scale(floor, 100.0, listOf(floor, (floor + 100) / 2, 100.0).map { Tick(it, percent(it)) }, ::percent)
         }
 
-        private fun money(v: Double, decimals: Int): String =
-            if (v == 0.0) "$0" else "$" + String.format(Locale.US, "%.${decimals}f", v)
+        private fun percent(v: Double): String = Figures.percent(Figures.upTo(v, 1))
+
+        private fun money(v: Double, decimals: Int): String = Figures.cost(v, if (v == 0.0) 0 else decimals)
 
         /** "937", "3.4K", "39K", "1.2M"; a rate as "92%", rounded down, so a failed call never reads as 100%. */
         internal fun short(kind: GraphKind, v: Double): String = when {
-            kind == GraphKind.Success -> "${floor(v).toInt()}%"
+            kind == GraphKind.Success -> Figures.percent(floor(v).toInt().toString())
             v < 999.5 -> v.roundToInt().toString()
-            v < 999_500 -> trim(v / 1_000, if (v < 9_950) 1 else 0) + "K"
-            v < 999_500_000 -> trim(v / 1_000_000, if (v < 9_950_000) 1 else 0) + "M"
-            else -> trim(v / 1_000_000_000, 1) + "B"
+            v < 999_500 -> Figures.upTo(v / 1_000, if (v < 9_950) 1 else 0) + "K"
+            v < 999_500_000 -> Figures.upTo(v / 1_000_000, if (v < 9_950_000) 1 else 0) + "M"
+            else -> Figures.upTo(v / 1_000_000_000, 1) + "B"
         }
-
-        private fun trim(v: Double, decimals: Int): String =
-            String.format(Locale.US, "%.${decimals}f", v).let { if ('.' in it) it.trimEnd('0').trimEnd('.') else it }
     }
 }
 

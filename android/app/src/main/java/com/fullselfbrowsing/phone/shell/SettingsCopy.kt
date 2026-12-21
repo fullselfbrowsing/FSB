@@ -1,6 +1,8 @@
 package com.fullselfbrowsing.phone.shell
 
+import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.bridge.PairingPayload
+import com.fullselfbrowsing.phone.indicator.PillPosition
 import java.time.ZoneId
 import java.util.Locale
 
@@ -22,44 +24,53 @@ private const val PHONE_KEY_MAX_ID = 128
  * and what stays.
  */
 internal object SettingsCopy {
-    const val APPEARANCE = "Appearance"
-    const val CONNECTION = "Connection"
-    const val SESSIONS = "Session replay"
-    const val AGENT = "Agent and safety"
-    const val PRIVACY = "Privacy and developer"
-    const val DATA = "App and data"
-    const val HELP = "Help and legal"
+    val APPEARANCE: String get() = words(R.string.settings_appearance)
+    val CONNECTION: String get() = words(R.string.settings_connection)
+    val SESSIONS: String get() = words(R.string.common_session_replay)
+    val AGENT: String get() = words(R.string.settings_agent)
+    val PRIVACY: String get() = words(R.string.settings_privacy)
+    val DATA: String get() = words(R.string.settings_data)
+    val HELP: String get() = words(R.string.settings_help)
 
     /** The groups, in the order the tab shows them. */
-    val GROUPS = listOf(APPEARANCE, CONNECTION, SESSIONS, AGENT, PRIVACY, DATA, HELP)
+    val GROUPS: List<String> get() = listOf(APPEARANCE, CONNECTION, SESSIONS, AGENT, PRIVACY, DATA, HELP)
 
     // Appearance: the labels the tab had before.
-    const val THEME = "Theme"
-    const val HIGHLIGHTS = "Animated action highlights"
-    const val RIPPLES = "Tap ripples"
+    val THEME: String get() = words(R.string.settings_theme)
+    val LANGUAGE: String get() = words(R.string.settings_language)
+
+    /** The choice of the phone's own language. */
+    val SAME_AS_PHONE: String get() = words(R.string.settings_language_phone)
+    val PILL: String get() = words(R.string.settings_pill)
+    val PILL_HINT: String get() = words(R.string.settings_pill_hint)
+    val HIGHLIGHTS: String get() = words(R.string.settings_highlights)
+    val RIPPLES: String get() = words(R.string.settings_ripples)
+
+    fun edge(position: PillPosition): String =
+        words(if (position.top) R.string.settings_pill_top else R.string.settings_pill_bottom)
 
     // Connection.
-    const val LISTED_AS = "Listed on the terminal as"
-    const val PAIRED_OVER = "Paired over"
-    const val ADDRESS = "Address"
-    const val BINDING_EXPIRES = "Binding expires"
-    const val NO_PAIRING = "No pairing is stored on this phone."
-    const val USB = "USB cable"
-    const val WIFI = "Wi-Fi"
-    const val RECONNECT = "Reconnect automatically"
-    const val RECONNECT_HINT = "Off: after a drop, the phone waits until you tap Reconnect on Overview."
-    const val UNPAIR = "Unpair this agent"
-    const val UNPAIR_TITLE = "Unpair this agent?"
-    const val UNPAIR_CONFIRM = "Unpair"
-    const val UNPAIRED = "Agent unpaired"
+    val LISTED_AS: String get() = words(R.string.settings_listed_as)
+    val PAIRED_OVER: String get() = words(R.string.settings_paired_over)
+    val ADDRESS: String get() = words(R.string.settings_address)
+    val BINDING_EXPIRES: String get() = words(R.string.settings_binding_expires)
+    val NO_PAIRING: String get() = words(R.string.settings_no_pairing)
+    val USB: String get() = words(R.string.settings_usb)
+    val WIFI: String get() = words(R.string.settings_wifi)
+    val RECONNECT: String get() = words(R.string.settings_reconnect)
+    val RECONNECT_HINT: String get() = words(R.string.settings_reconnect_hint)
+    val UNPAIR: String get() = words(R.string.settings_unpair)
+    val UNPAIR_TITLE: String get() = words(R.string.settings_unpair_title)
+    val UNPAIR_CONFIRM: String get() = words(R.string.settings_unpair_confirm)
+    val UNPAIRED: String get() = words(R.string.settings_unpaired)
 
-    private const val UNPAIR_DISCONNECTS = "This phone forgets its pairing and disconnects from the terminal."
-    private const val UNPAIR_NOT_CONNECTED = "This phone forgets its stored pairing. It is not connected to the terminal now."
-    private const val UNPAIR_FSB_ON = "FSB stays on in Accessibility."
-    private const val UNPAIR_FSB_OFF = "FSB stays off in Accessibility."
-    private const val UNPAIR_KEEPS = "Your recordings, saved logins and app memory stay on this phone."
-    private const val UNPAIR_AGAIN = "To use the agent again, scan a new code."
-    private const val UNPAIR_AGAIN_FSB_OFF = "To use the agent again, turn FSB on and scan a new code."
+    private val UNPAIR_DISCONNECTS: String get() = words(R.string.settings_unpair_disconnects)
+    private val UNPAIR_NOT_CONNECTED: String get() = words(R.string.settings_unpair_not_connected)
+    private val UNPAIR_FSB_ON: String get() = words(R.string.settings_unpair_fsb_on)
+    private val UNPAIR_FSB_OFF: String get() = words(R.string.settings_unpair_fsb_off)
+    private val UNPAIR_KEEPS: String get() = words(R.string.settings_unpair_keeps)
+    private val UNPAIR_AGAIN: String get() = words(R.string.settings_unpair_again)
+    private val UNPAIR_AGAIN_FSB_OFF: String get() = words(R.string.settings_unpair_again_fsb_off)
 
     /**
      * The Unpair confirm, for the case it is in (D-04, review B-WR-03). Only with FSB on in Accessibility
@@ -67,52 +78,47 @@ internal object SettingsCopy {
      * pairing alone, and FSB stays off. Every case names the terminal's forget command with the name the terminal
      * lists this phone under, since the terminal keeps the binding until it is told to forget it (answer 4).
      */
-    fun unpairBody(name: String, serviceOn: Boolean, bound: Boolean): String = listOf(
+    fun unpairBody(name: String, serviceOn: Boolean, bound: Boolean): String = sentences(
         if (serviceOn && bound) UNPAIR_DISCONNECTS else UNPAIR_NOT_CONNECTED,
         if (serviceOn) UNPAIR_FSB_ON else UNPAIR_FSB_OFF,
         UNPAIR_KEEPS,
         if (serviceOn) UNPAIR_AGAIN else UNPAIR_AGAIN_FSB_OFF,
-        "The terminal lists this phone as $name, or a longer form of it, until you run pair --phone --forget $name there.",
-    ).joinToString(" ")
+        words(R.string.settings_terminal_lists, name),
+    )
 
     // Session replay.
-    const val RECORD = "Record sessions"
-    const val DETAIL = "Detail"
-    const val DETAIL_HINT = "Sharper is 1080 px wide instead of 720 px and takes more storage."
-    const val KEEP = "Keep recordings for"
-    const val KEEP_HINT = "At most 30 sessions are kept."
-    const val STORAGE = "Storage limit"
+    val RECORD: String get() = words(R.string.settings_record)
+    val DETAIL: String get() = words(R.string.settings_detail)
+    val DETAIL_HINT: String get() = words(R.string.settings_detail_hint)
+    val KEEP: String get() = words(R.string.settings_keep)
+    val KEEP_HINT: String get() = words(R.string.settings_keep_hint)
+    val STORAGE: String get() = words(R.string.settings_storage)
 
-    const val STORAGE_HINT = "The oldest recordings go first."
-    const val DELETE_ALL = "Delete all recordings"
-    const val DELETE_ALL_TITLE = "Delete all recordings?"
-    const val DELETE_ALL_BODY = "Every saved session and its screenshots are deleted from this phone. A session being " +
-        "recorded right now, your pairing, saved logins and app memory stay. This cannot be undone."
-    const val DELETE_ALL_CONFIRM = "Delete all"
-    const val NOTHING_TO_DELETE = "Nothing to delete"
-    const val DELETE_FAILED = "Could not delete the recordings"
-    const val CLEAR_MEMORY = "Clear app memory"
-    const val CLEAR_MEMORY_TITLE = "Clear app memory?"
-    const val CLEAR_MEMORY_BODY = "The agent forgets what it learned about apps on this phone. Your recordings, pairing " +
-        "and saved logins stay. This cannot be undone."
-    const val CLEAR_MEMORY_CONFIRM = "Clear"
-    const val MEMORY_CLEARED = "App memory cleared"
+    val STORAGE_HINT: String get() = words(R.string.settings_storage_hint)
+    val DELETE_ALL: String get() = words(R.string.settings_delete_all)
+    val DELETE_ALL_TITLE: String get() = words(R.string.settings_delete_all_title)
+    val DELETE_ALL_BODY: String get() = words(R.string.settings_delete_all_body)
+    val DELETE_ALL_CONFIRM: String get() = words(R.string.settings_delete_all_confirm)
+    val NOTHING_TO_DELETE: String get() = words(R.string.settings_nothing_to_delete)
+    val DELETE_FAILED: String get() = words(R.string.settings_delete_failed)
+    val CLEAR_MEMORY: String get() = words(R.string.settings_clear_memory)
+    val CLEAR_MEMORY_TITLE: String get() = words(R.string.settings_clear_memory_title)
+    val CLEAR_MEMORY_BODY: String get() = words(R.string.settings_clear_memory_body)
+    val CLEAR_MEMORY_CONFIRM: String get() = words(R.string.settings_clear_memory_confirm)
+    val MEMORY_CLEARED: String get() = words(R.string.settings_memory_cleared)
 
     /** Delete all recordings' outcome: how many saved sessions went. */
     fun deletedRecordings(n: Int): String = when {
         n < 0 -> DELETE_FAILED
         n == 0 -> NOTHING_TO_DELETE
-        n == 1 -> "Deleted 1 saved session"
-        else -> "Deleted $n saved sessions"
+        else -> wordsFor(R.plurals.settings_deleted_sessions, n)
     }
 
     // Agent and safety.
-    const val VOLUME = "Volume down ×3 kills the agent"
-    const val VOLUME_HINT = "Kill on Overview always works."
-    const val VOLUME_HINT_NOTIFIED = "Kill on Overview always works, and Kill in the notification works while " +
-        "notifications stay on."
-    const val VOLUME_HINT_UNNOTIFIED = "Kill on Overview always works. Notifications are off, so the " +
-        "notification shows no Kill."
+    val VOLUME: String get() = words(R.string.settings_volume)
+    val VOLUME_HINT: String get() = words(R.string.settings_volume_hint)
+    val VOLUME_HINT_NOTIFIED: String get() = words(R.string.settings_volume_hint_notified)
+    val VOLUME_HINT_UNNOTIFIED: String get() = words(R.string.settings_volume_hint_unnotified)
 
     /**
      * Under the volume switch: what still stops the agent with the chord off. Kill on Overview is there
@@ -126,65 +132,58 @@ internal object SettingsCopy {
         null -> VOLUME_HINT
     }
 
-    const val APPROVAL = "Approval timeout"
+    val APPROVAL: String get() = words(R.string.settings_approval)
 
     /** No single wait is claimed: card payments and capabilities keep their own deadlines (amendment 17). */
-    const val APPROVAL_HINT =
-        "An action you do not approve in time is refused. Card payments and capabilities keep their own limits."
-    const val SCREENSHOT = "Screenshot detail"
-    const val SCREENSHOT_HINT = "Standard is up to 720 px on the short edge, Sharper up to 1080 px. Sharper costs " +
-        "about twice the tokens on models that read high-resolution images."
-    const val PRICE_AS = "Price as"
-    const val EACH_AGENT_DEFAULT = "Each agent’s default model"
-    const val PRICE_AS_HINT = "Applies to calls from now on."
-    const val LOADING_MODELS = "Loading models."
-    const val LOADING_PRICE_AS = "Loading"
+    val APPROVAL_HINT: String get() = words(R.string.settings_approval_hint)
+    val SCREENSHOT: String get() = words(R.string.settings_screenshot)
+    val SCREENSHOT_HINT: String get() = words(R.string.settings_screenshot_hint)
+    val PRICE_AS: String get() = words(R.string.settings_price_as)
+    val EACH_AGENT_DEFAULT: String get() = words(R.string.settings_each_agent_default)
+    val PRICE_AS_HINT: String get() = words(R.string.settings_price_as_hint)
+    val LOADING_MODELS: String get() = words(R.string.settings_loading_models)
+    val LOADING_PRICE_AS: String get() = words(R.string.settings_loading_price_as)
 
-    const val CHANGES = "Action change reports"
-    const val CHANGES_HINT = "Each action tells the agent what changed, so it doesn’t have to read the screen again."
-    const val WAKE = "Allow agent to wake phone"
-    const val WAKE_HINT = "When a call needs the screen, FSB wakes the phone, waits 20 seconds for you to unlock it, " +
-        "and locks it again when the agent finishes, after 60 seconds without a call, or when you touch the screen. " +
-        "Off, a call on a locked phone stops the agent and removes its pairing."
+    val CHANGES: String get() = words(R.string.settings_changes)
+    val CHANGES_HINT: String get() = words(R.string.settings_changes_hint)
+    val WAKE: String get() = words(R.string.settings_wake)
+    val WAKE_HINT: String get() = words(R.string.settings_wake_hint)
+
     // Privacy and developer.
-    const val USAGE_REPORTS = "Send anonymous usage data"
-    const val USAGE_REPORTS_HINT = "Tokens used, MCP client name, active agent count. No URLs, prompts or " +
-        "screen content."
-    const val FAILURE_REPORTS = "Share failure diagnostics"
-    const val FAILURE_REPORTS_HINT = "Counts of failed actions and their causes. No browsing history, transcripts " +
-        "or tool inputs."
-    const val FAILURE_REPORTS_OFF = "Disabled while usage reporting is off"
-    const val INSTALL_ID = "Install ID"
-    const val INSTALL_ID_HINT = "The random ID your usage data carries. You need it to ask for that data to be deleted. Tap to copy."
-    const val INSTALL_ID_COPIED = "Install ID copied"
-    const val DEBUG = "Debug mode"
-    const val DEBUG_HINT = "Writes detailed logs for troubleshooting."
+    val USAGE_REPORTS: String get() = words(R.string.settings_usage_reports)
+    val USAGE_REPORTS_HINT: String get() = words(R.string.settings_usage_reports_hint)
+    val FAILURE_REPORTS: String get() = words(R.string.settings_failure_reports)
+    val FAILURE_REPORTS_HINT: String get() = words(R.string.settings_failure_reports_hint)
+    val FAILURE_REPORTS_OFF: String get() = words(R.string.settings_failure_reports_off)
+    val INSTALL_ID: String get() = words(R.string.settings_install_id)
+    val INSTALL_ID_HINT: String get() = words(R.string.settings_install_id_hint)
+    val INSTALL_ID_COPIED: String get() = words(R.string.settings_install_id_copied)
+    val DEBUG: String get() = words(R.string.settings_debug)
+    val DEBUG_HINT: String get() = words(R.string.settings_debug_hint)
 
     /** While it is on, what is kept and how it goes: the owner may be about to hand the file to someone. */
-    const val DEBUG_HINT_ON = "Tool names, results, timings and connection events. No screen content or typed text. " +
-        "Turning this off deletes the logs."
-    const val EXPORT_LOGS = "Export logs"
-    const val LOGS_EXPORTED = "Logs exported"
-    const val LOGS_EXPORT_FAILED = "Log export failed"
+    val DEBUG_HINT_ON: String get() = words(R.string.settings_debug_hint_on)
+    val EXPORT_LOGS: String get() = words(R.string.settings_export_logs)
+    val LOGS_EXPORTED: String get() = words(R.string.settings_logs_exported)
+    val LOGS_EXPORT_FAILED: String get() = words(R.string.settings_logs_export_failed)
 
     // App and data.
-    const val RESET_USAGE = "Reset usage metrics"
-    const val RESET_TITLE = "Reset usage metrics?"
-    const val RESET_BODY = "Token, cost and request counts on Overview go back to zero. Price as, recordings and app " +
-        "memory stay. This cannot be undone."
-    const val RESET_CONFIRM = "Reset"
-    const val USAGE_RESET = "Usage metrics reset"
-    const val NOTIFICATIONS = "Notifications"
-    const val ACCESSIBILITY = "Accessibility settings"
-    const val NO_SETTINGS_PAGE = "This phone could not open that settings page."
+    val RESET_USAGE: String get() = words(R.string.settings_reset_usage)
+    val RESET_TITLE: String get() = words(R.string.settings_reset_title)
+    val RESET_BODY: String get() = words(R.string.settings_reset_body)
+    val RESET_CONFIRM: String get() = words(R.string.settings_reset_confirm)
+    val USAGE_RESET: String get() = words(R.string.settings_usage_reset)
+    val NOTIFICATIONS: String get() = words(R.string.settings_notifications)
+    val ACCESSIBILITY: String get() = words(R.string.common_accessibility)
+    val NO_SETTINGS_PAGE: String get() = words(R.string.settings_no_settings_page)
 
     // Help and legal.
-    const val HELP_CAPTION = "Guides, issues, research and community"
-    const val LEGAL = "Legal posture"
-    const val LEGAL_CAPTION = "Automation, audit retention and consent"
-    const val NO_BROWSER = "This phone could not open that page."
+    val HELP_CAPTION: String get() = words(R.string.settings_help_caption)
+    val LEGAL: String get() = words(R.string.settings_legal)
+    val LEGAL_CAPTION: String get() = words(R.string.settings_legal_caption)
+    val NO_BROWSER: String get() = words(R.string.settings_no_browser)
 
-    const val CANCEL = "Cancel"
+    val CANCEL: String get() = words(R.string.common_cancel)
 
     /**
      * The name the terminal lists this phone under, as the server makes it (`browser-routing.ts`): `android-` and the
@@ -212,17 +211,17 @@ internal object SettingsCopy {
     fun bindingExpires(expiresAt: Long?, hasSecret: Boolean, now: Long, zone: ZoneId): String {
         val left = OverviewCopy.bindingValue(expiresAt, hasSecret, now)
         val until = OverviewCopy.bindingCaption(expiresAt, hasSecret, now, zone)
-        return if (until.isEmpty()) left else "$until ($left left)"
+        return if (until.isEmpty()) left else words(R.string.settings_expires_left, until, left)
     }
 
-    fun retentionLabel(days: Int): String = if (days == 1) "1 day" else "$days days"
+    fun retentionLabel(days: Int): String = wordsFor(R.plurals.settings_days, days)
 
-    fun storageLabel(mb: Int): String = "$mb MB"
+    fun storageLabel(mb: Int): String = words(R.string.size_mb, mb.toString())
 
-    fun approvalLabel(seconds: Int): String = "$seconds s"
+    fun approvalLabel(seconds: Int): String = words(R.string.settings_seconds, seconds)
 
-    const val STANDARD = "Standard"
-    const val SHARPER = "Sharper"
+    val STANDARD: String get() = words(R.string.settings_standard)
+    val SHARPER: String get() = words(R.string.settings_sharper)
 
     /**
      * Standard is the smallest size offered, 720 px, for the agent's screenshots and for recordings alike; anything

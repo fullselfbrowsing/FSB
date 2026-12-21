@@ -38,7 +38,7 @@ class AppCatalog(
         return packageManager.queryIntentActivities(intent, 0).map { info ->
             Launchable(
                 packageName = info.activityInfo.packageName,
-                label = info.loadLabel(packageManager).toString(),
+                label = AppNames.of(packageManager, info),
             )
         }
     }

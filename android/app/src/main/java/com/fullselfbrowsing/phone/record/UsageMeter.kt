@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.record
 
 import android.content.Context
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,7 +10,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.util.Locale
 
 /**
  * What one image costs a Claude model, by Anthropic's reference rule ("How Claude resizes and pads images",
@@ -553,19 +553,5 @@ class UsageMeter(
 
         /** One token per 4 characters, rounded up. */
         fun textTokens(chars: Int): Long = if (chars <= 0) 0L else (chars.toLong() + 3) / 4
-
-        fun formatTokens(n: Long): String = String.format(Locale.US, "%,d", n)
-
-        fun formatCost(usd: Double): String = "$" + String.format(Locale.US, "%.4f", usd)
-
-        /**
-         * "100.0%" before the first request. Otherwise floored to one decimal, unlike FSB's rounding, so one failed
-         * request in 2,000 or more reads 99.9%, never 100.0% (review IN-02).
-         */
-        fun formatRate(ok: Long, requests: Long): String {
-            if (requests <= 0L) return "100.0%"
-            val tenths = ok.coerceIn(0L, requests) * 1000L / requests
-            return "${tenths / 10}.${tenths % 10}%"
-        }
     }
 }

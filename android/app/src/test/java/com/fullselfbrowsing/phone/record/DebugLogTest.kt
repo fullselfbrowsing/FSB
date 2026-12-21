@@ -128,9 +128,9 @@ class DebugLogTest {
             "follow" -> assertEquals("PhoneSettings.read(this).debugMode", arguments)
             else -> assertTrue(arguments, Regex("\"[A-Za-z :]+\"(, (reason|if \\(.*\\) \"over Wi-Fi\" else \"over USB\"))?").matches(arguments))
         }
-        // Every reason the agent is stopped for is a sentence written here.
+        // Every reason the agent is stopped for is one of the app's own sentences.
         for (call in Regex("""stopAgent\(([^)]*)""").findAll(service).map { it.groupValues[1] }) {
-            assertTrue(call, call.isEmpty() || call.startsWith("\"") || call in setOf("explanation", "reason", "when (code") || call.contains("reason: String"))
+            assertTrue(call, call.isEmpty() || call.startsWith("KillSwitch.") || call in setOf("explanation", "reason", "when (code") || call.contains("reason: String"))
         }
     }
 }

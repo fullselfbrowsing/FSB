@@ -18,8 +18,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.*
 import androidx.core.view.WindowCompat
 import com.fullselfbrowsing.phone.R
@@ -73,11 +76,26 @@ fun FsbProductTheme(content: @Composable () -> Unit) {
             isAppearanceLightNavigationBars = !dark
         } }
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    // The way the words read, which is not the phone's own way where the app has no words in the phone's language.
+    val direction = if (Words.rightToLeft) LayoutDirection.Rtl else LayoutDirection.Ltr
+    CompositionLocalProvider(LocalLayoutDirection provides direction) { MaterialTheme(colorScheme = scheme, content = content) }
 }
 
+/** What keeps its order in every language: the wordmark, a PIN's boxes, a player's controls. */
 @Composable
-internal fun Wordmark() {
+internal fun LeftToRight(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr, content = content)
+
+/**
+ * The style of a value that is not words: a card number, a password, an ID. Inside Hebrew or Arabic its parts would
+ * change places, so it reads from its first letter's side, or left to right. It still starts where the words do.
+ */
+@Composable
+internal fun valueStyle(): TextStyle = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr,
+    textAlign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Unspecified)
+
+@Composable
+internal fun Wordmark() = LeftToRight {
     val ink = colors.onBackground
     Row(Modifier.clearAndSetSemantics { contentDescription = "FSB" }, verticalAlignment = Alignment.CenterVertically) {
         Text(wordmark("F", "S"), fontFamily = wordmarkFonts(), color = ink, fontSize = 24.sp, letterSpacing = (-.48).sp)
@@ -117,7 +135,7 @@ internal fun Header(status: String) {
                 else -> colors.onSurfaceVariant
             }
             Spacer(Modifier.size(8.dp).background(dot, RoundedCornerShape(50)))
-            Text(status, fontSize = 13.sp, color = colors.onSurfaceVariant)
+            Text(ShellCopy.status(status), fontSize = 13.sp, color = colors.onSurfaceVariant)
         }
     }
 }
@@ -198,7 +216,7 @@ internal fun Primary(label: String, enabled: Boolean = true, onClick: () -> Unit
     Button(onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape).background(background),
         enabled = enabled, shape = shape, colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent,
             contentColor = Color(0xFF141110), disabledContainerColor = Color.Transparent)) {
-        Text(label, fontWeight = FontWeight.SemiBold)
+        Text(label, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
     }
 }
 
@@ -211,9 +229,19 @@ internal fun Secondary(label: String, modifier: Modifier = Modifier.fillMaxWidth
             Icon(painterResource(icon), null)
             Spacer(Modifier.width(8.dp))
         }
-        Text(label)
+        Text(label, textAlign = TextAlign.Center)
     }
 }
+
+/** Two [Secondary] buttons side by side, as high as each other when a long label wraps. */
+@Composable
+internal fun ButtonPair(content: @Composable RowScope.(Modifier) -> Unit) =
+    // The row keeps the 48 dp a button is given to be touched in, so the button can fill what is left.
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            content(Modifier.weight(1f).fillMaxHeight())
+        }
+    }
 
 /** The brand's washes on a product surface (decision 0018): the accent at 12%. */
 @Composable
@@ -237,6 +265,34 @@ internal fun LinkWords(title: String, caption: String?, modifier: Modifier) {
     Column(modifier) {
         Text(title, lineHeight = 22.sp)
         if (caption != null) Text(caption, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = .4.sp, color = colors.onSurfaceVariant)
+    }
+}
+
+/**
+ * The widths of a row's two ends in [room]: what each asks for while both fit, and otherwise about half each, with
+ * neither narrower than its longest word ([startWord], [endWord]) while those fit.
+ */
+internal fun endWidths(room: Int, start: Int, end: Int, startWord: Int = 0, endWord: Int = 0): Pair<Int, Int> = when {
+    start + end <= room -> start to end
+    start <= room / 2 -> start to room - start
+    end <= room / 2 -> room - end to end
+    else -> (if (startWord + endWord > room) room / 2 else (room / 2).coerceIn(startWord, room - endWord)).let { it to room - it }
+}
+
+/** A label at the start and its value at the end. In a language with long words either may wrap, and neither is squeezed out. */
+@Composable
+internal fun Ends(modifier: Modifier = Modifier, start: @Composable () -> Unit, end: @Composable () -> Unit) {
+    Layout({ Box { start() }; Box { end() } }, modifier.fillMaxWidth()) { (label, value), limits ->
+        val room = (limits.maxWidth - 12.dp.roundToPx()).coerceAtLeast(0)
+        val (first, second) = endWidths(room, label.maxIntrinsicWidth(Constraints.Infinity), value.maxIntrinsicWidth(Constraints.Infinity),
+            label.minIntrinsicWidth(Constraints.Infinity), value.minIntrinsicWidth(Constraints.Infinity))
+        val left = label.measure(Constraints(maxWidth = first))
+        val right = value.measure(Constraints(maxWidth = second))
+        val height = maxOf(left.height, right.height, limits.minHeight)
+        layout(limits.maxWidth, height) {
+            left.placeRelative(0, (height - left.height) / 2)
+            right.placeRelative(limits.maxWidth - right.width, (height - right.height) / 2)
+        }
     }
 }
 

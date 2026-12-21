@@ -16,8 +16,14 @@ object KillSwitch {
      */
     const val RED = 0xFFDC2626
 
-    /** Why the agent stopped, when the owner stopped it. Every other stop gives its own reason. */
+    // Why the agent stopped, as the stop is kept. English in every language: ShellCopy.stopReason says it on screen.
     const val BY_OWNER = "You stopped the agent."
+    const val LOCKED = "The phone was locked."
+    const val PROTECTION = "Advanced Protection is enabled."
+    const val PROTECTION_UNKNOWN = "Advanced Protection status could not be verified."
+    const val LOST = "The pairing connection was lost."
+    const val INSTRUCTIONS = "The screen contained instructions aimed at the agent."
+    const val UNVERIFIED = "The agent could not verify that the screen instructions were safe."
 
     fun revoke(filesDir: File, disableSelf: () -> Unit = {}) {
         val file = File(filesDir, SESSION_FILE)

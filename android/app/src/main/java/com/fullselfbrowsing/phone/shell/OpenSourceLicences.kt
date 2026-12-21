@@ -1,5 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
+import com.fullselfbrowsing.phone.R
+
 /**
  * One component the app ships, as the Settings tab's Open-source licences list shows it.
  *
@@ -27,10 +29,10 @@ internal data class Licence(
  * Gradle puts on the unit tests' classpath, which for this build are the same.
  */
 internal object OpenSourceLicences {
-    const val TITLE = "Open-source licences"
-    const val CAPTION = "What FSB is built with"
+    val TITLE: String get() = words(R.string.licences_title)
+    val CAPTION: String get() = words(R.string.licences_caption)
     const val DIRECTORY = "licenses"
-    const val CLOSE = "Close"
+    val CLOSE: String get() = words(R.string.licences_close)
     const val LOADING = "Loading."
 
     private const val APACHE = "Apache License 2.0"

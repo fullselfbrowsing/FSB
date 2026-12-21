@@ -48,7 +48,7 @@ import java.io.File
 import kotlin.math.roundToInt
 
 /** The Sessions tab with the accessibility service off: the recordings are kept, and listed once FSB is on. */
-internal const val SESSIONS_NEED_SERVICE = "Turn FSB on in Accessibility to list recorded sessions."
+internal val SESSIONS_NEED_SERVICE: String get() = words(R.string.sessions_sessions_need_service)
 
 /**
  * The sessions swiped away. The last one can still come back: its row goes at once, and its files when its time is up,
@@ -89,8 +89,8 @@ internal class SessionBin(private val run: (() -> Unit) -> Unit = { task -> disk
     companion object {
         /** How long Undo is offered. */
         const val UNDO_MS = 6_000L
-        const val DELETED = "Session deleted"
-        const val UNDO = "Undo"
+        val DELETED: String get() = words(R.string.sessions_deleted)
+        val UNDO: String get() = words(R.string.sessions_undo)
         private val disk = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 }
@@ -114,13 +114,13 @@ internal fun Sessions(bin: SessionBin, watch: (String) -> Unit) {
             service?.sessionRows().orEmpty().map { (row, recording) -> SessionLine(row, recording, store.cover(row.id)) }
         }
     }
-    Text("Recorded on this phone. Playback is look-only.", fontSize = 13.sp, color = colors.onSurfaceVariant)
+    Text(words(R.string.sessions_caption), fontSize = 13.sp, color = colors.onSurfaceVariant)
     if (service == null) {
         Panel { Text(SESSIONS_NEED_SERVICE) }
         return
     }
     val list = rows?.filter { !bin.hides(it.row.id) } ?: return
-    if (list.isEmpty()) Panel { Text("No recorded sessions yet.") }
+    if (list.isEmpty()) Panel { Text(words(R.string.sessions_none)) }
     val names = appLabels(remember(rows) { rows.orEmpty().map { it.row.packageName }.filter { it.isNotEmpty() }.distinct() })
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         list.forEach { line ->
@@ -165,7 +165,7 @@ private fun SessionRow(line: SessionLine, app: String?, watch: () -> Unit, delet
             .onKeyEvent { event ->
                 (event.type == KeyEventType.KeyUp && (event.key == Key.Delete || event.key == Key.Backspace)).also { if (it) delete() }
             }
-            .then(if (line.recording.available) Modifier.clip(shape).clickable(onClickLabel = "Watch", onClick = watch) else Modifier.focusable())
+            .then(if (line.recording.available) Modifier.clip(shape).clickable(onClickLabel = words(R.string.sessions_watch), onClick = watch) else Modifier.focusable())
             .semantics(mergeDescendants = true) { customActions = listOf(CustomAccessibilityAction(DELETE) { delete(); true }) },
             shape = shape, color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
             Row(Modifier.heightIn(min = 88.dp).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -180,7 +180,7 @@ private fun SessionRow(line: SessionLine, app: String?, watch: () -> Unit, delet
     }
 }
 
-private const val DELETE = "Delete"
+private val DELETE: String get() = words(R.string.common_delete)
 private val DELETE_RED = FsbTokens.color(FsbTokens.danger)
 
 /** How far a row is pulled before letting go deletes it. */

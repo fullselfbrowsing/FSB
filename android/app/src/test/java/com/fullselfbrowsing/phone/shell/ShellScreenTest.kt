@@ -106,7 +106,7 @@ class ShellScreenTest {
             "ShellScreen.Panel -> ControlPanel(scan, stop, rulesRequest, pairingStatus)",
             "ShellScreen.Review -> PairingPage(qr, pairFailed, scan) { panel = true }",
             "ShellScreen.Pairing ->",
-            "Secondary(ConsentCopy.OVERVIEW, Modifier.weight(1f), onClick = openPanel)",
+            "Secondary(ConsentCopy.OVERVIEW, half, onClick = openPanel)",
             "val stop = { PhoneAccessibilityService.active?.stopAgent(); Unit }",
             "AppAccess.EXTRA_OPEN_RULES",
         )) assertTrue(expression, consent.contains(expression))
@@ -185,7 +185,7 @@ class ShellScreenTest {
         assertTrue(off >= 0)
         assertTrue(sessions.indexOf("Panel { Text(SESSIONS_NEED_SERVICE) }") > off)
         // Before the empty list's line, which is only true with the service there to list them.
-        assertTrue(off < sessions.indexOf("No recorded sessions yet."))
+        assertTrue(off < sessions.indexOf("words(R.string.sessions_none)"))
     }
 
     @Test
@@ -331,7 +331,7 @@ class ShellScreenTest {
         assertTrue(panel.contains("else SettingsTab(draft, binding, now, { helping = true }) { draft = it }\n"))
         assertTrue(panel.contains("if (draft != saved)"))
         // Save writes off the main thread, then says so.
-        assertTrue(panel.contains("val saving = draft\n                    scope.launch {\n                        withContext(Dispatchers.IO) { saving.save(context) }\n                        Toast.makeText(context, \"Settings saved\", Toast.LENGTH_SHORT).show()"))
+        assertTrue(panel.contains("val saving = draft\n                    scope.launch {\n                        withContext(Dispatchers.IO) { saving.save(context) }\n                        Toast.makeText(context, ShellCopy.SAVED, Toast.LENGTH_SHORT).show()"))
         assertFalse(panel.contains("draft.save(context)"))
         // The Overview: Disconnected and Reconnect while a drop waits for the owner.
         val overview = repoFile("$shell/OverviewTab.kt")
@@ -339,8 +339,8 @@ class ShellScreenTest {
         assertTrue(overview.substringAfter("OverviewCard.Disconnected -> {")
             .contains("Primary(OverviewCopy.RECONNECT) { PhoneAccessibilityService.active?.reconnectNow() }"))
         // The Settings tab's link went with the move; the Safeguard tab's pending card keeps its own.
-        assertFalse(panel.contains("Enable agent notifications"))
-        assertTrue(repoFile("$shell/SafeguardTab.kt").substringAfter("private fun PendingCard(").contains("Enable agent notifications"))
+        assertFalse(panel.contains("RulesCopy.NOTIFICATIONS"))
+        assertTrue(repoFile("$shell/SafeguardTab.kt").substringAfter("private fun PendingCard(").contains("Secondary(RulesCopy.NOTIFICATIONS)"))
         assertTrue(panel.contains("internal fun Toggle(label: String, checked: Boolean, enabled: Boolean = true, change: (Boolean) -> Unit)"))
     }
 

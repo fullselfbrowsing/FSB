@@ -47,8 +47,8 @@ internal fun PillPositionPicker(selected: String, select: (String) -> Unit) {
     val look = if (dark) PickerLook.DARK else PickerLook.LIGHT
     val shape = RoundedCornerShape(18.dp)
     Column {
-        Text("Pill position")
-        Text("Choose an edge, or drag the pill during a run.", Modifier.padding(top = 4.dp),
+        Text(SettingsCopy.PILL)
+        Text(SettingsCopy.PILL_HINT, Modifier.padding(top = 4.dp),
             fontSize = 12.sp, color = colors.onSurfaceVariant)
         Column(
             Modifier.padding(top = 12.dp).size(104.dp, 200.dp).clip(shape)
@@ -60,7 +60,7 @@ internal fun PillPositionPicker(selected: String, select: (String) -> Unit) {
             }
             HomeHandle(look)
         }
-        Text(chosen.label, Modifier.padding(top = 8.dp), fontSize = 13.sp, color = colors.onSurfaceVariant)
+        Text(SettingsCopy.edge(chosen), Modifier.padding(top = 8.dp), fontSize = 13.sp, color = colors.onSurfaceVariant)
     }
 }
 
@@ -94,7 +94,7 @@ private fun ColumnScope.Slot(position: PillPosition, chosen: Boolean, look: Pick
     Box(
         Modifier.weight(1f).fillMaxWidth()
             .selectable(chosen, onClick = select, role = Role.RadioButton)
-            .semantics { contentDescription = position.label }
+            .semantics { contentDescription = SettingsCopy.edge(position) }
             .padding(vertical = 6.dp),
         contentAlignment = position.alignment(),
     ) {

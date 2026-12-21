@@ -242,8 +242,10 @@ class RulesCopyTest {
                 .filter { Regex("""\bRules\b""").containsMatchIn(it) }.map { file.name + ": " + it }
         }.toList()
         assertEquals(emptyList<String>(), left)
+        assertEquals(emptyList<String>(), TestWords.english.every().filter { Regex("""\bRules\b""").containsMatchIn(it) })
         val tab = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/SafeguardTab.kt").readText()
-        assertTrue(tab.contains("Loading safeguards."))
+        assertTrue(tab.contains("Text(RulesCopy.LOADING,"))
+        assertEquals("Loading safeguards.", RulesCopy.LOADING)
         // The facts card went with the redesign: the approvals themselves are unchanged.
         assertFalse(tab.contains("Facts("))
     }

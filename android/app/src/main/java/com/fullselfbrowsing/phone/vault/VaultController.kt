@@ -14,6 +14,7 @@ import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.AuditLog
 import com.fullselfbrowsing.phone.safety.ConfirmationGate
 import com.fullselfbrowsing.phone.safety.PhoneAction
+import com.fullselfbrowsing.phone.shell.NoticeCopy
 import org.json.JSONObject
 
 internal data class VaultForeground(val app: String, val window: Int)
@@ -259,7 +260,7 @@ internal class VaultController(
                 HandleResult(true, null, mapOf("filled" to true))
             } else failure(error, unfilled)
             if (error == null) service.badge.finish(VisualSession.Result.DONE)
-            else service.badge.finish(VisualSession.Result.STOPPED, "Vault fill stopped")
+            else service.badge.finish(VisualSession.Result.STOPPED, NoticeCopy.PILL_FILL_STOPPED)
             service.bridge.sendResult(fill.replyId, result, fill.generation)
         }
     }

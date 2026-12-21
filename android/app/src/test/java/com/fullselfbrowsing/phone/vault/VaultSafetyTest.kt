@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.vault
 
+import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.act.ResultWords
 import com.fullselfbrowsing.phone.bridge.BridgeClient
 import com.fullselfbrowsing.phone.bridge.HandleResult
@@ -13,7 +14,10 @@ import com.fullselfbrowsing.phone.record.SessionRecorder
 import com.fullselfbrowsing.phone.safety.DataMark
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import com.fullselfbrowsing.phone.safety.TypedSecrets
+import com.fullselfbrowsing.phone.shell.VaultAct
+import com.fullselfbrowsing.phone.shell.VaultCopy
 import com.fullselfbrowsing.phone.shell.VaultSurface
+import com.fullselfbrowsing.phone.shell.words
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -490,7 +494,7 @@ class VaultSafetyTest {
         val work = indexed("Work card", "4242 4242 4242 4242")
         assertEquals("Work card, Visa 4242", cardName(work))
         assertEquals("Work card, Visa 4242", cardApprovalDetails(work, emptySet()))
-        assertEquals("Work card, Visa 4242. Also fills expiry, cvv.", cardApprovalDetails(work, setOf(CardField.Cvv, CardField.Expiry)))
+        assertEquals("Work card, Visa 4242. Also fills expiry, security code.", cardApprovalDetails(work, setOf(CardField.Cvv, CardField.Expiry)))
         // FSB's default title is the brand and last four already, and is said once.
         assertEquals("Visa 4242", cardName(indexed(null, "4242424242424242")))
         assertEquals("Visa 4242", cardName(indexed("Visa 4242", "4242424242424242")))
@@ -690,7 +694,7 @@ class VaultSafetyTest {
         // A tab that locked, or a closing screen, stops the move rather than waiting on it.
         assertTrue(wait.contains("stale() || activity.isFinishing || activity.isDestroyed"))
         assertTrue(move.contains("stale() || activity.isFinishing || activity.isDestroyed"))
-        assertTrue(move.contains("return finish(\"The screen closed, so nothing was moved.\")"))
+        assertTrue(move.contains("return finish(VaultCopy.stopped(R.string.vault_stop_closed, VaultAct.Move))"))
         // Closed operations start no prompt at all.
         val operate = screen.substringAfter("fun <T : Any> operate(").substringBefore("\n    }\n")
         assertTrue(operate.substringAfter(") {\n").trimStart().startsWith("if (stale()) return done("))
@@ -722,7 +726,7 @@ class VaultSafetyTest {
         // A success that lands after close() reads and writes nothing.
         // Checked before a cancel too, so a prompt the lock cancelled says the screen closed (review IN-09).
         val answered = prompted.substringAfter("{ authenticated ->")
-        assertTrue(answered.indexOf("if (stale()) return@authenticateVault finish(null, closedSentence(verb))") in
+        assertTrue(answered.indexOf("if (stale()) return@authenticateVault finish(null, closed(act))") in
             0 until answered.indexOf("if (authenticated == null)"))
         assertTrue(answered.indexOf("if (authenticated == null)") in 0 until answered.indexOf("VaultStore.run("))
         assertTrue(move.indexOf("if (gone()) {", move.indexOf("authenticateVault(")) in 0 until move.indexOf("vault.use(entry, authenticated)"))
@@ -773,19 +777,20 @@ class VaultSafetyTest {
     @Test
     fun everyVaultFailureHasATabSentence() {
         val screen = mainSource("shell/VaultScreenOps.kt")
-        val stopped = screen.substringAfter("private fun stopped(failure: VaultFailure, verb: String): String = when (failure) {")
+        val stopped = screen.substringAfter("private fun stopped(failure: VaultFailure, act: VaultAct): String = when (failure) {")
             .substringBefore("\n    }\n")
         for (failure in VaultFailure.entries) assertTrue(failure.name, stopped.contains("VaultFailure.${failure.name} ->"))
         assertEquals(VaultFailure.entries.size, Regex("VaultFailure\\.[A-Za-z]+ ->").findAll(stopped).count())
         // A refused or blocked key step says why in the tab, and opens no prompt.
         val prompted = screen.substringAfter("private fun <T : Any> prompted(").substringBefore("\n    }\n")
-        val refused = prompted.indexOf("KeyStep.Refused -> return finish(null, stopped(VaultFailure.NoKey, verb))")
-        val blocked = prompted.indexOf("is KeyStep.Blocked -> return finish(null, stopped(step.failure, verb))")
+        val refused = prompted.indexOf("KeyStep.Refused -> return finish(null, stopped(VaultFailure.NoKey, act))")
+        val blocked = prompted.indexOf("is KeyStep.Blocked -> return finish(null, stopped(step.failure, act))")
         assertTrue(refused in 0 until prompted.indexOf("authenticateVault("))
         assertTrue(blocked in 0 until prompted.indexOf("authenticateVault("))
         // A locked phone is never offered a new vault; only a lost key is.
-        assertFalse(stopped.substringAfter("VaultFailure.DeviceLocked ->").substringBefore("VaultFailure.").contains("new vault"))
-        assertTrue(stopped.substringAfter("VaultFailure.KeyLost ->").substringBefore("VaultFailure.").contains("start a new vault"))
+        assertFalse(stopped.substringAfter("VaultFailure.DeviceLocked ->").substringBefore("VaultFailure.").contains("vault_stop_start_new"))
+        assertTrue(stopped.substringAfter("VaultFailure.KeyLost ->").substringBefore("VaultFailure.").contains("vault_stop_start_new"))
+        assertEquals("You can start a new vault on this screen.", words(R.string.vault_stop_start_new))
     }
 
     /**
@@ -797,7 +802,7 @@ class VaultSafetyTest {
         val screen = mainSource("shell/VaultScreenOps.kt")
         val operate = screen.substringAfter("fun <T : Any> operate(").substringBefore("\n    }\n")
         val onMain = operate.substringAfter("onMain {")
-        val ready = onMain.indexOf("if (step is KeyStep.Ready && !step.prompt) unprompted(step, verb, op, finish)")
+        val ready = onMain.indexOf("if (step is KeyStep.Ready && !step.prompt) unprompted(step, act, op, finish)")
         assertTrue(ready >= 0)
         // The unprompted branch comes first, and only the prompt branch waits for the gap.
         assertTrue(ready < onMain.indexOf("else whenGapAllows(promptClosedAt) { prompted("))
@@ -810,17 +815,18 @@ class VaultSafetyTest {
         val run = unprompted.indexOf("VaultStore.run(activity, step, step.cipher, op)")
         assertTrue(run >= 0)
         // A tab that locked while the cipher was made runs nothing.
-        assertTrue(unprompted.indexOf("if (stale() || activity.isFinishing || activity.isDestroyed) return finish(null, closedSentence(verb))") in 0 until run)
-        assertTrue(unprompted.contains("is Outcome.Failed -> finish(null, stopped(outcome.failure, verb))"))
+        assertTrue(unprompted.indexOf("if (stale() || activity.isFinishing || activity.isDestroyed) return finish(null, closed(act))") in 0 until run)
+        assertTrue(unprompted.contains("is Outcome.Failed -> finish(null, stopped(outcome.failure, act))"))
         // The prompted path still holds the one prompt of a vault not yet updated (A-06).
         val prompted = screen.substringAfter("private fun <T : Any> prompted(").substringBefore("\n    }\n")
         assertTrue(prompted.contains("authenticateVault(activity, prompt, detail, step.cipher, signal)"))
         // No screen lock says, in the tab's one sentence, to set one (A-03).
-        val stopped = screen.substringAfter("private fun stopped(failure: VaultFailure, verb: String): String = when (failure) {")
+        val stopped = screen.substringAfter("private fun stopped(failure: VaultFailure, act: VaultAct): String = when (failure) {")
             .substringBefore("\n    }\n")
         val noLock = stopped.substringAfter("VaultFailure.NoScreenLock ->").substringBefore("\n")
         assertTrue(noLock, noLock.contains("VaultCopy.NO_SCREEN_LOCK"))
-        assertTrue(noLock, noLock.contains("This phone has no screen lock, so nothing was \$verb."))
+        assertTrue(noLock, noLock.contains("VaultCopy.stopped(R.string.vault_stop_no_screen_lock, act)"))
+        assertEquals("This phone has no screen lock. Nothing was saved.", VaultCopy.stopped(R.string.vault_stop_no_screen_lock, VaultAct.Save))
         assertEquals("Set a screen lock (a PIN, pattern or password) in Android settings to use the vault.",
             com.fullselfbrowsing.phone.shell.VaultCopy.NO_SCREEN_LOCK)
     }

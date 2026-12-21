@@ -3,6 +3,8 @@ package com.fullselfbrowsing.phone.shell
 import android.content.Context
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
+import com.fullselfbrowsing.phone.R
+import java.util.Locale
 import java.util.ServiceLoader
 
 /**
@@ -14,8 +16,11 @@ import java.util.ServiceLoader
  * language and are written where they are made.
  */
 internal interface WordSource {
-    fun text(@StringRes id: Int, args: Array<out Any>): String
-    fun count(@PluralsRes id: Int, n: Int, args: Array<out Any>): String
+    /** The string as it is written, with its places for arguments still in it. */
+    fun text(@StringRes id: Int): String
+
+    /** The form [n] things take, as it is written. */
+    fun count(@PluralsRes id: Int, n: Int): String
 }
 
 internal object Words {
@@ -30,17 +35,46 @@ internal object Words {
     /** A JVM unit test has no resources, so it brings its own source, which reads the same XML. */
     internal val source: WordSource
         get() = installed ?: ServiceLoader.load(WordSource::class.java).first().also { installed = it }
+
+    /** Tests only: words from [source] while [block] runs. */
+    internal fun <T> with(source: WordSource, block: () -> T): T {
+        val before = this.source
+        installed = source
+        return try {
+            block()
+        } finally {
+            installed = before
+        }
+    }
+
+    /**
+     * The language of the words on screen, which each `strings.xml` names itself: English where the phone's own language
+     * is not one the app has. Figures and dates follow it. Arabic's asks for the digits 0 to 9.
+     */
+    val locale: Locale get() = Locale.forLanguageTag(source.text(R.string.language_tag))
+
+    /** Whether they read right to left, as Hebrew (`iw` to an older Java) and Arabic do. */
+    val rightToLeft: Boolean get() = locale.language in setOf("ar", "he", "iw")
 }
 
 private class ResourceWords(private val context: Context) : WordSource {
-    override fun text(id: Int, args: Array<out Any>): String =
-        if (args.isEmpty()) context.resources.getString(id) else context.resources.getString(id, *args)
+    override fun text(id: Int): String = context.resources.getString(id)
 
-    override fun count(id: Int, n: Int, args: Array<out Any>): String = context.resources.getQuantityString(id, n, *args)
+    override fun count(id: Int, n: Int): String = context.resources.getQuantityText(id, n).toString()
 }
 
 /** The words of [id], with [args] put in. */
-internal fun words(@StringRes id: Int, vararg args: Any): String = Words.source.text(id, args)
+internal fun words(@StringRes id: Int, vararg args: Any): String =
+    Words.source.text(id).let { if (args.isEmpty()) it else String.format(Words.locale, it, *args) }
 
 /** The words of [id] for [n] things. [n] is the first argument, before [args]. */
-internal fun wordsFor(@PluralsRes id: Int, n: Int, vararg args: Any): String = Words.source.count(id, n, arrayOf(n, *args))
+internal fun wordsFor(@PluralsRes id: Int, n: Long, vararg args: Any): String =
+    String.format(Words.locale, Words.source.count(id, n.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()), n, *args)
+
+internal fun wordsFor(@PluralsRes id: Int, n: Int, vararg args: Any): String = wordsFor(id, n.toLong(), *args)
+
+/** [text], such as the end of a card number, kept in its own order inside words that read right to left. */
+internal fun leftToRight(text: String): String = if (Words.rightToLeft) "\u2066$text\u2069" else text
+
+/** One sentence after another, with the space between them that the language uses, or none. */
+internal fun sentences(vararg parts: String): String = parts.reduce { all, next -> words(R.string.common_sentences, all, next) }

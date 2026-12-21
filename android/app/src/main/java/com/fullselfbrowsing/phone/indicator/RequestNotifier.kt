@@ -11,8 +11,11 @@ import android.net.Uri
 import android.os.Build
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.R
+import com.fullselfbrowsing.phone.act.AppNames
 import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.shell.ConsentActivity
+import com.fullselfbrowsing.phone.shell.NoticeCopy
+import com.fullselfbrowsing.phone.shell.RulesCopy
 
 /**
  * Quick task 261216-600 (D-04): one notification per app the agent asked to use while it is set to Ask, tagged
@@ -29,27 +32,24 @@ object RequestNotifier {
 
     fun show(context: Context, pkg: String) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        val channel = NotificationChannel(CHANNEL, "Agent requests", NotificationManager.IMPORTANCE_HIGH)
-        channel.description = "Asks you to let the agent use an app you set to Ask"
+        val channel = NotificationChannel(CHANNEL, NoticeCopy.REQUESTS, NotificationManager.IMPORTANCE_HIGH)
+        channel.description = NoticeCopy.REQUESTS_ABOUT
         manager.createNotificationChannel(channel)
-        val label = runCatching {
-            val packages = context.packageManager
-            packages.getApplicationLabel(packages.getApplicationInfo(pkg, 0)).toString()
-        }.getOrNull()?.takeIf { it.isNotBlank() } ?: pkg
+        val label = runCatching { AppNames.of(context.packageManager, pkg) }.getOrNull()?.takeIf { it.isNotBlank() } ?: pkg
         val grant = Notification.Action.Builder(
             Icon.createWithResource(context, R.drawable.ic_agent),
-            "Grant",
+            RulesCopy.GRANT,
             answer(context, AppAccess.ACTION_GRANT, GRANT_REQUEST, pkg),
         ).apply { if (Build.VERSION.SDK_INT >= 31) setAuthenticationRequired(true) }.build()
         val deny = Notification.Action.Builder(
             Icon.createWithResource(context, R.drawable.ic_agent),
-            "Deny",
+            RulesCopy.DENY,
             answer(context, AppAccess.ACTION_DENY, DENY_REQUEST, pkg),
         ).build()
         // On the lock screen: no app name and no actions.
         val onLockScreen = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_agent)
-            .setContentTitle("Agent asks to use an app")
+            .setContentTitle(NoticeCopy.ASKS_AN_APP)
             .build()
         // Android 11 cannot ask for the unlock before a lock-screen action runs, so there the request stays off
         // the lock screen entirely.
@@ -60,14 +60,9 @@ object RequestNotifier {
                 ID,
                 Notification.Builder(context, CHANNEL)
                     .setSmallIcon(R.drawable.ic_agent)
-                    .setContentTitle("Agent asks to use $label")
-                    .setContentText("Grant lets the agent use it. Deny clears the request.")
-                    .setStyle(
-                        Notification.BigTextStyle().bigText(
-                            "Grant lets the agent use it. Deny clears the request. Tapping Grant pauses the agent " +
-                                "until you resume it. If FSB cannot tell that you tapped it, Grant opens Safeguard instead.",
-                        ),
-                    )
+                    .setContentTitle(NoticeCopy.asks(label))
+                    .setContentText(NoticeCopy.ASKS_SHORT)
+                    .setStyle(Notification.BigTextStyle().bigText(NoticeCopy.ASKS_LONG))
                     .setContentIntent(openRules(context))
                     // Each in a group of its own, so Android never stacks requests where Grant and Deny do not show.
                     .setGroup("$CHANNEL.$pkg")

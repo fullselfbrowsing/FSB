@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.vault.BackupNudge
 import com.fullselfbrowsing.phone.vault.ExportFile
 import com.fullselfbrowsing.phone.vault.ImportMode
@@ -96,10 +97,10 @@ private const val TRANSFER_ROWS = 30
 private const val NO_PICK = -1
 
 /** Shown while an import waits on the import thread behind an earlier, dropped one whose key derivation runs on. */
-private const val WAITING_FOR_EARLIER = "Waiting for the previous file to finish opening..."
+private val WAITING_FOR_EARLIER: String get() = words(R.string.vault_waiting_earlier)
 
 /** ImportRunner.CONTENT_TOO_LARGE: the file is within FSB's 25 MB, but what it holds is too much for this phone. */
-private const val CONTENT_TOO_LARGE = "This database's contents are too large to open on this phone."
+private val CONTENT_TOO_LARGE: String get() = words(R.string.vault_content_large)
 
 /** What a failed import says: FSB's copy for its reasons, and the phone's own for a file whose contents are too large. */
 internal fun importFailure(reason: String?, twofish: Boolean): String =
@@ -327,7 +328,7 @@ internal fun ImportPanel(status: VaultStatus, ops: VaultScreenOps, say: (String)
         Text(VaultCopy.IMPORT_HEADING, fontWeight = FontWeight.SemiBold)
         if (fileName.isNotEmpty()) {
             Text(fileName, fontFamily = mono, fontSize = 13.sp, color = colors.onSurfaceVariant, maxLines = 2,
-                overflow = TextOverflow.Ellipsis)
+                overflow = TextOverflow.Ellipsis, style = valueStyle())
         }
         if (opened != null) {
             ImportPreview(opened, fileName, status, ops, say, reload, close)
@@ -348,7 +349,7 @@ internal fun ImportPanel(status: VaultStatus, ops: VaultScreenOps, say: (String)
             }
         }
         if (keyFile != null && keyName.isNotEmpty()) {
-            Text(keyName, fontFamily = mono, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(keyName, fontFamily = mono, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, style = valueStyle())
         }
         Text(VaultCopy.KEY_FILE_HELP, fontSize = 13.sp, color = colors.onSurfaceVariant)
         when {
@@ -421,7 +422,7 @@ private fun ImportPreview(
             else VaultOps.replace(current.source, appMap)
         error = ""
         say("")
-        ops.operate(VaultCopy.IMPORT_PROMPT, fileName.ifEmpty { VaultCopy.CARD_TITLE }, "imported", write = true, op = op) { stats, stop ->
+        ops.operate(VaultCopy.IMPORT_PROMPT, fileName.ifEmpty { VaultCopy.CARD_TITLE }, VaultAct.Import, write = true, op = op) { stats, stop ->
             if (stats == null) {
                 error = stop ?: VaultCopy.FAILED
                 reload()
@@ -682,7 +683,7 @@ internal fun ExportPanel(ops: VaultScreenOps, exportPicker: ActivityResultLaunch
                 working = false
                 return@launch
             }
-            ops.operate(VaultCopy.EXPORT_PROMPT, VaultCopy.CARD_TITLE, "exported", write = false,
+            ops.operate(VaultCopy.EXPORT_PROMPT, VaultCopy.CARD_TITLE, VaultAct.Export, write = false,
                 op = VaultOps.export(chosen, iterations)) { made, stop ->
                 if (made == null) {
                     error = stop ?: VaultCopy.FAILED
@@ -772,7 +773,7 @@ internal fun ExportPanel(ops: VaultScreenOps, exportPicker: ActivityResultLaunch
             // accessibility tree like every shown secret: another service or a uiautomator dump would read the one
             // passphrase that opens the whole export. TalkBack hears "Passphrase shown" instead.
             Text(passphrase, Modifier.clearAndSetSemantics { contentDescription = VaultCopy.PASSPHRASE_SHOWN },
-                fontFamily = mono, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                fontFamily = mono, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, style = valueStyle())
             Secondary(VaultCopy.SUGGEST_ANOTHER) {
                 if (!busy) {
                     passphrase = generatePassphrase()

@@ -19,6 +19,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,10 +38,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,9 +59,9 @@ import com.fullselfbrowsing.phone.vault.VaultEntryRules
 import com.fullselfbrowsing.phone.vault.VaultModel
 import com.fullselfbrowsing.phone.vault.brandAsTyped
 import com.fullselfbrowsing.phone.vault.groupedNumber
+import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.YearMonth
 
 /**
  * FSB's login form (saveLoginModal at 83b9b3ba), inline in the Vault tab, with the phone's app picker first: App,
@@ -280,7 +281,8 @@ private fun PlainField(
     OutlinedTextField(
         value, change, Modifier.fillMaxWidth(), enabled = enabled, label = { Text(label) }, singleLine = singleLine,
         minLines = if (singleLine) 1 else 3, shape = shape,
-        placeholder = placeholder?.let { { Text(it) } },
+        placeholder = placeholder?.let { { Text(it, style = if (keyboard == KeyboardType.Text) LocalTextStyle.current else valueStyle()) } },
+        textStyle = if (keyboard == KeyboardType.Text) LocalTextStyle.current else valueStyle(),
         supportingText = help?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
     )
@@ -317,7 +319,8 @@ internal fun SecretField(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         OutlinedTextField(
             value, change, Modifier.fillMaxWidth(), enabled = enabled, label = { Text(label) }, singleLine = true, shape = shape,
-            placeholder = placeholder?.let { { Text(it) } },
+            placeholder = placeholder?.let { { Text(it, style = valueStyle()) } },
+            textStyle = valueStyle(),
             supportingText = kept?.let { { Text(it) } },
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false),
@@ -335,7 +338,7 @@ internal fun SecretField(
         )
         if (visible && value.isNotEmpty()) {
             Text(shown, Modifier.padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = heard },
-                fontFamily = mono, fontSize = 15.sp)
+                fontFamily = mono, fontSize = 15.sp, style = valueStyle())
         }
     }
 }

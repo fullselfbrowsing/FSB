@@ -93,7 +93,7 @@ internal fun UnlockSwitch(
                 say(VaultCopy.NOT_SAVED)
                 return@allowUnlocking
             }
-            ops.operate(VaultCopy.SAVE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, "changed", write = false,
+            ops.operate(VaultCopy.SAVE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, VaultAct.Change, write = false,
                 op = VaultOps.useDevicePin()) { arm, stop ->
                 when (arm) {
                     PinArm.Armed -> reload()
@@ -145,7 +145,7 @@ internal fun DevicePinRow(value: String?, idle: Boolean, show: () -> Unit, edit:
         }
         if (value != null) {
             Text(value, Modifier.clearAndSetSemantics { contentDescription = VaultCopy.DEVICE_PIN_SHOWN }, fontFamily = mono,
-                fontSize = 16.sp)
+                fontSize = 16.sp, style = valueStyle())
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton(show, enabled = idle || value != null) {
@@ -212,7 +212,7 @@ private fun EnterPin(id: String?, open: (PinDialog?) -> Unit, ops: VaultScreenOp
     val ready = VaultEntryRules.devicePinForm(pin, again) is FormCheck.Ok
 
     fun store(value: String) {
-        ops.operate(VaultCopy.SAVE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, if (id == null) "saved" else "updated", write = true,
+        ops.operate(VaultCopy.SAVE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, if (id == null) VaultAct.Save else VaultAct.Update, write = true,
             op = VaultOps.saveDevicePin(id, value)) { saved, stop ->
             val arm = saved?.arm.takeIf { saved?.result == EditResult.Updated }
             fun finish() {
@@ -304,7 +304,7 @@ private fun KeptOff(arm: PinArm, open: (PinDialog?) -> Unit, ops: VaultScreenOps
         confirmButton = {
             TextButton({
                 open(null)
-                ops.operate(VaultCopy.SAVE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, "changed", write = false,
+                ops.operate(VaultCopy.SAVE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, VaultAct.Change, write = false,
                     op = VaultOps.useDevicePinAnyway()) { now, stop ->
                     say(stop ?: if (now == PinArm.Armed) VaultCopy.DEVICE_PIN_IN_USE else VaultCopy.DEVICE_PIN_STILL_OFF)
                     reload()
@@ -324,7 +324,7 @@ private fun DeletePin(id: String, open: (PinDialog?) -> Unit, ops: VaultScreenOp
         confirmButton = {
             TextButton({
                 open(null)
-                ops.operate(VaultCopy.DELETE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, "deleted", write = true, op = VaultOps.delete(id)) { gone, stop ->
+                ops.operate(VaultCopy.DELETE_PROMPT, VaultCopy.DEVICE_PIN_TITLE, VaultAct.Delete, write = true, op = VaultOps.delete(id)) { gone, stop ->
                     say(stop ?: if (gone == true) VaultCopy.DEVICE_PIN_DELETED else VaultCopy.GONE)
                     // The run already dropped the copy; the switch follows, so an added PIN is used only once asked for.
                     if (gone == true) VaultStore.stopUnlocking(context) { reload() } else reload()

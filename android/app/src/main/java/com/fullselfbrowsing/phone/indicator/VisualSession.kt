@@ -2,6 +2,7 @@ package com.fullselfbrowsing.phone.indicator
 
 import com.fullselfbrowsing.phone.record.PackageMemory
 import com.fullselfbrowsing.phone.record.RecordedPill
+import com.fullselfbrowsing.phone.shell.NoticeCopy
 import org.json.JSONObject
 import java.util.Locale
 
@@ -277,9 +278,9 @@ internal class VisualSession(private val now: () -> Long) {
     private fun shown(): Pair<String, Tone> {
         val outcome = result
         return when {
-            outcome != null -> (if (outcome == Result.DONE) DONE_TEXT else finalText.ifBlank { status }) to outcome.tone
-            paused -> PAUSED_TEXT to Tone.GUARDED
-            reconnecting -> RECONNECTING_TEXT to Tone.WAITING
+            outcome != null -> (if (outcome == Result.DONE) NoticeCopy.PILL_DONE else finalText.ifBlank { status }) to outcome.tone
+            paused -> NoticeCopy.PILL_PAUSED to Tone.GUARDED
+            reconnecting -> NoticeCopy.PILL_RECONNECTING to Tone.WAITING
             else -> status to Tone.THINKING
         }
     }
@@ -366,10 +367,6 @@ internal class VisualSession(private val now: () -> Long) {
         const val MIN_DISPLAY_MS = 1_200L
         /** How long one bridge frame keeps the pill's motion going (ACTIVITY_TTL_MS). */
         const val ACTIVITY_TTL_MS = 60_000L
-        const val DONE_TEXT = "Done"
-        const val FAILED_TEXT = "Task failed"
-        const val PAUSED_TEXT = "Paused · Waiting for you"
-        const val RECONNECTING_TEXT = "Reconnecting to terminal"
         private const val NONE = -1L
 
         /** `M:SS`, as the extension's pill writes it. */

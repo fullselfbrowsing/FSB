@@ -3,7 +3,6 @@ package com.fullselfbrowsing.phone.shell
 import com.fullselfbrowsing.phone.R
 import org.w3c.dom.Element
 import java.io.File
-import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
@@ -11,15 +10,10 @@ import javax.xml.parsers.DocumentBuilderFactory
  * through the R class. Found through META-INF/services, so no test has to install it.
  */
 class TestWords : WordSource {
-    override fun text(id: Int, args: Array<out Any>): String {
-        val text = english.text.getValue(names.getValue(id))
-        return if (args.isEmpty()) text else String.format(Locale.US, text, *args)
-    }
+    override fun text(id: Int): String = english.text.getValue(names.getValue(id))
 
-    override fun count(id: Int, n: Int, args: Array<out Any>): String {
-        val forms = english.plurals.getValue(plurals.getValue(id))
-        return String.format(Locale.US, forms[if (n == 1) "one" else "other"] ?: forms.getValue("other"), *args)
-    }
+    override fun count(id: Int, n: Int): String =
+        english.plurals.getValue(plurals.getValue(id)).let { it[if (n == 1) "one" else "other"] ?: it.getValue("other") }
 
     companion object {
         private fun ids(type: Class<*>): Map<Int, String> = type.fields.associate { it.getInt(null) to it.name }
@@ -31,6 +25,9 @@ class TestWords : WordSource {
 
 /** One `strings.xml`: its strings, and its plurals by quantity. */
 internal class StringsFile(val text: Map<String, String>, val plurals: Map<String, Map<String, String>>) {
+    /** Every string and every plural form. */
+    fun every(): List<String> = text.values + plurals.values.flatMap { it.values }
+
     companion object {
         val res: File = File(System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set"), "android/app/src/main/res")
 
