@@ -545,6 +545,15 @@ describe('the phone state file', { concurrency: false }, () => {
     assert.deepEqual(Object.keys(open), ['deviceId', 'secret']);
     assert.equal(nulled.expiresAt, null);
 
+    // A binding its phone ended keeps why, after the expiry, and reads back as it was written.
+    const over: DeviceRecord = { ...device(), endedBy: 'owner_stopped' };
+    savePhoneAuthState({ version: 1, devices: [over, record], pairingTokens: [] });
+    assert.deepEqual(
+      (parsedFile(path).devices as object[]).map((entry) => Object.keys(entry)),
+      [['deviceId', 'secret', 'expiresAt', 'endedBy'], ['deviceId', 'secret', 'expiresAt']],
+    );
+    assert.deepEqual(readPhoneAuthState().devices, [over, record]);
+
     // What a file must be to be read. The first is the control: it reads back.
     const good = { version: 1, devices: [record], pairingTokens: [waiting], fsbAgentCap: 4 };
     const empty = { version: 1, devices: [], pairingTokens: [] };
@@ -556,7 +565,9 @@ describe('the phone state file', { concurrency: false }, () => {
       ['a missing list', JSON.stringify({ version: 1, devices: [record] })],
       ['a list that is not a list', JSON.stringify({ ...good, pairingTokens: {} })],
       ['version 2', JSON.stringify({ ...good, version: 2 })],
-      ['a device record with a fourth key', JSON.stringify({ ...good, devices: [{ ...record, name: 'Pixel' }] })],
+      ['a device record with a key of another name', JSON.stringify({ ...good, devices: [{ ...record, name: 'Pixel' }] })],
+      ['an ending for a reason no phone gives', JSON.stringify({ ...good, devices: [{ ...record, endedBy: 'bridge_lost' }] })],
+      ['an ending that is null', JSON.stringify({ ...good, devices: [{ ...record, endedBy: null }] })],
       [
         'a secret of 31 bytes',
         JSON.stringify({ ...good, devices: [{ ...record, secret: randomBytes(31).toString('base64url') }] }),
