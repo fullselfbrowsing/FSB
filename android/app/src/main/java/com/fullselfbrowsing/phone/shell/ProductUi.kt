@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -8,10 +9,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
@@ -80,7 +85,7 @@ internal fun Wordmark() {
             withStyle(SpanStyle(fontWeight = FontWeight.Thin)) { append("F") }
             withStyle(SpanStyle(fontWeight = FontWeight.Black)) { append("S") }
         }, fontFamily = fonts, color = ink, fontSize = 24.sp, letterSpacing = (-.48).sp)
-        Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_agent), null,
+        Icon(painterResource(R.drawable.ic_agent), null,
             Modifier.offset(x = (-2).dp).size(21.dp), tint = ink)
     }
 }
@@ -150,9 +155,15 @@ internal fun StatusBadge(label: String, hue: Color) {
     }
 }
 
+/** A page's title. The words between asterisks take the accent, so a language can put them where they belong. */
 @Composable
-internal fun Hero(first: String, accent: String) {
-    Text(buildAnnotatedString { append(first); withStyle(SpanStyle(color = colors.primary)) { append(accent) } },
+internal fun Hero(title: String) {
+    val accent = colors.primary
+    Text(buildAnnotatedString {
+        title.split('*').forEachIndexed { i, part ->
+            if (i % 2 == 1) withStyle(SpanStyle(color = accent)) { append(part) } else append(part)
+        }
+    },
         fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.6).sp)
 }
 
@@ -191,5 +202,69 @@ internal fun Secondary(label: String, modifier: Modifier = Modifier.fillMaxWidth
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.surfaceVariant, contentColor = colors.onSurface)) {
         Text(label)
+    }
+}
+
+/** The brand's washes on a product surface (decision 0018): the accent at 12%. */
+@Composable
+internal fun accentWash(): Color = orange.copy(alpha = .12f)
+
+/** A row that opens something: an accent icon, a title with its caption, and an arrow, or a box-arrow for a page outside the app. */
+@Composable
+internal fun LinkRow(@DrawableRes icon: Int, title: String, caption: String? = null, outside: Boolean = false, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = if (caption == null) 48.dp else 56.dp).clickable(role = Role.Button, onClick = onClick),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), null, tint = orange)
+        }
+        LinkWords(title, caption, Modifier.weight(1f))
+        GoesTo(outside)
+    }
+}
+
+@Composable
+internal fun LinkWords(title: String, caption: String?, modifier: Modifier) {
+    Column(modifier) {
+        Text(title, lineHeight = 22.sp)
+        if (caption != null) Text(caption, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = .4.sp, color = colors.onSurfaceVariant)
+    }
+}
+
+/** Where a row goes: further into the app, or out of it. */
+@Composable
+internal fun GoesTo(outside: Boolean) {
+    Icon(painterResource(if (outside) R.drawable.ic_external else R.drawable.ic_chevron), null,
+        Modifier.autoMirror(), tint = colors.onSurfaceVariant)
+}
+
+/** Turned around where the language reads right to left: an arrow points the way the words go. */
+@Composable
+internal fun Modifier.autoMirror(): Modifier =
+    if (LocalLayoutDirection.current == LayoutDirection.Rtl) this then Modifier.scale(scaleX = -1f, scaleY = 1f) else this
+
+/** A message over the page's foot, with one thing to do about it. TalkBack reads it when it comes. */
+@Composable
+internal fun MessageBar(text: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) {
+    val dark = colors.background.luminance() < .5f
+    // Dark in both themes, as the system's own toasts are, so it stands off the page behind it.
+    Surface(modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, shape = shape,
+        color = if (dark) Color(0xFF262626) else FsbTokens.color(FsbTokens.lightText), contentColor = Color(0xFFF8FAFC),
+        shadowElevation = 6.dp, border = if (dark) BorderStroke(1.dp, Color.White.copy(alpha = .1f)) else null) {
+        Row(Modifier.heightIn(min = 48.dp).padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(text, Modifier.weight(1f), fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = .25.sp)
+            if (action != null) TextButton(onAction, colors = ButtonDefaults.textButtonColors(contentColor = if (dark) orange else FsbTokens.color(FsbTokens.productTint))) { Text(action) }
+        }
+    }
+}
+
+/** The app's version as the site's footer draws it: a small outlined triangle, then the number, spaced out. */
+@Composable
+internal fun VersionLine(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.ic_version), null, tint = colors.onSurfaceVariant)
+        Text(version, fontFamily = mono, letterSpacing = 4.7.sp, fontSize = 12.sp, color = colors.onSurfaceVariant)
     }
 }

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From the owner's design, in its own colours. See design/fsb/PROVENANCE.md. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+    <path
+        android:strokeColor="#ff675d57"
+        android:strokeWidth="1.5"
+        android:pathData="M11.5 1.5h17a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-17a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2z" />
+    <path
+        android:strokeColor="#ff675d57"
+        android:strokeWidth="1.5"
+        android:pathData="M10 6h20 M13 10h7" />
+    <path
+        android:strokeColor="#ffaf4016"
+        android:strokeWidth="1.5"
+        android:pathData="M3.5 17.5h17a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-17a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2z" />
+    <path
+        android:strokeColor="#ffaf4016"
+        android:strokeWidth="1.5"
+        android:pathData="M2 22h20 M5 26h7" />
+    <path
+        android:strokeColor="#ffaf4016"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="m15.5 17.5 1.5-3" />
+</vector>
