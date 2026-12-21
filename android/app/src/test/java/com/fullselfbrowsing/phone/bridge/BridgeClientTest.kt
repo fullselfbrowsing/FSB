@@ -933,6 +933,32 @@ class BridgeClientTest {
         }
     }
 
+    /** Quick task 261221-9he: only an action names its client, so a read counts as the one its agent last named. */
+    @Test
+    fun aReadCountsAsTheClientItsAgentLastNamedOnThisSocket() {
+        metered(accepts = true) { client, socket, events, inbound, _ ->
+            fun act(agent: String, label: String) = events.onMessage(socket, """{"id":"a","type":"mcp:execute-action","agentId":"$agent",""" +
+                """"payload":{"tool":"run_task","params":{},"visualSession":{"client":"$label","visualReason":"r"}}}""")
+            fun read(agent: String?) = events.onMessage(socket, """{"id":"b","type":"mcp:get-diagnostics",""" +
+                (if (agent == null) "" else """"agentId":"$agent",""") + """"payload":{}}""")
+            read("one")
+            act("one", "Claude")
+            read("one")
+            // Another agent on the same socket is not taken for the first, and neither is a frame that names none.
+            read("two")
+            act("two", "Codex")
+            read("two")
+            read("one")
+            read(null)
+            assertEquals(listOf(null, "Claude", "Claude", null, "Codex", "Codex", "Claude", null), inbound.map { it.client })
+            // The next socket starts with nobody named.
+            client.openAuth("dev", "s")
+            inbound.clear()
+            read("one")
+            assertEquals(listOf<String?>(null), inbound.map { it.client })
+        }
+    }
+
     /** Quick task 261221-8yq: what the failure counts are told, at both places a result leaves. */
     @Test
     fun anAnswerIsToldWithWhatWasAskedAndNeverWithTheArgumentsValues() {

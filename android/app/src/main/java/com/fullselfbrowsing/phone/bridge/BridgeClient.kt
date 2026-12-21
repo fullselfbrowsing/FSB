@@ -94,6 +94,10 @@ class BridgeClient(
     private val asked = object : LinkedHashMap<String, Asked>() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Asked>?): Boolean = size > MAX_ASKED
     }
+    /** The client each agent last named on this socket, by the agent's id, for [clientOf]. The oldest goes past 64. */
+    private val agentClients = object : LinkedHashMap<String, String>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > MAX_AGENT_CLIENTS
+    }
     /**
      * Asked about every agent frame but the ping, before anything else reads it (quick task 261216-j18): a protected
      * session answers it, holds it with a `hold` result, or passes it with null. [replay] does not ask it again.
@@ -416,6 +420,8 @@ class BridgeClient(
         }
         stopPing()
         reconnectTask?.cancel(false)
+        // Another terminal may answer this time, and its agents name themselves.
+        synchronized(agentClients) { agentClients.clear() }
         if (socket != null && !dropped) endSession()
         if (pairingPurpose != null) failedReconnects = 0
         connectionGeneration += 1
@@ -515,11 +521,17 @@ class BridgeClient(
 
     /**
      * The client the hub named on a frame, read at the top level only: `payload.params` is the agent's own text.
-     * Without one, the visual-session sidecar's client, which the server allowlists. Null when neither is there.
+     * Without one, the visual-session sidecar's client, which the server allowlists. Only an action carries that, so a
+     * read counts as the client its agent last named on this socket, as `resolveMcpClientLabel` of FSB's
+     * `extension/ws/mcp-tool-dispatcher.js` has it. Null when the agent named none, or the frame names no agent.
      */
     private fun clientOf(text: String): String? = runCatching {
         val stamped = (org.json.JSONObject(text).opt("client") as? String)?.trim()?.takeIf { it.isNotEmpty() }
-        stamped?.take(VisualCall.MAX_CLIENT) ?: VisualCall.of(text)?.client
+        val named = stamped?.take(VisualCall.MAX_CLIENT) ?: VisualCall.of(text)?.client
+        val agent = EnvelopeCodec.field(text, "agentId") ?: return@runCatching named
+        synchronized(agentClients) {
+            if (named == null) agentClients[agent] else named.also { agentClients[agent] = it }
+        }
     }.getOrNull()
 
     private fun startPing(webSocket: WebSocket) {
@@ -658,6 +670,7 @@ class BridgeClient(
         const val PING_MS = 25_000L
         const val STALLED_AFTER = 5
         private const val MAX_ASKED = 256
+        private const val MAX_AGENT_CLIENTS = 64
         private val ROUTED = setOf(
             "mcp:read-page",
             "mcp:get-dom",
