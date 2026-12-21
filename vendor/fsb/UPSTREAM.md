@@ -45,6 +45,8 @@ On 2026-12-21 the owner asked for the phone support to go into FSB itself. It is
 - The tests that read the app's Kotlin files read a copy of its words in `test/phone-words.ts`. Update that copy when `ResultWords.kt` or `SessionEnd.kt` changes.
 - Comments name no quick task, and the three stale `bridge.ts` comments above are corrected.
 
-Until PR 226 merges, this tree is still what the app is built and tested against. A server change made here has to be made there too. Once it merges, vendor again from `main`: the phone work is then upstream's own.
+PR 226 merged into [PR 212](https://github.com/fullselfbrowsing/FSB/pull/212)'s branch on 2026-12-21, at `b51e9574f`. The change this tree got after that, the `settings` tool for a phone with the refusal words of quick tasks 261221-5q5, 261221-5vr and 261221-6gm, is `9933a1707` on the same branch, pushed at the owner's request.
+
+Until PR 212 merges, this tree is still what the app is built and tested against. A server change made here has to be made on that branch too; ask the owner before pushing there. That branch also has two server fixes that this tree does not have: `672dec232` and `e7c43e94c`. Once PR 212 merges, vendor again from `main`: the phone work is then upstream's own.
 
 Do not push this tree itself to fullselfbrowsing/FSB.
