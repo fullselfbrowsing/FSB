@@ -2,6 +2,7 @@ package com.fullselfbrowsing.phone.shell
 
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -46,6 +47,8 @@ class ConfirmationActivity : ComponentActivity() {
         }
         shown = WeakReference(this)
         enableEdgeToEdge()
+        // This old translucent theme leaves the system bars to Android, which paints them black over the app behind.
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 answer(false)
@@ -71,7 +74,7 @@ class ConfirmationActivity : ComponentActivity() {
     override fun onDestroy() {
         if (shown?.get() === this) {
             shown = null
-            PhoneAccessibilityService.active?.confirmationClosed()
+            PhoneAccessibilityService.active?.ownScreenClosed()
         }
         super.onDestroy()
     }

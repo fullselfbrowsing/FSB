@@ -16,6 +16,9 @@ object KillSwitch {
      */
     const val RED = 0xFFDC2626
 
+    /** Why the agent stopped, when the owner stopped it. Every other stop gives its own reason. */
+    const val BY_OWNER = "You stopped the agent."
+
     fun revoke(filesDir: File, disableSelf: () -> Unit = {}) {
         val file = File(filesDir, SESSION_FILE)
         if (file.isFile) {

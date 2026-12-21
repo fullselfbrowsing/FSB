@@ -9,23 +9,31 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.widget.RemoteViews
 import com.fullselfbrowsing.phone.shell.ConsentActivity
 import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.shell.HandsetState
 
 /**
- * The agent notification's state, in the order the notification has always checked it. A dropped binding that waits
- * for the owner, with Reconnect automatically off, is "Disconnected", since nothing retries.
+ * The agent notification's one line, in the order the notification has always checked it. A dropped binding that waits
+ * for the owner, with Reconnect automatically off, is "Agent disconnected", since nothing retries.
  */
 internal fun notificationState(bound: Boolean, reconnecting: Boolean, paused: Boolean, waiting: Boolean = false): String = when {
-    !bound -> "Waiting for pairing"
-    reconnecting -> if (waiting) "Disconnected" else "Reconnecting to terminal"
-    paused -> "Paused"
-    else -> "Bound"
+    !bound -> "Waiting to pair"
+    reconnecting -> if (waiting) "Agent disconnected" else "Reconnecting"
+    paused -> "Agent paused"
+    else -> "Agent connected"
 }
 
-/** The agent notification's text: the state, then what Kill does. */
-internal fun notificationText(state: String) = "$state. Kill stops the agent and turns FSB off."
+/** What Kill does: the notification's text, for whatever shows it without its layout, such as a watch. */
+internal const val KILL_EXPLAINS = "Kill stops the agent and turns FSB off."
+
+/**
+ * The stopped notification: its title, and the text under it. The owner's own stop is one line, since they know
+ * why; any other stop keeps its reason.
+ */
+internal fun stoppedNotice(reason: String): Pair<String, String?> =
+    if (reason == KillSwitch.BY_OWNER) "You stopped the agent" to null else "Agent stopped" to reason
 
 class AgentNotifier(
     private val service: Service,
@@ -46,8 +54,8 @@ class AgentNotifier(
 
     /**
      * Puts the notification back after the owner swipes it away, which Android 14 and later allow for a foreground
-     * service's notification. It is posted as the foreground notification again, so it stays ongoing and red; if
-     * the system refuses that, it is posted as a plain update.
+     * service's notification. It is posted as the foreground notification again, so it stays ongoing; if the
+     * system refuses that, it is posted as a plain update.
      */
     fun repost() {
         runCatching {
@@ -68,28 +76,32 @@ class AgentNotifier(
             Intent(service, service.javaClass).setAction(KillSwitch.REPOST),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val text = notificationText(
-            notificationState(HandsetState.bound.value, HandsetState.reconnecting.value, HandsetState.paused.value,
-                HandsetState.waiting.value),
-        )
+        val state = notificationState(HandsetState.bound.value, HandsetState.reconnecting.value, HandsetState.paused.value,
+            HandsetState.waiting.value)
+        // One line with Kill on it needs a layout of FSB's own; Android still draws the icon and the frame, in its own
+        // colours. Android opens out the notification at the top of the shade by itself, so the opened view is the same
+        // line, with Android's own Kill under it as a second way to the same stop.
+        // In a group of its own: Android otherwise stacks it with an app request, and the stack hides Kill.
+        val line = RemoteViews(service.packageName, R.layout.notification_agent).apply {
+            setTextViewText(R.id.agent_state, state)
+            setTextViewText(R.id.agent_kill_label, "Kill")
+            setContentDescription(R.id.agent_kill, "Kill the agent")
+            setOnClickPendingIntent(R.id.agent_kill, kill)
+        }
         val builder = Notification.Builder(service, CHANNEL)
             .setSmallIcon(R.drawable.ic_agent)
-            .setContentTitle("Full Self Browsing")
-            .setContentText(text)
-            .setStyle(Notification.BigTextStyle().bigText(text))
-            .setColor(KillSwitch.RED.toInt())
-            .setColorized(true)
+            .setContentTitle(state)
+            .setContentText(KILL_EXPLAINS)
+            .setStyle(Notification.DecoratedCustomViewStyle())
+            .setCustomContentView(line)
+            .setCustomBigContentView(line)
+            .setGroup(CHANNEL)
+            .setShowWhen(false)
             .setContentIntent(openControls())
             .setDeleteIntent(repost)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .addAction(
-                Notification.Action.Builder(
-                    Icon.createWithResource(service, R.drawable.ic_agent),
-                    "Kill",
-                    kill,
-                ).build(),
-            )
+            .addAction(Notification.Action.Builder(Icon.createWithResource(service, R.drawable.ic_agent), "Kill", kill).build())
         // minSdk is 30; Android 12 and later may otherwise hold a foreground service's notification back for seconds.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         return builder.build()
@@ -107,19 +119,16 @@ class AgentNotifier(
         badge.clearActing()
     }
 
-    fun showStopped(explanation: String) {
-        val manager = service.getSystemService(NotificationManager::class.java)
-        manager.notify(
-            STOPPED_ID,
-            Notification.Builder(service, CHANNEL)
-                .setSmallIcon(R.drawable.ic_agent)
-                .setContentTitle("Agent stopped")
-                .setContentIntent(openControls())
-                .setContentText(explanation)
-                .setStyle(Notification.BigTextStyle().bigText(explanation))
-                .setAutoCancel(true)
-                .build(),
-        )
+    fun showStopped(reason: String) {
+        val (title, why) = stoppedNotice(reason)
+        val builder = Notification.Builder(service, CHANNEL)
+            .setSmallIcon(R.drawable.ic_agent)
+            .setContentTitle(title)
+            .setContentIntent(openControls())
+            .setShowWhen(false)
+            .setAutoCancel(true)
+        why?.let { builder.setContentText(it).setStyle(Notification.BigTextStyle().bigText(it)) }
+        service.getSystemService(NotificationManager::class.java).notify(STOPPED_ID, builder.build())
     }
 
     companion object {

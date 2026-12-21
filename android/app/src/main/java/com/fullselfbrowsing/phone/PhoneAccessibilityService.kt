@@ -752,7 +752,10 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = foregroundInfo().packageName
-            badge.suppress(pkg == packageName || gateVisible || ConfirmationActivity.isShowing() || locked())
+            // By FSB's own screens too, not only by the window in front: while Android draws one again for a new theme,
+            // no window of FSB's can be read, and the pill came back over it. Each asks again as it closes.
+            badge.suppress(pkg == packageName || gateVisible || ConfirmationActivity.isShowing() ||
+                ConsentActivity.showing || PairScanActivity.showing || locked())
         }
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
             // The status pill's own clock ticks every second and is not a change to the screen being driven.
@@ -1429,7 +1432,8 @@ class PhoneAccessibilityService : AccessibilityService() {
         startActivity(intent)
     }
 
-    internal fun confirmationClosed() {
+    /** One of FSB's own screens closed: the pill may come back, if the app behind it is another. */
+    internal fun ownScreenClosed() {
         mainExecutor.execute {
             badge.suppress(gateVisible || deviceUiVisible() || foregroundInfo().packageName == packageName || locked())
         }
@@ -1491,7 +1495,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     /** Only the live, connected instance re-posts, and never after a stop: a swipe cannot bring the agent back. */
     private fun repostNotification() = synchronized(notificationLock) { if (active === this && ::notifier.isInitialized && !supervisor.selfDisabled) notifier.repost() }
 
-    internal fun stopAgent(reason: String = "You stopped the agent.") {
+    internal fun stopAgent(reason: String = KillSwitch.BY_OWNER) {
         debugLog.event("agent stopped:", reason)
         HandsetState.stop(this, reason)
         mainExecutor.execute { if (::notifier.isInitialized) notifier.showStopped(reason) }

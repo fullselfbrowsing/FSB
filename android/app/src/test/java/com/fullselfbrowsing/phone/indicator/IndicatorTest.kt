@@ -294,16 +294,23 @@ class IndicatorTest {
     // Quick task 261216-9nc (D-04): the red Kill notification that comes back after a swipe.
 
     @Test
-    fun theNotificationStatesTheBindingThenWhatKillDoes() {
+    fun theNotificationStatesTheBindingOnOneLine() {
         for (reconnecting in listOf(true, false)) for (paused in listOf(true, false)) {
-            assertEquals("Waiting for pairing", notificationState(false, reconnecting, paused))
+            assertEquals("Waiting to pair", notificationState(false, reconnecting, paused))
         }
-        for (paused in listOf(true, false)) assertEquals("Reconnecting to terminal", notificationState(true, true, paused))
-        assertEquals("Paused", notificationState(bound = true, reconnecting = false, paused = true))
-        assertEquals("Bound", notificationState(bound = true, reconnecting = false, paused = false))
-        assertEquals("Bound. Kill stops the agent and turns FSB off.", notificationText("Bound"))
-        assertEquals("Waiting for pairing. Kill stops the agent and turns FSB off.",
-            notificationText(notificationState(bound = false, reconnecting = false, paused = false)))
+        for (paused in listOf(true, false)) assertEquals("Reconnecting", notificationState(true, true, paused))
+        assertEquals("Agent paused", notificationState(bound = true, reconnecting = false, paused = true))
+        assertEquals("Agent connected", notificationState(bound = true, reconnecting = false, paused = false))
+        assertEquals("Kill stops the agent and turns FSB off.", KILL_EXPLAINS)
+    }
+
+    /** The redesign (Phase 11): the owner's own stop is one line; any other stop still says why. */
+    @Test
+    fun theStoppedNoticeIsOneLineOnlyWhenTheOwnerStoppedIt() {
+        assertEquals("You stopped the agent" to null, stoppedNotice(KillSwitch.BY_OWNER))
+        assertEquals("Agent stopped" to "Advanced Protection is enabled.", stoppedNotice("Advanced Protection is enabled."))
+        val service = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt").readText()
+        assertTrue(service.contains("internal fun stopAgent(reason: String = KillSwitch.BY_OWNER) {"))
     }
 
     @Test
@@ -314,28 +321,42 @@ class IndicatorTest {
     }
 
     @Test
-    fun theAgentNotificationIsRedImmediateSaysKillAndComesBackAfterASwipe() {
+    fun theAgentNotificationHasARedKillOnItsLineIsImmediateAndComesBackAfterASwipe() {
         val notifier = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/AgentNotifier.kt").readText()
         val status = notifier.substringAfter("private fun statusNotification(): Notification {").substringBefore("\n    }\n")
-        // The action says Kill, and nothing on the notification says Stop.
-        assertTrue(Regex("\"Kill\",\\s*kill,").containsMatchIn(status))
+        // The button and the action under it say Kill, and nothing on the notification says Stop.
+        assertTrue(status.contains("\"Kill\", kill).build()"))
+        assertTrue(status.contains("setTextViewText(R.id.agent_kill_label, \"Kill\")"))
         assertFalse(notifier.contains("\"Stop\""))
         assertTrue(status.contains("setAction(KillSwitch.ACTION)"))
-        // Red and colorized, as the foreground service's own notification: exactly the owner's #dc2626.
+        // The redesign (Phase 11): the row keeps Android's own colours and only the Kill button on it is red, exactly
+        // the owner's #dc2626. It stops the agent as the action does, says so aloud, and is as tall as the row.
         assertEquals(0xFFDC2626, KillSwitch.RED)
-        assertEquals(0xFFDC2626.toInt(), KillSwitch.RED.toInt())
-        assertTrue(status.contains(".setColor(KillSwitch.RED.toInt())"))
-        assertTrue(status.contains(".setColorized(true)"))
+        assertFalse(status.contains("setColorized(") || status.contains(".setColor("))
+        assertTrue(status.contains(".setStyle(Notification.DecoratedCustomViewStyle())"))
+        assertTrue(status.contains(".setCustomContentView(line)"))
+        // Android opens out the top notification by itself: the view it opens has the red button too. Without one of
+        // FSB's own, Android 15 makes a view with no Kill on it.
+        assertTrue(status.contains(".setCustomBigContentView(line)"))
+        assertTrue(status.contains("setOnClickPendingIntent(R.id.agent_kill, kill)"))
+        assertTrue(status.contains("setContentDescription(R.id.agent_kill, \"Kill the agent\")"))
+        val line = repoFile("android/app/src/main/res/layout/notification_agent.xml").readText()
+        assertTrue(line.contains("@drawable/notification_kill"))
+        assertTrue(line.substringAfter("@+id/agent_kill\"").substringBefore(">").contains("android:layout_height=\"48dp\""))
+        assertTrue(repoFile("android/app/src/main/res/drawable/notification_kill.xml").readText().contains("\"#dc2626\""))
         // Updates to a notification still showing do not alert again (review IN-08). A re-post after a swipe is a
         // new post, which may alert once on this channel: DEVICE-GAP lists it as a device check.
         assertTrue(status.contains(".setOnlyAlertOnce(true)"))
         // Shown at once on Android 12 and later, behind the version check minSdk 30 needs.
         assertTrue(status.contains("if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) " +
             "builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)"))
-        // The same text in the collapsed and the expanded notification.
-        assertTrue(status.contains("notificationText("))
-        assertTrue(status.contains(".setContentText(text)"))
-        assertTrue(status.contains(".setStyle(Notification.BigTextStyle().bigText(text))"))
+        assertTrue(status.contains(".setContentTitle(state)"))
+        assertTrue(status.contains(".setContentText(KILL_EXPLAINS)"))
+        // Android stacks an app's notifications by itself, and a stack shows no buttons: the agent's and each request
+        // stand in groups of their own.
+        assertTrue(status.contains(".setGroup(CHANNEL)"))
+        assertTrue(repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/RequestNotifier.kt").readText()
+            .contains(".setGroup(\"\$CHANNEL.\$pkg\")"))
         // A swipe sends REPOST to the service, under a request code no other PendingIntent uses.
         assertTrue(status.contains(".setDeleteIntent(repost)"))
         val repost = status.substringAfter("val repost = PendingIntent.getService(").substringBefore("\n        )\n")
@@ -396,17 +417,16 @@ class IndicatorTest {
     @Test
     fun withReconnectOffTheNotificationSaysDisconnected() {
         // Quick task 261216-hhy, answer 8: a dropped binding that nothing retries is not "Reconnecting".
-        assertEquals("Disconnected", notificationState(bound = true, reconnecting = true, paused = false, waiting = true))
-        assertEquals("Disconnected", notificationState(bound = true, reconnecting = true, paused = true, waiting = true))
+        assertEquals("Agent disconnected", notificationState(bound = true, reconnecting = true, paused = false, waiting = true))
+        assertEquals("Agent disconnected", notificationState(bound = true, reconnecting = true, paused = true, waiting = true))
         // Unbound stays as it was, waiting or not.
         for (reconnecting in listOf(true, false)) {
-            assertEquals("Waiting for pairing", notificationState(bound = false, reconnecting = reconnecting, paused = false, waiting = true))
+            assertEquals("Waiting to pair", notificationState(bound = false, reconnecting = reconnecting, paused = false, waiting = true))
         }
         // Not reconnecting: waiting changes nothing.
-        assertEquals("Bound", notificationState(bound = true, reconnecting = false, paused = false, waiting = true))
-        assertEquals("Paused", notificationState(bound = true, reconnecting = false, paused = true, waiting = true))
-        assertEquals("Reconnecting to terminal", notificationState(bound = true, reconnecting = true, paused = false, waiting = false))
-        assertEquals("Disconnected. Kill stops the agent and turns FSB off.", notificationText("Disconnected"))
+        assertEquals("Agent connected", notificationState(bound = true, reconnecting = false, paused = false, waiting = true))
+        assertEquals("Agent paused", notificationState(bound = true, reconnecting = false, paused = true, waiting = true))
+        assertEquals("Reconnecting", notificationState(bound = true, reconnecting = true, paused = false, waiting = false))
         // The notification reads the service's own flag, appended after the three it always read.
         val notifier = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/AgentNotifier.kt").readText()
         val status = notifier.substringAfter("private fun statusNotification(): Notification {").substringBefore("\n    }\n")

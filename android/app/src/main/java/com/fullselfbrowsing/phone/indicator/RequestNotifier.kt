@@ -69,6 +69,8 @@ object RequestNotifier {
                         ),
                     )
                     .setContentIntent(openRules(context))
+                    // Each in a group of its own, so Android never stacks requests where Grant and Deny do not show.
+                    .setGroup("$CHANNEL.$pkg")
                     .setOnlyAlertOnce(true)
                     .setAutoCancel(true)
                     .setVisibility(visibility)

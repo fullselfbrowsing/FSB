@@ -19,6 +19,13 @@ class AppAccessStopsTest {
         val block = service.substringAfter("if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {")
             .substringBefore("\n        }\n")
         assertTrue(block, block.contains("badge.suppress(pkg == packageName"))
+        // FSB's own screens hold the pill back by their flags as well, and each asks again once it has closed.
+        assertTrue(block, block.contains("ConsentActivity.showing || PairScanActivity.showing"))
+        for (screen in listOf("ConsentActivity", "PairScanActivity")) {
+            val stop = repoFile("$MAIN/shell/$screen.kt").substringAfter("override fun onStop() {").substringBefore("\n    }\n")
+            assertTrue(screen, stop.contains("if (!isChangingConfigurations) PhoneAccessibilityService.active?.ownScreenClosed()"))
+            assertTrue(screen, stop.indexOf("showing = false") in 0 until stop.indexOf("ownScreenClosed()"))
+        }
         for (gone in listOf("stopAgent(", "selfDisabled", "AppAccess.", ".permissioncontroller")) {
             assertFalse("the window-state block still holds $gone", block.contains(gone))
         }

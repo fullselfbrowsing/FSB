@@ -6,13 +6,17 @@ import android.os.Bundle
 import android.os.Parcelable
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -47,20 +51,24 @@ class ReplyGrantActivity : ComponentActivity() {
         }
         registered = true
         opened += 1
+        enableEdgeToEdge()
         setContent {
             FsbProductTheme {
-                Column(
-                    Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).padding(24.dp),
-                ) {
-                    Text("Share a reply action", color = FsbTokens.color(FsbTokens.productAccent))
-                    Text("App: ${reply.packageName}")
-                    Text("Conversation selected in the app: ${reply.destination}")
-                    Text("Sharing resumes the paired agent. You will review the message before it sends.")
-                    Button(onClick = {
-                        if (hasWindowFocus() && service.acceptReplyGrant(reply)) setResult(RESULT_OK)
-                        finish()
-                    }) { Text("Share and resume agent") }
-                    Button(onClick = { finish() }) { Text("Cancel") }
+                // The app's own background and ink: without them the words were black on Android's dark grey window.
+                Surface(Modifier.fillMaxSize(), color = colors.background, contentColor = colors.onBackground) {
+                    Column(
+                        Modifier.windowInsetsPadding(WindowInsets.systemBars).verticalScroll(rememberScrollState()).padding(24.dp),
+                    ) {
+                        Text("Share a reply action", color = colors.primary)
+                        Text("App: ${reply.packageName}")
+                        Text("Conversation selected in the app: ${reply.destination}")
+                        Text("Sharing resumes the paired agent. You will review the message before it sends.")
+                        Button(onClick = {
+                            if (hasWindowFocus() && service.acceptReplyGrant(reply)) setResult(RESULT_OK)
+                            finish()
+                        }) { Text("Share and resume agent") }
+                        Button(onClick = { finish() }) { Text("Cancel") }
+                    }
                 }
             }
         }

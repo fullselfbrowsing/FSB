@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.bridge.PairingPayload
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -190,6 +191,7 @@ class PairScanActivity : ComponentActivity() {
     override fun onStop() {
         showing = false
         super.onStop()
+        if (!isChangingConfigurations) PhoneAccessibilityService.active?.ownScreenClosed()
     }
 
     private fun frameRead() {

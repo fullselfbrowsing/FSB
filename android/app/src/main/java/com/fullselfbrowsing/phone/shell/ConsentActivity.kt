@@ -315,6 +315,7 @@ class ConsentActivity : ComponentActivity() {
         // Leaving the app locks the Vault tab, unless the tab just opened a file picker. Rotation does not count.
         if (!isChangingConfigurations) VaultLock.leave(SystemClock.elapsedRealtime())
         super.onStop()
+        if (!isChangingConfigurations) PhoneAccessibilityService.active?.ownScreenClosed()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
