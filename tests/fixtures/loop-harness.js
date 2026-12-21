@@ -20,6 +20,11 @@
  * that port is a scripted host: it answers the model question itself and
  * streams each scripted reply through pi-ai's faux provider, so the loop reads
  * real deltas. Call loadPi() once before the first pi world.
+ *
+ * Before a trim the pi engine asks the model for a summary. That request is
+ * not a step of the run, so it has a queue (model.pushSummary) and a record
+ * (model.summaries) of its own. One that was not scripted gets a provider
+ * error, and the run then trims without a summary.
  */
 
 const fs = require('fs');
@@ -260,6 +265,12 @@ function normalizePiRequest(context) {
   return out;
 }
 
+// The request the pi engine makes before a trim, told by its own system prompt (loop-context.js SUMMARY_SYSTEM).
+function isSummaryRequest(context) {
+  const first = ((context && context.messages) || [])[0];
+  return !!first && first.role === 'system' && /^You are a context summarization assistant\./.test(String(first.content));
+}
+
 // A chrome.runtime port pair. Messages are copied as JSON and arrive in order,
 // including those posted just before a disconnect; a port that disconnected
 // hears nothing more, and the other side hears onDisconnect.
@@ -351,9 +362,12 @@ function createWorld(options) {
 
   // ---- scripted model --------------------------------------------------
   const queue = [];
+  const summaryQueue = [];
   const model = world.model = {
     requests: [],
+    summaries: [],   // the pi engine's summary requests, in order; `before` is how many requests the run had made
     push(...replies) { queue.push(...replies); return model; },
+    pushSummary(...replies) { summaryQueue.push(...replies); return model; },
     remaining: () => queue.length,
     bodies: () => model.requests.map((r) => r.body),
     normalized: () => model.requests.map((r) => (r.pi ? normalizePiRequest(r.body) : normalizeRequest(r.provider, r.body)))
@@ -409,15 +423,21 @@ function createWorld(options) {
   }
   async function streamPi(port, message, signal) {
     const request = { provider: opts.provider, pi: true, model: message.model, body: message.context, options: message.options, at: clock.now() };
-    model.requests.push(request);
-    const n = model.requests.length;
+    const summary = isSummaryRequest(message.context);
+    const replies = summary ? summaryQueue : queue;
+    if (summary) model.summaries.push(Object.assign(request, { before: model.requests.length })); else model.requests.push(request);
+    const n = (summary ? model.summaries : model.requests).length;
     const send = (event) => { try { port.postMessage({ type: 'event', event: wirePiEvent(event) }); } catch (_error) { /* the worker left */ } };
-    if (queue.length === 0) {
+    if (summary && replies.length === 0) {
+      send({ type: 'error', reason: 'error', error: faux.fauxAssistantMessage('', { stopReason: 'error', errorMessage: '503: scripted model: no summary was scripted' }) });
+      return;
+    }
+    if (replies.length === 0) {
       world.violations.push('unexpected model request #' + n);
       send({ type: 'error', reason: 'error', error: faux.fauxAssistantMessage('', { stopReason: 'error', errorMessage: '599: scripted model: no reply left' }) });
       return;
     }
-    const spec = queue.shift();
+    const spec = replies.shift();
     const core = faux.createFauxCore({ api: 'faux', provider: opts.provider });
     const seen = {};
     core.setResponses([() => piStep(spec, request, n, seen)]);
@@ -731,7 +751,7 @@ function createWorld(options) {
   world.terminals = (sessionId) => world.lifecycle.filter((m) => (!sessionId || m.sessionId === sessionId) && (m.action === 'automationComplete' || m.action === 'automationError'));
   world.actions = (tabId) => world.page(tabId || Array.from(world.tabs.keys())[0]).log.map((entry) => entry.verb);
   // Scripted-model strictness: every reply used, no request left unanswered.
-  world.problems = () => world.violations.concat(queue.length ? ['unused scripted replies: ' + queue.length] : []);
+  world.problems = () => world.violations.concat(queue.length ? ['unused scripted replies: ' + queue.length] : [], summaryQueue.length ? ['unused scripted summaries: ' + summaryQueue.length] : []);
   return world;
 }
 

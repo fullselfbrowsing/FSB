@@ -9,12 +9,13 @@
  * One global: FsbPi.
  */
 import { Agent } from '@earendil-works/pi-agent-core';
-import { PI_AI_VERSION } from '@earendil-works/pi-ai';
+import { PI_AI_VERSION, normalizeContext } from '@earendil-works/pi-ai';
 import { PORT_NAME, askOverPort, portStreamFn, portOptions, applyEvent } from './port-stream.js';
 
 globalThis.FsbPi = Object.freeze({
   version: PI_AI_VERSION,
   Agent,
+  normalizeContext,   // a prompt and messages as the transcript a model call takes (the summary before a trim)
   PORT_NAME,
   portStreamFn,
   askOverPort,

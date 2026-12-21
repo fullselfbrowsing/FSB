@@ -298,10 +298,12 @@
   }
 
   // Counts one model step: tokens, cost, the analytics the control panel
-  // reads, and the session fields the heartbeat and the dashboard read.
-  function recordUsage(run, usage) {
+  // reads, and the session fields the heartbeat and the dashboard read. A
+  // model call that is not a step of the run (the pi engine's summary) passes
+  // `beside`: its tokens and cost count, the step does not.
+  function recordUsage(run, usage, beside) {
     const { session, settings } = run;
-    run.step += 1;
+    if (!beside) run.step += 1;
     run.usage.input += usage.input;
     run.usage.output += usage.output;
     try {

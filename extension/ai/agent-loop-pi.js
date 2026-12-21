@@ -14,6 +14,8 @@
  *                   skipped; a completion claim can be held; no call starts
  *                   after the time limit
  *   finishTurn      notes, the step and time limits, the trim, the end
+ *                   (before a trim drops anything, the model writes a summary
+ *                   of what goes: summarise)
  *   the model call  output cap, the time limit, the request scrub, and the
  *                   wrap-up turn, where the model writes the report
  *
@@ -55,6 +57,11 @@
     retryDelayMaxMs: 30000,
     callMs: 120000,                // one model call, before pi-ai gives up on it
     callLocalMs: 300000,
+    summaryMs: 60000,              // the summary before a trim: the longest one call may take
+    summaryLocalMs: 300000,        // the same for LM Studio
+    summaryShare: 0.15,            // all summaries of a run together, as a share of its time limit
+    summaryLeastMs: 15000,         // with less time than this for one, the trim goes without
+    summaryMargin: 4096,           // tokens of the window a summary request leaves free, as pi-ai does before it lowers maxTokens
     modelAskMs: 10000,             // the offscreen document names the model
     outputCapMax: 16384,           // the output cap may grow to this after a reply that used it all up on reasoning
     outsideEndMs: 8000,            // how long to wait for whoever ended the session to say so
@@ -127,9 +134,10 @@
       resultChars: budget.resultChars, outputCap: settings.outputCap, tokenScale: 1,
       history: [],   // Tools.signIn writes its note here; each turn hands it to pi
       step: 0, shots: [], knownTabs: new Set(), notes: [],
+      summaryLeft: Math.floor(settings.timeLimitMs * LIMITS.summaryShare),   // time the summaries before a trim may still take
       failures: 0, tally: {}, debt: null, refusalAsked: false, lastUrl: '', lastLine: '', reason: '', persistedTab: session.tabId,
       usage: { input: 0, output: 0, cost: 0 }, ended: false,
-      agent: null, batch: null, ending: null, limit: null, wrapping: null, report: '',
+      agent: null, model: null, batch: null, ending: null, limit: null, wrapping: null, report: '',
       // The side-panel conversation this run continues; MCP run_task runs have none.
       conversation: session.conversationId && options.source !== 'mcp' ? session.conversationId : null,
       earlier: null, saved: false, streamed: { line: '', at: 0 },
@@ -296,11 +304,23 @@
   }
 
   const connect = () => chrome.runtime.connect({ name: Pi.PORT_NAME });
+  const viaPort = Pi.portStreamFn({ connect, prepare: scrubbed });
+
+  // What every model call of a run asks of pi-ai besides the messages.
+  function callOptions(run, signal, maxTokens) {
+    const { providerKey, model } = run.settings;
+    const options = {
+      signal, maxTokens,
+      maxRetries: LIMITS.retries, maxRetryDelayMs: LIMITS.retryDelayMaxMs, timeoutMs: providerKey === 'lmstudio' ? LIMITS.callLocalMs : LIMITS.callMs
+    };
+    // Temperature 0, as the next loop sends it, except where OpenAI's reasoning models refuse one.
+    if (!(providerKey === 'openai' && /^(gpt-5(?:$|[.-])|o\d+(?:$|[.-]))/i.test(String(model)))) options.temperature = 0;
+    return options;
+  }
 
   // Pi's stream function for this run: the port to the offscreen document,
   // with the run's output cap, its time limit and, on the last turn, no tools.
   function streamFor(run) {
-    const viaPort = Pi.portStreamFn({ connect, prepare: scrubbed });
     return function stream(model, context, options) {
       run.setInFlight({ phase: 'model' });
       overlay(run, 'thinking', run.wrapping ? 'Writing the report' : (run.lastLine || 'Planning the next step'));
@@ -315,13 +335,7 @@
       const left = run.deadline - Date.now();
       if (left <= 0) expire();
       const timer = left > 0 ? setTimeout(expire, left) : null;
-      const { providerKey, model: modelId } = run.settings;
-      const extra = {
-        signal: controller.signal, maxTokens: run.outputCap,
-        maxRetries: LIMITS.retries, maxRetryDelayMs: LIMITS.retryDelayMaxMs, timeoutMs: providerKey === 'lmstudio' ? LIMITS.callLocalMs : LIMITS.callMs
-      };
-      // Temperature 0, as the next loop sends it, except where OpenAI's reasoning models refuse one.
-      if (!(providerKey === 'openai' && /^(gpt-5(?:$|[.-])|o\d+(?:$|[.-]))/i.test(String(modelId)))) extra.temperature = 0;
+      const extra = callOptions(run, controller.signal, run.outputCap);
       if (run.wrapping) extra.toolChoice = 'none';
       const events = viaPort(model, context, Object.assign({}, options, extra));
       const settle = () => { clearTimeout(timer); if (outer) outer.removeEventListener('abort', cancel); };
@@ -330,8 +344,62 @@
     };
   }
 
+  /**
+   * The model's summary of what a trim is about to drop (Context.trim), or ''
+   * when there is none: the trim then goes on as it does without one. Nothing
+   * that goes wrong here ends the run. One call with no tools, on its own
+   * short prompt and with no cache write, limited in time each and all
+   * together, so a slow local model gets one and then plain trims. Its tokens
+   * and cost count; it is not a step.
+   */
+  async function summarise(run, history, trimmed) {
+    const { settings, budget } = run;
+    const local = settings.providerKey === 'lmstudio';
+    const ms = Math.min(local ? LIMITS.summaryLocalMs : LIMITS.summaryMs, run.summaryLeft, run.deadline - Date.now());
+    if (!budget.summaryTokens || ms < LIMITS.summaryLeastMs) return '';
+    const startedAt = Date.now();
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    let timer = null;
+    let result = { text: '', refused: 'it did not fit the window' };
+    let usage = {};
+    try {
+      // The summary, and as much room again as the run's replies get: a model that reasons spends output on that first.
+      const maxTokens = budget.summaryTokens + run.outputCap;
+      const chars = Math.floor((settings.windowTokens - maxTokens - LIMITS.summaryMargin) / run.tokenScale) * 4;
+      const request = Context.summaryRequest(history, trimmed, { task: run.session.task, tokens: budget.summaryTokens, chars });
+      if (request) {
+        run.setInFlight({ phase: 'model' });
+        overlay(run, 'thinking', 'Summarising earlier steps');
+        run.signal.addEventListener('abort', cancel, { once: true });
+        if (run.signal.aborted) cancel();
+        timer = setTimeout(cancel, ms);
+        if (typeof root.ensureLatticeOffscreen === 'function') await root.ensureLatticeOffscreen();
+        const context = Pi.normalizeContext({ systemPrompt: request.system, messages: [note(request.text)] });
+        const reply = await viaPort(run.model, context, Object.assign(callOptions(run, controller.signal, maxTokens), { apiKey: run.apiKey, sessionId: run.sessionId, cacheRetention: 'none' })).result();
+        usage = (reply && reply.usage) || {};
+        result = Context.readSummary(reply, budget.summaryTokens);
+      }
+    } catch (error) {
+      result = { text: '', refused: (error && error.message) || String(error) };
+    } finally {
+      clearTimeout(timer);
+      run.signal.removeEventListener('abort', cancel);
+      run.summaryLeft -= Date.now() - startedAt;
+    }
+    const input = (usage.input || 0) + (usage.cacheRead || 0) + (usage.cacheWrite || 0);
+    if (input || usage.output) Provider.recordUsage(run, { input, output: usage.output || 0 }, true);
+    if (!run.stopped()) {
+      log(result.text ? 'info' : 'warn', result.text ? 'Pi loop summarised earlier steps' : 'Pi loop trims without a summary', {
+        sessionId: run.sessionId, step: run.step, ms: Date.now() - startedAt, inputTokens: input, outputTokens: usage.output || 0,
+        chars: result.text.length, reason: result.text ? null : Context.clip(result.refused, 200)
+      });
+    }
+    return result.text;
+  }
+
   // Decides what a provider error means: { retry }, { failed: text }, { refused: text }.
-  function recover(run, message) {
+  async function recover(run, message) {
     const text = String(message.errorMessage || 'the provider returned no reply');
     const status = statusOf(text);
     const error = { status, message: text, providerError: text };
@@ -355,7 +423,7 @@
     if (status === 400 && run.outputCap > run.settings.outputCap) { run.outputCap = run.settings.outputCap; run.capFixed = true; return { retry: true }; }   // the raised cap may be what was rejected
     if (!run.overflowTrimmed && (status === 400 || status === 413) && /context|too long|too many tokens|token limit|exceeds/i.test(text)) {
       run.overflowTrimmed = true;                                    // the history was larger than estimated: shorten hard, once
-      if (fit(run, null, true)) return { retry: true };
+      if (await fit(run, null, true)) return { retry: true };
     }
     if (status === 400 || status === 404 || status === 413 || status === 422) return { failed: 'API rejected request (' + status + '): ' + Context.clip(text, 300) };
     if (status === 429) return { failed: 'The model provider is rate limiting this key. The run stopped after ' + (LIMITS.retries + 1) + ' attempts. Wait a minute and try again.' };
@@ -409,7 +477,7 @@
     const content = [{ type: 'text', text: result.text }];
     const shot = call.name === 'capture_screenshot' ? run.shots.find((s) => s.callId === call.id && s.data) : null;
     if (shot) content.push({ type: 'image', data: shot.data, mimeType: shot.mimeType });
-    return { content, details: { outcome: kind }, isError: result.isError };
+    return { content, details: { outcome: kind, url: run.lastUrl }, isError: result.isError };   // the address is for the summary before a trim
   }
 
   // FSB's tools as pi tools. The three closing tools only end the run:
@@ -479,10 +547,13 @@
   /**
    * Shortens old tool results once the history passes its share of the
    * window (Context.trim). The history is changed in place, in pi's list and
-   * in the turn's, so later requests extend the shortened one.
-   * `hard` halves it, after a provider said it was too long.
+   * in the turn's, so later requests extend the shortened one. Before that the
+   * model is given what is about to go and writes a summary (summarise), which
+   * the trim note carries. A newer summary replaces the one before it.
+   * `hard` halves the history, after a provider said it was too long or sent
+   * nothing back: it is refusing already, so no summary is asked of it.
    */
-  function fit(run, turn, hard) {
+  async function fit(run, turn, hard) {
     const agent = run.agent;
     const all = agent.state.messages;
     const head = all.filter((m) => m.role === 'system');
@@ -498,11 +569,13 @@
     const trimmed = Context.trim(body, target, tried(run), limit);
     if (!trimmed.changed) return false;
     const added = trimmed.history.pop();
-    const next = head.concat(trimmed.history);
+    const summary = hard ? '' : await summarise(run, body, trimmed);
+    if (run.stopped()) return false;   // stopped meanwhile: the next task in the conversation gets the history whole
+    const next = head.concat(summary ? Context.withoutSummary(trimmed.history) : trimmed.history);
     if (turn) turn.context.messages.splice(0, turn.context.messages.length, ...next);
     agent.state.messages = next;
-    agent.steer(note(added.content));
-    log('info', 'Pi loop shortened old tool results', { sessionId: run.sessionId, step: run.step, tokens: estimate(next), removedSteps: trimmed.removed });
+    agent.steer(note(summary ? Context.summaryNote(added.content, summary) : added.content));
+    log('info', 'Pi loop shortened old tool results', { sessionId: run.sessionId, step: run.step, tokens: estimate(next), removedSteps: trimmed.removed, summary: !!summary });
     return true;
   }
 
@@ -553,7 +626,9 @@
     if (seen.length) run.agent.steer(note(seen.join('\n')));
     if (!(await Tools.signIn(run))) return END;
     for (const entry of run.history.splice(0)) run.agent.steer(note(entry.content));
-    fit(run, turn, blank.trim);
+    await fit(run, turn, blank.trim);
+    if (run.stopped()) return END;                                // the summary before a trim takes time
+    if (Date.now() >= run.deadline) { run.limit = 'time'; return END; }
     return { action: 'continue' };
   }
 
@@ -575,6 +650,7 @@
 
   async function drive(run, first) {
     const agent = run.agent;
+    if (run.stopped()) return;   // during the summary of a long earlier history (start)
     if (run.settings.maxSteps <= 1) { run.limit = 'step'; return wrapUp(run, [first]); }
     if (!(await Tools.signIn(run))) return;
     await agent.prompt([first].concat(run.history.splice(0).map((entry) => note(entry.content))));
@@ -587,7 +663,7 @@
       const last = messages[messages.length - 1];
       if (!last || last.role !== 'assistant' || last.stopReason !== 'error') return;   // aborted: a stop; run() takes it from here
       dropFailedTail(agent);
-      const next = recover(run, last);
+      const next = await recover(run, last);
       if (next.refused) return finalize(run, { outcome: 'error', reason: 'model_refused', error: 'The model declined to continue with this task. It said: ' + Context.clip(next.refused, 300) });
       if (next.failed) return finalize(run, { outcome: 'error', reason: 'error', error: next.failed });
       log('warn', 'Pi loop sending the model call again', { sessionId: run.sessionId, step: run.step, error: Context.clip(last.errorMessage || '', 200) });
@@ -615,6 +691,7 @@
     session.providerConfig = { providerKey: settings.providerKey, model: settings.model };
     const keyField = settings.instance.config.keyField;
     run.apiKey = (keyField && settings.instance.settings[keyField]) || '';
+    run.model = model;
     // A hook that throws is a fault in this file, not a provider error: the
     // run ends as an internal error instead of reading it as a failed call.
     const guard = (work, fallback) => async (...args) => {
@@ -634,9 +711,9 @@
     });
     run.agent.subscribe(guard((event) => onEvent(run, event)));
     run.signal.addEventListener('abort', () => run.agent.abort(), { once: true });
-    if (run.earlier) fit(run, null, false);   // an earlier history may already be past the trim line
     if (typeof options.startKeepAlive === 'function') options.startKeepAlive();
     log('info', 'Pi loop started', { sessionId: run.sessionId, provider: settings.providerKey, model: settings.model, api: model.api, tools: run.tools.length, maxSteps: settings.maxSteps, timeLimitMs: settings.timeLimitMs, windowTokens: settings.windowTokens, earlierMessages: run.earlier ? run.earlier.length : 0 });
+    if (run.earlier) await fit(run, null, false);   // an earlier history may already be past the trim line
     return note(Context.firstMessage({ task: session.task, url: run.lastUrl, title: tab && tab.title, earlier: settings.earlier }));
   }
 

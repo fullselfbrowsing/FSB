@@ -5157,6 +5157,8 @@ ${JSON.stringify(toolCall.arguments, null, 2)}`;
   globalThis.FsbPi = Object.freeze({
     version: PI_AI_VERSION,
     Agent,
+    normalizeContext,
+    // a prompt and messages as the transcript a model call takes (the summary before a trim)
     PORT_NAME,
     portStreamFn,
     askOverPort,
