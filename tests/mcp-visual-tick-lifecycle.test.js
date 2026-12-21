@@ -744,7 +744,7 @@ function loadSendSessionStatus(sendMessage, absentTabs) {
   // The send goes through fsbSendToMainFrame, defined after
   // sendMessageWithRetry; with no FsbPlatform it is Chrome's plain send.
   const helpersAt = bg.indexOf('async function fsbSendToMainFrame(');
-  const helpers = bg.slice(helpersAt, bg.indexOf('\n// Alternative action strategies', helpersAt));
+  const helpers = bg.slice(helpersAt, bg.indexOf('\n// Domain keyword map: ordered array', helpersAt));
   const source = bg.slice(start, end).replace(/, 750\)/g, ', 30)').replace(', 1000)', ', 60)') + '\n' + helpers;
   const events = [];
   const debug = [];

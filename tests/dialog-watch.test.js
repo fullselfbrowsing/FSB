@@ -1279,7 +1279,7 @@ test('Safari bridge: the accept rides on the next action only, and Enter never r
 const BACKGROUND = read('extension/background.js');
 const GUARD_SOURCE = (() => {
   const start = BACKGROUND.indexOf('// Tabs whose current document holds the dialog guard.');
-  const end = BACKGROUND.indexOf('\n// Alternative action strategies', start);
+  const end = BACKGROUND.indexOf('\n// Domain keyword map: ordered array', start);
   assert.ok(start > 0 && end > start, 'the dialog guard is in background.js');
   return BACKGROUND.slice(start, end);
 })();

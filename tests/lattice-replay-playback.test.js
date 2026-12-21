@@ -51,29 +51,14 @@ function declarationSource(source, name) {
   throw new Error('unterminated function ' + name);
 }
 
+// A class, up to the first closing brace indented like its first line.
 function classSource(source, name) {
   const start = source.indexOf('class ' + name);
   assert.notEqual(start, -1, 'missing class ' + name);
-  const open = source.indexOf('{', start);
-  let depth = 0;
-  let quote = null;
-  let escaped = false;
-  for (let index = open; index < source.length; index++) {
-    const char = source[index];
-    if (quote) {
-      if (escaped) escaped = false;
-      else if (char === '\\') escaped = true;
-      else if (char === quote) quote = null;
-      continue;
-    }
-    if (char === '"' || char === "'" || char === '`') {
-      quote = char;
-      continue;
-    }
-    if (char === '{') depth++;
-    if (char === '}' && --depth === 0) return source.slice(start, index + 1);
-  }
-  throw new Error('unterminated class ' + name);
+  const close = '\n' + source.slice(source.lastIndexOf('\n', start) + 1, start) + '}\n';
+  const end = source.indexOf(close, start);
+  assert.notEqual(end, -1, 'missing end of class ' + name);
+  return source.slice(start, end + close.length);
 }
 
 function makeTimelineApi() {

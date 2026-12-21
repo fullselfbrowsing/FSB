@@ -14,12 +14,13 @@ const VALIDATION_PATH = `${PHASE_DIR}/61-VALIDATION.md`;
 // autopilot loop (ai/agent-loop.js) was deleted with the ten suites that tested
 // only it or its modules, and again when the side panel and the popup made way
 // for the bar on the page, with the suites that tested only those two, and again
-// when pi became the only loop and the older one left with its suites.
-const PRE_PHASE61_ROOT_TEST_HASH = 'f294702ee8486625a35323d3f3ed40446536fb06e99ab06188abc424b25a6141';
+// when pi became the only loop and the older one left with its suites, and again
+// as the code only the loops before pi used was deleted with its tests.
+const PRE_PHASE61_ROOT_TEST_HASH = '5ea76410ddc8ee137b761b2e083dd3cf0fc49cf493ed9a1c63ec638e84e10d95';
 const PHASE62_DIR = '.planning/milestones/v0.9.91-phases/62-ci-drift-smoke-gate-doctor-extensions';
 const PHASE62_VALIDATION_PATH = `${PHASE62_DIR}/62-VALIDATION.md`;
 const PHASE62_UAT_PATH = `${PHASE62_DIR}/62-HUMAN-UAT.md`;
-const PRE_PHASE62_ROOT_TEST_HASH = '7b441a5374513bf43e2eda1c8569ddca1a2b5638f9e9d229789e6a0d2f39abfb';
+const PRE_PHASE62_ROOT_TEST_HASH = '5cdd14031473a289ea23ffa6aa7475cec72a6ae3af81510cb8f33749b32b0c37';
 const PHASE63_DIR = '.planning/milestones/v0.9.91-phases/63-native-messaging-host';
 const PHASE63_UAT_PATH = `${PHASE63_DIR}/63-HUMAN-UAT.md`;
 const PHASE63_VALIDATION_PATH = `${PHASE63_DIR}/63-VALIDATION.md`;

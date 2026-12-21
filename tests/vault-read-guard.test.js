@@ -1638,7 +1638,7 @@ async function checkSelection() {
   // sendMessageWithRetry (mcp-bridge-client.js _sendToContentScript).
   const BACKGROUND = read('extension/background.js');
   const start = BACKGROUND.indexOf('async function sendMessageWithRetry(');
-  const end = BACKGROUND.indexOf('\n// Alternative action strategies', start);
+  const end = BACKGROUND.indexOf('\n// Domain keyword map', start);
   const answers = [];
   const context = {
     Date,

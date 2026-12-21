@@ -259,7 +259,7 @@ test('page reinjection does not replay a superseded running overlay', async () =
   let deliveries = 0;
   // Its send goes through fsbSendToMainFrame (after sendMessageWithRetry).
   const helpersAt = background.indexOf('async function fsbSendToMainFrame(');
-  const helpers = background.slice(helpersAt, background.indexOf('\n// Alternative action strategies', helpersAt));
+  const helpers = background.slice(helpersAt, background.indexOf('\n// Domain keyword map: ordered array', helpersAt));
   const sendSessionStatus = vm.runInNewContext(background.slice(start, end) + '\n' + helpers + '\nsendSessionStatus', {
     chrome: { tabs: { async sendMessage() {
       deliveries += 1;

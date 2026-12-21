@@ -47,7 +47,7 @@ test('navigation and close skip page-side change reports', () => {
 
 test('an expired mutation is never sent after delayed page recovery', async () => {
   const start = background.indexOf('async function sendMessageWithRetry(');
-  const end = background.indexOf('\n// Alternative action strategies', start);
+  const end = background.indexOf('\n// Domain keyword map', start);
   let sent = 0;
   const context = {
     Date,
@@ -361,7 +361,7 @@ test('only the first attempt skips the probe after a failed injection', async ()
 // The send helpers the probes use, defined after sendMessageWithRetry.
 function sendHelpersSource() {
   const start = background.indexOf('async function fsbSendToMainFrame(');
-  const end = background.indexOf('\n// Alternative action strategies', start);
+  const end = background.indexOf('\n// Domain keyword map: ordered array', start);
   assert.ok(start >= 0 && end > start, 'fsbSendToMainFrame slice');
   return background.slice(start, end);
 }
@@ -663,7 +663,7 @@ test('a direct send to a closed tab is reported as not delivered', async () => {
 
 test('a send to a closed tab is not reported as possibly executed', async () => {
   const start = background.indexOf('async function sendMessageWithRetry(');
-  const end = background.indexOf('\n// Alternative action strategies', start);
+  const end = background.indexOf('\n// Domain keyword map', start);
   let sent = 0;
   const context = {
     Date, Math,
@@ -690,7 +690,7 @@ test('a send to a closed tab is not reported as possibly executed', async () => 
 
 test('a retry that fails before sending is not reported as possibly executed', async () => {
   const start = background.indexOf('async function sendMessageWithRetry(');
-  const end = background.indexOf('\n// Alternative action strategies', start);
+  const end = background.indexOf('\n// Domain keyword map', start);
   let sent = 0;
   let injections = 0;
   const context = {

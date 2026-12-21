@@ -72,10 +72,9 @@ const EXCLUDE = [
   'ui/heads-up.html', 'ui/heads-up.js', 'ui/heads-up.css'
 ];
 
-// NOTE: extension/test-data/ is deliberately NOT excluded despite looking like
-// test fixtures. utils/token-comparator.js:1226 loads it at runtime through
-// chrome.runtime.getURL + fetch, and manifest.web_accessible_resources
-// advertises it. Dropping 252 KB would break loadJSONBaseline().
+// NOTE: extension/test-data/ is still copied: manifest.web_accessible_resources
+// advertises it. Nothing reads it since utils/token-comparator.js was deleted,
+// so it can leave both builds together with that manifest entry.
 
 
 // ---------------------------------------------------------------------------

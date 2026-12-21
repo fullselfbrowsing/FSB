@@ -869,9 +869,6 @@ async function loadOffscreenHandlerSource(chromeMock) {
   passAssert(/elements\.apiKey\?\.value/.test(checkBody) || /document\.getElementById\(['"]apiKey['"]\)\?\.value/.test(checkBody), 'checkApiConnection reads xai apiKey from input field (not chrome.storage)');
   passAssert(/\.value.*\.trim\(\)/.test(checkBody), 'checkApiConnection trims input values (defense-in-depth + P1 closure)');
 
-  // getStoredSettings declaration preserved elsewhere in options.js
-  passAssert(/function\s+getStoredSettings/.test(optionsSrc) || /async\s+function\s+getStoredSettings/.test(optionsSrc), 'getStoredSettings declaration preserved (used by other call sites; not removed by Phase 6)');
-
   // Load-order fix: checkApiConnection reads DOM inputs, but the premature page-init
   // call ran BEFORE loadSettings' async chrome.storage.local.get callback populated
   // them, so it read empty fields and falsely showed 'No API Key'. The call is removed

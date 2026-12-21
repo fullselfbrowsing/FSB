@@ -219,7 +219,6 @@ test('the worker refuses local, delegated and MCP tasks before touching a tab or
   const ctx = context({ storage: { session: { get: async () => { storageReads++; return {}; } } } });
   for (const [script, signature] of [
     [background, 'async function handleStartAutomation(request, sender, sendResponse) {'],
-    [background, 'async function startAutomationLoop(sessionId) {'],
     [background, 'function fsbHandleDelegationCommand(request) {'],
     [dispatcher, 'async function handleStartAutomationRoute({ payload, client }) {']
   ]) {
@@ -233,7 +232,6 @@ test('the worker refuses local, delegated and MCP tasks before touching a tab or
   }
   assert.equal(ctx.fsbHandleDelegationCommand({ type: 'something-else' }), null);
   assert.equal((await ctx.handleStartAutomationRoute({ payload: {} })).errorCode, 'capability_unavailable');
-  assert.equal(await ctx.startAutomationLoop('session_1'), undefined);
   assert.equal(storageReads, 0);
 });
 
@@ -276,7 +274,7 @@ test('the runtime router answers the built-in AI actions with the refusal', () =
   );
   assert.ok(router.includes("armMcpBridge('runtime.onMessage');"));
   assert.ok(router.includes('globalThis.FsbPlatform?.caps?.builtInAI === false'));
-  for (const action of ['callAI', 'testAPI', 'lattice-test-connection', 'getGrokBuildAuthStatus',
+  for (const action of ['testAPI', 'lattice-test-connection', 'getGrokBuildAuthStatus',
     'beginGrokBuildAuth', 'logoutGrokBuildAuth', 'testAgentProviderConnection']) {
     assert.ok(router.includes(`'${action}'`), action);
   }

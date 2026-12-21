@@ -80,7 +80,7 @@ function passAssertEqual(a, b, msg) { passAssert(a === b, msg + ' (got ' + JSON.
   passAssert(!war.some((r) => r.startsWith('offscreen/')), 'no offscreen/ resource advertised');
   passAssert(!war.includes('ui/heads-up.html'), 'the frame of the autopilot\'s bar is not advertised: Safari has no built-in autopilot');
   passAssert(war.includes('test-data/**/*'),
-    'test-data WAR entry KEPT (utils/token-comparator.js fetches it at runtime)');
+    'test-data WAR entry KEPT, as in the Chrome manifest');
 
   passAssertEqual(JSON.stringify(war.filter(r => r.startsWith('ui/'))),
     JSON.stringify(['ui/credential-sheet.html']), 'only the user-facing vault sheet is accessible to websites');

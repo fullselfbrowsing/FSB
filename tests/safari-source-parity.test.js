@@ -151,9 +151,9 @@ const REQUIRED_REASON_APIS = {
       passAssert(!builtSet.has(ex), `excluded from build: ${ex}`);
     }
 
-    console.log('\n=== 3. test-data IS shipped (runtime fetch target) ===');
+    console.log('\n=== 3. test-data IS shipped, as in the Chrome build ===');
     passAssert(builtFiles.some((f) => f.startsWith('test-data/json-baselines/')),
-      'test-data/json-baselines survives (utils/token-comparator.js fetches it)');
+      'test-data/json-baselines survives');
 
     for (const omitted of ['content/panel-host.js', 'dist/offscreen/lattice-host.iife.js']) {
       passAssert(!builtSet.has(omitted), omitted + ' is absent from the Safari payload');
