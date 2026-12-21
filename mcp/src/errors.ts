@@ -1,4 +1,6 @@
 import { FSB_EXTENSION_BRIDGE_URL } from './version.js';
+import { PHONE_ONLY_HINT, onlyPhonesConnected } from './browser-routing.js';
+import { protectedSessionTail } from './phone/interruption.js';
 
 export const FSB_ERROR_MESSAGES: Record<string, string> = {
   'extension_not_connected':
@@ -159,6 +161,9 @@ const CODE_ONLY_ERROR_KEYS = new Set([
   // The page's security policy refused to compile execute_js code, and FSB
   // could not run it another way (Safari, or a tab the agent does not own).
   'EXECUTE_JS_BLOCKED_BY_CSP',
+  // A paired phone is one of the browsers. A tool that means nothing on a
+  // phone is refused for a call routed to one, and nothing is sent.
+  'TOOL_NOT_ON_PHONE',
 ]);
 
 type LayerLabel = typeof LAYER_LABELS[keyof typeof LAYER_LABELS];
@@ -376,7 +381,9 @@ function buildLayeredDetail(
         return {
           detected: LAYER_LABELS.extension,
           why: `No browser is attached. The last one was ${safariAsleepWhy(fsbResult, `FSB in Safari (${browserName || 'safari'})`)}`,
-          nextAction: SAFARI_WAKE_NEXT_ACTION,
+          nextAction: onlyPhonesConnected(connectedBrowsers)
+            ? `${SAFARI_WAKE_NEXT_ACTION} ${PHONE_ONLY_HINT}`
+            : SAFARI_WAKE_NEXT_ACTION,
         };
       }
       if (isBridgeOwnershipError(fsbResult, errorMsg)) {
@@ -477,6 +484,15 @@ function buildLayeredDetail(
             : SAFARI_WAKE_NEXT_ACTION,
         };
       }
+      // The call named no browser and only phones are attached. A phone is
+      // never chosen for such a call, so the caller is told how to name it.
+      if (!browserName && onlyPhonesConnected(connectedBrowsers)) {
+        return {
+          detected: LAYER_LABELS.browserChoice,
+          why: 'This call names no browser, and nothing but a phone is connected. It was not sent.',
+          nextAction: PHONE_ONLY_HINT,
+        };
+      }
       return {
         detected: LAYER_LABELS.browserChoice,
         why: refusal === 'extension_origin_pin_mismatch'
@@ -500,6 +516,14 @@ function buildLayeredDetail(
         detected: LAYER_LABELS.browserChoice,
         why: `The FSB bridge on this machine is being run by an older fsb-mcp-server. It serves one Chromium browser and cannot reach ${browserName || 'the browser that was asked for'}.`,
         nextAction: 'Restart your MCP clients on the current fsb-mcp-server (npx -y fsb-mcp-server@latest) so a current one runs the bridge, then retry.',
+      };
+    case 'TOOL_NOT_ON_PHONE':
+      return {
+        detected: LAYER_LABELS.browserChoice,
+        why: `${tool} does not work on a phone, and this call belongs to one. It was not sent.`,
+        nextAction: typeof fsbResult?.hint === 'string' && fsbResult.hint.trim().length > 0
+          ? fsbResult.hint
+          : 'Call list_browsers to see what the phone offers, or pass a browser\'s name to open_tab or list_tabs to work there.',
       };
     case 'NO_OWNED_TAB':
       return {
@@ -887,6 +911,8 @@ export function mapFSBError(
     `Next action: ${detail.nextAction}`,
   ].join('\n');
   text = appendRawError(text, errorMsg, errorKey);
+  const sessionTail = protectedSessionTail(fsbResult);
+  if (sessionTail !== null) text = `${text}\n\n${sessionTail}`;
   if (vaultCode) {
     const tail: Record<string, unknown> = { errorCode: errorKey };
     if (typeof fsbResult?.reason === 'string') tail.reason = fsbResult.reason;

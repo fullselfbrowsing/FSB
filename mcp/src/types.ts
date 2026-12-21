@@ -3,6 +3,7 @@ export interface MCPMessage {
   id: string;          // Unique message ID for request/response correlation
   type: MCPMessageType;
   payload: Record<string, unknown>;
+  device?: string;
   // Which connected browser the hub should hand this to. Hub routing only:
   // the hub removes it before the frame reaches an extension.
   browser?: string;
@@ -111,6 +112,13 @@ export interface BridgeOptions {
   // How long a browser that was turned away for any reason but the pin stays
   // listed after its last try. Tests shorten it.
   browserRefusalTtlMs?: number;
+  // A phone only: how long an agent registered against a phone may send it
+  // nothing before its place under the agent cap may be given to a newcomer
+  // that the cap would otherwise refuse. Tests shorten it.
+  phoneAgentIdleMs?: number;
+  // How long a relay that lost its hub waits for the next hub before it may
+  // hold a phone listener itself. Tests shorten it.
+  phoneListenerWaitMs?: number;
   allowedBrowserOrigins?: string[];
   capabilities?: BridgeCapability[];
   handleExtRequest?: ExtRequestHandler;
@@ -145,7 +153,9 @@ export interface ExtensionAttachmentState {
 // The family a browser belongs to, known by the scheme of the Origin its
 // extension connects with. Every Chromium browser (Chrome, Edge, Brave, Arc)
 // is 'chrome': they share a scheme, and nothing on the wire tells them apart.
-export type BrowserKind = 'chrome' | 'safari';
+// 'android' is a paired phone. Its Origin is fsb-device://<device id>, and it
+// is reached only by a call that names it.
+export type BrowserKind = 'chrome' | 'safari' | 'android';
 
 /**
  * One browser attached to the hub: one extension in one profile. `key` is what
@@ -170,6 +180,10 @@ export interface BrowserRosterEntry {
   // When this browser was first attached. Unlike connectedAt it is kept across
   // a worker restart. Absent from a hub that predates it.
   since?: number;
+  // A phone only: how it reached this machine. 'usb' is the cable, through
+  // adb reverse to the cable listener or, from an earlier tunnel, to the hub
+  // port. 'wifi' is the Wi-Fi listener. Absent for a browser.
+  link?: 'usb' | 'wifi';
 }
 
 /**
@@ -247,7 +261,23 @@ export interface RelayExtRoute {
 
 export type RelayMessage = RelayHello | RelayWelcome | RelayState | RelayExtRoute;
 
-export type BridgeCapability = 'agent-spawn';
+// 'agent-spawn' is a relay's, in relay:hello. 'phone-wifi' and 'phone-cable'
+// are a hub's, in relay:welcome and relay:state: this hub takes a phone on its
+// own Wi-Fi or cable listener, so a relay of it opens neither and hands the
+// hub a phone it holds. An older hub sends neither, and a relay of one keeps
+// its phones itself.
+export type BridgeCapability = 'agent-spawn' | 'phone-wifi' | 'phone-cable';
+
+/** A phone listener: the Wi-Fi one (7227) or the cable one (7228). */
+export type PhoneListenerKind = 'wifi' | 'cable';
+
+/**
+ * What a process does with a phone listener. 'serve': it may hold it. 'leave':
+ * its hub takes phones on that listener, so it holds none and hands over the
+ * phones it has. 'wait': it is a relay that has lost its hub and is finding
+ * the next one, so it opens nothing new and closes nothing it has.
+ */
+export type PhoneListenerRole = 'serve' | 'leave' | 'wait';
 
 export interface ExtRequest {
   id: string;

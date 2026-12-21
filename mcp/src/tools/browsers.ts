@@ -13,6 +13,13 @@ import {
 } from '../browser-profiles.js';
 import { mapFSBError } from '../errors.js';
 import { sleepingBrowsersOf } from '../browser-wake.js';
+import {
+  listedDefault,
+  otherPhoneDevices,
+  phoneBrowserEntry,
+  phoneOnlyRosterHint,
+  phoneSessionHint,
+} from '../phone/browser-entry.js';
 
 // One slow profile must not hold the whole list back for long: a browser that
 // has not answered by now is listed without its tabs.
@@ -29,6 +36,8 @@ export const LIST_BROWSERS_DESCRIPTION =
   + '`otherProfiles` lists profiles that have FSB installed but are not connected, and why. '
   + '`sleeping`, when present, lists a Safari whose FSB is asleep or closed, since Safari ends an idle extension\'s worker: '
   + 'a call for it waits up to about a minute for it to wake. '
+  + 'A paired Android phone is listed with kind `android`, and `browser: "android"` selects it; a phone is never the default; '
+  + 'a session that named it stays on it, and its entry shows current: true; `otherDevices` lists paired phones that are away. '
   + 'Call it before your first open_tab when the user names a browser or profile, or when the work belongs somewhere other than where you are. '
   + 'Then pass that `browser` value to open_tab, list_tabs or run_task: your later calls stay in that browser, and each agent chooses for itself, '
   + 'so several agents can work in different browsers and profiles at once. Read-only: it opens nothing and does not move you. '
@@ -146,6 +155,9 @@ export async function listBrowsers(
   const place = sessionPlace(agentScope);
   const roster = bridge.browserRoster;
   const refused = bridge.refusedBrowsers.map(describeRefusal);
+  // Paired phones that are away. None on a machine with no phone, and then nothing is added.
+  const away = otherPhoneDevices(roster ?? [], Date.now());
+  const otherDevices = away.length > 0 ? { otherDevices: away } : {};
 
   if (roster === null) {
     // No roster: this process relays through an older fsb-mcp-server, which
@@ -162,6 +174,7 @@ export async function listBrowsers(
         choice: false,
         hint: 'No browser is connected. Open a browser with the FSB extension enabled, then call list_browsers again.',
         ...(others.length > 0 ? { otherProfiles: others } : {}),
+        ...otherDevices,
       };
     }
     const attachment = topology.extensionAttachment;
@@ -203,6 +216,7 @@ export async function listBrowsers(
       hint: 'The FSB bridge on this machine is run by an older fsb-mcp-server, which serves one browser. '
         + 'Restart your MCP clients on the current one (npx -y fsb-mcp-server@latest) to see and choose between browsers and profiles.',
       ...(others.length > 0 ? { otherProfiles: others } : {}),
+      ...otherDevices,
     };
   }
 
@@ -210,19 +224,23 @@ export async function listBrowsers(
   const route = roster.length > 0
     ? resolveBrowser({ roster, current: place.current, configured: place.configured })
     : null;
-  const defaultBrowser = route?.ok ? route.browser : null;
+  const defaultBrowser = listedDefault(roster, route, place.configured);
   const current = place.current && roster.some((entry) => entry.key === place.current)
     ? place.current
     : null;
 
   // The names come from this machine's files, read alongside the browsers'
   // own answers rather than after them.
-  const [details, places, others] = await Promise.all([
-    Promise.all(roster.map((entry) => readBrowserDetails(bridge, entry.key))),
+  const [details, places, others, phones] = await Promise.all([
+    Promise.all(roster.map((entry) => (entry.kind === 'android' ? null : readBrowserDetails(bridge, entry.key)))),
     placesOf(profiles, roster),
     otherProfilesOf(profiles, roster),
+    // A phone answers for itself, in its own shape, under the same time limit.
+    Promise.all(roster.map((entry) => (entry.kind === 'android'
+      ? phoneBrowserEntry(bridge, entry, { current: entry.key === current, timeoutMs: BROWSER_DETAIL_TIMEOUT_MS })
+      : null))),
   ]);
-  const browsers = roster.map((entry: BrowserRosterEntry, index) => ({
+  const browsers = roster.map((entry: BrowserRosterEntry, index) => phones[index] ?? ({
     browser: entry.key,
     kind: entry.kind,
     ...profileFields(places[index]),
@@ -248,16 +266,23 @@ export async function listBrowsers(
   };
   if (roster.length === 0) {
     result.hint = 'No browser is connected. Open a browser with the FSB extension enabled, then call list_browsers again.';
+  } else if (phoneOnlyRosterHint(route)) {
+    // In no browser, with only a phone attached: a phone has to be named.
+    result.hint = phoneOnlyRosterHint(route);
   } else if (route && !route.ok) {
     // This session is tied to a browser that is away. It is not moved for it.
     result.hint = `This session belongs to "${route.browser ?? 'a browser'}", which is not connected. `
       + 'Open it, or pass one of the browsers above to open_tab or list_tabs to work there instead.';
+  } else if (phoneSessionHint(roster, route)) {
+    // This session's unnamed calls go to a phone, which is never `default`.
+    result.hint = phoneSessionHint(roster, route);
   } else if (roster.length > 1) {
     result.hint = 'Pass a `browser` value from this list to open_tab, list_tabs or run_task to work there. '
       + 'A call that names none goes to `default`.';
   }
   if (refused.length > 0) result.notConnected = refused;
   if (others.length > 0) result.otherProfiles = others;
+  if (away.length > 0) result.otherDevices = away;
 
   // Safari ends an idle extension's background worker, so FSB in Safari is
   // often away for a moment. It is listed apart from the attached browsers.

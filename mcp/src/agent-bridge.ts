@@ -10,6 +10,8 @@ import {
   tabIdsIn,
 } from './browser-routing.js';
 import { randomUUID } from 'node:crypto';
+import { phoneHook } from './phone/adapt.js';
+import { rosterForCall } from './phone/call-roster.js';
 
 type AgentScopedSendOptions = {
   timeout?: number;
@@ -86,7 +88,14 @@ export function routeBrowserCall(
   }
   const session = agentScope.browserSession();
   const tabId = typeof call.tabId === 'number' && Number.isFinite(call.tabId) ? call.tabId : null;
-  const roster = rosterOf(bridge);
+  // The bridge's roster, or none when a hub from before the roster is to carry this call (rosterForCall).
+  const roster = rosterForCall(bridge, {
+    named: call.browser,
+    tabId,
+    seenIn: tabId === null ? [] : session.seenIn(tabId),
+    current: session.current,
+    configured: session.configured,
+  });
   // No roster can also mean no hub at all. A relay drops its roster the moment
   // its hub goes away and has none until the next hub answers. That is not an
   // older hub and must not be reported as one. A call that gets here then (one
@@ -173,7 +182,9 @@ export function connectedBrowserSummary(
   if (!roster || roster.length < 2) return null;
   // Known only when every browser reports focus. It is not always the default:
   // a Safari focused last does not take that from a Chromium browser.
-  const lastFocused = lastFocusedBrowser(roster);
+  // A phone reports no focus, ever, and is not asked: with one in the roster
+  // the browsers' own answer would otherwise never be known.
+  const lastFocused = lastFocusedBrowser(roster.filter((entry) => entry.kind !== 'android'));
   return roster.map((entry) => ({
     browser: entry.key,
     current: entry.key === current,
@@ -214,6 +225,10 @@ export async function sendBrowserMessage(
 ): Promise<Record<string, unknown>> {
   const routed = routeBrowserCall(bridge, agentScope, { browser: options.browser, tabId: options.tabId });
   if (!routed.ok) return routed.failure;
+  // A phone is sent the call in its own shape, or the call is refused here and nothing is sent.
+  const hooked = phoneHook(routed.browser, { ...message, timeout: options.timeout });
+  if (hooked?.send === false) return hooked.refusal;
+  if (hooked) [message, options] = [{ type: hooked.type, payload: hooked.payload }, { ...options, timeout: hooked.timeout }];
   const result = await bridge.sendAndWait(
     routed.browser ? { ...message, browser: routed.browser } : message,
     options.timeout === undefined ? undefined : { timeout: options.timeout },
@@ -379,6 +394,13 @@ export async function sendAgentScopedBridgeMessage(
     tabId: options.targetTabId,
   });
   if (!routed.ok) return routed.failure;
+  // Before the session registers there: a call a phone cannot serve sends nothing at all.
+  const hooked = phoneHook(routed.browser, { type, payload: basePayload, timeout: options.timeout });
+  if (hooked?.send === false) return hooked.refusal;
+  if (hooked) {
+    [type, basePayload, options] = [hooked.type, hooked.payload, { ...options, timeout: hooked.timeout }];
+    sendOptions.timeout = hooked.timeout;
+  }
   const { scope, browser } = routed;
   options.onBrowser?.(browser);
 
