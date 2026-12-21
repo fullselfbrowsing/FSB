@@ -11,7 +11,7 @@ class RulesLoadTest {
 
     @Test
     fun theRulesTabLoadsTheStoreAndThePendingListOffTheMainThread() {
-        val panel = file("$root/shell/ControlPanel.kt")
+        val panel = file("$root/shell/SafeguardTab.kt")
         assertTrue(panel.contains("produceState(AppAccess.current) { value = withContext(Dispatchers.IO) { AppAccess.install(context) } }"))
         assertTrue(panel.contains("value = withContext(Dispatchers.IO) { access.pending() }"))
         assertFalse(panel.contains("remember { AppAccess.install(context) }"))
@@ -43,7 +43,7 @@ class RulesLoadTest {
     @Test
     fun theTickLivesInThePendingCardAlone() {
         // Review IN-03: the 30-second tick and pending writes recompose the pending card, not every app row.
-        val panel = file("$root/shell/ControlPanel.kt")
+        val panel = file("$root/shell/SafeguardTab.kt")
         val loaded = panel.substringAfter("private fun RulesLoaded(access: AppAccessStore) {").substringBefore("\n}\n")
         val card = panel.substringAfter("private fun PendingCard(").substringBefore("\n}\n")
         assertTrue(card.contains("delay(30_000)"))

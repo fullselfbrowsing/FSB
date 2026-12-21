@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Locale
 
@@ -219,6 +220,9 @@ data class UsageTotals(
     val tokens: Long get() = textIn + textOut + imageTokens
 }
 
+/** One day's usage, or one hour's of today, for the Overview's graph. [start] is when the day or the hour begins. */
+data class UsagePoint(val start: LocalDateTime, val tokens: Long, val costUsd: Double, val requests: Long, val ok: Long)
+
 /**
  * Tokens and cost of the agent's calls, counted on this phone at the bridge and kept per local day and model.
  *
@@ -263,7 +267,13 @@ class UsageMeter(
         val key: String get() = "d/$day/$model"
     }
 
+    /** One hour of one day. Only today's are kept: a day's own bucket already holds what its hours add up to. */
+    private data class HourSlot(val day: LocalDate, val hour: Int, val model: String) {
+        val key: String get() = "h/$day/${hour.toString().padStart(2, '0')}/$model"
+    }
+
     private val buckets = HashMap<Slot, Bucket>()
+    private val hours = HashMap<HourSlot, Bucket>()
     private var priceAsModel: String? = null
     private var lastModel: String? = null
     private var prunedDay: LocalDate? = null
@@ -293,6 +303,11 @@ class UsageMeter(
         for ((key, value) in store.read()) {
             if (key == PRICE_AS) {
                 priceAsModel = value.trim().takeIf { it.isNotEmpty() }
+                continue
+            }
+            val hour = hourSlotOf(key)
+            if (hour != null) {
+                hours[hour] = Bucket.parse(value)
                 continue
             }
             val slot = slotOf(key) ?: continue
@@ -364,6 +379,35 @@ class UsageMeter(
         return UsageTotals(textIn, textOut, imageTokens, screenshots, requests, ok, cost, models)
     }
 
+    /**
+     * The same days as [totals], oldest first and one point each, a day with no calls included. For
+     * [UsageRange.Today] it is today's hours up to the present one. Calls counted before the hours were kept are in
+     * today's total and in no hour.
+     */
+    @Synchronized
+    fun series(range: UsageRange): List<UsagePoint> {
+        val now = Instant.ofEpochMilli(clock()).atZone(zone()).toLocalDateTime()
+        val today = now.toLocalDate()
+        if (range == UsageRange.Today) {
+            val todays = hours.filterKeys { it.day == today }
+            // A phone that has just moved west holds hours that have not come yet here.
+            val last = maxOf(now.hour, todays.keys.maxOfOrNull { it.hour } ?: 0)
+            return (0..last).map { hour ->
+                point(today.atTime(hour, 0), todays.filterKeys { it.hour == hour }.map { it.key.model to it.value })
+            }
+        }
+        return (range.days - 1 downTo 0).map { back ->
+            val day = today.minusDays(back.toLong())
+            point(day.atStartOfDay(), buckets.filterKeys { it.day == day }.map { it.key.model to it.value })
+        }
+    }
+
+    private fun point(start: LocalDateTime, parts: List<Pair<String, Bucket>>) = UsagePoint(start,
+        tokens = parts.sumOf { (_, b) -> b.textIn + b.textOut + b.imageTokens },
+        costUsd = parts.sumOf { (model, b) -> pricing.cost(model, b.textIn + b.imageTokens, b.textOut) },
+        requests = parts.sumOf { (_, b) -> b.requests },
+        ok = parts.sumOf { (_, b) -> b.ok })
+
     /** The model the owner chose to price every call at, or null for each client's default. */
     @Synchronized
     fun priceAs(): String? = priceAsModel
@@ -384,7 +428,8 @@ class UsageMeter(
     @Synchronized
     fun reset() {
         buckets.clear()
-        store.remove(store.read().keys.filter { KEY.matches(it) })
+        hours.clear()
+        store.remove(store.read().keys.filter { KEY.matches(it) || HOUR_KEY.matches(it) })
         changes.value = changes.value + 1
     }
 
@@ -405,23 +450,30 @@ class UsageMeter(
     }
 
     private inline fun add(model: String, change: Bucket.() -> Unit) {
-        val day = today()
+        val now = Instant.ofEpochMilli(clock()).atZone(zone())
+        val day = now.toLocalDate()
         if (day != prunedDay) prune(day)
         val slot = Slot(day, model)
         val bucket = buckets.getOrPut(slot) { Bucket() }
         bucket.change()
         store.write(slot.key, bucket.json())
+        val hour = HourSlot(day, now.hour, model)
+        val inHour = hours.getOrPut(hour) { Bucket() }
+        inHour.change()
+        store.write(hour.key, inHour.json())
         changes.value = changes.value + 1
     }
 
-    /** Takes away every day before the 30 that end today. */
+    /** Takes away every day before the 30 that end today, and the hours of every day but today. */
     private fun prune(today: LocalDate) {
         prunedDay = today
         val oldest = today.minusDays(KEEP_DAYS - 1L)
         val stale = buckets.keys.filter { it.day.isBefore(oldest) }
-        if (stale.isEmpty()) return
+        val staleHours = hours.keys.filter { it.day != today }
+        if (stale.isEmpty() && staleHours.isEmpty()) return
         stale.forEach { buckets.remove(it) }
-        store.remove(stale.map { it.key })
+        staleHours.forEach { hours.remove(it) }
+        store.remove(stale.map { it.key } + staleHours.map { it.key })
     }
 
     private fun today(): LocalDate = Instant.ofEpochMilli(clock()).atZone(zone()).toLocalDate()
@@ -435,6 +487,7 @@ class UsageMeter(
         private const val MAX_PENDING = 256
         private val MODEL = Regex("^[a-z0-9.-]+$")
         private val KEY = Regex("^d/(\\d{4}-\\d{2}-\\d{2})/([a-z0-9.-]+)$")
+        private val HOUR_KEY = Regex("^h/(\\d{4}-\\d{2}-\\d{2})/(\\d{2})/([a-z0-9.-]+)$")
 
         @Volatile
         var current: UsageMeter? = null
@@ -444,6 +497,13 @@ class UsageMeter(
             val match = KEY.matchEntire(key) ?: return null
             val day = runCatching { LocalDate.parse(match.groupValues[1]) }.getOrNull() ?: return null
             return Slot(day, match.groupValues[2])
+        }
+
+        private fun hourSlotOf(key: String): HourSlot? {
+            val match = HOUR_KEY.matchEntire(key) ?: return null
+            val day = runCatching { LocalDate.parse(match.groupValues[1]) }.getOrNull() ?: return null
+            val hour = match.groupValues[2].toInt().takeIf { it in 0..23 } ?: return null
+            return HourSlot(day, hour, match.groupValues[3])
         }
 
         /**

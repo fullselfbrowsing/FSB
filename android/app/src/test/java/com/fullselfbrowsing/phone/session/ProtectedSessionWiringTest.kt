@@ -308,21 +308,16 @@ class ProtectedSessionWiringTest {
 
     @Test
     fun theOverviewOffersResumeOnlyWhileInterrupted() {
-        val overview = between(main("shell/ControlPanel.kt"), "private fun Overview(", "\n}\n")
+        val overview = main("shell/OverviewTab.kt")
         assertTrue(overview.contains("val interrupted by HandsetState.interrupted.collectAsState()"))
-        assertTrue(overview.contains("Text(if (interrupted) OverviewCopy.INTERRUPTED else if (reconnecting && waiting) OverviewCopy.DISCONNECTED else"))
-        val resume = between(overview, "if (interrupted) Primary(\"Resume agent\") {", "} else {")
+        val resume = between(overview, "            OverviewCard.Interrupted -> {", "\n            }\n")
+        assertTrue(resume.contains("Text(OverviewCopy.INTERRUPTED)"))
         assertTrue(resume.indexOf("PhoneAccessibilityService.active?.protectedSession?.resume()") in 0 until resume.indexOf("activity?.moveTaskToBack(true)"))
         // Quick task 261221-5vr: the pause's Resume agent hands the phone back the same way.
-        val unpause = between(overview, "if (paused) Primary(\"Resume agent\") {", "}\n")
+        val unpause = between(overview, "            OverviewCard.Paused -> {", "\n            }\n")
         assertTrue(unpause.indexOf("pauseLatch?.clearFromResumeControl()") in 0 until unpause.indexOf("activity?.moveTaskToBack(true)"))
-        // The hhy pins.
-        assertTrue(overview.contains("if (reconnecting && waiting) OverviewCopy.DISCONNECTED else"))
-        assertTrue(overview.contains("if (reconnecting && waiting) Primary(OverviewCopy.RECONNECT) { PhoneAccessibilityService.active?.reconnectNow() }"))
-        // Reconnect, Resume and Pause all sit in the else: while interrupted, Resume agent is the only control.
-        val rest = between(overview, "protectedSession?.resume()", "\n        } else {")
-        assertTrue(rest.indexOf("Primary(OverviewCopy.RECONNECT)") >= 0)
-        assertTrue(rest.indexOf("Secondary(\"Pause agent\")") >= 0)
+        // While interrupted, Pause has nothing to pause.
+        assertTrue(overview.contains("Controls(canPause = !paused && !interrupted, scan, stop)"))
         assertTrue(main("shell/HandsetState.kt").contains("val interrupted = MutableStateFlow(false)"))
         assertTrue(adapter.contains("synchronized(flagLock) { HandsetState.interrupted.value = controller.state == State.INTERRUPTED }"))
         assertFalse(adapter.contains("HandsetState.interrupted.value = state == State.INTERRUPTED"))

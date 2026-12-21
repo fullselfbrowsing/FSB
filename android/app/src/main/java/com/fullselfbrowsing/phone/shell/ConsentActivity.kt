@@ -269,7 +269,7 @@ class ConsentActivity : ComponentActivity() {
                 Primary(ConsentCopy.SCAN, onClick = scan)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Secondary(ConsentCopy.ACCESSIBILITY, Modifier.weight(1f)) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    Secondary(ConsentCopy.OVERVIEW, Modifier.weight(1f), openPanel)
+                    Secondary(ConsentCopy.OVERVIEW, Modifier.weight(1f), onClick = openPanel)
                 }
             } else {
                 if (remaining == 0L) {

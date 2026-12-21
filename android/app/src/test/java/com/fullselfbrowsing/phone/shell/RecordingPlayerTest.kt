@@ -79,7 +79,7 @@ class RecordingPlayerTest {
     }
 
     @Test fun theSessionsTabOffersWatchAndAskedDelete() {
-        val panel = repoFile("$shell/ControlPanel.kt").readText()
+        val panel = repoFile("$shell/SessionsTab.kt").readText() + repoFile("$shell/SafeguardTab.kt").readText()
         assertTrue(panel.contains("Recorded on this phone. Playback is look-only."))
         assertTrue(panel.contains("\"Watch\""))
         assertTrue(panel.contains("Delete this session?"))

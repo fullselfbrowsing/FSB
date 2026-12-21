@@ -11,7 +11,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * The Vault tab's wiring, read from the sources: the fourth tab and the Overview row that opens it, the capture
+ * The Vault tab's wiring, read from the sources: the fourth tab, the capture
  * block and the surface count while it shows, the lock on leaving the app, the 6-digit PIN (amendment 17), the
  * optional fingerprint unlock (amendment 18), and the names a vault screen and the PIN lock may never use. The
  * tab is the only vault screen: an agent's fill opens none (quick task 261216-pn6).
@@ -19,14 +19,12 @@ import java.io.File
 class VaultTabSourceTest {
     private val root = "android/app/src/main/java/com/fullselfbrowsing/phone"
 
-    @Test fun theVaultIsTheFourthTabAndTheOverviewRowOpensIt() {
+    @Test fun theVaultIsTheFourthTab() {
         val panel = source("shell/ControlPanel.kt")
         for (expression in listOf(
-            "listOf(\"Overview\", \"Sessions\", \"Rules\", \"Vault\", \"Settings\")",
+            "listOf(\"Overview\", \"Sessions\", \"Safeguard\", \"Vault\", \"Settings\")",
             "listOf(R.drawable.ic_overview, R.drawable.ic_sessions, R.drawable.ic_rules, R.drawable.ic_vault, R.drawable.ic_settings)",
             "\"Vault\" -> VaultTab(",
-            "val openVault = { tab = \"Vault\" }",
-            "Secondary(OverviewCopy.SAVED_LOGINS, onClick = openVault)",
         )) assertTrue(expression, panel.contains(expression))
         assertFalse(panel.contains("vault: () -> Unit"))
         // Before the Settings branch, which is the else.
@@ -167,7 +165,7 @@ class VaultTabSourceTest {
         }
         assertTrue(icons.contains("internal suspend fun loadIcons(context: Context, packages: List<String>, icons: MutableMap<String, ImageBitmap>)"))
         assertTrue(icons.contains("internal fun EntryIcon(icon: ImageBitmap?, letter: String)"))
-        assertTrue(panel.contains("loadIcons(context, shown.map { it.pkg }, icons)"))
+        assertTrue(source("shell/SafeguardTab.kt").contains("loadIcons(context, shown.map { it.pkg }, icons)"))
         val tab = source("shell/VaultTab.kt")
         for (expression in listOf("EntryList(", "LoginForm(", "CardForm(", "GroupsScreen(", "Secondary(VaultCopy.GROUPS)",
             "VaultOps.edit(draft.id, ok.value, null, groupId?.takeIf { it != draft.groupId }, draft.modified)",

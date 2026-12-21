@@ -1,75 +1,32 @@
 package com.fullselfbrowsing.phone.shell
 
-import android.app.NotificationManager
-import android.content.Context
-import android.content.Intent
-import android.content.SharedPreferences
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.R
-import com.fullselfbrowsing.phone.act.AppCatalog
 import com.fullselfbrowsing.phone.bridge.TokenStore
-import com.fullselfbrowsing.phone.indicator.KillSwitch
-import com.fullselfbrowsing.phone.record.RecordedSessionSummary
-import com.fullselfbrowsing.phone.record.RecordingStats
-import com.fullselfbrowsing.phone.record.UsageMeter
-import com.fullselfbrowsing.phone.record.UsageRange
-import com.fullselfbrowsing.phone.safety.AppAccess
-import com.fullselfbrowsing.phone.safety.AppAccessStore
-import com.fullselfbrowsing.phone.safety.AuditLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.DateFormat
-import java.time.ZoneId
-import java.util.Date
-import java.util.Locale
 import java.util.WeakHashMap
 
-/** The Sessions tab with the accessibility service off: the recordings are kept, and listed once FSB is on. */
-internal const val SESSIONS_NEED_SERVICE = "Turn FSB on in Accessibility to list recorded sessions."
-
-internal const val blockedSummary = "Only authenticator apps, out of the box. After that, the apps you set to Off or " +
-    "Ask under Rules, and the apps that follow the default while it is Off or Ask."
-
-@Composable
-internal fun KillSwitchButton(stop: () -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Button(stop, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = shape,
-            colors = ButtonDefaults.buttonColors(containerColor = Color(KillSwitch.RED), contentColor = Color.White)) { Text(OverviewCopy.KILL_SWITCH) }
-        Text(if (phoneSettings().volumeKill) OverviewCopy.KILL_SWITCH_CAPTION else OverviewCopy.KILL_SWITCH_CAPTION_NO_CHORD,
-            fontSize = 13.sp, color = colors.onSurfaceVariant)
-    }
-}
-
 /**
- * The last Rules request each activity's panel handled. The panel leaves the composition whenever it closes, which
+ * The last Safeguard request each activity's panel handled. The panel leaves the composition whenever it closes, which
  * drops its saveable state, so this lives as long as the activity, as the activity's request counter does.
  * Read and written on the main thread only.
  */
@@ -77,16 +34,14 @@ private val handledRulesRequests = WeakHashMap<Any, Int>()
 
 /**
  * The app's home screen while the phone is bound, and open without a pairing too. [rulesRequest] counts the times
- * the activity was asked to open Rules (a request notification, or a Grant the service turned away). Only a request
- * this panel has not handled switches to the Rules tab, so a later opening of the panel starts on Overview as usual.
+ * the activity was asked to open Safeguard (a request notification, or a Grant the service turned away). Only a request
+ * this panel has not handled switches to the Safeguard tab, so a later opening of the panel starts on Overview as usual.
  * [pairingStatus] is the last pairing attempt's outcome, which the unpaired Overview shows, since a scan started
  * there comes back to the panel and not to the pairing page (review WR-03).
  */
 @Composable
 internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int = 0, pairingStatus: String = "") {
     var tab by rememberSaveable { mutableStateOf("Overview") }
-    // The Overview's saved-logins row opens the Vault tab.
-    val openVault = { tab = "Vault" }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val bound by HandsetState.bound.collectAsState()
@@ -122,7 +77,7 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
         if (rulesRequest > (handledRulesRequests[owner] ?: 0)) {
             handledRulesRequests[owner] = rulesRequest
             watching = null
-            tab = "Rules"
+            tab = "Safeguard"
         }
     }
     // Above the player, so returning from it keeps the list where it was.
@@ -141,9 +96,9 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
                 Header(overviewStatus(bound, reconnecting, paused, pairedButOff, waiting))
                 when (tab) {
                     "Overview" -> Overview(bound, paused, reconnecting, pairFailed, unreachable, agent, pairingStatus,
-                        serviceOn, binding, pairedButOff, now, scan, openVault, stop)
+                        binding, pairedButOff, now, scan, stop)
                     "Sessions" -> Sessions { watching = it }
-                    "Rules" -> Rules()
+                    "Safeguard" -> Safeguard()
                     "Vault" -> VaultTab()
                     else -> {
                         SettingsTab(draft, binding, now) { draft = it }
@@ -163,474 +118,12 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
                 }) { Text("Save") }
             }
             NavigationBar(containerColor = colors.surface) {
-                listOf("Overview", "Sessions", "Rules", "Vault", "Settings").forEachIndexed { i, name ->
+                listOf("Overview", "Sessions", "Safeguard", "Vault", "Settings").forEachIndexed { i, name ->
                     NavigationBarItem(tab == name, { tab = name }, icon = { Icon(painterResource(listOf(R.drawable.ic_overview, R.drawable.ic_sessions, R.drawable.ic_rules, R.drawable.ic_vault, R.drawable.ic_settings)[i]), null) },
                         label = { Text(name) })
                 }
             }
         }
-    }
-}
-
-/**
- * The Overview tab: the binding's state with Pause and Resume, the usage card, how its numbers are estimated, the
- * pairing button, the saved logins, the Kill Switch while the accessibility service runs, and what the agent is kept
- * from. Pause, Resume and the fresh-code prompt show only while the phone is bound; unpaired, Scan pairing QR does.
- */
-@Composable
-private fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pairFailed: Boolean, unreachable: Boolean,
-    agent: String, pairingStatus: String, serviceOn: Boolean, binding: Pair<Long?, Boolean>?, pairedButOff: Boolean,
-    now: Long, scan: () -> Unit, openVault: () -> Unit, stop: () -> Unit) {
-    val context = LocalContext.current
-    // Resume agent hands the phone back to the agent, so FSB's app, which the agent may not use, goes to the back.
-    val activity = LocalActivity.current
-    Panel {
-        if (bound) {
-            Text(agent, fontSize = 22.sp)
-            // Collected here, so the Overview's signature and its call stay as they are.
-            val waiting by HandsetState.waiting.collectAsState()
-            // A protected session was interrupted and the phone locked (quick task 261216-j18): only Resume agent.
-            val interrupted by HandsetState.interrupted.collectAsState()
-            Text(if (interrupted) OverviewCopy.INTERRUPTED else if (reconnecting && waiting) OverviewCopy.DISCONNECTED else if (reconnecting) ConsentCopy.reconnectingText(unreachable)
-                else if (paused) OverviewCopy.PAUSED
-                else OverviewCopy.BOUND)
-            if (interrupted) Primary("Resume agent") {
-                PhoneAccessibilityService.active?.protectedSession?.resume()
-                activity?.moveTaskToBack(true)
-            } else {
-            // With Reconnect automatically off, nothing retries after a drop: this dials the stored binding once.
-            if (reconnecting && waiting) Primary(OverviewCopy.RECONNECT) { PhoneAccessibilityService.active?.reconnectNow() }
-            if (paused) Primary("Resume agent") {
-                PhoneAccessibilityService.active?.pauseLatch?.clearFromResumeControl()
-                activity?.moveTaskToBack(true)
-            }
-            else Secondary("Pause agent") {
-                PhoneAccessibilityService.active?.apply {
-                    gestureSink.cancelInFlight()
-                    pauseLatch.trip()
-                }
-            }
-            }
-        } else {
-            Text(if (pairedButOff) OverviewCopy.PAIRED_BUT_OFF else OverviewCopy.NOT_PAIRED)
-            // What came of a pairing started here: sent, expired, waiting for Accessibility, or a failed Wi-Fi try.
-            val status = ConsentCopy.pairingStatus(pairingStatus, pairFailed)
-            if (status.isNotBlank()) Text(status)
-        }
-    }
-    if (bound && pairFailed && !(reconnecting && unreachable)) Text(ConsentCopy.pairFailed)
-    if (bound && (pairFailed || (reconnecting && unreachable))) Primary("Scan a fresh code", onClick = scan)
-    var rangeName by rememberSaveable { mutableStateOf(OverviewCopy.defaultRange.name) }
-    val range = UsageRange.entries.firstOrNull { it.name == rangeName } ?: OverviewCopy.defaultRange
-    Choice(OverviewCopy.ranges.map { it.first }, OverviewCopy.ranges.first { it.second == range }.first) { label ->
-        OverviewCopy.ranges.firstOrNull { it.first == label }?.let { rangeName = it.second.name }
-    }
-    // The meter reads its prefs and prunes when it installs, so that happens off the main thread.
-    val meter = produceState(UsageMeter.current) { value = withContext(Dispatchers.IO) { UsageMeter.install(context) } }.value
-    if (meter == null) Text("Loading usage.", color = colors.onSurfaceVariant)
-    else AnalyticsCard(meter, range, binding, now)
-    if (bound) Secondary("Pair a new terminal", onClick = scan) else Primary("Scan pairing QR", onClick = scan)
-    Secondary(OverviewCopy.SAVED_LOGINS, onClick = openVault)
-    if (serviceOn) KillSwitchButton(stop)
-    Facts("Kept from the agent" to blockedSummary)
-}
-
-/**
- * The usage card, FSB's analytics hero: a 135 degree gradient in light (flat brand orange in dark), white ink, the
- * range's tokens and cost, requests, success rate, the binding's time left, and the To agent, From agent and
- * Screenshots breakdown. The footnote under it says how the numbers are estimated and priced.
- */
-@Composable
-private fun AnalyticsCard(meter: UsageMeter, range: UsageRange, binding: Pair<Long?, Boolean>?, now: Long) {
-    val changes by meter.version.collectAsState()
-    val totals = remember(changes, range, now) { meter.totals(range) }
-    // The in-app theme can differ from the system's, so dark is read from the theme's background.
-    val dark = colors.background.luminance() < .5f
-    val brush = remember { cssAngleBrush(135f, listOf(FsbTokens.color(FsbTokens.productAccent), FsbTokens.color(FsbTokens.productTint))) }
-    val card = RoundedCornerShape(FsbTokens.radiusLg.dp)
-    Column(Modifier.fillMaxWidth().then(if (dark) Modifier.background(orange, card) else Modifier.background(brush, card)).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        CompositionLocalProvider(LocalContentColor provides Color.White) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Metric(OverviewCopy.tokensLabel(range), UsageMeter.formatTokens(totals.tokens), Modifier.weight(1f))
-                Metric(OverviewCopy.costLabel(range), UsageMeter.formatCost(totals.costUsd), Modifier.weight(1f))
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Metric("Requests", UsageMeter.formatTokens(totals.requests), Modifier.weight(1f))
-                Metric("Success rate", UsageMeter.formatRate(totals.ok, totals.requests), Modifier.weight(1f))
-            }
-            val expiresAt = binding?.first
-            val hasSecret = binding?.second == true
-            Metric("Binding", OverviewCopy.bindingValue(expiresAt, hasSecret, now), Modifier.fillMaxWidth(),
-                OverviewCopy.bindingCaption(expiresAt, hasSecret, now, ZoneId.systemDefault()))
-            HorizontalDivider(color = Color.White.copy(alpha = .2f))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Metric("To agent", UsageMeter.formatTokens(totals.textIn), Modifier.weight(1f), small = true)
-                Metric("From agent", UsageMeter.formatTokens(totals.textOut), Modifier.weight(1f), small = true)
-                Metric("Screenshots", UsageMeter.formatTokens(totals.imageTokens), Modifier.weight(1f),
-                    OverviewCopy.images(totals.screenshots), small = true)
-            }
-        }
-    }
-    Text(OverviewCopy.footnote(totals.models, meter.pricing), fontSize = 12.sp, color = colors.onSurfaceVariant)
-}
-
-/** The smallest a figure on the usage card shrinks to. Only a figure too long even at this size is cut short. */
-private val metricMinSize = 10.sp
-
-/**
- * One figure on the usage card: an uppercase label, the value, and an optional caption under it. The value is the
- * content, so a long one shrinks to fit its tile, from 24 sp (16 sp in the breakdown row), rather than end in an
- * ellipsis at ordinary sizes and font scales (review WR-07).
- */
-@Composable
-private fun Metric(label: String, value: String, modifier: Modifier, caption: String = "", small: Boolean = false) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label.uppercase(Locale.US), Modifier.alpha(.9f), fontSize = 12.sp, letterSpacing = 0.5.sp)
-        Text(value, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-            autoSize = TextAutoSize.StepBased(minFontSize = metricMinSize, maxFontSize = if (small) 16.sp else 24.sp))
-        if (caption.isNotEmpty()) Text(caption, Modifier.alpha(.9f), fontSize = 12.sp)
-    }
-}
-
-/**
- * The recorded sessions, newest first, with Watch where a recording is kept and Delete on every row.
- * Rows are read and deleted off the main thread: a row's size comes from listing its recording.
- * They are listed through the accessibility service. With FSB off in Accessibility, as after a Kill, the tab says
- * so instead of claiming there are no recordings (review WR-06).
- */
-@Composable
-private fun Sessions(watch: (String) -> Unit) {
-    val service = PhoneAccessibilityService.activeState.collectAsState().value
-    var version by remember { mutableIntStateOf(0) }
-    val rows by produceState<List<Pair<RecordedSessionSummary, RecordingStats>>?>(null, version, service) {
-        value = withContext(Dispatchers.IO) { service?.sessionRows().orEmpty() }
-    }
-    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-    Text("Recorded on this phone. Playback is look-only.")
-    if (service == null) {
-        Panel { Text(SESSIONS_NEED_SERVICE) }
-        return
-    }
-    val list = rows ?: return
-    if (list.isEmpty()) Panel { Text("No recorded sessions yet.") }
-    list.forEach { (row, recording) ->
-        Panel {
-            Text(DateFormat.getDateTimeInstance().format(Date(row.recordedAt)))
-            if (row.packageName.isNotEmpty()) Text(row.packageName, fontFamily = mono, color = colors.onSurfaceVariant)
-            val count = row.actionCount ?: 0
-            Text("${row.status ?: "Recorded"} · $count ${if (count == 1) "action" else "actions"}", color = colors.onSurfaceVariant)
-            if (recording.available) {
-                Text(PlaybackCopy.size(recording.stills, recording.bytes), fontFamily = mono, fontSize = 13.sp,
-                    color = colors.onSurfaceVariant)
-            } else {
-                Text("No recording is kept for this session.", color = colors.onSurfaceVariant)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (recording.available) Box(Modifier.weight(1f)) { Primary("Watch") { watch(row.id) } }
-                TextButton({ deleting = row.id }, Modifier.heightIn(min = 48.dp)) { Text("Delete") }
-            }
-        }
-    }
-    deleting?.let { id ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text("Delete this session?") },
-            text = { Text("Its recording is removed from this phone.") },
-            confirmButton = {
-                TextButton({
-                    deleting = null
-                    scope.launch {
-                        withContext(Dispatchers.IO) { PhoneAccessibilityService.active?.deleteSession(id) }
-                        version++
-                    }
-                }) { Text("Delete") }
-            },
-            dismissButton = { TextButton({ deleting = null }) { Text("Cancel") } },
-        )
-    }
-}
-
-/**
- * The owner's rules: the kept facts, the default for apps the owner has not set, the pending Ask requests, each
- * launcher app's mode, and the audit log. Labels and icons are read from the package manager off the main thread and
- * never stored.
- * The agent cannot act while this screen shows, so Grant and Deny here need no guard.
- */
-@Composable
-private fun Rules() {
-    val context = LocalContext.current
-    // The access prefs load off the main thread, as the audit file does (review IN-02).
-    val loaded by produceState(AppAccess.current) { value = withContext(Dispatchers.IO) { AppAccess.install(context) } }
-    val access = loaded
-    if (access == null) {
-        Text("Loading rules.", color = colors.onSurfaceVariant)
-        return
-    }
-    RulesLoaded(access)
-}
-
-@Composable
-private fun RulesLoaded(access: AppAccessStore) {
-    val context = LocalContext.current
-    val audit = remember { AuditLog.install(context.filesDir) }
-    // Modes and requests change from the service as well as here; the prefs listener brings them in. A write to the
-    // pending list moves only the pending card, so the app rows do not recompose for it (review IN-03).
-    var revision by remember { mutableIntStateOf(0) }
-    var pendingRevision by remember { mutableIntStateOf(0) }
-    DisposableEffect(context) {
-        val prefs = context.getSharedPreferences(AppAccess.PREFS, Context.MODE_PRIVATE)
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == AppAccess.PENDING_KEY) pendingRevision++ else revision++
-        }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
-    val policy = remember(revision) { access.policy }
-    val rows by produceState<List<RulesCopy.AppRow>?>(null) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val raw = AppCatalog().query(context.packageManager)
-                val launchable = AppAccess.launchableFrom(context, raw)
-                access.setLaunchable(launchable)
-                RulesCopy.appRows(raw.filter { it.packageName in launchable }, context.packageName)
-            }.getOrDefault(emptyList())
-        }
-    }
-    // The system rows' package names that are on this phone, so each row shows the mode of the one it has. Null until
-    // read: a system row waits for it rather than show a mode it then corrects (review IN-03). A row none of whose
-    // names the phone has is not shown (re-review WR-02).
-    val installedSystem by produceState<Set<String>?>(null) {
-        value = withContext(Dispatchers.IO) {
-            RulesCopy.systemRows.flatMap { it.packages }.filter { pkg ->
-                runCatching { context.packageManager.getApplicationInfo(pkg, 0) }.isSuccess
-            }.toSet()
-        }
-    }
-    // A pending request or audit row from a system screen shows that row's label, never a package name.
-    val labels = remember(rows) {
-        rows.orEmpty().associate { it.pkg to it.label } +
-            RulesCopy.systemRows.flatMap { row -> row.packages.map { it to row.label } }
-    }
-    var query by rememberSaveable { mutableStateOf("") }
-    var allApps by rememberSaveable { mutableStateOf(false) }
-    val matches = remember(rows, query) { RulesCopy.search(rows.orEmpty(), query) }
-    val shown = if (allApps) matches else matches.take(APP_ROWS)
-    val icons = remember { mutableStateMapOf<String, ImageBitmap>() }
-    LaunchedEffect(shown) { loadIcons(context, shown.map { it.pkg }, icons) }
-
-    Facts("Always asks you" to "Sends, purchases, deletions, account changes, installs and permission grants.",
-        "On phone" to "You type one-time codes yourself.",
-        "Session playback" to PlaybackCopy.kept(phoneSettings().retentionDays))
-
-    Panel {
-        Text(RulesCopy.DEFAULT_TITLE, fontWeight = FontWeight.SemiBold)
-        Text(RulesCopy.DEFAULT_BODY)
-        Choice(RulesCopy.modes, policy.default.name) {
-            access.setDefault(AppAccess.Mode.valueOf(it))
-            revision++
-        }
-        Text(RulesCopy.DEFAULT_HINT, fontSize = 13.sp, color = colors.onSurfaceVariant)
-    }
-
-    // Read inside the card, so a pending write or a tick recomposes the card alone.
-    PendingCard(access, { revision + pendingRevision }, rows != null, labels, icons) { revision++ }
-
-    Panel {
-        Text(RulesCopy.APPS_TITLE, fontWeight = FontWeight.SemiBold)
-        Text(RulesCopy.APPS_BODY)
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search apps") },
-            singleLine = true, shape = shape)
-        val warning = warningHue()
-        RulesCopy.systemRows.filter { it.label.contains(query.trim(), ignoreCase = true) }.forEach { row ->
-            val shownMode = RulesCopy.systemMode(row, policy, installedSystem)
-            if (shownMode != null) {
-                HorizontalDivider(color = colors.outlineVariant)
-                AccessRow(null, row.label, null, warning, RulesCopy.SYSTEM_HINT, shownMode.name) { mode ->
-                    row.packages.forEach { access.setMode(it, AppAccess.Mode.valueOf(mode)) }
-                    revision++
-                }
-            }
-        }
-        if (rows == null) Text("Loading apps.", color = colors.onSurfaceVariant)
-        shown.forEach { row ->
-            val badge = RulesCopy.badge(row.pkg)
-            HorizontalDivider(color = colors.outlineVariant)
-            val authenticator = access.authenticator(row.pkg)
-            val hint = RulesCopy.hint(row.pkg, policy, authenticator)
-            val shownMode = AppAccess.modeOf(row.pkg, policy, authenticator = authenticator)
-            AccessRow(icons[row.pkg], row.label, badge, warning, hint, shownMode.name) {
-                access.setMode(row.pkg, AppAccess.Mode.valueOf(it))
-                revision++
-            }
-        }
-        if (!allApps && matches.size > APP_ROWS) Secondary("Show all apps") { allApps = true }
-    }
-
-    AuditCard(audit, labels)
-}
-
-/**
- * The pending requests, with Grant and Deny. Its own 30-second tick moves "asked 2 min ago" on and drops a request a
- * day old while the tab is open; the tick lives here, so the app rows never recompose for it (review IN-03).
- * [revision] reads a count that moves with any write to the access prefs, and [answered] reports a Grant or Deny
- * made here.
- */
-@Composable
-private fun PendingCard(access: AppAccessStore, revision: () -> Int, rowsLoaded: Boolean, labels: Map<String, String>,
-    icons: MutableMap<String, ImageBitmap>, answered: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(30_000)
-            now = System.currentTimeMillis()
-        }
-    }
-    val pending by produceState(emptyList<AppAccess.Request>(), revision(), now) {
-        value = withContext(Dispatchers.IO) { access.pending() }
-    }
-    // A pending app with no launcher row still gets its own label; its package shows only as a last resort.
-    val pendingLabels = remember { mutableStateMapOf<String, String>() }
-    LaunchedEffect(pending, rowsLoaded) {
-        if (!rowsLoaded) return@LaunchedEffect
-        for (request in pending) {
-            if (request.pkg in labels || request.pkg in pendingLabels) continue
-            val label = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(request.pkg, 0)).toString()
-                }.getOrNull()
-            }?.takeIf { it.isNotBlank() } ?: continue
-            pendingLabels[request.pkg] = label
-        }
-    }
-    LaunchedEffect(pending) { loadIcons(context, pending.map { it.pkg }, icons) }
-
-    Panel {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(RulesCopy.PENDING_TITLE, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-            if (pending.isNotEmpty()) Surface(shape = RoundedCornerShape(50), color = colors.surfaceVariant) {
-                Text(RulesCopy.pendingPill(pending.size), Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                    fontFamily = mono, fontSize = 12.sp)
-            }
-        }
-        Text(RulesCopy.PENDING_BODY)
-        if (!context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) {
-            Secondary("Enable agent notifications") {
-                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-            }
-        }
-        if (pending.isEmpty()) Text(RulesCopy.PENDING_EMPTY, color = colors.onSurfaceVariant)
-        pending.forEach { request ->
-            val answer = { grant: Boolean ->
-                scope.launch {
-                    val done = withContext(Dispatchers.IO) {
-                        if (grant) AppAccess.grant(context, request.pkg) else AppAccess.deny(context, request.pkg)
-                    }
-                    answered()
-                    val said = if (!done) RulesCopy.NO_LONGER_PENDING else if (grant) "Access granted" else "Request denied"
-                    Toast.makeText(context, said, Toast.LENGTH_SHORT).show()
-                }
-                Unit
-            }
-            HorizontalDivider(color = colors.outlineVariant)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AppIcon(icons[request.pkg])
-                Column(Modifier.weight(1f)) {
-                    Text(labels[request.pkg] ?: pendingLabels[request.pkg] ?: request.pkg, maxLines = 2,
-                        overflow = TextOverflow.Ellipsis)
-                    Text(RulesCopy.askedAgo(request.at, now), fontSize = 13.sp, color = colors.onSurfaceVariant)
-                }
-                // Primary fills its width; the box holds it to the width of its label.
-                Box(Modifier.width(IntrinsicSize.Max)) { Primary("Grant") { answer(true) } }
-                TextButton({ answer(false) }, Modifier.heightIn(min = 48.dp)) { Text("Deny") }
-            }
-        }
-    }
-}
-
-/** The audit log's rows shown until Show all. */
-private const val AUDIT_ROWS = 20
-
-/** One app's row: its icon, label and badge, then Off / Ask / Auto. */
-@Composable
-private fun AccessRow(icon: ImageBitmap?, label: String, badge: String?, hue: Color, hint: String?, mode: String,
-    select: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AppIcon(icon)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (badge != null) StatusBadge(badge, hue)
-            }
-        }
-        if (hint != null) Text(hint, fontSize = 13.sp, color = colors.onSurfaceVariant)
-        Choice(RulesCopy.modes, mode, select = select)
-    }
-}
-
-/**
- * The last [AUDIT_ROWS] audit rows, newest first, with Show all, Export log through the system save picker, and
- * Clear log behind a confirmation. Rows are read off the main thread whenever the log changes.
- */
-@Composable
-private fun AuditCard(audit: AuditLog, labels: Map<String, String>) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val changes by audit.revision.collectAsState()
-    val entries by produceState<List<AuditLog.Entry>?>(null, changes) {
-        value = withContext(Dispatchers.IO) { audit.recent(AuditLog.MAX_ENTRIES) }
-    }
-    var showAll by rememberSaveable { mutableStateOf(false) }
-    var clearing by rememberSaveable { mutableStateOf(false) }
-    val format = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) scope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                runCatching {
-                    checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use {
-                        it.write(audit.exportJson(System.currentTimeMillis()).toByteArray())
-                    }
-                }.isSuccess
-            }
-            Toast.makeText(context, if (ok) "Audit log exported" else "Audit log export failed", Toast.LENGTH_SHORT).show()
-        }
-    }
-    Panel {
-        Text(RulesCopy.AUDIT_TITLE, fontWeight = FontWeight.SemiBold)
-        Text(RulesCopy.AUDIT_BODY)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Secondary("Export log", Modifier.weight(1f)) { export.launch(RulesCopy.exportFileName(System.currentTimeMillis())) }
-            TextButton({ clearing = true }, Modifier.heightIn(min = 48.dp)) { Text("Clear log") }
-        }
-        val list = entries.orEmpty()
-        if (entries != null && list.isEmpty()) Text(RulesCopy.AUDIT_EMPTY, color = colors.onSurfaceVariant)
-        (if (showAll) list else list.take(AUDIT_ROWS)).forEach { entry ->
-            val app = labels[entry.pkg] ?: entry.pkg.ifEmpty { "No app" }
-            Text(RulesCopy.auditLine(format.format(Date(entry.time)), app, entry), fontFamily = mono, fontSize = 12.sp,
-                lineHeight = 16.sp)
-        }
-        if (list.size > AUDIT_ROWS) TextButton({ showAll = !showAll }, Modifier.heightIn(min = 48.dp)) {
-            Text(if (showAll) "Show fewer" else "Show all")
-        }
-    }
-    if (clearing) {
-        AlertDialog(
-            onDismissRequest = { clearing = false },
-            title = { Text(RulesCopy.CLEAR_TITLE) },
-            text = { Text(RulesCopy.CLEAR_BODY) },
-            confirmButton = {
-                TextButton({
-                    clearing = false
-                    audit.clear()
-                    Toast.makeText(context, "Audit log cleared", Toast.LENGTH_SHORT).show()
-                }) { Text("Clear log") }
-            },
-            dismissButton = { TextButton({ clearing = false }) { Text("Cancel") } },
-        )
     }
 }
 

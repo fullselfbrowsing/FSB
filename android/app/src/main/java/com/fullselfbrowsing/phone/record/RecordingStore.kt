@@ -44,6 +44,11 @@ internal class RecordingStore(
         return RecordingStats(File(dir, TIMELINE).isFile, stills.size, files(dir).sumOf { it.length() })
     }
 
+    /** What every recording takes together, those still being made included. */
+    @Synchronized
+    fun totalBytes(): Long = root.listFiles().orEmpty()
+        .filter { it.isDirectory && SESSION_ID.matches(it.name) }.sumOf { dir -> files(dir).sumOf(File::length) }
+
     fun timeline(sessionId: String): RecordingTimeline? {
         val file = File(dir(sessionId) ?: return null, TIMELINE)
         if (!file.isFile || file.length() > MAX_TIMELINE_BYTES) return null

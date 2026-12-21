@@ -35,6 +35,9 @@ class UsageMeterTest {
         }
     }
 
+    /** The day buckets alone. The hours of today lie beside them. */
+    private val MapStore.days: Set<String> get() = map.keys.filter { it.startsWith("d/") }.toSet()
+
     private val utc = ZoneId.of("UTC")
     private val day0: LocalDate = LocalDate.of(2026, 12, 1)
     private var now = noon(day0)
@@ -204,7 +207,7 @@ class UsageMeterTest {
         usage.resultSent("r3", true, "{}", null)
         assertEquals(
             setOf("d/$day0/claude-opus-4-7", "d/$day0/gpt-5.5"),
-            store.map.keys,
+            store.days,
         )
     }
 
@@ -231,7 +234,7 @@ class UsageMeterTest {
         usage.inbound("a", "mcp:read-page", 4, "Claude")
         now = noon(day0.plusDays(1))
         usage.inbound("b", "mcp:read-page", 4, "Claude")
-        assertEquals(2, store.map.size)
+        assertEquals(2, store.days.size)
 
         now = noon(day0.plusDays(30))
         usage.inbound("c", "mcp:read-page", 4, "Claude")
@@ -267,7 +270,7 @@ class UsageMeterTest {
         assertEquals(20L, after.getLong("textIn"))
         assertEquals(1L, after.getLong("requests"))
         assertEquals(1L, after.getLong("ok"))
-        assertEquals(setOf("d/$day0/claude-opus-4-7", "d/$next/claude-opus-4-7"), store.map.keys)
+        assertEquals(setOf("d/$day0/claude-opus-4-7", "d/$next/claude-opus-4-7"), store.days)
 
         val today = usage.totals(UsageRange.Today)
         assertEquals(0L, today.textOut)
@@ -305,7 +308,7 @@ class UsageMeterTest {
         assertEquals(1L, usage.totals(UsageRange.Month).textOut)
         usage.inbound("r3", "mcp:read-page", 4, "Claude")
         assertEquals(2L, usage.totals(UsageRange.Today).textOut)
-        assertEquals(setOf("d/$day0/claude-opus-4-7", "d/$next/claude-opus-4-7"), store.map.keys)
+        assertEquals(setOf("d/$day0/claude-opus-4-7", "d/$next/claude-opus-4-7"), store.days)
         now = noon(next)
         assertEquals(2L, usage.totals(UsageRange.Today).textOut)
         assertEquals(4L, usage.totals(UsageRange.Week).textOut)
@@ -324,6 +327,76 @@ class UsageMeterTest {
         assertEquals(3L, usage.totals(UsageRange.Week).textOut)
         assertEquals(15L, usage.totals(UsageRange.Month).textOut)
         assertEquals(listOf(1, 7, 30), UsageRange.entries.map { it.days })
+    }
+
+    @Test
+    fun theSeriesHasAPointForEveryDayAndAddsUpToTheTotals() {
+        val usage = meter()
+        for ((back, chars) in listOf(29L to 400, 7L to 40, 6L to 80, 0L to 120)) {
+            now = noon(day0.minusDays(back))
+            usage.inbound("r$back", "mcp:read-page", chars, "Claude")
+            usage.resultSent("r$back", back != 6L, "x".repeat(chars), null)
+        }
+        for (range in listOf(UsageRange.Week, UsageRange.Month)) {
+            val points = usage.series(range)
+            val totals = usage.totals(range)
+            assertEquals(range.days, points.size)
+            assertEquals(day0.minusDays(range.days - 1L).atStartOfDay(), points.first().start)
+            assertEquals(day0.atStartOfDay(), points.last().start)
+            assertEquals(totals.tokens, points.sumOf { it.tokens })
+            assertEquals(totals.costUsd, points.sumOf { it.costUsd }, 1e-12)
+            assertEquals(totals.requests, points.sumOf { it.requests })
+            assertEquals(totals.ok, points.sumOf { it.ok })
+        }
+        val week = usage.series(UsageRange.Week)
+        assertEquals(listOf(40L, 0L, 0L, 0L, 0L, 0L, 60L), week.map { it.tokens })
+        assertEquals(listOf(1L, 0L, 0L, 0L, 0L, 0L, 1L), week.map { it.requests })
+        assertEquals(0L, week.first().ok)
+    }
+
+    @Test
+    fun todaysHoursAreCountedAndGoWhenTheDayDoes() {
+        val store = MapStore()
+        val usage = meter(store)
+        fun at(day: LocalDate, hour: Int) = day.atTime(hour, 20).toInstant(ZoneOffset.UTC).toEpochMilli()
+        now = at(day0, 9)
+        usage.inbound("a", "mcp:read-page", 40, "Claude")
+        now = at(day0, 11)
+        usage.inbound("b", "mcp:read-page", 80, "Codex")
+        now = at(day0, 13)
+        var hours = usage.series(UsageRange.Today)
+        // Up to the present hour, a quiet hour included.
+        assertEquals((0..13).map { day0.atTime(it, 0) }, hours.map { it.start })
+        assertEquals(mapOf(9 to 10L, 11 to 20L), hours.filter { it.tokens > 0 }.associate { it.start.hour to it.tokens })
+        assertEquals(usage.totals(UsageRange.Today).costUsd, hours.sumOf { it.costUsd }, 1e-12)
+        assertEquals(setOf("h/$day0/09/claude-opus-4-7", "h/$day0/11/gpt-5.5"), store.map.keys.filter { it.startsWith("h/") }.toSet())
+        // A meter built again reads them back.
+        assertEquals(hours.map { it.tokens }, meter(store).series(UsageRange.Today).map { it.tokens })
+
+        // The next day's first call takes yesterday's hours away and leaves its day.
+        now = at(day0.plusDays(1), 0)
+        assertEquals(listOf(0L), usage.series(UsageRange.Today).map { it.tokens })
+        usage.inbound("c", "mcp:read-page", 4, "Claude")
+        assertEquals(setOf("h/${day0.plusDays(1)}/00/claude-opus-4-7"), store.map.keys.filter { it.startsWith("h/") }.toSet())
+        assertTrue(store.map.containsKey("d/$day0/claude-opus-4-7"))
+        hours = usage.series(UsageRange.Today)
+        assertEquals(listOf(1L), hours.map { it.tokens })
+
+        // Reset forgets the hours with the days, and one the meter could not read.
+        store.map["h/${day0.plusDays(1)}/77/gpt-5.5"] = "{}"
+        usage.reset()
+        assertEquals(emptySet<String>(), store.map.keys)
+        assertEquals(listOf(0L), usage.series(UsageRange.Today).map { it.tokens })
+    }
+
+    @Test
+    fun callsFromBeforeTheHoursWereKeptAreInTheDayAlone() {
+        // An update in the middle of a day: the day's bucket is there and its hours are not.
+        val store = MapStore(mapOf("d/$day0/gpt-5.5" to "{\"textIn\":50,\"requests\":2,\"ok\":2}"))
+        val usage = meter(store)
+        assertEquals(50L, usage.totals(UsageRange.Today).tokens)
+        assertEquals(0L, usage.series(UsageRange.Today).sumOf { it.tokens })
+        assertEquals(50L, usage.series(UsageRange.Week).last().tokens)
     }
 
     @Test
@@ -561,7 +634,7 @@ class UsageMeterTest {
         assertEquals(setOf(UsageMeter.UNKNOWN), t.models)
         assertEquals(2_000L, t.tokens)
         assertEquals(0.0, t.costUsd, 0.0)
-        assertEquals(setOf("d/$day0/unknown"), store.map.keys)
+        assertEquals(setOf("d/$day0/unknown", "h/$day0/12/unknown"), store.map.keys)
 
         // A known client sets the last model, which a later unnamed frame is priced at.
         usage.inbound("k", "mcp:read-page", 4, "Codex")
@@ -580,7 +653,7 @@ class UsageMeterTest {
         }
         usage.setPriceAs("claude-opus-5")
         usage.inbound("p", "mcp:read-page", 10, "Weird")
-        val shape = Regex("^d/\\d{4}-\\d{2}-\\d{2}/[a-z0-9.-]+$")
+        val shape = Regex("^(d/\\d{4}-\\d{2}-\\d{2}|h/\\d{4}-\\d{2}-\\d{2}/\\d{2})/[a-z0-9.-]+$")
         for (key in store.map.keys) assertTrue(key, key == UsageMeter.PRICE_AS || shape.matches(key))
         val everything = store.map.entries.joinToString { it.key + "=" + it.value }
         for (label in listOf("Weird", "OpenClaw", "open claw", "Claude", "Codex", crab, "..")) {

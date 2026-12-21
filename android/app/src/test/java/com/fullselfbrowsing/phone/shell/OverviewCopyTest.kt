@@ -12,7 +12,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-/** Quick task 261216-9nc, D-02: the Overview's usage labels, binding, model names, footnote and Kill Switch copy. */
+/** Quick task 261216-9nc, D-02: the Overview's usage labels, binding, model names, footnote and state cards. */
 class OverviewCopyTest {
     private val hour = 3_600_000L
     private val day = 24 * hour
@@ -58,11 +58,17 @@ class OverviewCopyTest {
     }
 
     @Test
-    fun theScreenshotCountReadsAsImages() {
-        assertEquals("0 images", OverviewCopy.images(0))
-        assertEquals("1 image", OverviewCopy.images(1))
-        assertEquals("2 images", OverviewCopy.images(2))
-        assertEquals("1,200 images", OverviewCopy.images(1200))
+    fun theRecordingsReadInMegabytesOfTheLimit() {
+        val mb = 1024L * 1024
+        assertEquals("0 MB", OverviewCopy.storage(0))
+        // Anything kept at all shows.
+        assertEquals("0.1 MB", OverviewCopy.storage(1))
+        assertEquals("1.4 MB", OverviewCopy.storage((1.4 * mb).toLong()))
+        assertEquals("2 MB", OverviewCopy.storage(2 * mb))
+        assertEquals("99.9 MB", OverviewCopy.storage((99.9 * mb).toLong()))
+        assertEquals("255 MB", OverviewCopy.storage(256 * mb - 1))
+        assertEquals("256 MB", OverviewCopy.storage(256 * mb))
+        assertEquals("of 512 MB", OverviewCopy.storageLimit(512))
     }
 
     @Test
@@ -77,55 +83,17 @@ class OverviewCopyTest {
     }
 
     @Test
-    fun thePriceDateReadsDayMonthYear() {
-        assertEquals("14 May 2026", OverviewCopy.priceDate("2026-05-14"))
-        assertEquals("16 Dec 2026", OverviewCopy.priceDate("2026-12-16"))
-        assertEquals("not a date", OverviewCopy.priceDate("not a date"))
-    }
-
-    @Test
-    fun theFootnoteNamesOnePricedModelOrEachAgentsDefault() {
+    fun theFootnoteSaysWhenACallCouldNotBePriced() {
         val pricing = Pricing.parse(repoFile(ASSET_PATH).readText())
-        val estimated = "Estimated on this phone: 4 characters per token for text; screenshots by 28 px patches. "
-        val each = "Priced at each agent’s default model list price as of 14 May 2026."
-        assertEquals(estimated + "Priced at Claude Opus 4.7 list price as of 14 May 2026.",
-            OverviewCopy.footnote(setOf("claude-opus-4-7"), pricing))
-        assertEquals(estimated + "Priced at Claude Opus 5.5 list price as of 16 Dec 2026.",
-            OverviewCopy.footnote(setOf("claude-opus-5-5"), pricing))
-        assertEquals(estimated + each, OverviewCopy.footnote(setOf("claude-opus-4-7", "gpt-5.5"), pricing))
-        // Nothing counted yet: the method, as of the table's own date.
-        assertEquals(estimated + each, OverviewCopy.footnote(emptySet(), pricing))
-        // The oldest price date among the priced models: the asset's, not the supplement's.
-        assertEquals(estimated + each, OverviewCopy.footnote(setOf("claude-opus-5-5", "claude-opus-4-7"), pricing))
-        for (models in listOf(emptySet(), setOf("claude-opus-4-7"), setOf("a", "b"), setOf(UsageMeter.UNKNOWN))) {
-            assertTrue(OverviewCopy.footnote(models, pricing).startsWith(estimated))
-        }
-    }
-
-    @Test
-    fun theFootnoteNeverClaimsAListPriceForCallsItCouldNotPrice() {
-        // Review WR-04: calls from an agent the phone cannot name cost $0, and the footnote says so.
-        val pricing = Pricing.parse(repoFile(ASSET_PATH).readText())
-        val estimated = "Estimated on this phone: 4 characters per token for text; screenshots by 28 px patches. "
-        val unnamed = "Calls from an agent this phone cannot name are counted but not priced."
-        assertEquals(unnamed, OverviewCopy.UNNAMED)
-        // Only unnamed calls: no list price is claimed at all.
-        assertEquals(estimated + unnamed, OverviewCopy.footnote(setOf(UsageMeter.UNKNOWN), pricing))
-        // One priced model beside them: that model is named, and the unpriced share is said to be unpriced.
-        assertEquals(estimated + "Priced at Claude Opus 5.5 list price as of 16 Dec 2026. " + unnamed,
-            OverviewCopy.footnote(setOf("claude-opus-5-5", UsageMeter.UNKNOWN), pricing))
-        assertEquals(estimated + "Priced at each agent’s default model list price as of 14 May 2026. " + unnamed,
-            OverviewCopy.footnote(setOf("claude-opus-4-7", "gpt-5.5", UsageMeter.UNKNOWN), pricing))
-        // A model the table has no price for is named as unpriced, not called an agent the phone cannot name.
-        assertEquals(estimated + "Priced at Claude Opus 4.7 list price as of 14 May 2026. Calls at Claude Opus 9 are counted but not priced.",
-            OverviewCopy.footnote(setOf("claude-opus-4-7", "claude-opus-9"), pricing))
-        // A pricing asset that did not load prices nothing, and the line says only that.
-        val empty = Pricing.parse("{}")
-        assertEquals(estimated + unnamed, OverviewCopy.footnote(setOf(UsageMeter.UNKNOWN), empty))
-        for (models in listOf(setOf(UsageMeter.UNKNOWN), setOf("claude-opus-5-5", UsageMeter.UNKNOWN))) {
-            assertTrue(OverviewCopy.footnote(models, pricing).endsWith(unnamed))
-        }
-        assertFalse(OverviewCopy.footnote(setOf(UsageMeter.UNKNOWN), pricing).contains("Priced at"))
+        assertEquals("Tokens and pricing are approximate.", OverviewCopy.footnote(emptySet(), pricing))
+        assertEquals(OverviewCopy.APPROXIMATE, OverviewCopy.footnote(setOf("claude-opus-4-7", "gpt-5.5"), pricing))
+        // Review WR-04: calls the phone could not price cost $0, and the line says so, alone or beside priced ones.
+        val unpriced = "Approximate. Unnamed agents aren’t priced."
+        assertEquals(unpriced, OverviewCopy.footnote(setOf(UsageMeter.UNKNOWN), pricing))
+        assertEquals(unpriced, OverviewCopy.footnote(setOf("claude-opus-5-5", UsageMeter.UNKNOWN), pricing))
+        // A model the table has no price for, and a table that did not load.
+        assertEquals(unpriced, OverviewCopy.footnote(setOf("claude-opus-9"), pricing))
+        assertEquals(unpriced, OverviewCopy.footnote(setOf("claude-opus-4-7"), Pricing.parse("{}")))
     }
 
     @Test
@@ -145,25 +113,32 @@ class OverviewCopyTest {
     }
 
     @Test
-    fun theKillSwitchKeepsTheOwnersNameAndSaysWhatItDoes() {
-        assertEquals("Kill Switch", OverviewCopy.KILL_SWITCH)
-        assertEquals("Stops the agent, ends the pairing and turns FSB off in Accessibility. Volume down ×3 does the same.",
-            OverviewCopy.KILL_SWITCH_CAPTION)
-        assertEquals("Saved logins and cards", OverviewCopy.SAVED_LOGINS)
+    fun killSaysWhatItDoesAndEveryStateHasItsSentence() {
+        assertEquals("Kill stops the agent, ends the pairing and turns FSB off in Accessibility.", OverviewCopy.KILL_CAPTION)
         assertEquals("Not paired. Scan the pairing QR your terminal prints to bind this phone.", OverviewCopy.NOT_PAIRED)
         assertEquals("The agent is paused. Resume when you’re ready for it to act again.", OverviewCopy.PAUSED)
-        assertEquals("Bound. The agent can drive other apps. A touch on the screen pauses it.", OverviewCopy.BOUND)
-    }
-
-    @Test
-    fun withReconnectOffTheOverviewSaysDisconnectedAndTheCaptionFollowsTheVolumeSwitch() {
         // Quick task 261216-hhy, answer 8: nothing retries, so the Overview says why and offers Reconnect.
         assertEquals("Disconnected. Reconnect automatically is off.", OverviewCopy.DISCONNECTED)
         assertEquals("Reconnect", OverviewCopy.RECONNECT)
-        // With Volume down x3 off the chord is not held, so the caption does not name it.
-        assertFalse(OverviewCopy.KILL_SWITCH_CAPTION_NO_CHORD.contains("Volume"))
-        assertTrue(OverviewCopy.KILL_SWITCH_CAPTION.startsWith(OverviewCopy.KILL_SWITCH_CAPTION_NO_CHORD))
-        assertEquals("Stops the agent, ends the pairing and turns FSB off in Accessibility.", OverviewCopy.KILL_SWITCH_CAPTION_NO_CHORD)
+    }
+
+    @Test
+    fun oneCardShowsAndOnlyWhenTheBindingNeedsTheOwner() {
+        fun card(bound: Boolean = true, interrupted: Boolean = false, reconnecting: Boolean = false, waiting: Boolean = false,
+            unreachable: Boolean = false, paused: Boolean = false, pairFailed: Boolean = false) =
+            overviewCard(bound, interrupted, reconnecting, waiting, unreachable, paused, pairFailed)
+        assertEquals(OverviewCard.None, card())
+        // It retries by itself, so there is nothing to ask.
+        assertEquals(OverviewCard.None, card(reconnecting = true))
+        assertEquals(OverviewCard.Disconnected, card(reconnecting = true, waiting = true, paused = true))
+        assertEquals(OverviewCard.Unreachable, card(reconnecting = true, unreachable = true, pairFailed = true))
+        assertEquals(OverviewCard.Paused, card(paused = true, pairFailed = true))
+        assertEquals(OverviewCard.LastTryFailed, card(pairFailed = true))
+        // The phone was locked under the agent: only that Resume brings it back.
+        assertEquals(OverviewCard.Interrupted, card(interrupted = true, paused = true, reconnecting = true, waiting = true))
+        assertEquals(OverviewCard.Unpaired, card(bound = false, pairFailed = true))
+        // A wait or an address that answers again leaves no card behind.
+        assertEquals(OverviewCard.None, card(waiting = true, unreachable = true))
     }
 
     private fun repoFile(relative: String): File {

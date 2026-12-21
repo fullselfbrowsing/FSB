@@ -203,11 +203,7 @@ class RulesCopyTest {
         assertFalse(ConsentCopy.allowedPackages.contains("no-go"))
         // Quick task 261221-5q5: only authenticator apps are kept from the agent out of the box.
         assertTrue(ConsentCopy.allowedPackages.contains("every app but authenticator apps"))
-        assertTrue(blockedSummary.contains("Off or Ask"))
-        assertTrue(blockedSummary.contains("Only authenticator apps, out of the box"))
-        assertFalse(blockedSummary.contains("always"))
-        // Review B IN-01: a default set to Off or Ask keeps every app that follows it, and both lines say so.
-        assertTrue(blockedSummary.contains("follow the default while it is Off or Ask"))
+        // Review B IN-01: a default set to Off or Ask keeps every app that follows it, and the line says so.
         assertTrue(ConsentCopy.allowedPackages.contains("or the default, to Off or Ask"))
     }
 
@@ -218,7 +214,7 @@ class RulesCopyTest {
             assertNull("$mode", RulesCopy.hint(pkg, AppAccess.Policy(modes = mapOf(pkg to mode)), authenticator = true))
         }
         assertNull(RulesCopy.hint("com.example.mail", AppAccess.Policy(), authenticator = false))
-        val panel = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/ControlPanel.kt").readText()
+        val panel = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/SafeguardTab.kt").readText()
         // The row shows what the store answers for the app, by its package and its launcher names.
         assertTrue(panel.contains("val authenticator = access.authenticator(row.pkg)"))
         assertTrue(panel.contains("AppAccess.modeOf(row.pkg, policy, authenticator = authenticator)"))
@@ -229,7 +225,7 @@ class RulesCopyTest {
     @Test fun theRulesTabNamesNoBlockedApp() {
         // Quick task 261216-pn4 (D-02, D-07): the system screens are switchable rows that write both of their names,
         // show the mode of the names this phone has, and wait until those are read (review B IN-08).
-        val panel = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/ControlPanel.kt").readText()
+        val panel = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/SafeguardTab.kt").readText()
         assertTrue(panel.contains("RulesCopy.systemRows"))
         assertTrue(panel.contains("val installedSystem by produceState<Set<String>?>(null) {"))
         assertTrue(panel.contains("val shownMode = RulesCopy.systemMode(row, policy, installedSystem)"))

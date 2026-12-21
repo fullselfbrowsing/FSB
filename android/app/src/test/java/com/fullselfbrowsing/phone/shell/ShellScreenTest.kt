@@ -106,7 +106,7 @@ class ShellScreenTest {
             "ShellScreen.Panel -> ControlPanel(scan, stop, rulesRequest, pairingStatus)",
             "ShellScreen.Review -> PairingPage(qr, pairFailed, scan) { panel = true }",
             "ShellScreen.Pairing ->",
-            "Secondary(ConsentCopy.OVERVIEW, Modifier.weight(1f), openPanel)",
+            "Secondary(ConsentCopy.OVERVIEW, Modifier.weight(1f), onClick = openPanel)",
             "val stop = { PhoneAccessibilityService.active?.stopAgent(); Unit }",
             "AppAccess.EXTRA_OPEN_RULES",
         )) assertTrue(expression, consent.contains(expression))
@@ -118,44 +118,37 @@ class ShellScreenTest {
     }
 
     @Test
-    fun theOverviewKeepsTheKillSwitchTheMeterOffTheMainThreadAndTheSavedLogins() {
+    fun theOverviewKeepsKillTheMeterOffTheMainThreadAndThePairingsOutcome() {
         val panel = repoFile("$shell/ControlPanel.kt")
-        assertTrue(panel.contains("fun KillSwitchButton("))
-        val button = panel.substringAfter("fun KillSwitchButton(").substringBefore("\n}\n")
-        assertTrue(button.contains("Button(stop,"))
-        assertTrue(button.contains("OverviewCopy.KILL_SWITCH"))
-        assertTrue(button.contains("OverviewCopy.KILL_SWITCH_CAPTION"))
+        val overview = repoFile("$shell/OverviewTab.kt")
+        val controls = overview.substringAfter("private fun Controls(").substringBefore("\n}\n")
+        assertTrue(controls.contains("Button(stop,"))
+        assertTrue(controls.contains("OverviewCopy.KILL_CAPTION"))
         // The Kill red is named once, in KillSwitch, and is the light danger token's hue in both themes (IN-04).
-        assertTrue(button.contains("containerColor = Color(KillSwitch.RED)"))
-        assertFalse(panel.contains("0xFFDC2626"))
+        assertTrue(controls.contains("containerColor = Color(KillSwitch.RED)"))
+        assertFalse(overview.contains("0xFFDC2626"))
         assertEquals(0xFF000000 or FsbTokens.danger.toLong(16), com.fullselfbrowsing.phone.indicator.KillSwitch.RED)
         assertNotEquals(FsbTokens.danger, FsbTokens.darkDanger)
+        // The button has room for one word; TalkBack says the rest.
+        assertTrue(controls.contains("contentDescription = OverviewCopy.PAIR_SAID"))
         for (expression in listOf(
             // Collected from the service's own state, so it follows the service while the panel is open (WR-01).
             "val serviceOn = PhoneAccessibilityService.activeState.collectAsState().value != null",
-            "if (serviceOn) KillSwitchButton(stop)",
-            "produceState(UsageMeter.current) { value = withContext(Dispatchers.IO) { UsageMeter.install(context) } }",
             "Header(overviewStatus(bound, reconnecting, paused, pairedButOff, waiting))",
             "val pairedButOff = OverviewCopy.pairedButOff(bound, serviceOn, binding?.first, binding?.second == true, now)",
-            "Text(if (pairedButOff) OverviewCopy.PAIRED_BUT_OFF else OverviewCopy.NOT_PAIRED)",
-            "OverviewCopy.SAVED_LOGINS",
-            // The saved-logins row switches to the Vault tab.
-            "Secondary(OverviewCopy.SAVED_LOGINS, onClick = openVault)",
-            "val openVault = { tab = \"Vault\" }",
-            "\"Kept from the agent\" to blockedSummary",
-            ".totals(range)",
-            // A pairing started from the unpaired Overview reports back there (review WR-03).
-            "val status = ConsentCopy.pairingStatus(pairingStatus, pairFailed)",
         )) assertTrue(expression, panel.contains(expression))
-        val unpaired = panel.substringAfter("OverviewCopy.NOT_PAIRED)").substringBefore("\n        }\n")
+        for (expression in listOf(
+            "produceState(UsageMeter.current) { value = withContext(Dispatchers.IO) { UsageMeter.install(context) } }",
+            "value = withContext(Dispatchers.IO) { RecordingStore(File(context.filesDir, RecordingStore.DIRECTORY)).totalBytes() }",
+            "Text(if (pairedButOff) OverviewCopy.PAIRED_BUT_OFF else OverviewCopy.NOT_PAIRED)",
+        )) assertTrue(expression, overview.contains(expression))
+        // A pairing started from the unpaired Overview reports back there (review WR-03).
+        val unpaired = overview.substringAfter("OverviewCopy.NOT_PAIRED)").substringBefore("\n            }\n")
         assertTrue(unpaired.contains("ConsentCopy.pairingStatus(pairingStatus, pairFailed)"))
         assertTrue(unpaired.contains("if (status.isNotBlank()) Text(status)"))
-        assertFalse(panel.contains("remember { UsageMeter.install("))
+        assertFalse(overview.contains("remember { UsageMeter.install("))
         // Not a snapshot that only a resume refreshes.
         assertFalse(panel.contains("{ serviceOn = "))
-        for (gone in listOf("\"Agent controls\"", "\"Phone vault\"", "\"App access\"", "\"Vol − ×3\"", "StopButton")) {
-            assertFalse(gone, panel.contains(gone))
-        }
     }
 
     @Test
@@ -184,8 +177,7 @@ class ShellScreenTest {
     fun theSessionsTabSaysFsbIsOffRatherThanThatThereAreNoRecordings() {
         // Review WR-06: the panel opens with the service off, after a Kill for one, and the recordings are still kept.
         assertEquals("Turn FSB on in Accessibility to list recorded sessions.", SESSIONS_NEED_SERVICE)
-        val panel = repoFile("$shell/ControlPanel.kt")
-        val sessions = panel.substringAfter("private fun Sessions(watch: (String) -> Unit) {").substringBefore("\n}\n")
+        val sessions = repoFile("$shell/SessionsTab.kt").substringAfter("internal fun Sessions(watch: (String) -> Unit) {").substringBefore("\n}\n")
         assertTrue(sessions.contains("val service = PhoneAccessibilityService.activeState.collectAsState().value"))
         assertTrue(sessions.contains("service?.sessionRows().orEmpty()"))
         val off = sessions.indexOf("if (service == null) {")
@@ -197,27 +189,31 @@ class ShellScreenTest {
 
     @Test
     fun theUsageFiguresShrinkToFitRatherThanEndInAnEllipsis() {
-        // Review WR-07: the figure is the content. It shrinks from 24 sp, or 16 sp in the breakdown row, to 10 sp.
-        val panel = repoFile("$shell/ControlPanel.kt")
-        val metric = panel.substringAfter("private fun Metric(").substringBefore("\n}\n")
-        assertTrue(metric.contains("autoSize = TextAutoSize.StepBased(minFontSize = metricMinSize, maxFontSize = if (small) 16.sp else 24.sp)"))
-        assertTrue(panel.contains("private val metricMinSize = 10.sp"))
-        // With autoSize the size comes from it alone; a fixed fontSize on the value would be ignored.
-        assertFalse(metric.contains("Text(value, fontSize"))
+        // Review WR-07: the figure is the content. Three columns only where every figure fits; else two to a row, and
+        // a figure shrinks from 24 sp to 10 sp.
+        val overview = repoFile("$shell/OverviewTab.kt")
+        val cell = overview.substringAfter("private fun FigureCell(").substringBefore("\n}\n")
+        assertTrue(cell.contains("autoSize = TextAutoSize.StepBased(minFontSize = figureMinSize, maxFontSize = 24.sp)"))
+        assertTrue(overview.contains("private val figureMinSize = 10.sp"))
+        assertTrue(overview.contains("val three = gap >= 8.dp && width(tokens) + 8.dp <= first + gap + second + gap"))
+        assertTrue(overview.contains("row.forEach { FigureCell(it, Modifier.weight(1f), shrink = true) }"))
     }
 
     @Test
     fun theTotalsAndTheBindingMoveWithTheClockWhileThePanelStaysOpen() {
         // Review IN-03: Today rolls over at midnight and the binding counts down without a write or a resume.
         val panel = repoFile("$shell/ControlPanel.kt")
+        val overview = repoFile("$shell/OverviewTab.kt")
         val tick = panel.substringAfter("val now by produceState(System.currentTimeMillis()) {").substringBefore("\n    }\n")
         assertTrue(tick.contains("while (true) {"))
         assertTrue(tick.contains("delay(60_000L)"))
         assertTrue(tick.contains("value = System.currentTimeMillis()"))
-        assertTrue(panel.contains("val totals = remember(changes, range, now) { meter.totals(range) }"))
-        assertTrue(panel.contains("OverviewCopy.bindingValue(expiresAt, hasSecret, now)"))
+        assertTrue(overview.contains("val totals = remember(meter, changes, range, now) { meter?.totals(range) }"))
+        assertTrue(overview.contains("val series = remember(meter, changes, range, now) { meter?.series(range) }"))
+        assertTrue(overview.contains("OverviewCopy.bindingValue(expiresAt, hasSecret, now)"))
         // One clock for the panel: no other read of the time in composition.
-        assertEquals(2, Regex("System\\.currentTimeMillis\\(\\)").findAll(panel.substringBefore("private fun Sessions(")).count())
+        assertEquals(2, Regex("System\\.currentTimeMillis\\(\\)").findAll(panel).count())
+        assertFalse(overview.contains("currentTimeMillis"))
     }
 
     /** The shell's three effects on one composition, in the order Shell() declares them. */
@@ -323,16 +319,13 @@ class ShellScreenTest {
         assertTrue(panel.contains("val saving = draft\n                    scope.launch {\n                        withContext(Dispatchers.IO) { saving.save(context) }\n                        Toast.makeText(context, \"Settings saved\", Toast.LENGTH_SHORT).show()"))
         assertFalse(panel.contains("draft.save(context)"))
         // The Overview: Disconnected and Reconnect while a drop waits for the owner.
-        val overview = panel.substringAfter("private fun Overview(").substringBefore("\n}\n")
+        val overview = repoFile("$shell/OverviewTab.kt")
         assertTrue(overview.contains("val waiting by HandsetState.waiting.collectAsState()"))
-        assertTrue(overview.contains("if (reconnecting && waiting) OverviewCopy.DISCONNECTED else"))
-        assertTrue(overview.contains("if (reconnecting && waiting) Primary(OverviewCopy.RECONNECT) { PhoneAccessibilityService.active?.reconnectNow() }"))
-        // The Kill Switch caption names the volume chord only while it is held.
-        val button = panel.substringAfter("fun KillSwitchButton(").substringBefore("\n}\n")
-        assertTrue(button.contains("if (phoneSettings().volumeKill) OverviewCopy.KILL_SWITCH_CAPTION else OverviewCopy.KILL_SWITCH_CAPTION_NO_CHORD"))
+        assertTrue(overview.substringAfter("OverviewCard.Disconnected -> {")
+            .contains("Primary(OverviewCopy.RECONNECT) { PhoneAccessibilityService.active?.reconnectNow() }"))
         // The Settings tab's link went with the move; the Rules tab's pending card keeps its own.
-        assertEquals(1, Regex("Enable agent notifications").findAll(panel).count())
-        assertTrue(panel.substringAfter("private fun PendingCard(").contains("Enable agent notifications"))
+        assertFalse(panel.contains("Enable agent notifications"))
+        assertTrue(repoFile("$shell/SafeguardTab.kt").substringAfter("private fun PendingCard(").contains("Enable agent notifications"))
         assertTrue(panel.contains("internal fun Toggle(label: String, checked: Boolean, enabled: Boolean = true, change: (Boolean) -> Unit)"))
     }
 

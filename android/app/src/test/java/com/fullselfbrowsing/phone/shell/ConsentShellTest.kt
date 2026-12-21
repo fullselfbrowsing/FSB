@@ -125,12 +125,11 @@ class ConsentShellTest {
     }
 
     @Test
-    fun theBlockedSummarysLabelPromisesOnlyWhatTheRulesDo() {
-        // Review IN-08: the summary names apps the owner can switch under Rules, which a launcher icon can still open.
-        // Quick task 261216-9nc moved the row from the deleted Bound page to the control panel's Overview.
+    fun noPagePromisesMoreThanTheRulesDo() {
+        // Review IN-08: the owner can switch every app, and a launcher icon can still open one that is Off. The
+        // Overview's "Kept from the agent" row went with the redesign (Phase 11).
         val consent = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/ConsentActivity.kt").readText()
-        val panel = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/ControlPanel.kt").readText()
-        assertTrue(panel.contains("\"Kept from the agent\" to blockedSummary"))
+        val panel = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/OverviewTab.kt").readText()
         assertFalse(consent.contains("Never opened by the agent"))
         assertFalse(panel.contains("Never opened by the agent"))
         val readme = repoFile("README.md").readText()

@@ -197,10 +197,14 @@ internal fun Primary(label: String, enabled: Boolean = true, onClick: () -> Unit
 }
 
 @Composable
-internal fun Secondary(label: String, modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) {
+internal fun Secondary(label: String, modifier: Modifier = Modifier.fillMaxWidth(), @DrawableRes icon: Int? = null, onClick: () -> Unit) {
     OutlinedButton(onClick, modifier.heightIn(min = 44.dp), shape = shape, border = BorderStroke(1.dp, colors.outlineVariant),
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.surfaceVariant, contentColor = colors.onSurface)) {
+        if (icon != null) {
+            Icon(painterResource(icon), null)
+            Spacer(Modifier.width(8.dp))
+        }
         Text(label)
     }
 }

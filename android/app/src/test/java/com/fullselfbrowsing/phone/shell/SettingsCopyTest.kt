@@ -123,7 +123,7 @@ class SettingsCopyTest {
         }
         val unpairs = listOf(true, false).flatMap { on -> listOf(true, false).map { SettingsCopy.unpairBody("android-3f2a9c1d", on, it) } }
         for (text in unpairs + listOf(SettingsCopy.deletedRecordings(2), OverviewCopy.DISCONNECTED, OverviewCopy.RECONNECT,
-            OverviewCopy.KILL_SWITCH_CAPTION_NO_CHORD, PlaybackCopy.kept(7))) {
+            OverviewCopy.KILL_CAPTION, PlaybackCopy.kept(7))) {
             assertFalse(text, text.contains("!"))
             assertTrue(text, text.first().isUpperCase())
             assertFalse(text, hasEmoji(text))

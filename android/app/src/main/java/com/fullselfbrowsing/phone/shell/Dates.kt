@@ -1,0 +1,41 @@
+package com.fullselfbrowsing.phone.shell
+
+import android.text.format.DateFormat
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * Short dates and hours, in the language the app's words are in. English reads "22 Nov" and "Wed, 16 Dec", as the design
+ * writes them; another language takes its own order from the system.
+ */
+internal object Dates {
+    /** The language of the words on screen, which is English where the phone's own language is not one the app has. */
+    val locale: Locale get() = Locale.ENGLISH
+
+    /** "22 Nov". */
+    fun day(date: LocalDate): String = format(date, "dMMM", "d MMM")
+
+    /** "Wed, 16 Dec". */
+    fun weekdayAndDay(date: LocalDate): String = format(date, "EEEdMMM", "EEE, d MMM")
+
+    /** "Tue". */
+    fun weekday(date: LocalDate): String = DateTimeFormatter.ofPattern("EEE", locale).format(date)
+
+    /** "2 PM", or "14:00" on a phone set to a 24-hour clock. */
+    fun hour(hour: Int, hour24: Boolean): String {
+        val pattern = if (hour24) "HH:mm" else best("ha", "h a")
+        return DateTimeFormatter.ofPattern(pattern, locale).format(LocalTime.of(hour, 0))
+    }
+
+    private fun format(date: LocalDate, skeleton: String, english: String): String =
+        DateTimeFormatter.ofPattern(best(skeleton, english), locale).format(date)
+
+    /** The system's own pattern may hold letters java.time does not read; those languages fall back to the English order. */
+    private fun best(skeleton: String, english: String): String {
+        if (locale.language == "en") return english
+        val pattern = DateFormat.getBestDateTimePattern(locale, skeleton) ?: return english
+        return if (runCatching { DateTimeFormatter.ofPattern(pattern, locale) }.isSuccess) pattern else english
+    }
+}
