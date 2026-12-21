@@ -45,6 +45,7 @@ The percentages are rough. They come from `scripts/perf/mcp-bench.mjs` on the pa
 - **`hover` opens CSS hover menus.** It now moves the real pointer, so `:hover` styles and menus respond, and falls back to synthetic mouse events with a warning where the native pointer is unavailable. When a later action's element check fails, FSB first moves away a pointer that `hover` left parked and checks again.
 - **Screenshots can hide the glow and badge again.** The viewport glow and the trigger badge no longer force their own styles with `!important` inside their shadow roots, so a capture can hide them again.
 - **Session recording no longer freezes heavy pages.** To fit a page into a recording, FSB sheds parts of it one at a time, and it used to measure the whole page again after each part. The first click after opening a GitHub repository in a used tab waited about 11 s and now takes about 1.5 s, a page that added 6,000 rows at once froze for 28 s and now for about 0.1 s, and a page with 6 MB of HTML never came back. Each part is now measured once, and the recording comes out the same.
+- **Session playback shows pages that have no CSS or an empty style tag.** The recording gave every element on such a page the size of the whole page, so GitHub played back as a blank screen. A page that sets no background now plays back on white, as a browser shows it, instead of on the player's dark stage.
 
 ## v0.9.99 — While We Were Here — 2026-11-26
 

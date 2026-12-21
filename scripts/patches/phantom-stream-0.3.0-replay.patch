@@ -304,7 +304,42 @@
    // --- Frame clock ---
 --- capture/index.js
 +++ capture/index.js
-@@ -3274,10 +3274,56 @@
+@@ -1566,7 +1566,9 @@
+       }
+     }
+ 
+-    if (!cssText && !href) {
++    // Only for a sheet that could not be read. An empty <style> has nothing to
++    // stand in for, and the fallback gives every element one element's size.
++    if (!cssText && !href && fallback) {
+       cssText = sanitizeCssTextForSource(fallbackCssForScope(root));
+       ownerKind = 'fallback';
+       fallback = { reason: 'computed-fallback' };
+@@ -1616,23 +1618,6 @@
+       sources.push(source);
+       registerStyleSource(source, entries[i], doc, root);
+     }
+-    if (!sources.length) {
+-      var fallback = {
+-        sourceId: makeStyleSourceId(scope, 0, 'fallback', ''),
+-        scope: cloneStyleScope(scope),
+-        ownerKind: 'fallback',
+-        order: 0,
+-        href: null,
+-        media: '',
+-        disabled: false,
+-        cssText: sanitizeCssTextForSource(fallbackCssForScope(root)),
+-        fallback: { reason: 'computed-fallback' },
+-        approxBytes: 0
+-      };
+-      fallback.approxBytes = wireByteLength(fallback.cssText || '');
+-      sources.push(fallback);
+-      registerStyleSource(fallback, null, doc, root);
+-    }
+     styleScopeRoots.set(styleScopeKey(scope), { doc: doc, root: root, scope: cloneStyleScope(scope) });
+     return { sources: sources, strategy: buildStyleStrategy('cssom', sources) };
+   }
+@@ -3274,10 +3259,56 @@
      }
    }
  
@@ -363,7 +398,7 @@
    function findCloneElementByNid(root, cloneToNid, nid) {
      if (!root || !cloneToNid || nid === undefined || nid === null) return null;
      var key = String(nid);
-@@ -3288,16 +3334,21 @@
+@@ -3288,16 +3319,21 @@
      return null;
    }
  
@@ -394,7 +429,7 @@
    }
  
    function truncatedPayloadForNid(doc, nid) {
-@@ -3317,9 +3368,13 @@
+@@ -3317,9 +3353,13 @@
      var keptShadowRoots = Array.isArray(shadowRoots) ? shadowRoots.slice() : [];
      var keptFrames = Array.isArray(frames) ? frames.slice() : [];
      var removed = 0;
@@ -409,7 +444,7 @@
          shadowRoots: keptShadowRoots,
          frames: keptFrames
        }));
-@@ -3331,7 +3386,7 @@
+@@ -3331,7 +3371,7 @@
        var largestLength = -1;
  
        for (var s = 0; s < keptShadowRoots.length; s++) {
@@ -418,7 +453,7 @@
          if (shadowLength > largestLength) {
            largestLength = shadowLength;
            largestKind = 'shadow';
-@@ -3339,7 +3394,7 @@
+@@ -3339,7 +3379,7 @@
          }
        }
        for (var f = 0; f < keptFrames.length; f++) {
@@ -427,7 +462,7 @@
          if (frameLength > largestLength) {
            largestLength = frameLength;
            largestKind = 'frame';
-@@ -3357,10 +3412,15 @@
+@@ -3357,10 +3397,15 @@
        } else {
          break;
        }
@@ -444,7 +479,7 @@
        base.html = clone && clone.innerHTML ? clone.innerHTML : base.html;
        base.nodeIds = buildNodeIdSidecar(clone, cloneToNid, false);
      }
-@@ -3406,68 +3466,79 @@
+@@ -3406,68 +3451,79 @@
        next.media = next.media.slice();
      }
  
@@ -547,7 +582,7 @@
        next.html = '';
        next.nodeIds = [];
        next.shadowRoots = [];
-@@ -3510,8 +3581,13 @@
+@@ -3510,8 +3566,13 @@
      var ids = Array.isArray(payload.nodeIds) ? payload.nodeIds : [];
      var live = new Set();
      for (var i = 0; i < ids.length; i++) live.add(String(ids[i]));
@@ -562,7 +597,7 @@
      });
    }
  
-@@ -4544,18 +4620,16 @@
+@@ -4544,18 +4605,16 @@
        // Re-measure; if still over cap, pass 2 walks remaining annotated
        // elements in document order and drops complete subtrees until under
        // cap. Only complete subtrees are removed -- never a mid-element cut.
@@ -587,7 +622,7 @@
        }
      }
  
-@@ -5293,6 +5367,8 @@
+@@ -5293,6 +5352,8 @@
  
    function sendMutationDiffs(diffs, options) {
      var chunk = [];
@@ -596,7 +631,7 @@
      for (var i = 0; i < diffs.length; i++) {
        var originalDiff = diffs[i];
        var diff = boundMutationDiffForBudget(originalDiff, options);
-@@ -5304,20 +5380,19 @@
+@@ -5304,20 +5365,19 @@
          }
          continue;
        }

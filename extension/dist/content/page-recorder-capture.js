@@ -1294,7 +1294,7 @@
           });
         }
       }
-      if (!cssText && !href) {
+      if (!cssText && !href && fallback) {
         cssText = sanitizeCssTextForSource(fallbackCssForScope(root));
         ownerKind = "fallback";
         fallback = { reason: "computed-fallback" };
@@ -1340,23 +1340,6 @@
         var source = sourceFromStyleSheetEntry(entries[i], scope, i, doc, root);
         sources.push(source);
         registerStyleSource(source, entries[i], doc, root);
-      }
-      if (!sources.length) {
-        var fallback = {
-          sourceId: makeStyleSourceId(scope, 0, "fallback", ""),
-          scope: cloneStyleScope(scope),
-          ownerKind: "fallback",
-          order: 0,
-          href: null,
-          media: "",
-          disabled: false,
-          cssText: sanitizeCssTextForSource(fallbackCssForScope(root)),
-          fallback: { reason: "computed-fallback" },
-          approxBytes: 0
-        };
-        fallback.approxBytes = wireByteLength(fallback.cssText || "");
-        sources.push(fallback);
-        registerStyleSource(fallback, null, doc, root);
       }
       styleScopeRoots.set(styleScopeKey(scope), { doc, root, scope: cloneStyleScope(scope) });
       return { sources, strategy: buildStyleStrategy("cssom", sources) };

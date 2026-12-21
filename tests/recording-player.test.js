@@ -102,6 +102,10 @@ test('playback is look-only: no messaging, scripting or fetches from the page', 
   assert.match(pageJs, /loadAssets: els\.loadAssets\.checked/);
 });
 
+test('a recorded page with no background shows on white, as in a browser', () => {
+  assert.match(read('extension/ui/recording-player.css'), /\.rp-track iframe \{[^}]*background: white;/);
+});
+
 test('the side panel opens the player for the session it lists', () => {
   assert.match(sidepanelJs, /chrome\.runtime\.getURL\('ui\/recording-player\.html\?session=' \+ encodeURIComponent\(sessionId\)\)/);
   assert.match(sidepanelJs, /closest\('\.history-watch-btn'\)/);

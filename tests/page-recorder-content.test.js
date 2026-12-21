@@ -767,3 +767,21 @@ test('a burst of page changes is measured once and split at the message limit', 
   });
   assert.ok(measured.bytes < 5 * jsonBytes(diffs), 'measured ' + measured.bytes + ' bytes of ' + jsonBytes(diffs));
 });
+
+test('an empty style tag is recorded as empty, not as a rule for every element', () => {
+  // The computed fallback gives every element one element's width and height.
+  // GitHub has 14 empty <style> tags, and its playback was a blank page.
+  const { sandbox } = sizeLoops(['wireByteLength', 'cssRulesToText', 'sourceFromStyleSheetEntry'], {
+    ownerKindForStyleNode: () => 'style', styleOwnerHref: () => '', styleOwnerMedia: () => '', styleOwnerDisabled: () => false,
+    makeStyleSourceId: (scope, order, kind) => 'document:' + order + ':' + kind, cloneStyleScope: (scope) => scope,
+    sanitizeCssTextForSource: (css) => css, fallbackCssForScope: () => '*{width:1425px;height:5469px}', fetchStylesheet: null
+  });
+  const source = (sheet) => sandbox.sourceFromStyleSheetEntry({ sheet, ownerNode: { tagName: 'STYLE', textContent: '' } }, { kind: 'document' }, 5);
+  const empty = source({ cssRules: [] });
+  assert.equal(empty.sourceId, 'document:5:style');
+  assert.equal(empty.cssText, '');
+  assert.equal(empty.fallback, null);
+  assert.equal(source({ cssRules: [{ cssText: 'p { color: red; }' }] }).cssText, 'p { color: red; }');
+  const blocked = source({ get cssRules() { throw new Error('SecurityError'); } });
+  assert.equal(blocked.fallback.reason, 'computed-fallback', 'a sheet that cannot be read keeps the fallback');
+});

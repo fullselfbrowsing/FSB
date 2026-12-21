@@ -179,7 +179,8 @@ body {
 }
 
 .rp-track[hidden] { display: none; }
-.rp-track iframe { border: 0; }
+/* design-literal-ok: a recorded page that sets no background paints on the browser's white canvas */
+.rp-track iframe { border: 0; background: white; }
 .rp-preview :is(img, canvas) { display: block; width: 100%; height: 100%; object-fit: contain; }
 
 /* FSB's own overlays, drawn from the recording, stand in for the kit's
