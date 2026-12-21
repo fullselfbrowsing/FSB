@@ -22,7 +22,7 @@ describe('ReleaseNotesPageComponent', () => {
     expect(example[1].textContent).toBe('\u00a0"selector":"#btn"}');
   }));
 
-  it('shows 1.0.0 as a milestone with its performance section and bars', fakeAsync(() => {
+  it('shows 1.0.0 as a milestone with its seven sections and speed bars', fakeAsync(() => {
     TestBed.configureTestingModule({ imports: [ReleaseNotesPageComponent] });
     const fixture = TestBed.createComponent(ReleaseNotesPageComponent);
     fixture.detectChanges();
@@ -36,11 +36,24 @@ describe('ReleaseNotesPageComponent', () => {
     expect(release.getAttribute('aria-current')).toBe('true');
     expect(release.querySelector('.rn-rail-dot')).not.toBeNull();
     const headings = Array.from(page.querySelectorAll('.rn-content h2'), (heading) => heading.textContent?.trim());
-    expect(headings).toEqual(['Performance improvements']);
-    // Each bar's resting width is its share of the time before; under reduced
-    // motion the bar stays at it.
-    const bars = Array.from(page.querySelectorAll<HTMLElement>('.rn-content .rn-a46, .rn-content .rn-a47'),
-      (bar) => bar.style.getPropertyValue('--w').trim());
-    expect(bars).toEqual(['75%', '20%', '20%']);
+    expect(headings).toEqual([
+      'Agents keep working in background tabs',
+      'Four new languages, right to left included',
+      'Safari coming soon!',
+      'Fewer pages stop an agent',
+      'Enterprise mode',
+      'Performance improvements',
+      'One command sets up every agent',
+    ]);
+    const numbers = Array.from(page.querySelectorAll('.rn-content .rn-sec-num'), (number) => number.textContent?.trim());
+    expect(numbers).toEqual(['01', '02', '03', '04', '05', '06', '07']);
+    // Each bar is as long as the time printed beside it, before and then now.
+    const bars = Array.from(page.querySelectorAll<HTMLElement>('.rn-content .rn-time'));
+    expect(bars.map((bar) => `${Number(bar.style.getPropertyValue('--t'))} s`))
+      .toEqual(['0.62 s', '0.47 s', '0.62 s', '0.11 s', '0.82 s', '0.32 s', '2.4 s', '0.47 s']);
+    for (const bar of bars) {
+      expect(bar.nextElementSibling?.textContent?.trim()).toBe(`${Number(bar.style.getPropertyValue('--t'))} s`);
+      expect(bar.style.width).toContain('var(--t)');
+    }
   }));
 });

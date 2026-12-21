@@ -1376,14 +1376,64 @@
       "reason": "license identifier"
     },
     {
-      "id": "releaseNotes.v100.007.click",
-      "sourceSha256": "e5c7ffac26fed654fe62045898f55b551a0dc120badf3d116bcd364418f3ec16",
+      "id": "releaseNotes.v100.020.readPage",
+      "sourceSha256": "b22d43bf5701b3da341dac66769d79d6b859f3faf11a46242cb497a1cc998715",
       "reason": "API/action identifier"
     },
     {
-      "id": "releaseNotes.v100.008.checkBox",
-      "sourceSha256": "8f69db5832387f876dce760a3418ec6cf56ea857bf90722ee4680838e449d58d",
+      "id": "releaseNotes.v100.021.typeText",
+      "sourceSha256": "f24e2f9a05768080d7dc6cb0cef0ec28b801b46639a23a1be7a343fa316dc169",
       "reason": "API/action identifier"
+    },
+    {
+      "id": "releaseNotes.v100.027.nameFrench",
+      "sourceSha256": "e495d53b967a7b049c8a2c25baa519fe124b49c1d0cf9cd8bdffa00d2f9d8ed6",
+      "reason": "language name in its own language"
+    },
+    {
+      "id": "releaseNotes.v100.028.nameArabic",
+      "sourceSha256": "d274159863057eb5c633116c3b54e4f8659167f0b73fabbee256e881fa1ac8c8",
+      "reason": "language name in its own language"
+    },
+    {
+      "id": "releaseNotes.v100.029.nameVietnamese",
+      "sourceSha256": "690829f87a103acd5eb5734b27b86ca2fc994ea6cabf6c18285130906fed8419",
+      "reason": "language name in its own language"
+    },
+    {
+      "id": "releaseNotes.v100.030.nameHebrew",
+      "sourceSha256": "9b1919717ec3013e338e9172d374770da80a1d7f6d5d7c00f790d618fc94c0c3",
+      "reason": "language name in its own language"
+    },
+    {
+      "id": "releaseNotes.v100.043.pressKeyEnter",
+      "sourceSha256": "d30df4c99c64043b534cd9c2c9a8697b93dc001f66fb0089bd63380a45272087",
+      "reason": "API/action identifier"
+    },
+    {
+      "id": "releaseNotes.v100.058.npxInstall",
+      "sourceSha256": "86156113ad29f424021e6fb0f2f3dbce68bd3da232918310e725124bd89ba6b1",
+      "reason": "CLI command"
+    },
+    {
+      "id": "releaseNotes.v100.059.claudeCode",
+      "sourceSha256": "246ef8c1130d56f5d9df740a4b26c033a8b9c064daba9bb0a052d18993e87373",
+      "reason": "brand, package, or CLI name"
+    },
+    {
+      "id": "releaseNotes.v100.060.codex",
+      "sourceSha256": "616efbe96852d8c957d6be5634ed41e871cf1ecf134c9b9693f614daeb15137c",
+      "reason": "brand, package, or CLI name"
+    },
+    {
+      "id": "releaseNotes.v100.061.grokBuildCursor",
+      "sourceSha256": "1d4e23575a5800230b586db01bc2c00825e2334668ae4d2d279a93cbe6b346b2",
+      "reason": "brand, package, or CLI name"
+    },
+    {
+      "id": "releaseNotes.v100.062.t3Code",
+      "sourceSha256": "44fd6a9a2a88f1e4d844c3e9353ed6519f07b2b700bfd36d224304fa4a732143",
+      "reason": "brand, package, or CLI name"
     },
     {
       "id": "releaseNotes.v0999.002.extension",

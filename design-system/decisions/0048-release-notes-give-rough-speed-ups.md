@@ -1,6 +1,6 @@
 # 0048. Release notes give rough speed-ups
 
-- Status: Accepted
+- Status: Superseded by 0049
 - Date: 2026-12-16
 
 ## Context and problem statement

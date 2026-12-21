@@ -10,7 +10,7 @@
       </h1>
 @if (version() === '1.0.0') {
 
-      <p style="margin: 0 0 32px; font-size: 1.0625rem; line-height: 1.7; color: var(--dim); max-width: 62ch; text-wrap: pretty;" i18n="@@releaseNotes.v100.001.browserActionsAnswerSooner">Browser actions answer sooner in this release. FSB waits for a page once instead of twice, and form controls answer as soon as their new state holds.</p>
+      <p style="margin: 0 0 32px; font-size: 1.0625rem; line-height: 1.7; color: var(--dim); max-width: 62ch; text-wrap: pretty;" i18n="@@releaseNotes.v100.017.agentsKeepWorkingInTabs">Agents keep working in tabs you aren't looking at, answer page dialogs themselves, and act sooner. FSB also speaks four more languages, and Safari is coming soon.</p>
       <div style="display: flex; flex-wrap: wrap; gap: 8px; font-family: var(--font-mono); font-size: 11px; color: var(--dim);">
         <span [attr.translate]="'no'" style="border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; white-space: nowrap;" i18n="@@releaseNotes.v100.002.extension">extension 1.0.0</span>
         <span [attr.translate]="'no'" style="border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; white-space: nowrap;" i18n="@@releaseNotes.v100.003.mcp">mcp 1.0.0</span>
@@ -216,50 +216,299 @@
 @if (version() === '1.0.0') {
   <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
     <div class="rn-sec-viz" style="display: flex; align-items: center; justify-content: center;">
-      <div style="width: 300px; max-width: 100%; display: flex; flex-direction: column; gap: 12px; font-family: var(--font-mono);">
-        <div style="display: flex; flex-direction: column; gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2);">
-          <div style="display: flex; flex-direction: column; gap: 8px;">
-            <span [attr.translate]="'no'" style="font-size: 10px; color: var(--ink);" i18n="@@releaseNotes.v100.007.click">click</span>
-            <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 4px;">
-              <div style="display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--panel); border: 1px solid var(--line);"><div style="width: 100%; background: var(--line2);"></div></div>
-              <div style="display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--panel); border: 1px solid var(--line);"><div class="rn-a46" style="--w: 75%; width: 75%; background: var(--ac);"></div></div>
-            </div>
+      <div style="width: 290px; max-width: 100%; display: flex; flex-direction: column; gap: 12px; font-family: var(--font-mono);">
+        <div style="border: 1px solid var(--line2); border-radius: 10px; background: var(--panel2); overflow: hidden;">
+          <div aria-hidden="true" style="display: flex; align-items: center; gap: 5px; padding: 8px 11px; border-bottom: 1px solid var(--line);">
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+            <span style="margin-left: 8px; flex: 1 1 auto; height: 12px; border-radius: 999px; background: var(--line);"></span>
           </div>
-          <div style="display: flex; flex-direction: column; gap: 8px;">
-            <span [attr.translate]="'no'" style="font-size: 10px; color: var(--ink);" i18n="@@releaseNotes.v100.008.checkBox">check_box</span>
-            <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 4px;">
-              <div style="display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--panel); border: 1px solid var(--line);"><div style="width: 100%; background: var(--line2);"></div></div>
-              <div style="display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--panel); border: 1px solid var(--line);"><div class="rn-a47" style="--w: 20%; width: 20%; background: var(--ac);"></div></div>
-            </div>
-          </div>
-          <div style="display: flex; flex-direction: column; gap: 8px;">
-            <span style="font-size: 10px; color: var(--ink);" i18n="@@releaseNotes.v100.009.firstActionOnA">first action on a new page</span>
-            <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 4px;">
-              <div style="display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--panel); border: 1px solid var(--line);"><div style="width: 100%; background: var(--line2);"></div></div>
-              <div style="display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--panel); border: 1px solid var(--line);"><div class="rn-a47" style="--w: 20%; width: 20%; background: var(--ac);"></div></div>
+          <div style="display: flex; flex-direction: column; gap: 12px; padding: 13px 12px 15px;">
+            <span style="align-self: flex-start; font-size: 10px; color: var(--ink);" i18n="@@releaseNotes.v100.018.yourTab">your tab</span>
+            <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 9px; opacity: .5;">
+              <span style="width: 46%; height: 7px; border-radius: 3px; background: var(--line2);"></span>
+              <span style="width: 82%; height: 5px; border-radius: 3px; background: var(--line2);"></span>
+              <span style="width: 68%; height: 5px; border-radius: 3px; background: var(--line2);"></span>
             </div>
           </div>
         </div>
-        <div style="display: flex; justify-content: center; gap: 16px; font-size: 9.5px; color: var(--dim2);">
-          <span style="display: flex; align-items: center; gap: 4px;"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 2px; background: var(--line2);"></span><span i18n="@@releaseNotes.v100.010.before">before</span></span>
-          <span style="display: flex; align-items: center; gap: 4px;"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 2px; background: var(--ac);"></span><span [attr.translate]="'no'">1.0.0</span></span>
+        <div style="display: flex; gap: 12px;">
+          <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 9px; padding: 10px; border: 1px solid var(--ac); border-radius: 8px; background: rgba(255,107,53,.08);">
+            <div style="display: flex; align-items: center; gap: 7px; font-size: 9.5px; color: var(--ink); white-space: nowrap;"><span class="rn-a119" aria-hidden="true" style="flex: 0 0 auto; width: 6px; height: 6px; border-radius: 999px; background: var(--ac);"></span><span i18n="@@releaseNotes.v100.019.agentTab">agent tab</span></div>
+            <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 6px;">
+              <span class="rn-a141 rn-enter" style="width: 52%; height: 6px; border-radius: 3px; background: var(--line2); opacity: 0; animation-delay: 0s"></span>
+              <span class="rn-a141 rn-enter" style="width: 88%; height: 4px; border-radius: 3px; background: var(--line2); opacity: 0; animation-delay: 0.2s"></span>
+              <span class="rn-a141 rn-enter" style="width: 70%; height: 4px; border-radius: 3px; background: var(--line2); opacity: 0; animation-delay: 0.4s"></span>
+            </div>
+            <span [attr.translate]="'no'" style="font-size: 9px; color: var(--ac);" i18n="@@releaseNotes.v100.020.readPage">read_page</span>
+          </div>
+          <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 9px; padding: 10px; border: 1px solid var(--ac); border-radius: 8px; background: rgba(255,107,53,.08);">
+            <div style="display: flex; align-items: center; gap: 7px; font-size: 9.5px; color: var(--ink); white-space: nowrap;"><span class="rn-a119" aria-hidden="true" style="flex: 0 0 auto; width: 6px; height: 6px; border-radius: 999px; background: var(--ac);"></span><span i18n="@@releaseNotes.v100.019.agentTab">agent tab</span></div>
+            <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 6px;">
+              <span class="rn-a141 rn-enter" style="width: 52%; height: 6px; border-radius: 3px; background: var(--line2); opacity: 0; animation-delay: 0.6s"></span>
+              <span class="rn-a141 rn-enter" style="width: 88%; height: 4px; border-radius: 3px; background: var(--line2); opacity: 0; animation-delay: 0.8s"></span>
+              <span class="rn-a141 rn-enter" style="width: 70%; height: 4px; border-radius: 3px; background: var(--line2); opacity: 0; animation-delay: 1.0s"></span>
+            </div>
+            <span [attr.translate]="'no'" style="font-size: 9px; color: var(--ac);" i18n="@@releaseNotes.v100.021.typeText">type_text</span>
+          </div>
         </div>
       </div>
     </div>
     <div class="rn-sec-copy">
       <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">01</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v100.022.agentsKeepWorkingInBackground">Agents keep working in background tabs</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.023.chromeStopsDrawingA">Chrome stops drawing a tab that isn't in front, so agents used to miss content, clicks and keystrokes there. FSB now keeps the tabs an agent works in drawn, without bringing them forward.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.024.stayInYourOwn">Stay in your own tab while agents read, click, type and take screenshots in theirs.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.025.aTabRestsThree">A tab rests three minutes after the agent's last action and wakes for the next one.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v100.026.thisIsOnBy">This is on by default. To turn it off, use "Keep agent tabs working in the background" in Advanced Settings.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="order: 2; display: flex; align-items: center; justify-content: center;">
+      <div style="width: 270px; max-width: 100%; display: flex; flex-direction: column; gap: 12px;">
+        <div style="display: flex; flex-direction: column; gap: 11px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2);">
+          <div style="display: flex; align-items: center; gap: 9px;">
+            <span aria-hidden="true" style="flex: 0 0 auto; width: 14px; height: 14px; border-radius: 4px; background: var(--line2);"></span>
+            <span [attr.translate]="'no'" lang="fr" style="font-size: 12px; font-weight: 600; color: var(--ink);" i18n="@@releaseNotes.v100.027.nameFrench">Français</span>
+            <span aria-hidden="true" style="margin-inline-start: auto; width: 26px; height: 12px; border-radius: 999px; background: var(--line2);"></span>
+          </div>
+          <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 7px;">
+            <span class="rn-a91 rn-enter" style="width: 78%; height: 5px; border-radius: 3px; background: var(--line2); opacity: 0;"></span>
+            <span class="rn-a92 rn-enter" style="width: 54%; height: 5px; border-radius: 3px; background: var(--line2); opacity: 0;"></span>
+          </div>
+        </div>
+        <div dir="rtl" style="display: flex; flex-direction: column; gap: 11px; padding: 12px; border: 1px solid var(--ac); border-radius: 10px; background: rgba(255,107,53,.08);">
+          <div style="display: flex; align-items: center; gap: 9px;">
+            <span aria-hidden="true" style="flex: 0 0 auto; width: 14px; height: 14px; border-radius: 4px; background: var(--ac);"></span>
+            <span [attr.translate]="'no'" lang="ar" style="font-size: 12px; font-weight: 600; color: var(--ink);" i18n="@@releaseNotes.v100.028.nameArabic">العربية</span>
+            <span aria-hidden="true" style="margin-inline-start: auto; width: 26px; height: 12px; border-radius: 999px; background: var(--line2);"></span>
+          </div>
+          <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 7px;">
+            <span class="rn-a93 rn-enter" style="width: 78%; height: 5px; border-radius: 3px; background: var(--line2); opacity: 0;"></span>
+            <span class="rn-a94 rn-enter" style="width: 54%; height: 5px; border-radius: 3px; background: var(--line2); opacity: 0;"></span>
+          </div>
+        </div>
+        <div style="display: flex; justify-content: center; gap: 8px;">
+          <span [attr.translate]="'no'" lang="vi" style="border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; font-size: 11px; color: var(--dim); white-space: nowrap;" i18n="@@releaseNotes.v100.029.nameVietnamese">Tiếng Việt</span>
+          <span [attr.translate]="'no'" lang="he" dir="rtl" style="border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; font-size: 11px; color: var(--dim); white-space: nowrap;" i18n="@@releaseNotes.v100.030.nameHebrew">עברית</span>
+        </div>
+      </div>
+    </div>
+    <div class="rn-sec-copy">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">02</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v100.031.fourNewLanguagesRight">Four new languages, right to left included</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.032.frenchVietnameseArabicAnd">French, Vietnamese, Arabic and Hebrew join the Chrome extension and this site, for fourteen languages in all.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.033.arabicAndHebrewMirror">Arabic and Hebrew mirror the whole layout, while code, commands and links stay left to right.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v100.034.theVaultRecognizesSign">The vault recognizes sign-in fields labeled in the new languages.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="display: flex; align-items: center; justify-content: center;">
+      <div style="position: relative; width: 240px; height: 200px;">
+        <div aria-hidden="true" style="position: absolute; left: 50%; top: 80px; width: 300px; height: 300px; transform: translate(-50%, -50%); background: radial-gradient(circle at center, rgba(255,107,53,.20), rgba(255,107,53,.07) 42%, transparent 68%); pointer-events: none;"></div>
+        <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;">
+          <div aria-hidden="true" style="position: relative; width: 128px; height: 128px; border-radius: 30px; overflow: hidden; background: #000000;">
+            <div class="rn-a08" style="position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; background: conic-gradient(from 0deg, transparent 0deg 250deg, rgba(255,102,0,0) 258deg, #ff6600 298deg, #ff8c00 334deg, transparent 360deg); filter: blur(7px);"></div>
+            <div style="position: absolute; inset: 5px; border-radius: 25px; background: #000000; display: flex; align-items: center; justify-content: center;"><i class="fa-brands fa-apple" style="font-size: 66px; line-height: 1; color: #ffffff;"></i></div>
+          </div>
+          <span style="border: 1px solid var(--ac); border-radius: 999px; padding: 5px 13px; background: rgba(255,107,53,.08); font-family: var(--font-mono); font-size: 10.5px; color: var(--ac); white-space: nowrap;" i18n="@@releaseNotes.v100.036.comingSoon">coming soon</span>
+        </div>
+      </div>
+    </div>
+    <div class="rn-sec-copy">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">03</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v100.037.safariComingSoon">Safari coming soon!</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.038.fsbForSafariOn">FSB for Safari on Mac is in testing now.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v100.039.itWorksWithThe">It works with the same MCP server, so the agents you've set up can use it too.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="order: 2; display: flex; align-items: center; justify-content: center;">
+      <div style="width: 290px; max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; font-family: var(--font-mono);">
+        <div style="width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); overflow: hidden;">
+          <div aria-hidden="true" style="display: flex; align-items: center; gap: 5px; padding: 8px 11px; border-bottom: 1px solid var(--line);">
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+            <span style="margin-left: 8px; flex: 1 1 auto; height: 12px; border-radius: 999px; background: var(--line);"></span>
+          </div>
+          <div style="position: relative; height: 146px; box-sizing: border-box; padding: 14px 12px;">
+            <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 9px; opacity: .5;">
+              <span style="width: 46%; height: 7px; border-radius: 3px; background: var(--line2);"></span>
+              <span style="width: 82%; height: 5px; border-radius: 3px; background: var(--line2);"></span>
+              <span style="width: 68%; height: 5px; border-radius: 3px; background: var(--line2);"></span>
+              <span style="width: 74%; height: 5px; border-radius: 3px; background: var(--line2);"></span>
+              <span style="width: 52%; height: 5px; border-radius: 3px; background: var(--line2);"></span>
+            </div>
+            <div style="position: absolute; left: 50%; top: 50%; width: 206px; margin-left: -103px; transform: translateY(-50%); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 13px 12px 12px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel); box-shadow: 0 12px 28px rgba(0,0,0,.3);">
+              <span style="font-size: 11.5px; font-weight: 600; color: var(--ink);" i18n="@@releaseNotes.v100.040.leaveSite">Leave site?</span>
+              <div style="display: flex; justify-content: flex-end; gap: 8px; font-size: 9.5px; font-weight: 600; white-space: nowrap;">
+                <span style="padding: 6px 12px; border: 1px solid var(--line2); border-radius: 7px; color: var(--dim);" i18n="@@releaseNotes.v100.041.cancel">Cancel</span>
+                <span class="rn-a119" style="padding: 6px 12px; border: 1px solid var(--ac); border-radius: 7px; background: var(--ac); color: var(--bg);" i18n="@@releaseNotes.v100.042.leave">Leave</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <span [attr.translate]="'no'" class="rn-a109 rn-enter" style="border: 1px solid var(--ac); border-radius: 999px; padding: 4px 12px; background: rgba(255,107,53,.08); font-size: 10px; color: var(--ac); white-space: nowrap; opacity: 0;" i18n="@@releaseNotes.v100.043.pressKeyEnter">press_key Enter</span>
+      </div>
+    </div>
+    <div class="rn-sec-copy">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">04</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v100.044.fewerPagesStopAn">Fewer pages stop an agent</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.045.alertsConfirmationsPromptsAnd">Alerts, confirmations, prompts and "Leave site?" no longer block a tab until you answer. The agent sees the dialog and answers it with <span [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: .9em;">press_key</span> or <span [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: .9em;">insert_text</span>.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.046.agentsCanReadClick">Agents can read, click and type inside web components.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v100.047.inChromeExecuteJs">In Chrome, <span [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: .9em;">execute_js</span> now runs on sites with strict security policies, such as GitHub.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="display: flex; align-items: center; justify-content: center;">
+      <div style="width: 280px; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); overflow: hidden; font-family: var(--font-mono);">
+          <div style="display: flex; align-items: center; gap: 12px; padding: 14px; border-bottom: 1px solid var(--line);">
+            <span style="font-size: 12px; font-weight: 600; color: var(--ink);" i18n="@@releaseNotes.v100.048.enterpriseMode">Enterprise mode</span>
+            <div aria-hidden="true" style="flex: 0 0 auto; position: relative; margin-left: auto; width: 34px; height: 20px;">
+              <div class="rn-a124" style="position: absolute; inset: 0; border-radius: 999px; background: var(--line2); opacity: 0;"><span style="position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 999px; background: var(--panel);"></span></div>
+              <div class="rn-a125" style="position: absolute; inset: 0; border-radius: 999px; background: var(--ac);"><span style="position: absolute; left: 16px; top: 2px; width: 16px; height: 16px; border-radius: 999px; background: var(--panel);"></span></div>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 13px; padding: 15px 14px;">
+            <div class="rn-a91 rn-enter" style="display: flex; align-items: center; gap: 12px; opacity: 0;">
+              <span style="font-size: 10.5px; color: var(--dim);" i18n="@@releaseNotes.v100.049.usageTelemetry">Usage telemetry</span>
+              <span aria-hidden="true" style="flex: 0 0 auto; position: relative; margin-left: auto; width: 24px; height: 14px; border-radius: 999px; background: var(--line2);"><span style="position: absolute; left: 2px; top: 2px; width: 10px; height: 10px; border-radius: 999px; background: var(--panel);"></span></span>
+            </div>
+            <div class="rn-a92 rn-enter" style="display: flex; align-items: center; gap: 12px; opacity: 0;">
+              <span style="font-size: 10.5px; color: var(--dim);" i18n="@@releaseNotes.v100.050.mcpSessionReplay">MCP session replay</span>
+              <span aria-hidden="true" style="flex: 0 0 auto; position: relative; margin-left: auto; width: 24px; height: 14px; border-radius: 999px; background: var(--line2);"><span style="position: absolute; left: 2px; top: 2px; width: 10px; height: 10px; border-radius: 999px; background: var(--panel);"></span></span>
+            </div>
+            <div class="rn-a93 rn-enter" style="display: flex; align-items: center; gap: 12px; opacity: 0;">
+              <span style="font-size: 10.5px; color: var(--dim);" i18n="@@releaseNotes.v100.051.pageRecording">Page recording</span>
+              <span aria-hidden="true" style="flex: 0 0 auto; position: relative; margin-left: auto; width: 24px; height: 14px; border-radius: 999px; background: var(--line2);"><span style="position: absolute; left: 2px; top: 2px; width: 10px; height: 10px; border-radius: 999px; background: var(--panel);"></span></span>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-top: 1px solid var(--line); font-size: 9.5px; color: var(--dim2);">
+            <svg viewBox="0 0 16 16" aria-hidden="true" style="flex: 0 0 auto; width: 11px; height: 11px; fill: none; stroke: var(--dim2); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 7V5a3 3 0 0 1 6 0v2M3.5 7h9v6.5h-9z"></path></svg>
+            <span i18n="@@releaseNotes.v100.052.managedByYourOrganization">Managed by your organization</span>
+          </div>
+      </div>
+    </div>
+    <div class="rn-sec-copy">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">05</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v100.053.enterpriseModeHeading">Enterprise mode</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.054.oneSwitchTurnsOff">One switch turns off usage telemetry, MCP session replay and page recording.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v100.055.organizationsCanEnforceIt">Organizations can enforce it with a managed browser policy. The Control Panel then shows "Managed by your organization".</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="order: 2; display: flex; align-items: center; justify-content: center;">
+      <div style="width: 300px; max-width: 100%; display: flex; flex-direction: column; gap: 12px; font-family: var(--font-mono);">
+        <div style="display: flex; flex-direction: column; gap: 15px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2);">
+          <div style="display: flex; flex-direction: column; gap: 5px;">
+            <span style="font-size: 10px; color: var(--ink);" i18n="@@releaseNotes.v100.074.aClick">a click</span>
+            <div class="rn-a145" style="display: flex; flex-direction: column; gap: 2px;">
+              <div style="display: flex; align-items: center; gap: 7px; height: 12px;"><span class="rn-time" aria-hidden="true" style="--t: .62; flex: 0 0 auto; width: calc(var(--t) / 3 * 100%); height: 7px; border-radius: 2px; background: var(--dim2);"></span><span style="font-size: 9.5px; color: var(--dim); white-space: nowrap;" i18n="@@releaseNotes.v100.078.t062">0.62 s</span></div>
+              <div style="display: flex; align-items: center; gap: 7px; height: 12px;"><span class="rn-time" aria-hidden="true" style="--t: .47; flex: 0 0 auto; width: calc(var(--t) / 3 * 100%); height: 7px; border-radius: 2px; background: var(--ac);"></span><span style="font-size: 9.5px; color: var(--ac); white-space: nowrap;" i18n="@@releaseNotes.v100.079.t047">0.47 s</span></div>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 5px;">
+            <span style="font-size: 10px; color: var(--ink);" i18n="@@releaseNotes.v100.075.tickingABox">ticking a box</span>
+            <div class="rn-a145" style="display: flex; flex-direction: column; gap: 2px;">
+              <div style="display: flex; align-items: center; gap: 7px; height: 12px;"><span class="rn-time" aria-hidden="true" style="--t: .62; flex: 0 0 auto; width: calc(var(--t) / 3 * 100%); height: 7px; border-radius: 2px; background: var(--dim2);"></span><span style="font-size: 9.5px; color: var(--dim); white-space: nowrap;" i18n="@@releaseNotes.v100.078.t062">0.62 s</span></div>
+              <div style="display: flex; align-items: center; gap: 7px; height: 12px;"><span class="rn-time" aria-hidden="true" style="--t: .11; flex: 0 0 auto; width: calc(var(--t) / 3 * 100%); height: 7px; border-radius: 2px; background: var(--ac);"></span><span style="font-size: 9.5px; color: var(--ac); white-space: nowrap;" i18n="@@releaseNotes.v100.080.t011">0.11 s</span></div>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 5px;">
+            <span style="font-size: 10px; color: var(--ink);" i18n="@@releaseNotes.v100.076.typingInAField">typing in a field</span>
+            <div class="rn-a145" style="display: flex; flex-direction: column; gap: 2px;">
+              <div style="display: flex; align-items: center; gap: 7px; height: 12px;"><span class="rn-time" aria-hidden="true" style="--t: .82; flex: 0 0 auto; width: calc(var(--t) / 3 * 100%); height: 7px; border-radius: 2px; background: var(--dim2);"></span><span style="font-size: 9.5px; color: var(--dim); white-space: nowrap;" i18n="@@releaseNotes.v100.081.t082">0.82 s</span></div>
+              <div style="display: flex; align-items: center; gap: 7px; height: 12px;"><span class="rn-time" aria-hidden="true" style="--t: .32; flex: 0 0 auto; width: calc(var(--t) / 3 * 100%); height: 7px; border-radius: 2px; background: var(--ac);"></span><span style="font-size: 9.5px; color: var(--ac); white-space: nowrap;" i18n="@@releaseNotes.v100.082.t032">0.32 s</span></div>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 5px;">
+            <span style="font-size: 10px; color: var(--ink);" i18n="@@releaseNotes.v100.009.firstActionOnA">first action on a new page</span>
+            <div class="rn-a145" style="display: flex; flex-direction: column; gap: 2px;">
+              <div style="display: flex; align-items: center; gap: 7px; height: 12px;"><span class="rn-time" aria-hidden="true" style="--t: 2.4; flex: 0 0 auto; width: calc(var(--t) / 3 * 100%); height: 7px; border-radius: 2px; background: var(--dim2);"></span><span style="font-size: 9.5px; color: var(--dim); white-space: nowrap;" i18n="@@releaseNotes.v100.083.t24">2.4 s</span></div>
+              <div style="display: flex; align-items: center; gap: 7px; height: 12px;"><span class="rn-time" aria-hidden="true" style="--t: .47; flex: 0 0 auto; width: calc(var(--t) / 3 * 100%); height: 7px; border-radius: 2px; background: var(--ac);"></span><span style="font-size: 9.5px; color: var(--ac); white-space: nowrap;" i18n="@@releaseNotes.v100.079.t047">0.47 s</span></div>
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; font-size: 9.5px; color: var(--dim2);">
+          <span style="display: flex; align-items: center; gap: 4px;"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 2px; background: var(--dim2);"></span><span i18n="@@releaseNotes.v100.010.before">before</span></span>
+          <span style="display: flex; align-items: center; gap: 4px;"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 2px; background: var(--ac);"></span><span i18n="@@releaseNotes.v100.084.now">now</span></span>
+          <span i18n="@@releaseNotes.v100.085.shownInRealTime">shown in real time</span>
+        </div>
+      </div>
+    </div>
+    <div class="rn-sec-copy">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">06</div>
       <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v100.011.performanceImprovements">Performance improvements</h2>
       <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
-        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.012.clicksAnswerAbout25">Clicks answer about 25% sooner. FSB now waits for the page once after an action, where it used to wait again before writing the change report.</li>
-        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.013.checkBoxAndSelectOption"><span [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: .9em;">check_box</span> and <span [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: .9em;">select_option</span> answer about 80% sooner, and <span [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: .9em;">clear_input</span> and <span [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: .9em;">type_text</span> into a plain field about 60% sooner. Each answers once the field's new state holds, and FSB still reports a page that changes it back.</li>
-        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.014.theFirstActionOn">The first action on a page that has just loaded answers about 80% sooner. FSB no longer waits for a script the new page cannot have yet.</li>
-        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v100.015.aChangeThatLands">A change that lands shortly after a click now shows in that click's change report, where the click used to come back unconfirmed.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.069.everydayActionsAnswerSooner">Everyday actions answer sooner: clicks by about 25%, typing by about 60%, and ticking a box or picking from a list by about 80%.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.070.theFirstActionOn">The first action on a new page takes 0.47 seconds instead of 2.4, about 80% sooner.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.071.recordingNoLongerFreezes">Recording no longer freezes heavy pages. The first click on a large GitHub page takes about 1.5 seconds instead of 11, about 85% sooner.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v100.072.recordingsOfPagesThat">Recordings of pages that barely change take much less space.</li>
+      </ul>
+      <p style="margin: 22px 0 0; padding-top: 18px; border-top: 1px solid var(--line); font-family: var(--font-mono); font-size: 11.5px; line-height: 1.8; color: var(--dim2); text-wrap: pretty;" i18n="@@releaseNotes.v100.073.typicalTimesInChrome">Typical times in Chrome on one computer, against the build before these changes. The GitHub time comes from the live site, the others from FSB's test pages. Times on other sites vary.</p>
+    </div>
+  </section>
+
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="display: flex; align-items: center; justify-content: center;">
+      <div style="width: 290px; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); overflow: hidden;">
+          <div aria-hidden="true" style="display: flex; align-items: center; gap: 5px; padding: 8px 11px; border-bottom: 1px solid var(--line);">
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 12px; padding: 13px 11px 15px; font-family: var(--font-mono); font-size: 10px;">
+            <span [attr.translate]="'no'" style="padding-bottom: 11px; border-bottom: 1px solid var(--line); color: var(--ac); overflow-wrap: anywhere;" i18n="@@releaseNotes.v100.058.npxInstall">npx -y fsb-mcp-server&#64;latest install</span>
+            <div class="rn-a91 rn-enter" style="display: flex; align-items: center; gap: 10px; white-space: nowrap; opacity: 0;">
+              <span [attr.translate]="'no'" style="color: var(--ink);" i18n="@@releaseNotes.v100.059.claudeCode">Claude Code</span>
+              <span [attr.translate]="'no'" class="rn-a113 rn-enter" style="margin-left: auto; color: var(--ac); opacity: 0;">✓</span>
+            </div>
+            <div class="rn-a92 rn-enter" style="display: flex; align-items: center; gap: 10px; white-space: nowrap; opacity: 0;">
+              <span [attr.translate]="'no'" style="color: var(--ink);" i18n="@@releaseNotes.v100.060.codex">Codex</span>
+              <span [attr.translate]="'no'" class="rn-a114 rn-enter" style="margin-left: auto; color: var(--ac); opacity: 0;">✓</span>
+            </div>
+            <div class="rn-a93 rn-enter" style="display: flex; align-items: center; gap: 10px; white-space: nowrap; opacity: 0;">
+              <span [attr.translate]="'no'" style="color: var(--ink);" i18n="@@releaseNotes.v100.061.grokBuildCursor">Grok Build (Cursor)</span>
+              <span [attr.translate]="'no'" class="rn-a132 rn-enter" style="margin-left: auto; color: var(--ac); opacity: 0;">✓</span>
+            </div>
+            <div class="rn-a94 rn-enter" style="display: flex; align-items: center; gap: 10px; white-space: nowrap; opacity: 0;">
+              <span [attr.translate]="'no'" style="color: var(--ink);" i18n="@@releaseNotes.v100.062.t3Code">T3 Code</span>
+              <span [attr.translate]="'no'" class="rn-a133 rn-enter" style="margin-left: auto; color: var(--ac); opacity: 0;">✓</span>
+            </div>
+          </div>
+      </div>
+    </div>
+    <div class="rn-sec-copy">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">07</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v100.063.oneCommandSetsUp">One command sets up every agent</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.064.npxInstallFindsThe"><code [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: .9em;">npx -y fsb-mcp-server&#64;latest install</code> finds the agents on your computer and sets up each one.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.065.t3CodeIsNow">T3 Code is now supported. Add it on its own with <span [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: .9em; white-space: nowrap;">install --t3-code</span>.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v100.066.errorMessagesGiveAdvice">Error messages give advice that fits the problem, such as which site to open first.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v100.067.antigravityIsNoLonger">Antigravity is no longer mistaken for Gemini CLI, the Cursor install link works, and uninstalling lists what it keeps. Cursor now appears as Grok Build (Cursor).</li>
       </ul>
     </div>
   </section>
 
   <section class="rn-sec" style="margin: 0; padding: 72px 0 0;">
-    <p style="margin: 0; padding-top: 26px; border-top: 1px solid var(--line); font-family: var(--font-mono); font-size: 11.5px; line-height: 1.8; color: var(--dim2); max-width: 76ch; text-wrap: pretty;" i18n="@@releaseNotes.v100.016.measuredWithFsbsMcp">Measured with FSB's MCP tools on test pages in Chrome, against the build before these changes. Times on real sites vary. <span [attr.translate]="'no'">get_page_snapshot</span> and <span [attr.translate]="'no'">read_page</span> are as fast as before and return the same text.</p>
+    <p style="margin: 0; padding-top: 26px; border-top: 1px solid var(--line); font-size: 1rem; line-height: 1.7; color: var(--dim); max-width: 76ch; text-wrap: pretty;" i18n="@@releaseNotes.v100.068.thisReleaseAlsoBrings">This release also brings minor bug fixes, patches and quality-of-life improvements throughout FSB.</p>
   </section>
 
     }
