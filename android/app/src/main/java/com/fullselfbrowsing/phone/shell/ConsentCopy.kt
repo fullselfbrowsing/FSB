@@ -29,8 +29,8 @@ object ConsentCopy {
     fun pairingStatus(status: String, failed: Boolean): String = if (failed) pairFailed else status
 
     const val allowedPackages =
-        "Apps set to Auto under Rules, which is every app until you change it. Nothing is kept from the agent " +
-            "until you set an app, or the default, to Off or Ask."
+        "Apps set to Auto under Rules, which is every app but authenticator apps until you change it. Nothing else is " +
+            "kept from the agent until you set an app, or the default, to Off or Ask."
 
     const val duration = "The binding lasts 60 days or until revoke."
 

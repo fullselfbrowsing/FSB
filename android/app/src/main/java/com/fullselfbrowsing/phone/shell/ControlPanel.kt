@@ -55,8 +55,8 @@ import java.util.WeakHashMap
 /** The Sessions tab with the accessibility service off: the recordings are kept, and listed once FSB is on. */
 internal const val SESSIONS_NEED_SERVICE = "Turn FSB on in Accessibility to list recorded sessions."
 
-internal const val blockedSummary = "Nothing, out of the box. Only the apps you set to Off or Ask under Rules, and " +
-    "the apps that follow the default while it is Off or Ask."
+internal const val blockedSummary = "Only authenticator apps, out of the box. After that, the apps you set to Off or " +
+    "Ask under Rules, and the apps that follow the default while it is Off or Ask."
 
 @Composable
 internal fun KillSwitchButton(stop: () -> Unit) {
@@ -385,7 +385,7 @@ private fun RulesLoaded(access: AppAccessStore) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val raw = AppCatalog().query(context.packageManager)
-                val launchable = AppAccess.launchableFrom(context, raw.map { it.packageName })
+                val launchable = AppAccess.launchableFrom(context, raw)
                 access.setLaunchable(launchable)
                 RulesCopy.appRows(raw.filter { it.packageName in launchable }, context.packageName)
             }.getOrDefault(emptyList())
@@ -450,7 +450,10 @@ private fun RulesLoaded(access: AppAccessStore) {
         shown.forEach { row ->
             val badge = RulesCopy.badge(row.pkg)
             HorizontalDivider(color = colors.outlineVariant)
-            AccessRow(icons[row.pkg], row.label, badge, warning, null, AppAccess.modeOf(row.pkg, policy).name) {
+            val authenticator = access.authenticator(row.pkg)
+            val hint = RulesCopy.hint(row.pkg, policy, authenticator)
+            val shownMode = AppAccess.modeOf(row.pkg, policy, authenticator = authenticator)
+            AccessRow(icons[row.pkg], row.label, badge, warning, hint, shownMode.name) {
                 access.setMode(row.pkg, AppAccess.Mode.valueOf(it))
                 revision++
             }

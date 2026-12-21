@@ -919,13 +919,14 @@ class PhoneAccessibilityService : AccessibilityService() {
     @Volatile private var fedCatalog: List<Launchable>? = null
 
     /**
-     * Gives the access store the launcher apps its default covers, without the home app and the keyboards. The
-     * catalog keeps one list until it reads again, so the home and keyboard lookups run once per refresh.
+     * Gives the access store the launcher apps its default covers, without the home app and the keyboards, and which
+     * of them are authenticator apps. The catalog keeps one list until it reads again, so the home and keyboard
+     * lookups run once per refresh.
      */
     private fun feedLaunchable() {
         val list = catalog.list()
         if (list === fedCatalog) return
-        AppAccess.install(this).setLaunchable(AppAccess.launchableFrom(this, list.map { it.packageName }))
+        AppAccess.install(this).setLaunchable(AppAccess.launchableFrom(this, list))
         fedCatalog = list
     }
 

@@ -6,6 +6,11 @@ class TypedSecrets {
     private val vaultNumbers = LinkedHashMap<String, Regex>()
     private val vaultStandalone = LinkedHashSet<String>()
 
+    /**
+     * Text the agent typed into a password or one-time-code field (PasswordMask.secretField), masked wherever a node
+     * shows exactly it. Text typed anywhere else, a search for one, is not a secret and is not remembered: its own
+     * results would read as dots (quick task 261221-5q5).
+     */
     @Synchronized
     fun remember(text: String) {
         if (text.length >= 4) values.add(text)

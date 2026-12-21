@@ -167,7 +167,7 @@ class RulesCopyTest {
         val titles = listOf(RulesCopy.DEFAULT_TITLE, RulesCopy.PENDING_TITLE, RulesCopy.APPS_TITLE, RulesCopy.AUDIT_TITLE,
             RulesCopy.CLEAR_TITLE)
         val sentences = listOf(RulesCopy.DEFAULT_BODY, RulesCopy.DEFAULT_HINT, RulesCopy.PENDING_BODY,
-            RulesCopy.PENDING_EMPTY, RulesCopy.APPS_BODY, RulesCopy.SYSTEM_HINT, RulesCopy.AUDIT_BODY,
+            RulesCopy.PENDING_EMPTY, RulesCopy.APPS_BODY, RulesCopy.AUTHENTICATOR_HINT, RulesCopy.SYSTEM_HINT, RulesCopy.AUDIT_BODY,
             RulesCopy.AUDIT_EMPTY, RulesCopy.CLEAR_BODY)
         // Review IN-08: the default covers every app with no mode of its own, not only new ones.
         assertEquals("Default for apps you have not set", RulesCopy.DEFAULT_TITLE)
@@ -181,8 +181,10 @@ class RulesCopyTest {
         for (text in titles) assertFalse(text, text.endsWith("."))
         // The audit log never promises more than it keeps.
         assertTrue(RulesCopy.AUDIT_BODY.contains("never holds what was typed"))
-        // Quick task 261216-pn4 (D-07): nothing starts Off and nothing is blocked.
-        assertFalse(RulesCopy.DEFAULT_HINT.contains("start Off"))
+        // Quick task 261216-pn4 (D-07): nothing is blocked. Quick task 261221-5q5: only authenticator apps start Off.
+        assertTrue(RulesCopy.DEFAULT_HINT.contains("Authenticator apps do not follow it: they start Off until you set them below."))
+        assertTrue(RulesCopy.APPS_BODY.contains("Authenticator apps do not either: they stay Off until you set them."))
+        assertTrue(RulesCopy.AUTHENTICATOR_HINT.contains("start Off"))
         assertFalse(RulesCopy.DEFAULT_HINT.contains("always blocked"))
         assertTrue(RulesCopy.DEFAULT_HINT.contains("Off or Ask"))
         // Review B WR-03 and IN-02: the two system rows never follow the default, and the sheet is promised only
@@ -199,13 +201,29 @@ class RulesCopyTest {
     @Test fun theConsentFactsDescribePerAppAccess() {
         assertTrue(ConsentCopy.allowedPackages.contains("Auto under Rules"))
         assertFalse(ConsentCopy.allowedPackages.contains("no-go"))
-        // Quick task 261216-pn4 (D-08): nothing is kept from the agent out of the box.
+        // Quick task 261221-5q5: only authenticator apps are kept from the agent out of the box.
+        assertTrue(ConsentCopy.allowedPackages.contains("every app but authenticator apps"))
         assertTrue(blockedSummary.contains("Off or Ask"))
-        assertTrue(blockedSummary.contains("Nothing"))
+        assertTrue(blockedSummary.contains("Only authenticator apps, out of the box"))
         assertFalse(blockedSummary.contains("always"))
         // Review B IN-01: a default set to Off or Ask keeps every app that follows it, and both lines say so.
         assertTrue(blockedSummary.contains("follow the default while it is Off or Ask"))
         assertTrue(ConsentCopy.allowedPackages.contains("or the default, to Off or Ask"))
+    }
+
+    @Test fun anAuthenticatorRowSaysWhyItIsOffUntilTheOwnerSetsIt() {
+        val pkg = "com.authy.authy"
+        assertEquals(RulesCopy.AUTHENTICATOR_HINT, RulesCopy.hint(pkg, AppAccess.Policy(), authenticator = true))
+        for (mode in AppAccess.Mode.entries) {
+            assertNull("$mode", RulesCopy.hint(pkg, AppAccess.Policy(modes = mapOf(pkg to mode)), authenticator = true))
+        }
+        assertNull(RulesCopy.hint("com.example.mail", AppAccess.Policy(), authenticator = false))
+        val panel = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/ControlPanel.kt").readText()
+        // The row shows what the store answers for the app, by its package and its launcher names.
+        assertTrue(panel.contains("val authenticator = access.authenticator(row.pkg)"))
+        assertTrue(panel.contains("AppAccess.modeOf(row.pkg, policy, authenticator = authenticator)"))
+        assertTrue(panel.contains("val hint = RulesCopy.hint(row.pkg, policy, authenticator)"))
+        assertTrue(panel.contains("AppAccess.launchableFrom(context, raw)"))
     }
 
     @Test fun theRulesTabNamesNoBlockedApp() {

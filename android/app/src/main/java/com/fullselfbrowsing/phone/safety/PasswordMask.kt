@@ -23,8 +23,14 @@ object PasswordMask {
         return listOf(node.text, node.hint, node.contentDescription).any { otp.containsMatchIn(it) }
     }
 
+    /**
+     * A field whose text is a secret: a password field, or one whose text, hint or description names a one-time code.
+     * Only what the agent types into one of these is remembered and masked elsewhere (quick task 261221-5q5).
+     */
+    fun secretField(node: MaskNode): Boolean = node.password || matchesOtp(node)
+
     fun maskBeforeAppend(node: MaskNode): MaskNode {
-        if (!node.password && !matchesOtp(node)) return node.copy(kept = true)
+        if (!secretField(node)) return node.copy(kept = true)
         return node.copy(
             text = mask(node.text),
             hint = mask(node.hint),

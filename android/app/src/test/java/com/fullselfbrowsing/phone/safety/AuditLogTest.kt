@@ -83,7 +83,7 @@ class AuditLogTest {
     fun everyToolTheExecutorHandlesIsAKnownTool() {
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
         val executor = File(root, "android/app/src/main/java/com/fullselfbrowsing/phone/act/ActionExecutor.kt").readText()
-            .substringAfter("private fun dispatch(tool: String, raw: String): ActionResult {")
+            .substringAfter("private fun dispatch(").substringAfter("): ActionResult {")
             .substringBefore("\n    }\n")
         val arms = Regex("""^\s+((?:"\w+"(?:, )?)+) ->""", RegexOption.MULTILINE).findAll(executor)
             .flatMap { arm -> Regex(""""(\w+)"""").findAll(arm.groupValues[1]).map { it.groupValues[1] } }

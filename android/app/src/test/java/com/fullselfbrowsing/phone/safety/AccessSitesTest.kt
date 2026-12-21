@@ -76,6 +76,20 @@ class AccessSitesTest {
     }
 
     @Test
+    fun anAuthenticatorAppIsRefusedAtEverySiteUntilItsRowIsSet() {
+        // Quick task 261221-5q5 (A1): no capability is offered or run for it and the vault fills nothing there.
+        assertEquals(listOf(MAIL), CapabilityCatalog.offered(listOf(AUTHY, MAIL).map { capability(it) }).map { it.service })
+        assertEquals(AppAccess.APP_OFF, CapabilityCatalog.targetRefusal(capability(AUTHY)))
+        assertEquals(AppAccess.APP_OFF, VaultController.accessCode(AUTHY))
+        assertEquals(AUTHY to AppAccess.APP_OFF, AppAccess.refusingHandler(listOf(MAIL, AUTHY)))
+        assertTrue(VaultEntryRules.appAllowed(AUTHY))
+        assertTrue(store.setMode(AUTHY, AppAccess.Mode.Auto))
+        assertEquals(listOf(AUTHY, MAIL), CapabilityCatalog.offered(listOf(AUTHY, MAIL).map { capability(it) }).map { it.service })
+        assertNull(CapabilityCatalog.targetRefusal(capability(AUTHY)))
+        assertNull(VaultController.accessCode(AUTHY))
+    }
+
+    @Test
     fun appAccessNeverRefusesASave() {
         // Quick task 261216-pn4 (A-01): a sensitive app, a system screen and an Off or Ask app can all hold a saved
         // login. Fills there are still refused with app_off or app_ask.
@@ -96,5 +110,6 @@ class AccessSitesTest {
         const val ASK = "com.example.ask"
         const val MAIL = "com.example.mail"
         const val GMAIL = "com.google.android.gm"
+        const val AUTHY = "com.authy.authy"
     }
 }

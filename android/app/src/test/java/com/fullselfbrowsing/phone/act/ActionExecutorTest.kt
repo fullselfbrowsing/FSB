@@ -5,8 +5,11 @@ import com.fullselfbrowsing.phone.PhoneEventWiring
 import com.fullselfbrowsing.phone.indicator.OverlayBadge
 import com.fullselfbrowsing.phone.project.RefTable
 import com.fullselfbrowsing.phone.project.UiNode
+import com.fullselfbrowsing.phone.safety.MaskNode
+import com.fullselfbrowsing.phone.safety.PasswordMask
 import com.fullselfbrowsing.phone.safety.PauseLatch
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
+import com.fullselfbrowsing.phone.safety.TypedSecrets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -108,6 +111,42 @@ class ActionExecutorTest {
     }
 
     @Test
+    fun typedTextIsASecretOnlyInAPasswordOrCodeField() {
+        // Quick task 261221-5q5 (A2): a search typed in Settings must not turn its own result row into dots.
+        val search = MaskNode(text = "", hint = "Search settings")
+        val password = MaskNode(text = "", hint = "Password", password = true)
+        val nodes = mutableMapOf("e1" to search, "e2" to password)
+        var focused: MaskNode? = search
+        val secrets = TypedSecrets()
+        val harness = harness(secrets = secrets, nodeLookup = { nodes[it] }, focusedNode = { focused })
+        seed(harness.refs)
+        fun shown(text: String) = PasswordMask.maskNode(UiNode(text = text), secrets, otpContext = false).text
+        fun send(tool: String, params: String) = assertTrue(tool, harness.executor.execute(frame(tool, params)).success)
+
+        send("type", """{"ref":"e1","text":"Grammatical gender"}""")
+        assertEquals("Grammatical gender", shown("Grammatical gender"))
+        send("cdpInsertText", """{"text":"Dark mode"}""")
+        assertEquals("Dark mode", shown("Dark mode"))
+        send("cdpInsertText", """{"ref":"e1","text":"Battery saver"}""")
+        assertEquals("Battery saver", shown("Battery saver"))
+        assertTrue(secrets.snapshot().isEmpty())
+
+        send("type", """{"ref":"e2","text":"s3cret-views"}""")
+        assertEquals("••••", shown("s3cret-views"))
+        focused = password
+        send("cdpInsertText", """{"text":"0ther-secret"}""")
+        assertEquals("••••", shown("0ther-secret"))
+        // The node behind the ref cannot be read any more: the keyboard types where the focus is, so that field decides.
+        nodes.remove("e1")
+        send("type", """{"ref":"e1","text":"third-secret"}""")
+        assertEquals("••••", shown("third-secret"))
+        focused = null
+        send("type", """{"ref":"e1","text":"plain words"}""")
+        assertEquals("plain words", shown("plain words"))
+        assertEquals(setOf("s3cret-views", "0ther-secret", "third-secret"), secrets.snapshot())
+    }
+
+    @Test
     fun stuckWatchStopsAndATextChangeReportsEffect() {
         val watch = StuckWatch()
         assertEquals("continue", watch.note("same"))
@@ -185,7 +224,13 @@ class ActionExecutorTest {
         }
     }
 
-    private fun harness(sdk: Int = 33, targetLookup: (String) -> OverlayBadge.Target? = { null }): Harness {
+    private fun harness(
+        sdk: Int = 33,
+        targetLookup: (String) -> OverlayBadge.Target? = { null },
+        secrets: TypedSecrets = TypedSecrets(),
+        nodeLookup: (String?) -> MaskNode? = { null },
+        focusedNode: () -> MaskNode? = { null },
+    ): Harness {
         val sink = RecordingSink()
         val refs = RefTable()
         val badge = OverlayBadge()
@@ -198,6 +243,9 @@ class ActionExecutorTest {
             badge = badge,
             sdk = sdk,
             tree = { holder.tree },
+            nodeLookup = nodeLookup,
+            focusedNode = focusedNode,
+            secrets = secrets,
             targetLookup = targetLookup,
         )
         return holder

@@ -179,7 +179,7 @@ object ResultWords {
             "Choose a different app. If later calls are refused, the blocked app stopped the agent: tell the user to turn FSB on again in the phone's Accessibility settings and pair again with pair_phone.",
         ),
         "app_off" to Words(
-            "The phone's owner set this app to Off in FSB on the phone, so the agent may not read or act in it.",
+            "This app is set to Off in FSB on the phone, so the agent may not read or act in it. Authenticator apps are Off until the phone's owner changes that.",
             "Choose a different app with open_tab, or ask the user whether to set this app to Ask or Auto in FSB on the phone. Do not retry in a loop.",
         ),
         "app_ask" to Words(

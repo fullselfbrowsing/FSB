@@ -20,7 +20,8 @@ internal object RulesCopy {
     const val DEFAULT_BODY = "How the agent treats an app you have not set. Auto lets it use the app. Off keeps it out " +
         "until you change that. Ask holds each request until you grant it."
     const val DEFAULT_HINT = "Apps marked Sensitive, such as banking, email and password managers, follow " +
-        "this default like any other app. Set one to Off or Ask below to keep it from the agent."
+        "this default like any other app. Set one to Off or Ask below to keep it from the agent. Authenticator apps " +
+        "do not follow it: they start Off until you set them below."
     const val PENDING_TITLE = "Pending requests"
     const val PENDING_BODY = "Requests waiting on your decision. Grant sets the app to Auto, and the agent can try " +
         "again. Deny clears the request."
@@ -29,7 +30,12 @@ internal object RulesCopy {
     const val NO_LONGER_PENDING = "Request no longer pending"
     const val APPS_TITLE = "Apps"
     const val APPS_BODY = "Every app follows the default above unless you set it here. The permission controller " +
-        "and the package installer, where this phone has them, do not: they stay Auto until you set them."
+        "and the package installer, where this phone has them, do not: they stay Auto until you set them. Authenticator " +
+        "apps do not either: they stay Off until you set them."
+
+    /** Under the row of an authenticator app the owner has not set (quick task 261221-5q5). */
+    const val AUTHENTICATOR_HINT = "Authenticator apps start Off, because their codes sign in to your other accounts. Set " +
+        "this one to Ask or Auto to let the agent use it."
     const val SYSTEM_HINT = "Android's own screen. It does not follow the default above and stays Auto until you set " +
         "it here. While it is Auto, every tap the agent makes here waits for your approval on the phone."
     const val AUDIT_TITLE = "Audit log"
@@ -94,6 +100,10 @@ internal object RulesCopy {
         "fsb-phone-audit-" + Instant.ofEpochMilli(now).atZone(ZoneOffset.UTC).toLocalDate() + ".json"
 
     fun pendingPill(count: Int): String = "$count pending"
+
+    /** The line under an app's row: why an authenticator app the owner has not set shows Off. None for any other. */
+    fun hint(pkg: String, policy: AppAccess.Policy, authenticator: Boolean): String? =
+        AUTHENTICATOR_HINT.takeIf { authenticator && pkg !in policy.modes }
 
     /** Sensitive for an app on the Sensitive list, a hint only; otherwise no badge. */
     fun badge(pkg: String): String? = if (AppAccess.sensitive(pkg)) "Sensitive" else null

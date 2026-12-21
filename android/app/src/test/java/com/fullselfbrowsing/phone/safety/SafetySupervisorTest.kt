@@ -120,6 +120,27 @@ class SafetySupervisorTest {
     }
 
     @Test
+    fun aSecretFieldIsAPasswordOrOneThatNamesACode() {
+        // Quick task 261221-5q5 (A2): the same test the mask uses, so what is remembered is what would be masked.
+        for (secret in listOf(
+            MaskNode(text = "", password = true),
+            MaskNode(text = "", hint = "One-time code"),
+            MaskNode(text = "", contentDescription = "Verification code"),
+            MaskNode(text = "Enter PIN"),
+        )) {
+            assertTrue("$secret", PasswordMask.secretField(secret))
+        }
+        for (plain in listOf(
+            MaskNode(text = ""),
+            MaskNode(text = "Grammatical gender", hint = "Search settings"),
+            MaskNode(text = "", hint = "To", contentDescription = "Recipient"),
+        )) {
+            assertFalse("$plain", PasswordMask.secretField(plain))
+            assertEquals(plain, PasswordMask.maskBeforeAppend(plain))
+        }
+    }
+
+    @Test
     fun recorderDropsSecretsAndMessageBodies() {
         val recorder = RecorderPolicy()
         recorder.record("com.example.messaging", "sent a message", "see you at 7")

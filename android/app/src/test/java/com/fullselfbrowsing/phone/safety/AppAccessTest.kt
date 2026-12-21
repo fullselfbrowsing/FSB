@@ -2,6 +2,7 @@ package com.fullselfbrowsing.phone.safety
 
 import android.content.SharedPreferences
 import android.view.accessibility.AccessibilityWindowInfo
+import com.fullselfbrowsing.phone.act.Launchable
 import com.fullselfbrowsing.phone.project.WindowFilter
 import org.json.JSONArray
 import org.junit.After
@@ -76,6 +77,115 @@ class AppAccessTest {
                 assertEquals("$pkg set to $mode", code, store.answer(pkg))
             }
         }
+    }
+
+    @Test
+    fun authenticatorAppsAreOffOutOfTheBoxWhateverTheDefault() {
+        // Quick task 261221-5q5 (A1): known by package, with or without a store and before the launcher set is read.
+        val known = listOf(
+            "com.google.android.apps.authenticator2", "com.azure.authenticator", "com.authy.authy",
+            "com.duosecurity.duomobile", "com.okta.android.auth", "com.beemdevelopment.aegis", "com.twofasapp",
+            "org.fedorahosted.freeotp", "org.liberty.android.freeotpplus", "org.shadowice.flocke.andotp",
+            "com.yubico.yubioath", "io.ente.auth", "io.ente.auth.independent", "proton.android.authenticator",
+        )
+        assertEquals(known.toSet(), SensitiveApps.authenticators)
+        AppAccess.use(null)
+        for (pkg in known) {
+            assertEquals(pkg, AppAccess.APP_OFF, AppAccess.answer(pkg))
+            assertEquals(pkg, AppAccess.APP_OFF, AppAccess.answerTarget(pkg))
+            for (default in AppAccess.Mode.entries) {
+                store.setDefault(default)
+                assertEquals("$pkg at $default", AppAccess.APP_OFF, store.answer(pkg))
+                assertEquals("$pkg at $default", AppAccess.APP_OFF, store.answerTarget(pkg))
+                assertEquals("$pkg at $default", AppAccess.Mode.Off, store.mode(pkg))
+            }
+        }
+        // Off queues no request, as for any app the owner set to Off.
+        assertFalse(store.noteAsk(known.first()))
+        AppAccess.use(store)
+        assertTrue(AppAccess.hidden(known.first()))
+        // The exception is authenticator apps only: these stay Auto.
+        store.setDefault(AppAccess.Mode.Auto)
+        for (pkg in listOf(
+            "com.onepassword.android", "com.lastpass.lpandroid", "com.example.bankapp", "com.google.android.gm",
+            "com.google.android.apps.messaging", "com.google.android.apps.walletnfcrel",
+        )) {
+            assertNull(pkg, store.answer(pkg))
+            assertFalse(pkg, store.authenticator(pkg))
+        }
+    }
+
+    @Test
+    fun aRowTheOwnerSetAlwaysWinsOverTheAuthenticatorDefault() {
+        val pkg = "com.google.android.apps.authenticator2"
+        assertTrue(store.setMode(pkg, AppAccess.Mode.Auto))
+        assertNull(store.answer(pkg))
+        assertEquals(AppAccess.Mode.Auto, store.mode(pkg))
+        // Read back by a new store, and one stored by an earlier build is kept: nothing is migrated.
+        assertNull(AppAccessStore(prefs) { now }.answer(pkg))
+        val older = MemoryPrefs().apply { edit().putString(AppAccess.MODE_PREFIX + pkg, "Auto").apply() }
+        assertNull(AppAccessStore(older) { now }.answer(pkg))
+        // Set to Ask it behaves like any other app: it queues, and a Grant sets it to Auto.
+        assertTrue(store.setMode(pkg, AppAccess.Mode.Ask))
+        assertEquals(AppAccess.APP_ASK, store.answer(pkg))
+        assertTrue(store.noteAsk(pkg))
+        assertTrue(store.grant(pkg))
+        assertNull(store.answer(pkg))
+        assertTrue(store.setMode(pkg, AppAccess.Mode.Off))
+        assertEquals(AppAccess.APP_OFF, store.answer(pkg))
+    }
+
+    @Test
+    fun aLauncherNameThatSaysAuthenticatorStartsOffToo() {
+        val apps = listOf(
+            Launchable("com.example.mail", "Mail"),
+            Launchable("com.example.codes", "Acme AUTHENTICATOR"),
+            Launchable("com.example.two", "Two"),
+            Launchable("com.example.two", "Two authenticators"),
+            Launchable("com.authy.authy", "Authy"),
+        )
+        val found = AppAccess.authenticatorsIn(apps)
+        assertEquals(setOf("com.example.codes", "com.example.two", "com.authy.authy"), found)
+        val named = AppAccessStore(MemoryPrefs(), labels = { error("a listed app is never asked for its names") }) { now }
+        named.setLaunchable(AppAccess.Launchers(apps.map { it.packageName }.toSet(), setOf("com.example.home"), found))
+        assertEquals(AppAccess.APP_OFF, named.answer("com.example.codes"))
+        assertEquals(AppAccess.APP_OFF, named.answerTarget("com.example.two"))
+        assertEquals(AppAccess.Mode.Off, named.mode("com.example.codes"))
+        assertNull(named.answer("com.example.mail"))
+        assertTrue(named.setMode("com.example.codes", AppAccess.Mode.Auto))
+        assertNull(named.answer("com.example.codes"))
+    }
+
+    @Test
+    fun aPackageMissingFromTheLauncherSetIsAskedForItsNamesOnceUntilTheNextRefresh() {
+        val names = mutableMapOf("com.example.newcodes" to listOf("New Authenticator"), "com.example.newmail" to listOf("New Mail"))
+        val asked = mutableListOf<String>()
+        val checking = AppAccessStore(
+            MemoryPrefs(),
+            launcher = { it in names || it == "com.example.unnamed" },
+            labels = { pkg -> asked += pkg; names[pkg].orEmpty() },
+        ) { now }
+        val fed = AppAccess.Launchers(setOf("com.example.mail"), setOf("com.example.home"))
+        checking.setLaunchable(fed)
+        repeat(2) {
+            assertEquals(AppAccess.APP_OFF, checking.answer("com.example.newcodes"))
+            assertNull(checking.answer("com.example.newmail"))
+            // No launcher entry means no row under Rules, so a name never sets such a package to Off. The home app and
+            // System UI are never asked either.
+            assertNull(checking.answer("com.example.service"))
+            assertNull(checking.answer("com.example.home"))
+            assertNull(checking.answer("com.android.systemui"))
+        }
+        assertEquals(listOf("com.example.newcodes", "com.example.newmail"), asked)
+        checking.setLaunchable(fed)
+        assertEquals(AppAccess.APP_OFF, checking.answer("com.example.newcodes"))
+        assertEquals(3, asked.size)
+        // No name to read is not an answer to keep: the next check asks again.
+        assertNull(checking.answer("com.example.unnamed"))
+        names["com.example.unnamed"] = listOf("Authenticator")
+        assertEquals(AppAccess.APP_OFF, checking.answer("com.example.unnamed"))
+        val failing = AppAccessStore(MemoryPrefs(), labels = { error("no package manager") }) { now }
+        assertNull(failing.answer("com.example.newcodes"))
     }
 
     @Test
@@ -168,6 +278,10 @@ class AppAccessTest {
         assertTrue(service.contains("unregisterReceiver(packageChanges)"))
         val install = java.io.File(root, "android/app/src/main/java/com/fullselfbrowsing/phone/safety/AppAccess.kt").readText()
         assertTrue(install.contains("packages.getLaunchIntentForPackage(pkg) != null"))
+        // Quick task 261221-5q5: the launcher names reach the store with the set, and an app installed since is asked
+        // for the names its row will show.
+        assertTrue(install.contains("AppCatalog().query(packages, pkg).map { it.label }"))
+        assertTrue(service.contains("setLaunchable(AppAccess.launchableFrom(this, list))"))
     }
 
     @Test
@@ -382,7 +496,7 @@ class AppAccessTest {
     }
 
     @Test
-    fun withNoStoreEveryAppIsAuto() {
+    fun withNoStoreEveryAppButAnAuthenticatorIsAuto() {
         AppAccess.use(null)
         for (pkg in listOf(
             "com.google.android.gm",

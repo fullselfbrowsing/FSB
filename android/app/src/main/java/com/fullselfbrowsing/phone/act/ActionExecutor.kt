@@ -8,6 +8,7 @@ import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.EffectClassifier
 import com.fullselfbrowsing.phone.safety.Effect
 import com.fullselfbrowsing.phone.safety.MaskNode
+import com.fullselfbrowsing.phone.safety.PasswordMask
 import com.fullselfbrowsing.phone.safety.PhoneAction
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import com.fullselfbrowsing.phone.safety.TypedSecrets
@@ -170,7 +171,7 @@ class ActionExecutor(
             sink.arm(ref, coordinateValue(raw, "x"), coordinateValue(raw, "y"))
             sink.approvedScreen = screen
             try {
-                dispatch(tool, raw).also(onDispatched)
+                dispatch(tool, raw, looked).also(onDispatched)
             } finally {
                 sink.approvedScreen = null
             }
@@ -187,7 +188,8 @@ class ActionExecutor(
         )
     }
 
-    private fun dispatch(tool: String, raw: String): ActionResult {
+    /** [looked] is the node the call was decided on: the ref's, or the focused field's for a call with no ref. */
+    private fun dispatch(tool: String, raw: String, looked: MaskNode?): ActionResult {
         val text = EnvelopeCodec.field(raw, "text") ?: ""
         return when (tool) {
             "click", "toggleCheckbox" -> acted(tool) { sink.click() }
@@ -200,7 +202,7 @@ class ActionExecutor(
                     sink.stroke(coordinateValue(raw, "x"), coordinateValue(raw, "y"), holdMs)
                 }
             }
-            "type", "clearInput", "cdpInsertText" -> writeText(tool, if (tool == "clearInput") "" else text)
+            "type", "clearInput", "cdpInsertText" -> writeText(tool, if (tool == "clearInput") "" else text, looked)
             "pressEnter" -> acted(tool) { sink.editorAction() }
             "focus" -> acted(tool) { sink.focus() }
             "selectTextRange" -> {
@@ -359,8 +361,13 @@ class ActionExecutor(
     private fun variableSteps(raw: String): Int =
         EnvelopeCodec.field(raw, "steps")?.toDoubleOrNull()?.toInt() ?: DEFAULT_VARIABLE_STEPS
 
-    private fun writeText(tool: String, text: String): ActionResult {
-        secrets.remember(text)
+    /**
+     * The text is remembered as a secret only when it goes into a password or one-time-code field. A field the ref
+     * names but the phone can no longer read is judged by the focused one, where the keyboard would put the text.
+     */
+    private fun writeText(tool: String, text: String, looked: MaskNode?): ActionResult {
+        val field = looked ?: focusedNode()
+        if (field != null && PasswordMask.secretField(field)) secrets.remember(text)
         if (sink.setText(text)) return ok(tool)
         if (sdk >= 33) return acted(tool) { sink.imeCommit(text) }
         return ActionResult(success = false, errorCode = "ime_unavailable", tool = tool)

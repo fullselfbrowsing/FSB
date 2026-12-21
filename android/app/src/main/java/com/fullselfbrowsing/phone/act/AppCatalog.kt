@@ -32,8 +32,9 @@ class AppCatalog(
         if (at == null || now - at >= maxAgeMs || now < at) refresh(packageManager, now)
     }
 
-    fun query(packageManager: PackageManager): List<Launchable> {
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    /** Every launcher entry on the phone, or only [packageName]'s when it is given. */
+    fun query(packageManager: PackageManager, packageName: String? = null): List<Launchable> {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(packageName)
         return packageManager.queryIntentActivities(intent, 0).map { info ->
             Launchable(
                 packageName = info.activityInfo.packageName,
