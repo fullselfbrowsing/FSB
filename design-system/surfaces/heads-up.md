@@ -62,7 +62,7 @@ The overlay family, `--fsb-ov-*` in [`overlay.css`](../tokens/overlay.css). Neve
 | Card | Holds |
 |---|---|
 | Result | the answer as Markdown, steps and time; for a partial or failed run, Try again, and Open settings when the provider refused |
-| Conversations | this tab's conversations, then "earlier" ones; a dot in the outcome's colour, title, age, outcome, steps |
+| Conversations | this tab's conversations, then "earlier" ones; a dot in the outcome's colour, title, age, outcome, steps. A task that still works has a grey dot and no outcome; one that never started is not listed |
 | Conversation | the messages, the last run's steps folded, and New chat, Watch, Replay, Delete |
 | Not started | why a task could not start, such as a provider without its key, with Try again and Open settings, or a command to copy |
 | Permission | "Let $NAME$ control this browser?" for a task handed to a coding agent |

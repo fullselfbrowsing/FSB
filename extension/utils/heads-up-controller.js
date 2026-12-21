@@ -326,6 +326,12 @@
       } catch (_error) { /* the run goes on without its transcript */ }
     }
 
+    // A coding agent's run leaves no session to say how it ended. The writes
+    // go in turn, so the message of a next task still clears this.
+    function noteOutcome(conversationId, outcome) {
+      if (conversationId) withLog((envelope) => log.setOutcome(envelope, conversationId, outcome)).catch(() => { /* the row says nothing */ });
+    }
+
     let storeWrites = Promise.resolve();
     function withTabStore(change) {
       const task = storeWrites.then(async () => {
@@ -423,7 +429,7 @@
         if (!asked) continue;
         rows.set(id, {
           id, kind: 'conversation', sessionId: null, title: plainText(asked.content, 200),
-          at: messages[messages.length - 1].timestamp, tone: 'done', steps: 0, agent: '',
+          at: messages[messages.length - 1].timestamp, tone: log.getOutcome(envelope, id), steps: 0, agent: '',
           here: st.seen.includes(id), watch: false, replay: false
         });
       }
@@ -646,7 +652,6 @@
       const conversationId = await conversationFor(tabId);
       const agent = await deps.dispatch({ action: 'ensureLegacyAgent', surface: 'headsup' }).catch(() => null);
       if (!current()) return false;
-      await append(conversationId, 'user', text);
       const reply = await deps.dispatch({
         action: 'startAutomation', task: text, tabId, conversationId,
         agentId: agent && agent.agentId, ownershipToken: agent && agent.ownershipToken
@@ -667,7 +672,11 @@
       const words = st.held;
       st.held = '';
       push(tabId);
+      // Only a task that runs is part of the conversation. The run is known
+      // before this write, so one that ends at once still finds its tab.
+      const logged = append(conversationId, 'user', text);
       if (words) await handOver(tabId, words);
+      await logged;
       return true;
     }
 
@@ -826,6 +835,7 @@
       deps.status(tabId, { phase: 'ended', reason: snapshot.state });
       const terminal = snapshot.terminal || {};
       const answer = plainText(terminal.answer, 200000);
+      noteOutcome(run.conversationId, { completed: 'done', stopped: 'stopped' }[snapshot.state] || 'failed');
       if (snapshot.state === 'stopped') {
         flashStopped(tabId, run);
         return;

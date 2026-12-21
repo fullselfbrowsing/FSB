@@ -107,6 +107,13 @@ function harness(options = {}) {
     if (w.live.has('session_1')) w.live.get('session_1').over = true;   // the worker knows it a little longer
     return w.hu.onLifecycle(Object.assign({ action: 'automationComplete', sessionId: 'session_1', tabId: TAB, result: 'It costs 12 euros.', outcome: 'success' }, detail));
   };
+  w.rows = async () => {
+    const before = w.hu.at(TAB).card;
+    w.hu.at(TAB).card = { view: 'list' };
+    const { rows } = await w.hu.cardState(TAB);
+    w.hu.at(TAB).card = before;
+    return rows;
+  };
   w.frame = async (role, sender) => {
     const { token } = await w.hu.onPage({ action: 'headsUp', do: 'token', role }, pageSender());
     const port = makePort(frameSender(sender));
@@ -242,6 +249,20 @@ test('a start that fails puts the text back and says why', async () => {
   await tick();
   assert.strictEqual(field.last('draft').text, 'find the price');
   assert.deepStrictEqual([w.state().open, card.last('card').view, card.last('card').text], ['ask', 'error', 'No API key is set']);
+});
+
+// Found in review: a refused task was listed as done, and Try again listed it twice.
+test('a task that was refused is no part of the conversations; one that runs is, once', async () => {
+  const w = harness({ replies: { startAutomation: () => ({ success: false, error: 'No API key is set' }) } });
+  const card = await w.frame('card');
+  await w.hu.start(TAB, 'find the price');
+  await w.hu.idle();
+  assert.deepStrictEqual([w.messages(w.conversation()), await w.rows()], [[], []]);
+  w.replies.startAutomation = () => { w.live.set('session_1', { tabId: TAB, steps: 0 }); return { success: true, sessionId: 'session_1' }; };
+  await card.say({ type: 'retry' });
+  await w.hu.idle();
+  assert.deepStrictEqual(w.messages(w.conversation()), ['user: find the price']);
+  assert.deepStrictEqual((await w.rows()).map((r) => [r.title, r.tone]), [['find the price', null]], 'a task that still works has no outcome');
 });
 
 test('a provider without its key: the text goes back and the card names the provider', async () => {
@@ -682,6 +703,24 @@ test('a trusted coding agent gets the message in its task; once it is asked to s
   run({ ok: true, snapshot: snapshotOf('starting') });
   assert.strictEqual(await started, true);
   assert.deepStrictEqual([w.hu.at(TAB).queue, w.hu.at(TAB).held, sentTo(w, 'steerAutomation').length], ['then email me\nand archive the rest', '', 0]);
+});
+
+test('the list says how a coding agent\'s run ended', async () => {
+  for (const [state, tone] of [['completed', 'done'], ['stopped', 'stopped'], ['failed', 'failed'], ['restart_lost', 'failed']]) {
+    const w = harness({ replies: {
+      FSB_DELEGATION_PREFLIGHT: () => provider,
+      FSB_DELEGATION_CONSENT: () => ({ ok: true, trusted: true, providerId: 'claude-code' }),
+      FSB_DELEGATION_START: () => ({ ok: true, snapshot: snapshotOf('running') })
+    } });
+    w.delegations.d1 = snapshotOf('running');
+    const tones = async () => { await w.hu.idle(); return (await w.rows()).map((r) => [r.title, r.tone]); };
+    await w.hu.start(TAB, 'tidy my inbox');
+    assert.deepStrictEqual(await tones(), [['tidy my inbox', null]], 'while it works');
+    await w.hu.onDelegation(snapshotOf(state));
+    assert.deepStrictEqual(await tones(), [['tidy my inbox', tone]], state);
+    await w.hu.start(TAB, 'and the spam');
+    assert.deepStrictEqual(await tones(), [['and the spam', null]], 'the next task in it starts afresh');
+  }
 });
 
 test('the answer of a coding agent says what the run used', async () => {

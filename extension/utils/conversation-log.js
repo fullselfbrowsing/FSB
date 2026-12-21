@@ -6,7 +6,9 @@
  *
  * Storage key: 'fsbConversationMessages' (CONTEXT D-01 + D-02).
  * Envelope: { v: 1, byConv: { '<convId>': log, ... }, lru: ['<convId>', ...] }.
- * Log: { v: 1, messages: [{role, content, timestamp, kind}, ...], lastWriteAt, createdAt }.
+ * Log: { v: 1, messages: [{role, content, timestamp, kind}, ...], lastWriteAt, createdAt,
+ *        outcome? }. outcome: how the last task ended, for a run that leaves no
+ *        session behind (a coding agent's). The next task clears it.
  * Cap: 50 conversations; tail-eviction on 51st insert (D-04).
  *
  * The caller passes the storage area, so tests need no chrome.
@@ -21,6 +23,7 @@
   var ENVELOPE_VERSION = 1;
   var ALLOWED_ROLES = { user: true, assistant: true };
   var ALLOWED_KINDS = { text: true, progress: true, tool: true, error: true };
+  var ALLOWED_OUTCOMES = ['done', 'stopped', 'failed'];
 
   /**
    * Produce a fresh empty envelope. New object every call so callers cannot
@@ -150,6 +153,7 @@
     if (typeof msg.sessionId === 'string') row.sessionId = msg.sessionId;
     if (msg.terminal === true) row.terminal = true;
     log.messages.push(row);
+    if (msg.role === 'user') delete log.outcome;
     log.lastWriteAt = now;
     _touchLru(envelope, key);
     _enforceLruCap(envelope, DEFAULT_CAP);
@@ -180,6 +184,31 @@
       out.push(row);
     }
     return out;
+  }
+
+  /**
+   * Notes how a conversation's last task ended. False when it has no messages
+   * or the outcome is none of ALLOWED_OUTCOMES.
+   * @param {object} envelope
+   * @param {string} convId
+   * @param {string} outcome
+   * @returns {boolean}
+   */
+  function setOutcome(envelope, convId, outcome) {
+    if (!getMessages(envelope, convId).length || ALLOWED_OUTCOMES.indexOf(outcome) < 0) return false;
+    envelope.byConv[convId].outcome = outcome;
+    return true;
+  }
+
+  /**
+   * @param {object} envelope
+   * @param {string} convId
+   * @returns {string|null} null when nothing says how it ended
+   */
+  function getOutcome(envelope, convId) {
+    if (!getMessages(envelope, convId).length) return null;
+    var outcome = envelope.byConv[convId].outcome;
+    return ALLOWED_OUTCOMES.indexOf(outcome) < 0 ? null : outcome;
   }
 
   /**
@@ -256,6 +285,8 @@
     getMessages: getMessages,
     dropConversationMessages: dropConversationMessages,
     hasTerminalForSession: hasTerminalForSession,
+    setOutcome: setOutcome,
+    getOutcome: getOutcome,
     _touchLru: _touchLru,
     _enforceLruCap: _enforceLruCap,
     update: update

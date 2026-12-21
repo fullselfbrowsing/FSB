@@ -305,6 +305,12 @@ test('the list: this tab first, then earlier; a row opens it', async () => {
   assert.match(card({ view: 'list', rows: [] }).says(), /No conversations yet/);
 });
 
+test('a row with no outcome says only when, with a plain dot', async () => {
+  const f = card({ view: 'list', rows: [Object.assign({}, ROW, { tone: null, steps: 0 })] });
+  assert.match(f.says(), /Cheapest kettle36m ago$/);
+  assert.strictEqual(f.inner.querySelector('.dot').className, 'dot');
+});
+
 test('a result: how it went, how long, and Try again when it did not finish', async () => {
   const done = card({ view: 'result', result: { tone: 'done', text: 'The kettle is $22.40.', steps: 5, ms: 10000 } });
   assert.match(done.says(), /Result5 steps · 0:10.*The kettle is \$22\.40\./);

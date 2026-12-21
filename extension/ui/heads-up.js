@@ -439,9 +439,10 @@
     node.type = 'button';
     node.dataset.does = item.id;
     const words = el('span', 'two');
-    const meta = [ago(item.at), item.agent || TONES[item.tone](), item.steps ? steps(item.steps) : ''].filter(Boolean).join(' · ');
+    // No tone: the task still works, or nothing says how it ended.
+    const meta = [ago(item.at), item.agent || (item.tone ? TONES[item.tone]() : ''), item.steps ? steps(item.steps) : ''].filter(Boolean).join(' · ');
     words.append(el('b', '', item.title || say('headsup_untitled', 'Untitled task')), el('span', '', meta));
-    node.append(el('span', 'dot ' + item.tone), words);
+    node.append(el('span', item.tone ? 'dot ' + item.tone : 'dot'), words);
     node.addEventListener('click', () => send({ type: 'open', id: item.id, kind: item.kind }));
     return node;
   }

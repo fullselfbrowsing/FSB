@@ -48,6 +48,22 @@ test('a run\'s last message is found by its session', () => {
   assert.deepStrictEqual(['s1', 's2', ''].map((id) => Log.hasTerminalForSession(env, 'a', id)), [true, false, false]);
 });
 
+test('how the last task ended is kept until the next one', () => {
+  const env = Log.emptyEnvelope();
+  assert.strictEqual(Log.setOutcome(env, 'a', 'done'), false, 'a conversation with no messages has no outcome');
+  Log.appendMessage(env, 'a', say('tidy'));
+  assert.strictEqual(Log.getOutcome(env, 'a'), null, 'nor does one whose task still runs');
+  assert.strictEqual(Log.setOutcome(env, 'a', 'failed'), true);
+  Log.appendMessage(env, 'a', say('It broke', { role: 'assistant' }));
+  assert.deepStrictEqual([Log.getOutcome(env, 'a'), Log.isValidEnvelope(env)], ['failed', true]);
+  assert.deepStrictEqual([Log.setOutcome(env, 'a', 'great'), Log.getOutcome(env, 'a')], [false, 'failed'], 'only the outcomes it knows');
+  env.byConv.a.outcome = 'great';
+  assert.strictEqual(Log.getOutcome(env, 'a'), null, 'a stored one as well');
+  Log.setOutcome(env, 'a', 'stopped');
+  Log.appendMessage(env, 'a', say('again'));
+  assert.ok(!('outcome' in env.byConv.a), 'a new task clears it');
+});
+
 test('dropping a conversation twice is fine', () => {
   const env = Log.emptyEnvelope();
   Log.appendMessage(env, 'a', say('hi'));
