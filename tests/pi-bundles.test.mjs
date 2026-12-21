@@ -249,7 +249,8 @@ test('both bundles load where they run, and a model call goes worker to port to 
     });
     const deltas = [];
     agent.subscribe((event) => { if (event.type === 'message_update' && event.assistantMessageEvent.type === 'text_delta') deltas.push(event.assistantMessageEvent.delta); });
-    await agent.prompt('Read the page.');
+    // Marked as the pi loop marks what the user says mid-task (ai/agent-loop-pi.js steer).
+    await agent.prompt({ role: 'user', content: 'Read the page.', timestamp: Date.now(), fromUser: true });
     const last = agent.state.messages[agent.state.messages.length - 1];
     assert.equal(agent.state.errorMessage, undefined, c.name + ': no error (' + agent.state.errorMessage + ')');
     assert.deepEqual(pages, [{ full: true }], c.name + ': the tool ran once with its arguments');
@@ -263,6 +264,7 @@ test('both bundles load where they run, and a model call goes worker to port to 
     const raw = JSON.stringify(sent[1].body);
     assert.ok(raw.includes('ok\\nhello'), c.name + ': the tool result went back to the provider');
     assert.ok(raw.includes('read_page'), c.name + ': with the tool declared');
+    assert.ok(raw.includes('Read the page.') && !raw.includes('fromUser'), c.name + ': the mark of a user message stays in the worker');
     const key = sent[0].headers.authorization || sent[0].headers['x-api-key'] || sent[0].headers['x-goog-api-key'] || '';
     assert.ok(key.includes('test-key-' + c.api), c.name + ': the key went in a header');
   }

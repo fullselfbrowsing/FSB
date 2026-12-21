@@ -845,6 +845,34 @@ scenario('a history that shortening cannot free loses its oldest whole steps, an
   t.ok(world.model.requests.filter((r) => removal.test(JSON.stringify(r.body))).length >= 2, 'it happens again as the run goes on');
 });
 
+// Found in review: a trim that removed whole steps took the user's corrections with them.
+scenario('what the user said while the task worked outlives every trim, and the run', { wires: ['xai'] }, async (t, world) => {
+  await world.chrome.storage.local.set({ fsbDiscoveryCache: smallWindow(world, 20000) });
+  const tab = world.addTab();
+  let runs = 0;
+  // Each result is just short of what a trim shortens, so only removing steps frees room.
+  tab.page.on.executeScript = () => { runs += 1; return { success: true, result: 'STEP-' + runs + '-MARK ' + 'x'.repeat(330) }; };
+  tab.page.on.click = async () => { await waitOnClock(world, 2000); return { success: true, hadEffect: true }; };
+  world.model.push(turn('', [click('#mug')]));
+  for (let i = 1; i <= 40; i += 1) world.model.push(turn('', [call('execute_js', { code: 'return ' + i })]));
+  world.model.push(done('Ordered the blue mug'));   // no summary is scripted, so every trim goes without one
+  const id = world.go({ task: 'Order a red mug', conversationId: 'conv_mug' });
+  let taken = null;
+  // It starts like a note of the harness: what counts is who sent it, not how it reads.
+  world.clock.setTimeout(() => { taken = world.get('FsbPiLoop').steer(id, 'Note: make it BLUE, not red.'); }, 1000);
+  await world.run();
+  const last = sent(world, world.model.requests.length - 1);
+  t.ok(/oldest steps \(replies and their results\) were removed/.test(last) && !last.includes('STEP-1-MARK'), 'whole steps were removed, the first among them');
+  t.eq([taken, occurrences(last, 'make it BLUE'), last.includes('<earlier-steps>')], [true, 1, false], 'and the correction is still there, with no summary to carry it');
+  t.eq(only(t, world, id).result, 'Ordered the blue mug', 'the run ends as the model decides');
+  // The refusal asks for a hard trim, which has no summary either.
+  world.model.push(fail(400, 'This model\'s maximum context length is 8192 tokens.'), done('Still the blue one'));
+  world.go({ task: 'Check the order', conversationId: 'conv_mug', sessionId: 'session_check' });
+  await world.run();
+  const next = sent(world, world.model.requests.length - 1);
+  t.eq([occurrences(next, 'make it BLUE'), next.includes('Task: Order a red mug'), next.includes('Task: Check the order')], [1, true, true], 'the next task in the conversation still has it, after a hard trim as well');
+});
+
 scenario('replies with nothing to act on: a hard trim at the third in a row, an error at the fifth', {}, async (t, world) => {
   const tab = world.addTab();
   tab.page.on.readPage = () => ({ success: true, text: 'READ-HEAD ' + 'lorem ipsum '.repeat(700) + ' READ-TAIL' });

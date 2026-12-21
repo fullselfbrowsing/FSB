@@ -895,7 +895,7 @@
     const words = String(text || '').trim();
     if (!state || !state.agent || state.ended || state.stopped() || !words) return false;
     if (state.ending || state.wrapping || state.limit) return false;
-    const message = note(words);
+    const message = Object.assign(note(words), { fromUser: true });   // a trim keeps it (loop-context.js trim)
     state.unread.add(message);
     state.given.push(words);
     state.agent.steer(message);

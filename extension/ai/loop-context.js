@@ -238,6 +238,11 @@
   // A task message: this run's first message, or one of an earlier run's in a carried history.
   const isTask = (m) => wordsOf(m).indexOf('Task: ') === 0;
 
+  // What only the user can say again: a task, or a message they sent while one
+  // worked. The loop marks those (agent-loop-pi.js steer), since their text can
+  // read like anything, a note of the harness included.
+  const isUsers = (m) => isTask(m) || (!!m && m.role === 'user' && m.fromUser === true);
+
   /**
    * Shortens old tool results until the history fits `targetTokens`. Old
    * snapshots go first (they are stale once the page changes), then action
@@ -246,8 +251,9 @@
    * whole steps go too (a reply with its results and the notes after it),
    * until the target is reached. Found live: 3,393 small messages filled a
    * 262k window that shortening could not free. The newest steps,
-   * the first message, every task message, the summary of an earlier trim and
-   * every call and result pairing are kept. Returns a new history plus a note
+   * the first message, every task message, every message the user sent while
+   * a task worked, the summary of an earlier trim and every call and result
+   * pairing are kept. Returns a new history plus a note
    * that says what went and carries what was already tried, so the trim does
    * not erase the repeat map.
    */
@@ -277,7 +283,7 @@
       let end = i + 1;
       while (end < until && !isAssistant(next[end])) end += 1;
       for (let j = i; j < end; j += 1) {
-        if (isTask(next[j]) || isSummary(next[j])) continue;
+        if (isUsers(next[j]) || isSummary(next[j])) continue;
         gone.add(j);
         size -= Math.ceil((JSON.stringify(next[j]).length + 1) / 4);
       }

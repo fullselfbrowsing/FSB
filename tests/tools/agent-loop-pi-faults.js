@@ -89,6 +89,8 @@ const FAULTS = [
   { id: 'no-trim', file: CORE, find: 'fit(run, turn, blank.trim);', replace: 'void 0;' },
   { id: 'trim-forgets-tries', file: CORE, find: 'const trimmed = Context.trim(body, target, tried(run), limit);', replace: 'const trimmed = Context.trim(body, target, [], limit);' },
   { id: 'trim-removes-below-line', file: CORE, find: "const limit = hard ? target : whole - (size - Math.floor(run.budget.trimAt / run.tokenScale));", replace: 'const limit = target;' },
+  { id: 'trim-drops-user-messages', file: CONTEXT, find: 'if (isUsers(next[j]) || isSummary(next[j])) continue;', replace: 'if (isTask(next[j]) || isSummary(next[j])) continue;' },
+  { id: 'user-message-unmarked', file: CORE, find: 'Object.assign(note(words), { fromUser: true })', replace: 'note(words)' },
   { id: 'blank-cut-off-not-counted', file: CORE, find: "Context.blankReply(run, message.stopReason === 'length' || (calls.length === 0 && !text));", replace: 'Context.blankReply(run, calls.length === 0 && !text);' },
   { id: 'blank-ending-ignored', file: CORE, find: 'if (blank.end) { run.ending = blank.end; return END; }', replace: 'void 0;' },
   { id: 'blank-trim-ignored', file: CORE, find: 'fit(run, turn, blank.trim);', replace: 'fit(run, turn, false);' },
