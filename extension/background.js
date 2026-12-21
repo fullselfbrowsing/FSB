@@ -7986,8 +7986,10 @@ async function fsbReplayDispatchStep(session, step, targetState, currentOrigin) 
       typeof mcpBridgeClient._handleExecuteAction !== 'function') {
     throw new Error(`No shared browser replay handler is available for ${step.tool}`);
   }
+  // The page knows its actions by their wire verb, the name a call from an MCP
+  // client arrives under (mcp/src/tools/manual.ts).
   return mcpBridgeClient._handleExecuteAction({
-    tool,
+    tool: definition._route === 'content' && definition._contentVerb ? definition._contentVerb : tool,
     params: Object.assign({}, args, { tab_id: targetState.tabId }),
     agentId: session.replayAgentId,
     ownershipToken: targetState.ownershipToken
@@ -11419,6 +11421,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
       maxIterations: userMaxIterations, // User-configured iteration limit
       actionHistory: [],        // Track all actions executed
       iterationCount: 0,        // Total iterations
+      startUrl: tabInfo.url || null,   // Where a replay of it begins
       lastUrl: null,            // Last known URL
       allowedTabs: initialAllowedTabs,
       ...(requestAgentId ? { agentId: requestAgentId } : {}),

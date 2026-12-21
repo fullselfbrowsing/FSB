@@ -225,6 +225,29 @@ check('message, action/content/background, and CDP routes reuse shared handlers'
   dispatch.includes('mcpBridgeClient._handleExecuteAction') &&
   bridge.includes("toolDef && toolDef._route === 'cdp'") &&
   bridge.includes('executeCDPToolDirect({ tool: toolDef._cdpVerb, params }, tabId)'));
+// The page answers "Unknown tool" to a public tool name, and history holds both:
+// type_text from the autopilot, type from an MCP client's call.
+const { TOOL_REGISTRY, getToolByName } = require('../extension/ai/tool-definitions.js');
+const legacyMap = background.match(/const FSB_REPLAY_LEGACY_TOOL_MAP = Object\.freeze\((\{[\s\S]*?\})\);/)[1];
+const sentTool = new Function('getToolByName', 'mcpBridgeClient', 'step', `
+  const FSB_REPLAY_LEGACY_TOOL_MAP = ${legacyMap};
+  const fsbReplayExecutionParams = () => ({});
+  const session = {}, targetState = { tabId: 1 }, currentOrigin = '';
+  return (async () => {${dispatch}})();`);
+const wire = [];
+const recordWire = { _handleExecuteAction: (payload) => { wire.push(payload.tool); return { success: true }; } };
+const pageTools = TOOL_REGISTRY.filter((tool) => tool._route === 'content' && tool._contentVerb);
+for (const tool of pageTools) {
+  void sentTool(getToolByName, recordWire, { tool: tool.name });
+  if (tool._contentVerb !== tool.name && legacyMap.includes(tool._contentVerb + ':')) void sentTool(getToolByName, recordWire, { tool: tool._contentVerb });
+}
+const verbs = new Set(pageTools.map((tool) => tool._contentVerb));
+check('a replayed page action goes out under the verb the page knows, whichever name was recorded',
+  pageTools.length > 15 && wire.length > pageTools.length && wire.every((tool) => verbs.has(tool)) && wire.includes('type') && !wire.includes('type_text'));
+wire.length = 0;
+void sentTool(getToolByName, recordWire, { tool: 'navigate' });
+void sentTool(getToolByName, recordWire, { tool: 'click_at' });
+check('background and CDP actions keep their name', wire.join() === 'navigate,click_at');
 check('capability replay uses the existing capabilities-invoke message route',
   dispatch.includes("tool: 'mcp:capabilities-invoke'") &&
   background.includes("step.tool === 'mcp:capabilities-invoke'"));

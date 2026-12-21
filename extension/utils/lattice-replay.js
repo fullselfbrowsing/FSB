@@ -214,6 +214,13 @@
     };
   }
 
+  // The page a session started on, as its history may keep it: the address,
+  // or null when it is no web page or holds something secret.
+  function recordableStartUrl(url) {
+    var safe = sanitizeManifestUrl(url);
+    return !safe.redacted && isReplayableUrl(safe.url) ? safe.url : null;
+  }
+
   function normalizedTool(entry) {
     return String((entry && entry.tool) || '');
   }
@@ -997,6 +1004,7 @@
     validateReplayClassifications: validateReplayClassifications,
     replayCounts: replayCounts,
     isReplayableUrl: isReplayableUrl,
+    recordableStartUrl: recordableStartUrl,
     prepareReplay: prepareReplay,
     authorizeReplayStep: authorizeReplayStep,
     checkpointReplayStep: checkpointReplayStep,

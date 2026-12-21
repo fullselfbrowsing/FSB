@@ -868,6 +868,8 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
             nextStep: normalizedOutcome.nextStep,
             logs: filterPersistedSessionLogs(sessionLogs),
             replay: cloneReplayRecordForPersistence(sessionData.replay),
+            // Where a replay of it begins (utils/lattice-replay.js).
+            startUrl: globalThis.FsbLatticeReplay?.recordableStartUrl?.(sessionData.startUrl) || null,
             // Persist actionHistory for session replay (successful actions only, capped at 100)
             actionHistory: (sessionData.actionHistory || [])
               .filter(a => a.result?.success)
