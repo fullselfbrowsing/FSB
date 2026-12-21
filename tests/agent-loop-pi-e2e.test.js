@@ -1644,6 +1644,24 @@ scenario('a password field takes only text the task gives', { wires: ['xai'] }, 
   t.eq(only(t, world, guessed).outcome, 'partial', 'and the run ends naming the sign-in');
 });
 
+// Found in review: insert_text took the made-up password type_text refuses.
+scenario('insert_text marks text the task does not give, as type_text does', {
+  wires: ['xai'],
+  cdp: (request) => (request.params.refuseSecret === true && request.params.selector !== '#note'
+    ? { success: false, code: 'SECRET_NOT_GIVEN', hadEffect: false, error: 'This is a password field, and the task does not give this text.' }
+    : { success: true, method: 'cdp_direct', length: request.params.text.length })
+}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/signin' });
+  world.model.push(turn('', [call('insert_text', { selector: '#password', text: 'admin' })]), turn('', [call('insert_text', { text: 'letmein' })]),
+    turn('', [call('insert_text', { selector: '#note', text: 'Hi' })]), turn('', [call('insert_text', { selector: '#password', text: 'swordfish' })]), done('Signed in'));
+  world.go({ task: 'Sign in with the password swordfish', tabId: tab.id });
+  await world.run();
+  t.eq(world.cdpCalls.map((one) => [one.params.text, one.params.refuseSecret]), [['admin', true], ['letmein', true], ['Hi', true], ['swordfish', undefined]], 'text the task does not give goes out marked, with or without a selector');
+  t.ok([1, 2].every((n) => /^error: This is a password field/.test(answers(world, n)[0])), 'the model reads that the field refused');
+  t.ok([3, 4].every((n) => /^ok/.test(answers(world, n)[0])), 'another field takes it, and the password field takes what the task gives');
+  t.ok(!sent(world, 4).includes('refuseSecret'), 'the mark never reaches the model');
+});
+
 scenario('a password field takes text the user sent while the task works, or gave in an earlier task of the conversation', { wires: ['xai'] }, async (t, world) => {
   const tab = world.addTab({ url: 'https://shop.test/signin' });
   tab.page.on.click = async () => { await waitOnClock(world, 2000); return { success: true, hadEffect: true }; };

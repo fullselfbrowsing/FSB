@@ -12203,15 +12203,15 @@ async function handleCDPInsertText(request, sender, sendResponse) {
   return runLegacyCdpMessageWithLease(handleCDPInsertTextUnlocked, request, sender, sendResponse);
 }
 
-async function prepareCdpTextTarget(tabId, selector, position) {
-  if (!selector && position === 'caret') return { success: true };
+async function prepareCdpTextTarget(tabId, selector, position, refuseSecret = false) {
+  if (!selector && position === 'caret') return (refuseSecret && await refuseFocusedSecret(tabId)) || { success: true };
   // A hung page (an open dialog, a busy main thread) holds the injection until
   // it recovers. Give up well before the MCP call does, and make a script that
   // runs after that do nothing, so no text is sent once the caller has moved on.
   const deadline = Date.now() + 6000;
   const injection = chrome.scripting.executeScript({
     target: { tabId },
-    func: (css, placement, notAfter) => {
+    func: (css, placement, notAfter, refuse) => {
       if (Date.now() > notAfter) return { success: false, expired: true };
       // chrome.dom reaches closed shadow roots; without it only open ones are visible.
       const shadowOf = (node) => {
@@ -12265,6 +12265,12 @@ async function prepareCdpTextTarget(tabId, selector, position) {
       if (!element || (!['INPUT', 'TEXTAREA'].includes(element.tagName) && !element.isContentEditable)) {
         return { success: false, error: 'Target is not editable' };
       }
+      if (refuse) {
+        // As the page scripts tell, or by the same signs in a document without them.
+        const known = globalThis.FSB?.isSecretField;
+        const dots = known ? '' : getComputedStyle(element).getPropertyValue('-webkit-text-security');
+        if (known ? known(element) : element.type === 'password' || (dots && dots !== 'none')) return { success: false, secret: true };
+      }
       try {
         element.focus();
         const previous = ['INPUT', 'TEXTAREA'].includes(element.tagName) ? element.value : element.innerText;
@@ -12295,19 +12301,78 @@ async function prepareCdpTextTarget(tabId, selector, position) {
           error: `Unable to prepare editable field: ${error.message}` };
       }
     },
-    args: [selector || null, position, deadline]
+    args: [selector || null, position, deadline, refuseSecret]
   });
-  injection.catch(() => {});
-  const timedOut = {};
-  let timer;
-  const expired = new Promise(resolve => { timer = setTimeout(() => resolve(timedOut), 6000); });
-  const results = await Promise.race([injection, expired]).finally(() => clearTimeout(timer));
-  if (results === timedOut) {
-    return { success: false, errorCode: 'PAGE_UNRESPONSIVE', retryable: true,
-      error: 'The page did not respond while locating the editable field. No text was sent.' };
-  }
+  const results = await cdpPageAnswer(injection, 6000);
+  if (results === null) return cdpPageUnresponsive('locating the editable field');
   const [result] = results || [];
-  return result?.result || { success: false, error: 'Unable to inspect editable field' };
+  const found = result?.result || { success: false, error: 'Unable to inspect editable field' };
+  if (found.secret) return cdpSecretNotGiven();
+  // The keys go to a frame the lookup did not see into.
+  return (refuseSecret && found.nestedFrame && await refuseFocusedSecret(tabId)) || found;
+}
+
+/** What an injection answers, or null when the page takes longer than that. */
+async function cdpPageAnswer(injection, ms) {
+  injection.catch(() => {});
+  let timer;
+  const expired = new Promise(resolve => { timer = setTimeout(() => resolve(null), ms); });
+  return Promise.race([injection, expired]).finally(() => clearTimeout(timer));
+}
+
+function cdpPageUnresponsive(doing) {
+  return { success: false, errorCode: 'PAGE_UNRESPONSIVE', retryable: true,
+    error: `The page did not respond while ${doing}. No text was sent.` };
+}
+
+// The answer content/actions.js type gives for the same case, word for word.
+function cdpSecretNotGiven() {
+  return { success: false, code: 'SECRET_NOT_GIVEN', hadEffect: false,
+    error: 'This is a password field, and the task does not give this text. The autopilot never guesses a password: if the task needs a sign-in, end with partial_task and name the sign-in as the blocker.' };
+}
+
+/**
+ * Text the task does not give goes where the caret is: null when it may, else
+ * the refusal. Only the frame that holds the focus counts. Without an answer
+ * from the page nothing is typed.
+ */
+async function refuseFocusedSecret(tabId) {
+  const probe = async (allFrames) => {
+    const answers = await cdpPageAnswer(chrome.scripting.executeScript({
+      target: { tabId, allFrames },
+      injectImmediately: true,
+      func: () => {
+        const shadowOf = (node) => {
+          try {
+            const root = globalThis.chrome?.dom?.openOrClosedShadowRoot?.(node);
+            if (root) return root;
+          } catch (_error) { /* chrome.dom accepts HTML elements only */ }
+          return node?.shadowRoot || null;
+        };
+        let field = document.activeElement;
+        while (field && shadowOf(field)?.activeElement) field = shadowOf(field).activeElement;
+        const inFrame = ['IFRAME', 'FRAME'].includes(field?.tagName);
+        // As the page scripts tell, or by the same signs in a frame without them.
+        const known = globalThis.FSB?.isSecretField;
+        let secret = false;
+        if (known) secret = known(field);
+        else if (['INPUT', 'TEXTAREA'].includes(field?.tagName)) {
+          const dots = getComputedStyle(field).getPropertyValue('-webkit-text-security');
+          secret = field.type === 'password' || (!!dots && dots !== 'none');
+        }
+        return { secret, inFrame, hasFocus: document.hasFocus() };
+      }
+    }), 3000);
+    return answers && answers.map(answer => answer?.result).filter(Boolean);
+  };
+  let frames = await probe(false);
+  if (frames?.[0]?.inFrame) frames = await probe(true);
+  if (frames === null) return cdpPageUnresponsive('checking the focused field');
+  if (!frames.length) return { success: false, error: 'Unable to inspect the focused field. No text was sent.' };
+  // A frame keeps its own active element when the focus is elsewhere. In a tab
+  // in the background no frame has the focus, so any of them counts.
+  const focused = frames.filter(frame => frame.hasFocus);
+  return (focused.length ? focused : frames).some(frame => frame.secret) ? cdpSecretNotGiven() : null;
 }
 
 async function recoverStalledTabNavigation(tabId, stillPending, { allowCrash = true } = {}) {
@@ -12421,7 +12486,7 @@ async function dispatchCdpTextInsertion(tabId, text, position = 'caret', selecto
   // EditContext editors (Monaco 0.57+) have no text field for the lookup to find.
   const prepared = options.editorOwnsCaret && !selector && position !== 'caret'
     ? { success: true, editorOwnsCaret: true }
-    : await prepareCdpTextTarget(tabId, selector, position);
+    : await prepareCdpTextTarget(tabId, selector, position, options.refuseSecret === true);
   if (!prepared.success) return prepared;
   const needsKeys = position !== 'caret' &&
     (prepared.keyboardEnd || prepared.nestedFrame || prepared.editorOwnsCaret);
@@ -13656,7 +13721,9 @@ async function executeCDPToolDirectUnlocked(request, tabId) {
         await attachDebugger();
         debuggerAttached = true;
 
-        const inserted = await dispatchCdpTextInsertion(tabId, text, position, selector);
+        // Marked by the autopilot: text its task does not give (ai/loop-tools.js dispatch).
+        const inserted = await dispatchCdpTextInsertion(tabId, text, position, selector,
+          { refuseSecret: params.refuseSecret === true });
         if (!inserted.success) return inserted;
         textInserted = true;
 

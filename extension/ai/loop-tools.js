@@ -495,12 +495,14 @@
     }
     // Found in stage 3: stuck at a sign-in, the model typed made-up passwords.
     // Text the user did not give goes out marked, and a password field then
-    // refuses it (content/actions.js type). The user gives text in the task, in
-    // a message sent while the task works, or in an earlier task of the
-    // conversation (run.given). Saved sign-ins are FSB's to fill.
+    // refuses it (content/actions.js type, background.js prepareCdpTextTarget).
+    // The user gives text in the task, in a message sent while the task works,
+    // or in an earlier task of the conversation (run.given). Saved sign-ins are
+    // FSB's to fill.
     const typed = String(args.text || '');
     const given = [session.task].concat(run.given || []).some((text) => String(text || '').includes(typed));
-    const marked = call.name === 'type_text' && !given ? Object.assign({}, args, { refuseSecret: true }) : args;
+    const types = call.name === 'type_text' || call.name === 'insert_text';
+    const marked = types && !given ? Object.assign({}, args, { refuseSecret: true }) : args;
     const cdp = run.options.executeCDPToolDirect;
     const raw = await executor.executeTool(call.name, marked, tabId, {
       animateActionIcon: session.animatedActionHighlights,

@@ -552,9 +552,13 @@ function loadCdpTextInsertion(ws, edit = source => source) {
     chrome: {
       tabs: { get: async () => ({ active: true, windowId: 1 }) },
       windows: { get: async () => ({ focused: true, state: 'normal' }) },
-      scripting: { executeScript: async ({ func, args }) => [{
-        result: await evaluate(ws, `(${func})(${args.map(arg => JSON.stringify(arg)).join(', ')})`)
-      }] },
+      // allFrames: the fixture's frames are same-origin, so each runs the function in its own window.
+      scripting: { executeScript: async ({ target, func, args = [] }) => {
+        const call = `(${func})(${args.map(arg => JSON.stringify(arg)).join(', ')})`;
+        if (!target.allFrames) return [{ result: await evaluate(ws, call) }];
+        return JSON.parse(await evaluate(ws, `JSON.stringify([window, ...Array.from(window)].map(frame => frame.eval(${JSON.stringify(call)})))`))
+          .map(result => ({ result }));
+      } },
       debugger: { sendCommand: (_target, method, params) => { input.push(method); return cdp(ws, method, params); } }
     },
     navigator: { platform: process.platform === 'darwin' ? 'MacIntel' : 'Linux x86_64', userAgent: '' },
@@ -609,6 +613,44 @@ test('appending to an editor focused inside a nested frame lands at its end',
       const result = await dispatch(1, ' world', 'end', null);
       assert.equal(result.success, true);
       assert.equal(await evaluate(ws, editorText), 'hello world');
+    } finally {
+      await close();
+    }
+  });
+
+test('text the autopilot was not given stays out of a password field, by selector, by caret and in a frame',
+  { skip: !chrome }, async () => {
+    const { ws, close } = await openFixture('nested-text-editor.html');
+    try {
+      const inFrame = 'document.querySelector("#editor").contentDocument';
+      for (let i = 0; i < 50 && await evaluate(ws, `${inFrame}?.body?.textContent`) !== 'hello'; i++) await sleep(100);
+      await evaluate(ws, `(() => {
+        document.body.insertAdjacentHTML('beforeend', '<input id="pw" type="password"><input id="dots" style="-webkit-text-security: disc"><input id="name">');
+        ${inFrame}.body.insertAdjacentHTML('beforeend', '<input id="pw" type="password">');
+      })()`);
+      const { dispatch, input } = loadCdpTextInsertion(ws);
+      const marked = { refuseSecret: true };
+      const values = () => evaluate(ws, `['#pw', '#dots', '#name'].map(css => document.querySelector(css).value).join('|') + '|' + ${inFrame}.querySelector('#pw').value`);
+      for (const css of ['#pw', '#dots']) {
+        assert.equal((await dispatch(1, 'admin', 'end', css, marked)).code, 'SECRET_NOT_GIVEN', css);
+        assert.equal(await evaluate(ws, 'document.activeElement.tagName'), 'BODY', 'and the field did not get the focus');
+        await evaluate(ws, `document.querySelector('${css}').focus()`);
+        assert.equal((await dispatch(1, 'admin', 'caret', null, marked)).code, 'SECRET_NOT_GIVEN', css + ' focused');
+        await evaluate(ws, 'document.activeElement.blur()');
+      }
+      await evaluate(ws, `${inFrame}.querySelector('#pw').focus()`);
+      assert.equal(await evaluate(ws, 'document.activeElement.tagName'), 'IFRAME');
+      for (const position of ['caret', 'end', 'replace_all']) {
+        assert.equal((await dispatch(1, 'admin', position, null, marked)).code, 'SECRET_NOT_GIVEN', 'in a frame, ' + position);
+      }
+      assert.deepEqual([await values(), input], ['|||', []], 'nothing was typed');
+      // The frame keeps its password field as its active element, and the focus is elsewhere.
+      assert.equal((await dispatch(1, 'Ada', 'caret', '#name', marked)).success, true);
+      assert.equal((await dispatch(1, ' L', 'caret', null, marked)).success, true);
+      await evaluate(ws, `${inFrame}.body.focus()`);
+      assert.equal((await dispatch(1, 'x', 'caret', null, marked)).success, true, 'an editor in a frame still takes text');
+      assert.equal((await dispatch(1, 'Tulip-42', 'end', '#pw', {})).success, true, 'unmarked text goes in');
+      assert.equal(await values(), 'Tulip-42||Ada L|');
     } finally {
       await close();
     }

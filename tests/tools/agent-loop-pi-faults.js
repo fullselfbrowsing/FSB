@@ -218,6 +218,7 @@ const FAULTS = [
   { id: 'same-address-strict', file: TOOLS, find: 'return host(a) === host(b) && path(a) === path(b);', replace: 'return a.href === b.href;' },
   { id: 'no-option-hint-kept', file: TOOLS, find: "if (typeof s === 'string' && !(noOption && /may have been removed/i.test(s))) lines.push(", replace: "if (typeof s === 'string') lines.push(" },
   { id: 'removed-hint-always-dropped', file: TOOLS, find: "if (typeof s === 'string' && !(noOption && /may have been removed/i.test(s))) lines.push(", replace: "if (typeof s === 'string' && !/may have been removed/i.test(s)) lines.push(" },
+  { id: 'insert-text-unmarked', file: TOOLS, find: "call.name === 'type_text' || call.name === 'insert_text'", replace: "call.name === 'type_text'" },
   { id: 'given-text-ignored', file: TOOLS, find: '[session.task].concat(run.given || [])', replace: '[session.task]' },
   { id: 'hook-fault-read-as-provider', file: CORE, find: 'try { return await work(...args); } catch (error) { run.internal = run.internal || error; run.agent.abort(); return fallback; }', replace: 'return work(...args);' },
   { id: 'internal-error-not-raised', file: CORE, find: '    for (;;) {\n      if (run.internal) throw run.internal;\n', replace: '    for (;;) {\n' },
