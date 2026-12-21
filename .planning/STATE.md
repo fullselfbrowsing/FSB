@@ -6,8 +6,8 @@ current_phase: 10
 current_phase_name: One server
 status: verifying
 stopped_at: Phase 10 verification human_needed, awaiting the owner; vendored server on upstream PR 212 (1.0.0) since quick task 261215-udk, at its head fd37a397 since quick task 261221-3ya; qrcode bundled for the Chrome helper by quick task 261215-uvm; remote phone and phone task runner dropped by quick task 261215-v1r; pairing scanner fixed for the Wi-Fi QR by quick task 261215-vs5 and paired on the owner's phone; overlay made to follow the extension's visual session by quick task 261215-wu5 and checked on the owner's phone; screenshots allowed on every app screen but the vault by quick task 261216-0bo, not yet checked on a phone; overlay motion copied 1:1 from the extension and the pill made draggable by quick task 261216-10h, spun twice on the owner's phone, its edge bead dropped, and the spawn pop and glow fade-in made to start on their first frame on screen, that last fix installed but not yet seen on the phone
-last_updated: "2026-12-21T09:30:00.000Z"
-last_activity: 2026-12-21 -- Quick task 261221-3ya moved the vendored MCP server to upstream PR 212's new head fd37a397, still 1.0.0, keeping the phone work
+last_updated: "2026-12-21T10:00:00.000Z"
+last_activity: 2026-12-21 -- Quick task 261221-59i made the phone overlay's pill show an app's name when an agent writes its package; checked on the owner's S24
 progress:
   total_phases: 10
   completed_phases: 9
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 Phase: 10 (One server) — VERIFYING
 Plan: 7 of 7
 Status: Phases 1 to 9 are complete. Phase 10's seven plans are executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md). Eight by-hand checks are in 10-HUMAN-UAT.md. The phase is not marked complete until the owner approves. Phase 9 and Phase 10 were built at the same time in two workspaces and merged by quick task 261212-li5. The milestone stays open on the audit gaps.
-Last activity: 2026-12-21 - Completed quick task 261221-3ya: the vendored MCP server follows upstream PR 212's new head fd37a397 (39 commits past 83b9b3ba, still 1.0.0), with the phone work kept. A phone does not count as the browser an unnamed call waits for while Safari is asleep. The global install on the owner's Mac was not refreshed
+Last activity: 2026-12-21 - Completed quick task 261221-59i: the overlay's pill shows an app's launcher name when an agent writes its package in visual_reason, with no MCP server change. Checked on the owner's S24, which now runs the debug build of b96375a
 Progress: [█████████░] 90%
 
 **Current Phase:** 10
@@ -191,6 +191,7 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 | 261216-tr0 | Real lock-screen PIN auto-unlock, debug builds only and off by default, stacked on j18: the device PIN is a hidden vault entry (BrowserHideEntry + FSB_DevicePin marker, added and edited in the Vault tab, never in any agent list or fill) with one copy under a no-auth key fsb.phone.lockpin.aes that works while the phone is locked, written only by the owner's Save, switch-on or Use it anyway and cleared on switch-off, no screen lock, a different build's copy or a lost vault key; on a wake the KeyguardAutoUnlock walker enters the PIN into the system bouncer (One UI ViewGroup keycaps read via their enclosed digit TextView) and presses the Samsung OK key it re-scans for after entry, pressing OK only on a positively-confirmed full entry; at most one submission per wake, a circuit breaker disables auto-unlock after any non-unlock exit, the PIN never reaches the bridge, logcat, the recording, the audit log or the usage meter; confirmed on the owner's S24 Ultra 2026-12-21 (wake, PIN, OK, unlock, relock, no failed attempt burned) | 2026-12-21 | efdfafe..70763eb | [261216-tr0-real-lock-screen-pin-auto-unlock](./quick/261216-tr0-real-lock-screen-pin-auto-unlock/) |
 | 261221-3ya | Re-vendor the MCP server from upstream PR 212's new head fd37a397, still 1.0.0, keeping the phone work; an attached phone does not stop an unnamed call from waiting for a sleeping Safari | 2026-12-21 | d134101, 41f679e | [261221-3ya-re-vendor-the-mcp-server-from-upstream-p](./quick/261221-3ya-re-vendor-the-mcp-server-from-upstream-p/) |
 | fast | Open the server's phone support as FSB [PR 226](https://github.com/fullselfbrowsing/FSB/pull/226), stacked on PR 212, and record it here; opened from an FSB checkout, not from this repository | 2026-12-21 | records only | - |
+| 261221-59i | Show the app's launcher name on the overlay's pill when an agent writes its package in visual_reason, on the phone alone with no MCP server change; checked on the S24 ("Opening Calculator", "Switching to Settings") | 2026-12-21 | b96375a | [261221-59i-phone-overlay-pill-shows-the-app-s-name-](./quick/261221-59i-phone-overlay-pill-shows-the-app-s-name-/) |
 
 ## Deferred Items
 
