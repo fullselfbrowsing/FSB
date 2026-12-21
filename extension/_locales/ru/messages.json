@@ -3141,12 +3141,6 @@
   "entry_phase_searching": {
     "message": "Поиск"
   },
-  "entry_phase_formatting": {
-    "message": "Форматирование"
-  },
-  "entry_phase_formatted": {
-    "message": "Отформатировано"
-  },
   "entry_detail_error": {
     "message": "Задача завершилась с ошибкой"
   },

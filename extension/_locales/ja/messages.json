@@ -3141,12 +3141,6 @@
   "entry_phase_searching": {
     "message": "検索中"
   },
-  "entry_phase_formatting": {
-    "message": "整形中"
-  },
-  "entry_phase_formatted": {
-    "message": "整形済み"
-  },
   "entry_detail_error": {
     "message": "タスクはエラーで終了しました"
   },

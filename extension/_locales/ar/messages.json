@@ -3141,12 +3141,6 @@
   "entry_phase_searching": {
     "message": "جارٍ البحث"
   },
-  "entry_phase_formatting": {
-    "message": "جارٍ التنسيق"
-  },
-  "entry_phase_formatted": {
-    "message": "تم التنسيق"
-  },
   "entry_detail_error": {
     "message": "انتهت المهمة بخطأ"
   },

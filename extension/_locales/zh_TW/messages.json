@@ -3141,12 +3141,6 @@
   "entry_phase_searching": {
     "message": "正在搜尋"
   },
-  "entry_phase_formatting": {
-    "message": "正在格式化"
-  },
-  "entry_phase_formatted": {
-    "message": "格式化完成"
-  },
   "entry_detail_error": {
     "message": "工作因錯誤而結束"
   },

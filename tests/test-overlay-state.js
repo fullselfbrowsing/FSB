@@ -71,52 +71,6 @@ assertEqual(explicitState.progress.percent, 42, 'explicit progress percent is pr
 // Phase 230: pill shows phase wording instead of percent during run; numeric percent preserved on .percent for the bar.
 assertEqual(explicitState.progress.label, 'Acting…', 'Phase 230: explicit progress label shows phase wording with ellipsis (was percent)');
 
-console.log('\n--- multi-site progress uses completed companies ---');
-
-const multiSiteState = overlayStateUtils.buildOverlayState({
-  phase: 'analyzing',
-  taskSummary: 'Job search: 3/4 companies'
-}, {
-  multiSite: {
-    companyList: ['A', 'B', 'C', 'D'],
-    currentIndex: 2
-  }
-});
-
-assertEqual(multiSiteState.progress.mode, 'determinate', 'multi-site progress is determinate');
-assertEqual(multiSiteState.progress.percent, 50, 'multi-site percent uses completed companies only');
-assertEqual(multiSiteState.progress.label, '3/4 companies', 'multi-site label shows current company');
-
-console.log('\n--- sheets progress uses rows, formatting is indeterminate ---');
-
-const sheetsDataEntryState = overlayStateUtils.buildOverlayState({
-  phase: 'sheets-entry'
-}, {
-  sheetsData: {
-    totalRows: 10,
-    rowsWritten: 3
-  }
-});
-
-assertEqual(sheetsDataEntryState.progress.mode, 'determinate', 'sheets data entry is determinate');
-assertEqual(sheetsDataEntryState.progress.percent, 30, 'sheets data entry uses row ratio');
-assertEqual(sheetsDataEntryState.progress.label, '3/10 rows', 'sheets data entry label shows row counts');
-
-const sheetsFormattingState = overlayStateUtils.buildOverlayState({
-  phase: 'sheets-formatting'
-}, {
-  sheetsData: {
-    totalRows: 10,
-    rowsWritten: 10,
-    formattingPhase: true,
-    formattingComplete: false
-  }
-});
-
-assertEqual(sheetsFormattingState.phase, 'writing', 'sheets formatting normalizes to writing phase');
-assertEqual(sheetsFormattingState.progress.mode, 'indeterminate', 'sheets formatting is indeterminate');
-assertEqual(sheetsFormattingState.progress.label, 'Formatting', 'sheets formatting uses explicit label');
-
 console.log('\n--- final state normalization ---');
 
 const finalState = overlayStateUtils.buildOverlayState({
@@ -339,28 +293,6 @@ const etaState2 = overlayStateUtils.buildOverlayState({
 }, null);
 assertEqual(etaState2.progress.eta, null, 'ETA is null for indeterminate progress');
 
-const etaStateMultisite = overlayStateUtils.buildOverlayState({
-  phase: 'acting',
-  estimatedTimeRemaining: '45s'
-}, {
-  multiSite: {
-    companyList: ['A', 'B', 'C'],
-    currentIndex: 1
-  }
-});
-assertEqual(etaStateMultisite.progress.eta, null, 'ETA is null for multisite progress');
-
-const etaStateSheets = overlayStateUtils.buildOverlayState({
-  phase: 'sheets-entry',
-  estimatedTimeRemaining: '60s'
-}, {
-  sheetsData: {
-    totalRows: 10,
-    rowsWritten: 3
-  }
-});
-assertEqual(etaStateSheets.progress.eta, null, 'ETA is null for sheets progress');
-
 console.log('\n--- progress label never shows Step X/Y ---');
 
 const indeterminateProgress = overlayStateUtils.buildOverlayState({
@@ -374,28 +306,6 @@ const planningProgress = overlayStateUtils.buildOverlayState({
 }, null);
 // Phase 230: 'thinking' normalizes to 'planning' which is an ellipsis phase.
 assertEqual(planningProgress.progress.label, 'Planning…', 'Phase 230: thinking phase label shows Planning… with ellipsis');
-
-console.log('\n--- multisite and sheets counters preserved ---');
-
-const multiSiteCounter = overlayStateUtils.buildOverlayState({
-  phase: 'analyzing'
-}, {
-  multiSite: {
-    companyList: ['A', 'B', 'C', 'D', 'E'],
-    currentIndex: 1
-  }
-});
-assertEqual(multiSiteCounter.progress.label, '2/5 companies', 'multisite counter preserved');
-
-const sheetsCounter = overlayStateUtils.buildOverlayState({
-  phase: 'sheets-entry'
-}, {
-  sheetsData: {
-    totalRows: 10,
-    rowsWritten: 3
-  }
-});
-assertEqual(sheetsCounter.progress.label, '3/10 rows', 'sheets counter preserved');
 
 console.log('\n--- capability-call overlay: phase/label/ellipsis ---');
 

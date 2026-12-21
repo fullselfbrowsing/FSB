@@ -3141,12 +3141,6 @@
   "entry_phase_searching": {
     "message": "Mencari"
   },
-  "entry_phase_formatting": {
-    "message": "Memformat"
-  },
-  "entry_phase_formatted": {
-    "message": "Diformat"
-  },
   "entry_detail_error": {
     "message": "Tugas berakhir dengan error"
   },

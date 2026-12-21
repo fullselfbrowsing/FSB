@@ -298,48 +298,6 @@
   }
 
   // D-02: ETA removed from overlay in Phase 168. Elapsed time replaces it in Phase 169.
-  function computeMultiSiteProgress(session) {
-    var ms = session && session.multiSite;
-    var companies = (ms && (ms.companyList || ms.companies)) || [];
-    var total = companies.length;
-    if (!total) {
-      return { mode: 'indeterminate', percent: null, label: 'Searching', eta: null };
-    }
-
-    var completed = Math.max(0, Math.min(total, ms.currentIndex || 0));
-    var current = Math.min(total, completed + 1);
-    return {
-      mode: 'determinate',
-      percent: clampOverlayPercent((completed / total) * 100),
-      label: current + '/' + total + ' companies',
-      eta: null
-    };
-  }
-
-  function computeSheetsProgress(session) {
-    var sd = session && session.sheetsData;
-    if (!sd) {
-      return { mode: 'indeterminate', percent: null, label: 'Writing', eta: null };
-    }
-
-    if (sd.formattingPhase && !sd.formattingComplete) {
-      return { mode: 'indeterminate', percent: null, label: 'Formatting', eta: null };
-    }
-
-    if (sd.formattingComplete) {
-      return { mode: 'determinate', percent: 100, label: 'Formatted', eta: null };
-    }
-
-    var totalRows = Math.max(1, sd.totalRows || 1);
-    var rowsWritten = Math.max(0, Math.min(totalRows, sd.rowsWritten || 0));
-    return {
-      mode: 'determinate',
-      percent: clampOverlayPercent((rowsWritten / totalRows) * 100),
-      label: rowsWritten + '/' + totalRows + ' rows',
-      eta: null
-    };
-  }
-
   function normalizeExplicitProgress(progress) {
     if (!progress || typeof progress !== 'object') return null;
     var mode = progress.mode === 'determinate' ? 'determinate' : 'indeterminate';
@@ -381,14 +339,6 @@
         label: humanizePhaseWithSuffix(normalizedPhase),
         eta: null
       };
-    }
-
-    if (session && session.multiSite) {
-      return computeMultiSiteProgress(session);
-    }
-
-    if (session && session.sheetsData) {
-      return computeSheetsProgress(session);
     }
 
     if (lifecycle === 'final') {

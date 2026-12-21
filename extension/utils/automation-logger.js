@@ -329,13 +329,6 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
       });
     }
 
-    logIteration(sessionId, iterationCount, domHash, stuckCounter) {
-      this.debug(`Iteration ${iterationCount}`, {
-        sessionId, iterationCount, domHash, stuckCounter,
-        isStuck: stuckCounter >= 3
-      });
-    }
-
     logAction(sessionId, action, result) {
       const level = result?.success ? 'info' : 'warn';
       this.log(level, `Action ${action.tool} ${result?.success ? 'succeeded' : 'failed'}`, {
@@ -344,68 +337,11 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
       });
     }
 
-    logAIResponse(sessionId, reasoning, actions, taskComplete) {
-      this.info('AI response received', {
-        sessionId,
-        actionCount: actions?.length || 0,
-        actions: actions?.map(a => `${a.tool}(${JSON.stringify(a.params)})`),
-        taskComplete
-      });
-    }
-
-    logStuckDetection(sessionId, stuckCounter, lastActions) {
-      this.warn('Automation may be stuck', {
-        sessionId, stuckCounter,
-        lastActions: lastActions.slice(-5).map(a => ({
-          tool: a.tool, success: a.result?.success, error: a.result?.error
-        }))
-      });
-    }
-
     logSessionEnd(sessionId, status, totalActions, duration) {
       this.info('Automation session ended', {
         sessionId, status, totalActions,
         duration: `${duration}ms`,
         durationReadable: this.formatDuration(duration)
-      });
-    }
-
-    logFollowUpCommand(sessionId, task, commandCount) {
-      this.info('Follow-up command in conversation', {
-        sessionId,
-        task,
-        commandCount,
-        timestamp: new Date().toISOString()
-      });
-    }
-
-    logPrompt(sessionId, systemPrompt, userPrompt, iteration) {
-      this.debug('AI Prompt', {
-        sessionId, iteration, logType: 'prompt',
-        systemPrompt: systemPrompt ? systemPrompt.substring(0, 5000) : '',
-        userPrompt: userPrompt ? userPrompt.substring(0, 10000) : '',
-        systemPromptLength: systemPrompt?.length || 0,
-        userPromptLength: userPrompt?.length || 0
-      });
-    }
-
-    logRawResponse(sessionId, rawResponse, parseSuccess, iteration = null) {
-      this.debug('AI Raw Response', {
-        sessionId, iteration, logType: 'rawResponse',
-        rawResponse: rawResponse ? rawResponse.substring(0, 10000) : '',
-        rawResponseLength: rawResponse?.length || 0,
-        parseSuccess,
-        truncated: (rawResponse?.length || 0) > 10000
-      });
-    }
-
-    logReasoning(sessionId, reasoning, iteration = null) {
-      this.info('AI Reasoning', {
-        sessionId, iteration, logType: 'reasoning',
-        situationAnalysis: reasoning?.situationAnalysis || '',
-        goalAssessment: reasoning?.goalAssessment || '',
-        reasoning: reasoning?.reasoning || '',
-        confidence: reasoning?.confidence || 'unknown'
       });
     }
 
@@ -543,24 +479,6 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
           viewport: snap.viewport
         }))
       };
-    }
-
-    logContentMessage(sessionId, direction, messageType, payload = null, result = null) {
-      this.debug('Content Script Message', {
-        sessionId, logType: 'contentMessage',
-        direction, messageType,
-        success: result?.success
-      });
-    }
-
-    logTokenUsage(sessionId, model, inputTokens, outputTokens, source, iteration = null) {
-      this.info('Token Usage', {
-        sessionId, iteration, logType: 'tokenUsage',
-        model: model || 'unknown',
-        inputTokens: inputTokens || 0,
-        outputTokens: outputTokens || 0,
-        totalTokens: (inputTokens || 0) + (outputTokens || 0)
-      });
     }
 
     logTiming(sessionId, category, operation, durationMs, details = {}) {
@@ -739,26 +657,6 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
       const level = status === 'failed' ? 'error' : 'info';
       this.log(level, 'Init', {
         logType: 'init', component, status, ...details
-      });
-    }
-
-    logQueue(sessionId, operation, details = {}) {
-      this.debug('Queue', {
-        sessionId, logType: 'queue', operation, ...details
-      });
-    }
-
-    logCache(sessionId, operation, key, details = {}) {
-      this.debug('Cache', {
-        sessionId, logType: 'cache', operation,
-        key: key ? key.substring(0, 100) : '', ...details
-      });
-    }
-
-    logValidation(sessionId, type, valid, details = {}) {
-      const level = valid ? 'debug' : 'warn';
-      this.log(level, 'Validation', {
-        sessionId, logType: 'validation', type, valid, ...details
       });
     }
 

@@ -3141,12 +3141,6 @@
   "entry_phase_searching": {
     "message": "Buscando"
   },
-  "entry_phase_formatting": {
-    "message": "Formateando"
-  },
-  "entry_phase_formatted": {
-    "message": "Formato aplicado"
-  },
   "entry_detail_error": {
     "message": "La tarea terminó con un error"
   },

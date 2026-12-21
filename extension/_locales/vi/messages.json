@@ -3141,12 +3141,6 @@
   "entry_phase_searching": {
     "message": "Đang tìm kiếm"
   },
-  "entry_phase_formatting": {
-    "message": "Đang định dạng"
-  },
-  "entry_phase_formatted": {
-    "message": "Đã định dạng"
-  },
   "entry_detail_error": {
     "message": "Tác vụ kết thúc do gặp lỗi"
   },

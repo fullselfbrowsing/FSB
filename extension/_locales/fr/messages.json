@@ -3141,12 +3141,6 @@
   "entry_phase_searching": {
     "message": "Recherche"
   },
-  "entry_phase_formatting": {
-    "message": "Mise en forme"
-  },
-  "entry_phase_formatted": {
-    "message": "Mis en forme"
-  },
   "entry_detail_error": {
     "message": "La tâche s'est terminée par une erreur"
   },

@@ -3141,12 +3141,6 @@
   "entry_phase_searching": {
     "message": "Searching"
   },
-  "entry_phase_formatting": {
-    "message": "Formatting"
-  },
-  "entry_phase_formatted": {
-    "message": "Formatted"
-  },
   "entry_detail_error": {
     "message": "Task ended with an error"
   },

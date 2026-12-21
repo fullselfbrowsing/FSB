@@ -88,10 +88,8 @@ test('the worker refuses local, delegated and MCP tasks before touching a tab or
   // state stored after them (visual sessions, triggers) comes back on Safari too.
   const restored = [];
   ctx.chrome.storage = { session: { get: async () => { restored.push('autopilot sessions'); return {}; } } };
-  ctx.restoreConversationSessions = async () => { restored.push('conversations'); };
   ctx.restorePersistedMcpVisualSessions = async () => { restored.push('visual sessions'); };
   ctx.activeSessions = new Map();
-  ctx.conversationSessions = new Map();
   ctx.automationLogger = { logServiceWorker() {}, warn: (message, data) => restored.push('warn: ' + data.error) };
   await ctx.restoreSessionsFromStorage();
   assert.deepEqual(restored, ['visual sessions']);

@@ -3356,7 +3356,7 @@ class MCPBridgeClient {
               target_tab_id: (session && session.tabId) || null,
               current_step: (session && session.iterationCount) || 0,
               ai_cycle_count: (session && session.iterationCount) || 0,
-              last_dom_hash: (session && session.lastDOMHash) || null,
+              last_dom_hash: null,   // part of the snapshot's shape; the loop that hashed the page is gone
               // What the run was doing at this tick: null, or { phase, tool, label }.
               in_flight_action: (session && session._inFlightAction) || null,
             });

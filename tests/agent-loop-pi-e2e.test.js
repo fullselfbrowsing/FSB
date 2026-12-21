@@ -2372,9 +2372,9 @@ async function restartWorker(env, sessionStorage) {
   const world = env.make({ files: ['utils/mcp-task-store.js'].concat(H.PI_FILES), session: sessionStorage });
   try {
     const stubs = {
-      activeSessions: world.activeSessions, conversationSessions: new Map(), persistSession: world.persistSession,
+      activeSessions: world.activeSessions, persistSession: world.persistSession,
       removePersistedSession: async (id) => world.chrome.storage.session.remove('session_' + id),
-      restoreConversationSessions: async () => {}, restorePersistedMcpVisualSessions: async () => {}
+      restorePersistedMcpVisualSessions: async () => {}
     };
     for (const name of Object.keys(stubs)) world.setGlobal(name, stubs[name]);
     world.setGlobal('fsbPersistTerminalMessageToConversation', world.cut('fsbPersistTerminalMessageToConversation'));

@@ -3141,12 +3141,6 @@
   "entry_phase_searching": {
     "message": "מחפש"
   },
-  "entry_phase_formatting": {
-    "message": "מעצב"
-  },
-  "entry_phase_formatted": {
-    "message": "עוצב"
-  },
   "entry_detail_error": {
     "message": "המשימה הסתיימה בשגיאה"
   },

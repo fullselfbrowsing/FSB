@@ -31,7 +31,6 @@
     'Watching a trigger': 'entry_phase_watching', 'Complete': 'entry_phase_complete',
     'Error': 'shell_error_status', 'Done': 'entry_done_pill', 'Partial': 'entry_phase_partial',
     'Working': 'shell_working', 'Waiting': 'entry_phase_waiting', 'Searching': 'entry_phase_searching',
-    'Formatting': 'entry_phase_formatting', 'Formatted': 'entry_phase_formatted',
     'Task completed': 'copy_71fea45d26', 'Task partially completed': 'copy_0d3875c352',
     'Task ended with an error': 'entry_detail_error', 'Task stopped': 'entry_detail_stopped',
     'Reviewing page state': 'entry_detail_reviewing', 'Planning next step': 'entry_detail_planning',

@@ -3141,12 +3141,6 @@
   "entry_phase_searching": {
     "message": "검색 중"
   },
-  "entry_phase_formatting": {
-    "message": "서식 지정 중"
-  },
-  "entry_phase_formatted": {
-    "message": "서식 지정 완료"
-  },
   "entry_detail_error": {
     "message": "작업이 오류로 종료되었습니다"
   },

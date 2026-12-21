@@ -598,11 +598,9 @@ function createWorld(options) {
     const tabId = s.tabId || Array.from(world.tabs.keys())[0];
     const sessionData = Object.assign({
       task: s.task || 'Do the task', tabId, originalTabId: tabId, status: 'running', startTime: clock.now(),
-      maxIterations: s.maxIterations || 100, actionHistory: [], stateHistory: [], failedAttempts: {}, failedActionDetails: {},
-      lastDOMHash: null, lastDOMSignals: null, stuckCounter: 0, consecutiveNoProgressCount: 0, iterationCount: 0,
-      urlHistory: [], lastUrl: null, actionSequences: [], sequenceRepeatCount: {}, allowedTabs: s.allowedTabs || [tabId],
-      tabHistory: [], navigationMessage: '', animatedActionHighlights: true, conversationId: s.conversationId || null,
-      commandCount: 1, commands: [s.task || 'Do the task'], domSettings: { domOptimization: true, maxDOMElements: 2000, prioritizeViewport: true },
+      maxIterations: s.maxIterations || 100, actionHistory: [], iterationCount: 0,
+      lastUrl: null, allowedTabs: s.allowedTabs || [tabId], animatedActionHighlights: true, conversationId: s.conversationId || null,
+      commandCount: 1, commands: [s.task || 'Do the task'],
       totalCost: 0, totalInputTokens: 0, totalOutputTokens: 0
     }, s.agentId ? { agentId: s.agentId } : {}, s.extra || {});
     activeSessions.set(sessionId, sessionData);

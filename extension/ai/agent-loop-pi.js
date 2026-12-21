@@ -626,7 +626,6 @@
       const message = event.message;
       // A reply cut off at the output limit runs none of its calls: pi fails them itself, and finishTurn words their results.
       run.batch = { owed: !!run.debt, paid: false, halted: null };
-      run.session.lastAiReasoning = Tools.statusLine(run, textOf(message), callsOf(message));
       const u = message.usage || {};
       const input = (u.input || 0) + (u.cacheRead || 0) + (u.cacheWrite || 0);
       // Tokens are estimated from characters. The provider's own count corrects the estimate (images aside).
@@ -793,7 +792,6 @@
     const tab = await Tools.tabInfo(session.tabId);
     run.lastUrl = (tab && tab.url) || '';
     for (const id of Tools.scope(run)) run.knownTabs.add(id);
-    session.providerConfig = { providerKey: settings.providerKey, model: settings.model };
     const keyField = settings.instance.config.keyField;
     run.apiKey = (keyField && settings.instance.settings[keyField]) || '';
     run.model = model;

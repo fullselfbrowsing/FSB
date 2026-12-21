@@ -4012,14 +4012,6 @@ async function cleanupSession(sessionId, options = {}) {
   // Also remove from persistent storage
   removePersistedSession(sessionId);
 
-  // Clean up conversation session entries that reference this session
-  for (const [convId, entry] of conversationSessions) {
-    if (entry.sessionId === sessionId) {
-      conversationSessions.delete(convId);
-    }
-  }
-  persistConversationSessions();
-
   // Stop keep-alive if no actively-running sessions remain
   const hasActiveSession = [...activeSessions.values()].some(s =>
     s.status === 'running' || s.status === 'replaying'
@@ -4036,42 +4028,6 @@ async function cleanupSession(sessionId, options = {}) {
 function isSessionTerminating(sessionId) {
   const session = activeSessions.get(sessionId);
   return !session || session.isTerminating || session.status !== 'running';
-}
-
-/**
- * Persist conversationSessions Map to chrome.storage.session for service worker restart survival.
- */
-async function persistConversationSessions() {
-  try {
-    await chrome.storage.session.set({
-      fsbConversationSessions: Object.fromEntries(conversationSessions)
-    });
-    automationLogger.debug('Conversation sessions persisted', { count: conversationSessions.size });
-  } catch (error) {
-    automationLogger.warn('Failed to persist conversation sessions', { error: error.message });
-  }
-}
-
-/**
- * Restore conversationSessions Map from chrome.storage.session after service worker restart.
- * Validates that referenced sessions still exist in activeSessions.
- */
-async function restoreConversationSessions() {
-  try {
-    const stored = await chrome.storage.session.get('fsbConversationSessions');
-    const data = stored?.fsbConversationSessions;
-    if (data && typeof data === 'object') {
-      for (const [convId, entry] of Object.entries(data)) {
-        // Only restore if the referenced session still exists
-        if (entry?.sessionId && activeSessions.has(entry.sessionId)) {
-          conversationSessions.set(convId, entry);
-        }
-      }
-      automationLogger.debug('Conversation sessions restored', { count: conversationSessions.size });
-    }
-  } catch (error) {
-    automationLogger.warn('Failed to restore conversation sessions', { error: error.message });
-  }
 }
 
 // Store for active automation sessions
@@ -4184,11 +4140,6 @@ const {
 const mcpVisualSessionFinalizationTimers = new Map();
 const MCP_VISUAL_SESSION_STORAGE_KEY = 'fsbMcpVisualSessions';
 
-// Session continuity: maps conversationId to { sessionId, lastActiveTime }
-// Enables follow-up commands in the same conversation to reuse the existing session and AI instance
-let conversationSessions = new Map();
-const MAX_CONVERSATION_SESSIONS = 5; // FIFO cap using enforceMapLimit
-
 // PERF: Max Map sizes to prevent unbounded growth
 const MAX_CONTENT_SCRIPT_ENTRIES = 200;
 
@@ -4284,89 +4235,77 @@ async function restoreSessionsFromStorage() {
     for (const key of sessionKeys) {
       const persistedSession = allStorage[key];
       if (persistedSession && persistedSession.sessionId) {
-        // Check if session is still supposed to be running or idle (idle sessions can be reactivated)
-        if (persistedSession.status === 'running' || persistedSession.status === 'idle') {
-          // Restore to activeSessions map so stop button works (and idle sessions can be reactivated)
-          // Mark as 'recoverable' so we know it was restored (can't resume automation loop)
-          activeSessions.set(persistedSession.sessionId, {
-            ...persistedSession,
-            isRestored: true,  // Flag to indicate this was restored, automation loop is not running
-            // Keep original status -- 'running' for stop button, 'idle' for reactivation
-          });
+        if (persistedSession.status === 'running') {
+          activeSessions.set(persistedSession.sessionId, { ...persistedSession });
           automationLogger.info('Restored session from storage', {
             sessionId: persistedSession.sessionId,
             status: persistedSession.status,
             task: persistedSession.task?.substring(0, 50)
           });
 
-          // LIFE-03 (D-04): If session was running, it cannot resume -- say so
-          if (persistedSession.status === 'running') {
-            const restoredSession = activeSessions.get(persistedSession.sessionId);
-            // The next agent loop leaves a marker saying what it was doing. With one,
-            // the message names the action that was in flight. Without one (the old
-            // loop), the text below is unchanged.
-            const runMarker = allStorage['fsb_run_' + persistedSession.sessionId] || null;
-            const interruptedText = (runMarker && typeof FsbLoopContext !== 'undefined' && FsbLoopContext
-                && typeof FsbLoopContext.restartText === 'function')
-              ? FsbLoopContext.restartText(runMarker)
-              : 'Session interrupted by service worker restart. Automation cannot resume.';
-            if (runMarker) {
-              fsbRecordInterruptedRun(persistedSession, runMarker, interruptedText);
-            }
-            try {
-              fsbBroadcastAutomationLifecycle({
-                action: 'automationComplete',
-                sessionId: persistedSession.sessionId,
-                // QT-uof-2 (BROADCAST-tabId-THREAD) -- thread tabId per .planning/debug/cluster1-routing.md
-                tabId: (persistedSession && typeof persistedSession.tabId === 'number') ? persistedSession.tabId : null,
-                conversationId: persistedSession.conversationId || null,
-                historySessionId: persistedSession.historySessionId || persistedSession.sessionId,
-                result: interruptedText,
-                partial: false,
-                stopped: true,
-                error: null,
-                reason: 'service_worker_restart',
+          // LIFE-03 (D-04): a run that was going cannot resume -- say so
+          const restoredSession = activeSessions.get(persistedSession.sessionId);
+          // The run leaves a marker saying what it was doing. With one, the
+          // message names the action that was in flight.
+          const runMarker = allStorage['fsb_run_' + persistedSession.sessionId] || null;
+          const interruptedText = (runMarker && typeof FsbLoopContext !== 'undefined' && FsbLoopContext
+              && typeof FsbLoopContext.restartText === 'function')
+            ? FsbLoopContext.restartText(runMarker)
+            : 'Session interrupted by service worker restart. Automation cannot resume.';
+          if (runMarker) {
+            fsbRecordInterruptedRun(persistedSession, runMarker, interruptedText);
+          }
+          try {
+            fsbBroadcastAutomationLifecycle({
+              action: 'automationComplete',
+              sessionId: persistedSession.sessionId,
+              // QT-uof-2 (BROADCAST-tabId-THREAD) -- thread tabId per .planning/debug/cluster1-routing.md
+              tabId: (persistedSession && typeof persistedSession.tabId === 'number') ? persistedSession.tabId : null,
+              conversationId: persistedSession.conversationId || null,
+              historySessionId: persistedSession.historySessionId || persistedSession.sessionId,
+              result: interruptedText,
+              partial: false,
+              stopped: true,
+              error: null,
+              reason: 'service_worker_restart',
+              outcome: 'stopped',
+              blocker: null,
+              nextStep: null,
+              outcomeDetails: {
                 outcome: 'stopped',
+                reason: 'service_worker_restart',
+                summary: interruptedText,
                 blocker: null,
                 nextStep: null,
-                outcomeDetails: {
-                  outcome: 'stopped',
-                  reason: 'service_worker_restart',
-                  summary: interruptedText,
-                  blocker: null,
-                  nextStep: null,
-                  result: interruptedText,
-                  error: null
-                },
-                task: persistedSession.task || null
-              }).catch((err) => {
-                console.warn('[FSB] SW-wake automationComplete delivery failed', {
-                  sessionId: persistedSession.sessionId,
-                  error: err && err.message
-                });
+                result: interruptedText,
+                error: null
+              },
+              task: persistedSession.task || null
+            }).catch((err) => {
+              console.warn('[FSB] SW-wake automationComplete delivery failed', {
+                sessionId: persistedSession.sessionId,
+                error: err && err.message
               });
-            } catch (_e) { /* non-fatal: no page is listening yet */ }
+            });
+          } catch (_e) { /* non-fatal: no page is listening yet */ }
 
-            // LIFE-03 (D-05): Mark session as stopped since it cannot resume
-            if (restoredSession) {
-              restoredSession.status = 'stopped';
-              // Persist the stopped status so next SW wake does not re-notify
-              persistSession(persistedSession.sessionId, restoredSession);
-            }
+          // LIFE-03 (D-05): Mark session as stopped since it cannot resume
+          if (restoredSession) {
+            restoredSession.status = 'stopped';
+            // Persist the stopped status so next SW wake does not re-notify
+            persistSession(persistedSession.sessionId, restoredSession);
           }
         } else {
-          // Clean up non-running/non-idle sessions from storage
+          // Clean up sessions that had ended from storage
           await removePersistedSession(persistedSession.sessionId);
         }
       }
     }
 
-    // Restore conversation session mappings after sessions are restored.
     // Agent-registry bootstrap is intentionally NOT chained here: this whole
-    // restore can fail before reaching this point (for example, session.get
-    // or conversation restore), while registry reconciliation is required on
-    // every service-worker wake for telemetry and dispatch correctness.
-    if (autopilot) await restoreConversationSessions();
+    // restore can fail before reaching this point (session.get, for example),
+    // while registry reconciliation is required on every service-worker wake
+    // for telemetry and dispatch correctness.
     await restorePersistedMcpVisualSessions();
 
     // Phase 256 Plan 03 -- restore implicit visual-session lifecycles after
@@ -4409,7 +4348,7 @@ async function restoreSessionsFromStorage() {
         });
     }
 
-    automationLogger.logServiceWorker('sessions_restored', { count: activeSessions.size, conversationSessions: conversationSessions.size });
+    automationLogger.logServiceWorker('sessions_restored', { count: activeSessions.size });
   } catch (error) {
     automationLogger.warn('Failed to restore sessions from storage', { error: error.message });
   }
@@ -4468,13 +4407,6 @@ setInterval(async () => {
   for (const [sessionId, session] of activeSessions) {
     // LIFE-01: Never delete a session that is actively running
     if (session.status === 'running') {
-      continue;
-    }
-    // Remove idle sessions older than 30 minutes
-    if (session.status === 'idle' && now - (session.startTime || 0) > STALE_THRESHOLD) {
-      automationLogger.info('Removing stale idle session', { sessionId, ageMs: now - (session.startTime || 0) });
-      activeSessions.delete(sessionId);
-      removePersistedSession(sessionId);
       continue;
     }
     // Remove sessions whose tab no longer exists
@@ -10151,7 +10083,6 @@ function addAllowedTab(sessionId, tabId, reason) {
   if (!session) return;
   if (!session.allowedTabs.includes(tabId)) {
     session.allowedTabs.push(tabId);
-    session.tabHistory.push({ tabId, reason, timestamp: Date.now() });
     automationLogger.debug('Added allowed tab', { sessionId, tabId, reason, allowedTabs: session.allowedTabs });
   }
 }
@@ -11436,9 +11367,9 @@ async function handleStartAutomation(request, sender, sendResponse) {
 
     // Read settings from storage before creating session
     const storedSettings = await getStorageWithTimeout(
-      ['maxIterations', 'animatedActionHighlights', 'domOptimization', 'maxDOMElements', 'prioritizeViewport'],
+      ['maxIterations', 'animatedActionHighlights'],
       3000,
-      { maxIterations: 100, animatedActionHighlights: true, domOptimization: true, maxDOMElements: 2000, prioritizeViewport: true }
+      { maxIterations: 100, animatedActionHighlights: true }
     );
     const userMaxIterations = parseInt(storedSettings.maxIterations) || 100;
     // The autopilot runs one task per tab. A busy tab is refused here, before a
@@ -11487,33 +11418,15 @@ async function handleStartAutomation(request, sender, sendResponse) {
       startTime: Date.now(),
       maxIterations: userMaxIterations, // User-configured iteration limit
       actionHistory: [],        // Track all actions executed
-      stateHistory: [],         // Track DOM state changes
-      failedAttempts: {},       // Track failed actions by type
-      failedActionDetails: {},  // Track detailed failures by action signature
-      lastDOMHash: null,        // Hash of last DOM state to detect changes (backward compat)
-      lastDOMSignals: null,     // Multi-channel DOM signals for fine-grained change detection
-      stuckCounter: 0,          // Counter for detecting stuck state
-      consecutiveNoProgressCount: 0, // Counter for iterations with no meaningful progress (doesn't reset on URL change)
       iterationCount: 0,        // Total iterations
-      urlHistory: [],           // Track URL changes
       lastUrl: null,            // Last known URL
-      actionSequences: [],      // Track sequences of actions to detect patterns
-      sequenceRepeatCount: {},  // Count how many times each sequence repeats
       allowedTabs: initialAllowedTabs,
       ...(requestAgentId ? { agentId: requestAgentId } : {}),
-      tabHistory: [],             // Track tab switches for debugging
-      navigationMessage,        // Store navigation message for UI
       animatedActionHighlights: storedSettings.animatedActionHighlights ?? true,
       // Session continuity fields
       conversationId: conversationId || null,
       commandCount: 1,
       commands: [task],
-      // PERF: Cache DOM settings at session start to avoid repeated storage reads
-      domSettings: {
-        domOptimization: storedSettings.domOptimization !== false,
-        maxDOMElements: storedSettings.maxDOMElements || 2000,
-        prioritizeViewport: storedSettings.prioritizeViewport !== false
-      },
       // Cost tracking fields
       totalCost: 0,
       totalInputTokens: 0,
@@ -11524,13 +11437,6 @@ async function handleStartAutomation(request, sender, sendResponse) {
 
     // Persist session to storage so stop button works after service worker restart
     persistSession(sessionId, sessionData);
-
-    // Register in conversation sessions for follow-up reuse
-    if (conversationId) {
-      conversationSessions.set(conversationId, { sessionId, lastActiveTime: Date.now() });
-      enforceMapLimit(conversationSessions, MAX_CONVERSATION_SESSIONS);
-      persistConversationSessions();
-    }
 
     automationLogger.logSessionStart(sessionId, task, sessionData.tabId);
     automationLogger.info('Created new session', { sessionId, tabId: sessionData.tabId, activeSessions: activeSessions.size, conversationId: conversationId || null });
@@ -11751,7 +11657,6 @@ async function handleStopAutomation(request, sender, sendResponse) {
     }
 
     session.status = 'stopped';
-    clearTimeout(session._nextIterationTimer);
     // The messages a pi run took but never read. After a stop the run sends no
     // terminal message of its own, so they go back with the one below. Taken
     // now: the status above already refuses any new message.
@@ -13388,7 +13293,7 @@ function fsbWheelPositionProbe(x, y) {
 /**
  * Direct CDP tool dispatcher for tool-executor.js CDP routing.
  *
- * Called from agent-loop.js via the cdpHandler wrapper:
+ * Called from ai/tool-executor.js via the cdpHandler wrapper:
  *   executeCDPToolDirect({ tool: cdpVerb, params: params }, tabId)
  *
  * Routes each _cdpVerb from tool-definitions.js to the corresponding
@@ -14904,21 +14809,6 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
       && typeof FsbTriggerManager !== 'undefined'
       && typeof FsbTriggerManager.setCap === 'function') {
     FsbTriggerManager.setCap(changes.fsbTriggerCap.newValue);
-  }
-
-  // PERF: Update cached DOM settings in active sessions when changed
-  if (namespace === 'local') {
-    const domKeys = ['domOptimization', 'maxDOMElements', 'prioritizeViewport'];
-    const hasDomChange = domKeys.some(key => key in changes);
-    if (hasDomChange) {
-      for (const [, session] of activeSessions) {
-        if (session.domSettings) {
-          if ('domOptimization' in changes) session.domSettings.domOptimization = changes.domOptimization.newValue;
-          if ('maxDOMElements' in changes) session.domSettings.maxDOMElements = changes.maxDOMElements.newValue;
-          if ('prioritizeViewport' in changes) session.domSettings.prioritizeViewport = changes.prioritizeViewport.newValue;
-        }
-      }
-    }
   }
 });
 

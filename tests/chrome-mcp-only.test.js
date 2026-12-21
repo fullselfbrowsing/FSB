@@ -245,9 +245,7 @@ test('a worker restart reads no stored Autopilot session on Chrome but restores 
     const ran = [];
     const ctx = context({ storage: { session: { get: async (keys) => { reads.push(keys); return {}; } } } }, 'chrome', {
       activeSessions: new Map(),
-      conversationSessions: new Map(),
       automationLogger: { info() {}, warn() {}, debug() {}, logServiceWorker() {} },
-      restoreConversationSessions: async () => { ran.push('conversations'); },
       restorePersistedMcpVisualSessions: async () => { ran.push('visual-sessions'); },
       MCPVisualSessionLifecycleUtils: { restoreVisualSessionLifecyclesFromStorage: async () => { ran.push('lifecycles'); } },
       FsbTriggerLifecycle: { restoreTriggersFromStorage: async () => { ran.push('triggers'); } },
@@ -264,7 +262,7 @@ test('a worker restart reads no stored Autopilot session on Chrome but restores 
     'the MCP visual sessions, triggers and trigger cap are restored');
   const autopilot = await restart(false);
   assert.deepEqual(autopilot.reads, [null], 'where the autopilot runs, stored sessions are scanned');
-  assert.deepEqual(autopilot.ran, ['conversations', 'visual-sessions', 'lifecycles', 'triggers', 'trigger-cap']);
+  assert.deepEqual(autopilot.ran, chrome.ran);
 });
 
 test('the runtime router answers the built-in AI actions with the refusal', () => {

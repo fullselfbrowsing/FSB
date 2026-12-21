@@ -769,10 +769,6 @@ function extractNamedFunction(source, name) {
       }
     }
   }
-  for (const session of [{ multiSite: {} }, { sheetsData: null }, { sheetsData: { formattingPhase: true } }, { sheetsData: { formattingComplete: true } }]) {
-    const state = overlayState.buildOverlayState({ phase: 'writing' }, session);
-    built.add(state.progress.label.replace(/…$/, ''));
-  }
   // Fallbacks outside overlay-state.js: the generic detail, the MCP visual
   // session start line and its waiting pill.
   const visualSession = fs.readFileSync(path.join(root, 'extension/utils/mcp-visual-session.js'), 'utf8');
