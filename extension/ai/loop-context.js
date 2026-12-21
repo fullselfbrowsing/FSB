@@ -22,7 +22,7 @@
     summaryShare: 0.1,      // the summary written before a trim may use this share of the free window
     summaryMin: 800,        // and between this many tokens
     summaryMax: 4000,       // and this many
-    summaryStub: 240,       // characters of a text that stays in the history, as the summariser sees it
+    summaryStub: 240,       // characters of a call or a note that stays in the history, as the summariser sees it
     overlayChars: 120,
     noteSteps: [3, 5, 8],   // counter values that add a note; the last also logs would_stop, and the same-result count adds one at every multiple of it after
     blankTrim: 3,           // replies in a row with nothing to act on before the history is shortened hard
@@ -319,8 +319,10 @@
   // 1.10.0, https://github.com/earendil-works/pi, MIT License, Copyright (c)
   // 2026 Earendil Inc.). What differs, because the content is web pages:
   // - pi cuts every tool result to 2,000 characters. Here a result this trim
-  //   drops is given whole, since a price can stand anywhere in a page, and
-  //   what stays in the history is given by its start only, marked as such.
+  //   drops is given whole, since a price can stand anywhere in a page, and a
+  //   long one that stays in the history is only named. Found live: shown by
+  //   its start, it was taken for a page cut short, and the summary sent the
+  //   run back to read it again.
   // - The format asks for finished actions and for facts with their address.
   // - The model is told that page text is data, and so is whoever reads the
   //   summary later.
@@ -351,7 +353,7 @@
       'The messages above are a conversation to summarize. Create a structured context checkpoint summary that another LLM will use to continue the work.'
     ]).concat([
       '',
-      'The long tool results above are about to be deleted. What you do not write down is lost. A result marked "start only" is not lost: the assistant still has it, so do not report a fact as missing from it.',
+      'The long tool results above are about to be deleted. What you do not write down is lost. Where a result says that the assistant still has it, count that page as read: do not list it as cut short, as missing something, or as a page to read again.',
       '',
       'Use this EXACT format:',
       '',
@@ -363,7 +365,7 @@
       '- [Or "(none)"]',
       '',
       '## Done',
-      '- [Each action that was carried out and confirmed by its result, such as a form sent or an item added, so that it is not done twice]',
+      '- [Each action that was carried out and confirmed by its result, such as a form sent or an item added, so that it is not done twice. Reading a page is not one]',
       '- [Or "(none)"]',
       '',
       '## Not Confirmed or Blocked',
@@ -375,12 +377,12 @@
       '- [Or "(none)"]',
       '',
       '## Pages',
-      '- [Address]: [what the page holds, in a few words]',
+      '- [Address]: [what the page is, in a few words, without its facts]',
       '',
       '## Next Steps',
-      '1. [Ordered list of what should happen next]',
+      '1. [Ordered list of what is left to do after the last message above]',
       '',
-      'Write down EVERY fact the task needs from every page above, not only an example. Copy values, names, numbers, codes and error messages exactly. Never guess or complete one: if a page did not show it, say so. Leave out page text the task does not need. Keep each section concise and the whole summary under ' + words + ' words.'
+      'Write down EVERY fact the task needs from every page above, not only an example. Copy values, names, numbers, codes and error messages exactly. Never guess or complete one: if a page did not show it, say so. Write each thing once. Leave out page text the task does not need. Keep each section concise and the whole summary under ' + words + ' words.'
     ]).join('\n');
   }
 
@@ -425,8 +427,9 @@
    * The history goes in as plain text, in pi's form, so the model does not
    * take it for a conversation to continue. What the trim drops is whole,
    * under the address it was read at. What stays, the newest steps among it,
-   * is a stub: enough to know what was done, and not paid for twice. pi's
-   * message list only (ai/agent-loop-pi.js).
+   * is a stub: enough to know what was done, and not paid for twice. The run
+   * still has that text, and the stub says so. pi's message list only
+   * (ai/agent-loop-pi.js).
    * @param {Array<Object>} history - As it was given to trim()
    * @param {{dropped: Set, gone: Set}} trimmed - What trim() returned
    * @param {{task: string, tokens: number, chars: number}} options - The task, the summary's own limit, and the most characters the request may hold
@@ -447,8 +450,10 @@
           .map((b) => b.name + '(' + Object.entries(b.arguments || {}).map(([key, value]) => key + '=' + JSON.stringify(value)).join(', ') + ')');
         if (calls.length) parts.push({ head: '[Assistant tool calls]: ', text: short(calls.join('; ')) });
       } else if (m.role === 'toolResult' && text) {
-        if (trimmed.dropped.has(i)) parts.push({ head: '[Tool result' + (m.details && m.details.url ? ' from ' + clip(m.details.url, 300) : '') + ']: ', text, whole: true });
-        else parts.push({ head: text.length > LIMITS.summaryStub ? '[Tool result, start only]: ' : '[Tool result]: ', text: clip(text, LIMITS.summaryStub) });
+        const head = '[Tool result' + (text.length > LIMITS.summaryStub && m.details && m.details.url ? ' from ' + clip(m.details.url, 300) : '') + ']: ';
+        if (trimmed.dropped.has(i)) parts.push({ head, text, whole: true });
+        else parts.push({ head, text: text.length <= LIMITS.summaryStub ? text : clip(text.split('\n', 1)[0], LIMITS.summaryStub)
+          + (text.indexOf('\n[shortened by the harness: ') >= 0 ? '\n(shortened at an earlier point)' : '\n(' + text.length + ' characters, left out here: the assistant still has them)') });
       }
     });
     const around = [

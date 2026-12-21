@@ -364,8 +364,9 @@
     let result = { text: '', refused: 'it did not fit the window' };
     let usage = {};
     try {
-      // The summary, and as much room again as the run's replies get: a model that reasons spends output on that first.
-      const maxTokens = budget.summaryTokens + run.outputCap;
+      // The summary, and twice the room a reply of the run gets, since a model that reasons spends output on that
+      // first (found live: 4,252 tokens of it on one summary). Never more than the model may write.
+      const maxTokens = run.capFixed ? run.outputCap : Math.min(run.model.maxTokens || Infinity, budget.summaryTokens + 2 * run.outputCap);
       const chars = Math.floor((settings.windowTokens - maxTokens - LIMITS.summaryMargin) / run.tokenScale) * 4;
       const request = Context.summaryRequest(history, trimmed, { task: run.session.task, tokens: budget.summaryTokens, chars });
       if (request) {

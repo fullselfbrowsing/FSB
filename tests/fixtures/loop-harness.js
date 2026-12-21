@@ -468,7 +468,7 @@ function createWorld(options) {
       port.postMessage({ type: 'answer', value: {
         id: asked.id, name: asked.id, api: 'faux', provider: asked.provider, baseUrl: asked.baseUrl || 'https://faux.test',
         reasoning: false, input: ['text', 'image'], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-        contextWindow: opts.piContextWindow || asked.contextWindow || 128000, maxTokens: asked.maxTokens || 16384
+        contextWindow: opts.piContextWindow || asked.contextWindow || 128000, maxTokens: opts.piMaxTokens || asked.maxTokens || 16384
       } });
     });
   }
