@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
-const { readFileSync } = require('node:fs');
+const { existsSync, readFileSync } = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 
@@ -45,8 +45,8 @@ test('the short current policy has navigable sections and stable public bookmark
   assert.ok(history);
   const body = html.slice(0, history.index);
   const wordCount = prose(body.replace(/<!--[\s\S]*?-->/g, '')).split(/\s+/).length;
-  // Include the distinct diagnostics retention and hosting disclosure in the current policy.
-  assert.ok(wordCount >= 800 && wordCount <= 1300, 'current policy length: ' + wordCount);
+  // Room for the diagnostics retention and hosting disclosure, and for the Safari app and its erase steps.
+  assert.ok(wordCount >= 800 && wordCount <= 1400, 'current policy length: ' + wordCount);
   assert.match(html, /class="privacy-callout"[^>]*>\s*<h2[^>]*>TL;DR<\/h2>\s*<p[^>]*i18n="@@privacy\.current\.overview"/);
   assert.match(current('overview'), /encrypted vault stays in your browser/i);
   assert.match(current('overview'), /never uploads your browsing history or saved session logs to its servers/i);
@@ -72,10 +72,14 @@ test('task data, memory, and microphone disclosures name the recipients', () => 
   assert.match(agents, /tool results it requests.*its model provider/);
   assert.match(agents, /delegate.*Claude Code.*Grok Build.*vendor.*signed-in account/);
   assert.match(agents, /provider is responsible.*privacy policy.*enterprise agreement/i);
+  // Since December 21 the Safari paragraph describes the shipped Mac app; the planned-extension
+  // wording it replaced is pinned in the December 2 archive below.
   const safari = current('safari');
-  assert.match(safari, /planned Safari extension at launch/);
-  assert.match(safari, /all tasks.*agent you connect/);
-  assert.match(safari, /Autopilot and the side panel.*Chrome extension/);
+  assert.match(safari, /Safari, FSB comes as a Mac app that contains the extension.*covers both/);
+  assert.match(safari, /every task through the agent you connect/);
+  assert.match(safari, /MCP client starts the local service.*between the extension and that service on your Mac/);
+  assert.match(safari, /app itself collects nothing.*reads no files on your Mac/);
+  assert.match(safari, /Autopilot, the side panel, and voice input.*Chrome extension/);
   assert.match(current('voice'), /microphone permission.*Chrome may send audio.*OpenAI Whisper.*directly to OpenAI/);
   assert.match(current('storage'), /encrypts.*API keys.*provider.*memories.*clear/i);
 });
@@ -123,6 +127,7 @@ test('usage reports disclose the installation ID, coarse region, public totals, 
   assert.match(current('retention'), /Public totals across installations are kept indefinitely/);
   assert.match(current('optout'), /Control Panel.*Advanced Settings.*Send anonymous usage data/);
   assert.match(current('erase'), /Chrome DevTools.*local storage.*fsbInstallUuid.*<your-uuid>/);
+  assert.match(current('erase'), /In Safari.*Web Inspector on the Control Panel.*browser\.storage\.local\.get\('fsbInstallUuid'\).*<your-uuid>/);
   const command = [...live].find(([id]) => id.startsWith('PRIVACY_TELEMETRY_ERASE_CURL'))[1]
     .replace(/\{\{\s*'([{}])'\s*\}\}/g, '$1');
   assert.match(command, /^curl -X POST.*Content-Type: application\/json/);
@@ -190,7 +195,52 @@ for (const [locale, expected] of Object.entries(hashes)) {
     const translated = snapshot.map(([id]) => [id, targets.get(id)
       .replace(/<x\b[^>]*\bid="([^"]+)"[^>]*\/>/g, '{$1}').replace(/\s+/g, ' ').trim()]);
     assert.equal(digest(translated), expected);
-    const extension = JSON.parse(read('extension/_locales/' + locale.replace('-', '_') + '/messages.json'));
+    // The site can carry a language before a released extension does. Compare the switch once both have it.
+    const extensionCatalog = 'extension/_locales/' + locale.replace('-', '_') + '/messages.json';
+    if (!existsSync(path.join(root, extensionCatalog))) return;
+    const extension = JSON.parse(read(extensionCatalog));
     assert.ok(prose(targets.get('privacy.current.optout')).includes(extension.panel_451d787c00.message));
+  });
+}
+
+// These fingerprints pin the December 2 policy, archived on December 21 when the policy began to
+// cover the Safari app, and its translations, which are the December 2 wording copied unchanged.
+const december = archive.match(/<details\b[^>]*>\s*<summary i18n="@@privacy\.archive\.december2\.summary"[\s\S]*?<\/details>/)[0];
+const decemberSnapshot = messages(december).filter(([id]) => id !== 'privacy.archive.december2.note');
+const decemberHashes = {
+  es: '1dcab1c351b5cb5dac17bb874586b72a577041e037696e5bf1fb4196de0dd158',
+  de: 'f80a3a4a87aad441ab49db690210d9f0477f4ef35db7be7960831d99cd761433',
+  fr: 'b6a3e800d1ed5811e5cc7839408ed2afb2f7069047a097d51832fabd421bae40',
+  'pt-BR': '9d75ba498108421dd65d6aeb1f6c75571572cd044216d914b594e0fbbc5872bc',
+  id: '212107434be805734ac50b0819047241a882fd7d1453bd61681881d73ed3d53c',
+  vi: 'd85ec440c3d3a66dd7568e9aaa539c72202fb22693b2f82e08435bd5e0e8ae3a',
+  ru: '96da10ffc604fe515fc5d9c07ddcb60daf5f4263820d18df9116dfbc417d46e3',
+  he: 'fe492696b972ce42bb852cbd7a044d617da96103cb6c8a344cff5f8a0ecb9ec5',
+  ar: '5935e33b69e035e44f61fc0ced72205b7ad9452fdf846aa3a7483b5d6bd0b83a',
+  ja: '30b1caa27f2d53ae8ebd18420087e175b05c051a391862f92a28478d0abec57b',
+  ko: '5b836a2c722ff08f7d21dca99cb1b75d814177f344fae057f81755a68a10b422',
+  'zh-CN': 'b566e5fd67a344b8a714b70fde5cbb2393599c42c6c1b7b0eac0c11d48edfbcb',
+  'zh-TW': '163ae54e30681910404f19ef4a54a331a9561665905bb7f65a375465de5463a2',
+};
+
+test('the complete December 2 policy is archived first, with its own bookmarks', () => {
+  assert.equal(digest(decemberSnapshot), 'deb089c10511442376a87441853914ad511e455e600b278a56f4bdb478a53a5d');
+  const versions = [...archive.matchAll(/i18n="@@privacy\.archive\.(\w+)\.summary"/g)].map((m) => m[1]);
+  assert.deepEqual(versions.slice(0, 2), ['december2', 'november30']);
+  assert.match(december, /December 2, 2026.*?<\/summary>[\s\S]*?replaced on December 21, 2026/);
+  const archived = new Map(decemberSnapshot);
+  assert.match(archived.get('privacy.archive.december2.safari'), /planned Safari extension at launch/);
+  assert.doesNotMatch(archived.get('privacy.archive.december2.erase'), /Safari/);
+  for (const [, id] of december.matchAll(/ id="([^"]+)"/g)) assert.match(id, /^december-2-/);
+});
+
+for (const [locale, expected] of Object.entries(decemberHashes)) {
+  test(locale + ' retains the December 2 archive', () => {
+    const xlf = read(angular + '/src/locale/messages.' + locale + '.xlf');
+    const targets = new Map([...xlf.matchAll(/<trans-unit id="([^"]+)"[^>]*>([\s\S]*?)<\/trans-unit>/g)]
+      .map((m) => [m[1], m[2].match(/<target[^>]*>([\s\S]*?)<\/target>/)[1]]));
+    const translated = decemberSnapshot.map(([id]) => [id, targets.get(id)
+      .replace(/<x\b[^>]*\bid="([^"]+)"[^>]*\/>/g, '{$1}').replace(/\s+/g, ' ').trim()]);
+    assert.equal(digest(translated), expected);
   });
 }
