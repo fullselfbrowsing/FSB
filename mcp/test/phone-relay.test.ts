@@ -1449,6 +1449,7 @@ describe('a phone this process holds itself, in every mode', { concurrency: fals
       const inner = (bridge: WebSocketBridge) => bridge as unknown as {
         hubHandoff: Handoff | null;
         _advanceHubHandoff(handoff: Handoff): void;
+        _abandonHub(reason: string): void;
       };
       const key = keyFor(record);
 
@@ -1459,13 +1460,23 @@ describe('a phone this process holds itself, in every mode', { concurrency: fals
       const fromRelay = ask(relay, 'mcp:get-dom', key, 5_000);
       const askedByRelay = await wifi.take((frame) => frame.type === 'mcp:get-dom');
       const waiting = draining();
+      // Nothing holds the port here, so the hub is back in hub mode within
+      // milliseconds. Its leaving is noted as it happens: a poll can miss it.
+      const left: string[] = [];
+      const abandon = inner(hub)._abandonHub.bind(hub);
+      inner(hub)._abandonHub = (reason) => {
+        left.push(reason);
+        abandon(reason);
+      };
       inner(hub).hubHandoff = waiting;
       inner(hub)._advanceHubHandoff(waiting);
       assert.equal(hub.currentMode, 'hub');
       assert.equal(inner(hub).hubHandoff, waiting);
       wifi.send({ id: askedByRelay.id, type: 'mcp:result', payload: { success: true, snapshot: 'for-the-relay' } });
       assert.deepEqual(await fromRelay, { success: true, snapshot: 'for-the-relay' });
-      assert.equal(await until(() => inner(hub).hubHandoff === null && hub.currentMode !== 'hub'), true);
+      assert.equal(await until(() => left.length > 0), true);
+      assert.deepEqual(left, ['hub_handed_off']);
+      assert.equal(inner(hub).hubHandoff, null);
       assert.deepEqual(listing(hub), [[key, 'android', 'wifi']]);
 
       // A call of the hub's own to the phone does not hold the drain: it ends in the same turn, and the call goes on.
