@@ -933,6 +933,46 @@ class BridgeClientTest {
         }
     }
 
+    /** Quick task 261221-8yq: what the failure counts are told, at both places a result leaves. */
+    @Test
+    fun anAnswerIsToldWithWhatWasAskedAndNeverWithTheArgumentsValues() {
+        for (accepts in listOf(false, true)) {
+            metered(accepts) { client, socket, events, _, _ ->
+                val answered = mutableListOf<List<Any?>>()
+                client.onAnswered = { type, tool, keys, result -> answered += listOf(type, tool, keys, result.errorCode, result.success) }
+                client.diagnosticsHandler = { raw -> if (raw.contains("held")) HandleResult(false, "locked", hold = true) else HandleResult(true, null) }
+                events.onMessage(socket, """{"id":"p","type":"mcp:ping","payload":{}}""")
+                events.onMessage(socket, """{"id":"a","type":"mcp:get-diagnostics","agentId":"x","payload":{"key":"v"}}""")
+                events.onMessage(socket, """{"id":"b","type":"mcp:execute-action","payload":{"tool":"run_task","params":{"ref":"e4","text":"secret"}}}""")
+                events.onMessage(socket, """{"id":"c","type":"mcp:get-diagnostics","payload":{"tool":"held","params":{"x":1,"y":null}}}""")
+                val first = if (!accepts) emptyList() else listOf(
+                    listOf("mcp:get-diagnostics", null, setOf("key"), null, true),
+                    listOf("mcp:execute-action", "run_task", setOf("ref", "text"), "TOOL_ABSENT", false),
+                )
+                assertEquals("a held call is not answered yet", first, answered)
+                // Answered later: its own type and arguments, once. An id nobody asked for is told as nothing.
+                client.sendResult("c", HandleResult(false, "stuck"), client.connectionGeneration)
+                client.sendResult("c", HandleResult(false, "stuck"), client.connectionGeneration)
+                client.sendResult("z", HandleResult(false, "stuck"), client.connectionGeneration)
+                val held = listOf(listOf("mcp:get-diagnostics", "held", setOf("x", "y"), "stuck", false))
+                assertEquals(first + if (accepts) held else emptyList(), answered)
+            }
+        }
+    }
+
+    @Test
+    fun theAnswerToldIsTheOneThatWasSentAndAHookThatThrowsCostsNothing() {
+        metered(true) { client, socket, events, _, results ->
+            val answered = mutableListOf<String?>()
+            client.onAnswered = { _, _, _, result -> answered += result.errorCode; error("no") }
+            client.resultFilter = { _, _ -> HandleResult(false, "screen_off") }
+            events.onMessage(socket, """{"id":"a","type":"mcp:get-diagnostics","payload":{}}""")
+            client.sendResult("b", HandleResult(true, null), client.connectionGeneration)
+            assertEquals(listOf<String?>("screen_off"), answered)
+            assertEquals(listOf("a", "b"), results.map { it.first })
+        }
+    }
+
     @Test
     fun onlyAgentRequestsAreMeteredInbound() {
         metered(true) { _, socket, events, inbound, results ->

@@ -643,10 +643,11 @@ internal fun Choice(options: List<String>, selected: String, enabled: Boolean = 
 }
 
 @Composable
-internal fun Toggle(label: String, checked: Boolean, change: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = checked, role = Role.Switch, onValueChange = change),
+internal fun Toggle(label: String, checked: Boolean, enabled: Boolean = true, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = change),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f))
-        Switch(checked, null)
+        Text(label, Modifier.weight(1f), color = if (enabled) Color.Unspecified else colors.onSurfaceVariant)
+        Switch(checked, null, enabled = enabled)
     }
 }

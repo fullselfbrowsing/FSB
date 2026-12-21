@@ -48,6 +48,7 @@ The agent cannot open the FSB app: `open_tab`, `navigate` and `switch_tab` on it
 | `recording`, `reconnect`, `volumeKill` | `true`, `false` | No |
 | `retentionDays`, `storageMb`, `approvalSeconds` | The choices in Settings | No |
 | `wakeForAgent`, `autoUnlock`, `autoLogin`, `testLock` | `true`, `false`; always `false` in a release build | No |
+| `usageReports`, `failureReports` | `true`, `false`; nothing is sent while `usageReports` is `false` | No |
 | `appRules` | The default, and each app whose rule is another one | No |
 
 A read-only key answers `SETTING_READ_ONLY`, an unknown one `SETTING_UNKNOWN_KEY`, and a value that does not fit `SETTING_VALUE_INVALID` with the allowed values. The PIN, the vault and the pairing secret are no settings, so no answer holds them. While the agent is paused it can read settings and not change them.

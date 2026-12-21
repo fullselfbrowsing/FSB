@@ -34,6 +34,10 @@ internal class DriverLease {
         return false
     }
 
+    /** Whether an agent holds the phone at [now]. It changes nothing. */
+    @Synchronized
+    fun held(now: Long): Boolean = holder != null && now - lastAt < IDLE_MS
+
     /** The socket dropped: nobody holds the phone. */
     @Synchronized
     fun clear() {

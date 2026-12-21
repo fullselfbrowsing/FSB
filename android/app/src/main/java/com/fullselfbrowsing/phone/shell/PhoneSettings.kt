@@ -12,7 +12,8 @@ import com.fullselfbrowsing.phone.BuildConfig
  * same draft and Save bar. The file names this phone's own choices, so it is excluded from cloud backup and from
  * phone-to-phone transfer: a new phone starts from the defaults.
  *
- * A stored value outside the offered choices, a value of another type, or a missing key, reads as the default.
+ * A stored value outside the offered choices, a value of another type, or a missing key, reads as the default. The two
+ * reporting switches differ in one way: a value of another type reads as off, so nothing is sent on a guess.
  */
 internal data class PhoneSettings(
     /** After a drop, dial the binding again with backoff. The first connect when the service starts always happens. */
@@ -41,6 +42,10 @@ internal data class PhoneSettings(
      * a securely-locked phone (quick task 261216-tr0). Debug builds only, and effective only with [wakeForAgent] on.
      */
     val autoUnlock: Boolean = false,
+    /** Send anonymous usage data (quick task 261221-8yq). On until the owner turns it off, as in FSB's extension. */
+    val usageReports: Boolean = true,
+    /** Share failure diagnostics. Nothing is shared while [usageReports] is off, whatever this says. */
+    val failureReports: Boolean = true,
 ) {
     /** [retentionDays] in milliseconds. */
     val retentionMs: Long get() = retentionDays * DAY_MS
@@ -63,6 +68,8 @@ internal data class PhoneSettings(
             .putBoolean(AUTO_LOGIN, autoLogin)
             .putBoolean(TEST_LOCK, testLock)
             .putBoolean(AUTO_UNLOCK, autoUnlock)
+            .putBoolean(USAGE_REPORTS, usageReports)
+            .putBoolean(FAILURE_REPORTS, failureReports)
             .apply()
     }
 
@@ -78,6 +85,8 @@ internal data class PhoneSettings(
         const val AUTO_LOGIN = "autoLogin"
         const val TEST_LOCK = "testLock"
         const val AUTO_UNLOCK = "autoUnlock"
+        const val USAGE_REPORTS = "usageReports"
+        const val FAILURE_REPORTS = "failureReports"
 
         val RETENTION_CHOICES = listOf(7, 30, 90)
         val STORAGE_CHOICES = listOf(128, 256, 512)
@@ -113,6 +122,8 @@ internal data class PhoneSettings(
                 autoLogin = debug && orDefault(d.autoLogin) { getBoolean(AUTO_LOGIN, d.autoLogin) },
                 testLock = debug && orDefault(d.testLock) { getBoolean(TEST_LOCK, d.testLock) },
                 autoUnlock = debug && orDefault(d.autoUnlock) { getBoolean(AUTO_UNLOCK, d.autoUnlock) },
+                usageReports = orDefault(false) { getBoolean(USAGE_REPORTS, d.usageReports) },
+                failureReports = orDefault(false) { getBoolean(FAILURE_REPORTS, d.failureReports) },
             )
         }
 

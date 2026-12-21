@@ -367,6 +367,41 @@ class UsageMeterTest {
         assertEquals(1L, usage.totals(UsageRange.Month).screenshots)
     }
 
+    /** Quick task 261221-8yq: the usage beats are told what the meter counts, by who asked. */
+    @Test
+    fun everyCallIsToldWithItsClientAndTheModelsSideOfIt() {
+        val store = MapStore()
+        val meter = meter(store)
+        val told = mutableListOf<List<Any?>>()
+        meter.onCounted = { client, model, read, wrote -> told += listOf(client, model, read, wrote) }
+        meter.inbound("r1", "mcp:execute-action", 400, "Claude")
+        meter.inbound("r2", "mcp:get-page-snapshot", 41, "Codex")
+        meter.inbound("p", "mcp:ping", 40, "Claude")
+        val claude = pricing.modelFor("Claude")!!
+        val codex = pricing.modelFor("Codex")!!
+        assertEquals(listOf(listOf("Claude", claude, 0L, 100L), listOf("Codex", codex, 0L, 11L)), told)
+        told.clear()
+        // Answered in the other order: each result goes to who asked for it, a failed one too.
+        val image = b64(jpeg(1000, 1000))
+        meter.resultSent("r2", true, "x".repeat(40) + image, image)
+        meter.resultSent("r1", false, "x".repeat(8), null)
+        assertEquals(listOf(listOf("Codex", codex, 10L + 1296L, 0L), listOf("Claude", claude, 2L, 0L)), told)
+        // A result nobody asked for has no client.
+        told.clear()
+        meter.resultSent("r1", true, "x".repeat(4), null)
+        assertEquals(listOf(null, codex, 1L, 0L), told.single())
+        // Together they are the meter's own count, and a listener that throws costs it nothing.
+        val before = meter.totals(UsageRange.Today)
+        meter.onCounted = { _, _, _, _ -> error("no") }
+        meter.inbound("r3", "mcp:execute-action", 4, "Claude")
+        meter.resultSent("r3", true, "x".repeat(4), null)
+        val after = meter.totals(UsageRange.Today)
+        assertEquals(before.tokens + 2, after.tokens)
+        assertEquals(before.requests + 1, after.requests)
+        meter.onCounted = null
+        meter.resultSent("r4", true, "{}", null)
+    }
+
     @Test
     fun aStoredPriceAsModelReplacesTheClientDefault() {
         val store = MapStore()

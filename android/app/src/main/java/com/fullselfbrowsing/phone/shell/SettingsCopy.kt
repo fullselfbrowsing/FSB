@@ -30,10 +30,11 @@ internal object SettingsCopy {
     const val CONNECTION = "Connection"
     const val SESSIONS = "Sessions and storage"
     const val AGENT = "Agent and safety"
+    const val PRIVACY = "Privacy and telemetry"
     const val DATA = "Data and about"
 
     /** The groups, in the order the tab shows them (D-01). */
-    val GROUPS = listOf(APPEARANCE, CONNECTION, SESSIONS, AGENT, DATA)
+    val GROUPS = listOf(APPEARANCE, CONNECTION, SESSIONS, AGENT, PRIVACY, DATA)
 
     // Appearance: the labels the tab had before.
     const val THEME = "Theme"
@@ -221,6 +222,17 @@ internal object SettingsCopy {
             DevicePinBlock.NotInUse -> LOCK_PIN_NOT_IN_USE to true
             null -> null
         }
+
+    // Privacy and telemetry (quick task 261221-8yq): the extension's own labels, with the phone's words in the hints.
+    const val USAGE_REPORTS = "Send anonymous usage data"
+    const val USAGE_REPORTS_HINT = "Tokens used, MCP client name, active agent count. No screen content, app names, " +
+        "prompts or typed text."
+    const val FAILURE_REPORTS = "Share failure diagnostics"
+    const val FAILURE_REPORTS_HINT = "Help us make FSB better by sharing counts of failed actions and their causes. These " +
+        "reports exclude screen content, transcripts and tool inputs."
+    const val FAILURE_REPORTS_OFF = "Disabled while usage reporting is off"
+    const val POLICY = "Read full policy"
+    const val NO_BROWSER = "This phone could not open that page."
 
     // Data and about.
     const val RESET_USAGE = "Reset usage metrics"

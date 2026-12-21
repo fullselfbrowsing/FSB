@@ -104,6 +104,7 @@ import com.fullselfbrowsing.phone.shell.OwnScreen
 import com.fullselfbrowsing.phone.shell.PairScanActivity
 import com.fullselfbrowsing.phone.shell.ReplyGrantActivity
 import com.fullselfbrowsing.phone.shell.VaultSurface
+import com.fullselfbrowsing.phone.telemetry.Telemetry
 import com.fullselfbrowsing.phone.trigger.LiveTriggers
 import com.fullselfbrowsing.phone.vault.LockState
 import com.fullselfbrowsing.phone.vault.VaultController
@@ -248,6 +249,11 @@ class PhoneAccessibilityService : AccessibilityService() {
     private lateinit var notifier: AgentNotifier
     /** The volume chord's MediaSession, which exists only while Volume down x3 is on in Settings. */
     private val volumeKill = Attached({ VolumeChord { stopAgent() }.attach(this) }, MediaSession::release)
+    /** Anonymous usage and failure counts (quick task 261221-8yq). It sends on a thread of its own, never on a caller's. */
+    private val telemetryLazy = lazy {
+        Telemetry(applicationContext) { if (bridge.lease.held(SystemClock.elapsedRealtime())) 1 else 0 }
+    }
+    private val telemetry by telemetryLazy
     /** Held here: SharedPreferences keeps its listeners weakly, and a listener in a local would stop firing. */
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> settingChanged(key) }
 
@@ -312,6 +318,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 HandsetState.waiting.value = false
                 badge.refresh()
                 refreshNotification()
+                telemetry.connected()
                 protectedSession.authSocketOpened()
             }
             client.onDisconnected = {
@@ -329,6 +336,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 if (client.isShutDown || !::observationHandler.isInitialized) closeSession() else grace.dropped()
                 changedPackages.clear()
                 triggers.clear()
+                telemetry.disconnected()
                 protectedSession.connectionLost()
             }
             client.onConfirmation = { raw ->
@@ -346,6 +354,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             client.onResultSent = { id, result, json ->
                 UsageMeter.current?.resultSent(id, result.success, json, result.payload["image"] as? String)
             }
+            client.onAnswered = { type, tool, argKeys, result -> telemetry.answered(type, tool, argKeys, result) }
             client.onRefusal = { code ->
                 if (code == "locked" || code == "pairing_lost" || code == "advanced_protection") {
                     stopAgent(when (code) {
@@ -421,7 +430,10 @@ class PhoneAccessibilityService : AccessibilityService() {
         // The access prefs load off the main thread. feedLaunchable below takes the same store, waiting only if the
         // load is still running, so it is in place before any event or agent call is handled (review IN-02).
         observationHandler.post { AppAccess.install(this) }
-        observationHandler.post { UsageMeter.install(this) }
+        observationHandler.post {
+            UsageMeter.install(this).onCounted = telemetry.counted
+            telemetry.started()
+        }
         // Quick task 261216-tr0 (D2, D5, D6): the Lock screen PIN's locked-usable copy is dropped at start when the
         // switch is off, the phone has no secure lock, or an older build wrote it. On the vault thread; no vault opens.
         VaultStore.tidyDevicePin(this)
@@ -773,6 +785,11 @@ class PhoneAccessibilityService : AccessibilityService() {
         capabilities.disconnect()
         volumeKill.apply(false)
         PhoneSettings.prefs(this).unregisterOnSharedPreferenceChangeListener(settingsListener)
+        if (telemetryLazy.isInitialized()) {
+            // Only its own: the next instance of the service may have put its own there.
+            UsageMeter.current?.let { if (it.onCounted === telemetry.counted) it.onCounted = null }
+            telemetry.close()
+        }
         badge.hide()
         if (active === this) {
             active = null
@@ -1038,8 +1055,9 @@ class PhoneAccessibilityService : AccessibilityService() {
     /**
      * A Settings choice changed, on the main thread. Volume down x3 attaches or releases the chord's MediaSession, a
      * retention or storage change sweeps the recordings at once. Reconnect automatically turned back on while the
-     * binding waits dials it, and turned off cancels a retry already queued. It never touches the pairing, the vault,
-     * the recordings' rows or app memory.
+     * binding waits dials it, and turned off cancels a retry already queued. A reporting switch clears what was counted
+     * before it and cancels a report in flight. It never touches the pairing, the vault, the recordings' rows or app
+     * memory.
      */
     private fun settingChanged(key: String?) {
         when (key) {
@@ -1054,6 +1072,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                     // (review A-IN-05). Off the main thread, as the bridge's lock may be held by a frame.
                     observationHandler.post { bridge.cancelRetry() }
                 }
+            PhoneSettings.USAGE_REPORTS, PhoneSettings.FAILURE_REPORTS -> telemetry.switched()
         }
     }
 

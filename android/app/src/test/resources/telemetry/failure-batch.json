@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "fsb_version": "0.1.0",
+  "failures": [
+    { "stage": "browser_action", "tool": "click", "reason": "target_not_found", "recovery": "unknown", "count": 2, "target_method": "reference" },
+    { "stage": "connection", "tool": "other", "reason": "bridge_unavailable", "recovery": "unknown", "count": 1 },
+    { "stage": "task", "tool": "task", "reason": "task_failed", "recovery": "unknown", "count": 1 },
+    { "stage": "effect_verification", "tool": "click", "reason": "effect_uncertain", "recovery": "unknown", "count": 1, "target_method": "coordinates" }
+  ]
+}

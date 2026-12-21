@@ -268,10 +268,20 @@ class UsageMeter(
     private var lastModel: String? = null
     private var prunedDay: LocalDate? = null
 
-    /** Request id to the model it was priced at, so its result is priced the same. The oldest goes past 256. */
-    private val pending = object : LinkedHashMap<String, String>() {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > MAX_PENDING
+    private class Asked(val client: String?, val model: String)
+
+    /** Request id to who asked and the model it was priced at, so its result counts as the same. The oldest goes past 256. */
+    private val pending = object : LinkedHashMap<String, Asked>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Asked>?): Boolean = size > MAX_PENDING
     }
+
+    /**
+     * Told of every request and result as it is counted, with its client's label or null, the model it is priced at,
+     * and the tokens that model read and wrote. For the anonymous usage beats (quick task 261221-8yq). The meter's own
+     * days, and Reset usage metrics, know nothing of it.
+     */
+    @Volatile
+    var onCounted: ((client: String?, model: String, modelInput: Long, modelOutput: Long) -> Unit)? = null
 
     private val changes = MutableStateFlow(0L)
 
@@ -295,8 +305,10 @@ class UsageMeter(
     fun inbound(id: String?, type: String, chars: Int, client: String?) {
         if (type == "mcp:ping" || type == "mcp:pong" || type == "device:paired") return
         val model = modelInEffect(client)
-        add(model) { textOut += textTokens(chars) }
-        if (id != null) pending[id] = model
+        val text = textTokens(chars)
+        add(model) { textOut += text }
+        if (id != null) pending[id] = Asked(client, model)
+        runCatching { onCounted?.invoke(client, model, 0, text) }
     }
 
     /**
@@ -305,7 +317,8 @@ class UsageMeter(
      */
     @Synchronized
     fun resultSent(id: String, success: Boolean, json: String, image: String?) {
-        val model = pending.remove(id) ?: knownPriceAs() ?: lastModel ?: UNKNOWN
+        val asked = pending.remove(id)
+        val model = asked?.model ?: knownPriceAs() ?: lastModel ?: UNKNOWN
         val text = textTokens(maxOf(0, json.length - (image?.length ?: 0)))
         val shot = image?.let(::jpegBounds)?.let { (w, h) ->
             val (rw, rh) = VisionTokens.resized(w, h, VisionTokens.tierFor(model))
@@ -320,6 +333,7 @@ class UsageMeter(
             requests += 1
             if (success) ok += 1
         }
+        runCatching { onCounted?.invoke(asked?.client, model, text + (shot ?: 0), 0) }
     }
 
     /** The buckets of the last [range] local days, today included, priced per model. */

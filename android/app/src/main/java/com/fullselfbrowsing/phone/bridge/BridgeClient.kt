@@ -85,6 +85,16 @@ class BridgeClient(
     /** A result written to the socket: only when [WebSocket.send] enqueued it, with the JSON that was sent. */
     var onResultSent: ((id: String, result: HandleResult, json: String) -> Unit)? = null
     /**
+     * The same result with what was asked: the frame's type, its tool, and the names of its arguments, never their
+     * values. For the anonymous failure counts (quick task 261221-8yq).
+     */
+    var onAnswered: ((type: String, tool: String?, argKeys: Set<String>, result: HandleResult) -> Unit)? = null
+    private class Asked(val type: String, val tool: String?, val argKeys: Set<String>)
+    /** What each unanswered frame asked, by its id, for [onAnswered]. The oldest goes past 256. */
+    private val asked = object : LinkedHashMap<String, Asked>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Asked>?): Boolean = size > MAX_ASKED
+    }
+    /**
      * Asked about every agent frame but the ping, before anything else reads it (quick task 261216-j18): a protected
      * session answers it, holds it with a `hold` result, or passes it with null. [replay] does not ask it again.
      */
@@ -297,8 +307,27 @@ class BridgeClient(
         val open = socket ?: return false
         val json = resultJson(id, answer)
         val sent = open.send(json)
-        if (sent) runCatching { onResultSent?.invoke(id, answer, json) }
+        if (sent) noteSent(id, answer, json)
         return sent
+    }
+
+    /** A result went out: the usage meter's hook, then the failure counts'. Neither can fail the call. */
+    private fun noteSent(id: String, answer: HandleResult, json: String) {
+        runCatching { onResultSent?.invoke(id, answer, json) }
+        val was = synchronized(asked) { asked.remove(id) } ?: return
+        runCatching { onAnswered?.invoke(was.type, was.tool, was.argKeys, answer) }
+    }
+
+    private fun noteAsked(type: String, text: String) {
+        if (onAnswered == null) return
+        runCatching {
+            val frame = org.json.JSONObject(text)
+            val id = EnvelopeCodec.field(text, "id") ?: return
+            val payload = frame.optJSONObject("payload")
+            val args = payload?.optJSONObject("params") ?: payload
+            val keys = args?.keys()?.asSequence()?.toSet().orEmpty()
+            synchronized(asked) { asked[id] = Asked(type, payload?.opt("tool") as? String, keys) }
+        }
     }
 
     /**
@@ -451,7 +480,10 @@ class BridgeClient(
         }
         if (pairingPurpose != null || type == "mcp:pong") return
         val metered = type.startsWith("mcp:") && type != "mcp:ping"
-        if (metered) runCatching { onInbound?.invoke(EnvelopeCodec.field(text, "id"), type, text.length, clientOf(text)) }
+        if (metered) {
+            runCatching { onInbound?.invoke(EnvelopeCodec.field(text, "id"), type, text.length, clientOf(text)) }
+            noteAsked(type, text)
+        }
         val refusals = mutableListOf<String>()
         val result = serializeRequest {
             if (webSocket !== socket || terminated || dropped) return@serializeRequest null
@@ -469,7 +501,7 @@ class BridgeClient(
             val answer = resultFilter?.invoke(id, result) ?: result
             if (answer.hold || (supervisor.selfDisabled && answer.success)) return
             val json = resultJson(id, answer)
-            if (webSocket.send(json) && metered) runCatching { onResultSent?.invoke(id, answer, json) }
+            if (webSocket.send(json) && metered) noteSent(id, answer, json)
         } finally {
             refusals.forEach { code -> onRefusal?.invoke(code) }
         }
@@ -625,6 +657,7 @@ class BridgeClient(
     companion object {
         const val PING_MS = 25_000L
         const val STALLED_AFTER = 5
+        private const val MAX_ASKED = 256
         private val ROUTED = setOf(
             "mcp:read-page",
             "mcp:get-dom",

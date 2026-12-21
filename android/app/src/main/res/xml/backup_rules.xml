@@ -13,4 +13,5 @@
     <exclude domain="sharedpref" path="phone-settings.xml" />
     <exclude domain="sharedpref" path="protected-session.xml" />
     <exclude domain="sharedpref" path="test-lock.xml" />
+    <exclude domain="sharedpref" path="phone-telemetry.xml" />
 </full-backup-content>

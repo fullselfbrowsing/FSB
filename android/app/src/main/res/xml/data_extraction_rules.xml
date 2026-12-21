@@ -16,6 +16,8 @@
     - protected-session.xml: whether FSB still owes this phone a confirmed lock, and the agent's latest interruption.
       Both describe this phone only.
     - test-lock.xml: the debug test lock screen's synthetic PIN, which belongs to this phone's test setup only.
+    - phone-telemetry.xml: the random install id of the anonymous usage reports, and counts not sent yet. The id belongs
+      to this phone, and a new phone is a new install.
     backup_rules.xml holds the same list for Android 11.
 -->
 <data-extraction-rules>
@@ -32,6 +34,7 @@
         <exclude domain="sharedpref" path="phone-settings.xml" />
         <exclude domain="sharedpref" path="protected-session.xml" />
         <exclude domain="sharedpref" path="test-lock.xml" />
+        <exclude domain="sharedpref" path="phone-telemetry.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="recordings" />
@@ -46,5 +49,6 @@
         <exclude domain="sharedpref" path="phone-settings.xml" />
         <exclude domain="sharedpref" path="protected-session.xml" />
         <exclude domain="sharedpref" path="test-lock.xml" />
+        <exclude domain="sharedpref" path="phone-telemetry.xml" />
     </device-transfer>
 </data-extraction-rules>

@@ -30,7 +30,7 @@ class AgentSettingsTest {
     private val writable = listOf("theme", "pillPosition", "highlights", "ripples", "screenshotPx")
     private val owners = listOf(
         "recording", "reconnect", "retentionDays", "storageMb", "volumeKill", "approvalSeconds", "wakeForAgent",
-        "autoUnlock", "autoLogin", "testLock", "appRules",
+        "autoUnlock", "autoLogin", "testLock", "usageReports", "failureReports", "appRules",
     )
 
     @Test
@@ -73,6 +73,10 @@ class AgentSettingsTest {
         assertEquals(mapOf("key" to "ripples", "value" to true, "type" to "boolean", "writable" to true), read("ripples").payload)
         assertEquals(listOf(720, 1080), read("screenshotPx").payload["values"])
         assertEquals(mapOf("key" to "wakeForAgent", "value" to false, "type" to "boolean", "writable" to false), read("wakeForAgent").payload)
+        // Quick task 261221-8yq: unlike the browser's, an agent cannot turn the reports off here either.
+        for (key in listOf("usageReports", "failureReports")) {
+            assertEquals(mapOf("key" to key, "value" to true, "type" to "boolean", "writable" to false), read(key).payload)
+        }
         for (key in owners) assertEquals(key, false, read(key).payload["writable"])
         for (key in writable) assertEquals(key, true, read(key).payload["writable"])
     }

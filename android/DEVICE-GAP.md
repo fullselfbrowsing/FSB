@@ -677,3 +677,17 @@ On 2026-12-21, quick task 261221-84k made session playback show the status pill.
 8. The 30 fps check of Phase 9 (RD-PLAYBACK-FPS, still unmeasured) now has the pill in every frame.
 
 The automated cover is `PillReelTest`, `IndicatorTest`, `VisualSessionTest`, `AdaptedToolsTest`, `SessionRecordingTest`, `RecordingTimelineTest`, `RecordingPlayerTest` and `SafetySupervisorTest` in `android/app/src/test`. Text has no width there, so how the pill's text looks in the player is seen on a phone only.
+
+### Anonymous telemetry
+
+On 2026-12-21, quick task 261221-8yq gave the app the anonymous usage and failure reports of FSB's extension. Nothing was installed or launched for it, so these checks were not run on a phone. They need a debug build, whose log has the tag `FsbTelemetry` with counts and status codes only. Watch it with `adb logcat -s FsbTelemetry`:
+
+1. About 30 seconds after FSB is turned on in Accessibility for the first time, one line says `events: 1` with status 200. Turning it off and on again adds none.
+2. With a terminal connected, make a few calls and one that fails, such as a `click` on a ref that is gone. Within about 5 and a half minutes there is one `failures:` line with status 204 and one `events:` line with status 200.
+3. Disconnect the terminal and wait 6 minutes: no new line.
+4. In Settings, turn "Send anonymous usage data" off. "Share failure diagnostics" goes off with it, cannot be moved, and its hint says why. Save, connect, and wait for a beat: no new line. Turn usage on again, and diagnostics is on as before.
+5. With the phone in airplane mode and the terminal on the cable, a beat logs `NeverLeft` for both. The next beat with a network sends them.
+6. "Read full policy" opens the policy in the browser.
+7. The `settings` tool reads `usageReports` and `failureReports` and answers `SETTING_READ_ONLY` to a change. It reaches a phone only through a hub of a build that has the tool.
+
+The automated cover is the `telemetry` tests in `android/app/src/test`, with `UsageMeterTest`, `BridgeClientTest`, `DriverLeaseTest`, `AgentSettingsTest`, `PhoneSettingsTest` and `SettingsCopyTest`. FSB's own validators accepted the two payloads in `android/app/src/test/resources/telemetry`. What they cannot show is Android's TLS to the real server, and the timing while the phone dozes.

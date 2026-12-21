@@ -59,6 +59,8 @@ internal class AgentSettings(
         Entry("autoUnlock", BOOLEAN, read = { it.phone.autoUnlock }),
         Entry("autoLogin", BOOLEAN, read = { it.phone.autoLogin }),
         Entry("testLock", BOOLEAN, read = { it.phone.testLock }),
+        Entry("usageReports", BOOLEAN, read = { it.phone.usageReports }),
+        Entry("failureReports", BOOLEAN, read = { it.phone.failureReports }),
         Entry(APP_RULES, "object", read = { rules() }),
     )
 

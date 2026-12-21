@@ -193,8 +193,46 @@ class SettingsCopyTest {
 
     @Test
     fun theGroupsComeInTheOrderTheOwnerChose() {
-        assertEquals(listOf("Appearance", "Connection", "Sessions and storage", "Agent and safety", "Data and about"),
+        assertEquals(listOf("Appearance", "Connection", "Sessions and storage", "Agent and safety", "Privacy and telemetry", "Data and about"),
             SettingsCopy.GROUPS)
+    }
+
+    /**
+     * Quick task 261221-8yq: the two reporting switches. Both go through the draft, and diagnostics shows off and cannot
+     * be moved while usage is off, with its own choice kept under it.
+     */
+    @Test
+    fun thePrivacyGroupHasTheTwoReportingSwitchesAndThePolicy() {
+        assertEquals("Send anonymous usage data", SettingsCopy.USAGE_REPORTS)
+        assertEquals("Share failure diagnostics", SettingsCopy.FAILURE_REPORTS)
+        assertEquals("Disabled while usage reporting is off", SettingsCopy.FAILURE_REPORTS_OFF)
+        assertEquals("Read full policy", SettingsCopy.POLICY)
+        assertTrue(SettingsCopy.USAGE_REPORTS_HINT.startsWith("Tokens used, MCP client name, active agent count."))
+        assertTrue(SettingsCopy.USAGE_REPORTS_HINT.contains("No screen content, app names, prompts or typed text."))
+        assertTrue(SettingsCopy.FAILURE_REPORTS_HINT.endsWith("These reports exclude screen content, transcripts and tool inputs."))
+        val tab = repoFile("$shell/SettingsTab.kt")
+        val group = tab.substringAfter("Group(SettingsCopy.PRIVACY) {").substringBefore("\n        }\n")
+        val steps = listOf(
+            "val usage = draft.phone.usageReports",
+            "Toggle(SettingsCopy.USAGE_REPORTS, usage) { setPhone(draft.phone.copy(usageReports = it)) }",
+            "Hint(SettingsCopy.USAGE_REPORTS_HINT)",
+            "Toggle(SettingsCopy.FAILURE_REPORTS, usage && draft.phone.failureReports, enabled = usage) {",
+            "setPhone(draft.phone.copy(failureReports = it))",
+            "Hint(if (usage) SettingsCopy.FAILURE_REPORTS_HINT else SettingsCopy.FAILURE_REPORTS_OFF)",
+            "Secondary(SettingsCopy.POLICY) {",
+            "openPage(context, Intent(Intent.ACTION_VIEW, Uri.parse(POLICY_URL)), SettingsCopy.NO_BROWSER)",
+        )
+        val at = steps.map { group.indexOf(it) }
+        assertTrue("$at", at.all { it >= 0 })
+        assertEquals(at.sorted(), at)
+        assertTrue(tab.contains("const val POLICY_URL = \"https://full-selfbrowsing.com/privacy#telemetry-disclosure\""))
+        // The switch itself takes the state, not only its colours.
+        val toggle = repoFile("$shell/ControlPanel.kt").substringAfter("internal fun Toggle(").substringBefore("\n}\n")
+        assertTrue(toggle.contains(".toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = change)"))
+        assertTrue(toggle.contains("Switch(checked, null, enabled = enabled)"))
+        // The save applies a flip itself, after it is stored: the service may be off.
+        val save = tab.substringAfter("    fun save(\n        context: Context,").substringBefore("\n    }\n")
+        assertTrue(save.indexOf("phone.save(context)") in 0 until save.indexOf("TelemetryGate.of(context).check()"))
     }
 
     @Test
@@ -367,8 +405,8 @@ class SettingsCopyTest {
     @Test
     fun theTabUsesTheCopyAndKeepsTheSecretAndTheMainThreadOutOfIt() {
         val tab = repoFile("$shell/SettingsTab.kt")
-        // The five groups, in order, and the version line after the last of them.
-        val groups = listOf("APPEARANCE", "CONNECTION", "SESSIONS", "AGENT", "DATA").map { tab.indexOf("Group(SettingsCopy.$it)") }
+        // The six groups, in order, and the version line after the last of them.
+        val groups = listOf("APPEARANCE", "CONNECTION", "SESSIONS", "AGENT", "PRIVACY", "DATA").map { tab.indexOf("Group(SettingsCopy.$it)") }
         assertTrue(groups.toString(), groups.all { it >= 0 })
         assertEquals(groups.sorted(), groups)
         assertTrue(tab.indexOf("Text(\"▽\"") > groups.last())
@@ -417,11 +455,11 @@ class SettingsCopyTest {
         assertTrue(tab.contains("Settings.ACTION_APP_NOTIFICATION_SETTINGS"))
         assertTrue(tab.contains("LifecycleEventEffect(Lifecycle.Event.ON_RESUME)"))
         assertTrue(tab.contains("Settings.ACTION_ACCESSIBILITY_SETTINGS"))
-        // Review B-IN-05: both system pages open through one guarded call, never a bare startActivity.
-        assertTrue(tab.contains("openSettingsPage(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)"))
-        assertTrue(tab.contains("openSettingsPage(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)"))
+        // Review B-IN-05: both system pages and the policy open through one guarded call, never a bare startActivity.
+        assertTrue(tab.contains("openPage(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)"))
+        assertTrue(tab.contains("openPage(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)"))
         assertEquals(1, Regex(Regex.escape("startActivity(")).findAll(tab).count())
-        val open = tab.substringAfter("private fun openSettingsPage(").substringBefore("\n}\n")
+        val open = tab.substringAfter("private fun openPage(").substringBefore("\n}\n")
         assertTrue(open.contains("runCatching { context.startActivity(intent) }.onFailure {"))
         assertTrue(open.contains("SettingsCopy.NO_SETTINGS_PAGE"))
         // Pitfall 5: the usage file changes on every agent call; only Price as, or a clear, reaches the draft.
@@ -481,8 +519,8 @@ class SettingsCopyTest {
         assertEquals(4, Regex(Regex.escape("Toggle(")).findAll(block).count())
         assertFalse(block.contains("startActivity("))
         assertFalse(block.contains("Group("))
-        // The groups and the one guarded system-page open are as hhy pinned them.
-        assertEquals(5, Regex(Regex.escape("Group(SettingsCopy.")).findAll(tab).count())
+        // The groups and the one guarded page open.
+        assertEquals(6, Regex(Regex.escape("Group(SettingsCopy.")).findAll(tab).count())
         assertEquals(1, Regex(Regex.escape("startActivity(")).findAll(tab).count())
 
         // The PIN is made on the first save with Test lock screen on, after the switch itself is stored, and only there.

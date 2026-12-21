@@ -275,12 +275,13 @@ flowchart LR
 
 </details>
 <details>
-<summary><strong>Settings</strong> · appearance, connection, storage, safety, and about</summary>
+<summary><strong>Settings</strong> · appearance, connection, storage, safety, telemetry, and about</summary>
 
 - **Appearance.** Theme, where the status pill docks, animated action highlights and tap ripples.
 - **Connection.** The name the terminal lists this phone under, its address, when the binding expires, Reconnect automatically, and Unpair this phone. Unpair never turns FSB on or off in Accessibility, and keeps the recordings, saved logins and app memory. Remove the phone on the terminal with `pair --phone --forget`.
 - **Sessions and storage.** Record sessions, keep recordings for 7, 30 or 90 days, a 128, 256 or 512 MB limit, Delete all recordings, and Clear app memory.
 - **Agent and safety.** Volume down ×3 kills the agent, an approval timeout of 10, 15 or 20 seconds (card payments and capabilities keep their own limits), Standard or Sharper agent screenshots, up to 720 or 1080 px on the short edge, and Price as, the model that usage is priced at.
+- **Privacy and telemetry.** Send anonymous usage data and Share failure diagnostics, both on until you turn them off, and a link to FSB’s policy. [What is sent](#telemetry)
 - **Data and about.** Reset usage metrics, notifications, Accessibility settings, open-source licences and the version.
 
 The agent reads every one of these choices, and your app rules, with the `settings` tool. It can change only the theme, the pill’s place, highlights, ripples and the screenshot size.
@@ -318,6 +319,19 @@ The phone is yours, so the guardrails run on the phone, where a misled model can
 - **Screen text is data:** text from apps reaches the model inside untrusted-content markers.
 
 FSB for Android is installed over ADB, not from Google Play. Google Play’s Accessibility policy does not allow an app that carries out steps an agent plans. [Google Play decision](docs/android-distribution.md#google-play-decision)
+
+## Telemetry
+
+The app sends the same anonymous reports to `full-selfbrowsing.com` as FSB’s browser extension. Both are on by default.
+
+- **Usage:** token totals by agent (Claude or Codex, for example) and model, whether an agent is using the phone, the time to the minute, and a random ID made for this install. Token counts are estimates. A client FSB does not know is sent as `unknown`.
+- **Failure diagnostics:** counts of failed calls in fixed labels, such as `click` and `target_not_found`, with the app’s version and no ID.
+
+Neither holds screen content, app names, prompts, typed text, or anything from the vault. The reports go out about every five minutes while a terminal is connected. Without one the phone sends nothing, except a single report that the app was installed.
+
+To stop them, open **Settings** in the app, turn off **Send anonymous usage data** under **Privacy and telemetry**, and tap **Save**. That stops both reports and discards whatever was not sent yet. **Share failure diagnostics** turns off the second one alone. An agent can read both switches and change neither. The ID stays on the phone, out of backups and phone transfers, and goes when you uninstall the app or clear its data.
+
+[FSB’s privacy policy](https://full-selfbrowsing.com/privacy#telemetry-disclosure) says how long the reports are kept, and what the server does with the network address they come from: it looks up a rough region and does not keep the address. The policy is written for the browser extension.
 
 ## Status
 

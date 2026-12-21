@@ -28,6 +28,10 @@ class PhoneSettingsTest {
         assertEquals(PhoneSettings(true, 30, 256, true, 20, 720), defaults)
         assertEquals(20_000L, defaults.approvalMs)
         assertEquals("phone-settings", PhoneSettings.PREFS)
+        // Quick task 261221-8yq: both reports are on until the owner turns them off, as in FSB's extension.
+        assertTrue(defaults.usageReports && defaults.failureReports)
+        assertEquals("usageReports", PhoneSettings.USAGE_REPORTS)
+        assertEquals("failureReports", PhoneSettings.FAILURE_REPORTS)
     }
 
     @Test fun thirtyDaysAnd256MbAreTheRecordingStoresOwnLimits() {
@@ -49,6 +53,7 @@ class PhoneSettingsTest {
             reconnect = false, retentionDays = 7, storageMb = 512,
             volumeKill = false, approvalSeconds = 10, screenshotPx = 1080,
             wakeForAgent = true, autoLogin = true, testLock = true, autoUnlock = true,
+            usageReports = false, failureReports = false,
         )
         chosen.save(context)
         assertEquals(chosen, PhoneSettings.read(context, debug = true))
@@ -57,7 +62,7 @@ class PhoneSettingsTest {
                 PhoneSettings.RECONNECT, PhoneSettings.RETENTION_DAYS, PhoneSettings.STORAGE_MB,
                 PhoneSettings.VOLUME_KILL, PhoneSettings.APPROVAL_SECONDS, PhoneSettings.SCREENSHOT_PX,
                 PhoneSettings.WAKE_FOR_AGENT, PhoneSettings.AUTO_LOGIN, PhoneSettings.TEST_LOCK,
-                PhoneSettings.AUTO_UNLOCK,
+                PhoneSettings.AUTO_UNLOCK, PhoneSettings.USAGE_REPORTS, PhoneSettings.FAILURE_REPORTS,
             ),
             prefs.all.keys,
         )
@@ -137,6 +142,21 @@ class PhoneSettingsTest {
         wrong.values.forEach { it(all) }
         all.apply()
         assertEquals(PhoneSettings(), PhoneSettings.read(strictContext, debug = true))
+    }
+
+    @Test fun aReportingSwitchOfAnotherTypeReadsAsOff() {
+        // Quick task 261221-8yq: as upstream reads a malformed opt-out. Every other choice falls back to its default,
+        // and for these two that would send on a guess.
+        val strict = StrictPrefs()
+        val strictContext = object : ContextWrapper(null) {
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = strict
+        }
+        strict.edit().putString(PhoneSettings.USAGE_REPORTS, "true").apply()
+        assertEquals(PhoneSettings(usageReports = false), PhoneSettings.read(strictContext))
+        strict.edit().remove(PhoneSettings.USAGE_REPORTS).putInt(PhoneSettings.FAILURE_REPORTS, 1).apply()
+        assertEquals(PhoneSettings(failureReports = false), PhoneSettings.read(strictContext))
+        // A release build reports as a debug one does.
+        assertEquals(PhoneSettings(), PhoneSettings.read(context, debug = false))
     }
 
     @Test fun theThreeProtectedSessionSwitchesAreOffByDefault() {

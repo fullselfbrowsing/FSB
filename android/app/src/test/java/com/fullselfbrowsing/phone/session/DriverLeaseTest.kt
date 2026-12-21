@@ -28,6 +28,27 @@ class DriverLeaseTest {
         assertFalse(act("type"))
     }
 
+    /** Quick task 261221-8yq: the usage beat's active agent count. */
+    @Test
+    fun thePhoneIsHeldWhileItsAgentIsNotIdle() {
+        assertFalse(lease.held(now))
+        read()
+        assertFalse("a read takes nothing", lease.held(now))
+        act("click")
+        assertTrue(lease.held(now))
+        assertTrue(lease.held(now + DriverLease.IDLE_MS - 1))
+        assertFalse(lease.held(now + DriverLease.IDLE_MS))
+        assertTrue("asking changed nothing", lease.held(now))
+        refused("mcp:task-status", "complete_task")
+        assertFalse(lease.held(now))
+        act("click")
+        lease.clear()
+        assertFalse(lease.held(now))
+        // An agent with no name holds it too.
+        act("click", null)
+        assertTrue(lease.held(now))
+    }
+
     @Test
     fun theConnectionChecksAndListTabsAlwaysPass() {
         act("click")

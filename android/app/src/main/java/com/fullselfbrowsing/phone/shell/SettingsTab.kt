@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
@@ -56,6 +57,7 @@ import com.fullselfbrowsing.phone.bridge.TokenStore
 import com.fullselfbrowsing.phone.indicator.AgentNotifier
 import com.fullselfbrowsing.phone.record.UsageMeter
 import com.fullselfbrowsing.phone.session.TestLockPin
+import com.fullselfbrowsing.phone.telemetry.TelemetryGate
 import com.fullselfbrowsing.phone.vault.VaultStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -81,6 +83,9 @@ internal data class SettingsDraft(val look: PhoneAppearance, val phone: PhoneSet
      * PIN's locked-usable copy at once, and one that turns it on writes the copy from the vault's one valid entry, the
      * only way besides the Vault tab's own save that one is written. Turning it off and on never resets the breaker.
      * [switched] is VaultStore.autoUnlockSwitched, which a test replaces.
+     *
+     * A flipped reporting switch clears what was counted before it here, as the service's listener does, because the
+     * service may be off (quick task 261221-8yq).
      */
     fun save(
         context: Context,
@@ -89,6 +94,7 @@ internal data class SettingsDraft(val look: PhoneAppearance, val phone: PhoneSet
         val wasOn = PhoneSettings.read(context).autoUnlock
         look.save(context)
         phone.save(context)
+        runCatching { TelemetryGate.of(context).check() }
         if (phone.testLock) TestLockPin.ensure(context)
         if (priceAsRead) UsageMeter.savePriceAs(context, priceAs)
         if (!phone.autoUnlock) switched(context, false)
@@ -139,8 +145,8 @@ private fun storedPriceAs(prefs: SharedPreferences): String? =
     prefs.getString(UsageMeter.PRICE_AS, null)?.trim()?.takeIf { it.isNotEmpty() }
 
 /**
- * The control panel's Settings tab, in five groups: Appearance, Connection, Sessions and storage, Agent and safety,
- * and Data and about, with the version line last. Every choice goes through [change], so the panel's Save bar saves
+ * The control panel's Settings tab, in six groups: Appearance, Connection, Sessions and storage, Agent and safety,
+ * Privacy and telemetry, and Data and about, with the version line last. Every choice goes through [change], so the panel's Save bar saves
  * it. The four actions, Unpair, Delete all recordings, Clear app memory and Reset usage metrics, ask once, run at
  * once and say what came of them.
  *
@@ -241,6 +247,20 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
             if (BuildConfig.DEBUG) ProtectedSessions(draft.phone) { setPhone(it) }
         }
 
+        Group(SettingsCopy.PRIVACY) {
+            val usage = draft.phone.usageReports
+            Toggle(SettingsCopy.USAGE_REPORTS, usage) { setPhone(draft.phone.copy(usageReports = it)) }
+            Hint(SettingsCopy.USAGE_REPORTS_HINT)
+            // Off with usage, and back as it was when usage is turned on again: the owner's own choice is kept.
+            Toggle(SettingsCopy.FAILURE_REPORTS, usage && draft.phone.failureReports, enabled = usage) {
+                setPhone(draft.phone.copy(failureReports = it))
+            }
+            Hint(if (usage) SettingsCopy.FAILURE_REPORTS_HINT else SettingsCopy.FAILURE_REPORTS_OFF)
+            Secondary(SettingsCopy.POLICY) {
+                openPage(context, Intent(Intent.ACTION_VIEW, Uri.parse(POLICY_URL)), SettingsCopy.NO_BROWSER)
+            }
+        }
+
         Group(SettingsCopy.DATA) {
             DangerAction(SettingsCopy.RESET_USAGE, SettingsCopy.RESET_TITLE, SettingsCopy.RESET_BODY,
                 SettingsCopy.RESET_CONFIRM) {
@@ -253,7 +273,7 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
             }
             NotificationsRow(notificationShows)
             Secondary(SettingsCopy.ACCESSIBILITY) {
-                openSettingsPage(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                openPage(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             LicencesRow()
             Text("▽" + remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() },
@@ -456,18 +476,22 @@ private fun NotificationsRow(shows: Boolean?) {
         if (activity != null && NotificationAsk.askFromSettings(Build.VERSION.SDK_INT, granted, askedBefore)) {
             activity.askForNotificationsFromSettings()
         } else {
-            openSettingsPage(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            openPage(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
         }
     }
 }
 
+/** FSB's privacy policy, at its part about usage statistics and failure diagnostics. */
+private const val POLICY_URL = "https://full-selfbrowsing.com/privacy#telemetry-disclosure"
+
 /**
- * Opens one of Android's settings pages. A build without that page says so in a toast, rather than throwing out of
- * the click and taking the app's process, and the accessibility service in it, down (review B-IN-05).
+ * Opens one of Android's settings pages, or the policy in the browser. A build without that page says so in a toast,
+ * rather than throwing out of the click and taking the app's process, and the accessibility service in it, down
+ * (review B-IN-05).
  */
-private fun openSettingsPage(context: Context, intent: Intent) {
+private fun openPage(context: Context, intent: Intent, missing: String = SettingsCopy.NO_SETTINGS_PAGE) {
     runCatching { context.startActivity(intent) }.onFailure {
-        Toast.makeText(context.applicationContext, SettingsCopy.NO_SETTINGS_PAGE, Toast.LENGTH_SHORT).show()
+        Toast.makeText(context.applicationContext, missing, Toast.LENGTH_SHORT).show()
     }
 }

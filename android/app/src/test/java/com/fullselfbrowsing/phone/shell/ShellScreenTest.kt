@@ -333,7 +333,7 @@ class ShellScreenTest {
         // The Settings tab's link went with the move; the Rules tab's pending card keeps its own.
         assertEquals(1, Regex("Enable agent notifications").findAll(panel).count())
         assertTrue(panel.substringAfter("private fun PendingCard(").contains("Enable agent notifications"))
-        assertTrue(panel.contains("internal fun Toggle(label: String, checked: Boolean, change: (Boolean) -> Unit)"))
+        assertTrue(panel.contains("internal fun Toggle(label: String, checked: Boolean, enabled: Boolean = true, change: (Boolean) -> Unit)"))
     }
 
     private fun repoFile(relative: String): String {
