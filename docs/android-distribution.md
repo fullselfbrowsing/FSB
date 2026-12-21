@@ -131,7 +131,20 @@ A connected phone is an entry in `list_browsers`, beside the Chrome and Safari e
 | `default` | Always `false` |
 | `usage` | A short note on how the shared tools work on a phone |
 
-A paired phone that is not connected is listed under `otherDevices` with a reason, `not_connected` or `binding_expired`, and a `usage` note. The note says how the phone comes back, or that it has to pair again, and names the command that removes its pairing: `node vendor/fsb/mcp/build/index.js pair --phone --forget <browser>`, with the name `list_browsers` shows. That phone then has to pair again before it can be used, and if it is connected under that name it is closed at its next call. A binding that ran out is removed at the first write of the pairing file more than a day after it ran out. A binding that never ran out and is no longer used stays until it is removed this way.
+A paired phone that is not connected is listed under `otherDevices` with a reason and a `usage` note:
+
+| `reason` | Meaning |
+|---|---|
+| `unpaired_on_phone` | You unpaired it in the FSB app. It has to pair again |
+| `stopped_on_phone` | You pressed Kill, or the app stopped the agent itself. `stoppedBy` says which: `owner_stopped`, `locked`, `advanced_protection` or `screen_injection`. FSB is off in Accessibility on the phone, and it has to be turned on there and paired again |
+| `binding_expired` | The pairing ran out. It has to pair again |
+| `not_connected` | The phone did not say why it left. It comes back by itself when the app connects, unless it was unpaired or stopped while it was out of reach, or by an app or server without this change |
+
+The first two are there because the phone says so in the last frame it sends before it closes its connection, `device:unpaired`, with the reason and the time and nothing else. The server takes it only from the phone's own authenticated connection, ends that pairing in `~/.fsb/phone-auth.json`, and closes the connection. An MCP server cannot start a conversation, so the agent reads it at its next call to the phone or at `list_browsers`: what happened, that there is nothing to diagnose, and to call `pair_phone` when you want the phone back. A call the phone had not answered yet says that it may have run. No call to a phone that is away is answered with advice about a browser extension. A pairing ended this way leaves the list by itself, at the next pairing or at the first write of the file more than a day later. A phone that pairs again gets a new name.
+
+An FSB server from before this change cannot read `~/.fsb/phone-auth.json` while such a pairing is in it: it lists no phones, and it refuses to pair one and leaves the file alone. Restart every MCP client after updating the server. The `fsb-mcp-server` 1.0.0 on npm is from before this change.
+
+For the other two reasons the note names the command that removes the pairing: `node vendor/fsb/mcp/build/index.js pair --phone --forget <browser>`, with the name `list_browsers` shows. That phone then has to pair again before it can be used, and if it is connected under that name it is closed at its next call. A binding that ran out is removed at the first write of the pairing file more than a day after it ran out. A binding that never ran out and is no longer used stays until it is removed this way.
 
 A phone is never the default target, and `default` in `list_browsers` never names one. A call that names no browser goes to a browser, as before. To work on the phone, name it once: `open_tab` with `browser: "android"`, or with the phone's key, moves the session to the phone. Later calls in that session that name no browser stay on the phone. Naming a browser moves the session back. `list_tabs` with `browser: "android"` reads the phone's open apps and moves the session to the phone, as `open_tab` does. With only a phone attached and the session in no browser, a call that names no browser is refused with `BROWSER_NOT_CONNECTED`, and the hint names `browser: "android"`.
 

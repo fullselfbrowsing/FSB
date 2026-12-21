@@ -31,6 +31,13 @@ The three `bridge.ts` doc comments the j18 lines left stale still describe the r
 
 The `settings` tool reaches a phone since 2026-12-21 (quick task 261221-5vr). Upstream's `mcp/src/tools/settings.ts` is unchanged: only our own `mcp/src/phone/tool-surface.ts` gained `'settings'` in `PHONE_ALLOWLIST`, and the phone answers in the extension's shapes.
 
+The server learns that a phone was unpaired or stopped since 2026-12-21 (quick task 261221-i8r). The words and the rules are in our own `mcp/src/phone/pairing-end.ts`, and the pairing's `endedBy` in our `mcp/src/phone/phone-auth.ts`. The upstream files changed are:
+
+- `mcp/src/bridge.ts` (13 lines added, 3 removed, comments included): the import; `_deviceBindingLive` also asks that the phone did not end the binding; and `_handlePhoneMessage`, right after the interruption, hands a `device:unpaired` frame from the socket the phone's slot holds to `notePairingEnd` and closes that slot.
+- `mcp/src/errors.ts` (5 added, 1 removed): the import; `extension_not_connected` names the phone before the browser's advice when a phone is paired, since with only a phone attached every tool stops there once it leaves; and `BROWSER_NOT_CONNECTED` for a phone gets the phone's own words. With no phone paired both read as upstream's.
+- `mcp/src/agent-bridge.ts` (8 added, 1 removed): the import, and in `sendBrowserMessage` and `sendBridgeAttempt` a call that failed because its phone left becomes a `BROWSER_NOT_CONNECTED` result. A blocking `trigger` still gets the thrown error for a phone that only dropped, because its recovery waits for that error.
+- `mcp/src/tools/browsers.ts` (9 added, 5 removed): the import, one clause of the `list_browsers` description, and the hint for a session whose phone is away.
+
 `android/app/src/main/assets/mcp-pricing-data.json` is upstream `extension/utils/mcp-pricing-data.json` at the pinned commit (sha256 082ec7a979d838907ac217578ea766204dbfb60fe1f14c8d166485a14dafcb12, the same bytes as `mcp/data/mcp-pricing-data.json`), with one `client_default_model` key removed: the second `OpenClaw` key, whose name ends in an emoji character, because the owner's rule is no emoji. The key it duplicated, `OpenClaw`, maps to the same model and stays. Nothing else is changed. `mcp/data/mcp-pricing-data.json` itself is unchanged.
 
 The files under `skills/fsb/` (`SKILL.md`, `USAGE.md`, `.mcp.json`, `.claude-plugin/plugin.json`, and `references/*.md`) were fetched read-only at the pinned commit. The build's last step, `scripts/stage-claude-skill.mjs`, reads them. No other path of that directory is vendored.
@@ -47,6 +54,8 @@ On 2026-12-21 the owner asked for the phone support to go into FSB itself. It is
 
 PR 226 merged into [PR 212](https://github.com/fullselfbrowsing/FSB/pull/212)'s branch on 2026-12-21, at `b51e9574f`. The change this tree got after that, the `settings` tool for a phone with the refusal words of quick tasks 261221-5q5, 261221-5vr and 261221-6gm, is `9933a1707` on the same branch, pushed at the owner's request.
 
-Until PR 212 merges, this tree is still what the app is built and tested against. A server change made here has to be made on that branch too; ask the owner before pushing there. That branch also has two server fixes that this tree does not have: `672dec232` and `e7c43e94c`. Once PR 212 merges, vendor again from `main`: the phone work is then upstream's own.
+PR 212 merged into `main` on 2026-12-21, at `e6c2de67d`, and npm's `fsb-mcp-server` 1.0.0 is that server. Vendor again from `main`: the phone work is then upstream's own. Until that is done this tree is still what the app is built and tested against, and it lacks two server fixes that `main` has: `672dec232` and `e7c43e94c`.
+
+A server change made here now needs a pull request of its own against `main`; ask the owner before opening one. Quick task 261221-i8r is such a change and is not upstream yet. A published server drops the phone's `device:unpaired` frame unread, so the app works with it as before.
 
 Do not push this tree itself to fullselfbrowsing/FSB.

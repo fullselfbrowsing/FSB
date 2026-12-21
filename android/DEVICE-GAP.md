@@ -374,7 +374,7 @@ The checks to make by hand, after installing a debug APK built from this source:
    - FSB's Accessibility state is unchanged;
    - Sessions still lists the recordings;
    - the vault still opens;
-   - the terminal's `list_browsers` shows the phone under `otherDevices` until `pair --phone --forget`;
+   - the terminal's `list_browsers` shows the phone under `otherDevices` as `unpaired_on_phone` until it pairs again (quick task 261221-i8r; `not_connected`, until `pair --phone --forget`, when FSB was off or the phone was not connected);
    - the same terminal pairs again with a new code, without restarting the service.
 
    Unpair once more while an agent session is live: the socket closes, and the session's row is kept as partial.
@@ -730,3 +730,15 @@ Older checks above name things as they were then. Rules is now Safeguard, Kill S
 - Android shows Kill twice when the notification is opened out: the red one, and its own as a backup.
 - Hours of calls made before this build are not in Today's graph. The totals are right.
 - The release APK grew from about 60 to 106 MB with every processor type in it.
+
+### Unpair and Kill reach the agent
+
+On 2026-12-21, quick task 261221-i8r made the phone say why before it ends its own pairing, and made the server tell the agent. It is covered by unit tests, and by `scripts/check-lan-interop.mjs`, which runs the phone's own client on the desktop JVM against the real Wi-Fi listener: stopped as Kill stops it, the client got its answer and the reason through before its socket closed. It was not run on a phone or an emulator, and no MCP client was asked.
+
+**To check by hand,** with a build of this source on the phone, the server of this source, and every MCP client restarted:
+
+1. Have the agent read the phone, then tap Unpair in Settings and ask it to go on. It says the phone was unpaired on the phone and offers to pair again with `pair_phone`. It does not look for a fault in the connection. `list_browsers` lists the phone as `unpaired_on_phone`.
+2. Pair again and press Kill in the notification while the agent is in the middle of a call. It says the phone was stopped, that FSB has to be turned on in Accessibility, and that the call may have run. `list_browsers` lists the phone as `stopped_on_phone` with `stoppedBy` `owner_stopped`. The agent stops on the phone as fast as before.
+3. Pair again: the pairings from 1 and 2 are gone from `otherDevices`.
+4. Lock the phone with waking off and send a call: the agent reads that the phone was locked.
+5. Turn off the phone's Wi-Fi, unpair, and turn it on again. The phone could not say anything: it is listed as `not_connected`, with a note that it may have been unpaired.
