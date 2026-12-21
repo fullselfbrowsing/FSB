@@ -204,7 +204,8 @@ export function wakeTargetFor(
   }
 
   // Nothing ties the call: it goes to the default browser, if one is here.
-  if (attached.size > 0) return null;
+  // A phone is never the default, so one being attached does not count.
+  if ((roster ?? []).some((entry) => entry.kind !== 'android')) return null;
   const latest = sleepingBrowsersOf(bridge)[0];
   return latest
     ? {
@@ -234,7 +235,7 @@ function canGoOn(bridge: WebSocketBridge, target: WakeTarget): boolean {
   if (target.servedBy === 'this') return false;
   const roster = rosterOf(bridge) ?? [];
   return target.servedBy === 'any'
-    ? roster.length > 0
+    ? roster.some((entry) => entry?.kind !== 'android')
     : roster.some((entry) => entry?.kind === 'safari');
 }
 

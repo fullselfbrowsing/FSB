@@ -1868,6 +1868,37 @@ describe('what a phone may be sent, whoever sends it', { concurrency: false }, (
     });
   });
 
+  test('a session that ends releases its agent without writing to its phone, on the hub and through a relay', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      const phone = await stage.usbPhone(hub, record);
+      const relay = await stage.relayOf(hub);
+      const key = keyFor(record);
+      for (const bridge of [hub, relay]) {
+        const session = new AgentScope({ environment: {} });
+        const call = callAs(bridge, session, key);
+        await phone.answer('mcp:get-tabs', { success: true, tabs: [] });
+        assert.equal((await call).success, true);
+        await phone.settle();
+        const written = phone.frames.length;
+
+        assert.equal(await session.releaseAll(bridge, 'mcp-session-closed'), 0, 'no browser had it to release');
+        await phone.settle();
+        assert.equal(phone.frames.length, written, 'nothing more was written to the phone');
+        assert.equal(hub.isIdle(), true);
+      }
+      // A relay that goes away: its places against the phone are given back at
+      // once, and the hub has no release of its own to send there later.
+      relay.disconnect();
+      assert.equal(await until(() => claimedAgentIds().length === 1), true);
+      const pending = hub as unknown as { relayAgents: Map<string, unknown>; relayAgentReleaseTimers: Map<string, unknown> };
+      assert.equal(pending.relayAgents.size, 0);
+      assert.equal(pending.relayAgentReleaseTimers.size, 0);
+    });
+  });
+
   test('the client inventory is pushed to the browsers and to no phone', async () => {
     const record = device();
     seed([record]);

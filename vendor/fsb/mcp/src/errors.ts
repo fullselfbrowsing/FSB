@@ -381,7 +381,9 @@ function buildLayeredDetail(
         return {
           detected: LAYER_LABELS.extension,
           why: `No browser is attached. The last one was ${safariAsleepWhy(fsbResult, `FSB in Safari (${browserName || 'safari'})`)}`,
-          nextAction: SAFARI_WAKE_NEXT_ACTION,
+          nextAction: onlyPhonesConnected(connectedBrowsers)
+            ? `${SAFARI_WAKE_NEXT_ACTION} ${PHONE_ONLY_HINT}`
+            : SAFARI_WAKE_NEXT_ACTION,
         };
       }
       if (isBridgeOwnershipError(fsbResult, errorMsg)) {

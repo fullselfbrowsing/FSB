@@ -197,6 +197,16 @@ describe('the phone adapter: refusals', () => {
     assert.equal(phoneHook(CHROME, { type, payload }), null);
   });
 
+  test('the release upstream sends when a session ends is not sent to a phone', () => {
+    // AgentScope.releaseAll sends it to every browser the session registered in.
+    // The hub answers agent:register for a phone, so the phone holds no agent to release.
+    const type = 'agent:release';
+    const payload = { agentId: 'agent-1', reason: 'mcp-session-closed' };
+    assert.equal(phoneFrameRefusal(type, payload)?.errorCode, NOT_ON_PHONE);
+    assert.equal(refused(phoneHook(PHONE, { type, payload })).errorCode, NOT_ON_PHONE);
+    assert.equal(phoneHook(CHROME, { type, payload }), null);
+  });
+
   test('a message type or an action nothing knows is refused, named by what it was', () => {
     const unknownType = refused(adaptForPhone({ type: 'mcp:made-up', payload: { anything: 1 } }));
     assert.equal(unknownType.errorCode, NOT_ON_PHONE);
