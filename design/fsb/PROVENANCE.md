@@ -88,3 +88,14 @@ The screens grouped "In Android's settings", and the camera and notification que
 The onboarding's icons, in `android/app/src/main/res/drawable/`, are drawn from the SVGs in `onboarding/html/Main.html`:
 
 - Font Awesome Free icons, by Fonticons, Inc., CC BY 4.0 (`icons/fontawesome-LICENSE.txt`): `ic_ob_arrow_right`, `ic_ob_bell`, `ic_ob_bolt`, `ic_ob_check`, `ic_ob_circle_check`, `ic_ob_circle_info`, `ic_ob_circle_xmark`, `ic_ob_clock`, `ic_ob_clock_regular`, `ic_ob_comment`, `ic_ob_compass`, `ic_ob_ellipsis_vertical`, `ic_ob_forward`, `ic_ob_gear`, `ic_ob_hand_pointer`, `ic_ob_laptop`, `ic_ob_mobile`, `ic_ob_plug`, `ic_ob_power_off`, `ic_ob_qrcode`, `ic_ob_spinner`, `ic_ob_video_slash` and `ic_ob_wifi`. Each file says so in its first comment. `ic_ob_version` is the owner's own mark, the version triangle at a stroke of .8. The onboarding also reuses `ic_back`, `ic_chevron`, `ic_external`, `ic_shield_half` and `ic_agent`, whose paths are the design's own.
+
+## Locked phone and privacy screen design
+
+`locked/` holds the owner's design for an agent working on a phone FSB woke, handed over on 2026-12-22 as `FSB for Android changes.zip` (SHA-256 `79eaff9108bbefbb21a4ae2aaf52405e17eee30a17d768bd3de28de982224ae6`). It is the visual source for the touch-to-lock layer and the privacy screen since quick task 261222-me6. `locked/html/TouchToLock.html` replaces `phone/html/TouchToLock.html`, which stays as the record of the pill it had before.
+
+- `locked/html/TouchToLock.html`: the orange line around the screen and its tab, over the app the agent works in.
+- `locked/html/PrivacyScreen.html`: the full cover of glowing pixels. Every pixel, letter, delay and keyframe is inline. `scripts/build-privacy-pixels.mjs` writes `android/app/src/main/java/com/fullselfbrowsing/phone/session/PrivacyPixels.kt` from it, and `PrivacyPixelsTest` reads the page again and fails if the two differ.
+- `locked/html/LockScreen.html`, dark, and `LockScreenLight.html`: Android's own lock screen with FSB's existing notification. Nothing in the app draws it.
+- `locked/README.md` and `locked/screens.csv`: the design's own notes and its list of screens, which also names the pages left out here.
+
+As with `phone/`, the files are byte for byte from the zip and nothing in the app loads them. The zip's pictures, its film and its editable sources are not in git. Its Settings pages are left out too: all but the Agent and safety page are the Settings design's own. `html/assets/` carries the same fonts, licences and `page.css` as `phone/html/assets/`, byte for byte.
