@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
 import android.animation.ValueAnimator
+import android.content.Context
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Shader
@@ -63,13 +64,16 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.R
+import com.fullselfbrowsing.phone.bridge.PendingPair
 import com.fullselfbrowsing.phone.indicator.ColorTransition
 import com.fullselfbrowsing.phone.indicator.CssMotion
 import com.fullselfbrowsing.phone.indicator.FloatTransition
 import com.fullselfbrowsing.phone.indicator.Transitioned
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import java.io.File
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -309,8 +313,9 @@ internal class OnboardingHost(start: Onboarding, reduced: Boolean) {
  *
  * Whether FSB is on is read again whenever the service starts or stops and whenever the app comes back, so Access
  * opens the moment it is (D-14). Done, paired or skipped, writes the onboarded flag (D-18). Leaving Allow for Pair, by
- * Back, Don't pair or Scan a fresh code, drops the code and the last Wi-Fi failure. Skip on a phone that already has a
- * binding goes back to the panel through [actions] instead of the skipped Done (UD-25).
+ * Don't pair, Back, a swipe, a key, the rail or Scan a fresh code, drops the code and the last Wi-Fi failure, and
+ * withdraws a pairing still in flight (review CR-51, D-24). Skip on a phone that already has a binding goes back to the
+ * panel through [actions] instead of the skipped Done (UD-25).
  */
 @Composable
 internal fun OnboardingPages(entry: ObStep, model: OnboardingModel, actions: OnboardingActions, focusReady: Boolean, backLeaves: Boolean) {
@@ -337,10 +342,15 @@ internal fun OnboardingPages(entry: ObStep, model: OnboardingModel, actions: Onb
     LaunchedEffect(on) {
         if (host.flow.on != on) host.update { it.copy(on = on) }
     }
+    // Every way from Allow back to Pair comes here before the step changes, while Allow's pairing is still the flow's.
     DisposableEffect(host, model) {
-        val forget: (ObStep, ObStep) -> Unit = { from, to -> if (from == ObStep.Allow && to == ObStep.Pair) model.forget() }
-        host.leaving += forget
-        onDispose { host.leaving -= forget }
+        val leave: (ObStep, ObStep) -> Unit = { from, to ->
+            if (from == ObStep.Allow && to == ObStep.Pair) {
+                if (host.flow.pair == PairState.Busy) model.withdraw { sent -> withdrawPairing(context, sent) } else model.forget()
+            }
+        }
+        host.leaving += leave
+        onDispose { host.leaving -= leave }
     }
     val stepActions = remember(host, actions) {
         OnboardingActions(
@@ -360,6 +370,15 @@ internal fun OnboardingPages(entry: ObStep, model: OnboardingModel, actions: Onb
             ObStep.Done -> DoneStep(host, stepActions)
         }
     }
+}
+
+/**
+ * Withdraws the pairing Allow sent at binding version [sent] (review CR-51, D-24). The running service withdraws it from
+ * the bridge and deletes the code it saved; with no service running, the saved code is all there is to withdraw.
+ */
+private fun withdrawPairing(context: Context, sent: Long) {
+    val service = PhoneAccessibilityService.active
+    if (service != null) service.cancelPair(sent) else File(context.filesDir, PendingPair.FILE).delete()
 }
 
 /**

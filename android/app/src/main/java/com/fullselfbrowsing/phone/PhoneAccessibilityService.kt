@@ -104,6 +104,7 @@ import com.fullselfbrowsing.phone.shell.AgentSettings
 import com.fullselfbrowsing.phone.shell.ConfirmationActivity
 import com.fullselfbrowsing.phone.shell.ConsentActivity
 import com.fullselfbrowsing.phone.shell.NoticeCopy
+import com.fullselfbrowsing.phone.shell.OnboardingFlow
 import com.fullselfbrowsing.phone.shell.OwnScreen
 import com.fullselfbrowsing.phone.shell.ReplyGrantActivity
 import com.fullselfbrowsing.phone.shell.ShellCopy
@@ -1154,6 +1155,21 @@ class PhoneAccessibilityService : AccessibilityService() {
             refreshNotification()
         }
         if (::observationHandler.isInitialized) observationHandler.post(work) else Thread(work, "fsb-unpair").start()
+    }
+
+    /**
+     * Don't pair, or any other way from the onboarding's Allow back to Pair while its pairing is in flight (review
+     * CR-51, D-24). Called on the main thread. A code saved for the service to send is deleted at once, so no later start
+     * pairs with it. Then, on the observation thread as Unpair's work is, the bridge withdraws the pairing's socket and
+     * a binding from before dials again. When there was nothing to withdraw and a binding has landed since Allow sent
+     * the pairing at [sentVersion], that binding is ended as Unpair ends one, with its owner_unpaired frame.
+     */
+    internal fun cancelPair(sentVersion: Long) {
+        File(filesDir, PendingPair.FILE).delete()
+        val work = Runnable {
+            if (!bridge.cancelPair() && OnboardingFlow.paired(HandsetState.bound.value, HandsetState.bindingVersion.value, sentVersion)) unpair()
+        }
+        if (::observationHandler.isInitialized) observationHandler.post(work) else Thread(work, "fsb-cancel-pair").start()
     }
 
     /**

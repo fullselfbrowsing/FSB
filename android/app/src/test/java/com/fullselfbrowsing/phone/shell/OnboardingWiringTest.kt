@@ -268,8 +268,15 @@ class OnboardingWiringTest {
         for (pin in listOf("HandsetState.onboarded(context)", "model.forget()", "OnboardingFlow.restored(", "rememberFsbOn()",
             "HandsetState.bound.value", "WelcomeStep(", "AccessStep(", "PairStep(", "AllowStep(", "DoneStep("))
             assertTrue(pin, code.contains(pin))
-        // The code is dropped only on the way from Allow back to Pair, and Skip on a bound phone leaves (UD-25).
-        assertTrue(code.contains("if (from == ObStep.Allow && to == ObStep.Pair) model.forget()"))
+        // The code is dropped only on the way from Allow back to Pair, which every route takes through the one leave hook:
+        // Don't pair, Back, a swipe, a key and the rail. A pairing in flight is withdrawn there, through the service, or by
+        // deleting the code saved for it when no service runs; anything else forgets the code (review CR-51, D-24).
+        val leave = code.substringAfter("val leave: (ObStep, ObStep) -> Unit = { from, to ->", "").substringBefore("host.leaving += leave")
+        assertTrue(leave, leave.contains("if (from == ObStep.Allow && to == ObStep.Pair) {"))
+        assertTrue(leave, leave.contains(
+            "if (host.flow.pair == PairState.Busy) model.withdraw { sent -> withdrawPairing(context, sent) } else model.forget()"))
+        assertTrue(code.contains("if (service != null) service.cancelPair(sent) else File(context.filesDir, PendingPair.FILE).delete()"))
+        assertFalse(code.contains("if (from == ObStep.Allow && to == ObStep.Pair) model.forget()"))
         assertTrue(code.contains("if (HandsetState.bound.value) actions.skip() else host.update { it.skip() }"))
         // Only the step and the skip flag are saved with the activity, never the code (UI-SPEC "What the screen may show").
         val saved = repoFile("$shell/OnboardingScreen.kt").readLines().filter { it.contains("rememberSaveable") }
@@ -283,6 +290,17 @@ class OnboardingWiringTest {
         val service = code(repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt"))
         val begin = service.substringAfter("fun beginPair(", "").substringBefore("\n    }\n")
         assertTrue(begin, begin.contains("): Boolean") && begin.contains("return true"))
+        // The service's withdraw: the saved code is deleted at once, then the bridge withdraws its pairing on the
+        // observation thread, and a binding that landed before that is ended as Unpair ends one (review CR-51).
+        val cancel = service.substringAfter("internal fun cancelPair(sentVersion: Long) {", "").substringBefore("\n    }\n")
+        val deleted = cancel.indexOf("File(filesDir, PendingPair.FILE).delete()")
+        assertTrue(cancel, deleted >= 0 && deleted < cancel.indexOf("observationHandler.post(work)"))
+        assertTrue(cancel, cancel.contains(
+            "if (!bridge.cancelPair() && OnboardingFlow.paired(HandsetState.bound.value, HandsetState.bindingVersion.value, sentVersion)) unpair()"))
+        // Allow takes the pairing's answer through the flow, which reads a late binding after Expired too (review CR-51).
+        val answer = code(repoFile("$shell/OnboardingAllow.kt"))
+        assertTrue(answer.contains("host.update { it.answered(model.paired(bound, version), failed) }"))
+        assertFalse(answer.contains("if (host.flow.pair != PairState.Busy) return@LaunchedEffect"))
         // Allow names its plane once, by its state, and speaks the core through the format string (UD-6, UD-30).
         val allowFile = repoFile("$shell/OnboardingAllow.kt")
         assertEquals(1, Regex(Regex.escape("ObPaneTitle(")).findAll(allowFile.readText()).count())

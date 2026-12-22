@@ -147,7 +147,24 @@ internal data class Onboarding(
     /** The finder in [state]. A read code goes through [found]. */
     fun scanned(state: ScanState): Onboarding = if (state == ScanState.Found) found() else copy(scan = state)
 
-    fun pairing(state: PairState): Onboarding = copy(pair = state)
+    /**
+     * Allow's pairing in [state]. Paired behind a skipped Done makes it the paired Done, so Done reads the binding that
+     * landed there (review CR-51).
+     */
+    fun pairing(state: PairState): Onboarding = copy(pair = state, skipped = skipped && state != PairState.Done)
+
+    /**
+     * Allow's pairing on its answer (line 630, D-16): Paired once a binding sent with it is stored, [paired], and Lost
+     * when a Wi-Fi pairing could not reach the computer, [failed]. Only a pairing that was sent takes an answer: one in
+     * flight, and one whose code ran out while it was, which still takes a binding that lands late, so Allow never
+     * shows Expired over a live binding (review CR-51). On any step, as every plane stays composed.
+     */
+    fun answered(paired: Boolean, failed: Boolean): Onboarding = when {
+        pair != PairState.Busy && pair != PairState.Expired -> this
+        paired -> pairing(PairState.Done)
+        pair == PairState.Busy && failed -> pairing(PairState.Lost)
+        else -> this
+    }
 
     /** The code ran out on Allow (line 672): the pairing is expired and the scan starts over. */
     fun expire(): Onboarding = copy(pair = PairState.Expired, scan = ScanState.Idle)

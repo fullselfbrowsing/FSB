@@ -102,12 +102,25 @@ internal class OnboardingModel : ViewModel() {
      */
     fun paired(bound: Boolean, version: Long): Boolean = sent >= 0L && OnboardingFlow.paired(bound, version, sent)
 
-    /** Drops the code and its frame, and the pairing sent with it, as Don't pair and Scan a fresh code do. */
+    /**
+     * Drops the code and its frame, and the memory of the pairing sent with it, as Scan a fresh code does. A pairing
+     * still in flight is [withdraw]n instead.
+     */
     fun forget() {
         scanned = null
         frozen = null
         sent = -1L
         HandsetState.pairFailed.value = false
+    }
+
+    /**
+     * Don't pair, and every other way from Allow back to Pair while its pairing is in flight (review CR-51, D-24):
+     * [cancel] withdraws the pairing sent at its binding version, then the code is forgotten. With nothing sent, it only
+     * forgets.
+     */
+    fun withdraw(cancel: (sentVersion: Long) -> Unit) {
+        if (sent >= 0L) cancel(sent)
+        forget()
     }
 
     /** Everything the onboarding held: the code, the frame, the camera's answer and the state. */

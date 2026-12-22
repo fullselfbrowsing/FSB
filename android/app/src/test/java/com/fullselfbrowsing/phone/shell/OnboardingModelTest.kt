@@ -139,7 +139,7 @@ class OnboardingModelTest {
         assertEquals(0, saved)
     }
 
-    @Test fun forgetAndResetDropTheCode() {
+    @Test fun dontPairWithdrawsThePairingAndForgetAndResetDropTheCode() {
         HandsetState.bindingVersion.value = 5L
         val model = OnboardingModel()
         assertTrue(model.read(code(), 1_000L))
@@ -147,14 +147,29 @@ class OnboardingModelTest {
         assertNotNull(model.frozen)
         assertEquals(PairState.Busy, model.allow(1_500L, begin = { true }, savePending = {}))
         HandsetState.pairFailed.value = true
+        // Don't pair, or any other way back to Pair while it is in flight, withdraws the pairing sent at version 5,
+        // once, and drops the code with it (review CR-51, D-24).
+        val withdrawn = mutableListOf<Long>()
+        model.withdraw { withdrawn += it }
+        assertEquals(listOf(5L), withdrawn)
+        assertNull(model.scanned)
+        assertNull(model.frozen)
+        assertFalse(HandsetState.pairFailed.value)
+        // The pairing sent with the code is forgotten with it, so nothing is left to withdraw.
+        assertFalse(model.paired(true, 6L))
+        model.withdraw { withdrawn += it }
+        assertEquals(listOf(5L), withdrawn)
+        // Allow has nothing to send now.
+        assertEquals(PairState.Expired, model.allow(1_500L, begin = { fail("no code"); true }, savePending = { fail("no code") }))
+
+        // Leaving with nothing in flight, as Scan a fresh code does, forgets the code alone.
+        assertTrue(model.read(code(), 1_000L))
+        model.freeze(frame())
+        HandsetState.pairFailed.value = true
         model.forget()
         assertNull(model.scanned)
         assertNull(model.frozen)
         assertFalse(HandsetState.pairFailed.value)
-        // The pairing sent with the code is forgotten with it.
-        assertFalse(model.paired(true, 6L))
-        // Allow has nothing to send now.
-        assertEquals(PairState.Expired, model.allow(1_500L, begin = { fail("no code"); true }, savePending = { fail("no code") }))
 
         assertTrue(model.read(code(), 1_000L))
         model.freeze(frame())

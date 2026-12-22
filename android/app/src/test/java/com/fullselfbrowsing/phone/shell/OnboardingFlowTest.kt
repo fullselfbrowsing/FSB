@@ -255,6 +255,39 @@ class OnboardingFlowTest {
         assertTrue(Onboarding(step = ObStep.Done).open().opened)
     }
 
+    @Test fun aPairingInFlightTakesItsAnswerAndOnlyThen() {
+        val busy = allow.pairing(PairState.Busy)
+        assertEquals(PairState.Done, busy.answered(paired = true, failed = false).pair)
+        assertEquals(PairState.Lost, busy.answered(paired = false, failed = true).pair)
+        assertSame(busy, busy.answered(paired = false, failed = false))
+        // A pairing whose code ran out while it was in flight still takes a binding that lands late, so Allow never
+        // shows Expired over a live binding; a failure no longer changes it (review CR-51).
+        val ranOut = busy.expire()
+        assertEquals(PairState.Done, ranOut.answered(paired = true, failed = false).pair)
+        assertSame(ranOut, ranOut.answered(paired = false, failed = true))
+        // Nothing was sent, or the answer is in: nothing changes.
+        for (state in listOf(PairState.Idle, PairState.Done, PairState.Lost)) {
+            val at = allow.pairing(state)
+            assertSame(state.name, at, at.answered(paired = true, failed = true))
+        }
+    }
+
+    @Test fun aBindingThatLandsBehindASkippedDoneMakesItThePairedDone() {
+        // Review CR-51: Allow left by the rail while Busy, then Skip. The binding that lands shows on Done.
+        val skipped = allow.pairing(PairState.Busy).go(ObStep.Access).skip()
+        assertTrue(skipped.skipped)
+        assertEquals(PairState.Busy, skipped.pair)
+        val landed = skipped.answered(paired = true, failed = false)
+        assertEquals(ObStep.Done, landed.step)
+        assertEquals(PairState.Done, landed.pair)
+        assertFalse(landed.skipped)
+        // Back from it is the paired Done's Back, to Allow.
+        assertEquals(ObStep.Allow, landed.back().step)
+        // A skipped Done with nothing in flight stays skipped.
+        val later = welcome.skip()
+        assertSame(later, later.answered(paired = true, failed = false))
+    }
+
     @Test fun leavingDoneClosesExploreSoItsHoldEndsThere() {
         // Review WR-01: Explore FSB's 1.4 s hold is keyed on `opened`, so every way off Done closes it.
         assertFalse(Onboarding(step = ObStep.Done).open().back().opened)

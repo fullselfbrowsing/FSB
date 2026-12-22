@@ -113,6 +113,11 @@ class BridgeClient(
     @Volatile var resultFilter: ((id: String, result: HandleResult) -> HandleResult)? = null
     /** The generation whose socket opened with the binding's auth. A pairing socket never sets it. */
     @Volatile private var authOpenGeneration = -1L
+    /**
+     * The generation of the pairing socket whose device:paired has not been read yet, or -1: the one socket
+     * [cancelPair] withdraws. Read and written under this client's lock.
+     */
+    private var pairingGeneration = -1L
     /** Set while [accept] handles a frame, under its lock: the refusals that wait for the frame's reply. */
     private var refusalsAfterReply: MutableList<String>? = null
     /** What kind of work a frame starts, for the pill's motion (`_noteIconActivity`). Never gates the frame. */
@@ -433,6 +438,7 @@ class BridgeClient(
         if (pairingPurpose != null) failedReconnects = 0
         connectionGeneration += 1
         val generation = connectionGeneration
+        pairingGeneration = if (pairingPurpose != null) generation else -1L
         val previous = socket
         val events = object : SocketEvents {
             override fun onOpen(webSocket: WebSocket) {
@@ -484,6 +490,8 @@ class BridgeClient(
             val secret = EnvelopeCodec.field(text, "secret") ?: return
             val expires = EnvelopeCodec.field(text, "expiresAt")?.toLongOrNull() ?: return
             withSession(generation) {
+                // Read: the pairing is over, and there is nothing left for cancelPair to withdraw.
+                pairingGeneration = -1L
                 store.write(secret, deviceId, expires, dial, pairingPurpose, pin.orEmpty())
                 sessionPurpose = pairingPurpose
                 onPaired()
@@ -634,6 +642,23 @@ class BridgeClient(
         val secret = store.readSecret() ?: return false
         store.readPurpose()?.let { sessionPurpose = it }
         return openAuth(deviceId, secret) != null
+    }
+
+    /**
+     * Withdraws the pairing still in flight, as Don't pair asks (review CR-51, D-24): only the socket [openPair] opened,
+     * before its device:paired was read. [unbind] moves the generation on, so a device:paired that lands later is not
+     * read and writes nothing (the A-IN-01 fence), and nothing is sent, as a pairing socket has no binding's auth. A
+     * binding stored before the pairing, whose socket the pairing ended, dials again through [reconnectNow]. False, and
+     * nothing is touched, when there is no such pairing: none was opened, it closed, its device:paired was read, or the
+     * client was stopped.
+     */
+    @Synchronized
+    fun cancelPair(): Boolean {
+        if (terminated || dropped || pairingGeneration != connectionGeneration) return false
+        pairingGeneration = -1L
+        unbind()
+        reconnectNow()
+        return true
     }
 
     /**
