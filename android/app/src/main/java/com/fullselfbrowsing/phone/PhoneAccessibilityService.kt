@@ -29,6 +29,7 @@ import com.fullselfbrowsing.phone.act.ActionEnvironment
 import com.fullselfbrowsing.phone.act.ActionExecutor
 import com.fullselfbrowsing.phone.act.ActionResult
 import com.fullselfbrowsing.phone.act.AppCatalog
+import com.fullselfbrowsing.phone.act.Behind
 import com.fullselfbrowsing.phone.act.Launchable
 import com.fullselfbrowsing.phone.act.UrlHandlers
 import com.fullselfbrowsing.phone.act.RecentApps
@@ -39,6 +40,8 @@ import com.fullselfbrowsing.phone.act.PlatformGestureSink
 import com.fullselfbrowsing.phone.act.RealSettle
 import com.fullselfbrowsing.phone.act.ScreenshotGrab
 import com.fullselfbrowsing.phone.act.HeldStart
+import com.fullselfbrowsing.phone.act.WindowPart
+import com.fullselfbrowsing.phone.act.WindowParts
 import com.fullselfbrowsing.phone.bridge.BridgeClient
 import com.fullselfbrowsing.phone.bridge.ClickTarget
 import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
@@ -165,7 +168,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             store = recordings,
             capture = { taken ->
                 ScreenshotGrab.still(this, { asked -> val request = protectedSession.quietly(asked); mainExecutor.execute { badge.quietly(request) } }, taken, ::captureMask,
-                    PhoneSettings.read(this).replayPx)
+                    PhoneSettings.read(this).replayPx, behindCover())
             },
             refusal = ::stillRefusal,
             display = { resources.displayMetrics.let { DisplayInfo(it.widthPixels, it.heightPixels, it.density) } },
@@ -532,13 +535,16 @@ class PhoneAccessibilityService : AccessibilityService() {
                 val layerOnly: (((resume: () -> Unit) -> Unit) -> Unit)? = if (protectedSession.enabled || protectedSession.layerShown) {
                     { asked -> mainExecutor.execute { protectedSession.layerQuietly(asked) } }
                 } else null
-                ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx, part).takeUnless {
+                ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx, part, behindCover()).takeUnless {
                     deviceUiVisible() || vault.containsFilledSecrets || screenRefusal(readWindows()) != null
                 }
             }
         }
         perception.sheetVisible = { gateVisible || deviceUiVisible() }
         perception.windowsRefusal = { (captureMask() as? CaptureMask.Refuse)?.code }
+        perception.coverRefusal = {
+            ResultWords.COVERED.takeIf { protectedSession.covering && Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE }
+        }
         perception.beforeCapture = {
             val info = foregroundInfo()
             perception.packageName = info.packageName
@@ -1323,6 +1329,38 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * The windows a picture is taken from while the privacy screen is up, or null without it. Android's own screenshot
+     * would show the cover, and clearing the cover for one would show the app to the room (quick task 261222-me6).
+     */
+    private fun behindCover(): Behind? = if (protectedSession.covering) Behind(::screenBounds, ::windowParts) else null
+
+    /**
+     * Every window to draw, with the place of its content. An app that is not Auto, or cannot be read, is left out here
+     * as well as painted black after: [captureMask] decides about it. The place is its root's, since a window's own
+     * bounds are only what the windows over it leave.
+     */
+    private fun windowParts(): List<WindowPart> {
+        val windows = getWindows() ?: return emptyList()
+        return try {
+            windows.mapNotNull { window ->
+                if (!WindowParts.drawn(window.type)) return@mapNotNull null
+                val root = window.root ?: return@mapNotNull null
+                try {
+                    val pkg = root.packageName?.toString().orEmpty()
+                    if (pkg.isEmpty() || AppAccess.answer(pkg) != null) return@mapNotNull null
+                    val at = android.graphics.Rect().also(root::getBoundsInScreen)
+                    if (at.isEmpty) return@mapNotNull null
+                    WindowPart(window.id, window.layer, Bounds(at.left, at.top, at.right, at.bottom), WindowParts.needed(window.type))
+                } finally {
+                    root.recycle()
+                }
+            }
+        } finally {
+            windows.forEach { it.recycle() }
+        }
+    }
+
     /** Launcher3's Recents panel, which the Pixel launcher and One UI Home both show, visible in this window. */
     private fun showsOverview(root: android.view.accessibility.AccessibilityNodeInfo, pkg: String): Boolean {
         val found = runCatching { root.findAccessibilityNodeInfosByViewId("$pkg:id/overview_panel") }.getOrNull().orEmpty()
@@ -1568,7 +1606,11 @@ class PhoneAccessibilityService : AccessibilityService() {
         badge.hide()
         // The pending rows stay, and the Safeguard tab still offers Grant.
         RequestNotifier.cancelAll(this)
-        KillSwitch.revoke(filesDir) { disableSelf() }
+        // Turning itself off takes FSB's windows down at once. A live session's layer hides the app until the lock has made
+        // the screen dark, so that alone waits for it, a second at most. Everything the agent could use is gone already.
+        KillSwitch.revoke(filesDir) {
+            if (protectedSessionLazy.isInitialized()) protectedSession.whenDark(::disableSelf) else disableSelf()
+        }
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

@@ -5,11 +5,13 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Base64
 import android.view.Display
+import androidx.annotation.RequiresApi
 import androidx.core.graphics.scale
 import com.fullselfbrowsing.phone.project.Bounds
 import com.fullselfbrowsing.phone.project.CaptureMask
@@ -32,13 +34,15 @@ object ScreenshotGrab {
      * read means no picture. [shortEdge] is the picture's short side from Settings; a smaller screen is never scaled up.
      * [part] keeps only that part of the screen (quick task 261221-6gm). It is cut from the full-size picture once the
      * windows are painted, so it is as sharp as the screen up to [shortEdge], and nothing painted out comes back.
+     * With [behind], FSB's privacy screen is up and stays up: the picture is put together from the windows under it.
      */
-    fun grab(
+    internal fun grab(
         service: AccessibilityService,
         quietly: (((resume: () -> Unit) -> Unit) -> Unit)? = null,
         mask: () -> CaptureMask = { CaptureMask.NONE },
         shortEdge: Int = ScreenshotPolicy.WIDTH,
         part: Bounds? = null,
+        behind: Behind? = null,
     ): Captured? {
         if (Looper.myLooper() == Looper.getMainLooper()) return null
         val before = mask() as? CaptureMask.Paint ?: return null
@@ -47,7 +51,9 @@ object ScreenshotGrab {
         for (attempt in 0 until 3) {
             gate.acquire()
             val pending = Pending()
-            if (quietly == null) {
+            if (behind != null) {
+                sendBehind(service, behind, size, pending::deliver)
+            } else if (quietly == null) {
                 send(service, service.mainExecutor, size, pending::deliver)
             } else {
                 quietly { resume ->
@@ -91,7 +97,7 @@ object ScreenshotGrab {
      * The session recorder's capture. It gives way to the agent: inside the system's interval it takes nothing.
      * [quietly] runs the request on the main thread with the live overlay cleared. [taken] is called as soon as
      * the screen has been read, before the picture is encoded. [mask] is read as for [grab]; a refusal fails the still.
-     * [wide] is how many pixels the picture is across, from Settings.
+     * [wide] is how many pixels the picture is across, from Settings. [behind] is as for [grab].
      */
     internal fun still(
         service: AccessibilityService,
@@ -99,14 +105,22 @@ object ScreenshotGrab {
         taken: () -> Unit = {},
         mask: () -> CaptureMask = { CaptureMask.NONE },
         wide: Int = ScreenshotPolicy.WIDTH,
+        behind: Behind? = null,
     ): StillResult {
         if (Looper.myLooper() == Looper.getMainLooper()) return StillResult.Skipped
         val before = mask() as? CaptureMask.Paint ?: return StillResult.Failed
         if (!gate.tryAcquire()) return StillResult.Skipped
         val pending = Pending()
-        quietly { resume ->
+        val size = { w: Int, h: Int -> ScreenshotPolicy.stillSize(w, h, wide) }
+        if (behind != null) {
             gate.stamp()
-            send(service, direct, { w, h -> ScreenshotPolicy.stillSize(w, h, wide) }) { shot ->
+            sendBehind(service, behind, size) { shot ->
+                taken()
+                pending.deliver(shot)
+            }
+        } else quietly { resume ->
+            gate.stamp()
+            send(service, direct, size) { shot ->
                 resume()
                 taken()
                 pending.deliver(shot)
@@ -175,14 +189,98 @@ object ScreenshotGrab {
         }
     }
 
-    /** The screenshot as a software bitmap at [size]'s answer for the screen's size, unscaled when that is the same. */
-    private fun scaled(screenshot: AccessibilityService.ScreenshotResult, size: (Int, Int) -> Pair<Int, Int>): Shot {
+    /**
+     * The picture under FSB's privacy screen, which Android's screenshot would show instead: one picture of each window,
+     * put where the window is. An app or keyboard that cannot be taken, as a secure one cannot, means no picture.
+     */
+    private fun sendBehind(
+        service: AccessibilityService,
+        behind: Behind,
+        size: (Int, Int) -> Pair<Int, Int>,
+        deliver: (Shot) -> Unit,
+    ) {
+        val screen = behind.screen()
+        val parts = behind.parts().sortedBy { it.layer }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || screen == null || parts.none { it.needed }) {
+            deliver(Shot.NONE)
+            return
+        }
+        WindowShots(parts, screen, size, deliver).send(service)
+    }
+
+    /** One picture of each of [parts], each answered on a thread of its own choosing, and the last one puts them together. */
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private class WindowShots(
+        private val parts: List<WindowPart>,
+        private val screen: Bounds,
+        private val size: (Int, Int) -> Pair<Int, Int>,
+        private val deliver: (Shot) -> Unit,
+    ) {
+        private val taken = arrayOfNulls<Bitmap>(parts.size)
+        private var waiting = parts.size
+        private var tooSoon = false
+        private var missing = false
+
+        fun send(service: AccessibilityService) = parts.forEachIndexed { index, part ->
+            try {
+                service.takeScreenshotOfWindow(part.id, direct, object : AccessibilityService.TakeScreenshotCallback {
+                    override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) =
+                        answered(index, runCatching { wrapped(screenshot) }.getOrNull(), false)
+
+                    override fun onFailure(errorCode: Int) =
+                        answered(index, null, errorCode == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT)
+                })
+            } catch (_: Exception) {
+                answered(index, null, false)
+            }
+        }
+
+        private fun answered(index: Int, picture: Bitmap?, early: Boolean) {
+            synchronized(this) {
+                taken[index] = picture
+                if (early) tooSoon = true
+                if (picture == null && parts[index].needed) missing = true
+                waiting -= 1
+                if (waiting > 0) return
+            }
+            val shot = if (tooSoon || missing) Shot(null, tooSoon) else runCatching { together() }.getOrDefault(Shot.NONE)
+            taken.forEach { it?.recycle() }
+            deliver(shot)
+        }
+
+        private fun together(): Shot {
+            val width = screen.right - screen.left
+            val height = screen.bottom - screen.top
+            val whole = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(whole)
+            canvas.drawColor(Color.BLACK)
+            val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
+            parts.forEachIndexed { index, part ->
+                val hardware = taken[index] ?: return@forEachIndexed
+                val picture = hardware.copy(Bitmap.Config.ARGB_8888, false) ?: throw IllegalStateException("no copy")
+                val at = WindowParts.place(picture.width, picture.height, part.frame)
+                canvas.drawBitmap(picture, null, Rect(at.left, at.top, at.right, at.bottom), smooth)
+                picture.recycle()
+            }
+            val (wide, high) = size(width, height)
+            val scaled = if (width == wide && height == high) whole else whole.scale(wide, high)
+            if (scaled !== whole) whole.recycle()
+            return Shot(scaled, false, width, height)
+        }
+    }
+
+    private fun wrapped(screenshot: AccessibilityService.ScreenshotResult): Bitmap? {
         val buffer = screenshot.hardwareBuffer
-        val hardware = try {
+        return try {
             Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
         } finally {
             buffer.close()
-        } ?: return Shot.NONE
+        }
+    }
+
+    /** The screenshot as a software bitmap at [size]'s answer for the screen's size, unscaled when that is the same. */
+    private fun scaled(screenshot: AccessibilityService.ScreenshotResult, size: (Int, Int) -> Pair<Int, Int>): Shot {
+        val hardware = wrapped(screenshot) ?: return Shot.NONE
         val software = hardware.copy(Bitmap.Config.ARGB_8888, false) ?: hardware
         if (software !== hardware) hardware.recycle()
         val sourceWidth = software.width

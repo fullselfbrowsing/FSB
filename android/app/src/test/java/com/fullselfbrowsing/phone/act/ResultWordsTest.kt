@@ -49,7 +49,7 @@ class ResultWordsTest {
         val sentences = (ResultWords.codes - "refStale").flatMap { code ->
             val fields = ResultWords.fields(code)
             listOf(fields["error"] as String, fields["recoveryHint"] as String)
-        } + listOf(ResultWords.GENERAL, ResultWords.OWN_SCREEN, ResultWords.VAULT_FILL, ResultWords.CONTROL_PANEL, ResultWords.OWNER_IN_APP, ResultWords.NO_LIST, ResultWords.SEVERAL_OPTIONS).flatMap { listOf(it.why, it.next) }
+        } + ResultWords.COVERED + listOf(ResultWords.GENERAL, ResultWords.OWN_SCREEN, ResultWords.VAULT_FILL, ResultWords.CONTROL_PANEL, ResultWords.OWNER_IN_APP, ResultWords.NO_LIST, ResultWords.SEVERAL_OPTIONS).flatMap { listOf(it.why, it.next) }
         sentences.forEach { sentence ->
             assertTrue("blank words", sentence.isNotBlank())
             assertTrue("no full stop: $sentence", sentence.endsWith("."))
