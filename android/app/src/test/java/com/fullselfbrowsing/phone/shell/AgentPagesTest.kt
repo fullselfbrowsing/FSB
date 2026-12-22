@@ -147,6 +147,95 @@ class AgentPagesTest {
         }
     }
 
+    /** D-21: the default first, a stored model the table does not price next (UD-12), then the table; found by name or id. */
+    @Test fun priceAsFiltersByNameAndId() {
+        val models = listOf("claude-opus-4", "gpt-5")
+        val names = mapOf("claude-opus-4" to "Claude Opus 4", "gpt-5" to "GPT-5")
+        fun rows(query: String, stored: String? = "old-model") =
+            priceAsRows(models, stored, query, names::getValue, SettingsCopy.EACH_AGENT_DEFAULT)
+        val all = rows("")
+        assertEquals(listOf(SettingsCopy.EACH_AGENT_DEFAULT, "old-model", "Claude Opus 4", "GPT-5"), all.map { it.title })
+        assertEquals(listOf(null, "old-model", "claude-opus-4", "gpt-5"), all.map { it.id })
+        // Only a priced model carries its id as the note.
+        assertEquals(listOf(null, null, "claude-opus-4", "gpt-5"), all.map { it.note })
+        assertEquals(all, rows("   "))
+        assertEquals(listOf("Claude Opus 4"), rows("opus").map { it.title })
+        assertEquals(listOf("Claude Opus 4"), rows("OPUS-4").map { it.title })
+        assertEquals(listOf("GPT-5"), rows(" GPT ").map { it.title })
+        assertEquals(listOf(SettingsCopy.EACH_AGENT_DEFAULT), rows("each agent").map { it.title })
+        assertEquals(listOf("old-model"), rows("old").map { it.id })
+        assertTrue(rows("zzz").isEmpty())
+        // A stored model the table prices, or none, adds no row.
+        assertEquals(listOf(null, "claude-opus-4", "gpt-5"), rows("", stored = "gpt-5").map { it.id })
+        assertEquals(listOf(null, "claude-opus-4", "gpt-5"), rows("", stored = null).map { it.id })
+        assertEquals("Each agent’s default model", SettingsCopy.EACH_AGENT_DEFAULT)
+        assertEquals("No matching models", SettingsCopy.NO_MATCHING_MODELS)
+        assertEquals("Search models", SettingsCopy.SEARCH_MODELS)
+    }
+
+    /** T-13-31 and T-13-33: the meter installs and the choice saves only off the main thread, and the page goes back after. */
+    @Test fun priceAsSavesOffTheMainThreadAndGoesBack() {
+        val source = repoFile("$shell/PriceAsPage.kt")
+        assertTrue(source.contains("withContext(Dispatchers.IO) { UsageMeter.install(context) }"))
+        assertTrue(source.contains("produceState(UsageMeter.current) {"))
+        val io = blocks(source, "withContext(Dispatchers.IO) {")
+        val installs = Regex(Regex.escape("UsageMeter.install(")).findAll(source).map { it.range.first }.toList()
+        assertEquals(1, installs.size)
+        for (install in installs) assertTrue("the install at $install is on IO", io.any { install in it })
+        // The usage file is read once, by savedPriceAs, not here.
+        assertFalse(source.contains("getSharedPreferences("))
+        assertTrue(source.contains("val (read, stored) = savedPriceAs()"))
+        // The save: once, NonCancellable on IO, then back, in one launch started before the tap's frame ends.
+        val saves = Regex(Regex.escape("UsageMeter.savePriceAs(app")).findAll(source).map { it.range.first }.toList()
+        assertEquals(1, saves.size)
+        val save = saves.single()
+        val kept = blocks(source, "withContext(NonCancellable + Dispatchers.IO) {").filter { save in it }
+        assertEquals(1, kept.size)
+        val launched = blocks(source, "scope.launch(start = CoroutineStart.UNDISPATCHED) {").filter { save in it }
+        assertEquals(1, launched.size)
+        assertTrue("back() follows the save", source.substring(kept.single().last, launched.single().last).contains("back()"))
+        // The skeleton until the meter and the stored model are in; the field waits with it.
+        assertTrue(source.contains("if (meter == null || !read) {"))
+        assertTrue(source.contains("SearchField(search, enabled = meter != null && read)"))
+        assertTrue(source.contains("val search = rememberTextFieldState()"))
+        assertTrue(source.contains("priceAsRows(models, stored, query, OverviewCopy::modelName, SettingsCopy.EACH_AGENT_DEFAULT)"))
+        assertTrue(source.contains("RadioRow(row.title, row.note, selected = row.id == stored, noteMono = true)"))
+        assertTrue(source.contains("if (rows.isEmpty()) EmptyRow(SettingsCopy.NO_MATCHING_MODELS)"))
+        assertTrue(source.contains("SettingsCard(Modifier.selectableGroup())"))
+        // The field: one line, the Search key, named for TalkBack, the ring at any focus, and nothing focuses it (UD-21).
+        assertTrue(source.contains("ImeAction.Search"))
+        assertTrue(source.contains("lineLimits = TextFieldLineLimits.SingleLine"))
+        assertTrue(source.contains("contentDescription = SettingsCopy.SEARCH_MODELS"))
+        assertTrue(source.contains("settingsFocusRing(source, corner, always = true)"))
+        assertFalse(source.contains("requestFocus("))
+        // The skeleton is a polite live region named "Loading models", with its bars hidden.
+        assertTrue(source.contains("liveRegion = LiveRegionMode.Polite"))
+        assertTrue(source.contains("contentDescription = SettingsCopy.LOADING_MODELS"))
+        assertTrue(source.contains("SettingsCard(Modifier.clearAndSetSemantics {"))
+        assertFalse(source.contains("AlertDialog"))
+        assertFalse(source.contains("System.currentTimeMillis()"))
+        assertEquals(listOf(140 to 96, 118 to 104, 126 to 112, 118 to 104, 132 to 104, 118 to 104, 118 to 104, 126 to 112),
+            PRICE_SKELETON)
+    }
+
+    /** `hush 1.4s ease-in-out`, `50%{opacity:.45}`, each row 0.12 s ahead of the row above; at 1 under reduced motion. */
+    @Test fun theSkeletonBreathesAsDrawn() {
+        assertEquals(1f, hushAlpha(0, 0), 1e-4f)
+        assertEquals(.45f, hushAlpha(0, 700), 1e-4f)
+        assertEquals(1f, hushAlpha(0, 1_400), 1e-4f)
+        // Row n is n x 120 ms ahead: it reaches the low point that much sooner.
+        assertEquals(.45f, hushAlpha(1, 580), 1e-4f)
+        assertEquals(.45f, hushAlpha(7, 700 - 7 * 120), 1e-4f)
+        // Ease-in-out on each half: a quarter of the way in, the fade is half done.
+        assertEquals((1f + .45f) / 2f, hushAlpha(0, 350), 1e-3f)
+        // Eased in: a tenth of the way down the first half, it has faded less than a straight line would have.
+        assertTrue(hushAlpha(0, 70) > 1f - .55f * .1f)
+        for (ms in 0L..2_800L step 50) assertTrue(hushAlpha(3, ms) in .45f..1f)
+        val source = repoFile("$shell/PriceAsPage.kt")
+        assertTrue(source.contains("alpha = if (calm) 1f else hushAlpha(row, since.longValue)"))
+        assertTrue(source.contains("val calm = rememberCalm()"))
+    }
+
     /** The text of [signature]'s function, from the signature to the closing brace at the start of a line. */
     private fun body(source: String, signature: String): String {
         val at = source.indexOf(signature)
