@@ -5,15 +5,15 @@ milestone_name: Whole architecture
 current_phase: 13
 current_phase_name: Settings
 status: executing
-stopped_at: Completed 13-04-PLAN.md
-last_updated: "2026-12-22T21:16:04.033Z"
-last_activity: 2026-12-22 -- Plan 13-04 complete (Settings writes on tap and the page stack)
+stopped_at: Completed 13-05-PLAN.md
+last_updated: "2026-12-22T21:36:35.373Z"
+last_activity: 2026-12-22 -- Plan 13-05 complete (the Settings parts, menus and confirms)
 progress:
   total_phases: 13
   completed_phases: 11
   total_plans: 78
-  completed_plans: 62
-  percent: 79
+  completed_plans: 63
+  percent: 81
 ---
 
 # Project State
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 13 (Settings) — EXECUTING
-Plan: 5 of 16
+Plan: 6 of 16
 Status: Ready to execute
-Last activity: 2026-12-22 -- Plan 13-04 complete (Settings writes on tap and the page stack)
-Progress: [████████░░] 79%
+Last activity: 2026-12-22 -- Plan 13-05 complete (the Settings parts, menus and confirms)
+Progress: [████████░░] 81%
 
 **Current Phase:** 13
 **Current Phase Name:** Settings
@@ -81,6 +81,7 @@ Progress: [████████░░] 79%
 | Phase 13 P02 | 7min | 2 tasks | 5 files |
 | Phase 13 P03 | 12min | 2 tasks | 14 files |
 | Phase 13 P04 | 6min | 2 tasks | 5 files |
+| Phase 13 P05 | 11min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -153,6 +154,8 @@ Progress: [████████░░] 79%
 - [Phase 13]: 13-03: SettingsMotion adds MENU_ORIGIN_X .9, PICTURE_OFF_ALPHA .38 and HUSH_LOW_ALPHA .45, and SettingsSizes adds the menu and confirm padding, switch radius and border and Back's radius, each pinned to the CSS by SettingsParityTest
 - [Phase 13]: 13-04: a Settings choice is written on tap through SettingsWrites.phone/look (fresh read, one lock, then TelemetryGate.check and DebugLog.follow), launched by settingsWrite (UNDISPATCHED, NonCancellable + IO) from the panel's scope
 - [Phase 13]: 13-04: the Settings stack is SettingsRoute string keys behind SettingsStack.Saver; push goes back to a route already lower down so each key is in the stack once, and restore rebuilds through push from Home
+- [Phase 13]: 13-05: Settings pages are drawn from SettingsParts.kt and SettingsMenu.kt; StatusMark is lifted out of Header (unchanged); every click passes indication = null with the design's pressedWash, and FsbSwitch is drawn only while its row is one toggleable(role = Role.Switch)
+- [Phase 13]: 13-05: a menu is a Popup(PopupProperties(focusable = true)) placed by the pure menuPosition (10 + 232 dp in from the row's end, 46 dp down, the drop mirrored above the row near the foot), with room around the menu for its blurred shadow; a confirm is ConfirmPanel in OverPanel, Cancel first, Back and the scrim cancel
 
 ### Roadmap Evolution
 
@@ -247,6 +250,6 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 
 ## Session Continuity
 
-Last session: 2026-12-22T21:16:00.323Z
-Stopped at: Completed 13-04-PLAN.md
-Resume file: .planning/phases/13-settings/13-05-PLAN.md
+Last session: 2026-12-22T21:36:35.368Z
+Stopped at: Completed 13-05-PLAN.md
+Resume file: .planning/phases/13-settings/13-06-PLAN.md
