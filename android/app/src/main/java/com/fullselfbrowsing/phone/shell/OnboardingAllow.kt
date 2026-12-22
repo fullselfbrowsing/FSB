@@ -184,11 +184,9 @@ internal fun AllowStep(host: OnboardingHost, model: OnboardingModel, actions: On
             host.update { it.fsbOff() }
             return
         }
+        // beginPair ends the owner's Pause itself, once the code goes out (review IN-56).
         val begin: ((ParsedQr) -> Boolean)? = running?.let { service ->
-            { code: ParsedQr ->
-                service.pauseLatch.clearFromResumeControl()
-                service.beginPair(code.token, code.dial, code.purpose, code.fingerprint)
-            }
+            { code: ParsedQr -> service.beginPair(code.token, code.dial, code.purpose, code.fingerprint) }
         }
         val state = model.allow(System.currentTimeMillis(), begin) { code ->
             PendingPair.save(context.filesDir, code.token, code.dial, code.purpose, code.exp, code.fingerprint)

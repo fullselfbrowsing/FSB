@@ -320,6 +320,23 @@ class OnboardingWiringTest {
         assertTrue(allow.contains("if (after.step == ObStep.Allow && after.pair == PairState.Done && after.advance) host.next()"))
     }
 
+    @Test fun theOwnersPauseEndsOnlyOnceTheCodeGoesOut() {
+        // Review IN-56: the Allow tap clears nothing. beginPair ends the Pause once its pairing socket is open, after the
+        // dial and the used-token checks, for the tap and for a code saved for the service as it starts alike.
+        val tap = code(repoFile("$shell/OnboardingAllow.kt")).substringAfter("fun allow() {", "").substringBefore("\n    }\n")
+        assertTrue(tap, tap.contains("service.beginPair(code.token, code.dial, code.purpose, code.fingerprint)"))
+        assertFalse(tap, tap.contains("clearFromResumeControl"))
+        val service = code(repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt"))
+        val begin = service.substringAfter("fun beginPair(", "").substringBefore("\n    }\n")
+        val cleared = begin.indexOf("if (bridge.openPair(token) != null) pauseLatch.clearFromResumeControl()")
+        assertTrue(begin, cleared > begin.indexOf("PairingPayload.consume(token)"))
+        assertTrue(begin, begin.indexOf("PairingPayload.consume(token)") > begin.indexOf("PairingPayload.dialAllowed(purpose, dial)"))
+        assertEquals(1, Regex(Regex.escape("clearFromResumeControl()")).findAll(begin).count())
+        // The saved code goes through the same beginPair.
+        val started = service.substringAfter("val pending = PendingPair.take(filesDir)", "")
+        assertTrue(started.substringBefore("} else if").contains("beginPair(pending.token, pending.dial, pending.purpose, pending.fingerprint)"))
+    }
+
     @Test fun allowWithFsbOffGoesBackToAccessInsteadOfSavingACode() {
         // Review WR-51: with no service running and FSB off, nothing would send a saved code. Allow pairing sends the
         // person back to Access before the model is asked, so no code is saved and no Pairing is shown.

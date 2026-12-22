@@ -644,7 +644,9 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     /**
      * Sends the pairing request for [token]. False when nothing was sent: a dial this build does not allow, or a token
-     * already used, which the onboarding's Allow shows as an expired code (D-16).
+     * already used, which the onboarding's Allow shows as an expired code (D-16). The owner's Pause ends once the
+     * request goes out, for the onboarding's Allow and for a code saved for this service alike, so a code that was not
+     * sent resumes no agent (review IN-56).
      */
     fun beginPair(
         token: String,
@@ -659,7 +661,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         bridge.sessionPurpose = purpose
         // The Wi-Fi socket trusts only the certificate this fingerprint names.
         bridge.pendingFingerprint = fingerprint.takeIf { it.isNotEmpty() }
-        bridge.openPair(token)
+        if (bridge.openPair(token) != null) pauseLatch.clearFromResumeControl()
         return true
     }
 
