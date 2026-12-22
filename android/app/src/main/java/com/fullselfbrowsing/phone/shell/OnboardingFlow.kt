@@ -36,7 +36,7 @@ internal data class Onboarding(
     val pair: PairState = PairState.Idle,
     /** Done was reached by Skip setup for now. */
     val skipped: Boolean = false,
-    /** Explore FSB was tapped on Done (D-03). */
+    /** Explore FSB was tapped on Done (D-03). Every move clears it, so its hold ends when Done does. */
     val opened: Boolean = false,
     /** The step whose nudge the cue shows, or null. */
     val nudge: ObStep? = null,
@@ -67,7 +67,8 @@ internal data class Onboarding(
 
     /**
      * Moves to [target] (lines 600-606). Going to Pair resets a scan that was not read, and going from Allow back to Pair
-     * resets the scan and the pair (the stage resets the clock). Every move clears the nudge.
+     * resets the scan and the pair (the stage resets the clock). Every move clears the nudge, and closes Explore FSB, so
+     * its hold does not open the panel over the step moved to (review WR-01).
      */
     fun go(target: ObStep): Onboarding = move(target, skipped)
 
@@ -80,7 +81,7 @@ internal data class Onboarding(
             nextScan = ScanState.Idle
             nextPair = PairState.Idle
         }
-        return copy(step = target, nudge = null, scan = nextScan, pair = nextPair, skipped = skipped)
+        return copy(step = target, nudge = null, scan = nextScan, pair = nextPair, skipped = skipped, opened = false)
     }
 
     /**

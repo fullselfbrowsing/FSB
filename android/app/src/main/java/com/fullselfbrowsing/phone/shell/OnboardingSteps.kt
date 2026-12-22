@@ -450,7 +450,8 @@ internal fun DoneStep(host: OnboardingHost, actions: OnboardingActions) {
             DoneSetup(link, until)
         }
     }
-    ExploreHold(flow.opened, actions)
+    // Every plane stays composed: the hold is cancelled the moment Done stops being the step (review WR-01).
+    ExploreHold(flow.opened && flow.step == ObStep.Done, actions)
     val badge = rememberFlight(0f)
     val title = rememberFlight(.1f)
     val lead = rememberFlight(.2f)
@@ -488,7 +489,7 @@ private val VERSION_MARK = ObIcon(R.drawable.ic_ob_version, 8.dp)
 
 /**
  * Explore FSB's hold (D-03, R-4, UD-18): 1.4 s after it is pressed, calm or not, the host's Explore, the newest it was
- * given.
+ * given. It ends unopened if [opened] turns false first, as it does when the step leaves Done.
  */
 @Composable
 private fun ExploreHold(opened: Boolean, given: OnboardingActions) {

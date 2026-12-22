@@ -255,6 +255,18 @@ class OnboardingFlowTest {
         assertTrue(Onboarding(step = ObStep.Done).open().opened)
     }
 
+    @Test fun leavingDoneClosesExploreSoItsHoldEndsThere() {
+        // Review WR-01: Explore FSB's 1.4 s hold is keyed on `opened`, so every way off Done closes it.
+        assertFalse(Onboarding(step = ObStep.Done).open().back().opened)
+        val paired = Onboarding(step = ObStep.Done, on = true, scan = ScanState.Found, pair = PairState.Done).open()
+        assertFalse(paired.railTo(ObStep.Pair).opened)
+        assertFalse(paired.slideTo(ObStep.Welcome).first.opened)
+        // A skipped Done's Back, to Welcome.
+        assertFalse(welcome.skip().open().back().opened)
+        // What does not move keeps it: Done has no next.
+        assertTrue(paired.next().opened)
+    }
+
     @Test fun theAgentBarHasTheDesignsNineAgentsAndWraps() {
         assertEquals(9, OnboardingFlow.AGENTS.size)
         assertEquals("Claude Code" to "CC", OnboardingFlow.AGENTS[0])

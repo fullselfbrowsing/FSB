@@ -175,6 +175,8 @@ class OnboardingWiringTest {
             "host.update { it.open() }",
             "delay(OnboardingFlow.OPENED_MS)",
             "actions.explore()",
+            // The hold ends with Done, as every plane stays composed (review WR-01).
+            "ExploreHold(flow.opened && flow.step == ObStep.Done, actions)",
             "ObMotion.vastLit(",
             // The large wordmark's fade, and the version's triangle.
             "BlendMode.DstIn",
