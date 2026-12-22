@@ -210,6 +210,99 @@ class OnboardingMotionTest {
         assertEquals(1_000L, ObMotion.SPIN_MS)
     }
 
+    /** Plan 12-05: the finder's beam, `obBeam` (lines 201 and 206), 1.8 s each way with `ease-in-out`. */
+    @Test fun theBeamSweepsDownAndBackAndRestsAtItsTopWhenCalm() {
+        assertEquals(0f, ObMotion.beamY(0L, calm = false), 1e-4f)
+        assertEquals(100f, ObMotion.beamY(900L, calm = false), .01f)
+        assertEquals(200f, ObMotion.beamY(1_800L, calm = false), 1e-4f)
+        assertEquals(200f * CssMotion.EASE_IN_OUT.at(.25f), ObMotion.beamY(450L, calm = false), 1e-4f)
+        // `alternate`: every other run comes back up the same way.
+        assertEquals(100f, ObMotion.beamY(2_700L, calm = false), .01f)
+        assertEquals(ObMotion.beamY(450L, calm = false), ObMotion.beamY(3_150L, calm = false), 1e-4f)
+        assertEquals(0f, ObMotion.beamY(3_600L, calm = false), 1e-4f)
+        assertEquals(ObMotion.beamY(450L, calm = false), ObMotion.beamY(3_600L + 450L, calm = false), 1e-4f)
+        for (t in listOf(0L, 450L, 900L, 1_800L, 2_700L)) assertEquals(0f, ObMotion.beamY(t, calm = true), 0f)
+    }
+
+    /** Plan 12-05: the finder's recoil, `obRecoil` (lines 222 and 232), under a perspective blended from none (UD-15). */
+    @Test fun theFinderRecoilsUnderItsPerspectiveAndNotWhenCalm() {
+        // 22%: x -9, z -64 under 700, so the scale is 700 / 764.
+        val first = ObMotion.recoil(121L, calm = false)
+        assertEquals(-8.246f, first.x, .01f)
+        assertEquals(.9162f, first.scale, .0005f)
+        // 48%: x 7, z -28, so 700 / 728.
+        val second = ObMotion.recoil(264L, calm = false)
+        assertEquals(6.731f, second.x, .01f)
+        assertEquals(.9615f, second.scale, .0005f)
+        // 72%: x -3, z -8, so 700 / 708.
+        val third = ObMotion.recoil(396L, calm = false)
+        assertEquals(700f / 708f, third.scale, .0005f)
+        assertEquals(-3f * 700f / 708f, third.x, .01f)
+        // Inside the first interval x, z and the perspective's inverse all take the curve's value, so z / P goes as its
+        // square: the perspective blends in from none.
+        val f = CubicBezier(.3f, .6f, .3f, 1f).at(55f / 550f / .22f)
+        val scale = 1f / (1f + 64f * f * (f / 700f))
+        val early = ObMotion.recoil(55L, calm = false)
+        assertEquals(scale, early.scale, 1e-5f)
+        assertEquals(-9f * f * scale, early.x, 1e-4f)
+        // Outside its run, and when calm, the finder stands still.
+        for (t in listOf(-10L, 0L, 550L, 600L)) assertEquals(Recoil.NONE, ObMotion.recoil(t, calm = false))
+        for (t in listOf(55L, 121L, 264L, 396L)) assertEquals(Recoil.NONE, ObMotion.recoil(t, calm = true))
+        assertEquals(550L, ObMotion.RECOIL_MS)
+        assertSameCurve(CubicBezier(.3f, .6f, .3f, 1f), ObMotion.RECOIL_CURVE)
+    }
+
+    /** Plan 12-05: the monogram's glitch, `obGlitch` (lines 221 and 231), with `steps(12, end)` in each interval (UD-16). */
+    @Test fun theMonogramGlitchesInTwelveStepsAndNotWhenCalm() {
+        assertGlitch(Glitch(1f, -1f, 1.12f, .7f, .6f), ObMotion.glitch(84L, calm = false))
+        assertGlitch(Glitch(.5f, -.5f, 1.06f, .85f, .3f), ObMotion.glitch(42L, calm = false))
+        // 84 ms over 12 steps is 7 ms a step: the first 7 ms hold the start, and the first step is a twelfth.
+        assertGlitch(Glitch.NONE, ObMotion.glitch(6L, calm = false))
+        assertGlitch(Glitch(1f / 12, -1f / 12, 1f + .12f / 12, 1f - .3f / 12, .6f / 12), ObMotion.glitch(7L, calm = false))
+        assertGlitch(Glitch(11f / 12, -11f / 12, 1f + .12f * 11 / 12, 1f - .3f * 11 / 12, .6f * 11 / 12),
+            ObMotion.glitch(83L, calm = false))
+        // Every keyframe is met at its own moment.
+        assertGlitch(Glitch(-1f, 1f, .9f, .45f, 1.6f), ObMotion.glitch(168L, calm = false))
+        assertGlitch(Glitch(1f, 0f, 1.15f, .35f, 2.2f), ObMotion.glitch(252L, calm = false))
+        assertGlitch(Glitch(-1f, -1f, .92f, .6f, 1.4f), ObMotion.glitch(336L, calm = false))
+        assertGlitch(Glitch(0f, 1f, 1.06f, .8f, .8f), ObMotion.glitch(420L, calm = false))
+        // The last interval, 75% to 100%, is 140 ms: half way is six steps of twelve.
+        assertGlitch(Glitch(0f, .5f, 1.03f, .9f, .4f), ObMotion.glitch(490L, calm = false))
+        for (t in listOf(0L, 560L, 700L)) assertEquals(Glitch.NONE, ObMotion.glitch(t, calm = false))
+        for (t in listOf(7L, 42L, 84L, 300L)) assertEquals(Glitch.NONE, ObMotion.glitch(t, calm = true))
+        assertEquals(560L, ObMotion.GLITCH_MS)
+        assertEquals(12, ObMotion.GLITCH_STEPS)
+    }
+
+    /** Plan 12-05: the camera's blur-in, `.cam` (lines 214-215), timed from the moment the preview streams. */
+    @Test fun theCameraBlursInOnceItStreamsAndIsSharpWhenCalm() {
+        assertEquals(7f, ObMotion.camBlur(0L, calm = false), 0f)
+        assertEquals(7f, ObMotion.camBlur(100L, calm = false), 0f)
+        assertEquals(7f, ObMotion.camBlur(150L, calm = false), 0f)
+        assertEquals(7f * (1f - CssMotion.EASE.at(.5f)), ObMotion.camBlur(500L, calm = false), 1e-5f)
+        assertEquals(0f, ObMotion.camBlur(850L, calm = false), 0f)
+        assertEquals(0f, ObMotion.camBlur(5_000L, calm = false), 0f)
+        assertEquals(1.14f, ObMotion.camScale(0L, calm = false), 0f)
+        assertEquals(1.14f - .14f * CssMotion.TEXT_IN.at(.5f), ObMotion.camScale(550L, calm = false), 1e-5f)
+        assertEquals(1f, ObMotion.camScale(1_100L, calm = false), 0f)
+        for (t in listOf(0L, 100L, 500L, 850L)) {
+            assertEquals(0f, ObMotion.camBlur(t, calm = true), 0f)
+            assertEquals(1f, ObMotion.camScale(t, calm = true), 0f)
+        }
+        // The finder's border and corners change with the same .25 s `ease` as the stage's other states (line 213).
+        assertEquals(250L, ObMotion.FINDER.durationMs)
+        assertEquals(0L, ObMotion.FINDER.ms(calm = true))
+        assertSameCurve(CssMotion.EASE, ObMotion.FINDER.curve)
+    }
+
+    private fun assertGlitch(expected: Glitch, actual: Glitch) {
+        assertEquals("dx", expected.dx, actual.dx, 1e-5f)
+        assertEquals("dy", expected.dy, actual.dy, 1e-5f)
+        assertEquals("scale", expected.scale, actual.scale, 1e-5f)
+        assertEquals("alpha", expected.alpha, actual.alpha, 1e-5f)
+        assertEquals("blur", expected.blur, actual.blur, 1e-5f)
+    }
+
     private fun assertSameCurve(expected: CubicBezier, actual: CubicBezier) {
         for (i in 1..9) assertEquals(expected.at(i / 10f), actual.at(i / 10f), 1e-6f)
     }

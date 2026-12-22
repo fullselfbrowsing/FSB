@@ -22,6 +22,34 @@ internal data class GlowPose(val scale: Float, val dxFraction: Float, val dyFrac
 }
 
 /**
+ * The finder's recoil at one moment (`obRecoil`, Main.html line 232): `perspective(700px) translate3d(x, 0, z)` as what
+ * it draws, a move of [x] in dp and a [scale] about the finder's centre (UD-15).
+ */
+internal data class Recoil(val x: Float, val scale: Float) {
+    companion object {
+        /** No recoil: the finder as it stands. */
+        val NONE = Recoil(0f, 1f)
+    }
+}
+
+/**
+ * The monogram's glitch at one moment (`obGlitch`, line 231): a move of [dx], [dy] in dp, a [scale] about its centre,
+ * its [alpha] and a blur of [blur] dp, a CSS `blur()` length.
+ */
+internal data class Glitch(val dx: Float, val dy: Float, val scale: Float, val alpha: Float, val blur: Float) {
+    /** This pose [f] of the way to [to], each value on its own line. */
+    fun toward(to: Glitch, f: Float): Glitch = Glitch(
+        CssMotion.lerp(dx, to.dx, f), CssMotion.lerp(dy, to.dy, f), CssMotion.lerp(scale, to.scale, f),
+        CssMotion.lerp(alpha, to.alpha, f), CssMotion.lerp(blur, to.blur, f),
+    )
+
+    companion object {
+        /** No glitch: `transform:none;opacity:1;filter:none`, the 0% and 100% keyframe. */
+        val NONE = Glitch(0f, 0f, 1f, 1f, 0f)
+    }
+}
+
+/**
  * One CSS transition: its duration and timing function. Under reduced motion every transition is instant, where the
  * design cuts them to `.01s` (line 234).
  */
@@ -42,10 +70,10 @@ internal class ObTransition(val durationMs: Long, val curve: CubicBezier) {
 }
 
 /**
- * The onboarding stage's own motion and words, from the design's CSS and script (Main.html lines 16-17, 150-161, 200-218,
- * 224, 234 and 636-640), as plain functions (D-08). Each returns its CSS base value when calm (D-09, Pattern 11): the glow
- * still, at scale 1, translate 0 and opacity 1, the spinner and the switch's pulse stopped, and every transition instant.
- * The flights are [ObCamera]'s.
+ * The onboarding stage's own motion and words, from the design's CSS and script (Main.html lines 16-17, 150-161, 200-234
+ * and 636-640), as plain functions (D-08). Each returns its CSS base value when calm (D-09, Pattern 11): the glow still,
+ * at scale 1, translate 0 and opacity 1, the spinner and the switch's pulse stopped, the beam at its top, no recoil and no
+ * glitch, the camera sharp at once, and every transition instant. The flights are [ObCamera]'s.
  */
 internal object ObMotion {
     /** `obGlow`'s loop (line 200). */
@@ -160,6 +188,131 @@ internal object ObMotion {
 
     /** How lit the large wordmark is, 0 to 1, [elapsedMs] after Explore FSB: 1.4 s `ease`, lit at once when calm (R-4). */
     fun vastLit(elapsedMs: Long, calm: Boolean): Float = VAST.value(0f, 1f, elapsedMs, calm)
+
+    /** The finder's border and the corners' colour and turn (`.c,.finder{transition:... .25s ease}`, line 213). */
+    val FINDER = ObTransition(250L, CssMotion.EASE)
+
+    /** `obBeam`'s run one way (`.beam{animation:obBeam 1.8s ease-in-out infinite alternate}`, line 201). */
+    const val BEAM_MS = 1_800L
+
+    /** How far the beam sweeps down (`@keyframes obBeam{...to{transform:translateY(200px)}}`, line 206). */
+    const val BEAM_TRAVEL = 200f
+
+    /**
+     * The beam's drop below its top [elapsedMs] into its loop, in dp: 0 to [BEAM_TRAVEL] over [BEAM_MS] with
+     * `ease-in-out`, then back the same way, as `alternate` runs every other cycle backwards. Calm, it rests at its top.
+     */
+    fun beamY(elapsedMs: Long, calm: Boolean): Float {
+        if (calm) return 0f
+        val phase = Math.floorMod(elapsedMs, 2 * BEAM_MS)
+        val run = if (phase <= BEAM_MS) phase else 2 * BEAM_MS - phase
+        return BEAM_TRAVEL * CssMotion.EASE_IN_OUT.at(run.toFloat() / BEAM_MS)
+    }
+
+    /** `obRecoil`'s run (`.finder.no{animation:obRecoil .55s cubic-bezier(.3,.6,.3,1)}`, line 222). */
+    const val RECOIL_MS = 550L
+
+    /** `obRecoil`'s timing function, applied in each keyframe interval (line 222). */
+    val RECOIL_CURVE = CubicBezier(.3f, .6f, .3f, 1f)
+
+    /** The perspective every recoil keyframe sets (line 232). */
+    const val RECOIL_PERSPECTIVE = 700f
+
+    /**
+     * `obRecoil`'s keyframes, 0%, 22%, 48%, 72% and 100% (line 232): x and z in dp, and the perspective's inverse, which
+     * the first and last keyframes leave out (`none`), so it blends from 0 (UD-15).
+     */
+    private val recoilAt = floatArrayOf(0f, .22f, .48f, .72f, 1f)
+    private val recoilX = Keyframes(recoilAt, floatArrayOf(0f, -9f, 7f, -3f, 0f), RECOIL_CURVE)
+    private val recoilZ = Keyframes(recoilAt, floatArrayOf(0f, -64f, -28f, -8f, 0f), RECOIL_CURVE)
+    private val recoilInverse = Keyframes(recoilAt,
+        floatArrayOf(0f, 1f / RECOIL_PERSPECTIVE, 1f / RECOIL_PERSPECTIVE, 1f / RECOIL_PERSPECTIVE, 0f), RECOIL_CURVE)
+
+    /**
+     * The finder's recoil [elapsedMs] after a bad code: x, z and the perspective's inverse each run their keyframes, and
+     * the projection makes the scale 1 / (1 - z / P) and the move x times that scale. Outside its run, and when calm,
+     * it is [Recoil.NONE].
+     */
+    fun recoil(elapsedMs: Long, calm: Boolean): Recoil {
+        if (calm || elapsedMs <= 0L || elapsedMs >= RECOIL_MS) return Recoil.NONE
+        val u = elapsedMs.toFloat() / RECOIL_MS
+        val scale = 1f / (1f - recoilZ.at(u) * recoilInverse.at(u))
+        return Recoil(recoilX.at(u) * scale, scale)
+    }
+
+    /** `obGlitch`'s run (`.mm.glitch{animation:obGlitch 560ms steps(12,end)}`, line 221). */
+    const val GLITCH_MS = 560L
+
+    /** `steps(12, end)` (line 221): each keyframe interval moves in 12 even jumps (UD-16). */
+    const val GLITCH_STEPS = 12
+
+    /** `obGlitch`'s keyframes (line 231): 0%, 15%, 30%, 45%, 60%, 75% and 100%, and the pose at each. */
+    private val glitchAt = floatArrayOf(0f, .15f, .30f, .45f, .60f, .75f, 1f)
+    private val glitchPoses = listOf(
+        Glitch.NONE,
+        Glitch(1f, -1f, 1.12f, .7f, .6f),
+        Glitch(-1f, 1f, .9f, .45f, 1.6f),
+        Glitch(1f, 0f, 1.15f, .35f, 2.2f),
+        Glitch(-1f, -1f, .92f, .6f, 1.4f),
+        Glitch(0f, 1f, 1.06f, .8f, .8f),
+        Glitch.NONE,
+    )
+
+    /**
+     * The monogram's glitch [elapsedMs] into a roll: in each keyframe interval the progress is floor(12 u) / 12, as
+     * `steps(12, end)` runs per interval (UD-16). The intervals are measured in whole milliseconds, so a keyframe's own
+     * moment lands on it exactly. Outside its run, and when calm, it is [Glitch.NONE].
+     */
+    fun glitch(elapsedMs: Long, calm: Boolean): Glitch {
+        if (calm || elapsedMs <= 0L || elapsedMs >= GLITCH_MS) return Glitch.NONE
+        for (i in 0 until glitchAt.size - 1) {
+            val start = Math.round(glitchAt[i] * GLITCH_MS)
+            val end = Math.round(glitchAt[i + 1] * GLITCH_MS)
+            if (elapsedMs <= end) {
+                val step = GLITCH_STEPS * (elapsedMs - start) / (end - start)
+                return glitchPoses[i].toward(glitchPoses[i + 1], step.toFloat() / GLITCH_STEPS)
+            }
+        }
+        return Glitch.NONE
+    }
+
+    /** `.cam`'s blur before it sharpens (`.cam{filter:blur(7px)}`, line 214), a CSS `blur()` length in dp. */
+    const val CAM_BLUR = 7f
+
+    /** The blur's wait after the preview streams (`filter .7s ease .15s`, line 214). */
+    const val CAM_BLUR_DELAY_MS = 150L
+
+    /** The blur's run (`filter .7s ease .15s`, line 214). */
+    const val CAM_BLUR_MS = 700L
+
+    /** `.cam`'s scale before it settles (`.cam{transform:scale(1.14)}`, line 214). */
+    const val CAM_SCALE = 1.14f
+
+    /** The scale's run (`transform 1.1s cubic-bezier(0.16,1,0.3,1)`, line 214). */
+    const val CAM_SCALE_MS = 1_100L
+
+    /**
+     * The camera picture's blur [sinceStreamMs] after the preview started streaming, in dp: [CAM_BLUR] through the
+     * .15 s wait, then to 0 over .7 s with `ease`, then 0 (`.cam` to `.cam.sharp`, lines 214-215). Calm, it is sharp.
+     */
+    fun camBlur(sinceStreamMs: Long, calm: Boolean): Float {
+        if (calm) return 0f
+        val t = sinceStreamMs - CAM_BLUR_DELAY_MS
+        if (t <= 0L) return CAM_BLUR
+        if (t >= CAM_BLUR_MS) return 0f
+        return CAM_BLUR * (1f - CssMotion.EASE.at(t.toFloat() / CAM_BLUR_MS))
+    }
+
+    /**
+     * The camera picture's scale [sinceStreamMs] after the preview started streaming: [CAM_SCALE] to 1 over 1.1 s with
+     * `CssMotion.TEXT_IN` (lines 214-215). Calm, it is 1.
+     */
+    fun camScale(sinceStreamMs: Long, calm: Boolean): Float {
+        if (calm) return 1f
+        if (sinceStreamMs <= 0L) return CAM_SCALE
+        if (sinceStreamMs >= CAM_SCALE_MS) return 1f
+        return CAM_SCALE - (CAM_SCALE - 1f) * CssMotion.TEXT_IN.at(sinceStreamMs.toFloat() / CAM_SCALE_MS)
+    }
 
     /**
      * What each rail tick says to TalkBack (line 638), in step order: the current step's place ("Access, step 2 of 5"),
