@@ -474,6 +474,32 @@
         <item quantity="many">%1$d días</item>
         <item quantity="other">%1$d días</item>
     </plurals>
+    <string name="settings_privacy_data">Privacidad y datos</string>
+    <string name="settings_developer">Desarrollador</string>
+    <string name="settings_legal_title">Información legal</string>
+    <string name="settings_on">Activado</string>
+    <string name="settings_back">Atrás</string>
+    <string name="settings_round_trip">Ida y vuelta</string>
+    <string name="settings_ms">%1$d ms</string>
+    <string name="settings_this_phone">Este teléfono</string>
+    <string name="settings_no_answer">Aún sin respuesta</string>
+    <string name="settings_no_terminal">Sin terminal</string>
+    <string name="settings_link_over">%1$s · %2$s</string>
+    <string name="settings_all_languages">Todos los idiomas</string>
+    <string name="settings_kill">Terminar</string>
+    <string name="settings_approvals">Aprobaciones</string>
+    <string name="settings_locked_phone">Teléfono bloqueado</string>
+    <string name="settings_calls">Llamadas</string>
+    <string name="settings_recordings">Grabaciones</string>
+    <string name="settings_sharing">Compartir</string>
+    <string name="settings_on_this_phone">En este teléfono</string>
+    <string name="settings_px_wide">%1$d px de ancho</string>
+    <string name="settings_px_wide_more">%1$d px de ancho, más almacenamiento</string>
+    <string name="settings_open_accessibility">Abrir ajustes de accesibilidad</string>
+    <string name="settings_search_models">Buscar modelos</string>
+    <string name="settings_no_matching_models">Ningún modelo coincide</string>
+    <string name="settings_close_menu">Cerrar el menú</string>
+    <string name="settings_licence_unreadable">No se pudo leer el texto de esta licencia en este teléfono.</string>
 
     <string name="help_title">Ayuda</string>
     <string name="help_back">Volver a Ajustes</string>

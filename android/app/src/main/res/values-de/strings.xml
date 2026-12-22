@@ -466,6 +466,32 @@
         <item quantity="one">%1$d Tag</item>
         <item quantity="other">%1$d Tage</item>
     </plurals>
+    <string name="settings_privacy_data">Datenschutz und Daten</string>
+    <string name="settings_developer">Entwickler</string>
+    <string name="settings_legal_title">Rechtliches</string>
+    <string name="settings_on">An</string>
+    <string name="settings_back">Zurück</string>
+    <string name="settings_round_trip">Antwortzeit</string>
+    <string name="settings_ms">%1$d ms</string>
+    <string name="settings_this_phone">Dieses Smartphone</string>
+    <string name="settings_no_answer">Noch keine Antwort</string>
+    <string name="settings_no_terminal">Kein Terminal</string>
+    <string name="settings_link_over">%1$s · %2$s</string>
+    <string name="settings_all_languages">Alle Sprachen</string>
+    <string name="settings_kill">Beenden</string>
+    <string name="settings_approvals">Genehmigungen</string>
+    <string name="settings_locked_phone">Gesperrtes Smartphone</string>
+    <string name="settings_calls">Aufrufe</string>
+    <string name="settings_recordings">Aufzeichnungen</string>
+    <string name="settings_sharing">Weitergabe</string>
+    <string name="settings_on_this_phone">Auf diesem Smartphone</string>
+    <string name="settings_px_wide">%1$d px breit</string>
+    <string name="settings_px_wide_more">%1$d px breit, mehr Speicherplatz</string>
+    <string name="settings_open_accessibility">Einstellungen für Bedienungshilfen öffnen</string>
+    <string name="settings_search_models">Modelle suchen</string>
+    <string name="settings_no_matching_models">Keine passenden Modelle</string>
+    <string name="settings_close_menu">Menü schließen</string>
+    <string name="settings_licence_unreadable">Dieser Lizenztext konnte auf diesem Smartphone nicht gelesen werden.</string>
 
     <string name="help_title">Hilfe</string>
     <string name="help_back">Zurück zu den Einstellungen</string>

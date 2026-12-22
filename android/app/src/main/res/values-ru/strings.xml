@@ -482,6 +482,32 @@
         <item quantity="many">%1$d дней</item>
         <item quantity="other">%1$d дня</item>
     </plurals>
+    <string name="settings_privacy_data">Конфиденциальность и данные</string>
+    <string name="settings_developer">Для разработчиков</string>
+    <string name="settings_legal_title">Правовая информация</string>
+    <string name="settings_on">Вкл.</string>
+    <string name="settings_back">Назад</string>
+    <string name="settings_round_trip">Время отклика</string>
+    <string name="settings_ms">%1$d мс</string>
+    <string name="settings_this_phone">Этот телефон</string>
+    <string name="settings_no_answer">Ответа пока нет</string>
+    <string name="settings_no_terminal">Нет терминала</string>
+    <string name="settings_link_over">%1$s · %2$s</string>
+    <string name="settings_all_languages">Все языки</string>
+    <string name="settings_kill">Завершить</string>
+    <string name="settings_approvals">Подтверждения</string>
+    <string name="settings_locked_phone">Заблокированный телефон</string>
+    <string name="settings_calls">Вызовы</string>
+    <string name="settings_recordings">Записи</string>
+    <string name="settings_sharing">Передача данных</string>
+    <string name="settings_on_this_phone">На этом телефоне</string>
+    <string name="settings_px_wide">Ширина %1$d px</string>
+    <string name="settings_px_wide_more">Ширина %1$d px, больше места</string>
+    <string name="settings_open_accessibility">Открыть настройки спец. возможностей</string>
+    <string name="settings_search_models">Поиск моделей</string>
+    <string name="settings_no_matching_models">Подходящих моделей нет</string>
+    <string name="settings_close_menu">Закрыть меню</string>
+    <string name="settings_licence_unreadable">Не удалось прочитать текст этой лицензии на этом телефоне.</string>
 
     <string name="help_title">Справка</string>
     <string name="help_back">Назад к настройкам</string>

@@ -458,6 +458,32 @@
     <plurals name="settings_days">
         <item quantity="other">%1$d 天</item>
     </plurals>
+    <string name="settings_privacy_data">隐私与数据</string>
+    <string name="settings_developer">开发者</string>
+    <string name="settings_legal_title">法律信息</string>
+    <string name="settings_on">开启</string>
+    <string name="settings_back">返回</string>
+    <string name="settings_round_trip">往返时间</string>
+    <string name="settings_ms">%1$d 毫秒</string>
+    <string name="settings_this_phone">此手机</string>
+    <string name="settings_no_answer">尚无响应</string>
+    <string name="settings_no_terminal">没有终端</string>
+    <string name="settings_link_over">%1$s · %2$s</string>
+    <string name="settings_all_languages">所有语言</string>
+    <string name="settings_kill">终止</string>
+    <string name="settings_approvals">批准</string>
+    <string name="settings_locked_phone">手机锁定时</string>
+    <string name="settings_calls">调用</string>
+    <string name="settings_recordings">录制内容</string>
+    <string name="settings_sharing">共享</string>
+    <string name="settings_on_this_phone">此手机上</string>
+    <string name="settings_px_wide">宽 %1$d px</string>
+    <string name="settings_px_wide_more">宽 %1$d px，占用更多存储空间</string>
+    <string name="settings_open_accessibility">打开无障碍设置</string>
+    <string name="settings_search_models">搜索模型</string>
+    <string name="settings_no_matching_models">没有匹配的模型</string>
+    <string name="settings_close_menu">关闭菜单</string>
+    <string name="settings_licence_unreadable">无法在此手机上读取此许可文本。</string>
 
     <string name="help_title">帮助</string>
     <string name="help_back">返回设置</string>

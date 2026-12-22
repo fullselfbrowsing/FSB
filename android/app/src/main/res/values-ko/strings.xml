@@ -458,6 +458,32 @@
     <plurals name="settings_days">
         <item quantity="other">%1$d일</item>
     </plurals>
+    <string name="settings_privacy_data">개인정보 보호 및 데이터</string>
+    <string name="settings_developer">개발자</string>
+    <string name="settings_legal_title">법적 정보</string>
+    <string name="settings_on">켜짐</string>
+    <string name="settings_back">뒤로</string>
+    <string name="settings_round_trip">왕복 시간</string>
+    <string name="settings_ms">%1$dms</string>
+    <string name="settings_this_phone">이 휴대전화</string>
+    <string name="settings_no_answer">아직 응답 없음</string>
+    <string name="settings_no_terminal">터미널 없음</string>
+    <string name="settings_link_over">%1$s · %2$s</string>
+    <string name="settings_all_languages">모든 언어</string>
+    <string name="settings_kill">강제 종료</string>
+    <string name="settings_approvals">승인</string>
+    <string name="settings_locked_phone">잠긴 휴대전화</string>
+    <string name="settings_calls">호출</string>
+    <string name="settings_recordings">기록</string>
+    <string name="settings_sharing">공유</string>
+    <string name="settings_on_this_phone">이 휴대전화에서</string>
+    <string name="settings_px_wide">너비 %1$dpx</string>
+    <string name="settings_px_wide_more">너비 %1$dpx, 저장공간 더 사용</string>
+    <string name="settings_open_accessibility">접근성 설정 열기</string>
+    <string name="settings_search_models">모델 검색</string>
+    <string name="settings_no_matching_models">일치하는 모델 없음</string>
+    <string name="settings_close_menu">메뉴 닫기</string>
+    <string name="settings_licence_unreadable">이 휴대전화에서 이 라이선스 텍스트를 읽을 수 없습니다.</string>
 
     <string name="help_title">도움말</string>
     <string name="help_back">설정으로 돌아가기</string>

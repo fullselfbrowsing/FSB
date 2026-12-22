@@ -35,12 +35,31 @@ internal object SettingsCopy {
     /** The groups, in the order the tab shows them. */
     val GROUPS: List<String> get() = listOf(APPEARANCE, CONNECTION, SESSIONS, AGENT, PRIVACY, DATA, HELP)
 
+    // Phase 13: the pages the home's lists open, and what every sub-page's header says.
+    val PRIVACY_DATA: String get() = words(R.string.settings_privacy_data)
+    val DEVELOPER: String get() = words(R.string.settings_developer)
+
+    /** The page's title. [LEGAL] stays "Legal posture", the outside link on it. */
+    val LEGAL_TITLE: String get() = words(R.string.settings_legal_title)
+
+    /** Developer's value on the home's list while debug mode is on. */
+    val ON: String get() = words(R.string.settings_on)
+
+    /** A sub-page's Back, as TalkBack names it. */
+    val BACK: String get() = words(R.string.settings_back)
+
+    /** The menus' dismiss action, as TalkBack names it. */
+    val CLOSE_MENU: String get() = words(R.string.settings_close_menu)
+
     // Appearance: the labels the tab had before.
     val THEME: String get() = words(R.string.settings_theme)
     val LANGUAGE: String get() = words(R.string.settings_language)
 
     /** The choice of the phone's own language. */
     val SAME_AS_PHONE: String get() = words(R.string.settings_language_phone)
+
+    /** The Language page's heading over the 14 languages. */
+    val ALL_LANGUAGES: String get() = words(R.string.settings_all_languages)
     val PILL: String get() = words(R.string.settings_pill)
     val PILL_HINT: String get() = words(R.string.settings_pill_hint)
     val HIGHLIGHTS: String get() = words(R.string.settings_highlights)
@@ -63,6 +82,31 @@ internal object SettingsCopy {
     val UNPAIR_TITLE: String get() = words(R.string.settings_unpair_title)
     val UNPAIR_CONFIRM: String get() = words(R.string.settings_unpair_confirm)
     val UNPAIRED: String get() = words(R.string.settings_unpaired)
+
+    /** The home card's title and the Nearby terminal page's title. */
+    val NEARBY_TERMINAL: String get() = words(R.string.common_nearby_terminal)
+    val ROUND_TRIP: String get() = words(R.string.settings_round_trip)
+    val THIS_PHONE: String get() = words(R.string.settings_this_phone)
+
+    /** In place of the round trip while the phone reconnects. */
+    val NO_ANSWER: String get() = words(R.string.settings_no_answer)
+
+    /** The home card's title while no pairing is stored. */
+    val NO_TERMINAL: String get() = words(R.string.settings_no_terminal)
+
+    /** A round trip, already a whole number of ms. Negative and oversized values are held to what an Int shows. */
+    fun ms(ms: Long): String = words(R.string.settings_ms, ms.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt())
+
+    /**
+     * The home card's second line: the address the phone dials, then how ("192.168.1.24:7227 · Wi-Fi"). One function
+     * rather than a pair: the address is kept left to right inside words that read right to left ([leftToRight]), so
+     * this line is right as TalkBack reads it and as plain text. A caller that sets the address in monospace finds
+     * `leftToRight(address(dial))` in this line and styles that range.
+     */
+    fun linkOver(dial: String?): String = words(R.string.settings_link_over, leftToRight(address(dial)), transport(dial))
+
+    /** A row's visible lines as one TalkBack name, joined as the language lists things. */
+    fun joined(parts: List<String>): String = parts.joinToString(words(R.string.common_list_comma))
 
     private val UNPAIR_DISCONNECTS: String get() = words(R.string.settings_unpair_disconnects)
     private val UNPAIR_NOT_CONNECTED: String get() = words(R.string.settings_unpair_not_connected)
@@ -88,6 +132,9 @@ internal object SettingsCopy {
 
     // Session replay.
     val RECORD: String get() = words(R.string.settings_record)
+
+    /** The Session replay page's heading over Detail, Keep recordings for and Storage limit. */
+    val RECORDINGS: String get() = words(R.string.settings_recordings)
     val DETAIL: String get() = words(R.string.settings_detail)
     val DETAIL_HINT: String get() = words(R.string.settings_detail_hint)
     val KEEP: String get() = words(R.string.settings_keep)
@@ -115,6 +162,16 @@ internal object SettingsCopy {
     }
 
     // Agent and safety.
+
+    /** The Agent and safety page's headings, in the order it shows them. */
+    val KILL: String get() = words(R.string.settings_kill)
+    val APPROVALS: String get() = words(R.string.settings_approvals)
+    val LOCKED_PHONE: String get() = words(R.string.settings_locked_phone)
+    val CALLS: String get() = words(R.string.settings_calls)
+
+    /** The page's last row, a button to the phone's Accessibility settings. */
+    val OPEN_ACCESSIBILITY: String get() = words(R.string.settings_open_accessibility)
+
     val VOLUME: String get() = words(R.string.settings_volume)
     val VOLUME_HINT: String get() = words(R.string.settings_volume_hint)
     val VOLUME_HINT_NOTIFIED: String get() = words(R.string.settings_volume_hint_notified)
@@ -144,12 +201,21 @@ internal object SettingsCopy {
     val LOADING_MODELS: String get() = words(R.string.settings_loading_models)
     val LOADING_PRICE_AS: String get() = words(R.string.settings_loading_price_as)
 
+    /** The Price as page's search field: its placeholder and label, and the row when nothing matches. */
+    val SEARCH_MODELS: String get() = words(R.string.settings_search_models)
+    val NO_MATCHING_MODELS: String get() = words(R.string.settings_no_matching_models)
+
     val CHANGES: String get() = words(R.string.settings_changes)
     val CHANGES_HINT: String get() = words(R.string.settings_changes_hint)
     val WAKE: String get() = words(R.string.settings_wake)
     val WAKE_HINT: String get() = words(R.string.settings_wake_hint)
 
     // Privacy and developer.
+
+    /** The Privacy and data page's headings: the reports and the install ID, then the resets. */
+    val SHARING: String get() = words(R.string.settings_sharing)
+    val ON_THIS_PHONE: String get() = words(R.string.settings_on_this_phone)
+
     val USAGE_REPORTS: String get() = words(R.string.settings_usage_reports)
     val USAGE_REPORTS_HINT: String get() = words(R.string.settings_usage_reports_hint)
     val FAILURE_REPORTS: String get() = words(R.string.settings_failure_reports)
@@ -182,6 +248,9 @@ internal object SettingsCopy {
     val LEGAL: String get() = words(R.string.settings_legal)
     val LEGAL_CAPTION: String get() = words(R.string.settings_legal_caption)
     val NO_BROWSER: String get() = words(R.string.settings_no_browser)
+
+    /** What the Licence text page says when no text of that licence can be read from the app's assets. */
+    val LICENCE_UNREADABLE: String get() = words(R.string.settings_licence_unreadable)
 
     val CANCEL: String get() = words(R.string.common_cancel)
 
@@ -229,4 +298,11 @@ internal object SettingsCopy {
      * (review B-IN-08).
      */
     fun detailLabel(px: Int): String = if (px > PhoneSettings.SCREENSHOT_CHOICES.first()) SHARPER else STANDARD
+
+    /**
+     * A detail menu item's note: "720 px wide". Session replay's larger choice adds "more storage" ([more]); Screenshot
+     * detail never does, since a sharper screenshot costs tokens, not storage (D-02).
+     */
+    fun pxWide(px: Int, more: Boolean = false): String =
+        words(if (more) R.string.settings_px_wide_more else R.string.settings_px_wide, px)
 }

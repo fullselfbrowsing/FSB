@@ -458,6 +458,32 @@
     <plurals name="settings_days">
         <item quantity="other">%1$d ngày</item>
     </plurals>
+    <string name="settings_privacy_data">Quyền riêng tư và dữ liệu</string>
+    <string name="settings_developer">Nhà phát triển</string>
+    <string name="settings_legal_title">Pháp lý</string>
+    <string name="settings_on">Bật</string>
+    <string name="settings_back">Quay lại</string>
+    <string name="settings_round_trip">Thời gian khứ hồi</string>
+    <string name="settings_ms">%1$d ms</string>
+    <string name="settings_this_phone">Điện thoại này</string>
+    <string name="settings_no_answer">Chưa có phản hồi</string>
+    <string name="settings_no_terminal">Không có terminal</string>
+    <string name="settings_link_over">%1$s · %2$s</string>
+    <string name="settings_all_languages">Tất cả ngôn ngữ</string>
+    <string name="settings_kill">Tắt hẳn</string>
+    <string name="settings_approvals">Phê duyệt</string>
+    <string name="settings_locked_phone">Điện thoại bị khoá</string>
+    <string name="settings_calls">Lệnh gọi</string>
+    <string name="settings_recordings">Bản ghi</string>
+    <string name="settings_sharing">Chia sẻ</string>
+    <string name="settings_on_this_phone">Trên điện thoại này</string>
+    <string name="settings_px_wide">Rộng %1$d px</string>
+    <string name="settings_px_wide_more">Rộng %1$d px, tốn thêm dung lượng</string>
+    <string name="settings_open_accessibility">Mở cài đặt hỗ trợ tiếp cận</string>
+    <string name="settings_search_models">Tìm mô hình</string>
+    <string name="settings_no_matching_models">Không có mô hình nào khớp</string>
+    <string name="settings_close_menu">Đóng menu</string>
+    <string name="settings_licence_unreadable">Không đọc được văn bản giấy phép này trên điện thoại này.</string>
 
     <string name="help_title">Trợ giúp</string>
     <string name="help_back">Quay lại Cài đặt</string>
