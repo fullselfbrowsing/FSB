@@ -5,15 +5,15 @@ milestone_name: Whole architecture
 current_phase: 13
 current_phase_name: Settings
 status: executing
-stopped_at: Completed 13-06-PLAN.md
-last_updated: "2026-12-22T21:47:10.265Z"
-last_activity: 2026-12-22 -- Plan 13-06 complete (the connection trace)
+stopped_at: Completed 13-07-PLAN.md
+last_updated: "2026-12-22T21:58:28.599Z"
+last_activity: 2026-12-22 -- Plan 13-07 complete (the connection card)
 progress:
   total_phases: 13
   completed_phases: 11
   total_plans: 78
-  completed_plans: 64
-  percent: 82
+  completed_plans: 65
+  percent: 83
 ---
 
 # Project State
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 13 (Settings) — EXECUTING
-Plan: 7 of 16
+Plan: 8 of 16
 Status: Ready to execute
-Last activity: 2026-12-22 -- Plan 13-06 complete (the connection trace)
-Progress: [████████░░] 82%
+Last activity: 2026-12-22 -- Plan 13-07 complete (the connection card)
+Progress: [████████░░] 83%
 
 **Current Phase:** 13
 **Current Phase Name:** Settings
@@ -83,6 +83,7 @@ Progress: [████████░░] 82%
 | Phase 13 P04 | 6min | 2 tasks | 5 files |
 | Phase 13 P05 | 11min | 2 tasks | 4 files |
 | Phase 13 P06 | 6min | 2 tasks | 2 files |
+| Phase 13 P07 | 10min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -160,6 +161,9 @@ Progress: [████████░░] 82%
 - [Phase 13]: 13-06: On a trace box of another width the masks' px stops stay px and their percent stops follow the sweep of n x 3.5 dp, so the mask repeats with the pen; the static mask is 262 of 322 of that sweep — The research left other widths as an assumption; on the design's 322 box every value is the design's
 - [Phase 13]: 13-06: The trace's step keeps floor(t / TRACE_STEP_MS); ConnectionTraceTest holds it equal to the whole-number floor(t x 92 / 4000) at every ms to 200 000 and at 100 001 large times — Keeps the plan's formula and its TRACE_STEP_MS link while ruling out a step landing early at whole seconds
 - [Phase 13]: 13-06: When two beats overlap a trace column, the newest beat wins it — With the 2 s fast ping beats never overlap; a burst after a reconnect could
+- [Phase 13]: 13-07: WatchRoundTrip holds the 2 s ping in LifecycleStartEffect, not the DisposableEffect D-15 names, and closes it in onStopOrDispose — A DisposableEffect lets go only when the page leaves composition, so a stopped activity would keep pinging every 2 s; LifecycleStartEffect lets go on stop and takes the hold again on start, D-15's own rule
+- [Phase 13]: 13-07: The card button is 32 high inside its 1 dp border, 34 in all, with a 48 touch area centred on it, at end 16 and bottom 17 — The HTML's height is the content box, and the light Disconnected PNG measures 32 of fill and 34 outside, 17 above the card's inside edge
+- [Phase 13]: 13-07: While a button shows, the card's text block keeps clear of it by the button's measured width plus 10 — In Russian, and with French's Not paired note, the words would run under the absolutely placed button at the default font; in English at the design's size the card looks as drawn
 
 ### Roadmap Evolution
 
@@ -254,6 +258,6 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 
 ## Session Continuity
 
-Last session: 2026-12-22T21:47:02.756Z
-Stopped at: Completed 13-06-PLAN.md
-Resume file: .planning/phases/13-settings/13-07-PLAN.md
+Last session: 2026-12-22T21:58:24.323Z
+Stopped at: Completed 13-07-PLAN.md
+Resume file: .planning/phases/13-settings/13-08-PLAN.md
