@@ -5,15 +5,15 @@ milestone_name: Whole architecture
 current_phase: 13
 current_phase_name: Settings
 status: executing
-stopped_at: Completed 13-05-PLAN.md
-last_updated: "2026-12-22T21:36:35.373Z"
-last_activity: 2026-12-22 -- Plan 13-05 complete (the Settings parts, menus and confirms)
+stopped_at: Completed 13-06-PLAN.md
+last_updated: "2026-12-22T21:47:10.265Z"
+last_activity: 2026-12-22 -- Plan 13-06 complete (the connection trace)
 progress:
   total_phases: 13
   completed_phases: 11
   total_plans: 78
-  completed_plans: 63
-  percent: 81
+  completed_plans: 64
+  percent: 82
 ---
 
 # Project State
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 13 (Settings) — EXECUTING
-Plan: 6 of 16
+Plan: 7 of 16
 Status: Ready to execute
-Last activity: 2026-12-22 -- Plan 13-05 complete (the Settings parts, menus and confirms)
-Progress: [████████░░] 81%
+Last activity: 2026-12-22 -- Plan 13-06 complete (the connection trace)
+Progress: [████████░░] 82%
 
 **Current Phase:** 13
 **Current Phase Name:** Settings
@@ -82,6 +82,7 @@ Progress: [████████░░] 81%
 | Phase 13 P03 | 12min | 2 tasks | 14 files |
 | Phase 13 P04 | 6min | 2 tasks | 5 files |
 | Phase 13 P05 | 11min | 2 tasks | 4 files |
+| Phase 13 P06 | 6min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -156,6 +157,9 @@ Progress: [████████░░] 81%
 - [Phase 13]: 13-04: the Settings stack is SettingsRoute string keys behind SettingsStack.Saver; push goes back to a route already lower down so each key is in the stack once, and restore rebuilds through push from Home
 - [Phase 13]: 13-05: Settings pages are drawn from SettingsParts.kt and SettingsMenu.kt; StatusMark is lifted out of Header (unchanged); every click passes indication = null with the design's pressedWash, and FsbSwitch is drawn only while its row is one toggleable(role = Role.Switch)
 - [Phase 13]: 13-05: a menu is a Popup(PopupProperties(focusable = true)) placed by the pure menuPosition (10 + 232 dp in from the row's end, 46 dp down, the drop mirrored above the row near the foot), with room around the menu for its blurred shadow; a confirm is ConfirmPanel in OverPanel, Cancel first, Back and the scrim cancel
+- [Phase 13]: 13-06: On a trace box of another width the masks' px stops stay px and their percent stops follow the sweep of n x 3.5 dp, so the mask repeats with the pen; the static mask is 262 of 322 of that sweep — The research left other widths as an assumption; on the design's 322 box every value is the design's
+- [Phase 13]: 13-06: The trace's step keeps floor(t / TRACE_STEP_MS); ConnectionTraceTest holds it equal to the whole-number floor(t x 92 / 4000) at every ms to 200 000 and at 100 001 large times — Keeps the plan's formula and its TRACE_STEP_MS link while ruling out a step landing early at whole seconds
+- [Phase 13]: 13-06: When two beats overlap a trace column, the newest beat wins it — With the 2 s fast ping beats never overlap; a burst after a reconnect could
 
 ### Roadmap Evolution
 
@@ -250,6 +254,6 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 
 ## Session Continuity
 
-Last session: 2026-12-22T21:36:35.368Z
-Stopped at: Completed 13-05-PLAN.md
-Resume file: .planning/phases/13-settings/13-06-PLAN.md
+Last session: 2026-12-22T21:47:02.756Z
+Stopped at: Completed 13-06-PLAN.md
+Resume file: .planning/phases/13-settings/13-07-PLAN.md
