@@ -5,15 +5,15 @@ milestone_name: Whole architecture
 current_phase: 13
 current_phase_name: Settings
 status: executing
-stopped_at: Completed 13-02-PLAN.md
-last_updated: "2026-12-22T20:57:00.801Z"
-last_activity: 2026-12-22 -- Plan 13-02 complete (the measured round trip and the fast ping)
+stopped_at: Completed 13-03-PLAN.md
+last_updated: "2026-12-22T21:09:28.605Z"
+last_activity: 2026-12-22 -- Plan 13-03 complete (the Settings icons, palette and motion constants)
 progress:
   total_phases: 13
   completed_phases: 11
   total_plans: 78
-  completed_plans: 60
-  percent: 77
+  completed_plans: 61
+  percent: 78
 ---
 
 # Project State
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 13 (Settings) — EXECUTING
-Plan: 3 of 16
+Plan: 4 of 16
 Status: Ready to execute
-Last activity: 2026-12-22 -- Plan 13-02 complete (the measured round trip and the fast ping)
-Progress: [████████░░] 77%
+Last activity: 2026-12-22 -- Plan 13-03 complete (the Settings icons, palette and motion constants)
+Progress: [████████░░] 78%
 
 **Current Phase:** 13
 **Current Phase Name:** Settings
@@ -79,6 +79,7 @@ Progress: [████████░░] 77%
 | Phase 10 P07 | 66min | 4 tasks | 33 files |
 | Phase 13 P01 | 7min | 2 tasks | 16 files |
 | Phase 13 P02 | 7min | 2 tasks | 5 files |
+| Phase 13 P03 | 12min | 2 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -145,6 +146,10 @@ Progress: [████████░░] 77%
 - [Phase 13]: 13-02: the bridge times one mcp:ping at a time and takes the first mcp:pong after it as the answer (D-15); a ping unanswered after PING_MS is lost; no server change
 - [Phase 13]: 13-02: accepted T-13-08c, a pong later than PING_MS pairs once with the next timed ping and reads low, since the pong has no id; display-only
 - [Phase 13]: 13-02: pingEvery, the tick and restartPing never take the client's lock; fast 2 s pings go only to the authenticated socket, and every handshake restarts at the current rate
+- [Phase 13]: 13-03: SettingsPalette holds each colour as the HTML writes it (rgba with a leading 0, so the scrim is rgba(0,0,0,0.6) and the menu shadow 0 10px 30px rgba(0,0,0,0.35)); traceGrid is the one value composed from the grid's fill and opacity attributes
+- [Phase 13]: 13-03: the light Kill note colour is SettingsPalette.KILL_WARN_LIGHT (#a14f04); dark reads warningHue() at the use site; SettingsPalette's constructor is private, so only Dark and Light exist
+- [Phase 13]: 13-03: the 11 ic_st_ drawables were generated from their svg lines; ic_ob_bell and ic_ob_check are reused and ic_back, ic_chevron and ic_shield_half match no design path; only ic_st_back is autoMirrored, so Back needs no autoMirror() modifier
+- [Phase 13]: 13-03: SettingsMotion adds MENU_ORIGIN_X .9, PICTURE_OFF_ALPHA .38 and HUSH_LOW_ALPHA .45, and SettingsSizes adds the menu and confirm padding, switch radius and border and Back's radius, each pinned to the CSS by SettingsParityTest
 
 ### Roadmap Evolution
 
@@ -239,6 +244,6 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 
 ## Session Continuity
 
-Last session: 2026-12-22T20:57:00.796Z
-Stopped at: Completed 13-02-PLAN.md
-Resume file: .planning/phases/13-settings/13-03-PLAN.md
+Last session: 2026-12-22T21:09:28.600Z
+Stopped at: Completed 13-03-PLAN.md
+Resume file: .planning/phases/13-settings/13-04-PLAN.md
