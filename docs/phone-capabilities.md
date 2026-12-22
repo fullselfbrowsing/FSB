@@ -55,6 +55,7 @@ The agent cannot open the FSB app: `open_tab`, `navigate` and `switch_tab` on it
 | `changeReports` | `true`, `false`; while `false`, no result carries a `change_report` | No |
 | `debugMode` | `true`, `false` | No |
 | `wakeForAgent`, `autoUnlock` | `true`, `false` | No |
+| `privacyScreen` | `true`, `false`; in effect only while `wakeForAgent` is `true` | No |
 | `usageReports`, `failureReports` | `true`, `false`; nothing is sent while `usageReports` is `false` | No |
 | `appRules` | The default, and each app whose rule is another one | No |
 
@@ -90,7 +91,15 @@ With it on and the phone asleep or locked, `open_tab`, `navigate`, `switch_tab`,
 
 No other call wakes the phone. On an asleep or locked phone, a call that acts on a ref (`click`, `type_text`, `scroll` and the others), `go_back`, or a call that needs you on the phone (`fill_credential`, `use_payment_method`, a capability) is answered `phone_asleep`, and so are `list_tabs`, triggers, memory reads and site guides while the phone is locked. The agent is not stopped. While the phone is waking, or locking again after a session, every other call is answered `phone_waking`. Connection checks always pass. An awake, unlocked phone never starts a protected session and behaves as before.
 
-While the agent works on the unlocked phone, a full-screen layer reading "Agent working · Touch to lock" covers the screen and keeps it on. The layer is in no snapshot, no screenshot (with or without `include_fsb_overlays`) and no recording still. The agent acts through accessibility node actions only. FSB locks the phone, checks that the lock took, and stops the session as an interruption when:
+While the agent works on the unlocked phone, a full-screen layer covers the screen and keeps it on: an orange line around the screen that rises into a tab at the bottom. The tab reads "Agent is working", with the agent's step and its time. The layer is in no snapshot, no screenshot (with or without `include_fsb_overlays`) and no recording still. The agent acts through accessibility node actions only. The layer comes down only once the phone is locked and its screen is dark, or about 6 seconds later if the lock cannot be confirmed.
+
+With the privacy screen on, the layer hides the app: a dark cover of glowing pixels spells F, S and B in turn, and the tab does not name the step. FSB's wake screen is solid too, so the app does not show while the lock screen goes. It is off by default, and the app has no switch for it yet. While it is up:
+
+- The phone keeps the way it was turned when the cover came up. An app that asks for the other way is drawn in the one there is.
+- On Android 14 and later, screenshots and recording stills are put together from the windows under the cover, so they show the app and the cover never blinks. A window marked secure means no picture. The page behind a menu or a dialog that was open before the session began is black, and so is the wallpaper of the home screen.
+- On Android 11 to 13 there is no picture under a cover. `capture_screenshot` answers `capture_refused` with the reason, `read_page` and the snapshots work as always, and the recording shows a slate.
+
+FSB locks the phone, checks that the lock took, and stops the session as an interruption when:
 
 - someone touches the screen (`unexpected_touch`);
 - a call needs your approval (`approval_required`), before any approval sheet opens;
