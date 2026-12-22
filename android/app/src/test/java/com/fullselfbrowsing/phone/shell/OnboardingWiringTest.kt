@@ -100,7 +100,10 @@ class OnboardingWiringTest {
         assertTrue(code.contains("ObMark(24.dp, palette.ink, described = true)"))
         assertTrue(code.contains("internal fun ObMark(size: Dp, color: Color, described: Boolean) = LeftToRight {"))
         assertTrue(code.contains("OnboardingCopy.TAG"))
-        assertTrue(code.contains("(text.width - .1408f * em).roundToInt(), (baseline + .0718f * em).roundToInt() - b.height"))
+        // The B .0316em after the S's CSS end (`.mark{letter-spacing:-0.02em}` and `.mark .b{margin-left:0.01em}`, lines 19
+        // and 22), which Android's text width meets only once its spacing lead is counted (12-10).
+        assertTrue(code.contains("val end = text.width + (1f - 2f * ObSpacing.lead) * spacing"))
+        assertTrue(code.contains("(end - .1408f * em).roundToInt(), (baseline + .0718f * em).roundToInt() - b.height"))
         // The glow drifts and the bloom follows the lead element, and neither draws when calm.
         assertTrue(code.contains("ObMotion.glowDrift(drift.longValue, calm)"))
         assertTrue(code.contains("val v = host.camera.cue()"))

@@ -589,7 +589,7 @@ private fun RowScope.SetupGroup(label: String, item: ObItem, value: @Composable 
     ) {
         BasicText(
             label.uppercase(Words.locale),
-            Modifier.fillMaxWidth().clearAndSetSemantics { text = AnnotatedString(label) },
+            Modifier.fillMaxWidth().clearAndSetSemantics { text = AnnotatedString(label) }.cssSpacing(11.sp, .18f, .5f),
             style = obText(11.sp, 14.sp, FontWeight.W600, .18f, color = palette.muted, align = TextAlign.Center),
         )
         Spacer(Modifier.padding(top = 10.dp, bottom = 11.dp).size(24.dp, 1.5.dp).background(palette.primary, RoundedCornerShape(2.dp)))

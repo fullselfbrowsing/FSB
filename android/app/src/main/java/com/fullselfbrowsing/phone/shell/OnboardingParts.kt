@@ -51,6 +51,10 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -80,7 +84,9 @@ import com.fullselfbrowsing.phone.indicator.ColorTransition
 import com.fullselfbrowsing.phone.indicator.CssMotion
 import com.fullselfbrowsing.phone.indicator.FloatTransition
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /*
@@ -179,6 +185,81 @@ internal fun obText(
     lineBreak = lineBreak,
     lineHeightStyle = OB_LINE,
 )
+
+/**
+ * A CSS line box (UD-21) for text set tighter than its font, as `.h2` (line 38), `.end .h2` (line 132) and the wordmark
+ * (line 19) are. CSS keeps each line [line] high and lets the letters stand out of it evenly. Compose keeps the lines
+ * [line] high too, then pads the first line's top and the last line's bottom back out to the font's own height, so the
+ * box grows and all under it moves down (12-10). This reports the lines alone and moves the text up by its top pad.
+ * Text set looser is left as it is.
+ */
+internal fun Modifier.cssLineBox(line: TextUnit): Modifier = layout { measurable, constraints ->
+    val text = measurable.measure(constraints.copy(minHeight = 0))
+    val box = CssLines.box(text.height, text[FirstBaseline], text[LastBaseline], line.toPx())
+    val height = (box?.height ?: text.height).coerceIn(constraints.minHeight, constraints.maxHeight)
+    layout(text.width, height) { text.placeRelative(0, -(box?.lift ?: 0)) }
+}
+
+/** [cssLineBox]'s sums, kept apart from Compose so they can be tested. */
+internal object CssLines {
+    /** A CSS line box [height] px high, its text moved up [lift] px. */
+    class Box(val height: Int, val lift: Int)
+
+    /**
+     * The CSS box of text Compose laid out [height] px high, its first and last baselines at [first] and [last], in lines
+     * of [line] px; null when Compose added nothing to the lines. Compose's lines are whole pixels, [line] rounded up, and
+     * the top pad it adds is the larger half (`LineHeightStyle.Alignment.Center`).
+     */
+    fun box(height: Int, first: Int, last: Int, line: Float): Box? {
+        if (line <= 0f || first == AlignmentLine.Unspecified || last == AlignmentLine.Unspecified) return null
+        val step = ceil(line).toInt()
+        val lines = ((last - first) / step.toFloat()).roundToInt() + 1
+        val extra = height - lines * step
+        return if (extra <= 0) null else Box(lines * step, (extra + 1) / 2)
+    }
+}
+
+/**
+ * Where letter spacing goes. CSS sets all of it after each letter (`letter-spacing`). Android shares it out, half before
+ * each letter and half after, or, where a platform leaves it off at a line's ends, none before the first. So Android's
+ * letters sit a part of the spacing toward the end (12-10). [lead] is the share before the first letter, 0 to .5 of the
+ * spacing, measured once on this phone.
+ */
+internal object ObSpacing {
+    val lead: Float by lazy {
+        val paint = android.graphics.Paint().apply { textSize = 100f }
+        val plain = paint.measureText(SAMPLE)
+        paint.letterSpacing = .1f
+        share(plain, paint.measureText(SAMPLE), SAMPLE.length, 10f)
+    }
+
+    /** The share before the first letter, from the [plain] and [spaced] widths of [letters] letters spaced [each] px. */
+    fun share(plain: Float, spaced: Float, letters: Int, each: Float): Float =
+        if (letters < 1 || each == 0f) .5f else ((spaced - plain - (letters - 1) * each) / (2f * each)).coerceIn(0f, .5f)
+
+    private const val SAMPLE = "MMMM"
+}
+
+/**
+ * Moves text of [size] spaced [em] by [part] of its spacing toward the start, right to left too, to where CSS sets its
+ * letters ([ObSpacing]): [ObSpacing.lead] for text set from its start, and a half for centred text whatever the
+ * platform does, as CSS centres the letters with the last spacing behind them. Negative spacing moves it the other way.
+ */
+internal fun Modifier.cssSpacing(size: TextUnit, em: Float, part: Float): Modifier = layout { measurable, constraints ->
+    val text = measurable.measure(constraints)
+    layout(text.width, text.height) { text.placeRelative(-(size.toPx() * em * part).roundToInt(), 0) }
+}
+
+/**
+ * Text of [size] spaced [em] in CSS's own box: as wide as CSS makes it, the spacing after its last letter included, with
+ * its letters where CSS sets them ([ObSpacing]). For a single line whose box its parent places, as the rail's label is.
+ */
+internal fun Modifier.cssSpacedBox(size: TextUnit, em: Float): Modifier = layout { measurable, constraints ->
+    val text = measurable.measure(constraints)
+    val each = size.toPx() * em
+    val width = (text.width + (1f - 2f * ObSpacing.lead) * each).roundToInt().coerceAtLeast(0)
+    layout(width, text.height) { text.placeRelative(-(ObSpacing.lead * each).roundToInt(), 0) }
+}
 
 /** One of the design's icons: its drawable, its size in the markup, and whether it turns to point the way the words go. */
 @Immutable
@@ -360,12 +441,18 @@ internal fun ObNav(content: @Composable RowScope.() -> Unit) =
     Row(Modifier.padding(top = ObSizes.NAV_TOP).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ObSizes.NAV_GAP),
         content = content)
 
-/** `.eyebrow` (line 37): mono 11.5/16 at .14em in `hot`, 12 above what follows, written as it is. */
+/**
+ * `.eyebrow` (line 37): mono 11.5/16 at .14em in `hot`, 12 above what follows, written as it is, its first letter at the
+ * start as CSS sets it ([cssSpacing]).
+ */
 @Composable
 internal fun ObEyebrow(text: String, modifier: Modifier = Modifier) {
     val palette = LocalObPalette.current
-    BasicText(text, Modifier.padding(bottom = ObSizes.EYEBROW_BOTTOM).then(modifier).fillMaxWidth(),
-        style = obText(11.5.sp, 16.sp, spacing = .14f, family = FontFamily.Monospace, color = palette.hot))
+    BasicText(
+        text,
+        Modifier.padding(bottom = ObSizes.EYEBROW_BOTTOM).then(modifier).fillMaxWidth().cssSpacing(11.5.sp, .14f, ObSpacing.lead),
+        style = obText(11.5.sp, 16.sp, spacing = .14f, family = FontFamily.Monospace, color = palette.hot),
+    )
 }
 
 /** The three headings: `.h1` (line 32), `.h2` (line 38), and Done's `.end .h2` (lines 129 and 132). */
@@ -375,7 +462,7 @@ internal enum class ObDisplay { H1, H2, End }
  * A heading, at 800 in `ink`. [ObDisplay.H1] is 32/38 at -.035em, centred, 16 above what follows; [ObDisplay.H2] is 30/34
  * at -.03em, balanced, 10 above; [ObDisplay.End] is 38/42 at -.03em, centred and balanced, 12 above. A `*`-marked run is
  * drawn in the 135 degree accent gradient over its own box (`.hl`, line 33; Pattern 12), and TalkBack reads the text
- * without the marks.
+ * without the marks. Its box is CSS's line box, and its letters sit where CSS's spacing puts them (12-10).
  */
 @Composable
 internal fun ObHeading(text: String, display: ObDisplay, modifier: Modifier = Modifier) {
@@ -397,7 +484,13 @@ internal fun ObHeading(text: String, display: ObDisplay, modifier: Modifier = Mo
     }
     BasicText(
         words,
-        Modifier.padding(bottom = below).then(modifier).fillMaxWidth().semantics { heading() },
+        Modifier
+            .padding(bottom = below)
+            .then(modifier)
+            .fillMaxWidth()
+            .semantics { heading() }
+            .cssLineBox(style.lineHeight)
+            .cssSpacing(style.fontSize, style.letterSpacing.value, if (display == ObDisplay.H2) ObSpacing.lead else .5f),
         style = style,
         onTextLayout = { layout ->
             if (runs.isNotEmpty()) {

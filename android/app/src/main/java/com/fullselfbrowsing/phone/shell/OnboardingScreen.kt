@@ -266,9 +266,11 @@ internal class OnboardingHost(start: Onboarding, reduced: Boolean) {
         val frame = frame?.takeIf { it.isAttached } ?: return
         if (!coordinates.isAttached) return
         val box = frame.localBoundingBoxOf(coordinates, clipBounds = false)
-        item.cx = (box.center.x - frame.size.width / 2f) / density
-        item.cy = (box.center.y - frame.size.height / 2f) / density
-        item.fit = if (coordinates.size.width > 0) box.width / coordinates.size.width else 1f
+        val cx = (box.center.x - frame.size.width / 2f) / density
+        val cy = (box.center.y - frame.size.height / 2f) / density
+        val fit = if (coordinates.size.width > 0) box.width / coordinates.size.width else 1f
+        // The layers first draw before this runs, so a plane resting away from focus would keep a centre of 0 (12-10).
+        if (item.restAt(cx, cy, fit)) tick.longValue++
     }
 
     /**
@@ -631,8 +633,9 @@ private fun Header(palette: OnboardingPalette, insets: WindowInsets) {
                 .weight(1f)
                 .wrapContentWidth(Alignment.End)
                 .layout { measurable, constraints ->
+                    // `margin-right:-.16em` takes CSS's spacing after the last letter; Android set only its lead there (12-10).
                     val text = measurable.measure(constraints)
-                    val trailing = (11f * .16f).sp.roundToPx()
+                    val trailing = (11f * .16f * ObSpacing.lead).sp.roundToPx()
                     layout((text.width - trailing).coerceAtLeast(0), text.height) { text.placeRelative(0, 0) }
                 },
             style = TextStyle(color = palette.muted, fontFamily = mono, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = .16.em,
@@ -669,10 +672,18 @@ internal fun ObMark(size: Dp, color: Color, described: Boolean) = LeftToRight {
         val text = measurables[0].measure(Constraints())
         val b = measurables[1].measure(Constraints())
         val em = size.toPx()
-        val baseline = text[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: text.height
-        layout((text.width + .5704f * em).roundToInt(), text.height) {
-            text.place(0, 0)
-            b.place((text.width - .1408f * em).roundToInt(), (baseline + .0718f * em).roundToInt() - b.height)
+        // `line-height:1`: Poppins stands 1.4em, and CSS lets it out of the 1em box evenly (12-10).
+        val first = text[FirstBaseline]
+        val box = CssLines.box(text.height, first, first, em)
+        val lift = box?.lift ?: 0
+        val baseline = (first.takeIf { it != AlignmentLine.Unspecified } ?: text.height) - lift
+        // CSS sets -.02em after each letter. Android sets its lead of it before the F and after the S, and the rest
+        // between them, so the S's CSS end is found from the lead, and the letters move back by it (12-10).
+        val spacing = -.02f * em
+        val end = text.width + (1f - 2f * ObSpacing.lead) * spacing
+        layout((end + .5704f * em).roundToInt(), box?.height ?: text.height) {
+            text.place((-ObSpacing.lead * spacing).roundToInt(), -lift)
+            b.place((end - .1408f * em).roundToInt(), (baseline + .0718f * em).roundToInt() - b.height)
         }
     }
 }
@@ -760,7 +771,8 @@ private fun BoxScope.RailLabel(name: String, palette: OnboardingPalette) {
                 .background(palette.card, shape)
                 .border(1.dp, palette.edge, shape)
                 // 11 and 7 inside the 1 dp border.
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .cssSpacedBox(12.sp, .1f),
             style = TextStyle(color = palette.ink, fontFamily = mono, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = .1.em,
                 lineHeightStyle = CSS_LINE),
             softWrap = false,
@@ -845,6 +857,7 @@ private fun Cue(host: OnboardingHost, styles: ObStyles, palette: OnboardingPalet
                         val text = measurable.measure(constraints.copy(minWidth = 0, maxWidth = most))
                         layout(text.width, text.height) { text.place(0, 0) }
                     }
+                    .cssSpacing(11.sp, .2f, .5f)
                     .graphicsLayer { translationY = -2.dp.toPx() * host.lift() },
                 style = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.W600, letterSpacing = .2.em,
                     textAlign = TextAlign.Center, lineHeightStyle = CSS_LINE),

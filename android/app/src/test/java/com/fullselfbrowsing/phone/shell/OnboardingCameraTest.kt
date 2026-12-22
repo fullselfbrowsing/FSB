@@ -410,6 +410,21 @@ class OnboardingCameraTest {
         assertEquals(1f, Depth.api30Alpha(1f, 1f), 0f)
     }
 
+    /** 12-10: the layers first draw before the stage measures, so a measured rest away from focus draws them again. */
+    @Test fun aMeasuredRestAwayFromFocusDrawsAgain() {
+        val behind = ObItem(1, .5f).apply { p = 1f }
+        assertTrue(behind.restAt(12f, -40f, 1f))
+        assertEquals(12f, behind.cx, 0f)
+        assertEquals(-40f, behind.cy, 0f)
+        assertFalse(behind.restAt(12f, -40f, 1f))
+        assertTrue(behind.restAt(12f, -40f, .8f))
+        assertEquals(.8f, behind.fit, 0f)
+        val inFocus = ObItem(0, .5f)
+        assertFalse(inFocus.restAt(5f, 6f, 1f))
+        assertEquals(5f, inFocus.cx, 0f)
+        assertEquals(6f, inFocus.cy, 0f)
+    }
+
     @Test fun aFrameStepsAtMost64() {
         assertEquals(16.67f, Depth.frameDt(100.0, 100.0), 0f)
         assertEquals(10f, Depth.frameDt(110.0, 100.0), 1e-4f)
