@@ -26,6 +26,7 @@ import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -49,6 +50,7 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
@@ -294,6 +296,67 @@ internal class OnboardingHost(start: Onboarding, reduced: Boolean) {
             alpha = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) look.alpha else Depth.api30Alpha(look.alpha, look.blur)
             renderEffect = effect
             if (shadow || effect != null) outsets = FLIGHT_OUTSETS
+        }
+    }
+}
+
+/**
+ * The onboarding: its five steps on one stage, from [entry], placed at rest there with no flight (UD-20). What lasts:
+ * - through a configuration change, the onboarding as it stood, kept in [model] with the code Pair read;
+ * - through process death, only the step and whether setup was skipped, so a saved Allow comes back as Pair with
+ *   nothing read (Pattern 10, UI-SPEC "What the screen may show").
+ *
+ * Whether FSB is on is read again whenever the service starts or stops and whenever the app comes back, so Access
+ * opens the moment it is (D-14). Done, paired or skipped, writes the onboarded flag (D-18). Leaving Allow for Pair, by
+ * Back, Don't pair or Scan a fresh code, drops the code and the last Wi-Fi failure. Skip on a phone that already has a
+ * binding goes back to the panel through [actions] instead of the skipped Done (UD-25).
+ */
+@Composable
+internal fun OnboardingPages(entry: ObStep, model: OnboardingModel, actions: OnboardingActions, focusReady: Boolean, backLeaves: Boolean) {
+    val context = LocalContext.current
+    // The only saved values: the step and the skip flag. Never the code.
+    var savedStep by rememberSaveable { mutableStateOf(entry) }
+    var savedSkipped by rememberSaveable { mutableStateOf(false) }
+    val host = rememberOnboardingHost {
+        model.flow ?: if (savedStep == entry && !savedSkipped) OnboardingFlow.startAt(entry, fsbOn(context))
+            else OnboardingFlow.restored(savedStep, savedSkipped, fsbOn(context))
+    }
+    LaunchedEffect(host) {
+        snapshotFlow { host.flow }.collect {
+            model.flow = it
+            savedStep = it.step
+            savedSkipped = it.skipped
+        }
+    }
+    // Once per arrival at Done, however it was reached.
+    LaunchedEffect(host) {
+        snapshotFlow { host.flow.step == ObStep.Done }.collect { done -> if (done) HandsetState.onboarded(context) }
+    }
+    val on = rememberFsbOn()
+    LaunchedEffect(on) {
+        if (host.flow.on != on) host.update { it.copy(on = on) }
+    }
+    DisposableEffect(host, model) {
+        val forget: (ObStep, ObStep) -> Unit = { from, to -> if (from == ObStep.Allow && to == ObStep.Pair) model.forget() }
+        host.leaving += forget
+        onDispose { host.leaving -= forget }
+    }
+    val stepActions = remember(host, actions) {
+        OnboardingActions(
+            skip = { if (HandsetState.bound.value) actions.skip() else host.update { it.skip() } },
+            explore = actions.explore,
+            leave = actions.leave,
+            askCamera = actions.askCamera,
+            cameraSettings = actions.cameraSettings,
+        )
+    }
+    OnboardingScreen(host, stepActions, focusReady, backLeaves) { step ->
+        when (step) {
+            ObStep.Welcome -> WelcomeStep(host, stepActions)
+            ObStep.Access -> AccessStep(host, stepActions)
+            ObStep.Pair -> PairStep(host, model, stepActions)
+            ObStep.Allow -> AllowStep(host, model, stepActions)
+            ObStep.Done -> DoneStep(host, stepActions)
         }
     }
 }

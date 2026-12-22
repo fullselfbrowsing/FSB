@@ -238,6 +238,35 @@ class OnboardingWiringTest {
         for (banned in listOf("FLAG_SECURE", "rememberSaveable", "putExtra")) assertFalse(banned, scanner.contains(banned))
     }
 
+    @Test fun pagesKeepOnlySafeValuesAndWriteTheFlagAtDone() {
+        // The one route 12-08 draws: the five steps on one stage, from the entry step (D-13 to D-19).
+        assertTrue(code.contains("internal fun OnboardingPages("))
+        for (pin in listOf("HandsetState.onboarded(context)", "model.forget()", "OnboardingFlow.restored(", "rememberFsbOn()",
+            "HandsetState.bound.value", "WelcomeStep(", "AccessStep(", "PairStep(", "AllowStep(", "DoneStep("))
+            assertTrue(pin, code.contains(pin))
+        // The code is dropped only on the way from Allow back to Pair, and Skip on a bound phone leaves (UD-25).
+        assertTrue(code.contains("if (from == ObStep.Allow && to == ObStep.Pair) model.forget()"))
+        assertTrue(code.contains("if (HandsetState.bound.value) actions.skip() else host.update { it.skip() }"))
+        // Only the step and the skip flag are saved with the activity, never the code (UI-SPEC "What the screen may show").
+        val saved = repoFile("$shell/OnboardingScreen.kt").readLines().filter { it.contains("rememberSaveable") }
+        for (line in saved) for (banned in listOf("scanned", "token", "ParsedQr", "frozen")) assertFalse(line, line.contains(banned))
+        assertEquals(
+            listOf("var savedStep by rememberSaveable { mutableStateOf(entry) }",
+                "var savedSkipped by rememberSaveable { mutableStateOf(false) }"),
+            saved.filter { it.contains("by rememberSaveable") }.map { it.trim() },
+        )
+        // beginPair says whether it sent, so a token already used shows Expired (D-16).
+        val service = code(repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt"))
+        val begin = service.substringAfter("fun beginPair(", "").substringBefore("\n    }\n")
+        assertTrue(begin, begin.contains("): Boolean") && begin.contains("return true"))
+        // Allow names its plane once, by its state, and speaks the core through the format string (UD-6, UD-30).
+        val allowFile = repoFile("$shell/OnboardingAllow.kt")
+        assertEquals(1, Regex(Regex.escape("ObPaneTitle(")).findAll(allowFile.readText()).count())
+        val allow = code(allowFile)
+        for (pin in listOf("LOST_TITLE", "ALLOW_TITLE", "fsbNamed(")) assertTrue(pin, allow.contains(pin))
+        assertFalse(allow.contains("\"FSB, "))
+    }
+
     /** [file]'s text without its comment lines. */
     private fun code(file: File): String = file.readLines().filterNot { line ->
         val trimmed = line.trim()

@@ -421,6 +421,77 @@ class OnboardingParityTest {
         assertEquals(12, ObMotion.GLITCH_STEPS)
     }
 
+    @Test fun allowMetricsAndMotionAreTheCss() {
+        val css = main.joinToString("\n")
+        fun says(text: String) = assertTrue("Main.html has `$text`", css.contains(text))
+        /** The rule on [line], which must be [selector]'s. */
+        fun rule(line: Int, selector: String): String =
+            main[line - 1].also { assertTrue("Main.html line $line is `$selector{...}`: ${it.take(60)}", it.startsWith("$selector{")) }
+        /** The first px length of [property] in that rule. */
+        fun px(line: Int, selector: String, property: String): Float {
+            val found = Regex("[{;]" + Regex.escape(property) + ":(-?[0-9.]+)px").find(rule(line, selector))
+                ?: throw AssertionError("Main.html line $line has no `$property:...px`")
+            return found.groupValues[1].toFloat()
+        }
+        fun same(css: Float, held: Dp) = assertEquals(css, held.value, 0f)
+        fun sameCurve(expected: CubicBezier, actual: CubicBezier) {
+            for (i in 1..9) assertEquals(expected.at(i / 10f), actual.at(i / 10f), 1e-6f)
+        }
+
+        // The card (line 106): its grid, its margin, padding, border and radius, and the dot grid.
+        says("grid-template-columns:minmax(0,1fr) 34px auto 34px minmax(0,1fr);align-items:start;margin-top:20px;padding:20px 10px 15px;")
+        same(34f, FlowSizes.COLUMN)
+        same(px(106, ".flow", "margin-top"), FlowSizes.TOP)
+        same(px(106, ".flow", "padding"), FlowSizes.PAD_TOP)
+        same(10f, FlowSizes.PAD_SIDE)
+        same(15f, FlowSizes.PAD_BOTTOM)
+        same(px(106, ".flow", "border"), FlowSizes.BORDER)
+        assertTrue(rule(106, ".flow").contains(";border:1px solid var(--line);border-radius:16px;background-color:var(--card);"))
+        same(px(106, ".flow", "border-radius"), FlowSizes.RADIUS)
+        says("background-image:radial-gradient(circle,var(--ghost) 1px,transparent 1.2px);background-size:14px 14px}")
+        same(1f, FlowSizes.DOT)
+        same(1.2f, FlowSizes.DOT_FADE)
+        same(px(106, ".flow", "background-size"), FlowSizes.DOT_TILE)
+
+        // The nodes (lines 107-113): the gap, the box, the core's wider box and border, and the mark.
+        same(px(107, ".node", "gap"), FlowSizes.NODE_GAP)
+        says(".nbox{display:flex;align-items:center;justify-content:center;width:56px;height:52px;")
+        same(px(108, ".nbox", "width"), FlowSizes.NBOX_W)
+        same(px(108, ".nbox", "height"), FlowSizes.NBOX_H)
+        same(px(108, ".nbox", "border-radius"), FlowSizes.NBOX_RADIUS)
+        says(".node.core .nbox{width:66px;border:2px solid var(--primary);")
+        same(px(110, ".node.core .nbox", "width"), FlowSizes.CORE_W)
+        same(px(110, ".node.core .nbox", "border"), FlowSizes.CORE_BORDER)
+        says(".node.core.cut .nbox{border-color:var(--bad);box-shadow:none}")
+        same(px(113, ".nbox .mark", "font-size"), FlowSizes.MARK)
+
+        // The wires (lines 114-116): 2 high, 25 down, 13 into the column beside them, dashes every 10.
+        says(".wire{height:2px;margin:25px 0 0 -13px;")
+        says("background-size:10px 2px;opacity:0.7}")
+        says(".node+.wire~.wire{margin:25px -13px 0 0}")
+        same(px(114, ".wire", "height"), FlowSizes.WIRE_H)
+        same(px(114, ".wire", "margin"), FlowSizes.WIRE_TOP)
+        same(13f, FlowSizes.WIRE_REACH)
+        same(px(114, ".wire", "background-size"), FlowSizes.DASH)
+
+        // The motion (lines 202, 207, 213, 223 and 233): the dashes, the core's transition and the accept.
+        says(".wire.live{animation:obWire 600ms linear infinite}")
+        says("@keyframes obWire{to{background-position:10px 0}}")
+        assertEquals(600L, ObMotion.WIRE_MS)
+        assertEquals(10f, ObMotion.WIRE_TRAVEL, 0f)
+        says(".nbox{transition:background-color .25s ease,border-color .25s ease,color .15s ease,transform .25s ease," +
+            "width .3s ease,opacity .25s ease,box-shadow .25s ease}")
+        assertEquals(250L, ObMotion.NODE.durationMs)
+        sameCurve(CssMotion.EASE, ObMotion.NODE.curve)
+        says(".flow.yes{animation:obAccept .5s cubic-bezier(.3,.6,.3,1)}")
+        says("@keyframes obAccept{45%{transform:perspective(700px) translateZ(30px)}}")
+        assertEquals(500L, ObMotion.ACCEPT_MS)
+        sameCurve(CubicBezier(.3f, .6f, .3f, 1f), ObMotion.ACCEPT_CURVE)
+        assertEquals(.45f, ObMotion.ACCEPT_AT, 0f)
+        assertEquals(700f, ObMotion.ACCEPT_PERSPECTIVE, 0f)
+        assertEquals(30f, ObMotion.ACCEPT_Z, 0f)
+    }
+
     private fun onboardingIcons(): List<File> =
         repoFile(drawables).listFiles().orEmpty().filter { it.name.startsWith("ic_ob_") && it.extension == "xml" }.sortedBy { it.name }
 
