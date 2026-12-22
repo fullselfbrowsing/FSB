@@ -39,6 +39,7 @@ import {
 } from './bridge-auth.js';
 import { migratePhoneStateAtStart, phoneStateRefusesStart } from './phone/phone-auth.js';
 import { readPhoneFlags } from './phone/cli-flags.js';
+import { TOOL_MODE_ENV, resolveToolMode, type ToolMode } from './compact/register.js';
 
 type FlagValue = boolean | string;
 
@@ -116,6 +117,17 @@ function readNumberFlag(flags: Record<string, FlagValue>, name: string, fallback
   return fallback;
 }
 
+/**
+ * The tool list this server's clients are sent: --tools, else FSB_MCP_TOOLS,
+ * else the full list. A value that names no list is said on stderr (stdout is
+ * the MCP channel) and the next one is used.
+ */
+function readToolMode(flags: Record<string, FlagValue>): ToolMode {
+  return resolveToolMode([flags.tools, process.env[TOOL_MODE_ENV]], (value) => {
+    process.stderr.write(`[FSB MCP] "${value}" is not a tool list: use full or compact. The next setting, or the full list, is used.\n`);
+  });
+}
+
 /** The browser `status` or `doctor` should ask, when one is named. */
 function readBrowserFlag(flags: Record<string, FlagValue>): string | null {
   const name = readStringFlag(flags, 'browser', '').trim().toLowerCase();
@@ -159,6 +171,10 @@ Options:
                       With \`pair --phone\` or \`install --phone\`: this computer's private IPv4 address, when the wrong one is picked.
   --usb               With \`pair --phone\` or \`install --phone\`: pair over the USB cable instead of Wi-Fi
   --no-lan            Do not open the Wi-Fi listener for a paired phone
+  --tools <list>      The tools clients see: full (every tool, the default) or
+                      compact (four tools that reach the same operations by
+                      name). Also FSB_MCP_TOOLS=compact, and over HTTP
+                      /mcp?tools=compact
   --port <port>       HTTP listen port for \`serve\` (default: ${DEFAULT_HTTP_PORT})
   --timeout <ms>      Wait timeout for diagnostics / wait-for-extension
   --watch             Continuously refresh \`status\`
@@ -467,6 +483,7 @@ async function runStdioServer(flags: Record<string, FlagValue> = {}): Promise<vo
   // service's hub as a relay, and hands the hub port over when asked.
   const runtime = createRuntime({
     bridge: new WebSocketBridge({ daemonHealthPort: DEFAULT_HTTP_PORT }),
+    tools: readToolMode(flags),
   });
   // Remember when Safari was last attached, so a call can wait for it to wake.
   runtime.bridge.rememberBrowsers();
@@ -543,6 +560,7 @@ async function runHttpMode(flags: Record<string, FlagValue>): Promise<void> {
   const lifecycle = await startServeDelegation({
     host,
     port,
+    tools: readToolMode(flags),
     dependencies: {
       prepareBridgeAuth: () => {
         if (!readBridgeAuthState()) rotateBridgeSessionSecret();
