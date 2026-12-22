@@ -46,8 +46,8 @@ The design is vendored in `design/fsb/settings/` (the commit after `512c0cf`, be
     - the strings 12-09 deleted stay deleted.
 - **D-02 Screenshot detail and Install ID stay, in the new style.** The design leaves both out. Phase 11 D-04 kept them, and they are kept again.
   - **Screenshot detail** is a menu row on Agent and safety, under Calls, after Action change reports.
-    - It is drawn as Session replay's Detail menu: "Standard, 720 px wide" and "Sharper, 1080 px wide, more storage".
-    - Its note says that this sets the size of the picture the agent gets.
+    - It is drawn as Session replay's Detail menu, with items "Standard, 720 px wide" and "Sharper, 1080 px wide". The Replay item's "more storage" is left off, because a screenshot costs tokens, not storage.
+    - Its note is the existing screenshot hint, which says this sets the size of the picture the agent gets.
   - **Install ID** is a row in Privacy and data's Sharing card.
     - It shows the label, and the id in monospace as the row's note.
     - A tap copies it, as `InstallIdRow` does now; Android 13 and later show their own copy notice.
@@ -198,7 +198,7 @@ The design is vendored in `design/fsb/settings/` (the commit after `512c0cf`, be
   - Blocked services is not shown (D-03).
 - **D-27 Licences.**
   - The Open-source licences page lists `OpenSourceLicences.kt`'s entries as drawn: name and version, licence, and holder.
-  - An entry with a licence text opens the Licence text page, a scrolling monospace text under the licence's name.
+  - An entry with a licence text opens the Licence text page: the licence's name as the title, then the text as the HTML draws it, in sans 13/19 muted paragraphs 12 apart (D-34).
   - These replace `LicencesDialog.kt`, and the text sources it uses are reused.
 
 ### Behaviour
@@ -245,6 +245,21 @@ The design is vendored in `design/fsb/settings/` (the commit after `512c0cf`, be
   - It never runs while Phase 12's emulator check is running; check `adb devices` and Phase 12's state first.
   - The screen is sized so the area inside the system bars is 384 dp wide at 2x, and the emulator's settings are put back afterwards.
   - The owner's S24 is used only when the owner says so.
+
+### Resolved after research (2026-12-22)
+These settle the research's open questions. Where a choice was open, the design's HTML wins (D-05).
+- **D-34 Licence text** is drawn as `SettingsLicenceText.html` draws it: sans 13/19 muted paragraphs, 12 apart. Each licence asset is split on blank lines into paragraphs, and the lines inside each paragraph are joined. This replaces D-27's earlier "monospace".
+- **D-35 Light confirm surface** is the HTML's `#ece6f0`, a named constant beside the dark `#141414`.
+- **D-36 The menu's scale-in** (`pop`, from .94) is the owner's exception to the no-scale-in rule, as D-10 says. The UI-SPEC records it.
+- **D-37 Debug mode's note** is the design's one note. The old "on" hint ("Turning this off deletes the logs.") goes, while the behaviour stays: turning debug mode off still deletes the log (D-24). The UI-SPEC records the dropped sentence.
+- **D-38 States with no picture** are drawn from the nearest one that has a picture:
+  - The FSB-off home card follows the "Unpair, FSB off" page: the stored address and transport, no trace and no ms, with the header's "FSB off".
+  - The disabled Share failure diagnostics row keeps the switch's off look at the opacity the design uses for a disabled control. Where the design has none, it uses Material's .38, and the UI-SPEC names the value.
+- **D-39 Install ID** sits in Sharing as a third row after the two switches. Its hint becomes the note under the Sharing card.
+- **D-40 Icons that look alike are not shared blindly.**
+  - The design's bell and check are exactly `ic_ob_bell` and `ic_ob_check`, so those are reused; `OnboardingParityTest` refuses a copied path.
+  - `ic_back`, `ic_chevron` and `ic_shield_half` do not match the design's paths, so the design's own paths become `ic_st_*` drawables.
+  - The Font Awesome notice in the licences list is updated to cover the new icons.
 
 ### Claude's Discretion
 - How the files are split and named. Suggested: `SettingsParts.kt` (scaffold, card, rows, switch, menu, confirm), `SettingsHome.kt`, `SettingsPages.kt`, `PriceAsPage.kt`, `LicencePages.kt` and `ConnectionTrace.kt`, all in the flat `shell` package.
