@@ -809,7 +809,8 @@ Older checks above name things as they were then. The pairing page, the scanner 
    - P2, P3 and P4 with a real camera, since the emulator's virtual camera shows a room and not the design's stand-in picture. P7 was run on an emulator with no back camera; check it once on a phone whose camera is held by another app.
 9. The other ways in:
    - Pair again on the Stopped screen opens at Pair, or at Access with FSB off.
-   - An Unpair from the computer, and one from each tab, lands on Overview.
+   - An Unpair from each tab lands on Overview.
+   - An Unpair from the computer (`pair --phone --forget`) while the phone is connected lands on Overview (review VG-01). The computer closes the phone at its next send to it, such as the agent's next call, so that is when the phone lands. A phone that was offline at the time shows unreachable until it is unpaired on the phone: it keeps trying to reconnect, the Overview shows the computer as unreachable over Wi-Fi, and the header reads Reconnecting over the cable.
    - A Safeguard request on a phone that has not finished the onboarding opens Safeguard.
 10. Rebuilds and the known limit:
     - Switch dark mode while Allow shows: the code and the state stay.

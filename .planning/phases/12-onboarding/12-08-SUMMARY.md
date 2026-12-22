@@ -82,6 +82,7 @@ completed: 2026-12-22
 - **Routing.** A phone that is bound or onboarded never sees the onboarding unasked. A first run sees nothing else until Done or Skip, and then always opens on Overview.
 - **The guard.** While the camera question or App info shows, the agent is refused, as it was under PairScanActivity. While any onboarding step shows, the agent gets the own-screen refusal, since `panelShown` is false.
 - **The Unpair.** From Settings or from the computer, the panel returns to Overview from any tab and never opens the onboarding.
+  - Updated after verification (VG-01): when this plan landed, only an Unpair made on the phone moved the count. The computer's half was added after verification (commit 3fdf17a), and it holds only while the phone is connected. The computer closes the phone's socket at its next send to it, and the phone then unpairs as its own Unpair does. A phone that was offline when it was forgotten goes on reconnecting until it is unpaired on the phone.
 
 ## Performance
 
@@ -369,6 +370,7 @@ None new. No endpoint, auth path or schema was added. The plan removed surface: 
 3. **Unpair.** Check it from Settings and from the computer, on each tab.
    - The panel lands on Overview, never on the onboarding.
    - An Unpair while the onboarding covers the panel lands on Overview once the onboarding closes.
+   - Updated after verification (VG-01): check the computer's Unpair while the phone is connected: `pair --phone --forget`, then an agent call to the phone. A phone that was offline when it was forgotten does not land on Overview. It goes on reconnecting until it is unpaired on the phone.
 4. **A Safeguard request on a new phone.** `EXTRA_OPEN_RULES` on a phone that has not finished the onboarding opens the panel's Safeguard tab.
 5. **The camera question.**
    - While it shows, and while App info shows after Open settings, agent calls are refused.
