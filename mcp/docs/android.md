@@ -67,6 +67,8 @@ These tools are for browsers only. On a phone they are refused with `TOOL_NOT_ON
 
 `fill_credential` takes `ref` and `username_ref`, and `use_payment_method` takes `ref` and `fields`, for a phone only. A browser is never sent them. The phone fills the values itself: no password or card number passes through this server.
 
+A server started with `--tools compact` drives a phone the same way: each tool above is an operation of `fsb_read`, `fsb_nav`, `fsb_act` or `fsb_sensitive`, under the same name, and is refused or sent exactly as the tool would be. `fsb_read {"op": "help"}` marks the operations a phone can run. The FSB for Android app needs no change for it: the phone is sent the same messages in either mode, one for each operation.
+
 ## Ports and files
 
 | Port | Use |

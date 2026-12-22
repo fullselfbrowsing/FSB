@@ -249,6 +249,8 @@ Chrome pairing does not reserve the bridge for Chrome: Safari can stay connected
 - **Review a run.** Open the session record to inspect actions, timing, and available replay data.
 - **Upload a file.** `upload_file` sets a local file on a page’s file input. In Safari it is not available yet and returns `no_granted_folders`, so ask the user to attach the file, or use `drop_file` for text content. [Safari known limitation](https://github.com/fullselfbrowsing/FSB/blob/main/safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)
 
+**Compact mode.** A client sends every tool’s description to its model before the first call. To send four tools instead, start the server with `--tools compact` (as stdio arguments, `["-y", "fsb-mcp-server@latest", "--tools", "compact"]`), set `FSB_MCP_TOOLS=compact` in its environment, or connect over HTTP to `/mcp?tools=compact`. The four are `fsb_read`, `fsb_nav`, `fsb_act` and `fsb_sensitive`, one for each kind of effect, and each also runs the kinds below it. Every tool above is still there as an operation with its own name and arguments: `fsb_act {"op": "click", "args": {"selector": "#buy"}}` does what `click` does. `{"steps": [...]}` runs up to 12 operations in order and stops at the first that fails. `fsb_read {"op": "help"}` lists the operations, and `{"op": "help", "args": {"op": "click"}}` gives one in full. In this mode a `change_report` lists only what changed, so `{}` means nothing did. The full list stays the default.
+
 [Tool families, parameters, browser profiles, resources, and prompts](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md)
 
 ## Architecture

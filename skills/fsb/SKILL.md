@@ -18,6 +18,11 @@ Tool names here are bare (`click`). Hosts add a prefix, such as `mcp__fsb__click
 `mcp_fsb_click` or `fsb__click`. The Full Self Browsing plugin for Claude Code names them
 `mcp__plugin_full-self-browsing_fsb__click`.
 
+If the FSB tools are `fsb_read`, `fsb_nav`, `fsb_act` and `fsb_sensitive`, the server runs in
+compact mode: each tool in this guide is an operation with the same name and arguments, as in
+`fsb_act {"op": "click", "args": {"selector": "#buy"}}`. `{"steps": [...]}` runs several in
+order. `fsb_read {"op": "help"}` lists every operation and the tool that runs it.
+
 ## Before the first call
 
 - No FSB tools at all: FSB is not connected to this agent. If this skill came with the Full
