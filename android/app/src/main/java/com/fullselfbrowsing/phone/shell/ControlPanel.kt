@@ -92,9 +92,10 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
             tab = "Safeguard"
         }
     }
-    // An Unpair, from Settings or from the computer, lands on Overview from any tab, the player and Help included, also
-    // when it came while the onboarding showed over the panel (D-02). Every count is taken in, a lower one after a new
-    // process too, which moves nothing.
+    // An Unpair made on this phone, in Settings or by the service, lands on Overview from any tab, the player and Help
+    // included, also when it came while the onboarding showed over the panel (D-02). A computer that forgets the phone
+    // moves nothing here (review IN-52). Every count is taken in, a lower one after a new process too, which moves
+    // nothing.
     LaunchedEffect(unpairs) {
         if (unpairedSince(unpairs, unpairsSeen)) {
             watching = null

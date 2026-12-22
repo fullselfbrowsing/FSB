@@ -250,8 +250,9 @@ class ShellScreenTest {
 
     @Test
     fun anUnpairLandsOnOverviewFromAnyTab() {
-        // D-02: an Unpair from Settings or from the computer moves the count, and the panel takes in a count above the
-        // last one it saw by returning to Overview. A new process starts the count again from zero, which moves nothing.
+        // D-02: an Unpair made on this phone moves the count, and the panel takes in a count above the last one it saw by
+        // returning to Overview. A computer that forgets the phone moves nothing (review IN-52). A new process starts the
+        // count again from zero, which moves nothing.
         assertTrue(unpairedSince(1, 0))
         assertTrue(unpairedSince(4, 3))
         assertFalse(unpairedSince(3, 3))
@@ -273,6 +274,14 @@ class ShellScreenTest {
         // Both Unpairs end in unpaired(), which moves the count in one atomic update (review IN-53).
         val unpairedCall = repoFile("$shell/HandsetState.kt").substringAfter("fun unpaired() {").substringBefore("\n    }\n")
         assertTrue(unpairedCall.contains("unpairs.update { it + 1 }"))
+        // Only the phone's own Unpair calls it: the service's, which Settings and a withdrawn pairing use, and Settings'
+        // own while the service is off. Nothing the computer sends does (review IN-52).
+        val root = File(System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set"), "android/app/src/main/java")
+        val callers = root.walk().filter { it.isFile && it.readText().contains("HandsetState.unpaired()") }.map { it.name }.toSet()
+        assertEquals(setOf("PhoneAccessibilityService.kt", "SettingsActions.kt"), callers)
+        val service = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt")
+        assertEquals(1, Regex("HandsetState\\.unpaired\\(\\)").findAll(service).count())
+        assertTrue(service.substringAfter("internal fun unpair() {").substringBefore("\n    }\n").contains("HandsetState.unpaired()"))
     }
 
     @Test
