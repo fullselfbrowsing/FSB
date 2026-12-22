@@ -67,6 +67,15 @@ class BridgeClient(
      * to a way in it was not issued for (review IN-54). The computer answered, so this is never [onPairFailed] too.
      */
     var onPairRefused: () -> Unit = {}
+    /**
+     * The computer ended this phone's binding while the phone was connected (review VG-01). It closed the binding's own
+     * open socket with [BINDING_ENDED_CODE] and [BINDING_ENDED_REASON], as it does once `pair --phone --forget` has
+     * removed the binding or the binding has run out. The session has ended as at any close. Nothing is retried, and
+     * nothing is sent: the computer already ended the binding, and the socket is closed. Called once, under this
+     * client's lock on the socket's thread, as [onPairRefused] is. Every other close of that socket is a drop, and is
+     * retried.
+     */
+    var onBindingEnded: () -> Unit = {}
     /** The binding has dropped and [STALLED_AFTER] reconnects in a row have not opened a socket. */
     var onReconnectStalled: () -> Unit = {}
     /**
@@ -463,7 +472,7 @@ class BridgeClient(
                 if (webSocket === socket && !terminated) accept(webSocket, text, url, pin, pairingPurpose, generation)
             }
 
-            override fun onClosed(webSocket: WebSocket, code: Int?) {
+            override fun onClosed(webSocket: WebSocket, code: Int?, reason: String?) {
                 synchronized(this@BridgeClient) {
                     if (webSocket !== socket || terminated || dropped) return
                     endSession()
@@ -471,6 +480,12 @@ class BridgeClient(
                     // says the code will not pair; anything else is a computer that did not answer it (review IN-54).
                     if (pairingPurpose != null) {
                         if (code == PAIR_REFUSED) onPairRefused() else onPairFailed()
+                    } else if (authOpenGeneration == generation && code == BINDING_ENDED_CODE &&
+                        reason == BINDING_ENDED_REASON
+                    ) {
+                        // The computer ended this socket's binding: it is not dialled again (review VG-01).
+                        bindingEnded()
+                        return
                     }
                     scheduleReconnect()
                 }
@@ -579,6 +594,20 @@ class BridgeClient(
     private fun stopPing() {
         pingTask?.cancel(false)
         pingTask = null
+    }
+
+    /**
+     * The computer ended the binding whose open socket has just closed (review VG-01). Its session has ended, as at any
+     * close. Unlike [scheduleReconnect], nothing is retried, and the binding does not wait for the Reconnect button
+     * either. Nothing is sent, as the socket is closed. [onBindingEnded] then lets the service unpair.
+     */
+    private fun bindingEnded() {
+        stopPing()
+        reconnectTask?.cancel(false)
+        reconnectTask = null
+        backoffIndex = 0
+        failedReconnects = 0
+        onBindingEnded()
     }
 
     private fun scheduleReconnect() {
@@ -726,6 +755,16 @@ class BridgeClient(
          * listener alike (vendor/fsb/mcp/src/bridge.ts `_closeDeviceUnauthenticated`, lan-listener.ts `_reject`).
          */
         const val PAIR_REFUSED = 1008
+        /**
+         * The computer's close of a phone whose binding it no longer holds: removed by `pair --phone --forget`, or run
+         * out, and found at its next send to the phone (vendor/fsb/mcp/src/bridge.ts `_closeUnpairedPhone`, from
+         * `_preparePhoneSend`). A secret the computer does not take is closed with the same code and "authentication
+         * failed", so only [BINDING_ENDED_REASON], on the binding's own open socket, says the binding has ended (review
+         * VG-01).
+         */
+        const val BINDING_ENDED_CODE = 1008
+        /** The reason that comes with [BINDING_ENDED_CODE] when the computer ended the binding, word for word. */
+        const val BINDING_ENDED_REASON = "Pairing ended"
         private const val MAX_ASKED = 256
         private const val MAX_AGENT_CLIENTS = 64
         private val ROUTED = setOf(
@@ -815,8 +854,8 @@ interface SocketEvents {
     fun onOpen(webSocket: WebSocket) {}
     fun onMessage(webSocket: WebSocket, text: String)
 
-    /** The socket closed with the computer's close [code], or failed with none, as when nothing answered. */
-    fun onClosed(webSocket: WebSocket, code: Int? = null)
+    /** The socket closed with the computer's [code] and [reason], or failed with neither, as when nothing answered. */
+    fun onClosed(webSocket: WebSocket, code: Int? = null, reason: String? = null)
 }
 
 interface DeviceSocket {
@@ -851,16 +890,16 @@ class OkHttpDeviceSocket : DeviceSocket {
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                events.onClosed(webSocket, code)
+                events.onClosed(webSocket, code, reason)
                 webSocket.close(code, reason)
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                events.onClosed(webSocket, code)
+                events.onClosed(webSocket, code, reason)
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                events.onClosed(webSocket, null)
+                events.onClosed(webSocket, null, null)
             }
         })
     }

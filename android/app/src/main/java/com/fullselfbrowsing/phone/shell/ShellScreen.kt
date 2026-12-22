@@ -24,10 +24,11 @@ internal fun shellScreen(stopped: Boolean, onboarded: Boolean, opened: Boolean, 
 
 /**
  * Whether the control panel has an Unpair it has not taken in yet (D-02): [unpairs] is `HandsetState.unpairs`, and
- * [seen] the last count the panel took in. A count above it is a new Unpair made on this phone, in Settings or by the
- * service, so the panel returns to Overview from any tab, and never opens the onboarding. A computer that forgets the
- * phone moves no count: the phone only fails to reconnect (review IN-52). A count no higher, as when a new process
- * starts the count again from zero, is taken in without moving the panel.
+ * [seen] the last count the panel took in. A count above it is a new Unpair, from Settings or from the computer while
+ * the phone is connected (review VG-01), so the panel returns to Overview from any tab, and never opens the onboarding.
+ * A computer that forgets a phone that is not connected moves no count: that phone goes on failing to reconnect until
+ * it is unpaired on the phone. A count no higher, as when a new process starts the count again from zero, is taken in
+ * without moving the panel.
  */
 internal fun unpairedSince(unpairs: Long, seen: Long): Boolean = unpairs > seen
 

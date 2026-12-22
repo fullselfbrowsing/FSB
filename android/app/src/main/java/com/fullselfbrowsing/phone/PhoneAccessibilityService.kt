@@ -307,6 +307,13 @@ class PhoneAccessibilityService : AccessibilityService() {
                 debugLog.event("pairing refused")
                 HandsetState.pairRefused.value = true
             }
+            // The computer ended this binding while the phone was connected: removed with pair --phone --forget, or run
+            // out (review VG-01). The phone unpairs as its own Unpair does, so the panel lands on Overview. Nothing is
+            // sent: the bridge has dropped the socket the computer closed, so the unbind finds no session to tell.
+            client.onBindingEnded = {
+                debugLog.event("unpaired by the computer")
+                unpair()
+            }
             client.onReconnectStalled = {
                 debugLog.event("terminal still not reached")
                 if (client.sessionPurpose == com.fullselfbrowsing.phone.bridge.PairingPayload.LAN) {
@@ -1132,14 +1139,16 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Unpair this phone, from Settings. Called on the main thread, it ends a gesture in flight there and does the rest
-     * on the observation thread: the secret and a pending pair are files, and closing the session writes the journal
-     * and app memory (reviews A-IN-09 and B-IN-11). Only the stored secret and a pending pair are deleted. The socket
-     * closes through the bridge's unbind, which keeps the bridge for the next pairing. The open session's journal row
-     * is written as partial under the request lock, as the grace expiry does, so the close never interleaves with an
-     * action (review A-IN-02). FSB stays on in Accessibility, and the agent is not stopped. It never deletes the vault,
-     * the recordings, app memory or usage. Once the secret is gone, the control panel returns to Overview through
-     * [HandsetState.unpairs] (D-02).
+     * Unpair this phone, from Settings, or because the computer ended the binding while the phone was connected (review
+     * VG-01). On the caller's thread, the main one from Settings and the socket's from the bridge, it ends a gesture in
+     * flight, and it does the rest on the observation thread: the secret and a pending pair are files, and closing the
+     * session writes the journal and app memory (reviews A-IN-09 and B-IN-11). Only the stored secret and a pending
+     * pair are deleted. The socket closes through the bridge's unbind, which keeps the bridge for the next pairing.
+     * After the computer's end that socket has already closed, so the unbind sends nothing. The open session's journal
+     * row is written as partial under the request lock, as the grace expiry does, so the close never interleaves with
+     * an action (review A-IN-02). FSB stays on in Accessibility, and the agent is not stopped. It never deletes the
+     * vault, the recordings, app memory or usage. Once the secret is gone, the control panel returns to Overview
+     * through [HandsetState.unpairs] (D-02).
      */
     internal fun unpair() {
         // At once, on the caller's thread: an action waiting on its gesture lets go of the bridge and the request lock.

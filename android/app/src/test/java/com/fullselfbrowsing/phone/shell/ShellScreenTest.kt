@@ -2,13 +2,22 @@ package com.fullselfbrowsing.phone.shell
 
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import com.fullselfbrowsing.phone.bridge.BridgeClient
+import com.fullselfbrowsing.phone.bridge.DeviceSocket
+import com.fullselfbrowsing.phone.bridge.SocketEvents
+import com.fullselfbrowsing.phone.bridge.TokenStore
 import com.fullselfbrowsing.phone.safety.MemoryPrefs
+import com.fullselfbrowsing.phone.safety.SafetySupervisor
+import okhttp3.Request
+import okhttp3.WebSocket
+import okio.ByteString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.nio.file.Files
 
 /** Quick task 261216-9nc, D-01: the app opens on the control panel when bound, and the panel opens unpaired. */
 class ShellScreenTest {
@@ -250,9 +259,9 @@ class ShellScreenTest {
 
     @Test
     fun anUnpairLandsOnOverviewFromAnyTab() {
-        // D-02: an Unpair made on this phone moves the count, and the panel takes in a count above the last one it saw by
-        // returning to Overview. A computer that forgets the phone moves nothing (review IN-52). A new process starts the
-        // count again from zero, which moves nothing.
+        // D-02: an Unpair from Settings, or from the computer while the phone is connected (review VG-01), moves the
+        // count, and the panel takes in a count above the last one it saw by returning to Overview. A new process starts
+        // the count again from zero, which moves nothing.
         assertTrue(unpairedSince(1, 0))
         assertTrue(unpairedSince(4, 3))
         assertFalse(unpairedSince(3, 3))
@@ -271,16 +280,79 @@ class ShellScreenTest {
         assertTrue(effect.trimEnd().endsWith("unpairsSeen = unpairs"))
         // Above the player's early return, so an Unpair while a recording plays lands on Overview too.
         assertTrue(panel.indexOf("LaunchedEffect(unpairs)") in 0 until panel.indexOf("RecordingPlayer(open)"))
-        // Both Unpairs end in unpaired(), which moves the count in one atomic update (review IN-53).
+        // Every Unpair ends in unpaired(), which moves the count in one atomic update (review IN-53).
         val unpairedCall = repoFile("$shell/HandsetState.kt").substringAfter("fun unpaired() {").substringBefore("\n    }\n")
         assertTrue(unpairedCall.contains("unpairs.update { it + 1 }"))
-        // Only the phone's own Unpair calls it: the service's, which Settings and a withdrawn pairing use, and Settings'
-        // own while the service is off. Nothing the computer sends does (review IN-52).
+        // Two places call it: the service's Unpair, and Settings' own while the service is off (review IN-52).
         val root = File(System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set"), "android/app/src/main/java")
         val callers = root.walk().filter { it.isFile && it.readText().contains("HandsetState.unpaired()") }.map { it.name }.toSet()
         assertEquals(setOf("PhoneAccessibilityService.kt", "SettingsActions.kt"), callers)
         val service = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt")
         assertEquals(1, Regex("HandsetState\\.unpaired\\(\\)").findAll(service).count())
+        assertTrue(service.substringAfter("internal fun unpair() {").substringBefore("\n    }\n").contains("HandsetState.unpaired()"))
+        // The service's Unpair is run by Settings, by a pairing withdrawn as it landed (cancelPair), and by the
+        // computer ending the binding while the phone is connected (onBindingEnded, review VG-01). Nothing else does.
+        assertTrue(repoFile("$shell/SettingsActions.kt").contains("service.unpair()"))
+        val runs = service.lines().filter { Regex("""(?<![\w.])unpair\(\)""").containsMatchIn(it) && !it.contains("fun unpair()") }
+        assertEquals(runs.joinToString("\n"), 2, runs.size)
+        assertTrue(runs.joinToString("\n"), runs.any { it.contains("bridge.cancelPair()") })
+        assertTrue(service.substringAfter("client.onBindingEnded = {", "").substringBefore("\n            }\n").contains("unpair()"))
+    }
+
+    /**
+     * Review VG-01: the computer ending the binding while the phone is connected moves the count, so the panel lands on
+     * Overview from any tab. `pair --phone --forget`, or a binding that ran out, closes the binding's socket with 1008,
+     * "Pairing ended", at the computer's next send to the phone. The bridge reports that once, and the service runs its
+     * own Unpair, which ends in HandsetState.unpaired(). The service cannot be built in a JVM test, so those two links
+     * are pinned as text at the end. The rest runs here: the real bridge, the real count and the panel's rule.
+     */
+    @Test
+    fun theComputerEndingTheBindingMovesTheCount() {
+        // HandsetState is one object for the process, so what unpaired() changes is put back afterwards.
+        val flows = listOf(HandsetState.bound, HandsetState.reconnecting, HandsetState.unreachable, HandsetState.pairFailed,
+            HandsetState.pairRefused, HandsetState.waiting, HandsetState.onboarded)
+        val was = flows.map { it.value }
+        val version = HandsetState.bindingVersion.value
+        val unpairs = HandsetState.unpairs.value
+        val dir = Files.createTempDirectory("fsb-computer-unpair").toFile()
+        TokenStore(dir).write("stored-secret", "device-1", Long.MAX_VALUE)
+        val sockets = Sockets()
+        // Where the service's Unpair ends for the panel, as pinned below.
+        val client = BridgeClient(TokenStore(dir), SafetySupervisor(), sockets).apply { onBindingEnded = { HandsetState.unpaired() } }
+        try {
+            HandsetState.bound.value = true
+            HandsetState.onboarded.value = true
+            // A secret the computer does not take is closed with the same code and another reason: a drop, which is
+            // retried and moves nothing.
+            val refused = client.openAuth("device-1", "stored-secret")!!
+            sockets.events().onOpen(refused)
+            sockets.events().onClosed(refused, BridgeClient.BINDING_ENDED_CODE, "authentication failed")
+            assertEquals(unpairs, HandsetState.unpairs.value)
+            assertTrue(client.reconnectScheduled)
+            // Connected again, the computer ends the binding: one Unpair, and the panel returns to Overview.
+            assertTrue(client.reconnectNow())
+            val connected = sockets.last()
+            sockets.events().onOpen(connected)
+            sockets.events().onClosed(connected, BridgeClient.BINDING_ENDED_CODE, BridgeClient.BINDING_ENDED_REASON)
+            assertEquals(unpairs + 1, HandsetState.unpairs.value)
+            assertTrue(unpairedSince(HandsetState.unpairs.value, unpairs))
+            assertFalse(HandsetState.bound.value)
+            assertFalse(client.reconnectScheduled)
+            // It never opens the onboarding: the phone stays onboarded, and the app opens on the panel (D-02).
+            assertTrue(HandsetState.onboarded.value)
+            assertEquals(ShellScreen.Panel, shellScreen(stopped = false, onboarded = HandsetState.onboarded.value, opened = false,
+                panelRequested = false))
+        } finally {
+            client.shutDown()
+            flows.zip(was).forEach { (flow, value) -> flow.value = value }
+            HandsetState.bindingVersion.value = version
+            HandsetState.unpairs.value = unpairs
+            dir.deleteRecursively()
+        }
+        // The two links in the service: the bridge's report runs the service's Unpair, which moves the count.
+        val service = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt")
+        val ended = service.substringAfter("client.onBindingEnded = {", "").substringBefore("\n            }\n")
+        assertTrue(ended, ended.trimEnd().endsWith("unpair()"))
         assertTrue(service.substringAfter("internal fun unpair() {").substringBefore("\n    }\n").contains("HandsetState.unpaired()"))
     }
 
@@ -377,5 +449,26 @@ class ShellScreenTest {
     private fun repoFile(relative: String): String {
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
         return File(root, relative).readText()
+    }
+
+    /** The sockets a bridge opens, each kept with its events. Nothing leaves the test. */
+    private class Sockets : DeviceSocket {
+        private val opened = ArrayList<Pair<WebSocket, SocketEvents>>()
+
+        override fun open(url: String, origin: String?, firstFrame: String, events: SocketEvents, pin: String?): WebSocket =
+            Socket().also { opened += it to events }
+
+        fun last(): WebSocket = opened.last().first
+
+        fun events(): SocketEvents = opened.last().second
+    }
+
+    private class Socket : WebSocket {
+        override fun request(): Request = Request.Builder().url("ws://127.0.0.1:7225").build()
+        override fun queueSize(): Long = 0
+        override fun send(text: String): Boolean = true
+        override fun send(bytes: ByteString): Boolean = true
+        override fun close(code: Int, reason: String?): Boolean = true
+        override fun cancel() = Unit
     }
 }

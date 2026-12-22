@@ -88,8 +88,9 @@ internal object HandsetState {
     }
 
     /**
-     * The owner unpaired this phone. Only the in-memory state changes: nothing is written, and the reason a stop
-     * left in [stopped], the agent's name and [onboarded] stay as they are (D-02).
+     * This phone was unpaired: by its owner, or by the computer while the phone was connected (review VG-01). Only the
+     * in-memory state changes: nothing is written, and the reason a stop left in [stopped], the agent's name and
+     * [onboarded] stay as they are (D-02).
      */
     fun unpaired() {
         bound.value = false

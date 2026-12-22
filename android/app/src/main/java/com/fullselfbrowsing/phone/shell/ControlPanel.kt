@@ -43,9 +43,9 @@ private val handledRulesRequests = WeakHashMap<Any, Int>()
  * the times the activity was asked to open Safeguard (a request notification, or a Grant the service turned away). Only
  * a request this panel has not handled switches to the Safeguard tab, so a later opening of the panel starts on Overview
  * as usual. [unpairs] is `HandsetState.unpairs`: an Unpair this panel has not taken in yet, from Settings or from the
- * computer, returns it to Overview from any tab, where the card shows the phone unpaired, and never opens the
- * onboarding (D-02). [scan] opens the onboarding at Pair, or at Access while FSB is off, and [guide], Help's Guided
- * setup, opens it at Welcome (D-01).
+ * computer while the phone is connected, returns it to Overview from any tab, where the card shows the phone unpaired,
+ * and never opens the onboarding (D-02). [scan] opens the onboarding at Pair, or at Access while FSB is off, and
+ * [guide], Help's Guided setup, opens it at Welcome (D-01).
  */
 @Composable
 internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int = 0, unpairs: Long = 0L, guide: () -> Unit = {}) {
@@ -92,10 +92,9 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
             tab = "Safeguard"
         }
     }
-    // An Unpair made on this phone, in Settings or by the service, lands on Overview from any tab, the player and Help
-    // included, also when it came while the onboarding showed over the panel (D-02). A computer that forgets the phone
-    // moves nothing here (review IN-52). Every count is taken in, a lower one after a new process too, which moves
-    // nothing.
+    // An Unpair, from Settings or from the computer while the phone is connected (review VG-01), lands on Overview from
+    // any tab, the player and Help included, also when it came while the onboarding showed over the panel (D-02). Every
+    // count is taken in, a lower one after a new process too, which moves nothing.
     LaunchedEffect(unpairs) {
         if (unpairedSince(unpairs, unpairsSeen)) {
             watching = null
