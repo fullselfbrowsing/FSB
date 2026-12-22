@@ -1,29 +1,30 @@
 ---
 phase: 12-onboarding
-fixed_at: 2026-12-22T22:34:48Z
+fixed_at: 2026-12-22T23:27:45Z
 review_path: .planning/phases/12-onboarding/12-REVIEW.md
-iteration: 1
-fix_passes: 2
-findings_in_scope: 26
-fixed: 26
+iteration: 2
+fix_passes: 3
+findings_in_scope: 27
+fixed: 27
 skipped: 0
 status: all_fixed
 ---
 
 # Phase 12: Code Review Fix Report
 
-**Fixed at:** 2026-12-22T21:08:01Z (pass 1), 2026-12-22T21:48:45Z (pass 2a), 2026-12-22T22:34:48Z (pass 2b)
+**Fixed at:** 2026-12-22T21:08:01Z (pass 1), 2026-12-22T21:48:45Z (pass 2a), 2026-12-22T22:34:48Z (pass 2b), 2026-12-22T23:27:45Z (VG-01, after verification)
 **Source review:** .planning/phases/12-onboarding/12-REVIEW.md
-**Iteration:** 1, fix pass 1 (the stage half), fix pass 2a (the pairing flow and the bridge) and fix pass 2b (the camera question, the shell, the comments, the tests, and X-01).
+**Iteration:** 1, fix pass 1 (the stage half), fix pass 2a (the pairing flow and the bridge) and fix pass 2b (the camera question, the shell, the comments, the tests, and X-01). Iteration 2, fix pass 3: VG-01, the verifier's one gap (`12-VERIFICATION.md`), fixed after verification.
 
 ## Summary
 
-- Findings in scope: 26. That is the review's 25 (fix scope "all"), and X-01, which is not in the review: the orchestrator added it for pass 2b.
+- Findings in scope: 27. That is the review's 25 (fix scope "all"), X-01, and VG-01. X-01 is not in the review: the orchestrator added it for pass 2b. VG-01 is not in the review either: it is the verifier's one gap, fixed in iteration 2.
 - Fixed in pass 1: 9. These are the stage half: CR-01, CR-02, WR-01 to WR-05, IN-01 and IN-02.
 - Fixed in pass 2a: 7. These are CR-51, WR-51, WR-52, IN-53, IN-54, IN-56 and IN-57. IN-59 is partly fixed: its parts that go with CR-51 and WR-52 landed with them.
 - Skipped: 0.
 - Fixed in pass 2b: 10. These are X-01, WR-53, WR-54, WR-55, WR-56, IN-51, IN-52, IN-55, IN-58 and the rest of IN-59.
-- Status: all 26 fixed. Several need the device check below, and the ones marked "logic" need a person to confirm the rule as well.
+- Fixed in iteration 2: 1. That is VG-01. See "VG-01 (after verification)" at the end.
+- Status: all 27 fixed. Several need the device check below, and the ones marked "logic" need a person to confirm the rule as well.
 
 Pass 1 worked in place on `LakshmanTurlapati/lakshmanturlapati/check-gsd-progress`, from `9e11a06`, with one commit per finding (CR-01 also has a docs commit). It used no worktree, temp branch, stash or merge, and no device was touched. Every commit was checked with `git log -1 --format=%B`: none carries a trailer.
 
@@ -69,6 +70,7 @@ The new tests for X-01, WR-53, WR-54 and WR-56 were each run once on the code be
 | IN-58 | info | fixed: requires human verification (device check on Android 11 or 12) | a2c5ebc |
 | IN-51 | info | fixed (comment; the migration is unchanged) | 58d4eeb |
 | IN-52 | info | fixed (comments) | 45e3182 |
+| VG-01 | verification gap (not in the review) | fixed: requires human verification (logic, device check) | 3fdf17a, a398642 |
 
 ### Checks at the end of pass 1
 
@@ -758,6 +760,8 @@ Being per instance, a screen that went away cannot block the next one's ask.
 
 **Beyond the decision's text:** `ShellScreenTest.anUnpairLandsOnOverviewFromAnyTab` now pins the callers of `HandsetState.unpaired()`, so the comments stay true. They are `PhoneAccessibilityService.kt`, once and inside `unpair()`, and `SettingsActions.kt`.
 
+**After verification:** VG-01 changed the behaviour these comments describe, so they changed again. An Unpair from the computer now moves the count while the phone is connected. See "VG-01 (after verification)" at the end.
+
 ### IN-59, the rest: behaviour tests for WR-53, WR-54 and WR-56
 
 **Files modified:** `android/app/src/test/java/com/fullselfbrowsing/phone/AppAccessStopsTest.kt`, and the tests listed under each finding above.
@@ -790,6 +794,136 @@ Pass 2 runs in two parts. Pass 2a fixed CR-51, WR-51, WR-52, IN-53, IN-54, IN-56
 
 Pass 2b fixed all of them, and X-01, which the orchestrator added. They are under Fixed Issues above, after IN-59's pass 2a parts.
 
+## VG-01 (after verification)
+
+### VG-01: An Unpair from the computer does not land the panel on Overview
+
+**Source:** `12-VERIFICATION.md`, the verifier's one gap. Plan 12-08's truth, and its threat mitigation T-12-42, say an Unpair from Settings or from the computer lands the panel on Overview from any tab. Only an Unpair made on the phone moved `HandsetState.unpairs`. IN-52 had corrected the comments, not the behaviour.
+
+**Status:** fixed: requires human verification (logic, device check).
+
+**Files modified:**
+- `android/app/src/main/java/com/fullselfbrowsing/phone/bridge/BridgeClient.kt`
+- `android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt`
+- `android/app/src/main/java/com/fullselfbrowsing/phone/shell/HandsetState.kt` (comment)
+- `android/app/src/main/java/com/fullselfbrowsing/phone/shell/ShellScreen.kt` (comment)
+- `android/app/src/main/java/com/fullselfbrowsing/phone/shell/ControlPanel.kt` (comments)
+- `android/app/src/test/java/com/fullselfbrowsing/phone/bridge/BridgeBindingEndedTest.kt` (new)
+- `android/app/src/test/java/com/fullselfbrowsing/phone/shell/ShellScreenTest.kt`
+- `android/DEVICE-GAP.md`
+- `.planning/phases/12-onboarding/12-08-SUMMARY.md`
+
+**Commits:** 3fdf17a (fix: the code, the comments and the tests), a398642 (docs)
+
+**Applied fix:** the design the orchestrator decided.
+- **The signal.** The computer says a binding has ended in one way only.
+  - `_closeUnpairedPhone` closes the phone's socket with 1008 `Pairing ended`.
+  - `_preparePhoneSend` calls it at the computer's next send to the phone, once `pair --phone --forget` has removed the binding or the binding has run out.
+  - `vendor/fsb/mcp/src/bridge.ts` was only read.
+- **The bridge.**
+  - `SocketEvents.onClosed` now carries the close reason beside the code that IN-54 added. `OkHttpDeviceSocket` passes both from `onClosing` and `onClosed`, and neither from `onFailure`.
+  - The end applies only to the current socket, and only when that socket opened with the binding's auth (`authOpenGeneration`). On it, a close of exactly 1008 `Pairing ended` ends the session as any close does, and then stops:
+    - no retry is scheduled;
+    - the backoff and the stalled count are reset;
+    - `onBindingEnded` runs once, under the client's lock on the socket's thread;
+    - nothing is sent.
+  - The new constants are `BINDING_ENDED_CODE` and `BINDING_ENDED_REASON`.
+- **What still reconnects.** Every other close is a drop and is retried as before:
+  - 1008 with `authentication failed`, which also covers a handshake that timed out, or with any other reason, a change of case or punctuation included;
+  - a pairing token's refusal (IN-54), which still reaches `onPairRefused`;
+  - any other code, such as 1000, 1001, 1011, 1012 and 1013;
+  - a network failure;
+  - a socket that never opened;
+  - a socket that is no longer current: after `unbind()`, after `shutDown()`, or after a new dial.
+- **The service.** `onBindingEnded` logs "unpaired by the computer" and calls the service's own `unpair()`.
+  - On the socket's thread, it ends a gesture in flight, as it does on the main thread from Settings.
+  - The observation thread then unbinds, removes the stored secret, deletes `fsb-pending-pair`, closes the session under the request lock, and calls `HandsetState.unpaired()`. The panel lands on Overview.
+  - The bridge has already dropped the closed socket, so the unbind finds no live session to tell. Neither `device:unpaired` nor `owner_unpaired` is sent.
+  - `onboarded` stays set (D-02).
+- **The comments.** The ones IN-52 narrowed say again that an Unpair from the computer moves the count, now with "while the phone is connected". They are in `ShellScreen.kt` (`unpairedSince`) and in `ControlPanel.kt` (its KDoc and the comment over `LaunchedEffect(unpairs)`).
+- **The docs.**
+  - DEVICE-GAP's check 9 has its own line for the computer's Unpair, with the brief's wording.
+  - `12-08-SUMMARY.md`'s claim (line 84) and its device check for 12-10 (line 369) each get an "Updated after verification (VG-01)" note. Neither was rewritten. This answers the verifier's W3.
+
+**Tests:**
+- `BridgeBindingEndedTest` (new, 4), next to `BridgePairRefusedTest` and `BridgePairWithdrawTest`:
+  - `theComputerEndingTheBindingIsReportedOnceAndNotRetriedAndNothingIsSaid`:
+    - an authenticated session, then 1008 `Pairing ended`, delivered twice as OkHttp does, with Reconnect automatically on and off;
+    - the callback runs once, no reconnect is scheduled, and nothing is sent;
+    - a later `unbind()` sends nothing, and the client can still pair again.
+  - `everyOtherCloseOfTheBindingIsADropAndIsRetried`:
+    - 1008 `authentication failed` and nine more closes;
+    - a socket that never opened;
+    - a pairing socket closed with `Pairing ended`, which is refused, as IN-54 says, and not ended.
+  - `anEndOnASocketThatIsNoLongerCurrentIsIgnored`: after `unbind()`, after `shutDown()`, and after a new dial.
+  - `theComputerStillClosesAnEndedBindingWithThisCodeAndReason` reads `bridge.ts` and asserts four things:
+    - `_closeUnpairedPhone` still closes with `1008, 'Pairing ended'`;
+    - `_preparePhoneSend` still calls it only for a binding that is not live;
+    - no other server file has the reason;
+    - `authentication failed` is still the reason of the other 1008.
+- `ShellScreenTest`:
+  - `anUnpairLandsOnOverviewFromAnyTab` (changed). Its comment is restored. The callers pin now has the service's two calls of `unpair()`, from `bridge.cancelPair()`'s path and from `onBindingEnded`, and Settings' `service.unpair()`.
+  - `theComputerEndingTheBindingMovesTheCount` (new) uses a real `BridgeClient` whose end calls `HandsetState.unpaired()`:
+    - an `authentication failed` close moves nothing and is retried;
+    - on the next socket, 1008 `Pairing ended` moves `unpairs` by one;
+    - `unpairedSince` is true, `onboarded` stays, and the shell shows the panel.
+
+**Before the fix:** the new tests were run once against a stand-in: the new API (the reason parameter, the constants, and an `onBindingEnded` that nothing called) with the old close logic and no service wiring. The targeted run gave 21 tests and 3 failures:
+- `BridgeBindingEndedTest.theComputerEndingTheBindingIsReportedOnceAndNotRetriedAndNothingIsSaid`: `true expected:<1> but was:<0>`, in the first loop, with Reconnect automatically on. The callback never ran, and the close was retried.
+- `ShellScreenTest.anUnpairLandsOnOverviewFromAnyTab`: `expected:<2> but was:<1>`. Only `cancelPair`'s path led to the service's Unpair.
+- `ShellScreenTest.theComputerEndingTheBindingMovesTheCount`: `expected:<1> but was:<0>`. `unpairs` did not move.
+
+Tests 2, 3 and 4 passed there, as they must on both. The stand-in was replaced by the real code before the commit, and was never committed.
+
+**Checks:**
+- **Targeted run after the fix, with `--tests`: 0 failures.**
+  - The bridge: `BridgeBindingEndedTest` (4), `BridgePairRefusedTest` (3), `BridgePairWithdrawTest` (3), `BridgeClientTest` (42), `BridgeFilterTest` (13) and `PairingEndTest` (9).
+  - The shell and the service: `ShellScreenTest` (17), `SettingsWiringTest` (10), `HandsetStateTest` (12) and `OnboardingWiringTest` (15).
+  - The words: `DebugLogTest` (8) and `ResultWordsTest` (15).
+- **`cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug`: exit 0.**
+  - 1710 tests in 154 classes: 0 failures, 0 errors, 1 skipped (`LanInteropTest.thePhoneClientPairsWithTheRealListenerOverPinnedTls`). After pass 2b there were 1705 in 153.
+  - Every result file is from this run, and no committed file changed after it.
+  - The 5 new tests are `BridgeBindingEndedTest` (new, 4) and `ShellScreenTest.theComputerEndingTheBindingMovesTheCount`.
+  - `app-debug.apk` was rebuilt.
+- `node android/check-forbidden.mjs`: "forbidden scan clean (12 needles)", exit 0.
+- `node scripts/check-repo-boundary.mjs`: exit 0.
+- No new words are shown, so `strings.xml` and its 13 translations are unchanged. The debug log's new event, "unpaired by the computer", stays in English, as logs do.
+
+**How this iteration worked:**
+- It worked in place on `LakshmanTurlapati/lakshmanturlapati/check-gsd-progress`, from `699bb84`, with one fix commit and one docs commit.
+- It used no worktree, temp branch, stash, merge, rebase or amend.
+- No device or emulator was touched.
+- Nothing under `vendor/fsb/mcp` changed.
+- `.planning/STATE.md`, `.planning/ROADMAP.md` and `12-VERIFICATION.md` were not edited.
+- Both commits were checked with `git log -1 --format=%B`: neither carries a trailer.
+
+**Beyond the brief:**
+- **The service reuses its own `unpair()`, not a copy of its steps.**
+  - That keeps A-IN-01's order, the unbind before the secret is removed, and `SettingsWiringTest`'s pins on that body.
+  - "Minus the frame" holds by construction: the bridge has already dropped the closed socket, so the unbind has no session to tell. Test 1 checks this.
+  - The cost is a window `unpair()` already accepts: the unbind would end a pairing started in the milliseconds between the signal and the observation thread's work.
+- **Two more comments changed.** The KDocs of `HandsetState.unpaired()` and of the service's `unpair()` now name the computer's end as a caller. The code under them is unchanged.
+- **The DEVICE-GAP line says when, and what each link shows.** It keeps the brief's wording and adds two things:
+  - the phone lands at the computer's next send to it, such as the agent's next call, because that is when `_preparePhoneSend` runs;
+  - "shows unreachable" is told per link, as `overviewCard` draws it: over Wi-Fi the Overview shows the computer unreachable, and over the cable the header reads Reconnecting.
+- **A binding that runs out while the phone is connected now unpairs too**, since the computer closes it the same way. Before, the phone kept retrying a secret the computer no longer took.
+- **Not touched: the rest of the verifier's W1 and W2.** They are left to the orchestrator:
+  - DEVICE-GAP's line on the "Don't pair" flag, which is line 818 now and was 817 before this edit;
+  - its old largest-fit scales, at lines 829 to 839 now and 828 to 838 before;
+  - this report's device checks, which are not yet in DEVICE-GAP;
+  - STATE.md (W2).
+
+**For the device check:** these were not run. Each needs a terminal and a paired phone.
+- **While the phone is connected,** over the cable and over Wi-Fi, run `pair --phone --forget` on the computer, then make an agent call to the phone.
+  - The phone lands on Overview from any tab, the player and Help included.
+  - The card shows the phone unpaired. The onboarding does not open.
+  - A new pairing from Pair works.
+- **While the onboarding shows over the panel,** do the same. The panel lands on Overview once the onboarding closes (D-02).
+- **While the phone is offline,** with Wi-Fi off or the cable out, forget it, then bring the phone back.
+  - It goes on reconnecting: over Wi-Fi the Overview shows the computer unreachable, and over the cable the header reads Reconnecting.
+  - An Unpair on the phone then lands on Overview, as before.
+- **Restart the server while the phone is connected.** The phone reconnects with its binding, as before.
+
 ---
 
 _Fixed: 2026-12-22T21:08:01Z_
@@ -803,3 +937,7 @@ _Iteration: 1_
 _Fixed: 2026-12-22T22:34:48Z_
 _Fixer: Claude (gsd-code-fixer), pass 2b_
 _Iteration: 1_
+
+_Fixed: 2026-12-22T23:27:45Z_
+_Fixer: Claude (gsd-code-fixer), VG-01 after verification_
+_Iteration: 2_
