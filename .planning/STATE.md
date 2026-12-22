@@ -4,13 +4,13 @@ milestone: v1.0
 milestone_name: Whole architecture
 current_phase: 12
 current_phase_name: Onboarding
-status: planned
-stopped_at: Phase 12 (Onboarding) planned, 10 plans in 9 waves, verified by the plan checker; execution next. Phase 11 waits for the owner's phone checks, Phase 10 for the owner's verification
-last_updated: "2026-12-22T14:02:55.812Z"
-last_activity: 2026-12-22 -- Phase 12 planning complete
+status: executing
+stopped_at: Phase 12 planned (10 plans, 9 waves); execution next
+last_updated: "2026-12-22T14:04:06.842Z"
+last_activity: 2026-12-22 -- Phase 12 execution started
 progress:
   total_phases: 12
-  completed_phases: 9
+  completed_phases: 11
   total_plans: 62
   completed_plans: 52
   percent: 84
@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 
 ## Current Position
 
-Phase: 12 (Onboarding) — planned, 10 plans in 9 waves, ready to execute. Phase 11 (Redesign): all 12 plans executed, waits for the owner's phone checks. Phase 10 (One server) still waits for the owner's verification
-Plan: 0 of 10
-Status: Ready to execute. Phases 1 to 9 are complete. Phase 10's seven plans are executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md); eight by-hand checks are in 10-HUMAN-UAT.md. Phase 11 is executed and reviewed, checked on the Android 15 emulator only; its phone checks are in android/DEVICE-GAP.md, Phase 11. The milestone stays open on the audit gaps.
-Last activity: 2026-12-22 - Phase 12 (Onboarding) planned from the owner's design of 2026-12-22 (design/fsb/onboarding/): context, research, UI contract, pattern map and ten plans, verified by the plan checker in three rounds. Executors run sequentially on this checkout (workflow.use_worktrees set to false: this checkout is a Conductor linked worktree, where the worktree cleanup cannot merge). Nothing was installed on the S24
+Phase: 12 (Onboarding) — EXECUTING
+Plan: 1 of 10
+Status: Executing Phase 12
+Last activity: 2026-12-22 -- Phase 12 execution started
 Progress: [████████░░] 84%
 
 **Current Phase:** 12
