@@ -560,8 +560,8 @@ private fun Glow(styles: ObStyles, soft: Color, calm: Boolean, insets: WindowIns
         while (true) withFrameMillis { drift.longValue = it - start }
     }
     Spacer(
-        Modifier.fillMaxSize().windowInsetsPadding(insets).drawBehind {
-            val pose = ObMotion.glowDrift(drift.longValue, calm)
+        // The box and its gradient are made once for each size; a frame only moves them (review WR-04).
+        Modifier.fillMaxSize().windowInsetsPadding(insets).drawWithCache {
             val width = size.width * 1.2f
             val height = size.height * 1.28f
             val left = -.1f * size.width
@@ -570,16 +570,17 @@ private fun Glow(styles: ObStyles, soft: Color, calm: Boolean, insets: WindowIns
             val focus = Offset(left + .5f * width, top + .14f * height)
             val rx = .62f * width
             val ry = .41f * height
-            val shift = styles.glowShift.value(styles.clock.longValue) * width
-            withTransform({
-                translate(shift + pose.dx(width), pose.dy(height))
-                scale(pose.scale, pose.scale, middle)
-            }) {
-                clipRect(left, top, left + width, top + height) {
-                    // Compose's radial gradient is a circle: drawn squashed to the ellipse (UD-27 for the clear stop).
-                    scale(1f, ry / rx, focus) {
-                        val fill = Brush.radialGradient(0f to soft, .7f to soft.copy(alpha = 0f), center = focus, radius = rx)
-                        drawCircle(fill, rx, focus, alpha = pose.alpha)
+            // Compose's radial gradient is a circle: drawn squashed to the ellipse (UD-27 for the clear stop).
+            val fill = Brush.radialGradient(0f to soft, .7f to soft.copy(alpha = 0f), center = focus, radius = rx)
+            onDrawBehind {
+                val pose = ObMotion.glowDrift(drift.longValue, calm)
+                val shift = styles.glowShift.value(styles.clock.longValue) * width
+                withTransform({
+                    translate(shift + pose.dx(width), pose.dy(height))
+                    scale(pose.scale, pose.scale, middle)
+                }) {
+                    clipRect(left, top, left + width, top + height) {
+                        scale(1f, ry / rx, focus) { drawCircle(fill, rx, focus, alpha = pose.alpha) }
                     }
                 }
             }
@@ -596,15 +597,22 @@ private fun Bloom(host: OnboardingHost, palette: OnboardingPalette, insets: Wind
     val shine = palette.shine
     val faint = palette.faint
     Spacer(
-        Modifier.fillMaxSize().windowInsetsPadding(insets).drawBehind {
-            host.tick.longValue
-            if (host.calm) return@drawBehind
-            val v = host.camera.cue()
-            if (v <= 0f) return@drawBehind
-            val middle = Offset(size.width / 2f + host.camera.vx * density, size.height / 2f + host.camera.vy * density)
-            val radius = 430.dp.toPx() * (.3f + .9f * v)
-            val fill = Brush.radialGradient(0f to shine, .42f to faint, .72f to faint.copy(alpha = 0f), center = middle, radius = radius)
-            drawCircle(fill, radius, middle, alpha = v)
+        // One gradient at the full radius about the origin, made once for each size; a frame scales it and moves it to
+        // the vanishing point (review WR-04).
+        Modifier.fillMaxSize().windowInsetsPadding(insets).drawWithCache {
+            val full = 430.dp.toPx()
+            val fill = Brush.radialGradient(0f to shine, .42f to faint, .72f to faint.copy(alpha = 0f), center = Offset.Zero, radius = full)
+            onDrawBehind {
+                host.tick.longValue
+                if (host.calm) return@onDrawBehind
+                val v = host.camera.cue()
+                if (v <= 0f) return@onDrawBehind
+                val middle = Offset(size.width / 2f + host.camera.vx * density, size.height / 2f + host.camera.vy * density)
+                val grown = .3f + .9f * v
+                translate(middle.x, middle.y) {
+                    scale(grown, grown, Offset.Zero) { drawCircle(fill, full, Offset.Zero, alpha = v) }
+                }
+            }
         },
     )
 }

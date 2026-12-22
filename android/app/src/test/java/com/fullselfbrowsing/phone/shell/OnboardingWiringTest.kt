@@ -114,9 +114,15 @@ class OnboardingWiringTest {
         // The glow drifts and the bloom follows the lead element, and neither draws when calm.
         assertTrue(code.contains("ObMotion.glowDrift(drift.longValue, calm)"))
         assertTrue(code.contains("val v = host.camera.cue()"))
-        assertTrue(code.contains("if (host.calm) return@drawBehind"))
+        assertTrue(code.contains("if (host.calm) return@onDrawBehind"))
         assertTrue(code.contains("Brush.radialGradient(0f to soft, .7f to soft.copy(alpha = 0f)"))
         assertTrue(code.contains("Brush.radialGradient(0f to shine, .42f to faint, .72f to faint.copy(alpha = 0f)"))
+        // Each gradient is made once for each size, before a frame's drawing, which only moves it (review WR-04).
+        for (name in listOf("private fun Glow(", "private fun Bloom(")) {
+            val body = code.substringAfter(name, "").substringBefore("\n}\n")
+            val made = body.indexOf("Brush.radialGradient(")
+            assertTrue(name, body.contains(".drawWithCache {") && made >= 0 && made < body.indexOf("onDrawBehind {"))
+        }
         // The rail: its words, its group, its slide and the Back gesture kept off its middle.
         assertTrue(code.contains("val said = ObMotion.railSaid(flow)"))
         assertTrue(code.contains("val named = OnboardingCopy.RAIL"))
