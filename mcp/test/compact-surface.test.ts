@@ -112,6 +112,8 @@ describe('the compact tool list', { concurrency: false }, () => {
       assert.equal(indexSignature(operations.get('type_text')!), 'type_text(selector, text, clear_first?)');
       assert.equal(indexSignature(operations.get('read_page')!), 'read_page(full?, scope?)');
       assert.equal(indexSignature(operations.get('go_back')!), 'go_back()');
+      // The FSB skill says to leave session_token out; help still shows it.
+      assert.equal(indexSignature(operations.get('complete_task')!), 'complete_task(summary)');
     } finally {
       await close();
     }

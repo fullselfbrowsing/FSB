@@ -56,6 +56,11 @@ export const SHARED_ARGUMENTS: ReadonlySet<string> = new Set(['tab_id', 'visual_
 export const FILLED_ARGUMENTS: ReadonlySet<string> = new Set(['visual_reason', 'client']);
 /** At most this many optional arguments appear in an index line. */
 export const INDEX_OPTIONAL_ARGUMENTS = 3;
+/**
+ * Optional arguments an index line does not offer: the FSB skill tells agents
+ * to leave session_token out of complete_task. help still lists them.
+ */
+const UNADVERTISED_ARGUMENTS: ReadonlySet<string> = new Set(['session_token']);
 
 const EMPTY_SCHEMA: OperationSchema = { type: 'object', properties: {} };
 
@@ -100,7 +105,8 @@ function optionalOrder(operation: Operation): string[] {
  */
 export function indexSignature(operation: Operation): string {
   const required = operation.properties.filter((name) => operation.required.has(name) && !SHARED_ARGUMENTS.has(name));
-  const optional = optionalOrder(operation).slice(0, INDEX_OPTIONAL_ARGUMENTS).map((name) => `${name}?`);
+  const optional = optionalOrder(operation).filter((name) => !UNADVERTISED_ARGUMENTS.has(name))
+    .slice(0, INDEX_OPTIONAL_ARGUMENTS).map((name) => `${name}?`);
   return `${operation.name}(${[...required, ...optional].join(', ')})`;
 }
 
