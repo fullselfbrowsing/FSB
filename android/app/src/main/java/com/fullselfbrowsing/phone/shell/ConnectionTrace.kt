@@ -1,5 +1,33 @@
 package com.fullselfbrowsing.phone.shell
 
+import android.os.SystemClock
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.CacheDrawScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
+import kotlin.math.ceil
 import kotlin.math.floor
 
 /**
@@ -243,4 +271,130 @@ internal object TraceModel {
 
     private fun ramp(at: Float, from: Float, fromValue: Float, to: Float, toValue: Float): Float =
         fromValue + (toValue - fromValue) * (at - from) / (to - from)
+}
+
+/** The trace box's corner: `border-radius: 7px` (`Settings.html` line 51). */
+private val TRACE_CORNER = 7.dp
+
+/** The trace box's inset ring: `box-shadow: inset 0 0 0 1px` (`Settings.html` line 51). */
+private val TRACE_RING = 1.dp
+
+/** The trace's two colours in [state], base then head, from [palette]; null for [TraceState.Still], which has no dots. */
+internal fun traceInk(state: TraceState, palette: SettingsPalette): Pair<Color, Color>? = when (state) {
+    TraceState.Bound -> palette.traceBoundBase to palette.traceBoundHead
+    TraceState.Reconnecting -> palette.traceWaitingBase to palette.traceWaitingHead
+    TraceState.Disconnected -> palette.traceLostBase to palette.traceLostHead
+    TraceState.Still -> null
+}
+
+/**
+ * The connection card's trace (D-16): the design's dot-matrix sweep, full width and 96 high, drawn from [answers], the
+ * last answer times on `SystemClock.elapsedRealtime()` (`HandsetState.answers`), one beat for each.
+ * - The box: radius 7, `traceBox`, a 1 dp inset ring `traceRing`, everything clipped to it.
+ * - The grid: drawn once per size and palette into an [ImageBitmap], then drawn as an image each frame.
+ * - The dots: [TraceModel.live] for each column, each layer drawn twice, the base colour under the trail and side masks
+ *   and the head colour under the head and side masks.
+ * - The pen: a step held in a `mutableLongStateOf`, written by a frame loop only when it changes (about 23 times a
+ *   second) and read only while drawing, so a step redraws the box and recomposes nothing (Pitfall 9).
+ * - [calm] (reduced motion, D-11): the design's static frame for [state] ([TraceModel.still], masks at
+ *   [TraceModel.STATIC_MASK]), and no loop. [TraceState.Still] (not paired, FSB off; D-38): the grid only, and no loop.
+ * - Left to right in every language (UD-19): x is never mirrored.
+ * - Hidden from TalkBack: the card's name carries the facts (D-30).
+ */
+@Composable
+internal fun ConnectionTrace(state: TraceState, answers: List<Long>, calm: Boolean, modifier: Modifier = Modifier) {
+    val palette = settingsPalette()
+    val beats = remember(answers) { answers.map(TraceModel::beatStart) }
+    val step = remember { mutableLongStateOf(TraceModel.step(SystemClock.elapsedRealtime())) }
+    LaunchedEffect(state, calm) {
+        if (calm || state == TraceState.Still) return@LaunchedEffect
+        while (true) withFrameMillis {
+            // The bridge's clock, not the frame's, so the answers' times line up with the pen.
+            val now = TraceModel.step(SystemClock.elapsedRealtime())
+            if (now != step.longValue) step.longValue = now
+        }
+    }
+    val grid = palette.traceGrid
+    val ring = palette.traceRing
+    Box(
+        modifier.fillMaxWidth().height(TraceModel.HEIGHT.dp)
+            .clearAndSetSemantics {}
+            .clip(RoundedCornerShape(TRACE_CORNER))
+            .background(palette.traceBox)
+            .drawWithCache {
+                val image = gridImage(grid)
+                val band = TRACE_RING.toPx()
+                val corner = CornerRadius(TRACE_CORNER.toPx() - band / 2f)
+                val stroke = Stroke(band)
+                onDrawBehind {
+                    drawRoundRect(ring, Offset(band / 2f, band / 2f), Size(size.width - band, size.height - band), corner,
+                        style = stroke)
+                    if (image != null) drawImage(image)
+                }
+            }
+            .drawBehind {
+                val ink = traceInk(state, palette) ?: return@drawBehind
+                drawTrace(state, if (calm) null else step.longValue, beats, ink.first, ink.second)
+            },
+    )
+}
+
+/** The grid (`Settings.html` line 53) as an image the box's size: 92 x 25 dots at 322 wide, under the fade and side masks. */
+private fun CacheDrawScope.gridImage(color: Color): ImageBitmap? {
+    val wide = ceil(size.width).toInt()
+    val high = ceil(size.height).toInt()
+    if (wide < 1 || high < 1) return null
+    val image = ImageBitmap(wide, high)
+    CanvasDrawScope().draw(this, layoutDirection, Canvas(image), size) {
+        val unit = density
+        val width = size.width / unit
+        val height = size.height / unit
+        val radius = TraceModel.GRID_R * unit
+        for (c in 0 until TraceModel.columns(width)) {
+            val x = TraceModel.x(c)
+            val side = TraceModel.side(x, width)
+            if (side <= 0f) continue
+            for (k in 0 until TraceModel.ROWS) {
+                val y = TraceModel.y(k)
+                drawCircle(color, radius, Offset(x * unit, y * unit), alpha = side * TraceModel.gridFade(y, height))
+            }
+        }
+    }
+    return image
+}
+
+/**
+ * The dots: live at [step], or the static frame when [step] is null. Each column is drawn in [base] under the trail and
+ * side masks, then in [head] under the head and side masks, as the design's two masked copies (lines 54 and 57).
+ */
+private fun DrawScope.drawTrace(state: TraceState, step: Long?, beats: List<Long>, base: Color, head: Color) {
+    val unit = density
+    val width = size.width / unit
+    val n = TraceModel.columns(width)
+    if (n <= 0) return
+    val span = TraceModel.span(n)
+    val pen = if (step == null) TraceModel.stillPenX(n) else TraceModel.penX(step, n)
+    for (c in 0 until n) {
+        val x = TraceModel.x(c)
+        val side = TraceModel.side(x, width)
+        if (side <= 0f) continue
+        val column = (if (step == null) TraceModel.still(c, state) else TraceModel.live(c, step, n, state, beats)) ?: continue
+        val o = TraceModel.offset(x, pen, span)
+        val trail = TraceModel.trail(o, span) * side
+        val glow = TraceModel.head(o, span) * side
+        if (trail > 0f) drawColumn(column, x * unit, unit, base, trail)
+        if (glow > 0f) drawColumn(column, x * unit, unit, head, glow)
+    }
+}
+
+/** One column's dots at [x] px, each layer at its diameter and opacity, times [mask]. */
+private fun DrawScope.drawColumn(column: TraceColumn, x: Float, unit: Float, color: Color, mask: Float) {
+    dots(column.main, x, unit, TraceModel.MAIN_D, TraceModel.MAIN_ALPHA * mask, color)
+    dots(column.mid, x, unit, TraceModel.MID_D, TraceModel.MID_ALPHA * mask, color)
+    dots(column.faint, x, unit, TraceModel.FAINT_D, TraceModel.FAINT_ALPHA * mask, color)
+}
+
+private fun DrawScope.dots(ys: List<Float>, x: Float, unit: Float, diameter: Float, alpha: Float, color: Color) {
+    val radius = diameter / 2f * unit
+    for (i in ys.indices) drawCircle(color, radius, Offset(x, ys[i] * unit), alpha = alpha)
 }

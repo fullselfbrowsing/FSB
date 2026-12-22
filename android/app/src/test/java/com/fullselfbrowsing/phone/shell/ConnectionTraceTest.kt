@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -229,6 +230,40 @@ class ConnectionTraceTest {
         assertEquals(TraceModel.GAP.toLong(), TraceModel.step(2000 + 1) - TraceModel.step(1))
         assertEquals(95, TraceModel.columns(334f))
         assertEquals(TraceModel.STATIC_MASK * 332.5f / 322f, TraceModel.stillPenX(95), 1e-4f)
+    }
+
+    @Test fun theTraceRedrawsWithoutRecomposing() {
+        val source = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/ConnectionTrace.kt").readText()
+        for (needle in listOf("drawWithCache", "withFrameMillis", "mutableLongStateOf", "SystemClock.elapsedRealtime()",
+                "clearAndSetSemantics {}")) {
+            assertTrue("ConnectionTrace.kt holds $needle", source.contains(needle))
+        }
+        val lines = source.lines()
+        val effects = lines.withIndex().filter { it.value.trim().startsWith("LaunchedEffect(") }
+        assertEquals("one frame loop", 1, effects.size)
+        // The loop's first line leaves it at once when calm (D-11) or Still (D-38): no frame is asked for.
+        val guard = lines[effects.single().index + 1]
+        assertTrue(guard, guard.contains("calm") && guard.contains("TraceState.Still") && guard.contains("return@LaunchedEffect"))
+        // The step is written only when it changes, and read in composition nowhere but the draw lambda (Pitfall 9).
+        val composable = source.substringAfter("internal fun ConnectionTrace(")
+        assertTrue(composable.contains("if (now != step.longValue) step.longValue = now"))
+        assertEquals(3, Regex("""step\.longValue""").findAll(composable).count())
+        assertTrue(composable.substringAfter(".drawBehind {").substringBefore("},").contains("step.longValue"))
+        // The grid's cache never reads the step, so a step does not draw its 2300 dots again.
+        val cache = composable.substringAfter(".drawWithCache {").substringBefore(".drawBehind {")
+        assertTrue(cache.contains("gridImage("))
+        assertFalse(cache.contains("step"))
+        // Left to right in every language (UD-19).
+        assertFalse(source.contains("LayoutDirection.Rtl"))
+    }
+
+    @Test fun theColoursFollowTheState() {
+        for (palette in listOf(SettingsPalette.Dark, SettingsPalette.Light)) {
+            assertEquals(palette.traceBoundBase to palette.traceBoundHead, traceInk(TraceState.Bound, palette))
+            assertEquals(palette.traceWaitingBase to palette.traceWaitingHead, traceInk(TraceState.Reconnecting, palette))
+            assertEquals(palette.traceLostBase to palette.traceLostHead, traceInk(TraceState.Disconnected, palette))
+            assertNull(traceInk(TraceState.Still, palette))
+        }
     }
 
     private fun css(value: Float): String = BigDecimal(value.toString()).stripTrailingZeros().toPlainString()
