@@ -5,15 +5,15 @@ milestone_name: Whole architecture
 current_phase: 13
 current_phase_name: Settings
 status: executing
-stopped_at: Completed 13-01-PLAN.md
-last_updated: "2026-12-22T20:47:15.265Z"
-last_activity: 2026-12-22 -- Plan 13-01 complete (the new Settings words)
+stopped_at: Completed 13-02-PLAN.md
+last_updated: "2026-12-22T20:57:00.801Z"
+last_activity: 2026-12-22 -- Plan 13-02 complete (the measured round trip and the fast ping)
 progress:
   total_phases: 13
   completed_phases: 11
   total_plans: 78
-  completed_plans: 59
-  percent: 76
+  completed_plans: 60
+  percent: 77
 ---
 
 # Project State
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 13 (Settings) — EXECUTING
-Plan: 2 of 16
+Plan: 3 of 16
 Status: Ready to execute
-Last activity: 2026-12-22 -- Plan 13-01 complete (the new Settings words)
-Progress: [████████░░] 76%
+Last activity: 2026-12-22 -- Plan 13-02 complete (the measured round trip and the fast ping)
+Progress: [████████░░] 77%
 
 **Current Phase:** 13
 **Current Phase Name:** Settings
@@ -78,6 +78,7 @@ Progress: [████████░░] 76%
 | Phase 10 P06 | 43min | 4 tasks | 16 files |
 | Phase 10 P07 | 66min | 4 tasks | 33 files |
 | Phase 13 P01 | 7min | 2 tasks | 16 files |
+| Phase 13 P02 | 7min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -141,6 +142,9 @@ Progress: [████████░░] 76%
 - [Phase 11]: Google ML Kit text recognition 16.0.1 (bundled) reads a card. It adds about 46 MB to an APK with every processor type.
 - [Phase 13]: Plan 13-01: the redesign's 26 new words are one block right after the settings_days plural in all 14 strings.xml files, pinned by SettingsWordsTest, so the merge with Phase 12's string deletions stays clean. No key is removed before 13-13.
 - [Phase 13]: Plan 13-01: SettingsCopy.linkOver(dial) is one line with the address wrapped in leftToRight(), not a pair of parts; a caller that sets the address in mono finds leftToRight(address(dial)) in it. settings_link_over is %1$s · %2$s in every language.
+- [Phase 13]: 13-02: the bridge times one mcp:ping at a time and takes the first mcp:pong after it as the answer (D-15); a ping unanswered after PING_MS is lost; no server change
+- [Phase 13]: 13-02: accepted T-13-08c, a pong later than PING_MS pairs once with the next timed ping and reads low, since the pong has no id; display-only
+- [Phase 13]: 13-02: pingEvery, the tick and restartPing never take the client's lock; fast 2 s pings go only to the authenticated socket, and every handshake restarts at the current rate
 
 ### Roadmap Evolution
 
@@ -235,6 +239,6 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 
 ## Session Continuity
 
-Last session: 2026-12-22T20:46:59.581Z
-Stopped at: Completed 13-01-PLAN.md
-Resume file: .planning/phases/13-settings/13-02-PLAN.md
+Last session: 2026-12-22T20:57:00.796Z
+Stopped at: Completed 13-02-PLAN.md
+Resume file: .planning/phases/13-settings/13-03-PLAN.md
