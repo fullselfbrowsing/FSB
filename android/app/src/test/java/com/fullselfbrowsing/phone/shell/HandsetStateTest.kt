@@ -157,12 +157,26 @@ class HandsetStateTest {
         HandsetState.restore(context)
         assertTrue(prefs.getBoolean("onboarded", false))
         assertTrue(HandsetState.onboarded.value)
-        // An Unpair deletes the binding. The flag it was counted by stays, so the app goes on opening on Overview.
-        assertTrue(File(dir, KillSwitch.SESSION_FILE).delete())
+        // An Unpair, or Kill, strips the binding's secret and keeps the rest (review IN-51). The flag it was counted by
+        // stays, so the app goes on opening on Overview.
+        KillSwitch.revoke(dir)
+        assertEquals(null, TokenStore(dir).readSecret())
+        assertEquals("d", TokenStore(dir).readDeviceId())
         HandsetState.onboarded.value = false
         HandsetState.restore(context)
         assertTrue(prefs.getBoolean("onboarded", false))
         assertTrue(HandsetState.onboarded.value)
+    }
+
+    @Test fun aBindingUnpairedBeforeTheFlagExistedDoesNotCount() {
+        // D-18 counts a live binding only, one that still has its secret. A phone unpaired before the flag existed kept
+        // its device id and lost its secret, so it opens on the onboarding once (review IN-51).
+        TokenStore(dir).write("s", "d", 0L)
+        KillSwitch.revoke(dir)
+        HandsetState.onboarded.value = true
+        HandsetState.restore(context)
+        assertFalse(prefs.contains("onboarded"))
+        assertFalse(HandsetState.onboarded.value)
     }
 
     @Test fun restoreWithoutBindingStaysFalse() {

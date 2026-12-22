@@ -48,8 +48,10 @@ internal object HandsetState {
         val prefs = state(c)
         stopped.value = prefs.getString("stopped", "").orEmpty()
         agent.value = prefs.getString("agent", ConsentCopy.agentLabel) ?: ConsentCopy.agentLabel
-        // Once, for a phone that paired before the flag existed: a stored binding counts as onboarded. It is written
-        // down because an Unpair deletes the binding. Only whether a secret is there is asked; it is never kept.
+        // Once, for a phone that paired before the flag existed: a live binding, one that still has its secret, counts as
+        // onboarded (D-18). It is written down because Unpair and Kill strip the secret, and only the secret: the device
+        // id and the rest stay, so a phone unpaired before this build opens on the onboarding once (review IN-51). Only
+        // whether a secret is there is asked; it is never kept.
         if (!prefs.contains(ONBOARDED) && TokenStore(c.filesDir).readSecret() != null) prefs.edit().putBoolean(ONBOARDED, true).apply()
         onboarded.value = prefs.getBoolean(ONBOARDED, false)
     }
