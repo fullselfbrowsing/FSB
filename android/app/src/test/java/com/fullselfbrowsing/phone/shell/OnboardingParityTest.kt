@@ -169,6 +169,83 @@ class OnboardingParityTest {
         for (file in icons) assertTrue(file.name, provenance.contains("`${file.nameWithoutExtension}`"))
     }
 
+    /**
+     * The flight engine's constants are the ones `camera()` uses (Main.html lines 458-581, D-05, D-08). Each substring is
+     * the script's text, and the number in it equals its constant in [Depth] or [OnboardingFlow].
+     */
+    @Test fun engineConstantsAreTheScripts() {
+        val script = repoFile(mainPage).readText()
+        fun says(text: String) = assertTrue("Main.html has `$text`", script.contains(text))
+        /** The number between [before] and [after] in the script. */
+        fun number(before: String, after: String): Double {
+            val found = Regex(Regex.escape(before) + "(-?[0-9.]+)" + Regex.escape(after)).find(script)
+                ?: throw AssertionError("Main.html has no `$before...$after`")
+            return found.groupValues[1].toDouble()
+        }
+        fun same(constant: Float, value: Double) = assertEquals(value, constant.toDouble(), 1e-6)
+
+        says("const P = 1200, BASE = 0.12, T_FWD = 594, T_BACK = 522, SPREAD = 188")
+        same(Depth.P, number("const P = ", ", BASE"))
+        same(Depth.BASE, number("BASE = ", ", T_FWD"))
+        same(Depth.T_FWD, number("T_FWD = ", ", T_BACK"))
+        same(Depth.T_BACK, number("T_BACK = ", ", SPREAD"))
+        same(Depth.SPREAD, number("SPREAD = ", ", now"))
+
+        says("clamp(hops - 1, 0, 3) * 109")
+        same(Depth.HOP, number("clamp(hops - 1, 0, 3) * ", ","))
+        says("soft ? 406 :")
+        same(Depth.SOFT_MS, number("dur = soft ? ", " :"))
+        says("soft ? 80 : SPREAD")
+        same(Depth.SOFT_SPREAD, number("spread = soft ? ", " : SPREAD"))
+
+        says("Math.pow(1 - 0.265, dt / 16.67)")
+        same(Depth.VP_FOLLOW, number("Math.pow(1 - ", ", dt / 16.67)"))
+        same(Depth.FRAME_MS, number("Math.pow(1 - 0.265, dt / ", ")"))
+        says("Math.abs(dx) < 0.3 && Math.abs(dy) < 0.3")
+        same(Depth.VP_SNAP, number("Math.abs(dx) < ", " && Math.abs(dy)"))
+        says("W * 0.42")
+        same(Depth.AIM, number("-W * ", ", W"))
+        says("H * 0.42")
+        says("now() - press.t < 1600")
+        assertEquals(OnboardingFlow.DOOR_MS.toDouble(), number("now() - press.t < ", " &&"), 0.0)
+
+        says("Math.abs(d) < 0.0005")
+        same(Depth.REST, number("rest = Math.abs(d) < ", ","))
+        says("Math.abs(to - it.p) < 0.0005")
+        says("Math.abs(end - it.p) < 0.0005")
+        says("o < 0.004")
+        same(Depth.HIDDEN, number("o < ", " ? 'hidden'"))
+        says("b > 0.05 ? 'blur('")
+        same(Depth.BLUR_MIN, number("st.filter = b > ", " ?"))
+        says("sat < 0.99 ? ' saturate('")
+        same(Depth.SAT_MAX, number("(sat < ", " ?"))
+
+        says("comp.calm ? 0.3 : BASE / (1 + it.k * 0.9)")
+        same(Depth.CALM_FOLLOW, number("comp.calm ? ", " : BASE"))
+        says("clamp(t - last, 0, 64) || 16.67")
+        same(Depth.MAX_FRAME_MS, number("clamp(t - last, 0, ", ") ||"))
+        same(Depth.FRAME_MS, number("clamp(t - last, 0, 64) || ", ";"))
+
+        says("g > 0.1 ? 1 : g < -0.1 ? -1 : 0")
+        same(Depth.SETTLE, number("const dir = g > ", " ? 1 : g < -0.1"))
+        says("g > 0.02 ? 1 : g < -0.02 ? -1 : 0")
+        says("soft = Math.abs(g) > 0.02")
+        same(Depth.DRIFT, number("soft = Math.abs(g) > ", ","))
+        says("comp.may(-1) ? -1 : -0.15, comp.may(1) ? 1 : 0.15")
+        same(Depth.HELD, number("comp.may(1) ? 1 : ", ")"))
+
+        // The depth formulas the port copies term for term; the frame pages hold their numbers (OnboardingFramesTest).
+        says("const zOf = it => comp.calm ? 0 : it.p >= 0 ? -it.p * 900 : it.door ? Math.min(-it.p * 1500, 1000) : Math.min(-it.p * 820, 760);")
+        says("if (comp.calm) o = clamp(1 - Math.abs(d) * 1.6, 0, 1);")
+        says("else if (d >= 0) { o = d < 1 ? 1 - d * 0.91 : Math.max(0, 0.09 - (d - 1) * 0.18); b = Math.min(d * 12, 16); sat = 1 - Math.min(d, 1) * 0.7; }")
+        says("else if (it.door) { o = clamp(1 - (-d - 0.25) / 0.5, 0, 1); b = Math.min(-d * 10, 8); }")
+        says("else { o = Math.max(0, 1 + d * 1.55); b = Math.min(-d * 14, 12); }")
+        says("delay = it === way ? spread * (dir < 0 ? 0.4 : 0.55) : going ? k * spread * 0.55 : spread * 0.4 + k * spread * 0.8;")
+        says("v = Math.sin(Math.PI * clamp(Math.abs(lead.p), 0, 1));")
+        says("(0.3 + v * 0.9).toFixed(3)")
+        says("L.el.style.zIndex = on ? '3' : L.to < 0 ? '4' : L.to < 1.5 ? '2' : '1';")
+    }
+
     private fun onboardingIcons(): List<File> =
         repoFile(drawables).listFiles().orEmpty().filter { it.name.startsWith("ic_ob_") && it.extension == "xml" }.sortedBy { it.name }
 
