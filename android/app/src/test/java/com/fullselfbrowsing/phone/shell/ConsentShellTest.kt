@@ -118,6 +118,27 @@ class ConsentShellTest {
     }
 
     @Test
+    fun aSecondCameraAskWaitsForTheFirstAnswer() {
+        // Review WR-53: Android answers a request made while one is open at once, as a cancellation, which would close
+        // the question under the real prompt and show Shut. The activity cannot run in a unit test, so the guard is
+        // pinned: one per screen, so no stale flag of another screen can block an ask; checked before anything changes;
+        // and cleared by the answer, first, and by a launch that failed.
+        val consent = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/ConsentActivity.kt").readText()
+        val declared = consent.indexOf("    private var cameraAsking = false\n")
+        assertTrue(declared in 0 until consent.indexOf("companion object {"))
+        assertEquals(1, Regex("var cameraAsking").findAll(consent).count())
+        val asker = consent.substringAfter("internal fun requestCamera() {").substringBefore("\n    }\n")
+        val body = asker.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("//") }
+        assertEquals("if (cameraAsking) return", body.first())
+        assertEquals("cameraAsking = true", body[1])
+        assertTrue(asker.indexOf("cameraAsking = true") < asker.indexOf("cameraPermission.launch("))
+        assertTrue(asker.substringAfter("catch (").contains("cameraAsking = false"))
+        val answer = consent.substringAfter("private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->")
+            .substringBefore("\n    }\n")
+        assertEquals("cameraAsking = false", answer.lines().map { it.trim() }.first { it.isNotEmpty() && !it.startsWith("//") })
+    }
+
+    @Test
     fun noPagePromisesMoreThanTheRulesDo() {
         // Review IN-08: the owner can switch every app, and a launcher icon can still open one that is Off. The
         // Overview's "Kept from the agent" row went with the redesign (Phase 11).

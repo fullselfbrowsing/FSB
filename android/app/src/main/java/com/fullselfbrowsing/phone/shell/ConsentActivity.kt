@@ -58,6 +58,7 @@ class ConsentActivity : ComponentActivity() {
      * which is read only here, after a result: before the first ask it reads the same as after a second refusal.
      */
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        cameraAsking = false
         permissionResultReceived = true
         if (hasWindowFocus()) awaitingCameraPermission = false
         onboarding.cameraAnswered(granted, !granted && !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA))
@@ -65,6 +66,12 @@ class ConsentActivity : ComponentActivity() {
 
     /** An answer to the camera question came back, or none will, so focus coming back to this screen closes the flag. */
     private var permissionResultReceived = false
+
+    /**
+     * Android's camera prompt was launched from this screen and has not answered yet. While it has not, another ask is
+     * ignored (review WR-53). One per screen, so a screen that went away cannot block the next one's ask.
+     */
+    private var cameraAsking = false
 
     /** The brand fold plays over the shell. The onboarding takes key focus only once it has gone (Pitfall 11). */
     private var splashOn by mutableStateOf(false)
@@ -249,13 +256,19 @@ class ConsentActivity : ComponentActivity() {
      * shares its process with the accessibility service, which would stop with it (review B-IN-05). Nothing opened, so
      * the flag clears, and an answer counts as received, so the flag that Open settings then sets for App info clears
      * once this screen has focus again.
+     *
+     * A second tap before the prompt shows asks nothing (review WR-53): Android answers a request made while another is
+     * open at once, as a cancellation, which would clear the flag under the real prompt and show Shut there.
      */
     internal fun requestCamera() {
+        if (cameraAsking) return
+        cameraAsking = true
         permissionResultReceived = false
         awaitingCameraPermission = true
         try {
             cameraPermission.launch(Manifest.permission.CAMERA)
         } catch (_: RuntimeException) {
+            cameraAsking = false
             awaitingCameraPermission = false
             permissionResultReceived = true
             onboarding.cameraAnswered(false, true)
