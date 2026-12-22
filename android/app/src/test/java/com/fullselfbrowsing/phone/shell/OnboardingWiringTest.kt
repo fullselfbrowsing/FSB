@@ -269,14 +269,16 @@ class OnboardingWiringTest {
             "HandsetState.bound.value", "WelcomeStep(", "AccessStep(", "PairStep(", "AllowStep(", "DoneStep("))
             assertTrue(pin, code.contains(pin))
         // The code is dropped only on the way from Allow back to Pair, which every route takes through the one leave hook:
-        // Don't pair, Back, a swipe, a key and the rail. A pairing in flight is withdrawn there, through the service, or by
-        // deleting the code saved for it when no service runs; anything else forgets the code (review CR-51, D-24).
-        val leave = code.substringAfter("val leave: (ObStep, ObStep) -> Unit = { from, to ->", "").substringBefore("host.leaving += leave")
-        assertTrue(leave, leave.contains("if (from == ObStep.Allow && to == ObStep.Pair) {"))
-        assertTrue(leave, leave.contains(
-            "if (host.flow.pair == PairState.Busy) model.withdraw { sent -> withdrawPairing(context, sent) } else model.forget()"))
+        // Don't pair, Back, a swipe, a key and the rail. Its rule, a pairing sent and not done is withdrawn and a paired
+        // Allow only forgets, is OnboardingLeaveTest's (review CR-51 and X-01, D-24). Pinned here is what no test can run:
+        // the stage registers it with the service's withdraw, or the deletion of the code saved for it when no service
+        // runs.
+        val leave = code.substringAfter("DisposableEffect(host, model) {", "").substringBefore("onDispose { host.leaving -= leave }")
+        assertTrue(leave, leave.contains("val leave = leavingAllow(host, model) { sent -> withdrawPairing(context, sent) }"))
+        assertTrue(leave, leave.contains("host.leaving += leave"))
         assertTrue(code.contains("if (service != null) service.cancelPair(sent) else File(context.filesDir, PendingPair.FILE).delete()"))
         assertFalse(code.contains("if (from == ObStep.Allow && to == ObStep.Pair) model.forget()"))
+        assertFalse(code.contains("if (host.flow.pair == PairState.Busy) model.withdraw"))
         assertTrue(code.contains("if (HandsetState.bound.value) actions.skip() else host.update { it.skip() }"))
         // Only the step and the skip flag are saved with the activity, never the code (UI-SPEC "What the screen may show").
         val saved = repoFile("$shell/OnboardingScreen.kt").readLines().filter { it.contains("rememberSaveable") }

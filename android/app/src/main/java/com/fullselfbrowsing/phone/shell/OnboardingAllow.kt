@@ -140,8 +140,9 @@ private object AllowIcons {
  * - **Done:** the wires live, the core reads "Paired", the row accepts once, a haptic, and 900 ms later the flight
  *   through the row to Done, unless "Paired" was tapped first.
  * - **Expired:** the code ran out, the pairing went unanswered 5 s past it (R-1), or the token was used already:
- *   "Scan a fresh code" goes back to Pair, and the foot skips setup.
+ *   "Scan a fresh code" goes back to Pair, withdrawing a pairing that was sent (review X-01), and the foot skips setup.
  * - **Lost:** Wi-Fi only, when the computer could not be reached: the core is cut, and the three lost facts show.
+ *   "Scan a fresh code" and Back withdraw the pairing too.
  *
  * Its pane title is "Pair with this computer?", or "Can't find the computer" while Lost (UD-6).
  */
@@ -223,8 +224,8 @@ internal fun AllowStep(host: OnboardingHost, model: OnboardingModel, actions: On
 
     // The pairing's answer: a binding stored after it was sent is Paired, with a haptic; a code the computer refused is
     // Expired (review IN-54); a Wi-Fi pairing that could not reach the computer is Lost (Pitfall 9: only the Wi-Fi path
-    // sets pairFailed). A binding that lands after the code ran out, or behind a skipped Done, is Paired too: only
-    // Don't pair withdraws a pairing (review CR-51).
+    // sets pairFailed). A binding that lands after the code ran out, or behind a skipped Done, is Paired too: only the
+    // way from Allow back to Pair withdraws a pairing (review CR-51 and X-01).
     val bound by HandsetState.bound.collectAsState()
     val version by HandsetState.bindingVersion.collectAsState()
     val refused by HandsetState.pairRefused.collectAsState()

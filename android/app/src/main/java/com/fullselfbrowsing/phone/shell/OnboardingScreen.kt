@@ -314,8 +314,8 @@ internal class OnboardingHost(start: Onboarding, reduced: Boolean) {
  * Whether FSB is on is read again whenever the service starts or stops and whenever the app comes back, so Access
  * opens the moment it is (D-14). Done, paired or skipped, writes the onboarded flag (D-18). Leaving Allow for Pair, by
  * Don't pair, Back, a swipe, a key, the rail or Scan a fresh code, drops the code and the last Wi-Fi failure, and
- * withdraws a pairing still in flight (review CR-51, D-24). Skip on a phone that already has a binding goes back to the
- * panel through [actions] instead of the skipped Done (UD-25).
+ * withdraws a pairing that was sent and is not done ([leavingAllow], review CR-51 and X-01, D-24). Skip on a phone that
+ * already has a binding goes back to the panel through [actions] instead of the skipped Done (UD-25).
  */
 @Composable
 internal fun OnboardingPages(entry: ObStep, model: OnboardingModel, actions: OnboardingActions, focusReady: Boolean, backLeaves: Boolean) {
@@ -344,11 +344,7 @@ internal fun OnboardingPages(entry: ObStep, model: OnboardingModel, actions: Onb
     }
     // Every way from Allow back to Pair comes here before the step changes, while Allow's pairing is still the flow's.
     DisposableEffect(host, model) {
-        val leave: (ObStep, ObStep) -> Unit = { from, to ->
-            if (from == ObStep.Allow && to == ObStep.Pair) {
-                if (host.flow.pair == PairState.Busy) model.withdraw { sent -> withdrawPairing(context, sent) } else model.forget()
-            }
-        }
+        val leave = leavingAllow(host, model) { sent -> withdrawPairing(context, sent) }
         host.leaving += leave
         onDispose { host.leaving -= leave }
     }
@@ -371,6 +367,21 @@ internal fun OnboardingPages(entry: ObStep, model: OnboardingModel, actions: Onb
         }
     }
 }
+
+/**
+ * The stage's one hook on the way from Allow back to Pair, which every route takes: Don't pair, Scan a fresh code, Back,
+ * a swipe, a key and the rail (review CR-51, D-24). Hooks run before the flow changes, so [host]'s pairing is still
+ * Allow's. A pairing that was sent and is not done is withdrawn through [withdraw]: in flight, but also a code that ran
+ * out while it was, one the computer refused, and a computer not found, since a slow answer, or a computer whose clock
+ * is behind the phone's, can still land its binding (review X-01). Only a paired Allow, a pairing the person completed,
+ * just forgets its code. With nothing sent, [OnboardingModel.withdraw] only forgets too.
+ */
+internal fun leavingAllow(host: OnboardingHost, model: OnboardingModel, withdraw: (sent: Long) -> Unit): (ObStep, ObStep) -> Unit =
+    { from, to ->
+        if (from == ObStep.Allow && to == ObStep.Pair) {
+            if (host.flow.pair == PairState.Done) model.forget() else model.withdraw(withdraw)
+        }
+    }
 
 /**
  * Withdraws the pairing Allow sent at binding version [sent] (review CR-51, D-24). The running service withdraws it from

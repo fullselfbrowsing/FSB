@@ -1167,11 +1167,12 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Don't pair, or any other way from the onboarding's Allow back to Pair while its pairing is in flight (review
-     * CR-51, D-24). Called on the main thread. A code saved for the service to send is deleted at once, so no later start
-     * pairs with it. Then, on the observation thread as Unpair's work is, the bridge withdraws the pairing's socket and
-     * a binding from before dials again. When there was nothing to withdraw and a binding has landed since Allow sent
-     * the pairing at [sentVersion], that binding is ended as Unpair ends one, with its owner_unpaired frame.
+     * Don't pair, or any other way from the onboarding's Allow back to Pair while its pairing is not done: in flight,
+     * or its code expired, refused or lost (review CR-51 and X-01, D-24). Called on the main thread. A code saved for
+     * the service to send is deleted at once, so no later start pairs with it. Then, on the observation thread as
+     * Unpair's work is, the bridge withdraws the pairing's socket and a binding from before dials again. When there was
+     * nothing to withdraw and a binding has landed since Allow sent the pairing at [sentVersion], that binding is ended
+     * as Unpair ends one, with its owner_unpaired frame.
      */
     internal fun cancelPair(sentVersion: Long) {
         File(filesDir, PendingPair.FILE).delete()
