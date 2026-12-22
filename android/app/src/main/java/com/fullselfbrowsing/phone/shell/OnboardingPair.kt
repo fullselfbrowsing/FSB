@@ -87,8 +87,9 @@ private fun cameraGranted(context: Context): Boolean =
  *   info, and on return a camera granted meanwhile goes live.
  *
  * The frozen frame flies with the plane: it is taken when the step leaves Pair mid-scan, and let go once Pair is not
- * current and the stage rests, or when the scan shows no picture (T-12-18). Its pane title is "Just ask your agent"
- * (UD-6).
+ * current and the stage rests, or when the scan shows no picture (T-12-18). Before Android 13 the window is secure while
+ * it is held, so the recent apps card does not keep the code ([KeepCodeOffRecents], review IN-58). Its pane title is
+ * "Just ask your agent" (UD-6).
  */
 @Composable
 internal fun PairStep(host: OnboardingHost, model: OnboardingModel, actions: OnboardingActions) {
@@ -183,6 +184,9 @@ internal fun PairStep(host: OnboardingHost, model: OnboardingModel, actions: Onb
     LaunchedEffect(current, scan) {
         if (current && scan != ScanState.Found && scan != ScanState.Bad) model.releaseFrame()
     }
+    // Before Android 13 the recent apps card would keep the code the frozen frame shows, so it is secure meanwhile
+    // (review IN-58).
+    KeepCodeOffRecents(held = model.frozen != null)
 
     val button = when (scan) {
         ScanState.Idle -> PairButton(OnboardingCopy.SCAN_CODE, GoState.Ready, leading = SCAN_QR)
