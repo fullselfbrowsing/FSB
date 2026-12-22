@@ -927,7 +927,7 @@ private suspend fun PointerInputScope.swipe(host: OnboardingHost, scrolls: List<
 private fun Modifier.inert(): Modifier = clearAndSetSemantics { }.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
 
 /** A step's `.layer` padding (lines 25-30): `.layer.mid` on Welcome, `.layer.end` on Done, `.layer` between. */
-private class PlanePads(val top: Dp, val end: Dp, val bottom: Dp, val start: Dp) {
+internal class PlanePads(val top: Dp, val end: Dp, val bottom: Dp, val start: Dp) {
     companion object {
         fun of(step: ObStep): PlanePads = when (step) {
             ObStep.Welcome -> PlanePads(68.dp, 36.dp, 74.dp, 36.dp)
@@ -958,7 +958,7 @@ internal fun planeScale(space: Int, width: Int, designWidth: Int, smallest: Floa
  * the design's Small pages draw it (D-10): laid out at the room over the scale and drawn at the scale from its top-left,
  * in every language. When even the smallest scale does not fit, it is laid out at full size and the plane scrolls.
  */
-private class PlanePolicy(private val pads: PlanePads, private val smallest: Float, private val insets: WindowInsets) : MeasurePolicy {
+internal class PlanePolicy(private val pads: PlanePads, private val smallest: Float, private val insets: WindowInsets) : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val rtl = layoutDirection == LayoutDirection.Rtl
         val frameLeft = insets.getLeft(this, layoutDirection)
@@ -978,7 +978,9 @@ private class PlanePolicy(private val pads: PlanePads, private val smallest: Flo
         val design = (DESIGN_WIDTH - pads.start - pads.end).roundToPx()
         val size = column?.let { body -> planeScale(space, width, design, smallest) { body.minIntrinsicHeight(it) } }
         val body = column?.measure(
-            if (size == null) Constraints(minWidth = width, maxWidth = width, minHeight = space)
+            // A Column's weights share its least height when its most is unbounded, as it is inside the plane's scroll:
+            // the column is given the height its content needs, so a weighted body is not cut to what the view leaves.
+            if (size == null) Constraints(minWidth = width, maxWidth = width, minHeight = maxOf(space, column.minIntrinsicHeight(width)))
             // Rounded, not cut: a width over its share of the design's can come out a hair under the design's own (Access
             // on a 336 dp phone at density 3: 828 / (828f / 972) is 971.99994), a pixel narrower than the design.
             else Constraints.fixed((width / size).roundToInt(), (space / size).roundToInt()),
