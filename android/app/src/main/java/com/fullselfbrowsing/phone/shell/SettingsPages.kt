@@ -391,7 +391,7 @@ private fun labelInk(on: Boolean, calm: Boolean): ColorProducer {
 /**
  * Pill position (`SettingsAppearance.html` lines 67-82; D-18): a card holding a centred row, gap 28, padding 16 at the
  * top and sides and 10 at the foot, a radio group TalkBack names "Pill position". Each choice is a [PillChoice]. It
- * replaces `PillPositionPicker`'s older single phone. [choose] gets the edge tapped.
+ * replaces the old tab's single phone. [choose] gets the edge tapped.
  */
 @Composable
 internal fun PillPictures(selected: PillPosition, choose: (PillPosition) -> Unit) {

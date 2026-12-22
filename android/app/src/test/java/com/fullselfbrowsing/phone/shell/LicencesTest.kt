@@ -300,22 +300,6 @@ class LicencesTest {
     }
 
     @Test
-    fun theDialogLooksTheGlyphUpByNameAndReadsTextsOffTheMainThread() {
-        val source = repoFile("$shell/LicencesDialog.kt").readText()
-        assertTrue(source.contains("getIdentifier(\"ic_vault\", \"drawable\""))
-        assertFalse("the glyph may not exist, so R cannot name it", source.contains("R.drawable.ic_vault"))
-        val reads = Regex("""assets\.open\(""").findAll(source).map { it.range.first }.toList()
-        assertEquals(1, reads.size)
-        val io = blocks(source, "withContext(Dispatchers.IO) {")
-        assertTrue(io.isNotEmpty())
-        for (read in reads) assertTrue("assets.open at $read is inside withContext(Dispatchers.IO)", io.any { read in it })
-        assertTrue(source.indexOf("produceState") in 0 until source.indexOf("withContext(Dispatchers.IO) {"))
-        assertTrue(source.contains("DialogProperties(usePlatformDefaultWidth = false)"))
-        assertTrue(source.contains("LazyColumn"))
-        assertTrue(source.contains("LinkRow(R.drawable.ic_file, OpenSourceLicences.TITLE, OpenSourceLicences.CAPTION)"))
-    }
-
-    @Test
     fun thePagesLookTheGlyphUpByNameAndReadTextsOffTheMainThread() {
         val source = repoFile("$shell/LicencePages.kt").readText()
         assertTrue(source.contains("getIdentifier(\"ic_vault\", \"drawable\""))

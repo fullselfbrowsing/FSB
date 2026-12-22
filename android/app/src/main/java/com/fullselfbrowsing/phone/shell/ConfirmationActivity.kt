@@ -96,6 +96,9 @@ class ConfirmationActivity : ComponentActivity() {
     }
 }
 
+/** The edge the sheet sits at: the pill's own, so the question shows where the agent's pill does. */
+private fun PillPosition.alignment(): Alignment = if (top) Alignment.TopCenter else Alignment.BottomCenter
+
 @Composable
 private fun ConfirmationSheet(
     packageName: String?,

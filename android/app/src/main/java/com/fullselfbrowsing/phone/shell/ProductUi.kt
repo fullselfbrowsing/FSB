@@ -261,28 +261,6 @@ internal fun ButtonPair(content: @Composable RowScope.(Modifier) -> Unit) =
 @Composable
 internal fun accentWash(): Color = orange.copy(alpha = .12f)
 
-/** A row that opens something: an accent icon, a title with its caption, and an arrow, or a box-arrow for a page outside the app. */
-@Composable
-internal fun LinkRow(@DrawableRes icon: Int, title: String, caption: String? = null, outside: Boolean = false, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = if (caption == null) 48.dp else 56.dp).clickable(role = Role.Button, onClick = onClick)
-        .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), null, tint = colors.primary)
-        }
-        LinkWords(title, caption, Modifier.weight(1f))
-        GoesTo(outside)
-    }
-}
-
-@Composable
-internal fun LinkWords(title: String, caption: String?, modifier: Modifier) {
-    Column(modifier) {
-        Text(title, lineHeight = 22.sp)
-        if (caption != null) Text(caption, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = .4.sp, color = colors.onSurfaceVariant)
-    }
-}
-
 /**
  * The widths of a row's two ends in [room]: what each asks for while both fit, and otherwise about half each, with
  * neither narrower than its longest word ([startWord], [endWord]) while those fit.
@@ -309,13 +287,6 @@ internal fun Ends(modifier: Modifier = Modifier, start: @Composable () -> Unit, 
             right.placeRelative(limits.maxWidth - right.width, (height - right.height) / 2)
         }
     }
-}
-
-/** Where a row goes: further into the app, or out of it. */
-@Composable
-internal fun GoesTo(outside: Boolean) {
-    Icon(painterResource(if (outside) R.drawable.ic_external else R.drawable.ic_chevron), null,
-        Modifier.autoMirror(), tint = colors.onSurfaceVariant)
 }
 
 /** Turned around where the language reads right to left: an arrow points the way the words go. */
