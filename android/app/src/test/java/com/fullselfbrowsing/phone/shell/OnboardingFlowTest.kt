@@ -1,0 +1,347 @@
+package com.fullselfbrowsing.phone.shell
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The onboarding's state machine against the design's `Component` (Main.html lines 583-679), case by case as the
+ * script runs it (D-12, with the pure rules of D-15, D-16 and D-19).
+ */
+class OnboardingFlowTest {
+    private val welcome = Onboarding()
+    private val accessOff = Onboarding(step = ObStep.Access)
+    private val accessOn = Onboarding(step = ObStep.Access, on = true)
+    private val pairIdle = Onboarding(step = ObStep.Pair, on = true)
+    private val pairRead = pairIdle.found()
+    private val allow = Onboarding(step = ObStep.Allow, on = true, scan = ScanState.Found)
+
+    // needs and may (lines 592-593)
+
+    @Test fun accessIsBlockedWhileFsbIsOffAndOpensOnceItIsOn() {
+        assertTrue(accessOff.needs())
+        assertFalse(accessOff.may(1))
+        assertFalse(accessOn.needs())
+        assertTrue(accessOn.may(1))
+    }
+
+    @Test fun pairWaitsForACodeAndAllowForThePairing() {
+        assertTrue(pairIdle.needs())
+        for (state in ScanState.entries) assertEquals(state != ScanState.Found, pairIdle.copy(scan = state).needs())
+        for (state in PairState.entries) assertEquals(state != PairState.Done, allow.copy(pair = state).needs())
+        assertFalse(welcome.needs())
+        assertFalse(Onboarding(step = ObStep.Done).needs())
+        // needs() asks about any step, from wherever the state is.
+        assertTrue(welcome.needs(ObStep.Access))
+        assertTrue(welcome.needs(ObStep.Pair))
+        assertTrue(welcome.needs(ObStep.Allow))
+    }
+
+    @Test fun doneHasNoForwardAndWelcomeHasNoBack() {
+        assertFalse(Onboarding(step = ObStep.Done).may(1))
+        assertTrue(Onboarding(step = ObStep.Done).may(-1))
+        assertFalse(welcome.may(-1))
+        assertTrue(welcome.may(1))
+    }
+
+    // reach (lines 594-599)
+
+    @Test fun fromWelcomeWhileOffOnlyAccessIsReached() {
+        assertTrue(welcome.reach(ObStep.Access))
+        assertFalse(welcome.reach(ObStep.Pair))
+        assertFalse(welcome.reach(ObStep.Allow))
+        assertFalse(welcome.reach(ObStep.Done))
+        assertFalse("the step itself is not a target", welcome.reach(ObStep.Welcome))
+    }
+
+    @Test fun fromPairBeforeACodeIsReadAllowIsNotReached() {
+        assertFalse(pairIdle.reach(ObStep.Allow))
+        assertTrue(pairIdle.reach(ObStep.Access))
+        assertTrue(pairIdle.reach(ObStep.Welcome))
+        assertFalse(pairIdle.reach(ObStep.Pair))
+    }
+
+    @Test fun fromPairOnceACodeIsReadAllowIsReachedAndDoneIsNot() {
+        assertTrue(pairRead.reach(ObStep.Allow))
+        assertFalse(pairRead.reach(ObStep.Done))
+        assertTrue(pairRead.pairing(PairState.Done).reach(ObStep.Done))
+    }
+
+    // go (lines 600-606)
+
+    @Test fun goingToPairResetsAScanThatWasNotRead() {
+        val bad = accessOn.copy(scan = ScanState.Bad).go(ObStep.Pair)
+        assertEquals(ObStep.Pair, bad.step)
+        assertEquals(ScanState.Idle, bad.scan)
+        assertEquals(ScanState.Found, accessOn.copy(scan = ScanState.Found).go(ObStep.Pair).scan)
+        assertEquals(ScanState.Idle, accessOn.copy(scan = ScanState.Shut).go(ObStep.Pair).scan)
+    }
+
+    @Test fun goingFromAllowBackToPairResetsTheScanAndThePair() {
+        val back = allow.pairing(PairState.Busy).go(ObStep.Pair)
+        assertEquals(ObStep.Pair, back.step)
+        assertEquals(ScanState.Idle, back.scan)
+        assertEquals(PairState.Idle, back.pair)
+        // Only that move: from Allow to Access the code and the pairing stay, as the script leaves them.
+        val access = allow.pairing(PairState.Busy).go(ObStep.Access)
+        assertEquals(ScanState.Found, access.scan)
+        assertEquals(PairState.Busy, access.pair)
+    }
+
+    @Test fun everyMoveClearsTheNudgeAndTheSameStepIsNoMove() {
+        val nudged = accessOn.copy(nudge = ObStep.Access)
+        assertNull(nudged.go(ObStep.Pair).nudge)
+        assertNull(nudged.go(ObStep.Welcome).nudge)
+        assertSame(nudged, nudged.go(ObStep.Access))
+    }
+
+    // next, back and skip (lines 607-608 and 643)
+
+    @Test fun aBlockedNextOnlyNudges() {
+        val nudged = accessOff.next()
+        assertEquals(ObStep.Access, nudged.step)
+        assertEquals(ObStep.Access, nudged.nudge)
+        assertEquals(ObStep.Pair, pairIdle.next().nudge)
+        assertEquals(ObStep.Pair, pairIdle.next().step)
+        assertEquals(ObStep.Allow, allow.next().nudge)
+        assertEquals(ObStep.Allow, allow.next().step)
+        assertNull(nudged.clearNudge().nudge)
+    }
+
+    @Test fun nextMovesOnOnceTheStepIsDone() {
+        val pair = accessOn.next()
+        assertEquals(ObStep.Pair, pair.step)
+        assertFalse(pair.skipped)
+        assertEquals(ObStep.Access, welcome.next().step)
+        assertEquals(ObStep.Allow, pairRead.next().step)
+        assertEquals(ObStep.Done, allow.pairing(PairState.Done).next().step)
+    }
+
+    @Test fun nextOnDoneChangesNothing() {
+        val done = Onboarding(step = ObStep.Done)
+        assertSame(done, done.next())
+        assertNull(done.next().nudge)
+    }
+
+    @Test fun backFromASkippedDoneGoesToWelcome() {
+        val skipped = pairIdle.skip()
+        assertEquals(ObStep.Done, skipped.step)
+        assertTrue(skipped.skipped)
+        val back = skipped.back()
+        assertEquals(ObStep.Welcome, back.step)
+        assertFalse(back.skipped)
+    }
+
+    @Test fun backGoesToTheStepBeforeAndWelcomeStays() {
+        assertEquals(ObStep.Access, pairIdle.back().step)
+        assertSame(welcome, welcome.back())
+        val done = Onboarding(step = ObStep.Done, on = true, scan = ScanState.Found, pair = PairState.Done)
+        assertEquals(ObStep.Allow, done.back().step)
+        // Back from Allow is the move that resets the scan and the pair.
+        val back = allow.pairing(PairState.Expired).back()
+        assertEquals(ObStep.Pair, back.step)
+        assertEquals(ScanState.Idle, back.scan)
+        assertEquals(PairState.Idle, back.pair)
+    }
+
+    @Test fun skipGoesToDoneSkippedFromEveryEarlierStep() {
+        for (from in listOf(welcome, accessOff, pairIdle, allow)) {
+            val skipped = from.skip()
+            assertEquals(ObStep.Done, skipped.step)
+            assertTrue(skipped.skipped)
+        }
+        // On Done already, the script's go() returns before it sets anything.
+        val done = Onboarding(step = ObStep.Done)
+        assertSame(done, done.skip())
+    }
+
+    // The rail (lines 636-639) and the slide (line 665)
+
+    @Test fun ticksAtWelcomeWhileOff() {
+        val ticks = welcome.ticks()
+        assertEquals(ObStep.entries, ticks.map { it.step })
+        assertEquals(listOf(TickSay.Now, TickSay.Go, TickSay.Shut, TickSay.Shut, TickSay.Shut), ticks.map { it.say })
+        assertEquals(listOf(true, false, false, false, false), ticks.map { it.now })
+        assertEquals(listOf(false, false, true, true, true), ticks.map { it.shut })
+        assertTrue(ticks.none { it.past })
+    }
+
+    @Test fun ticksAtAllow() {
+        val ticks = allow.ticks()
+        for (tick in ticks.take(3)) {
+            assertEquals(tick.step.name, TickSay.Back, tick.say)
+            assertTrue(tick.step.name, tick.past)
+            assertFalse(tick.step.name, tick.shut)
+        }
+        assertEquals(TickSay.Now, ticks[3].say)
+        assertFalse(ticks[3].past)
+        assertEquals(TickSay.Shut, ticks[4].say)
+        assertTrue(ticks[4].shut)
+        assertEquals(TickSay.Go, allow.pairing(PairState.Done).ticks()[4].say)
+    }
+
+    @Test fun ticksAtASkippedDone() {
+        val ticks = welcome.skip().ticks()
+        assertEquals(listOf(TickSay.Shut, TickSay.Shut, TickSay.Shut, TickSay.Shut, TickSay.Now), ticks.map { it.say })
+        assertEquals(listOf(true, true, true, true, false), ticks.map { it.shut })
+        assertTrue(ticks.none { it.past })
+    }
+
+    @Test fun aSlideMovesOnlyToAReachableTick() {
+        val (moved, haptic) = accessOn.slideTo(ObStep.Pair)
+        assertTrue(haptic)
+        assertEquals(ObStep.Pair, moved.step)
+        assertEquals(ObStep.Pair, moved.slide)
+
+        val (held, none) = welcome.slideTo(ObStep.Pair)
+        assertFalse(none)
+        assertEquals(ObStep.Welcome, held.step)
+        assertEquals(ObStep.Pair, held.slide)
+
+        val again = held.slideTo(ObStep.Pair)
+        assertSame(held, again.first)
+        assertFalse(again.second)
+
+        val (lifted, still) = moved.slideTo(null)
+        assertFalse(still)
+        assertNull(lifted.slide)
+        assertEquals(ObStep.Pair, lifted.step)
+    }
+
+    @Test fun aSlideOnTheCurrentStepOrASkippedDoneDoesNotMove() {
+        val (here, moved) = accessOn.slideTo(ObStep.Access)
+        assertFalse(moved)
+        assertEquals(ObStep.Access, here.step)
+        val skipped = accessOn.skip()
+        val (stays, none) = skipped.slideTo(ObStep.Welcome)
+        assertFalse(none)
+        assertEquals(ObStep.Done, stays.step)
+        assertEquals(ObStep.Welcome, stays.slide)
+    }
+
+    @Test fun aRailTapGoesOnlyToAnOpenTick() {
+        assertEquals(ObStep.Access, welcome.railTo(ObStep.Access).step)
+        assertSame(welcome, welcome.railTo(ObStep.Pair))
+        assertSame(welcome, welcome.railTo(ObStep.Welcome))
+        assertEquals(ObStep.Welcome, allow.railTo(ObStep.Welcome).step)
+        val skipped = welcome.skip()
+        assertSame(skipped, skipped.railTo(ObStep.Welcome))
+    }
+
+    // The cue (line 642)
+
+    @Test fun theCueFillsByStepAndLeavesOnDone() {
+        assertEquals(listOf(0f, .25f, .5f, .75f, 1f), ObStep.entries.map { Onboarding(step = it).cueFill })
+        assertEquals(listOf(false, false, false, false, true), ObStep.entries.map { Onboarding(step = it).cueAway })
+    }
+
+    // The finder, the pairing, Explore FSB and the agent bar
+
+    @Test fun foundStartsThePairingOverAndExpireStartsTheScanOver() {
+        val found = allow.pairing(PairState.Expired).found()
+        assertEquals(ScanState.Found, found.scan)
+        assertEquals(PairState.Idle, found.pair)
+        // A read code reported through scanned() starts the pairing over too.
+        assertEquals(PairState.Idle, pairIdle.pairing(PairState.Lost).scanned(ScanState.Found).pair)
+        val expired = allow.expire()
+        assertEquals(PairState.Expired, expired.pair)
+        assertEquals(ScanState.Idle, expired.scan)
+        assertEquals(ScanState.Bad, pairIdle.scanned(ScanState.Bad).scan)
+        assertEquals(PairState.Busy, allow.pairing(PairState.Busy).pair)
+        assertTrue(Onboarding(step = ObStep.Done).open().opened)
+    }
+
+    @Test fun theAgentBarHasTheDesignsNineAgentsAndWraps() {
+        assertEquals(9, OnboardingFlow.AGENTS.size)
+        assertEquals("Claude Code" to "CC", OnboardingFlow.AGENTS[0])
+        assertEquals("Cline" to "Cl", OnboardingFlow.AGENTS[8])
+        assertEquals(listOf("CC", "CD", "Cu", "VS", "Ag", "Cx", "Ge", "Oc", "Cl"), OnboardingFlow.AGENTS.map { it.second })
+        assertEquals(1, welcome.nextAgent().agent)
+        assertEquals(0, Onboarding(agent = 8).nextAgent().agent)
+    }
+
+    @Test fun aRollingNameScramblesThenSettlesLetterByLetter() {
+        val first = { _: Int -> 0 }
+        assertEquals("aaaaaa aaaa", OnboardingFlow.rolled("Claude Code", 0, first))
+        assertEquals(' ', OnboardingFlow.rolled("Claude Code", 0, first)[6])
+        assertEquals("Claude Code", OnboardingFlow.rolled("Claude Code", 460, first))
+        assertEquals("Claude Code", OnboardingFlow.rolled("Claude Code", 560, { error("no scramble after 560 ms") }))
+        // Letter i settles at (i + 1) / 11 of 460 ms: at 100 ms, the first two (41.8 and 83.6 ms).
+        assertEquals("Claaaa aaaa", OnboardingFlow.rolled("Claude Code", 100, first))
+        // Each scrambled letter is picked from the design's 39.
+        val asked = mutableListOf<Int>()
+        assertEquals("/", OnboardingFlow.rolled("x", 0) { asked += it; it - 1 })
+        assertEquals(listOf(39), asked)
+    }
+
+    // Where it opens, and after the process ends (D-01, Pattern 10)
+
+    @Test fun theEntryStep() {
+        assertEquals(ObStep.Welcome, OnboardingFlow.entry(guided = true, fsbOn = false))
+        assertEquals(ObStep.Welcome, OnboardingFlow.entry(guided = true, fsbOn = true))
+        assertEquals(ObStep.Pair, OnboardingFlow.entry(guided = false, fsbOn = true))
+        assertEquals(ObStep.Access, OnboardingFlow.entry(guided = false, fsbOn = false))
+        val start = OnboardingFlow.startAt(ObStep.Pair, fsbOn = true)
+        assertEquals(Onboarding(step = ObStep.Pair, on = true), start)
+        assertEquals(ScanState.Idle, start.scan)
+        assertEquals(PairState.Idle, start.pair)
+    }
+
+    @Test fun aSavedAllowComesBackAsPairWithTheScanIdle() {
+        val restored = OnboardingFlow.restored(ObStep.Allow, skipped = false, fsbOn = true)
+        assertEquals(ObStep.Pair, restored.step)
+        assertEquals(ScanState.Idle, restored.scan)
+        assertEquals(PairState.Idle, restored.pair)
+        for (step in ObStep.entries - ObStep.Allow) assertEquals(step, OnboardingFlow.restored(step, false, true).step)
+        assertTrue(OnboardingFlow.restored(ObStep.Done, skipped = true, fsbOn = false).skipped)
+        assertFalse(OnboardingFlow.restored(ObStep.Access, skipped = false, fsbOn = false).on)
+    }
+
+    // The link (D-16): the old ConsentShellTest Wi-Fi task cases
+
+    @Test fun theLinkIsWifiOnlyForALanCodeDialingAPrivateAddress() {
+        assertEquals("192.168.1.23", OnboardingFlow.link("fsb-device-lan", "wss://192.168.1.23:7227"))
+        assertNull(OnboardingFlow.link("fsb-device-lan", "wss://evil.example:7227"))
+        assertNull(OnboardingFlow.link("fsb-device-pair", "ws://127.0.0.1:7225"))
+        assertNull(OnboardingFlow.link("fsb-device-relay", "wss://192.168.1.23:7227"))
+        assertNull(OnboardingFlow.link("fsb-device-pair", "wss://192.168.1.23:7227"))
+        assertEquals("fsb-device-lan", com.fullselfbrowsing.phone.bridge.PairingPayload.LAN)
+    }
+
+    // The pairing's end (D-16, R-1)
+
+    @Test fun aPairingIsDoneOnlyWithABindingAfterTheRequest() {
+        assertTrue(OnboardingFlow.paired(bound = true, version = 3, sent = 2))
+        assertFalse("an Unpair moves the version too", OnboardingFlow.paired(bound = false, version = 3, sent = 2))
+        assertFalse(OnboardingFlow.paired(bound = true, version = 2, sent = 2))
+    }
+
+    @Test fun aCodeRunsOutWhileIdleAndFiveSecondsLaterWhilePairing() {
+        val exp = 1_000_000L
+        assertFalse(OnboardingFlow.expired(PairState.Idle, exp, exp))
+        assertTrue(OnboardingFlow.expired(PairState.Idle, exp + 1, exp))
+        assertFalse(OnboardingFlow.expired(PairState.Busy, exp + 4_999, exp))
+        assertFalse(OnboardingFlow.expired(PairState.Busy, exp + 5_000, exp))
+        assertTrue(OnboardingFlow.expired(PairState.Busy, exp + 5_001, exp))
+        for (state in listOf(PairState.Done, PairState.Expired, PairState.Lost)) {
+            assertFalse(state.name, OnboardingFlow.expired(state, exp + 1_000_000, exp))
+        }
+    }
+
+    @Test fun theConstantsAreTheDesigns() {
+        assertEquals(2_200L, OnboardingFlow.NUDGE_MS)
+        assertEquals(900L, OnboardingFlow.ADVANCE_MS)
+        assertEquals(1_400L, OnboardingFlow.OPENED_MS)
+        assertEquals(1_800L, OnboardingFlow.ROLL_MS)
+        assertEquals(1_600L, OnboardingFlow.DOOR_MS)
+        assertEquals(34L, OnboardingFlow.ROLL_TICK_MS)
+        assertEquals(460L, OnboardingFlow.ROLL_SETTLE_MS)
+        assertEquals(560L, OnboardingFlow.ROLL_DONE_MS)
+        assertEquals(30, OnboardingFlow.FAILED_FRAMES)
+        assertEquals(5_000L, OnboardingFlow.GRACE_MS)
+        assertEquals("abcdefghijklmnopqrstuvwxyz0123456789-_/", OnboardingFlow.SCRAMBLE)
+    }
+}

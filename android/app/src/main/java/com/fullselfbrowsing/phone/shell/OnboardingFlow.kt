@@ -1,0 +1,251 @@
+package com.fullselfbrowsing.phone.shell
+
+import com.fullselfbrowsing.phone.bridge.PairingPayload
+
+/**
+ * The onboarding's steps, in the design's order. Its ids are `welcome`, `access`, `scan`, `allow` and `done`
+ * (Main.html line 583); the person reads Welcome, Access, Pair, Allow and Done.
+ */
+internal enum class ObStep { Welcome, Access, Pair, Allow, Done }
+
+/** Pair's finder (D-15): `idle`, `live`, `found`, `bad`, `fail`, `off` (camera refused) and `shut` (refused for good). */
+internal enum class ScanState { Idle, Live, Found, Bad, Fail, Off, Shut }
+
+/** Allow's pairing (D-16): `idle`, `busy`, `done`, `expired` and `lost` (Wi-Fi only). */
+internal enum class PairState { Idle, Busy, Done, Expired, Lost }
+
+/** What a rail tick says (line 638): the current step, a step ahead or behind that it reaches, or one not reached yet. */
+internal enum class TickSay { Now, Go, Back, Shut }
+
+/** One tick of the rail (lines 636-639). A [shut] tick is disabled. */
+internal data class ObTick(val step: ObStep, val now: Boolean, val past: Boolean, val shut: Boolean, val say: TickSay)
+
+/**
+ * The onboarding's state, the design's `Component` (Main.html lines 588-665) ported as plain Kotlin (D-12). Each method
+ * returns a new value. Words, timers and Android calls are not here: the stage owns them, and [OnboardingFlow] holds
+ * the constants and the rules that need no state.
+ *
+ * Only these methods move the step, so every move passes [needs]: Access is not left while FSB is off, Pair not before
+ * a code is read, and Allow not before the pairing is done.
+ */
+internal data class Onboarding(
+    val step: ObStep = ObStep.Welcome,
+    /** FSB is on in Accessibility. */
+    val on: Boolean = false,
+    val scan: ScanState = ScanState.Idle,
+    val pair: PairState = PairState.Idle,
+    /** Done was reached by Skip setup for now. */
+    val skipped: Boolean = false,
+    /** Explore FSB was tapped on Done (D-03). */
+    val opened: Boolean = false,
+    /** The step whose nudge the cue shows, or null. */
+    val nudge: ObStep? = null,
+    /** The rail tick under a sliding finger, or null. */
+    val slide: ObStep? = null,
+    /** The agent bar's agent, an index into [OnboardingFlow.AGENTS]. */
+    val agent: Int = 0,
+) {
+    /** What [step] waits for before it may be left forward (line 592). */
+    fun needs(step: ObStep = this.step): Boolean = when (step) {
+        ObStep.Access -> !on
+        ObStep.Pair -> scan != ScanState.Found
+        ObStep.Allow -> pair != PairState.Done
+        ObStep.Welcome, ObStep.Done -> false
+    }
+
+    /** Whether a step back ([dir] below 0) or forward may be taken (line 593). */
+    fun may(dir: Int): Boolean =
+        if (dir < 0) step.ordinal > 0 else step.ordinal < ObStep.entries.lastIndex && !needs(step)
+
+    /** Whether [target] can be reached from here (lines 594-599): any step behind, or a step ahead nothing waits before. */
+    fun reach(target: ObStep): Boolean {
+        val at = step.ordinal
+        val to = target.ordinal
+        if (to <= at) return to < at
+        return (at until to).none { needs(ObStep.entries[it]) }
+    }
+
+    /**
+     * Moves to [target] (lines 600-606). Going to Pair resets a scan that was not read, and going from Allow back to Pair
+     * resets the scan and the pair (the stage resets the clock). Every move clears the nudge.
+     */
+    fun go(target: ObStep): Onboarding = move(target, skipped)
+
+    private fun move(target: ObStep, skipped: Boolean): Onboarding {
+        if (target == step) return this
+        var nextScan = scan
+        var nextPair = pair
+        if (target == ObStep.Pair && scan != ScanState.Found) nextScan = ScanState.Idle
+        if (step == ObStep.Allow && target == ObStep.Pair) {
+            nextScan = ScanState.Idle
+            nextPair = PairState.Idle
+        }
+        return copy(step = target, nudge = null, scan = nextScan, pair = nextPair, skipped = skipped)
+    }
+
+    /**
+     * The step after this one (line 607), or this step's nudge while it waits. Only Access, Pair and Allow have a nudge,
+     * so Done, the last step, stays as it is.
+     */
+    fun next(): Onboarding = when {
+        may(1) -> move(ObStep.entries[step.ordinal + 1], skipped = false)
+        step in NUDGED -> copy(nudge = step)
+        else -> this
+    }
+
+    /** The step before (line 608); from a skipped Done, Welcome. Welcome itself stays. */
+    fun back(): Onboarding =
+        if (may(-1)) move(if (skipped) ObStep.Welcome else ObStep.entries[step.ordinal - 1], skipped = false) else this
+
+    /** Skip setup for now (line 643): Done, skipped. */
+    fun skip(): Onboarding = move(ObStep.Done, skipped = true)
+
+    fun clearNudge(): Onboarding = copy(nudge = null)
+
+    /**
+     * A finger sliding over the rail to [target], or null once it lifts (line 665). The same slide changes nothing.
+     * Otherwise the slide is recorded, and the step moves to a reachable [target] unless the onboarding was skipped.
+     * The Boolean says whether the step moved, the caller's haptic.
+     */
+    fun slideTo(target: ObStep?): Pair<Onboarding, Boolean> {
+        if (target == slide) return this to false
+        val slid = copy(slide = target)
+        return if (target != null && target != step && reach(target) && !skipped) (slid.go(target) to true) else (slid to false)
+    }
+
+    /** A tap on [target]'s rail tick (line 638): a shut tick is disabled, and an open one goes there. */
+    fun railTo(target: ObStep): Onboarding =
+        if (ticks()[target.ordinal].shut || !reach(target)) this else go(target)
+
+    /** The rail's ticks, one per step (lines 636-639). */
+    fun ticks(): List<ObTick> {
+        val at = step.ordinal
+        return ObStep.entries.map { tick ->
+            val i = tick.ordinal
+            val now = i == at
+            val can = reach(tick) && !skipped
+            val say = when {
+                now -> TickSay.Now
+                can && i < at -> TickSay.Back
+                can -> TickSay.Go
+                else -> TickSay.Shut
+            }
+            ObTick(tick, now = now, past = i < at && !skipped, shut = !now && !can, say = say)
+        }
+    }
+
+    /** The cue's fill, 0 on Welcome to 1 on Done (line 642, `far`). */
+    val cueFill: Float get() = step.ordinal / ObStep.entries.lastIndex.toFloat()
+
+    /** The cue leaves on Done (line 642). The toast that also sent it away is not built (D-11). */
+    val cueAway: Boolean get() = step == ObStep.Done
+
+    /** A code was read (line 626): the finder holds it, and the pairing starts over. */
+    fun found(): Onboarding = copy(scan = ScanState.Found, pair = PairState.Idle)
+
+    /** The finder in [state]. A read code goes through [found]. */
+    fun scanned(state: ScanState): Onboarding = if (state == ScanState.Found) found() else copy(scan = state)
+
+    fun pairing(state: PairState): Onboarding = copy(pair = state)
+
+    /** The code ran out on Allow (line 672): the pairing is expired and the scan starts over. */
+    fun expire(): Onboarding = copy(pair = PairState.Expired, scan = ScanState.Idle)
+
+    /** Explore FSB was tapped (D-03). */
+    fun open(): Onboarding = copy(opened = true)
+
+    /** The agent bar's next agent (line 674), back to the first after the last. */
+    fun nextAgent(): Onboarding = copy(agent = (agent + 1) % OnboardingFlow.AGENTS.size)
+
+    private companion object {
+        /** The steps with a nudge (line 586). */
+        val NUDGED = setOf(ObStep.Access, ObStep.Pair, ObStep.Allow)
+    }
+}
+
+/** The onboarding's constants and its rules that need no state: where it opens, the link, the pairing and the roll. */
+internal object OnboardingFlow {
+    /** How long a nudge shows in the cue (`say()`, line 609). */
+    const val NUDGE_MS = 2_200L
+    /** From a read code or a done pairing to the flight onward, if nothing changed meanwhile (lines 626 and 630). */
+    const val ADVANCE_MS = 900L
+    /** "FSB opened" holds this long before Overview (D-03). */
+    const val OPENED_MS = 1_400L
+    /** The agent bar rolls to the next agent this often while Pair is idle (line 674). */
+    const val ROLL_MS = 1_800L
+    /** How long a pressed button counts as the door (`leave()`, line 517). */
+    const val DOOR_MS = 1_600L
+    /** The roll redraws the name this often (line 621). */
+    const val ROLL_TICK_MS = 34L
+    /** By this time every letter of the name has settled (line 620). */
+    const val ROLL_SETTLE_MS = 460L
+    /** The roll ends on the name at this time (line 619). */
+    const val ROLL_DONE_MS = 560L
+    /** Frames in a row that could not be read before the camera counts as failed (D-15). */
+    const val FAILED_FRAMES = 30
+    /** USB never reports a failed pairing, so Pairing shows Expired this long after the code's expiry (R-1). */
+    const val GRACE_MS = 5_000L
+    /** The letters a rolling name scrambles through (line 615). */
+    const val SCRAMBLE = "abcdefghijklmnopqrstuvwxyz0123456789-_/"
+
+    /** The agent bar's agents, name and monogram, in the design's order (line 585). Product names: never translated. */
+    val AGENTS: List<Pair<String, String>> = listOf(
+        "Claude Code" to "CC", "Claude Desktop" to "CD", "Cursor" to "Cu", "VS Code" to "VS", "Antigravity" to "Ag",
+        "Codex" to "Cx", "Gemini CLI" to "Ge", "OpenCode" to "Oc", "Cline" to "Cl",
+    )
+
+    /** Where the onboarding opens (D-01): Welcome when guided, otherwise Pair, or Access while FSB is off. */
+    fun entry(guided: Boolean, fsbOn: Boolean): ObStep = when {
+        guided -> ObStep.Welcome
+        fsbOn -> ObStep.Pair
+        else -> ObStep.Access
+    }
+
+    /** The state at [entry], with nothing scanned or paired yet. */
+    fun startAt(entry: ObStep, fsbOn: Boolean): Onboarding = Onboarding(step = entry, on = fsbOn)
+
+    /**
+     * The state after the process was ended. A saved Allow comes back as Pair with the scan idle, because the code's
+     * token is never saved (Pattern 10). Every other step comes back as it was saved.
+     */
+    fun restored(step: ObStep, skipped: Boolean, fsbOn: Boolean): Onboarding =
+        Onboarding(step = if (step == ObStep.Allow) ObStep.Pair else step, on = fsbOn, skipped = skipped)
+
+    /**
+     * The computer's address when the code pairs over Wi-Fi (D-16): a LAN code whose dial is a private IPv4 address.
+     * Null means the USB cable, shown as "Computer".
+     */
+    fun link(purpose: String, dial: String): String? =
+        if (purpose == PairingPayload.LAN) PairingPayload.lanHost(dial) else null
+
+    /**
+     * A pairing sent at binding version [sent] is done once a binding is stored after it. The version alone is not
+     * enough: an Unpair moves it too (Pattern 10).
+     */
+    fun paired(bound: Boolean, version: Long, sent: Long): Boolean = bound && version > sent
+
+    /**
+     * Whether a pairing in [pair] has run out at [now], for a code that expires at [exp], both in milliseconds. Idle
+     * runs out with the code; Pairing gets [GRACE_MS] more, since USB never answers a failure (R-1).
+     */
+    fun expired(pair: PairState, now: Long, exp: Long): Boolean = when (pair) {
+        PairState.Idle -> now > exp
+        PairState.Busy -> now > exp + GRACE_MS
+        PairState.Done, PairState.Expired, PairState.Lost -> false
+    }
+
+    /**
+     * [name] as the roll draws it [elapsedMs] into its scramble (lines 614-622). From [ROLL_DONE_MS] it is the name.
+     * Before that, a space stays, and so does each letter whose time has come: letter i settles at (i + 1) / length of
+     * [ROLL_SETTLE_MS]. Every other letter is the [SCRAMBLE] letter at `pick(SCRAMBLE.length)`.
+     */
+    fun rolled(name: String, elapsedMs: Long, pick: (Int) -> Int): String {
+        if (elapsedMs >= ROLL_DONE_MS) return name
+        return buildString(name.length) {
+            name.forEachIndexed { i, c ->
+                val settled = elapsedMs >= (i + 1).toDouble() / name.length * ROLL_SETTLE_MS
+                append(if (c == ' ' || settled) c else SCRAMBLE[pick(SCRAMBLE.length)])
+            }
+        }
+    }
+}
