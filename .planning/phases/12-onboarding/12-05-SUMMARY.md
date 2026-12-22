@@ -350,3 +350,9 @@ None new. No network, auth or schema surface was added. The plan's mitigations a
 ---
 *Phase: 12-onboarding*
 *Completed: 2026-12-22*
+
+## Self-Check: PASSED
+
+- FOUND: OnboardingModel.kt, OnboardingScanner.kt, OnboardingPair.kt, OnboardingModelTest.kt, OnboardingMotion.kt, OnboardingScreen.kt, OnboardingMotionTest.kt, OnboardingParityTest.kt, OnboardingWiringTest.kt and this SUMMARY
+- FOUND: commits e857de4, eb3a360, bf9ccbc and cacc57f
+- No Co-Authored-By trailer in this plan's commits. STATE.md and ROADMAP.md are unchanged by this plan.
