@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.session
 
 import android.animation.ValueAnimator
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
@@ -29,6 +30,7 @@ import com.fullselfbrowsing.phone.shell.Words
  * Draws [LockFrame]: the black tab, the orange line with its glow, and over a covered app the cover's own glow at the
  * edges. It is one texture, drawn again only when the tab changes height, the screen turns, or its corners are known.
  */
+@SuppressLint("ViewConstructor") // Built in code only, by the layer.
 internal class LockFrameView(context: Context, private val covered: Boolean) : View(context) {
     private val density = resources.displayMetrics.density
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TAB_FILL }
@@ -133,6 +135,7 @@ internal class LockFrameView(context: Context, private val covered: Boolean) : V
  * What the tab says: the FSB mark, "Agent is working" and a lock, and under them the agent's step and its time. With no
  * step, or over a covered app, the tab is its first row alone. [outline] draws the tab itself and follows its height.
  */
+@SuppressLint("ViewConstructor") // Built in code only, by the layer.
 internal class LockTabView(context: Context, private val covered: Boolean, private val outline: LockFrameView) : View(context) {
     private val density = resources.displayMetrics.density
     private val shape = Paint(Paint.ANTI_ALIAS_FLAG)

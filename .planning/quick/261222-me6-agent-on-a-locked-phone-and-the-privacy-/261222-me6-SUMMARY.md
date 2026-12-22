@@ -38,7 +38,7 @@ privacy screen cannot be turned on from the app.
 
 ## Checks
 
-- 1719 unit tests, no failure. Lint has no new kind of warning. The forbidden scan, the repo boundary and
+- 1719 unit tests, no failure. Lint has six more warnings than before (206 for 200), none of a new kind. The forbidden scan, the repo boundary and
   `build-privacy-pixels.mjs --check` pass.
 - An Android 15 emulator, with every path recorded and measured: see `android/DEVICE-GAP.md`.
 - The review is in `261222-me6-REVIEW.md`: two leaks and two capture faults, all fixed.

@@ -49,4 +49,5 @@ picture has black there.
 
 - IN-01: a lock that is never confirmed keeps the layer up for 5 s, and then 1 s more for a dark screen.
 - IN-02: a change of the setting during a session takes effect at the next one.
-- IN-03: lint has two more `UseKtx` notes than before, a kind the code already has.
+- IN-03: lint has six more notes than the build before this task, five `UseKtx` and one `InlinedApi`, both kinds the code
+  already has. Two `ViewConstructor` notes, a new kind, were settled in the code.
