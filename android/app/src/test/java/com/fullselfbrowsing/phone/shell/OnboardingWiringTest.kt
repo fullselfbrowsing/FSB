@@ -262,6 +262,28 @@ class OnboardingWiringTest {
         for (banned in listOf("FLAG_SECURE", "rememberSaveable", "putExtra")) assertFalse(banned, scanner.contains(banned))
     }
 
+    @Test fun aCameraThatNeverOpensReachesFail() {
+        // Review WR-55: CameraX reports a camera in use, disabled by policy or failed only in its state, after a bind that
+        // succeeded, and no frame ever comes to fail on. CameraX cannot run in a unit test, so this is pinned: the bound
+        // camera's state is watched, any error latches the failure once, as a bind that throws does, and the watch ends
+        // with the scanner.
+        val scanner = code(repoFile("$shell/OnboardingScanner.kt"))
+        val bind = scanner.indexOf("val camera = provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, group.build())")
+        val observe = scanner.indexOf("camera.cameraInfo.cameraState.observe(owner, watch)")
+        assertTrue(bind >= 0 && observe > bind)
+        assertTrue(scanner.contains("if (state.error != null && !gone.get() && latched.compareAndSet(false, true)) failed()"))
+        assertTrue(scanner.contains("stopWatching = { camera.cameraInfo.cameraState.removeObserver(watch) }"))
+        val dispose = scanner.substringAfter("onDispose {", "").substringBefore("\n        }")
+        assertTrue(dispose, dispose.indexOf("gone.set(true)") in 0 until dispose.indexOf("stopWatching?.invoke()"))
+        assertTrue(dispose, dispose.indexOf("stopWatching?.invoke()") < dispose.indexOf("release?.invoke()"))
+        // Fail shows no camera, so the scanner leaves; Try again goes live and composes a new one, which binds again.
+        assertTrue(scanner.contains("val camera = active && live"))
+        assertTrue(scanner.contains("if (camera) ScannerView("))
+        val pair = code(repoFile("$shell/OnboardingPair.kt"))
+        assertTrue(pair.contains("ScanState.Idle, ScanState.Bad, ScanState.Fail -> ::scanNow"))
+        assertTrue(pair.contains("if (cameraGranted(context)) host.update { it.scanned(ScanState.Live) } else actions.askCamera()"))
+    }
+
     @Test fun pagesKeepOnlySafeValuesAndWriteTheFlagAtDone() {
         // The one route 12-08 draws: the five steps on one stage, from the entry step (D-13 to D-19).
         assertTrue(code.contains("internal fun OnboardingPages("))
