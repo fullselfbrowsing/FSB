@@ -155,6 +155,38 @@ class OnboardingWiringTest {
         assertEquals(1, Regex(Regex.escape("startActivity(")).findAll(tab).count())
     }
 
+    /** Plan 12-04: Done shows the setup from the stored binding, and Explore FSB holds 1.4 s before the panel. */
+    @Test fun doneShowsTheSetupAndHoldsBeforeOverview() {
+        val steps = code(repoFile("$shell/OnboardingSteps.kt"))
+        for (pin in listOf(
+            // The setup: Wi-Fi's address or the cable, and the binding's last day (D-17).
+            "Dates.monthDay(",
+            "readExpiresAt()",
+            "OnboardingFlow.link(",
+            "HandsetState.bindingVersion.collectAsState()",
+            "withContext(Dispatchers.IO)",
+            // Explore FSB: running, the light-up, then the hold, kept when calm, then the host (D-03, R-4, UD-18).
+            "host.update { it.open() }",
+            "delay(OnboardingFlow.OPENED_MS)",
+            "actions.explore()",
+            "ObMotion.vastLit(",
+            // The large wordmark's fade, and the version's triangle.
+            "BlendMode.DstIn",
+            "R.drawable.ic_ob_version",
+        )) assertTrue(pin, steps.contains(pin))
+        // Three planes named: Welcome, Access, and Done by its own heading, "Set up later." when skipped (UD-6).
+        assertEquals(3, Regex("ObPaneTitle\\(").findAll(steps).count())
+        assertTrue(steps.contains("ObPaneTitle(if (skipped) OnboardingCopy.LATER_TITLE else OnboardingCopy.DONE_TITLE)"))
+        // Done reads the binding's purpose, dial and expiry, never its secret (T-12-14).
+        assertFalse(steps.contains("readSecret("))
+        // VersionLine in ProductUi is not used or changed (the PhoneDesignTest pin holds).
+        assertFalse(steps.contains("VersionLine("))
+        val product = code(repoFile("$shell/ProductUi.kt"))
+        val versionLine = product.substringAfter("internal fun VersionLine(").substringBefore("\n}\n")
+        assertTrue(versionLine.contains("letterSpacing = 4.7.sp"))
+        assertTrue(versionLine.contains("R.drawable.ic_version"))
+    }
+
     /** [file]'s text without its comment lines. */
     private fun code(file: File): String = file.readLines().filterNot { line ->
         val trimmed = line.trim()

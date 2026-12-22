@@ -11,57 +11,92 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.R
+import com.fullselfbrowsing.phone.bridge.PairingPayload
+import com.fullselfbrowsing.phone.bridge.TokenStore
+import com.fullselfbrowsing.phone.indicator.CssMotion
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.math.roundToInt
 
 /*
- * The onboarding's steps that need no camera and no pairing: Welcome and Access (design/fsb/onboarding/html/Main.html
- * lines 247-287). Each draws its column for its plane on the stage, with the shared parts in OnboardingParts.kt. Android's
- * own screens are opened, never drawn (D-11): every page opens through `openPage`, which shows a toast when the phone
- * has no such page.
+ * The onboarding's steps that need no camera and no pairing of their own: Welcome, Access and Done
+ * (design/fsb/onboarding/html/Main.html lines 247-287 and 354-381). Each draws its column for its plane on the stage,
+ * with the shared parts in OnboardingParts.kt. Android's own screens are opened, never drawn (D-11): every page opens
+ * through `openPage`, which shows a toast when the phone has no such page.
  */
 
 /** Welcome's features (lines 252-254). */
@@ -386,4 +421,315 @@ private fun NotificationsSwitch(item: ObItem, shows: Boolean, tap: () -> Unit) {
         }
         ObSwitch(shows)
     }
+}
+
+/** What Done shows of the binding (D-17): the computer's address over Wi-Fi, null over USB, and its last day. */
+private data class DoneSetup(val link: String?, val until: LocalDate?)
+
+/**
+ * Done (`.layer.end`, lines 354-381; D-03, D-17, D1-D3): the badge, the heading and the lead, then the setup as two
+ * columns of groups, read from the stored binding: how and to what this phone is paired, that FSB has its access, and
+ * until when; or, when the setup was skipped, that it is not paired and whether FSB is on. Then Explore FSB, which says
+ * "FSB is running", lights the large wordmark and, 1.4 s later, opens the panel at Overview. Under the column, and never
+ * scaled with it, the large wordmark and the version. Its pane title is its heading (UD-6).
+ */
+@Composable
+internal fun DoneStep(host: OnboardingHost, actions: OnboardingActions) {
+    val flow = host.flow
+    val skipped = flow.skipped
+    ObPaneTitle(if (skipped) OnboardingCopy.LATER_TITLE else OnboardingCopy.DONE_TITLE)
+    val context = LocalContext.current
+    // The binding's purpose, dial and expiry, read off the main thread on every pairing and every Unpair. Only these:
+    // the token and the binding's secret are never read here (T-12-14).
+    val bindingVersion by HandsetState.bindingVersion.collectAsState()
+    val setup by produceState(DoneSetup(null, null), bindingVersion) {
+        value = withContext(Dispatchers.IO) {
+            val store = TokenStore(context.filesDir)
+            val link = OnboardingFlow.link(store.readPurpose() ?: PairingPayload.PURPOSE, store.readDial() ?: PairingPayload.LOOPBACK)
+            val until = store.readExpiresAt()?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }
+            DoneSetup(link, until)
+        }
+    }
+    ExploreHold(flow.opened, actions)
+    val badge = rememberFlight(0f)
+    val title = rememberFlight(.1f)
+    val lead = rememberFlight(.2f)
+    val cta = rememberFlight(.55f)
+    // `.end .body` (line 129): the column's content centred, 62 above the layer's padding.
+    Column(
+        Modifier.fillMaxSize().padding(bottom = 62.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        DoneBadge(badge, skipped)
+        ObHeading(if (skipped) OnboardingCopy.LATER_TITLE else OnboardingCopy.DONE_TITLE, ObDisplay.End, Modifier.flies(title))
+        ObLead(if (skipped) OnboardingCopy.LATER_LEAD else OnboardingCopy.DONE_LEAD, Modifier.flies(lead), centred = true)
+        if (skipped) LaterGroups(flow.on) else SetupGroups(setup)
+        ObGo(
+            if (flow.opened) OnboardingCopy.RUNNING else OnboardingCopy.EXPLORE,
+            cta,
+            Modifier.padding(top = 34.dp),
+            state = if (flow.opened) GoState.Done else GoState.Ready,
+            leading = if (flow.opened) null else COMPASS,
+        ) { host.update { it.open() } }
+        if (!skipped) MoreLine()
+    }
+    VastMark(flow.opened)
+    VersionMeta()
+}
+
+/** Done's icons (lines 357, 366, 368, 374 and 375). */
+private val BADGE_CHECK = ObIcon(R.drawable.ic_ob_check, 21.dp, 24.dp)
+private val LATER = ObIcon(R.drawable.ic_ob_forward, 22.dp)
+private val GRANTED_CHECK = ObIcon(R.drawable.ic_ob_circle_check, 14.dp)
+private val COMPASS = ObIcon(R.drawable.ic_ob_compass, 17.dp)
+private val COMMENT = ObIcon(R.drawable.ic_ob_comment, 14.dp)
+private val VERSION_MARK = ObIcon(R.drawable.ic_ob_version, 8.dp)
+
+/**
+ * Explore FSB's hold (D-03, R-4, UD-18): 1.4 s after it is pressed, calm or not, the host's Explore, the newest it was
+ * given.
+ */
+@Composable
+private fun ExploreHold(opened: Boolean, given: OnboardingActions) {
+    val actions by rememberUpdatedState(given)
+    LaunchedEffect(opened) {
+        if (!opened) return@LaunchedEffect
+        delay(OnboardingFlow.OPENED_MS)
+        actions.explore()
+    }
+}
+
+/**
+ * `.badge` (lines 130-131): a 60 circle, 22 above the heading. Paired, the accent gradient with a ring of 8 in `soft` over
+ * the `halo` shadow, and a white check; skipped, `raised` with a ring of 8 in `ghost`, and the forward icon in `second`.
+ * Hidden from TalkBack.
+ */
+@Composable
+private fun DoneBadge(item: ObItem, skipped: Boolean) {
+    val palette = LocalObPalette.current
+    val gradient = remember(palette) { cssAngleBrush(135f, listOf(palette.primary, palette.tint)) }
+    val ring = if (skipped) palette.ghost else palette.soft
+    Box(
+        Modifier
+            .padding(bottom = 22.dp)
+            .size(60.dp)
+            .flies(item, shadow = true)
+            .then(if (skipped) Modifier else Modifier.obShadow(palette.halo, 30.dp))
+            // `0 0 0 8px`: the circle grown by 8, under the fill.
+            .drawBehind { drawCircle(ring, size.minDimension / 2f + 8.dp.toPx()) }
+            .then(if (skipped) Modifier.background(palette.raised, CircleShape) else Modifier.background(gradient, CircleShape))
+            .clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
+    ) {
+        if (skipped) ObGlyph(LATER, palette.second) else ObGlyph(BADGE_CHECK, ObFixed.onAccent)
+    }
+}
+
+/** The paired setup's four groups (lines 362-365): Connection, Computer, Access and Paired until. */
+@Composable
+private fun SetupGroups(setup: DoneSetup) {
+    val palette = LocalObPalette.current
+    val connection = rememberFlight(.3f)
+    val computer = rememberFlight(.37f)
+    val access = rememberFlight(.44f)
+    val until = rememberFlight(.51f)
+    GroupGrid {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SetupGroup(OnboardingCopy.GROUP_CONNECTION, connection) {
+                GroupValue(if (setup.link != null) OnboardingCopy.WIFI else OnboardingCopy.USB)
+            }
+            // `.gv.m` (line 137): the address, or "Computer" over USB, in mono 14, left to right.
+            SetupGroup(OnboardingCopy.GROUP_COMPUTER, computer) {
+                LeftToRight {
+                    BasicText(setup.link ?: OnboardingCopy.COMPUTER,
+                        style = obText(14.sp, 22.sp, family = FontFamily.Monospace, color = palette.ink, align = TextAlign.Center))
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SetupGroup(OnboardingCopy.GROUP_ACCESS, access) {
+                ObGlyph(GRANTED_CHECK, palette.ok)
+                GroupValue(OnboardingCopy.GRANTED)
+            }
+            SetupGroup(OnboardingCopy.GROUP_UNTIL, until) { GroupValue(setup.until?.let { Dates.monthDay(it) }.orEmpty()) }
+        }
+    }
+}
+
+/** The skipped setup's two groups (lines 371-372): Computer, not paired, and Access, granted or off. */
+@Composable
+private fun LaterGroups(on: Boolean) {
+    val computer = rememberFlight(.3f)
+    val access = rememberFlight(.37f)
+    GroupGrid {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SetupGroup(OnboardingCopy.GROUP_COMPUTER, computer) { GroupValue(OnboardingCopy.NOT_PAIRED) }
+            SetupGroup(OnboardingCopy.GROUP_ACCESS, access) { GroupValue(if (on) OnboardingCopy.GRANTED else OnboardingCopy.OFF) }
+        }
+    }
+}
+
+/** `.groups` (line 133): two equal columns across the column, 32 below the lead, rows 22 apart and columns 12. */
+@Composable
+private fun GroupGrid(rows: @Composable () -> Unit) =
+    Column(Modifier.padding(top = 32.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(22.dp)) { rows() }
+
+/**
+ * One group (lines 134-138), half the row and one TalkBack item (UD-30): its label 11/14 at 600 and .18em, uppercase,
+ * in `muted`, which TalkBack reads as written; a 24 x 1.5 rule in `primary`, 10 below it and 11 above the value; and the
+ * value's row, centred, its items 7 apart.
+ */
+@Composable
+private fun RowScope.SetupGroup(label: String, item: ObItem, value: @Composable RowScope.() -> Unit) {
+    val palette = LocalObPalette.current
+    Column(
+        Modifier.weight(1f).flies(item).semantics(mergeDescendants = true) {},
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        BasicText(
+            label.uppercase(Words.locale),
+            Modifier.fillMaxWidth().clearAndSetSemantics { text = AnnotatedString(label) },
+            style = obText(11.sp, 14.sp, FontWeight.W600, .18f, color = palette.muted, align = TextAlign.Center),
+        )
+        Spacer(Modifier.padding(top = 10.dp, bottom = 11.dp).size(24.dp, 1.5.dp).background(palette.primary, RoundedCornerShape(2.dp)))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+            content = value,
+        )
+    }
+}
+
+/** A group's value (`.gv`, line 136): 16/22 in `ink` unless [style] says otherwise, centred if it wraps. */
+@Composable
+private fun RowScope.GroupValue(text: String, style: TextStyle? = null) {
+    val palette = LocalObPalette.current
+    BasicText(text, Modifier.weight(1f, fill = false), style = style ?: obText(16.sp, 22.sp, color = palette.ink, align = TextAlign.Center))
+}
+
+/** `.more` (lines 140-141 and 375), paired only: 16 below the button, the comment icon in `primary`, then 13.5/20 in `second`. */
+@Composable
+private fun MoreLine() {
+    val palette = LocalObPalette.current
+    val item = rememberFlight(.62f)
+    Row(
+        Modifier.fillMaxWidth().flies(item).padding(top = 16.dp).semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ObGlyph(COMMENT, palette.primary)
+        BasicText(OnboardingCopy.MORE, Modifier.weight(1f, fill = false),
+            style = obText(13.5.sp, 20.sp, color = palette.second, align = TextAlign.Center))
+    }
+}
+
+/**
+ * `.vast` (lines 142-146 and 217): the wordmark at 224 across the layer, its bottom 72 below the layer's, faded out
+ * from 22% to 74% of its height, over a 360 wide halo at its top. It is `ink` at 10% until Explore FSB, then `primary`
+ * at 36%, with the halo from .5 to full, over 1.4 s `ease`; lit at once when calm (R-4). Hidden from TalkBack.
+ */
+@Composable
+private fun VastMark(opened: Boolean) {
+    val host = LocalObHost.current
+    val palette = LocalObPalette.current
+    val item = rememberFlight(.7f)
+    val lit = remember { mutableFloatStateOf(if (opened) 1f else 0f) }
+    LaunchedEffect(opened) {
+        if (!opened) {
+            lit.floatValue = 0f
+            return@LaunchedEffect
+        }
+        val start = withFrameMillis { it }
+        do {
+            val now = withFrameMillis { ObMotion.vastLit(it - start, host.calm) }
+            lit.floatValue = now
+        } while (now < 1f)
+    }
+    val dim = palette.ink.copy(alpha = palette.ink.alpha * .1f).toArgb()
+    val bright = palette.primary.copy(alpha = palette.primary.alpha * .36f).toArgb()
+    val shine = palette.shine
+    Box(Modifier.fillMaxSize().clearAndSetSemantics {}, contentAlignment = Alignment.BottomCenter) {
+        Box(
+            Modifier
+                .offset(y = 72.dp)
+                .fillMaxWidth()
+                .flies(item)
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(Brush.verticalGradient(.22f to Color.Black, .74f to Color.Black.copy(alpha = 0f)), blendMode = BlendMode.DstIn)
+                }
+                .drawBehind {
+                    // `.halo`: an ellipse 360 wide and 80% of the mark high at the mark's top, `shine` to clear (UD-27).
+                    val rx = 360.dp.toPx() / 2f
+                    val ry = size.height * .8f / 2f
+                    val middle = Offset(size.width / 2f, ry)
+                    scale(1f, ry / rx, middle) {
+                        drawCircle(Brush.radialGradient(0f to shine, 1f to shine.copy(alpha = 0f), center = middle, radius = rx), rx, middle,
+                            alpha = .5f + .5f * lit.floatValue)
+                    }
+                },
+            contentAlignment = Alignment.TopCenter,
+        ) { ObMark(224.dp, Color(CssMotion.mix(dim, bright, lit.floatValue)), described = false) }
+    }
+}
+
+/**
+ * `.meta` (lines 147-148 and 380): centred 28 above the layer's bottom, the version's triangle in `second` on the
+ * baseline, 6 before the version, mono 12/16 at .3em in `second`. TalkBack hears "Version" and the number, once. The
+ * number is read as VersionLine reads it.
+ */
+@Composable
+private fun VersionMeta() {
+    val context = LocalContext.current
+    val palette = LocalObPalette.current
+    val item = rememberFlight(.5f)
+    val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+    val said = OnboardingCopy.version(version)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Row(
+            Modifier
+                .padding(bottom = 28.dp)
+                .fillMaxWidth()
+                .flies(item)
+                .clearAndSetSemantics {
+                    contentDescription = said
+                    role = Role.Image
+                },
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            ObGlyph(VERSION_MARK, palette.second, Modifier.alignBy { it.measuredHeight })
+            Spacer(Modifier.width(6.dp))
+            Spaced(version, obText(12.sp, 16.sp, spacing = .3f, family = FontFamily.Monospace, color = palette.second),
+                Modifier.alignBy(FirstBaseline))
+        }
+    }
+}
+
+/**
+ * [text] in [style] with its letter spacing shown only between its letters, as `.meta .v`'s end margin of -.3em leaves
+ * it (Pitfall 10). Android may add the spacing half before and half after each letter, or leave it off at the line's
+ * ends: what it added at the ends is measured against the same text with no spacing, and cut off evenly.
+ */
+@Composable
+private fun Spaced(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+    val measurer = rememberTextMeasurer(cacheSize = 2)
+    BasicText(
+        text,
+        modifier.layout { measurable, constraints ->
+            val shown = measurable.measure(constraints.copy(minWidth = 0))
+            fun width(of: TextStyle) = measurer.measure(text, of, softWrap = false, maxLines = 1, density = this,
+                layoutDirection = layoutDirection).multiParagraph.intrinsics.maxIntrinsicWidth
+            val each = style.letterSpacing.value * style.fontSize.toPx()
+            val letters = text.codePointCount(0, text.length)
+            val ends = if (letters == 0 || each <= 0f) 0f
+                else ((width(style) - width(style.copy(letterSpacing = 0.sp))) - (letters - 1) * each).coerceIn(0f, each)
+            layout((shown.width - ends).roundToInt().coerceAtLeast(0), shown.height) { shown.place((-ends / 2f).roundToInt(), 0) }
+        },
+        style = style,
+        softWrap = false,
+        maxLines = 1,
+    )
 }
