@@ -5,15 +5,15 @@ milestone_name: Whole architecture
 current_phase: 13
 current_phase_name: Settings
 status: executing
-stopped_at: Completed 13-11-PLAN.md
-last_updated: "2026-12-22T22:47:17.437Z"
-last_activity: 2026-12-22 -- Plan 13-11 complete (Help, Open-source licences, Licence text)
+stopped_at: Completed 13-12-PLAN.md
+last_updated: "2026-12-22T23:00:10.808Z"
+last_activity: 2026-12-22 -- Plan 13-12 complete (the Settings home, its host, no Save bar)
 progress:
   total_phases: 13
   completed_phases: 11
   total_plans: 78
-  completed_plans: 69
-  percent: 88
+  completed_plans: 70
+  percent: 90
 ---
 
 # Project State
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 13 (Settings) — EXECUTING
-Plan: 12 of 16
+Plan: 13 of 16
 Status: Ready to execute
-Last activity: 2026-12-22 -- Plan 13-11 complete (Help, Open-source licences, Licence text)
-Progress: [█████████░] 88%
+Last activity: 2026-12-22 -- Plan 13-12 complete (the Settings home, its host, no Save bar)
+Progress: [█████████░] 90%
 
 **Current Phase:** 13
 **Current Phase Name:** Settings
@@ -88,6 +88,7 @@ Progress: [█████████░] 88%
 | Phase 13 P10 | 5min | 2 tasks | 2 files |
 | Phase 13 P08 | 8min | 2 tasks | 2 files |
 | Phase 13 P11 | 5min | 2 tasks | 5 files |
+| Phase 13 P12 | 10min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -179,6 +180,10 @@ Progress: [█████████░] 88%
 - [Phase 13]: 13-11: Licence text keeps SettingsPage, its ScrollState and a plain column, and adds paragraphs 40 a frame while the page's end is within two screens (derivedStateOf on maxValue, value and viewportSize); ML Kit's 2.4 MB, 7,626-paragraph notices would otherwise lay out in one frame
 - [Phase 13]: 13-11: Help's Discord is SettingsRow(enabled = false, onClick = null), not a control; the Prometheus mark keeps HelpScreen's fixed size (15.dp.asText() at 16) so it fits its 24 box at any text size
 - [Phase 13]: 13-11: A licence entry is a local LicenceRow (title and two notes 2 apart), since SettingsRow has one note; Loading and the unreadable line follow the app's direction and only the licence paragraphs sit inside LeftToRight
+- [Phase 13]: 13-12: WatchRoundTrip() is called once in SettingsHost, before SaveableStateProvider, so moving between the home and Nearby terminal keeps the same 2 s hold rather than releasing and taking it again
+- [Phase 13]: 13-12: The Settings stack and its SaveableStateHolder live in ControlPanel above the player and the guided page; a page that leaves the stack has its saved state removed (settleStack), and tapping Settings on a Settings page settles to the home
+- [Phase 13]: 13-12: ControlPanel also lost its unused val scope and the Toast and launch imports with the Save row; Phase 12's panel reads all three only in that row, so the 13-16 merge takes the removals cleanly
+- [Phase 13]: 13-12: At the 13-16 merge, pass 12-08's guide to SettingsHost in place of { guided = true }, and settle the Settings stack to the home in 12-08's LaunchedEffect(unpairs)
 
 ### Roadmap Evolution
 
@@ -273,6 +278,6 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 
 ## Session Continuity
 
-Last session: 2026-12-22T22:47:17.432Z
-Stopped at: Completed 13-11-PLAN.md
-Resume file: .planning/phases/13-settings/13-12-PLAN.md
+Last session: 2026-12-22T23:00:10.803Z
+Stopped at: Completed 13-12-PLAN.md
+Resume file: .planning/phases/13-settings/13-13-PLAN.md
