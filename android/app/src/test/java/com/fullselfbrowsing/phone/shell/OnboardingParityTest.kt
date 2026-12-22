@@ -3,6 +3,8 @@ package com.fullselfbrowsing.phone.shell
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.fullselfbrowsing.phone.indicator.CssMotion
+import com.fullselfbrowsing.phone.indicator.CubicBezier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -302,6 +304,121 @@ class OnboardingParityTest {
         same(below(38, ".h2"), ObSizes.H2_BOTTOM)
         same(below(32, ".h1"), ObSizes.H1_BOTTOM)
         same(px(132, ".end .h2", "margin-bottom"), ObSizes.END_BOTTOM)
+    }
+
+    @Test fun finderMetricsAndPairMotionAreTheCss() {
+        val css = main.joinToString("\n")
+        fun says(text: String) = assertTrue("Main.html has `$text`", css.contains(text))
+        /** The rule on [line], which must be [selector]'s. */
+        fun rule(line: Int, selector: String): String =
+            main[line - 1].also { assertTrue("Main.html line $line is `$selector{...}`: ${it.take(60)}", it.startsWith("$selector{")) }
+        /** The first px length of [property] in that rule. */
+        fun px(line: Int, selector: String, property: String): Float {
+            val found = Regex("[{;]" + Regex.escape(property) + ":(-?[0-9.]+)px").find(rule(line, selector))
+                ?: throw AssertionError("Main.html line $line has no `$property:...px`")
+            return found.groupValues[1].toFloat()
+        }
+        /** [property] as `calc(50% - <n>px)` or `calc(50% + <n>px)` in that rule: n from the middle, signed. */
+        fun fromMiddle(line: Int, selector: String, property: String): Float {
+            val found = Regex("[{;]" + Regex.escape(property) + ":calc\\(50% ([+-]) ([0-9.]+)px\\)").find(rule(line, selector))
+                ?: throw AssertionError("Main.html line $line has no `$property:calc(50% ...)`")
+            return found.groupValues[2].toFloat() * if (found.groupValues[1] == "-") -1f else 1f
+        }
+        fun same(css: Float, held: Dp) = assertEquals(css, held.value, 0f)
+        fun sameCurve(expected: CubicBezier, actual: CubicBezier) {
+            for (i in 1..9) assertEquals(expected.at(i / 10f), actual.at(i / 10f), 1e-6f)
+        }
+
+        // The box, its ghost and its camera message (lines 89-91 and 298-300).
+        says(".finder{position:relative;height:286px;margin-top:14px;")
+        same(px(89, ".finder", "height"), FinderSizes.HEIGHT)
+        same(px(89, ".finder", "margin-top"), FinderSizes.TOP)
+        same(px(89, ".finder", "border-radius"), FinderSizes.RADIUS)
+        same(px(89, ".finder", "border"), FinderSizes.BORDER)
+        assertTrue(rule(89, ".finder").contains(";overflow:hidden;border:1px solid var(--line);"))
+        assertTrue(rule(89, ".finder").endsWith(";background:#050506}"))
+        says("<span class=\"ghost\"><svg aria-hidden=\"true\" width=\"80.5\" height=\"92\"")
+        same(80.5f, FinderSizes.GHOST_W)
+        same(92f, FinderSizes.GHOST_H)
+        says("<span class=\"off\"><svg aria-hidden=\"true\" width=\"32.5\" height=\"26\"")
+        same(32.5f, FinderSizes.OFF_ICON_W)
+        same(26f, FinderSizes.OFF_ICON_H)
+        same(px(91, ".finder .off", "gap"), FinderSizes.OFF_GAP)
+        assertTrue(rule(91, ".finder .off").contains(";padding:0 64px;font-size:13px;line-height:19px;text-align:center;color:#94a3b8}"))
+        same(64f, FinderSizes.OFF_PADDING)
+
+        // The corners (lines 93-103): a, d, e and g, each a's band a quarter turn further, and where each goes on a read.
+        same(px(93, ".c", "width"), FinderSizes.CORNER)
+        same(px(93, ".c", "height"), FinderSizes.CORNER)
+        assertTrue(rule(93, ".c").contains(";border:0 solid #ffffff}"))
+        says(".c.a{left:calc(50% - 106px);top:36px;")
+        says(".c.e{left:calc(50% + 76px);top:218px;")
+        same(fromMiddle(94, ".c.a", "left"), FinderSizes.CORNER_START)
+        same(fromMiddle(95, ".c.d", "left"), FinderSizes.CORNER_END)
+        same(px(94, ".c.a", "top"), FinderSizes.CORNER_TOP)
+        same(px(96, ".c.e", "top"), FinderSizes.CORNER_BOTTOM)
+        val rounds = listOf("a" to "top-left", "d" to "top-right", "e" to "bottom-right", "g" to "bottom-left")
+        assertEquals(rounds.size, FinderSizes.CORNERS.size)
+        for ((i, named) in rounds.withIndex()) {
+            val (name, round) = named
+            val selector = ".c.$name"
+            val spot = FinderSizes.CORNERS[i]
+            assertEquals(selector, i, spot.quarter)
+            same(fromMiddle(94 + i, selector, "left"), spot.x)
+            same(px(94 + i, selector, "top"), spot.top)
+            same(px(94 + i, selector, "border-$round-radius"), FinderSizes.CORNER_RADIUS)
+            for (side in round.split('-')) same(px(94 + i, selector, "border-$side-width"), FinderSizes.CORNER_LINE)
+            val moved = Regex("\\{transform:translate\\((-?[0-9.]+)px,(-?[0-9.]+)px\\) rotate\\((-?[0-9.]+)deg\\)\\}")
+                .find(rule(100 + i, ".finder.sel $selector"))
+                ?: throw AssertionError("Main.html line ${100 + i} has no `translate(...) rotate(...)`")
+            same(moved.groupValues[1].toFloat(), spot.moveX)
+            same(moved.groupValues[2].toFloat(), spot.moveY)
+            assertEquals(selector, moved.groupValues[3].toFloat(), spot.turn, 0f)
+        }
+        says(".finder.sel .c.a{transform:translate(1px,14px) rotate(-4deg)}")
+        says(".finder.sel{border-color:var(--primary)}")
+        says(".finder.sel .c{border-color:#22c55e}")
+        says(".sw,.sw i,.back,.go,.c,.finder,.tick,.nbox{transition:background-color .25s ease,border-color .25s ease,color .15s ease,transform .25s ease,")
+        assertEquals(250L, ObMotion.FINDER.durationMs)
+        sameCurve(CssMotion.EASE, ObMotion.FINDER.curve)
+
+        // The beam (line 104) and its sweep (lines 201 and 206).
+        says(".beam{position:absolute;left:calc(50% - 104px);top:41px;width:208px;height:2px;")
+        same(fromMiddle(104, ".beam", "left"), FinderSizes.BEAM_START)
+        same(px(104, ".beam", "top"), FinderSizes.BEAM_TOP)
+        same(px(104, ".beam", "width"), FinderSizes.BEAM_W)
+        same(px(104, ".beam", "height"), FinderSizes.BEAM_H)
+        same(px(104, ".beam", "border-radius"), FinderSizes.BEAM_RADIUS)
+        assertTrue(rule(104, ".beam").endsWith(";background:var(--primary);box-shadow:0 0 12px var(--primary),0 0 26px var(--strong)}"))
+        same(12f, FinderSizes.BEAM_GLOW)
+        same(26f, FinderSizes.BEAM_HALO)
+        says(".beam{animation:obBeam 1.8s ease-in-out infinite alternate}")
+        says("@keyframes obBeam{from{transform:translateY(0)}to{transform:translateY(200px)}}")
+        says("to{transform:translateY(200px)}")
+        assertEquals(1_800L, ObMotion.BEAM_MS)
+        assertEquals(200f, ObMotion.BEAM_TRAVEL, 0f)
+
+        // The camera's blur-in (lines 214-215).
+        says(".cam{filter:blur(7px);transform:scale(1.14);transition:filter .7s ease .15s,transform 1.1s cubic-bezier(0.16,1,0.3,1)}")
+        says(".cam.sharp{filter:none;transform:scale(1)}")
+        assertEquals(7f, ObMotion.CAM_BLUR, 0f)
+        assertEquals(1.14f, ObMotion.CAM_SCALE, 0f)
+        assertEquals(150L, ObMotion.CAM_BLUR_DELAY_MS)
+        assertEquals(700L, ObMotion.CAM_BLUR_MS)
+        assertEquals(1_100L, ObMotion.CAM_SCALE_MS)
+
+        // The recoil at a bad code (lines 222 and 232) and the monogram's glitch (lines 221 and 231).
+        says(".finder.no{animation:obRecoil .55s cubic-bezier(.3,.6,.3,1)}")
+        says("22%{transform:perspective(700px) translate3d(-9px,0,-64px)}")
+        says("@keyframes obRecoil{22%{transform:perspective(700px) translate3d(-9px,0,-64px)}" +
+            "48%{transform:perspective(700px) translate3d(7px,0,-28px)}72%{transform:perspective(700px) translate3d(-3px,0,-8px)}}")
+        assertEquals(550L, ObMotion.RECOIL_MS)
+        sameCurve(CubicBezier(.3f, .6f, .3f, 1f), ObMotion.RECOIL_CURVE)
+        assertEquals(700f, ObMotion.RECOIL_PERSPECTIVE, 0f)
+        says(".mm.glitch{animation:obGlitch 560ms steps(12,end)}")
+        says("15%{transform:translate(1px,-1px) scale(1.12);opacity:.7;filter:blur(.6px)}")
+        assertEquals(560L, ObMotion.GLITCH_MS)
+        assertEquals(12, ObMotion.GLITCH_STEPS)
     }
 
     private fun onboardingIcons(): List<File> =
