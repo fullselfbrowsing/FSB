@@ -1,0 +1,104 @@
+package com.fullselfbrowsing.phone.shell
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * The onboarding stage's wiring, pinned in its source (plan 12-03): one frame loop that bumps one tick, the calm flag read
+ * on every resume, the blur behind its API gate, only the plane in focus live and named, the fit, input, Back, and the
+ * layouts the fit cannot measure. Comment lines are dropped first, so no pin is met by a comment.
+ */
+class OnboardingWiringTest {
+    private val shell = "android/app/src/main/java/com/fullselfbrowsing/phone/shell"
+    private val code by lazy { code(repoFile("$shell/OnboardingScreen.kt")) }
+
+    @Test fun theStageFliesOnOneTickAndTurnsCalmOnResume() {
+        assertTrue(code.contains("withFrameNanos"))
+        assertTrue(code.contains("host.camera.frame(t, dt).also { host.tick.longValue++ }"))
+        assertTrue(code.contains("val dt = Depth.frameDt(t, last)"))
+        // Every step change flies, from any source.
+        assertTrue(code.contains("camera.set(next.step.ordinal, instant = false, now = System.nanoTime() / 1e6)"))
+        assertTrue(code.contains("camera.set(start.step.ordinal, instant = true, now = System.nanoTime() / 1e6)"))
+        // Remove animations, read again on every resume (D-09), into the engine too.
+        val resume = code.substringAfter("LifecycleEventEffect(Lifecycle.Event.ON_RESUME)", "").substringBefore("}")
+        assertTrue(resume, resume.contains("BrandFold.reducedMotion(ValueAnimator.areAnimatorsEnabled())"))
+        assertTrue(code.contains("camera.calm = value"))
+        // The blur is made only in the cache that needs API 31, and its one caller is behind the gate (R-7).
+        val gated = code.substringAfter("@RequiresApi(Build.VERSION_CODES.S)\nprivate object ObEffects", "").substringBefore("\n}\n")
+        assertTrue(gated.contains("createBlurEffect("))
+        assertEquals(1, Regex("createBlurEffect\\(").findAll(code).count())
+        val callers = code.lines().filter { it.contains("ObEffects.of(") }
+        assertEquals(1, callers.size)
+        assertTrue(callers.single(), callers.single().contains("if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) ObEffects.of("))
+        assertTrue(gated.contains("CssMotion.skiaRadius("))
+        assertTrue(gated.contains("Shader.TileMode.DECAL"))
+        assertTrue(code.contains("Depth.api30Alpha(look.alpha, look.blur)"))
+    }
+
+    @Test fun onlyTheCurrentPlaneIsLiveAndNamed() {
+        assertTrue(code.contains("paneTitle ="))
+        assertEquals(1, Regex("internal fun ObPaneTitle\\(").findAll(code).count())
+        assertTrue(code.contains("title.value ?: OnboardingCopy.name(i)"))
+        // The planes not in focus: nothing reads them and focus cannot enter, as under the splash.
+        assertTrue(code.contains("clearAndSetSemantics { }.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()"))
+        assertTrue(code.contains("if (live) Modifier.semantics { paneTitle = named } else Modifier.inert()"))
+        assertTrue(code.contains("if (live) Modifier.verticalScroll(scrolls[i]) else Modifier"))
+        assertTrue(code.contains(".zIndex(host.camera.zOrder(i))"))
+        // Shrink to fit, drawn from the top-left in every language (D-10).
+        assertTrue(code.contains("fitSize(space, width, smallest)"))
+        assertTrue(code.contains("val smallest = (.6f / density.fontScale).coerceIn(.5f, .6f)"))
+        assertTrue(code.contains("transformOrigin = TransformOrigin(0f, 0f)"))
+        assertTrue(code.contains("body.placeWithLayer(left, top)"))
+        assertFalse(code.contains("placeRelativeWithLayer"))
+        // A control off the plane in focus is no control at all (T-12-08), and it has no ripple.
+        assertTrue(code.contains("if (!LocalObActive.current) return this"))
+        assertTrue(code.contains("indication = null"))
+    }
+
+    @Test fun inputAndBackFollowTheDesign() {
+        assertTrue(code.contains("HapticFeedbackConstants.CONFIRM"))
+        assertTrue(code.contains("HapticFeedbackConstants.CLOCK_TICK"))
+        // The drag's own 7 dp, in the Main pass, and the scrolling plane's drags are its own (R-10).
+        assertTrue(code.contains("val slop = 7.dp.toPx()"))
+        assertTrue(code.contains("awaitFirstDown(requireUnconsumed = false)"))
+        assertTrue(code.contains("scrolls[host.flow.step.ordinal].maxValue > 0"))
+        assertTrue(code.contains("Depth.drag(from - y, tall, flow.may(-1), flow.may(1))"))
+        // Keys: arrows and Page keys first, Space after a focused control.
+        val preview = code.substringAfter(".onPreviewKeyEvent", "").substringBefore(".onKeyEvent")
+        assertTrue(preview.contains("Key.DirectionDown, Key.PageDown -> true.also { host.next() }"))
+        assertTrue(preview.contains("Key.DirectionUp, Key.PageUp -> true.also { host.back() }"))
+        assertTrue(preview.contains("event.isAltPressed || event.isCtrlPressed || event.isMetaPressed"))
+        val keys = code.substringAfter(".onKeyEvent", "").substringBefore(".semantics")
+        assertTrue(keys.contains("Key.Spacebar"))
+        assertTrue(keys.contains("if (event.isShiftPressed) host.back() else host.next()"))
+        // Back (D-19, UD-28).
+        assertTrue(code.contains("BackHandler(enabled = flow.step != ObStep.Welcome || backLeaves)"))
+        assertTrue(code.contains("if (host.flow.step == ObStep.Welcome) leave() else host.back()"))
+        assertFalse(code.contains("PredictiveBackHandler"))
+    }
+
+    @Test fun noOnboardingFileUsesABannedLayoutOrMaterialColour() {
+        val files = repoFile(shell).listFiles().orEmpty().filter { it.name.startsWith("Onboarding") && it.name.endsWith(".kt") }
+        assertTrue(files.map { it.name }.toString(), files.size >= 6 && files.any { it.name == "OnboardingScreen.kt" })
+        // Intrinsic measurement throws on a subcomposition (Pitfall 6).
+        for (file in files) for (banned in listOf("BoxWithConstraints", "LazyColumn", "LazyRow", "SubcomposeLayout", "FlowRow"))
+            assertFalse("${file.name}: $banned", code(file).contains(banned))
+        // The onboarding's colours are its palette's, never Material's, directly or through ProductUi's `colors`.
+        assertFalse(code.contains("MaterialTheme.colorScheme"))
+        assertFalse(Regex("""\bcolors\.""").containsMatchIn(code))
+    }
+
+    /** [file]'s text without its comment lines. */
+    private fun code(file: File): String = file.readLines().filterNot { line ->
+        val trimmed = line.trim()
+        trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")
+    }.joinToString("\n")
+
+    private fun repoFile(relative: String): File {
+        val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
+        return File(root, relative)
+    }
+}
