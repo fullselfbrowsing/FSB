@@ -237,7 +237,7 @@ export function registerAutopilotTools(
               partial_state,
               last_heartbeat_at,
             };
-            return { content: [{ type: 'text', text: JSON.stringify(swEvictedResult, null, 2) }] };
+            return { content: [{ type: 'text', text: JSON.stringify(swEvictedResult) }] };
           }
 
           // Any other error -- re-throw to the existing MCP error path.

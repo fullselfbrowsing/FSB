@@ -177,7 +177,7 @@ export function registerReadOnlyTools(
             result.status === 'failed'
           ) {
             return {
-              content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }],
+              content: [{ type: 'text' as const, text: JSON.stringify(result) }],
             };
           }
           return mapFSBError(result);

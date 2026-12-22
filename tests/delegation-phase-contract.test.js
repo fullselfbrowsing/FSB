@@ -226,6 +226,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/chrome-mcp-only.test.js',
   'node tests/mcp-tool-annotations.test.js',
   'node tests/tool-list-budget.test.js',
+  'node tests/mcp-compact-result-json.test.js',
   'npm --prefix mcp test',
   'node tests/visibility-lease.test.js',
   'node tests/hidden-tab-readiness.test.js',
