@@ -44,7 +44,8 @@ internal class ObTransition(val durationMs: Long, val curve: CubicBezier) {
 /**
  * The onboarding stage's own motion and words, from the design's CSS and script (Main.html lines 16-17, 150-161, 200-218,
  * 224, 234 and 636-640), as plain functions (D-08). Each returns its CSS base value when calm (D-09, Pattern 11): the glow
- * still, at scale 1, translate 0 and opacity 1, and every transition instant. The flights are [ObCamera]'s.
+ * still, at scale 1, translate 0 and opacity 1, the spinner and the switch's pulse stopped, and every transition instant.
+ * The flights are [ObCamera]'s.
  */
 internal object ObMotion {
     /** `obGlow`'s loop (line 200). */
@@ -122,6 +123,43 @@ internal object ObMotion {
 
     /** The light plane fade (`.layer{transition:opacity .35s ease}`, line 224). */
     val PLANE_FADE = ObTransition(ObFixed.INACTIVE_FADE_MS.toLong(), CssMotion.EASE)
+
+    /** `obSpin`'s turn (`.spin{animation:obSpin 1s linear infinite}`, lines 204 and 209). */
+    const val SPIN_MS = 1_000L
+
+    /** The waiting button's spinner [elapsedMs] into its turn, in degrees clockwise: linear, and 0 when calm. */
+    fun spinAngle(elapsedMs: Long, calm: Boolean): Float =
+        if (calm) 0f else Math.floorMod(elapsedMs, SPIN_MS) * 360f / SPIN_MS
+
+    /** `obPulse`'s loop (`.sw.hint{animation:obPulse 1.9s ease-in-out infinite}`, line 203). */
+    const val PULSE_MS = 1_900L
+
+    /** `obPulse`'s keyframes, 0%, 50% and 100% (line 208): the ring's spread in dp and its colour's alpha. */
+    private val pulseAt = floatArrayOf(0f, .5f, 1f)
+    private val pulseSpread = Keyframes(pulseAt, floatArrayOf(0f, 8f, 0f), CssMotion.EASE_IN_OUT)
+    private val pulseAlpha = Keyframes(pulseAt, floatArrayOf(.45f, 0f, .45f), CssMotion.EASE_IN_OUT)
+
+    /**
+     * The switch hint's ring [elapsedMs] into its loop, as its spread in dp and the alpha of `rgba(255,107,53,a)`, with
+     * `ease-in-out` in each interval: (0, .45) at 0% and 100%, (8, 0) at 50%. Calm, there is no ring: (0, 0).
+     */
+    fun pulse(elapsedMs: Long, calm: Boolean): Pair<Float, Float> {
+        if (calm) return 0f to 0f
+        val u = Math.floorMod(elapsedMs, PULSE_MS).toFloat() / PULSE_MS
+        return pulseSpread.at(u) to pulseAlpha.at(u)
+    }
+
+    /** A switch's colours and knob (`.sw,.sw i{transition:... .25s ease}`, line 213). */
+    val KNOB = ObTransition(250L, CssMotion.EASE)
+
+    /** How far a switch has turned on, 0 to 1, [elapsedMs] into the change: .25 s `ease`, at once when calm. */
+    fun knobProgress(elapsedMs: Long, calm: Boolean): Float = KNOB.value(0f, 1f, elapsedMs, calm)
+
+    /** The large wordmark's light-up (`.vast .mark{transition:color 1.4s ease}`, and its halo's opacity, line 217). */
+    val VAST = ObTransition(1_400L, CssMotion.EASE)
+
+    /** How lit the large wordmark is, 0 to 1, [elapsedMs] after Explore FSB: 1.4 s `ease`, lit at once when calm (R-4). */
+    fun vastLit(elapsedMs: Long, calm: Boolean): Float = VAST.value(0f, 1f, elapsedMs, calm)
 
     /**
      * What each rail tick says to TalkBack (line 638), in step order: the current step's place ("Access, step 2 of 5"),

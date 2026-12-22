@@ -151,6 +151,65 @@ class OnboardingMotionTest {
         assertSameCurve(CubicBezier(.16f, 1f, .3f, 1f), ObMotion.CUE_FILL.curve)
     }
 
+    @Test fun theSpinnerTurnsOnceASecondAndStopsWhenCalm() {
+        assertEquals(90f, ObMotion.spinAngle(250L, calm = false), 1e-4f)
+        assertEquals(270f, ObMotion.spinAngle(1_750L, calm = false), 1e-4f)
+        assertEquals(0f, ObMotion.spinAngle(1_000L, calm = false), 1e-4f)
+        assertEquals(0f, ObMotion.spinAngle(250L, calm = true), 0f)
+    }
+
+    @Test fun theSwitchHintPulsesOutAndBackAndNotWhenCalm() {
+        val (startSpread, startAlpha) = ObMotion.pulse(0L, calm = false)
+        assertEquals(0f, startSpread, 1e-5f)
+        assertEquals(.45f, startAlpha, 1e-5f)
+        val (midSpread, midAlpha) = ObMotion.pulse(950L, calm = false)
+        assertEquals(8f, midSpread, 1e-5f)
+        assertEquals(0f, midAlpha, 1e-5f)
+        // ease-in-out in each half: a quarter of the loop is the curve's half way between 0% and 50%.
+        val (quarterSpread, quarterAlpha) = ObMotion.pulse(475L, calm = false)
+        assertEquals(8f * CssMotion.EASE_IN_OUT.at(.5f), quarterSpread, 1e-4f)
+        assertEquals(.45f * (1f - CssMotion.EASE_IN_OUT.at(.5f)), quarterAlpha, 1e-4f)
+        // Back at 100%, and round again.
+        val (endSpread, endAlpha) = ObMotion.pulse(1_900L, calm = false)
+        assertEquals(0f, endSpread, 1e-5f)
+        assertEquals(.45f, endAlpha, 1e-5f)
+        assertEquals(ObMotion.pulse(100L, calm = false), ObMotion.pulse(2_000L, calm = false))
+        assertEquals(0f to 0f, ObMotion.pulse(950L, calm = true))
+    }
+
+    @Test fun theSwitchAndTheLargeMarkTakeTheirTimeOrNoneWhenCalm() {
+        assertEquals(0f, ObMotion.knobProgress(0L, calm = false), 0f)
+        assertEquals(CssMotion.EASE.at(.5f), ObMotion.knobProgress(125L, calm = false), 1e-6f)
+        assertEquals(1f, ObMotion.knobProgress(250L, calm = false), 0f)
+        assertEquals(1f, ObMotion.knobProgress(0L, calm = true), 0f)
+        assertEquals(250L, ObMotion.KNOB.durationMs)
+        assertSameCurve(CssMotion.EASE, ObMotion.KNOB.curve)
+
+        assertEquals(0f, ObMotion.vastLit(0L, calm = false), 0f)
+        assertEquals(CssMotion.EASE.at(.5f), ObMotion.vastLit(700L, calm = false), 1e-6f)
+        assertEquals(1f, ObMotion.vastLit(1_400L, calm = false), 0f)
+        assertEquals(1f, ObMotion.vastLit(0L, calm = true), 0f)
+        assertEquals(1_400L, ObMotion.VAST.durationMs)
+        assertSameCurve(CssMotion.EASE, ObMotion.VAST.curve)
+    }
+
+    /** The steps' loops and transitions, read from Main.html's CSS, not from the code under test. */
+    @Test fun stepMotionIsTheCss() {
+        val css = repoFile("design/fsb/onboarding/html/Main.html").readLines()
+        fun line(n: Int, text: String) = assertTrue("Main.html line $n has `$text`", css[n - 1].contains(text))
+
+        line(203, ".sw.hint{animation:obPulse 1.9s ease-in-out infinite}")
+        line(204, ".spin{animation:obSpin 1s linear infinite}")
+        line(208, "@keyframes obPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,107,53,.45)}50%{box-shadow:0 0 0 8px rgba(255,107,53,0)}}")
+        line(209, "@keyframes obSpin{to{transform:rotate(360deg)}}")
+        line(213, ".sw,.sw i,.back,.go,")
+        line(213, "{transition:background-color .25s ease,border-color .25s ease,")
+        line(213, "transform .25s ease,")
+        line(217, ".vast .mark{transition:color 1.4s ease}.vast .halo{transition:opacity 1.4s ease}")
+        assertEquals(1_900L, ObMotion.PULSE_MS)
+        assertEquals(1_000L, ObMotion.SPIN_MS)
+    }
+
     private fun assertSameCurve(expected: CubicBezier, actual: CubicBezier) {
         for (i in 1..9) assertEquals(expected.at(i / 10f), actual.at(i / 10f), 1e-6f)
     }

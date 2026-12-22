@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -244,6 +245,63 @@ class OnboardingParityTest {
         says("v = Math.sin(Math.PI * clamp(Math.abs(lead.p), 0, 1));")
         says("(0.3 + v * 0.9).toFixed(3)")
         says("L.el.style.zIndex = on ? '3' : L.to < 0 ? '4' : L.to < 1.5 ? '2' : '1';")
+    }
+
+    /** Every size in ObSizes against the number its rule in Main.html's CSS writes. */
+    @Test fun stepMetricsAreTheCss() {
+        /** The rule on [line], which must be [selector]'s. */
+        fun rule(line: Int, selector: String): String =
+            main[line - 1].also { assertTrue("Main.html line $line is `$selector{...}`: ${it.take(60)}", it.startsWith("$selector{")) }
+        /** The first px length of [property] in that rule. */
+        fun px(line: Int, selector: String, property: String): Float {
+            val found = Regex("[{;]" + Regex.escape(property) + ":(-?[0-9.]+)px").find(rule(line, selector))
+                ?: throw AssertionError("Main.html line $line has no `$property:...px`")
+            return found.groupValues[1].toFloat()
+        }
+        /** The bottom of `margin:0 0 <n>px` in that rule. */
+        fun below(line: Int, selector: String): Float {
+            val found = Regex("[{;]margin:0 0 ([0-9.]+)px[;}]").find(rule(line, selector))
+                ?: throw AssertionError("Main.html line $line has no `margin:0 0 ...px`")
+            return found.groupValues[1].toFloat()
+        }
+        fun same(css: Float, held: Dp) = assertEquals(css, held.value, 0f)
+
+        same(px(41, ".go", "height"), ObSizes.GO_HEIGHT)
+        same(px(41, ".go", "border-radius"), ObSizes.GO_RADIUS)
+        same(px(41, ".go", "gap"), ObSizes.GO_GAP)
+        same(px(40, ".back", "width"), ObSizes.BACK)
+        same(px(40, ".back", "height"), ObSizes.BACK)
+        same(px(40, ".back", "border-radius"), ObSizes.GO_RADIUS)
+        same(px(45, ".skip", "height"), ObSizes.SKIP_HEIGHT)
+        same(px(45, ".skip", "margin-top"), ObSizes.SKIP_TOP)
+        same(px(39, ".nav", "gap"), ObSizes.NAV_GAP)
+        same(px(39, ".nav", "margin-top"), ObSizes.NAV_TOP)
+        same(px(119, ".tile", "width"), ObSizes.TILE)
+        same(px(119, ".tile", "height"), ObSizes.TILE)
+        same(px(119, ".tile", "border-radius"), ObSizes.TILE_RADIUS)
+        same(px(123, ".feat .tile", "width"), ObSizes.FEAT_TILE)
+        same(px(123, ".feat .tile", "height"), ObSizes.FEAT_TILE)
+        same(px(123, ".feat .tile", "border-radius"), ObSizes.FEAT_TILE_RADIUS)
+        same(px(69, ".sw", "width"), ObSizes.SWITCH_W)
+        same(px(69, ".sw", "height"), ObSizes.SWITCH_H)
+        same(px(69, ".sw", "border"), ObSizes.SWITCH_BORDER)
+        same(px(69, ".sw", "border-radius"), ObSizes.SWITCH_RADIUS)
+        same(px(70, ".sw i", "width"), ObSizes.KNOB)
+        same(px(70, ".sw i", "height"), ObSizes.KNOB)
+        same(px(70, ".sw i", "left"), ObSizes.KNOB_INSET)
+        same(px(70, ".sw i", "top"), ObSizes.KNOB_INSET)
+        val on = Regex("transform:translateX\\(([0-9.]+)px\\) scale\\(([0-9.]+)\\)").find(rule(72, ".sw.on i"))!!.groupValues
+        same(on[1].toFloat(), ObSizes.KNOB_TRAVEL)
+        assertEquals(on[2].toFloat(), ObSizes.KNOB_ON_SCALE, 0f)
+        same(px(76, ".msg", "gap"), ObSizes.MSG_GAP)
+        same(px(76, ".msg", "min-height"), ObSizes.MSG_MIN)
+        same(px(76, ".msg", "margin"), ObSizes.MSG_TOP)
+        same(px(78, ".say", "min-height"), ObSizes.SAY_MIN)
+        same(px(79, ".foot", "min-height"), ObSizes.FOOT_MIN)
+        same(below(37, ".eyebrow"), ObSizes.EYEBROW_BOTTOM)
+        same(below(38, ".h2"), ObSizes.H2_BOTTOM)
+        same(below(32, ".h1"), ObSizes.H1_BOTTOM)
+        same(px(132, ".end .h2", "margin-bottom"), ObSizes.END_BOTTOM)
     }
 
     private fun onboardingIcons(): List<File> =
