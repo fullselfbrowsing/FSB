@@ -45,7 +45,11 @@ class OnboardingWiringTest {
         // The planes not in focus: nothing reads them and focus cannot enter, as under the splash.
         assertTrue(code.contains("clearAndSetSemantics { }.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()"))
         assertTrue(code.contains("if (live) Modifier.semantics { paneTitle = named } else Modifier.inert()"))
-        assertTrue(code.contains("if (live) Modifier.verticalScroll(scrolls[i]) else Modifier"))
+        // Every plane keeps its scroll and its offset; only the plane in focus scrolls, and `inert()` comes first, so it
+        // clears the scroll's semantics on the others (review WR-05).
+        val scroll = code.indexOf(".verticalScroll(scrolls[i], enabled = live)")
+        assertTrue(scroll >= 0 && code.indexOf("else Modifier.inert()") in 0 until scroll)
+        assertFalse(code.contains("Modifier.verticalScroll(scrolls[i]) else Modifier"))
         assertTrue(code.contains(".zIndex(host.camera.zOrder(i))"))
         // Shrink to fit as the Small pages do, at the phone's own width and no larger than its share of the design's,
         // drawn from the top-left in every language (D-10, review CR-01).

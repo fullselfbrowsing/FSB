@@ -516,7 +516,10 @@ internal fun OnboardingScreen(
                                 alpha = styles.plane[i].value(styles.clock.longValue)
                                 compositingStrategy = CompositingStrategy.ModulateAlpha
                             }
-                            .then(if (live) Modifier.verticalScroll(scrolls[i]) else Modifier),
+                            // Every plane keeps its scroll, so a scrolled plane keeps its offset as it flies and its
+                            // range stays measured; only the plane in focus takes a scroll. `inert()` above clears the
+                            // scroll's semantics on the others (review WR-05).
+                            .verticalScroll(scrolls[i], enabled = live),
                         measurePolicy = policy,
                     )
                 }
