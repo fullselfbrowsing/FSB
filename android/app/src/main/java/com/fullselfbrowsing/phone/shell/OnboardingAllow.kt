@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
 import android.graphics.BlurMaskFilter
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -49,9 +50,13 @@ import kotlinx.coroutines.delay
  * Allow (design/fsb/onboarding/html/Main.html lines 316-352; D-16, L1-L6): the code's computer, FSB and this phone in
  * the Flow row, three facts, the pairing's message, its button and the foot. The pairing goes out only on the person's
  * tap, through the service's beginPair, or through PendingPair while the service is still starting; Allow never opens
- * Android's settings, since Access already turned FSB on. The token stays in OnboardingModel: the screen shows only the
- * computer's address, for a Wi-Fi code (UI-SPEC "What the screen may show").
+ * Android's settings, and with FSB off it sends the person back to Access (review WR-51). A code PendingPair cannot
+ * write leaves Allow as it was (review IN-57). The token stays in OnboardingModel: the screen shows only the computer's
+ * address, for a Wi-Fi code (UI-SPEC "What the screen may show").
  */
+
+/** Allow's log tag. Only an error's class is logged here, never the code. */
+private const val TAG = "FsbPairAllow"
 
 /** The Flow row's metrics, each from its Main.html line, where 1 px is 1 dp (D-05). */
 internal object FlowSizes {
@@ -188,8 +193,12 @@ internal fun AllowStep(host: OnboardingHost, model: OnboardingModel, actions: On
         val begin: ((ParsedQr) -> Boolean)? = running?.let { service ->
             { code: ParsedQr -> service.beginPair(code.token, code.dial, code.purpose, code.fingerprint) }
         }
+        // A full or read-only disk must not end the process the accessibility service shares: the code stays unsaved,
+        // Allow stays as it was, and only the error's class is logged (review IN-57).
         val state = model.allow(System.currentTimeMillis(), begin) { code ->
-            PendingPair.save(context.filesDir, code.token, code.dial, code.purpose, code.exp, code.fingerprint)
+            runCatching { PendingPair.save(context.filesDir, code.token, code.dial, code.purpose, code.exp, code.fingerprint) }
+                .onFailure { error -> Log.w(TAG, "Pairing code not saved: ${error.javaClass.simpleName}") }
+                .isSuccess
         }
         host.update { if (state == PairState.Expired) it.expire() else it.pairing(state) }
     }

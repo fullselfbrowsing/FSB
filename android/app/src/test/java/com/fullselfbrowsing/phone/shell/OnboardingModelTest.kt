@@ -84,7 +84,7 @@ class OnboardingModelTest {
         val model = OnboardingModel()
         var calls = 0
         val begin: (ParsedQr) -> Boolean = { calls++; true }
-        val savePending: (ParsedQr) -> Unit = { calls++ }
+        val savePending: (ParsedQr) -> Boolean = { calls++; true }
         // Nothing read yet.
         assertEquals(PairState.Expired, model.allow(1_000L, begin, savePending))
         assertEquals(PairState.Expired, model.allow(1_000L, null, savePending))
@@ -102,11 +102,31 @@ class OnboardingModelTest {
         assertTrue(model.read(code(), 1_000L))
         val saved = mutableListOf<ParsedQr>()
         // The expiry itself is still in time, as PairingPayload reads it.
-        assertEquals(PairState.Busy, model.allow(2_000L, null) { saved += it })
+        assertEquals(PairState.Busy, model.allow(2_000L, null) { saved += it; true })
         assertEquals(1, saved.size)
         assertSame(model.scanned, saved.single())
         assertEquals("abc", saved.single().token)
         assertEquals("ws://127.0.0.1:7225", saved.single().dial)
+    }
+
+    @Test fun aCodeThatCannotBeSavedLeavesAllowToBeTappedAgain() {
+        // Review IN-57: a full or read-only disk. Nothing was sent, so Allow stays Idle and no binding is this pairing's.
+        HandsetState.bindingVersion.value = 5L
+        val model = OnboardingModel()
+        assertTrue(model.read(code(), 1_000L))
+        assertEquals(PairState.Idle, model.allow(1_500L, null) { false })
+        assertFalse(model.paired(true, 6L))
+        // The code stays, so the next tap can still keep it and send it.
+        assertNotNull(model.scanned)
+        assertEquals(PairState.Busy, model.allow(1_600L, null) { true })
+        assertTrue(model.paired(true, 6L))
+        // Leaving after a save that failed has nothing to withdraw.
+        val failed = OnboardingModel()
+        assertTrue(failed.read(code(), 1_000L))
+        assertEquals(PairState.Idle, failed.allow(1_500L, null) { false })
+        val withdrawn = mutableListOf<Long>()
+        failed.withdraw { withdrawn += it }
+        assertTrue(withdrawn.isEmpty())
     }
 
     @Test fun allowRecordsTheVersionBeforeBeginning() {
@@ -122,7 +142,7 @@ class OnboardingModelTest {
             // The service binds before it answers.
             HandsetState.bindingVersion.value = 6L
             true
-        }, savePending = { fail("the service is running") })
+        }, savePending = { fail("the service is running"); false })
         assertEquals(PairState.Busy, result)
         assertEquals(5L, seen)
         assertTrue(model.paired(true, 6L))
@@ -135,7 +155,7 @@ class OnboardingModelTest {
         val model = OnboardingModel()
         assertTrue(model.read(code(), 1_000L))
         var saved = 0
-        assertEquals(PairState.Expired, model.allow(1_500L, begin = { false }, savePending = { saved++ }))
+        assertEquals(PairState.Expired, model.allow(1_500L, begin = { false }, savePending = { saved++; true }))
         assertEquals(0, saved)
     }
 
@@ -145,7 +165,7 @@ class OnboardingModelTest {
         assertTrue(model.read(code(), 1_000L))
         model.freeze(frame())
         assertNotNull(model.frozen)
-        assertEquals(PairState.Busy, model.allow(1_500L, begin = { true }, savePending = {}))
+        assertEquals(PairState.Busy, model.allow(1_500L, begin = { true }, savePending = { true }))
         HandsetState.pairFailed.value = true
         // Don't pair, or any other way back to Pair while it is in flight, withdraws the pairing sent at version 5,
         // once, and drops the code with it (review CR-51, D-24).
@@ -160,7 +180,7 @@ class OnboardingModelTest {
         model.withdraw { withdrawn += it }
         assertEquals(listOf(5L), withdrawn)
         // Allow has nothing to send now.
-        assertEquals(PairState.Expired, model.allow(1_500L, begin = { fail("no code"); true }, savePending = { fail("no code") }))
+        assertEquals(PairState.Expired, model.allow(1_500L, begin = { fail("no code"); true }, savePending = { fail("no code"); false }))
 
         // Leaving with nothing in flight, as Scan a fresh code does, forgets the code alone.
         assertTrue(model.read(code(), 1_000L))

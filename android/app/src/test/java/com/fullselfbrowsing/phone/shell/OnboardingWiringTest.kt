@@ -337,6 +337,20 @@ class OnboardingWiringTest {
         assertTrue(started.substringBefore("} else if").contains("beginPair(pending.token, pending.dial, pending.purpose, pending.fingerprint)"))
     }
 
+    @Test fun aCodeThatCannotBeSavedEndsNoProcess() {
+        // Review IN-57: the write runs on the main thread of the process the accessibility service shares, so a failure
+        // is caught, answered as not kept, and logged by its class alone, never with the code.
+        val allow = code(repoFile("$shell/OnboardingAllow.kt"))
+        val tap = allow.substringAfter("fun allow() {", "").substringBefore("\n    }\n")
+        val save = tap.substringAfter("model.allow(", "")
+        assertTrue(save, save.contains("runCatching { PendingPair.save(context.filesDir, code.token, code.dial, code.purpose, code.exp, code.fingerprint) }"))
+        assertTrue(save, save.contains(".onFailure { error -> Log.w(TAG, \"Pairing code not saved: \${error.javaClass.simpleName}\") }"))
+        assertTrue(save, save.contains(".isSuccess"))
+        val logs = allow.lines().filter { it.contains("Log.") }
+        assertEquals(1, logs.size)
+        for (banned in listOf("token", "dial", "fingerprint", "error.message", "\$error\"", "\$code")) assertFalse(banned, logs.single().contains(banned))
+    }
+
     @Test fun allowWithFsbOffGoesBackToAccessInsteadOfSavingACode() {
         // Review WR-51: with no service running and FSB off, nothing would send a saved code. Allow pairing sends the
         // person back to Access before the model is asked, so no code is saved and no Pairing is shown.

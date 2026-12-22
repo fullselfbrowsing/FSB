@@ -82,16 +82,18 @@ internal class OnboardingModel : ViewModel() {
      * - With no code, or a code that ran out, it is [PairState.Expired] and nothing is called.
      * - Otherwise the binding version is recorded first, so the binding the request leads to is the one [paired] sees.
      * - With no running service ([begin] is null), the code is kept for it through [savePending]: [PairState.Busy].
+     *   When it could not be kept, nothing was sent: [PairState.Idle], so Allow can be tapped again (review IN-57).
      * - Otherwise [begin] sends it: [PairState.Busy], or [PairState.Expired] when the service refused a token already
      *   used.
      */
-    fun allow(now: Long, begin: ((ParsedQr) -> Boolean)?, savePending: (ParsedQr) -> Unit): PairState {
+    fun allow(now: Long, begin: ((ParsedQr) -> Boolean)?, savePending: (ParsedQr) -> Boolean): PairState {
         val qr = scanned ?: return PairState.Expired
         if (now > qr.exp) return PairState.Expired
         sent = HandsetState.bindingVersion.value
         if (begin == null) {
-            savePending(qr)
-            return PairState.Busy
+            if (savePending(qr)) return PairState.Busy
+            sent = -1L
+            return PairState.Idle
         }
         return if (begin(qr)) PairState.Busy else PairState.Expired
     }
