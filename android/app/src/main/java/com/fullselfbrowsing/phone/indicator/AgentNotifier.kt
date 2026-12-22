@@ -118,14 +118,8 @@ class AgentNotifier(
         return builder.build()
     }
 
-    /**
-     * The app, from the agent notification and the stopped one. With SINGLE_TOP, as every sender to it has, an open
-     * screen gets the intent and stays where it is; CLEAR_TOP alone finished it and started a new one, which lost an
-     * open onboarding and its pairing (review WR-56).
-     */
-    private fun openControls(): PendingIntent = PendingIntent.getActivity(service, CONTROLS_REQUEST,
-        Intent(service, ConsentActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+    private fun openControls(): PendingIntent = PendingIntent.getActivity(service, 2,
+        Intent(service, ConsentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     fun setActing() {
@@ -153,14 +147,7 @@ class AgentNotifier(
         const val ID = 7225
         private const val STOPPED_ID = 7226
 
-        /** 1 (Kill) and 7 (open controls) are taken here, 3, 4 and 5 by RequestNotifier, and 2 is left unused. */
+        /** 1 (Kill) and 2 (open controls) are taken here, and 3, 4 and 5 by RequestNotifier. */
         private const val REPOST_REQUEST = 6
-
-        /**
-         * Open controls, since review WR-56. Not 2, which older builds sent with CLEAR_TOP alone: FLAG_UPDATE_CURRENT
-         * replaces only the extras of a record Android still holds, so a record left from before an update would keep
-         * those flags.
-         */
-        private const val CONTROLS_REQUEST = 7
     }
 }
