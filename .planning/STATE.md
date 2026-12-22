@@ -5,15 +5,15 @@ milestone_name: Whole architecture
 current_phase: 13
 current_phase_name: Settings
 status: executing
-stopped_at: Completed 13-03-PLAN.md
-last_updated: "2026-12-22T21:09:28.605Z"
-last_activity: 2026-12-22 -- Plan 13-03 complete (the Settings icons, palette and motion constants)
+stopped_at: Completed 13-04-PLAN.md
+last_updated: "2026-12-22T21:16:04.033Z"
+last_activity: 2026-12-22 -- Plan 13-04 complete (Settings writes on tap and the page stack)
 progress:
   total_phases: 13
   completed_phases: 11
   total_plans: 78
-  completed_plans: 61
-  percent: 78
+  completed_plans: 62
+  percent: 79
 ---
 
 # Project State
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 13 (Settings) — EXECUTING
-Plan: 4 of 16
+Plan: 5 of 16
 Status: Ready to execute
-Last activity: 2026-12-22 -- Plan 13-03 complete (the Settings icons, palette and motion constants)
-Progress: [████████░░] 78%
+Last activity: 2026-12-22 -- Plan 13-04 complete (Settings writes on tap and the page stack)
+Progress: [████████░░] 79%
 
 **Current Phase:** 13
 **Current Phase Name:** Settings
@@ -80,6 +80,7 @@ Progress: [████████░░] 78%
 | Phase 13 P01 | 7min | 2 tasks | 16 files |
 | Phase 13 P02 | 7min | 2 tasks | 5 files |
 | Phase 13 P03 | 12min | 2 tasks | 14 files |
+| Phase 13 P04 | 6min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -150,6 +151,8 @@ Progress: [████████░░] 78%
 - [Phase 13]: 13-03: the light Kill note colour is SettingsPalette.KILL_WARN_LIGHT (#a14f04); dark reads warningHue() at the use site; SettingsPalette's constructor is private, so only Dark and Light exist
 - [Phase 13]: 13-03: the 11 ic_st_ drawables were generated from their svg lines; ic_ob_bell and ic_ob_check are reused and ic_back, ic_chevron and ic_shield_half match no design path; only ic_st_back is autoMirrored, so Back needs no autoMirror() modifier
 - [Phase 13]: 13-03: SettingsMotion adds MENU_ORIGIN_X .9, PICTURE_OFF_ALPHA .38 and HUSH_LOW_ALPHA .45, and SettingsSizes adds the menu and confirm padding, switch radius and border and Back's radius, each pinned to the CSS by SettingsParityTest
+- [Phase 13]: 13-04: a Settings choice is written on tap through SettingsWrites.phone/look (fresh read, one lock, then TelemetryGate.check and DebugLog.follow), launched by settingsWrite (UNDISPATCHED, NonCancellable + IO) from the panel's scope
+- [Phase 13]: 13-04: the Settings stack is SettingsRoute string keys behind SettingsStack.Saver; push goes back to a route already lower down so each key is in the stack once, and restore rebuilds through push from Home
 
 ### Roadmap Evolution
 
@@ -244,6 +247,6 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 
 ## Session Continuity
 
-Last session: 2026-12-22T21:09:28.600Z
-Stopped at: Completed 13-03-PLAN.md
-Resume file: .planning/phases/13-settings/13-04-PLAN.md
+Last session: 2026-12-22T21:16:00.323Z
+Stopped at: Completed 13-04-PLAN.md
+Resume file: .planning/phases/13-settings/13-05-PLAN.md
