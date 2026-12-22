@@ -396,16 +396,24 @@ class LicencesTest {
         assertEquals("1. Definitions.", apache[2])
     }
 
+    /**
+     * D-26, D-27: Legal opens Open-source licences, its last row after the two policies, and the host routes the list
+     * and each licence's text as pages of the Settings stack. The home has no licences row of its own.
+     */
     @Test
-    fun theSettingsTabOpensTheListDirectlyAboveTheVersion() {
-        val lines = repoFile("$shell/SettingsTab.kt").readLines()
-        val version = lines.indexOfFirst { it.trim().startsWith("VersionLine(") }
-        assertTrue(version > 0)
-        // The last row of its card's list, whose brace closes between the two.
-        assertEquals(listOf("LicencesRow()", "}"), lines.subList(version - 2, version).map { it.trim() })
-        assertEquals(1, lines.count { it.contains("LicencesRow()") })
-        val data = lines.indexOfFirst { it.contains("Group(SettingsCopy.HELP)") }
-        assertTrue(data in 0 until version - 1)
+    fun legalOpensTheListAndTheHostRoutesItsTexts() {
+        val privacy = repoFile("$shell/PrivacyPages.kt").readText()
+        assertTrue(privacy.contains("internal fun LegalPage("))
+        val legal = privacy.substringAfter("internal fun LegalPage(").substringBefore("\n}\n")
+        val policy = legal.indexOf("HelpLinks.PRIVACY")
+        assertTrue(policy >= 0)
+        assertTrue(legal.indexOf("SettingsRow(OpenSourceLicences.TITLE") > policy)
+        assertFalse(repoFile("$shell/SettingsTab.kt").readText().contains("LicencesRow()"))
+        val host = repoFile("$shell/SettingsHost.kt").readText()
+        assertTrue(host.contains("SettingsRoute.Licences -> LicencesPage("))
+        assertTrue(host.contains("is SettingsRoute.LicenceText -> LicenceTextPage("))
+        // The list opens an entry's text by its name, which the text page looks up again.
+        assertTrue(host.contains("LicencesPage(status, scroll, back) { open(SettingsRoute.LicenceText(it)) }"))
     }
 
     @Test

@@ -151,7 +151,7 @@ class OnboardingWiringTest {
         val tab = code(repoFile("$shell/SettingsTab.kt"))
         assertEquals(1, Regex("internal fun notificationsTapped\\(context: Context, activity: ConsentActivity\\?\\)").findAll(tab).count())
         assertTrue(tab.contains("internal fun agentNotificationShows(): Boolean?"))
-        assertTrue(tab.contains("Toggle(SettingsCopy.NOTIFICATIONS, shows == true) { notificationsTapped(context, activity) }"))
+        assertTrue(tab.contains("SwitchRow(SettingsCopy.NOTIFICATIONS, shows == true, R.drawable.ic_ob_bell, DpSize(15.8.dp, 18.dp)) { notificationsTapped(context, activity) }"))
         assertEquals(1, Regex(Regex.escape("startActivity(")).findAll(tab).count())
     }
 

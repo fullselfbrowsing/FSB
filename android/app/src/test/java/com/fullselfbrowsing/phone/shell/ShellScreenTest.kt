@@ -215,8 +215,13 @@ class ShellScreenTest {
     fun theOverviewIsTheOneTabThatDoesNotScroll() {
         // Quick task 261221-i94: the owner wants all of it, Kill included, in view at once on any phone.
         val panel = repoFile("$shell/ControlPanel.kt")
-        assertTrue(panel.contains("if (tab == \"Overview\") OneScreen(places.getValue(tab), { Header(status) }) {"))
-        assertTrue(panel.contains("else Column(Modifier.fillMaxSize().verticalScroll(places.getValue(if (helping) HELP else tab)).padding(24.dp),"))
+        val overview = "if (tab == \"Overview\") OneScreen(places.getValue(tab), { Header(status) }) {"
+        val column = "else Column(Modifier.fillMaxSize().verticalScroll(places.getValue(tab)).padding(24.dp),"
+        assertTrue(panel.contains(overview))
+        assertTrue(panel.contains(column))
+        // Settings scrolls in its own page, between the two, and is not nested in the other tabs' column (D-29).
+        val settings = panel.indexOf("else if (tab == \"Settings\") SettingsHost(")
+        assertTrue(settings in panel.indexOf(overview) until panel.indexOf(column))
         // A message, which can stay for as long as a video takes to save, goes under it and not over Kill. It is the same one on every tab.
         assertTrue(panel.contains("val message = remember(bin) { movableContentOf { at: Modifier ->"))
         assertTrue(panel.contains("if (tab != \"Overview\") message(Modifier.align(Alignment.BottomCenter))\n            }\n            if (tab == \"Overview\") message(Modifier)\n"))
@@ -333,32 +338,37 @@ class ShellScreenTest {
         assertTrue(consent.contains("private fun Shell() {"))
     }
 
+    /**
+     * D-29: the Settings pages are a stack the panel keeps beside its tab, with a holder for each page's place. Back
+     * pops one page in the host; tapping Settings on a Settings page returns to the home; another tab keeps the page.
+     * A request for Safeguard leaves the player and the pairing page, and keeps the Settings page that was open.
+     */
     @Test
-    fun helpAndGuidedSetupStackOverSettingsAndBackUnstacksThem() {
+    fun settingsPagesStackInThePanelAndTheTabReturnsHome() {
         val panel = repoFile("$shell/ControlPanel.kt")
-        assertTrue(panel.contains("else -> if (helping) HelpScreen({ helping = false }) { guided = true }"))
-        assertTrue(panel.contains("BackHandler(helping && !guided) { helping = false }"))
+        assertTrue(panel.contains("var settings by rememberSaveable(stateSaver = SettingsStack.Saver) { mutableStateOf(SettingsStack.home()) }"))
+        assertTrue(panel.contains("val settingsPages = rememberSaveableStateHolder()"))
         assertTrue(panel.contains("BackHandler(guided) { guided = false }"))
-        // A tab leaves Help, and so does a request for Safeguard, which also leaves the pairing page.
-        assertTrue(panel.contains("NavigationBarItem(tab == name, { helping = false; tab = name }"))
-        val asked = panel.substringAfter("handledRulesRequests[owner] = rulesRequest").substringBefore("tab = \"Safeguard\"")
-        for (step in listOf("watching = null", "helping = false", "guided = false")) assertTrue(step, asked.contains(step))
+        assertTrue(panel.contains("if (name == \"Settings\" && tab == \"Settings\") settings = settingsPages.settle(settings, SettingsStack.home())"))
         // Each tab keeps its own place on its page.
-        assertTrue(panel.contains("val places = (TABS + HELP).associateWith { rememberScrollState() }"))
+        assertTrue(panel.contains("val places = TABS.associateWith { rememberScrollState() }"))
+        val asked = panel.substringAfter("handledRulesRequests[owner] = rulesRequest").substringBefore("tab = \"Safeguard\"")
+        for (step in listOf("watching = null", "guided = false")) assertTrue(step, asked.contains(step))
+        assertFalse(asked.contains("helping"))
+        // Help is a page of the stack now, so the panel has no Help flag or place of its own (D-25).
+        assertFalse(panel.contains("helping"))
+        assertFalse(Regex("\\bHELP\\b").containsMatchIn(panel))
+        assertTrue(repoFile("$shell/SettingsHost.kt").contains("BackHandler(stack.size > 1)"))
     }
 
     @Test
-    fun theSettingsTabSitsInThePanelUnderItsSaveBar() {
-        // Quick task 261216-hhy, Task 2.
+    fun theSettingsTabSavesAsItIsTapped() {
+        // D-28: no draft and no Save bar. Each page writes its choice as it is tapped (SettingsWrites).
         val panel = repoFile("$shell/ControlPanel.kt")
-        // One draft for the Settings tab, under the unchanged Save bar.
-        assertTrue(panel.contains("val saved = savedSettings()"))
-        assertTrue(panel.contains("var draft by remember(saved) { mutableStateOf(saved) }"))
-        assertTrue(panel.contains("else SettingsTab(draft, binding, now, { helping = true }) { draft = it }\n"))
-        assertTrue(panel.contains("if (draft != saved)"))
-        // Save writes off the main thread, then says so.
-        assertTrue(panel.contains("val saving = draft\n                    scope.launch {\n                        withContext(Dispatchers.IO) { saving.save(context) }\n                        Toast.makeText(context, ShellCopy.SAVED, Toast.LENGTH_SHORT).show()"))
-        assertFalse(panel.contains("draft.save(context)"))
+        for (gone in listOf("savedSettings", "draft", "ShellCopy.UNSAVED", "ShellCopy.DISCARD", "ShellCopy.SAVED", "ShellCopy.SAVE",
+            "saving.save(context)")) {
+            assertFalse(gone, panel.contains(gone))
+        }
         // The Overview: Disconnected and Reconnect while a drop waits for the owner.
         val overview = repoFile("$shell/OverviewTab.kt")
         assertTrue(overview.contains("val waiting by HandsetState.waiting.collectAsState()"))
@@ -371,12 +381,15 @@ class ShellScreenTest {
     }
 
     /**
-     * Android 13 and later say nothing to the app when a chosen language is the one it is already in, so Save would
-     * leave "Unsaved changes" up. A JVM test has no LocaleManager: this holds the wiring, android/DEVICE-GAP.md the check.
+     * There is no Save: a language applies as it is tapped, and the Language page reads the choice again after the
+     * activity is made again, and after a choice Android 13 and later say nothing to the app about, one that is the
+     * language it is already in. A JVM test has no LocaleManager: this holds the wiring, android/DEVICE-GAP.md the check.
      */
     @Test
     fun theSavedLanguageIsReadAgainAfterEveryChoice() {
-        val saved = repoFile("$shell/SettingsTab.kt").substringAfter("internal fun savedSettings()").substringBefore("\n}\n")
+        val pages = repoFile("$shell/SettingsPages.kt")
+        assertTrue(pages.contains("internal fun LanguagePage("))
+        val saved = pages.substringAfter("internal fun LanguagePage(").substringBefore("\n}\n")
         assertTrue(saved.contains("val choices by Languages.choices.collectAsState()"))
         assertTrue(saved.contains("remember(LocalConfiguration.current, choices) { Languages.chosen(context) }"))
         val choose = repoFile("$shell/Languages.kt").substringAfter("fun choose(").substringBefore("\n    }\n")

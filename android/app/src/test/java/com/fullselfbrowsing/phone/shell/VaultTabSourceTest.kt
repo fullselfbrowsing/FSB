@@ -29,9 +29,12 @@ class VaultTabSourceTest {
             "\"Vault\" -> VaultTab(",
         )) assertTrue(expression, panel.contains(expression))
         assertFalse(panel.contains("vault: () -> Unit"))
-        // Before the Settings branch, which is the else.
-        val branches = panel.substringAfter("when (tab) {")
-        assertTrue(branches.indexOf("\"Vault\" -> VaultTab(") in 0 until branches.indexOf("else -> if (helping)"))
+        // In the other tabs' column, after the Settings branch, which draws its own pages before that column.
+        val vault = panel.indexOf("\"Vault\" -> VaultTab(")
+        val settings = panel.indexOf("else if (tab == \"Settings\") SettingsHost(")
+        assertTrue(settings >= 0)
+        assertTrue(vault > panel.indexOf("when (tab) {"))
+        assertTrue(vault > settings)
     }
 
     @Test fun noVaultScreenKeepsCopiesOrLogsAndTheLockLogsNothing() {
