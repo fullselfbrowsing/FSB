@@ -937,11 +937,26 @@ private class PlanePads(val top: Dp, val end: Dp, val bottom: Dp, val start: Dp)
     }
 }
 
+/** The frame the design draws on (`.ob{width:384px}`, Main.html line 13). */
+private val DESIGN_WIDTH = 384.dp
+
+/**
+ * The size to draw a step's column at, as the design's Small pages draw it (D-10): its height at the phone's own column
+ * [width], unscaled, as a share of [space], and never a larger share than [width] is of [designWidth], the column's
+ * width in the design. [least] is the column's least height when laid out that wide. Below [smallest], the Overview's
+ * fit, which is null when only a scroll helps.
+ */
+internal fun planeScale(space: Int, width: Int, designWidth: Int, smallest: Float, least: (width: Int) -> Int): Float? {
+    val byWidth = minOf(1f, width.toFloat() / designWidth)
+    val size = minOf(byWidth, space.toFloat() / least(width).coerceAtLeast(1))
+    return if (size >= smallest) size else fitSize(space, width, smallest, least)
+}
+
 /**
  * A plane: as large as the window, so a flight is cut off only at the window's edge (UD-1), with its column inside the
- * frame and its layer padding, whose 36 stays on the rail's side (R-5). The column shrinks to fit as `OneScreen`'s parts
- * do (D-10): laid out at the room over the scale and drawn at the scale from its top-left, in every language. When even
- * the smallest scale does not fit, it is laid out at full size and the plane scrolls.
+ * frame and its layer padding, whose 36 stays on the rail's side (R-5). The column is drawn at [planeScale]'s size, as
+ * the design's Small pages draw it (D-10): laid out at the room over the scale and drawn at the scale from its top-left,
+ * in every language. When even the smallest scale does not fit, it is laid out at full size and the plane scrolls.
  */
 private class PlanePolicy(private val pads: PlanePads, private val smallest: Float, private val insets: WindowInsets) : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
@@ -959,10 +974,14 @@ private class PlanePolicy(private val pads: PlanePads, private val smallest: Flo
         val view = constraints.minHeight
         val space = (view - top - bottom).coerceAtLeast(1)
         val column = measurables.firstOrNull()
-        val size = column?.let { body -> fitSize(space, width, smallest) { body.minIntrinsicHeight(it) } }
+        // The column's width in the design: 312 on Welcome and Done, 324 between.
+        val design = (DESIGN_WIDTH - pads.start - pads.end).roundToPx()
+        val size = column?.let { body -> planeScale(space, width, design, smallest) { body.minIntrinsicHeight(it) } }
         val body = column?.measure(
             if (size == null) Constraints(minWidth = width, maxWidth = width, minHeight = space)
-            else Constraints.fixed((width / size).toInt(), (space / size).roundToInt()),
+            // Rounded, not cut: a width over its share of the design's can come out a hair under the design's own (Access
+            // on a 336 dp phone at density 3: 828 / (828f / 972) is 971.99994), a pixel narrower than the design.
+            else Constraints.fixed((width / size).roundToInt(), (space / size).roundToInt()),
         )
         val tall = if (size == null && body != null) maxOf(view, top + body.height + bottom) else view
         val frameWidth = (constraints.maxWidth - frameLeft - frameRight).coerceAtLeast(0)

@@ -47,8 +47,11 @@ class OnboardingWiringTest {
         assertTrue(code.contains("if (live) Modifier.semantics { paneTitle = named } else Modifier.inert()"))
         assertTrue(code.contains("if (live) Modifier.verticalScroll(scrolls[i]) else Modifier"))
         assertTrue(code.contains(".zIndex(host.camera.zOrder(i))"))
-        // Shrink to fit, drawn from the top-left in every language (D-10).
-        assertTrue(code.contains("fitSize(space, width, smallest)"))
+        // Shrink to fit as the Small pages do, at the phone's own width and no larger than its share of the design's,
+        // drawn from the top-left in every language (D-10, review CR-01).
+        assertTrue(code.contains("planeScale(space, width, design, smallest)"))
+        assertTrue(code.contains("val design = (DESIGN_WIDTH - pads.start - pads.end).roundToPx()"))
+        assertTrue(code.contains("Constraints.fixed((width / size).roundToInt(), (space / size).roundToInt())"))
         assertTrue(code.contains("val smallest = (.6f / density.fontScale).coerceIn(.5f, .6f)"))
         assertTrue(code.contains("transformOrigin = TransformOrigin(0f, 0f)"))
         assertTrue(code.contains("body.placeWithLayer(left, top)"))
