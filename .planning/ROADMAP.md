@@ -28,6 +28,7 @@ Granularity is standard. Mode is mvp. Execution is sequential and YOLO: log a mi
 - [x] **Phase 9: Session playback** - Watch a recorded session on the phone: a still at every agent action with FSB's overlay re-drawn live, in place of the action replay (completed 2026-12-11)
 - [ ] **Phase 10: One server** - One MCP server where a paired phone is another browser, on the vendored server moved to upstream 0.95.0
 - [ ] **Phase 11: Redesign** - The whole app rebuilt to the owner's design of 21 December 2026, with its new features and in 14 languages
+- [ ] **Phase 12: Onboarding** - The first screens rebuilt as the owner's five-step onboarding of 22 December 2026, which every later pairing goes through too
 
 ## Phase Details
 
@@ -409,6 +410,7 @@ RD-LONGACTION and RD-FCM stay open and are not in this phase. (2026-12-15: both 
 | 9. Session playback | 3/3 | Complete    | 2026-12-11 |
 | 10. One server | 7/7 | In Progress | - |
 | 11. Redesign | 12/12 | In Progress | - |
+| 12. Onboarding | 0/0 | Not started | - |
 
 Split work, not a second mapping: The separate listener for TS-LAN is proven in Phase 2; that ID closes in Phase 8, when the listener starts in production and the phone dials it. TS-REPO closes in Phase 2 and is re-checked in Phase 1 and Phase 7. The server half of TS-QR and TS-NEARBY is proven in Phase 2; those IDs close in Phase 3. TOOL-A16, TOOL-A17, and TOOL-A18 stay unadvertised in Phase 3, and were closed on 2026-12-15 as refusals on every phone. RD-DESIGN closes in Phase 3; later surfaces reuse those tokens.
 
@@ -443,6 +445,21 @@ Plans:
 - [x] 11-11-PLAN.md — Languages
 - [x] 11-12-PLAN.md — Review, documents and the device record
 
+### Phase 12: Onboarding
+**Goal**: A new install opens on the owner's onboarding of 22 December 2026, built 1:1: Welcome, Access, Pair, Allow and Done on one z-axis, in light and dark, and every later pairing goes through the same steps
+**Depends on**: Phase 11
+**Requirements**: none new; the owner's design (`design/fsb/onboarding/`) and their four answers of 2026-12-22 are the contract (12-CONTEXT.md)
+**Success Criteria** (what must be TRUE):
+  1. Each step and state matches the design's picture on a 384 x 832 dp screen in light and dark, and all five steps fit a 360 x 640 dp phone without scrolling
+  2. The steps move by their buttons, a vertical swipe and the step rail, flying through what was pressed or scanned as the extension's onboarding does; with Reduce Motion they fade
+  3. Access holds until FSB is on in Accessibility; Pair reads the code with the camera inside the step; Allow pairs and shows Paired, a computer out of reach, or an expired code; Done shows the setup, or that it was skipped
+  4. The onboarding shows until it is done or skipped, and after that the app opens on Overview; Overview's Pair, Pair again and Guided setup open the onboarding, and the old scan screen and review page are gone
+  5. Every word is in English and 13 more languages
+**Plans**: TBD
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 12 to break down)
+
 ## Progress
 
 **Execution Order:**
@@ -461,3 +478,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 9. Session playback | 3/3 | Complete | 2026-12-11 |
 | 10. One server | 7/7 | In Progress | - |
 | 11. Redesign | 12/12 | In Progress | - |
+| 12. Onboarding | 0/0 | Not started | - |
