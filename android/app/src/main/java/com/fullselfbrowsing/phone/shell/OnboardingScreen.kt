@@ -85,8 +85,17 @@ private val PLANES = ObStep.entries.size
 /** What a moment feels like (UD-7): [Confirm] for a code read and for Paired, [Tick] for a swipe that moves and a rail move. */
 internal enum class ObHaptic { Confirm, Tick }
 
-/** What the onboarding does beyond its stage: Skip setup, Explore FSB, and leave from Welcome (D-19). 12-05 adds the camera's. */
-internal class OnboardingActions(val skip: () -> Unit, val explore: () -> Unit, val leave: () -> Unit)
+/**
+ * What the onboarding does beyond its stage: Skip setup, Explore FSB, and leave from Welcome (D-19); and for Pair, the
+ * camera question and App info, which only the activity asks and opens (D-20, Pattern 8). The step never asks itself.
+ */
+internal class OnboardingActions(
+    val skip: () -> Unit,
+    val explore: () -> Unit,
+    val leave: () -> Unit,
+    val askCamera: () -> Unit,
+    val cameraSettings: () -> Unit,
+)
 
 /** The stage a step body draws on. */
 internal val LocalObHost: ProvidableCompositionLocal<OnboardingHost> = staticCompositionLocalOf { error("Not on the onboarding stage") }
@@ -140,6 +149,18 @@ internal class OnboardingHost(start: Onboarding, reduced: Boolean) {
     /** Wakes the frame loop, the design's `kick()`. */
     val kicks = Channel<Unit>(Channel.CONFLATED)
 
+    /**
+     * True while nothing flies: false from a [kick] until the frame loop's engine reports rest. Pair lets its frozen
+     * camera frame go only once this is true again off Pair, so the picture flies away whole (Pattern 7).
+     */
+    var resting: Boolean by mutableStateOf(true)
+
+    /**
+     * Called with the step being left and the step being entered, before a step change applies, while the old step's
+     * plane is still the current one. Pair freezes its camera picture here, so the picture flies (Pattern 7).
+     */
+    val leaving: MutableList<(from: ObStep, to: ObStep) -> Unit> = mutableListOf()
+
     private var reducedMotion by mutableStateOf(reduced)
 
     /** Remove animations is on: the flights are fades, the bloom is not drawn and the stage's loops stop (D-09). */
@@ -166,6 +187,7 @@ internal class OnboardingHost(start: Onboarding, reduced: Boolean) {
         val was = flow
         val next = change(was)
         if (next == was) return
+        if (next.step != was.step) for (hook in leaving.toList()) hook(was.step, next.step)
         flow = next
         if (next.step != was.step) {
             camera.set(next.step.ordinal, instant = false, now = System.nanoTime() / 1e6)
@@ -199,6 +221,8 @@ internal class OnboardingHost(start: Onboarding, reduced: Boolean) {
     }
 
     fun kick() {
+        // Not at rest from now: whatever waits for rest waits for this kick's frames too.
+        resting = false
         kicks.trySend(Unit)
     }
 
@@ -325,6 +349,7 @@ internal fun OnboardingScreen(
     LaunchedEffect(host) {
         while (true) {
             host.kicks.receive()
+            host.resting = false
             var last = System.nanoTime() / 1e6
             do {
                 val moving = withFrameNanos { nanos ->
@@ -334,6 +359,7 @@ internal fun OnboardingScreen(
                     host.camera.frame(t, dt).also { host.tick.longValue++ }
                 }
             } while (moving)
+            host.resting = true
         }
     }
 

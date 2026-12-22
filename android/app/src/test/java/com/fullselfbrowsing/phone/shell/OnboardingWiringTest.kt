@@ -187,6 +187,57 @@ class OnboardingWiringTest {
         assertTrue(versionLine.contains("R.drawable.ic_version"))
     }
 
+    /** Plan 12-05: Pair asks for the camera only through the activity, and the code it reads stays in the model. */
+    @Test fun pairAsksThroughTheActivityAndKeepsTheTokenInTheModel() {
+        val pair = code(repoFile("$shell/OnboardingPair.kt"))
+        for (pin in listOf(
+            // The camera question and App info are the activity's; a camera granted meanwhile goes live on return
+            // (D-20, Pattern 8, T-12-20).
+            "actions.askCamera()",
+            "actions.cameraSettings()",
+            "LifecycleEventEffect(Lifecycle.Event.ON_RESUME)",
+            "Manifest.permission.CAMERA",
+            // The code read goes through the model, which parses and keeps it; the frame is frozen and let go there
+            // (T-12-16, T-12-17, T-12-18).
+            "model.read(",
+            "model.freeze(",
+            "model.releaseFrame()",
+            "snapshotFlow { host.resting }.first { it }",
+            "host.leaving += freeze",
+            // The read's haptic, the advance 900 ms later (line 626) and the agent roll (lines 614-622).
+            "ObHaptic.Confirm",
+            "OnboardingFlow.ADVANCE_MS",
+            "OnboardingFlow.rolled(",
+            // The plane's name (UD-6).
+            "ObPaneTitle(OnboardingCopy.PAIR_TITLE)",
+        )) assertTrue(pin, pair.contains(pin))
+        // The step asks for nothing itself and keeps the code nowhere but the model (T-12-17, T-12-20).
+        for (banned in listOf("rememberSaveable", "putExtra", "startActivity(", "rememberLauncherForActivityResult", "requestPermissions"))
+            assertFalse(banned, pair.contains(banned))
+        assertEquals(1, Regex("internal fun PairStep\\(").findAll(pair).count())
+        // The host: the activity's two camera actions, the leave hooks before a step change applies, and rest.
+        assertTrue(code.contains("val askCamera: () -> Unit"))
+        assertTrue(code.contains("val cameraSettings: () -> Unit"))
+        val update = code.substringAfter("fun update(change: (Onboarding) -> Onboarding) {", "").substringBefore("\n    }\n")
+        val hooks = update.indexOf("if (next.step != was.step) for (hook in leaving.toList()) hook(was.step, next.step)")
+        assertTrue(update, hooks >= 0 && hooks < update.indexOf("flow = next"))
+        assertTrue(code.contains("val leaving: MutableList<(from: ObStep, to: ObStep) -> Unit> = mutableListOf()"))
+        assertTrue(code.contains("resting = false\n        kicks.trySend(Unit)"))
+        assertTrue(code.contains("} while (moving)\n            host.resting = true"))
+        // The model keeps the code in memory only (T-12-17).
+        val model = code(repoFile("$shell/OnboardingModel.kt"))
+        for (banned in listOf("SavedStateHandle", "Bundle", "Log.", "putExtra", "rememberSaveable", "startActivity("))
+            assertFalse(banned, model.contains(banned))
+        // The camera is let go when the finder's scanner leaves, and no log line carries the code (T-12-18, T-12-19).
+        val scanner = code(repoFile("$shell/OnboardingScanner.kt"))
+        for (pin in listOf("provider.unbind(", "scanner.close()", "executor.shutdown()", "if (camera) ScannerView(",
+            "ImplementationMode.COMPATIBLE", "Barcode.FORMAT_QR_CODE", "STRATEGY_KEEP_ONLY_LATEST", "OnboardingFlow.FAILED_FRAMES"))
+            assertTrue(pin, scanner.contains(pin))
+        assertTrue(scanner.contains("val camera = active && live"))
+        assertFalse(scanner.lines().any { it.contains("Log.") && (it.contains("raw") || it.contains("token")) })
+        for (banned in listOf("FLAG_SECURE", "rememberSaveable", "putExtra")) assertFalse(banned, scanner.contains(banned))
+    }
+
     /** [file]'s text without its comment lines. */
     private fun code(file: File): String = file.readLines().filterNot { line ->
         val trimmed = line.trim()
