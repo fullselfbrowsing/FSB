@@ -43,7 +43,11 @@ internal object OpenSourceLicences {
     private const val ML_KIT_TEXT = "mlkit-third-party-licenses.txt"
     private const val AOSP = "The Android Open Source Project"
 
-    /** The list in the order the dialog shows it. Font Awesome is listed only when the app carries its vault glyph. */
+    /**
+     * The list in the order Open-source licences shows it. Font Awesome is listed always: the onboarding and Settings
+     * icons are its icons and always ship (D-40). [hasVaultGlyph], whether the app carries the vault glyph, only adds
+     * the vault icon to its credit.
+     */
     fun all(hasVaultGlyph: Boolean): List<Licence> = buildList {
         add(Licence("Jetpack Compose", "BOM 2026.11.01: UI 1.13.0, Material 3 1.5.0", APACHE, AOSP, listOf(APACHE_TEXT),
             listOf("androidx.compose:compose-bom:2026.11.01", "androidx.compose.ui:ui", "androidx.compose.material3:material3")))
@@ -104,9 +108,9 @@ internal object OpenSourceLicences {
             listOf("kotlin-xml-builder-LICENSE.txt"), emptyList()))
         add(Licence("Poppins", "Weights 100 and 900", "SIL Open Font License 1.1",
             "Copyright 2020 The Poppins Project Authors. The wordmark only.", listOf("ofl-1.1-poppins.txt"), emptyList()))
-        if (hasVaultGlyph) {
-            add(Licence("Font Awesome Free, icons", "", "CC BY 4.0",
-                "Icons by Fonticons, Inc. The vault icon is from 6.6.0. https://fontawesome.com/license/free", emptyList(), emptyList()))
-        }
+        val vault = if (hasVaultGlyph) ", and the vault icon, from 6.6.0" else ""
+        add(Licence("Font Awesome Free, icons", "", "CC BY 4.0",
+            "Icons by Fonticons, Inc.: the onboarding and Settings icons, from the owner's design$vault. " +
+                "https://fontawesome.com/license/free", emptyList(), emptyList()))
     }
 }

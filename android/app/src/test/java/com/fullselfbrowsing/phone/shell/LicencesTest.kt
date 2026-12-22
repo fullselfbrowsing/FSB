@@ -258,15 +258,31 @@ class LicencesTest {
     }
 
     @Test
-    fun fontAwesomeIsListedOnlyWithTheVaultGlyph() {
-        fun hasFontAwesome(list: List<Licence>) = list.any { it.name.contains("Font Awesome") }
-        assertTrue(hasFontAwesome(OpenSourceLicences.all(true)))
-        assertFalse(hasFontAwesome(OpenSourceLicences.all(false)))
-        assertEquals(OpenSourceLicences.all(false), OpenSourceLicences.all(true).filterNot { it.name.contains("Font Awesome") })
-        val glyph = repoFile(vaultGlyph).isFile
-        assertEquals(glyph, hasFontAwesome(OpenSourceLicences.all(glyph)))
-        // This task adds no Font Awesome file: its credit has no text in the app.
-        assertTrue(OpenSourceLicences.all(true).single { it.name.contains("Font Awesome") }.textAssets.isEmpty())
+    fun fontAwesomeIsListedAlwaysAndNamesTheVaultOnlyWithItsGlyph() {
+        // D-40: the onboarding and Settings icons are Font Awesome Free and always ship, so the credit is always listed.
+        fun fontAwesome(list: List<Licence>) = list.single { it.name.contains("Font Awesome") }
+        val withVault = fontAwesome(OpenSourceLicences.all(true))
+        val without = fontAwesome(OpenSourceLicences.all(false))
+        for (credit in listOf(withVault, without)) {
+            assertEquals("Font Awesome Free, icons", credit.name)
+            assertEquals("CC BY 4.0", credit.licence)
+            assertTrue(credit.notice, credit.notice.startsWith("Icons by Fonticons, Inc.: the onboarding and Settings icons"))
+            assertTrue(credit.notice, credit.notice.endsWith(". https://fontawesome.com/license/free"))
+            // No Font Awesome file is in the app: its credit has no text.
+            assertTrue(credit.textAssets.isEmpty())
+            assertTrue(credit.artifacts.isEmpty())
+        }
+        assertTrue(withVault.notice, withVault.notice.contains("Settings icons, from the owner's design, and the vault icon, from 6.6.0."))
+        assertFalse(without.notice, without.notice.contains("vault icon"))
+        // The glyph changes the credit's words and nothing else.
+        val others = { list: List<Licence> -> list.filterNot { it.name.contains("Font Awesome") } }
+        assertEquals(others(OpenSourceLicences.all(false)), others(OpenSourceLicences.all(true)))
+        assertEquals(OpenSourceLicences.all(false).size, OpenSourceLicences.all(true).size)
+        assertEquals(OpenSourceLicences.all(true).last(), withVault)
+        // The app carries the glyph, so the list it shows names the vault icon.
+        assertTrue(repoFile(vaultGlyph).isFile)
+        val source = repoFile("$shell/OpenSourceLicences.kt").readText()
+        assertFalse("the credit is not wrapped in the glyph's if", source.contains("if (hasVaultGlyph) {"))
     }
 
     @Test
@@ -297,6 +313,87 @@ class LicencesTest {
         assertTrue(source.contains("DialogProperties(usePlatformDefaultWidth = false)"))
         assertTrue(source.contains("LazyColumn"))
         assertTrue(source.contains("LinkRow(R.drawable.ic_file, OpenSourceLicences.TITLE, OpenSourceLicences.CAPTION)"))
+    }
+
+    @Test
+    fun thePagesLookTheGlyphUpByNameAndReadTextsOffTheMainThread() {
+        val source = repoFile("$shell/LicencePages.kt").readText()
+        assertTrue(source.contains("getIdentifier(\"ic_vault\", \"drawable\""))
+        assertFalse("the glyph may not exist, so R cannot name it", source.contains("R.drawable.ic_vault"))
+        val reads = Regex("""assets\.open\(""").findAll(source).map { it.range.first }.toList()
+        assertEquals(1, reads.size)
+        val io = blocks(source, "withContext(Dispatchers.IO) {")
+        assertEquals(1, io.size)
+        for (read in reads) assertTrue("assets.open at $read is inside withContext(Dispatchers.IO)", io.any { read in it })
+        val produce = source.indexOf("produceState<List<String>?>(null, entry) {")
+        assertTrue(produce in 0 until io.single().first)
+        // Each file is read on its own, so one that cannot be read leaves the others, and each is split on IO too.
+        val block = source.substring(io.single().first, io.single().last + 1)
+        assertTrue(block.contains("runCatching {"))
+        assertTrue(block.contains(".flatMap(::licenceParagraphs)"))
+        assertTrue(block.contains("\"\${OpenSourceLicences.DIRECTORY}/\$name\""))
+        // Never an empty page: Loading until the texts arrive, then the unreadable line when none could be read.
+        assertTrue(source.contains("read == null -> LicenceParagraph(OpenSourceLicences.LOADING)"))
+        assertTrue(source.contains("read.isEmpty() -> LicenceParagraph(SettingsCopy.LICENCE_UNREADABLE)"))
+        assertTrue(source.contains("LeftToRight {"))
+        // The pages are Settings pages, not a dialog over one.
+        for (gone in listOf("AlertDialog", "Dialog(", "TextButton", "LazyColumn", "OpenSourceLicences.CLOSE", "fontFamily = mono")) {
+            assertFalse(gone, source.contains(gone))
+        }
+        assertTrue(source.contains("SettingsPage(status, OpenSourceLicences.TITLE, back, scroll) {"))
+        assertTrue(source.contains("SettingsPage(status, licence?.let { licenceTitle(it.licence) } ?: OpenSourceLicences.TITLE, back, scroll) {"))
+        // An entry opens its text only when it has one (UD-10), by its name, which the route keeps.
+        assertTrue(source.contains("val hasText = entry.textAssets.isNotEmpty()"))
+        assertTrue(source.contains("LicenceRow(entry, if (hasText) ({ open(entry.name) }) else null)"))
+        // D-34: sans 13/19 muted paragraphs, 12 apart, breaking a long word with no hyphen.
+        assertTrue(source.contains("settingsText(13.sp, 19.sp, spacing = .15.sp, color = colors.onSurfaceVariant)"))
+        assertTrue(source.contains(".copy(lineBreak = LineBreak.Simple, hyphens = Hyphens.None)"))
+        assertTrue(source.contains("private val PARAGRAPH_GAP = 12.dp"))
+        assertTrue(source.contains("verticalArrangement = Arrangement.spacedBy(PARAGRAPH_GAP)"))
+        // ML Kit's notices are drawn a step at a time, near the end of the page only, never all in one frame.
+        assertTrue(source.contains("private const val PARAGRAPH_STEP = 40"))
+        assertTrue(source.contains("derivedStateOf { scroll.maxValue - scroll.value <= 2 * scroll.viewportSize }"))
+        assertTrue(source.contains("if (nearTheEnd && shown < paragraphs.size) shown = minOf(shown + PARAGRAPH_STEP, paragraphs.size)"))
+        assertTrue(source.contains("for (index in 0 until minOf(shown, paragraphs.size)) LicenceParagraph(paragraphs[index])"))
+    }
+
+    @Test
+    fun paragraphsJoinLinesAndSplitOnBlankLines() {
+        assertEquals(listOf("A B", "C", "D"), licenceParagraphs("A\nB\n\n\nC\n  \nD"))
+        assertEquals(listOf("one two", "three"), licenceParagraphs("\n\n  one  \r\n\ttwo\r\n\r\nthree\n\n"))
+        assertEquals(emptyList<String>(), licenceParagraphs(""))
+        assertEquals(emptyList<String>(), licenceParagraphs(" \n\t\n"))
+        assertEquals("Apache License 2.0", licenceTitle("Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0"))
+        assertEquals("MIT", licenceTitle("MIT"))
+        assertEquals("Mozilla Public License 2.0", licenceTitle("Mozilla Public License 2.0, https://mozilla.org/MPL/2.0/"))
+        assertEquals("ML Kit Terms of Service", licenceTitle("ML Kit Terms of Service, https://developers.google.com/ml-kit/terms"))
+        // Only a trailing address goes: a licence named in words after a comma keeps them.
+        assertEquals("Apache License 2.0, and the MIT License for the Checker Framework qualifiers",
+            licenceTitle("Apache License 2.0, and the MIT License for the Checker Framework qualifiers"))
+        // Every entry's title is its licence's name, with no address left in it.
+        for (entry in OpenSourceLicences.all(true)) {
+            val title = licenceTitle(entry.licence)
+            assertTrue(entry.name, title.isNotBlank() && !title.contains("://"))
+        }
+    }
+
+    @Test
+    fun everyNamedTextIsReadable() {
+        val dir = repoFile(assets)
+        val withText = OpenSourceLicences.all(true).filter { it.textAssets.isNotEmpty() }
+        assertTrue("${withText.size}", withText.size >= 15)
+        for (entry in withText) for (name in entry.textAssets) {
+            val file = File(dir, name)
+            assertTrue("${entry.name}: $name", file.isFile)
+            val paragraphs = licenceParagraphs(file.readText())
+            assertTrue("${entry.name}: $name has paragraphs", paragraphs.isNotEmpty())
+            assertTrue("${entry.name}: $name", paragraphs.none { it.isBlank() || it.contains('\n') })
+        }
+        // The Apache text opens as the design's first paragraphs do.
+        val apache = licenceParagraphs(File(dir, "apache-2.0.txt").readText())
+        assertEquals("Apache License Version 2.0, January 2004 http://www.apache.org/licenses/", apache[0])
+        assertEquals("TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION", apache[1])
+        assertEquals("1. Definitions.", apache[2])
     }
 
     @Test
