@@ -288,6 +288,42 @@ class OnboardingFlowTest {
         assertSame(later, later.answered(paired = true, failed = false))
     }
 
+    @Test fun onlyAFreshReadOrAFreshPairingMovesOnByItself() {
+        // Lines 626 and 630: the read and the pairing arm the 900 ms advance once, and every move disarms it, so a step
+        // visited again waits for its button (review WR-52).
+        assertTrue(pairRead.advance)
+        assertFalse(pairRead.next().advance)
+        assertFalse(allow.pairing(PairState.Busy).advance)
+        val paired = allow.pairing(PairState.Busy).answered(paired = true, failed = false)
+        assertTrue(paired.advance)
+        assertFalse(paired.pairing(PairState.Lost).advance)
+        // Back from the paired Done lands on Allow, paired, and stays there.
+        val done = paired.next()
+        assertEquals(ObStep.Done, done.step)
+        assertFalse(done.advance)
+        val back = done.back()
+        assertEquals(ObStep.Allow, back.step)
+        assertEquals(PairState.Done, back.pair)
+        assertFalse(back.advance)
+        // The rail's Pair tick from Done keeps the code read, and arms neither Pair's advance nor Allow's.
+        val railed = done.railTo(ObStep.Pair)
+        assertEquals(ObStep.Pair, railed.step)
+        assertEquals(ScanState.Found, railed.scan)
+        assertFalse(railed.advance)
+        val ahead = railed.next()
+        assertEquals(ObStep.Allow, ahead.step)
+        assertEquals(PairState.Done, ahead.pair)
+        assertFalse(ahead.advance)
+        assertFalse(done.slideTo(ObStep.Allow).first.advance)
+        // A binding that lands while another step shows arms nothing: Pair, reached again by the rail, waits.
+        val away = allow.pairing(PairState.Busy).go(ObStep.Access).go(ObStep.Pair).answered(paired = true, failed = false)
+        assertEquals(ObStep.Pair, away.step)
+        assertEquals(PairState.Done, away.pair)
+        assertFalse(away.advance)
+        // A new read arms it again.
+        assertTrue(railed.found().advance)
+    }
+
     @Test fun fsbOffAtAllowGoesBackToAccessWithTheCodeKept() {
         // Review WR-51: Allow pairing while FSB is off would keep a code nothing sends. Access asks for FSB again.
         for (at in listOf(allow, allow.copy(on = false))) {

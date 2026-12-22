@@ -309,6 +309,17 @@ class OnboardingWiringTest {
         assertFalse(allow.contains("\"FSB, "))
     }
 
+    @Test fun onlyTheReadAndThePairingArmTheAdvance() {
+        // Review WR-52: Pair and Allow move on by themselves only when the flow's advance flag says the read or the
+        // pairing just happened, before the 900 ms and after it, so Back from Done and the rail do not fly back there.
+        val pair = code(repoFile("$shell/OnboardingPair.kt"))
+        assertTrue(pair.contains("val advancing = current && scan == ScanState.Found && flow.advance"))
+        assertTrue(pair.contains("if (now.step == ObStep.Pair && now.scan == ScanState.Found && now.advance) host.next()"))
+        val allow = code(repoFile("$shell/OnboardingAllow.kt"))
+        assertTrue(allow.contains("val advancing = current && pair == PairState.Done && flow.advance"))
+        assertTrue(allow.contains("if (after.step == ObStep.Allow && after.pair == PairState.Done && after.advance) host.next()"))
+    }
+
     @Test fun allowWithFsbOffGoesBackToAccessInsteadOfSavingACode() {
         // Review WR-51: with no service running and FSB off, nothing would send a saved code. Allow pairing sends the
         // person back to Access before the model is asked, so no code is saved and no Pairing is shown.

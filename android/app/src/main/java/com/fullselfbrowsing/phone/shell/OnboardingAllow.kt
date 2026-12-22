@@ -226,13 +226,14 @@ internal fun AllowStep(host: OnboardingHost, model: OnboardingModel, actions: On
         if (was != PairState.Done && host.flow.pair == PairState.Done) host.haptic(ObHaptic.Confirm)
     }
 
-    // Paired moves on by itself 900 ms later, if Allow and its pairing still stand (line 630).
-    val advancing = current && pair == PairState.Done
+    // Paired moves on by itself 900 ms later, if Allow and its pairing still stand (line 630). Only the pairing arms it,
+    // so Allow visited again, by Back from Done or the rail, waits for its button (review WR-52).
+    val advancing = current && pair == PairState.Done && flow.advance
     LaunchedEffect(advancing) {
         if (!advancing) return@LaunchedEffect
         delay(OnboardingFlow.ADVANCE_MS)
         val after = host.flow
-        if (after.step == ObStep.Allow && after.pair == PairState.Done) host.next()
+        if (after.step == ObStep.Allow && after.pair == PairState.Done && after.advance) host.next()
     }
 
     val label = when (pair) {

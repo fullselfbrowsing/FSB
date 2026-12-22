@@ -155,13 +155,14 @@ internal fun PairStep(host: OnboardingHost, model: OnboardingModel, actions: Onb
         host.update { it.scanned(ScanState.Fail) }
     }
 
-    // Code read moves on by itself 900 ms later, if Pair and its read still stand (line 626).
-    val advancing = current && scan == ScanState.Found
+    // Code read moves on by itself 900 ms later, if Pair and its read still stand (line 626). Only the read arms it, so
+    // Pair visited again, by Back or the rail, waits for Continue (review WR-52).
+    val advancing = current && scan == ScanState.Found && flow.advance
     LaunchedEffect(advancing) {
         if (!advancing) return@LaunchedEffect
         delay(OnboardingFlow.ADVANCE_MS)
         val now = host.flow
-        if (now.step == ObStep.Pair && now.scan == ScanState.Found) host.next()
+        if (now.step == ObStep.Pair && now.scan == ScanState.Found && now.advance) host.next()
     }
 
     // The picture flies with the plane: leaving Pair mid-scan freezes it while the camera still runs (Pattern 7).
