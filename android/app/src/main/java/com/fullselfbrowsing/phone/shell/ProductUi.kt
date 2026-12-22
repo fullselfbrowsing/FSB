@@ -131,17 +131,26 @@ internal fun Page(content: @Composable ColumnScope.() -> Unit) {
 internal fun Header(status: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Wordmark()
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            val dot = when (status) {
-                "Bound" -> Color(0xFF22C55E)
-                "Paused" -> Color(0xFFEAB308)
-                "Reconnecting" -> warningHue()
-                "Stopped" -> Color(0xFFEF4444)
-                else -> colors.onSurfaceVariant
-            }
-            Spacer(Modifier.size(8.dp).background(dot, RoundedCornerShape(50)))
-            Text(ShellCopy.status(status), fontSize = 13.sp, color = colors.onSurfaceVariant)
+        StatusMark(status)
+    }
+}
+
+/**
+ * The binding's state at the end of a header: an 8 dp dot, then the status word at 13 sp in the muted ink. The dot has no
+ * words, so TalkBack reads the word alone. The home's [Header] and every Settings sub-page draw it (D-12).
+ */
+@Composable
+internal fun StatusMark(status: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        val dot = when (status) {
+            "Bound" -> Color(0xFF22C55E)
+            "Paused" -> Color(0xFFEAB308)
+            "Reconnecting" -> warningHue()
+            "Stopped" -> Color(0xFFEF4444)
+            else -> colors.onSurfaceVariant
         }
+        Spacer(Modifier.size(8.dp).background(dot, RoundedCornerShape(50)))
+        Text(ShellCopy.status(status), fontSize = 13.sp, color = colors.onSurfaceVariant)
     }
 }
 
