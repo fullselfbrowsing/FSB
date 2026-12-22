@@ -414,7 +414,7 @@ private fun beamPaint(color: Color, blur: Float): android.graphics.Paint =
     }
 
 /**
- * The back camera inside the finder, as PairScanActivity ran it (D-15): a `PreviewView` in COMPATIBLE mode, a TextureView
+ * The back camera inside the finder, as the old scan screen ran it (D-15): a `PreviewView` in COMPATIBLE mode, a TextureView
  * that the flights and the blur-in can scale, fade and blur (A2, A13), filling the finder; and 1080p frames, the latest
  * only, read for QR codes alone on one thread.
  *
@@ -523,7 +523,7 @@ private fun ScannerView(handle: ScannerHandle, onCode: (raw: String, frame: Imag
 }
 
 /**
- * The pairing code's frames, as PairScanActivity and CardScanScreen's `FRAMES` ask: the Wi-Fi code is a version 10 QR,
+ * The pairing code's frames, as the old scan screen asked and CardScanScreen's `FRAMES` ask: the Wi-Fi code is a version 10 QR,
  * 57 modules wide, read off a computer screen, and CameraX's default 640 x 480 leaves too few pixels per module.
  */
 private val SCAN_FRAMES = ResolutionSelector.Builder()

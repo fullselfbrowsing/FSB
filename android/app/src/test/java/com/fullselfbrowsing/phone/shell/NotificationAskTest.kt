@@ -110,7 +110,7 @@ class NotificationAskTest {
         }
         val visible = service.substringAfter("private fun deviceUiVisible(): Boolean =").substringBefore("\n\n")
         assertTrue(visible.contains("ConsentActivity.awaitingNotificationPermission"))
-        assertTrue(visible.contains("PairScanActivity.awaitingCameraPermission"))
+        assertTrue(visible.contains("ConsentActivity.awaitingCameraPermission"))
     }
 
     @Test

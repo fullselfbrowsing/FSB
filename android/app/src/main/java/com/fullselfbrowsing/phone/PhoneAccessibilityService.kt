@@ -105,7 +105,6 @@ import com.fullselfbrowsing.phone.shell.ConfirmationActivity
 import com.fullselfbrowsing.phone.shell.ConsentActivity
 import com.fullselfbrowsing.phone.shell.NoticeCopy
 import com.fullselfbrowsing.phone.shell.OwnScreen
-import com.fullselfbrowsing.phone.shell.PairScanActivity
 import com.fullselfbrowsing.phone.shell.ReplyGrantActivity
 import com.fullselfbrowsing.phone.shell.ShellCopy
 import com.fullselfbrowsing.phone.shell.VaultSurface
@@ -759,7 +758,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             // a further tap on Fill card while the sheet leaves must not pause the agent and drop the fill (review WR-01).
             val localApproval = app == packageName &&
                 (gateVisible || ConfirmationActivity.isShowing() || ReplyGrantActivity.isShowing() ||
-                    ConsentActivity.showing || PairScanActivity.showing)
+                    ConsentActivity.showing)
             if (!tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent(type, gestureSink, pauseLatch)
         }
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
@@ -767,7 +766,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             // By FSB's own screens too, not only by the window in front: while Android draws one again for a new theme,
             // no window of FSB's can be read, and the pill came back over it. Each asks again as it closes.
             badge.suppress(pkg == packageName || gateVisible || ConfirmationActivity.isShowing() ||
-                ConsentActivity.showing || PairScanActivity.showing || locked())
+                ConsentActivity.showing || locked())
         }
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
             // The status pill's own clock ticks every second and is not a change to the screen being driven.
@@ -1129,7 +1128,8 @@ class PhoneAccessibilityService : AccessibilityService() {
      * closes through the bridge's unbind, which keeps the bridge for the next pairing. The open session's journal row
      * is written as partial under the request lock, as the grace expiry does, so the close never interleaves with an
      * action (review A-IN-02). FSB stays on in Accessibility, and the agent is not stopped. It never deletes the vault,
-     * the recordings, app memory or usage. The shell lands on the pairing page once the secret is gone.
+     * the recordings, app memory or usage. Once the secret is gone, the control panel returns to Overview through
+     * [HandsetState.unpairs] (D-02).
      */
     internal fun unpair() {
         // At once, on the caller's thread: an action waiting on its gesture lets go of the bridge and the request lock.
@@ -1556,8 +1556,8 @@ class PhoneAccessibilityService : AccessibilityService() {
      */
     private fun privateSurfaceWords(): ResultWords.Words {
         val fillAlone = vault.busy && !VaultSurface.visible && !capabilities.busy && approvedAction == null &&
-            !ReplyGrantActivity.isShowing() && !ConsentActivity.showing && !PairScanActivity.showing &&
-            !PairScanActivity.awaitingCameraPermission && !ConsentActivity.awaitingNotificationPermission
+            !ReplyGrantActivity.isShowing() && !ConsentActivity.showing &&
+            !ConsentActivity.awaitingCameraPermission && !ConsentActivity.awaitingNotificationPermission
         return when {
             fillAlone -> ResultWords.VAULT_FILL
             ownScreen() != OwnScreen.CLOSED -> ResultWords.CONTROL_PANEL
@@ -1574,9 +1574,10 @@ class PhoneAccessibilityService : AccessibilityService() {
         val vaultHolds = vault.busy || VaultSurface.prompting ||
             (VaultSurface.visible && VaultLock.state.value != LockState.Locked)
         val held = vaultHolds || gateVisible || ConfirmationActivity.isShowing() || approvedAction != null ||
-            capabilities.busy || ReplyGrantActivity.isShowing() || PairScanActivity.showing ||
-            PairScanActivity.awaitingCameraPermission || ConsentActivity.awaitingNotificationPermission ||
+            capabilities.busy || ReplyGrantActivity.isShowing() ||
+            ConsentActivity.awaitingCameraPermission || ConsentActivity.awaitingNotificationPermission ||
             protectedSession.ownScreenShowing
+        // The onboarding is FSB's own screen and not the panel, so while it shows the agent's calls are refused (D-20).
         return OwnScreen.of(ConsentActivity.showing && ConsentActivity.panelShown, held, ConsentActivity.quietMs)
     }
 
@@ -1585,7 +1586,7 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     private fun deviceUiVisible(): Boolean =
         vaultSurfaceProtected() || ReplyGrantActivity.isShowing() || ConsentActivity.showing ||
-            PairScanActivity.showing || PairScanActivity.awaitingCameraPermission ||
+            ConsentActivity.awaitingCameraPermission ||
             ConsentActivity.awaitingNotificationPermission || protectedSession.ownScreenShowing
 
     internal fun screenRefusal(nodes: List<UiNode>): String? {

@@ -202,7 +202,7 @@ internal fun SettingsTab(draft: SettingsDraft, binding: Pair<Long?, Boolean>?, n
             if (paired && name != null) {
                 DangerAction(SettingsCopy.UNPAIR, SettingsCopy.UNPAIR_TITLE, SettingsCopy.unpairBody(name, serviceOn, bound),
                     SettingsCopy.UNPAIR_CONFIRM) {
-                    // On the main thread. The shell then lands on the pairing page through HandsetState.unpairs.
+                    // On the main thread. The panel then returns to Overview through HandsetState.unpairs (D-02).
                     SettingsActions.unpair(context)
                     toast(SettingsCopy.UNPAIRED)
                 }

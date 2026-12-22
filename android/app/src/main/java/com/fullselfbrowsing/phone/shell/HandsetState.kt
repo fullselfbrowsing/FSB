@@ -22,8 +22,8 @@ internal object HandsetState {
     /** The binding dropped while Reconnect automatically is off; no retry is scheduled. */
     val waiting = MutableStateFlow(false)
     /**
-     * Moves on by one at every Unpair, so the shell leaves the control panel for the pairing page even when [bound]
-     * was already false or a Safeguard request opened the panel (amendment 16).
+     * Moves on by one at every Unpair, so the control panel returns to Overview from any tab, even when [bound] was
+     * already false or a Safeguard request opened the panel (amendment 16, D-02). It never opens the onboarding.
      */
     val unpairs = MutableStateFlow(0L)
     /** A protected session was interrupted and the phone locked: the agent waits for Resume agent (quick task 261216-j18). */

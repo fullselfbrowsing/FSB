@@ -104,10 +104,11 @@ class ShellScreenTest {
             "val stop = { PhoneAccessibilityService.active?.stopAgent(); Unit }",
             "AppAccess.EXTRA_OPEN_RULES",
         )) assertTrue(expression, consent.contains(expression))
-        // Shell() keeps no parameters, and none of the shell's old Unpair bookkeeping.
+        // Shell() keeps no parameters, and none of the shell's old Unpair bookkeeping. The old class's name is split, so
+        // no file under src names it.
         assertTrue(consent.contains("private fun Shell() {"))
         val shellBody = consent.substringAfter("private fun Shell() {").substringBefore("\n    }\n")
-        for (gone in listOf("unpairsSeen", "PanelHold")) assertFalse(gone, shellBody.contains(gone))
+        for (gone in listOf("unpairsSeen", "Panel" + "Hold")) assertFalse(gone, shellBody.contains(gone))
         assertFalse(consent.contains("\"Phone vault\""))
         assertFalse(consent.contains("StopButton"))
         // The Bound page is gone: nothing but the panel shows a bound phone.

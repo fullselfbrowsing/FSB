@@ -23,7 +23,7 @@ class ScreenCaptureTest {
         val screens = Regex("""<activity\s+android:name="com\.fullselfbrowsing\.phone\.shell\.(\w+)"""")
             .findAll(manifest).map { it.groupValues[1] }.toList()
         assertTrue(screens.containsAll(listOf(
-            "ConsentActivity", "PairScanActivity", "ConfirmationActivity", "ReplyGrantActivity",
+            "ConsentActivity", "ConfirmationActivity", "ReplyGrantActivity",
         )))
         for (screen in screens) {
             val source = repoFile("$shell/$screen.kt").readText()
@@ -47,7 +47,7 @@ class ScreenCaptureTest {
         val tab = repoFile("$shell/VaultTab.kt").readText()
         assertTrue(tab.contains("activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)"))
         assertTrue(tab.contains("onDispose { activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }"))
-        for (screen in listOf("ConsentActivity", "PairScanActivity", "ConfirmationActivity", "ReplyGrantActivity")) {
+        for (screen in listOf("ConsentActivity", "ConfirmationActivity", "ReplyGrantActivity")) {
             assertTrue(screen, repoFile("$shell/$screen.kt").readText().contains(recentsCall))
         }
     }
@@ -65,7 +65,7 @@ class ScreenCaptureTest {
         // Without the secure flag on these screens, these checks alone keep the agent's screenshot off them.
         val service = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt").readText()
         val visible = service.substringAfter("private fun deviceUiVisible(): Boolean =").substringBefore("\n\n")
-        for (screen in listOf("vaultSurfaceProtected()", "ReplyGrantActivity.isShowing()", "ConsentActivity.showing", "PairScanActivity.showing")) {
+        for (screen in listOf("vaultSurfaceProtected()", "ReplyGrantActivity.isShowing()", "ConsentActivity.showing")) {
             assertTrue(screen, visible.contains(screen))
         }
         // The confirmation sheet is gateVisible.

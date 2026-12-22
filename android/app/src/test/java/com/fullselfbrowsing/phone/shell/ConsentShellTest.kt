@@ -114,14 +114,54 @@ class ConsentShellTest {
 
     @Test
     fun cameraSettingsAreOpenedUnderTheSamePermissionFlagAsThePrompt() {
-        // App info's Permissions page is the permission controller, so agent requests are refused while it shows.
-        val scan = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/PairScanActivity.kt").readText()
-        val opener = scan.substringAfter("private fun openCameraSettings()").substringBefore("\n    }\n")
-        val flag = opener.indexOf("awaitingCameraPermission = true")
+        // App info's Permissions page is the permission controller, so agent requests are refused while it shows. The
+        // onboarding's camera question and App info are ConsentActivity's (Phase 12, D-20).
+        val consent = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/ConsentActivity.kt").readText()
+        val opener = consent.substringAfter("internal fun openCameraSettings() {").substringBefore("\n    }\n")
         val launch = opener.indexOf("ACTION_APPLICATION_DETAILS_SETTINGS")
-        assertTrue(flag >= 0 && launch > flag)
-        assertEquals(1, Regex("ACTION_APPLICATION_DETAILS_SETTINGS").findAll(scan).count())
-        assertTrue(scan.contains("if (needsSettings) openCameraSettings() else requestCamera()"))
+        // App info sends no answer back, so the flag clears by focus alone, which needs an answer counted as received.
+        assertTrue(opener.indexOf("permissionResultReceived = true") in 0 until launch)
+        assertTrue(opener.indexOf("awaitingCameraPermission = true") in 0 until launch)
+        // A page that cannot open leaves nothing open.
+        val unopened = opener.substringAfter("catch (")
+        assertTrue(unopened.contains("awaitingCameraPermission = false"))
+        assertTrue(unopened.contains("SettingsCopy.NO_SETTINGS_PAGE"))
+        assertEquals(1, Regex("ACTION_APPLICATION_DETAILS_SETTINGS").findAll(consent).count())
+        // The question: the flag before the launch, and a launch that fails is answered as refused for good, not
+        // thrown out of the click into the process the accessibility service shares (review B-IN-05).
+        val asker = consent.substringAfter("internal fun requestCamera() {").substringBefore("\n    }\n")
+        val ask = asker.indexOf("cameraPermission.launch(Manifest.permission.CAMERA)")
+        assertTrue(asker.indexOf("permissionResultReceived = false") in 0 until asker.indexOf("awaitingCameraPermission = true"))
+        assertTrue(asker.indexOf("awaitingCameraPermission = true") in 0 until ask)
+        val failed = asker.substringAfter("catch (")
+        for (step in listOf("awaitingCameraPermission = false", "permissionResultReceived = true", "cameraAnswered(false, true)")) {
+            assertTrue(step, failed.contains(step))
+        }
+        assertFalse(Regex("\\bthrow\\b").containsMatchIn(asker))
+        assertFalse(Regex("\\bthrow\\b").containsMatchIn(opener))
+        // The answer, with focus: the flag clears once an answer has come and this screen has focus again.
+        val answer = consent.substringAfter("private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->")
+            .substringBefore("\n    }\n")
+        assertTrue(answer.contains("permissionResultReceived = true"))
+        assertTrue(answer.contains("if (hasWindowFocus()) awaitingCameraPermission = false"))
+        // Refused for good only once an answer came: before the first ask the rationale reads as after a second refusal.
+        assertTrue(answer.contains("onboarding.cameraAnswered(granted, !granted && !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA))"))
+        assertTrue(consent.contains("if (hasFocus && permissionResultReceived) awaitingCameraPermission = false"))
+        // Kept across a configuration change, and closed when the screen goes for good.
+        for (line in listOf("outState.putBoolean(CAMERA_REQUEST, awaitingCameraPermission)",
+            "outState.putBoolean(CAMERA_RESULT, permissionResultReceived)",
+            "awaitingCameraPermission = savedInstanceState?.getBoolean(CAMERA_REQUEST) == true",
+            "permissionResultReceived = savedInstanceState?.getBoolean(CAMERA_RESULT) == true",
+            "private const val CAMERA_REQUEST = \"requesting-camera\"",
+            "private const val CAMERA_RESULT = \"camera-permission-result\"",
+            "@Volatile internal var awaitingCameraPermission = false")) {
+            assertTrue(line, consent.contains(line))
+        }
+        val destroy = consent.substringAfter("override fun onDestroy() {").substringBefore("\n    }\n")
+        assertTrue(destroy.contains("if (!isChangingConfigurations) awaitingCameraPermission = false"))
+        // The Pair step reaches both only through the activity's actions.
+        assertTrue(consent.contains("askCamera = ::requestCamera"))
+        assertTrue(consent.contains("cameraSettings = ::openCameraSettings"))
     }
 
     @Test
