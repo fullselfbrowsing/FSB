@@ -17,9 +17,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+
+/** The hub's answer to a phone's `mcp:ping`: no id, as `_handlePhoneMessage` sends it. */
+private const val PONG = """{"type":"mcp:pong","ts":1}"""
 
 class BridgeClientTest {
     @Test
@@ -93,6 +98,7 @@ class BridgeClientTest {
         assertEquals("fsb-device://device-1", auth.origin)
         assertFalse(auth.json.contains("\"device\""))
         assertEquals(25_000L, BridgeClient.PING_MS)
+        assertEquals(2_000L, BridgeClient.FAST_PING_MS)
     }
 
     @Test
@@ -264,6 +270,46 @@ class BridgeClientTest {
 
         @Synchronized
         fun at(index: Int): Opened = opened[index]
+    }
+
+    /** A socket that records every text sent, calls [onSend] before it returns, and returns [accepts]. */
+    private class PingSocket(private val url: String) : WebSocket {
+        val sent = CopyOnWriteArrayList<String>()
+        @Volatile var accepts = true
+        @Volatile var onSend: (String) -> Unit = {}
+        override fun request(): Request = Request.Builder().url(url).build()
+        override fun queueSize(): Long = 0
+        override fun send(text: String): Boolean {
+            sent += text
+            onSend(text)
+            return accepts
+        }
+        override fun send(bytes: ByteString): Boolean = accepts
+        override fun close(code: Int, reason: String?): Boolean = true
+        override fun cancel() = Unit
+
+        /** The `mcp:ping` frames this socket was given, sent or refused. */
+        fun pings(): Int = sent.count { EnvelopeCodec.field(it, "type") == "mcp:ping" }
+    }
+
+    private class PingOpened(val events: SocketEvents, val socket: PingSocket)
+
+    /** Every socket the client opened, each kept with its events so a test can open it, answer it and close it. */
+    private class PingSockets : DeviceSocket {
+        private val opened = mutableListOf<PingOpened>()
+
+        @Synchronized
+        override fun open(url: String, origin: String?, firstFrame: String, events: SocketEvents, pin: String?): WebSocket {
+            val socket = PingSocket(url)
+            opened += PingOpened(events, socket)
+            return socket
+        }
+
+        @Synchronized
+        fun count(): Int = opened.size
+
+        @Synchronized
+        fun at(index: Int): PingOpened = opened[index]
     }
 
     private val wifiDial = "wss://192.168.1.23:7227"
@@ -819,10 +865,10 @@ class BridgeClientTest {
         val supervisor = SafetySupervisor()
         val now = java.util.concurrent.atomic.AtomicLong(5_000L)
         val reads = java.util.concurrent.atomic.AtomicInteger()
-        val client = BridgeClient(TokenStore(loopbackBinding("fsb-arrival")), supervisor, sockets) {
+        val client = BridgeClient(TokenStore(loopbackBinding("fsb-arrival")), supervisor, sockets, clock = {
             reads.incrementAndGet()
             now.get()
-        }
+        })
         var seen = -1L
         client.onConfirmation = { seen = client.requestArrivedAt }
         client.actionHandler = { _, _ ->
@@ -1036,6 +1082,269 @@ class BridgeClientTest {
             events.onMessage(socket, """{"id":"e","type":"mcp:get-diagnostics","client":42,"payload":{}}""")
             assertEquals(listOf(null, "Cursor", null, "C".repeat(64), null), inbound.map { it.client })
             assertEquals(listOf("a", "b", "c", "d", "e"), inbound.map { it.id })
+        }
+    }
+
+    /** A client on [PingSockets] and a test clock, with every value [BridgeClient.onRoundTrip] was told. */
+    private class PingRig(val client: BridgeClient, val sockets: PingSockets, val now: AtomicLong) {
+        val trips: MutableList<Long?> = java.util.Collections.synchronizedList(mutableListOf<Long?>())
+
+        /** The round trips published, without the resets. */
+        val published: List<Long> get() = synchronized(trips) { trips.filterNotNull() }
+
+        /** Dials the stored binding and opens it with its auth: the one socket a fast ping may go to. */
+        fun authed(): PingOpened {
+            client.openAuth("device-1", "stored-secret")!!
+            val opened = sockets.at(sockets.count() - 1)
+            opened.events.onOpen(opened.socket)
+            return opened
+        }
+
+        fun pingAt(t: Long) {
+            now.set(t)
+            client.pingNow()
+        }
+
+        fun pongAt(t: Long, opened: PingOpened) {
+            now.set(t)
+            opened.events.onMessage(opened.socket, PONG)
+        }
+    }
+
+    /**
+     * Runs [block] on a bound client whose ticks only [BridgeClient.pingNow] drives (`autoPing = false`), so no
+     * scheduled tick races the test clock. Reconnect is off, so a drop schedules no retry.
+     */
+    private fun pingTest(name: String, block: PingRig.() -> Unit) {
+        val sockets = PingSockets()
+        val now = AtomicLong(0L)
+        val client = BridgeClient(
+            TokenStore(loopbackBinding(name)),
+            SafetySupervisor(),
+            sockets,
+            clock = { now.get() },
+            autoPing = false,
+        )
+        client.autoReconnect = { false }
+        val rig = PingRig(client, sockets, now)
+        client.onRoundTrip = { rig.trips += it }
+        try {
+            rig.block()
+        } finally {
+            client.shutDown()
+        }
+    }
+
+    @Test fun aTimedPingPublishesItsRoundTrip() = pingTest("fsb-rt-timed") {
+        val auth = authed()
+        pingAt(1_000L)
+        assertEquals(1, auth.socket.pings())
+        pongAt(1_024L, auth)
+        assertEquals(listOf(24L), published)
+    }
+
+    @Test fun oneFastPingInFlightAtATime() = pingTest("fsb-rt-one") {
+        client.pingEvery(BridgeClient.FAST_PING_MS)
+        val auth = authed()
+        pingAt(1_000L)
+        assertEquals(1, auth.socket.pings())
+        // The ping waits for its answer, so the next fast tick sends nothing.
+        pingAt(1_500L)
+        assertEquals(1, auth.socket.pings())
+        pongAt(1_600L, auth)
+        assertEquals(listOf(600L), published)
+        pingAt(1_700L)
+        assertEquals(2, auth.socket.pings())
+    }
+
+    @Test fun aRoundTripLongerThanTheIntervalIsStillPublished() = pingTest("fsb-rt-long") {
+        client.pingEvery(BridgeClient.FAST_PING_MS)
+        val auth = authed()
+        pingAt(0L)
+        pingAt(2_000L)
+        pingAt(4_000L)
+        assertEquals(1, auth.socket.pings())
+        pongAt(4_500L, auth)
+        assertEquals(listOf(4_500L), published)
+        pingAt(6_000L)
+        assertEquals(2, auth.socket.pings())
+        pongAt(9_100L, auth)
+        assertEquals(listOf(4_500L, 3_100L), published)
+    }
+
+    @Test fun aLostAnswerIsClearedAfterPingMs() = pingTest("fsb-rt-lost") {
+        client.pingEvery(BridgeClient.FAST_PING_MS)
+        val auth = authed()
+        pingAt(1_000L)
+        pingAt(1_000L + BridgeClient.PING_MS - 1L)
+        assertEquals(1, auth.socket.pings())
+        pingAt(1_000L + BridgeClient.PING_MS)
+        assertEquals(2, auth.socket.pings())
+        pongAt(1_000L + BridgeClient.PING_MS + 30L, auth)
+        assertEquals(listOf(30L), published)
+    }
+
+    @Test fun aSlowPingWhileOneWaitsIsNotTimed() = pingTest("fsb-rt-slow") {
+        val auth = authed()
+        // The slow rate always sends, so the hub's 90 s liveness is as before.
+        pingAt(1_000L)
+        pingAt(2_000L)
+        assertEquals(2, auth.socket.pings())
+        pongAt(2_100L, auth)
+        assertEquals(listOf(1_100L), published)
+        // The untimed ping's answer: nothing waits for it.
+        pongAt(2_200L, auth)
+        assertEquals(listOf(1_100L), published)
+    }
+
+    @Test fun aPongWithNothingInFlightIsIgnored() = pingTest("fsb-rt-stray") {
+        val auth = authed()
+        pongAt(500L, auth)
+        assertEquals(0, auth.socket.pings())
+        assertTrue("$published", published.isEmpty())
+    }
+
+    @Test fun aFastPingGoesOnlyToTheAuthenticatedSocket() = pingTest("fsb-rt-authed-only") {
+        client.pingEvery(BridgeClient.FAST_PING_MS)
+        // A pairing socket, open or not, never gets a fast ping.
+        val pairing = client.openPair("pair-token")!!
+        sockets.at(0).events.onOpen(pairing)
+        pingAt(1_000L)
+        assertEquals(0, sockets.at(0).socket.pings())
+        // Nor does the binding's socket while its auth frame has not opened it.
+        client.openAuth("device-1", "stored-secret")!!
+        val auth = sockets.at(1)
+        pingAt(2_000L)
+        assertEquals(0, auth.socket.pings())
+        auth.events.onOpen(auth.socket)
+        pingAt(3_000L)
+        assertEquals(1, auth.socket.pings())
+    }
+
+    @Test fun aDropResetsAndPublishesNull() = pingTest("fsb-rt-drop") {
+        client.pingEvery(BridgeClient.FAST_PING_MS)
+        val auth = authed()
+        pingAt(1_000L)
+        assertEquals(1, auth.socket.pings())
+        trips.clear()
+        auth.events.onClosed(auth.socket)
+        assertTrue("$trips", trips.isNotEmpty())
+        assertEquals(listOf<Long?>(null), trips.distinct())
+        pongAt(1_200L, auth)
+        assertTrue("$published", published.isEmpty())
+    }
+
+    @Test fun pingEveryKeepsTheScheduler() {
+        // A client that never dialled has no ping to restart, so nothing starts the fsb-phone thread.
+        val idle = BridgeClient(TokenStore(Files.createTempDirectory("fsb-rt-idle").toFile()), SafetySupervisor(), RecordingSockets())
+        idle.pingEvery(BridgeClient.FAST_PING_MS)
+        assertTrue(idle.schedulerStopped)
+        idle.shutDown()
+        assertTrue(idle.schedulerStopped)
+        val sockets = RecordingSockets()
+        val client = BridgeClient(TokenStore(loopbackBinding("fsb-rt-keep")), SafetySupervisor(), sockets)
+        try {
+            val socket = client.openAuth("device-1", "stored-secret")!!
+            sockets.at(0).events.onOpen(socket)
+            client.pingEvery(BridgeClient.FAST_PING_MS)
+            assertFalse(client.schedulerStopped)
+            client.pingEvery(BridgeClient.PING_MS)
+            assertFalse(client.schedulerStopped)
+            // Of two quick calls the last one wins.
+            val slow = BridgeClient.PingPlan(BridgeClient.PING_MS, BridgeClient.PING_MS)
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(1)
+            while (client.pingPlan != slow && System.nanoTime() < deadline) Thread.sleep(5)
+            assertEquals(slow, client.pingPlan)
+            assertFalse(client.schedulerStopped)
+        } finally {
+            client.shutDown()
+        }
+        assertTrue(client.schedulerStopped)
+    }
+
+    @Test fun pingEveryNeverWaitsForTheClientLock() {
+        // A phone tool call holds the client's lock for its whole length; the main thread and the ping must not wait.
+        val sockets = RecordingSockets()
+        val client = BridgeClient(TokenStore(loopbackBinding("fsb-rt-lock")), SafetySupervisor(), sockets)
+        val holding = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val workers = Executors.newFixedThreadPool(2)
+        try {
+            val socket = client.openAuth("device-1", "stored-secret")!!
+            sockets.at(0).events.onOpen(socket)
+            val holder = workers.submit {
+                synchronized(client) {
+                    holding.countDown()
+                    check(release.await(5, TimeUnit.SECONDS))
+                }
+            }
+            assertTrue(holding.await(2, TimeUnit.SECONDS))
+            workers.submit { client.pingEvery(BridgeClient.FAST_PING_MS) }.get(1, TimeUnit.SECONDS)
+            val fast = BridgeClient.PingPlan(0L, BridgeClient.FAST_PING_MS)
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(1)
+            while (client.pingPlan != fast && System.nanoTime() < deadline) Thread.sleep(5)
+            assertEquals(fast, client.pingPlan)
+            // The lock was held the whole time.
+            assertEquals(1L, release.count)
+            release.countDown()
+            holder.get(2, TimeUnit.SECONDS)
+        } finally {
+            release.countDown()
+            workers.shutdownNow()
+            client.shutDown()
+        }
+    }
+
+    @Test fun aPongDuringTheSendStillAnswers() = pingTest("fsb-rt-during-send") {
+        client.pingEvery(BridgeClient.FAST_PING_MS)
+        val auth = authed()
+        auth.socket.onSend = { text ->
+            if (EnvelopeCodec.field(text, "type") == "mcp:ping") {
+                now.addAndGet(7L)
+                auth.events.onMessage(auth.socket, PONG)
+            }
+        }
+        pingAt(1_000L)
+        assertEquals(listOf(7L), published)
+        // Nothing is left in flight, so the next tick sends at once, with no PING_MS stall.
+        auth.socket.onSend = {}
+        pingAt(1_100L)
+        assertEquals(2, auth.socket.pings())
+    }
+
+    @Test fun aFailedSendLeavesNothingInFlight() = pingTest("fsb-rt-failed-send") {
+        client.pingEvery(BridgeClient.FAST_PING_MS)
+        val auth = authed()
+        auth.socket.accepts = false
+        pingAt(1_000L)
+        assertEquals(1, auth.socket.pings())
+        pongAt(1_050L, auth)
+        assertTrue("$published", published.isEmpty())
+        pingAt(1_100L)
+        assertEquals(2, auth.socket.pings())
+    }
+
+    @Test fun theRateAfterTheHandshakeIsTheCurrentOne() {
+        // Fast at the dial, let go of before the open: the ping waits PING_MS.
+        pingTest("fsb-rt-handshake-slow") {
+            client.pingEvery(BridgeClient.FAST_PING_MS)
+            client.openAuth("device-1", "stored-secret")!!
+            assertEquals(BridgeClient.PingPlan(2_000L, 2_000L), client.pingPlan)
+            client.pingEvery(BridgeClient.PING_MS)
+            val auth = sockets.at(0)
+            auth.events.onOpen(auth.socket)
+            assertEquals(BridgeClient.PingPlan(BridgeClient.PING_MS, BridgeClient.PING_MS), client.pingPlan)
+            assertTrue(client.schedulerStopped)
+        }
+        // Slow at the dial, watched before the open: the first ping goes at once.
+        pingTest("fsb-rt-handshake-fast") {
+            client.openAuth("device-1", "stored-secret")!!
+            assertEquals(BridgeClient.PingPlan(BridgeClient.PING_MS, BridgeClient.PING_MS), client.pingPlan)
+            client.pingEvery(BridgeClient.FAST_PING_MS)
+            val auth = sockets.at(0)
+            auth.events.onOpen(auth.socket)
+            assertEquals(BridgeClient.PingPlan(0L, BridgeClient.FAST_PING_MS), client.pingPlan)
+            assertTrue(client.schedulerStopped)
         }
     }
 

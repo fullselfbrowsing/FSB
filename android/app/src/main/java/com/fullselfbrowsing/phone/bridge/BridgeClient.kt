@@ -37,6 +37,12 @@ class BridgeClient(
     private val sockets: DeviceSocket = OkHttpDeviceSocket(),
     /** Stamps when an agent request arrives. The service passes SystemClock.elapsedRealtime, the clock it compares with. */
     private val clock: () -> Long = { System.nanoTime() / 1_000_000L },
+    /**
+     * An internal test seam, never passed by the service. When false, [startPing] records its [pingPlan] and schedules
+     * nothing on the fsb-phone thread, so a test drives every tick itself with [pingNow] against its own [clock] and no
+     * zero-delay tick races it.
+     */
+    private val autoPing: Boolean = true,
 ) {
     private val incomingFrames = Any()
     var supervisorSawActionBeforeResult: Boolean = false
@@ -56,6 +62,12 @@ class BridgeClient(
     internal val lease = DriverLease()
     var screenGuard: () -> String? = { null }
     var onAuthSocketOpened: () -> Unit = {}
+    /**
+     * The round trip in ms of each answered timed ping, the first `mcp:pong` after it (D-15), or null when the measure
+     * resets: a new connection, a drop, an unbind or a stop. Called on the fsb-phone scheduler thread or OkHttp's
+     * reader thread, never under the round trip's own lock.
+     */
+    var onRoundTrip: (Long?) -> Unit = {}
     var onPaired: () -> Unit = {}
     /** A pairing attempt ended without device:paired: unreachable, wrong certificate, or a spent code. */
     var onPairFailed: () -> Unit = {}
@@ -149,7 +161,33 @@ class BridgeClient(
     private var reconnectTask: ScheduledFuture<*>? = null
     /** A retry after a drop is waiting to run. */
     internal val reconnectScheduled: Boolean get() = reconnectTask?.isDone == false
+    /**
+     * Guards [pingTask] and [pingPlan]. The client's lock may be held when it is taken, never the other way round, and
+     * it is never held together with [roundTripLock].
+     */
+    private val pingLock = Any()
     private var pingTask: ScheduledFuture<*>? = null
+    /** When the ping runs: the delay before its first tick and the interval after it, in ms. */
+    internal data class PingPlan(val firstDelay: Long, val every: Long)
+    /** The plan of the ping [startPing] last set, or null once [stopPing] ran. Set with or without [autoPing]. */
+    @Volatile internal var pingPlan: PingPlan? = null
+        private set
+    /** The ping interval: [PING_MS], or [FAST_PING_MS] while the Settings screen watches the round trip. */
+    @Volatile private var pingMs = PING_MS
+    /**
+     * The ping path's copy of the socket that opened with the binding's auth, so a tick never takes the client's lock:
+     * set beside `authOpenGeneration`, cleared by [resetRoundTrip] wherever `authedSocket()` stops returning it.
+     */
+    @Volatile private var authedPingSocket: WebSocket? = null
+    /**
+     * Guards [inFlight] and [sentAt], the one timed ping (D-15). The client's lock may be held when it is taken, never
+     * the other way round, and it is never held together with [pingLock].
+     */
+    private val roundTripLock = Any()
+    /** A timed ping waits for its `mcp:pong`. */
+    private var inFlight = false
+    /** When the timed ping was marked, on [clock], just before it was sent. */
+    private var sentAt = 0L
     val backoffMs = listOf(2_000L, 4_000L, 8_000L, 16_000L, 30_000L)
     private val schedulerLazy = lazy {
         Executors.newSingleThreadScheduledExecutor { runnable ->
@@ -432,6 +470,8 @@ class BridgeClient(
         if (socket != null && !dropped) endSession()
         if (pairingPurpose != null) failedReconnects = 0
         connectionGeneration += 1
+        // A new socket forgets the ping the last one had in flight (D-15).
+        resetRoundTrip()
         val generation = connectionGeneration
         val previous = socket
         val events = object : SocketEvents {
@@ -440,7 +480,11 @@ class BridgeClient(
                     if (pairingPurpose == null && webSocket === socket) {
                         failedReconnects = 0
                         authOpenGeneration = generation
+                        authedPingSocket = webSocket
                         onAuthSocketOpened()
+                        // At the rate current now, whatever it was at the dial: at once while watched (D-15).
+                        stopPing()
+                        startPing(webSocket, if (pingMs < PING_MS) 0 else pingMs)
                     }
                 }
             }
@@ -490,6 +534,14 @@ class BridgeClient(
                 openAuth(deviceId, secret)
             }
             return
+        }
+        if (type == "mcp:pong" && pairingPurpose == null && generation == connectionGeneration) {
+            // The first pong after the timed ping is its answer, however long it took; a pong nobody waits for is
+            // ignored (D-15). It goes no further than the return below, as before.
+            val ms = synchronized(roundTripLock) {
+                if (!inFlight) null else (clock() - sentAt).also { inFlight = false }
+            }
+            if (ms != null) runCatching { onRoundTrip(ms) }
         }
         if (pairingPurpose != null || type == "mcp:pong") return
         val metered = type.startsWith("mcp:") && type != "mcp:ping"
@@ -541,29 +593,123 @@ class BridgeClient(
         }
     }.getOrNull()
 
-    private fun startPing(webSocket: WebSocket) {
-        pingTask = scheduler.scheduleAtFixedRate({
-            if (webSocket !== socket) return@scheduleAtFixedRate
-            val frame = EnvelopeCodec.encode(
-                "ping-${System.currentTimeMillis()}",
-                "mcp:ping",
-                """{"ts":${System.currentTimeMillis()}}""",
-            )
-            try {
-                webSocket.send(frame)
-            } catch (_: Exception) {
-                webSocket.cancel()
+    /**
+     * Pings [webSocket] every [pingMs], the first after [initialDelay]. Any task it replaces is cancelled first, so a
+     * [restartPing] landing between a caller's [stopPing] and this call cannot leave a periodic task nothing cancels.
+     * Every read and write of [pingTask] goes through this and [stopPing].
+     */
+    private fun startPing(webSocket: WebSocket, initialDelay: Long = pingMs) {
+        synchronized(pingLock) {
+            pingTask?.cancel(false)
+            pingTask = null
+            val every = pingMs
+            pingPlan = PingPlan(initialDelay, every)
+            if (autoPing) {
+                pingTask = scheduler.scheduleAtFixedRate({ tick(webSocket) }, initialDelay, every, TimeUnit.MILLISECONDS)
             }
-        }, PING_MS, PING_MS, TimeUnit.MILLISECONDS)
+        }
     }
 
     private fun stopPing() {
-        pingTask?.cancel(false)
-        pingTask = null
+        synchronized(pingLock) {
+            pingTask?.cancel(false)
+            pingTask = null
+            pingPlan = null
+        }
+    }
+
+    /**
+     * One ping, on the fsb-phone thread (or a test's, through [pingNow]). It never takes the client's lock: the hub
+     * drops a phone after 90 s without an `mcp:ping`, and that lock is held for the length of a phone tool call.
+     * A fast tick goes only to the authenticated socket, never one in its handshake or a pairing one (Pitfall 1), and
+     * sends nothing while the timed ping waits. A slow tick always sends, so the hub's liveness never changes; while a
+     * timed ping waits, it goes untimed. The ping is marked before the send, so a pong that arrives while the send
+     * returns still answers it.
+     */
+    private fun tick(webSocket: WebSocket) {
+        val fast = pingMs < PING_MS
+        val authed = webSocket === authedPingSocket
+        if (fast) {
+            if (!authed) return
+        } else if (webSocket !== socket) {
+            return
+        }
+        var marked = false
+        var markedAt = 0L
+        if (authed) {
+            synchronized(roundTripLock) {
+                val now = clock()
+                // A ping unanswered after PING_MS counts as lost, and the next one is timed instead.
+                val waiting = inFlight && now - sentAt < PING_MS
+                if (fast && waiting) return
+                if (!waiting) {
+                    inFlight = true
+                    sentAt = now
+                    marked = true
+                    markedAt = now
+                }
+            }
+        }
+        val frame = EnvelopeCodec.encode(
+            "ping-${System.currentTimeMillis()}",
+            "mcp:ping",
+            """{"ts":${System.currentTimeMillis()}}""",
+        )
+        val sent = try {
+            webSocket.send(frame)
+        } catch (_: Exception) {
+            webSocket.cancel()
+            false
+        }
+        if (marked && !sent) {
+            // Nothing went out, so nothing is waiting; unless a pong already took this one.
+            synchronized(roundTripLock) { if (inFlight && sentAt == markedAt) inFlight = false }
+        }
+    }
+
+    /** Runs a tick for the current socket on the calling thread, with the scheduled tick's rules. For tests. */
+    internal fun pingNow() {
+        val current = synchronized(this) { socket } ?: return
+        tick(current)
+    }
+
+    /**
+     * Pings every [ms] from now on: [FAST_PING_MS] while a screen watches the round trip, [PING_MS] otherwise. Called
+     * on the main thread, so it never takes the client's lock: it stores the interval and posts the restart to the
+     * fsb-phone thread. A client that never dialled has no ping to restart, and its next handshake reads the interval.
+     */
+    fun pingEvery(ms: Long) {
+        pingMs = ms
+        if (!schedulerLazy.isInitialized() || scheduler.isShutdown) return
+        // A stop racing the check rejects the job, and there is then nothing to restart.
+        runCatching { scheduler.execute { restartPing() } }
+    }
+
+    /**
+     * On the fsb-phone thread: restarts the authenticated socket's ping at the interval current when it runs, at once
+     * when fast. It takes no client lock. Reading the socket inside [pingLock] lets a [connect] that cleared it win.
+     */
+    private fun restartPing() {
+        synchronized(pingLock) {
+            val authed = authedPingSocket ?: return
+            stopPing()
+            startPing(authed, if (pingMs < PING_MS) 0 else pingMs)
+        }
+    }
+
+    /**
+     * Forgets the ping in flight and the authenticated copy, and tells [onRoundTrip] null (D-15). Called wherever
+     * `authedSocket()` stops returning a socket: a new connection, a drop, an unbind and a stop.
+     */
+    private fun resetRoundTrip() {
+        authedPingSocket = null
+        synchronized(roundTripLock) { inFlight = false }
+        runCatching { onRoundTrip(null) }
     }
 
     private fun scheduleReconnect() {
         dropped = true
+        resetRoundTrip()
         stopPing()
         if (!autoReconnect()) {
             // Reconnect automatically is off: nothing is retried, and a skipped retry is neither counted toward a
@@ -607,6 +753,7 @@ class BridgeClient(
 
     private fun endSession() {
         dropped = true
+        resetRoundTrip()
         lease.clear()
         onDisconnected()
     }
@@ -652,6 +799,7 @@ class BridgeClient(
         if (socket != null && !dropped) endSession()
         dropped = true
         connectionGeneration += 1
+        resetRoundTrip()
         val old = socket
         socket = null
         leaving?.send(PairingEnd.OWNER_UNPAIRED.frameJson(System.currentTimeMillis()))
@@ -670,6 +818,7 @@ class BridgeClient(
         if (terminated) return
         val told = end?.let { authedSocket() }
         terminated = true
+        resetRoundTrip()
         if (socket != null && !dropped) endSession()
         dropped = true
         reconnectTask?.cancel(false)
@@ -684,6 +833,8 @@ class BridgeClient(
 
     companion object {
         const val PING_MS = 25_000L
+        /** The ping interval while a screen watches the round trip (D-15). OkHttp's own pingInterval stays [PING_MS]. */
+        const val FAST_PING_MS = 2_000L
         const val STALLED_AFTER = 5
         private const val MAX_ASKED = 256
         private const val MAX_AGENT_CLIENTS = 64
