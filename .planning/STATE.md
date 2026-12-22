@@ -5,15 +5,15 @@ milestone_name: Whole architecture
 current_phase: 13
 current_phase_name: Settings
 status: executing
-stopped_at: Completed 13-10-PLAN.md
-last_updated: "2026-12-22T22:18:40.231Z"
-last_activity: 2026-12-22 -- Plan 13-10 complete (Privacy and data, Developer, Legal)
+stopped_at: Completed 13-08-PLAN.md
+last_updated: "2026-12-22T22:34:31.838Z"
+last_activity: 2026-12-22 -- Plan 13-08 complete (Nearby terminal, Appearance, Language)
 progress:
   total_phases: 13
   completed_phases: 11
   total_plans: 78
-  completed_plans: 67
-  percent: 86
+  completed_plans: 68
+  percent: 87
 ---
 
 # Project State
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 13 (Settings) — EXECUTING
-Plan: 10 of 16
+Plan: 11 of 16
 Status: Ready to execute
-Last activity: 2026-12-22 -- Plan 13-10 complete (Privacy and data, Developer, Legal)
-Progress: [█████████░] 86%
+Last activity: 2026-12-22 -- Plan 13-08 complete (Nearby terminal, Appearance, Language)
+Progress: [█████████░] 87%
 
 **Current Phase:** 13
 **Current Phase Name:** Settings
@@ -86,6 +86,7 @@ Progress: [█████████░] 86%
 | Phase 13 P07 | 10min | 2 tasks | 2 files |
 | Phase 13 P09 | 7min | 2 tasks | 5 files |
 | Phase 13 P10 | 5min | 2 tasks | 2 files |
+| Phase 13 P08 | 8min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -170,6 +171,10 @@ Progress: [█████████░] 86%
 - [Phase 13]: 13-09: The Price as row shows no value until the stored model is read, and a remembered flag lets one tap save and go back once — Before the read savedPriceAs gives (false, null), which would name each agent's default even with a model stored; two quick taps could otherwise pop past Agent and safety
 - [Phase 13]: 13-09: The skeleton's pulse is the pure hushAlpha, read from one frame clock inside graphicsLayer, and stands at 1 under rememberCalm — Only drawing is invalidated, and the CSS keyframes, ease-in-out on each half and each row's -0.12 s delay are unit-tested
 - [Phase 13]: 13-10: Developer reads phoneSettings().debugMode once into val debug for the switch and Export logs, so the row shows only once the log exists; the Install ID card returns before its section while no id exists; Reset and Clear keep one saveable flag per confirm
+- [Phase 13]: 13-08: Nearby terminal leaves Address, Paired over and This phone empty until the host has read the binding's record (deviceId non-null), so no loopback address or android-legacy shows for a moment; the Unpair row and its confirm follow the same record
+- [Phase 13]: 13-08: Round trip on Nearby terminal reads as the home card (cardRight); while reconnecting it is No answer yet with no pulse, since the pulse goes with a measured ms
+- [Phase 13]: 13-08: The Language page's Same as phone row and its 14 languages are one radio group, since they are one choice
+- [Phase 13]: 13-08: The theme thumb starts at the start (right in right to left), per UI-SPEC; its touch area is UI-SPEC's 50, centred on the 40 track inside the card's 56
 
 ### Roadmap Evolution
 
@@ -264,6 +269,6 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 
 ## Session Continuity
 
-Last session: 2026-12-22T22:18:33.481Z
-Stopped at: Completed 13-10-PLAN.md
-Resume file: .planning/phases/13-settings/13-08-PLAN.md
+Last session: 2026-12-22T22:34:07.192Z
+Stopped at: Completed 13-08-PLAN.md
+Resume file: .planning/phases/13-settings/13-11-PLAN.md
