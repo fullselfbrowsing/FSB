@@ -128,8 +128,9 @@ class SettingsCopyTest {
     }
 
     @Test
-    fun aSaveBeforePriceAsIsReadLeavesTheStoredModelAlone() {
-        // Review B-WR-02: Price as is read off the main thread, so a draft can be saved before it is known.
+    fun aChoiceLeavesThePriceAsModelAlone() {
+        // Review B-WR-02, with no Save bar (D-28): each choice writes only its own store, so a choice made before Price
+        // as is read, or while another page holds it, never clears or replaces the stored model.
         val files = HashMap<String, MemoryPrefs>()
         val context = object : ContextWrapper(null) {
             override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = files.getOrPut(name) { MemoryPrefs() }
@@ -139,15 +140,12 @@ class SettingsCopyTest {
         try {
             val usage = context.getSharedPreferences(UsageMeter.PREFS, 0)
             usage.edit().putString(UsageMeter.PRICE_AS, "claude-opus-5-5").apply()
-            val unread = SettingsDraft(PhoneAppearance(), PhoneSettings(reconnect = false), null, priceAsRead = false)
-            unread.save(context)
+            SettingsWrites.phone(context) { it.copy(reconnect = false) }
+            SettingsWrites.look(context) { it.copy(theme = "Dark") }
             assertEquals("claude-opus-5-5", usage.getString(UsageMeter.PRICE_AS, null))
-            // The rest of the draft is saved all the same.
+            // Each choice is saved all the same.
             assertFalse(PhoneSettings.read(context).reconnect)
-            // Once read, the draft's model is the one saved, a cleared one included.
-            unread.copy(priceAsRead = true).save(context)
-            assertEquals(null, usage.getString(UsageMeter.PRICE_AS, null))
-            assertTrue(SettingsDraft(PhoneAppearance(), PhoneSettings(), null).priceAsRead)
+            assertEquals("Dark", PhoneAppearance.read(context).theme)
         } finally {
             UsageMeter.use(before)
         }

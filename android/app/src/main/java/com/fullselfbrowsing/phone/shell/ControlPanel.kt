@@ -1,7 +1,6 @@
 package com.fullselfbrowsing.phone.shell
 
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.*
@@ -11,6 +10,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalAccessibilityManager
@@ -28,7 +28,6 @@ import com.fullselfbrowsing.phone.bridge.TokenStore
 import java.util.WeakHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -51,7 +50,6 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
     guide: @Composable (status: String, toOverview: () -> Unit) -> Unit = { _, _ -> }) {
     var tab by rememberSaveable { mutableStateOf("Overview") }
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val bound by HandsetState.bound.collectAsState()
     val paused by HandsetState.paused.collectAsState()
     val reconnecting by HandsetState.reconnecting.collectAsState()
@@ -77,23 +75,23 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
     }
     // A stored binding with time left while FSB is off in Accessibility is not "Not paired" (review IN-01).
     val pairedButOff = OverviewCopy.pairedButOff(bound, serviceOn, binding?.first, binding?.second == true, now)
-    val saved = savedSettings()
-    var draft by remember(saved) { mutableStateOf(saved) }
     var watching by rememberSaveable { mutableStateOf<String?>(null) }
-    var helping by rememberSaveable { mutableStateOf(false) }
     var guided by rememberSaveable { mutableStateOf(false) }
     val owner: Any = LocalActivity.current ?: context
     LaunchedEffect(rulesRequest) {
         if (rulesRequest > (handledRulesRequests[owner] ?: 0)) {
             handledRulesRequests[owner] = rulesRequest
             watching = null
-            helping = false
             guided = false
             tab = "Safeguard"
         }
     }
-    // Above the player, so returning from it keeps the list where it was. Each tab, and Help, keeps its own place.
-    val places = (TABS + HELP).associateWith { rememberScrollState() }
+    // Above the player, so returning from it keeps the list where it was. Each tab keeps its own place.
+    val places = TABS.associateWith { rememberScrollState() }
+    // The Settings pages (D-29), above the player and the guided page too: leaving the tab, or the activity being made
+    // again, comes back on the page that was open, each page at its place. A choice there is saved as it is tapped.
+    var settings by rememberSaveable(stateSaver = SettingsStack.Saver) { mutableStateOf(SettingsStack.home()) }
+    val settingsPages = rememberSaveableStateHolder()
     // Above the player too: a session swiped away can come back while another is watched.
     val bin = remember { SessionBin() }
     UndoTime(bin)
@@ -105,13 +103,11 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
         return
     }
     val status = overviewStatus(bound, reconnecting, paused, pairedButOff, waiting)
-    // Back goes from the pairing page to Help, and from Help to Settings.
-    BackHandler(helping && !guided) { helping = false }
+    // Back goes from the pairing page to the Help page that opened it. Back between the Settings pages is SettingsHost's.
     BackHandler(guided) { guided = false }
     if (guided) {
         guide(status) {
             guided = false
-            helping = false
             tab = "Overview"
         }
         return
@@ -135,37 +131,25 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
                     Overview(bound, paused, reconnecting, pairFailed, unreachable, agent, pairingStatus,
                         binding, pairedButOff, now, scan, stop)
                 }
-                else Column(Modifier.fillMaxSize().verticalScroll(places.getValue(if (helping) HELP else tab)).padding(24.dp),
+                // Settings draws its own scrolling pages, each with its own header, so it is not nested in the column below.
+                else if (tab == "Settings") SettingsHost(settings, settingsPages, { settings = it }, status, binding, now,
+                    pairedButOff, scan) { guided = true }
+                else Column(Modifier.fillMaxSize().verticalScroll(places.getValue(tab)).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Header(status)
                     when (tab) {
                         "Sessions" -> Sessions(bin) { watching = it }
                         "Safeguard" -> Safeguard()
                         "Vault" -> VaultTab()
-                        else -> if (helping) HelpScreen({ helping = false }) { guided = true }
-                            else SettingsTab(draft, binding, now, { helping = true }) { draft = it }
                     }
                 }
                 if (tab != "Overview") message(Modifier.align(Alignment.BottomCenter))
             }
             if (tab == "Overview") message(Modifier)
-            if (draft != saved) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(ShellCopy.UNSAVED, Modifier.weight(1f))
-                TextButton({ draft = saved }) { Text(ShellCopy.DISCARD) }
-                Button({
-                    // Off the main thread: Price as writes the usage store, which may wait on the disk.
-                    val saving = draft
-                    scope.launch {
-                        withContext(Dispatchers.IO) { saving.save(context) }
-                        Toast.makeText(context, ShellCopy.SAVED, Toast.LENGTH_SHORT).show()
-                        // Last: a new language makes the screen again in it.
-                        Languages.choose(context, saving.language)
-                    }
-                }) { Text(ShellCopy.SAVE) }
-            }
             NavigationBar(containerColor = colors.surface) {
                 TABS.forEachIndexed { i, name ->
-                    NavigationBarItem(tab == name, { helping = false; tab = name }, icon = { Icon(painterResource(listOf(R.drawable.ic_overview, R.drawable.ic_sessions, R.drawable.ic_rules, R.drawable.ic_vault, R.drawable.ic_settings)[i]), null) },
+                    // Settings tapped on a Settings page goes back to its home; another tab keeps the page that was open.
+                    NavigationBarItem(tab == name, { if (name == "Settings" && tab == "Settings") settings = settingsPages.settle(settings, SettingsStack.home()); tab = name }, icon = { Icon(painterResource(listOf(R.drawable.ic_overview, R.drawable.ic_sessions, R.drawable.ic_rules, R.drawable.ic_vault, R.drawable.ic_settings)[i]), null) },
                         label = {
                             // A long name, as German's for Settings is, gets smaller before it would be cut off. Five names
                             // share the width, so the phone's larger text sizes move them only this far.
@@ -181,7 +165,6 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
 }
 
 private val TABS = listOf("Overview", "Sessions", "Safeguard", "Vault", "Settings")
-private const val HELP = "Help"
 
 /**
  * Ends Undo when its time is up, longer for someone who asked the system for more time to act, and when the person leaves
