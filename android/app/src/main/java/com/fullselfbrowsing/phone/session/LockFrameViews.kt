@@ -211,7 +211,7 @@ internal class LockTabView(context: Context, private val covered: Boolean, priva
         val wide = label.measureText(words)
         if (wide > room) label.textSize = px(maxOf(LABEL_MIN_SP, LABEL_SP * room / wide))
         val said = TextUtils.ellipsize(words, label, room, TextUtils.TruncateAt.END).toString()
-        canvas.drawText(said, px(from), centred(label, middle), label)
+        canvas.drawText(said, px(from), px(middle) + LABEL_BASE / LABEL_SP * label.textSize, label)
         canvas.save()
         canvas.translate(px(right - LOCK), px(middle - LOCK / 2))
         shape.color = ACCENT
@@ -227,25 +227,20 @@ internal class LockTabView(context: Context, private val covered: Boolean, priva
         clock.color = CssMotion.fade(TIME, opened)
         step.color = CssMotion.fade(STEP, opened)
         val timeW = if (time.isEmpty()) 0f else clock.measureText(time)
-        if (time.isNotEmpty()) canvas.drawText(time, px(right) - timeW, centred(clock, middle), clock)
+        if (time.isNotEmpty()) canvas.drawText(time, px(right) - timeW, px(middle + TIME_BASE), clock)
         val room = px(right - left) - if (time.isEmpty()) 0f else timeW + px(10f)
         val said = TextUtils.ellipsize(status, step, room, TextUtils.TruncateAt.END).toString()
-        canvas.drawText(said, px(left), centred(step, middle), step)
+        canvas.drawText(said, px(left), px(middle + STEP_BASE), step)
     }
 
+    /** Linear, so a letter is as wide as the page's: hinting rounds the monospace ones down to whole pixels. */
     private fun text(face: Typeface, size: Float, spacing: Float, ink: Int) =
-        TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+        TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
             typeface = face
             textSize = px(size)
             letterSpacing = spacing
             color = ink
         }
-
-    /** The baseline that centres one line of [paint] on [middle], as CSS centres it in its line box. */
-    private fun centred(paint: Paint, middle: Float): Float {
-        val m = paint.fontMetrics
-        return px(middle) + (-m.ascent - m.descent) / 2f
-    }
 
     private fun px(dp: Float) = dp * density
 
@@ -257,6 +252,11 @@ internal class LockTabView(context: Context, private val covered: Boolean, priva
         const val GAP = 8f
         const val LABEL_SP = 11f
         const val LABEL_MIN_SP = 8f
+
+        /** How far under its row's middle each text stands in the design's picture. */
+        const val LABEL_BASE = 3f
+        const val STEP_BASE = 5f
+        const val TIME_BASE = 3f
         const val GROW_MS = 250L
         const val WHITE = 0xffffffff.toInt()
         const val RULE = 0x33ffffff

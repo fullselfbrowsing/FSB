@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.os.Build
+import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Base64
@@ -191,7 +192,8 @@ object ScreenshotGrab {
 
     /**
      * The picture under FSB's privacy screen, which Android's screenshot would show instead: one picture of each window,
-     * put where the window is. An app or keyboard that cannot be taken, as a secure one cannot, means no picture.
+     * put where the window is. An app or keyboard that cannot be taken, as a secure one cannot, means no picture. What is
+     * behind a menu or a dialog is asked for only when it shows, and the ground is black where nothing answers.
      */
     private fun sendBehind(
         service: AccessibilityService,
@@ -205,68 +207,118 @@ object ScreenshotGrab {
             deliver(Shot.NONE)
             return
         }
-        WindowShots(parts, screen, size, deliver).send(service)
+        WindowShots(parts) { taken, tooSoon ->
+            if (tooSoon || parts.indices.any { parts[it].needed && taken[it] == null }) {
+                taken.forEach { it?.recycle() }
+                deliver(Shot(null, tooSoon))
+                return@WindowShots
+            }
+            val front = runCatching { together(screen, parts.zip(taken)) }.getOrNull()
+            if (front == null) {
+                deliver(Shot.NONE)
+                return@WindowShots
+            }
+            val under = if (WindowParts.open(front.width, front.height) { x, y -> Color.alpha(front.getPixel(x, y)) }) behind.under() else emptyList()
+            if (under.isEmpty()) {
+                deliver(runCatching { grounded(front, null, size) }.getOrDefault(Shot.NONE))
+                return@WindowShots
+            }
+            WindowShots(under, UNDER_WAIT_MS) { below, _ ->
+                // One that cannot be drawn hides what is behind it: a page the app has left must not show through.
+                val seen = under.zip(below).takeLastWhile { it.second != null }
+                below.forEach { picture -> if (seen.none { it.second === picture }) picture?.recycle() }
+                val back = runCatching { together(screen, seen) }.getOrNull()
+                deliver(runCatching { grounded(front, back, size) }.getOrDefault(Shot.NONE))
+            }.send(service)
+        }.send(service)
     }
 
-    /** One picture of each of [parts], each answered on a thread of its own choosing, and the last one puts them together. */
+    /**
+     * One picture of each of [parts], each answered on a thread of its own choosing. [done] has them once, in their order,
+     * and recycles them: when the last one is in, or after [within] with what is there. A frozen app never answers.
+     */
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private class WindowShots(
         private val parts: List<WindowPart>,
-        private val screen: Bounds,
-        private val size: (Int, Int) -> Pair<Int, Int>,
-        private val deliver: (Shot) -> Unit,
+        private val within: Long? = null,
+        private val done: (taken: List<Bitmap?>, tooSoon: Boolean) -> Unit,
     ) {
         private val taken = arrayOfNulls<Bitmap>(parts.size)
         private var waiting = parts.size
         private var tooSoon = false
-        private var missing = false
+        @Volatile private var over = false
 
-        fun send(service: AccessibilityService) = parts.forEachIndexed { index, part ->
-            try {
-                service.takeScreenshotOfWindow(part.id, direct, object : AccessibilityService.TakeScreenshotCallback {
-                    override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) =
-                        answered(index, runCatching { wrapped(screenshot) }.getOrNull(), false)
+        fun send(service: AccessibilityService) {
+            // Not put together on the main thread, which is drawing the cover.
+            if (within != null) Handler(Looper.getMainLooper()).postDelayed({ if (!over) Thread(::finish, "fsb-picture").start() }, within)
+            parts.forEachIndexed { index, part ->
+                try {
+                    service.takeScreenshotOfWindow(part.id, direct, object : AccessibilityService.TakeScreenshotCallback {
+                        override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) =
+                            answered(index, runCatching { wrapped(screenshot) }.getOrNull(), false)
 
-                    override fun onFailure(errorCode: Int) =
-                        answered(index, null, errorCode == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT)
-                })
-            } catch (_: Exception) {
-                answered(index, null, false)
+                        override fun onFailure(errorCode: Int) =
+                            answered(index, null, errorCode == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT)
+                    })
+                } catch (_: Exception) {
+                    answered(index, null, false)
+                }
             }
         }
 
         private fun answered(index: Int, picture: Bitmap?, early: Boolean) {
-            synchronized(this) {
+            val last = synchronized(this) {
+                if (over) {
+                    picture?.recycle()
+                    return
+                }
                 taken[index] = picture
                 if (early) tooSoon = true
-                if (picture == null && parts[index].needed) missing = true
                 waiting -= 1
-                if (waiting > 0) return
+                waiting == 0
             }
-            val shot = if (tooSoon || missing) Shot(null, tooSoon) else runCatching { together() }.getOrDefault(Shot.NONE)
-            taken.forEach { it?.recycle() }
-            deliver(shot)
+            if (last) finish()
         }
 
-        private fun together(): Shot {
-            val width = screen.right - screen.left
-            val height = screen.bottom - screen.top
-            val whole = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(whole)
-            canvas.drawColor(Color.BLACK)
-            val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
-            parts.forEachIndexed { index, part ->
-                val hardware = taken[index] ?: return@forEachIndexed
-                val picture = hardware.copy(Bitmap.Config.ARGB_8888, false) ?: throw IllegalStateException("no copy")
-                val at = WindowParts.place(picture.width, picture.height, part.frame)
-                canvas.drawBitmap(picture, null, Rect(at.left, at.top, at.right, at.bottom), smooth)
-                picture.recycle()
+        private fun finish() {
+            synchronized(this) {
+                if (over) return
+                over = true
             }
-            val (wide, high) = size(width, height)
-            val scaled = if (width == wide && height == high) whole else whole.scale(wide, high)
-            if (scaled !== whole) whole.recycle()
-            return Shot(scaled, false, width, height)
+            done(taken.toList(), tooSoon)
         }
+    }
+
+    /** [pictures] on a clear picture of the [screen], lowest first, each where its window is. It recycles them. */
+    private fun together(screen: Bounds, pictures: List<Pair<WindowPart, Bitmap?>>): Bitmap = try {
+        val whole = Bitmap.createBitmap(screen.right - screen.left, screen.bottom - screen.top, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(whole)
+        val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
+        for ((part, hardware) in pictures) {
+            val picture = (hardware ?: continue).copy(Bitmap.Config.ARGB_8888, false) ?: throw IllegalStateException("no copy")
+            val at = WindowParts.place(picture.width, picture.height, part.frame)
+            canvas.drawBitmap(picture, null, Rect(at.left, at.top, at.right, at.bottom), smooth)
+            picture.recycle()
+        }
+        whole
+    } finally {
+        pictures.forEach { it.second?.recycle() }
+    }
+
+    /** [front] over [back] over black, at [size]'s answer for the screen's size. It recycles both. */
+    private fun grounded(front: Bitmap, back: Bitmap?, size: (Int, Int) -> Pair<Int, Int>): Shot {
+        val whole = Bitmap.createBitmap(front.width, front.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(whole)
+        canvas.drawColor(Color.BLACK)
+        for (picture in listOfNotNull(back, front)) {
+            canvas.drawBitmap(picture, 0f, 0f, null)
+            picture.recycle()
+        }
+        val (wide, high) = size(whole.width, whole.height)
+        val shot = if (whole.width == wide && whole.height == high) whole else whole.scale(wide, high)
+        val answer = Shot(shot, false, whole.width, whole.height)
+        if (shot !== whole) whole.recycle()
+        return answer
     }
 
     private fun wrapped(screenshot: AccessibilityService.ScreenshotResult): Bitmap? {
@@ -322,4 +374,7 @@ object ScreenshotGrab {
     /** The recorder copies and scales on the thread that delivers the screenshot, not on the main thread. */
     private val direct = Executor { it.run() }
     private const val STILL_QUALITY = 60
+
+    /** How long a picture waits for the windows behind a menu or a dialog. */
+    private const val UNDER_WAIT_MS = 200L
 }

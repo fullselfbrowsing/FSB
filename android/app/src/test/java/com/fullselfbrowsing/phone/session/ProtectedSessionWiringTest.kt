@@ -321,15 +321,19 @@ class ProtectedSessionWiringTest {
         // Quick task 261222-me6: a screenshot behind the cover comes from the app's own windows, and the cover stays.
         val quiet = between(layer, "fun quietly(capture: (resume: () -> Unit) -> Unit) {", "\n    private fun params(")
         assertTrue(quiet.trimStart().startsWith("val view = root?.takeIf { shown && !covers && it.isAttachedToWindow }"))
-        assertTrue(service.contains("private fun behindCover(): Behind? = if (protectedSession.covering) Behind(::screenBounds, ::windowParts) else null"))
+        assertTrue(service.contains("private fun behindCover(): Behind? = if (protectedSession.covering) Behind(::screenBounds, ::windowParts, ::windowsUnder) else null"))
         assertEquals(2, Regex(Regex.escape(", behindCover())")).findAll(service).count())
         assertTrue(service.contains("ResultWords.COVERED.takeIf { protectedSession.covering && Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE }"))
         // An app that is not Auto is not even asked for its picture.
-        assertTrue(body("private fun windowParts(").contains("if (pkg.isEmpty() || AppAccess.answer(pkg) != null) return@mapNotNull null"))
+        assertTrue(service.contains("private fun windowParts(): List<WindowPart> = listedWindows().also(::follow).filter { AppAccess.answer(it.app) == null }"))
+        assertTrue(service.contains("windowTrail.under(listedWindows().filter(::isAppWindow)).takeLastWhile { AppAccess.answer(it.app) == null }"))
+        // A window behind a menu is asked for only while the cover is up, and one that cannot be drawn hides the rest.
+        assertTrue(service.contains("private val followWindows = Runnable { if (protectedSession.covering) follow(listedWindows()) }"))
         val grab = main("act/ScreenshotGrab.kt")
         val behind = between(grab, "private fun sendBehind(", "\n    }\n")
         assertTrue(behind.contains("if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || screen == null || parts.none { it.needed }) {"))
         assertFalse(behind.contains("takeScreenshot("))
+        assertTrue(behind.contains("val seen = under.zip(below).takeLastWhile { it.second != null }"))
         // The cover is opaque until the phone's blur is on, and again as soon as it is off.
         val blur = between(layer, "private fun followBlur(", "\n    }\n")
         assertTrue(blur.contains("base.alpha = 1f"))
