@@ -2,12 +2,12 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Whole architecture
-current_phase: 12
-current_phase_name: Onboarding
+current_phase: 13
+current_phase_name: Settings
 status: executing
 stopped_at: Phase 12 planned (10 plans, 9 waves); execution next
-last_updated: "2026-12-22T20:38:38.140Z"
-last_activity: 2026-12-22 -- Phase 13 planning complete
+last_updated: "2026-12-22T20:39:01.136Z"
+last_activity: 2026-12-22 -- Phase 13 execution started
 progress:
   total_phases: 13
   completed_phases: 11
@@ -23,18 +23,18 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-01)
 
 **Core value:** A coding agent completes a real cross-app task on the user's own Android phone over the existing FSB MCP contract, with the accessibility tree as the snapshot and the agent's round trip as the slow part.
-**Current focus:** Phase 12 — Onboarding
+**Current focus:** Phase 13 — Settings
 
 ## Current Position
 
-Phase: 12 (Onboarding) — EXECUTING
-Plan: 1 of 10
-Status: Ready to execute
-Last activity: 2026-12-22 -- Phase 13 planning complete
+Phase: 13 (Settings) — EXECUTING
+Plan: 1 of 16
+Status: Executing Phase 13
+Last activity: 2026-12-22 -- Phase 13 execution started
 Progress: [████████░░] 84%
 
-**Current Phase:** 12
-**Current Phase Name:** Onboarding
+**Current Phase:** 13
+**Current Phase Name:** Settings
 **Total Phases:** 12
 
 ## Performance Metrics
