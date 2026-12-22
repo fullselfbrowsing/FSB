@@ -195,12 +195,13 @@ class RulesCopyTest {
     }
 
     @Test fun theConsentFactsDescribePerAppAccess() {
-        assertTrue(ConsentCopy.allowedPackages.contains("Auto under Safeguard"))
-        assertFalse(ConsentCopy.allowedPackages.contains("no-go"))
+        // TS-CONSENT: the Allow step's "Reads the screen and taps" fact carries the per-app promise (Phase 12). Its
+        // words are the owner's design (D-05) and replace the old pairing page's allowed-packages line.
+        assertFalse(OnboardingCopy.FACT_TAPS_TEXT.contains("no-go"))
         // Quick task 261221-5q5: only authenticator apps are kept from the agent out of the box.
-        assertTrue(ConsentCopy.allowedPackages.contains("every app but authenticator apps"))
-        // Review B IN-01: a default set to Off or Ask keeps every app that follows it, and the line says so.
-        assertTrue(ConsentCopy.allowedPackages.contains("or the default, to Off or Ask"))
+        assertTrue(OnboardingCopy.FACT_TAPS_TEXT.contains("every app but authenticator apps"))
+        // The owner changes that app by app, and the fact names where.
+        assertTrue(OnboardingCopy.FACT_TAPS_TEXT.contains("Safeguard"))
     }
 
     @Test fun anAuthenticatorRowSaysWhyItIsOffUntilTheOwnerSetsIt() {

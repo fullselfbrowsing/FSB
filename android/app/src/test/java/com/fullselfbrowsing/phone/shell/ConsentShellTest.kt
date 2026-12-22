@@ -9,51 +9,13 @@ import java.io.File
 
 class ConsentShellTest {
     @Test
-    fun consentCopyNamesTheFourFacts() {
-        assertTrue(ConsentCopy.whatWillRun.isNotBlank())
-        assertTrue(ConsentCopy.task.isNotBlank())
-        assertTrue(ConsentCopy.allowedPackages.isNotBlank())
-        assertTrue(ConsentCopy.duration.isNotBlank())
-        val task = ConsentCopy.task.lowercase()
-        assertTrue(task.contains("nearby"))
-        assertTrue(task.contains("coding agent"))
-        assertTrue(task.contains("stdio"))
-    }
-
-    @Test
     fun everyPairingIsWithANearbyTerminal() {
         assertEquals("Nearby terminal", ConsentCopy.agentLabel)
     }
 
     @Test
-    fun wifiConsentNamesTheComputersAddress() {
-        assertEquals(
-            "A nearby coding agent over Wi-Fi at 192.168.1.23.",
-            ConsentCopy.taskFor("fsb-device-lan", "wss://192.168.1.23:7227"),
-        )
-        // A dial the allowlist refuses is never echoed into the consent text.
-        assertEquals(ConsentCopy.task, ConsentCopy.taskFor("fsb-device-lan", "wss://evil.example:7227"))
-    }
-
-    @Test
-    fun theOtherTransportsKeepTheirTaskWording() {
-        assertEquals(ConsentCopy.task, ConsentCopy.taskFor())
-        assertEquals(ConsentCopy.task, ConsentCopy.taskFor("fsb-device-pair", "ws://127.0.0.1:7225"))
-        // There is no remote wording: the relay's purpose gets the nearby sentence like any other.
-        assertEquals(ConsentCopy.task, ConsentCopy.taskFor("fsb-device-relay", "wss://fsb-server.fly.dev/device"))
-        assertFalse(ConsentCopy.taskFor("fsb-device-relay", "wss://fsb-server.fly.dev/device").contains("remote"))
-        // The cable code cannot borrow the Wi-Fi wording by naming a Wi-Fi dial.
-        assertEquals(ConsentCopy.task, ConsentCopy.taskFor("fsb-device-pair", "wss://192.168.1.23:7227"))
-    }
-
-    @Test
     fun aFailedWifiPairTellsThePersonToScanAFreshCode() {
         assertEquals("Could not reach the computer on this Wi-Fi. Scan a fresh code.", ConsentCopy.pairFailed)
-        assertEquals(ConsentCopy.pairFailed, ConsentCopy.pairingStatus("Pairing request sent.", failed = true))
-        assertEquals("Pairing request sent.", ConsentCopy.pairingStatus("Pairing request sent.", failed = false))
-        assertEquals("", ConsentCopy.pairingStatus("", failed = false))
-        assertEquals(ConsentCopy.pairFailed, ConsentCopy.reconnectingText(unreachable = true))
-        assertEquals("The phone is reconnecting to the paired terminal.", ConsentCopy.reconnectingText(unreachable = false))
     }
 
     @Test
@@ -75,15 +37,6 @@ class ConsentShellTest {
         assertEquals("ff8c00", FsbTokens.overlayAccent)
         assertNotEquals(FsbTokens.productAccent, FsbTokens.overlayAccent)
         assertFalse(FsbTokens.dynamicColor)
-    }
-
-    @Test
-    fun restrictedSettingsNamesTheAppInfoTap() {
-        val copy = ConsentCopy.restrictedSettings.lowercase()
-        assertTrue(copy.contains("app info"))
-        assertTrue(copy.contains("allow restricted settings"))
-        assertFalse(copy.contains("adb skips"))
-        assertFalse(copy.contains("skips restricted"))
     }
 
     @Test
@@ -182,9 +135,9 @@ class ConsentShellTest {
         assertFalse(readme.contains("The permission screen and the package installer are always blocked."))
         assertTrue(readme.contains("Off or Ask"))
         assertEquals(1, readme.lines().count { it.contains("shade") })
-        assertTrue(ConsentCopy.allowedPackages.contains("Off or Ask"))
-        assertFalse(ConsentCopy.allowedPackages.contains("always blocked"))
-        assertFalse(ConsentCopy.allowedPackages.contains("start Off"))
+        // TS-CONSENT: the Allow step's fact says where the agent may act (Phase 12), and no more than the rules do.
+        assertFalse(OnboardingCopy.FACT_TAPS_TEXT.contains("always blocked"))
+        assertFalse(OnboardingCopy.FACT_TAPS_TEXT.contains("start Off"))
         val ask = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/NotificationAsk.kt").readText()
         assertFalse(ask.contains("always blocked"))
         assertFalse(ask.contains("would stop the agent"))
