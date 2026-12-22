@@ -29,6 +29,7 @@ Granularity is standard. Mode is mvp. Execution is sequential and YOLO: log a mi
 - [ ] **Phase 10: One server** - One MCP server where a paired phone is another browser, on the vendored server moved to upstream 0.95.0
 - [ ] **Phase 11: Redesign** - The whole app rebuilt to the owner's design of 21 December 2026, with its new features and in 14 languages
 - [ ] **Phase 12: Onboarding** - The first screens rebuilt as the owner's five-step onboarding of 22 December 2026, which every later pairing goes through too
+- [ ] **Phase 13: Settings** - The Settings tab rebuilt 1:1 to the owner's design of 22 December 2026: a home with a live connection card, and one page per topic
 
 ## Phase Details
 
@@ -411,6 +412,7 @@ RD-LONGACTION and RD-FCM stay open and are not in this phase. (2026-12-15: both 
 | 10. One server | 7/7 | In Progress | - |
 | 11. Redesign | 12/12 | In Progress | - |
 | 12. Onboarding | 6/10 | In Progress | - |
+| 13. Settings | 0/? | Not started | - |
 
 Split work, not a second mapping: The separate listener for TS-LAN is proven in Phase 2; that ID closes in Phase 8, when the listener starts in production and the phone dials it. TS-REPO closes in Phase 2 and is re-checked in Phase 1 and Phase 7. The server half of TS-QR and TS-NEARBY is proven in Phase 2; those IDs close in Phase 3. TOOL-A16, TOOL-A17, and TOOL-A18 stay unadvertised in Phase 3, and were closed on 2026-12-15 as refusals on every phone. RD-DESIGN closes in Phase 3; later surfaces reuse those tokens.
 
@@ -485,6 +487,21 @@ Plans:
 
 **Wave 9** *(blocked on Wave 8 completion)*
 - [ ] 12-10-PLAN.md — Emulator check against the owner's pictures, and the records
+
+### Phase 13: Settings
+**Goal**: The Settings tab matches the owner's design of 22 December 2026, 1:1, in light and dark: a home with a live connection card and a short list, one page per topic, and every choice applied as it is tapped
+**Depends on**: Phase 11. It is built beside Phase 12, in its own worktree, and merged after Phase 12's last plan (D-01)
+**Requirements**: none new; the owner's design (`design/fsb/settings/`) and their answers of 2026-12-22 are the contract (13-CONTEXT.md)
+**Success Criteria** (what must be TRUE):
+  1. The Settings home, every page, menu and confirm, and each connection state match the design's picture on a 384 dp wide screen in light and dark
+  2. A choice applies when it is tapped, and there is no Save bar. Unpair, Delete all recordings, Reset usage metrics and Clear app memory ask first
+  3. The connection card shows the round trip to the computer, measured about every 2 s while Settings shows, and its trace is orange while bound, grey while reconnecting and red once disconnected, still with Reduce Motion
+  4. Screenshot detail and Install ID are kept in the new style; Background agents and Blocked services are not shown
+  5. Every word is in English and 13 more languages
+**Plans**: 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 13 to break down)
 
 ## Progress
 

@@ -150,6 +150,7 @@ Progress: [████████░░] 84%
 - Phase 9 and Phase 10 were built at the same time, Phase 9 in the bilbao workspace and Phase 10 in the st-johns workspace, both from the end of Phase 8. Quick task 261212-li5 merged Phase 10 into the Phase 9 branch on 2026-12-12. On the merged server, get_session_replay and replay_session are listed for browsers and refused on a phone with TOOL_NOT_ON_PHONE and a hint.
 - Phase 11 added (2026-12-21): Redesign. The owner redesigned the whole app and approved a 12-step plan for it. Decisions are in 11-CONTEXT.md: 14 languages last, no background agents, no "blocked services" row, Screenshot detail and Install ID kept, every saved login usable by the agent, wake and unlock in the release app and off by default.
 - Phase 12 added (2026-12-22): Onboarding. The owner redesigned the first screens as a five-step onboarding (Welcome, Access, Pair, Allow, Done) and approved a plan for it. Their answers: every later pairing goes through the onboarding, it shows until it is done or skipped, Explore FSB glows and then opens Overview, and the work runs as a phase.
+- Phase 13 added (2026-12-22): Settings. The owner redesigned the Settings tab as a home with a live connection card and one page per topic, with no Save bar. Their answers: build it now in its own worktree beside Phase 12 and merge after Phase 12; keep Screenshot detail and Install ID in the new style; leave out Background agents and Blocked services. Decisions are in 13-CONTEXT.md.
 
 ### Pending Todos
 
