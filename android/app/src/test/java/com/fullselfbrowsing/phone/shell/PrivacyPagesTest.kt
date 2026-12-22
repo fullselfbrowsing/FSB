@@ -109,6 +109,112 @@ class PrivacyPagesTest {
         assertTrue(source.contains("fun toast(text: String) = Toast.makeText(app, text, Toast.LENGTH_SHORT).show()"))
     }
 
+    /** D-24, D-37 and D-03: one switch, Export logs only while the log exists, one note in both states, nothing more. */
+    @Test fun debugModeHasOneNoteAndExportsOnlyWhenOn() {
+        val source = repoFile(file)
+        val developer = body(source, "internal fun DeveloperPage(")
+        assertTrue(developer.contains("SettingsPage(status, SettingsCopy.DEVELOPER, back, scroll) {"))
+        // The stored value, so the row shows only once the log exists; the switch saves through the one launcher.
+        assertTrue(developer.contains("val debug = phoneSettings().debugMode"))
+        assertTrue(developer.contains("SwitchRow(SettingsCopy.DEBUG, debug) { on ->"))
+        assertTrue(developer.contains("scope.settingsWrite { SettingsWrites.phone(app) { it.copy(debugMode = on) } }"))
+        // Export logs, after a divider, only while debug mode is on.
+        val on = blocks(developer, "if (debug) {")
+        assertEquals(1, on.size)
+        val exports = Regex(Regex.escape("ExportLogsRow()")).findAll(developer).map { it.range.first }.toList()
+        assertEquals(1, exports.size)
+        assertTrue(exports.single() in on.single())
+        assertTrue(developer.indexOf("CardDivider()") in on.single())
+        assertTrue(developer.indexOf("SwitchRow(SettingsCopy.DEBUG") < on.single().first)
+        // The one note, after the card and outside any condition (D-37).
+        val note = developer.indexOf("CardNote(SettingsCopy.DEBUG_HINT)")
+        assertTrue(note > on.single().last)
+        assertEquals(note, developer.lastIndexOf("CardNote("))
+        assertEquals(1, Regex(Regex.escape("if (")).findAll(developer).count())
+        // Turning it off deletes the log through the writes' follower, with no confirm of its own.
+        assertFalse(developer.contains("ConfirmPanel("))
+        assertTrue(repoFile("$shell/SettingsWrites.kt").contains("runCatching { DebugLog.of(context).follow(next.debugMode) }"))
+        for (word in listOf("DEBUG_HINT_ON", "Experimental", "Background")) assertFalse(word, source.contains(word))
+        assertTrue(source.contains("AccentRow(SettingsCopy.EXPORT_LOGS) {"))
+        assertEquals("Developer", SettingsCopy.DEVELOPER)
+        assertEquals("Debug mode", SettingsCopy.DEBUG)
+        assertEquals("Writes detailed logs for troubleshooting.", SettingsCopy.DEBUG_HINT)
+        assertEquals("Export logs", SettingsCopy.EXPORT_LOGS)
+    }
+
+    /** T-13-36: the log is written off the main thread into the file the owner picks, and the outcome is always said. */
+    @Test fun exportRunsOffMainAndIsNotCancelled() {
+        val source = repoFile(file)
+        val row = body(source, "private fun ExportLogsRow(")
+        assertTrue(row.contains("rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(\"text/plain\")) { uri ->"))
+        val write = "DebugLog.of(context)::export"
+        assertEquals(1, Regex(Regex.escape(write)).findAll(source).count())
+        val at = source.indexOf(write)
+        val io = blocks(source, "withContext(Dispatchers.IO) {").filter { at in it }
+        assertEquals(1, io.size)
+        val kept = blocks(source, "withContext(NonCancellable) {").filter { io.single().first in it }
+        assertEquals(1, kept.size)
+        assertTrue(source.substring(kept.single()).contains("toast(if (ok) SettingsCopy.LOGS_EXPORTED else SettingsCopy.LOGS_EXPORT_FAILED)"))
+        val launched = blocks(source, "if (uri != null) scope.launch(start = CoroutineStart.UNDISPATCHED) {").filter { kept.single().first in it }
+        assertEquals(1, launched.size)
+        assertTrue(row.contains("checkNotNull(context.contentResolver.openOutputStream(uri, \"wt\")).use($write)"))
+        assertTrue(row.contains(".getOrDefault(false)"))
+        // The file's name asks for the day: the one clock read in these pages. A phone with no picker says so.
+        assertEquals(1, Regex(Regex.escape("System.currentTimeMillis()")).findAll(source).count())
+        assertTrue(row.contains("runCatching { export.launch(DebugLog.fileName(System.currentTimeMillis())) }.onFailure {"))
+        assertTrue(row.substringAfter(".onFailure {").contains("toast(SettingsCopy.LOGS_EXPORT_FAILED)"))
+        assertTrue(row.contains("fun toast(text: String) = Toast.makeText(app, text, Toast.LENGTH_SHORT).show()"))
+    }
+
+    /** D-26 and T-13-37: the two policies through the guarded opener, the licences in the app, and nothing left out drawn. */
+    @Test fun legalOpensThePoliciesAndTheLicences() {
+        val source = repoFile(file)
+        val legal = body(source, "internal fun LegalPage(")
+        assertTrue(legal.contains("internal fun LegalPage(status: String, scroll: ScrollState, back: () -> Unit, licences: () -> Unit) {"))
+        assertTrue(legal.contains("SettingsPage(status, SettingsCopy.LEGAL_TITLE, back, scroll) {"))
+        val steps = listOf(
+            "OutsideRow(SettingsCopy.LEGAL, note = SettingsCopy.LEGAL_CAPTION) { openLink(context, HelpLinks.LEGAL) }",
+            "OutsideRow(HelpCopy.PRIVACY, note = HelpCopy.PRIVACY_CAPTION) { openLink(context, HelpLinks.PRIVACY) }",
+            // A page link with no chevron: no trailing part.
+            "SettingsRow(OpenSourceLicences.TITLE, note = OpenSourceLicences.CAPTION, onClick = licences)\n",
+        )
+        val at = steps.map { legal.indexOf(it) }
+        assertTrue("$at", at.all { it >= 0 })
+        assertEquals(at.sorted(), at)
+        // One card, no icons, divided 16 to 16 between its three rows.
+        assertEquals(1, Regex(Regex.escape("SettingsCard {")).findAll(legal).count())
+        assertEquals(2, Regex(Regex.escape("CardDivider()")).findAll(legal).count())
+        assertFalse(legal.contains("icon ="))
+        assertFalse(legal.contains("R.drawable."))
+        // Each policy opens from here once, and only through the guarded opener.
+        for (link in listOf("HelpLinks.LEGAL", "HelpLinks.PRIVACY")) {
+            assertEquals(link, 1, Regex(Regex.escape(link) + "\\b").findAll(source).count())
+        }
+        assertEquals(2, Regex(Regex.escape("openLink(context, ")).findAll(source).count())
+        // D-03: the left-out row is not drawn, and no word for it or for the left-out switch is shipped.
+        assertFalse(source.contains("Blocked"))
+        for (absent in listOf("Blocked services", "Background agents")) {
+            assertFalse(absent, TestWords.english.every().any { it.contains(absent) })
+        }
+        assertEquals("Legal", SettingsCopy.LEGAL_TITLE)
+        assertEquals("Legal posture", SettingsCopy.LEGAL)
+        assertEquals("Automation, audit retention and consent", SettingsCopy.LEGAL_CAPTION)
+        assertEquals("Privacy policy", HelpCopy.PRIVACY)
+        assertEquals("How FSB handles data", HelpCopy.PRIVACY_CAPTION)
+        assertEquals("Open-source licences", OpenSourceLicences.TITLE)
+        assertEquals("What FSB is built with", OpenSourceLicences.CAPTION)
+        assertTrue(HelpLinks.LEGAL.endsWith("/legal"))
+        assertTrue(HelpLinks.PRIVACY.endsWith("/privacy"))
+    }
+
+    /** Phase 11's rule: no secret, unlock, device PIN or bare activity start on these pages. */
+    @Test fun noSecretsHere() {
+        val source = repoFile(file)
+        for (word in listOf("readSecret", "readFingerprint", "BuildConfig", "autoUnlock", "DevicePin", "startActivity(")) {
+            assertFalse(word, source.contains(word))
+        }
+    }
+
     /** The text of [signature]'s function, from the signature to the closing brace at the start of a line. */
     private fun body(source: String, signature: String): String {
         val at = source.indexOf(signature)
