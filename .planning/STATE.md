@@ -5,15 +5,15 @@ milestone_name: Whole architecture
 current_phase: 13
 current_phase_name: Settings
 status: executing
-stopped_at: Phase 12 planned (10 plans, 9 waves); execution next
-last_updated: "2026-12-22T20:39:01.136Z"
-last_activity: 2026-12-22 -- Phase 13 execution started
+stopped_at: Completed 13-01-PLAN.md
+last_updated: "2026-12-22T20:47:15.265Z"
+last_activity: 2026-12-22 -- Plan 13-01 complete (the new Settings words)
 progress:
   total_phases: 13
   completed_phases: 11
   total_plans: 78
-  completed_plans: 58
-  percent: 74
+  completed_plans: 59
+  percent: 76
 ---
 
 # Project State
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 13 (Settings) — EXECUTING
-Plan: 1 of 16
-Status: Executing Phase 13
-Last activity: 2026-12-22 -- Phase 13 execution started
-Progress: [████████░░] 84%
+Plan: 2 of 16
+Status: Ready to execute
+Last activity: 2026-12-22 -- Plan 13-01 complete (the new Settings words)
+Progress: [████████░░] 76%
 
 **Current Phase:** 13
 **Current Phase Name:** Settings
@@ -77,6 +77,7 @@ Progress: [████████░░] 84%
 | Phase 10 P05 | 65min | 3 tasks | 13 files |
 | Phase 10 P06 | 43min | 4 tasks | 16 files |
 | Phase 10 P07 | 66min | 4 tasks | 33 files |
+| Phase 13 P01 | 7min | 2 tasks | 16 files |
 
 ## Accumulated Context
 
@@ -138,6 +139,8 @@ Progress: [████████░░] 84%
 - [Phase 11]: The vault's groups are gone from the app and stay in the file. An agent is kept from the recycle bin and from the lock screen PIN alone, which is matched by its FSB_DevicePin marker.
 - [Phase 11]: Words live in res/values/strings.xml and are read through shell/Words.kt. The agent's answers, audit codes, recordings and logs stay in English. An app's name is read in the phone's own language in act/AppNames.kt alone.
 - [Phase 11]: Google ML Kit text recognition 16.0.1 (bundled) reads a card. It adds about 46 MB to an APK with every processor type.
+- [Phase 13]: Plan 13-01: the redesign's 26 new words are one block right after the settings_days plural in all 14 strings.xml files, pinned by SettingsWordsTest, so the merge with Phase 12's string deletions stays clean. No key is removed before 13-13.
+- [Phase 13]: Plan 13-01: SettingsCopy.linkOver(dial) is one line with the address wrapped in leftToRight(), not a pair of parts; a caller that sets the address in mono finds leftToRight(address(dial)) in it. settings_link_over is %1$s · %2$s in every language.
 
 ### Roadmap Evolution
 
@@ -232,6 +235,6 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 
 ## Session Continuity
 
-Last session: 2026-12-22T10:58:30.514Z
-Stopped at: Phase 12 planned (10 plans, 9 waves); execution next
-Resume file: .planning/phases/12-onboarding/12-01-PLAN.md
+Last session: 2026-12-22T20:46:59.581Z
+Stopped at: Completed 13-01-PLAN.md
+Resume file: .planning/phases/13-settings/13-02-PLAN.md
