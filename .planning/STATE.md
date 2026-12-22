@@ -5,15 +5,15 @@ milestone_name: Whole architecture
 current_phase: 12
 current_phase_name: Onboarding
 status: executing
-stopped_at: Phase 12 planned (10 plans, 9 waves); execution next
-last_updated: "2026-12-22T14:04:06.842Z"
-last_activity: 2026-12-22 -- Phase 12 execution started
+stopped_at: Phase 12 (Onboarding) executed, 10 of 10 plans; 12-10 checked it on the Android 15 emulator and wrote the records. The deep code review and the verifier come next. Phase 11 waits for the owner's phone checks, Phase 10 for the owner's verification
+last_updated: "2026-12-22T20:05:00.000Z"
+last_activity: 2026-12-22 -- 12-10 executed: the onboarding checked on the Android 15 emulator against the owner's pictures, and the records written
 progress:
   total_phases: 12
-  completed_phases: 11
+  completed_phases: 9
   total_plans: 62
-  completed_plans: 52
-  percent: 84
+  completed_plans: 62
+  percent: 100
 ---
 
 # Project State
@@ -27,11 +27,11 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 
 ## Current Position
 
-Phase: 12 (Onboarding) — EXECUTING
-Plan: 1 of 10
-Status: Executing Phase 12
-Last activity: 2026-12-22 -- Phase 12 execution started
-Progress: [████████░░] 84%
+Phase: 12 (Onboarding) — 10 of 10 plans executed. The deep code review with its fixes, and the verifier, come next through `/gsd-execute-phase` (D-04). The phase then waits for the owner's phone checks in android/DEVICE-GAP.md, "Phase 12: the onboarding". Phase 11 (Redesign): all 12 plans executed, waits for the owner's phone checks. Phase 10 (One server) still waits for the owner's verification
+Plan: 10 of 10
+Status: Phase 12 executed; its code review is next. Phases 1 to 9 are complete. Phase 10's seven plans are executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md); eight by-hand checks are in 10-HUMAN-UAT.md. Phase 11 is executed and reviewed, checked on the Android 15 emulator only; its phone checks are in android/DEVICE-GAP.md, Phase 11. Phase 12 is checked on the Android 15 emulator only; its phone checks are in android/DEVICE-GAP.md, Phase 12. The milestone stays open on the audit gaps.
+Last activity: 2026-12-22 - 12-10: the onboarding checked on the Android 15 emulator (emulator-5584, started and stopped by the plan) at 384 x 832 and 360 x 640 dp in dark and light against the owner's pictures; the type and the resting planes fixed where they differed; the emulator restored; DEVICE-GAP, REQUIREMENTS, ROADMAP and STATE written. Nothing was installed on the S24
+Progress: [██████████] 100%
 
 **Current Phase:** 12
 **Current Phase Name:** Onboarding
@@ -41,7 +41,7 @@ Progress: [████████░░] 84%
 
 **Velocity:**
 
-- Total plans completed: 52
+- Total plans completed: 62
 - Average duration: —
 - Total execution time: 0 hours
 
@@ -61,6 +61,7 @@ Progress: [████████░░] 84%
 | 9 | 3 | - | - |
 | 10 | 7 | - | - |
 | 11 | 12 | - | - |
+| 12 | 10 | - | - |
 
 **Recent Trend:**
 
@@ -77,6 +78,7 @@ Progress: [████████░░] 84%
 | Phase 10 P05 | 65min | 3 tasks | 13 files |
 | Phase 10 P06 | 43min | 4 tasks | 16 files |
 | Phase 10 P07 | 66min | 4 tasks | 33 files |
+| Phase 12 P10 | 90min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -138,6 +140,8 @@ Progress: [████████░░] 84%
 - [Phase 11]: The vault's groups are gone from the app and stay in the file. An agent is kept from the recycle bin and from the lock screen PIN alone, which is matched by its FSB_DevicePin marker.
 - [Phase 11]: Words live in res/values/strings.xml and are read through shell/Words.kt. The agent's answers, audit codes, recordings and logs stay in English. An app's name is read in the phone's own language in act/AppNames.kt alone.
 - [Phase 11]: Google ML Kit text recognition 16.0.1 (bundled) reads a card. It adds about 46 MB to an APK with every processor type.
+- [Phase 12]: The onboarding's text keeps CSS's line box and letter spacing. A tight heading reports its lines times the line height, and spaced text is moved by the share of the spacing Android puts before a line's first letter, measured once at run time; Android 15 puts none there (12-10).
+- [Phase 12]: Where the onboarding differs from the owner's pictures and the pictures do not settle how it should be (the sizes on a 360 x 640 dp phone, the cue's fill in right-to-left languages), it is left as it is and raised as an owner's flag (12-10).
 
 ### Roadmap Evolution
 
@@ -150,6 +154,7 @@ Progress: [████████░░] 84%
 - Phase 9 and Phase 10 were built at the same time, Phase 9 in the bilbao workspace and Phase 10 in the st-johns workspace, both from the end of Phase 8. Quick task 261212-li5 merged Phase 10 into the Phase 9 branch on 2026-12-12. On the merged server, get_session_replay and replay_session are listed for browsers and refused on a phone with TOOL_NOT_ON_PHONE and a hint.
 - Phase 11 added (2026-12-21): Redesign. The owner redesigned the whole app and approved a 12-step plan for it. Decisions are in 11-CONTEXT.md: 14 languages last, no background agents, no "blocked services" row, Screenshot detail and Install ID kept, every saved login usable by the agent, wake and unlock in the release app and off by default.
 - Phase 12 added (2026-12-22): Onboarding. The owner redesigned the first screens as a five-step onboarding (Welcome, Access, Pair, Allow, Done) and approved a plan for it. Their answers: every later pairing goes through the onboarding, it shows until it is done or skipped, Explore FSB glows and then opens Overview, and the work runs as a phase.
+- Phase 12 outcome (2026-12-22): the owner's five-step onboarding is built and is the app's one pairing path: Welcome, Access, Pair with the camera inside the step, Allow and Done, with the extension's flights between them, in light and dark and in 14 languages. The old pairing page, the scanner and the Review page are deleted, with the 25 strings only they read. 12-10 compared every state it could reach with the pictures on the Android 15 emulator, fixed the headings' line box, the spaced letters and the resting planes where they differed, and found that nothing scrolls at 360 x 640 dp. Left for a phone: a pairing with a real computer (Paired, Done after a pairing and its glow), Wi-Fi with the computer out of reach, the S24's font, haptics, blur-in and the glow's cost, API 30, and TalkBack. They are in android/DEVICE-GAP.md, Phase 12.
 
 ### Pending Todos
 
@@ -174,6 +179,21 @@ For the Phase 10 code review and verification, after plan 10-07: OS-BASE and OS-
 Since quick task 261215-udk the vendored server is the head of an open upstream pull request (PR 212, 1.0.0), not a main commit. If the pull request changes before it merges, the vendored copy is behind it. Once it merges, vendor again from main so the owner's later diff is against a published version.
 
 A re-vendor brings back upstream's runtime-integrity.json and bundle list without qrcode, and the Chrome helper then refuses the build with invalid-source-package. test/phone-packaging.test.ts fails until qrcode is back in bundleDependencies (then npm install --package-lock-only) and FSB_WRITE_RUNTIME_INTEGRITY=1 regenerates the file (quick task 261215-uvm).
+
+Phase 12 waits for the owner's phone checks in android/DEVICE-GAP.md, "Phase 12: the onboarding". The flags below are raised for the owner, and nothing was changed for them.
+
+- Phase 12 owner flag: Done after Skip says "Tap Pair on Overview", but the unpaired Overview's button reads "Scan pairing QR" (the 2026-12-21 design).
+- Phase 12 owner flag: The README's pairing-page captures, in all 14 languages, still show the old pairing page.
+- Phase 12 owner flag: German says "WLAN" outside the onboarding, while the onboarding keeps "Wi-Fi" (D-21).
+- Phase 12 owner flag: UD-25: Skip on a phone that already has a binding returns to the panel rather than showing "Set up later.". The design has no picture for that case.
+- Phase 12 owner flag: The Allow facts replace TS-CONSENT's "... or the default, to Off or Ask", and Pair no longer names `fsb-mcp-server pair --phone` (OS-PHONE). Both are noted in REQUIREMENTS.md.
+- Phase 12 owner flag: 12-08 removed the unpaired Overview's status line, so a failed Wi-Fi pairing no longer shows a line on Overview. It shows only on the Allow step's "Can’t find the computer".
+- Phase 12 owner flag: The eyebrows in title case read unusually in Spanish, French, Portuguese, Russian and Vietnamese (12-06).
+- Phase 12 owner flag: The new French and Korean strings use curly quotes where older strings use straight ones, and the Arabic pair phrase uses guillemets (12-06).
+- Phase 12 owner flag: "Don't pair" shows while a pairing request is in flight, as the design has it, but it cannot cancel the request. If the computer then accepts, the phone is paired while the onboarding shows Pair (12-07).
+- Phase 12 owner flag: Android's own words on Access follow stock Android, and Samsung names some differently, for example German "Eingabehilfe". The check is logged for the S24 in android/DEVICE-GAP.md, Phase 12 (12-06).
+- Phase 12 owner flag: At 360 x 640 dp each step is drawn at the largest size that fits, larger than the design's small pictures: Welcome at about .96 against .92, so its headline takes three lines where the picture has two; Access .77 against .73; Pair .74 against .73; Allow .78 against .74; the skipped Done at full size against .84. The pictures' rule for their sizes is not written down, so it was left as it is (12-10).
+- Phase 12 owner flag: In right-to-left languages the rail moves to the left, but the cue's fill still grows from the left, as the design's CSS has it (`.cf{left:0}`). A reader of Hebrew or Arabic may expect it to grow from the right (12-10).
 
 ### Quick Tasks Completed
 
@@ -231,6 +251,6 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 
 ## Session Continuity
 
-Last session: 2026-12-22T10:58:30.514Z
-Stopped at: Phase 12 planned (10 plans, 9 waves); execution next
-Resume file: .planning/phases/12-onboarding/12-01-PLAN.md
+Last session: 2026-12-22T20:05:00.000Z
+Stopped at: 12-10 executed; Phase 12 has 10 of 10 plans executed
+Resume file: None. Resume at Phase 12's deep code review and its fixes, then the verifier, through /gsd-execute-phase (D-04)

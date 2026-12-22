@@ -754,3 +754,91 @@ On 2026-12-21, quick task 261221-i94 made the Overview fit the screen without sc
 3. In half of a split screen the page scrolls, and Kill can be reached.
 4. TalkBack goes through the page in order and its frame sits on the part it reads, while the page is drawn smaller.
 5. Save a session to the gallery and go to the Overview while it saves: the message is under the line below Kill, and nothing is covered.
+
+## Phase 12: the onboarding
+
+On 2026-12-22 the owner's onboarding of that day replaced the pairing page, the scanner and the Review page. It has five steps on one stage: Welcome, Access, Pair, Allow and Done. It was run on the Android 15 emulator only, at 384 x 832 and 360 x 640 dp, in dark and light, and each state was compared with the design's pictures. Nothing was installed on the owner's S24 Ultra or any other phone.
+
+Older checks above name things as they were then. The pairing page, the scanner (PairScanActivity) and the Review page are gone. A pairing is now the onboarding's Pair and Allow steps. They open from Overview's Pair, the Stopped screen's Pair again, and Help's Guided setup, which opens at Welcome.
+
+**Checked on the emulator:**
+
+- **The states,** each in dark and light against its picture:
+  - Welcome;
+  - Access with FSB off, swiped on too early, and with FSB on;
+  - Pair;
+  - Looking, Code read and a code it cannot use, read through the emulator's virtual camera;
+  - the camera not allowed, turned off for FSB, and failed (on an emulator started with no back camera);
+  - Allow over Wi-Fi and over the cable, Pairing, Code expired and Computer out of reach;
+  - Done after Skip.
+- **Type and spacing.** The headings now keep CSS's line box, and spaced letters sit where CSS puts them, within 1 px. So does the B of the wordmark.
+- **Android's pages.** Open settings opens Android's Accessibility list, App info opens, and the camera question is Android's own.
+- **A small phone.** At 360 x 640 dp, Welcome, Access, Pair, Allow and the skipped Done fit without scrolling.
+- **The flights.** Get started and Code read were compared frame by frame with the motion pictures, as were a half swipe, a swipe before FSB is on, and a thumb on the rail. With Remove animations, Get started fades.
+- **The ways in.**
+  - Skip, then Explore FSB, opens Overview, and the next launch opens there too.
+  - The unpaired Overview's Scan pairing QR opens at Pair with FSB on, and at Access with it off.
+  - Help > Guided setup opens at Welcome, and Back returns to Help.
+  - Settings > Unpair, with a made-up binding, lands on Overview, and so does the next launch.
+- **Right to left.** In Hebrew the rail moves to the left, and the cue's fill grows from the left, as the design's CSS has it.
+
+**To check by hand on a phone,** after installing a build of this source:
+
+1. Pair with a real code from `pair_phone`, over the cable and over the same Wi-Fi. The cable mapping is `adb reverse tcp:7225 tcp:7228`, which `pair_phone` with `mode: "usb"` sets up; never map 7225 to 7225 by hand (see docs/android-distribution.md).
+   - The code is read inside Pair.
+   - Allow shows the computer and the link, and Paired plays its accept.
+   - The flight goes to Done, which shows Connection, Computer, Access and Paired until.
+   - Explore FSB lights the wordmark, then opens Overview.
+2. Leave a code to expire on Allow, and scan a used code again. Both show "This code expired", and Scan a fresh code goes back to Pair.
+3. Pair over Wi-Fi with the computer out of reach, on another network or behind a firewall that blocks node. Allow shows "Can't find the computer", with its three facts.
+4. On the S24 (One UI, Android 17):
+   - Samsung's system font is not Roboto. Check the 600 and 800 weights, the headline's fit and the step heights.
+   - Its restricted settings: the "Switch blocked?" line, and App info.
+   - The haptics on Code read and Paired.
+   - The camera's blur-in.
+   - The glow's cost. While animations are on, the glow drifts and redraws every frame, at rest too. On the emulator's software renderer, Welcome at rest drew about 270 to 300 frames in 5 s. Read `adb shell dumpsys gfxinfo com.fullselfbrowsing.phone` on Welcome at rest and during Get started.
+   - Android's own words. The breadcrumb and the switch follow stock Android's names, and One UI names some differently, for example German "Eingabehilfe". Check Access in each language.
+5. API 30, where the camera's blur-in is not drawn. No API 30 image is installed here.
+6. TalkBack through the five steps: the rail's words, the cue, and focus after each flight. In the finder only the camera message is read, and on Allow the countdown is not announced. Then the largest text size at 360 x 640.
+7. Deny the camera twice, then allow it in App info and come back to Pair. With an agent connected, its calls are refused while the camera question shows, and while any step shows.
+8. The states not run on the emulator:
+   - L4, Paired, with its accept;
+   - D1, Done after a pairing;
+   - D2, Explore FSB's glow after a pairing (only the skipped Done's glow was seen);
+   - L3 over Wi-Fi, which the emulator's refused dial ends at once;
+   - P2, P3 and P4 with a real camera, since the emulator's virtual camera shows a room and not the design's stand-in picture. P7 was run on an emulator with no back camera; check it once on a phone whose camera is held by another app.
+9. The other ways in:
+   - Pair again on the Stopped screen opens at Pair, or at Access with FSB off.
+   - An Unpair from the computer, and one from each tab, lands on Overview.
+   - A Safeguard request on a phone that has not finished the onboarding opens Safeguard.
+10. Rebuilds and the known limit:
+    - Switch dark mode while Allow shows: the code and the state stay.
+    - Kill the app's process on Allow: the onboarding comes back on Pair, with nothing read.
+    - Press "Don't pair" while Pairing shows, against a real computer, and see what the owner's flag in STATE.md describes.
+
+**Known and left as they are:**
+
+- The pages the design draws for the story are Android's own and are not built:
+  - the Accessibility list, FSB's switch and the full-control question;
+  - the Restricted setting dialog and App info;
+  - the camera and notification questions;
+  - the "Restricted settings allowed" toast, which Android never reports to an app.
+- The design's stand-in picture in the finder is the live camera.
+- No native speaker has checked the new translations.
+- At 360 x 640 dp each step is drawn at the largest size that fits. That is larger than the design's small pictures, whose rule for their sizes is not written down:
+
+  | Step | Drawn at | Picture |
+  |------|----------|---------|
+  | Welcome | about .96, so its headline takes three lines where the picture has two | .92 |
+  | Access | .77 | .73 |
+  | Pair | .74 | .73 |
+  | Allow | .78 | .74 |
+  | Done after Skip | full size | .84, and the picture shows a paired Done |
+
+  This is an owner's flag in STATE.md.
+- Android rounds each letter's advance to a whole pixel, so a long spaced line, such as a 23-letter eyebrow, drifts up to about 5 px from CSS by its end.
+- The camera's frames, the frozen frame, the countdown's figures and the rolling agent name differ from the pictures by nature.
+- A half swipe warms and lifts the cue, as the design's script does. The still picture of it does not.
+- The emulator records with coarse timing, so the flights were matched to the motion pictures by their content, not by the times in their names.
+- The cue's fill grows from the left in right-to-left languages too, as the design's CSS has it. This is an owner's flag in STATE.md.
+- Where a step's content overlaps, the plane's fade showed no difference from the pictures in a light recording of Get started.
