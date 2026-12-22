@@ -16,7 +16,10 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-/** Quick task 261216-hhy, D-04 and answers 4, 5, 6 and 8: the Settings tab's words, and how SettingsTab.kt uses them. */
+/**
+ * Quick task 261216-hhy, D-04 and answers 4, 5, 6 and 8: the Settings tab's words, and how the Settings files use them
+ * since the redesign (Phase 13): a home and its pages, with every choice saved as it is tapped.
+ */
 class SettingsCopyTest {
     private val hour = 3_600_000L
     private val day = 24 * hour
@@ -172,12 +175,14 @@ class SettingsCopyTest {
         assertFalse(agentNotificationAllowed(false, 3))
         assertFalse(agentNotificationAllowed(false, null))
 
+        // Agent and safety's Kill note follows the notification; muted and in warning when nothing but Overview kills.
+        val agent = repoFile("$shell/AgentPages.kt")
+        assertTrue(agent.contains("volumeHint(notificationShows)"))
+        assertTrue(agent.contains("notificationShows == false"))
+        assertFalse(agent.contains("SettingsCopy.VOLUME_HINT"))
+        // The home's Notifications switch reads the same state, and both system reads happen off the main thread.
         val tab = repoFile("$shell/SettingsTab.kt")
-        assertTrue(tab.contains("Hint(SettingsCopy.volumeHint(notificationShows), warn = !draft.phone.volumeKill && notificationShows == false)"))
-        assertFalse(tab.contains("SettingsCopy.VOLUME_HINT"))
-        // The Notifications switch reads the same state, and both system reads happen off the main thread.
-        assertTrue(tab.contains("NotificationsRow(notificationShows)"))
-        assertTrue(tab.contains("Toggle(SettingsCopy.NOTIFICATIONS, shows == true)"))
+        assertTrue(tab.contains("SwitchRow(SettingsCopy.NOTIFICATIONS, shows == true, R.drawable.ic_ob_bell, DpSize(15.8.dp, 18.dp)) { notificationsTapped(context, activity) }"))
         val io = blocks(tab, "withContext(Dispatchers.IO) {")
         for (read in listOf("areNotificationsEnabled()", "getNotificationChannel(AgentNotifier.CHANNEL)")) {
             val at = Regex(Regex.escape(read)).findAll(tab).map { it.range.first }.toList()
@@ -186,20 +191,40 @@ class SettingsCopyTest {
         }
     }
 
+    /**
+     * D-14: the home is the connection card, then card one (Appearance, Language, Agent and safety, Session replay and
+     * the Notifications switch), then card two (Privacy and data, Help, Legal, Developer), then the version line. Each
+     * row opens its own page, and Developer reads "On" while debug mode is on.
+     */
     @Test
-    fun theGroupsComeInTheOrderTheOwnerChose() {
-        assertEquals(listOf("Appearance", "Connection", "Session replay", "Agent and safety", "Privacy and developer", "App and data",
-            "Help and legal"),
-            SettingsCopy.GROUPS)
+    fun theHomeListsComeInTheOwnersOrder() {
+        val home = repoFile("$shell/SettingsTab.kt").substringAfter("internal fun SettingsTab(").substringBefore("\n}\n")
+        val steps = listOf("ConnectionCard(", "SettingsCopy.APPEARANCE", "SettingsCopy.LANGUAGE", "SettingsCopy.AGENT",
+            "SettingsCopy.SESSIONS", "SwitchRow(SettingsCopy.NOTIFICATIONS", "SettingsCopy.PRIVACY_DATA", "HelpCopy.TITLE",
+            "SettingsCopy.LEGAL_TITLE", "SettingsCopy.DEVELOPER", "VersionLine(")
+        val at = steps.map { home.indexOf(it) }
+        assertTrue("$at", at.all { it >= 0 })
+        assertEquals(at.sorted(), at)
+        assertTrue(home.contains("if (debug) OnBadge()"))
+        assertTrue(home.contains("stateText = if (debug) SettingsCopy.ON else null"))
+        assertFalse(home.contains("Group("))
+        // Each row opens its page, once, and the card opens Nearby terminal.
+        for (route in listOf("Terminal", "Appearance", "Language", "Agent", "Replay", "Privacy", "Help", "Legal", "Developer")) {
+            assertEquals(route, 1, Regex("open\\(SettingsRoute\\.$route\\)").findAll(home).count())
+        }
+        // The card's Reconnect is Overview's, and its Pair is the panel's scan (D-13).
+        assertTrue(home.contains("reconnect = { PhoneAccessibilityService.active?.reconnectNow() }, pair = scan)"))
+        // The home only opens pages: nothing on it is saved.
+        assertFalse(home.contains("settingsWrite"))
+        assertFalse(home.contains("SettingsWrites."))
     }
 
     /**
-     * Quick task 261221-8yq: the two reporting switches. Both go through the draft, and diagnostics shows off and cannot
-     * be moved while usage is off, with its own choice kept under it. Then the install ID, and Debug mode, whose log can
-     * be exported once the switch is saved.
+     * Quick task 261221-8yq: the two reporting switches' words, and the install ID, which is only read. PrivacyPagesTest
+     * holds the page's order and the Install ID's rules; Debug mode's note is the design's one note (D-37).
      */
     @Test
-    fun thePrivacyGroupHasTheTwoReportingSwitchesTheInstallIdAndDebugMode() {
+    fun theReportingWordsAndTheInstallIdStayAsPromised() {
         assertEquals("Send anonymous usage data", SettingsCopy.USAGE_REPORTS)
         assertEquals("Share failure diagnostics", SettingsCopy.FAILURE_REPORTS)
         assertEquals("Disabled while usage reporting is off", SettingsCopy.FAILURE_REPORTS_OFF)
@@ -208,40 +233,19 @@ class SettingsCopyTest {
         assertEquals("Counts of failed actions and their causes. No browsing history, transcripts or tool inputs.",
             SettingsCopy.FAILURE_REPORTS_HINT)
         assertEquals("Writes detailed logs for troubleshooting.", SettingsCopy.DEBUG_HINT)
-        // While it is on, the owner reads what the file they may hand on holds, and that turning it off deletes it.
-        assertTrue(SettingsCopy.DEBUG_HINT_ON.contains("No screen content or typed text."))
-        assertTrue(SettingsCopy.DEBUG_HINT_ON.endsWith("Turning this off deletes the logs."))
-        val tab = repoFile("$shell/SettingsTab.kt")
-        val group = tab.substringAfter("Group(SettingsCopy.PRIVACY) {").substringBefore("\n        }\n")
-        val steps = listOf(
-            "val usage = draft.phone.usageReports",
-            "Toggle(SettingsCopy.USAGE_REPORTS, usage) { setPhone(draft.phone.copy(usageReports = it)) }",
-            "Hint(SettingsCopy.USAGE_REPORTS_HINT)",
-            "Toggle(SettingsCopy.FAILURE_REPORTS, usage && draft.phone.failureReports, enabled = usage) {",
-            "setPhone(draft.phone.copy(failureReports = it))",
-            "Hint(if (usage) SettingsCopy.FAILURE_REPORTS_HINT else SettingsCopy.FAILURE_REPORTS_OFF)",
-            "InstallIdRow()",
-            "Toggle(SettingsCopy.DEBUG, draft.phone.debugMode) { setPhone(draft.phone.copy(debugMode = it)) }",
-            "Hint(if (draft.phone.debugMode) SettingsCopy.DEBUG_HINT_ON else SettingsCopy.DEBUG_HINT)",
-            "if (draft.phone.debugMode && phoneSettings().debugMode) ExportLogs()",
-        )
-        val at = steps.map { group.indexOf(it) }
-        assertTrue("$at", at.all { it >= 0 })
-        assertEquals(at.sorted(), at)
-        // The switch itself takes the state, not only its colours.
+        // The switch other tabs still use takes the state, not only its colours.
         val toggle = repoFile("$shell/ControlPanel.kt").substringAfter("internal fun Toggle(").substringBefore("\n}\n")
         assertTrue(toggle.contains(".toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = change)"))
         assertTrue(toggle.contains("Switch(checked, null, enabled = enabled)"))
-        // The install ID is only read, shown whatever the switches say, and never given to an agent's settings tool.
-        val row = tab.substringAfter("private fun InstallIdRow() {").substringBefore("\n}\n")
-        assertTrue(row.contains("InstallIdentity(TelemetryGate.storeOf(context)).stored()"))
-        assertTrue(row.contains("ClipData.newPlainText(SettingsCopy.INSTALL_ID, id)"))
-        assertFalse(row.contains("getOrCreate"))
+        // The install ID is never given to an agent's settings tool.
         assertFalse(repoFile("$shell/AgentSettings.kt").contains("nstallId"))
-        // The save applies a flip itself, after it is stored: the service may be off.
-        val save = tab.substringAfter("    fun save(\n        context: Context,").substringBefore("\n    }\n")
-        assertTrue(save.indexOf("phone.save(context)") in 0 until save.indexOf("TelemetryGate.of(context).check()"))
-        assertTrue(save.indexOf("phone.save(context)") < save.indexOf("DebugLog.of(context).follow(phone.debugMode)"))
+        // A write applies a flip itself, after it is stored: the service may be off.
+        val writes = repoFile("$shell/SettingsWrites.kt")
+        assertTrue(writes.contains("fun phone("))
+        val phone = writes.substringAfter("fun phone(").substringBefore("\n    }\n")
+        val saved = phone.indexOf(".save(context)")
+        assertTrue(phone, saved in 0 until phone.indexOf("TelemetryGate.of(context).check()"))
+        assertTrue(phone, phone.indexOf("TelemetryGate.of(context).check()") < phone.indexOf("DebugLog.of(context).follow("))
     }
 
     @Test
@@ -281,15 +285,15 @@ class SettingsCopyTest {
 
     /**
      * Phase 11, step 8: Let the agent unlock this phone and the lock screen PIN's status moved to the Vault tab, which acts
-     * at once, so Settings' save has nothing to do with either.
+     * at once, so no Settings page has anything to do with either.
      */
     @Test
     fun settingsNeverTouchesTheUnlockSwitchOrTheSavedPin() {
-        val tab = repoFile("$shell/SettingsTab.kt")
-        val copy = repoFile("$shell/SettingsCopy.kt")
-        for (never in listOf("autoUnlock", "saveAutoUnlock", "LockPin", "DevicePin", "stopUnlocking", "BuildConfig")) {
-            assertFalse(never, tab.contains(never))
-            assertFalse(never, copy.contains(never))
+        for (file in settingsFiles + "SettingsCopy.kt") {
+            val source = repoFile("$shell/$file")
+            for (never in listOf("autoUnlock", "saveAutoUnlock", "LockPin", "DevicePin", "stopUnlocking", "BuildConfig")) {
+                assertFalse("$file names $never", source.contains(never))
+            }
         }
         // The service's start drops a copy the switch, the screen lock or its version no longer allows (D2, D5, D6).
         val service = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt")
@@ -327,150 +331,103 @@ class SettingsCopyTest {
         assertEquals("Volume down ×3 kills the agent", SettingsCopy.VOLUME)
     }
 
+    /**
+     * Every Settings file, the home, the host, the pages and their parts, keeps the secret and the main thread out:
+     * the four actions are called once each, behind their confirms, and the three that touch the disk run off the main
+     * thread and are not cancelled when their page leaves.
+     */
     @Test
-    fun theTabUsesTheCopyAndKeepsTheSecretAndTheMainThreadOutOfIt() {
-        val tab = repoFile("$shell/SettingsTab.kt")
-        // The seven groups, in order, and the version line after the last of them.
-        val groups = listOf("APPEARANCE", "CONNECTION", "SESSIONS", "AGENT", "PRIVACY", "DATA", "HELP").map { tab.indexOf("Group(SettingsCopy.$it)") }
-        assertTrue(groups.toString(), groups.all { it >= 0 })
-        assertEquals(groups.sorted(), groups)
-        assertTrue(tab.indexOf("VersionLine(") > groups.last())
-        // The secret and the Wi-Fi fingerprint are never read here.
-        assertFalse(tab.contains("readSecret"))
-        assertFalse(tab.contains("readFingerprint"))
-        // Amendment 19: the Connection rows are the tab's own, with the name and the address in monospace.
-        assertTrue(tab.contains("private fun ConnectionRow(label: String, value: String, monospace: Boolean)"))
-        val row = tab.substringAfter("private fun ConnectionRow(").substringBefore("\n}\n")
-        assertTrue(row.contains("fontFamily = if (monospace) mono else null"))
-        // Review B-WR-05: each call is cut at its own closing parenthesis, so its monospace argument is inside it.
-        for (label in listOf("LISTED_AS", "ADDRESS")) {
-            val call = call(tab, "ConnectionRow(SettingsCopy.$label,")
-            assertTrue(call, call.endsWith(", monospace = true)"))
+    fun theSettingsFilesKeepTheSecretAndTheMainThreadOutOfThem() {
+        val sources = settingsFiles.associateWith { repoFile("$shell/$it") }
+        val joined = sources.values.joinToString("\n")
+        // The secret and the Wi-Fi fingerprint are never read here, and there is no draft to save.
+        for (never in listOf("readSecret", "readFingerprint", "SettingsDraft", "savedSettings")) assertFalse(never, joined.contains(never))
+        // Each action is called from one place. Unpair runs on the main thread; the other three off it.
+        for (call in listOf("SettingsActions.unpair(", "SettingsActions.deleteAllRecordings(", "SettingsActions.clearAppMemory(",
+            "SettingsActions.resetUsage(")) {
+            assertEquals(call, 1, Regex(Regex.escape(call)).findAll(joined).count())
         }
-        for (label in listOf("PAIRED_OVER", "BINDING_EXPIRES")) {
-            val call = call(tab, "ConnectionRow(SettingsCopy.$label,")
-            assertTrue(call, call.endsWith(", monospace = false)"))
-            assertFalse(call, call.contains("monospace = true"))
+        for (call in listOf("SettingsActions.deleteAllRecordings(", "SettingsActions.clearAppMemory(", "SettingsActions.resetUsage(")) {
+            val (file, source) = sources.entries.single { it.value.contains(call) }
+            val at = source.indexOf(call)
+            assertTrue("$call is inside withContext(Dispatchers.IO) in $file", blocks(source, "withContext(Dispatchers.IO) {").any { at in it })
+            // Review B-IN-01: the action and its toast are not cancelled when the page leaves the screen.
+            val held = blocks(source, "withContext(NonCancellable) {").singleOrNull { at in it }
+            assertTrue("$call runs inside withContext(NonCancellable) in $file", held != null)
+            assertTrue(call, source.substring(held!!.first, held.last + 1).contains("toast("))
         }
-        assertEquals(4, Regex(Regex.escape("ConnectionRow(SettingsCopy.")).findAll(tab).count())
-        // Unpair runs on the main thread; the other three off it, each called once.
-        assertTrue(tab.contains("SettingsActions.unpair(context)"))
-        // Review B-WR-03: Unpair is offered once the binding's record is read, so its confirm always has the name,
-        // and the confirm follows whether FSB is on and bound.
-        assertTrue(tab.contains("if (paired && name != null) {"))
-        assertTrue(tab.contains("SettingsCopy.unpairBody(name, serviceOn, bound)"))
-        assertTrue(tab.contains("val serviceOn = PhoneAccessibilityService.activeState.collectAsState().value != null"))
-        assertTrue(tab.contains("val bound by HandsetState.bound.collectAsState()"))
-        for (call in listOf("SettingsActions.deleteAllRecordings(context)", "SettingsActions.clearAppMemory(context)",
-            "SettingsActions.resetUsage(context)")) {
-            assertEquals(call, 1, Regex(Regex.escape(call)).findAll(tab).count())
-            assertTrue(call, tab.contains("withContext(Dispatchers.IO) { $call }"))
-            // Review B-IN-01: the action and its toast are not cancelled when the tab leaves the screen.
-            val at = tab.indexOf(call)
-            val held = blocks(tab, "withContext(NonCancellable) {").singleOrNull { at in it }
-            assertTrue("$call runs inside withContext(NonCancellable)", held != null)
-            assertTrue(call, tab.substring(held!!.first, held.last + 1).contains("toast("))
-        }
-        // Those three, and an export of the debug log.
-        assertEquals(4, Regex(Regex.escape("withContext(NonCancellable) {")).findAll(tab).count())
-        assertTrue(tab.contains("Toast.makeText(context.applicationContext, text, Toast.LENGTH_SHORT)"))
+        // Review B-WR-03: the Unpair confirm follows whether FSB is on and bound.
+        val terminal = sources.getValue("SettingsPages.kt")
+        assertTrue(terminal.contains("SettingsCopy.unpairBody("))
+        assertTrue(terminal.contains("val bound") || terminal.contains("bound: Boolean"))
         // The Notifications switch asks through the activity's open-ask path, otherwise opens the system page.
-        assertTrue(tab.contains("NotificationAsk.askFromSettings("))
-        assertTrue(tab.contains("askForNotificationsFromSettings()"))
-        assertTrue(tab.contains("LocalActivity.current as? ConsentActivity"))
-        assertTrue(tab.contains("Settings.ACTION_APP_NOTIFICATION_SETTINGS"))
-        assertTrue(tab.contains("LifecycleEventEffect(Lifecycle.Event.ON_RESUME)"))
-        assertTrue(tab.contains("Settings.ACTION_ACCESSIBILITY_SETTINGS"))
-        // Review B-IN-05: both system pages and the policy open through one guarded call, never a bare startActivity.
-        assertTrue(tab.contains("openPage(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)"))
-        assertTrue(tab.contains("openPage(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)"))
+        val tab = sources.getValue("SettingsTab.kt")
+        for (pin in listOf("NotificationAsk.askFromSettings(", "askForNotificationsFromSettings()", "LocalActivity.current as? ConsentActivity",
+            "Settings.ACTION_APP_NOTIFICATION_SETTINGS", "LifecycleEventEffect(Lifecycle.Event.ON_RESUME)")) {
+            assertTrue(pin, tab.contains(pin))
+        }
+        assertTrue(sources.getValue("AgentPages.kt").contains("openPage(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)"))
+        // Review B-IN-05: system pages and the policies open through one guarded call, never a bare startActivity.
+        assertEquals(1, Regex(Regex.escape("startActivity(")).findAll(joined).count())
         assertEquals(1, Regex(Regex.escape("startActivity(")).findAll(tab).count())
         val open = tab.substringAfter("internal fun openPage(").substringBefore("\n}\n")
         assertTrue(open.contains("runCatching { context.startActivity(intent) }.onFailure {"))
         assertTrue(open.contains("SettingsCopy.NO_SETTINGS_PAGE"))
-        // Pitfall 5: the usage file changes on every agent call; only Price as, or a clear, reaches the draft.
-        assertTrue(tab.contains("if (key == UsageMeter.PRICE_AS || key == null)"))
-        // Review B-WR-02: that file holds every usage bucket, so it is opened and first read only off the main thread.
-        val io = blocks(tab, "withContext(Dispatchers.IO) {")
-        val opens = Regex(Regex.escape("getSharedPreferences(UsageMeter.PREFS")).findAll(tab).map { it.range.first }.toList()
-        assertEquals(1, opens.size)
-        for (open in opens) assertTrue("the usage prefs open at $open is inside withContext(Dispatchers.IO)", io.any { open in it })
+        // Pitfall 5: the usage file changes on every agent call; only Price as, or a clear, reaches the page.
         val priceAs = tab.substringAfter("internal fun savedPriceAs(").substringBefore("\n}\n")
         assertTrue(priceAs.contains("context.getSharedPreferences(UsageMeter.PREFS, Context.MODE_PRIVATE).also { storedPriceAs(it) }"))
-        assertFalse(priceAs.contains("remember(context) { context.getSharedPreferences"))
-        // An installed meter gives the value at once; otherwise the row waits for the read.
         assertTrue(priceAs.contains("UsageMeter.current?.let { true to it.priceAs() } ?: (false to null)"))
-        assertTrue(tab.contains("PriceAsRow(draft.priceAs, draft.priceAsRead)"))
-        assertTrue(tab.contains(".clickable(enabled = read, role = Role.Button)"))
+        assertTrue(priceAs.contains("if (key == UsageMeter.PRICE_AS || key == null)"))
+        assertFalse(priceAs.contains("remember(context) { context.getSharedPreferences"))
+        // Review B-WR-02: that file holds every usage bucket, so it is opened, once, and first read only off the main thread.
+        assertEquals(1, Regex(Regex.escape("getSharedPreferences(UsageMeter.PREFS")).findAll(joined).count())
+        for ((file, source) in sources) {
+            val io = blocks(source, "withContext(Dispatchers.IO) {")
+            for (open in Regex(Regex.escape("getSharedPreferences(UsageMeter.PREFS")).findAll(source).map { it.range.first }) {
+                assertTrue("the usage prefs open in $file is inside withContext(Dispatchers.IO)", io.any { open in it })
+            }
+        }
         // The meter reads its store when it installs, so only ever off the main thread.
-        val installs = Regex("UsageMeter\\.install\\(").findAll(tab).count()
+        val installs = Regex("UsageMeter\\.install\\(").findAll(joined).count()
         assertTrue(installs >= 1)
-        assertEquals(installs, Regex(Regex.escape("withContext(Dispatchers.IO) { UsageMeter.install(")).findAll(tab).count())
-        // One draft through the panel's Save bar: every choice goes through change.
-        assertTrue(tab.contains("internal data class SettingsDraft(val look: PhoneAppearance, val phone: PhoneSettings, val priceAs: String?,\n    val priceAsRead: Boolean = true, val language: String = Languages.PHONE)"))
-        assertTrue(tab.contains("if (priceAsRead) UsageMeter.savePriceAs(context, priceAs)"))
-        // No clock of its own: the panel's now is passed in. Only an exported log's name asks for the day.
-        assertEquals(1, Regex(Regex.escape("System.currentTimeMillis()")).findAll(tab).count())
-        assertTrue(tab.contains("DebugLog.fileName(System.currentTimeMillis())"))
+        assertEquals(installs, Regex(Regex.escape("withContext(Dispatchers.IO) { UsageMeter.install(")).findAll(joined).count())
+        // No clock of their own: the panel's now is passed in, and the trace uses the elapsed clock. Only an exported
+        // log's name asks for the day.
+        assertEquals(1, Regex(Regex.escape("System.currentTimeMillis()")).findAll(joined).count())
+        assertTrue(joined.contains("DebugLog.fileName(System.currentTimeMillis())"))
     }
 
     @Test
-    fun agentAndSafetyHasEveryChoiceInOrder() {
-        val tab = repoFile("$shell/SettingsTab.kt")
-        val agent = tab.substringAfter("Group(SettingsCopy.AGENT) {").substringBefore("\n        }\n")
-        val steps = listOf(
-            "Toggle(SettingsCopy.VOLUME, draft.phone.volumeKill)",
-            "Pick(SettingsCopy.APPROVAL,",
-            "Toggle(SettingsCopy.WAKE, draft.phone.wakeForAgent) { setPhone(draft.phone.copy(wakeForAgent = it)) }",
-            "Hint(SettingsCopy.WAKE_HINT)",
-            "Toggle(SettingsCopy.CHANGES, draft.phone.changeReports) { setPhone(draft.phone.copy(changeReports = it)) }",
-            "Hint(SettingsCopy.CHANGES_HINT)",
-            "Pick(SettingsCopy.SCREENSHOT,",
-            "PriceAsRow(",
-        )
-        val at = steps.map { agent.indexOf(it) }
-        assertTrue("$at", at.all { it >= 0 })
-        assertEquals(at.sorted(), at)
+    fun agentAndSafetyWordsAreTheOwners() {
+        // AgentPagesTest holds the page's order.
         assertEquals("Allow agent to wake phone", SettingsCopy.WAKE)
         assertTrue(SettingsCopy.WAKE_HINT.contains("waits 20 seconds"))
         assertTrue(SettingsCopy.WAKE_HINT.contains("after 60 seconds without a call"))
         assertTrue(SettingsCopy.WAKE_HINT.endsWith("Off, a call on a locked phone stops the agent and removes its pairing."))
         assertEquals("Action change reports", SettingsCopy.CHANGES)
-        // The design's two rows the owner left out, and the sentence that says what is blocked: nothing is.
+        // The design's two rows the owner left out, and the sentence that says what is blocked: nothing is (D-03).
         for (absent in listOf("Background agents", "Blocked services")) {
             assertFalse(absent, TestWords.english.every().any { it.contains(absent) })
         }
     }
 
-    /** Help and legal: what stays in the app, and what opens in the browser. */
+    /** Help and Legal: what stays in the app, and what opens in the browser. */
     @Test
     fun helpAndLegalOpensHelpTheTwoPoliciesAndTheLicences() {
-        val tab = repoFile("$shell/SettingsTab.kt")
-        val group = tab.substringAfter("Group(SettingsCopy.HELP) {").substringBefore("\n        }\n")
-        val steps = listOf(
-            "LinkRow(R.drawable.ic_help, HelpCopy.TITLE, SettingsCopy.HELP_CAPTION, onClick = help)",
-            "openLink(context, HelpLinks.LEGAL)",
-            "openLink(context, HelpLinks.PRIVACY)",
-            "LicencesRow()",
-            "VersionLine(",
-        )
-        val at = steps.map { group.indexOf(it) }
-        assertTrue("$at", at.all { it >= 0 })
-        assertEquals(at.sorted(), at)
         val links = HelpLinks::class.java.declaredFields.filter { Modifier.isStatic(it.modifiers) && it.type == String::class.java }
             .associate { it.isAccessible = true; it.name to it.get(null) as String }
         assertEquals(18, links.size)
         for ((name, url) in links) {
             assertTrue("$name $url", Regex("https://(full-selfbrowsing\\.com|github\\.com/fullselfbrowsing/|x\\.com/fsb0804)[A-Za-z0-9/.-]*").matches(url))
         }
-        // Each opens from one place, but the policy, which both screens offer.
-        val screens = tab + repoFile("$shell/HelpScreen.kt")
+        // Each opens from one place: Help's tiles are gone, so the policy is Legal's alone (D-25, D-26).
+        val help = repoFile("$shell/HelpPage.kt")
+        val pages = help + repoFile("$shell/PrivacyPages.kt")
         for (name in links.keys) {
-            assertEquals(name, if (name == "PRIVACY") 2 else 1, Regex("HelpLinks\\.$name\\b").findAll(screens).count())
+            assertEquals(name, 1, Regex("HelpLinks\\.$name\\b").findAll(pages).count())
         }
         // Guided setup shows the pairing page over the panel, and Discord opens nothing yet.
-        val help = repoFile("$shell/HelpScreen.kt")
-        assertTrue(help.contains("HelpCopy.SETUP_CAPTION, outside = false, onClick = guide)"))
+        assertTrue(help.contains("onClick = guide"))
         assertFalse(help.contains("discord.g"))
         assertTrue(repoFile("$shell/ConsentActivity.kt").contains("PairingPage(null, pairFailed, scan, status, toOverview)"))
         val texts = TestWords.english.text.filterKeys { it.startsWith("help_") }
@@ -486,6 +443,11 @@ class SettingsCopyTest {
     }
 
     private val shell = "android/app/src/main/java/com/fullselfbrowsing/phone/shell"
+
+    /** Every file the Settings tab is drawn from, under [shell]: the home, the host, the pages and their parts. */
+    private val settingsFiles = listOf("SettingsTab.kt", "SettingsHost.kt", "SettingsPages.kt", "AgentPages.kt", "PriceAsPage.kt",
+        "PrivacyPages.kt", "HelpPage.kt", "LicencePages.kt", "ConnectionCard.kt", "ConnectionTrace.kt", "SettingsParts.kt",
+        "SettingsMenu.kt", "SettingsWrites.kt", "SettingsStack.kt", "SettingsPalette.kt")
 
     /**
      * The one call that starts with [start], from its name to its own closing parenthesis, with the parentheses
