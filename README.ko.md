@@ -64,6 +64,15 @@
 
 ## FSB for Android란?
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
+    <img src="docs/assets/readme-clip-light.webp" alt="에이전트가 휴대전화에서 설정을 열고 Android 버전을 찾습니다. 단계마다 FSB의 상태 표시와 가장자리 빛이 나타납니다. 이어서 FSB의 개요 탭에 토큰, 비용, 성공률이 표시됩니다." width="300">
+  </picture>
+</p>
+
 **에이전트가 여러분과 똑같이 휴대전화를 씁니다. 화면을 읽고, 탭하고, 입력하고, 스크롤합니다.**
 
 Claude Code, Codex, Cursor 같은 AI 에이전트는 파일과 코드를 다룰 수 있고, [Full Self Browsing](https://github.com/fullselfbrowsing/FSB)이 있으면 브라우저에서도 작업할 수 있습니다. 하지만 휴대전화 앱에서만 할 수 있는 일도 많습니다. FSB for Android는 이미 로그인된 앱이 있는 여러분의 휴대전화를 에이전트가 쓸 수 있게 해 줍니다. 도구 이름은 브라우저에서와 같고, 휴대전화는 `list_browsers`에 항목 하나로 추가됩니다.

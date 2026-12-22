@@ -66,6 +66,15 @@
 
 ## מהו FSB for Android?
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
+    <img src="docs/assets/readme-clip-light.webp" alt="הסוכן פותח את ההגדרות בטלפון ומוצא את גרסת Android, ותווית המצב והזוהר של FSB מראים כל צעד. אחר כך הכרטיסייה סקירה ב-FSB מציגה טוקנים, עלות ושיעור הצלחה." width="300">
+  </picture>
+</p>
+
 **הסוכן משתמש בטלפון כמו שאתם משתמשים בו: קורא את המסך, מקיש, מקליד וגולל.**
 
 סוכני בינה מלאכותית כמו Claude Code, Codex ו־Cursor יודעים לעבוד עם הקבצים והקוד שלכם, ועם [Full Self Browsing](https://github.com/fullselfbrowsing/FSB) גם בדפדפן. אבל הרבה דברים קורים רק באפליקציה בטלפון. FSB for Android נותן לסוכן את הטלפון הזה, הטלפון שלכם, עם האפליקציות שכבר התחברתם אליהן. שמות הכלים זהים לאלה שבדפדפן, והטלפון הוא עוד רשומה ב־`list_browsers`.

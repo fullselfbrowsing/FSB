@@ -64,6 +64,15 @@
 
 ## ¿Qué es FSB for Android?
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
+    <img src="docs/assets/readme-clip-light.webp" alt="El agente abre Ajustes en el teléfono y encuentra la versión de Android, con el indicador y el resplandor de FSB en cada paso. Después, la pestaña Resumen de FSB muestra los tokens, el coste y la tasa de éxito." width="300">
+  </picture>
+</p>
+
 **Tu agente usa tu teléfono igual que tú: lee la pantalla, toca, escribe y se desplaza.**
 
 Los agentes de IA como Claude Code, Codex y Cursor pueden trabajar con tus archivos y tu código, y con [Full Self Browsing](https://github.com/fullselfbrowsing/FSB) también en tu navegador. Pero muchas cosas solo ocurren en una app del teléfono. FSB for Android le da a tu agente ese teléfono, el tuyo, con las apps en las que ya has iniciado sesión. Usa los mismos nombres de herramientas que en el navegador, y el teléfono es una entrada más en `list_browsers`.

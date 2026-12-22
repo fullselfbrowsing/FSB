@@ -64,6 +64,15 @@
 
 ## Что такое FSB for Android?
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
+    <img src="docs/assets/readme-clip-light.webp" alt="Агент открывает настройки на телефоне и находит версию Android, а индикатор и свечение FSB показывают каждый шаг. Затем вкладка «Обзор» в FSB показывает токены, стоимость и успешность." width="300">
+  </picture>
+</p>
+
 **Агент пользуется телефоном так же, как вы: читает экран, нажимает, вводит текст и прокручивает.**
 
 ИИ-агенты вроде Claude Code, Codex и Cursor умеют работать с вашими файлами и кодом, а с [Full Self Browsing](https://github.com/fullselfbrowsing/FSB) ещё и в вашем браузере. Но многое делается только в приложении на телефоне. FSB for Android даёт агенту этот телефон, ваш собственный, с приложениями, в которые вы уже вошли. Названия инструментов те же, что в браузере, а телефон становится ещё одной записью в `list_browsers`.

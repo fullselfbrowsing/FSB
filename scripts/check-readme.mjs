@@ -4,7 +4,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FRAMES, MAX_BYTES, THEMES, capture, rotating, still } from './build-readme-screens.mjs';
+import { FRAMES, MAX_BYTES, THEMES, capture, clip, clipStill, rotating, still } from './build-readme-screens.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const LABELS = {
@@ -69,10 +69,17 @@ for (const theme of THEMES) {
   const image = readFileSync(join(ROOT, rotating(theme)));
   check(image.includes('ANIM') && image.toString('latin1').split('ANMF').length - 1 >= FRAMES.length, `${rotating(theme)} is not animated`);
   check(statSync(join(ROOT, rotating(theme))).size <= MAX_BYTES, `${rotating(theme)} is over ${MAX_BYTES} bytes`);
+  // The clip of the agent at work, and its last frame for reduced motion.
+  check(existsSync(join(ROOT, clipStill(theme))), `${clipStill(theme)} is missing`);
+  if (!existsSync(join(ROOT, clip(theme)))) { findings.push(`${clip(theme)} is missing`); continue; }
+  const moving = readFileSync(join(ROOT, clip(theme)));
+  check(moving.includes('ANIM') && moving.toString('latin1').split('ANMF').length - 1 >= 24, `${clip(theme)} is not animated`);
+  check(moving.length <= MAX_BYTES, `${clip(theme)} is over ${MAX_BYTES} bytes`);
+  check(english.includes(`src="${clip(theme)}"`) || english.includes(`srcset="${clip(theme)}"`), `README.md does not show ${clip(theme)}`);
 }
 
 if (findings.length) {
   console.error(findings.join('\n'));
   process.exit(1);
 }
-console.log(`README checks passed: ${Object.keys(LABELS).length} languages, ${FRAMES.flat().length * THEMES.length} captures`);
+console.log(`README checks passed: ${Object.keys(LABELS).length} languages, ${FRAMES.flat().length * THEMES.length} captures, ${THEMES.length} clips`);

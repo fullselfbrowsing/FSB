@@ -64,6 +64,15 @@
 
 ## FSB for Android là gì?
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
+    <img src="docs/assets/readme-clip-light.webp" alt="Tác nhân mở Cài đặt trên điện thoại và tìm phiên bản Android, với nhãn trạng thái và viền sáng của FSB ở mỗi bước. Sau đó, thẻ Tổng quan của FSB hiện token, chi phí và tỷ lệ thành công." width="300">
+  </picture>
+</p>
+
 **Tác nhân dùng điện thoại giống như bạn: đọc màn hình, nhấn, gõ và cuộn.**
 
 Các tác nhân AI như Claude Code, Codex và Cursor có thể làm việc với tệp và mã nguồn của bạn, và với [Full Self Browsing](https://github.com/fullselfbrowsing/FSB) thì cả trong trình duyệt. Nhưng nhiều việc chỉ làm được trong ứng dụng điện thoại. FSB for Android trao cho tác nhân chính chiếc điện thoại của bạn, với các ứng dụng bạn đã đăng nhập sẵn. Tên công cụ giống hệt trong trình duyệt, và điện thoại là thêm một mục trong `list_browsers`.

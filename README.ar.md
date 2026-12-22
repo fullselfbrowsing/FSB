@@ -66,6 +66,15 @@
 
 ## ما هو FSB for Android؟
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
+    <img src="docs/assets/readme-clip-light.webp" alt="يفتح الوكيل الإعدادات على الهاتف ويجد إصدار Android، وتُظهر شارة الحالة والتوهّج في FSB كل خطوة. ثم تعرض علامة التبويب «نظرة عامة» في FSB الرموز المميزة والتكلفة ومعدل النجاح." width="300">
+  </picture>
+</p>
+
 **يستخدم وكيلك هاتفك كما تستخدمه أنت: يقرأ الشاشة وينقر ويكتب ويمرّر.**
 
 تستطيع وكلاء الذكاء الاصطناعي مثل Claude Code وCodex وCursor العمل على ملفاتك وشيفرتك، ومع [Full Self Browsing](https://github.com/fullselfbrowsing/FSB) تعمل في متصفحك أيضًا. لكن أشياء كثيرة لا تحدث إلا في تطبيق على الهاتف. يمنح FSB for Android وكيلك هذا الهاتف، هاتفك أنت، بالتطبيقات التي سجّلت الدخول إليها. أسماء الأدوات هي نفسها كما في المتصفح، والهاتف إدخال إضافي في `list_browsers`.

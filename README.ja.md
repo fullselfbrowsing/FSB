@@ -64,6 +64,15 @@
 
 ## FSB for Android とは
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
+    <img src="docs/assets/readme-clip-light.webp" alt="エージェントがスマートフォンの設定を開いて Android のバージョンを見つけます。各操作では FSB のステータス表示と画面の縁の光が出ます。最後に FSB の「概要」タブにトークン、料金、成功率が表示されます。" width="300">
+  </picture>
+</p>
+
 **エージェントは、あなたと同じようにスマートフォンを使います。画面を読み、タップし、入力し、スクロールします。**
 
 Claude Code、Codex、Cursor のような AI エージェントは、ファイルやコードを扱えます。[Full Self Browsing](https://github.com/fullselfbrowsing/FSB) があれば、ブラウザでも作業できます。しかし、スマートフォンのアプリでしかできないことはたくさんあります。FSB for Android は、ログイン済みのアプリが入ったあなた自身のスマートフォンをエージェントが使えるようにします。ツール名はブラウザの場合と同じで、スマートフォンは `list_browsers` の項目の 1 つとして加わります。

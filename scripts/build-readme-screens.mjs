@@ -1,10 +1,12 @@
 // Build the rotating README image from the app captures in docs/assets/screenshots.
 // Run `node scripts/build-readme-screens.mjs` after replacing a capture.
-// Needs ImageMagick 7 (`magick`) and libwebp (`img2webp`, `cwebp`), for example from Homebrew.
+// `node scripts/build-readme-screens.mjs --clip <light.mp4> <dark.mp4>` makes the short clip of the agent at work
+// from two screen recordings of the phone, already cut to length.
+// Needs ImageMagick 7 (`magick`), libwebp (`img2webp`, `cwebp`) and, for the clip, FFmpeg, for example from Homebrew.
 // Adapted from the script of the same name in fullselfbrowsing/FSB. That one fades between single
 // browser windows; a phone is tall, so each frame here is a row of three.
 import { execFile } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -24,9 +26,14 @@ export const MAX_BYTES = 1.5 * 1024 * 1024;
 export const capture = (name, theme) => `docs/assets/screenshots/${name}${theme === 'dark' ? '-dark' : ''}.webp`;
 export const rotating = theme => `docs/assets/readme-screens-${theme}.webp`;
 export const still = theme => `docs/assets/readme-screens-still-${theme}.webp`;
+// The clip under "What is FSB for Android?": shown 300 px wide, drawn at twice that for sharp screens.
+export const CLIP_WIDTH = 300;
+export const clip = theme => `docs/assets/readme-clip-${theme}.webp`;
+export const clipStill = theme => `docs/assets/readme-clip-still-${theme}.webp`;
 
 const WIDTH = 1280, HEIGHT = 840, PHONE = 388, RADIUS = 30, HOLD_MS = 3000, FADE_MS = 90;
 const FADE_STEPS = [25, 50, 75];
+const CLIP_PX = CLIP_WIDTH * 2, CLIP_FPS = 12, CLIP_STROKE = 3;
 
 // The hairline around each phone is the product surface's own strong border, per theme.
 const tokens = readFileSync(join(ROOT, 'design/fsb/tokens/product-surface.css'), 'utf8');
@@ -76,6 +83,45 @@ async function build(theme) {
   }
 }
 
+/** One recording to an animated WebP with the rotating image's corners and hairline, and its last frame as the still. */
+async function buildClip(theme, video) {
+  const work = mkdtempSync(join(tmpdir(), 'fsb-readme-clip-'));
+  try {
+    const { stdout } = await run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', video]);
+    const [width, height] = stdout.trim().split(',').map(Number);
+    const tall = Math.round((CLIP_PX * height) / width / 2) * 2;
+    const radius = Math.round((CLIP_PX * RADIUS) / PHONE);
+    const mask = join(work, 'mask.png'), line = join(work, 'line.png');
+    await run('magick', ['-size', `${CLIP_PX}x${tall}`, 'xc:black', '-fill', 'white',
+      '-draw', `roundrectangle 0,0 ${CLIP_PX - 1},${tall - 1} ${radius},${radius}`, mask]);
+    await run('magick', ['-size', `${CLIP_PX}x${tall}`, 'xc:none', '-fill', 'none', '-stroke', border[theme], '-strokewidth', String(CLIP_STROKE),
+      '-draw', `roundrectangle 1,1 ${CLIP_PX - 2},${tall - 2} ${radius},${radius}`, line]);
+    await run('ffmpeg', ['-loglevel', 'error', '-i', video, '-i', mask, '-i', line, '-filter_complex',
+      `[0:v]fps=${CLIP_FPS},scale=${CLIP_PX}:${tall}:flags=lanczos,format=rgba[v];[1:v]format=gray[m];[v][m]alphamerge[a];[a][2:v]overlay=format=auto`,
+      join(work, 'frame-%04d.png')]);
+    const frames = readdirSync(work).filter(name => name.startsWith('frame-')).sort().map(name => join(work, name));
+    await run('cwebp', ['-quiet', '-q', '88', '-m', '6', '-sharp_yuv', frames.at(-1), '-o', join(ROOT, clipStill(theme))]);
+    for (let quality = 60; quality >= 30; quality -= 10) {
+      // Method 4, not 6: on this many frames 6 takes minutes and saves almost nothing.
+      const args = ['-loop', '0', '-lossy', '-q', String(quality), '-m', '4', '-sharp_yuv'];
+      for (const frame of frames) args.push('-d', String(Math.round(1000 / CLIP_FPS)), frame);
+      await run('img2webp', [...args, '-o', join(ROOT, clip(theme))]);
+      const size = statSync(join(ROOT, clip(theme))).size;
+      if (size <= MAX_BYTES) return `${clip(theme)}: ${frames.length} frames, ${(size / 1024).toFixed(0)} KB at quality ${quality}`;
+    }
+    throw new Error(`${clip(theme)} is over the ${MAX_BYTES} byte budget`);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  for (const line of await Promise.all(THEMES.map(build))) console.log(line);
+  const at = process.argv.indexOf('--clip');
+  if (at > 0) {
+    const videos = process.argv.slice(at + 1, at + 1 + THEMES.length);
+    if (videos.length !== THEMES.length) throw new Error('--clip needs a light and a dark recording');
+    for (const line of await Promise.all(THEMES.map((theme, i) => buildClip(theme, videos[i])))) console.log(line);
+  } else {
+    for (const line of await Promise.all(THEMES.map(build))) console.log(line);
+  }
 }

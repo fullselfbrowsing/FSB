@@ -64,6 +64,15 @@
 
 ## FSB for Android 是什麼？
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
+    <img src="docs/assets/readme-clip-light.webp" alt="代理程式在手機上開啟「設定」，找到 Android 版本，每一步都有 FSB 的狀態標示和邊緣光暈。接著 FSB 的「概覽」分頁顯示 Token 數、費用和成功率。" width="300">
+  </picture>
+</p>
+
 **代理程式像你一樣使用手機：讀取畫面、輕觸、輸入和捲動。**
 
 Claude Code、Codex 和 Cursor 等 AI 代理程式可以處理你的檔案和程式碼，有了 [Full Self Browsing](https://github.com/fullselfbrowsing/FSB)，它們還能在你的瀏覽器中工作。但很多事情只能在手機應用程式裡完成。FSB for Android 讓代理程式使用這支手機，也就是你自己的手機，裡面的應用程式你早已登入。工具名稱與瀏覽器中的相同，手機只是 `list_browsers` 中多出的一項。

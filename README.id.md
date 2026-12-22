@@ -64,6 +64,15 @@
 
 ## Apa itu FSB for Android?
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
+    <img src="docs/assets/readme-clip-light.webp" alt="Agen membuka Setelan di ponsel dan menemukan versi Android, dengan indikator dan cahaya FSB di setiap langkah. Lalu tab Ringkasan di FSB menampilkan token, biaya, dan tingkat keberhasilan." width="300">
+  </picture>
+</p>
+
 **Agen memakai ponsel Anda seperti Anda sendiri: membaca layar, mengetuk, mengetik, dan menggulir.**
 
 Agen AI seperti Claude Code, Codex, dan Cursor bisa bekerja dengan file dan kode Anda, dan dengan [Full Self Browsing](https://github.com/fullselfbrowsing/FSB) juga di browser Anda. Namun banyak hal hanya terjadi di aplikasi ponsel. FSB for Android memberi agen ponsel itu, ponsel Anda sendiri, dengan aplikasi yang sudah Anda masuki. Nama alatnya sama seperti di browser, dan ponsel menjadi satu entri lagi di `list_browsers`.

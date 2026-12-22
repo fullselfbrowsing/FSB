@@ -64,6 +64,15 @@
 
 ## FSB for Android 是什么？
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
+    <img src="docs/assets/readme-clip-light.webp" alt="智能体在手机上打开“设置”，找到 Android 版本，每一步都有 FSB 的状态提示和边缘光晕。随后 FSB 的“概览”标签页显示 Token 数、费用和成功率。" width="300">
+  </picture>
+</p>
+
 **智能体像你一样使用手机：读取屏幕、点按、输入和滚动。**
 
 Claude Code、Codex 和 Cursor 等 AI 智能体可以处理你的文件和代码，有了 [Full Self Browsing](https://github.com/fullselfbrowsing/FSB)，它们还能在你的浏览器中工作。但很多事情只能在手机应用里完成。FSB for Android 让智能体使用这部手机，也就是你自己的手机，其中的应用你早已登录。工具名称与浏览器中的相同，手机只是 `list_browsers` 中多出的一项。
