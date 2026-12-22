@@ -1,0 +1,162 @@
+package com.fullselfbrowsing.phone.shell
+
+import com.fullselfbrowsing.phone.indicator.CssMotion
+import com.fullselfbrowsing.phone.indicator.CubicBezier
+import com.fullselfbrowsing.phone.indicator.FloatTransition
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * The stage's own motion against the design's CSS (design/fsb/onboarding/html/Main.html lines 16-17, 150-161, 200-218,
+ * 224 and 234): the glow's drift and progress shift, the cue's fill and fade, the rail ticks and the light plane fade,
+ * each at its CSS base value under reduced motion (D-08, D-09).
+ */
+class OnboardingMotionTest {
+    private fun assertPose(expected: GlowPose, actual: GlowPose, delta: Float = 1e-5f) {
+        assertEquals("scale", expected.scale, actual.scale, delta)
+        assertEquals("x", expected.dxFraction, actual.dxFraction, delta)
+        assertEquals("y", expected.dyFraction, actual.dyFraction, delta)
+        assertEquals("alpha", expected.alpha, actual.alpha, delta)
+    }
+
+    @Test fun theGlowDriftsThroughItsKeyframes() {
+        assertPose(GlowPose(1f, 0f, 0f, 1f), ObMotion.glowDrift(0L, calm = false))
+        assertPose(GlowPose(1.08f, .02f, -.03f, .85f), ObMotion.glowDrift(5_280L, calm = false))
+        assertPose(GlowPose(.95f, -.02f, .02f, .9f), ObMotion.glowDrift(10_560L, calm = false))
+        assertPose(ObMotion.GLOW_BASE, ObMotion.glowDrift(16_000L, calm = false))
+        // ease-in-out in each interval: half way through 0%..33% is half way between the two keyframes.
+        val half = ObMotion.glowDrift(2_640L, calm = false)
+        assertEquals(1.04f, half.scale, 1e-4f)
+        assertEquals(.925f, half.alpha, 1e-4f)
+        // A quarter of the way, ease-in-out has not yet reached a quarter.
+        val quarter = ObMotion.glowDrift(1_320L, calm = false)
+        assertEquals(1f + .08f * CssMotion.EASE_IN_OUT.at(.25f), quarter.scale, 1e-5f)
+        assertTrue(quarter.scale < 1.02f)
+        // The loop repeats.
+        assertPose(ObMotion.glowDrift(5_280L, calm = false), ObMotion.glowDrift(16_000L + 5_280L, calm = false))
+    }
+
+    @Test fun aCalmGlowStaysAtItsBase() {
+        for (t in listOf(0L, 1_320L, 5_280L, 10_560L, 12_345L, 99_999L)) assertPose(GlowPose(1f, 0f, 0f, 1f), ObMotion.glowDrift(t, calm = true))
+    }
+
+    @Test fun theDriftMovesTheBoxByItsScaledTranslate() {
+        val pose = ObMotion.glowDrift(5_280L, calm = false)
+        // scale(1.08) translate(2%, -3%) of a 460.8 x 1064.96 box (384 x 832 with inset -14% -10%).
+        assertEquals(1.08f * .02f * 460.8f, pose.dx(460.8f), 1e-3f)
+        assertEquals(1.08f * -.03f * 1064.96f, pose.dy(1064.96f), 1e-3f)
+        assertEquals(0f, ObMotion.GLOW_BASE.dx(460.8f), 0f)
+    }
+
+    @Test fun theGlowShiftsWithTheStep() {
+        val box = 384f * 1.2f
+        assertEquals(460.8f, box, 1e-4f)
+        assertEquals(-36.86f, ObMotion.glowShiftX(0, box), .01f)
+        assertEquals(-18.43f, ObMotion.glowShiftX(1, box), .01f)
+        assertEquals(0f, ObMotion.glowShiftX(2, box), 1e-6f)
+        assertEquals(36.86f, ObMotion.glowShiftX(4, box), .01f)
+    }
+
+    @Test fun theCueFillsAndGoes() {
+        assertEquals(63f, ObMotion.cueFillWidth(.75f), 1e-5f)
+        assertEquals(0f, ObMotion.cueFillWidth(Onboarding().cueFill), 0f)
+        assertEquals(84f, ObMotion.cueFillWidth(Onboarding(step = ObStep.Done).cueFill), 0f)
+        assertEquals(21f, ObMotion.cueFillWidth(Onboarding(step = ObStep.Access).cueFill), 1e-5f)
+        assertEquals(0f, ObMotion.cueAwayAlpha(Onboarding(step = ObStep.Done).cueAway), 0f)
+        assertEquals(1f, ObMotion.cueAwayAlpha(Onboarding(step = ObStep.Allow).cueAway), 0f)
+    }
+
+    @Test fun ticksAreWiderAndBrighterWhereTheStepIs() {
+        val allow = Onboarding(step = ObStep.Allow, on = true, scan = ScanState.Found).ticks()
+        assertEquals(listOf(10f, 10f, 10f, 18f, 10f), allow.map(ObMotion::tickWidth))
+        assertEquals(listOf(.9f, .9f, .9f, 1f, .4f), allow.map(ObMotion::tickAlpha))
+        // A skipped Done has passed nothing.
+        val skipped = Onboarding().skip().ticks()
+        assertEquals(listOf(.4f, .4f, .4f, .4f, 1f), skipped.map(ObMotion::tickAlpha))
+    }
+
+    @Test fun onlyTheLightThemeFadesThePlanesNotInFocus() {
+        assertEquals(.3f, ObMotion.planeAlpha(current = false, light = true), 0f)
+        assertEquals(1f, ObMotion.planeAlpha(current = true, light = true), 0f)
+        assertEquals(1f, ObMotion.planeAlpha(current = false, light = false), 0f)
+    }
+
+    @Test fun transitionsTakeTheirTimeAndNoneWhenCalm() {
+        assertEquals(300L, ObMotion.TICK_WIDTH.ms(calm = false))
+        assertEquals(250L, ObMotion.TICK_OPACITY.ms(calm = false))
+        assertEquals(250L, ObMotion.TICK_COLOR.ms(calm = false))
+        assertEquals(350L, ObMotion.PLANE_FADE.ms(calm = false))
+        assertEquals(1_600L, ObMotion.GLOW_SHIFT.ms(calm = false))
+        assertEquals(700L, ObMotion.CUE_FILL.ms(calm = false))
+        assertEquals(200L, ObMotion.CUE_AWAY.ms(calm = false))
+        val all = listOf(ObMotion.TICK_WIDTH, ObMotion.TICK_OPACITY, ObMotion.TICK_COLOR, ObMotion.PLANE_FADE, ObMotion.GLOW_SHIFT,
+            ObMotion.CUE_FILL, ObMotion.CUE_AWAY)
+        for (transition in all) assertEquals(0L, transition.ms(calm = true))
+
+        for (ease in listOf(ObMotion.TICK_WIDTH, ObMotion.TICK_OPACITY, ObMotion.TICK_COLOR, ObMotion.PLANE_FADE, ObMotion.CUE_AWAY)) {
+            assertSame(CssMotion.EASE, ease.curve)
+        }
+        assertSame(CssMotion.TEXT_IN, ObMotion.GLOW_SHIFT.curve)
+        assertSame(CssMotion.TEXT_IN, ObMotion.CUE_FILL.curve)
+    }
+
+    @Test fun aTransitionRunsItsCurveOrJumpsWhenCalm() {
+        val fill = ObMotion.CUE_FILL
+        assertEquals(21f, fill.value(21f, 42f, 0L, calm = false), 0f)
+        assertEquals(21f + 21f * CssMotion.TEXT_IN.at(.5f), fill.value(21f, 42f, 350L, calm = false), 1e-4f)
+        assertEquals(42f, fill.value(21f, 42f, 700L, calm = false), 0f)
+        assertEquals(42f, fill.value(21f, 42f, 0L, calm = true), 0f)
+
+        // Driving the app's CSS transition: a calm change snaps, a normal one takes the duration.
+        val away = FloatTransition(1f)
+        ObMotion.CUE_AWAY.drive(away, 0f, now = 1_000L, calm = false)
+        assertEquals(1f, away.value(1_000L), 0f)
+        assertEquals(1f - CssMotion.EASE.at(.5f), away.value(1_100L), 1e-4f)
+        assertEquals(0f, away.value(1_200L), 0f)
+        val calm = FloatTransition(1f)
+        ObMotion.CUE_AWAY.drive(calm, 0f, now = 1_000L, calm = true)
+        assertEquals(0f, calm.value(1_000L), 0f)
+    }
+
+    /** Each value above is the design's: read from Main.html's CSS, not from the code under test. */
+    @Test fun stageMotionIsTheCss() {
+        val css = repoFile("design/fsb/onboarding/html/Main.html").readLines()
+        fun line(n: Int, text: String) = assertTrue("Main.html line $n has `$text`", css[n - 1].contains(text))
+
+        line(16, ".glow{position:absolute;inset:-14% -10%;")
+        line(200, ".glow{animation:obGlow 16s ease-in-out infinite}")
+        line(205, "@keyframes obGlow{0%,100%{transform:scale(1) translate(0,0);opacity:1}33%{transform:scale(1.08) " +
+            "translate(2%,-3%);opacity:.85}66%{transform:scale(.95) translate(-2%,2%);opacity:.9}}")
+        line(212, ".glow{translate:calc((var(--prog,0) - .5) * 16%) 0;transition:translate 1.6s cubic-bezier(0.16,1,0.3,1)}")
+        line(160, ".cl{display:block;position:relative;width:84px;")
+        line(161, ".cf{position:absolute;left:0;top:0;bottom:0;")
+        line(216, ".cf{transition:width .7s cubic-bezier(0.16,1,0.3,1)}")
+        line(158, ".cue.away{opacity:0}")
+        line(218, ".cue{transition:opacity .2s ease}")
+        line(152, ".tick{display:block;width:10px;height:2px;border-radius:2px;background:var(--rail);opacity:0.4}")
+        line(153, ".tk.past .tick{opacity:0.9}")
+        line(154, ".tk.now .tick{width:18px;background:var(--primary);opacity:1}")
+        line(213, ".tick,.nbox{transition:background-color .25s ease,border-color .25s ease,color .15s ease,transform .25s ease," +
+            "width .3s ease,opacity .25s ease,box-shadow .25s ease}")
+        line(224, ".ob[data-theme=light] .layer{transition:opacity .35s ease}.ob[data-theme=light] .layer[inert]{opacity:.3}")
+        line(234, "@media (prefers-reduced-motion:reduce){.ob *{animation:none!important;transition-duration:.01s!important}")
+
+        // The curves: CSS's own `ease` and `ease-in-out`, and the cubic-bezier the glow and the fill name.
+        assertSameCurve(CubicBezier(.25f, .1f, .25f, 1f), CssMotion.EASE)
+        assertSameCurve(CubicBezier(.42f, 0f, .58f, 1f), CssMotion.EASE_IN_OUT)
+        assertSameCurve(CubicBezier(.16f, 1f, .3f, 1f), ObMotion.GLOW_SHIFT.curve)
+        assertSameCurve(CubicBezier(.16f, 1f, .3f, 1f), ObMotion.CUE_FILL.curve)
+    }
+
+    private fun assertSameCurve(expected: CubicBezier, actual: CubicBezier) {
+        for (i in 1..9) assertEquals(expected.at(i / 10f), actual.at(i / 10f), 1e-6f)
+    }
+
+    private fun repoFile(relative: String): File {
+        val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
+        return File(root, relative)
+    }
+}

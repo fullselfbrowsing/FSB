@@ -332,6 +332,43 @@ class OnboardingFlowTest {
         }
     }
 
+    // What the rail and the cue say (lines 638 and 640, D-12)
+
+    @Test fun railSaysWhatTheDesignSays() {
+        assertEquals(
+            listOf("Welcome, step 1 of 5", "Go to Access", "Pair, not reached yet", "Allow, not reached yet", "Done, not reached yet"),
+            ObMotion.railSaid(welcome),
+        )
+        assertEquals(
+            listOf("Back to Welcome", "Back to Access", "Back to Pair", "Allow, step 4 of 5", "Done, not reached yet"),
+            ObMotion.railSaid(allow),
+        )
+        // With FSB on, Pair is reached from Welcome; Allow still waits for a code.
+        assertEquals(
+            listOf("Welcome, step 1 of 5", "Go to Access", "Go to Pair", "Allow, not reached yet", "Done, not reached yet"),
+            ObMotion.railSaid(welcome.copy(on = true)),
+        )
+        // A skipped Done reaches nothing from the rail.
+        assertEquals(
+            listOf("Welcome, not reached yet", "Access, not reached yet", "Pair, not reached yet", "Allow, not reached yet", "Done, step 5 of 5"),
+            ObMotion.railSaid(welcome.skip()),
+        )
+    }
+
+    @Test fun cueSaysBeginTheStepOrTheNudge() {
+        assertEquals("Begin", ObMotion.cueSaid(welcome))
+        assertEquals("Access", ObMotion.cueSaid(accessOff))
+        assertEquals("Turn on FSB to continue", ObMotion.cueSaid(accessOff.copy(nudge = ObStep.Access)))
+        assertEquals("Turn on FSB to continue", ObMotion.cueSaid(accessOff.next()))
+        assertEquals("Scan a code to continue", ObMotion.cueSaid(pairIdle.next()))
+        assertEquals("Allow pairing to continue", ObMotion.cueSaid(allow.next()))
+        assertEquals("Pair", ObMotion.cueSaid(pairIdle))
+        assertEquals("Done", ObMotion.cueSaid(Onboarding(step = ObStep.Done)))
+        // The nudge goes once it is cleared, and with any move.
+        assertEquals("Access", ObMotion.cueSaid(accessOff.next().clearNudge()))
+        assertEquals("Pair", ObMotion.cueSaid(accessOff.next().copy(on = true).next()))
+    }
+
     // Done's Paired until (D-17)
 
     @Test fun monthDayReadsFeb19() {
