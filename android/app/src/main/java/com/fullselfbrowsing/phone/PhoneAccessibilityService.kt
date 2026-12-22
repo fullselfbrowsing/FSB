@@ -642,20 +642,25 @@ class PhoneAccessibilityService : AccessibilityService() {
     /** Each recorded session with whether it can be watched on this phone. */
     internal fun sessionRows() = recorder.journal?.summaries().orEmpty().map { it to recordings.stats(it.id) }
 
+    /**
+     * Sends the pairing request for [token]. False when nothing was sent: a dial this build does not allow, or a token
+     * already used, which the onboarding's Allow shows as an expired code (D-16).
+     */
     fun beginPair(
         token: String,
         dial: String = com.fullselfbrowsing.phone.bridge.PairingPayload.LOOPBACK,
         purpose: String = com.fullselfbrowsing.phone.bridge.PairingPayload.PURPOSE,
         fingerprint: String = "",
-    ) {
-        if (!com.fullselfbrowsing.phone.bridge.PairingPayload.dialAllowed(purpose, dial)) return
-        if (!com.fullselfbrowsing.phone.bridge.PairingPayload.consume(token)) return
+    ): Boolean {
+        if (!com.fullselfbrowsing.phone.bridge.PairingPayload.dialAllowed(purpose, dial)) return false
+        if (!com.fullselfbrowsing.phone.bridge.PairingPayload.consume(token)) return false
         HandsetState.pairFailed.value = false
         bridge.pendingDial = dial
         bridge.sessionPurpose = purpose
         // The Wi-Fi socket trusts only the certificate this fingerprint names.
         bridge.pendingFingerprint = fingerprint.takeIf { it.isNotEmpty() }
         bridge.openPair(token)
+        return true
     }
 
     internal fun acceptReplyGrant(reply: ReplyGrant): Boolean {

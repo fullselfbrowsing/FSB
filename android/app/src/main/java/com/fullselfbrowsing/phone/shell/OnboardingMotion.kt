@@ -73,7 +73,8 @@ internal class ObTransition(val durationMs: Long, val curve: CubicBezier) {
  * The onboarding stage's own motion and words, from the design's CSS and script (Main.html lines 16-17, 150-161, 200-234
  * and 636-640), as plain functions (D-08). Each returns its CSS base value when calm (D-09, Pattern 11): the glow still,
  * at scale 1, translate 0 and opacity 1, the spinner and the switch's pulse stopped, the beam at its top, no recoil and no
- * glitch, the camera sharp at once, and every transition instant. The flights are [ObCamera]'s.
+ * glitch, the camera sharp at once, the wire's dashes still, no accept, and every transition instant. The flights are
+ * [ObCamera]'s.
  */
 internal object ObMotion {
     /** `obGlow`'s loop (line 200). */
@@ -312,6 +313,60 @@ internal object ObMotion {
         if (sinceStreamMs <= 0L) return CAM_SCALE
         if (sinceStreamMs >= CAM_SCALE_MS) return 1f
         return CAM_SCALE - (CAM_SCALE - 1f) * CssMotion.TEXT_IN.at(sinceStreamMs.toFloat() / CAM_SCALE_MS)
+    }
+
+    /** `obWire`'s run (`.wire.live{animation:obWire 600ms linear infinite}`, line 202). */
+    const val WIRE_MS = 600L
+
+    /** How far the dashes move in a run (`@keyframes obWire{to{background-position:10px 0}}`, line 207): one dash period. */
+    const val WIRE_TRAVEL = 10f
+
+    /**
+     * How far a live wire's dashes have moved [elapsedMs] into their loop, in dp, from the computer toward the phone:
+     * 0 to [WIRE_TRAVEL] over [WIRE_MS], linear, and again from 0, which looks the same since it is one period. Calm,
+     * the dashes stand still.
+     */
+    fun wireShift(elapsedMs: Long, calm: Boolean): Float =
+        if (calm) 0f else Math.floorMod(elapsedMs, WIRE_MS).toFloat() / WIRE_MS * WIRE_TRAVEL
+
+    /**
+     * The core node's border and halo as it is cut and joined again (`.nbox{transition:...border-color .25s ease,...
+     * box-shadow .25s ease}`, line 213). The node's words have no transition: `.node` names none.
+     */
+    val NODE = ObTransition(250L, CssMotion.EASE)
+
+    /** `obAccept`'s run (`.flow.yes{animation:obAccept .5s cubic-bezier(.3,.6,.3,1)}`, line 223). */
+    const val ACCEPT_MS = 500L
+
+    /** `obAccept`'s timing function, applied in each keyframe interval (line 223). */
+    val ACCEPT_CURVE = CubicBezier(.3f, .6f, .3f, 1f)
+
+    /** The perspective of `obAccept`'s middle keyframe (line 233). */
+    const val ACCEPT_PERSPECTIVE = 700f
+
+    /** How far the flow comes forward at `obAccept`'s middle keyframe (`translateZ(30px)`, line 233). */
+    const val ACCEPT_Z = 30f
+
+    /** Where `obAccept`'s middle keyframe sits in the run (`45%`, line 233). */
+    const val ACCEPT_AT = .45f
+
+    /**
+     * `obAccept`'s keyframes, 0%, 45% and 100% (line 233): z in dp, and the perspective's inverse, which the first and
+     * last keyframes leave out (`none`), so it blends from 0 (UD-15).
+     */
+    private val acceptAt = floatArrayOf(0f, ACCEPT_AT, 1f)
+    private val acceptZ = Keyframes(acceptAt, floatArrayOf(0f, ACCEPT_Z, 0f), ACCEPT_CURVE)
+    private val acceptInverse = Keyframes(acceptAt, floatArrayOf(0f, 1f / ACCEPT_PERSPECTIVE, 0f), ACCEPT_CURVE)
+
+    /**
+     * The flow card's scale [elapsedMs] after the pairing is done (`.flow.yes`, D-08): z and the perspective's inverse
+     * each run their keyframes, and the projection makes the scale 1 / (1 - z / P), about the card's centre. Outside its
+     * run, and when calm, it is 1.
+     */
+    fun accept(elapsedMs: Long, calm: Boolean): Float {
+        if (calm || elapsedMs <= 0L || elapsedMs >= ACCEPT_MS) return 1f
+        val u = elapsedMs.toFloat() / ACCEPT_MS
+        return 1f / (1f - acceptZ.at(u) * acceptInverse.at(u))
     }
 
     /**

@@ -321,19 +321,35 @@ internal fun ObBack(item: ObItem, onClick: () -> Unit) {
 
 /** `.skip` (line 45): the column's width, at least 44 high, 4 below what is above; its label 13.5/20 in `muted`. */
 @Composable
-internal fun ObSkip(label: String, item: ObItem, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun ObSkip(label: String, item: ObItem, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    SkipButton(label, item, modifier.padding(top = ObSizes.SKIP_TOP).fillMaxWidth().heightIn(min = ObSizes.SKIP_HEIGHT).flies(item),
+        onClick)
+
+/**
+ * `.foot` (line 79), Allow's last row: at least 48 high and itself the flight [item], holding a `.skip` with [label], or
+ * nothing when [label] is null, so the column keeps its height as the foot empties. A tap presses the foot, the item
+ * that holds the button, as the design's door is (lines 517 and 537).
+ */
+@Composable
+internal fun ObFoot(label: String?, item: ObItem, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().heightIn(min = ObSizes.FOOT_MIN).flies(item)) {
+        if (label != null) {
+            SkipButton(label, item, Modifier.padding(top = ObSizes.SKIP_TOP).fillMaxWidth().heightIn(min = ObSizes.SKIP_HEIGHT),
+                onClick)
+        }
+    }
+}
+
+/** A `.skip` button on [modifier]: its words centred, and a tap that presses [item] before [onClick]. */
+@Composable
+private fun SkipButton(label: String, item: ObItem, modifier: Modifier, onClick: () -> Unit) {
     val host = LocalObHost.current
     val palette = LocalObPalette.current
     Box(
-        modifier
-            .padding(top = ObSizes.SKIP_TOP)
-            .fillMaxWidth()
-            .heightIn(min = ObSizes.SKIP_HEIGHT)
-            .flies(item)
-            .obClick(Role.Button, shape = RectangleShape) {
-                host.press(item)
-                onClick()
-            },
+        modifier.obClick(Role.Button, shape = RectangleShape) {
+            host.press(item)
+            onClick()
+        },
         contentAlignment = Alignment.Center,
     ) { BasicText(label, style = obText(13.5.sp, 20.sp, color = palette.muted, align = TextAlign.Center)) }
 }

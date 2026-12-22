@@ -295,6 +295,51 @@ class OnboardingMotionTest {
         assertSameCurve(CssMotion.EASE, ObMotion.FINDER.curve)
     }
 
+    /** Plan 12-07: a live wire's dashes, `obWire` (lines 202 and 207), one 10 dp period every 600 ms, linear. */
+    @Test fun theWireMovesTenEverySixHundredAndStandsWhenCalm() {
+        assertEquals(5f, ObMotion.wireShift(300L, calm = false), 1e-5f)
+        assertEquals(0f, ObMotion.wireShift(600L, calm = false), 1e-5f)
+        assertEquals(0f, ObMotion.wireShift(0L, calm = false), 0f)
+        // Linear: a quarter of the run is a quarter of the way.
+        assertEquals(2.5f, ObMotion.wireShift(150L, calm = false), 1e-5f)
+        assertEquals(9.9833f, ObMotion.wireShift(599L, calm = false), 1e-3f)
+        // `infinite`: each run starts again from 0.
+        assertEquals(ObMotion.wireShift(150L, calm = false), ObMotion.wireShift(750L, calm = false), 1e-5f)
+        assertEquals(ObMotion.wireShift(450L, calm = false), ObMotion.wireShift(6_450L, calm = false), 1e-5f)
+        for (t in listOf(0L, 150L, 300L, 599L, 750L)) assertEquals(0f, ObMotion.wireShift(t, calm = true), 0f)
+        assertEquals(600L, ObMotion.WIRE_MS)
+        assertEquals(10f, ObMotion.WIRE_TRAVEL, 0f)
+    }
+
+    /** Plan 12-07: the flow's accept, `obAccept` (lines 223 and 233), under a perspective blended from none (UD-15). */
+    @Test fun theFlowAcceptsOnceUnderItsPerspectiveAndNotWhenCalm() {
+        // 45%: z 30 under 700, so the scale is 700 / 670.
+        assertEquals(1.0448f, ObMotion.accept(225L, calm = false), .0005f)
+        assertEquals(700f / 670f, ObMotion.accept(225L, calm = false), 1e-5f)
+        assertEquals(1f, ObMotion.accept(0L, calm = false), 0f)
+        assertEquals(1f, ObMotion.accept(500L, calm = false), 0f)
+        // In the first interval z and the perspective's inverse both take the curve's value, so z / P goes as its square.
+        val curve = CubicBezier(.3f, .6f, .3f, 1f)
+        val f = curve.at(100f / 225f)
+        assertEquals(1f / (1f - 30f * f * (f / 700f)), ObMotion.accept(100L, calm = false), 1e-5f)
+        // From 45% to 100% the curve runs again, from the keyframe back to none.
+        val g = curve.at((400f / 500f - .45f) / .55f)
+        assertEquals(1f / (1f - 30f * (1f - g) * ((1f - g) / 700f)), ObMotion.accept(400L, calm = false), 1e-5f)
+        assertTrue(ObMotion.accept(400L, calm = false) in 1f..ObMotion.accept(225L, calm = false))
+        // Outside its run, and when calm, the card stands as it is.
+        for (t in listOf(-10L, 0L, 500L, 800L)) assertEquals(1f, ObMotion.accept(t, calm = false), 0f)
+        for (t in listOf(100L, 225L, 400L)) assertEquals(1f, ObMotion.accept(t, calm = true), 0f)
+        assertEquals(500L, ObMotion.ACCEPT_MS)
+        assertEquals(700f, ObMotion.ACCEPT_PERSPECTIVE, 0f)
+        assertEquals(30f, ObMotion.ACCEPT_Z, 0f)
+        assertEquals(.45f, ObMotion.ACCEPT_AT, 0f)
+        assertSameCurve(curve, ObMotion.ACCEPT_CURVE)
+        // The core node's border and halo take .25 s `ease` (line 213), and none when calm.
+        assertEquals(250L, ObMotion.NODE.durationMs)
+        assertEquals(0L, ObMotion.NODE.ms(calm = true))
+        assertSameCurve(CssMotion.EASE, ObMotion.NODE.curve)
+    }
+
     private fun assertGlitch(expected: Glitch, actual: Glitch) {
         assertEquals("dx", expected.dx, actual.dx, 1e-5f)
         assertEquals("dy", expected.dy, actual.dy, 1e-5f)
