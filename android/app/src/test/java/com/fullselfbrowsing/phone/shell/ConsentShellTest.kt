@@ -101,8 +101,8 @@ class ConsentShellTest {
             .substringBefore("\n    }\n")
         assertTrue(answer.contains("permissionResultReceived = true"))
         assertTrue(answer.contains("if (hasWindowFocus()) $closes"))
-        // Refused for good only once an answer came: before the first ask the rationale reads as after a second refusal.
-        assertTrue(answer.contains("onboarding.cameraAnswered(granted, !granted && !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA))"))
+        // Refused for good by the answer's rationale, after a refusal (review IN-55): aCameraDismissedIsAskedAgain.
+        assertTrue(answer.contains("onboarding.cameraAnswered(granted, CameraAsk.forGood(granted, rationale, refusedBefore))"))
         assertTrue(consent.contains("if (hasFocus && permissionResultReceived) $closes"))
         // Kept across a configuration change from the time it opened, as the notification ask is, and closed when the
         // screen goes for good (review WR-54).
@@ -150,6 +150,40 @@ class ConsentShellTest {
         val answer = consent.substringAfter("private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->")
             .substringBefore("\n    }\n")
         assertEquals("cameraAsking = false", answer.lines().map { it.trim() }.first { it.isNotEmpty() && !it.startsWith("//") })
+    }
+
+    /**
+     * Review IN-55: a dismissed camera prompt comes back as a refusal for good does, with no rationale, and Android asks
+     * again. Which answer is which is CameraAskTest's; the activity cannot run in a unit test, so how it reads Android's
+     * rationale and keeps the refusal is pinned here.
+     */
+    @Test
+    fun aCameraDismissedIsAskedAgain() {
+        val consent = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/ConsentActivity.kt").readText()
+        val answer = consent.substringAfter("private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->")
+            .substringBefore("\n    }\n")
+        // The rationale after the answer, and the refusal kept before it: read, then written, then the answer applied.
+        val order = listOf(
+            "val rationale = !granted && shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)",
+            "val refusedBefore = cameraRefused",
+            "cameraRefused = CameraAsk.refusedAfter(granted, rationale, refusedBefore)",
+            "onboarding.cameraAnswered(granted, CameraAsk.forGood(granted, rationale, refusedBefore))",
+        ).map { answer.indexOf(it) }
+        assertTrue(order.toString(), order.first() >= 0 && order.zipWithNext().all { (a, b) -> a < b })
+        // A rationale before the prompt is a refusal made elsewhere, kept after the guard and before the launch.
+        val asker = consent.substringAfter("internal fun requestCamera() {").substringBefore("\n    }\n")
+        val before = asker.indexOf("if (shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) cameraRefused = true")
+        assertTrue(before in asker.indexOf("cameraAsking = true") until asker.indexOf("cameraPermission.launch("))
+        // A prompt that cannot open still shows Shut, with App info.
+        assertTrue(asker.substringAfter("catch (").contains("onboarding.cameraAnswered(false, true)"))
+        // Kept in the handset prefs, which nothing clears (NotificationAskTest), and nowhere else.
+        assertTrue(consent.contains("get() = getSharedPreferences(NotificationAsk.PREFS, MODE_PRIVATE).getBoolean(CameraAsk.REFUSED_KEY, false)"))
+        assertTrue(consent.contains("set(value) = getSharedPreferences(NotificationAsk.PREFS, MODE_PRIVATE).edit().putBoolean(CameraAsk.REFUSED_KEY, value).apply()"))
+        val main = repoFile("android/app/src/main/java")
+        val users = main.walk().filter { it.isFile && it.readText().contains("REFUSED_KEY") }.map { it.name }.toSet()
+        assertEquals(setOf("CameraAsk.kt", "ConsentActivity.kt"), users)
+        assertEquals(1, Regex("shouldShowRequestPermissionRationale\\(Manifest\\.permission\\.CAMERA\\)\\) cameraRefused = true")
+            .findAll(consent).count())
     }
 
     /**

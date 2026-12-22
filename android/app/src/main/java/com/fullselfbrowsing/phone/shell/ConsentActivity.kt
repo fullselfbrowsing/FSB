@@ -61,8 +61,20 @@ class ConsentActivity : ComponentActivity() {
         cameraAsking = false
         permissionResultReceived = true
         if (hasWindowFocus()) cameraAskOpenedAt = 0L
-        onboarding.cameraAnswered(granted, !granted && !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA))
+        // A dismissed prompt also comes back with no rationale: refused for good only after a refusal (review IN-55).
+        val rationale = !granted && shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)
+        val refusedBefore = cameraRefused
+        cameraRefused = CameraAsk.refusedAfter(granted, rationale, refusedBefore)
+        onboarding.cameraAnswered(granted, CameraAsk.forGood(granted, rationale, refusedBefore))
     }
+
+    /**
+     * The camera was refused since it was last granted, as Android's rationale showed: kept in the handset prefs, so
+     * Android's next answer with no rationale reads as refused for good, not as a dismissed prompt (review IN-55).
+     */
+    private var cameraRefused: Boolean
+        get() = getSharedPreferences(NotificationAsk.PREFS, MODE_PRIVATE).getBoolean(CameraAsk.REFUSED_KEY, false)
+        set(value) = getSharedPreferences(NotificationAsk.PREFS, MODE_PRIVATE).edit().putBoolean(CameraAsk.REFUSED_KEY, value).apply()
 
     /** An answer to the camera question came back, or none will, so focus coming back to this screen closes it. */
     private var permissionResultReceived = false
@@ -265,6 +277,8 @@ class ConsentActivity : ComponentActivity() {
     internal fun requestCamera() {
         if (cameraAsking) return
         cameraAsking = true
+        // A rationale before the prompt is a refusal made elsewhere, in Settings or on an earlier visit (review IN-55).
+        if (shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) cameraRefused = true
         permissionResultReceived = false
         cameraAskOpenedAt = SystemClock.elapsedRealtime()
         try {
