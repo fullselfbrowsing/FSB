@@ -9,19 +9,6 @@ import java.io.File
 /** Quick task 261216-9nc (D-04, binding answer 7): the one-time notification permission ask. */
 class NotificationAskTest {
     @Test
-    fun theAskIsDueOnceOnAndroid13WhileTheServiceIsOff() {
-        assertFalse(NotificationAsk.due(32, granted = false, askedBefore = false, serviceActive = false, serviceEnabled = false))
-        assertTrue(NotificationAsk.due(33, granted = false, askedBefore = false, serviceActive = false, serviceEnabled = false))
-        assertFalse(NotificationAsk.due(34, granted = true, askedBefore = false, serviceActive = false, serviceEnabled = false))
-        assertFalse(NotificationAsk.due(33, granted = false, askedBefore = true, serviceActive = false, serviceEnabled = false))
-        // Connected.
-        assertFalse(NotificationAsk.due(33, granted = false, askedBefore = false, serviceActive = true, serviceEnabled = false))
-        // Enabled in Accessibility settings but not connected yet, as on a cold start.
-        assertFalse(NotificationAsk.due(33, granted = false, askedBefore = false, serviceActive = false, serviceEnabled = true))
-        assertTrue(NotificationAsk.due(36, granted = false, askedBefore = false, serviceActive = false, serviceEnabled = false))
-    }
-
-    @Test
     fun theSettingsSwitchAsksOnlyWhenThePermissionWasNeverAsked() {
         // Quick task 261216-hhy: the service may be on. Since 261216-pn4 the dialog no longer stops the agent, and
         // agent requests are refused while the ask is open.
@@ -94,43 +81,6 @@ class NotificationAskTest {
     }
 
     @Test
-    fun thePairingPageAsksOnceAfterTheSplashWithTheScreenInFrontAndOnlyWithTheServiceOff() {
-        val consent = repoFile("$shell/ConsentActivity.kt")
-        // The flag is set from the splash statement, with nothing between them.
-        assertTrue(consent.contains("isTaskRoot)\n        splashPlays = splash\n"))
-        val ask = consent.substringAfter("private fun AskForNotificationsOnce() {").substringBefore("\n    }\n")
-        assertTrue(ask.contains("LaunchedEffect(Unit)"))
-        val wait = ask.indexOf("if (splashPlays) delay(BrandFold.TOTAL_MS)")
-        // After the splash, and only once this screen is resumed (review WR-02).
-        val resumed = ask.indexOf("lifecycle.withResumed { askForNotificationsIfDue() }")
-        assertTrue(wait >= 0 && resumed > wait)
-        val due = consent.substringAfter("private fun askForNotificationsIfDue() {").substringBefore("\n    }\n")
-        // Every check is read at the moment of asking: connected, and enabled in the owner's Accessibility setting.
-        assertTrue(due.contains("PhoneAccessibilityService.active != null"))
-        assertTrue(due.contains("NotificationAsk.serviceEnabled("))
-        assertTrue(due.contains("Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)"))
-        assertTrue(due.contains("packageName, PhoneAccessibilityService::class.java.name)"))
-        assertFalse(consent.contains("getEnabledAccessibilityServiceList"))
-        assertTrue(due.contains("checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED"))
-        assertTrue(due.contains("NotificationAsk.due(Build.VERSION.SDK_INT, granted, prefs.getBoolean(NotificationAsk.ASKED_KEY, false),"))
-        assertTrue(due.contains("getSharedPreferences(NotificationAsk.PREFS, MODE_PRIVATE)"))
-        // The flag is written, and the ask marked open, before the dialog starts.
-        val asked = due.indexOf("putBoolean(NotificationAsk.ASKED_KEY, true)")
-        val open = due.indexOf("notificationAskOpenedAt = SystemClock.elapsedRealtime()")
-        val launch = due.indexOf("notificationAsk.launch(Manifest.permission.POST_NOTIFICATIONS)")
-        assertTrue(asked in 0 until open)
-        assertTrue(open in 0 until launch)
-        // A launch that fails leaves nothing open.
-        assertTrue(due.substringAfter("notificationAsk.launch(").contains("notificationAskOpenedAt = 0L"))
-        // Called from the pairing page only, once, and not from the review of a scanned code.
-        val pairing = consent.substringAfter("ShellScreen.Pairing ->").substringBefore("\n        }\n")
-        assertTrue(pairing.contains("AskForNotificationsOnce()"))
-        assertTrue(pairing.indexOf("AskForNotificationsOnce()") < pairing.indexOf("PairingPage("))
-        assertFalse(consent.substringAfter("ShellScreen.Review ->").substringBefore("\n").contains("AskForNotificationsOnce"))
-        assertEquals(1, Regex("(?<!fun )AskForNotificationsOnce\\(\\)").findAll(consent).count())
-    }
-
-    @Test
     fun theAskClosesOnEveryOutcomeAndTheServiceHonoursItOnlyWhileOpen() {
         val consent = repoFile("$shell/ConsentActivity.kt")
         // Granted, denied and dismissed all come back through the result: the ask closes once the screen has focus.
@@ -181,8 +131,8 @@ class NotificationAskTest {
         assertTrue(failed.contains("catch (_: RuntimeException)"))
         assertTrue(failed.contains("notificationAskOpenedAt = 0L"))
         assertTrue(failed.indexOf("notificationAskOpenedAt = 0L") < failed.indexOf("Settings.ACTION_APP_NOTIFICATION_SETTINGS"))
-        // It is the Settings tab's own path: the pairing page's ask and its checks are untouched.
-        assertFalse(ask.contains("NotificationAsk.due("))
+        // It is the only ask: FSB never asks on its own (D-14).
+        assertEquals(1, Regex("notificationAsk\\.launch\\(").findAll(consent).count())
         assertTrue(repoFile("$shell/SettingsTab.kt").contains("activity.askForNotificationsFromSettings()"))
     }
 

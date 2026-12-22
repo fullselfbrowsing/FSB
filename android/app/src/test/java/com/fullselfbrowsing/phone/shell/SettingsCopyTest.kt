@@ -470,11 +470,11 @@ class SettingsCopyTest {
         for (name in links.keys) {
             assertEquals(name, if (name == "PRIVACY") 2 else 1, Regex("HelpLinks\\.$name\\b").findAll(screens).count())
         }
-        // Guided setup shows the pairing page over the panel, and Discord opens nothing yet.
+        // Guided setup opens the onboarding at Welcome over the panel, and Discord opens nothing yet.
         val help = repoFile("$shell/HelpScreen.kt")
         assertTrue(help.contains("HelpCopy.SETUP_CAPTION, outside = false, onClick = guide)"))
         assertFalse(help.contains("discord.g"))
-        assertTrue(repoFile("$shell/ConsentActivity.kt").contains("PairingPage(null, pairFailed, scan, status, toOverview)"))
+        assertTrue(repoFile("$shell/ConsentActivity.kt").contains("open(ObStep.Welcome, panelBehind = true)"))
         val texts = TestWords.english.text.filterKeys { it.startsWith("help_") }
         assertTrue("found ${texts.size}", texts.size >= 30)
         for ((name, text) in texts) {

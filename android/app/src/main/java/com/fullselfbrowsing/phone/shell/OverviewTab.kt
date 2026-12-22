@@ -58,7 +58,7 @@ internal fun overviewCard(bound: Boolean, interrupted: Boolean, reconnecting: Bo
  */
 @Composable
 internal fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pairFailed: Boolean, unreachable: Boolean,
-    agent: String, pairingStatus: String, binding: Pair<Long?, Boolean>?, pairedButOff: Boolean, now: Long,
+    agent: String, binding: Pair<Long?, Boolean>?, pairedButOff: Boolean, now: Long,
     scan: () -> Unit, stop: () -> Unit) {
     val context = LocalContext.current
     var rangeName by rememberSaveable { mutableStateOf(OverviewCopy.defaultRange.name) }
@@ -99,15 +99,14 @@ internal fun Overview(bound: Boolean, paused: Boolean, reconnecting: Boolean, pa
     // A protected session was interrupted and the phone locked (quick task 261216-j18): only Resume agent.
     val interrupted by HandsetState.interrupted.collectAsState()
     val card = overviewCard(bound, interrupted, reconnecting, waiting, unreachable, paused, pairFailed)
-    StateCard(card, agent, pairedButOff, pairingStatus, pairFailed, scan)
+    StateCard(card, agent, pairedButOff, scan)
     if (card == OverviewCard.Unpaired) Primary(ConsentCopy.SCAN, onClick = scan)
     else Controls(canPause = !paused && !interrupted, scan, stop)
 }
 
 /** Why the agent is not acting, with the one thing to do about it. */
 @Composable
-private fun StateCard(card: OverviewCard, agent: String, pairedButOff: Boolean, pairingStatus: String, pairFailed: Boolean,
-    scan: () -> Unit) {
+private fun StateCard(card: OverviewCard, agent: String, pairedButOff: Boolean, scan: () -> Unit) {
     // Resume agent hands the phone back to the agent, so FSB's app, which the agent may not use, goes to the back.
     val activity = LocalActivity.current
     if (card == OverviewCard.None) return
@@ -137,12 +136,8 @@ private fun StateCard(card: OverviewCard, agent: String, pairedButOff: Boolean, 
                     activity?.moveTaskToBack(true)
                 }
             }
-            else -> {
-                Text(if (pairedButOff) OverviewCopy.PAIRED_BUT_OFF else OverviewCopy.NOT_PAIRED)
-                // What came of a pairing started here: sent, expired, waiting for Accessibility, or a failed Wi-Fi try.
-                val status = ConsentCopy.pairingStatus(pairingStatus, pairFailed)
-                if (status.isNotBlank()) Text(status)
-            }
+            // What came of a pairing shows on the onboarding's Allow step, which a scan started here opens.
+            else -> Text(if (pairedButOff) OverviewCopy.PAIRED_BUT_OFF else OverviewCopy.NOT_PAIRED)
         }
     }
 }

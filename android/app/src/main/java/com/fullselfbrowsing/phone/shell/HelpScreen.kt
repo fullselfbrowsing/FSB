@@ -29,7 +29,7 @@ import com.fullselfbrowsing.phone.R
 
 /**
  * Help, inside the Settings tab: the guides, the project, the owner's other projects, the blog and the community. Every
- * row but Guided setup, which shows the pairing page through [guide], opens a page in the browser.
+ * row but Guided setup, which opens the onboarding at Welcome through [guide], opens a page in the browser.
  */
 @Composable
 internal fun HelpScreen(back: () -> Unit, guide: () -> Unit) {

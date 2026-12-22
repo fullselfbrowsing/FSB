@@ -39,16 +39,16 @@ import kotlinx.coroutines.withContext
 private val handledRulesRequests = WeakHashMap<Any, Int>()
 
 /**
- * The app's home screen while the phone is bound, and open without a pairing too. [rulesRequest] counts the times
- * the activity was asked to open Safeguard (a request notification, or a Grant the service turned away). Only a request
- * this panel has not handled switches to the Safeguard tab, so a later opening of the panel starts on Overview as usual.
- * [pairingStatus] is the last pairing attempt's outcome, which the unpaired Overview shows, since a scan started
- * there comes back to the panel and not to the pairing page (review WR-03). [guide] is the pairing page, which Help's
- * Guided setup shows over the panel: the header's status, then what its Overview button does.
+ * The app's home screen once the onboarding is behind the phone, and open without a pairing too. [rulesRequest] counts
+ * the times the activity was asked to open Safeguard (a request notification, or a Grant the service turned away). Only
+ * a request this panel has not handled switches to the Safeguard tab, so a later opening of the panel starts on Overview
+ * as usual. [unpairs] is `HandsetState.unpairs`: an Unpair this panel has not taken in yet, from Settings or from the
+ * computer, returns it to Overview from any tab, where the card shows the phone unpaired, and never opens the
+ * onboarding (D-02). [scan] opens the onboarding at Pair, or at Access while FSB is off, and [guide], Help's Guided
+ * setup, opens it at Welcome (D-01).
  */
 @Composable
-internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int = 0, pairingStatus: String = "",
-    guide: @Composable (status: String, toOverview: () -> Unit) -> Unit = { _, _ -> }) {
+internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int = 0, unpairs: Long = 0L, guide: () -> Unit = {}) {
     var tab by rememberSaveable { mutableStateOf("Overview") }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -81,16 +81,27 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
     var draft by remember(saved) { mutableStateOf(saved) }
     var watching by rememberSaveable { mutableStateOf<String?>(null) }
     var helping by rememberSaveable { mutableStateOf(false) }
-    var guided by rememberSaveable { mutableStateOf(false) }
+    // The last Unpair this panel took in, saved with it, so an Unpair from before the panel was first drawn does not move it.
+    var unpairsSeen by rememberSaveable { mutableStateOf(unpairs) }
     val owner: Any = LocalActivity.current ?: context
     LaunchedEffect(rulesRequest) {
         if (rulesRequest > (handledRulesRequests[owner] ?: 0)) {
             handledRulesRequests[owner] = rulesRequest
             watching = null
             helping = false
-            guided = false
             tab = "Safeguard"
         }
+    }
+    // An Unpair, from Settings or from the computer, lands on Overview from any tab, the player and Help included, also
+    // when it came while the onboarding showed over the panel (D-02). Every count is taken in, a lower one after a new
+    // process too, which moves nothing.
+    LaunchedEffect(unpairs) {
+        if (unpairedSince(unpairs, unpairsSeen)) {
+            watching = null
+            helping = false
+            tab = "Overview"
+        }
+        unpairsSeen = unpairs
     }
     // Above the player, so returning from it keeps the list where it was. Each tab, and Help, keeps its own place.
     val places = (TABS + HELP).associateWith { rememberScrollState() }
@@ -105,17 +116,8 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
         return
     }
     val status = overviewStatus(bound, reconnecting, paused, pairedButOff, waiting)
-    // Back goes from the pairing page to Help, and from Help to Settings.
-    BackHandler(helping && !guided) { helping = false }
-    BackHandler(guided) { guided = false }
-    if (guided) {
-        guide(status) {
-            guided = false
-            helping = false
-            tab = "Overview"
-        }
-        return
-    }
+    // Back goes from Help to Settings.
+    BackHandler(helping) { helping = false }
     val cover = remember { PanelCover() }
     val over = cover.content
     // Under a cover the panel is out of reach, for TalkBack too.
@@ -132,8 +134,7 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
             Box(Modifier.weight(1f)) {
                 // The Overview is one screen: what shows how the phone is doing, and stops the agent, is never below the fold.
                 if (tab == "Overview") OneScreen(places.getValue(tab), { Header(status) }) {
-                    Overview(bound, paused, reconnecting, pairFailed, unreachable, agent, pairingStatus,
-                        binding, pairedButOff, now, scan, stop)
+                    Overview(bound, paused, reconnecting, pairFailed, unreachable, agent, binding, pairedButOff, now, scan, stop)
                 }
                 else Column(Modifier.fillMaxSize().verticalScroll(places.getValue(if (helping) HELP else tab)).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -142,7 +143,7 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
                         "Sessions" -> Sessions(bin) { watching = it }
                         "Safeguard" -> Safeguard()
                         "Vault" -> VaultTab()
-                        else -> if (helping) HelpScreen({ helping = false }) { guided = true }
+                        else -> if (helping) HelpScreen({ helping = false }, guide)
                             else SettingsTab(draft, binding, now, { helping = true }) { draft = it }
                     }
                 }

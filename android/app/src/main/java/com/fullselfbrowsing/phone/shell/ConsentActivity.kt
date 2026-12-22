@@ -3,15 +3,15 @@ package com.fullselfbrowsing.phone.shell
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.res.Resources
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,48 +21,24 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.core.graphics.drawable.toDrawable
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.withResumed
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.R
-import com.fullselfbrowsing.phone.bridge.PairingPayload
-import com.fullselfbrowsing.phone.bridge.ParsedQr
-import com.fullselfbrowsing.phone.bridge.PendingPair
 import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.vault.VaultLock
-import kotlinx.coroutines.delay
-
-internal class PairReviewModel : androidx.lifecycle.ViewModel() {
-    var scanned by mutableStateOf<ParsedQr?>(null)
-    var status by mutableStateOf("")
-}
 
 class ConsentActivity : ComponentActivity() {
-    private val review by viewModels<PairReviewModel>()
-    private var scanned: ParsedQr?
-        get() = review.scanned
-        set(value) { review.scanned = value }
-    private var pairingStatus: String
-        get() = review.status
-        set(value) { review.status = value }
+    /** The onboarding's memory across a configuration change: the code Pair read, the camera's answer and the steps. */
+    private val onboarding by viewModels<OnboardingModel>()
 
     /** Counts the requests to open the Safeguard tab: a request notification, or a Grant the service turned away. */
     private var rulesRequest by mutableIntStateOf(0)
-
-    private val openScanner = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == RESULT_OK) {
-            HandsetState.pairFailed.value = false
-            val raw = result.data?.getStringExtra(PairScanActivity.RESULT_QR)
-            scanned = raw?.let { PairingPayload.parse(it, System.currentTimeMillis()) }?.takeIf { it.ok }
-            pairingStatus = if (scanned == null) ConsentCopy.EXPIRED_SCAN_FRESH else ""
-        }
-    }
 
     /**
      * The one-time notification permission ask. Whatever the answer, it is not asked again. Granted, denied or
@@ -76,8 +52,22 @@ class ConsentActivity : ComponentActivity() {
     /** The ask's answer arrived, so focus coming back to this screen closes it. */
     private var notificationAnswered = false
 
-    /** Whether this launch plays the brand fold, so the notification ask waits until it is done. */
-    private var splashPlays = false
+    /**
+     * The onboarding's camera question (D-20). Its answer has come back, so focus coming back to this screen closes
+     * [awaitingCameraPermission]. The answer goes to the onboarding, refused for good when Android will not ask again,
+     * which is read only here, after a result: before the first ask it reads the same as after a second refusal.
+     */
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        permissionResultReceived = true
+        if (hasWindowFocus()) awaitingCameraPermission = false
+        onboarding.cameraAnswered(granted, !granted && !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA))
+    }
+
+    /** An answer to the camera question came back, or none will, so focus coming back to this screen closes the flag. */
+    private var permissionResultReceived = false
+
+    /** The brand fold plays over the shell. The onboarding takes key focus only once it has gone (Pitfall 11). */
+    private var splashOn by mutableStateOf(false)
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(Languages.context(base))
 
@@ -86,6 +76,9 @@ class ConsentActivity : ComponentActivity() {
         if (savedInstanceState == null) openRulesFrom(intent)
         // An ask still open when the process went away stays open for the screen that gets its answer.
         savedInstanceState?.getLong(NOTIFICATION_ASK, 0L)?.takeIf { it > 0L }?.let { notificationAskOpenedAt = it }
+        // So does the camera question, with whether its answer had come back (D-20).
+        awaitingCameraPermission = savedInstanceState?.getBoolean(CAMERA_REQUEST) == true
+        permissionResultReceived = savedInstanceState?.getBoolean(CAMERA_RESULT) == true
         blankRecentsPreview()
         HandsetState.restore(this)
         enableEdgeToEdge()
@@ -94,7 +87,8 @@ class ConsentActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) splashScreen.setOnExitAnimationListener { it.remove() }
         val splash = BrandFold.playsSplash(intent?.action, intent?.categories, savedInstanceState != null,
             getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true, isTaskRoot)
-        splashPlays = splash
+        // From the first frame, so the onboarding under the splash never takes key focus.
+        splashOn = splash
         setContent {
             FsbProductTheme {
                 LaunchTheme()
@@ -103,6 +97,7 @@ class ConsentActivity : ComponentActivity() {
                 SideEffect { window.setBackgroundDrawable(background.toArgb().toDrawable()) }
                 // Not `showing`: ConsentActivity.showing is what PhoneAccessibilityService reads.
                 var splashing by remember { mutableStateOf(splash) }
+                SideEffect { splashOn = splashing }
                 val bound by HandsetState.bound.collectAsState()
                 Box(Modifier.fillMaxSize()) {
                     Box(if (splashing) Modifier.underSplash() else Modifier) { Shell() }
@@ -136,32 +131,68 @@ class ConsentActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * The shell: the stop screen, the onboarding or the control panel, as [shellScreen] decides (D-18).
+     * - A first run holds the onboarding open until Done, so a pairing on the way does not swap it for the panel. After
+     *   Done or Skip the app opens on Overview, and an Unpair lands there too (D-02).
+     * - Overview's Pair, the unpaired scan button and the stop screen's Pair again open it at Pair, or at Access while
+     *   FSB is off. Help's Guided setup opens it at Welcome (D-01). Back from Welcome returns to the panel only when it
+     *   was opened from there; otherwise it leaves the app (D-19).
+     * - The panel keeps its place under the onboarding, so Back lands where Guided setup was pressed. Explore FSB starts
+     *   it afresh, on Overview (D-03).
+     * - Opening and closing the onboarding drop all it held: the code, its frame, the camera's answer and the steps.
+     */
     @Composable
     private fun Shell() {
         val bound by HandsetState.bound.collectAsState()
+        val onboarded by HandsetState.onboarded.collectAsState()
         val stopped by HandsetState.stopped.collectAsState()
-        val pairFailed by HandsetState.pairFailed.collectAsState()
-        var panel by rememberSaveable { mutableStateOf(false) }
-        val qr = scanned
-        val scan = { openScanner.launch(Intent(this, PairScanActivity::class.java)) }
-        val stop = { PhoneAccessibilityService.active?.stopAgent(); Unit }
-        BackHandler(backReturns(qr != null, panel, bound)) { if (qr != null) scanned = null else panel = false }
-        // The Unpair counter lives as long as the process; the last one seen is saved with the screen.
+        // For the panel, which returns to Overview on an Unpair it has not taken in yet (D-02).
         val unpairs by HandsetState.unpairs.collectAsState()
-        var unpairsSeen by rememberSaveable { mutableStateOf(HandsetState.unpairs.value) }
-        // Each effect runs PanelHold, which ShellScreenTest drives through every case: a Safeguard request opens the
-        // panel; a binding lets go of a panel opened before pairing, so losing it lands on the pairing page; and each
-        // Unpair lands there too, even after a Safeguard request and with FSB off (amendment 16).
-        fun hold(change: PanelHold.() -> PanelHold) {
-            val next = PanelHold(panel, unpairsSeen).change()
-            panel = next.panel
-            unpairsSeen = next.unpairsSeen
+        var panel by rememberSaveable { mutableStateOf(false) }
+        var opened by rememberSaveable { mutableStateOf(false) }
+        var entry by rememberSaveable { mutableStateOf(ObStep.Welcome) }
+        var fromPanel by rememberSaveable { mutableStateOf(false) }
+        val panelState = rememberSaveableStateHolder()
+        fun open(at: ObStep, panelBehind: Boolean) {
+            onboarding.reset()
+            entry = at
+            fromPanel = panelBehind
+            opened = true
         }
-        LaunchedEffect(rulesRequest) { hold { onRulesRequest(rulesRequest) } }
-        LaunchedEffect(bound) { hold { onBound(bound) } }
-        LaunchedEffect(unpairs) { hold { onUnpairs(unpairs) } }
-        SideEffect { panelShown = shellScreen(stopped.isNotEmpty(), qr != null, bound, panel) == ShellScreen.Panel }
-        when (shellScreen(stopped.isNotEmpty(), qr != null, bound, panel)) {
+        fun close() {
+            onboarding.reset()
+            opened = false
+        }
+        val actions = remember {
+            OnboardingActions(
+                // Skip on a phone that has a binding: back to the panel (UD-25).
+                skip = ::close,
+                // Done's Explore FSB: the panel afresh, on Overview (D-03, UD-18).
+                explore = { panelState.removeState("panel"); close() },
+                // Back from Welcome, when the onboarding was opened from the panel (D-19).
+                leave = ::close,
+                askCamera = ::requestCamera,
+                cameraSettings = ::openCameraSettings,
+            )
+        }
+        val scan = { open(OnboardingFlow.entry(false, fsbOn(this@ConsentActivity)), panelBehind = true) }
+        val stop = { PhoneAccessibilityService.active?.stopAgent(); Unit }
+        // A bound phone never sees the onboarding, even before the onboarded flag's migration has run (D-02).
+        val screen = shellScreen(stopped.isNotEmpty(), onboarded || bound, opened, panel)
+        LaunchedEffect(rulesRequest) { if (rulesRequest > 0) panel = true }
+        // A first run holds the onboarding open until Done: reaching Done, or a pairing on the way, writes the onboarded
+        // flag, which would otherwise swap it for the panel at once. It runs after the Safeguard request's effect, and
+        // a request taken in the same frame opens the panel instead.
+        LaunchedEffect(screen) {
+            if (screen == ShellScreen.Onboarding && !opened && !panel) {
+                entry = ObStep.Welcome
+                fromPanel = false
+                opened = true
+            }
+        }
+        SideEffect { panelShown = screen == ShellScreen.Panel }
+        when (screen) {
             ShellScreen.Stopped -> Page {
                 Header("Stopped")
                 Panel(border = Color(0x73EF4444)) {
@@ -175,64 +206,26 @@ class ConsentActivity : ComponentActivity() {
                     for (reason in listOf(ConsentCopy.STOPS_PROTECTION, ConsentCopy.STOPS_LOCKED,
                         ConsentCopy.STOPS_LOST, ConsentCopy.STOPS_INSTRUCTIONS)) Text("•  $reason")
                 }
-                Primary(ConsentCopy.PAIR_AGAIN) { HandsetState.dismiss(this@ConsentActivity); panel = false; scan() }
+                Primary(ConsentCopy.PAIR_AGAIN) {
+                    HandsetState.dismiss(this@ConsentActivity)
+                    panel = false
+                    open(OnboardingFlow.entry(false, fsbOn(this@ConsentActivity)), panelBehind = false)
+                }
                 Secondary(ConsentCopy.DONE) { HandsetState.dismiss(this@ConsentActivity); finish() }
             }
-            ShellScreen.Panel -> ControlPanel(scan, stop, rulesRequest, pairingStatus) { status, toOverview ->
-                PairingPage(null, pairFailed, scan, status, toOverview)
+            ShellScreen.Panel -> panelState.SaveableStateProvider("panel") {
+                ControlPanel(scan, stop, rulesRequest, unpairs) { open(ObStep.Welcome, panelBehind = true) }
             }
-            ShellScreen.Review -> PairingPage(qr, pairFailed, scan) { panel = true }
-            ShellScreen.Pairing -> {
-                AskForNotificationsOnce()
-                PairingPage(null, pairFailed, scan) { panel = true }
-            }
+            ShellScreen.Onboarding -> OnboardingPages(entry, onboarding, actions, focusReady = !splashOn, backLeaves = fromPanel)
         }
     }
 
     /**
-     * Asks for the notification permission once, from the pairing page, and only while FSB is off in Accessibility:
-     * that is a first run's moment, and with FSB on the Settings tab's Notifications switch asks instead (see
-     * [NotificationAsk]). The ask waits for the splash, and then for this screen to be in front: from the
-     * background the dialog could be held back and reach the front later, after FSB is on (review WR-02).
-     */
-    @Composable
-    private fun AskForNotificationsOnce() {
-        LaunchedEffect(Unit) {
-            if (splashPlays) delay(BrandFold.TOTAL_MS)
-            lifecycle.withResumed { askForNotificationsIfDue() }
-        }
-    }
-
-    /**
-     * Every check is read at the moment of asking, with this screen resumed. The enabled check reads the owner's
-     * own setting, which also covers a service the system has not bound yet. The flag is written before the dialog
-     * opens, so whatever happens next it is not asked again, and the ask is marked open before it starts.
-     */
-    private fun askForNotificationsIfDue() {
-        val prefs = getSharedPreferences(NotificationAsk.PREFS, MODE_PRIVATE)
-        val granted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        val enabled = NotificationAsk.serviceEnabled(
-            Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
-            packageName, PhoneAccessibilityService::class.java.name)
-        if (!NotificationAsk.due(Build.VERSION.SDK_INT, granted, prefs.getBoolean(NotificationAsk.ASKED_KEY, false),
-                PhoneAccessibilityService.active != null, enabled)) return
-        prefs.edit().putBoolean(NotificationAsk.ASKED_KEY, true).apply()
-        notificationAnswered = false
-        notificationAskOpenedAt = SystemClock.elapsedRealtime()
-        try {
-            notificationAsk.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } catch (_: RuntimeException) {
-            // Nothing opened, so nothing is open. It is not asked again; the Settings tab offers the switch.
-            notificationAskOpenedAt = 0L
-        }
-    }
-
-    /**
-     * The Settings tab's Notifications switch, when [NotificationAsk.askFromSettings] says to ask: Android 13 and
-     * later, not granted, never asked. Unlike the pairing page's ask, this one may run with FSB on in Accessibility.
-     * The flag is written before the dialog opens, so it is not asked again, and the ask is marked open before it
-     * starts, so agent requests are refused while it shows ([awaitingNotificationPermission]). A launch that fails
-     * leaves nothing open and opens the app's notification settings instead.
+     * A Notifications switch, the Settings tab's or the onboarding's Access step's, when [NotificationAsk.askFromSettings]
+     * says to ask: Android 13 and later, not granted, never asked. It may run with FSB on in Accessibility. The flag is
+     * written before the dialog opens, so it is not asked again, and the ask is marked open before it starts, so agent
+     * requests are refused while it shows ([awaitingNotificationPermission]). A launch that fails leaves nothing open
+     * and opens the app's notification settings instead.
      */
     internal fun askForNotificationsFromSettings() {
         getSharedPreferences(NotificationAsk.PREFS, MODE_PRIVATE).edit().putBoolean(NotificationAsk.ASKED_KEY, true).apply()
@@ -249,43 +242,40 @@ class ConsentActivity : ComponentActivity() {
     }
 
     /**
-     * The pairing page, and the review of a scanned code. Its second row opens the control panel. [status] is the
-     * header's, for the page as Guided setup shows it on a phone that may be paired already.
+     * Asks Android for the camera, for the onboarding's Pair step (D-20, Pattern 8). The flag is set before the question
+     * opens, so agent requests are refused while it shows, and no answer counts as received until one comes back.
+     *
+     * A question that cannot open is answered as refused for good, rather than let out of the click: this activity
+     * shares its process with the accessibility service, which would stop with it (review B-IN-05). Nothing opened, so
+     * the flag clears, and an answer counts as received, so the flag that Open settings then sets for App info clears
+     * once this screen has focus again.
      */
-    @Composable
-    private fun PairingPage(qr: ParsedQr?, pairFailed: Boolean, scan: () -> Unit, status: String = "Not paired", openPanel: () -> Unit) {
-        Page {
-            val label = ShellCopy.agent(ConsentCopy.agentLabel)
-            Header(if (qr == null) status else "Review pairing")
-            Badge(if (qr == null) label else ConsentCopy.CODE_SCANNED)
-            Hero(if (qr == null) ConsentCopy.HERO_PAIR else ConsentCopy.reviewHero(label))
-            var remaining by remember(qr) { mutableLongStateOf(secondsRemaining(qr?.exp ?: 0L, System.currentTimeMillis())) }
-            LaunchedEffect(qr) {
-                if (qr != null) while (remaining > 0) {
-                    delay(200)
-                    remaining = secondsRemaining(qr.exp, System.currentTimeMillis())
-                }
-            }
-            if (qr != null) Text(ConsentCopy.expiresIn(remaining), fontFamily = mono)
-            Facts(ConsentCopy.WHAT_WILL_RUN to ConsentCopy.whatWillRun,
-                ConsentCopy.TASK to ConsentCopy.taskFor(qr?.purpose.orEmpty(), qr?.dial.orEmpty()),
-                ConsentCopy.ALLOWED_PACKAGES to ConsentCopy.allowedPackages, ConsentCopy.DURATION to ConsentCopy.duration)
-            val outcome = ConsentCopy.pairingStatus(pairingStatus, pairFailed && qr == null)
-            if (outcome.isNotBlank()) Text(outcome)
-            if (qr == null) {
-                Text(ConsentCopy.restrictedSettings, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                Primary(ConsentCopy.SCAN, onClick = scan)
-                ButtonPair { half ->
-                    Secondary(ConsentCopy.ACCESSIBILITY, half) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    Secondary(ConsentCopy.OVERVIEW, half, onClick = openPanel)
-                }
-            } else {
-                if (remaining == 0L) {
-                    Text(ConsentCopy.EXPIRED)
-                    Primary(ConsentCopy.SCAN_FRESH, onClick = scan)
-                } else Primary(ConsentCopy.ALLOW, onClick = ::authorizePair)
-                Secondary(ConsentCopy.CANCEL) { scanned = null }
-            }
+    internal fun requestCamera() {
+        permissionResultReceived = false
+        awaitingCameraPermission = true
+        try {
+            cameraPermission.launch(Manifest.permission.CAMERA)
+        } catch (_: RuntimeException) {
+            awaitingCameraPermission = false
+            permissionResultReceived = true
+            onboarding.cameraAnswered(false, true)
+        }
+    }
+
+    /**
+     * App info, for a camera refused for good (D-15). Its Permissions page belongs to the permission controller, so the
+     * flag covers it as it covers the question. App info sends no answer back, so the flag clears only by focus, once
+     * this screen has it again, and that needs an answer counted as received. A build without the page leaves nothing
+     * open and says so in a toast, as [openPage] does.
+     */
+    internal fun openCameraSettings() {
+        permissionResultReceived = true
+        awaitingCameraPermission = true
+        try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        } catch (_: RuntimeException) {
+            awaitingCameraPermission = false
+            Toast.makeText(applicationContext, SettingsCopy.NO_SETTINGS_PAGE, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -324,43 +314,28 @@ class ConsentActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus && notificationAnswered) notificationAskOpenedAt = 0L
+        if (hasFocus && permissionResultReceived) awaitingCameraPermission = false
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         // An answered ask is not carried into the next screen, which never sees the answer.
         outState.putLong(NOTIFICATION_ASK, if (notificationAnswered) 0L else notificationAskOpenedAt)
+        outState.putBoolean(CAMERA_REQUEST, awaitingCameraPermission)
+        outState.putBoolean(CAMERA_RESULT, permissionResultReceived)
     }
 
     override fun onDestroy() {
         if (!isChangingConfigurations || notificationAnswered) notificationAskOpenedAt = 0L
+        if (!isChangingConfigurations) awaitingCameraPermission = false
         super.onDestroy()
-    }
-
-    private fun authorizePair() {
-        val qr = scanned ?: return
-        scanned = null
-        if (System.currentTimeMillis() > qr.exp) {
-            pairingStatus = ConsentCopy.EXPIRED_SCAN_FRESH
-            return
-        }
-        val service = PhoneAccessibilityService.active
-        if (service == null) {
-            PendingPair.save(filesDir, qr.token, qr.dial, qr.purpose, qr.exp, qr.fingerprint)
-            pairingStatus = ConsentCopy.ENABLE_FIRST
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } else {
-            service.pauseLatch.clearFromResumeControl()
-            service.beginPair(qr.token, qr.dial, qr.purpose, qr.fingerprint)
-            pairingStatus = ConsentCopy.SENT
-        }
     }
 
     companion object {
         @Volatile internal var showing = false
             private set
 
-        /** The shell shows the control panel: not pairing, not a code under review, not the stop screen. */
+        /** The shell shows the control panel: not the onboarding, which is FSB's own screen (D-20), not the stop screen. */
         @Volatile internal var panelShown = false
             private set
 
@@ -375,6 +350,8 @@ class ConsentActivity : ComponentActivity() {
         internal val quietMs: Long get() = SystemClock.elapsedRealtime() - touchedAt
 
         private const val NOTIFICATION_ASK = "notification-ask-opened-at"
+        private const val CAMERA_REQUEST = "requesting-camera"
+        private const val CAMERA_RESULT = "camera-permission-result"
 
         /** When FSB's own notification ask opened, in elapsed realtime, or 0 while none is open. */
         @Volatile private var notificationAskOpenedAt = 0L
@@ -382,11 +359,20 @@ class ConsentActivity : ComponentActivity() {
         /**
          * FSB's own notification permission ask is open: launched, not answered, and younger than
          * [NotificationAsk.OPEN_MS]. While it is, agent requests are refused because a device screen counts as
-         * visible, as for [PairScanActivity.awaitingCameraPermission]. It closes on any answer once this screen has
-         * focus again, when the screen is destroyed, and at the time limit.
+         * visible, as for [awaitingCameraPermission]. It closes on any answer once this screen has focus again, when
+         * the screen is destroyed, and at the time limit.
          */
         internal val awaitingNotificationPermission: Boolean
             get() = NotificationAsk.open(notificationAskOpenedAt, SystemClock.elapsedRealtime())
+
+        /**
+         * The onboarding's camera question is open (D-20): the system prompt, or App info, whose Permissions page also
+         * belongs to the permission controller. While it is, agent requests are refused because a device screen counts
+         * as visible. It is set before either opens, and clears once an answer has come back and this screen has focus
+         * again, when this screen is destroyed other than for a configuration change, and when nothing opened.
+         */
+        @Volatile internal var awaitingCameraPermission = false
+            private set
     }
 }
 
