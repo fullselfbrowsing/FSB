@@ -397,7 +397,7 @@ class SettingsCopyTest {
         val opens = Regex(Regex.escape("getSharedPreferences(UsageMeter.PREFS")).findAll(tab).map { it.range.first }.toList()
         assertEquals(1, opens.size)
         for (open in opens) assertTrue("the usage prefs open at $open is inside withContext(Dispatchers.IO)", io.any { open in it })
-        val priceAs = tab.substringAfter("private fun savedPriceAs(").substringBefore("\n}\n")
+        val priceAs = tab.substringAfter("internal fun savedPriceAs(").substringBefore("\n}\n")
         assertTrue(priceAs.contains("context.getSharedPreferences(UsageMeter.PREFS, Context.MODE_PRIVATE).also { storedPriceAs(it) }"))
         assertFalse(priceAs.contains("remember(context) { context.getSharedPreferences"))
         // An installed meter gives the value at once; otherwise the row waits for the read.

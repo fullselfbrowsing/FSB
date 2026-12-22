@@ -117,7 +117,7 @@ internal fun savedSettings(): SettingsDraft {
  * the listener takes only this key, and a clear, which reports no key (Pitfall 5).
  */
 @Composable
-private fun savedPriceAs(): Pair<Boolean, String?> {
+internal fun savedPriceAs(): Pair<Boolean, String?> {
     val context = LocalContext.current
     var read by remember { mutableStateOf(UsageMeter.current?.let { true to it.priceAs() } ?: (false to null)) }
     val prefs by produceState<SharedPreferences?>(null, context) {
