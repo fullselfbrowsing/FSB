@@ -92,6 +92,85 @@ class ConnectionCardTest {
         assertTrue(source.contains("import androidx.lifecycle.compose.LifecycleStartEffect"))
     }
 
+    /**
+     * Pitfall 8: the button is drawn beside the link in the card's box, not inside the link's clickable, so TalkBack
+     * reaches it as its own button. The card is drawn from the parts, with no Material card, button or ripple.
+     */
+    @Test fun theButtonIsNotInsideTheLink() {
+        val source = repoFile("$shell/ConnectionCard.kt")
+        val link = block(source, "private fun CardLink(")
+        assertTrue(link, link.contains(".clickable(source, indication = null, role = Role.Button, onClick = open)"))
+        assertTrue(link, link.contains("ConnectionTrace(state.trace()"))
+        for (word in listOf("OverviewCopy.RECONNECT", "OverviewCopy.PAIR", "CardAction(", "label()", "reconnect", "pair")) {
+            assertFalse("the link holds $word", link.contains(word))
+        }
+        for (word in listOf("OverviewCopy.RECONNECT", "OverviewCopy.PAIR")) assertTrue(word, source.contains(word))
+        // The card's box holds the link first and the button after it, so the button is read after the card.
+        val card = block(source, "internal fun ConnectionCard(state: CardState")
+        val box = block(card, "Box(Modifier.fillMaxWidth())")
+        assertTrue(box, box.indexOf("CardLink(") in 0 until box.indexOf("CardAction(button, reconnect)"))
+        assertTrue(box, box.contains("CardAction(button, pair)"))
+        // The button: its own clickable, placed at the card's bottom end with a 48 touch area around its drawing.
+        val action = block(source, "private fun BoxScope.CardAction(")
+        for (expression in listOf("Alignment.BottomEnd", ".height(BUTTON_TOUCH)", "role = Role.Button", ".pressedWash(source, BUTTON_SHAPE)",
+            ".settingsFocusRing(source, BUTTON_SHAPE)", "button.label()")) {
+            assertTrue(expression, action.contains(expression))
+        }
+        for (expression in listOf("clearAndSetSemantics", "contentDescription = label", "\"tnum\"", "R.drawable.ic_st_pulse",
+            "R.drawable.ic_st_rotate", "ConnectionTrace(state.trace()", "SettingsCard {", "leftToRight(SettingsCopy.address(dial))")) {
+            assertTrue(expression, source.contains(expression))
+        }
+        // The ms is not a live region: TalkBack does not announce each answer.
+        assertFalse(code(source).contains("liveRegion"))
+        // Material gives behaviour only: Text and Icon, no indication but the wash.
+        val material = Regex("import androidx\\.compose\\.material3\\.(\\w+)").findAll(source).map { it.groupValues[1] }.toSet()
+        assertEquals(setOf("Text", "Icon"), material)
+        for (word in listOf("ripple(", "LocalIndication", "material3.Button", "material3.Card")) assertFalse(word, source.contains(word))
+        var at = source.indexOf(".clickable(")
+        while (at >= 0) {
+            assertTrue("a clickable has an indication", source.substring(at, source.indexOf('\n', at)).contains("indication = null"))
+            at = source.indexOf(".clickable(", at + 1)
+        }
+    }
+
+    /** Line 2's address is set in monospace and kept left to right; the arrow turns once per 1.1 s and stands still when calm. */
+    @Test fun theAddressIsMonoAndTheArrowTurns() {
+        val wifi = "wss://192.168.1.24:7227"
+        val line = cardLine2Text(CardState.Bound, wifi)
+        assertEquals("192.168.1.24:7227 · Wi-Fi", line.text)
+        val run = line.spanStyles.single()
+        assertEquals("192.168.1.24:7227", line.text.substring(run.start, run.end))
+        assertEquals(androidx.compose.ui.text.font.FontFamily.Monospace, run.item.fontFamily)
+        assertEquals((-.09f), run.item.letterSpacing.value, 1e-6f)
+        assertEquals("127.0.0.1:7225", cardLine2Text(CardState.FsbOff, null).let { it.text.substring(it.spanStyles.single().start, it.spanStyles.single().end) })
+        assertTrue(cardLine2Text(CardState.NotPaired, wifi).spanStyles.isEmpty())
+        // In Hebrew the run is the isolated address, so its digits and colons keep their order.
+        Words.with(FolderWords("values-iw")) {
+            val hebrew = cardLine2Text(CardState.Disconnected, wifi)
+            val span = hebrew.spanStyles.single()
+            assertEquals("\u2066192.168.1.24:7227\u2069", hebrew.text.substring(span.start, span.end))
+        }
+        assertEquals("Reconnect", CardButton.Reconnect.label())
+        assertEquals("Pair", CardButton.Pair.label())
+        assertEquals(0f, turnAngle(0L, calm = false), 0f)
+        assertEquals(180f, turnAngle(550L, calm = false), 1e-3f)
+        assertEquals(0f, turnAngle(1_100L, calm = false), 0f)
+        assertEquals(90f, turnAngle(1_100L * 7 + 275L, calm = false), 1e-3f)
+        assertEquals(0f, turnAngle(550L, calm = true), 0f)
+    }
+
+    /** The words of one language folder, read as the app would in that language. */
+    private class FolderWords(folder: String) : WordSource {
+        private val file = StringsFile.read(folder)
+
+        override fun text(id: Int): String = file.text.getValue(name(com.fullselfbrowsing.phone.R.string::class.java, id))
+
+        override fun count(id: Int, n: Int): String =
+            file.plurals.getValue(name(com.fullselfbrowsing.phone.R.plurals::class.java, id)).getValue("other")
+
+        private fun name(type: Class<*>, id: Int): String = type.fields.first { it.getInt(null) == id }.name
+    }
+
     /** [source] without its comments, so a KDoc that names what it avoids does not count. */
     private fun code(source: String): String =
         source.replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "").replace(Regex("//[^\n]*"), "")
