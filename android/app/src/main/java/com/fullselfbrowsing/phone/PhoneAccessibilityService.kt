@@ -340,6 +340,9 @@ class PhoneAccessibilityService : AccessibilityService() {
                 telemetry.connected()
                 protectedSession.authSocketOpened()
             }
+            // The round trip for the Settings card and trace, and nothing else: pings and pongs stay out of the debug
+            // log, telemetry, the badge and the notification (D-15).
+            client.onRoundTrip = { ms -> HandsetState.answered(ms, SystemClock.elapsedRealtime()) }
             client.onDisconnected = {
                 debugLog.event("disconnected")
                 HandsetState.reconnecting.value = HandsetState.bound.value
@@ -1165,6 +1168,26 @@ class PhoneAccessibilityService : AccessibilityService() {
             if (!bridge.reconnectNow()) {
                 if (bridge.dropped) HandsetState.waiting.value = HandsetState.bound.value && bridge.reconnectAuth().ok
                 refreshNotification()
+            }
+        }
+    }
+
+    /** How many screens hold [watchRoundTrip]. */
+    private val roundTripWatchers = java.util.concurrent.atomic.AtomicInteger()
+
+    /**
+     * Pings every 2 s while held, the first at once, so the Settings card shows a live round trip (D-15); back to every
+     * 25 s when the last holder closes it. A count, not a flag: the home and the Nearby terminal page can both be
+     * composed for a moment during a page change. The screen holds it only while the activity is started (13-07's
+     * LifecycleStartEffect). Both edges run on the main thread, which is why [BridgeClient.pingEvery] takes no lock.
+     * Closing twice counts once.
+     */
+    internal fun watchRoundTrip(): AutoCloseable {
+        if (roundTripWatchers.incrementAndGet() == 1) bridge.pingEvery(BridgeClient.FAST_PING_MS)
+        val closed = java.util.concurrent.atomic.AtomicBoolean(false)
+        return AutoCloseable {
+            if (closed.compareAndSet(false, true) && roundTripWatchers.decrementAndGet() == 0) {
+                bridge.pingEvery(BridgeClient.PING_MS)
             }
         }
     }

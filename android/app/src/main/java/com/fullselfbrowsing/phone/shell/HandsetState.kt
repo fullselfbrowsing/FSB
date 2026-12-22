@@ -94,4 +94,33 @@ internal object HandsetState {
         state(c).edit().remove("stopped").apply()
         stopped.value = ""
     }
+
+    /**
+     * The latest round trip in ms: the bridge's timed `mcp:ping` to the hub's `mcp:pong`, measured on the phone (D-15).
+     * Null before the first answer of a connection and after any reset: a new connection, a drop, an Unpair or a stop.
+     */
+    val roundTrip = MutableStateFlow<Long?>(null)
+
+    /**
+     * When the last [ANSWERS] round trips were answered, on the bridge's clock (`SystemClock.elapsedRealtime`), oldest
+     * first: the beats the connection trace draws. Eight hold more than a 4 s sweep at one ping every 2 s.
+     */
+    val answers = MutableStateFlow<List<Long>>(emptyList())
+
+    private const val ANSWERS = 8
+
+    /** A round trip of [ms] was answered [at], or, with null, the measure reset and both are cleared. */
+    fun answered(ms: Long?, at: Long) {
+        if (ms == null) {
+            roundTrip.value = null
+            answers.value = emptyList()
+            return
+        }
+        roundTrip.value = ms
+        // A pong and a reset come on different threads, so the list is changed in one step.
+        while (true) {
+            val was = answers.value
+            if (answers.compareAndSet(was, (was + at).takeLast(ANSWERS))) break
+        }
+    }
 }
