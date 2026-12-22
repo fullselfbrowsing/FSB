@@ -18,6 +18,9 @@ internal object Dates {
     /** "22 Nov". */
     fun day(date: LocalDate): String = format(date, "dMMM", "d MMM")
 
+    /** "Feb 19": the onboarding's Paired until, on Done (D-17). */
+    fun monthDay(date: LocalDate): String = format(date, "MMMd", "MMM d")
+
     /** "Wed, 16 Dec". */
     fun weekdayAndDay(date: LocalDate): String = format(date, "EEEdMMM", "EEE, d MMM")
 

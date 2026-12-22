@@ -2,6 +2,8 @@ package com.fullselfbrowsing.phone.shell
 
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import com.fullselfbrowsing.phone.bridge.TokenStore
+import com.fullselfbrowsing.phone.indicator.KillSwitch
 import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -9,11 +11,15 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.nio.file.Files
 
 class HandsetStateTest {
     private val prefs = MemoryPrefs()
+    /** The app's files folder, fresh for each test: where a binding is stored. */
+    private val dir: File = Files.createTempDirectory("fsb-handset").toFile()
     private val context = object : ContextWrapper(null) {
         override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = prefs
+        override fun getFilesDir(): File = dir
     }
 
     // HandsetState is one object for the process, so every test puts each flow back as it found it.
@@ -27,6 +33,7 @@ class HandsetStateTest {
     private val bindingVersion = HandsetState.bindingVersion.value
     private val waiting = HandsetState.waiting.value
     private val unpairs = HandsetState.unpairs.value
+    private val onboarded = HandsetState.onboarded.value
 
     @After fun restore() {
         HandsetState.bound.value = bound
@@ -39,6 +46,8 @@ class HandsetStateTest {
         HandsetState.bindingVersion.value = bindingVersion
         HandsetState.waiting.value = waiting
         HandsetState.unpairs.value = unpairs
+        HandsetState.onboarded.value = onboarded
+        dir.deleteRecursively()
     }
 
     /**
@@ -99,5 +108,55 @@ class HandsetStateTest {
         assertFalse(HandsetState.waiting.value)
         assertFalse(HandsetState.bound.value)
         assertEquals("Test stop.", prefs.getString("stopped", null))
+    }
+
+    // D-18: the onboarded flag, and the one-time migration for a phone paired before it existed.
+
+    @Test fun pairedWritesOnboarded() {
+        HandsetState.onboarded.value = false
+        HandsetState.paired(context, ConsentCopy.agentLabel)
+        assertTrue(prefs.getBoolean("onboarded", false))
+        assertTrue(HandsetState.onboarded.value)
+    }
+
+    @Test fun restoreMigratesAStoredBindingOnce() {
+        TokenStore(dir).write("s", "d", 0L)
+        assertFalse(prefs.contains("onboarded"))
+        HandsetState.onboarded.value = false
+        HandsetState.restore(context)
+        assertTrue(prefs.getBoolean("onboarded", false))
+        assertTrue(HandsetState.onboarded.value)
+        // An Unpair deletes the binding. The flag it was counted by stays, so the app goes on opening on Overview.
+        assertTrue(File(dir, KillSwitch.SESSION_FILE).delete())
+        HandsetState.onboarded.value = false
+        HandsetState.restore(context)
+        assertTrue(prefs.getBoolean("onboarded", false))
+        assertTrue(HandsetState.onboarded.value)
+    }
+
+    @Test fun restoreWithoutBindingStaysFalse() {
+        HandsetState.onboarded.value = true
+        HandsetState.restore(context)
+        assertFalse(prefs.contains("onboarded"))
+        assertFalse(HandsetState.onboarded.value)
+    }
+
+    @Test fun unpairedKeepsOnboarded() {
+        HandsetState.paired(context, ConsentCopy.agentLabel)
+        HandsetState.unpaired()
+        assertTrue(HandsetState.onboarded.value)
+        assertTrue(prefs.getBoolean("onboarded", false))
+        // The next launch, with no binding left, still counts the phone as onboarded.
+        HandsetState.restore(context)
+        assertTrue(HandsetState.onboarded.value)
+    }
+
+    @Test fun onboardedWritesTheFlag() {
+        HandsetState.onboarded.value = false
+        HandsetState.onboarded(context)
+        assertTrue(prefs.getBoolean("onboarded", false))
+        assertTrue(HandsetState.onboarded.value)
+        HandsetState.restore(context)
+        assertTrue(HandsetState.onboarded.value)
     }
 }

@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
 import android.content.Context
+import com.fullselfbrowsing.phone.bridge.TokenStore
 import kotlinx.coroutines.flow.MutableStateFlow
 
 internal object HandsetState {
@@ -27,16 +28,36 @@ internal object HandsetState {
     val unpairs = MutableStateFlow(0L)
     /** A protected session was interrupted and the phone locked: the agent waits for Resume agent (quick task 261216-j18). */
     val interrupted = MutableStateFlow(false)
+    /**
+     * The onboarding is behind this phone (D-18): Done was reached, paired or skipped, or the phone paired. Kept in the
+     * "handset" prefs and never cleared, so an Unpair leaves it and the app goes on opening on Overview (D-02).
+     */
+    val onboarded = MutableStateFlow(false)
+
+    private const val ONBOARDED = "onboarded"
 
     private fun state(c: Context) = c.getSharedPreferences("handset", Context.MODE_PRIVATE)
 
     fun restore(c: Context) {
-        stopped.value = state(c).getString("stopped", "").orEmpty()
-        agent.value = state(c).getString("agent", ConsentCopy.agentLabel) ?: ConsentCopy.agentLabel
+        val prefs = state(c)
+        stopped.value = prefs.getString("stopped", "").orEmpty()
+        agent.value = prefs.getString("agent", ConsentCopy.agentLabel) ?: ConsentCopy.agentLabel
+        // Once, for a phone that paired before the flag existed: a stored binding counts as onboarded. It is written
+        // down because an Unpair deletes the binding. Only whether a secret is there is asked; it is never kept.
+        if (!prefs.contains(ONBOARDED) && TokenStore(c.filesDir).readSecret() != null) prefs.edit().putBoolean(ONBOARDED, true).apply()
+        onboarded.value = prefs.getBoolean(ONBOARDED, false)
+    }
+
+    /** Done was reached, paired or skipped (D-18). */
+    fun onboarded(c: Context) {
+        state(c).edit().putBoolean(ONBOARDED, true).apply()
+        onboarded.value = true
     }
 
     fun paired(c: Context, label: String) {
-        state(c).edit().putString("agent", label).remove("stopped").apply()
+        // Any pairing counts as onboarded (D-18).
+        state(c).edit().putString("agent", label).remove("stopped").putBoolean(ONBOARDED, true).apply()
+        onboarded.value = true
         agent.value = label
         stopped.value = ""
         pairFailed.value = false
@@ -57,7 +78,7 @@ internal object HandsetState {
 
     /**
      * The owner unpaired this phone. Only the in-memory state changes: nothing is written, and the reason a stop
-     * left in [stopped] and the agent's name stay as they are.
+     * left in [stopped], the agent's name and [onboarded] stay as they are (D-02).
      */
     fun unpaired() {
         bound.value = false

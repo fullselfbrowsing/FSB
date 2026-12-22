@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 /**
  * The onboarding's state machine against the design's `Component` (Main.html lines 583-679), case by case as the
@@ -329,6 +330,15 @@ class OnboardingFlowTest {
         for (state in listOf(PairState.Done, PairState.Expired, PairState.Lost)) {
             assertFalse(state.name, OnboardingFlow.expired(state, exp + 1_000_000, exp))
         }
+    }
+
+    // Done's Paired until (D-17)
+
+    @Test fun monthDayReadsFeb19() {
+        // The words of a unit test are the English ones (TestWords), as for RecordingPlayerTest's dates.
+        assertEquals("en", Words.locale.language)
+        assertEquals("Feb 19", Dates.monthDay(LocalDate.of(2027, 2, 19)))
+        assertEquals("Dec 2", Dates.monthDay(LocalDate.of(2026, 12, 2)))
     }
 
     @Test fun theConstantsAreTheDesigns() {

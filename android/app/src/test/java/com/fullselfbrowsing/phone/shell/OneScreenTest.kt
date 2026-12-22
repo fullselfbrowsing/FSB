@@ -67,6 +67,18 @@ class OneScreenTest {
     }
 
     @Test
+    fun onboardingSmallPagesFitAsDrawn() {
+        // Phase 12 (D-10): the five steps on the design's 360 x 640 Small pages, at density 1. The space is the screen
+        // less the layer's padding, 68 over and 74 under (116 under on Done); the width is 360 less 36 and 24 (36 and 36
+        // on Welcome and Done). Each height is the step's own as the Small export lays it out.
+        assertEquals(.923f, fitSize(498, 288, .6f) { 539 }!!, .002f)
+        assertEquals(.731f, fitSize(498, 300, .6f) { 681 }!!, .002f)
+        assertEquals(.726f, fitSize(498, 300, .6f) { 686 }!!, .002f)
+        assertEquals(.741f, fitSize(498, 300, .6f) { 672 }!!, .002f)
+        assertEquals(.843f, fitSize(456, 288, .6f) { 541 }!!, .002f)
+    }
+
+    @Test
     fun theButtonsAreAsWideAsEachOtherUnlessAWordNeedsMore() {
         // Pair, Pause and Kill on a phone 384 dp wide, 8 dp apart. What rounding leaves goes to the last.
         assertEquals(listOf(Place(0, 0, 106), Place(1, 114, 106), Place(2, 228, 108)), abreast(listOf(82, 63, 42), 336, 8))
