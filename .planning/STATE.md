@@ -5,15 +5,15 @@ milestone_name: Whole architecture
 current_phase: 13
 current_phase_name: Settings
 status: executing
-stopped_at: Completed 13-09-PLAN.md
-last_updated: "2026-12-22T22:10:53.642Z"
-last_activity: 2026-12-22 -- Plan 13-09 complete (Agent and safety, Price as, Session replay)
+stopped_at: Completed 13-10-PLAN.md
+last_updated: "2026-12-22T22:18:40.231Z"
+last_activity: 2026-12-22 -- Plan 13-10 complete (Privacy and data, Developer, Legal)
 progress:
   total_phases: 13
   completed_phases: 11
   total_plans: 78
-  completed_plans: 66
-  percent: 85
+  completed_plans: 67
+  percent: 86
 ---
 
 # Project State
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 13 (Settings) — EXECUTING
-Plan: 9 of 16
+Plan: 10 of 16
 Status: Ready to execute
-Last activity: 2026-12-22 -- Plan 13-09 complete (Agent and safety, Price as, Session replay)
-Progress: [█████████░] 85%
+Last activity: 2026-12-22 -- Plan 13-10 complete (Privacy and data, Developer, Legal)
+Progress: [█████████░] 86%
 
 **Current Phase:** 13
 **Current Phase Name:** Settings
@@ -85,6 +85,7 @@ Progress: [█████████░] 85%
 | Phase 13 P06 | 6min | 2 tasks | 2 files |
 | Phase 13 P07 | 10min | 2 tasks | 2 files |
 | Phase 13 P09 | 7min | 2 tasks | 5 files |
+| Phase 13 P10 | 5min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -168,6 +169,7 @@ Progress: [█████████░] 85%
 - [Phase 13]: 13-09: The Price as search field is the state-based BasicTextField with rememberTextFieldState, which is saveable — The value-based overload the plan named is deprecated in foundation 1.13; the look and the kept query are unchanged
 - [Phase 13]: 13-09: The Price as row shows no value until the stored model is read, and a remembered flag lets one tap save and go back once — Before the read savedPriceAs gives (false, null), which would name each agent's default even with a model stored; two quick taps could otherwise pop past Agent and safety
 - [Phase 13]: 13-09: The skeleton's pulse is the pure hushAlpha, read from one frame clock inside graphicsLayer, and stands at 1 under rememberCalm — Only drawing is invalidated, and the CSS keyframes, ease-in-out on each half and each row's -0.12 s delay are unit-tested
+- [Phase 13]: 13-10: Developer reads phoneSettings().debugMode once into val debug for the switch and Export logs, so the row shows only once the log exists; the Install ID card returns before its section while no id exists; Reset and Clear keep one saveable flag per confirm
 
 ### Roadmap Evolution
 
@@ -262,6 +264,6 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 
 ## Session Continuity
 
-Last session: 2026-12-22T22:10:53.637Z
-Stopped at: Completed 13-09-PLAN.md
-Resume file: .planning/phases/13-settings/13-10-PLAN.md
+Last session: 2026-12-22T22:18:33.481Z
+Stopped at: Completed 13-10-PLAN.md
+Resume file: .planning/phases/13-settings/13-08-PLAN.md
