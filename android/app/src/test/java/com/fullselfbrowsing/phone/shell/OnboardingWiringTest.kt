@@ -185,6 +185,9 @@ class OnboardingWiringTest {
             // The large wordmark's fade, and the version's triangle.
             "BlendMode.DstIn",
             "R.drawable.ic_ob_version",
+            // The light-up is read in draw only: the mark keeps one colour and is tinted over it (review WR-03).
+            "ObMark(224.dp, palette.ink, described = false)",
+            "drawRect(Color(CssMotion.mix(dim, bright, lit.floatValue)), blendMode = BlendMode.SrcIn)",
         )) assertTrue(pin, steps.contains(pin))
         // Three planes named: Welcome, Access, and Done by its own heading, "Set up later." when skipped (UD-6).
         assertEquals(3, Regex("ObPaneTitle\\(").findAll(steps).count())

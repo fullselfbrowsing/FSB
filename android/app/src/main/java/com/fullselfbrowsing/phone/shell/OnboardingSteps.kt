@@ -673,7 +673,21 @@ private fun VastMark(opened: Boolean) {
                     }
                 },
             contentAlignment = Alignment.TopCenter,
-        ) { ObMark(224.dp, Color(CssMotion.mix(dim, bright, lit.floatValue)), described = false) }
+        ) {
+            // The mark is drawn in one colour and given its colour in draw, where SrcIn keeps only the letters' cover, so
+            // the light-up redraws it each frame without recomposing it (review WR-03). That one colour is `ink`, so the
+            // letters' edges are the ones the resting mark had. The layer is as wide as the box, so it cuts off no more.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(Color(CssMotion.mix(dim, bright, lit.floatValue)), blendMode = BlendMode.SrcIn)
+                    },
+                contentAlignment = Alignment.TopCenter,
+            ) { ObMark(224.dp, palette.ink, described = false) }
+        }
     }
 }
 
