@@ -1,7 +1,6 @@
 package com.fullselfbrowsing.phone.shell
 
 import android.animation.ValueAnimator
-import android.graphics.BlurMaskFilter
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Shader
@@ -778,7 +777,7 @@ private fun BoxScope.RailLabel(name: String, palette: OnboardingPalette) {
         BasicText(
             name.uppercase(Words.locale),
             Modifier
-                .cssShadow(palette.lift, 8.dp)
+                .obShadow(palette.lift, 8.dp)
                 .background(palette.card, shape)
                 .border(1.dp, palette.edge, shape)
                 // 11 and 7 inside the 1 dp border.
@@ -790,20 +789,6 @@ private fun BoxScope.RailLabel(name: String, palette: OnboardingPalette) {
             maxLines = 1,
         )
     }
-}
-
-/** A CSS `box-shadow` under a box with [corner] radii: its offset, and a blur of sigma half the CSS blur. */
-private fun Modifier.cssShadow(shadow: CssShadow, corner: Dp): Modifier = drawWithCache {
-    val radius = CssMotion.skiaRadius(CssMotion.shadowSigma(shadow.blur.toPx()))
-    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        color = shadow.color.toArgb()
-        // A radius of 0 is no blur, and BlurMaskFilter refuses it.
-        if (radius > 0f) maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL)
-    }
-    val x = shadow.x.toPx()
-    val y = shadow.y.toPx()
-    val r = corner.toPx()
-    onDrawBehind { drawIntoCanvas { it.nativeCanvas.drawRoundRect(x, y, size.width + x, size.height + y, r, r, paint) } }
 }
 
 /**

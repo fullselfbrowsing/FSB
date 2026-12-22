@@ -129,6 +129,9 @@ class OnboardingWiringTest {
         assertTrue(code.contains("systemGestureExclusion"))
         assertTrue(code.contains("clickable(source, indication = null, enabled = !tick.shut, role = Role.Button) { host.go(tick.step) }"))
         assertTrue(code.contains("if (tick.now) selected = true"))
+        // The label's `lift` shadow is the parts' one shadow, not a copy of it (review IN-02).
+        assertTrue(code.contains(".obShadow(palette.lift, 8.dp)"))
+        assertFalse(code.contains("cssShadow"))
         assertTrue(code.contains("host.slide(ObStep.entries[floor(y / size.height * PLANES).toInt().coerceIn(0, PLANES - 1)])"))
         assertEquals(2, Regex("""val slop = 7\.dp\.toPx\(\)""").findAll(code).count())
         // The cue: its words, hidden but for a nudge, which is polite.
