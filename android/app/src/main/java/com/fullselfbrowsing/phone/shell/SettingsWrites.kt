@@ -1,0 +1,62 @@
+package com.fullselfbrowsing.phone.shell
+
+import android.content.Context
+import com.fullselfbrowsing.phone.record.DebugLog
+import com.fullselfbrowsing.phone.telemetry.TelemetryGate
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * How a Settings choice is saved (D-28). There is no Save bar and no "Saved" toast: a choice is written when it is
+ * tapped, and the switch or the check is the feedback. The pages read the stores back through [phoneSettings] and
+ * [appearance], whose listeners fire for every write, an agent's through its `settings` tool included, so an open
+ * page shows that write at once too.
+ *
+ * Each write reads its store fresh, changes it and saves it under one lock. A page never saves a copy it holds:
+ * [AgentSettings] writes the whole object from the service thread, and a drag on the pill writes its position, so a
+ * held copy could put an older value back (13-RESEARCH.md Pitfall 3).
+ *
+ * The functions run on the caller's thread, so the JVM tests them with in-memory prefs. Pages call them off the main
+ * thread through [settingsWrite]. Price as and Language are not here: Price as saves through `UsageMeter.savePriceAs`
+ * (13-09), and Language calls `Languages.choose` on the main thread, last, since it makes the screen again (13-08).
+ */
+internal object SettingsWrites {
+    private val lock = Any()
+
+    /**
+     * The phone's own settings: read fresh, change, save, then the two followers in the order the Save bar's draft ran
+     * them. A flipped reporting switch clears what was counted before it, and Debug mode turned off deletes its log
+     * (D-24, D-37), here as well as in the service's listener, because the service may be off in Accessibility. A
+     * follower that fails leaves the saved choice as it is.
+     */
+    fun phone(context: Context, change: (PhoneSettings) -> PhoneSettings) {
+        synchronized(lock) {
+            val next = change(PhoneSettings.read(context))
+            next.save(context)
+            runCatching { TelemetryGate.of(context).check() }
+            runCatching { DebugLog.of(context).follow(next.debugMode) }
+        }
+    }
+
+    /** The app's appearance: read fresh, change, save. It has no followers. */
+    fun look(context: Context, change: (PhoneAppearance) -> PhoneAppearance) {
+        synchronized(lock) {
+            change(PhoneAppearance.read(context)).save(context)
+        }
+    }
+}
+
+/**
+ * Runs one Settings write off the main thread, and lets it finish whatever happens to the page that asked for it.
+ * The write starts before the tap's frame ends, and a page that leaves at once, as Price as does when it saves and
+ * goes back, cannot cancel it (13-RESEARCH.md Pitfall 4). Pages call it as
+ * `scope.settingsWrite { SettingsWrites.phone(context) { it.copy(...) } }`, with `context.applicationContext` and the
+ * panel's scope, so nothing of the page is held while the write runs.
+ */
+internal fun CoroutineScope.settingsWrite(block: () -> Unit): Job =
+    launch(start = CoroutineStart.UNDISPATCHED) { withContext(NonCancellable + Dispatchers.IO) { block() } }

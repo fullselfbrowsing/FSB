@@ -3,9 +3,8 @@ package com.fullselfbrowsing.phone.telemetry
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import com.fullselfbrowsing.phone.safety.MemoryPrefs
-import com.fullselfbrowsing.phone.shell.PhoneAppearance
 import com.fullselfbrowsing.phone.shell.PhoneSettings
-import com.fullselfbrowsing.phone.shell.SettingsDraft
+import com.fullselfbrowsing.phone.shell.SettingsWrites
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -91,7 +90,7 @@ class TelemetryGateTest {
         val context = object : ContextWrapper(null) {
             override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = files.getOrPut(name) { MemoryPrefs() }
         }
-        fun save(phone: PhoneSettings) = SettingsDraft(PhoneAppearance(), phone, null, priceAsRead = false).save(context)
+        fun save(phone: PhoneSettings) = SettingsWrites.phone(context) { phone }
         val telemetry = TelemetryGate.storeOf(context)
         val before = TelemetryGate.of(context).check()
         assertTrue("both are on until the owner says otherwise", before.usage && before.failures)
