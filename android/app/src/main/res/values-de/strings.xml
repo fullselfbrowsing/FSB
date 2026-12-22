@@ -817,6 +817,7 @@
     <string name="pill_paused">Pausiert · Wartet auf dich</string>
     <string name="pill_reconnecting">Verbindet wieder mit dem Terminal</string>
     <string name="pill_touch_to_lock">Agent arbeitet · Zum Sperren tippen</string>
+    <string name="lock_agent_working">Agent arbeitet</string>
 
     <string name="notice_channel_about">Wird angezeigt, solange ein Agent in der Nähe andere Apps steuern kann</string>
     <string name="notice_waiting">Wartet auf Kopplung</string>

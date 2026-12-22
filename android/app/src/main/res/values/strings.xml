@@ -817,6 +817,7 @@
     <string name="pill_paused">Paused · Waiting for you</string>
     <string name="pill_reconnecting">Reconnecting to terminal</string>
     <string name="pill_touch_to_lock">Agent working · Touch to lock</string>
+    <string name="lock_agent_working">Agent is working</string>
 
     <string name="notice_channel_about">Shows while a nearby agent can drive other apps</string>
     <string name="notice_waiting">Waiting to pair</string>

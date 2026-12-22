@@ -6,12 +6,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import android.view.Display
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.core.content.ContextCompat
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
@@ -24,6 +26,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The protected session on Android (quick task 261216-j18): the pure [ProtectedSessionController] with its ports
@@ -54,6 +57,9 @@ internal class AndroidProtectedSession(
         touched = { interrupt(Reason.UNEXPECTED_TOUCH) },
         lost = { interrupt(Reason.PROTECTION_UNAVAILABLE) },
     )
+
+    /** Moves on at every show and hide of the layer, so a hide still waiting for the dark gives way to a newer show. */
+    private val turns = AtomicInteger()
 
     /** Serializes the Overview's interrupted flag, so the last state written is the controller's latest. */
     private val flagLock = Any()
@@ -89,15 +95,19 @@ internal class AndroidProtectedSession(
             override fun showLayer(): Boolean {
                 val done = CountDownLatch(1)
                 val up = AtomicBoolean(false)
+                val cover = PhoneSettings.read(service).coversApp
+                turns.incrementAndGet()
                 main.post {
-                    up.set(runCatching { layer.show() }.getOrDefault(false))
+                    up.set(runCatching { layer.show(cover) }.getOrDefault(false))
+                    if (up.get()) service.badge.lock(layer)
                     done.countDown()
                 }
                 return done.await(LAYER_WAIT_MS, TimeUnit.MILLISECONDS) && up.get()
             }
 
             override fun hideLayer() {
-                main.post { layer.hide() }
+                val turn = turns.incrementAndGet()
+                untilDark { if (turns.get() == turn) takeDown() }
             }
 
             // Synchronous: a stop calls it just before FSB turns itself off, and a post would come too late.
@@ -165,6 +175,9 @@ internal class AndroidProtectedSession(
     /** The touch-to-lock layer is on the screen. */
     val layerShown: Boolean get() = layer.shown
 
+    /** The privacy screen hides the app, so a picture of it is taken from its own windows. */
+    val covering: Boolean get() = layer.covers
+
     override val state: State get() = controller.state
     override val enabled: Boolean get() = controller.enabled
     override val active: Boolean get() = controller.active
@@ -196,11 +209,39 @@ internal class AndroidProtectedSession(
         if (layer.shown) layer.quietly(asked) else asked {}
     }
 
+    /**
+     * Runs [then] at once with no layer up. With one, on the main thread once the display is dark: a lock is confirmed
+     * while the screen still fades, and the app would show in that fade. A display that stays on is waited for no longer
+     * than [DARK_WAIT_MS].
+     */
+    fun whenDark(then: () -> Unit) = if (layer.shown) untilDark(then) else then()
+
+    private fun untilDark(then: () -> Unit) {
+        val deadline = SystemClock.uptimeMillis() + DARK_WAIT_MS
+        main.post(object : Runnable {
+            override fun run() {
+                if (layer.shown && displayOn() && SystemClock.uptimeMillis() < deadline) main.postDelayed(this, DARK_POLL_MS) else then()
+            }
+        })
+    }
+
+    private fun displayOn(): Boolean =
+        service.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)?.state == Display.STATE_ON
+
+    private fun takeDown() {
+        if (!layer.shown) return
+        layer.hide()
+        // The pill would otherwise be back over the lock screen until Android's next window event.
+        if (keyguard?.isKeyguardLocked == true) service.badge.suppress(true)
+        service.badge.lock(null)
+    }
+
     /** The service is going away: one lock if a session is live, then the receiver, the layer and both threads. */
     fun close() {
         stop()
         if (receiving) runCatching { service.unregisterReceiver(screenOff) }
-        if (Looper.myLooper() == Looper.getMainLooper()) layer.hide() else main.post { layer.hide() }
+        turns.incrementAndGet()
+        if (Looper.myLooper() == Looper.getMainLooper()) takeDown() else main.post { takeDown() }
         thread.quitSafely()
         replays.shutdown()
     }
@@ -221,5 +262,9 @@ internal class AndroidProtectedSession(
     private companion object {
         const val LAYER_WAIT_MS = 1_000L
         const val REPLAY_POLL_MS = 50L
+
+        /** How long the layer waits for a dark screen on a display that stays on. */
+        const val DARK_WAIT_MS = 1_000L
+        const val DARK_POLL_MS = 16L
     }
 }

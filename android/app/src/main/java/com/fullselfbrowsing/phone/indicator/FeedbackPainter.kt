@@ -151,27 +151,8 @@ internal class FeedbackPainter {
         val key = "$width x $height @ $density"
         if (key == maskKey && innerMask != null && outerMask != null) return
         maskKey = key
-        innerMask = mask(width, height, CssMotion.shadowSigma(INNER_BLUR_DP) * density)
-        outerMask = mask(width, height, CssMotion.shadowSigma(OUTER_BLUR_DP) * density)
-    }
-
-    private fun mask(width: Int, height: Int, sigma: Float): Bitmap {
-        val w = (width / MASK_SCALE).coerceAtLeast(1)
-        val h = (height / MASK_SCALE).coerceAtLeast(1)
-        val s = sigma / MASK_SCALE
-        // The shadow is separable: one coverage per column and one per row.
-        val across = FloatArray(w) { GlowMath.inside(it + .5f, w.toFloat(), s) }
-        val down = FloatArray(h) { GlowMath.inside(it + .5f, h.toFloat(), s) }
-        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8)
-        val stride = bitmap.rowBytes
-        val bytes = ByteArray(stride * h)
-        for (y in 0 until h) {
-            val row = y * stride
-            val dy = down[y]
-            for (x in 0 until w) bytes[row + x] = ((1f - across[x] * dy).coerceIn(0f, 1f) * 255f).roundToInt().toByte()
-        }
-        bitmap.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(bytes))
-        return bitmap
+        innerMask = insetMask(width, height, density, INNER_BLUR_DP)
+        outerMask = insetMask(width, height, density, OUTER_BLUR_DP)
     }
 
     private fun blur(radius: Float): BlurMaskFilter? {
@@ -199,6 +180,29 @@ internal class FeedbackPainter {
         private const val BORDER_REST = .8f
         private const val ACTING = 0xffff6600.toInt()
         private const val ACCENT = 0xffff8c00.toInt()
+
+        /**
+         * How strong `inset 0 0 [blurDp]px` is at every point of a [width] by [height] pixel screen, at a quarter of its
+         * resolution. Drawn over the whole screen in the shadow's colour.
+         */
+        fun insetMask(width: Int, height: Int, density: Float, blurDp: Float): Bitmap {
+            val w = (width / MASK_SCALE).coerceAtLeast(1)
+            val h = (height / MASK_SCALE).coerceAtLeast(1)
+            val s = CssMotion.shadowSigma(blurDp) * density / MASK_SCALE
+            // The shadow is separable: one coverage per column and one per row.
+            val across = FloatArray(w) { GlowMath.inside(it + .5f, w.toFloat(), s) }
+            val down = FloatArray(h) { GlowMath.inside(it + .5f, h.toFloat(), s) }
+            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8)
+            val stride = bitmap.rowBytes
+            val bytes = ByteArray(stride * h)
+            for (y in 0 until h) {
+                val row = y * stride
+                val dy = down[y]
+                for (x in 0 until w) bytes[row + x] = ((1f - across[x] * dy).coerceIn(0f, 1f) * 255f).roundToInt().toByte()
+            }
+            bitmap.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(bytes))
+            return bitmap
+        }
 
         /** `state-thinking`: rgba(255, 140, 0, 0.34) over rgba(245, 158, 11, 0.17). */
         val THINKING_STATE = State(0x57ff8c00, 0x2bf59e0b)

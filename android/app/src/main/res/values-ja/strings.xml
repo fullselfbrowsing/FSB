@@ -803,6 +803,7 @@
     <string name="pill_paused">一時停止中 · あなたを待っています</string>
     <string name="pill_reconnecting">ターミナルに再接続中</string>
     <string name="pill_touch_to_lock">エージェントが作業中 · タッチでロック</string>
+    <string name="lock_agent_working">エージェントが作業中</string>
 
     <string name="notice_channel_about">近くのエージェントがほかのアプリを操作できる間、表示されます</string>
     <string name="notice_waiting">ペア設定を待っています</string>

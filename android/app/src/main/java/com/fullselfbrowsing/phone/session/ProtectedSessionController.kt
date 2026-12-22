@@ -23,6 +23,8 @@ internal interface Platform {
 
     /** False when the layer could not be put on the screen. */
     fun showLayer(): Boolean
+
+    /** Takes the layer down once the display is dark, or a moment later if it never is: the app never shows on the way. */
     fun hideLayer()
     fun requestLock()
 
@@ -115,9 +117,10 @@ internal interface ProtectedSession {
  *
  * With Allow agent to wake phone on and the phone asleep or locked, a call that needs the screen ([CallClass.WAKE]) is
  * held: FSB records that it owes a lock, wakes the phone, and waits up to [AUTH_WAIT_MS] for the owner's unlock. It
- * then clears the refs, puts the touch-to-lock layer up, and runs the held call. Any
- * interruption, and any clean end, cancels what is running, takes the layer down, locks the phone and checks that it
- * locked before it answers. Only a confirmed lock clears what FSB owes.
+ * then clears the refs, puts the touch-to-lock layer up, finishes its wake screen, and runs the held call. Any
+ * interruption, and any clean end, cancels what is running, locks the phone and checks that it locked, takes the layer
+ * down, and answers. Only a confirmed lock clears what FSB owes. The layer goes up before anything of FSB's leaves the
+ * screen and comes down after the lock, so the app under it is not seen in between (quick task 261222-me6).
  *
  * Pure: no Android, no sleeping. Every wait is a [Scheduler] poll. All state sits under one lock, and no port is called
  * while it is held. [onState] is the only log, and it receives a state and a reason only.
@@ -516,9 +519,9 @@ internal class ProtectedSessionController(
         onState(State.STOPPED, null)
         // C9: one lock request, not verified, and what FSB owes stays for the next start to verify.
         if (live) {
+            platform.requestLock()
             platform.hideLayer()
             platform.finishWake()
-            platform.requestLock()
         }
     }
 
@@ -600,13 +603,14 @@ internal class ProtectedSessionController(
     }
 
     private fun activate(wake: Long, call: HeldCall) {
-        platform.finishWake()
         // The refs named the screen before the lock: an old ref reads stale on the new one.
         platform.clearRefs()
         if (!platform.showLayer()) {
+            // Its relock finishes the wake screen, once the phone is locked.
             end(wake, Reason.PROTECTION_UNAVAILABLE)
             return
         }
+        platform.finishWake()
         val now = clock()
         val entered = synchronized(lock) {
             if (epoch != wake || current != State.AWAITING_AUTHENTICATION) false
@@ -673,10 +677,13 @@ internal class ProtectedSessionController(
         platform.cancelInFlight()
         scheduler.post(0L) {
             if (!relocking(ending.epoch)) return@post
-            platform.hideLayer()
-            platform.finishWake()
             platform.requestLock()
-            verify(ending.epoch, clock() + VERIFY_MS) { verified -> finish(ending, verified) }
+            verify(ending.epoch, clock() + VERIFY_MS) { verified ->
+                // Also when the lock was not confirmed: the owner is never kept out of the phone.
+                platform.hideLayer()
+                platform.finishWake()
+                finish(ending, verified)
+            }
         }
     }
 

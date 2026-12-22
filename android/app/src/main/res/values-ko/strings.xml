@@ -803,6 +803,7 @@
     <string name="pill_paused">일시중지됨 · 기다리는 중</string>
     <string name="pill_reconnecting">터미널에 다시 연결 중</string>
     <string name="pill_touch_to_lock">에이전트 작업 중 · 터치하여 잠금</string>
+    <string name="lock_agent_working">에이전트 작업 중</string>
 
     <string name="notice_channel_about">가까운 에이전트가 다른 앱을 조작할 수 있는 동안 표시됩니다</string>
     <string name="notice_waiting">페어링 대기 중</string>

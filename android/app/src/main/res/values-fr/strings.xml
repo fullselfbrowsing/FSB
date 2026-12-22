@@ -831,6 +831,7 @@
     <string name="pill_paused">En pause · En attente de vous</string>
     <string name="pill_reconnecting">Reconnexion au terminal</string>
     <string name="pill_touch_to_lock">Agent au travail · Touchez pour verrouiller</string>
+    <string name="lock_agent_working">Agent au travail</string>
 
     <string name="notice_channel_about">S\'affiche tant qu\'un agent proche peut piloter d\'autres applis</string>
     <string name="notice_waiting">En attente d\'association</string>

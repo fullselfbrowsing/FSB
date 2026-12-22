@@ -1,9 +1,11 @@
 package com.fullselfbrowsing.phone.session
 
 import android.app.KeyguardManager
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import com.fullselfbrowsing.phone.shell.PhoneSettings
 import java.lang.ref.WeakReference
 
 /**
@@ -14,6 +16,9 @@ import java.lang.ref.WeakReference
  *
  * The session's poll, not a callback, decides when the phone is unlocked, so the screen only has to stay up until
  * the session finishes it.
+ *
+ * With the privacy screen on it is solid, in the cover's own colour (quick task 261222-me6). The app under it is on the
+ * screen from the moment the keyguard goes, which is before the session's next poll puts the cover up.
  */
 internal class WakeActivity : ComponentActivity() {
     private var asks = 0
@@ -34,6 +39,14 @@ internal class WakeActivity : ComponentActivity() {
         // the bouncer self-dims at ~10 s and cancels a pending unlock; held while this is the wanted wake screen,
         // cleared on finish. Moot when auto-unlock fires at once, but the manual fallback needs the whole window.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (PhoneSettings.read(this).coversApp) {
+            window.setBackgroundDrawable(ColorDrawable(CoverView.SOLID))
+            // Under the system bars and the cutout too.
+            window.setDecorFitsSystemWindows(false)
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        }
     }
 
     override fun onResume() {

@@ -1,60 +1,83 @@
 package com.fullselfbrowsing.phone.session
 
 import android.accessibilityservice.AccessibilityService
+import android.animation.ValueAnimator
 import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
+import android.graphics.Rect
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.TextView
-import com.fullselfbrowsing.phone.shell.FsbTokens
+import com.fullselfbrowsing.phone.indicator.CssMotion
+import com.fullselfbrowsing.phone.indicator.LockedFace
 import com.fullselfbrowsing.phone.shell.NoticeCopy
+import java.util.function.Consumer
 
 /**
- * The protected session's touch-to-lock layer (quick task 261216-j18, D-04): one full-screen accessibility overlay
- * that takes every touch while the agent works on an unlocked phone, with one pill saying [NoticeCopy.TOUCH_TO_LOCK] in the overlay
- * palette (decision 0003). The first touch it receives calls [touched], which locks the phone. It reads only the
- * kind of touch, never where it landed.
+ * The protected session's touch-to-lock layer (quick task 261216-j18, D-04): one full-screen accessibility overlay that
+ * takes every touch while the agent works on an unlocked phone. The first touch it receives calls [touched], which locks
+ * the phone. It reads only the kind of touch, never where it landed.
  *
- * The window is focusable by nothing, so the agent's typing still goes to the app below, and it keeps the screen on
- * while it is up. Snapshots never list it: they drop accessibility overlays and FSB's own windows. Screenshots clear it
- * through [quietly], which hides its drawing for one capture while the window stays up and still takes touches.
+ * It has two faces, from the owner's design of 2026-12-22 (design/fsb/locked, quick task 261222-me6). Without the privacy
+ * screen it is a line around the screen that rises into a tab, over the app the agent works in. With it, [covers] is true
+ * and the app is hidden behind a cover of pixels, blurred by the phone under the little the cover lets through. The cover
+ * is opaque until that blur is on, and stays opaque where the phone has none or has turned it off.
  *
- * Main thread, except [shown].
+ * The window is focusable by nothing, so the agent's typing still goes to the app below, and it keeps the screen on while
+ * it is up. Snapshots never list it: they drop accessibility overlays and FSB's own windows. Screenshots clear the first
+ * face through [quietly]. Nothing clears the cover: a screenshot under it is taken from the app's own windows.
+ *
+ * Main thread, except [shown] and [covers].
  */
 internal class TouchToLockLayer(
     private val service: AccessibilityService,
     private val touched: () -> Unit,
     private val lost: () -> Unit,
-) {
+) : LockedFace {
     private val main = Handler(Looper.getMainLooper())
     private var root: FrameLayout? = null
     private var manager: WindowManager? = null
     private var holds = 0
+    private var tab: LockTabView? = null
+    private var pixels: PixelsView? = null
+
+    /** What keeps the cover opaque, and the listener for the phone's blur. Both only with the cover up. */
+    private var solid: View? = null
+    private var blurs: Consumer<Boolean>? = null
+    private val open = Runnable { solid?.let(::letThrough) }
 
     /** True from a successful [show] until [hide]. */
     @Volatile
     var shown: Boolean = false
         private set
 
-    /** Puts the layer up. False when the window could not be added. */
-    fun show(): Boolean {
-        if (shown && root != null) return true
+    /** True while the layer is up as the privacy screen. */
+    @Volatile
+    override var covers: Boolean = false
+        private set
+
+    /** Puts the layer up, as the privacy screen when [cover] is true. False when the window could not be added. */
+    fun show(cover: Boolean): Boolean {
+        if (shown && root != null) {
+            if (covers == cover) return true
+            hide()
+        }
         val wm = service.getSystemService(WindowManager::class.java) ?: return false
         val view = FrameLayout(service)
         view.setBackgroundColor(Color.TRANSPARENT)
-        view.addView(pill(), FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-        ).apply { bottomMargin = dp(72) })
+        view.contentDescription = NoticeCopy.TOUCH_TO_LOCK
+        if (cover) {
+            solid = add(view, View(service).apply { setBackgroundColor(CoverView.SOLID) })
+            add(view, CoverView(service))
+            pixels = add(view, PixelsView(service))
+        }
+        val frame = add(view, LockFrameView(service, cover))
+        tab = add(view, LockTabView(service, cover, frame))
         // Only the kind of touch is read: never its place on the screen.
         view.setOnTouchListener { _, event ->
             if (event.actionMasked == MotionEvent.ACTION_DOWN) touched()
@@ -69,33 +92,94 @@ internal class TouchToLockLayer(
             }
         })
         return try {
-            wm.addView(view, params())
+            wm.addView(view, params(cover))
             manager = wm
             root = view
             holds = 0
+            covers = cover
             shown = true
+            if (cover) followBlur(wm)
             true
         } catch (_: RuntimeException) {
+            forget()
             false
         }
+    }
+
+    private fun <V : View> add(to: FrameLayout, view: V): V {
+        to.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        return view
     }
 
     /** Takes the layer down. [shown] goes false first, so the detach it causes is not a loss. */
     fun hide() {
         shown = false
+        covers = false
         val view = root ?: return
+        val wm = manager
         root = null
         holds = 0
-        runCatching { manager?.removeView(view) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) blurs?.let { runCatching { wm?.removeCrossWindowBlurEnabledListener(it) } }
+        forget()
+        runCatching { wm?.removeView(view) }
+    }
+
+    private fun forget() {
+        main.removeCallbacks(open)
+        blurs = null
+        solid = null
+        pixels = null
+        tab = null
+    }
+
+    override fun show(status: String, time: String) {
+        tab?.show(status, time)
+    }
+
+    override fun mark(bounds: Rect) {
+        pixels?.mark(bounds.exactCenterX(), bounds.exactCenterY())
+    }
+
+    override fun unmark() {
+        pixels?.unmark()
+    }
+
+    override fun tap(x: Int, y: Int) {
+        pixels?.tap(x.toFloat(), y.toFloat())
     }
 
     /**
-     * Runs [capture] with the layer's drawing cleared, as the badge's own quiet path does: the pill is hidden for the
-     * capture and comes back when [capture] calls its resume, or after a bounded wait. The window stays up and keeps
-     * taking touches the whole time. Without the layer up, [capture] runs at once.
+     * The phone says when its blur goes on and off, as battery saver turns it, and once at the start. The base under the
+     * cover goes only after the blur has had time to come up, and is back at once when the blur goes.
+     */
+    private fun followBlur(wm: WindowManager) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val listener = Consumer<Boolean> { on ->
+            main.removeCallbacks(open)
+            val base = solid ?: return@Consumer
+            if (on) {
+                main.postDelayed(open, BLUR_SETTLE_MS)
+            } else {
+                base.animate().cancel()
+                base.alpha = 1f
+            }
+        }
+        // Without the listener the cover could not tell when the blur goes, so it stays opaque.
+        if (runCatching { wm.addCrossWindowBlurEnabledListener(service.mainExecutor, listener) }.isSuccess) blurs = listener
+    }
+
+    private fun letThrough(base: View) {
+        if (ValueAnimator.areAnimatorsEnabled()) base.animate().alpha(0f).setDuration(BLUR_FADE_MS).start() else base.alpha = 0f
+    }
+
+    /**
+     * Runs [capture] with the line and the tab cleared, as the badge's own quiet path does: they are hidden for the
+     * capture and come back when [capture] calls its resume, or after a bounded wait. The window stays up and keeps
+     * taking touches the whole time. Without the layer up, [capture] runs at once. So it does under the cover, which is
+     * never cleared: the capture then shows the cover.
      */
     fun quietly(capture: (resume: () -> Unit) -> Unit) {
-        val view = root?.takeIf { shown && it.isAttachedToWindow }
+        val view = root?.takeIf { shown && !covers && it.isAttachedToWindow }
         if (view == null) {
             capture {}
             return
@@ -127,34 +211,7 @@ internal class TouchToLockLayer(
         main.postDelayed(resume, QUIET_MAX_MS)
     }
 
-    private fun pill(): View {
-        val dot = View(service).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(argb(FsbTokens.overlayAccent))
-            }
-        }
-        val text = TextView(service).apply {
-            text = NoticeCopy.TOUCH_TO_LOCK
-            setTextColor(argb(FsbTokens.overlayText))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            includeFontPadding = false
-        }
-        return LinearLayout(service).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-            background = GradientDrawable().apply {
-                setColor(argb(FsbTokens.overlayPill))
-                cornerRadius = dp(FsbTokens.radiusPill).toFloat()
-                setStroke(dp(1), argb(FsbTokens.overlayAccent))
-            }
-            addView(dot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(8) })
-            addView(text)
-        }
-    }
-
-    private fun params() = WindowManager.LayoutParams(
+    private fun params(cover: Boolean) = WindowManager.LayoutParams(
         WindowManager.LayoutParams.MATCH_PARENT,
         WindowManager.LayoutParams.MATCH_PARENT,
         TYPE,
@@ -165,11 +222,12 @@ internal class TouchToLockLayer(
         fitInsetsTypes = 0
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         title = NoticeCopy.TOUCH_TO_LOCK
+        if (cover && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+            // The design's `blur(34px)` is a deviation; Android takes a radius.
+            blurBehindRadius = CssMotion.skiaRadius(BLUR_DP * service.resources.displayMetrics.density).toInt()
+        }
     }
-
-    private fun dp(value: Int): Int = (value * service.resources.displayMetrics.density).toInt()
-
-    private fun argb(hex: String): Int = (0xFF000000L or hex.toLong(16)).toInt()
 
     companion object {
         const val TYPE: Int = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
@@ -184,5 +242,11 @@ internal class TouchToLockLayer(
         private const val QUIET_SETTLE_MS = 34L
         private const val QUIET_FALLBACK_MS = 120L
         private const val QUIET_MAX_MS = 1500L
+
+        private const val BLUR_DP = 34f
+
+        /** Android fades a window's blur in over about 200 ms. The base stays for twice that. */
+        private const val BLUR_SETTLE_MS = 400L
+        private const val BLUR_FADE_MS = 250L
     }
 }
