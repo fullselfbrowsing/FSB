@@ -166,6 +166,12 @@ internal data class Onboarding(
         else -> this
     }
 
+    /**
+     * Allow pairing with FSB off and no service running, so nothing would send the code (review WR-51): Access asks for
+     * FSB again (D-14). Nothing is sent or saved, and the code read stays, so Pair shows it once FSB is on.
+     */
+    fun fsbOff(): Onboarding = copy(on = false).go(ObStep.Access)
+
     /** The code ran out on Allow (line 672): the pairing is expired and the scan starts over. */
     fun expire(): Onboarding = copy(pair = PairState.Expired, scan = ScanState.Idle)
 

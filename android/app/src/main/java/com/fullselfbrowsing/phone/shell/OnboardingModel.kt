@@ -77,8 +77,8 @@ internal class OnboardingModel : ViewModel() {
     fun takeCameraAnswer(): CameraAnswer? = cameraAnswer.also { cameraAnswer = null }
 
     /**
-     * Allow pairing at [now], in the order the pairing review kept (D-16), without opening any settings: Access already
-     * turned FSB on, so a service that is not running yet is one about to start (Pattern 10).
+     * Allow pairing at [now], in the order the pairing review kept (D-16), without opening any settings: the stage asks
+     * only while FSB is on (review WR-51), so a service that is not running yet is one about to start (Pattern 10).
      * - With no code, or a code that ran out, it is [PairState.Expired] and nothing is called.
      * - Otherwise the binding version is recorded first, so the binding the request leads to is the one [paired] sees.
      * - With no running service ([begin] is null), the code is kept for it through [savePending]: [PairState.Busy].

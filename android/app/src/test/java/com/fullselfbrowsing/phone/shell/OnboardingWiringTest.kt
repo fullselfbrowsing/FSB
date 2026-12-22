@@ -309,6 +309,18 @@ class OnboardingWiringTest {
         assertFalse(allow.contains("\"FSB, "))
     }
 
+    @Test fun allowWithFsbOffGoesBackToAccessInsteadOfSavingACode() {
+        // Review WR-51: with no service running and FSB off, nothing would send a saved code. Allow pairing sends the
+        // person back to Access before the model is asked, so no code is saved and no Pairing is shown.
+        val tap = code(repoFile("$shell/OnboardingAllow.kt")).substringAfter("fun allow() {", "").substringBefore("\n    }\n")
+        val off = tap.indexOf("if (running == null && !fsbOn(context)) {")
+        val asked = tap.indexOf("model.allow(")
+        assertTrue(tap, off >= 0 && asked > off)
+        val turned = tap.substring(off, asked)
+        assertTrue(turned, turned.contains("host.update { it.fsbOff() }"))
+        assertTrue(turned, turned.indexOf("return") > turned.indexOf("host.update { it.fsbOff() }"))
+    }
+
     /** [file]'s text without its comment lines. */
     private fun code(file: File): String = file.readLines().filterNot { line ->
         val trimmed = line.trim()

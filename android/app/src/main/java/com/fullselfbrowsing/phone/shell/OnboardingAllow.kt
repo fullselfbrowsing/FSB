@@ -174,10 +174,16 @@ internal fun AllowStep(host: OnboardingHost, model: OnboardingModel, actions: On
     /**
      * Allow pairing (`pairNow`, line 628), in the order the pairing review kept (D-16, Pattern 10): the model records
      * the binding version, then the running service sends the code, or the code waits in PendingPair for the service
-     * about to start. An expired code, or a token the service has seen, is Expired.
+     * about to start. With no service and FSB off, nothing would send it, so Access asks for FSB again (review WR-51).
+     * An expired code, or a token the service has seen, is Expired.
      */
     fun allow() {
         val running = PhoneAccessibilityService.active
+        if (running == null && !fsbOn(context)) {
+            // FSB went off after Access: nothing would send the code. Access asks for it again (D-14).
+            host.update { it.fsbOff() }
+            return
+        }
         val begin: ((ParsedQr) -> Boolean)? = running?.let { service ->
             { code: ParsedQr ->
                 service.pauseLatch.clearFromResumeControl()

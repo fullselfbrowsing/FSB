@@ -288,6 +288,25 @@ class OnboardingFlowTest {
         assertSame(later, later.answered(paired = true, failed = false))
     }
 
+    @Test fun fsbOffAtAllowGoesBackToAccessWithTheCodeKept() {
+        // Review WR-51: Allow pairing while FSB is off would keep a code nothing sends. Access asks for FSB again.
+        for (at in listOf(allow, allow.copy(on = false))) {
+            val off = at.fsbOff()
+            assertEquals(ObStep.Access, off.step)
+            assertFalse(off.on)
+            assertEquals(PairState.Idle, off.pair)
+            assertTrue(off.needs())
+            assertEquals(ObStep.Access, off.next().step)
+            assertEquals(ObStep.Access, off.next().nudge)
+            // Once FSB is on, the code read is still there: Pair shows it, and Allow asks again.
+            val pair = off.copy(on = true).next()
+            assertEquals(ObStep.Pair, pair.step)
+            assertEquals(ScanState.Found, pair.scan)
+            assertEquals(ObStep.Allow, pair.next().step)
+            assertEquals(PairState.Idle, pair.next().pair)
+        }
+    }
+
     @Test fun leavingDoneClosesExploreSoItsHoldEndsThere() {
         // Review WR-01: Explore FSB's 1.4 s hold is keyed on `opened`, so every way off Done closes it.
         assertFalse(Onboarding(step = ObStep.Done).open().back().opened)
