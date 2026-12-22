@@ -410,7 +410,7 @@ RD-LONGACTION and RD-FCM stay open and are not in this phase. (2026-12-15: both 
 | 9. Session playback | 3/3 | Complete    | 2026-12-11 |
 | 10. One server | 7/7 | In Progress | - |
 | 11. Redesign | 12/12 | In Progress | - |
-| 12. Onboarding | 0/0 | Not started | - |
+| 12. Onboarding | 0/10 | Planned | - |
 
 Split work, not a second mapping: The separate listener for TS-LAN is proven in Phase 2; that ID closes in Phase 8, when the listener starts in production and the phone dials it. TS-REPO closes in Phase 2 and is re-checked in Phase 1 and Phase 7. The server half of TS-QR and TS-NEARBY is proven in Phase 2; those IDs close in Phase 3. TOOL-A16, TOOL-A17, and TOOL-A18 stay unadvertised in Phase 3, and were closed on 2026-12-15 as refusals on every phone. RD-DESIGN closes in Phase 3; later surfaces reuse those tokens.
 
@@ -455,10 +455,36 @@ Plans:
   3. Access holds until FSB is on in Accessibility; Pair reads the code with the camera inside the step; Allow pairs and shows Paired, a computer out of reach, or an expired code; Done shows the setup, or that it was skipped
   4. The onboarding shows until it is done or skipped, and after that the app opens on Overview; Overview's Pair, Pair again and Guided setup open the onboarding, and the old scan screen and review page are gone
   5. Every word is in English and 13 more languages
-**Plans**: TBD
+**Plans**: 10 plans
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 12 to break down)
+**Wave 1**
+- [ ] 12-01-PLAN.md — Foundation: the palettes, the icons, the state machine, the onboarded flag and its migration, fit values
+- [ ] 12-06-PLAN.md — Languages: every onboarding word in English and 13 more languages, and OnboardingCopy
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 12-02-PLAN.md — The flight engine and the stage's motions, as plain functions with golden tests
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 12-03-PLAN.md — The stage: planes, rail, cue, swipe, keys, Reduce Motion
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 12-04-PLAN.md — Welcome, Access and Done, and the shared parts
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 12-05-PLAN.md — Pair: the finder with the camera inside it, and the onboarding's model
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 12-07-PLAN.md — Allow, and the five steps on one stage
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 12-08-PLAN.md — The onboarding as the one pairing path: routing, the guard move, the old scanner removed
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 12-09-PLAN.md — The old pages' copy and its 25 strings deleted
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 12-10-PLAN.md — Emulator check against the owner's pictures, and the records
 
 ## Progress
 
@@ -478,4 +504,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 9. Session playback | 3/3 | Complete | 2026-12-11 |
 | 10. One server | 7/7 | In Progress | - |
 | 11. Redesign | 12/12 | In Progress | - |
-| 12. Onboarding | 0/0 | Not started | - |
+| 12. Onboarding | 0/10 | Planned | - |

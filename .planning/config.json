@@ -29,7 +29,7 @@
     "code_review": true,
     "code_review_depth": "deep",
     "ai_integration_phase": true,
-    "use_worktrees": true,
+    "use_worktrees": false,
     "ui_review": true,
     "pattern_mapper": true,
     "tdd_mode": false,

@@ -945,24 +945,35 @@ fun restore(c: Context) {
 | A15 | Android 14 and later scale large sp sizes non-linearly | Pattern 6 | Low: the fit measures whatever text height results |
 | A16 | On the AVD (1080 x 2400 px at 420 dpi), `adb shell wm density 320` with `wm size 768x<(832 + status + navigation bar dp) x 2>` gives 384 x 832 dp inside the bars, with the bar heights read from `dumpsys window` | Environment / D-23 | Low: the executor measures the insets first; reset with `wm size reset` and `wm density reset` |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+All nine were resolved on 2026-12-22 by adopting the recommendation below. Each answer names where it was adopted.
 
 1. **How does a failed USB pairing end?**
    - What we know: `pairFailed` is set only for Wi-Fi, and the design's lost state is Wi-Fi specific.
    - What's unclear: what Allow shows over the cable when no binding arrives.
    - Recommendation: in `busy`, move to `expired` ("This code expired. Ask for a new one.", Scan a fresh code) once `now > qr.exp` plus a 5 s grace has passed without a new binding, for both purposes. `lost` stays Wi-Fi only.
+   - RESOLVED: adopted as UI-SPEC R-1 (Allow, D-16); built in the Allow plan.
 2. **Back when the onboarding was opened at Pair or Access from the panel.** D-19 says Back moves to the step before, and returns to the panel from the first step. Recommendation: read "first step" as Welcome, the design's first, so the order is Pair, Access, Welcome, then the panel. If the owner meant the entry step, `BackHandler` changes in one line.
+   - RESOLVED: adopted as UI-SPEC R-2 (System Back); built with the stage and the routing plans.
 3. **A live or a frozen camera picture after found.** Recommendation: frozen (A8).
+   - RESOLVED: adopted as UI-SPEC R-3; built in the Pair plan.
 4. **Explore FSB under reduced motion.** Recommendation: the light-up is instant, and the 1.4 s hold stays (A9).
+   - RESOLVED: adopted as UI-SPEC R-4; built with Done.
 5. **The rail in right-to-left languages.** Recommendation: mirror it with the layout (A10). The flights have no direction to mirror.
+   - RESOLVED: adopted as UI-SPEC R-5 (and UD-12); built with the stage.
 6. **A phone-to-phone transfer that carries `onboarded`.** Recommendation: leave the "handset" prefs as they are, since D-18 names them. A transferred phone lands on Overview, whose "FSB is off" card leads to Pair. Raise it with the owner only if they want the onboarding on a moved phone.
+   - RESOLVED: adopted; the "handset" prefs stay as they are (12-01 threat T-12-03).
 7. **When the Access step's Notifications switch shows on.** D-14 says "granted and notifications are enabled". The Settings tab's switch also requires that the Agent channel is not blocked (`agentNotificationAllowed`, SettingsTab.kt line 509). Recommendation: reuse `agentNotificationAllowed`, so the two switches always agree.
+   - RESOLVED: adopted as UI-SPEC R-6 and UD-19; built with Access.
 8. **What API 30 draws without blur.** At rest, the next plane sits at d = 1 with opacity .09 and blur 12. Without RenderEffect, API 30 would show a sharp, faint copy of the next step in the middle of the screen. Recommendation:
    - fade blurred items on API 30: alpha x `clamp(1 - (blur - 2) / 6, 0, 1)`, so anything blurred past 8 dp is not drawn;
    - keep it a pure function with a unit test;
    - log the visual check in DEVICE-GAP.md, since no API 30 image is installed;
    - optionally desaturate with `GraphicsLayerScope.colorFilter` there [ASSUMED: honoured on API 30].
+   - RESOLVED: adopted as UI-SPEC R-7 and UD-13; the visual check is logged in DEVICE-GAP.md.
 9. **Requirement notes.** Add dated notes under OS-PHONE and TS-CONSENT (see Phase Requirements), with no status change.
+   - RESOLVED: adopted; the records plan adds the dated notes and leaves both requirements ticked.
 
 ## Environment Availability
 

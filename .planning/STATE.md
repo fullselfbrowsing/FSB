@@ -2,18 +2,18 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Whole architecture
-current_phase: 11
-current_phase_name: Redesign
-status: executing
-stopped_at: Phase 11 (Redesign) built, all 12 plans executed and reviewed; checked on the Android 15 emulator only, the phone checks wait for the owner (android/DEVICE-GAP.md, Phase 11). Phase 10 verification human_needed, awaiting the owner
-last_updated: "2026-12-21T17:15:00.000Z"
-last_activity: 2026-12-21 -- Phase 11 (Redesign) executed: the phone app rebuilt to the owner's design, in 14 languages
+current_phase: 12
+current_phase_name: Onboarding
+status: planned
+stopped_at: Phase 12 (Onboarding) planned, 10 plans in 9 waves, verified by the plan checker; execution next. Phase 11 waits for the owner's phone checks, Phase 10 for the owner's verification
+last_updated: "2026-12-22T14:02:55.812Z"
+last_activity: 2026-12-22 -- Phase 12 planning complete
 progress:
-  total_phases: 11
+  total_phases: 12
   completed_phases: 9
-  total_plans: 52
+  total_plans: 62
   completed_plans: 52
-  percent: 90
+  percent: 84
 ---
 
 # Project State
@@ -23,19 +23,19 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-01)
 
 **Core value:** A coding agent completes a real cross-app task on the user's own Android phone over the existing FSB MCP contract, with the accessibility tree as the snapshot and the agent's round trip as the slow part.
-**Current focus:** Phase 11 — Redesign
+**Current focus:** Phase 12 — Onboarding
 
 ## Current Position
 
-Phase: 11 (Redesign) — all 12 plans executed, waits for the owner's phone checks; Phase 10 (One server) still waits for the owner's verification
-Plan: 12 of 12
-Status: Phases 1 to 9 are complete. Phase 10's seven plans are executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md). Eight by-hand checks are in 10-HUMAN-UAT.md. The phase is not marked complete until the owner approves. Phase 9 and Phase 10 were built at the same time in two workspaces and merged by quick task 261212-li5. The milestone stays open on the audit gaps.
-Last activity: 2026-12-21 - Phase 11: the app rebuilt to the owner's design of 2026-12-21 on 24 pages, light and dark, with usage graphs, swipe to delete with undo, saving a session to the gallery, Help, Debug mode, a card scan, and 13 languages beside English. Waking and unlocking the phone is in every build, off by default. The plans' summaries are in .planning/phases/11-redesign/. Nothing was installed on the S24: there FSB is off in Accessibility and unpaired, with a build from before the phase. Still open there from the UAT and the telemetry tasks: a failure batch leaving, the pill in session playback, Resume agent, a session FSB unlocks itself, Authenticator set to Auto and the settings tool
-Progress: [█████████░] 90%
+Phase: 12 (Onboarding) — planned, 10 plans in 9 waves, ready to execute. Phase 11 (Redesign): all 12 plans executed, waits for the owner's phone checks. Phase 10 (One server) still waits for the owner's verification
+Plan: 0 of 10
+Status: Ready to execute. Phases 1 to 9 are complete. Phase 10's seven plans are executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md); eight by-hand checks are in 10-HUMAN-UAT.md. Phase 11 is executed and reviewed, checked on the Android 15 emulator only; its phone checks are in android/DEVICE-GAP.md, Phase 11. The milestone stays open on the audit gaps.
+Last activity: 2026-12-22 - Phase 12 (Onboarding) planned from the owner's design of 2026-12-22 (design/fsb/onboarding/): context, research, UI contract, pattern map and ten plans, verified by the plan checker in three rounds. Executors run sequentially on this checkout (workflow.use_worktrees set to false: this checkout is a Conductor linked worktree, where the worktree cleanup cannot merge). Nothing was installed on the S24
+Progress: [████████░░] 84%
 
-**Current Phase:** 11
-**Current Phase Name:** Redesign
-**Total Phases:** 11
+**Current Phase:** 12
+**Current Phase Name:** Onboarding
+**Total Phases:** 12
 
 ## Performance Metrics
 
@@ -231,6 +231,6 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 
 ## Session Continuity
 
-Last session: 2026-12-21T17:15:00.000Z
-Stopped at: Phase 11 executed; the owner's phone checks for Phases 10 and 11 are open
-Resume file: None
+Last session: 2026-12-22T10:58:30.514Z
+Stopped at: Phase 12 planned (10 plans, 9 waves); execution next
+Resume file: .planning/phases/12-onboarding/12-01-PLAN.md
