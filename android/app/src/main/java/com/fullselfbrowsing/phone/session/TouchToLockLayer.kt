@@ -2,6 +2,7 @@ package com.fullselfbrowsing.phone.session
 
 import android.accessibilityservice.AccessibilityService
 import android.animation.ValueAnimator
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
@@ -26,7 +27,8 @@ import java.util.function.Consumer
  * It has two faces, from the owner's design of 2026-12-22 (design/fsb/locked, quick task 261222-me6). Without the privacy
  * screen it is a line around the screen that rises into a tab, over the app the agent works in. With it, [covers] is true
  * and the app is hidden behind a cover of pixels, blurred by the phone under the little the cover lets through. The cover
- * is opaque until that blur is on, and stays opaque where the phone has none or has turned it off.
+ * is opaque until that blur is on, and stays opaque where the phone has none or has turned it off. The screen does not
+ * turn under it.
  *
  * The window is focusable by nothing, so the agent's typing still goes to the app below, and it keeps the screen on while
  * it is up. Snapshots never list it: they drop accessibility overlays and FSB's own windows. Screenshots clear the first
@@ -222,6 +224,9 @@ internal class TouchToLockLayer(
         fitInsetsTypes = 0
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         title = NoticeCopy.TOUCH_TO_LOCK
+        // Android takes every overlay off the screen while it turns, and the app would show in the turn. The cover holds
+        // the way the phone was when it came up, for an app that asks for the other way too.
+        if (cover) screenOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
         if (cover && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
             // The design's `blur(34px)` is a deviation; Android takes a radius.

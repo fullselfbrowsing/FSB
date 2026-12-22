@@ -234,6 +234,8 @@ class ProtectedSessionWiringTest {
         // Quick task 261222-me6: solid with the privacy screen on, before the keyguard can go and show the app under it.
         val solid = between(wake, "override fun onCreate(", "\n    }\n")
         assertTrue(solid.contains("if (PhoneSettings.read(this).coversApp) {"))
+        // Opaque to Android too: over a see-through screen it draws the app, and fades both in as the keyguard goes.
+        assertTrue(solid.contains("setTranslucent(false)"))
         assertTrue(solid.contains("window.setBackgroundDrawable(ColorDrawable(CoverView.SOLID))"))
         assertEquals(0xff, CoverView.SOLID ushr 24)
         val manifest = file("android/app/src/main/AndroidManifest.xml")
@@ -339,6 +341,8 @@ class ProtectedSessionWiringTest {
         assertTrue(blur.contains("base.alpha = 1f"))
         assertTrue(blur.contains("main.postDelayed(open, BLUR_SETTLE_MS)"))
         assertTrue(layer.contains("solid = add(view, View(service).apply { setBackgroundColor(CoverView.SOLID) })"))
+        // Android takes every overlay off the screen while it turns, so the screen does not turn under the cover.
+        assertTrue(layer.contains("if (cover) screenOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED"))
     }
 
     @Test

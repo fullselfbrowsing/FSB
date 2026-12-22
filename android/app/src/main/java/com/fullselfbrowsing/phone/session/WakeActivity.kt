@@ -17,8 +17,9 @@ import java.lang.ref.WeakReference
  * The session's poll, not a callback, decides when the phone is unlocked, so the screen only has to stay up until
  * the session finishes it.
  *
- * With the privacy screen on it is solid, in the cover's own colour (quick task 261222-me6). The app under it is on the
- * screen from the moment the keyguard goes, which is before the session's next poll puts the cover up.
+ * With the privacy screen on it is solid, in the cover's own colour, and Android does not draw the app under it (quick
+ * task 261222-me6). The app would be on the screen from the moment the keyguard starts to go, which is before the
+ * session's next poll puts the cover up.
  */
 internal class WakeActivity : ComponentActivity() {
     private var asks = 0
@@ -41,6 +42,9 @@ internal class WakeActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (PhoneSettings.read(this).coversApp) {
             window.setBackgroundDrawable(ColorDrawable(CoverView.SOLID))
+            // Not over the app but in place of it: Android fades the screens in together as the keyguard goes, and the
+            // app would show through this one until it is whole.
+            setTranslucent(false)
             // Under the system bars and the cutout too.
             window.setDecorFitsSystemWindows(false)
             window.attributes = window.attributes.apply {
