@@ -753,7 +753,7 @@ All of these hold without change if the round trip hooks in before the metering.
 
 ### Measuring
 
-All on the injected `clock` (the service passes `SystemClock::elapsedRealtime`):
+**Superseded by 13-02-PLAN.md (plan check, 2026-12-22).** The bridge keeps one timed ping in flight, as D-15 says: a fast tick sends nothing while it waits, the first pong after it is its answer and is published at once, and a ping unanswered after `PING_MS` is cleared. The outstanding counter below never publishes when the round trip is longer than the 2 s interval, because fast pings keep the count above 0, and a stale pong then pairs with a newer ping. It is kept here as the record of what was first proposed. All on the injected `clock` (the service passes `SystemClock::elapsedRealtime`):
 - Per connection generation, keep `outstanding: Int`, `sentAt: Long` and `measuring: Boolean`, guarded by one small lock (the tick runs on "fsb-phone", the pong on OkHttp's reader thread).
 - On each ping actually sent to the authenticated socket:
   - if `outstanding == 0`, set `sentAt = clock()` and `measuring = true`;
@@ -989,7 +989,7 @@ This is a UI rebuild plus a protocol-side timing change, not a rename. One categ
 
 ### Pitfall 2: timing the wrong ping
 **What goes wrong:** with a ping in flight longer than 2 s, the next pong is matched to a newer ping, and the ms reads too low.
-**How to avoid:** count outstanding pings, and time only a ping sent at zero outstanding (Round trip section).
+**How to avoid:** keep one timed ping in flight: a fast tick sends nothing while it waits, the first pong after it is its answer, and one unanswered after `PING_MS` is cleared (13-02-PLAN.md; the outstanding counter first proposed in the Round trip section is superseded).
 
 ### Pitfall 3: stale whole-object saves
 **What goes wrong:** a page holding an old `PhoneSettings` saves it on a tap and puts back a value the agent's `settings` tool or a pill drag just changed.
@@ -1044,7 +1044,7 @@ See the note under the tests table: removals and test edits go together.
 
 ## Code Examples
 
-### The bridge's round-trip hook (sketch, in the shape of today's code)
+### The bridge's round-trip hook (sketch, in the shape of today's code; superseded by 13-02-PLAN.md, do not copy its outstanding counter)
 
 ```kotlin
 // BridgeClient.kt, beside startPing (lines 544-563). Source: this repo's current code, adapted.
@@ -1168,7 +1168,9 @@ Deprecated or outdated here: `rememberRipple` (use `ripple()` or no indication);
 | A12 | 12-08's unpair effect should also reset the Settings stack to Home | The stack | Returning to a stale Nearby terminal page after an unpair |
 | A13 | Open accessibility settings is an accent text row in a card (HTML), not an outlined button | Agent page | D-20 wording says "secondary button" |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+All six are settled in 13-CONTEXT.md: question 1 by D-34, 2 by D-35, 3 by D-36, 4 by D-37, 5 by D-02, and 6 by D-40 (plan 13-11 widens the Font Awesome notice).
 
 1. **Licence text: monospace (D-27) or sans paragraphs (the HTML)?**
    - What we know: `SettingsLicenceText.html` draws sans 13/19 muted paragraphs with a gap of 12; D-27 says "a scrolling monospace text"; D-05 says 1:1 with the HTML.
@@ -1221,7 +1223,7 @@ Note: `compileSdk` is 37 minor 2 in `build.gradle.kts` (not 36 as the CLAUDE.md 
 | SC-2 | `SettingsWrites` order (save, then check, then follow), fresh read keeps a concurrent change, every write checks telemetry | unit | `--tests '*SettingsWritesTest' --tests '*TelemetryGateTest'` | No / Yes (to edit) |
 | SC-2 | No `SettingsDraft`, `savedSettings`, Save row, `ShellCopy.SAVE*`; the four danger actions in IO plus NonCancellable with a toast; one `startActivity(` | pin | `--tests '*SettingsCopyTest' --tests '*ShellScreenTest'` | Yes (to rewrite) |
 | SC-2 | Stack saver round trip, pop, re-tap to Home, LicenceText key | unit | `--tests '*SettingsStackTest'` | No: Wave 0 |
-| SC-3 | Round trip: timed only at zero outstanding, pong with none in flight ignored, reset on replace, drop, unbind and stop, null published, fast ticks never before auth, `pingEvery` back to 25 s, ping and pong never reach `onInbound`, `onActivity` or `onAnswered` | unit | `--tests '*BridgeClientTest' --tests '*RoundTripTest'` | Partly |
+| SC-3 | Round trip: one timed ping in flight, every answer published even past the 2 s interval, one unanswered after PING_MS cleared, pong with none in flight ignored, reset on replace, drop, unbind and stop, null published, fast ticks never before auth, `pingEvery` back to 25 s, ping and pong never reach `onInbound`, `onActivity` or `onAnswered` | unit | `--tests '*BridgeClientTest' --tests '*RoundTripTest'` | Partly |
 | SC-3 | TraceModel: the static frame equals the design's dot lists for all three states; masks at p = 262; pen step 43.478 ms; beat placement from answer times | unit | `--tests '*ConnectionTraceTest'` | No: Wave 0 |
 | SC-3 | Real round trip over Wi-Fi and USB | manual | — | DEVICE-GAP |
 | SC-4 | Screenshot detail menu and Install ID present; no "Background agents" or "Blocked services" string | pin | `--tests '*SettingsCopyTest'` | Yes (to edit) |
