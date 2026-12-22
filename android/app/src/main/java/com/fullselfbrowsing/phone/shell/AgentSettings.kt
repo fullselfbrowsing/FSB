@@ -12,8 +12,9 @@ import org.json.JSONObject
  * is kept, or how the phone wakes and unlocks is the owner's to change, in the app.
  *
  * The answers are built from [entries] alone, so the vault, its PIN, the phone's own PIN and the pairing secret, which
- * are no settings here, can never be in one. A write goes through [PhoneAppearance.save] and [PhoneSettings.save], as
- * the app's own Save does, so an open screen follows it. A refused value is never repeated in the refusal.
+ * are no settings here, can never be in one. A write goes through [PhoneAppearance.save] and [PhoneSettings.save], the
+ * same stores the Settings pages write as they are tapped and read back through their listeners, so an open page
+ * follows an agent's change. A refused value is never repeated in the refusal.
  */
 internal class AgentSettings(
     private val context: Context,

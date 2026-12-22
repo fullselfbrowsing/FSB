@@ -32,7 +32,6 @@ internal object OpenSourceLicences {
     val TITLE: String get() = words(R.string.licences_title)
     val CAPTION: String get() = words(R.string.licences_caption)
     const val DIRECTORY = "licenses"
-    val CLOSE: String get() = words(R.string.licences_close)
     val LOADING: String get() = words(R.string.settings_loading_price_as)
 
     private const val APACHE = "Apache License 2.0"

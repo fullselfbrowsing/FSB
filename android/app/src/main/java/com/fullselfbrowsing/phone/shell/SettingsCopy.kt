@@ -19,21 +19,14 @@ private const val PHONE_KEY_ID_LENGTH = 8
 private const val PHONE_KEY_MAX_ID = 128
 
 /**
- * The Settings tab's words: group titles, labels, hints, confirms and toasts. Short, sentence case, no emoji. FSB's
- * control-panel wording where FSB has the same setting, phone wording otherwise. Each confirm says what is deleted
- * and what stays.
+ * The Settings tab's words: page titles, headings, labels, hints, confirms and toasts. Short, sentence case, no emoji.
+ * FSB's control-panel wording where FSB has the same setting, phone wording otherwise. Each confirm says what is
+ * deleted and what stays.
  */
 internal object SettingsCopy {
     val APPEARANCE: String get() = words(R.string.settings_appearance)
-    val CONNECTION: String get() = words(R.string.settings_connection)
     val SESSIONS: String get() = words(R.string.common_session_replay)
     val AGENT: String get() = words(R.string.settings_agent)
-    val PRIVACY: String get() = words(R.string.settings_privacy)
-    val DATA: String get() = words(R.string.settings_data)
-    val HELP: String get() = words(R.string.settings_help)
-
-    /** The groups, in the order the tab shows them. */
-    val GROUPS: List<String> get() = listOf(APPEARANCE, CONNECTION, SESSIONS, AGENT, PRIVACY, DATA, HELP)
 
     // Phase 13: the pages the home's lists open, and what every sub-page's header says.
     val PRIVACY_DATA: String get() = words(R.string.settings_privacy_data)
@@ -69,7 +62,6 @@ internal object SettingsCopy {
         words(if (position.top) R.string.settings_pill_top else R.string.settings_pill_bottom)
 
     // Connection.
-    val LISTED_AS: String get() = words(R.string.settings_listed_as)
     val PAIRED_OVER: String get() = words(R.string.settings_paired_over)
     val ADDRESS: String get() = words(R.string.settings_address)
     val BINDING_EXPIRES: String get() = words(R.string.settings_binding_expires)
@@ -136,7 +128,6 @@ internal object SettingsCopy {
     /** The Session replay page's heading over Detail, Keep recordings for and Storage limit. */
     val RECORDINGS: String get() = words(R.string.settings_recordings)
     val DETAIL: String get() = words(R.string.settings_detail)
-    val DETAIL_HINT: String get() = words(R.string.settings_detail_hint)
     val KEEP: String get() = words(R.string.settings_keep)
     val KEEP_HINT: String get() = words(R.string.settings_keep_hint)
     val STORAGE: String get() = words(R.string.settings_storage)
@@ -199,7 +190,6 @@ internal object SettingsCopy {
     val EACH_AGENT_DEFAULT: String get() = words(R.string.settings_each_agent_default)
     val PRICE_AS_HINT: String get() = words(R.string.settings_price_as_hint)
     val LOADING_MODELS: String get() = words(R.string.settings_loading_models)
-    val LOADING_PRICE_AS: String get() = words(R.string.settings_loading_price_as)
 
     /** The Price as page's search field: its placeholder and label, and the row when nothing matches. */
     val SEARCH_MODELS: String get() = words(R.string.settings_search_models)
@@ -226,9 +216,6 @@ internal object SettingsCopy {
     val INSTALL_ID_COPIED: String get() = words(R.string.settings_install_id_copied)
     val DEBUG: String get() = words(R.string.settings_debug)
     val DEBUG_HINT: String get() = words(R.string.settings_debug_hint)
-
-    /** While it is on, what is kept and how it goes: the owner may be about to hand the file to someone. */
-    val DEBUG_HINT_ON: String get() = words(R.string.settings_debug_hint_on)
     val EXPORT_LOGS: String get() = words(R.string.settings_export_logs)
     val LOGS_EXPORTED: String get() = words(R.string.settings_logs_exported)
     val LOGS_EXPORT_FAILED: String get() = words(R.string.settings_logs_export_failed)
@@ -240,11 +227,9 @@ internal object SettingsCopy {
     val RESET_CONFIRM: String get() = words(R.string.settings_reset_confirm)
     val USAGE_RESET: String get() = words(R.string.settings_usage_reset)
     val NOTIFICATIONS: String get() = words(R.string.settings_notifications)
-    val ACCESSIBILITY: String get() = words(R.string.common_accessibility)
     val NO_SETTINGS_PAGE: String get() = words(R.string.settings_no_settings_page)
 
     // Help and legal.
-    val HELP_CAPTION: String get() = words(R.string.settings_help_caption)
     val LEGAL: String get() = words(R.string.settings_legal)
     val LEGAL_CAPTION: String get() = words(R.string.settings_legal_caption)
     val NO_BROWSER: String get() = words(R.string.settings_no_browser)

@@ -9,11 +9,6 @@ import com.fullselfbrowsing.phone.indicator.KillSwitch
  * a language chosen later reads them too.
  */
 internal object ShellCopy {
-    val UNSAVED: String get() = words(R.string.shell_unsaved)
-    val DISCARD: String get() = words(R.string.shell_discard)
-    val SAVE: String get() = words(R.string.vault_save)
-    val SAVED: String get() = words(R.string.shell_saved)
-
     /** A tab's label. */
     fun tab(name: String): String = when (name) {
         "Overview" -> ConsentCopy.OVERVIEW

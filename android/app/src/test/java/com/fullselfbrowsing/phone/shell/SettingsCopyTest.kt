@@ -101,7 +101,6 @@ class SettingsCopyTest {
         assertEquals("Sharper", SettingsCopy.detailLabel(1080))
         assertEquals(listOf(720, 1080), PhoneSettings.SCREENSHOT_CHOICES)
         assertEquals(PhoneSettings.SCREENSHOT_CHOICES, PhoneSettings.REPLAY_CHOICES)
-        assertEquals("Sharper is 1080 px wide instead of 720 px and takes more storage.", SettingsCopy.DETAIL_HINT)
         assertTrue(SettingsCopy.SCREENSHOT_HINT.startsWith("Standard is up to 720 px on the short edge, Sharper up to 1080 px."))
         // Each label maps back to one choice, so Choice's string selection is unambiguous.
         for (choices in listOf(PhoneSettings.RETENTION_CHOICES, PhoneSettings.STORAGE_CHOICES,

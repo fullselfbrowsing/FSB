@@ -2,10 +2,9 @@ package com.fullselfbrowsing.phone.shell
 
 import com.fullselfbrowsing.phone.R
 
-/** The Help screen's words, and the pages its rows open. The names of projects and sites are the same in every language. */
+/** The Help page's words, and the pages its rows open. The names of projects and sites are the same in every language. */
 internal object HelpCopy {
     val TITLE: String get() = words(R.string.help_title)
-    val BACK: String get() = words(R.string.help_back)
 
     val START: String get() = words(R.string.help_start)
     val START_CAPTION: String get() = words(R.string.help_start_caption)

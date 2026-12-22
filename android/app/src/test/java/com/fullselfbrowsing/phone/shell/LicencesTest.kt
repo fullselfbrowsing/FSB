@@ -402,7 +402,7 @@ class LicencesTest {
 
     @Test
     fun theWordsAreSentenceCaseWithNoEmojiOrExclamation() {
-        for (word in listOf(OpenSourceLicences.TITLE, OpenSourceLicences.CAPTION, OpenSourceLicences.CLOSE, OpenSourceLicences.LOADING)) {
+        for (word in listOf(OpenSourceLicences.TITLE, OpenSourceLicences.CAPTION, OpenSourceLicences.LOADING)) {
             assertTrue(word, word.isNotEmpty() && word.first().isUpperCase() && !word.contains("!") && !hasEmoji(word))
         }
         for (entry in OpenSourceLicences.all(true)) {
