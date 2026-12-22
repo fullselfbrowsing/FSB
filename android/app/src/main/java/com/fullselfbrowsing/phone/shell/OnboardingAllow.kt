@@ -221,15 +221,17 @@ internal fun AllowStep(host: OnboardingHost, model: OnboardingModel, actions: On
         }
     }
 
-    // The pairing's answer: a binding stored after it was sent is Paired, with a haptic; a Wi-Fi pairing that could
-    // not reach the computer is Lost (Pitfall 9: only the Wi-Fi path sets pairFailed). A binding that lands after the
-    // code ran out, or behind a skipped Done, is Paired too: only Don't pair withdraws a pairing (review CR-51).
+    // The pairing's answer: a binding stored after it was sent is Paired, with a haptic; a code the computer refused is
+    // Expired (review IN-54); a Wi-Fi pairing that could not reach the computer is Lost (Pitfall 9: only the Wi-Fi path
+    // sets pairFailed). A binding that lands after the code ran out, or behind a skipped Done, is Paired too: only
+    // Don't pair withdraws a pairing (review CR-51).
     val bound by HandsetState.bound.collectAsState()
     val version by HandsetState.bindingVersion.collectAsState()
+    val refused by HandsetState.pairRefused.collectAsState()
     val failed by HandsetState.pairFailed.collectAsState()
-    LaunchedEffect(pair, bound, version, failed) {
+    LaunchedEffect(pair, bound, version, refused, failed) {
         val was = host.flow.pair
-        host.update { it.answered(model.paired(bound, version), failed) }
+        host.update { it.answered(model.paired(bound, version), refused, failed) }
         if (was != PairState.Done && host.flow.pair == PairState.Done) host.haptic(ObHaptic.Confirm)
     }
 

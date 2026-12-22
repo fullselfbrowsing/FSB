@@ -28,6 +28,7 @@ class HandsetStateTest {
     private val bound = HandsetState.bound.value
     private val reconnecting = HandsetState.reconnecting.value
     private val pairFailed = HandsetState.pairFailed.value
+    private val pairRefused = HandsetState.pairRefused.value
     private val unreachable = HandsetState.unreachable.value
     private val paused = HandsetState.paused.value
     private val stopped = HandsetState.stopped.value
@@ -41,6 +42,7 @@ class HandsetStateTest {
         HandsetState.bound.value = bound
         HandsetState.reconnecting.value = reconnecting
         HandsetState.pairFailed.value = pairFailed
+        HandsetState.pairRefused.value = pairRefused
         HandsetState.unreachable.value = unreachable
         HandsetState.paused.value = paused
         HandsetState.stopped.value = stopped
@@ -67,6 +69,7 @@ class HandsetStateTest {
         HandsetState.reconnecting.value = true
         HandsetState.unreachable.value = true
         HandsetState.pairFailed.value = true
+        HandsetState.pairRefused.value = true
         HandsetState.waiting.value = true
         HandsetState.stopped.value = "Stopped from the notification."
         HandsetState.agent.value = "Codex"
@@ -79,6 +82,7 @@ class HandsetStateTest {
         assertFalse(HandsetState.reconnecting.value)
         assertFalse(HandsetState.unreachable.value)
         assertFalse(HandsetState.pairFailed.value)
+        assertFalse(HandsetState.pairRefused.value)
         assertFalse(HandsetState.waiting.value)
         assertEquals(version + 1, HandsetState.bindingVersion.value)
         assertEquals(count + 1, HandsetState.unpairs.value)

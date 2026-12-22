@@ -57,8 +57,16 @@ class BridgeClient(
     var screenGuard: () -> String? = { null }
     var onAuthSocketOpened: () -> Unit = {}
     var onPaired: () -> Unit = {}
-    /** A pairing attempt ended without device:paired: unreachable, wrong certificate, or a spent code. */
+    /**
+     * A pairing attempt ended without device:paired and without the computer's refusal: unreachable, or the wrong
+     * certificate. A code the computer turned away is [onPairRefused].
+     */
     var onPairFailed: () -> Unit = {}
+    /**
+     * The computer closed a pairing socket with [PAIR_REFUSED]: a code already spent, used by another phone, or sent
+     * to a way in it was not issued for (review IN-54). The computer answered, so this is never [onPairFailed] too.
+     */
+    var onPairRefused: () -> Unit = {}
     /** The binding has dropped and [STALLED_AFTER] reconnects in a row have not opened a socket. */
     var onReconnectStalled: () -> Unit = {}
     /**
@@ -455,12 +463,15 @@ class BridgeClient(
                 if (webSocket === socket && !terminated) accept(webSocket, text, url, pin, pairingPurpose, generation)
             }
 
-            override fun onClosed(webSocket: WebSocket) {
+            override fun onClosed(webSocket: WebSocket, code: Int?) {
                 synchronized(this@BridgeClient) {
                     if (webSocket !== socket || terminated || dropped) return
                     endSession()
-                    // A pairing socket that is still current never received device:paired.
-                    if (pairingPurpose != null) onPairFailed()
+                    // A pairing socket that is still current never received device:paired. The computer's own refusal
+                    // says the code will not pair; anything else is a computer that did not answer it (review IN-54).
+                    if (pairingPurpose != null) {
+                        if (code == PAIR_REFUSED) onPairRefused() else onPairFailed()
+                    }
                     scheduleReconnect()
                 }
             }
@@ -710,6 +721,11 @@ class BridgeClient(
     companion object {
         const val PING_MS = 25_000L
         const val STALLED_AFTER = 5
+        /**
+         * The computer's close code for a pairing it refused, "Pairing token rejected", on the hub and on the Wi-Fi
+         * listener alike (vendor/fsb/mcp/src/bridge.ts `_closeDeviceUnauthenticated`, lan-listener.ts `_reject`).
+         */
+        const val PAIR_REFUSED = 1008
         private const val MAX_ASKED = 256
         private const val MAX_AGENT_CLIENTS = 64
         private val ROUTED = setOf(
@@ -798,7 +814,9 @@ class HandleResult(
 interface SocketEvents {
     fun onOpen(webSocket: WebSocket) {}
     fun onMessage(webSocket: WebSocket, text: String)
-    fun onClosed(webSocket: WebSocket)
+
+    /** The socket closed with the computer's close [code], or failed with none, as when nothing answered. */
+    fun onClosed(webSocket: WebSocket, code: Int? = null)
 }
 
 interface DeviceSocket {
@@ -833,16 +851,16 @@ class OkHttpDeviceSocket : DeviceSocket {
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                events.onClosed(webSocket)
+                events.onClosed(webSocket, code)
                 webSocket.close(code, reason)
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                events.onClosed(webSocket)
+                events.onClosed(webSocket, code)
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                events.onClosed(webSocket)
+                events.onClosed(webSocket, null)
             }
         })
     }

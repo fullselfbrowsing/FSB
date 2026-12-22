@@ -297,9 +297,11 @@ class OnboardingWiringTest {
         assertTrue(cancel, deleted >= 0 && deleted < cancel.indexOf("observationHandler.post(work)"))
         assertTrue(cancel, cancel.contains(
             "if (!bridge.cancelPair() && OnboardingFlow.paired(HandsetState.bound.value, HandsetState.bindingVersion.value, sentVersion)) unpair()"))
-        // Allow takes the pairing's answer through the flow, which reads a late binding after Expired too (review CR-51).
+        // Allow takes the pairing's answer through the flow, which reads a late binding after Expired too (review CR-51),
+        // and the computer's refusal apart from no answer at all (review IN-54).
         val answer = code(repoFile("$shell/OnboardingAllow.kt"))
-        assertTrue(answer.contains("host.update { it.answered(model.paired(bound, version), failed) }"))
+        assertTrue(answer.contains("val refused by HandsetState.pairRefused.collectAsState()"))
+        assertTrue(answer.contains("host.update { it.answered(model.paired(bound, version), refused, failed) }"))
         assertFalse(answer.contains("if (host.flow.pair != PairState.Busy) return@LaunchedEffect"))
         // Allow names its plane once, by its state, and speaks the core through the format string (UD-6, UD-30).
         val allowFile = repoFile("$shell/OnboardingAllow.kt")
@@ -335,6 +337,17 @@ class OnboardingWiringTest {
         // The saved code goes through the same beginPair.
         val started = service.substringAfter("val pending = PendingPair.take(filesDir)", "")
         assertTrue(started.substringBefore("} else if").contains("beginPair(pending.token, pending.dial, pending.purpose, pending.fingerprint)"))
+    }
+
+    @Test fun theComputersRefusalReachesAllowApartFromNoAnswer() {
+        // Review IN-54: the service keeps the bridge's refusal for Allow, over the cable and Wi-Fi alike, apart from
+        // pairFailed, and a new attempt clears it.
+        val service = code(repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt"))
+        val refused = service.substringAfter("client.onPairRefused = {", "").substringBefore("\n            }\n")
+        assertTrue(refused, refused.contains("HandsetState.pairRefused.value = true"))
+        assertFalse(refused, refused.contains("PairingPayload.LAN") || refused.contains("pairFailed"))
+        val begin = service.substringAfter("fun beginPair(", "").substringBefore("\n    }\n")
+        assertTrue(begin, begin.contains("HandsetState.pairRefused.value = false"))
     }
 
     @Test fun aCodeThatCannotBeSavedEndsNoProcess() {

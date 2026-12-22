@@ -21,10 +21,12 @@ import java.lang.reflect.Proxy
 class OnboardingModelTest {
     // HandsetState is one object for the process, so each flow a test touches is put back as it was.
     private val pairFailed = HandsetState.pairFailed.value
+    private val pairRefused = HandsetState.pairRefused.value
     private val bindingVersion = HandsetState.bindingVersion.value
 
     @After fun restore() {
         HandsetState.pairFailed.value = pairFailed
+        HandsetState.pairRefused.value = pairRefused
         HandsetState.bindingVersion.value = bindingVersion
     }
 
@@ -45,6 +47,7 @@ class OnboardingModelTest {
 
     @Test fun readKeepsAValidCodeAndClearsPairFailed() {
         HandsetState.pairFailed.value = true
+        HandsetState.pairRefused.value = true
         val model = OnboardingModel()
         assertTrue(model.read(code(), now = 1_000L))
         val qr = model.scanned
@@ -54,6 +57,11 @@ class OnboardingModelTest {
         assertEquals("ws://127.0.0.1:7225", qr.dial)
         assertEquals(2_000L, qr.exp)
         assertFalse(HandsetState.pairFailed.value)
+        // A new code is not the last one the computer refused (review IN-54), and forgetting it drops that too.
+        assertFalse(HandsetState.pairRefused.value)
+        HandsetState.pairRefused.value = true
+        model.forget()
+        assertFalse(HandsetState.pairRefused.value)
     }
 
     @Test fun readRefusesExpiredForeignAndGarbage() {

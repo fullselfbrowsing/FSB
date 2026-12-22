@@ -257,19 +257,36 @@ class OnboardingFlowTest {
 
     @Test fun aPairingInFlightTakesItsAnswerAndOnlyThen() {
         val busy = allow.pairing(PairState.Busy)
-        assertEquals(PairState.Done, busy.answered(paired = true, failed = false).pair)
-        assertEquals(PairState.Lost, busy.answered(paired = false, failed = true).pair)
-        assertSame(busy, busy.answered(paired = false, failed = false))
+        assertEquals(PairState.Done, busy.answered(paired = true, refused = false, failed = false).pair)
+        assertEquals(PairState.Lost, busy.answered(paired = false, refused = false, failed = true).pair)
+        assertSame(busy, busy.answered(paired = false, refused = false, failed = false))
         // A pairing whose code ran out while it was in flight still takes a binding that lands late, so Allow never
         // shows Expired over a live binding; a failure no longer changes it (review CR-51).
         val ranOut = busy.expire()
-        assertEquals(PairState.Done, ranOut.answered(paired = true, failed = false).pair)
-        assertSame(ranOut, ranOut.answered(paired = false, failed = true))
+        assertEquals(PairState.Done, ranOut.answered(paired = true, refused = false, failed = false).pair)
+        assertSame(ranOut, ranOut.answered(paired = false, refused = false, failed = true))
         // Nothing was sent, or the answer is in: nothing changes.
         for (state in listOf(PairState.Idle, PairState.Done, PairState.Lost)) {
             val at = allow.pairing(state)
-            assertSame(state.name, at, at.answered(paired = true, failed = true))
+            assertSame(state.name, at, at.answered(paired = true, refused = true, failed = true))
         }
+    }
+
+    @Test fun aCodeTheComputerRefusedShowsExpiredNotLost() {
+        // Review IN-54: the computer answered and turned the code away, so it is the used code's Expired, and the scan
+        // starts over as the countdown's Expired does. Lost stays for a pairing nothing answered.
+        val busy = allow.pairing(PairState.Busy)
+        val refused = busy.answered(paired = false, refused = true, failed = false)
+        assertEquals(PairState.Expired, refused.pair)
+        assertEquals(ScanState.Idle, refused.scan)
+        assertEquals(ObStep.Allow, refused.step)
+        assertEquals(busy.expire(), refused)
+        // The refusal is the computer's answer, so it wins over a failure; a binding stored wins over both.
+        assertEquals(PairState.Expired, busy.answered(paired = false, refused = true, failed = true).pair)
+        assertEquals(PairState.Done, busy.answered(paired = true, refused = true, failed = true).pair)
+        // A code that already ran out stays Expired.
+        val ranOut = busy.expire()
+        assertSame(ranOut, ranOut.answered(paired = false, refused = true, failed = false))
     }
 
     @Test fun aBindingThatLandsBehindASkippedDoneMakesItThePairedDone() {
@@ -277,7 +294,7 @@ class OnboardingFlowTest {
         val skipped = allow.pairing(PairState.Busy).go(ObStep.Access).skip()
         assertTrue(skipped.skipped)
         assertEquals(PairState.Busy, skipped.pair)
-        val landed = skipped.answered(paired = true, failed = false)
+        val landed = skipped.answered(paired = true, refused = false, failed = false)
         assertEquals(ObStep.Done, landed.step)
         assertEquals(PairState.Done, landed.pair)
         assertFalse(landed.skipped)
@@ -285,7 +302,7 @@ class OnboardingFlowTest {
         assertEquals(ObStep.Allow, landed.back().step)
         // A skipped Done with nothing in flight stays skipped.
         val later = welcome.skip()
-        assertSame(later, later.answered(paired = true, failed = false))
+        assertSame(later, later.answered(paired = true, refused = false, failed = false))
     }
 
     @Test fun onlyAFreshReadOrAFreshPairingMovesOnByItself() {
@@ -294,7 +311,7 @@ class OnboardingFlowTest {
         assertTrue(pairRead.advance)
         assertFalse(pairRead.next().advance)
         assertFalse(allow.pairing(PairState.Busy).advance)
-        val paired = allow.pairing(PairState.Busy).answered(paired = true, failed = false)
+        val paired = allow.pairing(PairState.Busy).answered(paired = true, refused = false, failed = false)
         assertTrue(paired.advance)
         assertFalse(paired.pairing(PairState.Lost).advance)
         // Back from the paired Done lands on Allow, paired, and stays there.
@@ -316,7 +333,7 @@ class OnboardingFlowTest {
         assertFalse(ahead.advance)
         assertFalse(done.slideTo(ObStep.Allow).first.advance)
         // A binding that lands while another step shows arms nothing: Pair, reached again by the rail, waits.
-        val away = allow.pairing(PairState.Busy).go(ObStep.Access).go(ObStep.Pair).answered(paired = true, failed = false)
+        val away = allow.pairing(PairState.Busy).go(ObStep.Access).go(ObStep.Pair).answered(paired = true, refused = false, failed = false)
         assertEquals(ObStep.Pair, away.step)
         assertEquals(PairState.Done, away.pair)
         assertFalse(away.advance)

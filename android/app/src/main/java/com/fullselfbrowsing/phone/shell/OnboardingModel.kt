@@ -48,13 +48,15 @@ internal class OnboardingModel : ViewModel() {
     /**
      * Reads [raw], a decoded QR, at [now] through [PairingPayload.parse]: a known purpose, a token of the allowed letters,
      * an allowed dial, not expired, and a fingerprint for Wi-Fi (T-12-16). A code that passes is kept, the last Wi-Fi
-     * failure is forgotten, and the answer is true. Anything else leaves the kept code as it was and answers false.
+     * failure and the last refusal are forgotten, and the answer is true. Anything else leaves the kept code as it was
+     * and answers false.
      */
     fun read(raw: String, now: Long): Boolean {
         val qr = PairingPayload.parse(raw, now)
         if (!qr.ok) return false
         scanned = qr
         HandsetState.pairFailed.value = false
+        HandsetState.pairRefused.value = false
         return true
     }
 
@@ -113,6 +115,7 @@ internal class OnboardingModel : ViewModel() {
         frozen = null
         sent = -1L
         HandsetState.pairFailed.value = false
+        HandsetState.pairRefused.value = false
     }
 
     /**

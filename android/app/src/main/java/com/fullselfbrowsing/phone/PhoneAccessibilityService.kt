@@ -301,6 +301,12 @@ class PhoneAccessibilityService : AccessibilityService() {
                     HandsetState.pairFailed.value = true
                 }
             }
+            // The computer answered and turned the code away, over the cable or Wi-Fi: the onboarding's Allow shows
+            // This code expired, not a computer it could not find (review IN-54).
+            client.onPairRefused = {
+                debugLog.event("pairing refused")
+                HandsetState.pairRefused.value = true
+            }
             client.onReconnectStalled = {
                 debugLog.event("terminal still not reached")
                 if (client.sessionPurpose == com.fullselfbrowsing.phone.bridge.PairingPayload.LAN) {
@@ -657,6 +663,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (!com.fullselfbrowsing.phone.bridge.PairingPayload.dialAllowed(purpose, dial)) return false
         if (!com.fullselfbrowsing.phone.bridge.PairingPayload.consume(token)) return false
         HandsetState.pairFailed.value = false
+        HandsetState.pairRefused.value = false
         bridge.pendingDial = dial
         bridge.sessionPurpose = purpose
         // The Wi-Fi socket trusts only the certificate this fingerprint names.

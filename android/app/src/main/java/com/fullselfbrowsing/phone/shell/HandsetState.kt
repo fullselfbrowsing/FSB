@@ -8,8 +8,13 @@ import kotlinx.coroutines.flow.update
 internal object HandsetState {
     val bound = MutableStateFlow(false)
     val reconnecting = MutableStateFlow(false)
-    /** The last Wi-Fi pairing attempt ended without a binding. */
+    /** The last Wi-Fi pairing attempt ended without a binding, and without an answer from the computer. */
     val pairFailed = MutableStateFlow(false)
+    /**
+     * The computer refused the last pairing's code, over the cable or Wi-Fi: Allow shows it as expired, not as a
+     * computer that was not found (review IN-54). Cleared where [pairFailed] is.
+     */
+    val pairRefused = MutableStateFlow(false)
     /** A Wi-Fi binding has dropped and keeps failing to reconnect. */
     val unreachable = MutableStateFlow(false)
     val paused = MutableStateFlow(false)
@@ -62,6 +67,7 @@ internal object HandsetState {
         agent.value = label
         stopped.value = ""
         pairFailed.value = false
+        pairRefused.value = false
         unreachable.value = false
         waiting.value = false
         bound.value = true
@@ -73,6 +79,7 @@ internal object HandsetState {
         state(c).edit().putString("stopped", reason).apply()
         stopped.value = reason
         pairFailed.value = false
+        pairRefused.value = false
         unreachable.value = false
         waiting.value = false
         bound.value = false
@@ -87,6 +94,7 @@ internal object HandsetState {
         reconnecting.value = false
         unreachable.value = false
         pairFailed.value = false
+        pairRefused.value = false
         waiting.value = false
         bindingVersion.update { it + 1 }
         unpairs.update { it + 1 }
