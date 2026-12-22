@@ -5,15 +5,15 @@ milestone_name: Whole architecture
 current_phase: 13
 current_phase_name: Settings
 status: executing
-stopped_at: Completed 13-07-PLAN.md
-last_updated: "2026-12-22T21:58:28.599Z"
-last_activity: 2026-12-22 -- Plan 13-07 complete (the connection card)
+stopped_at: Completed 13-09-PLAN.md
+last_updated: "2026-12-22T22:10:53.642Z"
+last_activity: 2026-12-22 -- Plan 13-09 complete (Agent and safety, Price as, Session replay)
 progress:
   total_phases: 13
   completed_phases: 11
   total_plans: 78
-  completed_plans: 65
-  percent: 83
+  completed_plans: 66
+  percent: 85
 ---
 
 # Project State
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 13 (Settings) — EXECUTING
-Plan: 8 of 16
+Plan: 9 of 16
 Status: Ready to execute
-Last activity: 2026-12-22 -- Plan 13-07 complete (the connection card)
-Progress: [████████░░] 83%
+Last activity: 2026-12-22 -- Plan 13-09 complete (Agent and safety, Price as, Session replay)
+Progress: [█████████░] 85%
 
 **Current Phase:** 13
 **Current Phase Name:** Settings
@@ -84,6 +84,7 @@ Progress: [████████░░] 83%
 | Phase 13 P05 | 11min | 2 tasks | 4 files |
 | Phase 13 P06 | 6min | 2 tasks | 2 files |
 | Phase 13 P07 | 10min | 2 tasks | 2 files |
+| Phase 13 P09 | 7min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -164,6 +165,9 @@ Progress: [████████░░] 83%
 - [Phase 13]: 13-07: WatchRoundTrip holds the 2 s ping in LifecycleStartEffect, not the DisposableEffect D-15 names, and closes it in onStopOrDispose — A DisposableEffect lets go only when the page leaves composition, so a stopped activity would keep pinging every 2 s; LifecycleStartEffect lets go on stop and takes the hold again on start, D-15's own rule
 - [Phase 13]: 13-07: The card button is 32 high inside its 1 dp border, 34 in all, with a 48 touch area centred on it, at end 16 and bottom 17 — The HTML's height is the content box, and the light Disconnected PNG measures 32 of fill and 34 outside, 17 above the card's inside edge
 - [Phase 13]: 13-07: While a button shows, the card's text block keeps clear of it by the button's measured width plus 10 — In Russian, and with French's Not paired note, the words would run under the absolutely placed button at the default font; in English at the design's size the card looks as drawn
+- [Phase 13]: 13-09: The Price as search field is the state-based BasicTextField with rememberTextFieldState, which is saveable — The value-based overload the plan named is deprecated in foundation 1.13; the look and the kept query are unchanged
+- [Phase 13]: 13-09: The Price as row shows no value until the stored model is read, and a remembered flag lets one tap save and go back once — Before the read savedPriceAs gives (false, null), which would name each agent's default even with a model stored; two quick taps could otherwise pop past Agent and safety
+- [Phase 13]: 13-09: The skeleton's pulse is the pure hushAlpha, read from one frame clock inside graphicsLayer, and stands at 1 under rememberCalm — Only drawing is invalidated, and the CSS keyframes, ease-in-out on each half and each row's -0.12 s delay are unit-tested
 
 ### Roadmap Evolution
 
@@ -258,6 +262,6 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 
 ## Session Continuity
 
-Last session: 2026-12-22T21:58:24.323Z
-Stopped at: Completed 13-07-PLAN.md
-Resume file: .planning/phases/13-settings/13-08-PLAN.md
+Last session: 2026-12-22T22:10:53.637Z
+Stopped at: Completed 13-09-PLAN.md
+Resume file: .planning/phases/13-settings/13-10-PLAN.md
