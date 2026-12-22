@@ -15,7 +15,9 @@ import kotlin.math.roundToInt
  * `.ob` lines string for string, the fixed values, and every icon's path, viewport, size and credit.
  */
 class OnboardingParityTest {
-    private val html = "design/fsb/onboarding/html"
+    /** The two pages that play the whole onboarding: dark, and light. */
+    private val mainPage = "design/fsb/onboarding/html/Main.html"
+    private val lightPage = "design/fsb/onboarding/html/LiveLight.html"
     private val drawables = "android/app/src/main/res/drawable"
     private val credit = "<!-- A Font Awesome Free solid icon from the owner's design, CC BY 4.0, Fonticons, Inc. See design/fsb/PROVENANCE.md. -->"
 
@@ -25,7 +27,7 @@ class OnboardingParityTest {
     /** A font and the nine colours of Android's own screens (UI-SPEC "Not carried"). */
     private val notCarried = setOf("mono", "sbg", "sink", "ssoft", "shot", "sbox", "srule", "sicon", "soff", "smenu")
 
-    private val main by lazy { repoFile("$html/Main.html").readLines() }
+    private val main by lazy { repoFile(mainPage).readLines() }
 
     /** One inline svg of the markup: the line it is on, its normalised path, its viewBox and its default size. */
     private data class Svg(val line: Int, val d: String, val viewBox: String, val width: String?, val height: String?)
@@ -42,10 +44,10 @@ class OnboardingParityTest {
         }
     }
 
-    @Test fun darkPaletteIsMainHtmlLine12() = sameAsDesign("Main.html", OnboardingPalette.Dark, OnboardingPalette.DARK_CSS)
+    @Test fun darkPaletteIsMainHtmlLine12() = sameAsDesign(mainPage, OnboardingPalette.Dark, OnboardingPalette.DARK_CSS)
 
     @Test fun lightPaletteIsLiveLightLine12() =
-        sameAsDesign("LiveLight.html", OnboardingPalette.Light, OnboardingPalette.LIGHT_CSS)
+        sameAsDesign(lightPage, OnboardingPalette.Light, OnboardingPalette.LIGHT_CSS)
 
     private fun sameAsDesign(page: String, palette: OnboardingPalette, held: String) {
         val rule = obRule(page)
@@ -172,7 +174,7 @@ class OnboardingParityTest {
 
     /** The inside of the `.ob{...}` rule on line 12 of [page]. */
     private fun obRule(page: String): String {
-        val line = repoFile("$html/$page").readLines()[11]
+        val line = repoFile(page).readLines()[11]
         return Regex("^\\.ob\\{(.*)\\}$").find(line)!!.groupValues[1]
     }
 
