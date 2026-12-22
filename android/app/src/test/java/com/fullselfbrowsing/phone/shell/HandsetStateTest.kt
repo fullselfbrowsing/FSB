@@ -12,6 +12,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 
 class HandsetStateTest {
     private val prefs = MemoryPrefs()
@@ -83,6 +85,31 @@ class HandsetStateTest {
         // A stop's reason and the agent's name are not the pairing's to clear.
         assertEquals("Stopped from the notification.", HandsetState.stopped.value)
         assertEquals("Codex", HandsetState.agent.value)
+    }
+
+    @Test fun pairingsAndUnpairsOnSeveralThreadsLoseNoCount() {
+        // Review IN-53: paired() runs on OkHttp's reader thread and unpaired() on the observation thread or a worker, so
+        // each counter moves on in one atomic update and no bump is lost.
+        val version = HandsetState.bindingVersion.value
+        val count = HandsetState.unpairs.value
+        val rounds = 5_000
+        val start = CountDownLatch(1)
+        val threads = (0 until 8).map { i ->
+            // Each pairing thread writes its own preferences, so only the counters are shared.
+            val own = object : ContextWrapper(null) {
+                private val mine = MemoryPrefs()
+                override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = mine
+                override fun getFilesDir(): File = dir
+            }
+            thread {
+                start.await()
+                repeat(rounds) { if (i % 2 == 0) HandsetState.paired(own, ConsentCopy.agentLabel) else HandsetState.unpaired() }
+            }
+        }
+        start.countDown()
+        threads.forEach { it.join() }
+        assertEquals(version + 8L * rounds, HandsetState.bindingVersion.value)
+        assertEquals(count + 4L * rounds, HandsetState.unpairs.value)
     }
 
     @Test fun everyUnpairMovesTheCounterEvenWhenAlreadyUnbound() {

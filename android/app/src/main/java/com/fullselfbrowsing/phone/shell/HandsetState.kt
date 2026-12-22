@@ -3,6 +3,7 @@ package com.fullselfbrowsing.phone.shell
 import android.content.Context
 import com.fullselfbrowsing.phone.bridge.TokenStore
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 
 internal object HandsetState {
     val bound = MutableStateFlow(false)
@@ -64,7 +65,8 @@ internal object HandsetState {
         unreachable.value = false
         waiting.value = false
         bound.value = true
-        bindingVersion.value = bindingVersion.value + 1
+        // OkHttp's reader thread pairs while another may unpair: one atomic bump each, so none is lost (review IN-53).
+        bindingVersion.update { it + 1 }
     }
 
     fun stop(c: Context, reason: String) {
@@ -86,8 +88,8 @@ internal object HandsetState {
         unreachable.value = false
         pairFailed.value = false
         waiting.value = false
-        bindingVersion.value = bindingVersion.value + 1
-        unpairs.value = unpairs.value + 1
+        bindingVersion.update { it + 1 }
+        unpairs.update { it + 1 }
     }
 
     fun dismiss(c: Context) {

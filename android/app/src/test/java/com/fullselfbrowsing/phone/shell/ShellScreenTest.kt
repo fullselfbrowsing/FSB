@@ -270,9 +270,9 @@ class ShellScreenTest {
         assertTrue(effect.trimEnd().endsWith("unpairsSeen = unpairs"))
         // Above the player's early return, so an Unpair while a recording plays lands on Overview too.
         assertTrue(panel.indexOf("LaunchedEffect(unpairs)") in 0 until panel.indexOf("RecordingPlayer(open)"))
-        // Both Unpairs end in unpaired(), which moves the count.
+        // Both Unpairs end in unpaired(), which moves the count in one atomic update (review IN-53).
         val unpairedCall = repoFile("$shell/HandsetState.kt").substringAfter("fun unpaired() {").substringBefore("\n    }\n")
-        assertTrue(unpairedCall.contains("unpairs.value = unpairs.value + 1"))
+        assertTrue(unpairedCall.contains("unpairs.update { it + 1 }"))
     }
 
     @Test
