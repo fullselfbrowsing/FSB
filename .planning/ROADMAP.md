@@ -412,7 +412,7 @@ RD-LONGACTION and RD-FCM stay open and are not in this phase. (2026-12-15: both 
 | 10. One server | 7/7 | In Progress | - |
 | 11. Redesign | 12/12 | In Progress | - |
 | 12. Onboarding | 6/10 | In Progress | - |
-| 13. Settings | 10/16 | In Progress | - |
+| 13. Settings | 11/16 | In Progress | - |
 
 Split work, not a second mapping: The separate listener for TS-LAN is proven in Phase 2; that ID closes in Phase 8, when the listener starts in production and the phone dials it. TS-REPO closes in Phase 2 and is re-checked in Phase 1 and Phase 7. The server half of TS-QR and TS-NEARBY is proven in Phase 2; those IDs close in Phase 3. TOOL-A16, TOOL-A17, and TOOL-A18 stay unadvertised in Phase 3, and were closed on 2026-12-15 as refusals on every phone. RD-DESIGN closes in Phase 3; later surfaces reuse those tokens.
 
@@ -518,7 +518,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [x] 13-08-PLAN.md — Nearby terminal, Appearance and Language
-- [ ] 13-11-PLAN.md — Help, Open-source licences and Licence text, and the Font Awesome credit
+- [x] 13-11-PLAN.md — Help, Open-source licences and Licence text, and the Font Awesome credit
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 13-12-PLAN.md — The switch: the new home and its host, no Save bar, every old pin moved
@@ -554,4 +554,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 10. One server | 7/7 | In Progress | - |
 | 11. Redesign | 12/12 | In Progress | - |
 | 12. Onboarding | 6/10 | In Progress | - |
-| 13. Settings | 10/16 | In Progress | - |
+| 13. Settings | 11/16 | In Progress | - |

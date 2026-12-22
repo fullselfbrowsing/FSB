@@ -5,15 +5,15 @@ milestone_name: Whole architecture
 current_phase: 13
 current_phase_name: Settings
 status: executing
-stopped_at: Completed 13-08-PLAN.md
-last_updated: "2026-12-22T22:34:31.838Z"
-last_activity: 2026-12-22 -- Plan 13-08 complete (Nearby terminal, Appearance, Language)
+stopped_at: Completed 13-11-PLAN.md
+last_updated: "2026-12-22T22:47:17.437Z"
+last_activity: 2026-12-22 -- Plan 13-11 complete (Help, Open-source licences, Licence text)
 progress:
   total_phases: 13
   completed_phases: 11
   total_plans: 78
-  completed_plans: 68
-  percent: 87
+  completed_plans: 69
+  percent: 88
 ---
 
 # Project State
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 13 (Settings) — EXECUTING
-Plan: 11 of 16
+Plan: 12 of 16
 Status: Ready to execute
-Last activity: 2026-12-22 -- Plan 13-08 complete (Nearby terminal, Appearance, Language)
-Progress: [█████████░] 87%
+Last activity: 2026-12-22 -- Plan 13-11 complete (Help, Open-source licences, Licence text)
+Progress: [█████████░] 88%
 
 **Current Phase:** 13
 **Current Phase Name:** Settings
@@ -87,6 +87,7 @@ Progress: [█████████░] 87%
 | Phase 13 P09 | 7min | 2 tasks | 5 files |
 | Phase 13 P10 | 5min | 2 tasks | 2 files |
 | Phase 13 P08 | 8min | 2 tasks | 2 files |
+| Phase 13 P11 | 5min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -175,6 +176,9 @@ Progress: [█████████░] 87%
 - [Phase 13]: 13-08: Round trip on Nearby terminal reads as the home card (cardRight); while reconnecting it is No answer yet with no pulse, since the pulse goes with a measured ms
 - [Phase 13]: 13-08: The Language page's Same as phone row and its 14 languages are one radio group, since they are one choice
 - [Phase 13]: 13-08: The theme thumb starts at the start (right in right to left), per UI-SPEC; its touch area is UI-SPEC's 50, centred on the 40 track inside the card's 56
+- [Phase 13]: 13-11: Licence text keeps SettingsPage, its ScrollState and a plain column, and adds paragraphs 40 a frame while the page's end is within two screens (derivedStateOf on maxValue, value and viewportSize); ML Kit's 2.4 MB, 7,626-paragraph notices would otherwise lay out in one frame
+- [Phase 13]: 13-11: Help's Discord is SettingsRow(enabled = false, onClick = null), not a control; the Prometheus mark keeps HelpScreen's fixed size (15.dp.asText() at 16) so it fits its 24 box at any text size
+- [Phase 13]: 13-11: A licence entry is a local LicenceRow (title and two notes 2 apart), since SettingsRow has one note; Loading and the unreadable line follow the app's direction and only the licence paragraphs sit inside LeftToRight
 
 ### Roadmap Evolution
 
@@ -269,6 +273,6 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 
 ## Session Continuity
 
-Last session: 2026-12-22T22:34:07.192Z
-Stopped at: Completed 13-08-PLAN.md
-Resume file: .planning/phases/13-settings/13-11-PLAN.md
+Last session: 2026-12-22T22:47:17.432Z
+Stopped at: Completed 13-11-PLAN.md
+Resume file: .planning/phases/13-settings/13-12-PLAN.md
