@@ -187,7 +187,7 @@ internal class ObTween(val from: Float, val to: Float, val t0: Double, val dur: 
 }
 
 /**
- * One element that flies: a `data-di` element of the design (line 472). It belongs to [plane], the step's index, and
+ * One element that flies: a `data-di` element of the design (line 473). It belongs to [plane], the step's index, and
  * [k] (0..1, its `data-di`) is its place in the stagger: 0 leaves first and arrives first. An [always] item is the door
  * once [selected], whatever was pressed (`data-door="always"`, line 517).
  *
@@ -202,7 +202,7 @@ internal class ObItem(val plane: Int, k: Float, val always: Boolean = false) {
     /** The running tween, or null while the item follows its goal. */
     var tween: ObTween? = null
 
-    /** The item is the door of the running flight. Its depth then reads with the door's look (lines 489 and 493). */
+    /** The item is the door of the running flight. Its depth then reads with the door's look (lines 489 and 494). */
     var door: Boolean = false
 
     /** The design's `.sel` on a `data-door="always"` element: the finder after a code read, the flow after Paired. */
@@ -298,7 +298,7 @@ internal class ObCamera(planes: Int = 5) {
         this.height = max(height, 0f)
     }
 
-    /** Registers [item], at rest at its plane's goal (`track()`, line 472). */
+    /** Registers [item], at rest at its plane's goal (`track()`, line 473). */
     fun add(item: ObItem) {
         require(item.plane in 0 until count) { "No plane ${item.plane}" }
         if (items.any { it === item }) return
