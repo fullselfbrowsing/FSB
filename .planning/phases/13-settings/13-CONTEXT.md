@@ -15,7 +15,7 @@ The Settings tab (`SettingsTab.kt`) is one long scrolling page of seven groups, 
 
 The design has 70 screens, 35 dark and 35 light. The layout follows OpenCode's phone app settings; the colours, type, icons, corners and switch are FSB's.
 
-The design is in `design/fsb/settings/`, vendored by this phase's first plan from `FSB for Android settings.zip` (SHA-256 `ed33c6ab2a0ff8b69aea779193bf81517dea5ec196f30e0abe5e6bef805e9af9`). Its PNGs and `source/` are out of git, at `/Users/lakshmanturlapati/conductor/workspaces/fsb-for-android/bilbao/.context/settings-design/FSB for Android settings/`. Each screen's own page under `html/` holds every size, colour, word, icon and timing. Its script (`class Component`) holds each page's state and menus.
+The design is vendored in `design/fsb/settings/` (the commit after `512c0cf`, before planning), from `FSB for Android settings.zip` (SHA-256 `ed33c6ab2a0ff8b69aea779193bf81517dea5ec196f30e0abe5e6bef805e9af9`). Its PNGs and `source/` are out of git, at `/Users/lakshmanturlapati/conductor/workspaces/fsb-for-android/bilbao/.context/settings-design/FSB for Android settings/`. Each screen's own page under `html/` holds every size, colour, word, icon and timing. Its script (`class Component`) holds each page's state and menus.
 
 **In scope:**
 - The Settings home and its five connection states: Bound over Wi-Fi, Bound over USB, Reconnecting, Disconnected, and Not paired, plus FSB off.

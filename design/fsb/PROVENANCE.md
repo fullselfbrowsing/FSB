@@ -88,3 +88,15 @@ The screens grouped "In Android's settings", and the camera and notification que
 The onboarding's icons, in `android/app/src/main/res/drawable/`, are drawn from the SVGs in `onboarding/html/Main.html`:
 
 - Font Awesome Free icons, by Fonticons, Inc., CC BY 4.0 (`icons/fontawesome-LICENSE.txt`): `ic_ob_arrow_right`, `ic_ob_bell`, `ic_ob_bolt`, `ic_ob_check`, `ic_ob_circle_check`, `ic_ob_circle_info`, `ic_ob_circle_xmark`, `ic_ob_clock`, `ic_ob_clock_regular`, `ic_ob_comment`, `ic_ob_compass`, `ic_ob_ellipsis_vertical`, `ic_ob_forward`, `ic_ob_gear`, `ic_ob_hand_pointer`, `ic_ob_laptop`, `ic_ob_mobile`, `ic_ob_plug`, `ic_ob_power_off`, `ic_ob_qrcode`, `ic_ob_spinner`, `ic_ob_video_slash` and `ic_ob_wifi`. Each file says so in its first comment. `ic_ob_version` is the owner's own mark, the version triangle at a stroke of .8. The onboarding also reuses `ic_back`, `ic_chevron`, `ic_external`, `ic_shield_half` and `ic_agent`, whose paths are the design's own.
+
+## Settings design
+
+`settings/` holds the owner's design for the Settings tab, handed over on 2026-12-22 as `FSB for Android settings.zip` (SHA-256 `ed33c6ab2a0ff8b69aea779193bf81517dea5ec196f30e0abe5e6bef805e9af9`). It is the visual source for Settings and Help since Phase 13. Where it and `phone/` differ on those screens, it wins.
+
+- `settings/html/`: one page per screen, dark as `<Name>.html` and light as `<Name>Light.html` (Help's are `Help.html` and `HelpLight.html`), with every size, colour and word inline. 1 px is 1 dp on a screen 384 dp wide; pages taller than 832 dp scroll. Each page's script (`Component`) holds its state and its menus, and `Settings.html` holds the connection card's trace.
+- `settings/screens.csv`: the list of screens and the page each belongs to.
+- `settings/README.md`: the design's own notes and measures.
+
+As with `phone/` and `onboarding/`, the zip's PNG exports, its `index.html` and its editable sources are not in git, the files are byte for byte from the zip, and nothing in the app loads them. `html/assets/` carries the same fonts, licences and scripts as `onboarding/html/assets/`, byte for byte.
+
+The design draws two things the app leaves out, by the owner's choice (13-CONTEXT D-03): Background agents, under Developer, and the Blocked services page, under Legal.

@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings, debug mode on, dark | FSB for Android settings</title>
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+body{margin:0}
+
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.r{-webkit-tap-highlight-color:transparent;transition:background .15s}
+a.r:active,button.r:active{background:rgba(255,255,255,0.06)}
+a:focus-visible,button:focus-visible{outline:2px solid #ff6b35;outline-offset:-2px;border-radius:10px}
+.sw{position:relative;flex:none;box-sizing:border-box;width:44px;height:24px;border-radius:12px;border:1.5px solid #64748b;background:#141414;transition:background .2s,border-color .2s}
+.sw i{position:absolute;left:1.5px;top:1.5px;width:18px;height:18px;border-radius:50%;background:#94a3b8;transition:transform .2s,background .2s}
+[aria-checked=true]>.sw{background:#ff6b35;border-color:#ff6b35}
+[aria-checked=true]>.sw i{transform:translateX(20px);background:#141110}
+.one{color:#94a3b8;transition:color .2s}
+.one[aria-checked=true]{color:#ffb49a}
+.ck{opacity:0;transform:scale(.6);transition:opacity .16s,transform .16s}
+[aria-checked=true]>.ck{opacity:1;transform:none}
+.ph{box-sizing:border-box;position:relative;display:block;width:88px;height:112px;border-radius:15px;border:1.5px solid rgba(255,255,255,0.16);background:#000000;transition:border-color .2s}
+.ph svg{position:absolute;inset:0}
+.ph .in{opacity:.38;transition:opacity .2s}
+.one[aria-checked=true] .ph{border-color:#ff6b35}
+.one[aria-checked=true] .ph .in{opacity:1}
+@keyframes pen{from{-webkit-mask-position:0 0;mask-position:0 0}to{-webkit-mask-position:322px 0;mask-position:322px 0}}
+@keyframes turn{to{transform:rotate(360deg)}}
+@keyframes pop{from{opacity:0;transform:scale(.94)}}
+@keyframes hush{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="assets/page.css">
+</head>
+<body>
+<nav class="fsb-bar"><a href="../index.html#settings-dialogs">All screens</a><strong>Settings, debug mode on</strong><span>Settings: menus, dialogs and states</span><a href="SettingsDebugOnLight.html">Light version</a><a href="../screens/dark/02%20Settings%20menus%20dialogs%20and%20states/22%20Settings%20debug%20mode%20on.png">Picture</a></nav>
+<div id="screen"></div>
+<template id="template">
+<div style="position: relative; box-sizing: border-box; width: 384px; height: 932px; overflow: hidden; display: flex; flex-direction: column; background: #000000; color: #f1f5f9; font-family: Roboto, sans-serif; font-size: 16px; line-height: 24px; letter-spacing: 0.5px">
+  <main aria-label="Settings" style="flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 24px">
+    <header style="display: flex; align-items: center; justify-content: space-between">
+      <div aria-label="FSB" style="display: flex; align-items: center; height: 34px; font-family: Poppins, sans-serif; font-size: 24px; line-height: 34px; letter-spacing: -0.48px">
+        <span style="display: block"><span style="font-weight: 100">F</span><span style="font-weight: 900">S</span></span>
+        <svg aria-hidden="true" width="21" height="21" viewBox="0 0 120 120" fill="#f1f5f9" style="flex: none; position: relative; top: -0.1px; margin-left: -1px"><path d="M24 10h40c18 0 30 10 30 26c0 12-8 20-20 23c14 2 22 11 22 25c0 16-12 26-32 26H24z"/></svg>
+      </div>
+      <div style="display: flex; align-items: center; gap: 7px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e"></span><span style="font-size: 13px; color: #94a3b8">Bound</span></div>
+    </header>
+    <section style="position: relative; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; background: #0a0a0a">
+      <a class="r" href="SettingsTerminal.html" style="display: block; padding: 6px; border-radius: 12px">
+        <div style="position: relative; height: 96px; overflow: hidden; border-radius: 7px; background: #000000; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05)">
+          <div style="position: absolute; inset: 0; -webkit-mask-image: linear-gradient(90deg, transparent 6px, #000 18px, #000 304px, transparent 316px); mask-image: linear-gradient(90deg, transparent 6px, #000 18px, #000 304px, transparent 316px)">
+            <svg aria-hidden="true" width="322" height="96" viewBox="0 0 322 96" style="position: absolute; inset: 0"><defs><pattern id="grid7" width="3.5" height="3.5" y="4.25" patternUnits="userSpaceOnUse"><circle cx="1.75" cy="1.75" r="0.9" fill="#ffffff"/></pattern><linearGradient id="grid7f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".35" stop-color="#fff"/><stop offset=".65" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity=".2"/></linearGradient><mask id="grid7m"><rect width="322" height="96" fill="url(#grid7f)"/></mask></defs><rect y="4.25" width="322" height="87.5" fill="url(#grid7)" opacity="0.085" mask="url(#grid7m)"/></svg>
+            <div style="position: absolute; inset: 0; -webkit-mask-image: linear-gradient(90deg, transparent 20px, rgba(0,0,0,0.26) 21px, rgba(0,0,0,0.34) 40%, rgba(0,0,0,0.6) 75%, #000 100%); mask-image: linear-gradient(90deg, transparent 20px, rgba(0,0,0,0.26) 21px, rgba(0,0,0,0.34) 40%, rgba(0,0,0,0.6) 75%, #000 100%); -webkit-mask-size: 322px 100%; mask-size: 322px 100%; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; -webkit-mask-position: 262px 0; mask-position: 262px 0; animation: pen 4s steps(92) -3.26s infinite">
+              <svg aria-hidden="true" width="322" height="96" viewBox="0 0 322 96" fill="none" stroke-linecap="round" style="display: block"><path d="M1.75 58.5h0M5.25 58.5h0M8.75 58.5h0M12.25 58.5h0M15.75 58.5h0M19.25 58.5h0M22.75 58.5h0M26.25 58.5h0M29.75 58.5h0M33.25 58.5h0M36.75 58.5h0M40.25 55h0M40.25 58.5h0M43.75 55h0M47.25 51.5h0M50.75 55h0M50.75 58.5h0M54.25 44.5h0M54.25 48h0M54.25 51.5h0M54.25 55h0M54.25 58.5h0M57.75 27h0M57.75 30.5h0M57.75 34h0M57.75 37.5h0M57.75 41h0M57.75 44.5h0M61.25 23.5h0M61.25 27h0M61.25 30.5h0M61.25 34h0M61.25 37.5h0M61.25 41h0M61.25 44.5h0M64.75 44.5h0M64.75 48h0M64.75 51.5h0M64.75 55h0M64.75 58.5h0M64.75 62h0M64.75 65.5h0M68.25 58.5h0M68.25 62h0M71.75 55h0M71.75 58.5h0M75.25 51.5h0M75.25 55h0M78.75 48h0M78.75 51.5h0M82.25 48h0M85.75 51.5h0M89.25 51.5h0M89.25 55h0M92.75 55h0M92.75 58.5h0M96.25 58.5h0M99.75 58.5h0M103.25 58.5h0M106.75 58.5h0M110.25 58.5h0M113.75 58.5h0M117.25 58.5h0M120.75 58.5h0M124.25 58.5h0M127.75 58.5h0M131.25 58.5h0M134.75 58.5h0M138.25 58.5h0M141.75 58.5h0M145.25 58.5h0M148.75 58.5h0M152.25 58.5h0M155.75 58.5h0M159.25 58.5h0M162.75 58.5h0M166.25 58.5h0M169.75 58.5h0M173.25 58.5h0M176.75 58.5h0M180.25 58.5h0M183.75 58.5h0M187.25 58.5h0M190.75 58.5h0M194.25 58.5h0M197.75 58.5h0M201.25 55h0M201.25 58.5h0M204.75 55h0M208.25 51.5h0M211.75 55h0M211.75 58.5h0M215.25 44.5h0M215.25 48h0M215.25 51.5h0M215.25 55h0M215.25 58.5h0M218.75 27h0M218.75 30.5h0M218.75 34h0M218.75 37.5h0M218.75 41h0M218.75 44.5h0M222.25 23.5h0M222.25 27h0M222.25 30.5h0M222.25 34h0M222.25 37.5h0M222.25 41h0M222.25 44.5h0M225.75 44.5h0M225.75 48h0M225.75 51.5h0M225.75 55h0M225.75 58.5h0M225.75 62h0M225.75 65.5h0M229.25 58.5h0M229.25 62h0M232.75 55h0M232.75 58.5h0M236.25 51.5h0M236.25 55h0M239.75 48h0M239.75 51.5h0M243.25 48h0M246.75 51.5h0M250.25 51.5h0M250.25 55h0M253.75 55h0M253.75 58.5h0M257.25 58.5h0M260.75 58.5h0M264.25 58.5h0M267.75 58.5h0M271.25 58.5h0M274.75 58.5h0M278.25 58.5h0M281.75 58.5h0M285.25 58.5h0M288.75 58.5h0M292.25 58.5h0M295.75 58.5h0M299.25 58.5h0M302.75 58.5h0M306.25 58.5h0M309.75 58.5h0M313.25 58.5h0M316.75 58.5h0M320.25 58.5h0" stroke="#ff6b35" stroke-width="2.9" stroke-opacity="1"/><path d="M43.75 51.5h0M47.25 55h0M50.75 51.5h0M54.25 62h0M82.25 51.5h0M85.75 48h0M204.75 51.5h0M208.25 55h0M211.75 51.5h0M215.25 62h0M243.25 51.5h0M246.75 48h0" stroke="#ff6b35" stroke-width="2.6" stroke-opacity="0.6"/><path d="M1.75 55h0M1.75 62h0M5.25 55h0M5.25 62h0M8.75 55h0M8.75 62h0M12.25 55h0M12.25 62h0M15.75 55h0M15.75 62h0M19.25 55h0M19.25 62h0M22.75 55h0M22.75 62h0M26.25 55h0M26.25 62h0M29.75 55h0M29.75 62h0M33.25 55h0M33.25 62h0M36.75 55h0M36.75 62h0M43.75 58.5h0M57.75 23.5h0M57.75 48h0M61.25 48h0M64.75 69h0M68.25 55h0M68.25 65.5h0M71.75 51.5h0M75.25 48h0M75.25 58.5h0M78.75 55h0M85.75 55h0M89.25 58.5h0M96.25 55h0M96.25 62h0M99.75 55h0M99.75 62h0M103.25 55h0M103.25 62h0M106.75 55h0M106.75 62h0M110.25 55h0M110.25 62h0M113.75 55h0M113.75 62h0M117.25 55h0M117.25 62h0M120.75 55h0M120.75 62h0M124.25 55h0M124.25 62h0M127.75 55h0M127.75 62h0M131.25 55h0M131.25 62h0M134.75 55h0M134.75 62h0M138.25 55h0M138.25 62h0M141.75 55h0M141.75 62h0M145.25 55h0M145.25 62h0M148.75 55h0M148.75 62h0M152.25 55h0M152.25 62h0M155.75 55h0M155.75 62h0M159.25 55h0M159.25 62h0M162.75 55h0M162.75 62h0M166.25 55h0M166.25 62h0M169.75 55h0M169.75 62h0M173.25 55h0M173.25 62h0M176.75 55h0M176.75 62h0M180.25 55h0M180.25 62h0M183.75 55h0M183.75 62h0M187.25 55h0M187.25 62h0M190.75 55h0M190.75 62h0M194.25 55h0M194.25 62h0M197.75 55h0M197.75 62h0M204.75 58.5h0M218.75 23.5h0M218.75 48h0M222.25 48h0M225.75 69h0M229.25 55h0M229.25 65.5h0M232.75 51.5h0M236.25 48h0M236.25 58.5h0M239.75 55h0M246.75 55h0M250.25 58.5h0M257.25 55h0M257.25 62h0M260.75 55h0M260.75 62h0M264.25 55h0M264.25 62h0M267.75 55h0M267.75 62h0M271.25 55h0M271.25 62h0M274.75 55h0M274.75 62h0M278.25 55h0M278.25 62h0M281.75 55h0M281.75 62h0M285.25 55h0M285.25 62h0M288.75 55h0M288.75 62h0M292.25 55h0M292.25 62h0M295.75 55h0M295.75 62h0M299.25 55h0M299.25 62h0M302.75 55h0M302.75 62h0M306.25 55h0M306.25 62h0M309.75 55h0M309.75 62h0M313.25 55h0M313.25 62h0M316.75 55h0M316.75 62h0M320.25 55h0M320.25 62h0" stroke="#ff6b35" stroke-width="2.2" stroke-opacity="0.24"/></svg>
+            </div>
+            <div style="position: absolute; inset: 0; -webkit-mask-image: linear-gradient(90deg, transparent 90%, rgba(0,0,0,0.9) 99%, #000 100%); mask-image: linear-gradient(90deg, transparent 90%, rgba(0,0,0,0.9) 99%, #000 100%); -webkit-mask-size: 322px 100%; mask-size: 322px 100%; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; -webkit-mask-position: 262px 0; mask-position: 262px 0; animation: pen 4s steps(92) -3.26s infinite">
+              <svg aria-hidden="true" width="322" height="96" viewBox="0 0 322 96" fill="none" stroke-linecap="round" style="display: block"><path d="M1.75 58.5h0M5.25 58.5h0M8.75 58.5h0M12.25 58.5h0M15.75 58.5h0M19.25 58.5h0M22.75 58.5h0M26.25 58.5h0M29.75 58.5h0M33.25 58.5h0M36.75 58.5h0M40.25 55h0M40.25 58.5h0M43.75 55h0M47.25 51.5h0M50.75 55h0M50.75 58.5h0M54.25 44.5h0M54.25 48h0M54.25 51.5h0M54.25 55h0M54.25 58.5h0M57.75 27h0M57.75 30.5h0M57.75 34h0M57.75 37.5h0M57.75 41h0M57.75 44.5h0M61.25 23.5h0M61.25 27h0M61.25 30.5h0M61.25 34h0M61.25 37.5h0M61.25 41h0M61.25 44.5h0M64.75 44.5h0M64.75 48h0M64.75 51.5h0M64.75 55h0M64.75 58.5h0M64.75 62h0M64.75 65.5h0M68.25 58.5h0M68.25 62h0M71.75 55h0M71.75 58.5h0M75.25 51.5h0M75.25 55h0M78.75 48h0M78.75 51.5h0M82.25 48h0M85.75 51.5h0M89.25 51.5h0M89.25 55h0M92.75 55h0M92.75 58.5h0M96.25 58.5h0M99.75 58.5h0M103.25 58.5h0M106.75 58.5h0M110.25 58.5h0M113.75 58.5h0M117.25 58.5h0M120.75 58.5h0M124.25 58.5h0M127.75 58.5h0M131.25 58.5h0M134.75 58.5h0M138.25 58.5h0M141.75 58.5h0M145.25 58.5h0M148.75 58.5h0M152.25 58.5h0M155.75 58.5h0M159.25 58.5h0M162.75 58.5h0M166.25 58.5h0M169.75 58.5h0M173.25 58.5h0M176.75 58.5h0M180.25 58.5h0M183.75 58.5h0M187.25 58.5h0M190.75 58.5h0M194.25 58.5h0M197.75 58.5h0M201.25 55h0M201.25 58.5h0M204.75 55h0M208.25 51.5h0M211.75 55h0M211.75 58.5h0M215.25 44.5h0M215.25 48h0M215.25 51.5h0M215.25 55h0M215.25 58.5h0M218.75 27h0M218.75 30.5h0M218.75 34h0M218.75 37.5h0M218.75 41h0M218.75 44.5h0M222.25 23.5h0M222.25 27h0M222.25 30.5h0M222.25 34h0M222.25 37.5h0M222.25 41h0M222.25 44.5h0M225.75 44.5h0M225.75 48h0M225.75 51.5h0M225.75 55h0M225.75 58.5h0M225.75 62h0M225.75 65.5h0M229.25 58.5h0M229.25 62h0M232.75 55h0M232.75 58.5h0M236.25 51.5h0M236.25 55h0M239.75 48h0M239.75 51.5h0M243.25 48h0M246.75 51.5h0M250.25 51.5h0M250.25 55h0M253.75 55h0M253.75 58.5h0M257.25 58.5h0M260.75 58.5h0M264.25 58.5h0M267.75 58.5h0M271.25 58.5h0M274.75 58.5h0M278.25 58.5h0M281.75 58.5h0M285.25 58.5h0M288.75 58.5h0M292.25 58.5h0M295.75 58.5h0M299.25 58.5h0M302.75 58.5h0M306.25 58.5h0M309.75 58.5h0M313.25 58.5h0M316.75 58.5h0M320.25 58.5h0" stroke="#ffd9c7" stroke-width="2.9" stroke-opacity="1"/><path d="M43.75 51.5h0M47.25 55h0M50.75 51.5h0M54.25 62h0M82.25 51.5h0M85.75 48h0M204.75 51.5h0M208.25 55h0M211.75 51.5h0M215.25 62h0M243.25 51.5h0M246.75 48h0" stroke="#ffd9c7" stroke-width="2.6" stroke-opacity="0.6"/><path d="M1.75 55h0M1.75 62h0M5.25 55h0M5.25 62h0M8.75 55h0M8.75 62h0M12.25 55h0M12.25 62h0M15.75 55h0M15.75 62h0M19.25 55h0M19.25 62h0M22.75 55h0M22.75 62h0M26.25 55h0M26.25 62h0M29.75 55h0M29.75 62h0M33.25 55h0M33.25 62h0M36.75 55h0M36.75 62h0M43.75 58.5h0M57.75 23.5h0M57.75 48h0M61.25 48h0M64.75 69h0M68.25 55h0M68.25 65.5h0M71.75 51.5h0M75.25 48h0M75.25 58.5h0M78.75 55h0M85.75 55h0M89.25 58.5h0M96.25 55h0M96.25 62h0M99.75 55h0M99.75 62h0M103.25 55h0M103.25 62h0M106.75 55h0M106.75 62h0M110.25 55h0M110.25 62h0M113.75 55h0M113.75 62h0M117.25 55h0M117.25 62h0M120.75 55h0M120.75 62h0M124.25 55h0M124.25 62h0M127.75 55h0M127.75 62h0M131.25 55h0M131.25 62h0M134.75 55h0M134.75 62h0M138.25 55h0M138.25 62h0M141.75 55h0M141.75 62h0M145.25 55h0M145.25 62h0M148.75 55h0M148.75 62h0M152.25 55h0M152.25 62h0M155.75 55h0M155.75 62h0M159.25 55h0M159.25 62h0M162.75 55h0M162.75 62h0M166.25 55h0M166.25 62h0M169.75 55h0M169.75 62h0M173.25 55h0M173.25 62h0M176.75 55h0M176.75 62h0M180.25 55h0M180.25 62h0M183.75 55h0M183.75 62h0M187.25 55h0M187.25 62h0M190.75 55h0M190.75 62h0M194.25 55h0M194.25 62h0M197.75 55h0M197.75 62h0M204.75 58.5h0M218.75 23.5h0M218.75 48h0M222.25 48h0M225.75 69h0M229.25 55h0M229.25 65.5h0M232.75 51.5h0M236.25 48h0M236.25 58.5h0M239.75 55h0M246.75 55h0M250.25 58.5h0M257.25 55h0M257.25 62h0M260.75 55h0M260.75 62h0M264.25 55h0M264.25 62h0M267.75 55h0M267.75 62h0M271.25 55h0M271.25 62h0M274.75 55h0M274.75 62h0M278.25 55h0M278.25 62h0M281.75 55h0M281.75 62h0M285.25 55h0M285.25 62h0M288.75 55h0M288.75 62h0M292.25 55h0M292.25 62h0M295.75 55h0M295.75 62h0M299.25 55h0M299.25 62h0M302.75 55h0M302.75 62h0M306.25 55h0M306.25 62h0M309.75 55h0M309.75 62h0M313.25 55h0M313.25 62h0M316.75 55h0M316.75 62h0M320.25 55h0M320.25 62h0" stroke="#ffd9c7" stroke-width="2.2" stroke-opacity="0.24"/></svg>
+            </div>
+          </div>
+        </div>
+        <span style="display: block; padding: 10px 10px 6px">
+          <span style="display: flex; align-items: center; gap: 10px">
+            <span style="flex: 1; min-width: 0; font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: 0">Nearby terminal</span>
+            <span style="flex: none; display: flex; align-items: center; gap: 6px; font-size: 14px; line-height: 20px; letter-spacing: 0.1px; color: #94a3b8">
+              <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; display: block"><path d="M2.5 12.5h4.2L9.3 5l4.8 14.5 2.7-7h4.7"/></svg>
+              <span style="font-variant-numeric: tabular-nums">{{ ms }} ms</span>
+            </span>
+          </span>
+          <span style="display: block; margin-top: 3px; font-size: 12px; line-height: 16px; letter-spacing: 0.2px; color: #94a3b8"><span style="font-family: 'Droid Sans Mono', monospace; letter-spacing: -0.09px">192.168.1.24:7227</span> · Wi-Fi</span>
+        </span>
+      </a>
+    </section>
+    <section>
+      <div style="border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; background: #0a0a0a">
+        <a class="r" href="SettingsAppearance.html" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 512 512" fill="#94a3b8" style="flex: none; display: block"><path d="M512 256Q512 257 512 257Q512 258 512 259Q511 286 490 303Q470 320 442 320H344Q324 321 310 334Q297 348 296 368Q296 373 297 378Q300 392 307 406Q307 407 308 408Q318 428 320 450Q320 474 305 492Q291 510 267 512Q261 512 256 512Q184 511 127 477Q69 443 35 385Q1 328 0 256Q1 184 35 127Q69 69 127 35Q184 1 256 0Q328 1 385 35Q443 69 477 127Q511 184 512 256ZM128 288Q128 274 119 265Q110 256 96 256Q82 256 73 265Q64 274 64 288Q64 302 73 311Q82 320 96 320Q110 320 119 311Q128 302 128 288ZM128 192Q142 192 151 183Q160 174 160 160Q160 146 151 137Q142 128 128 128Q114 128 105 137Q96 146 96 160Q96 174 105 183Q114 192 128 192ZM288 96Q288 82 279 73Q270 64 256 64Q242 64 233 73Q224 82 224 96Q224 110 233 119Q242 128 256 128Q270 128 279 119Q288 110 288 96ZM384 192Q398 192 407 183Q416 174 416 160Q416 146 407 137Q398 128 384 128Q370 128 361 137Q352 146 352 160Q352 174 361 183Q370 192 384 192Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Appearance</span>
+          </span>
+        </a>
+        <div style="height: 1px; margin: 0 16px 0 56px; background: rgba(255,255,255,0.07)"></div>
+        <a class="r" href="SettingsLanguage.html" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 512 512" fill="#94a3b8" style="flex: none; display: block"><path d="M352 256Q352 289 349 320H163Q160 289 160 256Q160 223 163 192H349Q352 223 352 256ZM381 192H504H381H504Q512 223 512 256Q512 289 504 320H381Q384 289 384 256Q384 223 381 192ZM493 160H377H493H377Q361 62 321 8Q381 25 426 64Q470 104 493 160ZM344 160H168H344H168Q177 105 195 65Q211 30 228 14Q245 -1 256 0Q267 -1 284 14Q301 30 317 65Q335 105 344 160ZM135 160H19H135H19Q42 104 86 64Q131 25 191 8Q151 62 135 160ZM8 192H131H8H131Q128 223 128 256Q128 289 131 320H8Q0 289 0 256Q0 223 8 192ZM195 447Q177 407 168 352H344Q335 407 317 447Q301 482 284 498Q267 513 256 512Q245 513 228 498Q211 482 195 447ZM135 352Q151 450 191 504Q131 487 86 448Q42 408 19 352H135ZM493 352Q470 408 426 448Q381 487 322 504Q361 450 377 352H494Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Language</span>
+          </span>
+        </a>
+        <div style="height: 1px; margin: 0 16px 0 56px; background: rgba(255,255,255,0.07)"></div>
+        <a class="r" href="SettingsAgent.html" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="20.3" height="18" viewBox="0 0 576 512" fill="#94a3b8" style="flex: none; display: block"><path d="M9 87Q0 77 0 64Q0 51 9 41Q19 32 32 32Q45 32 55 41L247 233Q256 243 256 256Q256 269 247 279L55 471Q45 480 32 480Q19 480 9 471Q0 461 0 448Q0 435 9 425L179 256L9 87ZM256 416H544H256H544Q558 416 567 425Q576 434 576 448Q576 462 567 471Q558 480 544 480H256Q242 480 233 471Q224 462 224 448Q224 434 233 425Q242 416 256 416Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Agent and safety</span>
+          </span>
+        </a>
+        <div style="height: 1px; margin: 0 16px 0 56px; background: rgba(255,255,255,0.07)"></div>
+        <a class="r" href="SettingsReplay.html" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 512 512" fill="#94a3b8" style="flex: none; display: block"><path d="M0 256Q1 186 34 128Q68 70 128 34Q189 0 256 0Q323 0 384 34Q444 70 478 128Q511 186 512 256Q511 326 478 384Q444 442 384 478Q323 512 256 512Q189 512 128 478Q68 442 34 384Q1 326 0 256ZM188 147Q176 154 176 168V344Q176 358 188 365Q201 371 213 364L357 276Q368 269 368 256Q368 243 357 235L213 147Q201 141 188 147Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Session replay</span>
+          </span>
+        </a>
+        <div style="height: 1px; margin: 0 16px 0 56px; background: rgba(255,255,255,0.07)"></div>
+        <button class="r" type="button" role="switch" aria-checked="{{ is.notify }}" onClick="{{ go.notify }}" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="15.8" height="18" viewBox="0 0 448 512" fill="#94a3b8" style="flex: none; display: block"><path d="M224 0Q210 0 201 9Q192 18 192 32V51Q136 63 101 106Q65 149 64 208V227Q63 299 16 354L8 363Q-5 378 3 397Q12 415 32 416H416Q436 415 445 397Q453 378 440 363L433 354Q385 300 384 227V208Q383 149 347 106Q312 63 256 51V32Q256 18 247 9Q238 0 224 0ZM269 493Q288 474 288 448H224H160Q160 474 179 493Q198 512 224 512Q250 512 269 493Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Notifications</span>
+          </span>
+          <span class="sw">
+            <i></i>
+          </span>
+        </button>
+      </div>
+    </section>
+    <section>
+      <div style="border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; background: #0a0a0a">
+        <a class="r" href="SettingsPrivacy.html" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="22.5" height="18" viewBox="0 0 640 512" fill="#94a3b8" style="flex: none; display: block"><path d="M224 256Q259 256 288 239Q317 222 335 192Q352 162 352 128Q352 94 335 64Q317 34 288 17Q259 0 224 0Q189 0 160 17Q131 34 113 64Q96 94 96 128Q96 162 113 192Q131 222 160 239Q189 256 224 256ZM178 304Q103 306 52 356Q2 407 0 482Q0 495 9 503Q17 512 30 512H418Q421 512 424 512Q367 468 345 413Q322 357 321 311Q296 304 270 304H178ZM487 226 367 274 487 226 367 274Q353 280 352 296Q351 329 363 370Q374 411 403 449Q433 487 487 510Q496 514 505 510Q559 487 589 449Q618 411 629 370Q641 329 640 296Q639 280 625 274L505 226Q496 222 487 226ZM591 312Q589 352 568 393Q546 435 496 462V274L591 312Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Privacy and data</span>
+          </span>
+        </a>
+        <div style="height: 1px; margin: 0 16px 0 56px; background: rgba(255,255,255,0.07)"></div>
+        <a class="r" href="Help.html" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 512 512" fill="#94a3b8" style="flex: none; display: block"><path d="M256 512Q326 511 384 478Q442 444 478 384Q512 323 512 256Q512 189 478 128Q442 68 384 34Q326 1 256 0Q186 1 128 34Q70 68 34 128Q0 189 0 256Q0 323 34 384Q70 444 128 478Q186 511 256 512ZM170 165Q176 148 190 138Q204 128 223 128H281Q308 129 326 147Q343 164 344 191Q343 227 312 246L280 264Q278 286 256 288Q234 286 232 264V251Q232 237 244 230L288 204Q296 200 296 191Q295 177 281 176H223Q217 176 215 181V183Q205 203 184 197Q164 188 169 167L170 165ZM224 352Q224 338 233 329Q242 320 256 320Q270 320 279 329Q288 338 288 352Q288 366 279 375Q270 384 256 384Q242 384 233 375Q224 366 224 352Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Help</span>
+          </span>
+        </a>
+        <div style="height: 1px; margin: 0 16px 0 56px; background: rgba(255,255,255,0.07)"></div>
+        <a class="r" href="SettingsLegal.html" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="22.5" height="18" viewBox="0 0 640 512" fill="#94a3b8" style="flex: none; display: block"><path d="M384 32H512H384H512Q526 32 535 41Q544 50 544 64Q544 78 535 87Q526 96 512 96H398Q389 136 352 153V448H512Q526 448 535 457Q544 466 544 480Q544 494 535 503Q526 512 512 512H320H128Q114 512 105 503Q96 494 96 480Q96 466 105 457Q114 448 128 448H288V153Q251 136 242 96H128Q114 96 105 87Q96 78 96 64Q96 50 105 41Q114 32 128 32H256Q279 1 320 0Q361 1 384 32ZM440 320H585H440H585L512 196L440 320ZM512 416Q464 415 429 393Q395 371 386 337Q383 320 393 305L488 142Q496 128 512 128Q528 129 536 142L631 305Q641 320 638 337Q629 371 595 393Q560 415 512 416ZM127 196 54 320 127 196 54 320H199L127 196ZM1 337Q-2 320 8 305L103 142Q111 128 127 128Q143 129 151 142L246 305Q256 320 253 337Q244 371 209 393Q175 415 127 416Q79 415 44 393Q10 371 1 337Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Legal</span>
+          </span>
+        </a>
+        <div style="height: 1px; margin: 0 16px 0 56px; background: rgba(255,255,255,0.07)"></div>
+        <a class="r" href="SettingsDebug.html" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 512 512" fill="#94a3b8" style="flex: none; display: block"><path d="M79 5Q62 -6 47 7L7 47Q-6 62 5 79L85 183Q92 192 104 192H158L267 301Q256 323 260 348Q263 372 281 391L393 503Q403 512 416 512Q429 512 439 503L503 439Q512 429 512 416Q512 403 503 393L391 281Q372 263 348 260Q323 256 301 267L192 158V104Q192 92 183 85L79 5ZM20 396Q0 416 0 444Q1 473 20 492Q39 511 68 512Q96 512 116 492L234 374Q222 342 230 309L168 247L20 396ZM512 144Q512 128 509 114Q506 105 499 103Q491 102 485 108L421 171Q416 176 409 176H352Q337 175 336 160V103Q336 96 341 91L405 27Q411 21 409 13Q407 6 399 3Q384 0 368 0Q307 2 266 42Q226 83 224 144V145L309 230Q337 223 364 230Q392 238 413 259L429 275Q466 257 489 222Q511 188 512 144ZM56 432Q58 410 80 408Q102 410 104 432Q102 454 80 456Q58 454 56 432Z"/></svg>
+          </span>
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Developer</span>
+          </span>
+          <span style="flex: none; padding: 1px 7px; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; background: #141414; font-size: 12px; line-height: 16px; letter-spacing: 0.2px; color: #94a3b8">On</span>
+        </a>
+      </div>
+    </section>
+    <div style="display: flex; align-items: center; justify-content: center; position: relative; left: 3px; font-family: 'Droid Sans Mono', monospace; font-size: 12px; letter-spacing: 4.71px; color: #94a3b8">
+      <svg aria-hidden="true" width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="#94a3b8" stroke-width="0.6" style="flex: none; margin: 0 6px 0 1px"><path d="M0.6 1.2H7.2L3.9 7.6z"/></svg>
+      <span style="position: relative; top: 0.5px">0.1.0</span>
+    </div>
+  </main>
+  <nav style="flex: none; display: flex; gap: 8px; height: 80px; background: #0a0a0a">
+    <a style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM14 4h6v4h-6zM4 20h6v-4H4z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #94a3b8">Overview</span>
+    </a>
+    <a style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px; position: relative; left: -0.6px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #94a3b8">Sessions</span>
+    </a>
+    <a style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px; position: relative; left: -0.4px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #94a3b8">Safeguard</span>
+    </a>
+    <a style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 50px; height: 24px; border-radius: 12px">
+        <svg aria-hidden="true" width="18" height="16" viewBox="0 0 576 512" fill="#94a3b8"><path d="M64 0C28.7 0 0 28.7 0 64L0 416c0 35.3 28.7 64 64 64l16 0 16 32 64 0 16-32 224 0 16 32 64 0 16-32 16 0c35.3 0 64-28.7 64-64l0-352c0-35.3-28.7-64-64-64L64 0zM224 320a80 80 0 1 0 0-160 80 80 0 1 0 0 160zm0-240a160 160 0 1 1 0 320 160 160 0 1 1 0-320zM480 221.3L480 336c0 8.8-7.2 16-16 16s-16-7.2-16-16l0-114.7c-18.6-6.6-32-24.4-32-45.3c0-26.5 21.5-48 48-48s48 21.5 48 48c0 20.9-13.4 38.7-32 45.3z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #94a3b8">Vault</span>
+    </a>
+    <a href="Settings.html" aria-current="page" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px; background: #32251e">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffb49a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #ccc2dc">Settings</span>
+    </a>
+  </nav>
+</div>
+</template>
+<script src="assets/run.js"></script>
+<script>
+class Component extends DCLogic {
+state = {"notify":true,"ms":24};
+componentDidMount() { const near = [24, 23, 26, 22, 25, 24, 27, 23]; let i = 0; this.beat = setInterval(() => { i = (i + 1) % near.length; this.setState({ ms: near[i] }); }, 2000); }
+componentWillUnmount() { clearInterval(this.beat); }
+renderVals() {
+const s = this.state, is = {}, on = {}, go = {}, at = {}, open = {};
+for (const k of ["notify"]) { on[k] = s[k]; is[k] = String(s[k]); go[k] = () => this.setState({ [k]: !this.state[k] }); }
+for (const [k, all] of Object.entries({})) {
+at[k] = all.indexOf(s[k]) * 100; open[k] = s.menu === k; go['open_' + k] = () => this.setState({ menu: k });
+all.forEach((v, i) => { is[k + i] = String(s[k] === v); go[k + i] = () => this.setState({ [k]: v, menu: '' }); });
+}
+go.close = () => this.setState({ menu: '' });
+return { is, on, go, at, open, ms: s.ms, ...s };
+}
+}
+runScreen(Component);
+</script>
+</body>
+</html>
