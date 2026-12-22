@@ -152,6 +152,42 @@ class ConsentShellTest {
         assertEquals("cameraAsking = false", answer.lines().map { it.trim() }.first { it.isNotEmpty() && !it.startsWith("//") })
     }
 
+    /**
+     * Review WR-56: every launch of the app reaches an open screen in place. CLEAR_TOP without SINGLE_TOP finishes a
+     * standard screen and starts a new one, which loses an open onboarding and its pairing. A source pin, because only
+     * Android reads launch flags. StartedScreensTest covers the count the service reads as `ConsentActivity.showing`.
+     */
+    @Test
+    fun everyLaunchOfTheAppReachesAnOpenScreenInPlace() {
+        val main = repoFile("android/app/src/main/java")
+        val senders = main.walk().filter { it.isFile && it.extension == "kt" }.flatMap { file ->
+            val text = file.readText()
+            Regex("""Intent\(\w+, ConsentActivity::class\.java\)""").findAll(text).map { found ->
+                val statement = text.substring(found.range.last + 1).substringBefore("\n\n")
+                file.name to statement.substringAfter(".addFlags(", "").substringBefore(")").replace(Regex("\\s+"), " ").trim()
+            }
+        }.toList()
+        assertEquals(setOf("AgentNotifier.kt", "PhoneAccessibilityService.kt", "RequestNotifier.kt"),
+            senders.map { it.first }.toSet())
+        for ((file, flags) in senders) {
+            assertEquals(file, "Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP",
+                flags.removeSuffix(","))
+        }
+        // The notification's own request code: under FLAG_UPDATE_CURRENT, a record from an older build keeps its flags.
+        val notifier = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/AgentNotifier.kt").readText()
+        assertTrue(notifier.contains("PendingIntent.getActivity(service, CONTROLS_REQUEST,"))
+        assertTrue(notifier.contains("private const val CONTROLS_REQUEST = 7\n"))
+        assertFalse(notifier.contains("getActivity(service, 2,"))
+        // An open screen given an intent that is not a Safeguard request only takes it as its intent: an open
+        // onboarding stays on its step.
+        val consent = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/ConsentActivity.kt").readText()
+        val newIntent = consent.substringAfter("override fun onNewIntent(intent: Intent) {").substringBefore("\n    }\n")
+        assertEquals(listOf("super.onNewIntent(intent)", "setIntent(intent)", "openRulesFrom(intent)"),
+            newIntent.lines().map { it.trim() }.filter { it.isNotEmpty() })
+        assertEquals("if (intent?.getBooleanExtra(AppAccess.EXTRA_OPEN_RULES, false) == true) rulesRequest += 1",
+            consent.substringAfter("private fun openRulesFrom(intent: Intent?) {").substringBefore("\n    }\n").trim())
+    }
+
     @Test
     fun noPagePromisesMoreThanTheRulesDo() {
         // Review IN-08: the owner can switch every app, and a launcher icon can still open one that is Off. The

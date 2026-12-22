@@ -295,6 +295,11 @@ class ConsentActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * A launch to this screen while it is open: every sender adds SINGLE_TOP. A Safeguard request opens the Safeguard
+     * tab. Any other intent, such as the agent notification's, only becomes this screen's intent, so an open onboarding
+     * stays on its step (review WR-56).
+     */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -308,7 +313,7 @@ class ConsentActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         touched()
-        showing = true
+        screens.started()
         // Back within a picker hold keeps the Vault tab unlocked; back after it, or with the clock gone back, locks it.
         VaultLock.cameBack(SystemClock.elapsedRealtime())
     }
@@ -320,7 +325,8 @@ class ConsentActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        showing = false
+        // Only this instance: another one started in front still counts (review WR-56).
+        screens.stopped()
         // Leaving the app locks the Vault tab, unless the tab just opened a file picker. Rotation does not count.
         if (!isChangingConfigurations) VaultLock.leave(SystemClock.elapsedRealtime())
         super.onStop()
@@ -350,8 +356,14 @@ class ConsentActivity : ComponentActivity() {
     }
 
     companion object {
-        @Volatile internal var showing = false
-            private set
+        /** This screen's started instances (review WR-56). Only onStart and onStop move it. */
+        private val screens = StartedScreens()
+
+        /**
+         * FSB's own screen is in front: one of its instances is started. PhoneAccessibilityService reads it (D-20). A new
+         * instance can start before an old one stops, and the old one's stop does not hide it (review WR-56).
+         */
+        internal val showing: Boolean get() = screens.any
 
         /** The shell shows the control panel: not the onboarding, which is FSB's own screen (D-20), not the stop screen. */
         @Volatile internal var panelShown = false

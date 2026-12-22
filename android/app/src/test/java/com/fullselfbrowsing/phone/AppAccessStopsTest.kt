@@ -25,7 +25,10 @@ class AppAccessStopsTest {
         for (screen in listOf("ConsentActivity")) {
             val stop = repoFile("$MAIN/shell/$screen.kt").substringAfter("override fun onStop() {").substringBefore("\n    }\n")
             assertTrue(screen, stop.contains("if (!isChangingConfigurations) PhoneAccessibilityService.active?.ownScreenClosed()"))
-            assertTrue(screen, stop.indexOf("showing = false") in 0 until stop.indexOf("ownScreenClosed()"))
+            // The stop counts only this instance out, so another one started in front still holds the pill back (review
+            // WR-56, StartedScreensTest), and the service asks again after it.
+            assertTrue(screen, stop.indexOf("screens.stopped()") in 0 until stop.indexOf("ownScreenClosed()"))
+            assertFalse(screen, stop.contains("showing = false"))
         }
         for (gone in listOf("stopAgent(", "selfDisabled", "AppAccess.", ".permissioncontroller")) {
             assertFalse("the window-state block still holds $gone", block.contains(gone))
