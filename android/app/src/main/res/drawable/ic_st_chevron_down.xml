@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A Font Awesome Free solid icon from the owner's design, CC BY 4.0, Fonticons, Inc. See design/fsb/PROVENANCE.md. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="11dp"
+    android:height="11dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M233 407Q243 416 256 416Q269 416 279 407L471 215Q480 205 480 192Q480 179 471 169Q461 160 448 160Q435 160 425 169L256 339L87 169Q77 160 64 160Q51 160 41 169Q32 179 32 192Q32 205 41 215L233 407Z" />
+</vector>
