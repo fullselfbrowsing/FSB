@@ -5,15 +5,15 @@ milestone_name: Whole architecture
 current_phase: 13
 current_phase_name: Settings
 status: executing
-stopped_at: Completed 13-12-PLAN.md
-last_updated: "2026-12-22T23:00:10.808Z"
-last_activity: 2026-12-22 -- Plan 13-12 complete (the Settings home, its host, no Save bar)
+stopped_at: Completed 13-13-PLAN.md
+last_updated: "2026-12-22T23:10:32.428Z"
+last_activity: 2026-12-22 -- Plan 13-13 complete (the old Settings tab's files, copy members and 13 keys removed)
 progress:
   total_phases: 13
   completed_phases: 11
   total_plans: 78
-  completed_plans: 70
-  percent: 90
+  completed_plans: 71
+  percent: 91
 ---
 
 # Project State
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 13 (Settings) — EXECUTING
-Plan: 13 of 16
+Plan: 14 of 16
 Status: Ready to execute
-Last activity: 2026-12-22 -- Plan 13-12 complete (the Settings home, its host, no Save bar)
-Progress: [█████████░] 90%
+Last activity: 2026-12-22 -- Plan 13-13 complete (the old Settings tab's files, copy members and 13 keys removed)
+Progress: [█████████░] 91%
 
 **Current Phase:** 13
 **Current Phase Name:** Settings
@@ -89,6 +89,7 @@ Progress: [█████████░] 90%
 | Phase 13 P08 | 8min | 2 tasks | 2 files |
 | Phase 13 P11 | 5min | 2 tasks | 5 files |
 | Phase 13 P12 | 10min | 3 tasks | 10 files |
+| Phase 13 P13 | 6min | 3 tasks | 28 files |
 
 ## Accumulated Context
 
@@ -184,6 +185,9 @@ Progress: [█████████░] 90%
 - [Phase 13]: 13-12: The Settings stack and its SaveableStateHolder live in ControlPanel above the player and the guided page; a page that leaves the stack has its saved state removed (settleStack), and tapping Settings on a Settings page settles to the home
 - [Phase 13]: 13-12: ControlPanel also lost its unused val scope and the Toast and launch imports with the Save row; Phase 12's panel reads all three only in that row, so the 13-16 merge takes the removals cleanly
 - [Phase 13]: 13-12: At the 13-16 merge, pass 12-08's guide to SettingsHost in place of { guided = true }, and settle the Settings stack to the home in 12-08's LaunchedEffect(unpairs)
+- [Phase 13]: 13-13: LinkRow, LinkWords and GoesTo left ProductUi.kt with HelpScreen.kt and LicencesDialog.kt, their only callers; autoMirror stays for the onboarding
+- [Phase 13]: 13-13: PillPosition.alignment() is private in ConfirmationActivity.kt, its one caller, so the approval sheet keeps the pill's edge
+- [Phase 13]: 13-13: VOLUME_HINT, DELETE_FAILED, NOTHING_TO_DELETE, STANDARD, SHARPER, USB and WIFI stay, since in-file helpers main calls still read them; ic_file and ic_shield_half stay unread for the review
 
 ### Roadmap Evolution
 
@@ -278,6 +282,6 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 
 ## Session Continuity
 
-Last session: 2026-12-22T23:00:10.803Z
-Stopped at: Completed 13-12-PLAN.md
-Resume file: .planning/phases/13-settings/13-13-PLAN.md
+Last session: 2026-12-22T23:10:32.419Z
+Stopped at: Completed 13-13-PLAN.md
+Resume file: .planning/phases/13-settings/13-14-PLAN.md
