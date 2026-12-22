@@ -24,7 +24,7 @@ A coding agent completes a real cross-app task on the user's own Android phone o
 - [ ] Parity layer: Keystore vault, live-observe triggers, package-keyed memory, intent/deep-link capabilities, replay, injection classifier
 - [ ] Distribution: signed GitHub Release APK plus the ADB installer as the documented default
 - [ ] Mirror-page spike produces the measurement table (tokens, fidelity, latency, ref stability) and is not the product
-- [ ] Visual design follows the final designs in FSB PR #173, "While We Were Here", and since Phase 11 the phone app's screens follow the owner's own design of 2026-12-21 (`design/fsb/phone/`)
+- [ ] Visual design follows the final designs in FSB PR #173, "While We Were Here", and since Phase 11 the phone app's screens follow the owner's own design of 2026-12-21 (`design/fsb/phone/`), and since Phase 12 the onboarding follows the owner's design of 2026-12-22 (`design/fsb/onboarding/`)
 
 ### Out of Scope
 

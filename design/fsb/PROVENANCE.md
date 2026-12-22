@@ -72,3 +72,15 @@ The app's icons for these pages, in `android/app/src/main/res/drawable/`, are dr
 
 - Font Awesome Free icons, by Fonticons, Inc., CC BY 4.0 (`icons/fontawesome-LICENSE.txt`): `ic_back`, `ic_bug`, `ic_chart_line`, `ic_chevron`, `ic_code`, `ic_discord`, `ic_external`, `ic_file`, `ic_flask`, `ic_gavel`, `ic_help`, `ic_history`, `ic_life_ring`, `ic_robot`, `ic_rocket`, `ic_route`, `ic_scale`, `ic_shield_half`, `ic_webwright` and `ic_x`. Each file says so in its first comment.
 - The owner's own marks and line icons: `ic_check`, `ic_concierge`, `ic_download`, `ic_exit_full_screen`, `ic_full_screen`, `ic_lattice`, `ic_light`, `ic_lock`, `ic_lock_open`, `ic_no_recording`, `ic_phantomstream`, `ic_phantomstream_light`, `ic_play_badge`, `ic_qr`, `ic_scan_card`, `ic_trash` and `ic_version`.
+
+## Onboarding design
+
+`onboarding/` holds the owner's design for the app's first screens, handed over on 2026-12-22 as `FSB for Android onboarding.zip` (SHA-256 `bdbadb54cf13879d8841f0834fc081da34c594d74fb3fb480fba4578f215a9a6`). It replaces the pairing page, the scan screen and the review page, and it is the visual source for the onboarding since Phase 12. Where it and `phone/` differ on those screens, it wins.
+
+- `onboarding/html/`: one page per screen, dark as `<Name>.html` and light as `<Name>Light.html`, with every size, colour and word inline. 1 px is 1 dp on a 384 x 832 dp screen, and the `Small` pages are 360 x 640. `Main.html` and `LiveLight.html` play the whole onboarding: their script holds the flight engine (`camera()`) and the steps' state (`Component`), which the app follows.
+- `onboarding/screens.csv`: the list of screens and the page each belongs to.
+- `onboarding/README.md`: the design's own notes.
+
+As with `phone/`, the zip's PNG exports, its `index.html` and its editable sources are not in git, the files are byte for byte from the zip, and nothing in the app loads them. `html/assets/` carries the same fonts, licences and scripts as `phone/html/assets/`, byte for byte, and `agent-qr-code.webp`, the picture that stands in for the camera in the live pages.
+
+The screens grouped "In Android's settings", and the camera and notification questions, are Android's own screens, drawn to show the way through them. The app opens them; it does not draw them.

@@ -1,0 +1,75 @@
+﻿Page,Group,Screen,Theme,Picture,Web page,Source file,Width,Height
+Onboarding,Onboarding,"Onboarding, live",dark,screens/dark/01 Onboarding/01 Onboarding live.png,html/Main.html,source/Main.dc.html,384,832
+Onboarding,Onboarding,1 Welcome,dark,screens/dark/01 Onboarding/02 1 Welcome.png,html/Welcome.html,source/Welcome.dc.html,384,832
+Onboarding,Onboarding,2 Access,dark,screens/dark/01 Onboarding/03 2 Access.png,html/Access.html,source/Access.dc.html,384,832
+Onboarding,Onboarding,3 Pair,dark,screens/dark/01 Onboarding/04 3 Pair.png,html/Scan.html,source/Scan.dc.html,384,832
+Onboarding,Onboarding,4 Allow,dark,screens/dark/01 Onboarding/05 4 Allow.png,html/Allow.html,source/Allow.dc.html,384,832
+Onboarding,Onboarding,5 Done,dark,screens/dark/01 Onboarding/06 5 Done.png,html/Done.html,source/Done.dc.html,384,832
+Onboarding,Onboarding,"Onboarding, live",light,screens/light/01 Onboarding/01 Onboarding live.png,html/LiveLight.html,source/LiveLight.dc.html,384,832
+Onboarding,Onboarding,1 Welcome,light,screens/light/01 Onboarding/02 1 Welcome.png,html/WelcomeLight.html,source/WelcomeLight.dc.html,384,832
+Onboarding,Onboarding,2 Access,light,screens/light/01 Onboarding/03 2 Access.png,html/AccessLight.html,source/AccessLight.dc.html,384,832
+Onboarding,Onboarding,3 Pair,light,screens/light/01 Onboarding/04 3 Pair.png,html/ScanLight.html,source/ScanLight.dc.html,384,832
+Onboarding,Onboarding,4 Allow,light,screens/light/01 Onboarding/05 4 Allow.png,html/AllowLight.html,source/AllowLight.dc.html,384,832
+Onboarding,Onboarding,5 Done,light,screens/light/01 Onboarding/06 5 Done.png,html/DoneLight.html,source/DoneLight.dc.html,384,832
+Access: turn on FSB,In FSB,FSB is on,dark,screens/dark/02 Access turn on FSB/01 FSB is on.png,html/AccessOn.html,source/AccessOn.dc.html,384,832
+Access: turn on FSB,In FSB,Swiped on too early,dark,screens/dark/02 Access turn on FSB/02 Swiped on too early.png,html/AccessNudge.html,source/AccessNudge.dc.html,384,832
+Access: turn on FSB,In FSB,Notifications question,dark,screens/dark/02 Access turn on FSB/03 Notifications question.png,html/AskNotifications.html,source/AskNotifications.dc.html,384,832
+Access: turn on FSB,In FSB,FSB is on,light,screens/light/02 Access turn on FSB/01 FSB is on.png,html/AccessOnLight.html,source/AccessOnLight.dc.html,384,832
+Access: turn on FSB,In FSB,Swiped on too early,light,screens/light/02 Access turn on FSB/02 Swiped on too early.png,html/AccessNudgeLight.html,source/AccessNudgeLight.dc.html,384,832
+Access: turn on FSB,In FSB,Notifications question,light,screens/light/02 Access turn on FSB/03 Notifications question.png,html/AskNotificationsLight.html,source/AskNotificationsLight.dc.html,384,832
+Access: turn on FSB,In Android’s settings,Accessibility,dark,screens/dark/02 Access turn on FSB/04 Accessibility.png,html/AndroidList.html,source/AndroidList.dc.html,384,832
+Access: turn on FSB,In Android’s settings,FSB’s switch,dark,screens/dark/02 Access turn on FSB/05 FSBs switch.png,html/AndroidSwitch.html,source/AndroidSwitch.dc.html,384,832
+Access: turn on FSB,In Android’s settings,Android’s question,dark,screens/dark/02 Access turn on FSB/06 Androids question.png,html/AndroidAsk.html,source/AndroidAsk.dc.html,384,832
+Access: turn on FSB,In Android’s settings,Switch blocked,dark,screens/dark/02 Access turn on FSB/07 Switch blocked.png,html/AndroidBlocked.html,source/AndroidBlocked.dc.html,384,832
+Access: turn on FSB,In Android’s settings,App info,dark,screens/dark/02 Access turn on FSB/08 App info.png,html/AndroidInfo.html,source/AndroidInfo.dc.html,384,832
+Access: turn on FSB,In Android’s settings,Accessibility,light,screens/light/02 Access turn on FSB/04 Accessibility.png,html/AndroidListLight.html,source/AndroidListLight.dc.html,384,832
+Access: turn on FSB,In Android’s settings,FSB’s switch,light,screens/light/02 Access turn on FSB/05 FSBs switch.png,html/AndroidSwitchLight.html,source/AndroidSwitchLight.dc.html,384,832
+Access: turn on FSB,In Android’s settings,Android’s question,light,screens/light/02 Access turn on FSB/06 Androids question.png,html/AndroidAskLight.html,source/AndroidAskLight.dc.html,384,832
+Access: turn on FSB,In Android’s settings,Switch blocked,light,screens/light/02 Access turn on FSB/07 Switch blocked.png,html/AndroidBlockedLight.html,source/AndroidBlockedLight.dc.html,384,832
+Access: turn on FSB,In Android’s settings,App info,light,screens/light/02 Access turn on FSB/08 App info.png,html/AndroidInfoLight.html,source/AndroidInfoLight.dc.html,384,832
+"Pair: ask, then scan",Scanning,Camera question,dark,screens/dark/03 Pair ask then scan/01 Camera question.png,html/AskCamera.html,source/AskCamera.dc.html,384,832
+"Pair: ask, then scan",Scanning,Looking,dark,screens/dark/03 Pair ask then scan/02 Looking.png,html/ScanLooking.html,source/ScanLooking.dc.html,384,832
+"Pair: ask, then scan",Scanning,Code read,dark,screens/dark/03 Pair ask then scan/03 Code read.png,html/ScanRead.html,source/ScanRead.dc.html,384,832
+"Pair: ask, then scan",Scanning,Camera question,light,screens/light/03 Pair ask then scan/01 Camera question.png,html/AskCameraLight.html,source/AskCameraLight.dc.html,384,832
+"Pair: ask, then scan",Scanning,Looking,light,screens/light/03 Pair ask then scan/02 Looking.png,html/ScanLookingLight.html,source/ScanLookingLight.dc.html,384,832
+"Pair: ask, then scan",Scanning,Code read,light,screens/light/03 Pair ask then scan/03 Code read.png,html/ScanReadLight.html,source/ScanReadLight.dc.html,384,832
+"Pair: ask, then scan",When it can’t,Invalid or expired code,dark,screens/dark/03 Pair ask then scan/04 Invalid or expired code.png,html/ScanOld.html,source/ScanOld.dc.html,384,832
+"Pair: ask, then scan",When it can’t,Camera not allowed,dark,screens/dark/03 Pair ask then scan/05 Camera not allowed.png,html/ScanNoCamera.html,source/ScanNoCamera.dc.html,384,832
+"Pair: ask, then scan",When it can’t,Camera turned off for FSB,dark,screens/dark/03 Pair ask then scan/06 Camera turned off for FSB.png,html/ScanCameraOff.html,source/ScanCameraOff.dc.html,384,832
+"Pair: ask, then scan",When it can’t,Camera failed,dark,screens/dark/03 Pair ask then scan/07 Camera failed.png,html/ScanFailed.html,source/ScanFailed.dc.html,384,832
+"Pair: ask, then scan",When it can’t,Invalid or expired code,light,screens/light/03 Pair ask then scan/04 Invalid or expired code.png,html/ScanOldLight.html,source/ScanOldLight.dc.html,384,832
+"Pair: ask, then scan",When it can’t,Camera not allowed,light,screens/light/03 Pair ask then scan/05 Camera not allowed.png,html/ScanNoCameraLight.html,source/ScanNoCameraLight.dc.html,384,832
+"Pair: ask, then scan",When it can’t,Camera turned off for FSB,light,screens/light/03 Pair ask then scan/06 Camera turned off for FSB.png,html/ScanCameraOffLight.html,source/ScanCameraOffLight.dc.html,384,832
+"Pair: ask, then scan",When it can’t,Camera failed,light,screens/light/03 Pair ask then scan/07 Camera failed.png,html/ScanFailedLight.html,source/ScanFailedLight.dc.html,384,832
+Allow: the computer,Pairing,Over the USB cable,dark,screens/dark/04 Allow the computer/01 Over the USB cable.png,html/AllowUsb.html,source/AllowUsb.dc.html,384,832
+Allow: the computer,Pairing,Pairing,dark,screens/dark/04 Allow the computer/02 Pairing.png,html/AllowPairing.html,source/AllowPairing.dc.html,384,832
+Allow: the computer,Pairing,Paired,dark,screens/dark/04 Allow the computer/03 Paired.png,html/AllowPaired.html,source/AllowPaired.dc.html,384,832
+Allow: the computer,Pairing,Over the USB cable,light,screens/light/04 Allow the computer/01 Over the USB cable.png,html/AllowUsbLight.html,source/AllowUsbLight.dc.html,384,832
+Allow: the computer,Pairing,Pairing,light,screens/light/04 Allow the computer/02 Pairing.png,html/AllowPairingLight.html,source/AllowPairingLight.dc.html,384,832
+Allow: the computer,Pairing,Paired,light,screens/light/04 Allow the computer/03 Paired.png,html/AllowPairedLight.html,source/AllowPairedLight.dc.html,384,832
+Allow: the computer,When it can’t,Code expired,dark,screens/dark/04 Allow the computer/04 Code expired.png,html/AllowExpired.html,source/AllowExpired.dc.html,384,832
+Allow: the computer,When it can’t,Computer out of reach,dark,screens/dark/04 Allow the computer/05 Computer out of reach.png,html/AllowLost.html,source/AllowLost.dc.html,384,832
+Allow: the computer,When it can’t,Code expired,light,screens/light/04 Allow the computer/04 Code expired.png,html/AllowExpiredLight.html,source/AllowExpiredLight.dc.html,384,832
+Allow: the computer,When it can’t,Computer out of reach,light,screens/light/04 Allow the computer/05 Computer out of reach.png,html/AllowLostLight.html,source/AllowLostLight.dc.html,384,832
+Done,Done,FSB opened,dark,screens/dark/05 Done/01 FSB opened.png,html/DoneOpen.html,source/DoneOpen.dc.html,384,832
+Done,Done,Setup skipped,dark,screens/dark/05 Done/02 Setup skipped.png,html/DoneSkipped.html,source/DoneSkipped.dc.html,384,832
+Done,Done,FSB opened,light,screens/light/05 Done/01 FSB opened.png,html/DoneOpenLight.html,source/DoneOpenLight.dc.html,384,832
+Done,Done,Setup skipped,light,screens/light/05 Done/02 Setup skipped.png,html/DoneSkippedLight.html,source/DoneSkippedLight.dc.html,384,832
+"Motion, frame by frame",Diving through the button,"Get started, 0.16 s",dark,screens/dark/06 Motion frame by frame/01 Get started 0.16 s.png,html/Through1.html,source/Through1.dc.html,384,832
+"Motion, frame by frame",Diving through the button,"Get started, 0.28 s",dark,screens/dark/06 Motion frame by frame/02 Get started 0.28 s.png,html/Through2.html,source/Through2.dc.html,384,832
+"Motion, frame by frame",Diving through the button,"Get started, 0.38 s",dark,screens/dark/06 Motion frame by frame/03 Get started 0.38 s.png,html/Through3.html,source/Through3.dc.html,384,832
+"Motion, frame by frame",Diving through the button,"Get started, 0.48 s",dark,screens/dark/06 Motion frame by frame/04 Get started 0.48 s.png,html/Through4.html,source/Through4.dc.html,384,832
+"Motion, frame by frame",Diving through the button,"Get started, 0.62 s",dark,screens/dark/06 Motion frame by frame/05 Get started 0.62 s.png,html/Through5.html,source/Through5.dc.html,384,832
+"Motion, frame by frame",Under a finger,"Swipe, half way",dark,screens/dark/06 Motion frame by frame/06 Swipe half way.png,html/SwipeHalf.html,source/SwipeHalf.dc.html,384,832
+"Motion, frame by frame",Under a finger,"Swipe, not allowed yet",dark,screens/dark/06 Motion frame by frame/07 Swipe not allowed yet.png,html/SwipeBlocked.html,source/SwipeBlocked.dc.html,384,832
+"Motion, frame by frame",Under a finger,Thumb on the step rail,dark,screens/dark/06 Motion frame by frame/08 Thumb on the step rail.png,html/RailSlide.html,source/RailSlide.dc.html,384,832
+"Motion, frame by frame",Diving through the code,"Code read, 0.20 s",dark,screens/dark/06 Motion frame by frame/09 Code read 0.20 s.png,html/Code1.html,source/Code1.dc.html,384,832
+"Motion, frame by frame",Diving through the code,"Code read, 0.30 s",dark,screens/dark/06 Motion frame by frame/10 Code read 0.30 s.png,html/Code2.html,source/Code2.dc.html,384,832
+"Motion, frame by frame",Diving through the code,"Code read, 0.38 s",dark,screens/dark/06 Motion frame by frame/11 Code read 0.38 s.png,html/Code3.html,source/Code3.dc.html,384,832
+"Motion, frame by frame",Diving through the code,"Code read, 0.46 s",dark,screens/dark/06 Motion frame by frame/12 Code read 0.46 s.png,html/Code4.html,source/Code4.dc.html,384,832
+"Motion, frame by frame",Diving through the code,"Code read, 0.58 s",dark,screens/dark/06 Motion frame by frame/13 Code read 0.58 s.png,html/Code5.html,source/Code5.dc.html,384,832
+"Small phone, 360 x 640","It shrinks to fit, and never scrolls",Welcome,dark,screens/dark/07 Small phone 360 x 640/01 Welcome.png,html/SmallWelcome.html,source/SmallWelcome.dc.html,360,640
+"Small phone, 360 x 640","It shrinks to fit, and never scrolls",Access,dark,screens/dark/07 Small phone 360 x 640/02 Access.png,html/SmallAccess.html,source/SmallAccess.dc.html,360,640
+"Small phone, 360 x 640","It shrinks to fit, and never scrolls",Pair,dark,screens/dark/07 Small phone 360 x 640/03 Pair.png,html/SmallScan.html,source/SmallScan.dc.html,360,640
+"Small phone, 360 x 640","It shrinks to fit, and never scrolls",Allow,dark,screens/dark/07 Small phone 360 x 640/04 Allow.png,html/SmallAllow.html,source/SmallAllow.dc.html,360,640
+"Small phone, 360 x 640","It shrinks to fit, and never scrolls",Done,dark,screens/dark/07 Small phone 360 x 640/05 Done.png,html/SmallDone.html,source/SmallDone.dc.html,360,640
