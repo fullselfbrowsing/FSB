@@ -20,9 +20,6 @@
     <string name="shell_tab_sessions">Sessions</string>
     <string name="shell_tab_safeguard">Safeguard</string>
     <string name="shell_tab_settings">Settings</string>
-    <string name="shell_unsaved">Unsaved changes</string>
-    <string name="shell_discard">Discard</string>
-    <string name="shell_saved">Settings saved</string>
 
     <string name="status_bound">Bound</string>
     <string name="status_paused">Paused</string>
@@ -356,15 +353,10 @@
     </plurals>
 
     <string name="settings_appearance">Appearance</string>
-    <string name="settings_connection">Connection</string>
     <string name="settings_agent">Agent and safety</string>
-    <string name="settings_privacy">Privacy and developer</string>
-    <string name="settings_data">App and data</string>
-    <string name="settings_help">Help and legal</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_highlights">Animated action highlights</string>
     <string name="settings_ripples">Tap ripples</string>
-    <string name="settings_listed_as">Listed on the terminal as</string>
     <string name="settings_paired_over">Paired over</string>
     <string name="settings_address">Address</string>
     <string name="settings_binding_expires">Binding expires</string>
@@ -386,7 +378,6 @@
     <string name="settings_unpair_again_fsb_off">To use the agent again, turn FSB on and scan a new code.</string>
     <string name="settings_record">Record sessions</string>
     <string name="settings_detail">Detail</string>
-    <string name="settings_detail_hint">Sharper is 1080 px wide instead of 720 px and takes more storage.</string>
     <string name="settings_keep">Keep recordings for</string>
     <string name="settings_keep_hint">At most 30 sessions are kept.</string>
     <string name="settings_storage">Storage limit</string>
@@ -429,7 +420,6 @@
     <string name="settings_install_id_copied">Install ID copied</string>
     <string name="settings_debug">Debug mode</string>
     <string name="settings_debug_hint">Writes detailed logs for troubleshooting.</string>
-    <string name="settings_debug_hint_on">Tool names, results, timings and connection events. No screen content or typed text. Turning this off deletes the logs.</string>
     <string name="settings_export_logs">Export logs</string>
     <string name="settings_logs_exported">Logs exported</string>
     <string name="settings_logs_export_failed">Log export failed</string>
@@ -440,7 +430,6 @@
     <string name="settings_usage_reset">Usage metrics reset</string>
     <string name="settings_notifications">Notifications</string>
     <string name="settings_no_settings_page">This phone could not open that settings page.</string>
-    <string name="settings_help_caption">Guides, issues, research and community</string>
     <string name="settings_legal">Legal posture</string>
     <string name="settings_legal_caption">Automation, audit retention and consent</string>
     <string name="settings_no_browser">This phone could not open that page.</string>
@@ -494,7 +483,6 @@
     <string name="settings_licence_unreadable">This licence text could not be read on this phone.</string>
 
     <string name="help_title">Help</string>
-    <string name="help_back">Back to Settings</string>
     <string name="help_start">Getting started</string>
     <string name="help_start_caption">Learn the basics</string>
     <string name="help_setup">Guided setup</string>
@@ -529,7 +517,6 @@
 
     <string name="licences_title">Open-source licences</string>
     <string name="licences_caption">What FSB is built with</string>
-    <string name="licences_close">Close</string>
 
     <string name="vault_title">Vault</string>
     <string name="vault_intro">Logins and cards FSB can fill for you. Encrypted on this phone, in the KeePass format.</string>

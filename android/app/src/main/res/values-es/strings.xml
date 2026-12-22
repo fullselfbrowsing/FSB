@@ -20,9 +20,6 @@
     <string name="shell_tab_sessions">Sesiones</string>
     <string name="shell_tab_safeguard">Protección</string>
     <string name="shell_tab_settings">Ajustes</string>
-    <string name="shell_unsaved">Cambios sin guardar</string>
-    <string name="shell_discard">Descartar</string>
-    <string name="shell_saved">Ajustes guardados</string>
 
     <string name="status_bound">Vinculado</string>
     <string name="status_paused">En pausa</string>
@@ -362,15 +359,10 @@
     </plurals>
 
     <string name="settings_appearance">Apariencia</string>
-    <string name="settings_connection">Conexión</string>
     <string name="settings_agent">Agente y seguridad</string>
-    <string name="settings_privacy">Privacidad y desarrollo</string>
-    <string name="settings_data">App y datos</string>
-    <string name="settings_help">Ayuda y legal</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_highlights">Resaltes animados de las acciones</string>
     <string name="settings_ripples">Ondas al tocar</string>
-    <string name="settings_listed_as">Aparece en el terminal como</string>
     <string name="settings_paired_over">Vinculado por</string>
     <string name="settings_address">Dirección</string>
     <string name="settings_binding_expires">La vinculación caduca</string>
@@ -392,7 +384,6 @@
     <string name="settings_unpair_again_fsb_off">Para volver a usar el agente, activa FSB y escanea un código nuevo.</string>
     <string name="settings_record">Grabar sesiones</string>
     <string name="settings_detail">Detalle</string>
-    <string name="settings_detail_hint">Más nítido tiene 1080 px de ancho en lugar de 720 px y ocupa más espacio.</string>
     <string name="settings_keep">Conservar grabaciones</string>
     <string name="settings_keep_hint">Se conservan 30 sesiones como máximo.</string>
     <string name="settings_storage">Límite de almacenamiento</string>
@@ -435,7 +426,6 @@
     <string name="settings_install_id_copied">ID de instalación copiado</string>
     <string name="settings_debug">Modo de depuración</string>
     <string name="settings_debug_hint">Escribe registros detallados para resolver problemas.</string>
-    <string name="settings_debug_hint_on">Nombres de herramientas, resultados, tiempos y eventos de conexión. Sin contenido de la pantalla ni texto escrito. Al desactivarlo se eliminan los registros.</string>
     <string name="settings_export_logs">Exportar registros</string>
     <string name="settings_logs_exported">Registros exportados</string>
     <string name="settings_logs_export_failed">No se pudieron exportar los registros</string>
@@ -446,7 +436,6 @@
     <string name="settings_usage_reset">Métricas de uso restablecidas</string>
     <string name="settings_notifications">Notificaciones</string>
     <string name="settings_no_settings_page">Este teléfono no pudo abrir esa página de ajustes.</string>
-    <string name="settings_help_caption">Guías, problemas, investigación y comunidad</string>
     <string name="settings_legal">Postura legal</string>
     <string name="settings_legal_caption">Automatización, conservación de la auditoría y consentimiento</string>
     <string name="settings_no_browser">Este teléfono no pudo abrir esa página.</string>
@@ -502,7 +491,6 @@
     <string name="settings_licence_unreadable">No se pudo leer el texto de esta licencia en este teléfono.</string>
 
     <string name="help_title">Ayuda</string>
-    <string name="help_back">Volver a Ajustes</string>
     <string name="help_start">Primeros pasos</string>
     <string name="help_start_caption">Aprende lo básico</string>
     <string name="help_setup">Configuración guiada</string>
@@ -537,7 +525,6 @@
 
     <string name="licences_title">Licencias de código abierto</string>
     <string name="licences_caption">Con qué está hecho FSB</string>
-    <string name="licences_close">Cerrar</string>
 
     <string name="vault_title">Bóveda</string>
     <string name="vault_intro">Inicios de sesión y tarjetas que FSB puede rellenar por ti. Cifrados en este teléfono, en formato KeePass.</string>

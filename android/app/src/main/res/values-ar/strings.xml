@@ -20,9 +20,6 @@
     <string name="shell_tab_sessions">الجلسات</string>
     <string name="shell_tab_safeguard">الحماية</string>
     <string name="shell_tab_settings">الإعدادات</string>
-    <string name="shell_unsaved">تغييرات غير محفوظة</string>
-    <string name="shell_discard">تجاهل</string>
-    <string name="shell_saved">تم حفظ الإعدادات</string>
 
     <string name="status_bound">مقترن</string>
     <string name="status_paused">متوقف مؤقتًا</string>
@@ -380,15 +377,10 @@
     </plurals>
 
     <string name="settings_appearance">المظهر</string>
-    <string name="settings_connection">الاتصال</string>
     <string name="settings_agent">الوكيل والأمان</string>
-    <string name="settings_privacy">الخصوصية والمطوّر</string>
-    <string name="settings_data">التطبيق والبيانات</string>
-    <string name="settings_help">المساعدة والمعلومات القانونية</string>
     <string name="settings_theme">السمة</string>
     <string name="settings_highlights">تمييز متحرك للإجراءات</string>
     <string name="settings_ripples">تموّجات النقر</string>
-    <string name="settings_listed_as">الاسم في الطرفية</string>
     <string name="settings_paired_over">الاقتران عبر</string>
     <string name="settings_address">العنوان</string>
     <string name="settings_binding_expires">ينتهي الاقتران</string>
@@ -410,7 +402,6 @@
     <string name="settings_unpair_again_fsb_off">لاستخدام الوكيل مجددًا، فعّل FSB وامسح رمزًا جديدًا.</string>
     <string name="settings_record">تسجيل الجلسات</string>
     <string name="settings_detail">التفاصيل</string>
-    <string name="settings_detail_hint">عرض \"أوضح\" هو 1080 بكسل بدلاً من 720 بكسل ويشغل مساحة أكبر.</string>
     <string name="settings_keep">الاحتفاظ بالتسجيلات لمدة</string>
     <string name="settings_keep_hint">يُحتفظ بـ 30 جلسة كحد أقصى.</string>
     <string name="settings_storage">حد مساحة التخزين</string>
@@ -453,7 +444,6 @@
     <string name="settings_install_id_copied">تم نسخ معرّف التثبيت</string>
     <string name="settings_debug">وضع تصحيح الأخطاء</string>
     <string name="settings_debug_hint">يكتب سجلات مفصّلة لتحديد المشاكل وحلّها.</string>
-    <string name="settings_debug_hint_on">أسماء الأدوات والنتائج والأوقات وأحداث الاتصال. بلا محتوى الشاشة أو نص مكتوب. يؤدي الإيقاف إلى حذف السجلات.</string>
     <string name="settings_export_logs">تصدير السجلات</string>
     <string name="settings_logs_exported">تم تصدير السجلات</string>
     <string name="settings_logs_export_failed">تعذّر تصدير السجلات</string>
@@ -464,7 +454,6 @@
     <string name="settings_usage_reset">تمت إعادة ضبط مقاييس الاستخدام</string>
     <string name="settings_notifications">الإشعارات</string>
     <string name="settings_no_settings_page">تعذّر على هذا الهاتف فتح صفحة الإعدادات هذه.</string>
-    <string name="settings_help_caption">أدلة ومشاكل وأبحاث ومجتمع</string>
     <string name="settings_legal">الموقف القانوني</string>
     <string name="settings_legal_caption">الأتمتة والاحتفاظ بسجلات التدقيق والموافقة</string>
     <string name="settings_no_browser">تعذّر على هذا الهاتف فتح هذه الصفحة.</string>
@@ -526,7 +515,6 @@
     <string name="settings_licence_unreadable">تعذّرت قراءة نص هذا الترخيص على هذا الهاتف.</string>
 
     <string name="help_title">المساعدة</string>
-    <string name="help_back">الرجوع إلى الإعدادات</string>
     <string name="help_start">البدء</string>
     <string name="help_start_caption">تعلّم الأساسيات</string>
     <string name="help_setup">الإعداد الموجَّه</string>
@@ -561,7 +549,6 @@
 
     <string name="licences_title">تراخيص المصادر المفتوحة</string>
     <string name="licences_caption">المكوّنات التي بُني بها FSB</string>
-    <string name="licences_close">إغلاق</string>
 
     <string name="vault_title">الخزنة</string>
     <string name="vault_intro">بيانات تسجيل دخول وبطاقات يمكن لـ FSB تعبئتها لك. مشفّرة على هذا الهاتف بتنسيق KeePass.</string>

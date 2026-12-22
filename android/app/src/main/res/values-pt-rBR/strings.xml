@@ -20,9 +20,6 @@
     <string name="shell_tab_sessions">Sessões</string>
     <string name="shell_tab_safeguard">Proteção</string>
     <string name="shell_tab_settings">Configurações</string>
-    <string name="shell_unsaved">Alterações não salvas</string>
-    <string name="shell_discard">Descartar</string>
-    <string name="shell_saved">Configurações salvas</string>
 
     <string name="status_bound">Pareado</string>
     <string name="status_paused">Pausado</string>
@@ -362,15 +359,10 @@
     </plurals>
 
     <string name="settings_appearance">Aparência</string>
-    <string name="settings_connection">Conexão</string>
     <string name="settings_agent">Agente e segurança</string>
-    <string name="settings_privacy">Privacidade e desenvolvimento</string>
-    <string name="settings_data">App e dados</string>
-    <string name="settings_help">Ajuda e termos legais</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_highlights">Destaques animados de ações</string>
     <string name="settings_ripples">Ondas ao tocar</string>
-    <string name="settings_listed_as">Nome no terminal</string>
     <string name="settings_paired_over">Pareado por</string>
     <string name="settings_address">Endereço</string>
     <string name="settings_binding_expires">O pareamento expira</string>
@@ -392,7 +384,6 @@
     <string name="settings_unpair_again_fsb_off">Para usar o agente de novo, ative o FSB e leia um código novo.</string>
     <string name="settings_record">Gravar sessões</string>
     <string name="settings_detail">Detalhe</string>
-    <string name="settings_detail_hint">Mais nítido tem 1080 px de largura em vez de 720 px e ocupa mais espaço.</string>
     <string name="settings_keep">Manter gravações por</string>
     <string name="settings_keep_hint">No máximo 30 sessões são mantidas.</string>
     <string name="settings_storage">Limite de armazenamento</string>
@@ -435,7 +426,6 @@
     <string name="settings_install_id_copied">ID de instalação copiado</string>
     <string name="settings_debug">Modo de depuração</string>
     <string name="settings_debug_hint">Grava registros detalhados para resolver problemas.</string>
-    <string name="settings_debug_hint_on">Nomes de ferramentas, resultados, tempos e eventos de conexão. Sem conteúdo da tela ou texto digitado. Ao desativar, os registros são excluídos.</string>
     <string name="settings_export_logs">Exportar registros</string>
     <string name="settings_logs_exported">Registros exportados</string>
     <string name="settings_logs_export_failed">Falha ao exportar os registros</string>
@@ -446,7 +436,6 @@
     <string name="settings_usage_reset">Métricas de uso redefinidas</string>
     <string name="settings_notifications">Notificações</string>
     <string name="settings_no_settings_page">Este celular não conseguiu abrir essa página de configurações.</string>
-    <string name="settings_help_caption">Guias, problemas, pesquisa e comunidade</string>
     <string name="settings_legal">Posição jurídica</string>
     <string name="settings_legal_caption">Automação, retenção da auditoria e consentimento</string>
     <string name="settings_no_browser">Este celular não conseguiu abrir essa página.</string>
@@ -502,7 +491,6 @@
     <string name="settings_licence_unreadable">Não foi possível ler o texto desta licença neste celular.</string>
 
     <string name="help_title">Ajuda</string>
-    <string name="help_back">Voltar para Configurações</string>
     <string name="help_start">Primeiros passos</string>
     <string name="help_start_caption">Aprenda o básico</string>
     <string name="help_setup">Configuração guiada</string>
@@ -537,7 +525,6 @@
 
     <string name="licences_title">Licenças de código aberto</string>
     <string name="licences_caption">Com o que o FSB é feito</string>
-    <string name="licences_close">Fechar</string>
 
     <string name="vault_title">Cofre</string>
     <string name="vault_intro">Logins e cartões que o FSB pode preencher para você. Criptografados neste celular, no formato KeePass.</string>

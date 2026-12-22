@@ -20,9 +20,6 @@
     <string name="shell_tab_sessions">Sesi</string>
     <string name="shell_tab_safeguard">Proteksi</string>
     <string name="shell_tab_settings">Setelan</string>
-    <string name="shell_unsaved">Perubahan belum disimpan</string>
-    <string name="shell_discard">Buang</string>
-    <string name="shell_saved">Setelan disimpan</string>
 
     <string name="status_bound">Tersambung</string>
     <string name="status_paused">Dijeda</string>
@@ -350,15 +347,10 @@
     </plurals>
 
     <string name="settings_appearance">Tampilan</string>
-    <string name="settings_connection">Koneksi</string>
     <string name="settings_agent">Agen dan keamanan</string>
-    <string name="settings_privacy">Privasi dan pengembang</string>
-    <string name="settings_data">Aplikasi dan data</string>
-    <string name="settings_help">Bantuan dan hukum</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_highlights">Animasi sorotan tindakan</string>
     <string name="settings_ripples">Riak ketukan</string>
-    <string name="settings_listed_as">Tercantum di terminal sebagai</string>
     <string name="settings_paired_over">Tersambung lewat</string>
     <string name="settings_address">Alamat</string>
     <string name="settings_binding_expires">Sambungan berakhir</string>
@@ -380,7 +372,6 @@
     <string name="settings_unpair_again_fsb_off">Untuk memakai agen lagi, aktifkan FSB dan pindai kode baru.</string>
     <string name="settings_record">Rekam sesi</string>
     <string name="settings_detail">Detail</string>
-    <string name="settings_detail_hint">Lebih tajam memiliki lebar 1080 px, bukan 720 px, dan memakan lebih banyak penyimpanan.</string>
     <string name="settings_keep">Simpan rekaman selama</string>
     <string name="settings_keep_hint">Paling banyak 30 sesi disimpan.</string>
     <string name="settings_storage">Batas penyimpanan</string>
@@ -423,7 +414,6 @@
     <string name="settings_install_id_copied">ID pemasangan disalin</string>
     <string name="settings_debug">Mode debug</string>
     <string name="settings_debug_hint">Menulis log terperinci untuk pemecahan masalah.</string>
-    <string name="settings_debug_hint_on">Nama alat, hasil, waktu, dan peristiwa koneksi. Tanpa isi layar atau teks yang diketik. Menonaktifkannya akan menghapus log.</string>
     <string name="settings_export_logs">Ekspor log</string>
     <string name="settings_logs_exported">Log diekspor</string>
     <string name="settings_logs_export_failed">Gagal mengekspor log</string>
@@ -434,7 +424,6 @@
     <string name="settings_usage_reset">Metrik penggunaan disetel ulang</string>
     <string name="settings_notifications">Notifikasi</string>
     <string name="settings_no_settings_page">Ponsel ini tidak dapat membuka halaman setelan itu.</string>
-    <string name="settings_help_caption">Panduan, masalah, riset, dan komunitas</string>
     <string name="settings_legal">Posisi hukum</string>
     <string name="settings_legal_caption">Otomatisasi, penyimpanan audit, dan persetujuan</string>
     <string name="settings_no_browser">Ponsel ini tidak dapat membuka halaman itu.</string>
@@ -486,7 +475,6 @@
     <string name="settings_licence_unreadable">Teks lisensi ini tidak dapat dibaca di ponsel ini.</string>
 
     <string name="help_title">Bantuan</string>
-    <string name="help_back">Kembali ke Setelan</string>
     <string name="help_start">Mulai menggunakan</string>
     <string name="help_start_caption">Pelajari dasar-dasarnya</string>
     <string name="help_setup">Penyiapan terpandu</string>
@@ -521,7 +509,6 @@
 
     <string name="licences_title">Lisensi sumber terbuka</string>
     <string name="licences_caption">Komponen pembangun FSB</string>
-    <string name="licences_close">Tutup</string>
 
     <string name="vault_title">Brankas</string>
     <string name="vault_intro">Login dan kartu yang dapat diisikan FSB untuk Anda. Dienkripsi di ponsel ini, dalam format KeePass.</string>

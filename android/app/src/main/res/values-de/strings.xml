@@ -20,9 +20,6 @@
     <string name="shell_tab_sessions">Sitzungen</string>
     <string name="shell_tab_safeguard">Schutz</string>
     <string name="shell_tab_settings">Einstellungen</string>
-    <string name="shell_unsaved">Nicht gespeicherte Änderungen</string>
-    <string name="shell_discard">Verwerfen</string>
-    <string name="shell_saved">Einstellungen gespeichert</string>
 
     <string name="status_bound">Gekoppelt</string>
     <string name="status_paused">Pausiert</string>
@@ -356,15 +353,10 @@
     </plurals>
 
     <string name="settings_appearance">Erscheinungsbild</string>
-    <string name="settings_connection">Verbindung</string>
     <string name="settings_agent">Agent und Sicherheit</string>
-    <string name="settings_privacy">Datenschutz und Entwicklung</string>
-    <string name="settings_data">App und Daten</string>
-    <string name="settings_help">Hilfe und Rechtliches</string>
     <string name="settings_theme">Design</string>
     <string name="settings_highlights">Animierte Aktionsmarkierungen</string>
     <string name="settings_ripples">Wellen beim Tippen</string>
-    <string name="settings_listed_as">Im Terminal aufgeführt als</string>
     <string name="settings_paired_over">Gekoppelt über</string>
     <string name="settings_address">Adresse</string>
     <string name="settings_binding_expires">Kopplung läuft ab</string>
@@ -386,7 +378,6 @@
     <string name="settings_unpair_again_fsb_off">Um den Agenten wieder zu nutzen, schalte FSB ein und scanne einen neuen Code.</string>
     <string name="settings_record">Sitzungen aufzeichnen</string>
     <string name="settings_detail">Detailgrad</string>
-    <string name="settings_detail_hint">Schärfer ist 1080 px statt 720 px breit und braucht mehr Speicherplatz.</string>
     <string name="settings_keep">Aufzeichnungen behalten</string>
     <string name="settings_keep_hint">Höchstens 30 Sitzungen werden behalten.</string>
     <string name="settings_storage">Speicherlimit</string>
@@ -429,7 +420,6 @@
     <string name="settings_install_id_copied">Installations-ID kopiert</string>
     <string name="settings_debug">Debug-Modus</string>
     <string name="settings_debug_hint">Schreibt ausführliche Protokolle zur Fehlersuche.</string>
-    <string name="settings_debug_hint_on">Tool-Namen, Ergebnisse, Zeiten und Verbindungsereignisse. Keine Bildschirminhalte oder geschriebener Text. Beim Ausschalten werden die Protokolle gelöscht.</string>
     <string name="settings_export_logs">Protokolle exportieren</string>
     <string name="settings_logs_exported">Protokolle exportiert</string>
     <string name="settings_logs_export_failed">Protokolle konnten nicht exportiert werden</string>
@@ -440,7 +430,6 @@
     <string name="settings_usage_reset">Nutzungswerte zurückgesetzt</string>
     <string name="settings_notifications">Benachrichtigungen</string>
     <string name="settings_no_settings_page">Dieses Smartphone konnte diese Einstellungsseite nicht öffnen.</string>
-    <string name="settings_help_caption">Anleitungen, Probleme, Forschung und Community</string>
     <string name="settings_legal">Rechtliche Haltung</string>
     <string name="settings_legal_caption">Automatisierung, Aufbewahrung des Protokolls und Einwilligung</string>
     <string name="settings_no_browser">Dieses Smartphone konnte diese Seite nicht öffnen.</string>
@@ -494,7 +483,6 @@
     <string name="settings_licence_unreadable">Dieser Lizenztext konnte auf diesem Smartphone nicht gelesen werden.</string>
 
     <string name="help_title">Hilfe</string>
-    <string name="help_back">Zurück zu den Einstellungen</string>
     <string name="help_start">Erste Schritte</string>
     <string name="help_start_caption">Lerne die Grundlagen</string>
     <string name="help_setup">Geführte Einrichtung</string>
@@ -529,7 +517,6 @@
 
     <string name="licences_title">Open-Source-Lizenzen</string>
     <string name="licences_caption">Womit FSB gebaut ist</string>
-    <string name="licences_close">Schließen</string>
 
     <string name="vault_title">Tresor</string>
     <string name="vault_intro">Anmeldedaten und Karten, die FSB für dich ausfüllen kann. Auf diesem Smartphone verschlüsselt, im KeePass-Format.</string>

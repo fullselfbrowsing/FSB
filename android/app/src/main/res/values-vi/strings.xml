@@ -20,9 +20,6 @@
     <string name="shell_tab_sessions">Phiên</string>
     <string name="shell_tab_safeguard">Bảo vệ</string>
     <string name="shell_tab_settings">Cài đặt</string>
-    <string name="shell_unsaved">Thay đổi chưa lưu</string>
-    <string name="shell_discard">Huỷ</string>
-    <string name="shell_saved">Đã lưu cài đặt</string>
 
     <string name="status_bound">Đã ghép nối</string>
     <string name="status_paused">Đã tạm dừng</string>
@@ -350,15 +347,10 @@
     </plurals>
 
     <string name="settings_appearance">Giao diện</string>
-    <string name="settings_connection">Kết nối</string>
     <string name="settings_agent">Tác nhân và an toàn</string>
-    <string name="settings_privacy">Quyền riêng tư và nhà phát triển</string>
-    <string name="settings_data">Ứng dụng và dữ liệu</string>
-    <string name="settings_help">Trợ giúp và pháp lý</string>
     <string name="settings_theme">Chủ đề</string>
     <string name="settings_highlights">Hiệu ứng làm nổi bật thao tác</string>
     <string name="settings_ripples">Gợn sóng khi chạm</string>
-    <string name="settings_listed_as">Tên trên terminal</string>
     <string name="settings_paired_over">Ghép nối qua</string>
     <string name="settings_address">Địa chỉ</string>
     <string name="settings_binding_expires">Ghép nối hết hạn</string>
@@ -380,7 +372,6 @@
     <string name="settings_unpair_again_fsb_off">Để dùng lại tác nhân, hãy bật FSB và quét mã mới.</string>
     <string name="settings_record">Ghi lại phiên</string>
     <string name="settings_detail">Chi tiết</string>
-    <string name="settings_detail_hint">Sắc nét hơn rộng 1080 px thay vì 720 px và tốn nhiều dung lượng hơn.</string>
     <string name="settings_keep">Giữ bản ghi trong</string>
     <string name="settings_keep_hint">Giữ tối đa 30 phiên.</string>
     <string name="settings_storage">Giới hạn dung lượng</string>
@@ -423,7 +414,6 @@
     <string name="settings_install_id_copied">Đã sao chép ID cài đặt</string>
     <string name="settings_debug">Chế độ gỡ lỗi</string>
     <string name="settings_debug_hint">Ghi nhật ký chi tiết để khắc phục sự cố.</string>
-    <string name="settings_debug_hint_on">Tên công cụ, kết quả, thời gian và sự kiện kết nối. Không có nội dung màn hình hay văn bản đã nhập. Tắt tuỳ chọn này sẽ xoá nhật ký.</string>
     <string name="settings_export_logs">Xuất nhật ký</string>
     <string name="settings_logs_exported">Đã xuất nhật ký</string>
     <string name="settings_logs_export_failed">Xuất nhật ký không thành công</string>
@@ -434,7 +424,6 @@
     <string name="settings_usage_reset">Đã đặt lại số liệu sử dụng</string>
     <string name="settings_notifications">Thông báo</string>
     <string name="settings_no_settings_page">Điện thoại này không mở được trang cài đặt đó.</string>
-    <string name="settings_help_caption">Hướng dẫn, vấn đề, nghiên cứu và cộng đồng</string>
     <string name="settings_legal">Quan điểm pháp lý</string>
     <string name="settings_legal_caption">Tự động hoá, lưu giữ dữ liệu kiểm tra và sự đồng ý</string>
     <string name="settings_no_browser">Điện thoại này không mở được trang đó.</string>
@@ -486,7 +475,6 @@
     <string name="settings_licence_unreadable">Không đọc được văn bản giấy phép này trên điện thoại này.</string>
 
     <string name="help_title">Trợ giúp</string>
-    <string name="help_back">Quay lại Cài đặt</string>
     <string name="help_start">Bắt đầu sử dụng</string>
     <string name="help_start_caption">Tìm hiểu những điều cơ bản</string>
     <string name="help_setup">Thiết lập có hướng dẫn</string>
@@ -521,7 +509,6 @@
 
     <string name="licences_title">Giấy phép nguồn mở</string>
     <string name="licences_caption">Các thành phần tạo nên FSB</string>
-    <string name="licences_close">Đóng</string>
 
     <string name="vault_title">Kho</string>
     <string name="vault_intro">Thông tin đăng nhập và thẻ mà FSB có thể điền giúp bạn. Được mã hoá trên điện thoại này, theo định dạng KeePass.</string>

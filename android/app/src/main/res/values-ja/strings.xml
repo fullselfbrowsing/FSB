@@ -20,9 +20,6 @@
     <string name="shell_tab_sessions">セッション</string>
     <string name="shell_tab_safeguard">保護</string>
     <string name="shell_tab_settings">設定</string>
-    <string name="shell_unsaved">未保存の変更</string>
-    <string name="shell_discard">破棄</string>
-    <string name="shell_saved">設定を保存しました</string>
 
     <string name="status_bound">ペア設定済み</string>
     <string name="status_paused">一時停止中</string>
@@ -350,15 +347,10 @@
     </plurals>
 
     <string name="settings_appearance">外観</string>
-    <string name="settings_connection">接続</string>
     <string name="settings_agent">エージェントと安全</string>
-    <string name="settings_privacy">プライバシーと開発者</string>
-    <string name="settings_data">アプリとデータ</string>
-    <string name="settings_help">ヘルプと法的情報</string>
     <string name="settings_theme">テーマ</string>
     <string name="settings_highlights">操作のアニメーション強調</string>
     <string name="settings_ripples">タップの波紋</string>
-    <string name="settings_listed_as">ターミナルでの表示名</string>
     <string name="settings_paired_over">ペア設定の方法</string>
     <string name="settings_address">アドレス</string>
     <string name="settings_binding_expires">ペア設定の期限</string>
@@ -380,7 +372,6 @@
     <string name="settings_unpair_again_fsb_off">エージェントをまた使うには、FSB をオンにして新しいコードをスキャンしてください。</string>
     <string name="settings_record">セッションを記録</string>
     <string name="settings_detail">画質</string>
-    <string name="settings_detail_hint">「高精細」は幅が 720 px ではなく 1080 px になり、より多くの容量を使います。</string>
     <string name="settings_keep">記録の保存期間</string>
     <string name="settings_keep_hint">保存するのは最大 30 セッションです。</string>
     <string name="settings_storage">保存容量の上限</string>
@@ -423,7 +414,6 @@
     <string name="settings_install_id_copied">インストール ID をコピーしました</string>
     <string name="settings_debug">デバッグモード</string>
     <string name="settings_debug_hint">問題を調べるための詳しいログを書き込みます。</string>
-    <string name="settings_debug_hint_on">ツール名、結果、時間、接続の状況。画面の内容や入力した文字は含みません。オフにするとログは削除されます。</string>
     <string name="settings_export_logs">ログをエクスポート</string>
     <string name="settings_logs_exported">ログをエクスポートしました</string>
     <string name="settings_logs_export_failed">ログをエクスポートできませんでした</string>
@@ -434,7 +424,6 @@
     <string name="settings_usage_reset">使用状況の集計をリセットしました</string>
     <string name="settings_notifications">通知</string>
     <string name="settings_no_settings_page">この設定ページを開けませんでした。</string>
-    <string name="settings_help_caption">ガイド、問題報告、調査、コミュニティ</string>
     <string name="settings_legal">法的な立場</string>
     <string name="settings_legal_caption">自動化、監査記録の保存、同意</string>
     <string name="settings_no_browser">このページを開けませんでした。</string>
@@ -486,7 +475,6 @@
     <string name="settings_licence_unreadable">このライセンスの本文はこのスマートフォンで読み込めませんでした。</string>
 
     <string name="help_title">ヘルプ</string>
-    <string name="help_back">設定に戻る</string>
     <string name="help_start">はじめに</string>
     <string name="help_start_caption">基本を学ぶ</string>
     <string name="help_setup">ガイド付きセットアップ</string>
@@ -521,7 +509,6 @@
 
     <string name="licences_title">オープンソースライセンス</string>
     <string name="licences_caption">FSB を構成するソフトウェア</string>
-    <string name="licences_close">閉じる</string>
 
     <string name="vault_title">保管庫</string>
     <string name="vault_intro">FSB が代わりに入力できるログインとカードです。KeePass 形式で、このスマートフォンに暗号化して保存します。</string>

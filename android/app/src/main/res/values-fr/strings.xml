@@ -20,9 +20,6 @@
     <string name="shell_tab_sessions">Sessions</string>
     <string name="shell_tab_safeguard">Protection</string>
     <string name="shell_tab_settings">Paramètres</string>
-    <string name="shell_unsaved">Modifications non enregistrées</string>
-    <string name="shell_discard">Ignorer</string>
-    <string name="shell_saved">Paramètres enregistrés</string>
 
     <string name="status_bound">Associé</string>
     <string name="status_paused">En pause</string>
@@ -362,15 +359,10 @@
     </plurals>
 
     <string name="settings_appearance">Apparence</string>
-    <string name="settings_connection">Connexion</string>
     <string name="settings_agent">Agent et sécurité</string>
-    <string name="settings_privacy">Confidentialité et développement</string>
-    <string name="settings_data">Appli et données</string>
-    <string name="settings_help">Aide et mentions légales</string>
     <string name="settings_theme">Thème</string>
     <string name="settings_highlights">Surbrillance animée des actions</string>
     <string name="settings_ripples">Ondes au toucher</string>
-    <string name="settings_listed_as">Nom dans le terminal</string>
     <string name="settings_paired_over">Associé par</string>
     <string name="settings_address">Adresse</string>
     <string name="settings_binding_expires">L\'association expire</string>
@@ -392,7 +384,6 @@
     <string name="settings_unpair_again_fsb_off">Pour utiliser l\'agent à nouveau, activez FSB et scannez un nouveau code.</string>
     <string name="settings_record">Enregistrer les sessions</string>
     <string name="settings_detail">Niveau de détail</string>
-    <string name="settings_detail_hint">Plus net fait 1080 px de large au lieu de 720 px et prend plus de place.</string>
     <string name="settings_keep">Garder les enregistrements</string>
     <string name="settings_keep_hint">30 sessions au maximum sont gardées.</string>
     <string name="settings_storage">Limite de stockage</string>
@@ -435,7 +426,6 @@
     <string name="settings_install_id_copied">ID d\'installation copié</string>
     <string name="settings_debug">Mode débogage</string>
     <string name="settings_debug_hint">Écrit des journaux détaillés pour le dépannage.</string>
-    <string name="settings_debug_hint_on">Noms d\'outils, résultats, durées et événements de connexion. Pas de contenu d\'écran ni de texte saisi. La désactivation supprime les journaux.</string>
     <string name="settings_export_logs">Exporter les journaux</string>
     <string name="settings_logs_exported">Journaux exportés</string>
     <string name="settings_logs_export_failed">Échec de l\'exportation des journaux</string>
@@ -446,7 +436,6 @@
     <string name="settings_usage_reset">Mesures d\'utilisation réinitialisées</string>
     <string name="settings_notifications">Notifications</string>
     <string name="settings_no_settings_page">Ce téléphone n\'a pas pu ouvrir cette page des paramètres.</string>
-    <string name="settings_help_caption">Guides, problèmes, recherche et communauté</string>
     <string name="settings_legal">Position juridique</string>
     <string name="settings_legal_caption">Automatisation, conservation de l\'audit et consentement</string>
     <string name="settings_no_browser">Ce téléphone n\'a pas pu ouvrir cette page.</string>
@@ -502,7 +491,6 @@
     <string name="settings_licence_unreadable">Le texte de cette licence n\'a pas pu être lu sur ce téléphone.</string>
 
     <string name="help_title">Aide</string>
-    <string name="help_back">Retour aux paramètres</string>
     <string name="help_start">Premiers pas</string>
     <string name="help_start_caption">Apprenez les bases</string>
     <string name="help_setup">Configuration guidée</string>
@@ -537,7 +525,6 @@
 
     <string name="licences_title">Licences open source</string>
     <string name="licences_caption">Ce qui compose FSB</string>
-    <string name="licences_close">Fermer</string>
 
     <string name="vault_title">Coffre-fort</string>
     <string name="vault_intro">Identifiants et cartes que FSB peut remplir pour vous. Chiffrés sur ce téléphone, au format KeePass.</string>

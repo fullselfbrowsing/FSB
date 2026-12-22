@@ -20,9 +20,6 @@
     <string name="shell_tab_sessions">סשנים</string>
     <string name="shell_tab_safeguard">הגנה</string>
     <string name="shell_tab_settings">הגדרות</string>
-    <string name="shell_unsaved">יש שינויים שלא נשמרו</string>
-    <string name="shell_discard">ביטול השינויים</string>
-    <string name="shell_saved">ההגדרות נשמרו</string>
 
     <string name="status_bound">מחובר</string>
     <string name="status_paused">מושהה</string>
@@ -362,15 +359,10 @@
     </plurals>
 
     <string name="settings_appearance">מראה</string>
-    <string name="settings_connection">חיבור</string>
     <string name="settings_agent">סוכן ובטיחות</string>
-    <string name="settings_privacy">פרטיות ופיתוח</string>
-    <string name="settings_data">אפליקציה ונתונים</string>
-    <string name="settings_help">עזרה ומידע משפטי</string>
     <string name="settings_theme">ערכת נושא</string>
     <string name="settings_highlights">הדגשות מונפשות של פעולות</string>
     <string name="settings_ripples">אדוות הקשה</string>
-    <string name="settings_listed_as">השם בטרמינל</string>
     <string name="settings_paired_over">אופן ההתאמה</string>
     <string name="settings_address">כתובת</string>
     <string name="settings_binding_expires">ההתאמה תפוג</string>
@@ -392,7 +384,6 @@
     <string name="settings_unpair_again_fsb_off">כדי להשתמש שוב בסוכן, הפעילו את FSB וסרקו קוד חדש.</string>
     <string name="settings_record">הקלטת סשנים</string>
     <string name="settings_detail">רמת פירוט</string>
-    <string name="settings_detail_hint">\"חד יותר\" הוא ברוחב ⁦1080 px⁩ במקום ⁦720 px⁩ ותופס יותר מקום.</string>
     <string name="settings_keep">שמירת הקלטות למשך</string>
     <string name="settings_keep_hint">נשמרים 30 סשנים לכל היותר.</string>
     <string name="settings_storage">מגבלת אחסון</string>
@@ -435,7 +426,6 @@
     <string name="settings_install_id_copied">מזהה ההתקנה הועתק</string>
     <string name="settings_debug">מצב ניפוי באגים</string>
     <string name="settings_debug_hint">כותב יומנים מפורטים לפתרון בעיות.</string>
-    <string name="settings_debug_hint_on">שמות כלים, תוצאות, זמנים ואירועי חיבור. בלי תוכן מסך או טקסט שהוקלד. כיבוי מוחק את היומנים.</string>
     <string name="settings_export_logs">ייצוא היומנים</string>
     <string name="settings_logs_exported">היומנים יוצאו</string>
     <string name="settings_logs_export_failed">ייצוא היומנים נכשל</string>
@@ -446,7 +436,6 @@
     <string name="settings_usage_reset">מדדי השימוש אופסו</string>
     <string name="settings_notifications">התראות</string>
     <string name="settings_no_settings_page">הטלפון הזה לא הצליח לפתוח את דף ההגדרות.</string>
-    <string name="settings_help_caption">מדריכים, תקלות, מחקר וקהילה</string>
     <string name="settings_legal">עמדה משפטית</string>
     <string name="settings_legal_caption">אוטומציה, שמירת נתוני ביקורת והסכמה</string>
     <string name="settings_no_browser">הטלפון הזה לא הצליח לפתוח את הדף.</string>
@@ -502,7 +491,6 @@
     <string name="settings_licence_unreadable">לא ניתן היה לקרוא את טקסט הרישיון הזה בטלפון הזה.</string>
 
     <string name="help_title">עזרה</string>
-    <string name="help_back">חזרה להגדרות</string>
     <string name="help_start">תחילת העבודה</string>
     <string name="help_start_caption">הכרת היסודות</string>
     <string name="help_setup">הגדרה מודרכת</string>
@@ -537,7 +525,6 @@
 
     <string name="licences_title">רישיונות קוד פתוח</string>
     <string name="licences_caption">ממה FSB בנוי</string>
-    <string name="licences_close">סגירה</string>
 
     <string name="vault_title">כספת</string>
     <string name="vault_intro">פרטי התחברות וכרטיסים ש-FSB יכול למלא עבורכם. מוצפנים בטלפון הזה, בפורמט KeePass.</string>

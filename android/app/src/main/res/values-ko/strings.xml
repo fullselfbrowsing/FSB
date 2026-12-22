@@ -20,9 +20,6 @@
     <string name="shell_tab_sessions">세션</string>
     <string name="shell_tab_safeguard">보호</string>
     <string name="shell_tab_settings">설정</string>
-    <string name="shell_unsaved">저장하지 않은 변경사항</string>
-    <string name="shell_discard">버리기</string>
-    <string name="shell_saved">설정을 저장했습니다</string>
 
     <string name="status_bound">페어링됨</string>
     <string name="status_paused">일시중지됨</string>
@@ -350,15 +347,10 @@
     </plurals>
 
     <string name="settings_appearance">모양</string>
-    <string name="settings_connection">연결</string>
     <string name="settings_agent">에이전트와 안전</string>
-    <string name="settings_privacy">개인정보 보호 및 개발자</string>
-    <string name="settings_data">앱과 데이터</string>
-    <string name="settings_help">도움말 및 법적 정보</string>
     <string name="settings_theme">테마</string>
     <string name="settings_highlights">동작 애니메이션 강조</string>
     <string name="settings_ripples">탭 물결 효과</string>
-    <string name="settings_listed_as">터미널에 표시되는 이름</string>
     <string name="settings_paired_over">페어링 방식</string>
     <string name="settings_address">주소</string>
     <string name="settings_binding_expires">페어링 만료</string>
@@ -380,7 +372,6 @@
     <string name="settings_unpair_again_fsb_off">에이전트를 다시 쓰려면 FSB를 켜고 새 코드를 스캔하세요.</string>
     <string name="settings_record">세션 기록하기</string>
     <string name="settings_detail">화질</string>
-    <string name="settings_detail_hint">\'더 선명함\'은 너비가 720px이 아닌 1080px이며 저장공간을 더 많이 씁니다.</string>
     <string name="settings_keep">기록 보관 기간</string>
     <string name="settings_keep_hint">최대 30개의 세션을 보관합니다.</string>
     <string name="settings_storage">저장공간 한도</string>
@@ -423,7 +414,6 @@
     <string name="settings_install_id_copied">설치 ID를 복사했습니다</string>
     <string name="settings_debug">디버그 모드</string>
     <string name="settings_debug_hint">문제 해결을 위한 상세 로그를 남깁니다.</string>
-    <string name="settings_debug_hint_on">도구 이름, 결과, 시간, 연결 이벤트. 화면 내용이나 입력한 텍스트는 포함되지 않습니다. 끄면 로그가 삭제됩니다.</string>
     <string name="settings_export_logs">로그 내보내기</string>
     <string name="settings_logs_exported">로그를 내보냈습니다</string>
     <string name="settings_logs_export_failed">로그를 내보내지 못했습니다</string>
@@ -434,7 +424,6 @@
     <string name="settings_usage_reset">사용량 통계를 초기화했습니다</string>
     <string name="settings_notifications">알림</string>
     <string name="settings_no_settings_page">이 휴대전화에서 해당 설정 페이지를 열 수 없습니다.</string>
-    <string name="settings_help_caption">가이드, 문제, 연구, 커뮤니티</string>
     <string name="settings_legal">법적 입장</string>
     <string name="settings_legal_caption">자동화, 감사 기록 보관, 동의</string>
     <string name="settings_no_browser">이 휴대전화에서 해당 페이지를 열 수 없습니다.</string>
@@ -486,7 +475,6 @@
     <string name="settings_licence_unreadable">이 휴대전화에서 이 라이선스 텍스트를 읽을 수 없습니다.</string>
 
     <string name="help_title">도움말</string>
-    <string name="help_back">설정으로 돌아가기</string>
     <string name="help_start">시작하기</string>
     <string name="help_start_caption">기본 사항 알아보기</string>
     <string name="help_setup">안내 설정</string>
@@ -521,7 +509,6 @@
 
     <string name="licences_title">오픈소스 라이선스</string>
     <string name="licences_caption">FSB를 구성하는 소프트웨어</string>
-    <string name="licences_close">닫기</string>
 
     <string name="vault_title">보관함</string>
     <string name="vault_intro">FSB가 대신 입력할 수 있는 로그인과 카드입니다. 이 휴대전화에 KeePass 형식으로 암호화됩니다.</string>

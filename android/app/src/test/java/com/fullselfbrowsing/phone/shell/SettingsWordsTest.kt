@@ -2,6 +2,7 @@ package com.fullselfbrowsing.phone.shell
 
 import com.fullselfbrowsing.phone.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -114,13 +115,25 @@ class SettingsWordsTest {
         }
     }
 
-    /** 13-13 deletes these keys once nothing reads them, and removes this test's assertion with them. */
+    /**
+     * 13-13 (D-28, D-31, D-37): the old tab's words are gone from every language: the Save bar's, the group titles,
+     * Listed as, the old Detail and debug "on" hints, the Help caption, Help's Back and the licences dialog's Close. The
+     * four that look as old stay in all 14 files, because something still reads each of them.
+     */
     @Test
-    fun theRetiredKeysStillExistUntilTheCleanup() {
-        val english = TestWords.english.text
-        for (key in listOf("shell_saved", "settings_listed_as", "settings_detail_hint", "settings_debug_hint_on", "help_back",
-            "licences_close")) {
-            assertTrue(key, english.containsKey(key))
+    fun theRetiredKeysAreGone() {
+        val retired = listOf(
+            "shell_unsaved", "shell_discard", "shell_saved", "settings_connection", "settings_privacy", "settings_data",
+            "settings_help", "settings_help_caption", "settings_listed_as", "settings_detail_hint", "settings_debug_hint_on",
+            "help_back", "licences_close",
+        )
+        assertEquals(13, retired.size)
+        // VaultCopy.SAVE, SettingsCopy.SCREENSHOT_HINT, OpenSourceLicences.LOADING and ConsentCopy.ACCESSIBILITY.
+        val kept = listOf("vault_save", "settings_screenshot_hint", "settings_loading_price_as", "common_accessibility")
+        for (folder in folders) {
+            val file = repoFile("android/app/src/main/res/$folder/strings.xml")
+            for (key in retired) assertFalse("$folder $key", file.contains("name=\"$key\""))
+            for (key in kept) assertEquals("$folder $key", 1, Regex("name=\"$key\"").findAll(file).count())
         }
     }
 

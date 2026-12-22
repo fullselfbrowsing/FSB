@@ -20,9 +20,6 @@
     <string name="shell_tab_sessions">Сессии</string>
     <string name="shell_tab_safeguard">Защита</string>
     <string name="shell_tab_settings">Настройки</string>
-    <string name="shell_unsaved">Есть несохранённые изменения</string>
-    <string name="shell_discard">Отменить</string>
-    <string name="shell_saved">Настройки сохранены</string>
 
     <string name="status_bound">Сопряжено</string>
     <string name="status_paused">Пауза</string>
@@ -368,15 +365,10 @@
     </plurals>
 
     <string name="settings_appearance">Оформление</string>
-    <string name="settings_connection">Подключение</string>
     <string name="settings_agent">Агент и безопасность</string>
-    <string name="settings_privacy">Конфиденциальность и разработка</string>
-    <string name="settings_data">Приложение и данные</string>
-    <string name="settings_help">Справка и правовая информация</string>
     <string name="settings_theme">Тема</string>
     <string name="settings_highlights">Анимированная подсветка действий</string>
     <string name="settings_ripples">Круги при нажатии</string>
-    <string name="settings_listed_as">Имя в терминале</string>
     <string name="settings_paired_over">Способ связи</string>
     <string name="settings_address">Адрес</string>
     <string name="settings_binding_expires">Связь действует до</string>
@@ -398,7 +390,6 @@
     <string name="settings_unpair_again_fsb_off">Чтобы снова пользоваться агентом, включите FSB и отсканируйте новый код.</string>
     <string name="settings_record">Записывать сессии</string>
     <string name="settings_detail">Детализация</string>
-    <string name="settings_detail_hint">«Чётче»: ширина 1080 px вместо 720 px, занимает больше места.</string>
     <string name="settings_keep">Хранить записи</string>
     <string name="settings_keep_hint">Хранится не более 30 сессий.</string>
     <string name="settings_storage">Лимит памяти</string>
@@ -441,7 +432,6 @@
     <string name="settings_install_id_copied">ID установки скопирован</string>
     <string name="settings_debug">Режим отладки</string>
     <string name="settings_debug_hint">Пишет подробные журналы для поиска неполадок.</string>
-    <string name="settings_debug_hint_on">Названия инструментов, результаты, время и события подключения. Без содержимого экрана и введённого текста. При выключении журналы удаляются.</string>
     <string name="settings_export_logs">Экспортировать журналы</string>
     <string name="settings_logs_exported">Журналы экспортированы</string>
     <string name="settings_logs_export_failed">Не удалось экспортировать журналы</string>
@@ -452,7 +442,6 @@
     <string name="settings_usage_reset">Статистика сброшена</string>
     <string name="settings_notifications">Уведомления</string>
     <string name="settings_no_settings_page">Телефон не смог открыть эту страницу настроек.</string>
-    <string name="settings_help_caption">Руководства, проблемы, исследования и сообщество</string>
     <string name="settings_legal">Правовая позиция</string>
     <string name="settings_legal_caption">Автоматизация, хранение аудита и согласие</string>
     <string name="settings_no_browser">Телефон не смог открыть эту страницу.</string>
@@ -510,7 +499,6 @@
     <string name="settings_licence_unreadable">Не удалось прочитать текст этой лицензии на этом телефоне.</string>
 
     <string name="help_title">Справка</string>
-    <string name="help_back">Назад к настройкам</string>
     <string name="help_start">Начало работы</string>
     <string name="help_start_caption">Изучите основы</string>
     <string name="help_setup">Пошаговая настройка</string>
@@ -545,7 +533,6 @@
 
     <string name="licences_title">Лицензии открытого ПО</string>
     <string name="licences_caption">Из чего сделан FSB</string>
-    <string name="licences_close">Закрыть</string>
 
     <string name="vault_title">Хранилище</string>
     <string name="vault_intro">Данные для входа и карты, которые FSB может заполнять за вас. Зашифрованы на этом телефоне в формате KeePass.</string>
