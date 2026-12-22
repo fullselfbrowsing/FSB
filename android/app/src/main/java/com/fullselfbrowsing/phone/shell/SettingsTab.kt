@@ -511,10 +511,10 @@ internal fun agentNotificationAllowed(notificationsEnabled: Boolean, channelImpo
 
 /**
  * [agentNotificationAllowed] as the system has it, read off the main thread when the tab opens and again whenever
- * the app comes back. Null until the first read.
+ * the app comes back. Null until the first read. The onboarding's Access step reads it too (UD-19).
  */
 @Composable
-private fun agentNotificationShows(): Boolean? {
+internal fun agentNotificationShows(): Boolean? {
     val context = LocalContext.current
     var resumes by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }
@@ -530,23 +530,29 @@ private fun agentNotificationShows(): Boolean? {
 
 /**
  * Notifications, on only while the agent notification can show ([agentNotificationShows]). The switch acts at once
- * and is not part of the draft: on Android 13 and later, if the permission was never asked, it asks under the
- * open-ask exemption; otherwise it opens the app's notification settings, where the Agent channel is too.
+ * and is not part of the draft: [notificationsTapped].
  */
 @Composable
 private fun NotificationsRow(shows: Boolean?) {
     val context = LocalContext.current
     val activity = LocalActivity.current as? ConsentActivity
-    Toggle(SettingsCopy.NOTIFICATIONS, shows == true) {
-        val granted = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        val askedBefore = context.getSharedPreferences(NotificationAsk.PREFS, Context.MODE_PRIVATE)
-            .getBoolean(NotificationAsk.ASKED_KEY, false)
-        if (activity != null && NotificationAsk.askFromSettings(Build.VERSION.SDK_INT, granted, askedBefore)) {
-            activity.askForNotificationsFromSettings()
-        } else {
-            openPage(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-        }
+    Toggle(SettingsCopy.NOTIFICATIONS, shows == true) { notificationsTapped(context, activity) }
+}
+
+/**
+ * A tap on a Notifications switch, the Settings tab's or the onboarding's Access step's (R-6): on Android 13 and later,
+ * if the permission was never asked, it asks under the open-ask exemption; otherwise it opens the app's notification
+ * settings, where the Agent channel is too.
+ */
+internal fun notificationsTapped(context: Context, activity: ConsentActivity?) {
+    val granted = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    val askedBefore = context.getSharedPreferences(NotificationAsk.PREFS, Context.MODE_PRIVATE)
+        .getBoolean(NotificationAsk.ASKED_KEY, false)
+    if (activity != null && NotificationAsk.askFromSettings(Build.VERSION.SDK_INT, granted, askedBefore)) {
+        activity.askForNotificationsFromSettings()
+    } else {
+        openPage(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
     }
 }
 

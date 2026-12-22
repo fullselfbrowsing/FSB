@@ -122,6 +122,39 @@ class OnboardingWiringTest {
         assertTrue(code.contains("val most = (constraints.maxWidth - 48.dp.roundToPx()).coerceAtLeast(0)"))
     }
 
+    /** Plan 12-04: Welcome and Access open Android's own pages, and draw none of them. */
+    @Test fun welcomeAndAccessOpenAndroidsOwnPages() {
+        val steps = code(repoFile("$shell/OnboardingSteps.kt"))
+        for (pin in listOf(
+            // Every page through openPage's guard (T-12-12): Accessibility, App info for a blocked switch.
+            "openPage(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))",
+            "Settings.ACTION_APPLICATION_DETAILS_SETTINGS",
+            "Uri.fromParts(\"package\", context.packageName, null)",
+            // The Notifications switch is the Settings tab's tap and state (R-6, UD-19, T-12-13).
+            "notificationsTapped(",
+            "agentNotificationShows()",
+            // FSB on, read as ConsentActivity reads it, again on every resume (D-14).
+            "NotificationAsk.serviceEnabled(",
+            "PhoneAccessibilityService.activeState.collectAsState()",
+            "LifecycleEventEffect(Lifecycle.Event.ON_RESUME)",
+            // The planes' names (UD-6).
+            "ObPaneTitle(OnboardingCopy.name(0))",
+            "ObPaneTitle(OnboardingCopy.ACCESS_TITLE)",
+        )) assertTrue(pin, steps.contains(pin))
+        // Android's screens are opened, never drawn and never faked (D-11, T-12-15).
+        assertFalse(steps.contains("startActivity("))
+        assertFalse(steps.contains("Toast.makeText"))
+        assertFalse(steps.contains("Restricted settings allowed"))
+        // Access never moves on by itself: Continue is a tap (D-14).
+        assertTrue(steps.contains("{ if (on) host.next() else openAccessibility() }"))
+        // The Settings tab keeps its one guarded page opener and hands its switch's tap to the shared function.
+        val tab = code(repoFile("$shell/SettingsTab.kt"))
+        assertEquals(1, Regex("internal fun notificationsTapped\\(context: Context, activity: ConsentActivity\\?\\)").findAll(tab).count())
+        assertTrue(tab.contains("internal fun agentNotificationShows(): Boolean?"))
+        assertTrue(tab.contains("Toggle(SettingsCopy.NOTIFICATIONS, shows == true) { notificationsTapped(context, activity) }"))
+        assertEquals(1, Regex(Regex.escape("startActivity(")).findAll(tab).count())
+    }
+
     /** [file]'s text without its comment lines. */
     private fun code(file: File): String = file.readLines().filterNot { line ->
         val trimmed = line.trim()
