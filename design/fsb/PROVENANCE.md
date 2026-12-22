@@ -84,3 +84,7 @@ The app's icons for these pages, in `android/app/src/main/res/drawable/`, are dr
 As with `phone/`, the zip's PNG exports, its `index.html` and its editable sources are not in git, the files are byte for byte from the zip, and nothing in the app loads them. `html/assets/` carries the same fonts, licences and scripts as `phone/html/assets/`, byte for byte, and `agent-qr-code.webp`, the picture that stands in for the camera in the live pages.
 
 The screens grouped "In Android's settings", and the camera and notification questions, are Android's own screens, drawn to show the way through them. The app opens them; it does not draw them.
+
+The onboarding's icons, in `android/app/src/main/res/drawable/`, are drawn from the SVGs in `onboarding/html/Main.html`:
+
+- Font Awesome Free icons, by Fonticons, Inc., CC BY 4.0 (`icons/fontawesome-LICENSE.txt`): `ic_ob_arrow_right`, `ic_ob_bell`, `ic_ob_bolt`, `ic_ob_check`, `ic_ob_circle_check`, `ic_ob_circle_info`, `ic_ob_circle_xmark`, `ic_ob_clock`, `ic_ob_clock_regular`, `ic_ob_comment`, `ic_ob_compass`, `ic_ob_ellipsis_vertical`, `ic_ob_forward`, `ic_ob_gear`, `ic_ob_hand_pointer`, `ic_ob_laptop`, `ic_ob_mobile`, `ic_ob_plug`, `ic_ob_power_off`, `ic_ob_qrcode`, `ic_ob_spinner`, `ic_ob_video_slash` and `ic_ob_wifi`. Each file says so in its first comment. `ic_ob_version` is the owner's own mark, the version triangle at a stroke of .8. The onboarding also reuses `ic_back`, `ic_chevron`, `ic_external`, `ic_shield_half` and `ic_agent`, whose paths are the design's own.
