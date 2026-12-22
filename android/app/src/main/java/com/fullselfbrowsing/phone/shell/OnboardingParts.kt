@@ -53,7 +53,13 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.layout.LayoutModifier
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -73,6 +79,7 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
@@ -191,13 +198,25 @@ internal fun obText(
  * (line 19) are. CSS keeps each line [line] high and lets the letters stand out of it evenly. Compose keeps the lines
  * [line] high too, then pads the first line's top and the last line's bottom back out to the font's own height, so the
  * box grows and all under it moves down (12-10). This reports the lines alone and moves the text up by its top pad.
- * Text set looser is left as it is.
+ * Text set looser is left as it is. Its intrinsic heights are the lines alone too, so a step's fit measures the heading
+ * as high as it is laid out (review IN-01).
  */
-internal fun Modifier.cssLineBox(line: TextUnit): Modifier = layout { measurable, constraints ->
-    val text = measurable.measure(constraints.copy(minHeight = 0))
-    val box = CssLines.box(text.height, text[FirstBaseline], text[LastBaseline], line.toPx())
-    val height = (box?.height ?: text.height).coerceIn(constraints.minHeight, constraints.maxHeight)
-    layout(text.width, height) { text.placeRelative(0, -(box?.lift ?: 0)) }
+internal fun Modifier.cssLineBox(line: TextUnit): Modifier = this then CssLineBox(line)
+
+private data class CssLineBox(val line: TextUnit) : LayoutModifier {
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val text = measurable.measure(constraints.copy(minHeight = 0))
+        val box = CssLines.box(text.height, text[FirstBaseline], text[LastBaseline], line.toPx())
+        val height = (box?.height ?: text.height).coerceIn(constraints.minHeight, constraints.maxHeight)
+        return layout(text.width, height) { text.placeRelative(0, -(box?.lift ?: 0)) }
+    }
+
+    // Asked before any measure, the text has no baselines yet: the lines are found from its height alone.
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) =
+        CssLines.boxHeight(measurable.minIntrinsicHeight(width), line.toPx())
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) =
+        CssLines.boxHeight(measurable.maxIntrinsicHeight(width), line.toPx())
 }
 
 /** [cssLineBox]'s sums, kept apart from Compose so they can be tested. */
@@ -216,6 +235,18 @@ internal object CssLines {
         val lines = ((last - first) / step.toFloat()).roundToInt() + 1
         val extra = height - lines * step
         return if (extra <= 0) null else Box(lines * step, (extra + 1) / 2)
+    }
+
+    /**
+     * [box]'s height for text Compose lays out [height] px high in lines of [line] px, found with no baselines, as an
+     * intrinsic height must be: the whole lines in [height]. What Compose pads on is the font's height over a line's, which
+     * is less than a line, so it is never counted as one. Text with nothing padded on is left as it is.
+     */
+    fun boxHeight(height: Int, line: Float): Int {
+        if (line <= 0f) return height
+        val step = ceil(line).toInt()
+        val lines = height / step
+        return if (lines >= 1 && height > lines * step) lines * step else height
     }
 }
 
