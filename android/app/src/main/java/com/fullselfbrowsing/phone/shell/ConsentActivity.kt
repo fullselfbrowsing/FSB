@@ -60,11 +60,11 @@ class ConsentActivity : ComponentActivity() {
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         cameraAsking = false
         permissionResultReceived = true
-        if (hasWindowFocus()) awaitingCameraPermission = false
+        if (hasWindowFocus()) cameraAskOpenedAt = 0L
         onboarding.cameraAnswered(granted, !granted && !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA))
     }
 
-    /** An answer to the camera question came back, or none will, so focus coming back to this screen closes the flag. */
+    /** An answer to the camera question came back, or none will, so focus coming back to this screen closes it. */
     private var permissionResultReceived = false
 
     /**
@@ -83,8 +83,9 @@ class ConsentActivity : ComponentActivity() {
         if (savedInstanceState == null) openRulesFrom(intent)
         // An ask still open when the process went away stays open for the screen that gets its answer.
         savedInstanceState?.getLong(NOTIFICATION_ASK, 0L)?.takeIf { it > 0L }?.let { notificationAskOpenedAt = it }
-        // So does the camera question, with whether its answer had come back (D-20).
-        awaitingCameraPermission = savedInstanceState?.getBoolean(CAMERA_REQUEST) == true
+        // So does the camera question, from the time it opened, with whether its answer had come back (D-20, review
+        // WR-54).
+        savedInstanceState?.getLong(CAMERA_ASK, 0L)?.takeIf { it > 0L }?.let { cameraAskOpenedAt = it }
         permissionResultReceived = savedInstanceState?.getBoolean(CAMERA_RESULT) == true
         blankRecentsPreview()
         HandsetState.restore(this)
@@ -249,27 +250,28 @@ class ConsentActivity : ComponentActivity() {
     }
 
     /**
-     * Asks Android for the camera, for the onboarding's Pair step (D-20, Pattern 8). The flag is set before the question
-     * opens, so agent requests are refused while it shows, and no answer counts as received until one comes back.
+     * Asks Android for the camera, for the onboarding's Pair step (D-20, Pattern 8). The question is marked open before
+     * the prompt opens, so agent requests are refused while it shows, and no answer counts as received until one comes
+     * back.
      *
      * A question that cannot open is answered as refused for good, rather than let out of the click: this activity
      * shares its process with the accessibility service, which would stop with it (review B-IN-05). Nothing opened, so
-     * the flag clears, and an answer counts as received, so the flag that Open settings then sets for App info clears
-     * once this screen has focus again.
+     * the question closes, and an answer counts as received, so the question that Open settings then opens for App info
+     * closes once this screen has focus again.
      *
      * A second tap before the prompt shows asks nothing (review WR-53): Android answers a request made while another is
-     * open at once, as a cancellation, which would clear the flag under the real prompt and show Shut there.
+     * open at once, as a cancellation, which would close the question under the real prompt and show Shut there.
      */
     internal fun requestCamera() {
         if (cameraAsking) return
         cameraAsking = true
         permissionResultReceived = false
-        awaitingCameraPermission = true
+        cameraAskOpenedAt = SystemClock.elapsedRealtime()
         try {
             cameraPermission.launch(Manifest.permission.CAMERA)
         } catch (_: RuntimeException) {
             cameraAsking = false
-            awaitingCameraPermission = false
+            cameraAskOpenedAt = 0L
             permissionResultReceived = true
             onboarding.cameraAnswered(false, true)
         }
@@ -277,17 +279,18 @@ class ConsentActivity : ComponentActivity() {
 
     /**
      * App info, for a camera refused for good (D-15). Its Permissions page belongs to the permission controller, so the
-     * flag covers it as it covers the question. App info sends no answer back, so the flag clears only by focus, once
-     * this screen has it again, and that needs an answer counted as received. A build without the page leaves nothing
-     * open and says so in a toast, as [openPage] does.
+     * question covers it as it covers the prompt. App info sends no answer back, so the question closes by focus, once
+     * this screen has it again, and that needs an answer counted as received; or at the time limit, when the person went
+     * on from App info to another app (review WR-54). A build without the page leaves nothing open and says so in a
+     * toast, as [openPage] does.
      */
     internal fun openCameraSettings() {
         permissionResultReceived = true
-        awaitingCameraPermission = true
+        cameraAskOpenedAt = SystemClock.elapsedRealtime()
         try {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         } catch (_: RuntimeException) {
-            awaitingCameraPermission = false
+            cameraAskOpenedAt = 0L
             Toast.makeText(applicationContext, SettingsCopy.NO_SETTINGS_PAGE, Toast.LENGTH_SHORT).show()
         }
     }
@@ -327,20 +330,22 @@ class ConsentActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus && notificationAnswered) notificationAskOpenedAt = 0L
-        if (hasFocus && permissionResultReceived) awaitingCameraPermission = false
+        if (hasFocus && permissionResultReceived) cameraAskOpenedAt = 0L
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         // An answered ask is not carried into the next screen, which never sees the answer.
         outState.putLong(NOTIFICATION_ASK, if (notificationAnswered) 0L else notificationAskOpenedAt)
-        outState.putBoolean(CAMERA_REQUEST, awaitingCameraPermission)
+        // The camera question is carried with the time it opened, so the limit still counts from there, and with whether
+        // its answer had come back: App info sends none, and only focus or the limit closes it.
+        outState.putLong(CAMERA_ASK, cameraAskOpenedAt)
         outState.putBoolean(CAMERA_RESULT, permissionResultReceived)
     }
 
     override fun onDestroy() {
         if (!isChangingConfigurations || notificationAnswered) notificationAskOpenedAt = 0L
-        if (!isChangingConfigurations) awaitingCameraPermission = false
+        if (!isChangingConfigurations) cameraAskOpenedAt = 0L
         super.onDestroy()
     }
 
@@ -363,7 +368,7 @@ class ConsentActivity : ComponentActivity() {
         internal val quietMs: Long get() = SystemClock.elapsedRealtime() - touchedAt
 
         private const val NOTIFICATION_ASK = "notification-ask-opened-at"
-        private const val CAMERA_REQUEST = "requesting-camera"
+        private const val CAMERA_ASK = "camera-ask-opened-at"
         private const val CAMERA_RESULT = "camera-permission-result"
 
         /** When FSB's own notification ask opened, in elapsed realtime, or 0 while none is open. */
@@ -378,14 +383,18 @@ class ConsentActivity : ComponentActivity() {
         internal val awaitingNotificationPermission: Boolean
             get() = NotificationAsk.open(notificationAskOpenedAt, SystemClock.elapsedRealtime())
 
+        /** When the onboarding's camera question opened, in elapsed realtime, or 0 while none is open (review WR-54). */
+        @Volatile private var cameraAskOpenedAt = 0L
+
         /**
          * The onboarding's camera question is open (D-20): the system prompt, or App info, whose Permissions page also
          * belongs to the permission controller. While it is, agent requests are refused because a device screen counts
-         * as visible. It is set before either opens, and clears once an answer has come back and this screen has focus
-         * again, when this screen is destroyed other than for a configuration change, and when nothing opened.
+         * as visible. It opens before either does, and closes once an answer has come back and this screen has focus
+         * again, when this screen is destroyed other than for a configuration change, when nothing opened, and at
+         * [NotificationAsk.OPEN_MS] ([CameraAsk.open], review WR-54).
          */
-        @Volatile internal var awaitingCameraPermission = false
-            private set
+        internal val awaitingCameraPermission: Boolean
+            get() = CameraAsk.open(cameraAskOpenedAt, SystemClock.elapsedRealtime())
     }
 }
 
