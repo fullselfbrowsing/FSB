@@ -54,6 +54,7 @@ internal class AgentSettings(
         Entry("volumeKill", BOOLEAN, read = { it.phone.volumeKill }),
         Entry("approvalSeconds", INTEGER, PhoneSettings.APPROVAL_CHOICES, { it.phone.approvalSeconds }),
         Entry("wakeForAgent", BOOLEAN, read = { it.phone.wakeForAgent }),
+        Entry("privacyScreen", BOOLEAN, read = { it.phone.privacyScreen }),
         Entry("autoUnlock", BOOLEAN, read = { PhoneSettings.autoUnlock(context) }),
         Entry("usageReports", BOOLEAN, read = { it.phone.usageReports }),
         Entry("failureReports", BOOLEAN, read = { it.phone.failureReports }),
