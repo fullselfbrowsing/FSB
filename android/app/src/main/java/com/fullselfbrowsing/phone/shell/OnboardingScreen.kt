@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
 import android.animation.ValueAnimator
+import android.graphics.BlurMaskFilter
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Shader
@@ -9,36 +10,40 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerInputScope
@@ -47,17 +52,25 @@ import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.fullselfbrowsing.phone.R
+import com.fullselfbrowsing.phone.indicator.ColorTransition
 import com.fullselfbrowsing.phone.indicator.CssMotion
 import com.fullselfbrowsing.phone.indicator.FloatTransition
 import com.fullselfbrowsing.phone.indicator.Transitioned
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /*
@@ -66,7 +79,7 @@ import kotlin.math.roundToInt
  * shrink to fit the phone (D-10). The steps themselves draw with the API at the end of this file.
  */
 
-/** The planes, one per step (the five `.layer` elements, lines 386-390). */
+/** The planes, one per step (the five `.layer` sections, lines 247-354). */
 private val PLANES = ObStep.entries.size
 
 /** What a moment feels like (UD-7): [Confirm] for a code read and for Paired, [Tick] for a swipe that moves and a rail move. */
@@ -92,6 +105,9 @@ private val LocalObPaneTitle = staticCompositionLocalOf<MutableState<String?>?> 
 
 /** The draw outsets of an item that carries a blur or a shadow, so neither is cut off mid-flight (UD-14, R-9, Pitfall 2). */
 private val FLIGHT_OUTSETS = LayerOutsets(32.dp)
+
+/** A CSS line box: the leading split evenly above and below the letters. */
+private val CSS_LINE = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 
 /**
  * The onboarding's state and its camera, shared by the stage and the step bodies. Every step change, from a button, a key,
@@ -295,16 +311,17 @@ internal fun OnboardingScreen(
     val density = LocalDensity.current
     val modes = LocalInputModeManager.current
     val leave by rememberUpdatedState(actions.leave)
-    val styles = remember(host) { ObStyles(flow, light) }
+    val styles = remember(host) { ObStyles(flow, light, palette) }
     val stageFocus = remember { FocusRequester() }
     val titles = remember { List(PLANES) { mutableStateOf<String?>(null) } }
     val scrolls = remember { List(PLANES) { ScrollState(0) } }
     var stageFocused by remember { mutableStateOf(false) }
+    val railFocused = remember { mutableStateOf(false) }
 
     // Remove animations, read again each time the app comes back (D-09, Pattern 11).
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { host.calm = BrandFold.reducedMotion(ValueAnimator.areAnimatorsEnabled()) }
 
-    // The engine's frames (`kick()` and `frame()`, lines 519-529): only after a kick, and only until nothing moves.
+    // The engine's frames (`frame()` and `kick()`, lines 519-530): only after a kick, and only until nothing moves.
     LaunchedEffect(host) {
         while (true) {
             host.kicks.receive()
@@ -321,7 +338,7 @@ internal fun OnboardingScreen(
     }
 
     // The stage's CSS transitions, set as the design's styles change and run only while one still moves.
-    SideEffect { styles.drive(flow, light, System.nanoTime() / 1_000_000L, calm) }
+    SideEffect { styles.drive(flow, light, palette, System.nanoTime() / 1_000_000L, calm) }
     LaunchedEffect(styles) { styles.run() }
 
     // A nudge shows for 2.2 s, from its last start (`say()`, line 609).
@@ -333,9 +350,11 @@ internal fun OnboardingScreen(
     }
 
     // Key focus after the splash (UD-20). A step change takes the focused control's plane away, so with a keyboard the
-    // stage takes focus again and the keys keep working.
+    // stage takes focus again and the keys keep working, unless a rail tick has it.
     LaunchedEffect(focusReady) { if (focusReady) stageFocus.requestFocus() }
-    LaunchedEffect(flow.step) { if (focusReady && modes.inputMode == InputMode.Keyboard) stageFocus.requestFocus() }
+    LaunchedEffect(flow.step) {
+        if (focusReady && modes.inputMode == InputMode.Keyboard && !railFocused.value) stageFocus.requestFocus()
+    }
 
     // System Back (D-19, R-2, UD-28): a step back; from Welcome, back to the panel when it was opened from there.
     BackHandler(enabled = flow.step != ObStep.Welcome || backLeaves) {
@@ -346,8 +365,12 @@ internal fun OnboardingScreen(
     val insets = WindowInsets.safeDrawing
     val stageSaid = OnboardingCopy.STAGE
     CompositionLocalProvider(LocalObHost provides host, LocalObPalette provides palette) {
+        // Back to front (lines 16-24, 150 and 156): the background, the glow, the bloom, the stage, the header, the rail
+        // and the cue. The background, the glow, the bloom and the stage reach the window's edges (UD-1).
         Box(Modifier.fillMaxSize().background(palette.bg)) {
-            // The stage (`.stage`, line 24), clipped at the window's edges (UD-1).
+            Glow(styles, palette.soft, calm, insets)
+            Bloom(host, palette, insets)
+            // The stage (`.stage`, line 24), clipped at the window's edges.
             Box(
                 Modifier
                     .fillMaxSize()
@@ -406,7 +429,7 @@ internal fun OnboardingScreen(
                         measurePolicy = policy,
                     )
                 }
-                // The frame: where positions are measured from, and the stage's focus ring, 4 inside it (line 226).
+                // The frame: where positions are measured from, and the stage's focus ring, 4 inside it (line 227).
                 Spacer(
                     Modifier
                         .zIndex(5f)
@@ -421,8 +444,343 @@ internal fun OnboardingScreen(
                         },
                 )
             }
+            Header(palette, insets)
+            Rail(host, styles, palette, insets) { railFocused.value = it }
+            Cue(host, styles, palette, insets)
         }
     }
+}
+
+/**
+ * `.glow` (lines 16, 200 and 212): the frame grown by 14% of its height above and below and 10% of its width each side,
+ * filled with an ellipse of `soft` 62% by 41% of that box at 50% and 14%, clear by 70%. It drifts on its 16 s loop and
+ * moves left to right as the steps go on, in every language (UD-12). Still when calm.
+ */
+@Composable
+private fun Glow(styles: ObStyles, soft: Color, calm: Boolean, insets: WindowInsets) {
+    val drift = remember { mutableLongStateOf(0L) }
+    LaunchedEffect(calm) {
+        drift.longValue = 0L
+        if (calm) return@LaunchedEffect
+        val start = withFrameMillis { it }
+        while (true) withFrameMillis { drift.longValue = it - start }
+    }
+    Spacer(
+        Modifier.fillMaxSize().windowInsetsPadding(insets).drawBehind {
+            val pose = ObMotion.glowDrift(drift.longValue, calm)
+            val width = size.width * 1.2f
+            val height = size.height * 1.28f
+            val left = -.1f * size.width
+            val top = -.14f * size.height
+            val middle = Offset(left + width / 2f, top + height / 2f)
+            val focus = Offset(left + .5f * width, top + .14f * height)
+            val rx = .62f * width
+            val ry = .41f * height
+            val shift = styles.glowShift.value(styles.clock.longValue) * width
+            withTransform({
+                translate(shift + pose.dx(width), pose.dy(height))
+                scale(pose.scale, pose.scale, middle)
+            }) {
+                clipRect(left, top, left + width, top + height) {
+                    // Compose's radial gradient is a circle: drawn squashed to the ellipse (UD-27 for the clear stop).
+                    scale(1f, ry / rx, focus) {
+                        val fill = Brush.radialGradient(0f to soft, .7f to soft.copy(alpha = 0f), center = focus, radius = rx)
+                        drawCircle(fill, rx, focus, alpha = pose.alpha)
+                    }
+                }
+            }
+        },
+    )
+}
+
+/**
+ * `.bloom` (line 17): an 860 circle on the vanishing point, `shine` at its centre, `faint` at 42% and clear by 72%. It
+ * shows at the cue's value v, at scale .3 + .9v, as the lead element flies. Not drawn when calm (line 234).
+ */
+@Composable
+private fun Bloom(host: OnboardingHost, palette: OnboardingPalette, insets: WindowInsets) {
+    val shine = palette.shine
+    val faint = palette.faint
+    Spacer(
+        Modifier.fillMaxSize().windowInsetsPadding(insets).drawBehind {
+            host.tick.longValue
+            if (host.calm) return@drawBehind
+            val v = host.camera.cue()
+            if (v <= 0f) return@drawBehind
+            val middle = Offset(size.width / 2f + host.camera.vx * density, size.height / 2f + host.camera.vy * density)
+            val radius = 430.dp.toPx() * (.3f + .9f * v)
+            val fill = Brush.radialGradient(0f to shine, .42f to faint, .72f to faint.copy(alpha = 0f), center = middle, radius = radius)
+            drawCircle(fill, radius, middle, alpha = v)
+        },
+    )
+}
+
+/**
+ * `.top` (lines 18-23): the mark and the "Onboarding" tag, 58 high with 24 above and at the sides, over the stage and
+ * taking no touches. The tag ends .16em past the edge, the trailing letter spacing the design cancels (Pitfall 10).
+ */
+@Composable
+private fun Header(palette: OnboardingPalette, insets: WindowInsets) {
+    val tag = OnboardingCopy.TAG
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .height(58.dp)
+            .padding(start = 24.dp, top = 24.dp, end = 24.dp)
+            .semantics {
+                isTraversalGroup = true
+                traversalIndex = -1f
+            },
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ObMark(24.dp, palette.ink, described = true)
+        BasicText(
+            tag,
+            Modifier
+                .weight(1f)
+                .wrapContentWidth(Alignment.End)
+                .layout { measurable, constraints ->
+                    val text = measurable.measure(constraints)
+                    val trailing = (11f * .16f).sp.roundToPx()
+                    layout((text.width - trailing).coerceAtLeast(0), text.height) { text.placeRelative(0, 0) }
+                },
+            style = TextStyle(color = palette.muted, fontFamily = mono, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = .16.em,
+                lineHeightStyle = CSS_LINE),
+            softWrap = false,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * The wordmark at [size] (`.mark`, lines 19-22; UI-SPEC "Wordmark geometry"): F in Poppins 100 and S in Poppins 900, a
+ * line of 1em with -.02em letter spacing, then the B, `ic_agent` as a .8621em square, .1408em back from the end of the
+ * S, its foot .0718em under the baseline. Left to right in every language. TalkBack reads it as an image named FSB when
+ * [described], and not at all otherwise.
+ */
+@Composable
+internal fun ObMark(size: Dp, color: Color, described: Boolean) = LeftToRight {
+    val letters = TextStyle(color = color, fontFamily = wordmarkFonts(), fontSize = size.asText(), lineHeight = size.asText(),
+        letterSpacing = (size * -.02f).asText(), lineHeightStyle = CSS_LINE)
+    Layout(
+        content = {
+            BasicText(wordmark("F", "S"), style = letters, softWrap = false, maxLines = 1)
+            Image(painterResource(R.drawable.ic_agent), contentDescription = null, modifier = Modifier.size(size * .8621f),
+                colorFilter = ColorFilter.tint(color))
+        },
+        modifier = Modifier.clearAndSetSemantics {
+            if (described) {
+                contentDescription = OnboardingCopy.FSB
+                role = Role.Image
+            }
+        },
+    ) { measurables, _ ->
+        val text = measurables[0].measure(Constraints())
+        val b = measurables[1].measure(Constraints())
+        val em = size.toPx()
+        val baseline = text[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: text.height
+        layout((text.width + .5704f * em).roundToInt(), text.height) {
+            text.place(0, 0)
+            b.place((text.width - .1408f * em).roundToInt(), (baseline + .0718f * em).roundToInt() - b.height)
+        }
+    }
+}
+
+/**
+ * `.rail` (lines 150-155): five 44 x 44 ticks at the frame's end edge, centred, the step's place. A tap goes to a step
+ * that can be reached; a slide moves through the steps under the finger, ticking at each, with the step's name beside
+ * it. The middle 200 dp is kept from the system's Back gesture. It mirrors to the start edge right to left (R-5).
+ */
+@Composable
+private fun Rail(host: OnboardingHost, styles: ObStyles, palette: OnboardingPalette, insets: WindowInsets, onFocus: (Boolean) -> Unit) {
+    val flow = host.flow
+    val ticks = flow.ticks()
+    val said = ObMotion.railSaid(flow)
+    val named = OnboardingCopy.RAIL
+    val kept = with(LocalDensity.current) { 100.dp.toPx() }
+    Box(Modifier.fillMaxSize().windowInsetsPadding(insets), contentAlignment = Alignment.CenterEnd) {
+        Column(
+            Modifier
+                .systemGestureExclusion { rail ->
+                    val middle = rail.size.height / 2f
+                    Rect(0f, middle - kept, rail.size.width.toFloat(), middle + kept)
+                }
+                .onFocusChanged { onFocus(it.hasFocus) }
+                .semantics {
+                    isTraversalGroup = true
+                    traversalIndex = 1f
+                    contentDescription = named
+                }
+                .pointerInput(host) { slide(host) },
+            horizontalAlignment = Alignment.End,
+        ) {
+            for (tick in ticks) {
+                val i = tick.step.ordinal
+                val source = remember(i) { MutableInteractionSource() }
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .obFocusRing(RectangleShape)
+                        .clickable(source, indication = null, enabled = !tick.shut, role = Role.Button) { host.go(tick.step) }
+                        .semantics {
+                            contentDescription = said[i]
+                            if (tick.now) selected = true
+                        }
+                        .drawBehind {
+                            // `.tick`: 10 x 2 in `rail` at .4, .9 when past, and 18 wide in `primary` now, 6 from the end.
+                            val now = styles.clock.longValue
+                            val width = styles.tickWidth[i].value(now).dp.toPx()
+                            val height = 2.dp.toPx()
+                            val end = 6.dp.toPx()
+                            val x = if (layoutDirection == LayoutDirection.Rtl) end else size.width - end - width
+                            val at = Offset(x, (size.height - height) / 2f)
+                            drawRoundRect(Color(styles.tickColor[i].value(now)), at, Size(width, height), CornerRadius(2.dp.toPx()),
+                                alpha = styles.tickAlpha[i].value(now))
+                        },
+                ) {
+                    if (flow.slide == tick.step) RailLabel(OnboardingCopy.name(i), palette)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * `.lbl` (line 155): the slid step's name, 2 beside its tick on the start side and centred on it, in a card with an
+ * `edge` line and the `lift` shadow, mono 12/16 at .1em in capitals. Shown only while a finger slides; TalkBack has the
+ * tick's own words.
+ */
+@Composable
+private fun BoxScope.RailLabel(name: String, palette: OnboardingPalette) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier
+            .align(Alignment.CenterStart)
+            .layout { measurable, _ ->
+                val label = measurable.measure(Constraints())
+                layout(0, 0) { label.placeRelative(-label.width - 2.dp.roundToPx(), -label.height / 2) }
+            }
+            .clearAndSetSemantics { },
+    ) {
+        BasicText(
+            name.uppercase(Words.locale),
+            Modifier
+                .cssShadow(palette.lift, 8.dp)
+                .background(palette.card, shape)
+                .border(1.dp, palette.edge, shape)
+                // 11 and 7 inside the 1 dp border.
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            style = TextStyle(color = palette.ink, fontFamily = mono, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = .1.em,
+                lineHeightStyle = CSS_LINE),
+            softWrap = false,
+            maxLines = 1,
+        )
+    }
+}
+
+/** A CSS `box-shadow` under a box with [corner] radii: its offset, and a blur of sigma half the CSS blur. */
+private fun Modifier.cssShadow(shadow: CssShadow, corner: Dp): Modifier = drawWithCache {
+    val radius = CssMotion.skiaRadius(CssMotion.shadowSigma(shadow.blur.toPx()))
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = shadow.color.toArgb()
+        // A radius of 0 is no blur, and BlurMaskFilter refuses it.
+        if (radius > 0f) maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL)
+    }
+    val x = shadow.x.toPx()
+    val y = shadow.y.toPx()
+    val r = corner.toPx()
+    onDrawBehind { drawIntoCanvas { it.nativeCanvas.drawRoundRect(x, y, size.width + x, size.height + y, r, r, paint) } }
+}
+
+/**
+ * The rail's slide (`onRail` and `slide`, lines 571-572): past 7 dp, the step under the finger, by fifths of the rail.
+ * The slide's moves are the rail's, so a tick's tap is let go. Lifting the finger ends it.
+ */
+private suspend fun PointerInputScope.slide(host: OnboardingHost) {
+    val slop = 7.dp.toPx()
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val from = down.position.y
+        var on = false
+        try {
+            while (true) {
+                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) break
+                val y = change.position.y
+                if (!on && abs(y - from) < slop) continue
+                on = true
+                change.consume()
+                host.slide(ObStep.entries[floor(y / size.height * PLANES).toInt().coerceIn(0, PLANES - 1)])
+            }
+        } finally {
+            host.slide(null)
+        }
+    }
+}
+
+/**
+ * `.cue` (lines 156-161): 14 above the frame's foot, centred, at least 44 high and 120 wide, taking no touches. It says
+ * the step, or the nudge in `hot` while one shows, warming from `muted` to `hot` and lifting as the lead element flies.
+ * Under it, the steps' share of an 84 line, from the left as the design draws it. It goes on Done. A nudge wider than
+ * the frame less 48 wraps and the cue grows upward (UD-24). TalkBack hears only a nudge, politely (UD-7).
+ */
+@Composable
+private fun Cue(host: OnboardingHost, styles: ObStyles, palette: OnboardingPalette, insets: WindowInsets) {
+    val flow = host.flow
+    val nudge = flow.nudge != null
+    val said = ObMotion.cueSaid(flow)
+    val muted = palette.muted.toArgb()
+    val hot = palette.hot
+    val track = palette.rail.copy(alpha = palette.rail.alpha * .38f)
+    val fill = palette.primary
+    Box(Modifier.fillMaxSize().windowInsetsPadding(insets).padding(bottom = 14.dp), contentAlignment = Alignment.BottomCenter) {
+        Column(
+            Modifier
+                .graphicsLayer { alpha = styles.cueAway.value(styles.clock.longValue) }
+                .clearAndSetSemantics {
+                    liveRegion = LiveRegionMode.Polite
+                    if (nudge) contentDescription = said
+                }
+                .heightIn(min = 44.dp)
+                .widthIn(min = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            BasicText(
+                said.uppercase(Words.locale),
+                Modifier
+                    .layout { measurable, constraints ->
+                        val most = (constraints.maxWidth - 48.dp.roundToPx()).coerceAtLeast(0)
+                        val text = measurable.measure(constraints.copy(minWidth = 0, maxWidth = most))
+                        layout(text.width, text.height) { text.place(0, 0) }
+                    }
+                    .graphicsLayer { translationY = -2.dp.toPx() * host.lift() },
+                style = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.W600, letterSpacing = .2.em,
+                    textAlign = TextAlign.Center, lineHeightStyle = CSS_LINE),
+                color = { if (nudge) hot else Color(CssMotion.mix(muted, hot.toArgb(), host.lift())) },
+            )
+            Spacer(
+                Modifier
+                    .size(ObMotion.CUE_LINE.dp, 1.5.dp)
+                    .graphicsLayer { translationY = -6.dp.toPx() * host.lift() }
+                    .drawBehind {
+                        val corner = CornerRadius(2.dp.toPx())
+                        val high = size.height
+                        drawRoundRect(track, cornerRadius = corner)
+                        val wide = styles.cueFill.value(styles.clock.longValue).dp.toPx()
+                        if (wide > 0f) drawRoundRect(fill, size = Size(wide, high), cornerRadius = corner)
+                    },
+            )
+        }
+    }
+}
+
+/** The cue's value this frame, read so its reader draws again each frame (`cue()`, line 507). */
+private fun OnboardingHost.lift(): Float {
+    tick.longValue
+    return camera.cue()
 }
 
 /**
@@ -526,19 +884,40 @@ private class PlanePolicy(private val pads: PlanePads, private val smallest: Flo
  * The stage's CSS transitions (lines 212-224), on the frame clock in milliseconds: set as the styles change, and run
  * only while one still moves. Calm, each is instant (line 234).
  */
-private class ObStyles(flow: Onboarding, light: Boolean) {
+private class ObStyles(flow: Onboarding, light: Boolean, palette: OnboardingPalette) {
     /** The frame time the transitions are drawn at. */
     val clock = mutableLongStateOf(0L)
 
     /** Each plane's opacity: .3 for a plane not in focus in the light set, over .35 s (line 224). */
     val plane = List(PLANES) { FloatTransition(ObMotion.planeAlpha(it == flow.step.ordinal, light)) }
 
-    private val all: List<Transitioned<*>> = plane
+    /** Each rail tick's width in dp, opacity and colour (`.tick`, lines 152-154 and 213). */
+    val tickWidth = List(PLANES) { FloatTransition(ObMotion.tickWidth(flow.ticks()[it])) }
+    val tickAlpha = List(PLANES) { FloatTransition(ObMotion.tickAlpha(flow.ticks()[it])) }
+    val tickColor = List(PLANES) { ColorTransition(tickHue(flow.ticks()[it], palette)) }
+
+    /** The cue's fill in dp (`.cf`, lines 161 and 216) and its opacity, 0 on Done (`.cue.away`, lines 158 and 218). */
+    val cueFill = FloatTransition(ObMotion.cueFillWidth(flow.cueFill))
+    val cueAway = FloatTransition(ObMotion.cueAwayAlpha(flow.cueAway))
+
+    /** The glow's progress shift, a share of its width (line 212). */
+    val glowShift = FloatTransition(ObMotion.glowShiftX(flow.step.ordinal, 1f))
+
+    private val all: List<Transitioned<*>> = plane + tickWidth + tickAlpha + tickColor + listOf(cueFill, cueAway, glowShift)
     private val kicks = Channel<Unit>(Channel.CONFLATED)
 
-    fun drive(flow: Onboarding, light: Boolean, now: Long, calm: Boolean) {
+    fun drive(flow: Onboarding, light: Boolean, palette: OnboardingPalette, now: Long, calm: Boolean) {
+        val ticks = flow.ticks()
         var changed = false
-        for (i in 0 until PLANES) changed = ObMotion.PLANE_FADE.toward(plane[i], ObMotion.planeAlpha(i == flow.step.ordinal, light), now, calm) || changed
+        for (i in 0 until PLANES) {
+            changed = ObMotion.PLANE_FADE.toward(plane[i], ObMotion.planeAlpha(i == flow.step.ordinal, light), now, calm) || changed
+            changed = ObMotion.TICK_WIDTH.toward(tickWidth[i], ObMotion.tickWidth(ticks[i]), now, calm) || changed
+            changed = ObMotion.TICK_OPACITY.toward(tickAlpha[i], ObMotion.tickAlpha(ticks[i]), now, calm) || changed
+            changed = ObMotion.TICK_COLOR.toward(tickColor[i], tickHue(ticks[i], palette), now, calm) || changed
+        }
+        changed = ObMotion.CUE_FILL.toward(cueFill, ObMotion.cueFillWidth(flow.cueFill), now, calm) || changed
+        changed = ObMotion.CUE_AWAY.toward(cueAway, ObMotion.cueAwayAlpha(flow.cueAway), now, calm) || changed
+        changed = ObMotion.GLOW_SHIFT.toward(glowShift, ObMotion.glowShiftX(flow.step.ordinal, 1f), now, calm) || changed
         if (!changed) return
         clock.longValue = now
         kicks.trySend(Unit)
@@ -551,6 +930,9 @@ private class ObStyles(flow: Onboarding, light: Boolean) {
         }
     }
 }
+
+/** A tick's colour: `primary` for the step on screen, `rail` for the others. */
+private fun tickHue(tick: ObTick, palette: OnboardingPalette): Int = (if (tick.now) palette.primary else palette.rail).toArgb()
 
 /** Sets [property] to [target] with this transition, unless it is already heading there. True when it changed. */
 private fun <T> ObTransition.toward(property: Transitioned<T>, target: T, now: Long, calm: Boolean): Boolean {
@@ -583,7 +965,7 @@ private object ObEffects {
 }
 
 /**
- * The design's `:focus-visible` outline (lines 225-226): 2 dp of #ff6b35, [outset] beyond the shape's edge (inside it
+ * The design's `:focus-visible` outline (lines 226-227): 2 dp of #ff6b35, [outset] beyond the shape's edge (inside it
  * when negative), its corners following the shape's.
  */
 private fun DrawScope.focusRing(shape: Shape, outset: Dp) {
@@ -644,14 +1026,21 @@ internal fun Modifier.flies(item: ObItem, shadow: Boolean = false): Modifier = c
  * the plane in focus it is not a control at all, so a plane flown past cannot be tapped (Pitfall 1, T-12-08).
  */
 @Composable
-internal fun Modifier.obClick(role: Role, enabled: Boolean = true, onClickLabel: String? = null, shape: Shape, onClick: () -> Unit): Modifier {
+internal fun Modifier.obClick(
+    role: Role,
+    enabled: Boolean = true,
+    onClickLabel: String? = null,
+    shape: Shape,
+    onClick: () -> Unit,
+): Modifier {
     val source = remember { MutableInteractionSource() }
     if (!LocalObActive.current) return this
-    return obFocusRing(shape).clickable(source, indication = null, enabled = enabled, onClickLabel = onClickLabel, role = role, onClick = onClick)
+    return obFocusRing(shape)
+        .clickable(source, indication = null, enabled = enabled, onClickLabel = onClickLabel, role = role, onClick = onClick)
 }
 
 /**
- * The focus ring (line 225) of the focusable that follows this modifier: drawn [outset] outside [shape], and only while
+ * The focus ring (line 226) of the focusable that follows this modifier: drawn [outset] outside [shape], and only while
  * a keyboard is in use, as `:focus-visible` is (UD-26).
  */
 @Composable

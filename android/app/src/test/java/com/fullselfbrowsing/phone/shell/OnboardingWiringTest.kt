@@ -91,6 +91,37 @@ class OnboardingWiringTest {
         assertFalse(Regex("""\bcolors\.""").containsMatchIn(code))
     }
 
+    @Test fun theChromeIsTheDesigns() {
+        // Back to front: the glow and the bloom under the stage, the header, the rail and the cue over it.
+        val order = listOf("Glow(styles, palette.soft, calm, insets)", "Bloom(host, palette, insets)", ".pointerInput(host) { swipe(host, scrolls) }",
+            "Header(palette, insets)", "Rail(host, styles, palette, insets)", "Cue(host, styles, palette, insets)").map { code.indexOf(it) }
+        assertTrue(order.toString(), order.all { it >= 0 } && order == order.sorted())
+        // The header: the mark at 24, left to right, and the tag.
+        assertTrue(code.contains("ObMark(24.dp, palette.ink, described = true)"))
+        assertTrue(code.contains("internal fun ObMark(size: Dp, color: Color, described: Boolean) = LeftToRight {"))
+        assertTrue(code.contains("OnboardingCopy.TAG"))
+        assertTrue(code.contains("(text.width - .1408f * em).roundToInt(), (baseline + .0718f * em).roundToInt() - b.height"))
+        // The glow drifts and the bloom follows the lead element, and neither draws when calm.
+        assertTrue(code.contains("ObMotion.glowDrift(drift.longValue, calm)"))
+        assertTrue(code.contains("val v = host.camera.cue()"))
+        assertTrue(code.contains("if (host.calm) return@drawBehind"))
+        assertTrue(code.contains("Brush.radialGradient(0f to soft, .7f to soft.copy(alpha = 0f)"))
+        assertTrue(code.contains("Brush.radialGradient(0f to shine, .42f to faint, .72f to faint.copy(alpha = 0f)"))
+        // The rail: its words, its group, its slide and the Back gesture kept off its middle.
+        assertTrue(code.contains("val said = ObMotion.railSaid(flow)"))
+        assertTrue(code.contains("val named = OnboardingCopy.RAIL"))
+        assertTrue(code.contains("systemGestureExclusion"))
+        assertTrue(code.contains("clickable(source, indication = null, enabled = !tick.shut, role = Role.Button) { host.go(tick.step) }"))
+        assertTrue(code.contains("if (tick.now) selected = true"))
+        assertTrue(code.contains("host.slide(ObStep.entries[floor(y / size.height * PLANES).toInt().coerceIn(0, PLANES - 1)])"))
+        assertEquals(2, Regex("""val slop = 7\.dp\.toPx\(\)""").findAll(code).count())
+        // The cue: its words, hidden but for a nudge, which is polite.
+        assertTrue(code.contains("val said = ObMotion.cueSaid(flow)"))
+        assertTrue(code.contains("liveRegion = LiveRegionMode.Polite"))
+        assertTrue(code.contains("if (nudge) contentDescription = said"))
+        assertTrue(code.contains("val most = (constraints.maxWidth - 48.dp.roundToPx()).coerceAtLeast(0)"))
+    }
+
     /** [file]'s text without its comment lines. */
     private fun code(file: File): String = file.readLines().filterNot { line ->
         val trimmed = line.trim()
