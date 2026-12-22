@@ -1,7 +1,9 @@
 package com.fullselfbrowsing.phone.shell
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The onboarding says, word for word, what the owner's design of 2026-12-22 says (12-UI-SPEC, Copywriting Contract). */
@@ -73,4 +75,120 @@ class OnboardingCopyTest {
         assertEquals("Open settings", OnboardingCopy.OPEN_SETTINGS)
         assertEquals("Continue", OnboardingCopy.CONTINUE)
     }
+
+    @Test
+    fun pairAllowAndDoneWordsAreTheDesigns() {
+        // Pair.
+        assertEquals("Almost There", OnboardingCopy.PAIR_EYEBROW)
+        assertEquals("Just ask your agent", OnboardingCopy.PAIR_TITLE)
+        assertEquals("\u201cPair my phone\u2019s FSB\u201d", OnboardingCopy.PAIR_PHRASE)
+        assertEquals("Both devices should be on the same network or connected with USB.", OnboardingCopy.PAIR_NOTE)
+        assertEquals("FSB can’t see the code. Allow the camera to scan it.", OnboardingCopy.CAMERA_OFF)
+        assertEquals("FSB can’t see the code. Turn on Camera in its permissions.", OnboardingCopy.CAMERA_SHUT)
+        assertEquals("Then scan the code it shows you.", OnboardingCopy.SCAN_WAIT)
+        assertEquals("Point the camera at the code.", OnboardingCopy.SCAN_LOOK)
+        assertEquals("This code doesn’t work. Ask for a new one.", OnboardingCopy.SCAN_BAD)
+        assertEquals("Scan code", OnboardingCopy.SCAN_CODE)
+        assertEquals("Looking for a code", OnboardingCopy.LOOKING)
+        assertEquals("Code read", OnboardingCopy.CODE_READ)
+        assertEquals("Scan again", OnboardingCopy.SCAN_AGAIN)
+        assertEquals("Try again", OnboardingCopy.TRY_AGAIN)
+
+        // Allow.
+        assertEquals("Code Scanned / Wi-Fi", OnboardingCopy.scanned("Wi-Fi"))
+        assertEquals("Code Scanned / USB", OnboardingCopy.scanned(OnboardingCopy.USB))
+        assertEquals("Pair with this computer?", OnboardingCopy.ALLOW_TITLE)
+        assertEquals("Check that it’s your computer’s address.", OnboardingCopy.CHECK_WIFI)
+        assertEquals("It’s the one on the other end of the cable.", OnboardingCopy.CHECK_USB)
+        assertEquals("Not Paired / Wi-Fi", OnboardingCopy.LOST_EYEBROW)
+        assertEquals("Can’t find the computer", OnboardingCopy.LOST_TITLE)
+        assertEquals("Check these, then ask for a new code.", OnboardingCopy.LOST_LEAD)
+        assertEquals("Computer", OnboardingCopy.COMPUTER)
+        assertEquals("over Wi-Fi", OnboardingCopy.OVER_WIFI)
+        assertEquals("over USB", OnboardingCopy.OVER_USB)
+        assertEquals("Paired", OnboardingCopy.PAIRED)
+        assertEquals("No answer", OnboardingCopy.NO_ANSWER)
+        assertEquals("This phone", OnboardingCopy.THIS_PHONE)
+        assertEquals("Reads the screen and taps", OnboardingCopy.FACT_TAPS)
+        assertEquals("In every app but authenticator apps. Change that in Safeguard.", OnboardingCopy.FACT_TAPS_TEXT)
+        // The promise the old consent page made (TS-CONSENT), now on Allow: no no-go list, authenticator apps aside.
+        assertTrue(OnboardingCopy.FACT_TAPS_TEXT.contains("every app but authenticator apps"))
+        assertTrue(OnboardingCopy.FACT_TAPS_TEXT.contains("Safeguard"))
+        assertFalse(OnboardingCopy.FACT_TAPS_TEXT.contains("no-go"))
+        assertEquals("Lasts 60 days", OnboardingCopy.FACT_DAYS)
+        assertEquals("Or until you unpair it.", OnboardingCopy.FACT_DAYS_TEXT)
+        assertEquals("Stops when you say so", OnboardingCopy.FACT_STOPS)
+        assertEquals("Press volume down three times, or tap Kill in the notification.", OnboardingCopy.FACT_STOPS_TEXT)
+        assertEquals("Share one network", OnboardingCopy.LOST_NETWORK)
+        assertEquals("Put this phone and the computer on the same Wi-Fi.", OnboardingCopy.LOST_NETWORK_TEXT)
+        assertEquals("Or connect with USB", OnboardingCopy.LOST_USB)
+        assertEquals("Best on guest or work Wi-Fi. Ask your agent to pair over USB.", OnboardingCopy.LOST_USB_TEXT)
+        assertEquals("Check the firewall", OnboardingCopy.LOST_FIREWALL)
+        assertEquals("If your computer asks, let node accept connections.", OnboardingCopy.lostFirewall("node"))
+        assertEquals(OnboardingCopy.lostFirewall("node"), OnboardingCopy.lostFirewall(OnboardingCopy.NODE))
+        assertEquals("This code expired. Ask for a new one.", OnboardingCopy.EXPIRED)
+        assertEquals("Pairing", OnboardingCopy.PAIRING)
+        assertEquals("Don’t pair", OnboardingCopy.DONT_PAIR)
+        assertEquals("FSB, over Wi-Fi", OnboardingCopy.fsbNamed(OnboardingCopy.OVER_WIFI))
+        assertEquals("FSB, over USB", OnboardingCopy.fsbNamed(OnboardingCopy.OVER_USB))
+        assertEquals("FSB, x", OnboardingCopy.fsbNamed("x"))
+
+        // Done.
+        assertEquals("You’re all set.", OnboardingCopy.DONE_TITLE)
+        assertEquals("FSB is ready. Here’s your setup. Change anything later in Settings.", OnboardingCopy.DONE_LEAD)
+        assertEquals("Connection", OnboardingCopy.GROUP_CONNECTION)
+        assertEquals("Computer", OnboardingCopy.GROUP_COMPUTER)
+        assertEquals("Access", OnboardingCopy.GROUP_ACCESS)
+        assertEquals("Paired until", OnboardingCopy.GROUP_UNTIL)
+        assertEquals("Granted", OnboardingCopy.GRANTED)
+        assertEquals("Wi-Fi", OnboardingCopy.WIFI)
+        assertEquals("Set up later.", OnboardingCopy.LATER_TITLE)
+        assertEquals("Your agent can’t use this phone yet. Tap Pair on Overview when you’re ready.", OnboardingCopy.LATER_LEAD)
+        assertEquals("Not paired", OnboardingCopy.NOT_PAIRED)
+        assertEquals("Explore FSB", OnboardingCopy.EXPLORE)
+        assertEquals("FSB is running", OnboardingCopy.RUNNING)
+        assertEquals("Now ask your agent to use your phone.", OnboardingCopy.MORE)
+        assertEquals("Version 0.1.0", OnboardingCopy.version("0.1.0"))
+
+        // Reused, with the same words in the same role.
+        assertEquals("Allow pairing", OnboardingCopy.ALLOW_PAIRING)
+        assertEquals("Scan a fresh code", OnboardingCopy.SCAN_FRESH)
+        assertEquals("Could not start the camera.", OnboardingCopy.CAMERA_FAILED)
+        assertEquals("Allow camera", OnboardingCopy.ALLOW_CAMERA)
+        assertEquals("Pairing request sent.", OnboardingCopy.SENT)
+        assertEquals("Code expires in 0:47", OnboardingCopy.expiresIn(47))
+        assertEquals("Code expires in 1:00", OnboardingCopy.expiresIn(60))
+        assertEquals("This phone could not open that settings page.", SettingsCopy.NO_SETTINGS_PAGE)
+    }
+
+    /** A translation cannot rename what the person checks against: the agents, the links and FSB itself (T-12-07). */
+    @Test
+    fun onboardingKeysKeepProductNamesInEveryLanguage() {
+        val names = listOf("Claude Code", "Codex", "Cursor", "USB", "Wi-Fi", "FSB")
+        val english = StringsFile.read("values").text.filterKeys { it.startsWith("onboarding_") }
+        assertEquals(102, english.size)
+        val named = english.filterValues { text -> names.any { it in text } }
+        // The keys the pin covers: 12 say FSB, 4 USB, 5 Wi-Fi (one says both) and 1 the agents' names.
+        assertEquals(21, named.size)
+        for (folder in folders) {
+            val text = StringsFile.read(folder).text
+            for ((key, words) in named) for (name in names) if (name in words)
+                assertTrue("$folder $key: $name", text.getValue(key).contains(name))
+        }
+    }
+
+    /** "Wi-Fi" is a name in the onboarding, German included (D-21, R-12). The rest of the app is left as it is. */
+    @Test
+    fun wifiIsWifiInEveryLanguage() {
+        for (folder in folders) {
+            val text = StringsFile.read(folder).text
+            assertEquals(folder, "Wi-Fi", text.getValue("onboarding_wifi"))
+            for ((key, words) in text) if (key.startsWith("onboarding_")) assertFalse("$folder $key", "WLAN" in words)
+        }
+    }
+
+    private val folders = listOf(
+        "values", "values-es", "values-de", "values-fr", "values-pt-rBR", "values-in", "values-vi",
+        "values-ru", "values-iw", "values-ar", "values-ja", "values-ko", "values-zh-rCN", "values-zh-rTW",
+    )
 }

@@ -122,4 +122,109 @@ internal object OnboardingCopy {
     /** Access's and Pair's button, and the FSB row's click label. */
     val OPEN_SETTINGS: String get() = words(R.string.onboarding_open_settings)
     val CONTINUE: String get() = words(R.string.onboarding_continue)
+
+    // Pair.
+    val PAIR_EYEBROW: String get() = words(R.string.onboarding_pair_eyebrow)
+    val PAIR_TITLE: String get() = words(R.string.onboarding_pair_title)
+
+    /** What to say to the agent, in the language's own quotation marks. "FSB" stays as written. */
+    val PAIR_PHRASE: String get() = words(R.string.onboarding_pair_phrase)
+    val PAIR_NOTE: String get() = words(R.string.onboarding_pair_note)
+
+    /** The finder's message while the camera is not allowed yet (P5). */
+    val CAMERA_OFF: String get() = words(R.string.onboarding_camera_off)
+
+    /** The finder's message once Android no longer asks for the camera (P6). */
+    val CAMERA_SHUT: String get() = words(R.string.onboarding_camera_shut)
+    val SCAN_WAIT: String get() = words(R.string.onboarding_scan_wait)
+    val SCAN_LOOK: String get() = words(R.string.onboarding_scan_look)
+    val SCAN_BAD: String get() = words(R.string.onboarding_scan_bad)
+    val SCAN_CODE: String get() = words(R.string.onboarding_scan_code)
+    val LOOKING: String get() = words(R.string.onboarding_looking)
+    val CODE_READ: String get() = words(R.string.onboarding_code_read)
+    val SCAN_AGAIN: String get() = words(R.string.onboarding_scan_again)
+    val TRY_AGAIN: String get() = words(R.string.onboarding_try_again)
+
+    // Allow.
+    /** Allow's eyebrow. [link] is [WIFI] or [USB]. */
+    fun scanned(link: String): String = words(R.string.onboarding_scanned, link)
+    val ALLOW_TITLE: String get() = words(R.string.onboarding_allow_title)
+
+    /** Under the title over Wi-Fi, where the Flow row shows the computer's address. */
+    val CHECK_WIFI: String get() = words(R.string.onboarding_check_wifi)
+
+    /** Under the title over the cable. */
+    val CHECK_USB: String get() = words(R.string.onboarding_check_usb)
+    val LOST_EYEBROW: String get() = words(R.string.onboarding_lost_eyebrow)
+    val LOST_TITLE: String get() = words(R.string.onboarding_lost_title)
+    val LOST_LEAD: String get() = words(R.string.onboarding_lost_lead)
+
+    /** The computer's node over the cable, and Done's Computer value over the cable. */
+    val COMPUTER: String get() = words(R.string.onboarding_computer)
+    val OVER_WIFI: String get() = words(R.string.onboarding_over_wifi)
+    val OVER_USB: String get() = words(R.string.onboarding_over_usb)
+
+    /** The core's label once paired, and the button's (L4). */
+    val PAIRED: String get() = words(R.string.onboarding_paired)
+    val NO_ANSWER: String get() = words(R.string.onboarding_no_answer)
+    val THIS_PHONE: String get() = words(R.string.onboarding_this_phone)
+    val FACT_TAPS: String get() = words(R.string.onboarding_fact_taps)
+
+    /** Where the agent may act: every app but authenticator apps, until the person changes that in Safeguard. */
+    val FACT_TAPS_TEXT: String get() = words(R.string.onboarding_fact_taps_text)
+    val FACT_DAYS: String get() = words(R.string.onboarding_fact_days)
+    val FACT_DAYS_TEXT: String get() = words(R.string.onboarding_fact_days_text)
+    val FACT_STOPS: String get() = words(R.string.onboarding_fact_stops)
+    val FACT_STOPS_TEXT: String get() = words(R.string.onboarding_fact_stops_text)
+    val LOST_NETWORK: String get() = words(R.string.onboarding_lost_network)
+    val LOST_NETWORK_TEXT: String get() = words(R.string.onboarding_lost_network_text)
+    val LOST_USB: String get() = words(R.string.onboarding_lost_usb)
+    val LOST_USB_TEXT: String get() = words(R.string.onboarding_lost_usb_text)
+    val LOST_FIREWALL: String get() = words(R.string.onboarding_lost_firewall)
+
+    /** The firewall fact's caption. [node] is [NODE], drawn in mono. */
+    fun lostFirewall(node: String): String = words(R.string.onboarding_lost_firewall_text, node)
+    val EXPIRED: String get() = words(R.string.onboarding_expired)
+    val PAIRING: String get() = words(R.string.onboarding_pairing)
+    val DONT_PAIR: String get() = words(R.string.onboarding_dont_pair)
+
+    /**
+     * The Flow row's core node, spoken: "FSB, over Wi-Fi". [label] is [OVER_WIFI] or [OVER_USB]. A format string, so
+     * a language can order the two parts its own way.
+     */
+    fun fsbNamed(label: String): String = words(R.string.onboarding_fsb_named, label)
+
+    // Done.
+    val DONE_TITLE: String get() = words(R.string.onboarding_done_title)
+    val DONE_LEAD: String get() = words(R.string.onboarding_done_lead)
+
+    // The group labels are stored in the design's case; the screen draws them uppercase.
+    val GROUP_CONNECTION: String get() = words(R.string.onboarding_group_connection)
+    val GROUP_COMPUTER: String get() = words(R.string.onboarding_group_computer)
+    val GROUP_ACCESS: String get() = words(R.string.onboarding_group_access)
+    val GROUP_UNTIL: String get() = words(R.string.onboarding_group_until)
+    val GRANTED: String get() = words(R.string.onboarding_granted)
+
+    /** "Wi-Fi" in every language (D-21): the Connection value and Allow's eyebrow. */
+    val WIFI: String get() = words(R.string.onboarding_wifi)
+    val LATER_TITLE: String get() = words(R.string.onboarding_later_title)
+    val LATER_LEAD: String get() = words(R.string.onboarding_later_lead)
+    val NOT_PAIRED: String get() = words(R.string.onboarding_not_paired)
+    val EXPLORE: String get() = words(R.string.onboarding_explore)
+    val RUNNING: String get() = words(R.string.onboarding_running)
+    val MORE: String get() = words(R.string.onboarding_more)
+
+    /** The version's TalkBack description. [name] is the app's `versionName`. */
+    fun version(name: String): String = words(R.string.onboarding_version, name)
+
+    // Reused, with the same words in the same role (UI-SPEC "Reused keys"). openPage() shows the seventh,
+    // settings_no_settings_page, on its own.
+    val ALLOW_PAIRING: String get() = ConsentCopy.ALLOW
+    val SCAN_FRESH: String get() = ConsentCopy.SCAN_FRESH
+    val CAMERA_FAILED: String get() = ConsentCopy.CAMERA_FAILED
+    val ALLOW_CAMERA: String get() = ConsentCopy.ALLOW_CAMERA
+    val SENT: String get() = ConsentCopy.SENT
+
+    /** "Code expires in 0:47" while an Allow waits (L1, L2). */
+    fun expiresIn(seconds: Long): String = ConsentCopy.expiresIn(seconds)
 }
