@@ -979,7 +979,7 @@ No other fade, slide or crossfade is added.
 - **The pairing token** is never shown, logged, or put in `rememberSaveable`, an `Intent` extra or a saved-state Bundle. It lives in a ViewModel.
 - **The raw QR value** is never drawn. The scanner logs only exception class names.
 - **The computer's address** shown is `lanHost(dial)`, and only for Wi-Fi. Over USB the node and Done read "Computer".
-- **The frozen camera frame** is held in memory only. It is released when Pair stops being the current step. The recents preview stays blank (`blankRecentsPreview()`).
+- **The frozen camera frame** is held in memory only. It is released when Pair stops being the current step. The recents preview stays blank (`blankRecentsPreview()`). Before Android 13 there is no `setRecentsScreenshotEnabled`, so the window is `FLAG_SECURE` while the frame is held (review IN-58, `KeepCodeOffRecents`). During those seconds the owner's own screenshot is blocked too.
 - **Agent requests** are refused while the onboarding shows (`showing`; `panelShown` stays false; D-20). While the camera question shows, `ConsentActivity.awaitingCameraPermission` is set.
 
 ---
