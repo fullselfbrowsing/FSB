@@ -346,6 +346,17 @@ class ProtectedSessionWiringTest {
     }
 
     @Test
+    fun aHungWindowCostsAPictureItsPlaceAndNotThePicture() {
+        // Every round is bounded, and both end inside what the picture is waited for.
+        val grab = main("act/ScreenshotGrab.kt")
+        val wait = { name: String -> Regex("private const val $name = ([0-9_]+)L").find(grab)!!.groupValues[1].replace("_", "").toLong() }
+        assertTrue(grab.contains("WindowShots(parts, PARTS_WAIT_MS)"))
+        assertTrue(grab.contains("WindowShots(under, UNDER_WAIT_MS)"))
+        assertTrue(grab.contains("latch.await(3, TimeUnit.SECONDS)"))
+        assertTrue(wait("PARTS_WAIT_MS") + wait("UNDER_WAIT_MS") <= 2_500L)
+    }
+
+    @Test
     fun theLayerWaitsForTheDarkAndTakesThePillsPlaceWhileItIsUp() {
         val show = between(adapter, "override fun showLayer(): Boolean {", "\n            }\n")
         assertTrue(show.contains("val cover = PhoneSettings.read(service).coversApp"))

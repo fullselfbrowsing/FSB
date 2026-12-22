@@ -207,7 +207,7 @@ object ScreenshotGrab {
             deliver(Shot.NONE)
             return
         }
-        WindowShots(parts) { taken, tooSoon ->
+        WindowShots(parts, PARTS_WAIT_MS) { taken, tooSoon ->
             if (tooSoon || parts.indices.any { parts[it].needed && taken[it] == null }) {
                 taken.forEach { it?.recycle() }
                 deliver(Shot(null, tooSoon))
@@ -218,7 +218,8 @@ object ScreenshotGrab {
                 deliver(Shot.NONE)
                 return@WindowShots
             }
-            val under = if (WindowParts.open(front.width, front.height) { x, y -> Color.alpha(front.getPixel(x, y)) }) behind.under() else emptyList()
+            val open = WindowParts.open(front.width, front.height) { x, y -> Color.alpha(front.getPixel(x, y)) }
+            val under = if (open) runCatching(behind.under).getOrDefault(emptyList()) else emptyList()
             if (under.isEmpty()) {
                 deliver(runCatching { grounded(front, null, size) }.getOrDefault(Shot.NONE))
                 return@WindowShots
@@ -235,12 +236,12 @@ object ScreenshotGrab {
 
     /**
      * One picture of each of [parts], each answered on a thread of its own choosing. [done] has them once, in their order,
-     * and recycles them: when the last one is in, or after [within] with what is there. A frozen app never answers.
+     * and recycles them: when the last one is in, or after [within] with what is there. A frozen or hung app never answers.
      */
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private class WindowShots(
         private val parts: List<WindowPart>,
-        private val within: Long? = null,
+        private val within: Long,
         private val done: (taken: List<Bitmap?>, tooSoon: Boolean) -> Unit,
     ) {
         private val taken = arrayOfNulls<Bitmap>(parts.size)
@@ -250,7 +251,7 @@ object ScreenshotGrab {
 
         fun send(service: AccessibilityService) {
             // Not put together on the main thread, which is drawing the cover.
-            if (within != null) Handler(Looper.getMainLooper()).postDelayed({ if (!over) Thread(::finish, "fsb-picture").start() }, within)
+            Handler(Looper.getMainLooper()).postDelayed({ if (!over) Thread(::finish, "fsb-picture").start() }, within)
             parts.forEachIndexed { index, part ->
                 try {
                     service.takeScreenshotOfWindow(part.id, direct, object : AccessibilityService.TakeScreenshotCallback {
@@ -375,6 +376,9 @@ object ScreenshotGrab {
     private val direct = Executor { it.run() }
     private const val STILL_QUALITY = 60
 
-    /** How long a picture waits for the windows behind a menu or a dialog. */
+    /** How long a picture waits for its windows, well inside what [Pending] waits for the whole of it. */
+    private const val PARTS_WAIT_MS = 2_000L
+
+    /** How long it then waits for the windows behind a menu or a dialog. */
     private const val UNDER_WAIT_MS = 200L
 }
