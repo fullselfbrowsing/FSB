@@ -147,7 +147,7 @@ class PrivacyPagesTest {
         val source = repoFile(file)
         val row = body(source, "private fun ExportLogsRow(")
         assertTrue(row.contains("rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(\"text/plain\")) { uri ->"))
-        val write = "DebugLog.of(context)::export"
+        val write = "DebugLog.of(app)::export"
         assertEquals(1, Regex(Regex.escape(write)).findAll(source).count())
         val at = source.indexOf(write)
         val io = blocks(source, "withContext(Dispatchers.IO) {").filter { at in it }
@@ -157,7 +157,12 @@ class PrivacyPagesTest {
         assertTrue(source.substring(kept.single()).contains("toast(if (ok) SettingsCopy.LOGS_EXPORTED else SettingsCopy.LOGS_EXPORT_FAILED)"))
         val launched = blocks(source, "if (uri != null) scope.launch(start = CoroutineStart.UNDISPATCHED) {").filter { kept.single().first in it }
         assertEquals(1, launched.size)
-        assertTrue(row.contains("checkNotNull(context.contentResolver.openOutputStream(uri, \"wt\")).use($write)"))
+        assertTrue(row.contains("checkNotNull(app.contentResolver.openOutputStream(uri, \"wt\")).use($write)"))
+        // Review IN-06: the copy runs on after the page, so it holds only the application's context.
+        val copy = source.substring(kept.single())
+        assertTrue(row.contains("val app = context.applicationContext"))
+        assertFalse(copy, Regex("""(?<![A-Za-z.])context\.""").containsMatchIn(copy))
+        assertFalse(copy, copy.contains("(context)"))
         assertTrue(row.contains(".getOrDefault(false)"))
         // The file's name asks for the day: the one clock read in these pages. A phone with no picker says so.
         assertEquals(1, Regex(Regex.escape("System.currentTimeMillis()")).findAll(source).count())

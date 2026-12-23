@@ -193,7 +193,8 @@ private fun ExportLogsRow() {
             withContext(NonCancellable) {
                 val ok = withContext(Dispatchers.IO) {
                     runCatching {
-                        checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use(DebugLog.of(context)::export)
+                        // The application's context: the copy outlives the page, and holds no Activity (review IN-06).
+                        checkNotNull(app.contentResolver.openOutputStream(uri, "wt")).use(DebugLog.of(app)::export)
                     }.getOrDefault(false)
                 }
                 toast(if (ok) SettingsCopy.LOGS_EXPORTED else SettingsCopy.LOGS_EXPORT_FAILED)
