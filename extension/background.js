@@ -3956,6 +3956,11 @@ function liveSessionIn(tabId, except) {
   return null;
 }
 
+/** For endSessionOverlays: whether a run other than `sessionId` shows in a tab by now. */
+function overlayTakenFrom(sessionId) {
+  return (tabId) => !!liveSessionIn(tabId, sessionId) || !!globalThis.fsbHeadsUp?.holds(tabId, sessionId);
+}
+
 // EASY WIN #10: Helper to clean up session and stop keep-alive if no active sessions
 // Enhanced with race condition protection
 async function cleanupSession(sessionId, options = {}) {
@@ -3997,8 +4002,7 @@ async function cleanupSession(sessionId, options = {}) {
       try {
         // The final answer shows a while before this, and a follow-up can be
         // running in the tab by now.
-        await endSessionOverlays(session, 'cleanup', (tabId) => !!liveSessionIn(tabId, sessionId)
-          || !!globalThis.fsbHeadsUp?.holds(tabId, sessionId));
+        await endSessionOverlays(session, 'cleanup', overlayTakenFrom(sessionId));
       } catch (e) {
         automationLogger.debug('endSessionOverlays during cleanup failed (non-blocking)', { sessionId, error: e?.message });
       }
@@ -11553,7 +11557,8 @@ async function handleStartAutomation(request, sender, sendResponse) {
 
       // Do one final health check after forced injection
       const finalHealthCheck = await checkContentScriptHealth(targetTabId);
-      if (!finalHealthCheck) {
+      // A task that ended during the wait gets its last message from what ended it.
+      if (!finalHealthCheck && !isSessionTerminating(sessionId)) {
         automationLogger.warn('Content script not ready after waiting and force-injection, aborting session', {
           sessionId,
           tabId: targetTabId
@@ -11587,7 +11592,8 @@ async function handleStartAutomation(request, sender, sendResponse) {
       }
     }
 
-    // Send session status to content script for visual feedback
+    // Send session status to content script for visual feedback, unless a stop
+    // during the wait above has taken the pill away
     sendSessionStatus(targetTabId, {
       phase: 'analyzing',
       taskName: sessionData.task, // Use potentially rewritten task (multi-site: single-company)
@@ -11597,7 +11603,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
       progressPercent: 0,
       estimatedTimeRemaining: null,
       taskSummary: sessionData.taskSummary || null
-    });
+    }, () => !isSessionTerminating(sessionId));
 
     // Reset DOM state in content script to prevent stale state comparison between sessions
     try {
@@ -11613,7 +11619,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
       activeSessions,
       persistSession,
       sendSessionStatus,
-      endSessionOverlays,
+      endSessionOverlays: (ended, reason) => endSessionOverlays(ended, reason, overlayTakenFrom(sessionId)),
       cleanupSession,
       startKeepAlive,
       executeCDPToolDirect: executeCDPToolDirect,

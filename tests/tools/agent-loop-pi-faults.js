@@ -169,6 +169,9 @@ const FAULTS = [
   // ---- stop, closing, busy -----------------------------------------------------
   { id: 'stop-does-not-abort', file: CORE, find: "run.signal.addEventListener('abort', () => run.agent.abort(), { once: true });", replace: 'void 0;' },
   { id: 'closed-session-unreported', file: CORE, find: "if (!state.ended && (session.status === 'running' || !(await state.terminalFromElsewhere(LIMITS.outsideEndMs)))) {", replace: 'if (false) {' },
+  { id: 'early-stop-starts-anyway', file: CORE, find: '      if (!state.stopped()) {\n        if (busy)', replace: '      if (true) {\n        if (busy)' },
+  { id: 'early-stop-turns-things-on', file: CORE, find: 'if (run.stopped()) return null;', replace: 'void 0;' },
+  { id: 'stop-heard-only-after-setup', file: CORE, find: '    const state = createRun(sessionId, session, options);\n', replace: '    const state = createRun(sessionId, session, options); state.unwatch(); session._stopAbortController = null;\n' },
   { id: 'busy-ignores-loops', file: CORE, find: 'other._loopStarted === true', replace: 'false' },
   { id: 'busy-not-checked', file: CORE, find: 'const busy = tabBusy(options.activeSessions, session.tabId, sessionId);', replace: 'const busy = false;' },
   { id: 'steer-takes-anything', file: CORE, find: "if (!words || (!state && starting !== true)) return false;", replace: "if (!state && starting !== true) return false;" },
@@ -270,6 +273,9 @@ const FAULTS = [
   // ---- background.js ------------------------------------------------------------
   { id: 'busy-tab-gets-a-session', file: BACKGROUND, find: 'if (FsbPiLoop.tabBusy(activeSessions, targetTabId)) {', replace: 'if (false) {' },
   { id: 'spawned-tab-run-not-told', file: BACKGROUND, find: "if (typeof intent.opened === 'function') intent.opened(tab.id);", replace: 'void 0;' },
+  { id: 'stopped-start-shows-pill', file: BACKGROUND, find: '    }, () => !isSessionTerminating(sessionId));\n', replace: '    });\n' },
+  { id: 'stopped-start-blames-page', file: BACKGROUND, find: 'if (!finalHealthCheck && !isSessionTerminating(sessionId)) {', replace: 'if (!finalHealthCheck) {' },
+  { id: 'late-end-takes-next-pill', file: BACKGROUND, find: 'endSessionOverlays: (ended, reason) => endSessionOverlays(ended, reason, overlayTakenFrom(sessionId)),', replace: 'endSessionOverlays,' },
   { id: 'missing-loop-unnoticed', file: BACKGROUND, find: "if (typeof FsbPiLoop === 'undefined' || !FsbPiLoop || typeof FsbPiLoop.run !== 'function') {", replace: 'if (false) {' },
   { id: 'loop-not-loaded', file: BACKGROUND, find: "\ntry { importScripts('ai/agent-loop-pi.js'); }", replace: "\ntry { void 'ai/agent-loop-pi.js'; }" },
   // ---- the offscreen host (the bundle, run by pi-bundles.test.mjs) ---------------

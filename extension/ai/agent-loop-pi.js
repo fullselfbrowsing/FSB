@@ -119,25 +119,17 @@
   }
 
   // ---- the run -------------------------------------------------------------
-  function createRun(sessionId, session, options, settings) {
+  // A run hears a stop from here on, so run() creates it before its first
+  // await. What depends on the settings comes with configure().
+  function createRun(sessionId, session, options) {
     const controller = new AbortController();
     session._stopAbortController = controller;   // cleanupSession aborts it, which is how a stop reaches the run
-    const now = Math.min(Date.now(), session.startTime || Date.now());   // the limit runs from when the session was created
-    const reserve = Math.min(settings.providerKey === 'lmstudio' ? LIMITS.wrapUpLocalMs : LIMITS.wrapUpMs, Math.floor(settings.timeLimitMs * LIMITS.wrapUpShare));
-    const tools = Tools.project({ capabilities: settings.capabilityTools });
-    const system = Context.systemPrompt({ capabilities: settings.capabilityTools });
-    const budget = Context.budget(settings.windowTokens, Context.estimateTokens(system) + Context.estimateTokens(tools), settings.outputCap);
     const run = {
-      sessionId, session, options, settings, tools, system, budget,
-      declared: new Set(tools.map((tool) => tool.name)),
-      signal: controller.signal,
-      hardDeadline: now + settings.timeLimitMs,
-      deadline: now + settings.timeLimitMs - reserve,   // normal steps stop here; the report may run to hardDeadline
-      resultChars: budget.resultChars, outputCap: settings.outputCap, tokenScale: 1,
+      sessionId, session, options,
+      signal: controller.signal, tokenScale: 1,
       history: [],   // Tools.signIn writes its note here; each turn hands it to pi
       step: 0, shots: [], knownTabs: new Set(), notes: [],
       spawned: new Set(),   // tabs this run's own calls opened (loop-tools.js scope)
-      summaryLeft: Math.floor(settings.timeLimitMs * LIMITS.summaryShare),   // time the summaries before a trim may still take
       failures: 0, tally: {}, debt: null, refusalAsked: false, lastUrl: '', lastLine: '', reason: '', persistedTab: session.tabId,
       usage: { input: 0, output: 0, cost: 0 }, ended: false,
       modelCalls: 0, metering: Promise.resolve(),   // for meter()
@@ -181,6 +173,24 @@
       heard = () => { clearTimeout(timer); resolve(true); };
     });
     return run;
+  }
+
+  // The tools, the prompt and the limits, once the settings are loaded.
+  function configure(run, settings) {
+    const { session } = run;
+    const now = Math.min(Date.now(), session.startTime || Date.now());   // the limit runs from when the session was created
+    const reserve = Math.min(settings.providerKey === 'lmstudio' ? LIMITS.wrapUpLocalMs : LIMITS.wrapUpMs, Math.floor(settings.timeLimitMs * LIMITS.wrapUpShare));
+    const tools = Tools.project({ capabilities: settings.capabilityTools });
+    const system = Context.systemPrompt({ capabilities: settings.capabilityTools });
+    const budget = Context.budget(settings.windowTokens, Context.estimateTokens(system) + Context.estimateTokens(tools), settings.outputCap);
+    Object.assign(run, {
+      settings, tools, system, budget,
+      declared: new Set(tools.map((tool) => tool.name)),
+      hardDeadline: now + settings.timeLimitMs,
+      deadline: now + settings.timeLimitMs - reserve,   // normal steps stop here; the report may run to hardDeadline
+      resultChars: budget.resultChars, outputCap: settings.outputCap,
+      summaryLeft: Math.floor(settings.timeLimitMs * LIMITS.summaryShare)   // time the summaries before a trim may still take
+    });
   }
 
   function overlay(run, phase, detail) {
@@ -793,6 +803,7 @@
   async function start(run, model) {
     const { session, options, settings } = run;
     const tab = await Tools.tabInfo(session.tabId);
+    if (run.stopped()) return null;   // before anything is turned on or paid for; drive() ends it
     run.lastUrl = (tab && tab.url) || '';
     for (const id of Tools.scope(run)) run.knownTabs.add(id);
     const keyField = settings.instance.config.keyField;
@@ -843,6 +854,7 @@
     // again here before the first await, so of two runs started together exactly one wins.
     const busy = tabBusy(options.activeSessions, session.tabId, sessionId);
     session._loopStarted = true;   // tabBusy reads this
+    const state = createRun(sessionId, session, options);
     let settings = null, model = null, failure = null;
     try {
       settings = await Provider.loadSettings(session, Object.assign({ sessionId }, options));
@@ -852,7 +864,7 @@
         if (model && model.contextWindow > 0) settings.windowTokens = model.contextWindow;
       }
     } catch (error) { failure = error; }
-    const state = createRun(sessionId, session, options, settings || NO_SETTINGS);
+    configure(state, settings || NO_SETTINGS);
     if (state.conversation && !busy && !failure) {
       try { state.earlier = await Store.load(state.conversation); } catch (_error) { state.earlier = null; }
       if (state.earlier) {
@@ -863,17 +875,16 @@
     live.set(sessionId, state);
     for (const message of takeEarly(sessionId)) take(state, message);
     try {
-      if (busy) {
-        await finalize(state, { outcome: 'error', reason: 'tab_busy', keepOverlay: true, error: BUSY_TEXT });
-      } else if (failure) {
-        await finalize(state, { outcome: 'error', reason: 'error', error: (failure && failure.message) || String(failure), stage: 'setup' });
-      } else {
-        await drive(state, await start(state, model));
-        // Something took the session away mid-run. A user stop or a closed tab
-        // sends the terminal message itself. If nothing does, this run sends it.
-        if (!state.ended && (session.status === 'running' || !(await state.terminalFromElsewhere(LIMITS.outsideEndMs)))) {
-          await finalize(state, { outcome: 'stopped', reason: 'session_closed', summary: 'The run was closed before it finished.' });
-        }
+      // A session that ended while the run was still starting starts nothing.
+      if (!state.stopped()) {
+        if (busy) await finalize(state, { outcome: 'error', reason: 'tab_busy', keepOverlay: true, error: BUSY_TEXT });
+        else if (failure) await finalize(state, { outcome: 'error', reason: 'error', error: (failure && failure.message) || String(failure), stage: 'setup' });
+        else await drive(state, await start(state, model));
+      }
+      // Something took the session away. A user stop or a closed tab sends the
+      // terminal message itself. If nothing does, this run sends it.
+      if (!state.ended && (session.status === 'running' || !(await state.terminalFromElsewhere(LIMITS.outsideEndMs)))) {
+        await finalize(state, { outcome: 'stopped', reason: 'session_closed', summary: 'The run was closed before it finished.' });
       }
     } catch (error) {
       log('error', 'Pi loop failed', { sessionId, error: (error && error.message) || String(error), stack: error && error.stack ? String(error.stack).slice(0, 600) : null });

@@ -2422,6 +2422,70 @@ scenario('a session ended by something that sends no message still gets one', {}
   t.eq(world.actions(), [], 'nothing ran after the session was taken away');
 });
 
+// ---- a stop while the run is still starting --------------------------------------------------
+// Before its first model call a run waits for the settings, the offscreen document, the saved
+// history and the tab. A stop in one of those waits used to go unheard: the run then said a second
+// time that it was over, 8 s later, and by then the next task worked in its tab and conversation.
+const STARTING = [
+  ['the settings load', (world, wait) => { const local = world.chrome.storage.local; const get = local.get; local.get = async (...args) => { await wait(); return get.apply(local, args); }; }],
+  ['the offscreen document starts', (world, wait) => { world.setGlobal('ensureLatticeOffscreen', wait); }],
+  ['the saved history is read', (world, wait) => { const store = world.get('FsbLoopSessionStore'); const load = store.load; store.load = async (id) => { await wait(); return load(id); }; }],
+  ['the tab is looked up', (world, wait) => { const tabs = world.chrome.tabs; const get = tabs.get; tabs.get = async (id) => { await wait(); return get.call(tabs, id); }; }]
+];
+for (const [what, slow] of STARTING) {
+  scenario('a stop while ' + what + ' ends the run, and the next task keeps its pill and its history', { wires: ['xai'] }, async (t, world) => {
+    const tab = world.addTab();
+    const { save, load } = world.get('FsbLoopSessionStore');
+    await save('conv_early', [{ role: 'user', content: [{ type: 'text', text: 'Task: Zero\n\nCurrent page: x' }] }, { role: 'assistant', content: [{ type: 'text', text: 'zero done' }], stopReason: 'stop' }]);
+    let waits = 0;
+    slow(world, () => { waits += 1; return waits === 1 ? waitOnClock(world, 800) : Promise.resolve(); });   // only the first run's first wait is long
+    const startedAt = world.clock.now();
+    const first = world.go({ task: LONG_TASK, conversationId: 'conv_early', tabId: tab.id });
+    let endedAt = null;
+    world.started.then(() => { endedAt = world.clock.now(); });
+    let keepAlive = null;
+    let second = null;
+    world.clock.setTimeout(() => { world.userStop(first); }, 200);
+    world.clock.setTimeout(() => {
+      keepAlive = world.keepAliveStarts;
+      world.model.push(done('Second done'));
+      second = world.go({ task: 'Second', conversationId: 'conv_early', sessionId: 'session_second', tabId: tab.id });
+    }, 1500);
+    await world.run();
+    t.eq([waits > 0, endedAt - startedAt], [true, 800], 'the run is over as soon as that wait is');
+    t.eq(world.terminals(first).map((m) => [m.at - startedAt, m.reason]), [[200, 'user_stopped']], 'the stop is its only ending');
+    t.eq([keepAlive, world.model.titles.length], [0, 0], 'it turns nothing on and pays for no title');
+    t.eq(world.overlayEnds.map((entry) => entry.reason), ['stopped', 'cleanup', 'cleanup'], 'its pill goes with the stop, the next task\'s with that task');
+    t.eq(only(t, world, second).result, 'Second done', 'the next task runs');
+    const kept = (await load('conv_early')).filter((m) => m.role === 'user').map((m) => m.content[0].text.split('\n')[0]);
+    t.eq(kept, ['Task: Zero', 'Task: Second'], 'and its history stays');
+  });
+}
+
+scenario('a stop in progress when the setup fails is still the only ending', { wires: ['xai'], modelError: 'No such model' }, async (t, world) => {
+  world.addTab();
+  world.setGlobal('ensureLatticeOffscreen', () => waitOnClock(world, 800));
+  const id = world.go({});
+  // handleStopAutomation marks the session stopped first, then waits on the overlay before it cleans up.
+  world.clock.setTimeout(() => { world.activeSessions.get(id).status = 'stopped'; }, 200);
+  world.clock.setTimeout(() => { world.userStop(id); }, 1500);
+  await world.run();
+  t.eq(world.terminals(id).map((m) => m.reason), ['user_stopped'], 'the failure is not reported for a task that was stopped');
+});
+
+scenario('a session closed while the run starts, with no message, still gets one', { wires: ['xai'] }, async (t, world) => {
+  world.addTab();
+  world.setGlobal('ensureLatticeOffscreen', () => waitOnClock(world, 800));
+  const id = world.go({ task: LONG_TASK });
+  world.get('FsbPiLoop').steer(id, 'The blue one.', true);
+  const startedAt = world.clock.now();
+  world.clock.setTimeout(() => { world.activeSessions.get(id).status = 'stopped'; world.cleanupSession(id); }, 200);
+  await world.run();
+  const end = only(t, world, id);
+  t.eq([end.outcome, end.reason, end.at - startedAt, end.unread], ['stopped', 'session_closed', 8800, ['The blue one.']], 'the run says it after 8 s, and hands back what it never read');
+  t.eq([world.model.requests.length, world.model.titles.length], [0, 0], 'and asks the model nothing');
+});
+
 // ---- what FSB counts about a run ------------------------------------------------------------
 // Fixed labels, through the real classifier (extension/utils/failure-classifier.js).
 function failureRows(world) {
@@ -2665,6 +2729,60 @@ scenario('background.js runs every task on this loop', { wires: ['xai'], standal
   t.eq([source.includes("const RETIRED_LOOP_STORAGE_KEYS = [\n  'fsbLoopEngine', 'fsbLoopDriver',"), source.includes('  await clearRetiredLoopSettings();\n')], [true, true], 'the two settings that picked one are deleted on install and update');
   t.ok(source.indexOf("importScripts('ai/universal-provider.js');") > 0 && source.indexOf("importScripts('ai/universal-provider.js');") < source.indexOf("importScripts('ai/agent-loop-pi.js');"), 'the provider table the loop reads is loaded before it');
   t.ok(H.readExtension('offscreen/lattice-host.html').includes('<script src="../dist/offscreen/pi-host.js"></script>'), 'the offscreen page loads the pi host');
+});
+
+// The part of handleStartAutomation after its reply, run from its source: the wait for the page
+// script, the first status and the hand-over to the loop.
+scenario('background.js starts nothing for a task stopped while its page was not ready', { wires: ['xai'], standalone: true }, async (t, env) => {
+  if (env.loader !== loaders[0]) return;   // runs source text, once
+  const source = H.readExtension('background.js', fault);
+  const from = source.indexOf('    const isReady = await waitForContentScriptReady(targetTabId, 5000);');
+  const to = source.indexOf("\n  } catch (error) {\n    automationLogger.error('Error starting automation'", from);
+  t.ok(from > 0 && to > from, 'the start handler still has that part');
+  const begin = async ({ ready, healthy, during, bar }) => {
+    const session = { task: 'One', tabId: 7, status: 'running', startTime: 1 };
+    const seen = { shown: [], sent: [], ran: null, cleaned: [], session };
+    const scope = {
+      sessionId: 'session_1', targetTabId: 7, sessionData: session, userMaxIterations: 100, task: 'One', source: null,
+      activeSessions: new Map([['session_1', session]]),
+      automationLogger: { debug() {}, warn() {}, error() {}, logSessionEnd() {}, saveSession() {}, logDOMOperation() {} },
+      waitForContentScriptReady: async () => { if (during) during(scope.activeSessions, session); return ready; },
+      ensureContentScriptInjected: async () => {}, checkContentScriptHealth: async () => healthy,
+      sendSessionStatus: async (tabId, status, isCurrent = () => true) => { if (isCurrent()) seen.shown.push([tabId, status.phase]); },
+      fsbBroadcastAutomationLifecycle: async (message) => { seen.sent.push(message.action); },
+      cleanupSession: async (id) => { seen.cleaned.push(id); },
+      FsbPiLoop: { takeUnread: () => [], run: async (id, options) => { seen.ran = options; } },
+      chrome: { tabs: { sendMessage: async () => ({}) } }, globalThis: { fsbHeadsUp: bar },
+      persistSession() {}, startKeepAlive() {}, executeCDPToolDirect() {}, fsbAutopilotSignIn() {}, clearSessionVisualTicks: async () => {}
+    };
+    const body = ['isSessionTerminating', 'liveSessionIn', 'overlayTakenFrom', 'endSessionOverlays'].map((name) => H.cutFunction(source, name)).join('\n') + '\nreturn (async () => {\n' + source.slice(from, to) + '\n})();';
+    await new Function(...Object.keys(scope), body)(...Object.values(scope));
+    return Object.assign(seen, { activeSessions: scope.activeSessions });
+  };
+  const stopped = (sessions, session) => { session.status = 'stopped'; sessions.delete('session_1'); };
+  const stopping = (_sessions, session) => { session.status = 'stopped'; };
+
+  let seen = await begin({ ready: true });
+  t.eq([seen.shown, seen.sent, !!seen.ran], [[[7, 'analyzing']], [], true], 'a task nobody stopped shows its pill and runs');
+  seen = await begin({ ready: false, healthy: false });
+  t.eq([seen.shown, seen.sent, seen.ran, seen.cleaned], [[], ['automationError'], null, ['session_1']], 'a page that cannot be reached ends the task with an error');
+  for (const [what, during] of [['stopped', stopped], ['being stopped', stopping]]) {
+    seen = await begin({ ready: true, during });
+    t.eq([seen.shown, seen.sent], [[], []], what + ' meanwhile: the pill does not come back');
+    seen = await begin({ ready: false, healthy: false, during });
+    t.eq([seen.shown, seen.sent, seen.cleaned, seen.session.status], [[], [], [], 'stopped'], what + ' meanwhile: no error about the page follows the stop');
+  }
+
+  // The loop ends the overlay of a session that was closed without a word, up to 8 s late.
+  seen = await begin({ ready: true });
+  await seen.ran.endSessionOverlays(seen.session, 'safety');
+  t.eq(seen.shown.slice(1), [[7, 'ended']], 'with nothing after it, the tab is told the session ended');
+  seen.activeSessions.set('session_2', { tabId: 7, status: 'running' });
+  await seen.ran.endSessionOverlays(seen.session, 'safety');
+  t.eq(seen.shown.length, 2, 'a task at work in the tab by then keeps its pill');
+  seen = await begin({ ready: true, bar: { holds: (tabId, sessionId) => tabId === 7 && sessionId === 'session_1' } });
+  await seen.ran.endSessionOverlays(seen.session, 'safety');
+  t.eq(seen.shown.length, 1, 'and so does one the bar is starting');
 });
 
 scenario('a module that fails to load leaves no half-defined loop', { wires: ['xai'], standalone: true }, async (t, env) => {
