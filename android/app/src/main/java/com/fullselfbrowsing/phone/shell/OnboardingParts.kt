@@ -388,7 +388,7 @@ internal fun ObGo(
         modifier
             .fillMaxWidth()
             .heightIn(min = ObSizes.GO_HEIGHT)
-            .flies(item, shadow = state == GoState.Ready)
+            .flies(item)
             .then(look)
             .obClick(Role.Button, enabled = enabled && state != GoState.Wait, shape = shape) {
                 host.press(item)

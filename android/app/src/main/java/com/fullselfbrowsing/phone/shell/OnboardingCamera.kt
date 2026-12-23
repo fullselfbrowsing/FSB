@@ -3,9 +3,11 @@ package com.fullselfbrowsing.phone.shell
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlin.math.sin
 
@@ -53,6 +55,9 @@ internal object Depth {
 
     /** Saturation is applied only below this, and only with a blur (line 500). */
     const val SAT_MAX = .99f
+
+    /** From one blur to the next ([step]). */
+    const val STEP = 1.2f
 
     /** The vanishing point's fraction per 16.67 ms frame (line 521). */
     const val VP_FOLLOW = .265f
@@ -108,6 +113,17 @@ internal object Depth {
         )
         door -> Look((1f - (-d - .25f) / .5f).coerceIn(0f, 1f), min(-d * 10f, 8f), 1f)
         else -> Look(max(0f, 1f + d * 1.55f), min(-d * 14f, 12f), 1f)
+    }
+
+    /**
+     * The depth an item's blur and saturation are drawn for: [d] to within a tenth, in steps of a fifth, so that a picture
+     * once blurred serves the frames until the next step. From 1 on it is 1: an item there shows at .09 at most, and a
+     * stronger blur of it cannot be seen. Its opacity and its place always follow [d] itself.
+     */
+    fun step(d: Float): Float = when {
+        d == 0f -> 0f
+        abs(d) >= 1f -> d.sign
+        else -> d.sign * STEP.pow((ln(abs(d)) / ln(STEP)).roundToInt())
     }
 
     /** The scale of an item at [z] about the vanishing point, CSS perspective's projection (Pattern 2). */
@@ -254,6 +270,9 @@ internal enum class Settle {
  * between planes, follows a drag, moves the vanishing point and gives the cue. Under reduced motion ([calm]) it turns
  * every flight into a fade itself, with no tweens, no door and no aim (D-09, Pattern 11).
  *
+ * [pace] is how much of the design's time everything that moves takes: 1 is the design's own, and the app's is
+ * [ObMotion.PACE]. Every time given to the camera is real, and so is the time a press counts for.
+ *
  * Nothing here draws. The stage registers items with [add] and [remove], measures them, and calls [frame] on each frame
  * while it returns true.
  *
@@ -261,7 +280,7 @@ internal enum class Settle {
  * - `strip()`, the DOM observers and the 250 ms click swallow;
  * - `layout()`, `origins()` and `centre()`. The stage measures each item's rest centre instead, so nothing is un-projected.
  */
-internal class ObCamera(planes: Int = 5) {
+internal class ObCamera(planes: Int = 5, private val pace: Float = 1f) {
     /** Reduced motion. Read again on every resume (D-09). */
     var calm: Boolean = false
 
@@ -301,7 +320,7 @@ internal class ObCamera(planes: Int = 5) {
     private class Door(val item: ObItem, val x: Float, val y: Float)
 
     init {
-        require(planes > 0)
+        require(planes > 0 && pace > 0f)
     }
 
     /** The stage's size, in stage px, for the aim's clamp (`W` and `H`, line 477). */
@@ -402,6 +421,7 @@ internal class ObCamera(planes: Int = 5) {
      */
     fun frame(t: Double, dt: Float): Boolean {
         var moving = false
+        val step = dt / pace
         val dx = tx - vx
         val dy = ty - vy
         if (dx != 0f || dy != 0f) {
@@ -409,7 +429,7 @@ internal class ObCamera(planes: Int = 5) {
                 vx = tx
                 vy = ty
             } else {
-                val f = Depth.vanishingStep(dt)
+                val f = Depth.vanishingStep(step)
                 vx += dx * f
                 vy += dy * f
                 moving = true
@@ -428,7 +448,7 @@ internal class ObCamera(planes: Int = 5) {
                 }
             } else {
                 val to = goal(item)
-                item.p += (to - item.p) * Depth.follow(dt, item.k, calm)
+                item.p += (to - item.p) * Depth.follow(step, item.k, calm)
                 if (abs(to - item.p) < Depth.REST) item.p = to else moving = true
             }
         }
@@ -519,7 +539,7 @@ internal class ObCamera(planes: Int = 5) {
             }
             val going = if (dir < 0) item.p > -.001f else item.p < .001f
             val delay = Depth.delay(item.k, dir, going, item === through, spread)
-            item.tween = ObTween(item.p, end, now + delay, dur, soft)
+            item.tween = ObTween(item.p, end, now + delay * pace, dur * pace, soft)
         }
         way = through
         flying = true

@@ -548,7 +548,7 @@ private fun DoneBadge(item: ObItem, skipped: Boolean) {
         Modifier
             .padding(bottom = 22.dp)
             .size(60.dp)
-            .flies(item, shadow = true)
+            .flies(item)
             .then(if (skipped) Modifier else Modifier.obShadow(palette.halo, 30.dp))
             // `0 0 0 8px`: the circle grown by 8, under the fill.
             .drawBehind { drawCircle(ring, size.minDimension / 2f + 8.dp.toPx()) }

@@ -38,6 +38,33 @@ class OnboardingWiringTest {
         assertTrue(code.contains("Depth.api30Alpha(look.alpha, look.blur)"))
     }
 
+    /**
+     * What a step change costs (quick task 261223-32z). Android blurs a layer again on every frame it moves, and Compose
+     * draws one that sets outsets again on every frame: the layer that moves keeps a picture of the one that blurs, and
+     * neither has outsets.
+     */
+    @Test fun aFlightMovesABlurredPictureAndDoesNotBlurItAgain() {
+        assertFalse(code.contains("outsets"))
+        val flies = code.substringAfter("internal fun Modifier.flies(", "").substringBefore("\n}\n")
+        val order = listOf("onGloballyPositioned { host.rest(", ".roomy(FLIGHT_ROOM)", "host.project(this, item)", "host.soften(this, item)", ".padding(FLIGHT_ROOM)")
+        assertEquals(order.indices.toList(), order.indices.sortedBy { flies.indexOf(order[it]) })
+        assertTrue(order.all(flies::contains))
+        val project = code.substringAfter("fun project(", "").substringBefore("\n    }\n")
+        assertFalse(project.contains("renderEffect"))
+        assertTrue(project.contains("compositingStrategy = CompositingStrategy.Offscreen"))
+        assertEquals(1, Regex("renderEffect = ").findAll(code).count())
+        assertTrue(code.contains("ObEffects.of(Depth.look(Depth.step(item.p), item.door, camera.calm), density)"))
+        assertTrue(code.contains(".preferredFrameRate(FrameRateCategory.High)"))
+    }
+
+    /** The pace is the stage's alone: the flights and the stage's transitions have it, and no pause does. */
+    @Test fun onlyTheStepChangesAreFaster() {
+        assertTrue(code.contains("val camera = ObCamera(PLANES, ObMotion.PACE)"))
+        assertTrue(code.contains("drive(property, target, now, calm, ObMotion.PACE)"))
+        val uses = repoFile(shell).walk().filter { it.isFile && it.extension == "kt" }.sumOf { file -> Regex("ObMotion\\.PACE|\\bPACE\\b").findAll(code(file)).count() }
+        assertEquals("the two above and its own line", 3, uses)
+    }
+
     @Test fun onlyTheCurrentPlaneIsLiveAndNamed() {
         assertTrue(code.contains("paneTitle ="))
         assertEquals(1, Regex("internal fun ObPaneTitle\\(").findAll(code).count())
