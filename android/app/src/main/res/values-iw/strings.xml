@@ -831,6 +831,7 @@
     <string name="pill_paused">מושהה · ממתין לכם</string>
     <string name="pill_reconnecting">מתחבר מחדש לטרמינל</string>
     <string name="pill_touch_to_lock">הסוכן עובד · געו כדי לנעול</string>
+    <string name="lock_agent_working">הסוכן עובד</string>
 
     <string name="notice_channel_about">מוצג כל עוד סוכן קרוב יכול להפעיל אפליקציות אחרות</string>
     <string name="notice_waiting">ממתין להתאמה</string>

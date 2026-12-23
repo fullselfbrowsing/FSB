@@ -482,6 +482,9 @@ object ResultWords {
     /** The codes this table words. ResultWordsTest holds that every code the app sends is one of them. */
     val codes: Set<String> get() = table.keys + "refStale"
 
+    /** Why capture_refused under the privacy screen on Android 11 to 13. The next step is that code's own. */
+    const val COVERED = "The owner's privacy screen hides the app while the agent works, and before Android 14 a screenshot would show only that."
+
     fun wordsFor(errorCode: String): Words = table[errorCode] ?: GENERAL
 
     fun fieldsOf(words: Words): Map<String, Any?> = mapOf("error" to words.why, "recoveryHint" to words.next)

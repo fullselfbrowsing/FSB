@@ -803,6 +803,7 @@
     <string name="pill_paused">已暫停 · 等待你操作</string>
     <string name="pill_reconnecting">正在重新連線到終端機</string>
     <string name="pill_touch_to_lock">代理正在工作 · 觸碰即可鎖定</string>
+    <string name="lock_agent_working">代理正在工作</string>
 
     <string name="notice_channel_about">附近的代理可以操作其他應用程式時顯示</string>
     <string name="notice_waiting">等待配對</string>

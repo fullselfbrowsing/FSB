@@ -831,6 +831,7 @@
     <string name="pill_paused">En pausa · Esperándote</string>
     <string name="pill_reconnecting">Reconectando al terminal</string>
     <string name="pill_touch_to_lock">Agente trabajando · Toca para bloquear</string>
+    <string name="lock_agent_working">Agente trabajando</string>
 
     <string name="notice_channel_about">Se muestra mientras un agente cercano puede manejar otras apps</string>
     <string name="notice_waiting">Esperando vinculación</string>

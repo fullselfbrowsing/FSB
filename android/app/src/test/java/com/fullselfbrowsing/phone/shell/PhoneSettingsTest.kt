@@ -56,7 +56,7 @@ class PhoneSettingsTest {
         val chosen = PhoneSettings(
             reconnect = false, retentionDays = 7, storageMb = 512,
             volumeKill = false, approvalSeconds = 10, screenshotPx = 1080,
-            wakeForAgent = true,
+            wakeForAgent = true, privacyScreen = true,
             usageReports = false, failureReports = false,
             replayPx = 1080, changeReports = false, debugMode = true,
         )
@@ -67,7 +67,7 @@ class PhoneSettingsTest {
             setOf(
                 PhoneSettings.RECONNECT, PhoneSettings.RETENTION_DAYS, PhoneSettings.STORAGE_MB,
                 PhoneSettings.VOLUME_KILL, PhoneSettings.APPROVAL_SECONDS, PhoneSettings.SCREENSHOT_PX,
-                PhoneSettings.WAKE_FOR_AGENT, PhoneSettings.USAGE_REPORTS, PhoneSettings.FAILURE_REPORTS,
+                PhoneSettings.WAKE_FOR_AGENT, PhoneSettings.PRIVACY_SCREEN, PhoneSettings.USAGE_REPORTS, PhoneSettings.FAILURE_REPORTS,
                 PhoneSettings.REPLAY_PX, PhoneSettings.CHANGE_REPORTS, PhoneSettings.DEBUG_MODE,
             ),
             prefs.all.keys,
@@ -99,7 +99,7 @@ class PhoneSettingsTest {
         val chosen = PhoneSettings(
             reconnect = false, retentionDays = 7, storageMb = 512,
             volumeKill = false, approvalSeconds = 10, screenshotPx = 1080,
-            wakeForAgent = true,
+            wakeForAgent = true, privacyScreen = true,
             replayPx = 1080, changeReports = false, debugMode = true,
         )
         val wrong = mapOf<String, (SharedPreferences.Editor) -> Unit>(
@@ -110,6 +110,7 @@ class PhoneSettingsTest {
             PhoneSettings.APPROVAL_SECONDS to { it.putString(PhoneSettings.APPROVAL_SECONDS, "20") },
             PhoneSettings.SCREENSHOT_PX to { it.putLong(PhoneSettings.SCREENSHOT_PX, 1080L) },
             PhoneSettings.WAKE_FOR_AGENT to { it.putInt(PhoneSettings.WAKE_FOR_AGENT, 1) },
+            PhoneSettings.PRIVACY_SCREEN to { it.putString(PhoneSettings.PRIVACY_SCREEN, "true") },
             PhoneSettings.REPLAY_PX to { it.putString(PhoneSettings.REPLAY_PX, "1080") },
             PhoneSettings.CHANGE_REPORTS to { it.putString(PhoneSettings.CHANGE_REPORTS, "false") },
             PhoneSettings.DEBUG_MODE to { it.putInt(PhoneSettings.DEBUG_MODE, 1) },
@@ -118,7 +119,7 @@ class PhoneSettingsTest {
             setOf(
                 PhoneSettings.RECONNECT, PhoneSettings.RETENTION_DAYS, PhoneSettings.STORAGE_MB,
                 PhoneSettings.VOLUME_KILL, PhoneSettings.APPROVAL_SECONDS, PhoneSettings.SCREENSHOT_PX,
-                PhoneSettings.WAKE_FOR_AGENT, PhoneSettings.REPLAY_PX,
+                PhoneSettings.WAKE_FOR_AGENT, PhoneSettings.PRIVACY_SCREEN, PhoneSettings.REPLAY_PX,
                 PhoneSettings.CHANGE_REPORTS, PhoneSettings.DEBUG_MODE,
             ),
             wrong.keys,
@@ -131,7 +132,7 @@ class PhoneSettingsTest {
             editor.apply()
             // The strict store does throw for this key's own typed read, so the value below is the fallback.
             val switch = key in setOf(PhoneSettings.RECONNECT, PhoneSettings.VOLUME_KILL, PhoneSettings.WAKE_FOR_AGENT,
-                PhoneSettings.CHANGE_REPORTS, PhoneSettings.DEBUG_MODE)
+                PhoneSettings.PRIVACY_SCREEN, PhoneSettings.CHANGE_REPORTS, PhoneSettings.DEBUG_MODE)
             val thrown = runCatching { if (switch) strict.getBoolean(key, false) else strict.getInt(key, 0) }.exceptionOrNull()
             assertTrue(key, thrown is ClassCastException)
             val expected = when (key) {
@@ -141,6 +142,7 @@ class PhoneSettingsTest {
                 PhoneSettings.VOLUME_KILL -> chosen.copy(volumeKill = d.volumeKill)
                 PhoneSettings.APPROVAL_SECONDS -> chosen.copy(approvalSeconds = d.approvalSeconds)
                 PhoneSettings.WAKE_FOR_AGENT -> chosen.copy(wakeForAgent = d.wakeForAgent)
+                PhoneSettings.PRIVACY_SCREEN -> chosen.copy(privacyScreen = d.privacyScreen)
                 PhoneSettings.REPLAY_PX -> chosen.copy(replayPx = d.replayPx)
                 PhoneSettings.CHANGE_REPORTS -> chosen.copy(changeReports = d.changeReports)
                 PhoneSettings.DEBUG_MODE -> chosen.copy(debugMode = d.debugMode)
@@ -176,6 +178,16 @@ class PhoneSettingsTest {
         assertFalse(PhoneSettings.autoUnlock(context))
         assertEquals("wakeForAgent", PhoneSettings.WAKE_FOR_AGENT)
         assertEquals("autoUnlock", PhoneSettings.AUTO_UNLOCK)
+    }
+
+    @Test fun thePrivacyScreenIsOffByDefaultAndCoversNothingWhileWakingIsOff() {
+        // Quick task 261222-me6: a phone the agent may not wake has nothing to cover, whatever was chosen before.
+        assertFalse(PhoneSettings().privacyScreen)
+        assertEquals("privacyScreen", PhoneSettings.PRIVACY_SCREEN)
+        assertFalse(PhoneSettings().coversApp)
+        assertFalse(PhoneSettings(wakeForAgent = true).coversApp)
+        assertFalse(PhoneSettings(privacyScreen = true).coversApp)
+        assertTrue(PhoneSettings(wakeForAgent = true, privacyScreen = true).coversApp)
     }
 
     @Test fun letTheAgentUnlockIsStoredByItselfAndASaveInSettingsNeverTouchesIt() {

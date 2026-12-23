@@ -845,6 +845,7 @@
     <string name="pill_paused">Пауза · Ждём вас</string>
     <string name="pill_reconnecting">Подключение к терминалу</string>
     <string name="pill_touch_to_lock">Агент работает · Коснитесь, чтобы заблокировать</string>
+    <string name="lock_agent_working">Агент работает</string>
 
     <string name="notice_channel_about">Показывается, пока агент поблизости может управлять другими приложениями</string>
     <string name="notice_waiting">Ожидание связывания</string>

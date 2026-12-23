@@ -40,7 +40,8 @@ class ProtectedSessionWiringTest {
         // The refusal that stops the agent, and the stop itself, are as they were.
         assertTrue(service.contains("if (code == \"locked\" || code == \"pairing_lost\" || code == \"advanced_protection\") {"))
         assertTrue(service.contains("\"locked\" -> KillSwitch.LOCKED"))
-        assertTrue(body("internal fun stopAgent(").contains("KillSwitch.revoke(filesDir) { disableSelf() }"))
+        assertTrue(body("internal fun stopAgent(").contains("KillSwitch.revoke(filesDir) {\n"))
+        assertTrue(body("internal fun stopAgent(").contains("else disableSelf()"))
         val supervisor = main("safety/SafetySupervisor.kt")
         assertEquals(2, Regex("""return Decision\.refuse\("locked"\)""").findAll(supervisor).count())
         assertEquals(2, Regex("""locked = lockStops\(\),""").findAll(service).count())
@@ -65,7 +66,13 @@ class ProtectedSessionWiringTest {
         assertTrue(halt < stop.indexOf("bridge.shutDown(PairingEnd.ofStop(reason))"))
         assertTrue(stop.indexOf("bridge.shutDown(PairingEnd.ofStop(reason))") < stop.indexOf("closeSession()"))
         assertTrue(stop.indexOf("synchronized(notificationLock) { supervisor.selfDisabled = true }") < stop.indexOf("stopForeground(STOP_FOREGROUND_REMOVE)"))
-        assertTrue(stop.indexOf("KillSwitch.revoke(filesDir) { disableSelf() }") < stop.indexOf("stopForeground(STOP_FOREGROUND_REMOVE)"))
+        assertTrue(stop.indexOf("KillSwitch.revoke(filesDir) {") in 0 until stop.indexOf("stopForeground(STOP_FOREGROUND_REMOVE)"))
+        // Quick task 261222-me6: turning itself off takes the layer down at once, so with one up it waits for the dark. With
+        // none it does not wait, and the wait has an end, so a stop always turns FSB off.
+        assertTrue(stop.contains("if (protectedSessionLazy.isInitialized()) protectedSession.whenDark(::disableSelf) else disableSelf()"))
+        assertTrue(adapter.contains("fun whenDark(then: () -> Unit) = if (layer.shown) untilDark(then) else then()"))
+        assertTrue(between(adapter, "private fun untilDark(", "\n    }\n")
+            .contains("if (layer.shown && displayOn() && SystemClock.uptimeMillis() < deadline) main.postDelayed(this, DARK_POLL_MS) else then()"))
         // The stop's lock is asked for on the stopping thread, before FSB turns itself off: a post would come too late.
         val requestLock = between(adapter, "override fun requestLock() {", "\n            }\n")
         assertTrue(requestLock.contains("service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)"))
@@ -183,17 +190,18 @@ class ProtectedSessionWiringTest {
         assertEquals("Agent working · Touch to lock", NoticeCopy.TOUCH_TO_LOCK)
         assertTrue(layer.contains("WindowManager.LayoutParams.MATCH_PARENT,\n        WindowManager.LayoutParams.MATCH_PARENT,"))
         assertTrue(layer.contains("PixelFormat.TRANSLUCENT"))
-        // The overlay palette (decision 0003), never the product accent.
-        assertTrue(layer.contains("FsbTokens.overlayAccent"))
-        assertTrue(layer.contains("FsbTokens.overlayPill"))
-        assertTrue(layer.contains("FsbTokens.overlayText"))
-        assertFalse(layer.contains("productAccent"))
-        assertFalse(layer.contains("ff6b35"))
+        // The design's own overlay colours, never the product accent (decision 0003).
+        val drawn = listOf(layer, main("session/LockFrameViews.kt"), main("session/PrivacyPainter.kt"), main("session/PrivacyPixels.kt"))
+        for (source in drawn) {
+            assertFalse(source.contains("productAccent"))
+            assertFalse(source.lowercase().contains("ff6b35"))
+        }
         // A touch is its kind only, never its place.
         assertTrue(layer.contains("if (event.actionMasked == MotionEvent.ACTION_DOWN) touched()"))
         for (coordinate in listOf(".rawX", ".rawY", "getX(", "getY(", "event.x", "event.y", "getRaw")) {
-            assertFalse(coordinate, layer.contains(coordinate))
+            assertFalse(coordinate, drawn.any { it.contains(coordinate) })
         }
+        assertFalse("no other view of the layer takes a touch", drawn.drop(1).any { it.contains("onTouchEvent") || it.contains("MotionEvent") })
         // A layer taken down by anything but hide() is lost; hide() clears shown before it removes the view.
         assertTrue(layer.contains("if (shown && root === v) lost()"))
         val hide = between(layer, "fun hide() {", "\n    }\n")
@@ -223,6 +231,13 @@ class ProtectedSessionWiringTest {
         assertTrue(between(wake, "override fun onPause() {", "\n    }\n").contains("removeCallbacks(askAgain)"))
         assertFalse(wake.contains("setContent"))
         assertFalse(wake.contains("setContentView"))
+        // Quick task 261222-me6: solid with the privacy screen on, before the keyguard can go and show the app under it.
+        val solid = between(wake, "override fun onCreate(", "\n    }\n")
+        assertTrue(solid.contains("if (PhoneSettings.read(this).coversApp) {"))
+        // Opaque to Android too: over a see-through screen it draws the app, and fades both in as the keyguard goes.
+        assertTrue(solid.contains("setTranslucent(false)"))
+        assertTrue(solid.contains("window.setBackgroundDrawable(ColorDrawable(CoverView.SOLID))"))
+        assertEquals(0xff, CoverView.SOLID ushr 24)
         val manifest = file("android/app/src/main/AndroidManifest.xml")
         val element = between(manifest, "android:name=\"com.fullselfbrowsing.phone.session.WakeActivity\"", "/>")
         assertTrue(element.contains("android:theme=\"@android:style/Theme.Translucent.NoTitleBar\""))
@@ -283,7 +298,7 @@ class ProtectedSessionWiringTest {
         val sink = between(service, "perception.captureSink = { overlays, part ->", "perception.sheetVisible")
         assertTrue(sink.contains("badge.quietly(request)"))
         assertTrue(sink.contains("protectedSession.layerQuietly(asked)"))
-        assertTrue(sink.contains("ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx, part)"))
+        assertTrue(sink.contains("ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx, part, behindCover())"))
         assertFalse(service.contains("if (overlays) null else quiet"))
         // Review A-IN-08: with the switch off and no layer up, an overlays-kept screenshot takes today's path, with
         // no quiet step at all; on, or with a layer still up, it clears the layer.
@@ -292,7 +307,7 @@ class ProtectedSessionWiringTest {
         assertTrue(adapter.contains("val layerShown: Boolean get() = layer.shown"))
         assertTrue(service.contains("ScreenshotGrab.still(this, { asked -> val request = protectedSession.quietly(asked); mainExecutor.execute { badge.quietly(request) } }, taken, ::captureMask,"))
         // The layer clears its drawing and keeps its window, so a touch during a grab is still caught.
-        val quiet = between(layer, "fun quietly(capture: (resume: () -> Unit) -> Unit) {", "\n    private fun pill(")
+        val quiet = between(layer, "fun quietly(capture: (resume: () -> Unit) -> Unit) {", "\n    private fun params(")
         assertTrue(quiet.contains("view.alpha = 0f"))
         assertFalse(quiet.contains("removeView"))
         assertTrue(quiet.contains("registerFrameCommitCallback"))
@@ -301,6 +316,63 @@ class ProtectedSessionWiringTest {
         val layerOnly = between(adapter, "fun layerQuietly(", "\n    }\n")
         assertTrue(layerOnly.contains("if (layer.shown) layer.quietly(asked) else asked {}"))
         assertFalse(layerOnly.contains("badge"))
+    }
+
+    @Test
+    fun nothingClearsThePrivacyScreen() {
+        // Quick task 261222-me6: a screenshot behind the cover comes from the app's own windows, and the cover stays.
+        val quiet = between(layer, "fun quietly(capture: (resume: () -> Unit) -> Unit) {", "\n    private fun params(")
+        assertTrue(quiet.trimStart().startsWith("val view = root?.takeIf { shown && !covers && it.isAttachedToWindow }"))
+        assertTrue(service.contains("private fun behindCover(): Behind? = if (protectedSession.covering) Behind(::screenBounds, ::windowParts, ::windowsUnder) else null"))
+        assertEquals(2, Regex(Regex.escape(", behindCover())")).findAll(service).count())
+        assertTrue(service.contains("ResultWords.COVERED.takeIf { protectedSession.covering && Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE }"))
+        // An app that is not Auto is not even asked for its picture.
+        assertTrue(service.contains("private fun windowParts(): List<WindowPart> = listedWindows().also(::follow).filter { AppAccess.answer(it.app) == null }"))
+        assertTrue(service.contains("windowTrail.under(listedWindows().filter(::isAppWindow)).takeLastWhile { AppAccess.answer(it.app) == null }"))
+        // A window behind a menu is asked for only while the cover is up, and one that cannot be drawn hides the rest.
+        assertTrue(service.contains("private val followWindows = Runnable { if (protectedSession.covering) follow(listedWindows()) }"))
+        val grab = main("act/ScreenshotGrab.kt")
+        val behind = between(grab, "private fun sendBehind(", "\n    }\n")
+        assertTrue(behind.contains("if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || screen == null || parts.none { it.needed }) {"))
+        assertFalse(behind.contains("takeScreenshot("))
+        assertTrue(behind.contains("val seen = under.zip(below).takeLastWhile { it.second != null }"))
+        // The cover is opaque until the phone's blur is on, and again as soon as it is off.
+        val blur = between(layer, "private fun followBlur(", "\n    }\n")
+        assertTrue(blur.contains("base.alpha = 1f"))
+        assertTrue(blur.contains("main.postDelayed(open, BLUR_SETTLE_MS)"))
+        assertTrue(layer.contains("solid = add(view, View(service).apply { setBackgroundColor(CoverView.SOLID) })"))
+        // Android takes every overlay off the screen while it turns, so the screen does not turn under the cover.
+        assertTrue(layer.contains("if (cover) screenOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED"))
+    }
+
+    @Test
+    fun aHungWindowCostsAPictureItsPlaceAndNotThePicture() {
+        // Every round is bounded, and both end inside what the picture is waited for.
+        val grab = main("act/ScreenshotGrab.kt")
+        val wait = { name: String -> Regex("private const val $name = ([0-9_]+)L").find(grab)!!.groupValues[1].replace("_", "").toLong() }
+        assertTrue(grab.contains("WindowShots(parts, PARTS_WAIT_MS)"))
+        assertTrue(grab.contains("WindowShots(under, UNDER_WAIT_MS)"))
+        assertTrue(grab.contains("latch.await(3, TimeUnit.SECONDS)"))
+        assertTrue(wait("PARTS_WAIT_MS") + wait("UNDER_WAIT_MS") <= 2_500L)
+    }
+
+    @Test
+    fun theLayerWaitsForTheDarkAndTakesThePillsPlaceWhileItIsUp() {
+        val show = between(adapter, "override fun showLayer(): Boolean {", "\n            }\n")
+        assertTrue(show.contains("val cover = PhoneSettings.read(service).coversApp"))
+        assertTrue(show.contains("turns.incrementAndGet()"))
+        assertTrue(show.contains("if (up.get()) service.badge.lock(layer)"))
+        // A hide that still waits for the dark gives way to a session that began meanwhile.
+        val hide = between(adapter, "override fun hideLayer() {", "\n            }\n")
+        assertTrue(hide.contains("val turn = turns.incrementAndGet()"))
+        assertTrue(hide.contains("untilDark { if (turns.get() == turn) takeDown() }"))
+        val down = between(adapter, "private fun takeDown() {", "\n    }\n")
+        assertTrue(down.indexOf("layer.hide()") in 0 until down.indexOf("service.badge.lock(null)"))
+        val badge = main("indicator/OverlayBadge.kt")
+        assertTrue(badge.contains("drawn.apply(view, view.pill && !suppressed && face == null, "))
+        assertTrue(badge.contains("val glow = if (face == null) view.glow else VisualSession.Glow.THINKING.takeUnless { face.covers }"))
+        assertTrue(badge.contains("if (face?.covers == true) face.mark(target.bounds) else surface.showBox("))
+        assertTrue(badge.contains("if (face?.covers == true) face.tap(x, y) else surface.ripple("))
     }
 
     @Test
@@ -345,7 +417,7 @@ class ProtectedSessionWiringTest {
         // A service going away mid-session locks once on its way out, then stops the receiver, the layer and threads.
         val closing = between(adapter, "fun close() {", "\n    }\n")
         assertTrue(closing.trimStart().startsWith("stop()"))
-        for (step in listOf("unregisterReceiver(screenOff)", "layer.hide()", "thread.quitSafely()", "replays.shutdown()")) {
+        for (step in listOf("unregisterReceiver(screenOff)", "takeDown()", "thread.quitSafely()", "replays.shutdown()")) {
             assertTrue(step, closing.contains(step))
         }
     }
@@ -358,7 +430,8 @@ class ProtectedSessionWiringTest {
         assertTrue(adapter.contains("Log.i(\"FsbProtectedSession\", state.name + \" \" + (reason?.wire ?: \"-\"))"))
         for (name in listOf(
             "ProtectedSessionController.kt", "SessionEnd.kt", "CallClass.kt", "ProtectedSessionStore.kt",
-            "AndroidProtectedSession.kt", "TouchToLockLayer.kt", "WakeActivity.kt",
+            "AndroidProtectedSession.kt", "TouchToLockLayer.kt", "WakeActivity.kt", "LockFrame.kt", "LockFrameViews.kt",
+            "PrivacyGrid.kt", "PrivacyPainter.kt", "PrivacyPixels.kt",
         )) {
             val source = main("session/$name")
             if (name != "AndroidProtectedSession.kt") assertEquals(name, 0, logs.findAll(source).count())

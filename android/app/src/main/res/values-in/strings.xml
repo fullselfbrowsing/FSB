@@ -803,6 +803,7 @@
     <string name="pill_paused">Dijeda · Menunggu Anda</string>
     <string name="pill_reconnecting">Menyambung ulang ke terminal</string>
     <string name="pill_touch_to_lock">Agen bekerja · Sentuh untuk mengunci</string>
+    <string name="lock_agent_working">Agen bekerja</string>
 
     <string name="notice_channel_about">Tampil selama agen terdekat dapat mengendalikan aplikasi lain</string>
     <string name="notice_waiting">Menunggu disambungkan</string>

@@ -354,6 +354,9 @@ class IndicatorTest {
         // Shown at once on Android 12 and later, behind the version check minSdk 30 needs.
         assertTrue(status.contains("if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) " +
             "builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)"))
+        // Quick task 261222-me6: whole on the lock screen too, Kill with it, when Android hides what is sensitive there. It
+        // names no app and no step.
+        assertTrue(status.contains(".setVisibility(Notification.VISIBILITY_PUBLIC)"))
         assertTrue(status.contains(".setContentTitle(state)"))
         assertTrue(status.contains(".setContentText(NoticeCopy.KILL_EXPLAINS)"))
         // Android stacks an app's notifications by itself, and a stack shows no buttons: the agent's and each request

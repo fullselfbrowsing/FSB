@@ -873,6 +873,7 @@
     <string name="pill_paused">متوقف مؤقتًا · في انتظارك</string>
     <string name="pill_reconnecting">جارٍ إعادة الاتصال بالطرفية</string>
     <string name="pill_touch_to_lock">الوكيل يعمل · المس للقفل</string>
+    <string name="lock_agent_working">الوكيل يعمل</string>
 
     <string name="notice_channel_about">يظهر ما دام وكيل قريب قادرًا على التحكم في تطبيقات أخرى</string>
     <string name="notice_waiting">في انتظار الاقتران</string>

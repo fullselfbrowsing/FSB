@@ -27,7 +27,7 @@ class SettingsWiringTest {
             "maxTotalBytes = { PhoneSettings.read(this).storageBytes }",
             "maxAgeMs = { PhoneSettings.read(this).retentionMs }",
             "maxRecordingBytes = { RecordingStore.limitFor(PhoneSettings.read(this).replayPx) }",
-            "taken, ::captureMask,\n                    PhoneSettings.read(this).replayPx)",
+            "taken, ::captureMask,\n                    PhoneSettings.read(this).replayPx, behindCover())",
             "return result.toHandle(PhoneSettings.read(this).changeReports)",
             "PhoneSettings.DEBUG_MODE -> debugLog.follow(PhoneSettings.read(this).debugMode)",
             "supervisor.gate.timeoutMs = { PhoneSettings.read(app).approvalMs }",
@@ -35,7 +35,7 @@ class SettingsWiringTest {
             "volumeKill.apply(false)",
             ".registerOnSharedPreferenceChangeListener(settingsListener)",
             ".unregisterOnSharedPreferenceChangeListener(settingsListener)",
-            "ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx, part)",
+            "ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx, part, behindCover())",
         )) {
             assertTrue(pin, service.contains(pin))
         }
@@ -149,7 +149,7 @@ class SettingsWiringTest {
     @Test
     fun theAgentsPictureAndTheRecordingsStillEachUseTheirOwnSize() {
         val grabber = repoFile("$main/act/ScreenshotGrab.kt").readText()
-        val grab = grabber.substringAfter("    fun grab(").substringBefore("    internal fun still(")
+        val grab = grabber.substringAfter("    internal fun grab(").substringBefore("    internal fun still(")
         val still = grabber.substringAfter("    internal fun still(").substringBefore("\n    }\n")
         // A part of the screen is cut from the full-size picture and then scaled the same way (quick task 261221-6gm).
         assertTrue(grab.contains("val size = { w: Int, h: Int -> if (part == null) ScreenshotPolicy.agentSize(w, h, shortEdge) else w to h }"))
@@ -158,7 +158,11 @@ class SettingsWiringTest {
         assertTrue(grab.contains("send(service, service.mainExecutor, size, pending::deliver)"))
         assertTrue(grab.contains("send(service, direct, size) {"))
         assertFalse(grab.contains("stillSize"))
-        assertTrue(still.contains("send(service, direct, { w, h -> ScreenshotPolicy.stillSize(w, h, wide) })"))
+        assertTrue(still.contains("val size = { w: Int, h: Int -> ScreenshotPolicy.stillSize(w, h, wide) }"))
+        assertTrue(still.contains("send(service, direct, size) {"))
+        // Under the privacy screen each keeps its own size too (quick task 261222-me6).
+        assertTrue(grab.contains("sendBehind(service, behind, size, pending::deliver)"))
+        assertTrue(still.contains("sendBehind(service, behind, size) {"))
         assertFalse(still.contains("agentSize"))
     }
 

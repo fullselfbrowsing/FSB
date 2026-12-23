@@ -30,12 +30,12 @@ class AgentSettingsTest {
     private val writable = listOf("theme", "pillPosition", "highlights", "ripples", "screenshotPx")
     private val owners = listOf(
         "recording", "reconnect", "retentionDays", "storageMb", "volumeKill", "approvalSeconds", "wakeForAgent",
-        "autoUnlock", "usageReports", "failureReports", "replayPx", "changeReports", "debugMode", "appRules",
+        "privacyScreen", "autoUnlock", "usageReports", "failureReports", "replayPx", "changeReports", "debugMode", "appRules",
     )
 
     @Test
     fun everySettingIsReadAndTheOwnersOnesAreNamed() {
-        PhoneSettings(retentionDays = 7, wakeForAgent = true).save(context)
+        PhoneSettings(retentionDays = 7, wakeForAgent = true, privacyScreen = true).save(context)
         PhoneAppearance(theme = "Dark").save(context)
         val all = read()
         assertTrue(all.success)
@@ -46,6 +46,7 @@ class AgentSettingsTest {
         assertEquals("Dark", values["theme"])
         assertEquals(7, values["retentionDays"])
         assertEquals(true, values["wakeForAgent"])
+        assertEquals(true, values["privacyScreen"])
         assertEquals(rules, values["appRules"])
         // As it goes on the wire.
         val wire = json(all).getJSONObject("settings")
@@ -109,7 +110,7 @@ class AgentSettingsTest {
 
     @Test
     fun aWriteLeavesTheOwnersChoicesAsTheyAre() {
-        val chosen = PhoneSettings(reconnect = false, retentionDays = 90, volumeKill = false, approvalSeconds = 10, wakeForAgent = true)
+        val chosen = PhoneSettings(reconnect = false, retentionDays = 90, volumeKill = false, approvalSeconds = 10, wakeForAgent = true, privacyScreen = true)
         chosen.save(context)
         write("screenshotPx", "1080")
         assertEquals(chosen.copy(screenshotPx = 1080), PhoneSettings.read(context))
@@ -127,6 +128,7 @@ class AgentSettingsTest {
         }
         assertTrue((write("appRules").payload["recoveryHint"] as String).endsWith("under Safeguard."))
         assertTrue((write("wakeForAgent").payload["recoveryHint"] as String).endsWith("under Settings."))
+        assertTrue((write("privacyScreen").payload["recoveryHint"] as String).endsWith("under Settings."))
         assertTrue((write("autoUnlock").payload["recoveryHint"] as String).endsWith("under Vault."))
         assertTrue("nothing was stored", files.values.all { it.all.isEmpty() })
     }

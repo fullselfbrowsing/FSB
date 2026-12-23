@@ -32,4 +32,5 @@ internal object NoticeCopy {
     val PILL_PAUSED: String get() = words(R.string.pill_paused)
     val PILL_RECONNECTING: String get() = words(R.string.pill_reconnecting)
     val TOUCH_TO_LOCK: String get() = words(R.string.pill_touch_to_lock)
+    val AGENT_WORKING: String get() = words(R.string.lock_agent_working)
 }

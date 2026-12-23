@@ -112,6 +112,9 @@ class AgentNotifier(
             .setDeleteIntent(repost)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            // On a lock screen that hides private notifications this one still shows whole, with Kill on it: an agent may
+            // be waiting to wake the phone. It names the agent's state and nothing it does.
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .addAction(Notification.Action.Builder(Icon.createWithResource(service, R.drawable.ic_agent), OverviewCopy.KILL, kill).build())
         // minSdk is 30; Android 12 and later may otherwise hold a foreground service's notification back for seconds.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)

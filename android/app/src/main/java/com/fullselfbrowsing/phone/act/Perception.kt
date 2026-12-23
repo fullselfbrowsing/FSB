@@ -48,6 +48,9 @@ class Perception(
      */
     var windowsRefusal: () -> String? = { null }
 
+    /** Why nothing can be pictured under FSB's privacy screen on this phone, or null when it can or there is none. */
+    var coverRefusal: () -> String? = { null }
+
     fun handle(raw: String): PerceptionResult {
         val type = EnvelopeCodec.field(raw, "type") ?: ""
         val tool = EnvelopeCodec.field(raw, "tool") ?: ""
@@ -129,6 +132,7 @@ class Perception(
             return PerceptionResult(success = false, errorCode = "capture_refused", text = "")
         }
         windowsRefusal()?.let { return PerceptionResult(success = false, errorCode = it, text = "") }
+        coverRefusal()?.let { return shotRefused("capture_refused", it) }
         val explicit = raw.contains("mcp:capture-screenshot") || raw.contains("capture_screenshot")
         if (!ScreenshotPolicy.shouldCapture(interactive = 0, expectedAbsent = false, unchanged = false, explicit = explicit)) {
             return PerceptionResult(success = false, errorCode = "capture_refused", text = "")

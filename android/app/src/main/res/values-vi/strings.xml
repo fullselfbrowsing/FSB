@@ -803,6 +803,7 @@
     <string name="pill_paused">Tạm dừng · Đang chờ bạn</string>
     <string name="pill_reconnecting">Đang kết nối lại terminal</string>
     <string name="pill_touch_to_lock">Tác nhân đang làm việc · Chạm để khoá</string>
+    <string name="lock_agent_working">Tác nhân đang làm việc</string>
 
     <string name="notice_channel_about">Hiển thị khi một tác nhân ở gần có thể điều khiển ứng dụng khác</string>
     <string name="notice_waiting">Đang chờ ghép nối</string>

@@ -868,3 +868,33 @@ Older checks above name things as they were then. The pairing page, the scanner 
 - The emulator records with coarse timing, so the flights were matched to the motion pictures by their content, not by the times in their names.
 - The cue's fill grows from the left in right-to-left languages too, as the design's CSS has it. This is an owner's flag in STATE.md.
 - Where a step's content overlaps, the plane's fade showed no difference from the pictures in a light recording of Get started.
+
+## Quick task 261222-me6: the agent on a locked phone, and the privacy screen
+
+On 2026-12-22 this ran on a separate Android 15 emulator (384 x 832 dp, 450 dpi) with a scratch server on its own ports. The owner's S24 was not touched. The app has no switch for the privacy screen yet, so it was turned on in the app's settings file.
+
+**Seen on the emulator, by going through recordings frame by frame:**
+
+- The app does not show at a wake, during a task, in an app switch, with the keyboard up, when the phone is turned, at a touch, at the end, at Kill, or at an unlock with a PIN. The last build was measured with an all-green test app. Twelve wakes in a row let nothing through, and the cover itself lets through 3% at most, as the design's 95.5% does.
+- Two leaks were found that way in the review and closed: the app showed for about 0.2 s while the keyguard went, and for the whole of a turn.
+- Agent screenshots and recording stills show the app, its menus and its dialogs, and the cover does not blink for them.
+- The line, the tab and the pixels match the design's pictures. The loop took 3.36 s, and the design says 3.384 s.
+
+**To check on the S24, after asking the owner:**
+
+1. The phone's own blur behind the cover, and that battery saver makes the cover opaque.
+2. The line in the phone's real rounded corners, and the tab over its gesture bar.
+3. Samsung's lock animation: the app does not show between the touch and the dark screen, also with Always On Display on.
+4. The wake: lock screen, solid black, cover. Once with a PIN typed by hand, and once with Let the agent unlock this phone on.
+5. Kill, and three volume-down presses, during a session. Injected keys did not trigger the chord on the emulator.
+6. Agent screenshots under the cover, in one of Samsung's own apps and in one with a menu open.
+7. The battery and the warmth of the phone over a ten-minute task under the cover, which draws 60 frames a second.
+
+**Not run anywhere:** the refusal of a screenshot on Android 11 to 13 (its unit test passes), and the end after 60 seconds without a call with the cover up. A foldable or a tablet was not tried.
+
+**Known and left as they are:**
+
+- Under the privacy screen, a menu or dialog that was open before the session began is pictured on black, and so is the home screen. The dimming behind a dialog is not drawn.
+- Android's blur has no saturation, and the design asks for 1.4.
+- From before this task: the agent's first snapshot after a wake often describes System UI and not the open app, in 4 of 6 wakes on the build before it and 3 to 5 of 6 on this one. The next snapshot is right.
+- From before this task: without the privacy screen, the line and the tab clear for about 134 ms for each recorded step, as the pill did.

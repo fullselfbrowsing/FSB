@@ -32,6 +32,11 @@ internal data class PhoneSettings(
      * instead of stopping the agent (quick task 261216-j18).
      */
     val wakeForAgent: Boolean = false,
+    /**
+     * Privacy screen: a cover hides the app while the agent works on a phone FSB woke (quick task 261222-me6). It does
+     * nothing while [wakeForAgent] is off; [coversApp] is what the session asks.
+     */
+    val privacyScreen: Boolean = false,
     /** Send anonymous usage data (quick task 261221-8yq). On until the owner turns it off, as in FSB's extension. */
     val usageReports: Boolean = true,
     /** Share failure diagnostics. Nothing is shared while [usageReports] is off, whatever this says. */
@@ -52,6 +57,9 @@ internal data class PhoneSettings(
     /** [approvalSeconds] in milliseconds. */
     val approvalMs: Long get() = approvalSeconds * 1000L
 
+    /** Whether a protected session goes behind the privacy screen. */
+    val coversApp: Boolean get() = wakeForAgent && privacyScreen
+
     fun save(context: Context) {
         prefs(context).edit()
             .putBoolean(RECONNECT, reconnect)
@@ -61,6 +69,7 @@ internal data class PhoneSettings(
             .putInt(APPROVAL_SECONDS, approvalSeconds)
             .putInt(SCREENSHOT_PX, screenshotPx)
             .putBoolean(WAKE_FOR_AGENT, wakeForAgent)
+            .putBoolean(PRIVACY_SCREEN, privacyScreen)
             .putBoolean(USAGE_REPORTS, usageReports)
             .putBoolean(FAILURE_REPORTS, failureReports)
             .putInt(REPLAY_PX, replayPx)
@@ -78,6 +87,7 @@ internal data class PhoneSettings(
         const val APPROVAL_SECONDS = "approvalSeconds"
         const val SCREENSHOT_PX = "screenshotPx"
         const val WAKE_FOR_AGENT = "wakeForAgent"
+        const val PRIVACY_SCREEN = "privacyScreen"
         const val AUTO_UNLOCK = "autoUnlock"
         const val USAGE_REPORTS = "usageReports"
         const val FAILURE_REPORTS = "failureReports"
@@ -114,6 +124,7 @@ internal data class PhoneSettings(
                 screenshotPx = orDefault(d.screenshotPx) { getInt(SCREENSHOT_PX, d.screenshotPx) }
                     .takeIf { it in SCREENSHOT_CHOICES } ?: d.screenshotPx,
                 wakeForAgent = orDefault(d.wakeForAgent) { getBoolean(WAKE_FOR_AGENT, d.wakeForAgent) },
+                privacyScreen = orDefault(d.privacyScreen) { getBoolean(PRIVACY_SCREEN, d.privacyScreen) },
                 usageReports = orDefault(false) { getBoolean(USAGE_REPORTS, d.usageReports) },
                 failureReports = orDefault(false) { getBoolean(FAILURE_REPORTS, d.failureReports) },
                 replayPx = orDefault(d.replayPx) { getInt(REPLAY_PX, d.replayPx) }
