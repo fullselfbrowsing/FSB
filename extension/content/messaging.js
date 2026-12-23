@@ -1144,11 +1144,31 @@
             });
           };
 
+          // A main area with next to nothing in it is not where this page keeps
+          // its content (or the screen is below it), so read it all.
+          let rpText = '';
+          let rpWidened = false;
+          const rpRead = () => {
+            rpText = rpExtract(rpScope);
+            rpWidened = false;
+            if (rpText.length >= 200 || rpLeftOut.size === 0) return;
+            const rpMainText = rpText;
+            const rpMainLeftOut = [...rpLeftOut];
+            rpText = rpExtract('all');
+            rpWidened = rpText.length > rpMainText.length;
+            if (!rpWidened) {
+              rpText = rpMainText;
+              rpMainLeftOut.forEach((name) => rpLeftOut.add(name));
+            }
+          };
+
           // Step 1: Quick extract (no stability wait) -- per D-01
-          let rpText = rpExtract(rpScope);
+          rpRead();
           let rpStabilityWaited = false;
 
           // Step 2: If sparse, wait for DOM stability and re-extract -- per D-02, D-03
+          // Sparse means the whole page, not its main area alone: a sign-in page
+          // under a full header has loaded, and a wait would only delay it.
           // Sparse threshold: <200 chars (per D-02: Airbnb=0, Booking=173, Kayak=233)
           // Guard: only retry if page has non-trivial DOM (>5 child elements)
           // to avoid waiting on genuinely empty pages like about:blank
@@ -1171,22 +1191,9 @@
                 error: stabilityErr.message
               });
             }
-            // Re-extract after stability wait
-            rpText = rpExtract(rpScope);
-          }
-
-          // Step 3: a main area with next to nothing in it is not where this
-          // page keeps its content (or the screen is below it), so read it all.
-          let rpWidened = false;
-          if (rpText.length < 200 && rpLeftOut.size > 0) {
-            const rpMainText = rpText;
-            const rpMainLeftOut = [...rpLeftOut];
-            rpText = rpExtract('all');
-            rpWidened = rpText.length > rpMainText.length;
-            if (!rpWidened) {
-              rpText = rpMainText;
-              rpMainLeftOut.forEach((name) => rpLeftOut.add(name));
-            }
+            // Re-extract after stability wait, from the main content again: it
+            // may have filled in.
+            rpRead();
           }
 
           const rpTime = Date.now() - rpStart;

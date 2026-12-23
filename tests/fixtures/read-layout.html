@@ -12,7 +12,8 @@
        tables   one data table and three tables that only lay things out
        shop     one main area between the site's header, navigation and footer
        blog     no main area: an article beside navigation, a sidebar, a footer
-       thin     a main area with next to nothing in it
+       thin     a main area with next to nothing in it, on a page with little more
+       signin   a short main area under a full site header
        slotted  a main area a web component shows through its slot
        long     code and table rows past the 50,000 character cap -->
 <template data-page="news">
@@ -71,6 +72,17 @@
   <nav><a href="/orders">Your orders</a></nav>
   <main><p>Thank you</p></main>
   <div id="receipt">Order 1138 leaves the warehouse tomorrow morning and arrives on Friday.</div>
+</template>
+
+<template data-page="signin">
+  <header><h2>Harbour Library</h2><nav><ul>
+    <li><a href="/catalogue">Search the catalogue</a></li>
+    <li><a href="/hours">Opening hours and branches</a></li>
+    <li><a href="/events">Readings and events this month</a></li>
+    <li><a href="/rooms">Book a study room</a></li>
+    <li><a href="/join">Join the library</a></li>
+  </ul></nav></header>
+  <main><h1>Sign in</h1><p>Use the number on your library card.</p></main>
 </template>
 
 <template data-page="slotted">

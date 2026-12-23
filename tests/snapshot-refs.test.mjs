@@ -390,10 +390,33 @@ test('#223 a page without a main area is read without its navigation, header, fo
 
 test('#223 a nearly empty main area is not taken for the page', { skip: !chrome }, async () => {
   await openPage(`${layout}?page=thin`);
-  const { text, note } = await readPage();
+  const { text, note, stabilityWaited } = await readPage();
   assert.match(text, /Thank you/);
   assert.match(text, /Order 1138/);
   assert.equal(note, 'The main content holds little text, so navigation and other parts were read too.');
+  assert.equal(stabilityWaited, true, 'the page as a whole holds little text, so it may still be loading');
+});
+
+test('#223 a short main area on a page with plenty of text is not waited for', { skip: !chrome }, async () => {
+  await openPage(`${layout}?page=signin`);
+  const { text, note, stabilityWaited } = await readPage();
+  assert.ok(text.length >= 200, `${text.length} characters`);
+  assert.match(text, /Opening hours and branches/);
+  assert.match(text, /^# Sign in$/m);
+  assert.equal(note, 'The main content holds little text, so navigation and other parts were read too.');
+  assert.equal(stabilityWaited, false, 'the page has loaded: a wait would only delay the answer');
+});
+
+test('#223 a main area that fills in during the wait is returned on its own', { skip: !chrome }, async () => {
+  await openPage(`${layout}?page=thin`);
+  await evaluate(`void setTimeout(() => {
+    document.querySelector('main').innerHTML = '<h1>Order 1138</h1><p>' + 'Two mugs and a plate. '.repeat(12) + '</p>';
+  }, 100)`);
+  const { text, note, stabilityWaited } = await readPage();
+  assert.equal(stabilityWaited, true);
+  assert.match(text, /^# Order 1138\nTwo mugs and a plate\./);
+  assert.doesNotMatch(text, /Your orders|leaves the warehouse/);
+  assert.equal(note, 'Only the main content was read. Call read_page with scope: "all" to include navigation and other content.');
 });
 
 test('#223 a main area shown through a web component\'s slot is found', { skip: !chrome }, async () => {
