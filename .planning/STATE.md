@@ -5,9 +5,9 @@ milestone_name: Whole architecture
 current_phase: 13
 current_phase_name: Settings
 status: verifying
-stopped_at: "Completed 13-16-PLAN.md: Phase 12 merged into the Settings branch in the worktree; merging back into the bilbao branch waits for the owner"
-last_updated: "2026-12-23T01:44:37.156Z"
-last_activity: 2026-12-22 -- Plan 13-16 complete (Phase 12 merged into the Settings branch in the worktree; merging back into the bilbao branch waits for the owner)
+stopped_at: "Phase 13 (Settings) executed (16 of 16 plans), deep-reviewed with all 9 findings fixed, Phase 12 merged in the worktree, and verified human_needed (18/18, no gaps); 10 by-hand checks are in 13-HUMAN-UAT.md; merging back into the bilbao branch waits for the owner"
+last_updated: "2026-12-23T01:58:00.000Z"
+last_activity: 2026-12-22 -- Phase 13 verified human_needed (18/18, no gaps); merging back into the bilbao branch waits for the owner
 progress:
   total_phases: 13
   completed_phases: 9
@@ -27,9 +27,9 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 
 ## Current Position
 
-Phase: 13 (Settings) — EXECUTING
+Phase: 13 (Settings) — VERIFYING
 Plan: 16 of 16
-Status: Phase complete — ready for verification
+Status: Verified human_needed (18/18, no gaps); by-hand checks in 13-HUMAN-UAT.md; merge back waits for the owner
 Last activity: 2026-12-22 -- Plan 13-16 complete (Phase 12 and quick task 261222-me6 merged into the Settings branch in the worktree as ef93d63, every check green; merging back into the bilbao branch waits for the owner, and the verifier runs next)
 Progress: [██████████] 100%
 
