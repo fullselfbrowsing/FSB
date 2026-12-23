@@ -1,30 +1,31 @@
 ---
 phase: 12-onboarding
-fixed_at: 2026-12-22T23:27:45Z
+fixed_at: 2026-12-23T00:18:30Z
 review_path: .planning/phases/12-onboarding/12-REVIEW.md
-iteration: 2
-fix_passes: 3
-findings_in_scope: 27
-fixed: 27
+iteration: 3
+fix_passes: 4
+findings_in_scope: 30
+fixed: 30
 skipped: 0
 status: all_fixed
 ---
 
 # Phase 12: Code Review Fix Report
 
-**Fixed at:** 2026-12-22T21:08:01Z (pass 1), 2026-12-22T21:48:45Z (pass 2a), 2026-12-22T22:34:48Z (pass 2b), 2026-12-22T23:27:45Z (VG-01, after verification)
+**Fixed at:** 2026-12-22T21:08:01Z (pass 1), 2026-12-22T21:48:45Z (pass 2a), 2026-12-22T22:34:48Z (pass 2b), 2026-12-22T23:27:45Z (VG-01, after verification), 2026-12-23T00:18:30Z (RG-01, SB-01 and DF-01, after the emulator check)
 **Source review:** .planning/phases/12-onboarding/12-REVIEW.md
-**Iteration:** 1, fix pass 1 (the stage half), fix pass 2a (the pairing flow and the bridge) and fix pass 2b (the camera question, the shell, the comments, the tests, and X-01). Iteration 2, fix pass 3: VG-01, the verifier's one gap (`12-VERIFICATION.md`), fixed after verification.
+**Iteration:** 1, fix pass 1 (the stage half), fix pass 2a (the pairing flow and the bridge) and fix pass 2b (the camera question, the shell, the comments, the tests, and X-01). Iteration 2, fix pass 3: VG-01, the verifier's one gap (`12-VERIFICATION.md`), fixed after verification. Iteration 3, fix pass 4: RG-01, SB-01 and DF-01, found by the emulator check after the review fixes (`.context/onboarding-check/review/RESULTS.md`).
 
 ## Summary
 
-- Findings in scope: 27. That is the review's 25 (fix scope "all"), X-01, and VG-01. X-01 is not in the review: the orchestrator added it for pass 2b. VG-01 is not in the review either: it is the verifier's one gap, fixed in iteration 2.
+- Findings in scope: 30. That is the review's 25 (fix scope "all"), X-01, VG-01, RG-01, SB-01 and DF-01. X-01 is not in the review: the orchestrator added it for pass 2b. VG-01 is not in the review either: it is the verifier's one gap, fixed in iteration 2. RG-01, SB-01 and DF-01 are the emulator check's: a regression that WR-05's first fix caused, and two smaller defects, fixed in iteration 3.
 - Fixed in pass 1: 9. These are the stage half: CR-01, CR-02, WR-01 to WR-05, IN-01 and IN-02.
 - Fixed in pass 2a: 7. These are CR-51, WR-51, WR-52, IN-53, IN-54, IN-56 and IN-57. IN-59 is partly fixed: its parts that go with CR-51 and WR-52 landed with them.
 - Skipped: 0.
 - Fixed in pass 2b: 10. These are X-01, WR-53, WR-54, WR-55, WR-56, IN-51, IN-52, IN-55, IN-58 and the rest of IN-59.
-- Fixed in iteration 2: 1. That is VG-01. See "VG-01 (after verification)" at the end.
-- Status: all 27 fixed. Several need the device check below, and the ones marked "logic" need a person to confirm the rule as well.
+- Fixed in iteration 2: 1. That is VG-01. See "VG-01 (after verification)" near the end.
+- Fixed in iteration 3: 3. These are RG-01, SB-01 and DF-01. See "After the emulator check (RG-01, SB-01, DF-01)" at the end.
+- Status: all 30 fixed. Several need the device check below, and the ones marked "logic" need a person to confirm the rule as well.
 
 Pass 1 worked in place on `LakshmanTurlapati/lakshmanturlapati/check-gsd-progress`, from `9e11a06`, with one commit per finding (CR-01 also has a docs commit). It used no worktree, temp branch, stash or merge, and no device was touched. Every commit was checked with `git log -1 --format=%B`: none carries a trailer.
 
@@ -48,7 +49,7 @@ The new tests for X-01, WR-53, WR-54 and WR-56 were each run once on the code be
 | CR-02 | critical | fixed: requires human verification (device check) | 9fd7697 |
 | WR-01 | warning | fixed: requires human verification (device check) | d1df37c |
 | WR-02 | warning | fixed, through CR-01 and WR-05 | a75d902, fdec82b |
-| WR-05 | warning | fixed: requires human verification (device check) | fdec82b |
+| WR-05 | warning | fixed: requires human verification (device check). Its first fix caused RG-01, which replaced it | fdec82b, then 2c64e07 (RG-01) |
 | WR-03 | warning | fixed | a1656af |
 | WR-04 | warning | fixed | 8278f5d |
 | IN-01 | info | fixed | a7791a9 |
@@ -71,6 +72,9 @@ The new tests for X-01, WR-53, WR-54 and WR-56 were each run once on the code be
 | IN-51 | info | fixed (comment; the migration is unchanged) | 58d4eeb |
 | IN-52 | info | fixed (comments) | 45e3182 |
 | VG-01 | verification gap (not in the review) | fixed: requires human verification (logic, device check) | 3fdf17a, a398642 |
+| RG-01 | regression from WR-05 (emulator check) | fixed: requires human verification (device check) | 2c64e07 |
+| SB-01 | emulator check | fixed: requires human verification (logic, device check) | e338615 |
+| DF-01 | emulator check | fixed: requires human verification (logic, device check) | 204dd25 |
 
 ### Checks at the end of pass 1
 
@@ -233,7 +237,7 @@ These were not run either. X-01 needs a terminal printing a pairing code, and IN
 
 **Before the fix:** the new flow test failed at the review's own assertion, `assertFalse(Onboarding(step = ObStep.Done).open().back().opened)` (OnboardingFlowTest.kt:260).
 
-**Note:** `VastMark` is keyed on `opened`, so leaving Done after Explore FSB now also turns the large wordmark dim at once, while Done flies away. The design never clears `opened`, but its prototype has no panel to open.
+**Note:** `VastMark` is keyed on `opened`, so leaving Done after Explore FSB now also turns the large wordmark dim at once, while Done flies away. The design never clears `opened`, but its prototype has no panel to open. Since DF-01 (after the emulator check), a Done that is left keeps what it showed, so the mark now stays lit, and the button says "FSB is running", while Done flies away. The hold itself still ends with the step.
 
 ### WR-02: The onboarding's fit test cannot fail, and two wiring pins hold the bugs in place
 
@@ -247,7 +251,7 @@ These were not run either. X-01 needs a terminal printing a pairing code, and IN
 - **The fit test.** It is now the width-dependent `planeScale` test, which fails on the old rule (CR-01).
 - **The two pins.**
   - `fitSize(space, width, smallest)` became `planeScale(space, width, design, smallest)` (CR-01).
-  - `if (live) Modifier.verticalScroll(scrolls[i]) else Modifier` became `.verticalScroll(scrolls[i], enabled = live)`, placed after `inert()` (WR-05).
+  - `if (live) Modifier.verticalScroll(scrolls[i]) else Modifier` became `.verticalScroll(scrolls[i], enabled = live)`, placed after `inert()` (WR-05). That pin was replaced in RG-01: see the note under WR-05.
 
 ### WR-05: A plane's scroll offset is dropped and restored at the start of each flight
 
@@ -265,6 +269,15 @@ These were not run either. X-01 needs a terminal printing a pairing code, and IN
   - the old toggle is gone.
 
 **Note:** every plane now also has the scroll's own clip. That clip sits at the plane's bounds, which are the window's, so it cuts nothing the stage's `clipToBounds` did not. Each plane also gets its own idle overscroll effect. No visible change is expected.
+
+**After the emulator check: this first fix caused RG-01.** The note above was right about drawing and wrong about input.
+- **What went wrong.** A scroll with `enabled = false` still carries its drag node and its overscroll's pointer-input node; `enabled` only stops them acting. The planes flown past sit above the plane in focus (z 4 over 3). So after Welcome, every touch on the stage went to a plane flown past, and no control or scroll answered it.
+- **What replaced it** (2c64e07): `.then(if (live) Modifier.verticalScroll(scrolls[i]) else Modifier.heldScroll(scrolls[i]))`.
+  - The plane in focus takes the scroll.
+  - The others take `heldScroll`, a layout and a clip that place the content where the scroll would at the same offset, with no input, key, focus or semantics node.
+  - WR-05's goal holds: each plane keeps its `ScrollState`, and is held at the offset it was left at, so nothing jumps when its flight starts or comes back.
+  - WR-05's pin is replaced by `OnboardingWiringTest.noPlaneOffFocusTakesATouch`.
+- See RG-01 under "After the emulator check (RG-01, SB-01, DF-01)" at the end.
 
 ### WR-03: The large wordmark's light-up recomposes Done's mark every frame for 1.4 s
 
@@ -924,6 +937,244 @@ Tests 2, 3 and 4 passed there, as they must on both. The stand-in was replaced b
   - An Unpair on the phone then lands on Overview, as before.
 - **Restart the server while the phone is connected.** The phone reconnects with its binding, as before.
 
+## After the emulator check (RG-01, SB-01, DF-01)
+
+The emulator check after the review fixes (`.context/onboarding-check/review/RESULTS.md`) found a regression and two smaller defects. They were fixed in that order, one commit each.
+
+### RG-01: Touch does nothing on any step after Welcome (a regression from WR-05)
+
+**Source:** the emulator check, its tap finding. The rail's ticks worked; every control on Access, Pair, Allow and Done, and those planes' own scroll, did not answer a touch.
+
+**Status:** fixed: requires human verification (device check).
+
+**Files modified:**
+- `android/app/src/main/java/com/fullselfbrowsing/phone/shell/OnboardingScreen.kt`
+- `android/app/src/test/java/com/fullselfbrowsing/phone/shell/OnboardingWiringTest.kt`
+
+**Commit:** 2c64e07
+
+**The cause.** It was confirmed in the bytecode of foundation 1.13.0 (Compose BOM 2026.11.01) in the Gradle cache, read with `javap`; the cache has no sources jar.
+- `verticalScroll(state, enabled, ...)` is `scrollableArea(...)` followed by `ScrollingLayoutElement`, and `scrollableArea` is `clipScrollableContainer(orientation)` followed by `ScrollableAreaElement`.
+- `ScrollableAreaNode` delegates to two nodes that take pointer input:
+  - a `ScrollableNode`, which is a `DragGestureNode` and so a `PointerInputModifierNode`;
+  - the overscroll's node (`StretchOverscrollNode` from API 31, `GlowOverscrollNode` before), which delegates the effect's own `SuspendingPointerInputModifierNode`.
+- Both are attached whatever `enabled` says. So WR-05's `.verticalScroll(scrolls[i], enabled = live)` gave every plane pointer input.
+- The planes flown past (z 4) sit above the plane in focus (z 3). Compose gives a touch to the topmost node that takes input where it lands, and skips the siblings under it. So after Welcome, a plane flown past took every touch. Welcome has none above it, which is why it still scrolled.
+
+**Applied fix:**
+- **The chain.** It is now `.then(if (live) Modifier.verticalScroll(scrolls[i]) else Modifier.heldScroll(scrolls[i]))`. The z-order and the flight drawing are unchanged.
+- **`heldScroll`.** It is private: `clipScrollableContainer(Orientation.Vertical).then(HeldScrollElement(state))`. Its `HeldScrollNode` is a `Modifier.Node` and a `LayoutModifierNode`, and nothing else: it has no pointer, key, focus or semantics node.
+- **Where it puts the content.** It matches `ScrollNode`'s bytecode, so at the same `state.value` the content lands where the live scroll puts it:
+  - It measures the content with `constraints.copy(maxHeight = Constraints.Infinity)`. The least constraints are kept, as the scroll keeps them, so `PlanePolicy` still reads the view's height from `minHeight`.
+  - Its own size is the content's, at most the constraints' maximum.
+  - It places the content with `placeRelativeWithLayer(0, -offset)` inside `withMotionFrameOfReferencePlacement`, as the scroll does. The offset is `state.value.coerceIn(0, content.height - height)`.
+  - Its intrinsics are the scroll's: the width at an unbounded height, and the height at the given width.
+  - It clips with the same public `clipScrollableContainer(Orientation.Vertical)` that the scroll's `scrollableArea` applies first.
+- **Nothing else in the live chain moves the content at rest.**
+  - The overscroll draws the content unchanged when nothing is stretched: `StretchOverscrollNode.draw` returns after `drawContent()`.
+  - The scrollable's other delegates (nested scroll, `ContentInViewNode` and the bring-into-view responder) are not layout nodes.
+- **WR-05's goal is kept.** Each plane keeps its `ScrollState`. A plane that leaves focus is held at the offset it was left at, so nothing jumps when its flight starts or when it comes back.
+
+**The guard.** `OnboardingWiringTest.noPlaneOffFocusTakesATouch` is new. It checks:
+- **The plane chain.** The one thing in it that takes input is `verticalScroll`, and only right after `if (live) Modifier.`. The other branch is `heldScroll`.
+- **The held layout.** `heldScroll` and its node name nothing that takes a touch, a key or focus, and no semantics.
+- **The stage's file.** In `OnboardingScreen.kt` the only lines that take input are:
+  - the stage's swipe;
+  - the live branch;
+  - the rail's slide;
+  - the rail ticks' `clickable`;
+  - `obClick`'s `clickable`, which comes after `if (!LocalObActive.current) return this`.
+- **The other onboarding files.** In every other `Onboarding*.kt` file the only one is the scanner's `AndroidView`, composed only while `val camera = active && live`.
+- **WR-05's pin is replaced.** In `onlyTheCurrentPlaneIsLiveAndNamed` it was `.verticalScroll(scrolls[i], enabled = live)`. It now checks four things:
+  - the new line comes after `else Modifier.inert()`;
+  - there is one scroll state per plane;
+  - `enabled = live` is gone;
+  - so is the old toggle, with its bare `else Modifier)`.
+- **One pin is scoped to `PlanePolicy`.** The file-wide `assertFalse(code.contains("placeRelativeWithLayer"))` now covers `PlanePolicy` only, the column it was for (CR-01). The held node places with `placeRelativeWithLayer`, as the scroll does, at x 0 and as wide as the plane, where mirroring changes nothing.
+
+**Before the fix:** the guard was run once on the old code. It failed at OnboardingWiringTest.kt:78, the check that every use comes right after `if (live) Modifier.`: the chain's `.verticalScroll(scrolls[i], enabled = live)` applied to every plane.
+
+**The audit: what a plane not in focus carries now.** Nothing in the chain takes a touch after the fix.
+- **The plane chain.** Only the live scroll in it takes input. It has:
+  - `zIndex` and `fillMaxSize`;
+  - `semantics`, or `inert()` (`clearAndSetSemantics`, `focusProperties` and `focusGroup`);
+  - `graphicsLayer`;
+  - the scroll or the held layout.
+- **Each step's root** is a `Column(Modifier.fillMaxSize())` and takes no input.
+- **The controls.** Every control in the steps is an `obClick`: `ObGo`, `ObBack`, the skip-style buttons under them, Access's FSB row and its App info card, and the Notifications switch. Off the plane in focus, `obClick` returns the modifier unchanged. Pair's agent bar rolls on a timer and takes no touch.
+- **Nothing else.** No onboarding file has `pointerInput`, `draggable`, `scrollable`, `nestedScroll`, `selectable`, `toggleable`, `hoverable`, `combinedClickable` or text selection.
+- **The camera's `AndroidView`**, the one view that takes touches, is composed only on the plane in focus while the scan is live.
+- **Outside the planes:**
+  - The stage's own swipe (`pointerInput`) is on the planes' parent, so it is on every touch's way to them, as before WR-05. It leaves a plane that scrolls to its scroll.
+  - The rail's slide and its ticks' clicks are beside the stage and drawn over it. They take touches only on the rail.
+
+**Beyond the brief:**
+- **A held plane's range is not measured.** `ScrollState.maxValue` has an internal setter, and only the scroll sets it. A plane that has never been in focus keeps its first `maxValue`, `Int.MAX_VALUE`, until it is.
+  - The only reader is the stage swipe, and it reads only the plane in focus.
+  - That plane's scroll measures it in the first layout after it comes into focus.
+  - A touch that started in that same frame would be left to the plane instead of the stage swipe.
+- **WR-05's note is corrected** in place, under WR-05.
+
+**For the device check:**
+- **Taps.** At 360 x 640 and in the short window, tap every control:
+  - Welcome: Get started and Skip;
+  - Access: Open settings, the Notifications switch, Back and Continue;
+  - Pair: Scan code and Back;
+  - Allow: Allow pairing and Don't pair;
+  - Done: Explore FSB.
+- **Swipes.** Swipe the stage between steps.
+- **Scrolls.** Drag a step that scrolls.
+- **WR-05 again.** Scroll a step, leave it, and come back: no jump.
+
+### SB-01: In the scroll fallback the last control ends half under the gesture bar
+
+**Source:** the emulator check, in a window of 348 x 312 dp between the bars.
+
+**Status:** fixed: requires human verification (logic, device check).
+
+**Files modified:**
+- `android/app/src/main/java/com/fullselfbrowsing/phone/shell/OnboardingScreen.kt`
+- `android/app/src/test/java/com/fullselfbrowsing/phone/shell/OnboardingPlaneTest.kt`
+- `android/app/src/test/java/com/fullselfbrowsing/phone/shell/OnboardingWiringTest.kt`
+
+**Commit:** e338615
+
+**What was found:**
+- **The range already ended right.** `PlanePolicy` counts the insets and both paddings in the scrolled height.
+  - `top` is the safe-drawing top inset plus the layer's 68 dp. `bottom` is the bottom inset plus 74 dp, or 116 dp on Done.
+  - CR-02's fallback measures the column at `minHeight = max(space, minIntrinsicHeight)`, so the column is never shorter than the band it is laid out in.
+  - The plane reports `constraints.constrainHeight(tall)`, with `tall = max(view, top + body.height + bottom)`. Under the scroll's unbounded maximum, that is `top + body.height + bottom`.
+  - The scroll's range is that height less the view's. At the range's end, the column's foot is 74 dp (116 dp on Done) over the bottom inset: over the cue, which is 14 dp over the inset and at least 44 high, and over the gesture bar, as at the fitted layout's foot.
+- **Focus put the control half under the gesture bar.** In the check, touch could not scroll Access, Pair or Allow (RG-01), so they were scrolled by keyboard focus only.
+  - Focus scrolls the plane only until the focused control is inside the plane, and the plane is the whole window.
+  - The check's "end" of Access was such a position. Its UI dump puts Access's last control, Skip, with its foot at the window's foot (720 px), under the 48 px gesture bar.
+  - Access was scrolled 662 px there, out of a range of about 858 px. At 858, Skip's foot would be at 524 px, over the cue's top at about 556 px.
+
+**Applied fix:**
+- **`PlaneInView`.** It is an internal `BringIntoViewSpec`, one per plane. Each plane's `Layout` is wrapped in `CompositionLocalProvider(LocalBringIntoViewSpec provides inView)`, which is where the scroll's node reads it.
+- **Its band.** It measures a focused control against the band `PlanePolicy` lays the column out in: the bars' insets, plus the layer's 68 dp above and 74 dp (116 dp on Done) below.
+  - Inside that band, or taller than it and covering it, nothing moves.
+  - Otherwise it moves the least that brings the control into the band, as the default does against the window.
+  - A window with no band left is taken whole, as by default.
+- **The API.** `LocalBringIntoViewSpec` and `BringIntoViewSpec` are public foundation API with no opt-in; this was checked in the bytecode. On a phone the default spec is the plain one. The pivot spec is used only on a device with `android.software.leanback`.
+- **The fitted layout is unchanged.** `PlanePolicy` was not touched, and a plane that fits has no range, so focus scrolls nothing there. The 360 x 640 scales cannot move.
+
+**Tests:**
+- `OnboardingPlaneTest.aScrollingPlaneEndsWithItsLastControlOverTheBarsAndTheCue` (new). It measures Access and Done in the check's short window: 696 x 720 px at density 2, with 48 px bars.
+  - The plane's height counts the insets and both paddings.
+  - The column is placed at (48, 184).
+  - At the range's end, the column's foot is 196 px over the window's foot, over the cue.
+- `OnboardingPlaneTest.focusScrollsAControlIntoTheBandItsColumnIsLaidOutIn` (new). It uses the check's Skip, 1300 px down and 82 px high.
+  - The default spec scrolls 662 px, so Skip's foot stops at the window's.
+  - The plane's spec scrolls 858 px, so the foot stops 196 px over it.
+  - A control under the header comes down to the column's top.
+  - A control in the band stays, and so does one that covers it.
+  - Done's band ends 116 dp over the bar.
+  - With no band, the plane's spec gives what the default gives.
+- `OnboardingWiringTest.onlyTheCurrentPlaneIsLiveAndNamed` pins the spec's `remember` and the provider around the plane's `Layout`.
+- `OnboardingPlaneTest`'s two earlier tests and `OneScreenTest` pass unchanged.
+
+**The header, rail and cue over the scrolled content: left as they are.**
+- The Overview's fallback (`OneScreen.kt`) puts its header inside the scrolled `Layout`. The header scrolls away with the page, and nothing is drawn over the page.
+- The onboarding's header, rail and cue belong to the stage, over five planes that fly and each keep their own offset.
+  - Moving the header with the plane in focus would make it jump at each step change, to the next plane's offset.
+  - The cue carries the nudges, which must stay in view.
+  - The rail is the step control.
+- None of that is cheap or safe, so it was left. The overlap happens only in windows smaller than the design's smallest size, and a focused control now stops clear of all three.
+
+**Beyond the brief:** TalkBack's "show on screen" action (`ACTION_SHOW_ON_SCREEN`) is not covered. Compose's accessibility delegate answers it against the scroll's whole viewport, not the bring-into-view spec. So in the fallback, a control TalkBack moves to can still stop under the cue. It was not changed.
+
+**For the device check:** in the short window:
+- Tab through Access, Pair and Allow. Each focused control, the last one too, stops over the cue and the gesture bar.
+- Drag each to the end of its scroll. The last control sits over the cue.
+- The header, the rail and the cue still draw over content in the middle of a scroll, as above.
+
+### DF-01: Leaving a skipped Done shows the paired Done's text while it flies away
+
+**Source:** the emulator check, on a skipped Done. For about 0.2 to 0.5 s after Back, Done read "You're all set." instead of "Set up later.".
+
+**Status:** fixed: requires human verification (logic, device check).
+
+**Files modified:**
+- `android/app/src/main/java/com/fullselfbrowsing/phone/shell/OnboardingSteps.kt`
+- `android/app/src/test/java/com/fullselfbrowsing/phone/shell/OnboardingFlowTest.kt`
+- `android/app/src/test/java/com/fullselfbrowsing/phone/shell/OnboardingWiringTest.kt`
+
+**Commit:** 204dd25
+
+**The design flashes too, but less.**
+- In `Main.html`, the paired Done's badge, heading, lead and groups are inside `<sc-if value="{{ set }}">` (line 358). The skipped Done's are inside `<sc-if value="{{ skipped }}">` (line 367). `back()` calls `go(..., { skipped: false })` (line 608).
+- So Back from a skipped Done removes the skipped Done's nodes at once and builds the paired Done's new. `track()` (lines 471-474) starts a new item at its plane's goal, far behind and hidden, so the paired badge, heading, lead and groups never show.
+- But the "more" line's flight wrapper, `<div data-di="0.62">` (line 375), sits outside its `sc-if`. So "Now ask your agent to use your phone." appears on the plane flying away.
+- "Set up later.", its badge and its groups vanish from that plane at once instead of flying away.
+- The app keeps each item on its plane. Its badge, heading and lead changed to the paired Done's in place, and flew away like that.
+
+**Applied fix:**
+- **`DoneLook`.** It is what Done shows: skipped or not, FSB on, Explore FSB pressed, and the binding readout. That readout, `DoneSetup`, is now internal.
+- **`DoneHeld`.** It decides what Done shows:
+  - while Done is the step, the flow's look;
+  - while it is not, the last look Done showed as the step;
+  - before Done was ever the step, the flow's look.
+- **When it records.** A `SideEffect` records the look after each applied frame in which Done is the step, so an abandoned composition records nothing.
+- **What uses it.** `DoneStep` draws all of these from the held look:
+  - the badge, the heading and the lead;
+  - the groups: Later's Access value, and the setup;
+  - the button's label, state and icon;
+  - the "more" line;
+  - the large mark;
+  - the pane title.
+- **What does not.** Explore FSB's 1.4 s hold still goes by the flow, `flow.opened && flow.step == ObStep.Done` (WR-01).
+
+**Tests:**
+- `OnboardingFlowTest.aDoneLeftKeepsWhatItShowedUntilItIsTheStepAgain` (new) runs the real flow through `DoneHeld`, as `DoneStep` does. It covers:
+  - Skip setup, then Back: Done still says "Set up later.".
+  - Access, Pair and Allow, with a binding landing: Done keeps that.
+  - Done again, paired: the live look and binding.
+  - Explore FSB, then Back, then an Unpair: Done keeps "FSB is running" and its binding.
+  - Done once more: Explore FSB is offered again, over the binding as it is now.
+- `OnboardingWiringTest.doneShowsTheSetupAndHoldsBeforeOverview` pins the held look's use in `DoneStep`. Its pins on the pane title and on the hold's key are unchanged.
+
+**Before the fix:** the new test was run once against a stand-in `look()` that returned the flow's look, as before. It failed at OnboardingFlowTest.kt:394, the Back from the skipped Done: `expected:<DoneLook(skipped=true, ...)> but was:<DoneLook(skipped=false, ...)>`. The stand-in was never committed.
+
+**Beyond the brief:**
+- **Explore FSB's look is held too**, under the brief's rule that a plane keeps what it showed.
+  - After Explore FSB and Back, Done flies away still showing "FSB is running" and the lit mark, as the design does: its `go()` never clears `opened`.
+  - Before, the mark turned dim and the button turned back to Explore FSB at once (WR-01's note).
+  - A Done reached again offers Explore FSB again, dim.
+- **The faint preview behind Allow keeps the held look.**
+  - The plane one step behind shows at 9% opacity under a 12 dp blur, and not at all on API 30.
+  - So after Skip, Back and the steps again, that preview reads "Set up later." until Done is the step. It changes to the paired Done as Done's flight in begins, at that faintness.
+  - Before this fix, the preview showed the paired Done there.
+- **The hold is in memory only.** A recreated activity starts with nothing held, and shows the flow.
+
+**For the device check:**
+- Skip setup, then Back. Done flies away as "Set up later.", with its badge and groups.
+- Pair through to Done, tap Explore FSB, and press Back within 1.4 s.
+  - Done flies away as "FSB is running", and the panel does not open.
+  - Done reached again offers Explore FSB.
+
+### Checks after RG-01, SB-01 and DF-01
+
+- **Targeted runs with `--tests`, after each item:**
+  - RG-01: the guard alone on the old code failed, as above. After the fix, `OnboardingWiringTest` (16), `OnboardingPlaneTest` (2) and `OneScreenTest` (10) gave 0 failures.
+  - SB-01: `OnboardingWiringTest` (16), `OnboardingPlaneTest` (4) and `OneScreenTest` (10) gave 0 failures.
+  - DF-01: `OnboardingFlowTest` (41), `OnboardingWiringTest` (16) and `OnboardingPlaneTest` (4) gave 0 failures.
+- **`cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug`: exit 0.**
+  - 1714 tests in 154 classes: 0 failures, 0 errors, 1 skipped (`LanInteropTest`). After VG-01 there were 1710.
+  - The 4 new tests are `OnboardingWiringTest.noPlaneOffFocusTakesATouch`, the two new `OnboardingPlaneTest` tests and `OnboardingFlowTest.aDoneLeftKeepsWhatItShowedUntilItIsTheStepAgain`.
+  - `app-debug.apk` was rebuilt.
+- `node android/check-forbidden.mjs`: "forbidden scan clean (12 needles)", exit 0.
+- `node scripts/check-repo-boundary.mjs`: exit 0.
+- No new words are shown, so `strings.xml` and its 13 translations are unchanged.
+
+**How this iteration worked:**
+- It worked in place on `LakshmanTurlapati/lakshmanturlapati/check-gsd-progress`, from `02ea7de`, with one commit per item.
+- It used no worktree, temp branch, recovery sentinel, stash, merge, fast-forward, rebase, amend or branch switch.
+- The app was not run, and no device or emulator was touched.
+- Nothing under `vendor/fsb/mcp` changed, and `.context/tmp/wt-settings` was not touched.
+- `.planning/STATE.md`, `.planning/ROADMAP.md` and `12-VERIFICATION.md` were not edited.
+- Each commit was checked with `git log -1 --format=%B`: none carries a trailer.
+
 ---
 
 _Fixed: 2026-12-22T21:08:01Z_
@@ -941,3 +1192,7 @@ _Iteration: 1_
 _Fixed: 2026-12-22T23:27:45Z_
 _Fixer: Claude (gsd-code-fixer), VG-01 after verification_
 _Iteration: 2_
+
+_Fixed: 2026-12-23T00:18:30Z_
+_Fixer: Claude (gsd-code-fixer), RG-01, SB-01 and DF-01 after the emulator check_
+_Iteration: 3_
