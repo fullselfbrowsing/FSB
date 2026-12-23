@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.view.View
 import android.widget.RemoteViews
 import com.fullselfbrowsing.phone.shell.ConsentActivity
 import com.fullselfbrowsing.phone.R
@@ -20,14 +21,21 @@ import com.fullselfbrowsing.phone.shell.ShellCopy
 
 /**
  * The agent notification's one line, in the order the notification has always checked it. A dropped binding that waits
- * for the owner, with Reconnect automatically off, is "Agent disconnected", since nothing retries.
+ * for the owner, with Reconnect automatically off, is "Agent disconnected", since nothing retries. A session that was
+ * interrupted waits for the owner whatever the connection does, so it comes first, as on the Overview.
  */
-internal fun notificationState(bound: Boolean, reconnecting: Boolean, paused: Boolean, waiting: Boolean = false): String = when {
+internal fun notificationState(bound: Boolean, reconnecting: Boolean, paused: Boolean, waiting: Boolean = false,
+    interrupted: Boolean = false): String = when {
     !bound -> NoticeCopy.WAITING
+    interrupted -> NoticeCopy.PAUSED
     reconnecting -> if (waiting) NoticeCopy.DISCONNECTED else NoticeCopy.RECONNECTING
     paused -> NoticeCopy.PAUSED
     else -> NoticeCopy.CONNECTED
 }
+
+/** Whether the notification offers Resume agent: only beside "Agent paused", while the agent waits for the owner. */
+internal fun notificationResumes(bound: Boolean, reconnecting: Boolean, paused: Boolean, interrupted: Boolean): Boolean =
+    bound && (interrupted || (paused && !reconnecting))
 
 /**
  * The stopped notification: its title, and the text under it. The owner's own stop is one line, since they know
@@ -87,14 +95,26 @@ class AgentNotifier(
             Intent(service, service.javaClass).setAction(KillSwitch.REPOST),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val resume = PendingIntent.getService(
+            service,
+            RESUME_REQUEST,
+            Intent(service, service.javaClass).setAction(KillSwitch.RESUME),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val interrupted = HandsetState.interrupted.value
         val state = notificationState(HandsetState.bound.value, HandsetState.reconnecting.value, HandsetState.paused.value,
-            HandsetState.waiting.value)
+            HandsetState.waiting.value, interrupted)
+        val resumes = notificationResumes(HandsetState.bound.value, HandsetState.reconnecting.value, HandsetState.paused.value, interrupted)
         // One line with Kill on it needs a layout of FSB's own; Android still draws the icon and the frame, in its own
         // colours. Android opens out the notification at the top of the shade by itself, so the opened view is the same
-        // line, with Android's own Kill under it as a second way to the same stop.
+        // line, with Android's own Kill, and Resume agent, under it as a second way to the same.
         // In a group of its own: Android otherwise stacks it with an app request, and the stack hides Kill.
         val line = RemoteViews(service.packageName, R.layout.notification_agent).apply {
             setTextViewText(R.id.agent_state, state)
+            setViewVisibility(R.id.agent_resume, if (resumes) View.VISIBLE else View.GONE)
+            setTextViewText(R.id.agent_resume_label, OverviewCopy.RESUME)
+            setContentDescription(R.id.agent_resume, OverviewCopy.RESUME)
+            setOnClickPendingIntent(R.id.agent_resume, resume)
             setTextViewText(R.id.agent_kill_label, OverviewCopy.KILL)
             setContentDescription(R.id.agent_kill, NoticeCopy.KILL_SAID)
             setOnClickPendingIntent(R.id.agent_kill, kill)
@@ -115,11 +135,17 @@ class AgentNotifier(
             // On a lock screen that hides private notifications this one still shows whole, with Kill on it: an agent may
             // be waiting to wake the phone. It names the agent's state and nothing it does.
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .addAction(Notification.Action.Builder(Icon.createWithResource(service, R.drawable.ic_agent), OverviewCopy.KILL, kill).build())
+        if (resumes) builder.addAction(action(OverviewCopy.RESUME, resume)
+            // From the lock screen Android asks for the unlock first. The row's own button cannot ask, so the service does.
+            .apply { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAuthenticationRequired(true) }.build())
+        builder.addAction(action(OverviewCopy.KILL, kill).build())
         // minSdk is 30; Android 12 and later may otherwise hold a foreground service's notification back for seconds.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         return builder.build()
     }
+
+    private fun action(label: String, sent: PendingIntent) =
+        Notification.Action.Builder(Icon.createWithResource(service, R.drawable.ic_agent), label, sent)
 
     /**
      * The app, from the agent notification and the stopped one. With SINGLE_TOP, as every sender to it has, an open
@@ -156,8 +182,9 @@ class AgentNotifier(
         const val ID = 7225
         private const val STOPPED_ID = 7226
 
-        /** 1 (Kill) and 7 (open controls) are taken here, 3, 4 and 5 by RequestNotifier, and 2 is left unused. */
+        /** 1 (Kill), 7 (open controls) and 8 (Resume) are taken here, 3, 4 and 5 by RequestNotifier, and 2 is left unused. */
         private const val REPOST_REQUEST = 6
+        private const val RESUME_REQUEST = 8
 
         /**
          * Open controls, since review WR-56. Not 2, which older builds sent with CLEAR_TOP alone: FLAG_UPDATE_CURRENT

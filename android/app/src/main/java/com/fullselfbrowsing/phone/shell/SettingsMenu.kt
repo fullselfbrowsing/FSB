@@ -251,10 +251,18 @@ internal fun MenuItem(title: String, note: String?, chosen: Boolean, onClick: ()
  * the buttons wrap to the end, 8 apart: Cancel in the accent first, then [action] in [dangerHue]. Each is 40 high with 4
  * above and below, at least 58 wide, padding 0 and 12, radius 24, unfilled, with the wash. Confirming calls [confirm];
  * the caller closes the panel and runs the action. Nothing moves (UD-9). TalkBack reads a pane named [title], and focus
- * moves to Cancel when it opens.
+ * moves to Cancel when it opens. A question that deletes nothing gives its own [tone] and [refusal].
  */
 @Composable
-internal fun ConfirmPanel(title: String, body: String, action: String, cancel: () -> Unit, confirm: () -> Unit) = OverPanel {
+internal fun ConfirmPanel(
+    title: String,
+    body: String,
+    action: String,
+    tone: Color = dangerHue(),
+    refusal: String = SettingsCopy.CANCEL,
+    cancel: () -> Unit,
+    confirm: () -> Unit,
+) = OverPanel {
     val palette = settingsPalette()
     val leave by rememberUpdatedState(cancel)
     val first = remember { FocusRequester() }
@@ -276,8 +284,8 @@ internal fun ConfirmPanel(title: String, body: String, action: String, cancel: (
                 style = settingsText(24.sp, 32.sp, color = colors.onSurface))
             Text(body, style = settingsText(14.sp, 20.sp, spacing = .2.sp, color = colors.onSurfaceVariant))
             FlowRow(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                ConfirmButton(SettingsCopy.CANCEL, colors.primary, Modifier.focusRequester(first), cancel)
-                ConfirmButton(action, dangerHue(), Modifier, confirm)
+                ConfirmButton(refusal, colors.primary, Modifier.focusRequester(first), cancel)
+                ConfirmButton(action, tone, Modifier, confirm)
             }
         }
     }

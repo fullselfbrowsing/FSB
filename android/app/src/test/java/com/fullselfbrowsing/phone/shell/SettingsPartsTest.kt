@@ -83,7 +83,7 @@ class SettingsPartsTest {
         val inPopup = blocks(menu, "properties = PopupProperties(focusable = true)) {").single()
         assertTrue(menu.indexOf("MenuItem(label(choice), note(choice), choice == value)") in inPopup)
         val covered = blocks(menu, "= OverPanel {").single()
-        assertTrue(menu.indexOf("ConfirmButton(action, dangerHue(), Modifier, confirm)") in covered)
+        assertTrue(menu.indexOf("ConfirmButton(action, tone, Modifier, confirm)") in covered)
         // The check is the onboarding's, reused, and there is no copy of it (D-40).
         assertTrue(parts.contains("R.drawable.ic_ob_check"))
         assertFalse(File(repoRoot(), "android/app/src/main/res/drawable/ic_st_check.xml").exists())
@@ -151,9 +151,12 @@ class SettingsPartsTest {
         val menu = repoFile("$shell/SettingsMenu.kt")
         val confirm = menu.substring(menu.indexOf("internal fun ConfirmPanel("))
             .substringBefore("\n/** One of a confirm's two text buttons")
-        val cancel = confirm.indexOf("ConfirmButton(SettingsCopy.CANCEL, colors.primary")
-        val action = confirm.indexOf("ConfirmButton(action, dangerHue(), Modifier, confirm)")
+        val cancel = confirm.indexOf("ConfirmButton(refusal, colors.primary")
+        val action = confirm.indexOf("ConfirmButton(action, tone, Modifier, confirm)")
         assertTrue(cancel in 0 until action)
+        // Cancel and the danger tone, unless a question that deletes nothing says otherwise (quick task 261223-30e).
+        assertTrue(confirm.contains("tone: Color = dangerHue(),"))
+        assertTrue(confirm.contains("refusal: String = SettingsCopy.CANCEL,"))
         assertEquals(1, Regex("confirm\\)").findAll(confirm).count())
         for (expression in listOf("= OverPanel {", "BackHandler { leave() }", "background(palette.scrim).pointerInput(Unit) { detectTapGestures { leave() } }",
             "min(SettingsSizes.CONFIRM_WIDTH, (maxWidth - 32.dp)", "palette.dialogSurface", "first.requestFocus()")) {

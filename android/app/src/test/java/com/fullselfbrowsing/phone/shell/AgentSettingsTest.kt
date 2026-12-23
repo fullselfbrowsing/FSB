@@ -20,7 +20,8 @@ class AgentSettingsTest {
         override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = files.getOrPut(name) { MemoryPrefs() }
     }
     private val rules = mapOf("default" to "AUTO", "apps" to mapOf("com.authy.authy" to "OFF"))
-    private val settings = AgentSettings(context, { rules })
+    private var waking = false
+    private val settings = AgentSettings(context, { rules }, { waking })
 
     private fun read(key: Any? = null) = settings.handle(AgentSettings.READ, JSONObject().apply { if (key != null) put("key", key) })
     private fun write(key: Any?, value: Any? = null) =
@@ -36,6 +37,7 @@ class AgentSettingsTest {
     @Test
     fun everySettingIsReadAndTheOwnersOnesAreNamed() {
         PhoneSettings(retentionDays = 7, wakeForAgent = true, privacyScreen = true).save(context)
+        waking = true
         PhoneAppearance(theme = "Dark").save(context)
         val all = read()
         assertTrue(all.success)
@@ -52,6 +54,15 @@ class AgentSettingsTest {
         val wire = json(all).getJSONObject("settings")
         assertEquals("OFF", wire.getJSONObject("appRules").getJSONObject("apps").getString("com.authy.authy"))
         assertEquals(720, wire.getInt("screenshotPx"))
+    }
+
+    @Test
+    fun wakingIsWhatFsbWouldDoNotWhatIsStored() {
+        // Quick task 261223-30e: a switch that is on with no PIN behind it wakes nothing, and the agent is not told it does.
+        PhoneSettings(wakeForAgent = true).save(context)
+        assertEquals(false, read("wakeForAgent").payload["value"])
+        waking = true
+        assertEquals(true, read("wakeForAgent").payload["value"])
     }
 
     @Test
@@ -168,9 +179,7 @@ class AgentSettingsTest {
     fun theVaultTabsUnlockSwitchReadsAsItIsStored() {
         fun values() = settings.handle(AgentSettings.READ, JSONObject()).payload["settings"] as Map<*, *>
         assertEquals(false, values()["autoUnlock"])
-        PhoneSettings(wakeForAgent = true).save(context)
         PhoneSettings.saveAutoUnlock(context, true)
-        assertEquals(true, values()["wakeForAgent"])
         assertEquals(true, values()["autoUnlock"])
     }
 }

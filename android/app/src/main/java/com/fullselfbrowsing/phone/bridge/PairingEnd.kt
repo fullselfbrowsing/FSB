@@ -13,6 +13,7 @@ import com.fullselfbrowsing.phone.indicator.KillSwitch
 enum class PairingEnd(val wire: String) {
     OWNER_UNPAIRED("owner_unpaired"),
     OWNER_STOPPED("owner_stopped"),
+    /** Only older builds ended a pairing for a lock. The server still knows the reason. */
     LOCKED("locked"),
     ADVANCED_PROTECTION("advanced_protection"),
     SCREEN_INJECTION("screen_injection");

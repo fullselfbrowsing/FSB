@@ -81,6 +81,10 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
     // saved as it is tapped.
     var settings by rememberSaveable(stateSaver = SettingsStack.Saver) { mutableStateOf(SettingsStack.home()) }
     val settingsPages = rememberSaveableStateHolder()
+    // Settings sent the owner to the Vault tab for the lock screen PIN that waking needs (quick task 261223-30e). It holds
+    // until that tab is left, however it is left.
+    var pinAsked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(tab) { if (tab != "Vault") pinAsked = false }
     // The last Unpair this panel took in, saved with it, so an Unpair from before the panel was first drawn does not move it.
     var unpairsSeen by rememberSaveable { mutableStateOf(unpairs) }
     val owner: Any = LocalActivity.current ?: context
@@ -110,6 +114,7 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
     val bin = remember { SessionBin() }
     UndoTime(bin)
     BackHandler(watching != null) { watching = null }
+    BackHandler(pinAsked && watching == null) { tab = "Settings" }
     val open = watching
     if (open != null) {
         // The player takes the whole panel. Back, or its own Back button, returns to the Sessions tab.
@@ -138,14 +143,15 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
                 }
                 // Settings draws its own scrolling pages, each with its own header, so it is not nested in the column below.
                 // Help's Guided setup and the not-paired card's Pair open the onboarding (D-01).
-                else if (tab == "Settings") SettingsHost(settings, settingsPages, { settings = it }, status, binding, now, pairedButOff, scan, guide)
+                else if (tab == "Settings") SettingsHost(settings, settingsPages, { settings = it }, status, binding, now, pairedButOff, scan,
+                    addPin = { pinAsked = true; tab = "Vault" }, guide)
                 else Column(Modifier.fillMaxSize().verticalScroll(places.getValue(tab)).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Header(status)
                     when (tab) {
                         "Sessions" -> Sessions(bin) { watching = it }
                         "Safeguard" -> Safeguard()
-                        "Vault" -> VaultTab()
+                        "Vault" -> VaultTab(pinAsked) { tab = "Settings" }
                     }
                 }
                 if (tab != "Overview") message(Modifier.align(Alignment.BottomCenter))

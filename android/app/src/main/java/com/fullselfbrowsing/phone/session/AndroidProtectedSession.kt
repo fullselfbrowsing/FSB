@@ -123,13 +123,24 @@ internal class AndroidProtectedSession(
 
             override fun replay(call: HeldCall, wanted: () -> Boolean) {
                 replays.execute {
-                    // FSB's own wake screen leaves the front first, as an approved action waits.
-                    val deadline = SystemClock.elapsedRealtime() + HeldStart.FOREGROUND_WAIT_MS
-                    while (wanted() && (ownScreenShowing || ownWindowInFront()) && SystemClock.elapsedRealtime() < deadline) {
-                        SystemClock.sleep(REPLAY_POLL_MS)
-                    }
+                    leaveFront(wanted)
                     // Asked again inside the bridge's request lock: an interruption meanwhile answered the call.
-                    service.bridge.replay(call.raw, call.generation, call.arrivedAt, wanted)
+                    service.bridge.replay(call.raw, call.generation, call.arrivedAt, wanted = wanted)
+                }
+            }
+
+            override fun rerun(call: HeldCall) {
+                replays.execute {
+                    leaveFront { true }
+                    service.bridge.replay(call.raw, call.generation, call.arrivedAt, filtered = true)
+                }
+            }
+
+            /** Waits, while [wanted], for FSB's own wake screen to leave the front first, as an approved action waits. */
+            private fun leaveFront(wanted: () -> Boolean) {
+                val deadline = SystemClock.elapsedRealtime() + HeldStart.FOREGROUND_WAIT_MS
+                while (wanted() && (ownScreenShowing || ownWindowInFront()) && SystemClock.elapsedRealtime() < deadline) {
+                    SystemClock.sleep(REPLAY_POLL_MS)
                 }
             }
 
@@ -144,12 +155,17 @@ internal class AndroidProtectedSession(
         },
         clock = SystemClock::elapsedRealtime,
         wallClock = System::currentTimeMillis,
-        // No power manager or keyguard to read: the switch reads off, and a lock stops the agent as before.
-        enabledSetting = { power != null && keyguard != null && PhoneSettings.read(service).wakeForAgent },
+        // No power manager or keyguard to read: waking reads off, and a call on a locked phone is refused.
+        enabledSetting = { power != null && keyguard != null && WakeReady.read(service) == WakeReady.On },
         onState = { state, reason ->
             // The state read under the controller's lock, not the one passed in: two ends that race could otherwise
             // leave Resume agent on the Overview for a stopped session (review A-IN-11).
-            synchronized(flagLock) { HandsetState.interrupted.value = controller.state == State.INTERRUPTED }
+            val changed = synchronized(flagLock) {
+                val now = controller.state == State.INTERRUPTED
+                (HandsetState.interrupted.value != now).also { HandsetState.interrupted.value = now }
+            }
+            // The agent notification offers Resume agent while the session waits for the owner.
+            if (changed) service.refreshNotification()
             Log.i("FsbProtectedSession", state.name + " " + (reason?.wire ?: "-"))
         },
         // tr0: the real lock-screen auto-unlock port. Reads its own switches and breaker; off by default.

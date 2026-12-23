@@ -54,6 +54,9 @@ internal interface Outlet {
      * unlock and the run has answered the call already, and the call must then not run at all (review A-WR-01).
      */
     fun replay(call: HeldCall, wanted: () -> Boolean)
+
+    /** Runs [call] as if it had just arrived, on a phone its owner unlocked: it is no session's, and [before] sees it. */
+    fun rerun(call: HeldCall)
     fun sendFrame(json: String): Boolean
 }
 
@@ -79,7 +82,7 @@ internal fun interface Scheduler {
 internal interface ProtectedSession {
     val state: State
 
-    /** Allow agent to wake phone, as read now. */
+    /** Whether FSB may wake this phone now ([WakeReady.On]). It may ask the Keystore, so ask it of a locked phone only. */
     val enabled: Boolean
     val active: Boolean
 
@@ -115,9 +118,11 @@ internal interface ProtectedSession {
  * The protected session (quick task 261216-j18): the owner's plan "Protected agent sessions and Auto-Login prototype",
  * with CONTEXT.md D-03 and D-04 and the decisions after research, C2 and C5 to C11, OQ1 and OQ2.
  *
- * With Allow agent to wake phone on and the phone asleep or locked, a call that needs the screen ([CallClass.WAKE]) is
- * held: FSB records that it owes a lock, wakes the phone, and waits up to [AUTH_WAIT_MS] for the owner's unlock. It
- * then clears the refs, puts the touch-to-lock layer up, finishes its wake screen, and runs the held call. Any
+ * With waking on ([WakeReady]) and the phone asleep or locked, a call that needs the screen ([CallClass.WAKE]) is held:
+ * FSB records that it owes a lock, wakes the phone, types the owner's PIN, and waits up to [AUTH_WAIT_MS] for the unlock.
+ * It then clears the refs, puts the touch-to-lock layer up, finishes its wake screen, and runs the held call. An owner
+ * who unlocks the phone themselves first has it: no session starts, and the held call runs as on any unlocked phone
+ * ([handOver], quick task 261223-30e). Any
  * interruption, and any clean end, cancels what is running, locks the phone and checks that it locked, takes the layer
  * down, and answers. Only a confirmed lock clears what FSB owes. The layer goes up before anything of FSB's leaves the
  * screen and comes down after the lock, so the app under it is not seen in between (quick task 261222-me6).
@@ -194,6 +199,12 @@ internal class ProtectedSessionController(
      * (the phone actually unlocked) is the only exit that does not trip. All access is under [lock] for visibility.
      */
     private var pinAttemptedThisWake = false
+
+    /**
+     * The phone read locked, behind its PIN, pattern or password, at some point of this wake. An unlock then took a hand:
+     * FSB's, which [pinAttemptedThisWake] says, or the owner's. A phone inside its own unlock window never reads so.
+     */
+    private var lockedThisWake = false
     private var lastUnlockAt: Long? = null
     private var idleToken = 0L
     private var idleCancel: (() -> Unit)? = null
@@ -234,9 +245,10 @@ internal class ProtectedSessionController(
     }
 
     private fun beforeIdle(raw: String, type: String, tool: String?, cls: CallClass, generation: Long, arrivedAt: Long): HandleResult? {
-        // The switch first: with it off nothing here reads the phone or the ledger.
-        if (!enabledSetting()) return null
+        // The phone first, two cheap reads: the setting decrypts the PIN's copy to know that FSB can unlock the phone,
+        // which an awake phone's calls need not wait for.
         if (!asleepOrLocked()) return null
+        if (!enabledSetting()) return null
         when (cls) {
             CallClass.TASK_END, CallClass.OTHER -> return null
             CallClass.REF_ACTION, CallClass.OWNER -> return asleep()
@@ -251,6 +263,8 @@ internal class ProtectedSessionController(
             if (claiming) return waking()
             claiming = true
         }
+        // Before the wake: an owner's finger on the power key can unlock the phone before the first poll.
+        val behindLock = behindLock()
         // Before the wake, and on disk: a restart from here on still locks the phone.
         val owed = runCatching { ledger.owe(Owed(caller, generation, callerRun, clock())) }.getOrDefault(false)
         val call = HeldCall(id, raw, type, tool, generation, arrivedAt, caller, callerRun)
@@ -268,6 +282,7 @@ internal class ProtectedSessionController(
                 run = callerRun
                 submittedThisWake = false
                 pinAttemptedThisWake = false
+                lockedThisWake = behindLock
                 lastUnlockAt = null
                 ++epoch
             }
@@ -525,7 +540,7 @@ internal class ProtectedSessionController(
         }
     }
 
-    /** The wake's poll: the screen on, then the owner's unlock. */
+    /** The wake's poll: the screen on, then the unlock. */
     private fun poll(wake: Long, delayMs: Long) {
         scheduler.post(delayMs) { step(wake) }
     }
@@ -556,12 +571,40 @@ internal class ProtectedSessionController(
         if (awaiting) onState(State.AWAITING_AUTHENTICATION, null)
         val unlocked = !device.keyguardLocked() && (!device.deviceSecure() || !device.deviceLocked())
         // tr0: a secure, still-locked phone (not a swipe keyguard) is the only case auto-unlock enters the real PIN.
-        if (!unlocked && device.deviceLocked()) tryKeyguardUnlock(wake, now, call.arrivedAt + AUTH_WAIT_MS)
+        if (!unlocked && device.deviceLocked()) {
+            synchronized(lock) { if (epoch == wake) lockedThisWake = true }
+            tryKeyguardUnlock(wake, now, call.arrivedAt + AUTH_WAIT_MS)
+        }
         if (!unlocked) {
             poll(wake, POLL_MS)
             return
         }
-        activate(wake, call)
+        // Any digit FSB pressed counts as its unlock: a session that locks again is the safe reading of a tie.
+        val byOwner = synchronized(lock) { epoch == wake && lockedThisWake && !pinAttemptedThisWake }
+        if (byOwner) handOver(wake, call) else activate(wake, call)
+    }
+
+    /**
+     * The owner unlocked the phone before FSB pressed a digit, with a fingerprint for one: the phone is theirs, in their
+     * hand, so there is no session on it (quick task 261223-30e). Nothing covers the app, a touch locks nothing, and FSB
+     * owes no lock. The held call runs as any call on an unlocked phone does, where a touch pauses the agent.
+     */
+    private fun handOver(wake: Long, call: HeldCall) {
+        platform.clearRefs()
+        synchronized(lock) {
+            if (epoch != wake || current != State.AWAITING_AUTHENTICATION) return
+            current = State.IDLE
+            held = null
+            agent = null
+            ++epoch
+            // Until the ledger is settled below, a call that would wake the phone again waits: its own debt would go too.
+            claiming = true
+        }
+        ledger.settle()
+        synchronized(lock) { claiming = false }
+        platform.finishWake()
+        onState(State.IDLE, null)
+        outlet.rerun(call)
     }
 
     /**
@@ -747,6 +790,9 @@ internal class ProtectedSessionController(
         (!device.interactive() || device.keyguardLocked()) && (!device.deviceSecure() || device.deviceLocked())
 
     private fun asleepOrLocked(): Boolean = !device.interactive() || device.keyguardLocked()
+
+    /** Locked behind a PIN, pattern or password. */
+    private fun behindLock(): Boolean = device.deviceSecure() && device.deviceLocked()
 
     /** Re-arms the idle timer from now. */
     private fun armIdle() {

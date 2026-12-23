@@ -57,32 +57,29 @@ class DevicePinStatusTest {
     }
 
     @Test fun theLineSaysTheOneThingTheOwnerMustDoNext() {
-        for (held in DevicePinHeld.entries) for (copy in booleans) for (tripped in booleans) for (on in booleans) for (wakes in booleans) {
+        for (held in DevicePinHeld.entries) for (copy in booleans) for (tripped in booleans) for (on in booleans) {
             val use = DevicePinUse(copy, tripped, on)
-            val state = "$held $use wakes=$wakes"
-            val line = DevicePinStatus.line(held, use, wakes)
+            val state = "$held $use"
+            val line = DevicePinStatus.line(held, use)
             // What is wrong with the saved PINs comes before the failed unlock it caused.
             when (held) {
                 DevicePinHeld.Many -> assertEquals(state, UnlockLine.Many, line)
                 DevicePinHeld.Unusable -> assertEquals(state, UnlockLine.Unusable, line)
                 else -> if (tripped && (copy || held == DevicePinHeld.Usable)) assertEquals(state, UnlockLine.Failed, line)
             }
-            // "Also turn on" is said only beside a switch that is on, and always there when FSB may not wake the phone.
-            assertEquals(state, DevicePinStatus.on(held, use) && !wakes, line == UnlockLine.NotWaking)
             // On with everything in place says only what it does.
-            if (DevicePinStatus.on(held, use) && wakes) assertEquals(state, UnlockLine.Plain, line)
+            if (DevicePinStatus.on(held, use)) assertEquals(state, UnlockLine.Plain, line)
         }
         // Nothing saved and nothing asked for: the plain line, whatever an old failure left behind.
-        assertEquals(UnlockLine.Plain, DevicePinStatus.line(DevicePinHeld.None, DevicePinUse(tripped = true), wakes = false))
-        assertEquals(UnlockLine.Plain, DevicePinStatus.line(DevicePinHeld.Usable, DevicePinUse(), wakes = false))
+        assertEquals(UnlockLine.Plain, DevicePinStatus.line(DevicePinHeld.None, DevicePinUse(tripped = true)))
+        assertEquals(UnlockLine.Plain, DevicePinStatus.line(DevicePinHeld.Usable, DevicePinUse()))
     }
 
     @Test fun theWordsAreTheDesignsAndNameNoPin() {
-        assertEquals("FSB types your lock screen PIN for it.", VaultCopy.unlockLine(UnlockLine.Plain))
+        assertEquals("FSB wakes the phone for it and types your lock screen PIN.", VaultCopy.unlockLine(UnlockLine.Plain))
         assertEquals("More than one lock screen PIN is saved. Delete the extra ones, then turn this on.", VaultCopy.unlockLine(UnlockLine.Many))
         assertEquals("The saved PIN isn’t 4 to 16 digits. Edit it, then turn this on.", VaultCopy.unlockLine(UnlockLine.Unusable))
         assertEquals("Turned off after a failed unlock. Check the saved PIN, then turn this on again.", VaultCopy.unlockLine(UnlockLine.Failed))
-        assertEquals("Also turn on ${SettingsCopy.WAKE} in Settings.", VaultCopy.unlockLine(UnlockLine.NotWaking))
         val dialogs = listOf(VaultCopy.ENTER_DEVICE_PIN, VaultCopy.ENTER_DEVICE_PIN_BODY, VaultCopy.CHANGE_DEVICE_PIN,
             VaultCopy.DEVICE_PIN_RULE, VaultCopy.DEVICE_PIN_EXISTS, VaultCopy.DEVICE_PIN_STILL_OFF, VaultCopy.DEVICE_PIN_IN_USE,
             VaultCopy.DEVICE_PIN_FAILED_BEFORE, VaultCopy.DEVICE_PIN_CANNOT_TELL, VaultCopy.DEVICE_PIN_DELETE_BODY)

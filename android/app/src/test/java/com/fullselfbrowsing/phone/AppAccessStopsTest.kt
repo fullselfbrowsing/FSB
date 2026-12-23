@@ -34,12 +34,11 @@ class AppAccessStopsTest {
     }
 
     @Test
-    fun aRefusalStopsTheAgentOnlyForTheThreeStopCodes() {
+    fun aRefusalStopsTheAgentOnlyForTheTwoStopCodes() {
         val block = service.substringAfter("client.onRefusal = { code ->").substringBefore("\n            }\n")
-        assertTrue(block, block.contains("code == \"locked\" || code == \"pairing_lost\" || code == \"advanced_protection\""))
-        for (code in listOf("\"locked\"", "\"pairing_lost\"", "\"advanced_protection\"")) {
-            assertTrue("onRefusal is missing $code", block.contains(code))
-        }
+        assertTrue(block, block.contains("code == \"pairing_lost\" || code == \"advanced_protection\""))
+        // Quick task 261223-30e: a call on a locked phone is refused, and the agent and its pairing stay.
+        assertFalse(block, block.contains("\"locked\""))
         assertFalse(block, block.contains("\"no_go\""))
         assertEquals(block, 1, Regex("stopAgent\\(").findAll(block).count())
     }

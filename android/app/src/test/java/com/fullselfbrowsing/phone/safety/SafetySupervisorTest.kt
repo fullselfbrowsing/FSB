@@ -309,10 +309,19 @@ class SafetySupervisorTest {
             for (pkg in listOf("com.example.off", "com.example.ask")) {
                 val decision = supervisor.decide(PhoneAction(tool = "click", packageName = pkg, params = mapOf(param to true)))
                 assertEquals(code, decision.code)
-                assertTrue(supervisor.selfDisabled)
+                // Quick task 261223-30e: a locked phone refuses the call and nothing more.
+                assertEquals(code, code != "locked", supervisor.selfDisabled)
                 supervisor.selfDisabled = false
             }
         }
+    }
+
+    @Test
+    fun aLockedPhoneRefusesTheCallAndTheNextOneRunsOnceItIsUnlocked() {
+        val supervisor = SafetySupervisor(access = { null }, onRefusal = { _, _, _, _ -> })
+        assertEquals("locked", supervisor.decide(PhoneAction(tool = "click", packageName = "com.example.mail", params = mapOf("locked" to true))).code)
+        assertFalse(supervisor.selfDisabled)
+        assertTrue(supervisor.decide(PhoneAction(tool = "click", packageName = "com.example.mail")).success)
     }
 
     @Test

@@ -47,7 +47,8 @@ internal fun SaveableStateHolder.settle(stack: List<SettingsRoute>, next: List<S
  *   and sends the stack home again, which also covers an Unpair from the computer (Phase 12 D-02).
  * - [scan] is the panel's scan, which the not-paired card's Pair calls, as Overview's Pair does: it opens the
  *   onboarding at Pair, or at Access while FSB is off. [guide], which Help's Guided setup calls, opens the onboarding
- *   at Welcome (Phase 12 D-01).
+ *   at Welcome (Phase 12 D-01). [addPin], which Agent and safety calls to turn waking on, opens the Vault tab for the
+ *   lock screen PIN (quick task 261223-30e).
  */
 @Composable
 internal fun SettingsHost(
@@ -59,6 +60,7 @@ internal fun SettingsHost(
     now: Long,
     pairedButOff: Boolean,
     scan: () -> Unit,
+    addPin: () -> Unit,
     guide: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -92,7 +94,7 @@ internal fun SettingsHost(
                 serviceOn, bound) { go(SettingsStack.home()) }
             SettingsRoute.Appearance -> AppearancePage(status, scroll, back)
             SettingsRoute.Language -> LanguagePage(status, scroll, back)
-            SettingsRoute.Agent -> AgentPage(status, scroll, back) { open(SettingsRoute.PriceAs) }
+            SettingsRoute.Agent -> AgentPage(status, scroll, back, addPin) { open(SettingsRoute.PriceAs) }
             SettingsRoute.PriceAs -> PriceAsPage(status, scroll, back)
             SettingsRoute.Replay -> ReplayPage(status, scroll, back)
             SettingsRoute.Privacy -> PrivacyPage(status, scroll, back)

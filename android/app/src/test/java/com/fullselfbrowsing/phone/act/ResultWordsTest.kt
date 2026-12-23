@@ -90,7 +90,7 @@ class ResultWordsTest {
 
     @Test
     fun theStopCodesSayTheAgentStoppedAndHowItComesBack() {
-        listOf("locked", "pairing_lost", "self_disabled", "screen_injection", "advanced_protection").forEach { code ->
+        listOf("pairing_lost", "self_disabled", "screen_injection", "advanced_protection").forEach { code ->
             val fields = ResultWords.fields(code)
             assertTrue(code, (fields["error"] as String).contains("stopped"))
             assertTrue(code, (fields["recoveryHint"] as String).contains("Accessibility settings"))
@@ -99,8 +99,54 @@ class ResultWordsTest {
     }
 
     @Test
+    fun aLockedPhoneSaysNothingStoppedAndWhoMayUnlockIt() {
+        // Quick task 261223-30e: the agent learns the phone is locked, why FSB did not unlock it, and what to ask for.
+        for (words in listOf(ResultWords.wordsFor("locked"), ResultWords.LOCKED_NO_PIN, ResultWords.LOCKED_PIN_FAILED)) {
+            val all = words.why + " " + words.next
+            assertTrue(all, words.why.contains("phone is locked"))
+            assertTrue(all, all.contains("unlock"))
+            for (never in listOf("pair_phone", "Accessibility settings", "removed the pairing")) assertFalse(all, all.contains(never))
+        }
+        assertEquals(3, setOf(ResultWords.wordsFor("locked").why, ResultWords.LOCKED_NO_PIN.why, ResultWords.LOCKED_PIN_FAILED.why).size)
+        // No sentence tells the agent that a locked phone stops it any more.
+        for (words in ResultWords.codes.map(ResultWords::wordsFor) + ResultWords.GENERAL) {
+            assertFalse(words.why + words.next, (words.why + " " + words.next).contains("locked phone stops the agent"))
+        }
+    }
+
+    @Test
+    fun aLockedPhoneRefusesEveryCallAndStopsNothing() {
+        val client = BridgeClient(TokenStore(Files.createTempDirectory("fsb-locked").toFile()), SafetySupervisor())
+        var words: ResultWords.Words? = ResultWords.LOCKED_NO_PIN
+        client.lockedOut = { words }
+        val stops = mutableListOf<String>()
+        client.onRefusal = { stops += it }
+        var guarded = 0
+        client.screenGuard = { guarded += 1; "screen_injection" }
+        for (frame in listOf(
+            """{"id":"s","type":"mcp:get-page-snapshot","payload":{}}""",
+            """{"id":"c","type":"mcp:execute-action","payload":{"tool":"click","params":{"ref":"e1"}}}""",
+            """{"id":"n","type":"mcp:execute-action","payload":{"tool":"navigate","params":{"url":"com.example.mail"}}}""",
+            """{"id":"g","type":"mcp:get-tabs","payload":{}}""",
+        )) {
+            val result = client.handle(frame)
+            assertEquals(frame, "locked", result.errorCode)
+            val sent = payloadOf(BridgeClient.resultJson("r", result))
+            assertEquals(ResultWords.LOCKED_NO_PIN.why, sent.getString("error"))
+            assertEquals(ResultWords.LOCKED_NO_PIN.next, sent.getString("recoveryHint"))
+        }
+        assertTrue(client.handle("""{"id":"p","type":"mcp:ping","payload":{}}""").errorCode != "locked")
+        // Its screen is not read, so a notification on the lock screen cannot stop the agent either.
+        assertEquals(0, guarded)
+        assertTrue(stops.isEmpty())
+        // Unlocked, the next call goes on.
+        words = null
+        client.screenGuard = { null }
+        assertTrue(client.handle("""{"id":"t","type":"mcp:get-page-snapshot","payload":{}}""").errorCode != "locked")
+    }
+
+    @Test
     fun aSentenceThatNamesALockAsksForTheUnlockFirst() {
-        // Review CR-04: any call on a locked phone stops the agent and removes its pairing.
         val named = (ResultWords.codes - "refStale").map { it to ResultWords.wordsFor(it) } +
             listOf("GENERAL" to ResultWords.GENERAL)
         val lock = Regex("\\blocked\\b")
@@ -142,10 +188,10 @@ class ResultWordsTest {
         // Review WR-03: the stop shuts the socket, which used to drop the reply.
         val sent = mutableListOf<String>()
         val client = BridgeClient(TokenStore(Files.createTempDirectory("fsb-stop-order").toFile()), SafetySupervisor(), sockets(sent))
-        client.contextProvider = { ActionContext(locked = true) }
+        client.contextProvider = { ActionContext(pairingLost = true) }
         val framesAtStop = mutableListOf<Int>()
         client.onRefusal = { code ->
-            assertEquals("locked", code)
+            assertEquals("pairing_lost", code)
             framesAtStop += sent.size
             client.shutDown()
         }
@@ -154,8 +200,8 @@ class ResultWordsTest {
             checkNotNull(events).onMessage(open, """{"id":"tap","type":"mcp:execute-action","payload":{"tool":"click","params":{"ref":"e1"}}}""")
             assertEquals(listOf(1), framesAtStop)
             val frame = payloadOf(sent.single())
-            assertEquals("locked", frame.getString("errorCode"))
-            assertEquals(ResultWords.fields("locked")["error"], frame.getString("error"))
+            assertEquals("pairing_lost", frame.getString("errorCode"))
+            assertEquals(ResultWords.fields("pairing_lost")["error"], frame.getString("error"))
         } finally {
             client.shutDown()
         }
@@ -165,13 +211,13 @@ class ResultWordsTest {
     fun aRefusalWithNoReplyToWriteStillStops() {
         val sent = mutableListOf<String>()
         val client = BridgeClient(TokenStore(Files.createTempDirectory("fsb-stop-no-id").toFile()), SafetySupervisor(), sockets(sent))
-        client.contextProvider = { ActionContext(locked = true) }
+        client.contextProvider = { ActionContext(pairingLost = true) }
         val stops = mutableListOf<String>()
         client.onRefusal = { stops += it }
         try {
             val open = client.openAuth("device", "secret")!!
             checkNotNull(events).onMessage(open, """{"type":"mcp:execute-action","payload":{"tool":"click","params":{"ref":"e1"}}}""")
-            assertEquals(listOf("locked"), stops)
+            assertEquals(listOf("pairing_lost"), stops)
             assertTrue(sent.isEmpty())
         } finally {
             client.shutDown()

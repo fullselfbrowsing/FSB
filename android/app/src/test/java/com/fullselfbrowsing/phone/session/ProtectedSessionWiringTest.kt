@@ -19,32 +19,35 @@ class ProtectedSessionWiringTest {
     private val layer by lazy { main("session/TouchToLockLayer.kt") }
     private val wake by lazy { main("session/WakeActivity.kt") }
 
-    // Row "Settings disabled": with the switch off, a lock stops the agent, revokes the pairing and turns FSB off.
+    // Row "Settings disabled": with waking off, a call on a locked phone is refused, and the agent and its pairing stay
+    // (quick task 261223-30e). Until then a lock stopped the agent, revoked the pairing and turned FSB off.
 
     @Test
-    fun withTheSwitchOffALockStillStopsTheAgentAsBefore() {
-        assertTrue(service.contains("private fun lockStops(): Boolean = locked() && !protectedSession.enabled"))
-        assertTrue(body("private fun actionContext(").contains("locked = lockStops(),"))
+    fun withWakingOffALockRefusesTheCallAndStopsNothing() {
+        assertTrue(body("private fun lockedOut(").contains("if (!locked() || protectedSession.enabled) return null"))
+        assertTrue(between(service, "val bridge: BridgeClient by lazy {", "\n    val executor: ActionExecutor by lazy {")
+            .contains("client.lockedOut = ::lockedOut"))
+        assertTrue(body("private fun actionContext(").contains("locked = lockedOut() != null,"))
         val environment = between(service, "environment = {", "windowPackage = ::packageForWindow")
         assertTrue(environment.contains("ActionEnvironment("))
-        assertTrue(environment.contains("locked = lockStops(),"))
+        assertTrue(environment.contains("locked = lockedOut() != null,"))
         val observation = body("private fun dispatchObservation(")
-        assertTrue(observation.contains("if (lockStops() || bridge.dropped) {"))
-        assertTrue(observation.contains("lockStops() -> KillSwitch.LOCKED"))
-        assertTrue(observation.contains("mainExecutor.execute { stopAgent(reason) }"))
-        // With the switch on, the observation answers phone_asleep before the stop is ever reached.
+        assertTrue(observation.contains("lockedOut()?.let { return HandleResult(false, \"locked\", ResultWords.fieldsOf(it)) }"))
+        assertEquals("only a lost pairing stops it here", listOf("KillSwitch.LOST"),
+            Regex("""stopAgent\(([^)]*)\)""").findAll(observation).map { it.groupValues[1] }.toList())
+        // With waking on, the observation answers phone_asleep first.
         assertTrue(
             observation.indexOf("if (locked() && protectedSession.enabled) return HandleResult(false, ProtectedSessionController.PHONE_ASLEEP)") in
-                0 until observation.indexOf("if (lockStops() ||"),
+                0 until observation.indexOf("lockedOut()?.let"),
         )
-        // The refusal that stops the agent, and the stop itself, are as they were.
-        assertTrue(service.contains("if (code == \"locked\" || code == \"pairing_lost\" || code == \"advanced_protection\") {"))
-        assertTrue(service.contains("\"locked\" -> KillSwitch.LOCKED"))
+        // Nothing stops the agent for a lock any more. The two stops a refusal still makes, and the stop itself, are as they were.
+        assertFalse(service.contains("KillSwitch.LOCKED"))
+        assertTrue(service.contains("if (code == \"pairing_lost\" || code == \"advanced_protection\") {"))
         assertTrue(body("internal fun stopAgent(").contains("KillSwitch.revoke(filesDir) {\n"))
         assertTrue(body("internal fun stopAgent(").contains("else disableSelf()"))
         val supervisor = main("safety/SafetySupervisor.kt")
         assertEquals(2, Regex("""return Decision\.refuse\("locked"\)""").findAll(supervisor).count())
-        assertEquals(2, Regex("""locked = lockStops\(\),""").findAll(service).count())
+        assertEquals(2, Regex("""locked = lockedOut\(\) != null,""").findAll(service).count())
         assertFalse(service.contains("locked = locked(),"))
         // list_tabs answers phone_asleep with the switch on, and its own refusal otherwise.
         val tabs = body("private fun listAppWindows(")
@@ -92,7 +95,10 @@ class ProtectedSessionWiringTest {
         assertTrue(dropped.trimEnd().endsWith("protectedSession.connectionLost()"))
         // The session's own answers skip the result filter, and its replays and frames go through the bridge.
         assertTrue(adapter.contains("service.bridge.sendResult(id, result, generation, filtered = false)"))
-        assertTrue(adapter.contains("service.bridge.replay(call.raw, call.generation, call.arrivedAt, wanted)"))
+        assertTrue(adapter.contains("service.bridge.replay(call.raw, call.generation, call.arrivedAt, wanted = wanted)"))
+        // A call run again on a phone the owner unlocked is any other call: the session is asked about it, and it is not.
+        assertTrue(between(adapter, "override fun rerun(call: HeldCall) {", "\n            }\n")
+            .contains("service.bridge.replay(call.raw, call.generation, call.arrivedAt, filtered = true)"))
         assertTrue(adapter.contains("service.bridge.sendFrame(json)"))
         assertTrue(adapter.contains("service.bridge.serializeRequest { service.refs.clear() }"))
     }
@@ -131,14 +137,15 @@ class ProtectedSessionWiringTest {
         }
         // Leaving meets every check but the control panel's.
         val leave = between(service, "platformSink.leaveProtected = {", "\n        }\n")
-        for (check in listOf("supervisor.selfDisabled || ownUiHolds()", "protectedSession.screenUnsafe()", "(protectedSession.enabled && asleepOrLocked())")) {
+        for (check in listOf("supervisor.selfDisabled || ownUiHolds()", "protectedSession.screenUnsafe()", "|| lockHolds()")) {
             assertTrue(check, leave.contains(check))
         }
         val surface = between(service, "platformSink.surfaceProtected = {", "\n        }\n")
         assertTrue(surface.contains("supervisor.selfDisabled || deviceUiVisible()"))
         assertTrue(surface.contains("protectedSession.screenUnsafe()"))
-        // RESEARCH Finding 1's safety net: with the switch on, nothing acts on a locked or dark screen.
-        assertTrue(surface.contains("(protectedSession.enabled && asleepOrLocked())"))
+        // RESEARCH Finding 1's safety net: nothing acts on a locked screen, nor on a dark one FSB may wake.
+        assertTrue(surface.contains("|| lockHolds()"))
+        assertTrue(service.contains("private fun lockHolds(): Boolean = locked() || (asleepOrLocked() && protectedSession.enabled)"))
         // A power manager that cannot be read counts as asleep, the safe side (plan check W-D).
         assertTrue(service.contains("private fun asleepOrLocked(): Boolean = locked() || getSystemService(PowerManager::class.java)?.isInteractive != true"))
         // Node actions and scrolls read the same check.
@@ -272,8 +279,12 @@ class ProtectedSessionWiringTest {
         assertTrue(start.indexOf("WakeActivity.wanted = true") in 0 until start.indexOf("main.post {"))
         // The replay waits for FSB's own window to leave the front, as an approved action does.
         val replay = between(adapter, "override fun replay(call: HeldCall, wanted: () -> Boolean) {", "\n            }\n")
-        assertTrue(replay.contains("while (wanted() && (ownScreenShowing || ownWindowInFront())"))
-        assertTrue(replay.contains("HeldStart.FOREGROUND_WAIT_MS"))
+        assertTrue(replay.indexOf("leaveFront(wanted)") in 0 until replay.indexOf("service.bridge.replay("))
+        val rerun = between(adapter, "override fun rerun(call: HeldCall) {", "\n            }\n")
+        assertTrue(rerun.indexOf("leaveFront { true }") in 0 until rerun.indexOf("service.bridge.replay("))
+        val leaving = between(adapter, "private fun leaveFront(wanted: () -> Boolean) {", "\n            }\n")
+        assertTrue(leaving.contains("while (wanted() && (ownScreenShowing || ownWindowInFront())"))
+        assertTrue(leaving.contains("HeldStart.FOREGROUND_WAIT_MS"))
         // The JVM's copy of the companion: finishing with no screen up only clears the flags.
         WakeActivity.wanted = true
         WakeActivity.finishIfShowing()
@@ -399,7 +410,11 @@ class ProtectedSessionWiringTest {
         // While interrupted, Pause has nothing to pause.
         assertTrue(overview.contains("Controls(canPause = !paused && !interrupted, scan, stop)"))
         assertTrue(main("shell/HandsetState.kt").contains("val interrupted = MutableStateFlow(false)"))
-        assertTrue(adapter.contains("synchronized(flagLock) { HandsetState.interrupted.value = controller.state == State.INTERRUPTED }"))
+        val flag = between(adapter, "val changed = synchronized(flagLock) {", "\n            }\n")
+        assertTrue(flag.contains("val now = controller.state == State.INTERRUPTED"))
+        assertTrue(flag.contains("HandsetState.interrupted.value = now"))
+        // The notification's Resume agent comes and goes with it (quick task 261223-30e).
+        assertTrue(adapter.contains("if (changed) service.refreshNotification()"))
         assertFalse(adapter.contains("HandsetState.interrupted.value = state == State.INTERRUPTED"))
         assertTrue(adapter.indexOf("private val flagLock = Any()") in 0 until adapter.indexOf("private val controller: ProtectedSessionController"))
         assertTrue(com.fullselfbrowsing.phone.shell.OverviewCopy.INTERRUPTED.contains("Resume agent"))

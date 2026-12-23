@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
@@ -92,7 +93,10 @@ class ConsentActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) openRulesFrom(intent)
+        if (savedInstanceState == null) {
+            openRulesFrom(intent)
+            askUnlockFrom(intent)
+        }
         // An ask still open when the process went away stays open for the screen that gets its answer.
         savedInstanceState?.getLong(NOTIFICATION_ASK, 0L)?.takeIf { it > 0L }?.let { notificationAskOpenedAt = it }
         // So does the camera question, from the time it opened, with whether its answer had come back (D-20, review
@@ -223,8 +227,8 @@ class ConsentActivity : ComponentActivity() {
                 }
                 Panel {
                     Text(ConsentCopy.STOPS_ON_ITS_OWN, color = colors.onSurfaceVariant)
-                    for (reason in listOf(ConsentCopy.STOPS_PROTECTION, ConsentCopy.STOPS_LOCKED,
-                        ConsentCopy.STOPS_LOST, ConsentCopy.STOPS_INSTRUCTIONS)) Text("•  $reason")
+                    for (reason in listOf(ConsentCopy.STOPS_PROTECTION, ConsentCopy.STOPS_LOST,
+                        ConsentCopy.STOPS_INSTRUCTIONS)) Text("•  $reason")
                 }
                 Primary(ConsentCopy.PAIR_AGAIN) {
                     HandsetState.dismiss(this@ConsentActivity)
@@ -318,6 +322,17 @@ class ConsentActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         openRulesFrom(intent)
+        askUnlockFrom(intent)
+    }
+
+    /**
+     * Resume agent was tapped on the notification over the lock screen: Android asks for the unlock, and this screen, with
+     * its own Resume agent, is what the owner then sees. Asked once the screen has a place in its task, or Android drops it.
+     */
+    private fun askUnlockFrom(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_UNLOCK, false) != true) return
+        intent.removeExtra(EXTRA_UNLOCK)
+        window.decorView.post { getSystemService(KeyguardManager::class.java)?.requestDismissKeyguard(this, null) }
     }
 
     private fun openRulesFrom(intent: Intent?) {
@@ -370,6 +385,9 @@ class ConsentActivity : ComponentActivity() {
     }
 
     companion object {
+        /** Sent with the screen's own intent when Resume agent was tapped over the lock screen (quick task 261223-30e). */
+        internal const val EXTRA_UNLOCK = "unlock"
+
         /** This screen's started instances (review WR-56). Only onStart and onStop move it. */
         private val screens = StartedScreens()
 

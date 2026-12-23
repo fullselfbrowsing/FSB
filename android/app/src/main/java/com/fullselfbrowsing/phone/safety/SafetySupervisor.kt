@@ -42,9 +42,10 @@ class SafetySupervisor(
         if (latch.paused && isMutating(action.tool)) return Decision.refuse("paused")
         if (gate.refresh() && isMutating(action.tool)) return Decision.refuse("confirmation_pending")
         if (gate.matches(action.tool, action.packageName, action.ref)) {
+            // A lock refuses the call and stops nothing: the owner unlocks the phone and the agent goes on (quick task
+            // 261223-30e). The approval was for the screen before the lock, so it goes.
             if (action.params["locked"] == true) {
                 gate.clearApproval()
-                selfDisabled = true
                 return Decision.refuse("locked")
             }
             if (action.params["pairingLost"] == true) {
@@ -74,15 +75,12 @@ class SafetySupervisor(
             selfDisabled = true
             return Decision.refuse("advanced_protection")
         }
-        if (action.params["locked"] == true) {
-            selfDisabled = true
-            return Decision.refuse("locked")
-        }
+        if (action.params["locked"] == true) return Decision.refuse("locked")
         if (action.params["pairingLost"] == true) {
             selfDisabled = true
             return Decision.refuse("pairing_lost")
         }
-        // Off and Ask are plain refusals: checked after the stop codes, and they never stop the agent.
+        // Off and Ask are plain refusals, as a lock is: checked after the stop codes, and they never stop the agent.
         if (packageName != null && code != null && !leaves(action)) {
             onRefusal(packageName, action.tool, code, effectName(action))
             return Decision.refuse(code)

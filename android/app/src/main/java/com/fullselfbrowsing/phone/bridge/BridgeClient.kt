@@ -56,6 +56,12 @@ class BridgeClient(
     var privateSurfaceVisible: () -> Boolean = { false }
     /** The words for a call [privateSurfaceVisible] refused: the FSB screen's, unless the service names another cause. */
     var privateSurfaceWords: () -> ResultWords.Words = { ResultWords.OWN_SCREEN }
+
+    /**
+     * The phone is locked and FSB may not wake it (quick task 261223-30e): the words that say why, or null when a call
+     * may go on. Such a call is refused as `locked`, and nothing is read, run or stopped.
+     */
+    var lockedOut: () -> ResultWords.Words? = { null }
     /** What the FSB screen [privateSurfaceVisible] saw allows a call that only leaves it (quick task 261221-5vr). */
     internal var ownScreen: () -> OwnScreen = { OwnScreen.CLOSED }
     /** Which agent drives the phone. Asked about every agent frame but the ping, before the protected session. */
@@ -106,7 +112,7 @@ class BridgeClient(
     var onDisconnected: () -> Unit = {}
     var onConfirmation: ((String) -> Unit)? = null
     /**
-     * A refusal the phone acts on, such as a lock that stops the agent. A frame's refusal runs it only after the
+     * A refusal the phone acts on, such as a lost pairing, which stops the agent. A frame's refusal runs it only after the
      * frame's reply is written: the stop shuts the socket, and the agent would otherwise read a dropped connection
      * instead of the reason.
      */
@@ -277,7 +283,11 @@ class BridgeClient(
         if (type == Diagnostics.TYPE) {
             return withSession(generation) { diagnosticsHandler?.invoke(raw) } ?: HandleResult(false, "not-ready")
         }
-        screenGuard()?.let { return HandleResult(false, it) }
+        // Before the guard, which would read the lock screen and could stop the agent for a notification on it. A task
+        // may still end there: that reads no screen, and it closes the agent's session.
+        val locked = lockedOut()
+        if (locked != null && type != "mcp:task-status") return HandleResult(false, "locked", ResultWords.fieldsOf(locked))
+        if (locked == null) screenGuard()?.let { return HandleResult(false, it) }
         withSession(generation) { phoneToolHandler?.invoke(raw) }?.let { return it }
         // There is no task runner on the phone: run_task, stop_task and get_task_status are among these.
         if (tool in SafetySupervisor.ABSENT_TOOLS) return HandleResult(false, "TOOL_ABSENT")
@@ -321,8 +331,8 @@ class BridgeClient(
             )
             // A ref in Android's permission screen or package installer while that screen is not the app in front,
             // in split screen or a pop-up window: the approved run needs the screen in front, so its sheet could never
-            // run. It is refused before any sheet opens. A locked phone and a lost pairing go on to decide, so their
-            // stops still fire (review WR-01).
+            // run. It is refused before any sheet opens. A locked phone and a lost pairing go on to decide, so the lock
+            // is what the agent reads, and the lost pairing's stop still fires (review WR-01).
             if (!context.locked && !context.pairingLost && context.packageName != context.foreground &&
                 supervisor.holdsForScreen(action)
             ) return@session HandleResult(false, "system_screen_not_in_front")
@@ -412,9 +422,11 @@ class BridgeClient(
      * it, without asking [callFilter] again, and answers it through [sendResult]. Nothing runs when the socket it came
      * on has dropped or been replaced since, or when [wanted], asked inside the request lock, says the session no
      * longer waits for it: an interruption already answered it (review A-WR-01). A call that could no longer answer
-     * inside the server's wait is refused as wake_expired instead of run (review A-IN-04).
+     * inside the server's wait is refused as wake_expired instead of run (review A-IN-04). [filtered] true asks the
+     * session after all: the owner unlocked the phone, so the call is as any other, and a phone they locked again
+     * meanwhile is woken for it again.
      */
-    fun replay(raw: String, generation: Long, arrivedAt: Long, wanted: () -> Boolean = { true }) {
+    fun replay(raw: String, generation: Long, arrivedAt: Long, filtered: Boolean = false, wanted: () -> Boolean = { true }) {
         val type = EnvelopeCodec.field(raw, "type") ?: return
         val refusals = mutableListOf<String>()
         val result = serializeRequest {
@@ -425,7 +437,7 @@ class BridgeClient(
             requestArrivedAt = arrivedAt
             refusalsAfterReply = refusals
             try {
-                route(type, raw, generation, filtered = false)
+                route(type, raw, generation, filtered)
             } finally {
                 refusalsAfterReply = null
             }

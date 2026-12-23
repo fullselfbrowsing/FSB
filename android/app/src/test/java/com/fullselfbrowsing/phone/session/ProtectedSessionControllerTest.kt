@@ -38,6 +38,12 @@ class ProtectedSessionControllerTest {
     /** Runs inside the controller's own state callback, between a state change and the port calls after it. */
     private var onStateHook: (State) -> Unit = {}
 
+    /** Runs while the ledger settles what FSB owes. */
+    private var onSettle: () -> Unit = {}
+
+    /** How often the controller asked whether waking is on. */
+    private var asked = 0
+
     // The owner's table.
 
     @Test
@@ -49,11 +55,20 @@ class ProtectedSessionControllerTest {
             for (raw in everyKindOfCall()) assertNull(raw, session.send(raw))
         }
         assertTrue("no port or ledger call: $log", log.isEmpty())
-        assertEquals("the phone is never read", 0, device.reads)
         assertEquals(0, clock.pending())
         assertEquals(State.IDLE, session.state)
         assertTrue(states.isEmpty())
         assertFalse(session.enabled)
+    }
+
+    @Test
+    fun anAwakePhoneIsNeverAskedWhetherFsbCouldUnlockIt() {
+        // The answer decrypts the PIN's copy (WakeReady), so a call on a phone in use does not wait for it.
+        unlockedAndAwake()
+        val session = controller()
+        for (raw in everyKindOfCall()) assertNull(raw, session.send(raw))
+        assertEquals(0, asked)
+        assertTrue("$log", log.isEmpty())
     }
 
     @Test
@@ -123,15 +138,110 @@ class ProtectedSessionControllerTest {
         assertTrue(session.send(navigate("n1"))!!.hold)
         clock.advance(12_000)
         assertEquals(State.AWAITING_AUTHENTICATION, session.state)
-        assertTrue(outlet.replays.isEmpty())
-        device.keyguard = false
-        device.locked = false
+        assertTrue(outlet.reruns.isEmpty())
+        ownerUnlocks()
         clock.advance(ProtectedSessionController.POLL_MS)
-        assertEquals(State.ACTIVE, session.state)
-        assertEquals("n1", outlet.replays.single().id)
+        assertEquals("n1", outlet.reruns.single().id)
         assertTrue(outlet.answers.isEmpty())
-        // The session is live: FSB still owes the lock.
+        // Quick task 261223-30e: the phone is theirs. No session, no cover, no touch layer, and no lock is owed.
+        assertEquals(State.IDLE, session.state)
+        assertFalse(session.active)
+        assertTrue(outlet.replays.isEmpty())
+        assertNull(store.owed())
+        assertEquals(listOf("clearRefs", "settle", "finishWake", "rerun:n1"),
+            order("clearRefs", "showLayer", "settle", "finishWake", "requestLock", "rerun"))
+        assertEquals(listOf(State.WAKING, State.AWAITING_AUTHENTICATION, State.IDLE), states.map { it.first })
+        // Its answer is the call's own, not the session's.
+        val answer = HandleResult(true, null)
+        assertSame(answer, session.after("n1", answer))
+        // Nothing of the wake is left to lock the phone later, and a touch or a dark screen ends nothing.
+        assertEquals(0, clock.pending())
+        session.interrupt(Reason.UNEXPECTED_TOUCH)
+        device.interactive = false
+        session.screenOff()
+        clock.advance(ProtectedSessionController.IDLE_MS * 2)
+        assertEquals(State.IDLE, session.state)
+        assertFalse(log.contains("requestLock"))
+    }
+
+    @Test
+    fun anUnlockBeforeTheFirstPollIsTheOwnersToo() {
+        // A finger on the power key wakes and unlocks the phone before the wake screen has drawn.
+        val session = securelyLocked(FakeKeyguard(script = mutableListOf(KeyguardAttempt.SUBMITTED)))
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        ownerUnlocks()
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.IDLE, session.state)
+        assertEquals("s1", outlet.reruns.single().id)
+        assertFalse(log.contains("attempt"))
+        assertFalse(log.contains("showLayer"))
+    }
+
+    @Test
+    fun aPhoneTheOwnerUnlockedIsWokenAgainOnceItHasLocked() {
+        val keyguard = FakeKeyguard(script = mutableListOf(KeyguardAttempt.NOT_READY, KeyguardAttempt.SUBMITTED))
+        val session = securelyLocked(keyguard)
+        session.send(snapshot("s1"))
+        clock.advance(ProtectedSessionController.POLL_MS)
+        ownerUnlocks()
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals(State.IDLE, session.state)
+        // On the unlocked phone a call is any other call.
+        assertNull(session.send(snapshot("s2")))
+        // Locked again by the owner, the next call wakes it, and FSB's own PIN starts a session as ever.
+        device.interactive = false
+        device.keyguard = true
+        device.locked = true
+        assertTrue(session.send(snapshot("s3"))!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS * 6)
+        assertEquals(State.ACTIVE, session.state)
+        assertEquals("s3", outlet.replays.single().id)
         assertNotNull(store.owed())
+        session.interrupt(Reason.UNEXPECTED_TOUCH)
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertTrue("a touch on a phone FSB unlocked still locks it", log.contains("requestLock"))
+        assertEquals(State.INTERRUPTED, session.state)
+    }
+
+    @Test
+    fun aStopOrAnEndRacingTheOwnersUnlockRunsNothing() {
+        // The stop landed before the poll that saw the unlock.
+        val stopped = securelyLocked()
+        stopped.send(snapshot("s1"))
+        clock.advance(ProtectedSessionController.POLL_MS)
+        ownerUnlocks()
+        stopped.stop()
+        clock.advance(1_000)
+        assertEquals(State.STOPPED, stopped.state)
+        assertTrue(outlet.reruns.isEmpty())
+
+        reset()
+        val dark = securelyLocked()
+        dark.send(snapshot("s2"))
+        clock.advance(ProtectedSessionController.POLL_MS)
+        device.interactive = false
+        dark.screenOff()
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals("authentication_timeout", outlet.answers.single().third.errorCode)
+        assertTrue(outlet.reruns.isEmpty())
+    }
+
+    @Test
+    fun aCallThatLandsWhileTheOwnersPhoneIsHandedOverWakesNothing() {
+        // The old debt is being settled: a wake that wrote its own now would lose it.
+        val session = securelyLocked()
+        session.send(snapshot("s1"))
+        clock.advance(ProtectedSessionController.POLL_MS)
+        ownerUnlocks()
+        var during: HandleResult? = null
+        onSettle = {
+            device.keyguard = true
+            device.locked = true
+            during = session.send(snapshot("s2"))
+        }
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertEquals("phone_waking", during!!.errorCode)
+        assertEquals(1, log.count { it == "startWake" })
     }
 
     @Test
@@ -935,7 +1045,7 @@ class ProtectedSessionControllerTest {
 
     @Test
     fun refsAreClearedBeforeTheHeldCallRuns() {
-        val session = securelyLocked()
+        val session = securelyLocked(typedSlowly())
         session.send(snapshot("s1"))
         clock.advance(2_000)
         assertFalse(log.contains("clearRefs"))
@@ -947,7 +1057,7 @@ class ProtectedSessionControllerTest {
 
     @Test
     fun nothingIsRecordedWhileWakingAuthenticatingOrRelocking() {
-        val session = securelyLocked()
+        val session = securelyLocked(typedSlowly())
         assertFalse(session.recordingBlocked)
         session.send(snapshot("s1"))
         assertEquals(State.WAKING, session.state)
@@ -1242,7 +1352,7 @@ class ProtectedSessionControllerTest {
         device, platform, outlet, ledger, clock.scheduler,
         clock = { clock.now },
         wallClock = { WALL + clock.now },
-        enabledSetting = { enabled },
+        enabledSetting = { asked += 1; enabled },
         onState = { state, reason ->
             states += state to reason
             onStateHook(state)
@@ -1277,6 +1387,16 @@ class ProtectedSessionControllerTest {
         return controller(keyguard = keyguard)
     }
 
+    /** A PIN FSB typed, on a phone that takes its time to open. */
+    private fun typedSlowly() = FakeKeyguard(script = mutableListOf(KeyguardAttempt.SUBMITTED), unlocksOnSubmit = false)
+
+    /** The owner's own fingerprint, face or PIN. */
+    private fun ownerUnlocks() {
+        device.interactive = true
+        device.keyguard = false
+        device.locked = false
+    }
+
     private fun unlockedAndAwake() {
         device.interactive = true
         device.keyguard = false
@@ -1299,6 +1419,7 @@ class ProtectedSessionControllerTest {
         states.clear()
         outlet.answers.clear()
         outlet.replays.clear()
+        outlet.reruns.clear()
         outlet.wanted.clear()
         outlet.frames.clear()
         outlet.socketUp = true
@@ -1307,6 +1428,7 @@ class ProtectedSessionControllerTest {
         platform.lockWorks = true
         platform.layerWorks = true
         onStateHook = {}
+        onSettle = {}
         log.clear()
     }
 
@@ -1478,6 +1600,9 @@ class ProtectedSessionControllerTest {
     private inner class FakeOutlet : Outlet {
         val answers = ArrayList<Triple<String, Long, HandleResult>>()
         val replays = ArrayList<HeldCall>()
+
+        /** Calls run again on a phone the owner unlocked, outside any session. */
+        val reruns = ArrayList<HeldCall>()
         val wanted = ArrayList<() -> Boolean>()
         val frames = ArrayList<String>()
         var socketUp = true
@@ -1492,6 +1617,11 @@ class ProtectedSessionControllerTest {
             log += "replay:${call.id}"
             replays += call
             this.wanted += wanted
+        }
+
+        override fun rerun(call: HeldCall) {
+            log += "rerun:${call.id}"
+            reruns += call
         }
 
         override fun sendFrame(json: String): Boolean {
@@ -1513,6 +1643,7 @@ class ProtectedSessionControllerTest {
 
         override fun settle(): Boolean {
             log += "settle"
+            onSettle()
             return inner.settle()
         }
 

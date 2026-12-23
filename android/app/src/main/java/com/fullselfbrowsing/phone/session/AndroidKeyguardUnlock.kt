@@ -18,7 +18,7 @@ internal class AndroidKeyguardUnlock(private val service: PhoneAccessibilityServ
         get() {
             val settings = PhoneSettings.read(service)
             // Effective only with Allow agent to wake phone on, Let the agent unlock this phone on, a PIN stored, and the
-            // breaker not tripped.
+            // breaker not tripped. WakeReady asks the same gate before FSB wakes a phone with a secure lock at all.
             return gate(
                 wakeForAgent = settings.wakeForAgent,
                 autoUnlock = PhoneSettings.autoUnlock(service),

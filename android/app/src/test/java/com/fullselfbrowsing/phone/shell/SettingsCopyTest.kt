@@ -404,9 +404,18 @@ class SettingsCopyTest {
     fun agentAndSafetyWordsAreTheOwners() {
         // AgentPagesTest holds the page's order.
         assertEquals("Allow agent to wake phone", SettingsCopy.WAKE)
-        assertTrue(SettingsCopy.WAKE_HINT.contains("waits 20 seconds"))
+        // Quick task 261223-30e: the owner reads that waking takes the PIN before turning it on, and why it is off.
+        assertTrue(SettingsCopy.WAKE_HINT.contains("unlocks it with your lock screen PIN"))
         assertTrue(SettingsCopy.WAKE_HINT.contains("after 60 seconds without a call"))
-        assertTrue(SettingsCopy.WAKE_HINT.endsWith("Off, a call on a locked phone stops the agent and removes its pairing."))
+        assertTrue(SettingsCopy.WAKE_HINT.endsWith("Off, a call on a locked phone is refused until you unlock it."))
+        assertEquals("Off until your lock screen PIN is saved", SettingsCopy.WAKE_NO_PIN)
+        assertEquals("Off: the saved PIN didn’t unlock the phone", SettingsCopy.WAKE_PIN_FAILED)
+        assertEquals("FSB needs your lock screen PIN", SettingsCopy.WAKE_ASK_TITLE)
+        for (said in listOf("kept in your vault", "agents never see it", "not a pattern or a password")) {
+            assertTrue(said, SettingsCopy.WAKE_ASK.contains(said))
+        }
+        assertEquals(listOf("Add PIN", "Open vault", "Not now"),
+            listOf(SettingsCopy.WAKE_ADD_PIN, SettingsCopy.WAKE_OPEN_VAULT, SettingsCopy.WAKE_NOT_NOW))
         assertEquals("Action change reports", SettingsCopy.CHANGES)
         // The design's two rows the owner left out, and the sentence that says what is blocked: nothing is (D-03).
         for (absent in listOf("Background agents", "Blocked services")) {

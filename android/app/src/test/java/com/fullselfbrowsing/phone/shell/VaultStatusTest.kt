@@ -50,11 +50,10 @@ class VaultStatusTest {
         override fun hasFile() = answer("hasFile", file)
         override fun wrapKind() = answer("wrapKind", WrapKind.Biometric)
         override fun screenLock() = answer("screenLock", false)
-        override fun wakes() = answer("wakes", true)
     }
 
     private val everything = setOf("index", "legacy", "recovery", "legacyLost", "switches", "backupAt",
-        "backupChanges", "pinLength", "biometric", "biometricAvailable", "hasFile", "wrapKind", "screenLock", "wakes")
+        "backupChanges", "pinLength", "biometric", "biometricAvailable", "hasFile", "wrapKind", "screenLock")
 
     private fun fullIndex() = VaultIndex("digest", listOf(entry), total = 3)
 
@@ -99,8 +98,6 @@ class VaultStatusTest {
         // The update card reads which key wraps the vault key, and whether the phone has a screen lock.
         assertEquals(WrapKind.Biometric, status.wrapKind)
         assertFalse(status.screenLock)
-        // The unlock switch's line reads whether FSB may wake the phone.
-        assertTrue(status.wakes)
         assertFalse(status.unreadable)
     }
 
@@ -193,7 +190,6 @@ class VaultStatusTest {
         assertTrue(readers.contains("override fun screenLock(): Boolean = VaultStore.screenLock(context)"))
         // The lock screen PIN's status is read in every build (phase 11, step 8).
         assertTrue(readers.contains("override fun devicePinUse(): DevicePinUse = VaultStore.devicePinUse(context)"))
-        assertTrue(readers.contains("override fun wakes(): Boolean = PhoneSettings.read(context).wakeForAgent"))
         assertFalse(tab.contains("BuildConfig"))
         val load = tab.substringAfter("internal fun loadVaultStatus(").substringBefore("\n}\n")
         assertTrue(load.contains("wrapKind = read(last?.wrapKind ?: WrapKind.None) { readers.wrapKind() }"))

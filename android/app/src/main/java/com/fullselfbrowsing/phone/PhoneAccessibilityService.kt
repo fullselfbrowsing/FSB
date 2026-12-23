@@ -104,6 +104,7 @@ import com.fullselfbrowsing.phone.safety.TypedSecrets
 import com.fullselfbrowsing.phone.session.AndroidProtectedSession
 import com.fullselfbrowsing.phone.session.ProtectedSessionController
 import com.fullselfbrowsing.phone.session.Reason
+import com.fullselfbrowsing.phone.session.WakeReady
 import com.fullselfbrowsing.phone.shell.AgentSettings
 import com.fullselfbrowsing.phone.shell.ConfirmationActivity
 import com.fullselfbrowsing.phone.shell.ConsentActivity
@@ -295,6 +296,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             client.privateSurfaceWords = { privateSurfaceWords() }
             client.ownScreen = { ownScreen() }
             client.screenGuard = { screenRefusal(readWindows()) }
+            client.lockedOut = ::lockedOut
             // The protected session sees every call but the ping first, and every answer it did not write itself.
             client.callFilter = { raw, type, generation, arrivedAt -> protectedSession.before(raw, type, generation, arrivedAt) }
             client.resultFilter = { id, result -> protectedSession.after(id, result) }
@@ -400,12 +402,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                 telemetry.answered(type, tool, argKeys, result)
             }
             client.onRefusal = { code ->
-                if (code == "locked" || code == "pairing_lost" || code == "advanced_protection") {
-                    stopAgent(when (code) {
-                        "locked" -> KillSwitch.LOCKED
-                        "advanced_protection" -> KillSwitch.PROTECTION
-                        else -> KillSwitch.LOST
-                    })
+                if (code == "pairing_lost" || code == "advanced_protection") {
+                    stopAgent(if (code == "advanced_protection") KillSwitch.PROTECTION else KillSwitch.LOST)
                 }
             }
         }
@@ -429,7 +427,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 // never FSB's own, whose package passes every access check (quick task 261216-pn4, re-review CR-01).
                 val info = settledForeground()
                 ActionEnvironment(
-                    locked = lockStops(),
+                    locked = lockedOut() != null,
                     pairingLost = bridge.dropped,
                     packageName = info.packageName.takeUnless { info.rootless },
                     unreadable = info.rootless,
@@ -501,11 +499,11 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
         platformSink.performOn = { ref, action -> !platformSink.surfaceProtected() && liveTree.perform(ref, action) }
         platformSink.surfaceProtected = {
-            supervisor.selfDisabled || deviceUiVisible() || protectedSession.screenUnsafe() || (protectedSession.enabled && asleepOrLocked())
+            supervisor.selfDisabled || deviceUiVisible() || protectedSession.screenUnsafe() || lockHolds()
         }
         // The same, but for FSB's own control panel once its owner has left it alone: the agent may leave that.
         platformSink.leaveProtected = {
-            supervisor.selfDisabled || ownUiHolds() || protectedSession.screenUnsafe() || (protectedSession.enabled && asleepOrLocked())
+            supervisor.selfDisabled || ownUiHolds() || protectedSession.screenUnsafe() || lockHolds()
         }
         // A raw gesture is refused from the wake of a protected session until it is over, and the session goes on.
         platformSink.beforeGesture = { !protectedSession.gestureRefused() }
@@ -704,6 +702,12 @@ class PhoneAccessibilityService : AccessibilityService() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
+        if (intent?.action == KillSwitch.RESUME) {
+            // An instance started only for the tap, with no accessibility binding, has no agent to resume and goes away.
+            if (active === this) resumeAgent()
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         if (intent != null && (intent.action == AppAccess.ACTION_GRANT || intent.action == AppAccess.ACTION_DENY)) {
             answerRequest(intent)
             // Started only for the answer, so the started state ends with it. An instance with no accessibility
@@ -713,6 +717,37 @@ class PhoneAccessibilityService : AccessibilityService() {
             return START_NOT_STICKY
         }
         return START_STICKY
+    }
+
+    /**
+     * Resume agent from the notification (quick task 261223-30e): it ends an interruption and the owner's pause, as the
+     * Overview's button does. The agent can never press it: while either holds, the phone refuses all it would need to.
+     * On a locked phone it changes nothing, since anyone can reach a notification there: it opens the app, behind
+     * Android's own unlock, where the button is. The shade closes, or the owner's next touch on it would pause the agent
+     * again.
+     */
+    private fun resumeAgent() {
+        if (locked()) {
+            runCatching {
+                startActivity(
+                    Intent(this, ConsentActivity::class.java)
+                        .putExtra(ConsentActivity.EXTRA_UNLOCK, true)
+                        .addFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                        ),
+                )
+            }
+            return
+        }
+        protectedSession.resume()
+        pauseLatch.clearFromResumeControl()
+        closeShade()
+    }
+
+    /** The notification shade closed. Before Android 12 there is no such action, and an app may still ask for it itself. */
+    private fun closeShade() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+        else @Suppress("DEPRECATION") runCatching { sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)) }
     }
 
     /**
@@ -967,7 +1002,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         val text = EnvelopeCodec.field(raw, "text")
         val named = listOf("ref", "selector").any { !EnvelopeCodec.field(raw, it).isNullOrBlank() }
         if (EnvelopeCodec.field(raw, "tool") != "click" || named || text.isNullOrBlank()) return ClickTarget(raw)
-        if (supervisor.selfDisabled || lockStops() || bridge.dropped || pauseLatch.paused || supervisor.gate.isPending) return ClickTarget(raw)
+        if (supervisor.selfDisabled || lockedOut() != null || bridge.dropped || pauseLatch.paused || supervisor.gate.isPending) return ClickTarget(raw)
         val info = settledForeground()
         if (info.rootless || AppAccess.answer(info.packageName) != null) return ClickTarget(raw)
         return TextTarget.resolve(raw, text, shownElements())
@@ -1500,12 +1535,9 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (supervisor.selfDisabled) return HandleResult(false, "self_disabled")
         val answer = AppAccess.answer(pkg)
         if (locked() && protectedSession.enabled) return HandleResult(false, ProtectedSessionController.PHONE_ASLEEP)
-        if (lockStops() || bridge.dropped) {
-            val reason = when {
-                lockStops() -> KillSwitch.LOCKED
-                else -> KillSwitch.LOST
-            }
-            mainExecutor.execute { stopAgent(reason) }
+        lockedOut()?.let { return HandleResult(false, "locked", ResultWords.fieldsOf(it)) }
+        if (bridge.dropped) {
+            mainExecutor.execute { stopAgent(KillSwitch.LOST) }
             return HandleResult(false, "observation_unavailable")
         }
         if (gateVisible || supervisor.gate.isPending) return HandleResult(false, "confirmation_pending")
@@ -1556,7 +1588,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             packageName = liveTree.packageOf(ref) ?: front,
             nodeLabel = node?.text?.ifBlank { node.contentDescription },
             node = node,
-            locked = lockStops(),
+            locked = lockedOut() != null,
             pairingLost = bridge.dropped,
             foreground = front,
         )
@@ -1587,11 +1619,25 @@ class PhoneAccessibilityService : AccessibilityService() {
         return manager.isKeyguardLocked
     }
 
-    /** A lock stops the agent only while Allow agent to wake phone is off; on, the protected session answers. */
-    private fun lockStops(): Boolean = locked() && !protectedSession.enabled
+    /**
+     * The phone is locked and FSB may not wake it (quick task 261223-30e): the words that refuse the call and say why.
+     * Null on an unlocked phone, and with waking on, when the protected session answers. The agent and the pairing stay as
+     * they are: the owner unlocks the phone and the agent goes on.
+     */
+    private fun lockedOut(): ResultWords.Words? {
+        if (!locked() || protectedSession.enabled) return null
+        return when (WakeReady.read(this)) {
+            WakeReady.NeedsPin -> ResultWords.LOCKED_NO_PIN
+            WakeReady.PinFailed -> ResultWords.LOCKED_PIN_FAILED
+            WakeReady.Off, WakeReady.On -> ResultWords.wordsFor("locked")
+        }
+    }
 
     /** The screen is off, or the keyguard is up. A power manager that cannot be read counts as asleep. */
     private fun asleepOrLocked(): Boolean = locked() || getSystemService(PowerManager::class.java)?.isInteractive != true
+
+    /** Nothing acts on a locked screen, or, while FSB may wake the phone, on a dark one: that is the session's to wake. */
+    private fun lockHolds(): Boolean = locked() || (asleepOrLocked() && protectedSession.enabled)
 
     private fun foregroundInfo(): Foreground {
         val windows = getWindows() ?: return Foreground(packageName, "Phone", ".Service", 0, rootless = true)
@@ -1627,7 +1673,7 @@ class PhoneAccessibilityService : AccessibilityService() {
      */
     private val notificationLock = Any()
 
-    private fun refreshNotification() {
+    internal fun refreshNotification() {
         mainExecutor.execute {
             synchronized(notificationLock) {
                 if (active === this && ::notifier.isInitialized && !supervisor.selfDisabled) notifier.refresh()

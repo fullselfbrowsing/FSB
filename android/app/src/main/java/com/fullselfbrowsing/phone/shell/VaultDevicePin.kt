@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,11 +69,17 @@ private val KEPT_OFF = setOf(PinArm.FailedBefore, PinArm.Tripped)
  *   the answer is the owner's, in the dialog that asks.
  * - On while more than one PIN is saved, or one FSB cannot type, changes nothing: the line says what to fix first.
  * - Off stores the switch and removes the copy. The PIN stays in the list.
+ *
+ * It and Settings' Allow agent to wake phone are one choice, stored together (quick task 261223-30e). [wanted] when that
+ * switch sent the owner here: this one is then turned on by itself, once, and [back] is called when it is on. One that
+ * could not be turned on stays here with its reason, and goes back once the owner has fixed it.
  */
 @Composable
 internal fun UnlockSwitch(
     status: VaultStatus,
     ops: VaultScreenOps,
+    wanted: Boolean,
+    back: () -> Unit,
     open: (PinDialog) -> Unit,
     say: (String) -> Unit,
     reload: () -> Unit,
@@ -80,6 +87,7 @@ internal fun UnlockSwitch(
     val context = LocalContext.current
     val held = DevicePinStatus.held(status.devicePins, status.devicePinUsable)
     val use = status.devicePinUse
+    val on = DevicePinStatus.on(held, use)
     // What was just asked for, shown until the status read after it says what it came to.
     var asked by remember(status) { mutableStateOf<Boolean?>(null) }
 
@@ -112,16 +120,28 @@ internal fun UnlockSwitch(
         }
     }
 
-    Toggle(VaultCopy.SWITCH_UNLOCK, asked ?: DevicePinStatus.on(held, use), enabled = !ops.busy && asked == null) { on ->
+    var begun by remember { mutableStateOf(false) }
+    LaunchedEffect(wanted, on, ops.busy) {
+        when {
+            !wanted -> Unit
+            on -> back()
+            !begun && !ops.busy -> {
+                begun = true
+                turnOn()
+            }
+        }
+    }
+
+    Toggle(VaultCopy.SWITCH_UNLOCK, asked ?: on, enabled = !ops.busy && asked == null) { turned ->
         say("")
-        if (on) {
+        if (turned) {
             turnOn()
         } else {
             asked = false
             VaultStore.stopUnlocking(context) { reload() }
         }
     }
-    val line = DevicePinStatus.line(held, use, status.wakes)
+    val line = DevicePinStatus.line(held, use)
     Text(VaultCopy.unlockLine(line), fontSize = 13.sp,
         color = if (line == UnlockLine.Plain) colors.onSurfaceVariant else warningHue())
 }
@@ -157,18 +177,22 @@ internal fun DevicePinRow(value: String?, idle: Boolean, show: () -> Unit, edit:
     }
 }
 
-/** The open lock screen PIN dialog, if any. They belong to the tab's own composition, so they keep its capture block. */
+/**
+ * The open lock screen PIN dialog, if any. They belong to the tab's own composition, so they keep its capture block.
+ * [refuse] closes the first PIN's dialog when the owner does not enter one.
+ */
 @Composable
 internal fun PinDialogs(
     dialog: PinDialog?,
     open: (PinDialog?) -> Unit,
+    refuse: () -> Unit,
     ops: VaultScreenOps,
     say: (String) -> Unit,
     reload: () -> Unit,
 ) {
     when (dialog) {
         null -> Unit
-        is PinDialog.Enter -> EnterPin(dialog.id, open, ops, say, reload)
+        is PinDialog.Enter -> EnterPin(dialog.id, open, if (dialog.id == null) refuse else ({ open(null) }), ops, say, reload)
         is PinDialog.KeptOff -> KeptOff(dialog.arm, open, ops, say, reload)
         is PinDialog.Delete -> DeletePin(dialog.id, open, ops, say, reload)
     }
@@ -193,7 +217,14 @@ internal fun PinDialogs(
  * protected value.
  */
 @Composable
-private fun EnterPin(id: String?, open: (PinDialog?) -> Unit, ops: VaultScreenOps, say: (String) -> Unit, reload: () -> Unit) {
+private fun EnterPin(
+    id: String?,
+    open: (PinDialog?) -> Unit,
+    refuse: () -> Unit,
+    ops: VaultScreenOps,
+    say: (String) -> Unit,
+    reload: () -> Unit,
+) {
     val context = LocalContext.current
     var pin by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
@@ -264,7 +295,7 @@ private fun EnterPin(id: String?, open: (PinDialog?) -> Unit, ops: VaultScreenOp
     }
 
     AlertDialog(
-        onDismissRequest = { if (!busy) open(null) },
+        onDismissRequest = { if (!busy) refuse() },
         title = { Text(if (id == null) VaultCopy.ENTER_DEVICE_PIN else VaultCopy.CHANGE_DEVICE_PIN) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -276,7 +307,7 @@ private fun EnterPin(id: String?, open: (PinDialog?) -> Unit, ops: VaultScreenOp
             }
         },
         confirmButton = { TextButton(::save, enabled = !busy && ready) { Text(VaultCopy.SAVE) } },
-        dismissButton = { TextButton({ open(null) }, enabled = !busy) { Text(VaultCopy.CANCEL) } },
+        dismissButton = { TextButton(refuse, enabled = !busy) { Text(VaultCopy.CANCEL) } },
     )
 }
 
