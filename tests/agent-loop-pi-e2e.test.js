@@ -1777,19 +1777,91 @@ scenario('each action is marked in the page recording, which ends with the run',
   t.eq(marks, [['start', 'autopilot', id, tab.id, 'read_page', 'Reading the page'], ['end', tab.id, 'read_page', true], ['start', 'autopilot', id, tab.id, 'click', 'Adding the mug to the basket'], ['end', tab.id, 'click', false], ['final', id]], 'start and end per call, then the end of the recording');
 });
 
-scenario('a tab the run\'s own click opened is announced and can be entered', {}, async (t, world) => {
+// Every task started from the bar shares one agent, so the registry lists all
+// their tabs under it. A tab a page opens goes through background.js's own
+// tabs.onCreated listener and the real record of which call was acting.
+const SPAWN_FILES = H.PI_FILES.concat(['utils/agent-tab-spawn-provenance.js']);
+function barTabs(world, ...ids) {
+  const owned = new Set(ids);
+  world.setGlobal('fsbAgentRegistryInstance', { getAgentTabs: () => Array.from(owned), findAgentByTabId: (id) => (owned.has(id) ? 'legacy:headsup' : null), bindTab: async (agent, id) => { owned.add(id); return { success: true, ownershipToken: 'token_2' }; }, stampAgentNavigation: () => {} });
+  let created = null;
+  world.chrome.tabs.onCreated = { addListener: (fn) => { created = fn; } };
+  const source = H.readExtension('background.js', fault);
+  const from = source.indexOf('chrome.tabs.onCreated.addListener((tab) => {');
+  world.evaluate(source.slice(from, source.indexOf('\n});', from) + 3));
+  return { owned, open: (openerTabId, spec) => { const tab = world.addTab(spec); created({ id: tab.id, openerTabId }); return tab; } };
+}
+
+scenario('a tab the run\'s own click opened is announced and can be entered', { files: SPAWN_FILES }, async (t, world) => {
   const tab = world.addTab({ url: 'https://shop.test/' });
-  const owned = [tab.id];
-  world.setGlobal('fsbAgentRegistryInstance', { getAgentTabs: () => owned.slice(), findAgentByTabId: () => 'agent_1', bindTab: async (agent, id) => { owned.push(id); return { success: true, ownershipToken: 'token_2' }; }, stampAgentNavigation: () => {} });
+  const tabs = barTabs(world, tab.id);
   const foreign = world.addTab({ url: 'https://bank.test/' });
-  tab.page.on.click = () => { owned.push(world.addTab({ id: 555, url: 'https://shop.test/popup' }).id); return { success: true, hadEffect: true }; };
+  tab.page.on.click = () => { tabs.open(tab.id, { id: 555, url: 'https://shop.test/popup' }); return { success: true, hadEffect: true }; };
   world.model.push(turn('', [click('#open')]), turn('', [call('switch_tab', { tabId: foreign.id })]), turn('', [call('switch_tab', { tabId: 555 })]), turn('', [click('#in-popup')]), done());
-  const id = world.go({ agentId: 'agent_1', allowedTabs: [tab.id] });
+  const id = world.go({ agentId: 'legacy:headsup', allowedTabs: [tab.id] });
   await world.run();
   t.ok(/Note: a new tab opened \(tab 555: https:\/\/shop\.test\/popup\)\. Use switch_tab with tabId 555/.test(said(world, 1)), 'the new tab is announced');
   t.ok(/^error: Tab \d+ is not one of this task's tabs/.test(answers(world, 2)[0]), 'a tab outside the task is refused');
   t.eq(world.actions(555), ['click'], 'after switch_tab the click goes to the new tab');
   t.eq(only(t, world, id).tabId, 555, 'and the run ends there');
+});
+
+scenario('a tab the registry never gave the agent is not the run\'s, even if its click opened it', { files: SPAWN_FILES, wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/' });
+  const tabs = barTabs(world, tab.id);
+  world.get('fsbAgentRegistryInstance').bindTab = async () => false;
+  tab.page.on.click = () => { tabs.open(tab.id, { id: 555, url: 'https://shop.test/popup' }); return { success: true, hadEffect: true }; };
+  world.model.push(turn('', [click('#open')]), turn('', [call('switch_tab', { tabId: 555 })]), done());
+  world.go({ agentId: 'legacy:headsup', allowedTabs: [tab.id] });
+  await world.run();
+  t.ok(!/new tab opened/.test(said(world, 2)), 'it is not announced');
+  t.ok(/^error: Tab 555 is not one of this task's tabs/.test(answers(world, 2)[0]), 'and switch_tab refuses it');
+});
+
+scenario('a tab another task of the bar took is not this run\'s', { files: SPAWN_FILES }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/' });
+  const earlier = world.addTab({ url: 'https://old.test/' });   // a finished task's, in another window
+  const tabs = barTabs(world, tab.id, earlier.id);
+  // While the run works, the user opens a tab and starts a second task in it.
+  tab.page.on.click = () => { tabs.owned.add(world.addTab({ id: 700, url: 'https://bank.test/' }).id); return { success: true, hadEffect: true }; };
+  world.model.push(turn('', [click('#go')]), turn('', [call('list_tabs', {})]), turn('', [call('switch_tab', { tabId: 700 })]), turn('', [call('switch_tab', { tabId: earlier.id })]), turn('', [click('#here')]), done());
+  const id = world.go({ agentId: 'legacy:headsup', allowedTabs: [tab.id] });
+  await world.run();
+  t.ok(!/new tab opened/.test(said(world, 5)), 'the other task\'s tab is never announced');
+  t.eq([/shop\.test/, /bank\.test/, /old\.test/].map((url) => url.test(answers(world, 2)[0])), [true, false, false], 'list_tabs shows the run\'s own tab and not theirs');
+  t.eq([answers(world, 3)[0], answers(world, 4)[0]].map((text) => /^error: Tab \d+ is not one of this task's tabs/.test(text)), [true, true], 'switch_tab refuses both');
+  t.eq([world.actions(700), world.actions(earlier.id), only(t, world, id).tabId], [[], [], tab.id], 'the run stays in its own tab');
+});
+
+scenario('each run hears only of the tabs its own clicks opened', { files: SPAWN_FILES, wires: ['xai'] }, async (t, world) => {
+  const one = world.addTab({ url: 'https://one.test/' });
+  const two = world.addTab({ url: 'https://two.test/' });
+  const tabs = barTabs(world, one.id, two.id);
+  two.page.on.click = () => { tabs.open(two.id, { id: 700, url: 'https://two.test/popup' }); return { success: true, hadEffect: true }; };
+  // In the order the requests are made: First, Second, Second again, First again.
+  world.model.push(after(5000, turn('', [call('read_page', {})])), turn('', [click('#open')]), after(20000, done('Second finished')), done('First finished'));
+  const first = world.go({ task: 'First', tabId: one.id, agentId: 'legacy:headsup', allowedTabs: [one.id, two.id] });
+  world.clock.setTimeout(() => { world.go({ task: 'Second', sessionId: 'session_two', tabId: two.id, agentId: 'legacy:headsup', allowedTabs: [one.id, two.id] }); }, 1000);
+  await world.run();
+  t.eq([2, 3].map((index) => [/Task: (\w+)/.exec(said(world, index))[1], /new tab opened \(tab 700/.test(said(world, index))]), [['Second', true], ['First', false]], 'the run whose click opened the tab is told, the other is not');
+  t.eq(only(t, world, first).result, 'First finished', 'and both run to the end');
+});
+
+scenario('a run cannot switch into a tab another run is working in', { files: SPAWN_FILES }, async (t, world) => {
+  const one = world.addTab({ url: 'https://one.test/' });
+  const two = world.addTab({ url: 'https://two.test/' });
+  barTabs(world, one.id, two.id);
+  const enter = () => turn('', [call('switch_tab', { tabId: two.id })]);
+  // In the order the requests are made: First, Second, then First until it ends.
+  world.model.push(after(2000, enter()), after(5000, done('Second finished')), after(10000, enter()), turn('', [click('#go')]), done('First finished'));
+  const first = world.go({ task: 'First', tabId: one.id, agentId: 'legacy:headsup', allowedTabs: [one.id, two.id] });
+  let second = null;
+  world.clock.setTimeout(() => { second = world.go({ task: 'Second', sessionId: 'session_two', tabId: two.id, agentId: 'legacy:headsup', allowedTabs: [one.id, two.id] }); }, 1000);
+  await world.run();
+  t.eq(answers(world, 2)[0].split('\n')[0], 'error: Another task is working in tab ' + two.id + ' right now, so this task cannot use it.', 'refused, and the model is told why');
+  t.ok(/^ok/.test(answers(world, 3)[0]), 'once that task has ended the tab can be entered');
+  t.eq([world.actions(one.id), world.actions(two.id)], [[], ['click']], 'and the click lands there');
+  t.eq([only(t, world, first).result, only(t, world, second).result], ['First finished', 'Second finished'], 'both run to the end');
 });
 
 scenario('a tab that cannot be reserved is closed again and the run stays put', {}, async (t, world) => {

@@ -208,14 +208,16 @@
 
   // ---- tab scope ---------------------------------------------------------
   // The tabs this run may act in: the ones it started with, the one it is on,
-  // and any the agent registry says this run's agent owns (tabs it opened or
-  // that its own clicks spawned).
+  // the ones it opened (followTab) and the ones its own calls spawned, once the
+  // registry has given those to its agent. What else the agent owns is not this
+  // run's: every task started from the bar shares one agent, which keeps their
+  // tabs until they close.
   function scope(run) {
     const ids = new Set(Array.isArray(run.session.allowedTabs) ? run.session.allowedTabs : []);
     ids.add(run.session.tabId);
     const reg = root.fsbAgentRegistryInstance;
     if (run.session.agentId && reg && typeof reg.getAgentTabs === 'function') {
-      try { for (const id of reg.getAgentTabs(run.session.agentId) || []) ids.add(id); } catch (_error) { /* registry is advisory here */ }
+      try { for (const id of reg.getAgentTabs(run.session.agentId) || []) if (run.spawned.has(id)) ids.add(id); } catch (_error) { /* registry is advisory here */ }
     }
     return ids;
   }
@@ -489,6 +491,10 @@
     if (call.name === 'switch_tab' && !scope(run).has(Number(args.tabId))) {
       return local(false, null, 'Tab ' + args.tabId + ' is not one of this task\'s tabs. Use list_tabs to see them.');
     }
+    // A run starts with every tab of its window, so another run can be in one.
+    if (call.name === 'switch_tab' && run.tabBusy(Number(args.tabId))) {
+      return local(false, null, 'Another task is working in tab ' + args.tabId + ' right now, so this task cannot use it.');
+    }
     if (call.name === 'capture_screenshot' && run.noImages) return local(false, null, 'This model does not accept images. Use read_page or get_page_snapshot instead.');
     if (call.name === 'capture_screenshot' && run.shots.length >= Provider.LIMITS.screenshotsPerRun) {
       return local(false, null, 'This run has reached its limit of ' + Provider.LIMITS.screenshotsPerRun + ' screenshots. Use read_page or get_page_snapshot instead.');
@@ -593,7 +599,7 @@
     signalActivity(run, call);
     const provenance = root.FsbAgentTabSpawnProvenance;
     const maySpawn = acts && session.agentId && def && (def._route === 'content' || def._route === 'cdp' || call.name === 'execute_js');
-    const token = maySpawn && provenance && typeof provenance.begin === 'function' ? provenance.begin({ agentId: session.agentId, openerTabId: tabId }) : null;
+    const token = maySpawn && provenance && typeof provenance.begin === 'function' ? provenance.begin({ agentId: session.agentId, openerTabId: tabId, opened: (id) => run.spawned.add(id) }) : null;
     const recording = await recordStart(run, call, tabId);
     let waiting = true;   // false once the loop stops waiting on this call
     const open = new AbortController();   // ends a vault prompt then

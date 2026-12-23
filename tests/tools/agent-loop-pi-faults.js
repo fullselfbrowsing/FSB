@@ -226,6 +226,9 @@ const FAULTS = [
   { id: 'same-address-strict', file: TOOLS, find: 'return host(a) === host(b) && path(a) === path(b);', replace: 'return a.href === b.href;' },
   { id: 'no-option-hint-kept', file: TOOLS, find: "if (typeof s === 'string' && !(noOption && /may have been removed/i.test(s))) lines.push(", replace: "if (typeof s === 'string') lines.push(" },
   { id: 'removed-hint-always-dropped', file: TOOLS, find: "if (typeof s === 'string' && !(noOption && /may have been removed/i.test(s))) lines.push(", replace: "if (typeof s === 'string' && !/may have been removed/i.test(s)) lines.push(" },
+  { id: 'scope-takes-the-agents-tabs', file: TOOLS, find: 'if (run.spawned.has(id)) ids.add(id);', replace: 'ids.add(id);' },
+  { id: 'spawned-tab-not-noted', file: TOOLS, find: 'opened: (id) => run.spawned.add(id)', replace: 'opened: null' },
+  { id: 'switch-into-a-busy-tab', file: TOOLS, find: "call.name === 'switch_tab' && run.tabBusy(Number(args.tabId))", replace: 'false' },
   { id: 'insert-text-unmarked', file: TOOLS, find: "call.name === 'type_text' || call.name === 'insert_text'", replace: "call.name === 'type_text'" },
   { id: 'given-text-ignored', file: TOOLS, find: '[session.task].concat(run.given || [])', replace: '[session.task]' },
   { id: 'hook-fault-read-as-provider', file: CORE, find: 'try { return await work(...args); } catch (error) { run.internal = run.internal || error; run.agent.abort(); return fallback; }', replace: 'return work(...args);' },
@@ -266,6 +269,7 @@ const FAULTS = [
   { id: 'port-left-open', file: PORT, find: 'if (event.type === "done" || event.type === "error") end(null);', replace: 'if (event.type === "done" || event.type === "error") { over = true; stream.end(); }' },
   // ---- background.js ------------------------------------------------------------
   { id: 'busy-tab-gets-a-session', file: BACKGROUND, find: 'if (FsbPiLoop.tabBusy(activeSessions, targetTabId)) {', replace: 'if (false) {' },
+  { id: 'spawned-tab-run-not-told', file: BACKGROUND, find: "if (typeof intent.opened === 'function') intent.opened(tab.id);", replace: 'void 0;' },
   { id: 'missing-loop-unnoticed', file: BACKGROUND, find: "if (typeof FsbPiLoop === 'undefined' || !FsbPiLoop || typeof FsbPiLoop.run !== 'function') {", replace: 'if (false) {' },
   { id: 'loop-not-loaded', file: BACKGROUND, find: "\ntry { importScripts('ai/agent-loop-pi.js'); }", replace: "\ntry { void 'ai/agent-loop-pi.js'; }" },
   // ---- the offscreen host (the bundle, run by pi-bundles.test.mjs) ---------------

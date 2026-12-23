@@ -4781,6 +4781,8 @@ chrome.tabs.onCreated.addListener((tab) => {
       // 'spawned': the agent's action opened this tab, so it turns into an
       // orphan other agents may close if the agent leaves it behind.
       reg.bindTab(intent.agentId, tab.id, { forced: true, origin: 'spawned' });
+      // The autopilot run whose call opened it may work in it (ai/loop-tools.js scope).
+      if (typeof intent.opened === 'function') intent.opened(tab.id);
     }
   } catch (_err) {
     // Defensive: never let registry errors stop other onCreated listeners.

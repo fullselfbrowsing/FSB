@@ -158,7 +158,8 @@ async function testStopOutsideAgent() {
 function testActionWiring() {
   assert(backgroundSource.includes("importScripts('utils/agent-tab-spawn-provenance.js')"));
   assert(mcpBridgeSource.includes('provenance.run({ agentId, openerTabId: tabId }, rawExecuteFn)'));
-  assert(agentLoopSource.includes('provenance.begin({ agentId: session.agentId, openerTabId: tabId })'));
+  // The run is told which tabs its own calls opened: runs started from the bar share one agent.
+  assert(agentLoopSource.includes('provenance.begin({ agentId: session.agentId, openerTabId: tabId, opened: (id) => run.spawned.add(id) })'));
   assert(agentLoopSource.includes('bound = await reg.bindTab(session.agentId, target);'));
   assert(backgroundSource.includes('sessionData.agentId = resolvedAgentId'));
 }

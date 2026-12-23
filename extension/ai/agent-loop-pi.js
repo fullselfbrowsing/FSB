@@ -136,6 +136,7 @@
       resultChars: budget.resultChars, outputCap: settings.outputCap, tokenScale: 1,
       history: [],   // Tools.signIn writes its note here; each turn hands it to pi
       step: 0, shots: [], knownTabs: new Set(), notes: [],
+      spawned: new Set(),   // tabs this run's own calls opened (loop-tools.js scope)
       summaryLeft: Math.floor(settings.timeLimitMs * LIMITS.summaryShare),   // time the summaries before a trim may still take
       failures: 0, tally: {}, debt: null, refusalAsked: false, lastUrl: '', lastLine: '', reason: '', persistedTab: session.tabId,
       usage: { input: 0, output: 0, cost: 0 }, ended: false,
@@ -151,6 +152,7 @@
       given: []
     };
     run.stopped = () => controller.signal.aborted || session.status !== 'running' || options.activeSessions.get(sessionId) !== session;
+    run.tabBusy = (tabId) => tabBusy(options.activeSessions, tabId, sessionId);
     // The marker in session storage is how a restarted service worker learns
     // what this run was doing. Writes are queued so they land in order.
     let writes = Promise.resolve();
