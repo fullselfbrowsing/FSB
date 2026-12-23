@@ -127,6 +127,31 @@ class KeyguardUnlockTest {
     }
 
     @Test
+    fun theOkAndClearKeysAreKnownByTheirIdsInAnyLanguage() {
+        // Quick task 261223-4ut: the labels follow the phone's language, the ids do not. key_enter_text and
+        // delete_button are what the owner's S24 (One UI) logged on 2026-12-21, key_enter is stock Android's.
+        fun id(name: String) = "com.android.systemui:id/$name"
+        for (name in listOf("key_enter_text", "key_enter")) {
+            assertTrue(name, KeyguardAutoUnlock.isConfirm("확인, 버튼", "확인", id(name)))
+            assertTrue(name, KeyguardAutoUnlock.isConfirm(null, null, id(name)))
+            assertFalse(name, KeyguardAutoUnlock.isClear("확인, 버튼", "확인", id(name)))
+        }
+        assertTrue(KeyguardAutoUnlock.isClear("삭제", null, id("delete_button")))
+        assertFalse(KeyguardAutoUnlock.isConfirm("삭제", null, id("delete_button")))
+        // The English words still find a key whose id is not known.
+        assertTrue(KeyguardAutoUnlock.isConfirm("OK, Button", "OK", null))
+        assertTrue(KeyguardAutoUnlock.isClear("Delete", null, null))
+        // Nothing else on the lock screen is either key, a longer id that only begins like one included.
+        for (name in (0..9).map { "key$it" } + listOf("digit_text", "pinEntry", "emergency_call_button",
+            "device_entry_icon_view", "keyguard_message_area", "key_enter_text_container")) {
+            assertFalse(name, KeyguardAutoUnlock.isConfirm("Enter PIN", "Enter PIN", id(name)))
+            assertFalse(name, KeyguardAutoUnlock.isClear("Enter PIN", "Enter PIN", id(name)))
+        }
+        assertFalse(KeyguardAutoUnlock.isConfirm(null, null, null))
+        assertFalse(KeyguardAutoUnlock.isClear(null, null, null))
+    }
+
+    @Test
     fun theWindowWalkKeepsLookingPastANotReadySystemUiWindow() {
         // tr0 WR-01: the bouncer may be a later systemui window; only SUBMITTED stops the loop, a NOT_READY continues.
         val attempt = between(walker, "fun attempt(service:", "private fun enter(")

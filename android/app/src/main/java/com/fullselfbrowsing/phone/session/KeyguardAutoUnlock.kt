@@ -269,6 +269,36 @@ internal object KeyguardAutoUnlock {
         keypad.describe().forEach { Log.d(TAG, it) }
     }
 
+    /** The backspace/delete key: an exact word match on description or text, or a known delete resource id. */
+    internal fun isClear(desc: String?, text: String?, id: String?): Boolean {
+        if (exactWord(desc, text, CLEAR_WORDS)) return true
+        val i = id.orEmpty().substringAfterLast('/').lowercase()
+        return i == "delete" || i.endsWith("delete_button") || i.endsWith("backspace") || i == "key_delete"
+    }
+
+    /**
+     * The confirm/OK/enter key: an exact word match, or a known enter resource id. Never the "Enter PIN" label. The words
+     * are English and the label is in the phone's language, so the id is what finds it on most phones: `key_enter` on
+     * stock Android and `key_enter_text` on One UI (tr0 device finding 1).
+     */
+    internal fun isConfirm(desc: String?, text: String?, id: String?): Boolean {
+        if (exactWord(desc, text, CONFIRM_WORDS)) return true
+        val i = id.orEmpty().substringAfterLast('/').lowercase()
+        return i == "key_enter" || i == "key_enter_text" || i.endsWith("ok_button") || i == "key_ok"
+    }
+
+    /** True when the trimmed, lowercased description OR text equals one of [words] exactly. */
+    private fun exactWord(desc: String?, text: String?, words: Set<String>): Boolean {
+        for (source in listOf(desc, text)) {
+            val s = source?.trim()?.lowercase().orEmpty()
+            if (s in words) return true
+        }
+        return false
+    }
+
+    private val CLEAR_WORDS = setOf("delete", "backspace", "clear")
+    private val CONFIRM_WORDS = setOf("enter", "confirm", "done", "ok", "unlock", "submit")
+
     /**
      * The bouncer's keys, collected before anything is pressed. A digit is accepted ONLY from a CLICKABLE key (never the
      * entry field) whose digit is EITHER on the key itself (stock NumPadKey = `android.widget.Button`) OR on exactly one
@@ -425,20 +455,6 @@ internal object KeyguardAutoUnlock {
             /** A node whose trimmed description/text is a single digit: a candidate worth shaping for step-0, kept or not. */
             private fun looksNumeric(desc: String?, text: String?): Boolean = digitOf(desc, text) != null
 
-            /** The backspace/delete key: an exact word match on description or text, or a known delete resource id. */
-            private fun isClear(desc: String?, text: String?, id: String?): Boolean {
-                if (exactWord(desc, text, CLEAR_WORDS)) return true
-                val i = id.orEmpty().substringAfterLast('/').lowercase()
-                return i == "delete" || i.endsWith("delete_button") || i.endsWith("backspace") || i == "key_delete"
-            }
-
-            /** The confirm/OK/enter key: an exact word match, or a known enter resource id. Never the "Enter PIN" label. */
-            private fun isConfirm(desc: String?, text: String?, id: String?): Boolean {
-                if (exactWord(desc, text, CONFIRM_WORDS)) return true
-                val i = id.orEmpty().substringAfterLast('/').lowercase()
-                return i == "key_enter" || i.endsWith("ok_button") || i == "key_ok"
-            }
-
             /** The PIN entry field, by editability or a password/entry class/id. Not a key, so it is never pressed. */
             private fun isEntry(node: AccessibilityNodeInfo, cls: String?, id: String?): Boolean {
                 if (node.isEditable) return true
@@ -447,18 +463,6 @@ internal object KeyguardAutoUnlock {
                 val i = id.orEmpty().substringAfterLast('/').lowercase()
                 return i.endsWith("pinentry") || i.endsWith("password_entry") || i.endsWith("passwordentry") || i == "pinentry"
             }
-
-            /** True when the trimmed, lowercased description OR text equals one of [words] exactly. */
-            private fun exactWord(desc: String?, text: String?, words: Set<String>): Boolean {
-                for (source in listOf(desc, text)) {
-                    val s = source?.trim()?.lowercase().orEmpty()
-                    if (s in words) return true
-                }
-                return false
-            }
-
-            private val CLEAR_WORDS = setOf("delete", "backspace", "clear")
-            private val CONFIRM_WORDS = setOf("enter", "confirm", "done", "ok", "unlock", "submit")
         }
     }
 }
