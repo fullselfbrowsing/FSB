@@ -71,7 +71,7 @@ There is no remote phone. The relay on the Fly app `fsb-server` was dropped on 2
 | Android Keystore (`AndroidKeyStore`, AES/GCM, `setUserAuthenticationRequired`) | platform | Vault key | Vault phase. Raw secrets never go on the socket. |
 | `qrcode` | 1.5.4 | Print the pairing QR | MCP clone, `install --phone` and first pair. |
 | `node:test` | built into Node 24 | Tests for the phone backend | New tests only. Do not import the FSB root test chain. |
-| `apksigner` | build-tools 36.0.0 | Sign the sideload APK | Release. v2+v3 signatures. Keystore stays out of git. |
+| `apksigner` | build-tools 36.0.0 | Sign the sideload APK | Release. v2+v3 signatures. Keystore stays out of git. Since 2026-12-23 GitHub Actions signs, on an `android-v*` tag on `main` (`docs/releasing.md`). |
 | `adb` | platform-tools on `PATH` | `install -r` and `reverse tcp:7225 tcp:7225` | Installer. Do not vendor a private adb. |
 ### Development Tools
 | Tool | Purpose | Notes |
@@ -173,7 +173,7 @@ There is no remote phone. The relay on the Fly app `fsb-server` was dropped on 2
 | AGP 9.6.0-alpha07, Kotlin 2.5.0-RC2, biometric 1.4.0-rc01, core-ktx 1.20.0-alpha01 | Alphas and RCs are on the registries as `latest`. They are not the release. | AGP 9.5.3, Kotlin 2.2.10, biometric 1.1.0, core-ktx 1.19.1. |
 | compileSdk 37 while the Android 17 SDK is still labeled a preview | AGP 9.5 defaults build-tools to 36.0.0. A preview platform makes the build unreproducible. | compileSdk 36, targetSdk 36. Detect `AdvancedProtectionManager` at runtime. |
 | Jest or Vitest in the clone | New test frameworks for a package that has no test script. The v2 SDK's Vitest is not ours. | `node --test`. |
-| Play App Signing, a Play listing, `jarsigner` | No Play submission. jarsigner does not produce the v2/v3 signature scheme sideload should use. | `apksigner` from build-tools 36.0.0. Local upload keystore, not in git. |
+| Play App Signing, a Play listing, `jarsigner` | No Play submission. jarsigner does not produce the v2/v3 signature scheme sideload should use. | `apksigner` from build-tools 36.0.0. The owner's own key in `~/keys`, with a copy in GitHub's `android-release` environment. Never in git. |
 | FCM, or any push wake | It served only the remote phone, which was dropped on 2026-12-15. High-priority FCM can also be downgraded, and it pulls in Google Services. | The cable uses `adb reverse`; Wi-Fi uses the LAN listener. The phone holds its socket in the accessibility process. |
 | A task runner or autopilot on the phone | There is no autopilot on the app (2026-12-15). | `run_task`, `stop_task` and `get_task_status` are refused on every phone and never faked. Upstream's browser autopilot stays as it is. |
 | A second snapshot grammar, a second envelope, or a phone-only tool namespace | Locked. Ten tools are hidden, not reimplemented under new names. | Existing names, existing `{id, type, payload}`. |

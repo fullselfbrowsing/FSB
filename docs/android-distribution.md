@@ -1,6 +1,6 @@
 # Android distribution
 
-There is no published APK yet, so build it from this repository. Install it by [opening it on the phone](#install-without-usb-debugging), with no debugging, or [over ADB](#install-over-adb).
+There is no published APK yet, so build it from this repository. How a signed one gets published is in [Releasing](releasing.md). Install it by [opening it on the phone](#install-without-usb-debugging), with no debugging, or [over ADB](#install-over-adb).
 
 There is one server. `fsb-mcp-server` serves browsers and phones from the same process, and it takes no phone flag. A paired phone is one of the browsers `list_browsers` shows.
 
