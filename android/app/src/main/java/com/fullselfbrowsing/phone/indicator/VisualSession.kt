@@ -56,7 +56,8 @@ internal data class VisualCall(val reason: String, val client: String, val isFin
  *   and each later one replaces the status line. The client named by the first tick is kept.
  * - The overlay leaves the screen [QUIET_MS] after the agent's last sign of work: a call, or the end of an action. The
  *   extension's stays [DEATH_MS] (owner, 2026-12-23). It leaves at once when the phone locks ([rest]). The next action
- *   brings it back, and so does a result. A read keeps it up but does not bring it back.
+ *   brings it back, a capability among them ([noteWork]), and so does a result. A read keeps it up but does not bring
+ *   it back.
  * - The session itself goes on without the overlay until [DEATH_MS] after that sign (MCP_VISUAL_LIFECYCLE_DEATH_MS), so
  *   that a task keeps one timer. The terminal's recording run ends on the same minute.
  * - A call marked final clears the session once its action has finished.
@@ -191,6 +192,19 @@ internal class VisualSession(private val now: () -> Long, private val real: () -
             claimSince = t
         }
         claimUntil = t + ACTIVITY_TTL_MS
+    }
+
+    /**
+     * The agent did something on the phone that has no line of its own: a capability, once the owner approved it. An
+     * overlay that left while they decided is back with the line it had.
+     */
+    fun noteWork() {
+        expire()
+        if (!running) return
+        seenAt = real()
+        if (!away) return
+        away = false
+        restate(now())
     }
 
     /** The owner paused the agent or let it go on. Each is shown for its own [QUIET_MS], on an overlay that is up. */

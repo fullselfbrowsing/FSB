@@ -316,6 +316,36 @@ class VisualSessionTest {
     }
 
     @Test
+    fun aCapabilityThatRanKeepsTheOverlayUpOrBringsItBackWithItsLastLine() {
+        act("Looking up the address")
+        clock += 10_000L
+        session.noteWork()
+        val ran = clock
+        assertTrue(at(ran + VisualSession.QUIET_MS - 1).pill)
+        assertOffTheScreen(at(ran + VisualSession.QUIET_MS))
+        // The owner took longer than that to approve the next one.
+        clock += 5_000L
+        session.noteWork()
+        val view = session.view()
+        assertTrue(view.pill)
+        assertFalse(view.folded)
+        assertEquals("Looking up the address", view.status)
+        assertEquals(VisualSession.elapsed(clock - 10_000L), view.time)
+        assertEquals(Glow.THINKING, view.glow)
+        assertOffTheScreen(at(clock + VisualSession.QUIET_MS))
+    }
+
+    @Test
+    fun aCapabilityRaisesNoOverlayByItself() {
+        session.noteWork()
+        assertOffTheScreen(at(clock))
+        act("Opening Maps")
+        clock += VisualSession.DEATH_MS
+        session.noteWork()
+        assertOffTheScreen(at(clock))
+    }
+
+    @Test
     fun aLongActionIsNotEndedUnderneathItselfAndTheTimeCountsFromItsEnd() {
         session.tick(call("Uploading"))
         session.actionStarted()

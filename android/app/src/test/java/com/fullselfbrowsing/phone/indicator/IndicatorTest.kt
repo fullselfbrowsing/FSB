@@ -489,6 +489,15 @@ class IndicatorTest {
         for (step in listOf("protectedSession.resume()", "pauseLatch.clearFromResumeControl()", "closeShade()")) assertTrue(step, after.contains(step))
     }
 
+    @Test
+    fun aCapabilityThatRanCountsAsTheAgentActing() {
+        // Quick task 261223-jov: its frame has no line for the pill, and it waits for the owner's approval first, for up
+        // to 35 seconds. A quiet overlay is gone by then, while the phone does what the agent asked.
+        val controller = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/capability/CapabilityController.kt").readText()
+        val ran = controller.substringAfter("val result = if (dispatched) {").substringBefore("} else ")
+        assertTrue(ran.contains("service.badge.noteWork()"))
+    }
+
     private fun repoFile(relative: String): File {
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
         return File(root, relative)

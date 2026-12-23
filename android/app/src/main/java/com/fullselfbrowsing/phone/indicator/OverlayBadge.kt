@@ -100,6 +100,9 @@ class OverlayBadge {
     /** A bridge frame started work of [form]: the pill's sweep or orbit runs for a minute from now, if the pill does. */
     internal fun noteActivity(form: IconActivity.Form) = change { session.noteActivity(form) }
 
+    /** A capability the owner approved has run. Its frame has no line for the pill, so the last one stands. */
+    internal fun noteWork() = change { session.noteWork() }
+
     /**
      * An action starts on the phone. [target] is the node it works on when the call names one by
      * ref; the extension highlights the element of a call with a ref or selector and nothing else.

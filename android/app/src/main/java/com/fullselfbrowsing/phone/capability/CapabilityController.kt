@@ -209,6 +209,8 @@ internal class CapabilityController(
         if (resolved.effect == Effect.Send) offeredReply = null
         val dispatched = runCatching(resolved.launch).isSuccess
         val result = if (dispatched) {
+            // The owner may have taken longer to approve it than a quiet overlay stays.
+            service.badge.noteWork()
             service.recordManualStep(approval.definition.service, TOOL)
             HandleResult(true, null, mapOf("slug" to approval.definition.slug, "service" to approval.definition.service))
         } else failure(unavailable(approval.definition))
