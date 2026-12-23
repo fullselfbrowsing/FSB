@@ -834,7 +834,10 @@ Older checks above name things as they were then. The pairing page, the scanner 
 9. The other ways in:
    - Pair again on the Stopped screen opens at Pair, or at Access with FSB off.
    - An Unpair from each tab lands on Overview.
-   - An Unpair from the computer (`pair --phone --forget`) while the phone is connected lands on Overview (review VG-01). The computer closes the phone at its next send to it, such as the agent's next call, so that is when the phone lands. A phone that was offline at the time shows unreachable until it is unpaired on the phone: it keeps trying to reconnect, the Overview shows the computer as unreachable over Wi-Fi, and the header reads Reconnecting over the cable.
+   - An Unpair from the computer (`pair --phone --forget`) while the phone is connected lands on Overview (review VG-01). The computer closes the phone at its next send to it, such as the agent's next call, so that is when the phone lands. A phone that was offline at the time is not told.
+      - While it cannot reach the computer, the Overview shows the computer unreachable over Wi-Fi after five failed dials. Over the cable, the header reads Reconnecting.
+      - Once it reaches the computer again, the computer refuses its secret, and the phone dials again every 2 s. The header mostly reads Reconnecting, and no Unreachable card shows, because each socket opens before it is refused.
+      - It stays like this until it is unpaired on the phone. The computer's refusal is the same close a slow handshake gets, so telling the two apart needs a server change. That is the owner's decision (12-HUMAN-UAT.md item 1).
    - A Safeguard request on a phone that has not finished the onboarding opens Safeguard.
 10. Rebuilds and the known limit:
     - Switch dark mode while Allow shows: the code and the state stay.
