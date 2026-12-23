@@ -42,7 +42,7 @@ Restore it from your backup. An app signed with a new key cannot update the ones
   [ -d "$HOME/keys" ] || mkdir -m 700 "$HOME/keys"
   (umask 077 && keytool -genkeypair -keystore "$key" -storetype PKCS12 -storepass:env FSB_KEY_PASSWORD \
     -alias fsb -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Full Self Browsing" 2> /dev/null) \
-    || die "keytool could not make the key."
+    || die "keytool could not make the key. It needs a JDK."
 fi
 
 certificate="$(keytool -exportcert -keystore "$key" -storepass:env FSB_KEY_PASSWORD -alias fsb 2> /dev/null \
@@ -67,7 +67,7 @@ printf %s "$FSB_KEY_PASSWORD" | gh secret set ANDROID_KEYSTORE_PASSWORD --repo "
 
 cat <<END
 
-Done. A tag $tags on main of $repo now publishes a signed APK.
+Done. $repo has the key, for its $tags release tags only.
 
 Certificate SHA-256, which Google's developer console asks for:
 $(sed 's/../&:/g; s/:$//' <<< "$certificate" | tr a-f A-F)
