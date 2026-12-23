@@ -842,10 +842,14 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = foregroundInfo().packageName
+            val locked = locked()
             // By FSB's own screens too, not only by the window in front: while Android draws one again for a new theme,
             // no window of FSB's can be read, and the pill came back over it. Each asks again as it closes.
             badge.suppress(pkg == packageName || gateVisible || ConfirmationActivity.isShowing() ||
-                ConsentActivity.showing || locked())
+                ConsentActivity.showing || locked)
+            // What the lock screen hid does not come back with the unlock, only with the agent's next action. The
+            // screen-off receiver misses a phone switched off and on again at once (quick task 261223-jov).
+            if (locked) badge.rest()
         }
         if ((type == AccessibilityEvent.TYPE_WINDOWS_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) &&
             ::observationHandler.isInitialized && protectedSessionLazy.isInitialized() && protectedSession.covering

@@ -403,6 +403,17 @@ class ProtectedSessionWiringTest {
     }
 
     @Test
+    fun whatTheLockScreenHidStaysAwayAfterTheUnlock() {
+        // Quick task 261223-jov: switched off and on again within half a second, a phone is locked, but Android says that
+        // the screen went off only once it is on, so the receiver leaves the overlay. The window event that hides it on
+        // the lock screen sends it away as well. So it does for a lock that keeps the screen on, as Lockdown does.
+        val event = between(service, "if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {", "\n        }\n")
+        assertTrue(event.contains("val locked = locked()"))
+        assertTrue(event.contains("ConsentActivity.showing || locked)"))
+        assertTrue(event.contains("if (locked) badge.rest()"))
+    }
+
+    @Test
     fun aQuietAgentStillsThePixelsButNeverTakesTheLayerDown() {
         // Quick task 261223-jov: the step leaves the tab after 18 quiet seconds and the letters stop at the F. The layer
         // itself stays until the phone is locked: it hides the app and takes the touches.
