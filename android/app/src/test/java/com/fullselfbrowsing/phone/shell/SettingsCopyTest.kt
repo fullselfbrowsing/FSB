@@ -69,10 +69,14 @@ class SettingsCopyTest {
         for ((expiresAt, hasSecret, clock) in cases) {
             val value = OverviewCopy.bindingValue(expiresAt, hasSecret, clock)
             val caption = OverviewCopy.bindingCaption(expiresAt, hasSecret, clock, utc)
-            val expected = if (caption.isEmpty()) value else "$caption ($value left)"
+            val day = expiresAt?.let { Dates.day(java.time.Instant.ofEpochMilli(it).atZone(utc).toLocalDate()) }
+            val expected = if (caption.isEmpty()) value else "$day ($value left)"
             assertEquals(expected, SettingsCopy.bindingExpires(expiresAt, hasSecret, clock, utc))
         }
-        assertEquals("until 14 Feb (59 d left)", SettingsCopy.bindingExpires(feb14, true, beforeFeb14, utc))
+        // The facts card draws the day with no "until" (SettingsTerminalUsb.html line 78: "14 Feb (55 d left)"), found
+        // in the 13-14 emulator check; the Overview tile's caption keeps its own "until 14 Feb".
+        assertEquals("14 Feb (59 d left)", SettingsCopy.bindingExpires(feb14, true, beforeFeb14, utc))
+        assertEquals("until 14 Feb", OverviewCopy.bindingCaption(feb14, true, beforeFeb14, utc))
         assertTrue(SettingsCopy.bindingExpires(now + 5 * hour + hour / 2, true, now, utc).endsWith(" (5 h left)"))
         assertEquals("Expired", SettingsCopy.bindingExpires(now - 1, true, now, utc))
         assertEquals("—", SettingsCopy.bindingExpires(now + 10 * day, false, now, utc))

@@ -3,6 +3,7 @@ package com.fullselfbrowsing.phone.shell
 import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.bridge.PairingPayload
 import com.fullselfbrowsing.phone.indicator.PillPosition
+import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 
@@ -259,13 +260,15 @@ internal object SettingsCopy {
     fun address(dial: String?): String = (dial ?: PairingPayload.LOOPBACK).removePrefix("wss://").removePrefix("ws://")
 
     /**
-     * When the binding ends, from the same values as the Overview's Binding tile: "until 14 Feb (59 d left)", or the
-     * tile's own "Expired" or "—".
+     * When the binding ends, from the same values as the Overview's Binding tile, drawn as Nearby terminal's facts card
+     * draws it (`SettingsTerminalUsb.html` line 78): the day and what is left, "14 Feb (55 d left)", without the tile
+     * caption's "until"; or the tile's own "Expired" or "—". It shows a day exactly when the tile shows its caption.
      */
     fun bindingExpires(expiresAt: Long?, hasSecret: Boolean, now: Long, zone: ZoneId): String {
         val left = OverviewCopy.bindingValue(expiresAt, hasSecret, now)
-        val until = OverviewCopy.bindingCaption(expiresAt, hasSecret, now, zone)
-        return if (until.isEmpty()) left else words(R.string.settings_expires_left, until, left)
+        if (expiresAt == null || OverviewCopy.bindingCaption(expiresAt, hasSecret, now, zone).isEmpty()) return left
+        val day = Dates.day(Instant.ofEpochMilli(expiresAt).atZone(zone).toLocalDate())
+        return words(R.string.settings_expires_left, day, left)
     }
 
     fun retentionLabel(days: Int): String = wordsFor(R.plurals.settings_days, days)
