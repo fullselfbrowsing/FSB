@@ -4,7 +4,6 @@
 
     <string name="language_tag">ja</string>
 
-    <string name="common_accessibility">ユーザー補助の設定</string>
     <string name="common_cancel">キャンセル</string>
     <string name="common_session_replay">セッションの記録</string>
     <string name="common_delete">削除</string>

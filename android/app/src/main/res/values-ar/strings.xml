@@ -4,7 +4,6 @@
 
     <string name="language_tag">ar-u-nu-latn</string>
 
-    <string name="common_accessibility">إعدادات إمكانية الوصول</string>
     <string name="common_cancel">إلغاء</string>
     <string name="common_session_replay">تسجيل الجلسات</string>
     <string name="common_delete">حذف</string>

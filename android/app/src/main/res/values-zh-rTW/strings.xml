@@ -4,7 +4,6 @@
 
     <string name="language_tag">zh-TW</string>
 
-    <string name="common_accessibility">無障礙設定</string>
     <string name="common_cancel">取消</string>
     <string name="common_session_replay">工作階段錄製</string>
     <string name="common_delete">刪除</string>

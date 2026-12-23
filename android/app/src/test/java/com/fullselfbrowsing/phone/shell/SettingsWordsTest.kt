@@ -118,7 +118,10 @@ class SettingsWordsTest {
     /**
      * 13-13 (D-28, D-31, D-37): the old tab's words are gone from every language: the Save bar's, the group titles,
      * Listed as, the old Detail and debug "on" hints, the Help caption, Help's Back and the licences dialog's Close. The
-     * four that look as old stay in all 14 files, because something still reads each of them.
+     * three that look as old stay in all 14 files, because something still reads each of them.
+     *
+     * 13-16: `common_accessibility` is gone too. 13-13 kept it for ConsentCopy.ACCESSIBILITY, and Phase 12's 12-09 kept it
+     * for SettingsCopy.ACCESSIBILITY; each phase deleted the other reader, so after the merge nothing reads it.
      */
     @Test
     fun theRetiredKeysAreGone() {
@@ -128,12 +131,17 @@ class SettingsWordsTest {
             "help_back", "licences_close",
         )
         assertEquals(13, retired.size)
-        // VaultCopy.SAVE, SettingsCopy.SCREENSHOT_HINT, OpenSourceLicences.LOADING and ConsentCopy.ACCESSIBILITY.
-        val kept = listOf("vault_save", "settings_screenshot_hint", "settings_loading_price_as", "common_accessibility")
+        val unreadAfterTheMerge = listOf("common_accessibility")
+        // VaultCopy.SAVE, SettingsCopy.SCREENSHOT_HINT and OpenSourceLicences.LOADING.
+        val kept = listOf("vault_save", "settings_screenshot_hint", "settings_loading_price_as")
         for (folder in folders) {
             val file = repoFile("android/app/src/main/res/$folder/strings.xml")
-            for (key in retired) assertFalse("$folder $key", file.contains("name=\"$key\""))
+            for (key in retired + unreadAfterTheMerge) assertFalse("$folder $key", file.contains("name=\"$key\""))
             for (key in kept) assertEquals("$folder $key", 1, Regex("name=\"$key\"").findAll(file).count())
+        }
+        for (copy in listOf("ConsentCopy", "SettingsCopy")) {
+            val source = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/$copy.kt")
+            assertFalse(copy, source.contains("R.string.common_accessibility"))
         }
     }
 

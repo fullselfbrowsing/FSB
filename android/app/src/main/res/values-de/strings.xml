@@ -4,7 +4,6 @@
 
     <string name="language_tag">de</string>
 
-    <string name="common_accessibility">Bedienungshilfen öffnen</string>
     <string name="common_cancel">Abbrechen</string>
     <string name="common_session_replay">Sitzungsaufzeichnung</string>
     <string name="common_delete">Löschen</string>

@@ -4,7 +4,6 @@
 
     <string name="language_tag">ko</string>
 
-    <string name="common_accessibility">접근성 설정</string>
     <string name="common_cancel">취소</string>
     <string name="common_session_replay">세션 기록</string>
     <string name="common_delete">삭제</string>

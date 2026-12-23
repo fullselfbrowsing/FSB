@@ -4,7 +4,6 @@
 
     <string name="language_tag">en</string>
 
-    <string name="common_accessibility">Accessibility settings</string>
     <string name="common_cancel">Cancel</string>
     <string name="common_session_replay">Session replay</string>
     <string name="common_delete">Delete</string>

@@ -4,7 +4,6 @@
 
     <string name="language_tag">zh-CN</string>
 
-    <string name="common_accessibility">无障碍设置</string>
     <string name="common_cancel">取消</string>
     <string name="common_session_replay">会话录制</string>
     <string name="common_delete">删除</string>

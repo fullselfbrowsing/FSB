@@ -4,7 +4,6 @@
 
     <string name="language_tag">fr</string>
 
-    <string name="common_accessibility">Paramètres d\'accessibilité</string>
     <string name="common_cancel">Annuler</string>
     <string name="common_session_replay">Enregistrement des sessions</string>
     <string name="common_delete">Supprimer</string>

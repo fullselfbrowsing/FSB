@@ -4,7 +4,6 @@
 
     <string name="language_tag">id</string>
 
-    <string name="common_accessibility">Setelan aksesibilitas</string>
     <string name="common_cancel">Batal</string>
     <string name="common_session_replay">Rekaman sesi</string>
     <string name="common_delete">Hapus</string>

@@ -4,7 +4,6 @@
 
     <string name="language_tag">ru</string>
 
-    <string name="common_accessibility">Настройки спец. возможностей</string>
     <string name="common_cancel">Отмена</string>
     <string name="common_session_replay">Запись сессий</string>
     <string name="common_delete">Удалить</string>
