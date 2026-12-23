@@ -915,14 +915,13 @@ On 2026-12-23 this ran on a separate Android 15 emulator (1080 x 2400, PIN lock,
 - A touch during a session locks the phone. After an unlock the notification reads "Agent paused" with Resume agent beside Kill, and the next call runs after the tap. Tapped on the lock screen, it asks for the unlock and then resumes.
 - With no screen lock the switch turns on at once, with no question.
 
-**Seen on the owner's S24 Ultra on 2026-12-23, with the owner's yes:** a release build of this task and 261223-32z together, installed over the one before with its data and pairing kept. From the locked phone, `open_tab` on Samsung's Calculator woke it, FSB typed the saved PIN, and the phone was open 2.1 seconds after the wake began, well inside the 5 a failed PIN is given. The snapshot read the Calculator, and `complete_task` locked the phone again. An `unexpected_touch` from before the install still held every call until the owner resumed the agent.
+**Seen on the owner's S24 Ultra on 2026-12-23, with the owner's yes:** a release build of this task and 261223-32z together, installed over the one before with its data and pairing kept. From the locked phone, `open_tab` on Samsung's Calculator woke it, FSB typed the saved PIN, and the phone was open 2.1 seconds after the wake began, well inside the 5 a failed PIN is given. The snapshot read the Calculator, and `complete_task` locked the phone again. An `unexpected_touch` from before the install still held every call until the owner resumed the agent. Two more locked wakes, with six and seven key presses in the Calculator, went the same way, unlocked in 1.9 and 2.0 seconds, one behind the privacy screen and one without it. With waking turned off, two calls on the locked phone were refused as `locked`; the screen stayed dark and FSB stayed on and connected.
 
 **Still to check on the S24, after asking the owner:**
 
 1. The PIN question, by turning waking off and on in Settings. The PIN was already saved there.
 2. A fingerprint on the screen's own reader while FSB wakes the phone: no cover, and a touch does not lock it.
 3. The notification's Resume agent beside Kill in One UI, in the shade and on the lock screen, where the row is narrower.
-4. With waking off, one call on the locked phone: it is refused and the phone stays paired.
 
 **Known and left as they are:** see the info findings in `261223-30e-REVIEW.md`. FSB types only a PIN, so on a phone with a pattern or a password waking is best left off.
 
