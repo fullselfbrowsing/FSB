@@ -900,6 +900,30 @@ On 2026-12-22 this ran on a separate Android 15 emulator (384 x 832 dp, 450 dpi)
 - From before this task: the agent's first snapshot after a wake often describes System UI and not the open app, in 4 of 6 wakes on the build before it and 3 to 5 of 6 on this one. The next snapshot is right.
 - From before this task: without the privacy screen, the line and the tab clear for about 134 ms for each recorded step, as the pill did.
 
+## Quick task 261223-30e: waking needs a PIN FSB can unlock with
+
+On 2026-12-23 this ran on a separate Android 15 emulator (1080 x 2400, PIN lock, a planted cable binding) with a scratch terminal on its own ports. This task installed nothing on the owner's S24 and ran nothing there.
+
+**Seen on the emulator:**
+
+- Waking off and the phone locked: a snapshot, `navigate`, `list_tabs` and a trigger are refused as `locked`. FSB stays on, the pairing stays, the screen stays dark. After an unlock the same agent goes on, with no new pairing.
+- Waking stored on by an older build with no PIN saved, as the owner's S24 was on 2026-12-22: the call is refused because FSB has no PIN, and Settings shows the switch off with that reason under it.
+- Turning waking on asks for the PIN with no vault yet, with a locked vault, and with a PIN already saved. Not now, Cancel and Back leave it off. Once the PIN is saved, both switches are on and the app is back on Agent and safety. Turning either switch off turns off both.
+- With the PIN saved, a locked call woke the phone, FSB typed the PIN, and the call ran in under 4 seconds behind the privacy screen.
+- A fingerprint before FSB's first digit: no session, no cover, the call ran, and a touch did not lock the phone.
+- A wrong saved PIN: one try, an answer after 7 seconds that names the PIN, and the switch off with that reason. The owner's own unlock after it was a plain one. The question then leads to the vault, which asks to check the PIN.
+- A touch during a session locks the phone. After an unlock the notification reads "Agent paused" with Resume agent beside Kill, and the next call runs after the tap. Tapped on the lock screen, it asks for the unlock and then resumes.
+- With no screen lock the switch turns on at once, with no question.
+
+**To check on the S24, after asking the owner:**
+
+1. Turn waking on, save the lock screen PIN, lock the phone, and open WhatsApp through FSB, stopping before any call. FSB types the PIN on Samsung's keypad and the phone opens within 5 seconds of it. A slower phone would count as a failed PIN and turn waking off.
+2. A fingerprint on the screen's own reader while FSB wakes the phone: no cover, and a touch does not lock it.
+3. The notification's Resume agent beside Kill in One UI, in the shade and on the lock screen, where the row is narrower.
+4. With waking off, one call on the locked phone: it is refused and the phone stays paired.
+
+**Known and left as they are:** see the info findings in `261223-30e-REVIEW.md`. FSB types only a PIN, so on a phone with a pattern or a password waking is best left off.
+
 ## Phase 13: Settings
 
 On 2026-12-22 the Settings tab was rebuilt to the owner's design: a home with a live connection card, one page per topic, menus and confirms, and no Save bar, every choice applied on tap. It was built in its own worktree beside Phase 12 and is merged after it (13-CONTEXT D-01). It was run on the Android 15 emulator only: AVD `Medium_Phone_API_35` as a `-read-only` instance on its own port, 5590, at 384 dp wide inside the system bars, in light and dark. The phone held a made-up cable binding, planted with `run-as`, and talked to a throwaway local terminal on 127.0.0.1:7391 that answered pings, reached through `adb reverse tcp:7225 tcp:7391`. Wi-Fi and mobile data were off, and the emulator's settings were put back afterwards. The owner's FSB, the Mac's hub on 7225, any MCP server, the owner's S24 Ultra and any other phone were not touched. The notes, the captures and their RMSE lines are in `.context/settings-check/`, outside git.
