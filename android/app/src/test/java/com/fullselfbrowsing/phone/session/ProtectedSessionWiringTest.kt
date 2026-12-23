@@ -403,6 +403,22 @@ class ProtectedSessionWiringTest {
     }
 
     @Test
+    fun aQuietAgentStillsThePixelsButNeverTakesTheLayerDown() {
+        // Quick task 261223-jov: the step leaves the tab after 18 quiet seconds and the letters stop at the F. The layer
+        // itself stays until the phone is locked: it hides the app and takes the touches.
+        val show = between(layer, "override fun show(status: String, time: String) {", "\n    }\n")
+        assertTrue(show.contains("tab?.show(status, time)"))
+        assertTrue(show.contains("pixels?.rest(stepped && status.isEmpty())"))
+        assertFalse(show.contains("hide()"))
+        // Before the first step nothing has gone quiet yet, and a layer that comes up again starts afresh.
+        assertTrue(show.contains("if (status.isNotEmpty()) stepped = true"))
+        assertTrue(between(layer, "private fun forget() {", "\n    }\n").contains("stepped = false"))
+        val pixels = main("session/PrivacyPainter.kt")
+        val draw = between(pixels, "override fun onDraw(canvas: Canvas) {\n        val now = drawingTime", "\n    }\n")
+        assertTrue("a still F asks for no frames", draw.contains("if (moves && (held < 1f || resting.running(now) || markOpacity.running(now))) postInvalidateOnAnimation()"))
+    }
+
+    @Test
     fun theSnapshotNeverListsTheLayer() {
         val filter = main("project/WindowFilter.kt")
         assertTrue(filter.contains("if (packageName == OWN_PACKAGE) return false"))

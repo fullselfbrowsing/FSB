@@ -45,6 +45,8 @@ internal class TouchToLockLayer(
     private var root: FrameLayout? = null
     private var manager: WindowManager? = null
     private var holds = 0
+    /** The tab has named a step since the layer came up. Before the first one, no step means the agent is about to start. */
+    private var stepped = false
     private var tab: LockTabView? = null
     private var pixels: PixelsView? = null
 
@@ -132,10 +134,17 @@ internal class TouchToLockLayer(
         solid = null
         pixels = null
         tab = null
+        stepped = false
     }
 
+    /**
+     * With the step gone the agent has been quiet a while (`VisualSession.QUIET_MS`), and the letters stop at the F. The
+     * layer stays up all the same: it hides the app and takes the touches until the phone is locked.
+     */
     override fun show(status: String, time: String) {
         tab?.show(status, time)
+        if (status.isNotEmpty()) stepped = true
+        pixels?.rest(stepped && status.isEmpty())
     }
 
     override fun mark(bounds: Rect) {

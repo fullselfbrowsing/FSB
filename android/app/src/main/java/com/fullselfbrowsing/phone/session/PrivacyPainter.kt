@@ -107,6 +107,9 @@ internal class PixelsView(context: Context) : View(context) {
     private val markOpacity = FloatTransition(0f)
     private val unmarkNow = Runnable { fadeMark() }
 
+    /** 1 while the letters hold still on the F, 0 while they move, and between the two as they settle or start. */
+    private val resting = FloatTransition(0f)
+
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         // A pixel takes 50 ms to light up: 60 frames a second show it, on a screen that could do 120.
@@ -157,6 +160,19 @@ internal class PixelsView(context: Context) : View(context) {
         unmark()
     }
 
+    /**
+     * The agent went quiet, or acts again. The letters settle into the look they have with animations off, and the loop,
+     * which runs on the clock, comes back out of it wherever it is by then. A still F draws no frames.
+     */
+    fun rest(value: Boolean) {
+        val to = if (value) 1f else 0f
+        if (resting.target == to) return
+        if (ValueAnimator.areAnimatorsEnabled()) {
+            resting.set(to, SystemClock.uptimeMillis(), REST_MS, 0L, CssMotion.EASE)
+        } else resting.snap(to)
+        invalidate()
+    }
+
     private fun fadeMark() {
         marked = false
         if (ValueAnimator.areAnimatorsEnabled()) {
@@ -179,10 +195,17 @@ internal class PixelsView(context: Context) : View(context) {
         if (startedAt == NONE) startedAt = now
         val ms = now - startedAt
         val moves = ValueAnimator.areAnimatorsEnabled()
-        for (one in placed) paint(canvas, if (moves) one.look.color(ms) else one.look.still, one.places)
+        val held = if (moves) resting.value(now) else 1f
+        for (one in placed) paint(canvas, look(one.look, ms, held), one.places)
         val lit = markOpacity.value(now)
-        if (lit > 0f) for (one in marks) paint(canvas, CssMotion.fade(if (moves) one.look.color(ms) else one.look.still, lit), one.places)
-        if (moves) postInvalidateOnAnimation()
+        if (lit > 0f) for (one in marks) paint(canvas, CssMotion.fade(look(one.look, ms, held), lit), one.places)
+        if (moves && (held < 1f || resting.running(now) || markOpacity.running(now))) postInvalidateOnAnimation()
+    }
+
+    private fun look(group: PrivacyGroup, ms: Long, held: Float): Int = when {
+        held <= 0f -> group.color(ms)
+        held >= 1f -> group.still
+        else -> CssMotion.mix(group.color(ms), group.still, held)
     }
 
     private fun paint(canvas: Canvas, color: Int, places: FloatArray) {
@@ -198,5 +221,8 @@ internal class PixelsView(context: Context) : View(context) {
         /** The pixel the design's patch is centred on: the middle of the Start button its agent taps. */
         const val TAP_COLUMN = 12
         const val TAP_ROW = 38
+
+        /** How long the letters take to settle on the F, and to move again. */
+        private const val REST_MS = 400L
     }
 }
