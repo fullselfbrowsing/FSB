@@ -13,6 +13,7 @@ import okio.ByteString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -1232,6 +1233,41 @@ class BridgeClientTest {
         assertEquals(listOf<Long?>(null), trips.distinct())
         pongAt(1_200L, auth)
         assertTrue("$published", published.isEmpty())
+    }
+
+    @Test fun aResetWhileAnAnswerIsPublishedEndsOnTheReset() = pingTest("fsb-rt-reset-race") {
+        val auth = authed()
+        pingAt(1_000L)
+        val publishing = CountDownLatch(1)
+        val finish = CountDownLatch(1)
+        // The answer's publish is held half way, as a slow thread would be.
+        client.onRoundTrip = { ms ->
+            if (ms != null) {
+                publishing.countDown()
+                finish.await(2, TimeUnit.SECONDS)
+            }
+            trips += ms
+        }
+        trips.clear()
+        now.set(1_024L)
+        val pong = Thread { auth.events.onMessage(auth.socket, PONG) }.apply { start() }
+        val reset = Thread { client.unbind() }
+        try {
+            assertTrue(publishing.await(2, TimeUnit.SECONDS))
+            // An Unpair on another thread meanwhile: its null must not come before the old connection's answer
+            // (review IN-03).
+            reset.start()
+            reset.join(200)
+        } finally {
+            finish.countDown()
+            pong.join(2_000)
+            reset.join(2_000)
+        }
+        assertFalse(pong.isAlive)
+        assertFalse(reset.isAlive)
+        val seen = synchronized(trips) { trips.toList() }
+        assertEquals("$seen", 24L, seen.first())
+        assertNull("the handset ends on the reset: $seen", seen.last())
     }
 
     @Test fun pingEveryKeepsTheScheduler() {

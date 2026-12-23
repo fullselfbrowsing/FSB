@@ -64,8 +64,10 @@ class BridgeClient(
     var onAuthSocketOpened: () -> Unit = {}
     /**
      * The round trip in ms of each answered timed ping, the first `mcp:pong` after it (D-15), or null when the measure
-     * resets: a new connection, a drop, an unbind or a stop. Called on the fsb-phone scheduler thread or OkHttp's
-     * reader thread, never under the round trip's own lock.
+     * resets: a new connection, a drop, an unbind or a stop. An answer comes on OkHttp's reader thread; a reset on
+     * whichever thread ended the connection (the main thread, the observation thread, the fsb-phone thread or OkHttp's),
+     * under the client's lock. Both are called inside the round trip's own lock, so they reach it in the order they
+     * happened (review IN-03). It must not block, and must never take the client's lock or the ping's.
      */
     var onRoundTrip: (Long?) -> Unit = {}
     var onPaired: () -> Unit = {}
@@ -186,8 +188,8 @@ class BridgeClient(
      */
     @Volatile private var openedSocket: WebSocket? = null
     /**
-     * Guards [inFlight] and [sentAt], the one timed ping (D-15). The client's lock may be held when it is taken, never
-     * the other way round, and it is never held together with [pingLock].
+     * Guards [inFlight] and [sentAt], the one timed ping (D-15), and every [onRoundTrip] call. The client's lock may be
+     * held when it is taken, never the other way round, and it is never held together with [pingLock].
      */
     private val roundTripLock = Any()
     /** A timed ping waits for its `mcp:pong`. */
@@ -544,13 +546,18 @@ class BridgeClient(
             }
             return
         }
-        if (type == "mcp:pong" && pairingPurpose == null && generation == connectionGeneration) {
+        if (type == "mcp:pong" && pairingPurpose == null) {
             // The first pong after the timed ping is its answer, however long it took; a pong nobody waits for is
-            // ignored (D-15). It goes no further than the return below, as before.
-            val ms = synchronized(roundTripLock) {
-                if (!inFlight) null else (clock() - sentAt).also { inFlight = false }
+            // ignored (D-15). It goes no further than the return below, as before. The answer is published inside the
+            // lock a reset publishes its null in, and only while this socket is still the connection, so a reset on
+            // another thread is never followed by this socket's late answer (review IN-03).
+            synchronized(roundTripLock) {
+                if (inFlight && generation == connectionGeneration) {
+                    inFlight = false
+                    val ms = clock() - sentAt
+                    runCatching { onRoundTrip(ms) }
+                }
             }
-            if (ms != null) runCatching { onRoundTrip(ms) }
         }
         if (pairingPurpose != null || type == "mcp:pong") return
         val metered = type.startsWith("mcp:") && type != "mcp:ping"
@@ -725,8 +732,10 @@ class BridgeClient(
     private fun resetRoundTrip() {
         authedPingSocket = null
         openedSocket = null
-        synchronized(roundTripLock) { inFlight = false }
-        runCatching { onRoundTrip(null) }
+        synchronized(roundTripLock) {
+            inFlight = false
+            runCatching { onRoundTrip(null) }
+        }
     }
 
     private fun scheduleReconnect() {
