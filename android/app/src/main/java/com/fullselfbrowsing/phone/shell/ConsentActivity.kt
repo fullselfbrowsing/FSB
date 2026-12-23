@@ -326,13 +326,25 @@ class ConsentActivity : ComponentActivity() {
     }
 
     /**
-     * Resume agent was tapped on the notification over the lock screen: Android asks for the unlock, and this screen, with
-     * its own Resume agent, is what the owner then sees. Asked once the screen has a place in its task, or Android drops it.
+     * Resume agent was tapped on the notification over the lock screen: Android asks for the unlock, and with it the agent
+     * goes on and this screen leaves. Any app can open this one with the extra, so the service, which took the tap, says
+     * whether there is one to answer (`ResumeAsk`). Asked once the screen has a place in its task, or Android drops it.
      */
     private fun askUnlockFrom(intent: Intent?) {
         if (intent?.getBooleanExtra(EXTRA_UNLOCK, false) != true) return
         intent.removeExtra(EXTRA_UNLOCK)
-        window.decorView.post { getSystemService(KeyguardManager::class.java)?.requestDismissKeyguard(this, null) }
+        window.decorView.post {
+            getSystemService(KeyguardManager::class.java)?.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() = unlocked()
+
+                /** There was no lock left to open: the owner was quicker. */
+                override fun onDismissError() = unlocked()
+
+                private fun unlocked() {
+                    if (PhoneAccessibilityService.active?.resumeUnlocked() == true) moveTaskToBack(true)
+                }
+            })
+        }
     }
 
     private fun openRulesFrom(intent: Intent?) {

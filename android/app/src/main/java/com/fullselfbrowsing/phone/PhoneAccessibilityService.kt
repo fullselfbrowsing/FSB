@@ -57,6 +57,7 @@ import com.fullselfbrowsing.phone.indicator.AgentNotifier
 import com.fullselfbrowsing.phone.indicator.KillSwitch
 import com.fullselfbrowsing.phone.indicator.OverlayBadge
 import com.fullselfbrowsing.phone.indicator.RequestNotifier
+import com.fullselfbrowsing.phone.indicator.ResumeAsk
 import com.fullselfbrowsing.phone.indicator.VisualSession
 import com.fullselfbrowsing.phone.indicator.VolumeChord
 import com.fullselfbrowsing.phone.indicator.Attached
@@ -722,12 +723,13 @@ class PhoneAccessibilityService : AccessibilityService() {
     /**
      * Resume agent from the notification (quick task 261223-30e): it ends an interruption and the owner's pause, as the
      * Overview's button does. The agent can never press it: while either holds, the phone refuses all it would need to.
-     * On a locked phone it changes nothing, since anyone can reach a notification there: it opens the app, behind
-     * Android's own unlock, where the button is. The shade closes, or the owner's next touch on it would pause the agent
-     * again.
+     * On a locked phone it changes nothing yet, since anyone can reach a notification there: it opens the app, which asks
+     * Android for the unlock and then calls [resumeUnlocked]. The shade closes, or the owner's next touch on it would
+     * pause the agent again.
      */
     private fun resumeAgent() {
         if (locked()) {
+            resumeAsk.asked()
             runCatching {
                 startActivity(
                     Intent(this, ConsentActivity::class.java)
@@ -742,6 +744,15 @@ class PhoneAccessibilityService : AccessibilityService() {
         protectedSession.resume()
         pauseLatch.clearFromResumeControl()
         closeShade()
+    }
+
+    private val resumeAsk = ResumeAsk(SystemClock::elapsedRealtime)
+
+    /** The owner unlocked the phone for a Resume agent tapped over its lock screen. False when none was, or it is locked. */
+    internal fun resumeUnlocked(): Boolean {
+        if (locked() || !resumeAsk.take()) return false
+        resumeAgent()
+        return true
     }
 
     /** The notification shade closed. Before Android 12 there is no such action, and an app may still ask for it itself. */
