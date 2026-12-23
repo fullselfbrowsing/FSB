@@ -44,7 +44,9 @@ class SettingsPagesTest {
         val source = repoFile(file)
         val page = body(source, "internal fun TerminalPage(")
         assertTrue(page.contains("SettingsPage(status, SettingsCopy.NEARBY_TERMINAL, back, scroll) {"))
-        assertTrue(page.contains("LaunchedEffect(state) { if (state == CardState.NotPaired) back() }"))
+        assertTrue(page.contains("val closes = terminalCloses(state, binding != null)"))
+        assertTrue(page.contains("LaunchedEffect(closes) { if (closes) back() }"))
+        assertFalse(page.contains("if (state == CardState.NotPaired) back()"))
         assertTrue(page.contains("val facts = terminalFacts(state)"))
         assertTrue(page.contains("val roundTrip by HandsetState.roundTrip.collectAsState()"))
         assertTrue(body(source, "private fun RoundTrip(").contains("val words = cardRight(state, roundTrip) ?: return"))
@@ -71,6 +73,36 @@ class SettingsPagesTest {
         assertEquals("Reconnect automatically", SettingsCopy.RECONNECT)
         assertEquals("Reconnect", OverviewCopy.RECONNECT)
         assertEquals("No answer yet", SettingsCopy.NO_ANSWER)
+    }
+
+    /**
+     * Review WR-02: the activity made again with Nearby terminal open and FSB off. The panel's read of the binding has not
+     * landed on the first frames, so the state maps to Not paired; the page stays until the read says no binding is left.
+     */
+    @Test fun theTerminalPageDoesNotCloseBeforeTheBindingIsRead() {
+        val now = 1_000_000L
+        val later = now + 55L * 24 * 60 * 60 * 1000
+        fun state(binding: Pair<Long?, Boolean>?, bound: Boolean = false, serviceOn: Boolean = false): CardState {
+            val pairedButOff = OverviewCopy.pairedButOff(bound, serviceOn, binding?.first, binding?.second == true, now)
+            return connectionCard(bound, reconnecting = false, waiting = false, pairedButOff = pairedButOff)
+        }
+        // The first frames: nothing read yet, which looks like no pairing, and the page stays.
+        assertEquals(CardState.NotPaired, state(null))
+        assertFalse(terminalCloses(state(null), bindingRead = false))
+        // The read lands with a binding: FSB off, the page's own form, and it still stays.
+        val stored: Pair<Long?, Boolean> = later to true
+        assertEquals(CardState.FsbOff, state(stored))
+        assertFalse(terminalCloses(state(stored), bindingRead = true))
+        // The read lands with no binding, or an expired one: the page closes.
+        assertTrue(terminalCloses(state(null to false), bindingRead = true))
+        assertTrue(terminalCloses(state((now - 1L) to true), bindingRead = true))
+        // A binding forgotten from the terminal's side while FSB is on: Not paired, read, and the page closes as before.
+        assertTrue(terminalCloses(state(stored, serviceOn = true), bindingRead = true))
+        // Only Not paired closes it, read or not.
+        for (form in CardState.entries) {
+            assertFalse("$form", terminalCloses(form, bindingRead = false))
+            assertEquals("$form", form == CardState.NotPaired, terminalCloses(form, bindingRead = true))
+        }
     }
 
     /** T-13-26: the page takes the dial, the device id and the expiry from the host, and reads no secret or unlock. */

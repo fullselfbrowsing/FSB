@@ -97,6 +97,13 @@ internal fun terminalFacts(state: CardState): List<Fact> = when (state) {
 }
 
 /**
+ * Whether Nearby terminal closes itself: once no binding is left, and never before the panel has read the binding
+ * ([bindingRead]). Until that read lands, a stored binding with FSB off maps to Not paired for a frame or two, as when
+ * the activity is made again with the page open, and the page would close under the owner (review WR-02).
+ */
+internal fun terminalCloses(state: CardState, bindingRead: Boolean): Boolean = state == CardState.NotPaired && bindingRead
+
+/**
  * A fact's value (`SettingsTerminal.html` line 55): `font-size: 15px; line-height: 21px; font-weight: 400;
  * letter-spacing: 0.1px`, muted. Round trip, Paired over and Binding expires.
  */
@@ -128,7 +135,8 @@ private val PULSE = 16.dp
  * The host passes [dial], [deviceId], [binding] (its expiry and whether a secret exists) and [now], the panel's one
  * clock; the page reads nothing of the stored binding itself, and no secret. The host holds the 2 s ping while this
  * page shows (`WatchRoundTrip`, D-15), and [unpaired] is where it goes after an Unpair. A binding forgotten from the
- * terminal's side while the page is open turns the state to Not paired, and the page closes itself.
+ * terminal's side while the page is open turns the state to Not paired, and the page closes itself; [binding] still
+ * null, the panel's read not landed, is not that ([terminalCloses]).
  */
 @Composable
 internal fun TerminalPage(
@@ -155,7 +163,9 @@ internal fun TerminalPage(
     val read = deviceId != null
     val unpairable = binding?.second == true && deviceId != null
     var asking by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(state) { if (state == CardState.NotPaired) back() }
+    // Not before the panel's read of the binding lands: until then FSB off reads as Not paired (review WR-02).
+    val closes = terminalCloses(state, binding != null)
+    LaunchedEffect(closes) { if (closes) back() }
 
     SettingsPage(status, SettingsCopy.NEARBY_TERMINAL, back, scroll) {
         if (facts.isNotEmpty()) SettingsSection {
