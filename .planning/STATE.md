@@ -4,10 +4,10 @@ milestone: v1.0
 milestone_name: Whole architecture
 current_phase: 12
 current_phase_name: Onboarding
-status: executing
-stopped_at: Phase 12 (Onboarding) executed, 10 of 10 plans; 12-10 checked it on the Android 15 emulator and wrote the records. The deep code review and the verifier come next. Phase 11 waits for the owner's phone checks, Phase 10 for the owner's verification
-last_updated: "2026-12-22T20:05:00.000Z"
-last_activity: 2026-12-22 -- 12-10 executed: the onboarding checked on the Android 15 emulator against the owner's pictures, and the records written
+status: verifying
+stopped_at: Phase 12 (Onboarding) executed (10 of 10 plans), deep-reviewed with every finding fixed, checked twice more on the Android 15 emulator, and verified human_needed (53/54, no gaps); 15 by-hand checks are in 12-HUMAN-UAT.md. Phase 11 waits for the owner's phone checks, Phase 10 for the owner's verification
+last_updated: "2026-12-23T01:15:28.000Z"
+last_activity: 2026-12-22 -- Phase 12 reviewed and fixed (the review's 25 findings and 5 more), checked on the emulator by touch, and verified human_needed
 progress:
   total_phases: 12
   completed_phases: 9
@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 
 ## Current Position
 
-Phase: 12 (Onboarding) — 10 of 10 plans executed. The deep code review with its fixes, and the verifier, come next through `/gsd-execute-phase` (D-04). The phase then waits for the owner's phone checks in android/DEVICE-GAP.md, "Phase 12: the onboarding". Phase 11 (Redesign): all 12 plans executed, waits for the owner's phone checks. Phase 10 (One server) still waits for the owner's verification
+Phase: 12 (Onboarding) — 10 of 10 plans executed. The deep code review and its fixes are applied (12-REVIEW.md, 12-REVIEW-FIX.md), and verification is human_needed (12-VERIFICATION.md). The phase waits for the owner's 15 by-hand checks in 12-HUMAN-UAT.md and the phone checks in android/DEVICE-GAP.md, "Phase 12: the onboarding". Phase 11 (Redesign): all 12 plans executed, waits for the owner's phone checks. Phase 10 (One server) still waits for the owner's verification
 Plan: 10 of 10
-Status: Phase 12 executed; its code review is next. Phases 1 to 9 are complete. Phase 10's seven plans are executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md); eight by-hand checks are in 10-HUMAN-UAT.md. Phase 11 is executed and reviewed, checked on the Android 15 emulator only; its phone checks are in android/DEVICE-GAP.md, Phase 11. Phase 12 is checked on the Android 15 emulator only; its phone checks are in android/DEVICE-GAP.md, Phase 12. The milestone stays open on the audit gaps.
-Last activity: 2026-12-22 - 12-10: the onboarding checked on the Android 15 emulator (emulator-5584, started and stopped by the plan) at 384 x 832 and 360 x 640 dp in dark and light against the owner's pictures; the type and the resting planes fixed where they differed; the emulator restored; DEVICE-GAP, REQUIREMENTS, ROADMAP and STATE written. Nothing was installed on the S24
+Status: Phase 12 executed, reviewed and verified human_needed. Phases 1 to 9 are complete. Phase 10's seven plans are executed, the deep code review and its fixes applied (10-REVIEW.md, 10-REVIEW-FIX.md, 10-REVIEW-2.md, 10-REVIEW-FIX-2.md), and verification is human_needed (10-VERIFICATION.md); eight by-hand checks are in 10-HUMAN-UAT.md. Phase 11 is executed and reviewed, checked on the Android 15 emulator only; its phone checks are in android/DEVICE-GAP.md, Phase 11. Phase 12 is checked on the Android 15 emulator only, three times, the last two after the review's fixes and the last by touch; its by-hand checks are in 12-HUMAN-UAT.md and its phone checks in android/DEVICE-GAP.md, Phase 12. The milestone stays open on the audit gaps.
+Last activity: 2026-12-22 - Phase 12's deep code review, two reviewers with 25 findings (3 critical, 11 warnings, 11 info), all fixed, with X-01, the verifier's VG-01 and the emulator check's RG-01, SB-01 and DF-01; two more runs on the Android 15 emulator (emulator-5584, started, restored and stopped by each check), the second by touch with every check passing; the verifier's re-run human_needed at 53/54 with no gaps. Nothing was installed on the S24
 Progress: [██████████] 100%
 
 **Current Phase:** 12
@@ -180,7 +180,7 @@ Since quick task 261215-udk the vendored server is the head of an open upstream 
 
 A re-vendor brings back upstream's runtime-integrity.json and bundle list without qrcode, and the Chrome helper then refuses the build with invalid-source-package. test/phone-packaging.test.ts fails until qrcode is back in bundleDependencies (then npm install --package-lock-only) and FSB_WRITE_RUNTIME_INTEGRITY=1 regenerates the file (quick task 261215-uvm).
 
-Phase 12 waits for the owner's phone checks in android/DEVICE-GAP.md, "Phase 12: the onboarding". The flags below are raised for the owner, and nothing was changed for them.
+Phase 12 waits for the owner's checks in 12-HUMAN-UAT.md and android/DEVICE-GAP.md, "Phase 12: the onboarding". The flags below are raised for the owner. Two were settled by the code review, and the last five came from it.
 
 - Phase 12 owner flag: Done after Skip says "Tap Pair on Overview", but the unpaired Overview's button reads "Scan pairing QR" (the 2026-12-21 design).
 - Phase 12 owner flag: The README's pairing-page captures, in all 14 languages, still show the old pairing page.
@@ -190,10 +190,15 @@ Phase 12 waits for the owner's phone checks in android/DEVICE-GAP.md, "Phase 12:
 - Phase 12 owner flag: 12-08 removed the unpaired Overview's status line, so a failed Wi-Fi pairing no longer shows a line on Overview. It shows only on the Allow step's "Can’t find the computer".
 - Phase 12 owner flag: The eyebrows in title case read unusually in Spanish, French, Portuguese, Russian and Vietnamese (12-06).
 - Phase 12 owner flag: The new French and Korean strings use curly quotes where older strings use straight ones, and the Arabic pair phrase uses guillemets (12-06).
-- Phase 12 owner flag: "Don't pair" shows while a pairing request is in flight, as the design has it, but it cannot cancel the request. If the computer then accepts, the phone is paired while the onboarding shows Pair (12-07).
+- Phase 12, settled by the code review: "Don't pair", and every other way from Allow back to Pair, now withdraws a pairing in flight (D-24, CR-51, X-01). One window stays without a new frame: a computer that stored the binding just before the phone's close reached it lists that binding until it expires.
 - Phase 12 owner flag: Android's own words on Access follow stock Android, and Samsung names some differently, for example German "Eingabehilfe". The check is logged for the S24 in android/DEVICE-GAP.md, Phase 12 (12-06).
-- Phase 12 owner flag: At 360 x 640 dp each step is drawn at the largest size that fits, larger than the design's small pictures: Welcome at about .96 against .92, so its headline takes three lines where the picture has two; Access .77 against .73; Pair .74 against .73; Allow .78 against .74; the skipped Done at full size against .84. The pictures' rule for their sizes is not written down, so it was left as it is (12-10).
+- Phase 12, settled by the code review: at 360 x 640 dp the steps are drawn at the small pictures' own scales (CR-01, D-10 amended). Measured on the emulator: Welcome .923 with its headline in two lines, Access .733 to .736, Pair .729 and Allow .741.
 - Phase 12 owner flag: In right-to-left languages the rail moves to the left, but the cue's fill still grows from the left, as the design's CSS has it (`.cf{left:0}`). A reader of Hebrew or Arabic may expect it to grow from the right (12-10).
+- Phase 12 owner flag: An Unpair on the computer (`pair --phone --forget`) now unpairs a connected phone at the computer's next send to it, and a binding that runs out while connected does the same (VG-01). A phone forgotten while offline is not told: the computer refuses it with the same close a slow handshake gets, so it keeps reconnecting until it is unpaired on the phone. Telling them apart needs a server change, its own pull request to FSB main (12-HUMAN-UAT.md item 1).
+- Phase 12 owner flag: On Android 11 and 12 the onboarding's window is FLAG_SECURE while a read code is frozen in the finder, so for those seconds the owner's own screenshot is blocked too (IN-58). Android 13 and later are unchanged.
+- Phase 12 owner flag: A code the computer refuses now reads "This code expired" (IN-54), and so do the computer's other 1008 turn-aways of a pairing socket, such as a first frame that arrives too late. Closes with 1011 and 1013 still read "Can't find the computer"; better words for them would need new strings.
+- Phase 12 owner flag: A camera refused for good before this build, or blocked by device policy, offers Allow camera without the link to App info (IN-55).
+- Phase 12 owner flag: In a window shorter than the design's smallest size, such as a split screen, the fixed header, rail and cue draw over a step's scrolled content. SB-01 keeps a focused control clear of them.
 
 ### Quick Tasks Completed
 
@@ -251,6 +256,6 @@ Phase 12 waits for the owner's phone checks in android/DEVICE-GAP.md, "Phase 12:
 
 ## Session Continuity
 
-Last session: 2026-12-22T20:05:00.000Z
-Stopped at: 12-10 executed; Phase 12 has 10 of 10 plans executed
-Resume file: None. Resume at Phase 12's deep code review and its fixes, then the verifier, through /gsd-execute-phase (D-04)
+Last session: 2026-12-23T01:15:28.000Z
+Stopped at: Phase 12 executed, reviewed and fixed, checked on the emulator, and verified human_needed
+Resume file: None. Phase 12 waits for the owner's by-hand checks (12-HUMAN-UAT.md) and their decision on VG-01's limit; run /gsd-verify-work 12 with the owner when they do them
