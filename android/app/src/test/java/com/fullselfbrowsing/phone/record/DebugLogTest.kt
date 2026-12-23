@@ -130,7 +130,7 @@ class DebugLogTest {
         }
         // Every reason the agent is stopped for is one of the app's own sentences.
         for (call in Regex("""stopAgent\(([^)]*)""").findAll(service).map { it.groupValues[1] }) {
-            assertTrue(call, call.isEmpty() || call.startsWith("KillSwitch.") || call in setOf("explanation", "reason", "when (code") || call.contains("reason: String"))
+            assertTrue(call, call.isEmpty() || call.startsWith("KillSwitch.") || call in setOf("explanation", "reason", "if (code == \"advanced_protection\"") || call.contains("reason: String"))
         }
     }
 }

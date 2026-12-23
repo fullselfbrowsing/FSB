@@ -32,7 +32,9 @@ import kotlinx.coroutines.withContext
  *    warning colour when nothing but Overview's Kill is left (`SettingsAgentMuted.html`);
  * 2. Approvals: the Approval timeout menu and its note;
  * 3. Locked phone: Allow agent to wake phone, the Privacy screen under it, which waits for it, and the waking note
- *    (`SettingsAgentLocked.html` draws both on);
+ *    (`SettingsAgentLocked.html` draws both on). Waking is drawn on only while FSB can also unlock the phone, with why
+ *    not under it, and turning it on asks for the lock screen PIN, which [addPin] opens the Vault tab for (quick task
+ *    261223-30e);
  * 4. Calls: Action change reports and its note;
  * 5. Screenshot detail (D-02, UD-4), with no heading of its own: drawn as Session replay's Detail menu, its items saying
  *    only how wide the picture is, since a sharper screenshot costs tokens, not storage; then the screenshot hint;
@@ -40,7 +42,7 @@ import kotlinx.coroutines.withContext
  * 7. Open accessibility settings: an accent row, as the HTML draws it (D-05 over D-20's "secondary button").
  */
 @Composable
-internal fun AgentPage(status: String, scroll: ScrollState, back: () -> Unit, priceAs: () -> Unit) {
+internal fun AgentPage(status: String, scroll: ScrollState, back: () -> Unit, addPin: () -> Unit, priceAs: () -> Unit) {
     val context = LocalContext.current
     // Writes hold the application's context, so nothing of the page is held while one runs.
     val app = context.applicationContext
@@ -49,6 +51,9 @@ internal fun AgentPage(status: String, scroll: ScrollState, back: () -> Unit, pr
     // Whether the agent notification, and its Kill, can show; null until the system has been asked.
     val notificationShows = agentNotificationShows()
     val (read, model) = savedPriceAs()
+    // Whether FSB would wake the phone, not only what is stored, and whether its question is open.
+    val waking = wakeState(phone)
+    var asking by rememberSaveable { mutableStateOf(false) }
 
     SettingsPage(status, SettingsCopy.AGENT, back, scroll) {
         SettingsSection {
@@ -75,12 +80,17 @@ internal fun AgentPage(status: String, scroll: ScrollState, back: () -> Unit, pr
         SettingsSection {
             GroupHeading(SettingsCopy.LOCKED_PHONE)
             SettingsCard {
-                SwitchRow(SettingsCopy.WAKE, phone.wakeForAgent) { on ->
-                    scope.settingsWrite { SettingsWrites.phone(app) { it.copy(wakeForAgent = on) } }
+                SwitchRow(SettingsCopy.WAKE, waking.on, note = waking.note) { on ->
+                    when {
+                        !on -> WakeSwitch.turnOff(app)
+                        // It stays off until FSB has the PIN that opens this phone.
+                        WakeSwitch.needsPin(app) -> asking = true
+                        else -> scope.settingsWrite { SettingsWrites.phone(app) { it.copy(wakeForAgent = true) } }
+                    }
                 }
                 CardDivider()
                 // Off with waking, and back as it was when waking is turned on again: the owner's own choice is kept.
-                SwitchRow(SettingsCopy.COVER, phone.coversApp, enabled = phone.wakeForAgent, note = SettingsCopy.COVER_NOTE, waits = true) { on ->
+                SwitchRow(SettingsCopy.COVER, waking.on && phone.privacyScreen, enabled = waking.on, note = SettingsCopy.COVER_NOTE, waits = true) { on ->
                     scope.settingsWrite { SettingsWrites.phone(app) { it.copy(privacyScreen = on) } }
                 }
             }
@@ -123,6 +133,14 @@ internal fun AgentPage(status: String, scroll: ScrollState, back: () -> Unit, pr
                     openPage(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
             }
+        }
+    }
+
+    if (asking) {
+        ConfirmPanel(SettingsCopy.WAKE_ASK_TITLE, waking.question, waking.action, tone = colors.primary,
+            refusal = SettingsCopy.WAKE_NOT_NOW, cancel = { asking = false }) {
+            asking = false
+            addPin()
         }
     }
 }

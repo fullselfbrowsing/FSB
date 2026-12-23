@@ -151,6 +151,20 @@ describe('phone refusal words through the real formatter', () => {
     }
   });
 
+  test('a locked phone says it stopped nothing, and why FSB did not unlock it', () => {
+    // Quick task 261223-30e. One code, three reasons: waking is off, no PIN is saved, or the saved one failed.
+    const named = new Map([...source.matchAll(NAMED)].map((match) => [match[1], { why: kotlinString(match[2]), next: kotlinString(match[3]) }]));
+    const off = entries.find((candidate) => candidate.code === 'locked');
+    for (const words of [off, named.get('LOCKED_NO_PIN'), named.get('LOCKED_PIN_FAILED')]) {
+      assert.ok(words, 'a reason for a locked phone is missing');
+      const text = textOf({ success: false, errorCode: 'locked', error: words.why, recoveryHint: words.next });
+      assert.ok(text.includes(words.why), text);
+      assert.ok(text.includes(words.next), text);
+      assert.ok(words.why.endsWith('The agent is still on and the phone is still paired.'), words.why);
+      assert.ok(!text.includes(GENERIC), text);
+    }
+  });
+
   test('vault_unavailable names the unlocks the vault accepts, since a face unlock can open the phone and not its key', () => {
     // Quick task 261216-pn6, review WR-02. The server prints its own next step for this code, which sends the
     // agent to a browser Vault page, so the phone's step has to end the reason.
@@ -160,7 +174,7 @@ describe('phone refusal words through the real formatter', () => {
     assert.ok(text.includes(`Why: ${entry.why}`), text);
     assert.ok(entry.why.includes('face unlock'), entry.why);
     assert.ok(
-      entry.why.endsWith('Ask the user to unlock the phone with its PIN, pattern, password or fingerprint before any other call, since a call on a locked phone stops the agent.'),
+      entry.why.endsWith('Ask the user to unlock the phone with its PIN, pattern, password or fingerprint.'),
       entry.why,
     );
   });

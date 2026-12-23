@@ -270,8 +270,7 @@ class VaultSafetyTest {
         // names the unlocks that do, and still ends with the owner's step.
         val unavailable = ResultWords.wordsFor("vault_unavailable")
         assertTrue(unavailable.why.contains("such as face unlock on some phones"))
-        assertTrue(unavailable.why.endsWith("Ask the user to unlock the phone with its PIN, pattern, password or fingerprint before any " +
-            "other call, since a call on a locked phone stops the agent."))
+        assertTrue(unavailable.why.endsWith("Ask the user to unlock the phone with its PIN, pattern, password or fingerprint."))
         assertTrue(unavailable.next.contains("PIN, pattern, password or fingerprint"))
         // Review 2 IN-04: the probe now sends these two for a vault the owner must act on, so their step ends the
         // reason too.

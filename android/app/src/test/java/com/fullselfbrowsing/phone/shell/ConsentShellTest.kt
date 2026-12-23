@@ -216,7 +216,7 @@ class ConsentShellTest {
         // onboarding stays on its step.
         val consent = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/ConsentActivity.kt").readText()
         val newIntent = consent.substringAfter("override fun onNewIntent(intent: Intent) {").substringBefore("\n    }\n")
-        assertEquals(listOf("super.onNewIntent(intent)", "setIntent(intent)", "openRulesFrom(intent)"),
+        assertEquals(listOf("super.onNewIntent(intent)", "setIntent(intent)", "openRulesFrom(intent)", "askUnlockFrom(intent)"),
             newIntent.lines().map { it.trim() }.filter { it.isNotEmpty() })
         assertEquals("if (intent?.getBooleanExtra(AppAccess.EXTRA_OPEN_RULES, false) == true) rulesRequest += 1",
             consent.substringAfter("private fun openRulesFrom(intent: Intent?) {").substringBefore("\n    }\n").trim())

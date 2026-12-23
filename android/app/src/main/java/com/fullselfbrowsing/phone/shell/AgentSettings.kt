@@ -3,6 +3,7 @@ package com.fullselfbrowsing.phone.shell
 import android.content.Context
 import com.fullselfbrowsing.phone.bridge.HandleResult
 import com.fullselfbrowsing.phone.indicator.PillPosition
+import com.fullselfbrowsing.phone.session.WakeReady
 import org.json.JSONObject
 
 /**
@@ -21,6 +22,8 @@ internal class AgentSettings(
     private val context: Context,
     /** The owner's app rules: the default, and each app set apart from it. */
     private val rules: () -> Map<String, Any>,
+    /** Whether FSB would wake the phone now, not only what the switch stores. */
+    private val waking: () -> Boolean = { WakeReady.read(context) == WakeReady.On },
 ) {
     private class Stored(val look: PhoneAppearance, val phone: PhoneSettings)
 
@@ -55,7 +58,7 @@ internal class AgentSettings(
         Entry("storageMb", INTEGER, PhoneSettings.STORAGE_CHOICES, { it.phone.storageMb }),
         Entry("volumeKill", BOOLEAN, read = { it.phone.volumeKill }),
         Entry("approvalSeconds", INTEGER, PhoneSettings.APPROVAL_CHOICES, { it.phone.approvalSeconds }),
-        Entry("wakeForAgent", BOOLEAN, read = { it.phone.wakeForAgent }),
+        Entry("wakeForAgent", BOOLEAN, read = { waking() }),
         Entry("privacyScreen", BOOLEAN, read = { it.phone.privacyScreen }),
         Entry("autoUnlock", BOOLEAN, read = { PhoneSettings.autoUnlock(context) }),
         Entry("usageReports", BOOLEAN, read = { it.phone.usageReports }),

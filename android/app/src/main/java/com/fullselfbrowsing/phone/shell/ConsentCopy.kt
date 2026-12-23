@@ -26,7 +26,6 @@ internal object ConsentCopy {
     val STOPPED_BODY: String get() = words(R.string.consent_stopped_body)
     val STOPS_ON_ITS_OWN: String get() = words(R.string.consent_stops_on_its_own)
     val STOPS_PROTECTION: String get() = words(R.string.consent_stops_protection)
-    val STOPS_LOCKED: String get() = words(R.string.consent_stops_locked)
     val STOPS_LOST: String get() = words(R.string.consent_stops_lost)
     val STOPS_INSTRUCTIONS: String get() = words(R.string.consent_stops_instructions)
     val PAIR_AGAIN: String get() = words(R.string.consent_pair_again)

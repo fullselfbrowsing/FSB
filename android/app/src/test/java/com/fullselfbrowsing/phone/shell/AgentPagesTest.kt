@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.shell
 
+import com.fullselfbrowsing.phone.session.WakeReady
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -59,11 +60,41 @@ class AgentPagesTest {
         assertEquals("Kill", SettingsCopy.KILL)
     }
 
+    /**
+     * Quick task 261223-30e: waking is drawn on only while FSB can unlock the phone, with why not under it, and turning it
+     * on asks for the PIN first. The switch itself never changes before the PIN is there.
+     */
+    @Test fun turningWakingOnAsksForThePin() {
+        val agent = body(repoFile("$shell/AgentPages.kt"), "internal fun AgentPage(")
+        val row = agent.substring(agent.indexOf("SwitchRow(SettingsCopy.WAKE, waking.on, note = waking.note) { on ->"), agent.indexOf("CardDivider()", agent.indexOf("SettingsCopy.WAKE,")))
+        val steps = listOf("!on -> WakeSwitch.turnOff(app)", "WakeSwitch.needsPin(app) -> asking = true",
+            "else -> scope.settingsWrite { SettingsWrites.phone(app) { it.copy(wakeForAgent = true) } }").map(row::indexOf)
+        assertTrue("$steps", steps.all { it >= 0 })
+        assertEquals(steps.sorted(), steps)
+        assertTrue(agent.contains("ConfirmPanel(SettingsCopy.WAKE_ASK_TITLE, waking.question, waking.action, tone = colors.primary,"))
+        assertTrue(agent.contains("refusal = SettingsCopy.WAKE_NOT_NOW, cancel = { asking = false }) {\n            asking = false\n            addPin()"))
+
+        val drawn = WakeReady.entries.associateWith { WakeState(it) }
+        assertEquals(listOf(WakeReady.On), drawn.filterValues { it.on }.keys.toList())
+        assertEquals(mapOf(WakeReady.On to null, WakeReady.Off to null, WakeReady.NeedsPin to SettingsCopy.WAKE_NO_PIN,
+            WakeReady.PinFailed to SettingsCopy.WAKE_PIN_FAILED), drawn.mapValues { it.value.note })
+        // No PIN yet, one in the vault, and one that failed: the question says which, and its button where it leads.
+        assertEquals(SettingsCopy.WAKE_ASK to "Add PIN", WakeState(WakeReady.Off).let { it.question to it.action })
+        assertEquals(SettingsCopy.WAKE_ASK_SAVED to "Open vault", WakeState(WakeReady.NeedsPin, saved = true).let { it.question to it.action })
+        assertEquals(SettingsCopy.WAKE_ASK_FAILED to "Open vault", WakeState(WakeReady.PinFailed, saved = true).let { it.question to it.action })
+        // It reads no PIN: the vault's index says whether one is saved, off the main thread.
+        val switch = repoFile("$shell/WakeSwitch.kt")
+        assertTrue(switch.contains("VaultStore.index(context).devicePins.isNotEmpty()"))
+        assertTrue(switch.contains("withContext(Dispatchers.IO) { WakeSwitch.read(context) }"))
+        assertTrue(switch.contains("fun turnOff(context: Context) = VaultStore.stopUnlocking(context) {}"))
+        for (never in listOf("LockPinVault", "allowUnlocking(", "saveAutoUnlock(", "Log.")) assertFalse(never, switch.contains(never))
+    }
+
     /** Quick task 261222-me6: shown off and not pressable while waking is off, and the stored choice is not lost by it. */
     @Test fun thePrivacyScreenWaitsForWaking() {
         val agent = body(repoFile("$shell/AgentPages.kt"), "internal fun AgentPage(")
         val card = agent.substring(agent.indexOf("GroupHeading(SettingsCopy.LOCKED_PHONE)"), agent.indexOf("CardNote(SettingsCopy.WAKE_HINT)"))
-        assertTrue(card.contains("SwitchRow(SettingsCopy.COVER, phone.coversApp, enabled = phone.wakeForAgent, note = SettingsCopy.COVER_NOTE, waits = true) { on ->"))
+        assertTrue(card.contains("SwitchRow(SettingsCopy.COVER, waking.on && phone.privacyScreen, enabled = waking.on, note = SettingsCopy.COVER_NOTE, waits = true) { on ->"))
         assertEquals(1, Regex(Regex.escape("CardDivider()")).findAll(card).count())
         assertEquals("Privacy screen", SettingsCopy.COVER)
         assertEquals("Hides the app while the agent works", SettingsCopy.COVER_NOTE)

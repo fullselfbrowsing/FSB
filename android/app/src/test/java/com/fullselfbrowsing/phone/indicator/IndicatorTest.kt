@@ -418,7 +418,7 @@ class IndicatorTest {
         // already past its check finishes before the stop goes on to remove it.
         assertTrue(repost.contains("synchronized(notificationLock) {"))
         assertTrue(repost.indexOf("synchronized(notificationLock)") < repost.indexOf("active === this"))
-        val refresh = service.substringAfter("private fun refreshNotification() {").substringBefore("\n    }\n")
+        val refresh = service.substringAfter("internal fun refreshNotification() {").substringBefore("\n    }\n")
         assertTrue(refresh.indexOf("synchronized(notificationLock) {") in 0 until refresh.indexOf("notifier.refresh()"))
         assertTrue(stop.contains("synchronized(notificationLock) { supervisor.selfDisabled = true }"))
         assertTrue(stop.indexOf("synchronized(notificationLock)") < stop.indexOf("stopForeground(STOP_FOREGROUND_REMOVE)"))
@@ -443,8 +443,48 @@ class IndicatorTest {
         val status = notifier.substringAfter("private fun statusNotification(): Notification {").substringBefore("\n    }\n")
         // Review B-WR-06: by the arguments, in order, however the call is wrapped.
         val call = Regex("""notificationState\(\s*HandsetState\.bound\.value,\s*HandsetState\.reconnecting\.value,\s*""" +
-            """HandsetState\.paused\.value,\s*HandsetState\.waiting\.value\s*\)""")
+            """HandsetState\.paused\.value,\s*HandsetState\.waiting\.value,\s*interrupted\s*\)""")
         assertTrue(call.containsMatchIn(status))
+        assertTrue(status.contains("val interrupted = HandsetState.interrupted.value"))
+    }
+
+    @Test
+    fun aWaitingAgentIsResumedFromTheNotification() {
+        // Quick task 261223-30e: the owner of a phone that locked under their touch need not find the Overview.
+        val booleans = listOf(true, false)
+        for (bound in booleans) for (reconnecting in booleans) for (paused in booleans) for (interrupted in booleans) for (waiting in booleans) {
+            val said = notificationState(bound, reconnecting, paused, waiting, interrupted)
+            val resumes = notificationResumes(bound, reconnecting, paused, interrupted)
+            // The button is there exactly while the line says the agent waits for it.
+            assertEquals("$bound $reconnecting $paused $interrupted $waiting", said == "Agent paused", resumes)
+        }
+        assertEquals("Agent paused", notificationState(bound = true, reconnecting = true, paused = false, interrupted = true))
+        assertEquals("Waiting to pair", notificationState(bound = false, reconnecting = false, paused = true, interrupted = true))
+
+        val notifier = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/AgentNotifier.kt").readText()
+        val status = notifier.substringAfter("private fun statusNotification(): Notification {").substringBefore("\n    }\n")
+        assertTrue(status.contains("Intent(service, service.javaClass).setAction(KillSwitch.RESUME)"))
+        assertTrue(status.contains("setViewVisibility(R.id.agent_resume, if (resumes) View.VISIBLE else View.GONE)"))
+        assertTrue(status.contains("setOnClickPendingIntent(R.id.agent_resume, resume)"))
+        assertTrue(status.contains("if (resumes) builder.addAction(action(OverviewCopy.RESUME, resume)"))
+        // Kill is there whatever the agent is doing.
+        assertTrue(status.contains("builder.addAction(action(OverviewCopy.KILL, kill).build())"))
+        assertTrue(notifier.contains("private const val RESUME_REQUEST = 8\n"))
+        val layout = repoFile("android/app/src/main/res/layout/notification_agent.xml").readText()
+        assertTrue(layout.indexOf("@+id/agent_resume\"") in 0 until layout.indexOf("@+id/agent_kill\""))
+
+        val service = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt").readText()
+        val branch = service.substringAfter("if (intent?.action == KillSwitch.RESUME) {").substringBefore("\n        }\n")
+        assertTrue(branch.contains("if (active === this) resumeAgent()"))
+        assertTrue(branch.indexOf("resumeAgent()") in 0 until branch.indexOf("stopSelf(startId)"))
+        // On a locked phone it resumes nothing: whoever holds it may not be the owner. It opens the app, which asks for the unlock.
+        val resume = service.substringAfter("private fun resumeAgent() {").substringBefore("\n    }\n")
+        val behind = resume.substringAfter("if (locked()) {").substringBefore("\n        }\n")
+        assertTrue(behind.contains("putExtra(ConsentActivity.EXTRA_UNLOCK, true)"))
+        assertTrue(behind.trimEnd().endsWith("return"))
+        assertFalse(behind.contains("resume()") || behind.contains("clearFromResumeControl"))
+        val after = resume.substringAfter("\n        }\n")
+        for (step in listOf("protectedSession.resume()", "pauseLatch.clearFromResumeControl()", "closeShade()")) assertTrue(step, after.contains(step))
     }
 
     private fun repoFile(relative: String): File {

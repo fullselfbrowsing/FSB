@@ -190,14 +190,24 @@ class PhoneSettingsTest {
         assertTrue(PhoneSettings(wakeForAgent = true, privacyScreen = true).coversApp)
     }
 
-    @Test fun letTheAgentUnlockIsStoredByItselfAndASaveInSettingsNeverTouchesIt() {
-        // Phase 11, step 8: the switch moved to the Vault tab, in every build, and acts at once.
+    @Test fun wakingAndUnlockingAreOneChoice() {
+        // Quick task 261223-30e: whichever switch the owner touches, both are stored, and nothing else is.
+        PhoneSettings(reconnect = false, privacyScreen = true).save(context)
         assertTrue(PhoneSettings.saveAutoUnlock(context, true))
         assertTrue(PhoneSettings.autoUnlock(context))
+        assertEquals(PhoneSettings(reconnect = false, privacyScreen = true, wakeForAgent = true), PhoneSettings.read(context))
+        assertTrue(PhoneSettings.saveAutoUnlock(context, false))
+        assertFalse(PhoneSettings.autoUnlock(context))
+        assertEquals(PhoneSettings(reconnect = false, privacyScreen = true), PhoneSettings.read(context))
+    }
+
+    @Test fun aSaveInSettingsKeepsTheUnlockAndOneLeftOnAloneReadsOff() {
+        // Phase 11, step 8: Settings never writes the unlock.
+        PhoneSettings.saveAutoUnlock(context, true)
         PhoneSettings(reconnect = false, wakeForAgent = true).save(context)
         assertTrue(PhoneSettings.autoUnlock(context))
-        assertEquals(PhoneSettings(reconnect = false, wakeForAgent = true), PhoneSettings.read(context))
-        assertTrue(PhoneSettings.saveAutoUnlock(context, false))
+        // An earlier build could store the unlock on with waking off. FSB keeps no copy of the PIN for it (copyAllowed).
+        PhoneSettings(wakeForAgent = false).save(context)
         assertFalse(PhoneSettings.autoUnlock(context))
     }
 

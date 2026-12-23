@@ -28,8 +28,9 @@ internal data class PhoneSettings(
     /** The short edge of the agent's screenshot, in pixels. A smaller screen is never scaled up. */
     val screenshotPx: Int = 720,
     /**
-     * Allow agent to wake phone: a call that needs the screen wakes an asleep or locked phone into a protected session
-     * instead of stopping the agent (quick task 261216-j18).
+     * Allow agent to wake phone, as stored: a call that needs the screen wakes an asleep or locked phone into a protected
+     * session instead of being refused (quick task 261216-j18). Whether FSB does it is
+     * [com.fullselfbrowsing.phone.session.WakeReady]'s to say, since it wakes only a phone it can unlock.
      */
     val wakeForAgent: Boolean = false,
     /**
@@ -57,7 +58,7 @@ internal data class PhoneSettings(
     /** [approvalSeconds] in milliseconds. */
     val approvalMs: Long get() = approvalSeconds * 1000L
 
-    /** Whether a protected session goes behind the privacy screen. */
+    /** Whether a protected session goes behind the privacy screen. Asked by one under way, so waking is on. */
     val coversApp: Boolean get() = wakeForAgent && privacyScreen
 
     fun save(context: Context) {
@@ -136,15 +137,22 @@ internal data class PhoneSettings(
 
         /**
          * Let the agent unlock this phone: FSB enters the phone's own PIN on the lock screen when it wakes a
-         * securely-locked phone (quick task 261216-tr0). Off until the owner turns it on, and effective only with
-         * [PhoneSettings.wakeForAgent] on. The Vault tab's switch, which acts at once, is its only writer, so it is kept
-         * beside these choices and out of the Settings draft: a Save there can never put an older value back.
+         * securely-locked phone (quick task 261216-tr0). Off until the owner turns it on, and off whenever
+         * [PhoneSettings.wakeForAgent] is: the two are one choice (quick task 261223-30e), so one left on alone by an
+         * earlier build reads as off. It is kept beside these choices and out of [save], so a Settings write can never put
+         * an older value back.
          */
-        fun autoUnlock(context: Context): Boolean = orDefault(false) { prefs(context).getBoolean(AUTO_UNLOCK, false) }
+        fun autoUnlock(context: Context): Boolean =
+            orDefault(false) { prefs(context).getBoolean(AUTO_UNLOCK, false) } &&
+                orDefault(false) { prefs(context).getBoolean(WAKE_FOR_AGENT, false) }
 
-        /** Stores [autoUnlock], committed before it returns; false when it could not be. */
-        fun saveAutoUnlock(context: Context, on: Boolean): Boolean =
-            prefs(context).edit().putBoolean(AUTO_UNLOCK, on).commit()
+        /**
+         * Stores [autoUnlock] and Allow agent to wake phone together, in one commit, before it returns; false when it
+         * could not be. Under [SettingsWrites.lock], so a Settings write under way cannot put the old waking back.
+         */
+        fun saveAutoUnlock(context: Context, on: Boolean): Boolean = synchronized(SettingsWrites.lock) {
+            prefs(context).edit().putBoolean(AUTO_UNLOCK, on).putBoolean(WAKE_FOR_AGENT, on).commit()
+        }
 
         /** One typed read, or [fallback] when it throws, as a value of another type makes it. */
         private inline fun <T> orDefault(fallback: T, read: () -> T): T =

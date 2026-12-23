@@ -59,7 +59,7 @@ class BridgeSystemScreenTest {
     }
 
     @Test
-    fun aLockedPhoneOrALostPairingStillStopsTheAgent() {
+    fun aLockedPhoneIsRefusedAsLockedAndALostPairingStillStopsTheAgent() {
         for ((context, code) in listOf(
             ActionContext(packageName = permissions, foreground = "com.example.mail", locked = true) to "locked",
             ActionContext(packageName = permissions, foreground = "com.example.mail", pairingLost = true) to "pairing_lost",
@@ -69,8 +69,9 @@ class BridgeSystemScreenTest {
             val stops = mutableListOf<String>()
             client.onRefusal = { stops += it }
             assertEquals(code, client.handle(frame("click", """{"ref":"e4"}""")).errorCode)
+            // The service acts on what onRefusal hears, and locked is not among it (AppAccessStopsTest).
             assertEquals(listOf(code), stops)
-            assertTrue(supervisor.selfDisabled)
+            assertEquals(code == "pairing_lost", supervisor.selfDisabled)
         }
     }
 }

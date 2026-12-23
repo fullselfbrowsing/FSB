@@ -416,7 +416,7 @@ class ShellScreenTest {
         assertTrue(panel.contains("var settings by rememberSaveable(stateSaver = SettingsStack.Saver) { mutableStateOf(SettingsStack.home()) }"))
         assertTrue(panel.contains("val settingsPages = rememberSaveableStateHolder()"))
         assertTrue(panel.contains("if (name == \"Settings\" && tab == \"Settings\") settings = settingsPages.settle(settings, SettingsStack.home())"))
-        assertTrue(panel.contains("SettingsHost(settings, settingsPages, { settings = it }, status, binding, now, pairedButOff, scan, guide)"))
+        assertTrue(panel.contains("SettingsHost(settings, settingsPages, { settings = it }, status, binding, now, pairedButOff, scan,\n"))
         assertTrue(panel.contains("guide: () -> Unit = {}"))
         assertFalse(panel.contains("guided"))
         // Each tab keeps its own place on its page.

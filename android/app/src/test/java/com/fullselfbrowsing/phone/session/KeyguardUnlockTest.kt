@@ -197,8 +197,11 @@ class KeyguardUnlockTest {
     @Test
     fun onlyThePinFilesNameTheLockPinVault() {
         // The real PIN's name stays inside the copy's own file, the port that reads it, the Settings row that shows its
-        // status, and the vault store whose reconcile is the copy's one writer (quick task 261216-tr0, plan 2).
-        val allowed = setOf("LockPinVault.kt", "AndroidKeyguardUnlock.kt", "LockPinRow.kt", "VaultStore.kt")
+        // status, and the vault store whose reconcile is the copy's one writer (quick task 261216-tr0, plan 2). WakeReady
+        // asks whether there is one that has not failed, and never for the PIN (quick task 261223-30e).
+        val allowed = setOf("LockPinVault.kt", "AndroidKeyguardUnlock.kt", "LockPinRow.kt", "VaultStore.kt", "WakeReady.kt")
+        assertEquals(setOf("has", "breakerTripped"),
+            Regex("LockPinVault\\.(\\w+)\\(").findAll(main("session/WakeReady.kt")).map { it.groupValues[1] }.toSet())
         val naming = repoFile("android/app/src/main/java").walk()
             .filter { it.isFile && it.extension == "kt" }
             .filter { val text = it.readText(); text.contains("LockPinVault") || text.contains("lockpin") }

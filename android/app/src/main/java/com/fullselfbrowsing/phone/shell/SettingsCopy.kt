@@ -200,6 +200,16 @@ internal object SettingsCopy {
     val CHANGES_HINT: String get() = words(R.string.settings_changes_hint)
     val WAKE: String get() = words(R.string.settings_wake)
     val WAKE_HINT: String get() = words(R.string.settings_wake_hint)
+    /** Why waking is off though it was turned on, and the question that turning it on asks (quick task 261223-30e). */
+    val WAKE_NO_PIN: String get() = words(R.string.settings_wake_no_pin)
+    val WAKE_PIN_FAILED: String get() = words(R.string.settings_wake_pin_failed)
+    val WAKE_ASK_TITLE: String get() = words(R.string.settings_wake_ask_title)
+    val WAKE_ASK: String get() = words(R.string.settings_wake_ask)
+    val WAKE_ASK_SAVED: String get() = words(R.string.settings_wake_ask_saved)
+    val WAKE_ASK_FAILED: String get() = words(R.string.settings_wake_ask_failed)
+    val WAKE_ADD_PIN: String get() = words(R.string.settings_wake_add_pin)
+    val WAKE_OPEN_VAULT: String get() = words(R.string.settings_wake_open_vault)
+    val WAKE_NOT_NOW: String get() = words(R.string.settings_wake_not_now)
     /** The privacy screen, which hides the app while the agent works on a phone it woke (quick task 261222-me6). */
     val COVER: String get() = words(R.string.settings_cover)
     val COVER_NOTE: String get() = words(R.string.settings_cover_note)

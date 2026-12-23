@@ -10,8 +10,8 @@ package com.fullselfbrowsing.phone.act
  * None of the sentences says "not found", "timeout" or another phrase the server reads in `error` as a
  * different failure; ResultWordsTest holds that. Each entry stays one `"code" to Words("why", "next"),` of
  * plain literals, as do the named [Words] values, which the server's phone-refusal-words test reads from this
- * file. Any call on a locked phone stops the agent and removes its pairing, so a sentence that names a lock
- * asks for the unlock before any other call.
+ * file. A phone that FSB cannot wake refuses every call that needs the screen until its owner unlocks it, so a
+ * sentence that names a lock asks for the unlock.
  */
 object ResultWords {
     class Words(val why: String, val next: String)
@@ -21,7 +21,19 @@ object ResultWords {
     /** For a code this table does not name, so that no refusal reaches the agent without a reason. */
     val GENERAL = Words(
         "The phone refused this call.",
-        "Call list_browsers to check the phone is still connected, and if it may be locked ask the user to unlock it before any other call. Then call get_page_snapshot and decide whether to retry.",
+        "Call list_browsers to check the phone is still connected, and if it may be locked ask the user to unlock it. Then call get_page_snapshot and decide whether to retry.",
+    )
+
+    /** locked with Allow agent to wake phone on and no PIN that FSB can type: the switch then reads off in the app. */
+    val LOCKED_NO_PIN = Words(
+        "The phone is locked and FSB has no PIN to unlock it with, so nothing ran. The agent is still on and the phone is still paired.",
+        "Ask the user to unlock the phone, then send the call again; do not retry in a loop. For FSB to unlock it by itself, the user turns on Allow agent to wake phone in the FSB app, under Settings, Agent and safety, and saves the lock screen PIN there. Never ask for the PIN in chat.",
+    )
+
+    /** locked after the saved PIN did not unlock the phone: FSB types it no more until the owner has checked it. */
+    val LOCKED_PIN_FAILED = Words(
+        "The phone is locked and the lock screen PIN saved in FSB did not unlock it, so FSB no longer tries and nothing ran. The agent is still on and the phone is still paired.",
+        "Ask the user to unlock the phone, then send the call again; do not retry in a loop. For FSB to unlock it by itself, the user checks the lock screen PIN saved in the FSB app's Vault tab. Never ask for the PIN in chat.",
     )
 
     /**
@@ -178,7 +190,7 @@ object ResultWords {
         ),
         "confirmation_target_changed" to Words(
             "The owner approved the action, but the app in front changed, the phone locked or the connection dropped before it could run, so it did not run.",
-            "If the phone may be locked, ask the user to unlock it before any other call: a call on a locked phone stops the agent. Then call get_page_snapshot, return to the screen you meant, and send the action again; the owner will be asked again.",
+            "If the phone may be locked, ask the user to unlock it. Then call get_page_snapshot, return to the screen you meant, and send the action again; the owner will be asked again.",
         ),
         "confirmation_required" to Words(
             "The approval for this capability no longer matches what is on the phone, so it did not run.",
@@ -192,7 +204,7 @@ object ResultWords {
         // A capability the owner approved that could not run afterwards.
         "approval_expired" to Words(
             "The owner's approval could not be used: it came too late, or the phone was locked, paused or disconnected afterwards, so nothing ran.",
-            "If the phone may be locked, ask the user to unlock it before any other call. Then ask whether they still want it, and send the call again.",
+            "If the phone may be locked, ask the user to unlock it. Then ask whether they still want it, and send the call again.",
         ),
         "foreground_changed" to Words(
             "The app in front changed while the owner was being asked to approve, so nothing ran.",
@@ -204,11 +216,11 @@ object ResultWords {
         ),
         "observation_unavailable" to Words(
             "The phone will not read the screen right now: the phone is locked, an app set to Off is in front, one of the FSB app's own screens or permission requests is open, the agent is off, or the pairing dropped.",
-            "Ask the user to unlock the phone, leave any app set to Off and close the FSB app's own screen before any other call: a call on a locked phone stops the agent. Then call list_browsers; if the phone is not listed, the owner turns FSB on again in the phone's Accessibility settings and pairs again with pair_phone.",
+            "Ask the user to unlock the phone, leave any app set to Off and close the FSB app's own screen. Then call list_browsers; if the phone is not listed, the owner turns FSB on again in the phone's Accessibility settings and pairs again with pair_phone.",
         ),
         "recording_unavailable" to Words(
             "The phone will not show its session recordings right now: the phone is locked, an app set to Off is in front, one of the FSB app's own screens or permission requests is open, or the agent is off or disconnected.",
-            "Ask the user to unlock the phone, leave any app set to Off and close the FSB app's own screen before any other call: a call on a locked phone stops the agent. Then try again.",
+            "Ask the user to unlock the phone, leave any app set to Off and close the FSB app's own screen. Then try again.",
         ),
         "device_disconnected" to Words(
             "The phone's connection to this computer closed while the call was running, so it may not have finished.",
@@ -221,8 +233,8 @@ object ResultWords {
             "Do not retry. Tell the user to turn FSB on again in the phone's Accessibility settings, switching it off first if it still shows on. If list_browsers then does not show the phone, pair again with pair_phone.",
         ),
         "locked" to Words(
-            "The phone was locked, so the agent stopped.",
-            "Do not retry. Ask the user to unlock the phone and turn FSB on again in the phone's Accessibility settings, switching it off first if it still shows on. If list_browsers then does not show the phone, pair again with pair_phone.",
+            "The phone is locked and FSB may not wake it, so nothing ran. The agent is still on and the phone is still paired.",
+            "Ask the user to unlock the phone, then send the call again; do not retry in a loop. For FSB to unlock it by itself, the user turns on Allow agent to wake phone in the FSB app, under Settings, Agent and safety.",
         ),
         "pairing_lost" to Words(
             "The phone lost its pairing with this computer, so the agent stopped.",
@@ -280,7 +292,7 @@ object ResultWords {
         // Capabilities: settings pages, app shortcuts and message replies.
         "capability_unavailable" to Words(
             "The phone cannot run this capability now: the phone is locked, the agent is paused, off or disconnected, the FSB app is in front, or Android no longer offers it.",
-            "If the phone may be locked or paused, ask the user to unlock it or tap Resume agent before any other call. Otherwise call search_capabilities for the items the phone offers now and use one of those.",
+            "If the phone may be locked or paused, ask the user to unlock it or tap Resume agent. Otherwise call search_capabilities for the items the phone offers now and use one of those.",
         ),
         "capability_not_found" to Words(
             "The phone has no capability with that slug.",
@@ -348,7 +360,7 @@ object ResultWords {
         // The vault on the phone. For the vault_ codes the server prints its own next step instead of
         // recoveryHint, so the reason carries the phone's step as well.
         "vault_unavailable" to Words(
-            "The phone's vault cannot be used now: the phone is locked or was opened with an unlock the vault does not accept, such as face unlock on some phones, the agent is paused, off or disconnected, the FSB app is in front, or the fill ran out of time. Ask the user to unlock the phone with its PIN, pattern, password or fingerprint before any other call, since a call on a locked phone stops the agent.",
+            "The phone's vault cannot be used now: the phone is locked or was opened with an unlock the vault does not accept, such as face unlock on some phones, the agent is paused, off or disconnected, the FSB app is in front, or the fill ran out of time. Ask the user to unlock the phone with its PIN, pattern, password or fingerprint.",
             "Ask the user to unlock the phone with its PIN, pattern, password or fingerprint, resume the agent if it is paused, and bring the app to fill to the front, then retry once.",
         ),
         "vault_empty" to Words(

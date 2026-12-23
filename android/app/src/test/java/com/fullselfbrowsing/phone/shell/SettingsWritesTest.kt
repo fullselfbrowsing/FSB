@@ -124,7 +124,7 @@ class SettingsWritesTest {
         PhoneSettings().save(context)
         PhoneAppearance().save(context)
         TelemetryGate.storeOf(context)
-        val agent = AgentSettings(context) { emptyMap() }
+        val agent = AgentSettings(context, { emptyMap() })
         val read = CountDownLatch(1)
         val release = CountDownLatch(1)
         val owner = Thread {

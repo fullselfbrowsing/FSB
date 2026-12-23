@@ -26,7 +26,7 @@ internal enum class DevicePinHeld {
 internal data class DevicePinUse(val copy: Boolean = false, val tripped: Boolean = false, val on: Boolean = false)
 
 /** The line under the Vault tab's Let the agent unlock this phone. All but Plain are warnings. */
-internal enum class UnlockLine { Plain, Many, Unusable, Failed, NotWaking }
+internal enum class UnlockLine { Plain, Many, Unusable, Failed }
 
 /** Why FSB will not type the Lock screen PIN at the next wake, in the order the owner should act on it. */
 internal enum class DevicePinBlock {
@@ -93,13 +93,12 @@ internal object DevicePinStatus {
 
     /**
      * The switch's line. What the owner must fix in the saved PIN comes first, then a failed unlock while a PIN is
-     * there to check, then, with the switch on, that FSB may not wake the phone ([wakes], Settings' own switch).
+     * there to check.
      */
-    fun line(held: DevicePinHeld, use: DevicePinUse, wakes: Boolean): UnlockLine = when {
+    fun line(held: DevicePinHeld, use: DevicePinUse): UnlockLine = when {
         held == DevicePinHeld.Many -> UnlockLine.Many
         held == DevicePinHeld.Unusable -> UnlockLine.Unusable
         use.tripped && saved(held, use.copy) -> UnlockLine.Failed
-        on(held, use) && !wakes -> UnlockLine.NotWaking
         else -> UnlockLine.Plain
     }
 

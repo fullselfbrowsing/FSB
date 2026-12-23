@@ -152,14 +152,16 @@ internal object VaultCopy {
     val UNLOCK_MANY: String get() = words(R.string.vault_unlock_many)
     val UNLOCK_UNUSABLE: String get() = words(R.string.vault_unlock_unusable)
     val UNLOCK_FAILED: String get() = words(R.string.vault_unlock_failed)
-    val UNLOCK_NOT_WAKING: String get() = words(R.string.vault_unlock_not_waking)
+
+    // What comes before the PIN when Settings sent the owner here to turn waking on (quick task 261223-30e).
+    val WAKE_SET_UP: String get() = words(R.string.vault_wake_set_up)
+    val WAKE_UNLOCK: String get() = words(R.string.vault_wake_unlock)
 
     fun unlockLine(line: UnlockLine): String = when (line) {
         UnlockLine.Plain -> UNLOCK_PLAIN
         UnlockLine.Many -> UNLOCK_MANY
         UnlockLine.Unusable -> UNLOCK_UNUSABLE
         UnlockLine.Failed -> UNLOCK_FAILED
-        UnlockLine.NotWaking -> UNLOCK_NOT_WAKING
     }
 
     // The saved entries.

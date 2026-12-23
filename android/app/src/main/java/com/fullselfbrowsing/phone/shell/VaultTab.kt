@@ -110,8 +110,6 @@ internal data class VaultStatus(
     val devicePinUsable: Boolean? = null,
     /** The locked-usable copy's side (VaultStore.devicePinUse): whether FSB would type it now. */
     val devicePinUse: DevicePinUse = DevicePinUse(),
-    /** Settings' Allow agent to wake phone: without it FSB never reaches the lock screen to type the PIN. */
-    val wakes: Boolean = false,
 )
 
 /**
@@ -135,7 +133,6 @@ internal interface StatusReaders {
 
     /** The Lock screen PIN copy's side (quick task 261216-tr0, review 2B WR-05). */
     fun devicePinUse(): DevicePinUse = DevicePinUse()
-    fun wakes(): Boolean = false
 }
 
 /** The phone's readers: the plaintext index and the prefs, the earlier vault, and the two Keystore keys. */
@@ -154,7 +151,6 @@ internal fun statusReaders(context: Context): StatusReaders = object : StatusRea
     override fun wrapKind(): WrapKind = VaultStore.wrapKind(context)
     override fun screenLock(): Boolean = VaultStore.screenLock(context)
     override fun devicePinUse(): DevicePinUse = VaultStore.devicePinUse(context)
-    override fun wakes(): Boolean = PhoneSettings.read(context).wakeForAgent
 }
 
 /**
@@ -199,7 +195,6 @@ internal fun loadVaultStatus(readers: StatusReaders, last: VaultStatus?): VaultS
         devicePins = index?.devicePins ?: last?.devicePins.orEmpty(),
         devicePinUsable = if (index != null) index.devicePinUsable else last?.devicePinUsable,
         devicePinUse = read(last?.devicePinUse ?: DevicePinUse()) { readers.devicePinUse() },
-        wakes = read(last?.wakes ?: false) { readers.wakes() },
         unreadable = failed,
     )
 }
@@ -222,9 +217,13 @@ private sealed interface EntryMode {
  * operations through VaultScreenOps ask for nothing more; a vault not yet updated still asks for one biometric per
  * operation, and the update card offers the one-time update. Each visit sweeps the earlier key when nothing needs it.
  * Dialogs stay inside this composition, so they close before the window's capture block is lifted.
+ *
+ * [asked] when Settings sent the owner here to turn waking on (quick task 261223-30e): the tab says what comes first, a new
+ * vault or its unlock, then turns Let the agent unlock this phone on by itself, which asks for the PIN when none is
+ * saved. [back] returns to Settings once it is on, or when the owner does not enter the PIN.
  */
 @Composable
-internal fun VaultTab() {
+internal fun VaultTab(asked: Boolean = false, back: () -> Unit = {}) {
     val activity = LocalActivity.current as? ComponentActivity ?: return
     val context = LocalContext.current
     DisposableEffect(activity) {
@@ -302,6 +301,8 @@ internal fun VaultTab() {
     Text(VaultCopy.INTRO, color = colors.onSurfaceVariant)
     val message = said.text.takeIf { said.generation == VaultLock.generation }.orEmpty()
     if (message.isNotEmpty()) Text(message)
+    if (asked && lock == LockState.NotSetUp) Text(VaultCopy.WAKE_SET_UP)
+    if (asked && lock == LockState.Locked) Text(VaultCopy.WAKE_UNLOCK)
     val current = status
     if (current?.unreadable == true) Text(VaultCopy.STATUS_UNREADABLE, color = colors.onSurfaceVariant)
     when (lock) {
@@ -309,7 +310,7 @@ internal fun VaultTab() {
         LockState.NotSetUp -> SetupState(current, say, reload) { transfer = Transfer.Import }
         LockState.Locked -> if (current != null) LockedState(current, say, reload)
         LockState.Unlocked -> if (current != null) {
-            UnlockedState(current, ops, transfer, { transfer = it }, exportPicker, say, reload)
+            UnlockedState(current, ops, transfer, { transfer = it }, exportPicker, asked, back, say, reload)
         }
     }
 }
@@ -702,6 +703,8 @@ private fun UnlockedState(
     transfer: Transfer?,
     setTransfer: (Transfer?) -> Unit,
     exportPicker: ActivityResultLauncher<String>,
+    asked: Boolean,
+    back: () -> Unit,
     say: (String) -> Unit,
     reload: () -> Unit,
 ) {
@@ -741,7 +744,7 @@ private fun UnlockedState(
         AgentSwitches(status.switches, say, reload)
         if (!keyGone) {
             HorizontalDivider(color = colors.outlineVariant)
-            UnlockSwitch(status, ops, { pinDialog = it }, say, reload)
+            UnlockSwitch(status, ops, asked, back, { pinDialog = it }, say, reload)
         }
     }
     if (canTransfer) {
@@ -795,7 +798,7 @@ private fun UnlockedState(
     LegacyMoveRow(status, ops, reload)
     // Not while the vault's key is gone: that vault can no longer be opened, so nothing in it is used.
     EntrySection(status, if (keyGone) emptyList() else status.devicePins, ops, mode, { mode = it }, { pinDialog = it }, say, reload)
-    PinDialogs(pinDialog, { pinDialog = it }, ops, say, reload)
+    PinDialogs(pinDialog, { pinDialog = it }, { pinDialog = null; if (asked) back() }, ops, say, reload)
 }
 
 /**

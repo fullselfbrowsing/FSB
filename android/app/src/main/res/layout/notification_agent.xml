@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The agent notification on one line: its state, then a red Kill button. Android draws the icon and the frame. -->
+<!-- The agent notification on one line: its state, Resume agent while the agent waits for the owner, then a red Kill button.
+     Android draws the icon and the frame. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -14,12 +15,34 @@
         android:layout_marginEnd="12dp"
         android:layout_weight="1"
         android:ellipsize="end"
-        android:maxLines="1"
+        android:maxLines="2"
         android:textAlignment="viewStart"
         android:textSize="15sp"
         android:textFontWeight="600" />
 
-    <!-- The touch area is the row's whole height, taller than the button drawn inside it. -->
+    <!-- Each touch area is the row's whole height, taller than the button drawn inside it. -->
+    <FrameLayout
+        android:id="@+id/agent_resume"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_marginEnd="8dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/agent_resume_label"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_gravity="center"
+            android:background="@drawable/notification_resume"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:textColor="#141110"
+            android:textSize="14sp"
+            android:textFontWeight="600" />
+    </FrameLayout>
+
     <FrameLayout
         android:id="@+id/agent_kill"
         android:layout_width="wrap_content"

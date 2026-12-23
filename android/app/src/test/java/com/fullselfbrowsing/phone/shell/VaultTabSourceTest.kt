@@ -276,9 +276,9 @@ class VaultTabSourceTest {
         val card = unlocked.substringAfter("AgentSwitches(status.switches, say, reload)").substringBefore("if (canTransfer) {")
         // Gone with the vault's key, as the PIN's row is: nothing in that vault is used again.
         assertTrue(card.contains("if (!keyGone) {"))
-        assertTrue(card.contains("UnlockSwitch(status, ops, { pinDialog = it }, say, reload)"))
+        assertTrue(card.contains("UnlockSwitch(status, ops, asked, back, { pinDialog = it }, say, reload)"))
         assertTrue(unlocked.contains("EntrySection(status, if (keyGone) emptyList() else status.devicePins, ops,"))
-        assertTrue(unlocked.contains("PinDialogs(pinDialog, { pinDialog = it }, ops, say, reload)"))
+        assertTrue(unlocked.contains("PinDialogs(pinDialog, { pinDialog = it }, { pinDialog = null; if (asked) back() }, ops, say, reload)"))
         // The status takes the ids and the one Boolean from the same index read, and keeps the last when that read fails.
         assertTrue(tab.contains("devicePins = index?.devicePins ?: last?.devicePins.orEmpty(),"))
         assertTrue(tab.contains("devicePinUsable = if (index != null) index.devicePinUsable else last?.devicePinUsable,"))
@@ -289,8 +289,9 @@ class VaultTabSourceTest {
         assertTrue(tab.indexOf("val reload: () -> Unit = { version++ }") in 0 until tab.indexOf("VaultStore.reconcileDevicePin("))
 
         val switch = source("shell/VaultDevicePin.kt").substringAfter("internal fun UnlockSwitch(").substringBefore("\n}\n")
-        assertTrue(switch.contains("Toggle(VaultCopy.SWITCH_UNLOCK, asked ?: DevicePinStatus.on(held, use),"))
-        assertTrue(switch.contains("val line = DevicePinStatus.line(held, use, status.wakes)"))
+        assertTrue(switch.contains("Toggle(VaultCopy.SWITCH_UNLOCK, asked ?: on,"))
+        assertTrue(switch.contains("val on = DevicePinStatus.on(held, use)"))
+        assertTrue(switch.contains("val line = DevicePinStatus.line(held, use)"))
         assertTrue(switch.contains("color = if (line == UnlockLine.Plain) colors.onSurfaceVariant else warningHue())"))
         val on = switch.substringAfter("fun turnOn() {").substringBefore("\n    }\n")
         // Asked for when none is saved, and nothing at all while the saved ones need fixing.
@@ -301,6 +302,34 @@ class VaultTabSourceTest {
         // No copy, or a run that never happened: the stored switch goes back off.
         assertTrue(on.contains("PinArm.NotArmed, null -> VaultStore.stopUnlocking(context) {"))
         assertTrue(switch.contains("asked = false\n            VaultStore.stopUnlocking(context) { reload() }"))
+    }
+
+    /**
+     * Quick task 261223-30e: turning waking on in Settings leads here. The tab says what comes first, turns its own switch
+     * on once, and goes back when it is on, or when the owner does not enter the PIN.
+     */
+    @Test fun settingsSendsTheOwnerForThePinAndTheTabSendsThemBack() {
+        val tab = source("shell/VaultTab.kt")
+        assertTrue(tab.contains("if (asked && lock == LockState.NotSetUp) Text(VaultCopy.WAKE_SET_UP)"))
+        assertTrue(tab.contains("if (asked && lock == LockState.Locked) Text(VaultCopy.WAKE_UNLOCK)"))
+        val pin = source("shell/VaultDevicePin.kt")
+        val switch = pin.substringAfter("internal fun UnlockSwitch(").substringBefore("\n}\n")
+        val effect = switch.substringAfter("LaunchedEffect(wanted, on, ops.busy) {").substringBefore("\n    }\n")
+        val steps = listOf("!wanted -> Unit", "on -> back()", "!begun && !ops.busy -> {", "begun = true", "turnOn()").map(effect::indexOf)
+        assertTrue("$steps", steps.all { it >= 0 })
+        assertEquals(steps.sorted(), steps)
+        // Only the first PIN's dialog, not entered, goes back. A change of a saved PIN, or a failed one's question, stays.
+        assertTrue(pin.contains("EnterPin(dialog.id, open, if (dialog.id == null) refuse else ({ open(null) }), ops, say, reload)"))
+        assertEquals(1, Regex("\\brefuse else\\b").findAll(pin).count())
+        // A save closes the dialog through open, so it is the switch being on that goes back, never a failed save.
+        val enter = pin.substringAfter("private fun EnterPin(").substringBefore("\n}\n")
+        assertFalse(enter.substringAfter("fun store(value: String) {").substringBefore("fun save()").contains("refuse"))
+        assertTrue(VaultCopy.WAKE_SET_UP.contains("the vault’s own, not your phone’s"))
+        val panel = source("shell/ControlPanel.kt")
+        assertTrue(panel.contains("LaunchedEffect(tab) { if (tab != \"Vault\") pinAsked = false }"))
+        assertTrue(panel.contains("addPin = { pinAsked = true; tab = \"Vault\" }"))
+        assertTrue(panel.contains("\"Vault\" -> VaultTab(pinAsked) { tab = \"Settings\" }"))
+        assertTrue(panel.contains("BackHandler(pinAsked && watching == null) { tab = \"Settings\" }"))
     }
 
     /**
@@ -522,7 +551,7 @@ class VaultTabSourceTest {
 
     @Test fun aLineUnderTheStatusShowsOnlyInTheLockGenerationItWasSaidIn() {
         val tab = source("shell/VaultTab.kt")
-        val screen = tab.substringAfter("internal fun VaultTab() {").substringBefore("\n}\n")
+        val screen = tab.substringAfter("internal fun VaultTab(asked: Boolean = false, back: () -> Unit = {}) {").substringBefore("\n}\n")
         assertTrue(screen.contains("val say = { text: String -> said = Said(text, VaultLock.generation) }"))
         assertTrue(screen.contains("val message = said.text.takeIf { said.generation == VaultLock.generation }.orEmpty()"))
         assertTrue(screen.indexOf("val message = said.text") in 0 until screen.indexOf("if (message.isNotEmpty()) Text(message)"))
@@ -623,7 +652,7 @@ class VaultTabSourceTest {
         assertTrue(returned.indexOf("UpdatePrompt.settled = VaultLock.generation") in 0 until returned.indexOf("say(sentence)"))
         // The sweep at tab load, on the vault thread.
         assertEquals(1, tab.split("VaultStore.sweepOldKey(context)").size - 1)
-        assertTrue(tab.substringAfter("internal fun VaultTab() {").substringBefore("\n}\n")
+        assertTrue(tab.substringAfter("internal fun VaultTab(asked: Boolean = false, back: () -> Unit = {}) {").substringBefore("\n}\n")
             .contains("LaunchedEffect(Unit) { VaultStore.sweepOldKey(context) }"))
 
         val ops = source("shell/VaultScreenOps.kt")

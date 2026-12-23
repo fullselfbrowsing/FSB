@@ -274,18 +274,19 @@ internal object VaultStore {
     private fun dropCopy(context: Context): Boolean = LockPinVault.clear(context)
 
     /**
-     * Whether the locked-usable copy may exist at all (D2, D5): Let the agent unlock this phone is on, and the phone has
-     * a secure screen lock. Anything it cannot read counts as no. Asks the Keystore nothing.
+     * Whether the locked-usable copy may exist at all (D2, D5): Let the agent unlock this phone is on, waking with it, and
+     * the phone has a secure screen lock. Anything it cannot read counts as no. Asks the Keystore nothing.
      */
     private fun copyAllowed(context: Context): Boolean =
         runCatching { PhoneSettings.autoUnlock(context) }.getOrDefault(false) &&
             runCatching { VaultKeyWrap.secure(context) }.getOrDefault(false)
 
     /**
-     * Let the agent unlock this phone turned off, on the Vault tab (quick task 261216-tr0, D2): the switch is stored and
-     * the copy cleared at once on the calling thread, and the copy again on the vault thread behind any run in flight,
-     * so no reconcile that read the switch before it changed can leave one. No vault is opened, and the PIN stays in
-     * the vault. done then runs on main. Turning it on is allowUnlocking, then a run like any other of the tab's.
+     * Let the agent unlock this phone turned off, on the Vault tab or with Allow agent to wake phone in Settings, which it
+     * turns off too (quick tasks 261216-tr0, D2, and 261223-30e): the switch is stored and the copy cleared at once on the
+     * calling thread, and the copy again on the vault thread behind any run in flight, so no reconcile that read the
+     * switch before it changed can leave one. No vault is opened, and the PIN stays in the vault. done then runs on main.
+     * Turning it on is allowUnlocking, then a run like any other of the tab's.
      */
     fun stopUnlocking(context: Context, done: () -> Unit) {
         val app = context.applicationContext
@@ -295,9 +296,10 @@ internal object VaultStore {
     }
 
     /**
-     * Stores Let the agent unlock this phone on, on the vault thread, so it lands behind any turning off still queued
-     * there. It makes no copy: the owner's save of the PIN, or VaultOps.useDevicePin, does (D1), and the tab stores the
-     * switch off again when that did not happen. done gets whether it was stored, on main.
+     * Stores Let the agent unlock this phone on, and waking with it, on the vault thread, so it lands behind any turning
+     * off still queued there. It makes no copy: the owner's save of the PIN, or VaultOps.useDevicePin, does (D1), and the
+     * tab stores the switch off again when that did not happen. Until there is a copy, FSB wakes nothing (WakeReady).
+     * done gets whether it was stored, on main.
      */
     fun allowUnlocking(context: Context, done: (Boolean) -> Unit) {
         val app = context.applicationContext
