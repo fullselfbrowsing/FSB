@@ -62,6 +62,8 @@ class BridgeClient(
      * may go on. Such a call is refused as `locked`, and nothing is read, run or stopped.
      */
     var lockedOut: () -> ResultWords.Words? = { null }
+    /** The keyguard is up, so the screen is the lock screen, which [screenGuard] never reads (quick task 261223-4ut). */
+    var keyguardUp: () -> Boolean = { false }
     /** What the FSB screen [privateSurfaceVisible] saw allows a call that only leaves it (quick task 261221-5vr). */
     internal var ownScreen: () -> OwnScreen = { OwnScreen.CLOSED }
     /** Which agent drives the phone. Asked about every agent frame but the ping, before the protected session. */
@@ -283,11 +285,13 @@ class BridgeClient(
         if (type == Diagnostics.TYPE) {
             return withSession(generation) { diagnosticsHandler?.invoke(raw) } ?: HandleResult(false, "not-ready")
         }
-        // Before the guard, which would read the lock screen and could stop the agent for a notification on it. A task
-        // may still end there: that reads no screen, and it closes the agent's session.
+        // Before the guard, which never runs with the keyguard up: it would read the lock screen, and a notification on it
+        // could stop the agent. With waking off a locked phone refuses the call here. A task may still end: that reads no
+        // screen, and it closes the agent's session. With waking on the protected session has answered every call that
+        // needs the screen by now, and the ones it let through read none of it (quick task 261223-4ut).
         val locked = lockedOut()
         if (locked != null && type != "mcp:task-status") return HandleResult(false, "locked", ResultWords.fieldsOf(locked))
-        if (locked == null) screenGuard()?.let { return HandleResult(false, it) }
+        if (locked == null && !keyguardUp()) screenGuard()?.let { return HandleResult(false, it) }
         withSession(generation) { phoneToolHandler?.invoke(raw) }?.let { return it }
         // There is no task runner on the phone: run_task, stop_task and get_task_status are among these.
         if (tool in SafetySupervisor.ABSENT_TOOLS) return HandleResult(false, "TOOL_ABSENT")

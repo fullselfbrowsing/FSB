@@ -299,6 +299,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             client.ownScreen = { ownScreen() }
             client.screenGuard = { screenRefusal(readWindows()) }
             client.lockedOut = ::lockedOut
+            client.keyguardUp = ::locked
             // The protected session sees every call but the ping first, and every answer it did not write itself.
             client.callFilter = { raw, type, generation, arrivedAt -> protectedSession.before(raw, type, generation, arrivedAt) }
             client.resultFilter = { id, result -> protectedSession.after(id, result) }

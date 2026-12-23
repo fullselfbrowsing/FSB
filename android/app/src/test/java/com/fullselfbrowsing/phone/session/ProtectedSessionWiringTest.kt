@@ -27,6 +27,8 @@ class ProtectedSessionWiringTest {
         assertTrue(body("private fun lockedOut(").contains("if (!locked() || protectedSession.enabled) return null"))
         assertTrue(between(service, "val bridge: BridgeClient by lazy {", "\n    val executor: ActionExecutor by lazy {")
             .contains("client.lockedOut = ::lockedOut"))
+        // Quick task 261223-4ut: waking on or off, the guard asks for the keyguard itself.
+        assertTrue(service.contains("client.keyguardUp = ::locked\n"))
         assertTrue(body("private fun actionContext(").contains("locked = lockedOut() != null,"))
         val environment = between(service, "environment = {", "windowPackage = ::packageForWindow")
         assertTrue(environment.contains("ActionEnvironment("))
