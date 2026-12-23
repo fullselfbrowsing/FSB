@@ -15,8 +15,10 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.clipScrollableContainer
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -50,6 +52,8 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.*
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -545,10 +549,11 @@ internal fun OnboardingScreen(
                                 alpha = styles.plane[i].value(styles.clock.longValue)
                                 compositingStrategy = CompositingStrategy.ModulateAlpha
                             }
-                            // Every plane keeps its scroll, so a scrolled plane keeps its offset as it flies and its
-                            // range stays measured; only the plane in focus takes a scroll. `inert()` above clears the
-                            // scroll's semantics on the others (review WR-05).
-                            .verticalScroll(scrolls[i], enabled = live),
+                            // Only the plane in focus scrolls. The others are held at the offset they were left at, so
+                            // nothing jumps when a flight starts or comes back (review WR-05), and with no input of
+                            // their own: the planes flown past sit above the one in focus, and a scroll kept there, even
+                            // disabled, would take every touch from it (review RG-01).
+                            .then(if (live) Modifier.verticalScroll(scrolls[i]) else Modifier.heldScroll(scrolls[i])),
                         measurePolicy = policy,
                     )
                 }
@@ -951,6 +956,53 @@ private suspend fun PointerInputScope.swipe(host: OnboardingHost, scrolls: List<
 
 /** A plane not in focus (R-8, T-12-09): nothing reads it and focus cannot enter it, as under the splash (ConsentActivity). */
 private fun Modifier.inert(): Modifier = clearAndSetSemantics { }.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
+
+/**
+ * A plane not in focus, held where its scroll left it (review RG-01): laid out, placed and clipped as `verticalScroll`
+ * lays out, places and clips at [state]'s offset (foundation 1.13, `ScrollNode` and `clipScrollableContainer`), so the
+ * plane does not move when it leaves focus or comes back. It takes no touch, key or focus and has no semantics, so a
+ * plane flown past, drawn over the one in focus, lets every touch through. Its range is the scroll's to measure, once
+ * the plane is in focus again.
+ */
+private fun Modifier.heldScroll(state: ScrollState): Modifier = clipScrollableContainer(Orientation.Vertical).then(HeldScrollElement(state))
+
+private class HeldScrollElement(private val state: ScrollState) : ModifierNodeElement<HeldScrollNode>() {
+    override fun create(): HeldScrollNode = HeldScrollNode(state)
+
+    override fun update(node: HeldScrollNode) {
+        node.state = state
+    }
+
+    override fun equals(other: Any?): Boolean = other is HeldScrollElement && other.state === state
+
+    override fun hashCode(): Int = state.hashCode()
+}
+
+private class HeldScrollNode(var state: ScrollState) : Modifier.Node(), LayoutModifierNode {
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        // The content as tall as it needs, in the plane's width; the plane no taller than the stage.
+        val content = measurable.measure(constraints.copy(maxHeight = Constraints.Infinity))
+        val width = content.width.coerceAtMost(constraints.maxWidth)
+        val height = content.height.coerceAtMost(constraints.maxHeight)
+        val range = content.height - height
+        return layout(width, height) {
+            val offset = state.value.coerceIn(0, range)
+            withMotionFrameOfReferencePlacement { content.placeRelativeWithLayer(0, -offset) }
+        }
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int =
+        measurable.minIntrinsicWidth(Constraints.Infinity)
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int =
+        measurable.minIntrinsicHeight(width)
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int =
+        measurable.maxIntrinsicWidth(Constraints.Infinity)
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int =
+        measurable.maxIntrinsicHeight(width)
+}
 
 /** A step's `.layer` padding (lines 25-30): `.layer.mid` on Welcome, `.layer.end` on Done, `.layer` between. */
 internal class PlanePads(val top: Dp, val end: Dp, val bottom: Dp, val start: Dp) {

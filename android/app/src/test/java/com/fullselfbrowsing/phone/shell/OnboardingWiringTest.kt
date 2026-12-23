@@ -45,11 +45,13 @@ class OnboardingWiringTest {
         // The planes not in focus: nothing reads them and focus cannot enter, as under the splash.
         assertTrue(code.contains("clearAndSetSemantics { }.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()"))
         assertTrue(code.contains("if (live) Modifier.semantics { paneTitle = named } else Modifier.inert()"))
-        // Every plane keeps its scroll and its offset; only the plane in focus scrolls, and `inert()` comes first, so it
-        // clears the scroll's semantics on the others (review WR-05).
-        val scroll = code.indexOf(".verticalScroll(scrolls[i], enabled = live)")
+        // Every plane keeps its scroll state and its offset (review WR-05): the plane in focus scrolls, and the others are
+        // held where they were left, with no input of their own (review RG-01, pinned in noPlaneOffFocusTakesATouch).
+        val scroll = code.indexOf(".then(if (live) Modifier.verticalScroll(scrolls[i]) else Modifier.heldScroll(scrolls[i]))")
         assertTrue(scroll >= 0 && code.indexOf("else Modifier.inert()") in 0 until scroll)
-        assertFalse(code.contains("Modifier.verticalScroll(scrolls[i]) else Modifier"))
+        assertTrue(code.contains("val scrolls = remember { List(PLANES) { ScrollState(0) } }"))
+        assertFalse(code.contains("enabled = live"))
+        assertFalse(code.contains("Modifier.verticalScroll(scrolls[i]) else Modifier)"))
         assertTrue(code.contains(".zIndex(host.camera.zOrder(i))"))
         // Shrink to fit as the Small pages do, at the phone's own width and no larger than its share of the design's,
         // drawn from the top-left in every language (D-10, review CR-01).
@@ -58,11 +60,67 @@ class OnboardingWiringTest {
         assertTrue(code.contains("Constraints.fixed((width / size).roundToInt(), (space / size).roundToInt())"))
         assertTrue(code.contains("val smallest = (.6f / density.fontScale).coerceIn(.5f, .6f)"))
         assertTrue(code.contains("transformOrigin = TransformOrigin(0f, 0f)"))
-        assertTrue(code.contains("body.placeWithLayer(left, top)"))
-        assertFalse(code.contains("placeRelativeWithLayer"))
+        // The column, not mirrored in a right-to-left language. A held plane places its content as the scroll does, at
+        // its left edge and as wide as the plane, where mirroring changes nothing.
+        val plane = code.substringAfter("internal class PlanePolicy(", "").substringBefore("\n}\n")
+        assertTrue(plane, plane.contains("body.placeWithLayer(left, top)"))
+        assertFalse(plane, plane.contains("placeRelative"))
         // A control off the plane in focus is no control at all (T-12-08), and it has no ripple.
         assertTrue(code.contains("if (!LocalObActive.current) return this"))
         assertTrue(code.contains("indication = null"))
+    }
+
+    @Test fun noPlaneOffFocusTakesATouch() {
+        // Review RG-01: every plane fills the stage, and the planes flown past sit above the one in focus. Compose gives a
+        // touch to the topmost plane with any pointer input where it lands, so a plane off focus must carry none of its
+        // own: a scroll kept there, even disabled, keeps its drag and overscroll nodes and takes every touch from the
+        // plane in focus. Anything that takes a touch is in the plane's live branch only; the others are held.
+        val chain = code.substringAfter("for (i in 0 until PLANES) {", "").substringBefore("measurePolicy = policy")
+            .substringAfter("modifier = Modifier", "")
+        assertTrue(chain.isNotEmpty())
+        val touched = pointerInput.findAll(chain).toList()
+        assertEquals(chain, listOf("verticalScroll"), touched.map { it.value })
+        for (use in touched) assertTrue(chain, chain.substring(0, use.range.first).endsWith("if (live) Modifier."))
+        assertTrue(chain, chain.contains(".then(if (live) Modifier.verticalScroll(scrolls[i]) else Modifier.heldScroll(scrolls[i]))"))
+        // The held plane is a layout and a clip only, as the scroll lays out and clips at the same offset: no node of it
+        // takes a touch, a key or focus, or says anything to TalkBack.
+        val held = code.substringAfter("private fun Modifier.heldScroll(", "").substringBefore("\n}\n")
+        val node = code.substringAfter("private class HeldScrollNode(", "").substringBefore("\n}\n")
+        assertTrue(held, held.contains("clipScrollableContainer(Orientation.Vertical).then(HeldScrollElement(state))"))
+        assertTrue(node, node.startsWith("var state: ScrollState) : Modifier.Node(), LayoutModifierNode {"))
+        for (part in listOf(held, node)) {
+            assertFalse(part, pointerInput.containsMatchIn(part))
+            for (banned in listOf("PointerInput", "KeyInput", "Focus", "Semantics", "Draggable", "Scrollable("))
+                assertFalse(banned, part.contains(banned))
+        }
+        // Everything else in the stage's file that takes a touch: the stage itself, which holds the planes and so is on
+        // every touch's way to them; the rail and its ticks, beside the stage; obClick, which is no control off the plane
+        // in focus; and the plane in focus's scroll.
+        assertEquals(
+            listOf(
+                ".pointerInput(host) { swipe(host, scrolls) }",
+                ".then(if (live) Modifier.verticalScroll(scrolls[i]) else Modifier.heldScroll(scrolls[i])),",
+                ".pointerInput(host) { slide(host) },",
+                ".clickable(source, indication = null, enabled = !tick.shut, role = Role.Button) { host.go(tick.step) }",
+                ".clickable(source, indication = null, enabled = enabled, onClickLabel = onClickLabel, role = role, onClick = onClick)",
+            ),
+            touching(code),
+        )
+        val click = code.substringAfter("internal fun Modifier.obClick(", "").substringBefore("\n}\n")
+        assertTrue(click, click.indexOf("if (!LocalObActive.current) return this") in 0 until click.indexOf(".clickable("))
+        // The steps' own files: every control is an obClick, and the one view that takes touches, the camera's, is
+        // composed only on the plane in focus while the scan is live.
+        val steps = repoFile(shell).listFiles().orEmpty()
+            .filter { it.name.startsWith("Onboarding") && it.name.endsWith(".kt") && it.name != "OnboardingScreen.kt" }
+        assertTrue(steps.map { it.name }.toString(), steps.size >= 6 && steps.any { it.name == "OnboardingSteps.kt" })
+        for (file in steps) {
+            val found = touching(code(file))
+            if (file.name == "OnboardingScanner.kt") assertEquals(listOf("AndroidView({ view }, Modifier.fillMaxSize().clearAndSetSemantics { })"), found)
+            else assertEquals(file.name, emptyList<String>(), found)
+        }
+        val scanner = code(repoFile("$shell/OnboardingScanner.kt"))
+        for (pin in listOf("val active = LocalObActive.current", "val camera = active && live", "if (camera) ScannerView("))
+            assertTrue(pin, scanner.contains(pin))
     }
 
     @Test fun inputAndBackFollowTheDesign() {
@@ -399,6 +457,17 @@ class OnboardingWiringTest {
         assertTrue(turned, turned.contains("host.update { it.fsbOff() }"))
         assertTrue(turned, turned.indexOf("return") > turned.indexOf("host.update { it.fsbOff() }"))
     }
+
+    /** Modifiers, and the one view, that take pointer input on the node they are applied to. */
+    private val pointerInput = Regex(
+        """\b(verticalScroll|horizontalScroll|scrollable|scrollableArea|scrollable2D|draggable|draggable2D|anchoredDraggable|""" +
+            """transformable|pointerInput|pointerInteropFilter|clickable|combinedClickable|selectable|toggleable|triStateToggleable|""" +
+            """nestedScroll|overscroll|hoverable|pointerHoverIcon|AndroidView)\b""",
+    )
+
+    /** The lines of [text], imports aside, that apply something that takes a touch, trimmed. */
+    private fun touching(text: String): List<String> =
+        text.lines().filterNot { it.trim().startsWith("import ") }.filter { pointerInput.containsMatchIn(it) }.map { it.trim() }
 
     /** [file]'s text without its comment lines. */
     private fun code(file: File): String = file.readLines().filterNot { line ->
