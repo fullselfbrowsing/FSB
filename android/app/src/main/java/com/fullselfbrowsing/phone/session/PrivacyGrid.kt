@@ -32,10 +32,6 @@ internal class PrivacyGrid(width: Float, height: Float) {
     fun x(column: Int): Float = start + column * pitch + inset
     fun y(row: Int): Float = row * pitch + inset
 
-    /** The middle of the letter, which the light behind it is centred on. */
-    val letterX: Float = width / 2
-    val letterY: Float = (LETTER_ROW + down + LETTER_ROWS / 2f) * pitch
-
     /** The pixel a point is in. */
     fun columnAt(x: Float): Int = floor((x - start) / pitch).toInt()
     fun rowAt(y: Float): Int = floor(y / pitch).toInt()
@@ -58,6 +54,9 @@ internal class PrivacyGrid(width: Float, height: Float) {
         }
         return found.toFloatArray()
     }
+
+    /** The middles of the pixels whose top left corners are [corners]. */
+    fun middles(corners: FloatArray): FloatArray = FloatArray(corners.size) { corners[it] + side / 2 }
 
     private fun add(to: ArrayList<Float>, column: Int, row: Int) {
         if (column !in 0 until columns || row !in 0 until rows) return

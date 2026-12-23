@@ -4,6 +4,7 @@ import com.fullselfbrowsing.phone.indicator.CssMotion
 import com.fullselfbrowsing.phone.indicator.CubicBezier
 import com.fullselfbrowsing.phone.indicator.Keyframes
 import com.fullselfbrowsing.phone.indicator.Transitioned
+import kotlin.math.roundToLong
 
 /**
  * The glow's drift at one moment (`obGlow`, Main.html line 205): `transform: scale(s) translate(x%, y%)` of the glow box,
@@ -64,9 +65,12 @@ internal class ObTransition(val durationMs: Long, val curve: CubicBezier) {
         return CssMotion.lerp(from, to, curve.at(elapsedMs.coerceAtLeast(0L).toFloat() / ms))
     }
 
-    /** Sets [property] to [target] at [now] with this transition, as a style change does (CSS Transitions rules). */
-    fun <T> drive(property: Transitioned<T>, target: T, now: Long, calm: Boolean) =
-        property.set(target, now, ms(calm), 0L, curve)
+    /**
+     * Sets [property] to [target] at [now] with this transition, as a style change does (CSS Transitions rules), in [pace]
+     * of the design's time.
+     */
+    fun <T> drive(property: Transitioned<T>, target: T, now: Long, calm: Boolean, pace: Float = 1f) =
+        property.set(target, now, (ms(calm) * pace).roundToLong(), 0L, curve)
 }
 
 /**
@@ -77,6 +81,13 @@ internal class ObTransition(val durationMs: Long, val curve: CubicBezier) {
  * [ObCamera]'s.
  */
 internal object ObMotion {
+    /**
+     * How much of the design's time a step change takes: 35% less (owner, 2026-12-22). It is for what moves with the
+     * steps, the flights ([ObCamera]) and the stage's own transitions. The pauses, the hints and the motion inside a step
+     * keep the design's time, and every number below is the design's.
+     */
+    const val PACE = .65f
+
     /** `obGlow`'s loop (line 200). */
     const val GLOW_MS = 16_000L
 

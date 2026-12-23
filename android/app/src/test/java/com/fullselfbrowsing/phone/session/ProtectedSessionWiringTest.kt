@@ -247,8 +247,7 @@ class ProtectedSessionWiringTest {
         assertTrue(solid.contains("if (PhoneSettings.read(this).coversApp) {"))
         // Opaque to Android too: over a see-through screen it draws the app, and fades both in as the keyguard goes.
         assertTrue(solid.contains("setTranslucent(false)"))
-        assertTrue(solid.contains("window.setBackgroundDrawable(ColorDrawable(CoverView.SOLID))"))
-        assertEquals(0xff, CoverView.SOLID ushr 24)
+        assertTrue(solid.contains("window.setBackgroundDrawable(ColorDrawable(PixelsView.GROUND))"))
         val manifest = file("android/app/src/main/AndroidManifest.xml")
         val element = between(manifest, "android:name=\"com.fullselfbrowsing.phone.session.WakeActivity\"", "/>")
         assertTrue(element.contains("android:theme=\"@android:style/Theme.Translucent.NoTitleBar\""))
@@ -351,11 +350,20 @@ class ProtectedSessionWiringTest {
         assertTrue(behind.contains("if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || screen == null || parts.none { it.needed }) {"))
         assertFalse(behind.contains("takeScreenshot("))
         assertTrue(behind.contains("val seen = under.zip(below).takeLastWhile { it.second != null }"))
-        // The cover is opaque until the phone's blur is on, and again as soon as it is off.
-        val blur = between(layer, "private fun followBlur(", "\n    }\n")
-        assertTrue(blur.contains("base.alpha = 1f"))
-        assertTrue(blur.contains("main.postDelayed(open, BLUR_SETTLE_MS)"))
-        assertTrue(layer.contains("solid = add(view, View(service).apply { setBackgroundColor(CoverView.SOLID) })"))
+        // The cover is black and lets nothing through, so nothing under it needs a blur (quick task 261223-32z).
+        assertEquals(0xff000000.toInt(), PixelsView.GROUND)
+        assertTrue(layer.contains("view.setBackgroundColor(if (cover) PixelsView.GROUND else Color.TRANSPARENT)"))
+        for (gone in listOf("BLUR_BEHIND", "blurBehindRadius", "CrossWindowBlur")) assertFalse(gone, layer.contains(gone))
+        // Its pixels move at the display's own rate: the view asks on Android 15 and later, the window before that.
+        val pixels = main("session/PrivacyPainter.kt")
+        assertTrue(between(pixels, "override fun onAttachedToWindow() {", "\n    }\n").contains("FullRate.ask(this)"))
+        assertFalse(pixels.contains("requestedFrameRate"))
+        val older = between(layer, "if (cover && Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM && ValueAnimator.areAnimatorsEnabled()) {", "}")
+        assertTrue(older.contains("preferredRefreshRate = FullRate.of("))
+        // The tab asks only while it opens or closes. Its clock ticks for as long as the agent works.
+        val tab = main("session/LockFrameViews.kt")
+        assertTrue(tab.contains("FullRate.ask(this)\n            growing.run()"))
+        assertEquals(1, Regex("FullRate\\.leave\\(").findAll(tab).count())
         // Android takes every overlay off the screen while it turns, so the screen does not turn under the cover.
         assertTrue(layer.contains("if (cover) screenOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED"))
     }

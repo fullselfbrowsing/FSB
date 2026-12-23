@@ -116,6 +116,12 @@ class OnboardingMotionTest {
         assertEquals(1f, away.value(1_000L), 0f)
         assertEquals(1f - CssMotion.EASE.at(.5f), away.value(1_100L), 1e-4f)
         assertEquals(0f, away.value(1_200L), 0f)
+        // On the app's stage it takes 35% less, on the same curve (quick task 261223-32z).
+        val paced = FloatTransition(1f)
+        ObMotion.CUE_AWAY.drive(paced, 0f, now = 1_000L, calm = false, pace = ObMotion.PACE)
+        assertEquals(1f - CssMotion.EASE.at(.5f), paced.value(1_065L), 1e-4f)
+        assertTrue(paced.value(1_129L) > 0f)
+        assertEquals(0f, paced.value(1_130L), 0f)
         val calm = FloatTransition(1f)
         ObMotion.CUE_AWAY.drive(calm, 0f, now = 1_000L, calm = true)
         assertEquals(0f, calm.value(1_000L), 0f)

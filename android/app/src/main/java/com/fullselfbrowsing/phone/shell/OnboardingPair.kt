@@ -210,7 +210,7 @@ internal fun PairStep(host: OnboardingHost, model: OnboardingModel, actions: Onb
         Column(Modifier.weight(1f).fillMaxWidth().padding(top = 27.dp)) {
             ObEyebrow(OnboardingCopy.PAIR_EYEBROW, Modifier.flies(eyebrow))
             ObHeading(OnboardingCopy.PAIR_TITLE, ObDisplay.H2, Modifier.flies(title))
-            AgentBar(flow, host.calm, Modifier.flies(bar, shadow = true))
+            AgentBar(flow, host.calm, Modifier.flies(bar))
             PairNote(Modifier.flies(note))
             Finder(scan, model.frozen, handle, host.calm, onCode = read, onFailed = failed, modifier = Modifier.flies(finder))
             // `.say` (line 78): at least 32 high, so nothing moves as the message comes and goes; Found shows none.

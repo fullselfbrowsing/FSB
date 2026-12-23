@@ -51,14 +51,10 @@ class PrivacyPixelsTest {
 
     @Test
     fun everyPixelIsThePagesOwn() {
+        // The page draws its unlit pixels faintly. The app leaves them as black as the ground (owner, 2026-12-22), and
+        // leaves out nothing else.
         assertEquals(3, still.size)
-        assertEquals(still.size, PrivacyPixels.off.size)
-        for ((theirs, mine) in still.zip(PrivacyPixels.off)) {
-            assertEquals(theirs.value("fill"), colour(mine.fill))
-            assertEquals(theirs.value("fill-opacity")!!.toFloat(), mine.strength)
-            assertPlaces(theirs.value("d")!!, mine.cells)
-        }
-        assertEquals("the unlit grid is whole", PrivacyPixels.COLUMNS * PrivacyPixels.ROWS, PrivacyPixels.off.flatMap { cells(it.cells) }.distinct().size)
+        assertEquals(PrivacyPixels.COLUMNS * PrivacyPixels.ROWS, still.sumOf { path -> path.value("d")!!.count { it == 'M' } })
         assertEquals(150, moving.size)
         assertEquals(moving.size, PrivacyPixels.groups.size)
         for ((theirs, mine) in moving.zip(PrivacyPixels.groups)) {

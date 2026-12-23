@@ -20,9 +20,6 @@ class PrivacyGridTest {
         assertEquals(15.36f, grid.pitch, .001f)
         assertEquals(0, grid.right)
         assertEquals(0, grid.down)
-        // The light behind the letter: 504 high from 78.24.
-        assertEquals(78.24f + 252f, grid.letterY, .01f)
-        assertEquals(192f, grid.letterX, .001f)
         // In pixels the same: the grid has no unit of its own.
         val real = PrivacyGrid(1440f, 3120f)
         assertEquals(listOf(25, 55, 0, 0), listOf(real.columns, real.rows, real.right, real.down))
@@ -44,21 +41,38 @@ class PrivacyGridTest {
         }
     }
 
+    /** The design's whole grid, in three parts as uneven as its specks are. */
+    private val ground = (0 until PrivacyPixels.COLUMNS).flatMap { column -> (0 until PrivacyPixels.ROWS).map { column to it } }
+        .groupBy { (column, row) -> (column * 7 + row * row) % 3 }.values
+        .map { part -> part.joinToString("") { (column, row) -> "${'a' + column}${row.toString().padStart(2, '0')}" } }
+
     @Test
     fun theGroundReachesEveryEdgeOnEveryScreen() {
         for ((width, height) in screens) {
             val grid = PrivacyGrid(width, height)
             val name = "$width by $height"
-            val ground = PrivacyPixels.off.map { grid.spread(it.cells) }
-            assertEquals("$name: each place once", grid.columns * grid.rows, ground.sumOf { it.size / 2 })
-            val pixels = ground.flatMap { places -> places.toList().chunked(2).map { it[0] to it[1] } }
+            val placed = ground.map(grid::spread)
+            assertEquals("$name: each place once", grid.columns * grid.rows, placed.sumOf { it.size / 2 })
+            val pixels = placed.flatMap { places -> places.toList().chunked(2).map { it[0] to it[1] } }
             assertEquals(name, grid.columns * grid.rows, pixels.distinct().size)
             assertTrue(name, pixels.minOf { it.first } < grid.pitch && pixels.maxOf { it.first } + grid.pitch >= width)
             assertTrue(name, pixels.minOf { it.second } < grid.pitch && pixels.maxOf { it.second } + grid.pitch >= height)
         }
         // On the design's own screen the ground is the design's, in its order.
         val grid = PrivacyGrid(384f, 832f)
-        for (one in PrivacyPixels.off) assertEquals(grid.place(one.cells, 0, 0).toList().chunked(2).toSet(), grid.spread(one.cells).toList().chunked(2).toSet())
+        for (one in ground) assertEquals(grid.place(one, 0, 0).toList().chunked(2).toSet(), grid.spread(one).toList().chunked(2).toSet())
+    }
+
+    @Test
+    fun aPixelIsDrawnAboutItsMiddle() {
+        // A point with a square end of the side's width covers the square its corner starts, to a thousandth of a pixel.
+        for ((width, height) in screens) {
+            val grid = PrivacyGrid(width * 3.75f, height * 3.75f)
+            val corners = grid.spread(ground.first())
+            val middles = grid.middles(corners)
+            assertEquals(corners.size, middles.size)
+            for (i in corners.indices) assertEquals(corners[i], middles[i] - grid.side / 2, .001f)
+        }
     }
 
     @Test

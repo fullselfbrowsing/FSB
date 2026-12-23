@@ -32,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clipToBounds
@@ -60,6 +61,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
@@ -123,8 +125,8 @@ internal val LocalObPlane: ProvidableCompositionLocal<Int> = staticCompositionLo
 /** The holder each plane gives its body for the plane's pane title (UD-6). */
 private val LocalObPaneTitle = staticCompositionLocalOf<MutableState<String?>?> { null }
 
-/** The draw outsets of an item that carries a blur or a shadow, so neither is cut off mid-flight (UD-14, R-9, Pitfall 2). */
-private val FLIGHT_OUTSETS = LayerOutsets(32.dp)
+/** The room each item's layers have on every side, so that no blur and no shadow is cut off mid-flight (UD-14, R-9, Pitfall 2). */
+private val FLIGHT_ROOM = 32.dp
 
 /** A CSS line box: the leading split evenly above and below the letters. */
 private val CSS_LINE = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
@@ -142,7 +144,7 @@ internal class OnboardingHost(start: Onboarding, reduced: Boolean) {
     var flow: Onboarding by mutableStateOf(start)
         private set
 
-    val camera = ObCamera(PLANES)
+    val camera = ObCamera(PLANES, ObMotion.PACE)
 
     /** One more each frame the engine moved. */
     val tick = mutableLongStateOf(0L)
@@ -285,9 +287,13 @@ internal class OnboardingHost(start: Onboarding, reduced: Boolean) {
     /**
      * [item]'s layer this frame (`apply()`, lines 489-500). At rest it is left as it is, with nothing drawn offscreen.
      * Otherwise it scales about its centre by the perspective's projection, and moves by (C - V)(s - 1) over its plane's
-     * fit, with the depth's opacity and blur. API 30 has no blur, so a blurred item fades instead (R-7).
+     * fit, with the depth's opacity. API 30 has no blur, so a blurred item fades instead (R-7).
+     *
+     * Its blur is on a layer of its own inside this one ([soften]), and this one keeps the picture of it. Android blurs a
+     * layer again on every frame it moves, and Compose draws a layer with outsets again on every frame, so with one layer
+     * and outsets a flight blurred some 27 items a frame, which was nearly all its cost (quick task 261223-32z).
      */
-    fun project(layer: GraphicsLayerScope, item: ObItem, shadow: Boolean) {
+    fun project(layer: GraphicsLayerScope, item: ObItem) {
         tick.longValue
         if (item.resting) return
         val still = camera.calm
@@ -303,12 +309,21 @@ internal class OnboardingHost(start: Onboarding, reduced: Boolean) {
                 alpha = 0f
                 return
             }
-            val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) ObEffects.of(look, density) else null
             alpha = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) look.alpha else Depth.api30Alpha(look.alpha, look.blur)
-            renderEffect = effect
-            if (shadow || effect != null) outsets = FLIGHT_OUTSETS
+            if (blur(item, density) != null) compositingStrategy = CompositingStrategy.Offscreen
         }
     }
+
+    /** [item]'s blur this frame, on the layer inside the one [project] moves. It stays as it is while its step does. */
+    fun soften(layer: GraphicsLayerScope, item: ObItem) {
+        tick.longValue
+        if (item.resting || Depth.look(item.p, item.door, camera.calm).hidden) return
+        layer.renderEffect = blur(item, layer.density)
+    }
+
+    /** The effect for [item]'s depth, taken in steps ([Depth.step]), or null with none to draw. */
+    private fun blur(item: ObItem, density: Float): RenderEffect? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) ObEffects.of(Depth.look(Depth.step(item.p), item.door, camera.calm), density) else null
 }
 
 /**
@@ -492,8 +507,9 @@ internal fun OnboardingScreen(
     val stageSaid = OnboardingCopy.STAGE
     CompositionLocalProvider(LocalObHost provides host, LocalObPalette provides palette) {
         // Back to front (lines 16-24, 150 and 156): the background, the glow, the bloom, the stage, the header, the rail
-        // and the cue. The background, the glow, the bloom and the stage reach the window's edges (UD-1).
-        Box(Modifier.fillMaxSize().background(palette.bg)) {
+        // and the cue. The background, the glow, the bloom and the stage reach the window's edges (UD-1). Its frames are
+        // asked for at the display's high rate.
+        Box(Modifier.fillMaxSize().preferredFrameRate(FrameRateCategory.High).background(palette.bg)) {
             Glow(styles, palette.soft, calm, insets)
             Bloom(host, palette, insets)
             // The stage (`.stage`, line 24), clipped at the window's edges.
@@ -1159,10 +1175,10 @@ private class ObStyles(flow: Onboarding, light: Boolean, palette: OnboardingPale
 /** A tick's colour: `primary` for the step on screen, `rail` for the others. */
 private fun tickHue(tick: ObTick, palette: OnboardingPalette): Int = (if (tick.now) palette.primary else palette.rail).toArgb()
 
-/** Sets [property] to [target] with this transition, unless it is already heading there. True when it changed. */
+/** Sets [property] to [target] with this transition at the stage's pace, unless it is already heading there. True when it changed. */
 private fun <T> ObTransition.toward(property: Transitioned<T>, target: T, now: Long, calm: Boolean): Boolean {
     if (property.target == target) return false
-    drive(property, target, now, calm)
+    drive(property, target, now, calm, ObMotion.PACE)
     return true
 }
 
@@ -1233,17 +1249,27 @@ internal fun rememberFlight(k: Float, always: Boolean = false): ObItem {
 }
 
 /**
- * Flies this element as [item]: its rest place is measured before its layer, and the layer draws its depth. With
- * [shadow], the layer keeps 32 dp around it for the shadow (UD-14).
+ * Flies this element as [item]: its rest place is measured before its layers, and the layers draw its depth. They reach
+ * 32 dp past it on every side, for its blur and its shadow (UD-14), and it is laid out as if they did not.
  */
-internal fun Modifier.flies(item: ObItem, shadow: Boolean = false): Modifier = composed {
+internal fun Modifier.flies(item: ObItem): Modifier = composed {
     val host = LocalObHost.current
     val density = LocalDensity.current.density
-    remember(host, item, shadow, density) {
+    remember(host, item, density) {
         Modifier
             .onGloballyPositioned { host.rest(item, it, density) }
-            .graphicsLayer { host.project(this, item, shadow) }
+            .roomy(FLIGHT_ROOM)
+            .graphicsLayer { host.project(this, item) }
+            .graphicsLayer { host.soften(this, item) }
+            .padding(FLIGHT_ROOM)
     }
+}
+
+/** Lets what follows be [room] larger on every side than the place this takes, which stays as it is without it. */
+private fun Modifier.roomy(room: Dp): Modifier = layout { measurable, constraints ->
+    val side = room.roundToPx()
+    val grown = measurable.measure(constraints.offset(2 * side, 2 * side))
+    layout((grown.width - 2 * side).coerceAtLeast(0), (grown.height - 2 * side).coerceAtLeast(0)) { grown.place(-side, -side) }
 }
 
 /**

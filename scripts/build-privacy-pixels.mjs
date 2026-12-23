@@ -5,7 +5,8 @@
 //
 // The page draws one 384 x 832 screen as 25 columns of pixels. Every pixel is a rectangle in an SVG path, and every
 // path is one group that changes together: its colour, its strength, and its place in a CSS animation. This keeps the
-// place as a column and a row, and everything else as it is written.
+// place as a column and a row, and everything else as it is written. The pixels that never light up are left out: the
+// owner made them as black as the ground on 2026-12-22, so the app has nothing to draw for them.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -74,7 +75,7 @@ function svg() {
   return page.slice(page.indexOf('>', start) + 1, end);
 }
 
-const off = [];
+const unlit = new Set();
 const groups = [];
 const timing = new Map();
 let within = 1;
@@ -85,7 +86,7 @@ for (const [, name, tag] of svg().matchAll(/<(\/?\w+)([^>]*?)\/?>/g)) {
     const fill = attribute(tag, 'fill').slice(1);
     const strength = attribute(tag, 'fill-opacity') ?? '1';
     if (attribute(tag, 'class') !== 'px') {
-      off.push({ fill, strength, cells: cells(attribute(tag, 'd')) });
+      cells(attribute(tag, 'd')).match(/.../g).forEach((one) => unlit.add(one));
       continue;
     }
     const moves = animations(attribute(tag, 'style'));
@@ -96,6 +97,9 @@ for (const [, name, tag] of svg().matchAll(/<(\/?\w+)([^>]*?)\/?>/g)) {
     groups.push({ fill, strength, shown: attribute(tag, 'opacity') !== '0', within, moves, cells: cells(attribute(tag, 'd')) });
   } else fail(`an element this script does not know: ${name}`);
 }
+
+// What is left out is the whole grid and nothing else.
+if (unlit.size !== COLUMNS * ROWS) fail(`${unlit.size} unlit pixels`);
 
 /** The stops of `@keyframes name`, each as its percentage with the values it sets. */
 function keyframes(name) {
@@ -124,7 +128,8 @@ const out = `package com.fullselfbrowsing.phone.session
 
 /**
  * The privacy screen's pixels as the owner's design draws them on its 384 x 832 screen, ${COLUMNS} columns by ${ROWS} rows. A
- * pixel is written as its column, from a, and its row in two digits. [PrivacyPainter] draws them.
+ * pixel is written as its column, from a, and its row in two digits. [PixelsView] draws them. The design's unlit pixels are
+ * not here: they are as black as the ground.
  */
 internal object PrivacyPixels {
     const val COLUMNS = ${COLUMNS}
@@ -146,9 +151,6 @@ internal object PrivacyPixels {
         val cells: String,
     )
 
-    /** Pixels that stay as they are. */
-    class Still(val fill: Int, val strength: Float, val cells: String)
-
     /** Every pixel of [cells], as its column and its row. */
     inline fun each(cells: String, use: (column: Int, row: Int) -> Unit) {
         for (i in cells.indices step 3) use(cells[i] - 'a', (cells[i + 1] - '0') * 10 + (cells[i + 2] - '0'))
@@ -160,11 +162,6 @@ internal object PrivacyPixels {
     /** Each animation's stops: the percentage, the opacity, and the fill where it changes. */
     val frames = mapOf(
 ${[...timing.keys()].sort().map((name) => `        "${name}" to listOf(\n${keyframes(name).map((stop) => `            "${stop}",`).join('\n')}\n        ),`).join('\n')}
-    )
-
-    /** The grid itself: every pixel, unlit, in one of ${off.length} strengths. */
-    val off = listOf(
-${off.map((one) => `        Still(0xff${one.fill}.toInt(), ${decimal(one.strength)},\n            ${quote(one.cells, '                ')}),`).join('\n')}
     )
 
     /** What moves over the grid, in the order it is painted: specks, the letters with their edges, sparks, and the tap. */
@@ -185,5 +182,5 @@ if (process.argv.includes('--check')) {
   console.log('privacy pixels match the design');
 } else {
   writeFileSync(path, out);
-  console.log(`wrote ${TARGET}: ${off.length} still groups, ${groups.length} moving groups, ${timing.size} animations`);
+  console.log(`wrote ${TARGET}: ${groups.length} groups, ${timing.size} animations`);
 }

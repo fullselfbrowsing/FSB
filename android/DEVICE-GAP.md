@@ -875,28 +875,27 @@ On 2026-12-22 this ran on a separate Android 15 emulator (384 x 832 dp, 450 dpi)
 
 **Seen on the emulator, by going through recordings frame by frame:**
 
-- The app does not show at a wake, during a task, in an app switch, with the keyboard up, when the phone is turned, at a touch, at the end, at Kill, or at an unlock with a PIN. The last build was measured with an all-green test app. Twelve wakes in a row let nothing through, and the cover itself lets through 3% at most, as the design's 95.5% does.
+- The app does not show at a wake, during a task, in an app switch, with the keyboard up, when the phone is turned, at a touch, at the end, at Kill, or at an unlock with a PIN. The last build was measured with an all-green test app. Twelve wakes in a row let nothing through, and the cover itself let through 3% at most, as the design's 95.5% does. (Since quick task 261223-32z the cover is opaque.)
 - Two leaks were found that way in the review and closed: the app showed for about 0.2 s while the keyguard went, and for the whole of a turn.
 - Agent screenshots and recording stills show the app, its menus and its dialogs, and the cover does not blink for them.
 - The Privacy screen switch on Agent and safety matches the design's pictures in dark and light, on and waiting. It goes to 45% in 0.2 s when waking is turned off, cannot be pressed then, and comes back with the choice kept. A session with the cover turned on by that switch let nothing through. The row fits in all 14 languages, right to left included.
 - The line, the tab and the pixels match the design's pictures. The loop took 3.36 s, and the design says 3.384 s.
 
-**To check on the S24, after asking the owner:**
+**Seen on the owner's S24 Ultra (Android 17), build `59c6fdf`, on 2026-12-22, with the owner:** four runs from a locked phone with Let the agent unlock this phone on, in Samsung's Clock and Calculator, with the privacy screen and with the orange line. The phone was awake and unlocked in about 1.7 to 2 seconds each time. The owner saw no app at the wake, during the work or at the lock. The line in the rounded corners and the tab looked right to them, and the pixels smooth. A touch ended one run and locked the phone. The agent's screenshots showed the app and not the cover.
 
-1. The phone's own blur behind the cover, and that battery saver makes the cover opaque.
-2. The line in the phone's real rounded corners, and the tab over its gesture bar.
-3. Samsung's lock animation: the app does not show between the touch and the dark screen, also with Always On Display on.
-4. The wake: lock screen, solid black, cover. Once with a PIN typed by hand, and once with Let the agent unlock this phone on.
-5. Kill, and three volume-down presses, during a session. Injected keys did not trigger the chord on the emulator.
-6. Agent screenshots under the cover, in one of Samsung's own apps and in one with a menu open.
-7. The battery and the warmth of the phone over a ten-minute task under the cover, which draws 60 frames a second.
+**Still to check on the S24, after asking the owner:**
+
+1. The wake with a PIN typed by hand.
+2. Kill, and three volume-down presses, during a session. Injected keys did not trigger the chord on the emulator.
+3. An agent screenshot under the cover with a menu open.
+4. The lock with Always On Display on.
+5. The battery and the warmth of the phone over a ten-minute task under the cover, which since quick task 261223-32z draws at the display's highest rate, 120 frames a second there.
 
 **Not run anywhere:** the refusal of a screenshot on Android 11 to 13 (its unit test passes), and the end after 60 seconds without a call with the cover up. A foldable or a tablet was not tried.
 
 **Known and left as they are:**
 
 - Under the privacy screen, a menu or dialog that was open before the session began is pictured on black, and so is the home screen. The dimming behind a dialog is not drawn.
-- Android's blur has no saturation, and the design asks for 1.4.
 - From before this task: the agent's first snapshot after a wake often describes System UI and not the open app, in 4 of 6 wakes on the build before it and 3 to 5 of 6 on this one. The next snapshot is right.
 - From before this task: without the privacy screen, the line and the tab clear for about 134 ms for each recorded step, as the pill did.
 
@@ -965,6 +964,28 @@ On 2026-12-23 this ran on a separate Android 15 emulator (1080 x 2400) with a pl
 3. The privacy screen's letters stopping on the F after 18 seconds, and the phone locking at 60.
 
 **Known and left as it is:** a touch after the overlay has left still pauses the agent, and only the notification says so, as with no task running.
+
+## Quick task 261223-32z: smoother pixels, a pitch black cover, and a faster onboarding
+
+On 2026-12-23 this ran on a separate Android 15 emulator (1080 x 2340, display set to 120 Hz) with a scratch server on its own ports, against the build before it (`59c6fdf`).
+
+**Seen on the emulator:**
+
+- A pixel that is off is `#000000` away from the edges. Just past the edge glow the brightest value is 1 of 255.
+- Drawing a group of pixels in one call gives the same picture as one call per square, with no pixel different.
+- None of 1,069 frames showed the all-green test app, through six wakes, an app that runs sideways, a turn of the phone, a touch and the lock. A touch still locks the phone and holds the agent until Resume.
+- A step change in the onboarding blurs about half as many items per frame as before (58 passes at the peak, where it was 100), and the half second of blurring that went on after it landed is gone.
+- Welcome, Access with FSB off, and the nudge look the same at rest as before, on 1080 x 2340 and 720 x 1280, and so do Access with FSB on, Pair, and Done after a skip on 1080 x 2340. The largest difference in any colour is 1 of 255.
+
+**Not shown by the emulator:** the rate itself. It stays near 60 frames a second in every build, because its virtual GPU takes about 18 ms a frame. The step after a scanned code (Allow) was not compared with the old build; it uses the same modifier as the others.
+
+**To check on the S24,** which has a release build of `d5f9b13` since 2026-12-23. Power saving was on then, and Android held the display to 60 Hz, so it has to be off first, and Motion smoothness on Adaptive:
+
+1. The pixels, during two short tasks from a locked phone: 120 frames a second, with at least 95% of frames on time.
+2. The onboarding, swiped through twice from Settings, Help, Guided setup: the same goal.
+3. The owner's own look at the black, the smoothness and the speed.
+
+Android holds a phone at 60 Hz while its camera is open, so the Pair step runs at that while it scans.
 
 ## Phase 13: Settings
 

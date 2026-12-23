@@ -155,7 +155,13 @@ internal class LockTabView(context: Context, private val covered: Boolean, priva
             val now = SystemClock.uptimeMillis()
             outline.tab(tab.value(now))
             invalidate()
-            if (tab.running(now)) postOnAnimation(this) else if (tab.target == LockFrame.TAB_SHORT) status = ""
+            if (tab.running(now)) {
+                postOnAnimation(this)
+            } else {
+                // The clock's own frames, one a second, need no more than Android gives them.
+                FullRate.leave(this@LockTabView)
+                if (tab.target == LockFrame.TAB_SHORT) status = ""
+            }
         }
     }
 
@@ -182,6 +188,7 @@ internal class LockTabView(context: Context, private val covered: Boolean, priva
         if (tab.target != tall) {
             if (ValueAnimator.areAnimatorsEnabled() && isAttachedToWindow) tab.set(tall, now, GROW_MS, 0L, CssMotion.EASE) else tab.snap(tall)
             removeCallbacks(growing)
+            FullRate.ask(this)
             growing.run()
         }
         invalidate()

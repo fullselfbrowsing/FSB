@@ -83,6 +83,8 @@ The app's icons for these pages, in `android/app/src/main/res/drawable/`, are dr
 
 As with `phone/`, the zip's PNG exports, its `index.html` and its editable sources are not in git, the files are byte for byte from the zip, and nothing in the app loads them. `html/assets/` carries the same fonts, licences and scripts as `phone/html/assets/`, byte for byte, and `agent-qr-code.webp`, the picture that stands in for the camera in the live pages.
 
+The app differs from it in one thing by the owner's choice of 2026-12-22 (quick task 261223-32z): a step change takes 65% of the design's time, 386 ms forward, 339 ms back and 264 ms after a swipe, where the design has 594, 522 and 406. The curves and the path are the design's. The code keeps the design's numbers and applies `ObMotion.PACE` to them. The pauses, the hints and the motion inside a step keep the design's time. The blur in a flight is also taken in steps of a fifth instead of continuously, so that Android can keep a blurred picture between frames. At rest there is no blur and no difference.
+
 The screens grouped "In Android's settings", and the camera and notification questions, are Android's own screens, drawn to show the way through them. The app opens them; it does not draw them.
 
 The onboarding's icons, in `android/app/src/main/res/drawable/`, are drawn from the SVGs in `onboarding/html/Main.html`:
@@ -97,6 +99,8 @@ The onboarding's icons, in `android/app/src/main/res/drawable/`, are drawn from 
 - `locked/html/PrivacyScreen.html`: the full cover of glowing pixels. Every pixel, letter, delay and keyframe is inline. `scripts/build-privacy-pixels.mjs` writes `android/app/src/main/java/com/fullselfbrowsing/phone/session/PrivacyPixels.kt` from it, and `PrivacyPixelsTest` reads the page again and fails if the two differ.
 - `locked/html/LockScreen.html`, dark, and `LockScreenLight.html`: Android's own lock screen with FSB's existing notification. Nothing in the app draws it.
 - `locked/README.md` and `locked/screens.csv`: the design's own notes and its list of screens, which also names the pages left out here.
+
+The app differs from `PrivacyScreen.html` by the owner's choice of 2026-12-22 (quick task 261223-32z): everything behind the lit pixels is `#000000` and opaque. The page's `rgba(5, 3, 2, 0.955)`, its unlit grid, its two warm lights, the light behind the letter and the blur of the app under it are not drawn, and `PrivacyPixels.kt` leaves the unlit pixels out. The letters, sparks, specks, the patch where the agent taps, the loop's timing, the line, the tab and the glow at the edges are the design's.
 
 As with `phone/`, the files are byte for byte from the zip and nothing in the app loads them. The zip's pictures, its film and its editable sources are not in git. Of its Settings pages, the ten that draw Agent and safety are in `settings/html/` (below); the others are the Settings design's own. `html/assets/` carries the same fonts, licences and `page.css` as `phone/html/assets/`, byte for byte.
 

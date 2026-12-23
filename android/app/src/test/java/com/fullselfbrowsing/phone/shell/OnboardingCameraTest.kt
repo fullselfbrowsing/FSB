@@ -89,6 +89,74 @@ class OnboardingCameraTest {
         assertEquals(225.6f, Depth.delay(0f, -1, going = false, isDoor = false, spread = spread), 1e-3f)
     }
 
+    // The app's pace: 35% off every step change, and nothing else about it (owner, 2026-12-22, quick task 261223-32z)
+
+    /** Every item's depth and the vanishing point on each frame of one flight, until nothing moves. */
+    private fun flown(pace: Float, from: Int, to: Int, drag: Float = 0f): Pair<List<List<Float>>, Double> {
+        val camera = ObCamera(pace = pace).apply { setStage(384f, 832f) }
+        val items = welcomeK.map { ObItem(0, it) } + accessK.map { ObItem(1, it) } + accessK.map { ObItem(2, it) }
+        items.forEach(camera::add)
+        items[5].cy = 268f
+        var t = 0.0
+        val seen = ArrayList<List<Float>>()
+        fun frame(): Boolean {
+            t += 8.0 * pace
+            return camera.frame(t, 8f * pace).also { seen += items.map(ObItem::p) + listOf(camera.vx, camera.vy) }
+        }
+        camera.set(from, instant = true, now = t)
+        camera.press(items[5], t)
+        if (drag != 0f) {
+            camera.grab(drag, mayForward = true, now = t)
+            repeat(40) { frame() }
+        }
+        val left = t
+        camera.set(to, instant = false, now = t)
+        val slowest = items.mapNotNull(ObItem::tween).maxOf { it.t0 - left + it.dur }
+        while (frame()) assertTrue("it lands", seen.size < 2_000)
+        return seen to slowest
+    }
+
+    @Test fun theAppsFlightsAreTheDesignsIn35PercentLessTime() {
+        assertEquals(.65f, ObMotion.PACE, 0f)
+        for ((from, to, drag) in listOf(Triple(0, 1, 0f), Triple(1, 0, 0f), Triple(0, 2, 0f), Triple(0, 1, .4f), Triple(1, 0, -.4f))) {
+            val (design, designMs) = flown(1f, from, to, drag)
+            val (app, appMs) = flown(ObMotion.PACE, from, to, drag)
+            val name = "$from to $to after $drag"
+            assertEquals(name, designMs * .65, appMs, .01)
+            // Frame for frame the same places, so the same curves, stagger, door and vanishing point.
+            assertEquals(name, design.size, app.size)
+            for ((theirs, mine) in design.zip(app)) for (i in theirs.indices) assertEquals(name, theirs[i], mine[i], .002f)
+        }
+        val times = listOf(false to false, true to false, false to true).map { (back, soft) -> Math.round(Depth.duration(1, back, soft) * ObMotion.PACE) }
+        assertEquals("forward, back, and after a drag", listOf(386, 339, 264), times)
+    }
+
+    @Test fun aPressCountsForAsLongAtAnyPace() {
+        for ((after, door) in listOf(1_599.0 to true, 1_600.0 to false)) {
+            val camera = ObCamera(pace = ObMotion.PACE).apply { setStage(384f, 832f) }
+            val button = ObItem(0, .8f)
+            camera.add(button)
+            camera.press(button, 0.0)
+            camera.set(1, instant = false, now = after)
+            assertEquals("$after ms after the press", door, button.door)
+        }
+    }
+
+    @Test fun aBlurIsTakenInStepsTooSmallToSee() {
+        assertEquals(0f, Depth.step(0f), 0f)
+        for (d in listOf(1f, 1.4f, 2f, 4f)) assertEquals("the next plane at rest has the design's blur, and one behind it no more", 1f, Depth.step(d), 0f)
+        assertEquals(-1f, Depth.step(-1.3f), 0f)
+        val steps = (1..1000).map { it / 1000f }.map { d ->
+            val near = Depth.step(d)
+            assertEquals("$d", 1f, near / d, .1f)
+            assertEquals(-near, Depth.step(-d), 0f)
+            near
+        }
+        assertEquals("never back", steps.sorted(), steps)
+        // From one plane to the next, where every frame had a blur of its own.
+        assertTrue(steps.filter { it >= .05f }.distinct().size <= 18)
+    }
+
     // Golden values (12-RESEARCH "Code Examples"), worked from the formulas and printed by the frame pages
 
     @Test fun through1At160IsThePagesFrame() {
