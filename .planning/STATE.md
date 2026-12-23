@@ -5,15 +5,15 @@ milestone_name: Whole architecture
 current_phase: 13
 current_phase_name: Settings
 status: executing
-stopped_at: Completed 13-14-PLAN.md
-last_updated: "2026-12-23T00:27:12.076Z"
-last_activity: 2026-12-22 -- Plan 13-14 complete (Settings checked on the emulator against the design, dark and light; Binding expires fixed)
+stopped_at: Completed 13-15-PLAN.md
+last_updated: "2026-12-23T00:31:39.183Z"
+last_activity: 2026-12-22 -- Plan 13-15 complete (Phase 13 records: DEVICE-GAP section, PROVENANCE, ROADMAP and STATE)
 progress:
   total_phases: 13
   completed_phases: 11
   total_plans: 78
-  completed_plans: 72
-  percent: 92
+  completed_plans: 73
+  percent: 94
 ---
 
 # Project State
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 13 (Settings) — EXECUTING
-Plan: 15 of 16
+Plan: 16 of 16
 Status: Ready to execute
-Last activity: 2026-12-22 -- Plan 13-14 complete (Settings checked on the emulator against the design, dark and light; Binding expires fixed)
-Progress: [█████████░] 92%
+Last activity: 2026-12-22 -- Plan 13-15 complete (Phase 13 records: DEVICE-GAP section, PROVENANCE, ROADMAP and STATE)
+Progress: [█████████░] 94%
 
 **Current Phase:** 13
 **Current Phase Name:** Settings
@@ -91,6 +91,7 @@ Progress: [█████████░] 92%
 | Phase 13 P12 | 10min | 3 tasks | 10 files |
 | Phase 13 P13 | 6min | 3 tasks | 28 files |
 | Phase 13 P14 | 45min | 2 tasks | 2 files |
+| Phase 13 P15 | 5min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -192,6 +193,7 @@ Progress: [█████████░] 92%
 - [Phase 13]: 13-14: Binding expires on Nearby terminal reads "14 Feb (55 d left)" as SettingsTerminalUsb.html line 78 draws it, not the Overview tile's until caption (fix 5d0ab80)
 - [Phase 13]: 13-14: border widths stay at the HTML's 1.5 dp although the design PNGs show 1 dp (Chrome floors CSS borders); the UI-SPEC's HTML number wins
 - [Phase 13]: 13-14: 02/12 Price as loading is not reachable on the emulator (UsageMeter installs at service start); left for a real phone in 13-15's DEVICE-GAP, not faked
+- [Phase 13]: 13-15: DEVICE-GAP's cable check names adb reverse tcp:7225 tcp:7228, the reverse install --phone sets up today, not the plan's older tcp:7225 tcp:7225
 
 ### Roadmap Evolution
 
@@ -291,6 +293,6 @@ Phase 13 still owes its merge and its review. 13-16 merges Phase 12's branch `La
 
 ## Session Continuity
 
-Last session: 2026-12-23T00:27:12.068Z
-Stopped at: Completed 13-14-PLAN.md
-Resume file: .planning/phases/13-settings/13-15-PLAN.md
+Last session: 2026-12-23T00:31:35.647Z
+Stopped at: Completed 13-15-PLAN.md
+Resume file: .planning/phases/13-settings/13-16-PLAN.md
