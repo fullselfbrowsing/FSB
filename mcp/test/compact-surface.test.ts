@@ -46,6 +46,17 @@ describe('the compact tool list', { concurrency: false }, () => {
     assert.equal(instructions, COMPACT_SERVER_INSTRUCTIONS);
   });
 
+  test('the four schemas describe a step as an object, though a plain name is taken too', async () => {
+    for (const tool of (await listed('compact')).tools) {
+      const { steps } = (tool.inputSchema as { properties: Record<string, unknown> }).properties;
+      assert.deepEqual(steps, {
+        type: 'array',
+        items: { type: 'object', properties: { op: { type: 'string' } }, required: ['op'], additionalProperties: true },
+        description: 'At most 12.',
+      }, tool.name);
+    }
+  });
+
   test('every tool is in exactly one class, and the classes are the planned ones', async () => {
     const { tools } = await listed('full');
     const counts = Object.fromEntries(EFFECT_CLASSES.map((effect) => [effect, 0]));

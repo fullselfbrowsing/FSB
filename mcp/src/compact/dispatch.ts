@@ -276,7 +276,6 @@ function planCall(effect: EffectClass, input: Args, context: CompactContext): St
     defaults = beside;
     entries = steps.map((raw, index) => {
       const where = ` in step ${index + 1}`;
-      if (typeof raw === 'string') return { op: raw, args: {} };
       if (!isPlainObject(raw)) throw new Refusal(`Step ${index + 1} must be {"op", "args"}.`);
       const { op: stepOp, args: stepArgs, ...stepBeside } = raw;
       return { op: stepOp, args: mergeBeside(stepArgs, stepBeside, where) };

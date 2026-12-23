@@ -65,7 +65,11 @@ function fromJsonText(value: unknown): unknown {
   }
 }
 
-const STEP = z.object({ op: z.string() }).passthrough();
+/** One step. An operation's name alone is read as {op: name}; the schema clients are sent shows the object. */
+const STEP = z.preprocess(
+  (value) => (typeof value === 'string' ? { op: value } : value),
+  z.object({ op: z.string() }).passthrough(),
+);
 
 /**
  * The arguments are explained in the description (index-text.ts), once, so

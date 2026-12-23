@@ -80,6 +80,22 @@ describe('a batch', { concurrency: false }, () => {
     assert.deepEqual(frames, direct);
   });
 
+  test('takes a step given as an operation\'s name alone', async () => {
+    const { frames, result, texts } = await batch('fsb_read', { steps: ['read_page', { op: 'get_text', args: { selector: '#go' } }], tab_id: TAB });
+    assert.equal(result.isError, undefined, texts[0]);
+    const direct = await directFrames([
+      ['read_page', { tab_id: TAB }],
+      ['get_text', { selector: '#go', tab_id: TAB }],
+    ]);
+    assert.deepEqual(frames, direct);
+
+    const unknown = await batch('fsb_read', { steps: ['read_pgae', 'get_page_snapshot'], tab_id: TAB });
+    assert.equal(unknown.result.isError, true);
+    assert.deepEqual(unknown.frames, []);
+    assert.match(unknown.texts[0], /^Unknown operation read_pgae in step 1\. Closest: read_page \(fsb_read\)/u);
+    assert.match(unknown.texts[0], /\nNothing ran\.$/u);
+  });
+
   test('stops at the first failure and says what did not run', async () => {
     const reply = failing('click', { success: false, error: 'element not found' });
     const { frames, result, texts } = await batch('fsb_act', { steps: [OPEN, CLICK, TYPE] }, reply);
