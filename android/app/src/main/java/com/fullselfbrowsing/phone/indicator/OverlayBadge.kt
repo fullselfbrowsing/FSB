@@ -32,7 +32,7 @@ internal interface LockedFace {
     /** The app is hidden, so nothing under the layer is drawn and the layer marks where the agent acts. */
     val covers: Boolean
 
-    /** The agent's step and how long its task has run, both empty while no session runs. */
+    /** The agent's step and how long its task has run, both empty while no session runs and once the agent went quiet. */
     fun show(status: String, time: String)
 
     /** An action starts on the element at [bounds] on screen, and has ended. */
@@ -62,7 +62,7 @@ class OverlayBadge {
     data class Target(val bounds: Rect, val editable: Boolean)
 
     private val lock = Any()
-    private val session = VisualSession { SystemClock.uptimeMillis() }
+    private val session = VisualSession(now = { SystemClock.uptimeMillis() }, real = { SystemClock.elapsedRealtime() })
     @Volatile private var pill: PillView? = null
     @Volatile private var handle: HandleView? = null
     @Volatile private var glow: FeedbackView? = null
@@ -97,7 +97,7 @@ class OverlayBadge {
     /** An action call's visual_reason and client, before the action runs. */
     internal fun tick(call: VisualCall) = change { session.tick(call) }
 
-    /** A bridge frame started work of [form]: the pill's sweep or orbit runs for a minute from now. */
+    /** A bridge frame started work of [form]: the pill's sweep or orbit runs for a minute from now, if the pill does. */
     internal fun noteActivity(form: IconActivity.Form) = change { session.noteActivity(form) }
 
     /**
@@ -137,6 +137,9 @@ class OverlayBadge {
 
     /** Ends the session at once. */
     fun endSession() = change { session.clear() }
+
+    /** The phone locked: the overlay leaves for good, not only while the lock screen is up. The next action brings it back. */
+    internal fun rest() = change { session.rest() }
 
     fun suppress(value: Boolean) {
         suppressed = value

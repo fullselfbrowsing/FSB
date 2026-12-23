@@ -11,10 +11,16 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The phone overlay follows the Chrome extension's MCP visual session (design-system/surfaces/overlays.md). */
+/**
+ * The phone overlay follows the Chrome extension's MCP visual session (design-system/surfaces/overlays.md), but for when
+ * it leaves: after 18 quiet seconds, and at once when the phone locks (quick task 261223-jov).
+ */
 class VisualSessionTest {
     private var clock = 10_000L
-    private val session = VisualSession { clock }
+
+    /** How long the phone has slept: the screen's own clock stands still meanwhile. */
+    private var slept = 0L
+    private val session = VisualSession(now = { clock }, real = { clock + slept })
 
     private fun call(reason: String, final: Boolean = false, client: String = "Claude") = VisualCall(reason, client, final)
 
@@ -30,6 +36,16 @@ class VisualSessionTest {
         clock = ms
         session.advance()
         return session.view()
+    }
+
+    /** Nothing of the overlay is on the screen, and it has nothing to say on a locked phone's tab either. */
+    private fun assertOffTheScreen(view: VisualSession.View) {
+        assertFalse(view.pill)
+        assertNull(view.glow)
+        assertNull(view.motion)
+        assertFalse(view.folded)
+        assertEquals("", view.status)
+        assertEquals("", view.time)
     }
 
     @Test
@@ -229,32 +245,249 @@ class VisualSessionTest {
     }
 
     @Test
-    fun theSessionEndsSixtySecondsAfterTheLastCall() {
+    fun theOverlayLeavesEighteenSecondsAfterTheLastActionAndItsSessionAMinuteAfterIt() {
         act("Opening WhatsApp")
-        val last = 10_000L
-        assertTrue(at(last + VisualSession.DEATH_MS - 1).pill)
-        val ended = at(last + VisualSession.DEATH_MS)
-        assertFalse(ended.pill)
-        assertNull(ended.glow)
-        assertEquals(-1L, ended.wakeAt)
+        session.noteActivity(IconActivity.Form.SWEEP)
+        val ended = clock
+        val last = at(ended + VisualSession.QUIET_MS - 1)
+        assertTrue(last.pill)
+        assertEquals(Glow.THINKING, last.glow)
+        val away = at(ended + VisualSession.QUIET_MS)
+        assertOffTheScreen(away)
+        // Off the screen nothing ticks: it next wakes when the session is over.
+        assertEquals(ended + VisualSession.DEATH_MS, away.wakeAt)
+        assertTrue(session.running)
+        assertEquals(-1L, at(ended + VisualSession.DEATH_MS).wakeAt)
+        assertFalse(session.running)
     }
 
     @Test
     fun eachCallPushesTheEndBack() {
         act("Opening WhatsApp")
-        clock = 10_000L + 50_000L
+        clock += 15_000L
         act("Typing the reply")
-        assertTrue(at(10_000L + 100_000L).pill)
-        assertFalse(at(10_000L + 50_000L + VisualSession.DEATH_MS).pill)
+        val ended = clock
+        assertTrue(at(ended + VisualSession.QUIET_MS - 1).pill)
+        assertOffTheScreen(at(ended + VisualSession.QUIET_MS))
     }
 
     @Test
-    fun aLongActionIsNotEndedUnderneathItself() {
+    fun theNextActionWithinAMinuteBringsThePillBackAndItsTimerGoesOn() {
+        act("Opening WhatsApp")
+        assertOffTheScreen(at(40_000L))
+        session.tick(call("Typing the reply", client = "Codex"))
+        val back = session.view()
+        assertTrue(back.pill)
+        assertEquals(Glow.THINKING, back.glow)
+        assertEquals("CLAUDE", back.title)
+        assertEquals("Typing the reply", back.status)
+        assertEquals("0:30", back.time)
+        assertFalse(back.folded)
+        // From here on it is a pill as any other: it folds, ticks and leaves again.
+        assertEquals(41_000L, back.wakeAt)
+        assertTrue(at(40_000L + VisualSession.FOLD_AFTER_MS).folded)
+        assertOffTheScreen(at(40_000L + VisualSession.QUIET_MS))
+    }
+
+    @Test
+    fun anActionAfterAMinuteStartsANewSession() {
+        act("Opening WhatsApp")
+        clock += VisualSession.DEATH_MS
+        // No frame was drawn in between: the call itself finds the session over.
+        session.tick(call("Typing the reply", client = "Codex"))
+        assertEquals("CODEX", session.view().title)
+        assertEquals("0:00", session.view().time)
+    }
+
+    @Test
+    fun aReadKeepsTheOverlayUpButDoesNotBringItBack() {
+        act("Opening WhatsApp")
+        clock += 15_000L
+        session.noteActivity(IconActivity.Form.ORBIT)
+        val read = clock
+        assertTrue(at(read + VisualSession.QUIET_MS - 1).pill)
+        assertOffTheScreen(at(read + VisualSession.QUIET_MS))
+        session.noteActivity(IconActivity.Form.ORBIT)
+        assertOffTheScreen(at(clock))
+        // It keeps the task's timer all the same, as it keeps the terminal's recording run.
+        clock += VisualSession.DEATH_MS - 1
+        session.tick(call("Typing the reply"))
+        assertEquals(VisualSession.elapsed(clock - 10_000L), session.view().time)
+    }
+
+    @Test
+    fun aLongActionIsNotEndedUnderneathItselfAndTheTimeCountsFromItsEnd() {
         session.tick(call("Uploading"))
         session.actionStarted()
         assertTrue(at(10_000L + VisualSession.DEATH_MS + 5_000L).pill)
         session.actionEnded()
-        assertFalse(at(clock).pill)
+        val ended = clock
+        assertTrue(at(ended + VisualSession.QUIET_MS - 1).pill)
+        assertOffTheScreen(at(ended + VisualSession.QUIET_MS))
+    }
+
+    @Test
+    fun aPauseIsShownForItsOwnEighteenSecondsAndCallsMeanwhileDoNotHoldItUp() {
+        act("Typing the reply")
+        clock += 17_000L
+        session.setPaused(true)
+        val paused = clock
+        // The agent keeps trying. Every action is refused, and a read is not work on the phone's behalf.
+        clock += 10_000L
+        session.noteActivity(IconActivity.Form.ORBIT)
+        val last = at(paused + VisualSession.QUIET_MS - 1)
+        assertEquals(NoticeCopy.PILL_PAUSED, last.status)
+        assertNull(last.glow)
+        assertOffTheScreen(at(paused + VisualSession.QUIET_MS))
+        // Resume alone brings nothing back: the agent's next action does.
+        session.setPaused(false)
+        assertOffTheScreen(at(clock + 1_000L))
+        session.tick(call("Tapping Send"))
+        assertTrue(session.view().pill)
+        assertEquals("Tapping Send", session.view().status)
+        assertEquals(Glow.THINKING, session.view().glow)
+    }
+
+    @Test
+    fun aResumeInTimeGivesTheAgentItsEighteenSecondsAgain() {
+        act("Typing the reply")
+        session.setPaused(true)
+        clock += 17_000L
+        session.setPaused(false)
+        val resumed = clock
+        assertEquals("Typing the reply", session.view().status)
+        val last = at(resumed + VisualSession.QUIET_MS - 1)
+        assertTrue(last.pill)
+        assertEquals(Glow.THINKING, last.glow)
+        assertOffTheScreen(at(resumed + VisualSession.QUIET_MS))
+    }
+
+    @Test
+    fun aLockTakesTheOverlayOffTheScreenUntilTheNextAction() {
+        act("Typing the reply")
+        session.rest()
+        assertOffTheScreen(session.view())
+        // The owner opens the phone well within the minute, and touches it, while the agent's calls are refused.
+        clock += 5_000L
+        session.noteActivity(IconActivity.Form.SWEEP)
+        session.setPaused(true)
+        assertOffTheScreen(at(clock + 500L))
+        session.setReconnecting(true)
+        session.setReconnecting(false)
+        session.setPaused(false)
+        assertOffTheScreen(at(clock + 500L))
+        session.tick(call("Tapping Send"))
+        val back = session.view()
+        assertTrue(back.pill)
+        assertEquals("Tapping Send", back.status)
+        assertEquals("0:06", back.time)
+        assertFalse(back.folded)
+    }
+
+    @Test
+    fun aLockDropsALineStillHeldAndTheNextOneIsWrittenAtOnce() {
+        session.tick(call("Opening WhatsApp"))
+        clock += 100
+        session.tick(call("Finding Rory"))
+        // The second line waits out the first one's dwell, and the phone locks before it is written.
+        assertEquals("Opening WhatsApp", session.view().status)
+        session.rest()
+        clock += 200
+        session.tick(call("Opening the chat"))
+        assertEquals("Opening the chat", at(clock).status)
+        assertFalse(session.view().folded)
+        assertFalse(at(clock + VisualSession.FOLD_AFTER_MS - 1).folded)
+        assertTrue(at(clock + 1).folded)
+    }
+
+    @Test
+    fun anActionStillRunningAtALockKeepsItsGlowAloneUntilItEnds() {
+        session.tick(call("Uploading"))
+        session.actionStarted()
+        session.rest()
+        assertFalse(session.view().pill)
+        assertEquals(Glow.ACTING, session.view().glow)
+        session.actionEnded()
+        assertOffTheScreen(session.view())
+    }
+
+    @Test
+    fun aLockWithNoSessionLeavesNothingBehind() {
+        session.rest()
+        assertOffTheScreen(session.view())
+        assertEquals(-1L, session.view().wakeAt)
+        act("Opening WhatsApp")
+        assertTrue(session.view().pill)
+    }
+
+    @Test
+    fun aLockTakesAResultWithIt() {
+        act("Sending the reply")
+        session.finish(Result.DONE)
+        session.rest()
+        assertOffTheScreen(session.view())
+        assertEquals(-1L, at(clock + VisualSession.FINAL_HOLD_MS).wakeAt)
+    }
+
+    @Test
+    fun aResultBringsAQuietOverlayBackForItsThreeSeconds() {
+        act("Sending the reply")
+        assertOffTheScreen(at(10_000L + 30_000L))
+        // The recording closes on this call, just before the pill hears of it, and still gets the pill.
+        assertEquals(RecordedPill("CLAUDE", "Sending the reply", 30_000L), session.recorded())
+        session.finish(Result.DONE)
+        val done = session.view()
+        assertTrue(done.pill)
+        assertEquals(NoticeCopy.PILL_DONE, done.status)
+        assertEquals("0:30", done.time)
+        assertNull(done.glow)
+        assertOffTheScreen(at(clock + VisualSession.FINAL_HOLD_MS))
+    }
+
+    @Test
+    fun theMinuteGoesOnWhileThePhoneSleeps() {
+        act("Typing the reply")
+        session.rest()
+        slept = 3_600_000L
+        // An hour later the screen's own clock has not moved, and the task before is still over.
+        assertNull(session.recorded())
+        session.tick(call("Opening Messages", client = "Codex"))
+        assertEquals("CODEX", session.view().title)
+        assertEquals("0:00", session.view().time)
+        assertEquals("Opening Messages", session.view().status)
+    }
+
+    @Test
+    fun aReadAfterTheSleepDoesNotWakeTheTaskBefore() {
+        act("Typing the reply")
+        session.rest()
+        slept = 3_600_000L
+        session.noteActivity(IconActivity.Form.ORBIT)
+        clock += 2_000L
+        session.tick(call("Opening Messages", client = "Codex"))
+        assertEquals("CODEX", session.view().title)
+        assertEquals("0:00", session.view().time)
+    }
+
+    @Test
+    fun aResultIsNotStillThereAfterTheSleep() {
+        act("Sending the reply")
+        // The phone was locked already when the agent ended its task, and slept before the three seconds were over.
+        session.rest()
+        session.finish(Result.DONE)
+        clock += 1_000L
+        slept = 3_600_000L
+        assertOffTheScreen(at(clock))
+        assertEquals(-1L, session.view().wakeAt)
+    }
+
+    @Test
+    fun aResultForATaskThatIsOverShowsNothing() {
+        act("Typing the reply")
+        session.rest()
+        slept = VisualSession.DEATH_MS
+        session.finish(Result.DONE)
+        assertOffTheScreen(session.view())
     }
 
     @Test
@@ -331,7 +564,7 @@ class VisualSessionTest {
     fun pausedAndReconnectingOverrideTheStatusAndNeverFold() {
         act("Typing the reply")
         session.setPaused(true)
-        val paused = at(clock + 30_000L)
+        val paused = at(clock + 10_000L)
         assertEquals(Tone.GUARDED, paused.tone)
         assertEquals(NoticeCopy.PILL_PAUSED, paused.status)
         assertFalse(paused.folded)

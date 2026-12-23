@@ -79,6 +79,8 @@ class IndicatorTest {
         assertEquals(2_600L, VisualSession.FOLD_AFTER_MS)
         assertEquals(3_000L, VisualSession.FINAL_HOLD_MS)
         assertEquals(60_000L, VisualSession.DEATH_MS)
+        // The one timing that is not the extension's, where the pill stays the whole minute (owner, 2026-12-23).
+        assertEquals(18_000L, VisualSession.QUIET_MS)
         assertEquals(60_000L, VisualSession.ACTIVITY_TTL_MS)
         assertEquals(600L, FeedbackPainter.GLOW_IN_MS)
         assertEquals(500L, FeedbackPainter.GLOW_OUT_MS)
