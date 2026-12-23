@@ -791,6 +791,20 @@ Older checks above name things as they were then. The pairing page, the scanner 
   - Help > Guided setup opens at Welcome, and Back returns to Help.
   - Settings > Unpair, with a made-up binding, lands on Overview, and so does the next launch.
 - **Right to left.** In Hebrew the rail moves to the left, and the cue's fill grows from the left, as the design's CSS has it.
+- **After the code review,** in two more runs on the same emulator. The final run used the build of `204dd25`.
+  - **Touch.** Every step was tapped through: Get started, Open settings, Continue, Scan code with Android's camera question, Allow pairing, Don't pair while Pairing shows, Skip and Explore FSB. Swipes move between the steps both ways. A swipe forward on Access with FSB off nudges and stays. The rail's ticks act.
+  - **Withdrawing.**
+    - Don't pair during Pairing returns to Pair with nothing left to send.
+    - Back from "Can't find the computer" withdraws too.
+    - Allow pairing with FSB turned off goes to Access.
+  - **Back right after Explore FSB** stays in the onboarding, and the Done that flies away keeps reading "Set up later.".
+  - **The agent notification,** tapped while the onboarding shows, keeps it at the same step.
+  - **The camera question.**
+    - Two quick taps on Scan code open one question.
+    - Dismissing it offers Allow camera.
+    - Two refusals lead to Open settings.
+  - **A window shorter than the design's smallest size** (348 x 312 dp). Welcome, Access, Pair and Allow scroll by touch, and each step's last control ends above the cue and the gesture bar. Pair's whole finder can be brought into view. A scrolled step keeps its offset through a flight there and back, and its taps act.
+  - **At rest,** the drawing matches the first run within .0002 RMSE at 360 x 640 and 384 x 832.
 
 **To check by hand on a phone,** after installing a build of this source:
 
@@ -843,6 +857,7 @@ Older checks above name things as they were then. The pairing page, the scanner 
   - the camera and notification questions;
   - the "Restricted settings allowed" toast, which Android never reports to an app.
 - The design's stand-in picture in the finder is the live camera.
+- In a window shorter than the design's smallest size, the fixed header, rail and cue draw over a step's scrolled content. A focused control is scrolled clear of them, but no single offset clears both the top and the bottom of Pair's 286 dp finder. The Overview's header scrolls with its page. Doing the same here would make the header jump at every step, because each step keeps its own offset.
 - No native speaker has checked the new translations.
 - Android rounds each letter's advance to a whole pixel, so a long spaced line, such as a 23-letter eyebrow, drifts up to about 5 px from CSS by its end.
 - The camera's frames, the frozen frame, the countdown's figures and the rolling agent name differ from the pictures by nature.
