@@ -129,7 +129,7 @@ internal fun HelpPage(status: String, scroll: ScrollState, back: () -> Unit, gui
         SettingsSection {
             GroupHeading(HelpCopy.BLOG)
             SettingsCard {
-                OutsideRow(HelpCopy.POST_RESEARCH, icon = R.drawable.ic_flask) { openLink(context, HelpLinks.POST_RESEARCH) }
+                OutsideRow(HelpCopy.POST_RESEARCH, icon = R.drawable.ic_magnifier) { openLink(context, HelpLinks.POST_RESEARCH) }
                 CardDivider(listDivider)
                 OutsideRow(HelpCopy.POST_WEBWRIGHT, icon = R.drawable.ic_webwright) { openLink(context, HelpLinks.POST_WEBWRIGHT) }
                 CardDivider(listDivider)

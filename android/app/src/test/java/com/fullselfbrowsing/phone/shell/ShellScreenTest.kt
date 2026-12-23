@@ -351,7 +351,9 @@ class ShellScreenTest {
         assertTrue(panel.contains("BackHandler(guided) { guided = false }"))
         assertTrue(panel.contains("if (name == \"Settings\" && tab == \"Settings\") settings = settingsPages.settle(settings, SettingsStack.home())"))
         // Each tab keeps its own place on its page.
-        assertTrue(panel.contains("val places = TABS.associateWith { rememberScrollState() }"))
+        assertTrue(panel.contains("val places = TABS.filter { it != \"Settings\" }.associateWith { rememberScrollState() }"))
+        // Review IN-07: Settings keeps no place in the panel, and nothing asks for one.
+        assertFalse(panel.contains("places.getValue(\"Settings\")"))
         val asked = panel.substringAfter("handledRulesRequests[owner] = rulesRequest").substringBefore("tab = \"Safeguard\"")
         for (step in listOf("watching = null", "guided = false")) assertTrue(step, asked.contains(step))
         assertFalse(asked.contains("helping"))

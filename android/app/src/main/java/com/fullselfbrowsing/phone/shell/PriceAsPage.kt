@@ -175,7 +175,7 @@ private fun SearchField(search: TextFieldState, enabled: Boolean) {
                     .settingsFocusRing(source, corner, always = true)
                     .padding(1.dp),
             ) {
-                Icon(painterResource(R.drawable.ic_flask), null,
+                Icon(painterResource(R.drawable.ic_magnifier), null,
                     Modifier.padding(start = 15.dp, top = 15.dp).size(16.dp), tint = colors.onSurfaceVariant)
                 Box(Modifier.fillMaxSize().padding(start = 44.dp, end = 16.dp), contentAlignment = Alignment.CenterStart) {
                     if (search.text.isEmpty()) {

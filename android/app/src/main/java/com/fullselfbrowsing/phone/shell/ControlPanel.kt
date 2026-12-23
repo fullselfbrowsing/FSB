@@ -86,8 +86,9 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
             tab = "Safeguard"
         }
     }
-    // Above the player, so returning from it keeps the list where it was. Each tab keeps its own place.
-    val places = TABS.associateWith { rememberScrollState() }
+    // Above the player, so returning from it keeps the list where it was. Each tab keeps its own place. Settings is
+    // not among them: SettingsHost gives each of its pages a scroll of its own (D-29).
+    val places = TABS.filter { it != "Settings" }.associateWith { rememberScrollState() }
     // The Settings pages (D-29), above the player and the guided page too: leaving the tab, or the activity being made
     // again, comes back on the page that was open, each page at its place. A choice there is saved as it is tapped.
     var settings by rememberSaveable(stateSaver = SettingsStack.Saver) { mutableStateOf(SettingsStack.home()) }

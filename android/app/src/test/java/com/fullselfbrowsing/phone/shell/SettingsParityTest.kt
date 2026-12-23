@@ -160,6 +160,19 @@ class SettingsParityTest {
         }
     }
 
+    /** Review IN-07: the search field's icon is named for what it draws, the design's 16 x 16 magnifier. */
+    @Test fun theSearchIconIsTheMagnifier() {
+        assertFalse(repoFile("$drawables/ic_flask.xml").exists())
+        val path = normalise(attr(icon("ic_magnifier"), "pathData"))
+        assertTrue(svgs("SettingsPriceAs.html").any { it.d == path && it.width == "16" && it.height == "16" })
+        assertEquals(credit, repoFile("$drawables/ic_magnifier.xml").readLines()[1])
+        val shell = "android/app/src/main/java/com/fullselfbrowsing/phone/shell"
+        for (page in listOf("PriceAsPage.kt", "HelpPage.kt")) {
+            assertTrue(page, repoFile("$shell/$page").readText().contains("R.drawable.ic_magnifier"))
+        }
+        assertTrue(repoFile("design/fsb/PROVENANCE.md").readText().contains("`ic_magnifier`"))
+    }
+
     @Test fun provenanceNamesEverySettingsIcon() {
         val provenance = repoFile("design/fsb/PROVENANCE.md").readText()
         val heading = "\n## Settings design\n"
