@@ -96,14 +96,21 @@ internal fun cardRight(state: CardState, roundTrip: Long?): String? = when (stat
     else -> null
 }
 
-/** Line 2: the address and the transport in `settings_link_over`'s order, or "No pairing is stored on this phone.". */
-internal fun cardLine2(state: CardState, dial: String?): String =
-    if (state == CardState.NotPaired) SettingsCopy.NO_PAIRING else SettingsCopy.linkOver(dial)
+/**
+ * Line 2: the address and the transport in `settings_link_over`'s order, or "No pairing is stored on this phone.". Empty
+ * while the binding's record is still being read ([read] false): a null [dial] then means "not read yet", not the
+ * cable's loopback, so no wrong address or transport shows for a moment (review IN-02).
+ */
+internal fun cardLine2(state: CardState, dial: String?, read: Boolean = true): String = when {
+    state == CardState.NotPaired -> SettingsCopy.NO_PAIRING
+    !read -> ""
+    else -> SettingsCopy.linkOver(dial)
+}
 
 /** Line 2 as drawn: the address run set in [mono] at letter spacing -0.09, kept left to right; the rest in the sans. */
-internal fun cardLine2Text(state: CardState, dial: String?): AnnotatedString {
-    val line = cardLine2(state, dial)
-    if (state == CardState.NotPaired) return AnnotatedString(line)
+internal fun cardLine2Text(state: CardState, dial: String?, read: Boolean = true): AnnotatedString {
+    val line = cardLine2(state, dial, read)
+    if (state == CardState.NotPaired || line.isEmpty()) return AnnotatedString(line)
     // linkOver already wraps the address in leftToRight(), so the run is found as it sits in the line.
     val address = leftToRight(SettingsCopy.address(dial))
     val at = line.indexOf(address)
@@ -111,16 +118,16 @@ internal fun cardLine2Text(state: CardState, dial: String?): AnnotatedString {
     return AnnotatedString(line, listOf(AnnotatedString.Range(ADDRESS_RUN, at, at + address.length)))
 }
 
-/** The card's visible lines in reading order: the title, the right side when it shows, then line 2. */
-internal fun cardLines(state: CardState, dial: String?, roundTrip: Long?): List<String> =
-    listOfNotNull(cardTitle(state), cardRight(state, roundTrip), cardLine2(state, dial))
+/** The card's visible lines in reading order: the title, the right side when it shows, then line 2 once it has words. */
+internal fun cardLines(state: CardState, dial: String?, roundTrip: Long?, read: Boolean = true): List<String> =
+    listOfNotNull(cardTitle(state), cardRight(state, roundTrip), cardLine2(state, dial, read).takeIf { it.isNotEmpty() })
 
 /**
  * The card's one TalkBack name: its visible lines joined as the language lists things (UD-3), for example "Nearby
  * terminal, 24 ms, 192.168.1.24:7227 · Wi-Fi". No sentence of its own, so it reads what is drawn in every language.
  */
-internal fun cardLabel(state: CardState, dial: String?, roundTrip: Long?): String =
-    SettingsCopy.joined(cardLines(state, dial, roundTrip))
+internal fun cardLabel(state: CardState, dial: String?, roundTrip: Long?, read: Boolean = true): String =
+    SettingsCopy.joined(cardLines(state, dial, roundTrip, read))
 
 /** Whether a tap on the card opens Nearby terminal. With no pairing stored there is nothing to open. */
 internal fun CardState.pressable(): Boolean = this != CardState.NotPaired
@@ -201,7 +208,8 @@ private val BUTTON_TEXT = settingsText(14.sp, 20.sp, FontWeight.Medium, .1.sp)
  * - **The link** fills the card with padding 6, radius 12, the wash and the focus ring, and opens Nearby terminal
  *   ([open]) in every state but Not paired, where it is plain text. It holds the [ConnectionTrace] and the text block:
  *   the title, the right side (the pulse and the ms in tabular figures, or the turning arrow and "No answer yet") and
- *   line 2 (the address in monospace, kept left to right, then the transport).
+ *   line 2 (the address in monospace, kept left to right, then the transport), left empty until the host has read the
+ *   binding's record ([dialRead]).
  * - **TalkBack** reads the link as one button named by [cardLabel] (UD-3), or as that text when Not paired. The trace
  *   is hidden and the ms is not a live region, so a new answer every 2 s is not announced.
  * - **The button** is a sibling of the link, not inside it (Pitfall 8), so TalkBack reaches it after the card as its own
@@ -212,14 +220,14 @@ private val BUTTON_TEXT = settingsText(14.sp, 20.sp, FontWeight.Medium, .1.sp)
  * - No Material card, button or ripple: the parts' own wash and ring (D-09, D-10).
  */
 @Composable
-internal fun ConnectionCard(state: CardState, dial: String?, roundTrip: Long?, answers: List<Long>, open: () -> Unit,
-    reconnect: () -> Unit, pair: () -> Unit) {
+internal fun ConnectionCard(state: CardState, dial: String?, dialRead: Boolean, roundTrip: Long?, answers: List<Long>,
+    open: () -> Unit, reconnect: () -> Unit, pair: () -> Unit) {
     val calm = rememberCalm()
     val button = state.button()
     val reserve = buttonReserve(button?.label())
     SettingsCard {
         Box(Modifier.fillMaxWidth()) {
-            CardLink(state, dial, roundTrip, answers, calm, reserve, open)
+            CardLink(state, dial, dialRead, roundTrip, answers, calm, reserve, open)
             when (button) {
                 CardButton.Reconnect -> CardAction(button, reconnect)
                 CardButton.Pair -> CardAction(button, pair)
@@ -231,11 +239,11 @@ internal fun ConnectionCard(state: CardState, dial: String?, roundTrip: Long?, a
 
 /** The card link: the trace and the text block, pressable only while there is a Nearby terminal page to open. */
 @Composable
-private fun CardLink(state: CardState, dial: String?, roundTrip: Long?, answers: List<Long>, calm: Boolean, reserve: Dp,
-    open: () -> Unit) {
+private fun CardLink(state: CardState, dial: String?, dialRead: Boolean, roundTrip: Long?, answers: List<Long>, calm: Boolean,
+    reserve: Dp, open: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val pressable = state.pressable()
-    val label = cardLabel(state, dial, roundTrip)
+    val label = cardLabel(state, dial, roundTrip, dialRead)
     val muted = colors.onSurfaceVariant
     Column(
         Modifier.fillMaxWidth()
@@ -257,7 +265,7 @@ private fun CardLink(state: CardState, dial: String?, roundTrip: Long?, answers:
                     style = settingsText(16.sp, 22.sp, FontWeight.SemiBold, color = colors.onSurface))
                 CardRight(state, roundTrip, calm)
             }
-            Text(cardLine2Text(state, dial), Modifier.padding(top = LINE2_TOP),
+            Text(cardLine2Text(state, dial, dialRead), Modifier.padding(top = LINE2_TOP),
                 style = settingsText(12.sp, 16.sp, spacing = .2.sp, color = muted))
         }
     }

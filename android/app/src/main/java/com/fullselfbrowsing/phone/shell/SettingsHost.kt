@@ -85,7 +85,8 @@ internal fun SettingsHost(
     pages.SaveableStateProvider(top.key) {
         val scroll = rememberScrollState()
         when (top) {
-            SettingsRoute.Home -> SettingsTab(status, scroll, card, stored?.first, roundTrip, answers, ::open, scan)
+            // Line 2 waits for the read: a null dial before it is not the cable's loopback (review IN-02).
+            SettingsRoute.Home -> SettingsTab(status, scroll, card, stored?.first, stored != null, roundTrip, answers, ::open, scan)
             SettingsRoute.Terminal -> TerminalPage(status, scroll, back, card, stored?.first, stored?.second, binding, now,
                 serviceOn, bound) { go(SettingsStack.home()) }
             SettingsRoute.Appearance -> AppearancePage(status, scroll, back)

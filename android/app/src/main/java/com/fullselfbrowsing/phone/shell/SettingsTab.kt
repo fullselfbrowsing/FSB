@@ -80,8 +80,9 @@ private fun storedPriceAs(prefs: SharedPreferences): String? =
  * The Settings home (`Settings.html`; D-12, D-13, D-14): the header with the wordmark and [status], the connection
  * card, then two cards of rows, then the version line.
  *
- * - **The card** shows [card] with the stored [dial], the latest [roundTrip] and its [answers]. A tap opens Nearby
- *   terminal; Reconnect does what Overview's does, and Pair is the panel's [scan], as Overview's Pair is (D-13).
+ * - **The card** shows [card] with the stored [dial], once [dialRead] says the host has read it, the latest [roundTrip]
+ *   and its [answers]. A tap opens Nearby terminal; Reconnect does what Overview's does, and Pair is the panel's [scan],
+ *   as Overview's Pair is (D-13).
  * - **Card one:** Appearance, Language, Agent and safety, Session replay, then Notifications. The switch is on only
  *   while the agent notification can show; a tap asks for the permission or opens the system page, and the switch
  *   then shows what the system has. It does not flip on its own.
@@ -90,8 +91,8 @@ private fun storedPriceAs(prefs: SharedPreferences): String? =
  * Each row calls [open] with its page; the host pushes it. Nothing here is saved: the home only opens pages.
  */
 @Composable
-internal fun SettingsTab(status: String, scroll: ScrollState, card: CardState, dial: String?, roundTrip: Long?,
-    answers: List<Long>, open: (SettingsRoute) -> Unit, scan: () -> Unit) {
+internal fun SettingsTab(status: String, scroll: ScrollState, card: CardState, dial: String?, dialRead: Boolean,
+    roundTrip: Long?, answers: List<Long>, open: (SettingsRoute) -> Unit, scan: () -> Unit) {
     val context = LocalContext.current
     val activity = LocalActivity.current as? ConsentActivity
     // Whether the agent notification, and its Kill, can show. The Notifications switch follows it.
@@ -100,7 +101,7 @@ internal fun SettingsTab(status: String, scroll: ScrollState, card: CardState, d
     val iconStart = SettingsSizes.DIVIDER_ICON_START
 
     SettingsPage(status, null, null, scroll) {
-        ConnectionCard(card, dial, roundTrip, answers, open = { open(SettingsRoute.Terminal) },
+        ConnectionCard(card, dial, dialRead, roundTrip, answers, open = { open(SettingsRoute.Terminal) },
             reconnect = { PhoneAccessibilityService.active?.reconnectNow() }, pair = scan)
         SettingsSection {
             SettingsCard {

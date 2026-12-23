@@ -62,6 +62,36 @@ class ConnectionCardTest {
         assertNull(cardRight(CardState.Disconnected, 24L))
     }
 
+    /**
+     * Review IN-02: until the host has read the binding's record, a null dial is "not read yet", not the cable. Line 2
+     * is empty, on screen and in the TalkBack name, instead of the loopback address and "USB cable".
+     */
+    @Test fun lineTwoWaitsForTheRecord() {
+        val wifi = "wss://192.168.1.24:7227"
+        for (state in listOf(CardState.Bound, CardState.Reconnecting, CardState.Disconnected, CardState.FsbOff)) {
+            assertEquals("$state", "", cardLine2(state, null, read = false))
+            assertTrue("$state", cardLine2Text(state, null, read = false).let { it.text.isEmpty() && it.spanStyles.isEmpty() })
+            for (line in cardLines(state, null, 24L, read = false)) {
+                assertFalse("$state: $line", line.contains("127.0.0.1") || line.contains("USB cable") || line.isEmpty())
+            }
+        }
+        assertEquals("Nearby terminal, 24 ms", cardLabel(CardState.Bound, null, 24L, read = false))
+        assertEquals("Nearby terminal, No answer yet", cardLabel(CardState.Reconnecting, null, null, read = false))
+        assertEquals("Nearby terminal", cardLabel(CardState.FsbOff, null, null, read = false))
+        // Not paired says so whatever the read: there is no address to wait for.
+        assertEquals("No terminal, No pairing is stored on this phone.", cardLabel(CardState.NotPaired, null, null, read = false))
+        // Once read, the stored dial, and a null one is the cable's.
+        assertEquals("Nearby terminal, 24 ms, 192.168.1.24:7227 · Wi-Fi", cardLabel(CardState.Bound, wifi, 24L, read = true))
+        assertEquals("127.0.0.1:7225 · USB cable", cardLine2(CardState.Bound, null, read = true))
+        // The host passes whether its read has landed.
+        val host = repoFile("$shell/SettingsHost.kt")
+        assertTrue(host.contains("SettingsTab(status, scroll, card, stored?.first, stored != null, roundTrip, answers, ::open, scan)"))
+        assertTrue(repoFile("$shell/SettingsTab.kt").contains("ConnectionCard(card, dial, dialRead, roundTrip, answers,"))
+        val card = repoFile("$shell/ConnectionCard.kt")
+        assertTrue(card.contains("val label = cardLabel(state, dial, roundTrip, dialRead)"))
+        assertTrue(card.contains("Text(cardLine2Text(state, dial, dialRead),"))
+    }
+
     @Test fun onlyDisconnectedAndNotPairedHaveAButton() {
         assertEquals(CardButton.Reconnect, CardState.Disconnected.button())
         assertEquals(CardButton.Pair, CardState.NotPaired.button())
