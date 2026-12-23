@@ -179,6 +179,10 @@ internal object SettingsMotion {
     val WASH = ObTransition(150L, CssMotion.EASE)
     /** FsbSwitch's track, border and thumb: `.sw` and `.sw i`, `.2s` (lines 15-16). */
     val SWITCH = ObTransition(200L, CssMotion.EASE)
+    /** A row that waits for the switch above it: its opacity, `transition: opacity .2s` (`SettingsAgent.html`, Privacy screen). */
+    val WAITING = ObTransition(200L, CssMotion.EASE)
+    /** That row's opacity while the switch above it is off: `s[n] ? 1 : 0.45` (`SettingsAgent.html`, its script). */
+    const val WAITING_ALPHA = .45f
     /** The check in list rows and menu items: `.ck{transition:opacity .16s,transform .16s}` (line 21, D-10). */
     val CHECK = ObTransition(160L, CssMotion.EASE)
     /** The check's scale while not chosen, `.ck{transform:scale(.6)}` (line 21): the scale-in D-10 keeps. */

@@ -390,6 +390,8 @@
     <string name="settings_changes_hint">כל פעולה מעדכנת את הסוכן מה השתנה, כדי שלא יצטרך לקרוא את המסך שוב.</string>
     <string name="settings_wake">לאפשר לסוכן להעיר את הטלפון</string>
     <string name="settings_wake_hint">כשקריאה צריכה את המסך, FSB מעיר את הטלפון, ממתין 20 שניות שתבטלו את הנעילה, ונועל אותו שוב כשהסוכן מסיים, אחרי 60 שניות בלי קריאה או כשאתם נוגעים במסך. כשזה כבוי, קריאה לטלפון נעול עוצרת את הסוכן ומסירה את ההתאמה.</string>
+    <string name="settings_cover">מסך פרטיות</string>
+    <string name="settings_cover_note">מסתיר את האפליקציה בזמן שהסוכן עובד</string>
     <string name="settings_usage_reports">שליחת נתוני שימוש אנונימיים</string>
     <string name="settings_usage_reports_hint">טוקנים שנוצלו, שם לקוח ה-MCP, מספר הסוכנים הפעילים. בלי כתובות URL, הנחיות או תוכן מסך.</string>
     <string name="settings_failure_reports">שיתוף נתוני אבחון תקלות</string>

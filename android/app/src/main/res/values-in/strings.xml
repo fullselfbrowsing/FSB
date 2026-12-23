@@ -378,6 +378,8 @@
     <string name="settings_changes_hint">Setiap tindakan memberi tahu agen apa yang berubah, sehingga layar tidak perlu dibaca ulang.</string>
     <string name="settings_wake">Izinkan agen membangunkan ponsel</string>
     <string name="settings_wake_hint">Saat panggilan memerlukan layar, FSB membangunkan ponsel, menunggu 20 detik sampai Anda membuka kuncinya, lalu menguncinya lagi saat agen selesai, setelah 60 detik tanpa panggilan, atau saat Anda menyentuh layar. Jika nonaktif, panggilan pada ponsel terkunci menghentikan agen dan menghapus sambungannya.</string>
+    <string name="settings_cover">Layar privasi</string>
+    <string name="settings_cover_note">Menyembunyikan aplikasi saat agen bekerja</string>
     <string name="settings_usage_reports">Kirim data penggunaan anonim</string>
     <string name="settings_usage_reports_hint">Token yang dipakai, nama klien MCP, jumlah agen aktif. Tanpa URL, prompt, atau isi layar.</string>
     <string name="settings_failure_reports">Bagikan diagnostik kegagalan</string>

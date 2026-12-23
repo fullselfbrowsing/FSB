@@ -629,8 +629,9 @@ internal fun FsbSwitch(on: Boolean, calm: Boolean, modifier: Modifier = Modifier
 
 /**
  * A row with FSB's switch at its end (`<button class="r" role="switch">`, `SettingsAgent.html` line 53): the whole row is
- * one toggle with the switch role, the wash as its indication, and TalkBack reads its title with on or off. A disabled
- * row is drawn at .5 and announced disabled (D-38). The home's Notifications row passes the bell at 15.8 x 18.
+ * one toggle with the switch role, the wash as its indication, and TalkBack reads its title, and its [note] under it, with
+ * on or off. A disabled row is drawn at .5 and announced disabled (D-38). One that [waits] for the switch above it fades
+ * to [SettingsMotion.WAITING_ALPHA] and back instead. The home's Notifications row passes the bell at 15.8 x 18.
  */
 @Composable
 internal fun SwitchRow(
@@ -639,6 +640,8 @@ internal fun SwitchRow(
     @DrawableRes icon: Int? = null,
     iconSize: DpSize = DpSize(18.dp, 18.dp),
     enabled: Boolean = true,
+    note: String? = null,
+    waits: Boolean = false,
     change: (Boolean) -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -647,7 +650,24 @@ internal fun SwitchRow(
         .settingsFocusRing(source)
         .toggleable(value = on, interactionSource = source, indication = null, enabled = enabled, role = Role.Switch,
             onValueChange = change)
-    RowFrame(title, input, enabled, icon, iconSize, null, null, false, colors.onSurface, TextStyle.Default) {
-        FsbSwitch(on, rememberCalm())
+    val calm = rememberCalm()
+    RowFrame(title, if (waits) Modifier.waiting(enabled, calm).then(input) else input, enabled || waits, icon, iconSize, null, note, false,
+        colors.onSurface, TextStyle.Default) {
+        FsbSwitch(on, calm)
     }
+}
+
+/** The opacity of a row that waits for the switch above it, moved as [FsbSwitch] moves its thumb. */
+@Composable
+private fun Modifier.waiting(enabled: Boolean, calm: Boolean): Modifier {
+    val target = if (enabled) 1f else SettingsMotion.WAITING_ALPHA
+    val clock = remember { mutableLongStateOf(0L) }
+    val strength = remember { FloatTransition(target) }
+    LaunchedEffect(target, calm) {
+        val now = withFrameMillis { it }
+        SettingsMotion.WAITING.drive(strength, target, now, calm)
+        clock.longValue = now
+        while (strength.running(clock.longValue)) withFrameMillis { clock.longValue = it }
+    }
+    return graphicsLayer { alpha = strength.value(clock.longValue) }
 }

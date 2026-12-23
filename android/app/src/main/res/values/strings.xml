@@ -384,6 +384,8 @@
     <string name="settings_changes_hint">Each action tells the agent what changed, so it doesn’t have to read the screen again.</string>
     <string name="settings_wake">Allow agent to wake phone</string>
     <string name="settings_wake_hint">When a call needs the screen, FSB wakes the phone, waits 20 seconds for you to unlock it, and locks it again when the agent finishes, after 60 seconds without a call, or when you touch the screen. Off, a call on a locked phone stops the agent and removes its pairing.</string>
+    <string name="settings_cover">Privacy screen</string>
+    <string name="settings_cover_note">Hides the app while the agent works</string>
     <string name="settings_usage_reports">Send anonymous usage data</string>
     <string name="settings_usage_reports_hint">Tokens used, MCP client name, active agent count. No URLs, prompts or screen content.</string>
     <string name="settings_failure_reports">Share failure diagnostics</string>

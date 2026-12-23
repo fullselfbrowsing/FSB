@@ -378,6 +378,8 @@
     <string name="settings_changes_hint">操作のたびに変わったことをエージェントに伝えるので、画面を読み直す必要がありません。</string>
     <string name="settings_wake">エージェントが画面をオンにするのを許可</string>
     <string name="settings_wake_hint">呼び出しに画面が必要なとき、FSB は画面をオンにして、ロックの解除を 20 秒待ちます。エージェントが終わったとき、60 秒間呼び出しがないとき、または画面に触れたときに、もう一度ロックします。オフの場合、ロック中の呼び出しはエージェントを止め、ペア設定を削除します。</string>
+    <string name="settings_cover">プライバシー画面</string>
+    <string name="settings_cover_note">エージェント作業中はアプリを隠します</string>
     <string name="settings_usage_reports">匿名の使用状況データを送る</string>
     <string name="settings_usage_reports_hint">使用したトークン数、MCP クライアント名、動作中のエージェント数。URL、プロンプト、画面の内容は含みません。</string>
     <string name="settings_failure_reports">失敗の診断情報を共有</string>

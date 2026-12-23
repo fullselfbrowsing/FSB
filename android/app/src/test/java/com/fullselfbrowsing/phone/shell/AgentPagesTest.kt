@@ -24,6 +24,7 @@ class AgentPagesTest {
             "MenuRow(SettingsCopy.APPROVAL",
             "GroupHeading(SettingsCopy.LOCKED_PHONE)",
             "SwitchRow(SettingsCopy.WAKE",
+            "SwitchRow(SettingsCopy.COVER",
             "CardNote(SettingsCopy.WAKE_HINT)",
             "GroupHeading(SettingsCopy.CALLS)",
             "SwitchRow(SettingsCopy.CHANGES",
@@ -40,7 +41,7 @@ class AgentPagesTest {
         for (step in steps) assertEquals(step, agent.indexOf(step), agent.lastIndexOf(step))
         // The page is titled Agent and safety, and each choice saves through the one launcher (D-28).
         assertTrue(agent.contains("SettingsPage(status, SettingsCopy.AGENT, back, scroll) {"))
-        for (field in listOf("volumeKill", "approvalSeconds", "wakeForAgent", "changeReports", "screenshotPx")) {
+        for (field in listOf("volumeKill", "approvalSeconds", "wakeForAgent", "privacyScreen", "changeReports", "screenshotPx")) {
             assertTrue(field, agent.contains("scope.settingsWrite { SettingsWrites.phone(app) { it.copy($field = "))
         }
         assertTrue(agent.contains("PhoneSettings.APPROVAL_CHOICES, SettingsCopy::approvalLabel"))
@@ -56,6 +57,29 @@ class AgentPagesTest {
             "openPage(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))"))
         assertEquals("Open accessibility settings", SettingsCopy.OPEN_ACCESSIBILITY)
         assertEquals("Kill", SettingsCopy.KILL)
+    }
+
+    /** Quick task 261222-me6: shown off and not pressable while waking is off, and the stored choice is not lost by it. */
+    @Test fun thePrivacyScreenWaitsForWaking() {
+        val agent = body(repoFile("$shell/AgentPages.kt"), "internal fun AgentPage(")
+        val card = agent.substring(agent.indexOf("GroupHeading(SettingsCopy.LOCKED_PHONE)"), agent.indexOf("CardNote(SettingsCopy.WAKE_HINT)"))
+        assertTrue(card.contains("SwitchRow(SettingsCopy.COVER, phone.coversApp, enabled = phone.wakeForAgent, note = SettingsCopy.COVER_NOTE, waits = true) { on ->"))
+        assertEquals(1, Regex(Regex.escape("CardDivider()")).findAll(card).count())
+        assertEquals("Privacy screen", SettingsCopy.COVER)
+        assertEquals("Hides the app while the agent works", SettingsCopy.COVER_NOTE)
+        // The design's own row: the words, off with waking, and its look and fade.
+        for (page in listOf("SettingsAgent", "SettingsAgentLight", "SettingsAgentLocked", "SettingsAgentLockedLight")) {
+            val html = repoFile("design/fsb/settings/html/$page.html")
+            assertTrue(page, html.contains(">${SettingsCopy.COVER}<") && html.contains(">${SettingsCopy.COVER_NOTE}<"))
+            assertTrue(page, html.contains("dim[k] = s[n] ? 1 : 0.45; is[k] = String(s[k] && s[n]);"))
+            assertTrue(page, html.contains("opacity: {{ dim.cover }}; transition: opacity .2s"))
+        }
+        assertEquals(.45f, SettingsMotion.WAITING_ALPHA)
+        assertEquals(200L, SettingsMotion.WAITING.durationMs)
+        // The row's own fade stands in for the usual .5, and it is still announced as disabled.
+        val row = body(repoFile("$shell/SettingsParts.kt"), "internal fun SwitchRow(")
+        assertTrue(row.contains("if (waits) Modifier.waiting(enabled, calm).then(input) else input, enabled || waits,"))
+        assertTrue(row.contains("enabled = enabled, role = Role.Switch"))
     }
 
     /** The note names the notification's Kill only while it can show, and warns when Overview's Kill is the last one. */

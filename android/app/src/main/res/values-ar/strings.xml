@@ -408,6 +408,8 @@
     <string name="settings_changes_hint">يخبر كل إجراء الوكيل بما تغيّر، فلا يحتاج إلى قراءة الشاشة مجددًا.</string>
     <string name="settings_wake">السماح للوكيل بتنشيط الهاتف</string>
     <string name="settings_wake_hint">عندما يحتاج استدعاء إلى الشاشة، ينشّط FSB الهاتف وينتظر 20 ثانية لتفتح قفله، ثم يقفله مجددًا عندما ينتهي الوكيل، أو بعد 60 ثانية بلا استدعاء، أو عندما تلمس الشاشة. عند الإيقاف، يؤدي أي استدعاء والهاتف مقفل إلى إيقاف الوكيل وإزالة اقترانه.</string>
+    <string name="settings_cover">شاشة الخصوصية</string>
+    <string name="settings_cover_note">تخفي التطبيق أثناء عمل الوكيل</string>
     <string name="settings_usage_reports">إرسال بيانات استخدام مجهولة الهوية</string>
     <string name="settings_usage_reports_hint">الرموز المميزة المستخدمة واسم عميل MCP وعدد الوكلاء النشطين. بلا عناوين URL أو طلبات أو محتوى الشاشة.</string>
     <string name="settings_failure_reports">مشاركة بيانات تشخيص الأعطال</string>

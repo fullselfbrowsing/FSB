@@ -390,6 +390,8 @@
     <string name="settings_changes_hint">Cada ação diz ao agente o que mudou, para que ele não precise ler a tela de novo.</string>
     <string name="settings_wake">Permitir que o agente ative o celular</string>
     <string name="settings_wake_hint">Quando uma chamada precisa da tela, o FSB ativa o celular, espera 20 segundos para você desbloquear e bloqueia de novo quando o agente termina, após 60 segundos sem chamadas ou quando você toca na tela. Desativado, uma chamada com o celular bloqueado para o agente e remove o pareamento.</string>
+    <string name="settings_cover">Tela de privacidade</string>
+    <string name="settings_cover_note">Oculta o app enquanto o agente trabalha</string>
     <string name="settings_usage_reports">Enviar dados de uso anônimos</string>
     <string name="settings_usage_reports_hint">Tokens usados, nome do cliente MCP, número de agentes ativos. Sem URLs, prompts ou conteúdo da tela.</string>
     <string name="settings_failure_reports">Compartilhar diagnósticos de falhas</string>

@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /*
- * Two Settings pages (D-20, D-22): Agent and safety (`SettingsAgent.html`, 1066 high, so it scrolls) and Session replay
+ * Two Settings pages (D-20, D-22): Agent and safety (`SettingsAgent.html`, 1128 high, so it scrolls) and Session replay
  * (`SettingsReplay.html`). Each choice saves when it is tapped, through `settingsWrite` and `SettingsWrites` (D-28), and
  * each page reads the stores back through their listeners, so a write by the agent's `settings` tool shows at once. The
  * design's two left-out rows stay out (D-03): neither page adds a row the HTML does not draw, except Screenshot detail
@@ -31,7 +31,8 @@ import kotlinx.coroutines.withContext
  * 1. Kill: Volume down x3 and its note, which names the notification's Kill only while it can show, and is in the
  *    warning colour when nothing but Overview's Kill is left (`SettingsAgentMuted.html`);
  * 2. Approvals: the Approval timeout menu and its note;
- * 3. Locked phone: Allow agent to wake phone and its note;
+ * 3. Locked phone: Allow agent to wake phone, the Privacy screen under it, which waits for it, and the waking note
+ *    (`SettingsAgentLocked.html` draws both on);
  * 4. Calls: Action change reports and its note;
  * 5. Screenshot detail (D-02, UD-4), with no heading of its own: drawn as Session replay's Detail menu, its items saying
  *    only how wide the picture is, since a sharper screenshot costs tokens, not storage; then the screenshot hint;
@@ -76,6 +77,11 @@ internal fun AgentPage(status: String, scroll: ScrollState, back: () -> Unit, pr
             SettingsCard {
                 SwitchRow(SettingsCopy.WAKE, phone.wakeForAgent) { on ->
                     scope.settingsWrite { SettingsWrites.phone(app) { it.copy(wakeForAgent = on) } }
+                }
+                CardDivider()
+                // Off with waking, and back as it was when waking is turned on again: the owner's own choice is kept.
+                SwitchRow(SettingsCopy.COVER, phone.coversApp, enabled = phone.wakeForAgent, note = SettingsCopy.COVER_NOTE, waits = true) { on ->
+                    scope.settingsWrite { SettingsWrites.phone(app) { it.copy(privacyScreen = on) } }
                 }
             }
             CardNote(SettingsCopy.WAKE_HINT)

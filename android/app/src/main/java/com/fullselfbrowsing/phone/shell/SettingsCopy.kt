@@ -200,6 +200,9 @@ internal object SettingsCopy {
     val CHANGES_HINT: String get() = words(R.string.settings_changes_hint)
     val WAKE: String get() = words(R.string.settings_wake)
     val WAKE_HINT: String get() = words(R.string.settings_wake_hint)
+    /** The privacy screen, which hides the app while the agent works on a phone it woke (quick task 261222-me6). */
+    val COVER: String get() = words(R.string.settings_cover)
+    val COVER_NOTE: String get() = words(R.string.settings_cover_note)
 
     // Privacy and developer.
 

@@ -117,7 +117,7 @@ class SettingsPartsTest {
         val row = body(parts, "internal fun SwitchRow(")
         val toggle = row.substring(row.indexOf("toggleable("))
         assertTrue(toggle.substringBefore("RowFrame(").contains("role = Role.Switch"))
-        assertTrue(row.contains("FsbSwitch(on, rememberCalm())"))
+        assertTrue(row.contains("FsbSwitch(on, calm)"))
         val switch = body(parts, "internal fun FsbSwitch(")
         for (word in listOf("clickable", "toggleable", "pointerInput", "semantics")) assertFalse(word, switch.contains(word))
         // The design's colours for both states, and its sizes.

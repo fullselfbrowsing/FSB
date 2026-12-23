@@ -384,6 +384,8 @@
     <string name="settings_changes_hint">Jede Aktion sagt dem Agenten, was sich geändert hat, damit er den Bildschirm nicht erneut lesen muss.</string>
     <string name="settings_wake">Agent darf Smartphone aufwecken</string>
     <string name="settings_wake_hint">Wenn ein Aufruf den Bildschirm braucht, weckt FSB das Smartphone, wartet 20 Sekunden, bis du es entsperrst, und sperrt es wieder, wenn der Agent fertig ist, nach 60 Sekunden ohne Aufruf oder wenn du den Bildschirm berührst. Ist das aus, stoppt ein Aufruf bei gesperrtem Smartphone den Agenten und entfernt seine Kopplung.</string>
+    <string name="settings_cover">Sichtschutz</string>
+    <string name="settings_cover_note">Verbirgt die App, während der Agent arbeitet</string>
     <string name="settings_usage_reports">Anonyme Nutzungsdaten senden</string>
     <string name="settings_usage_reports_hint">Verbrauchte Token, Name des MCP-Clients, Zahl aktiver Agenten. Keine URLs, Prompts oder Bildschirminhalte.</string>
     <string name="settings_failure_reports">Fehlerdiagnosen teilen</string>

@@ -378,6 +378,8 @@
     <string name="settings_changes_hint">동작마다 바뀐 내용을 에이전트에게 알려 화면을 다시 읽을 필요가 없습니다.</string>
     <string name="settings_wake">에이전트가 휴대전화를 깨우도록 허용</string>
     <string name="settings_wake_hint">호출에 화면이 필요하면 FSB가 휴대전화를 깨우고 잠금 해제를 20초 동안 기다립니다. 에이전트가 끝내거나, 60초 동안 호출이 없거나, 화면을 터치하면 다시 잠급니다. 꺼져 있으면 잠긴 휴대전화에 대한 호출이 에이전트를 멈추고 페어링을 삭제합니다.</string>
+    <string name="settings_cover">개인정보 보호 화면</string>
+    <string name="settings_cover_note">에이전트가 작업하는 동안 앱을 숨깁니다</string>
     <string name="settings_usage_reports">익명 사용 데이터 보내기</string>
     <string name="settings_usage_reports_hint">사용한 토큰, MCP 클라이언트 이름, 활성 에이전트 수. URL, 프롬프트, 화면 내용은 포함되지 않습니다.</string>
     <string name="settings_failure_reports">실패 진단 정보 공유</string>

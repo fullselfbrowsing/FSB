@@ -396,6 +396,8 @@
     <string name="settings_changes_hint">Каждое действие сообщает агенту, что изменилось, и ему не нужно заново читать экран.</string>
     <string name="settings_wake">Разрешить агенту включать экран</string>
     <string name="settings_wake_hint">Когда вызову нужен экран, FSB включает его, 20 секунд ждёт, пока вы разблокируете телефон, и снова блокирует его, когда агент закончит, через 60 секунд без вызовов или когда вы коснётесь экрана. Если выключено, вызов на заблокированном телефоне останавливает агента и удаляет связь.</string>
+    <string name="settings_cover">Экран конфиденциальности</string>
+    <string name="settings_cover_note">Скрывает приложение, пока работает агент</string>
     <string name="settings_usage_reports">Отправлять анонимные данные об использовании</string>
     <string name="settings_usage_reports_hint">Израсходованные токены, имя клиента MCP, число активных агентов. Без URL, запросов и содержимого экрана.</string>
     <string name="settings_failure_reports">Отправлять данные диагностики сбоев</string>

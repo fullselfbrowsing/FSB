@@ -390,6 +390,8 @@
     <string name="settings_changes_hint">Chaque action indique à l\'agent ce qui a changé, pour qu\'il n\'ait pas à relire l\'écran.</string>
     <string name="settings_wake">Autoriser l\'agent à réveiller le téléphone</string>
     <string name="settings_wake_hint">Quand un appel a besoin de l\'écran, FSB réveille le téléphone, attend 20 secondes que vous le déverrouilliez, puis le reverrouille quand l\'agent a fini, après 60 secondes sans appel ou quand vous touchez l\'écran. Désactivé, un appel sur un téléphone verrouillé arrête l\'agent et supprime son association.</string>
+    <string name="settings_cover">Écran de confidentialité</string>
+    <string name="settings_cover_note">Masque l’appli pendant que l’agent travaille</string>
     <string name="settings_usage_reports">Envoyer des données d\'utilisation anonymes</string>
     <string name="settings_usage_reports_hint">Jetons utilisés, nom du client MCP, nombre d\'agents actifs. Pas d\'URL, de prompts ni de contenu d\'écran.</string>
     <string name="settings_failure_reports">Partager les diagnostics d’échec</string>

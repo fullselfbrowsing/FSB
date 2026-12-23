@@ -378,6 +378,8 @@
     <string name="settings_changes_hint">每次操作都會告訴代理有什麼變化，因此不必再次讀取螢幕。</string>
     <string name="settings_wake">允許代理喚醒手機</string>
     <string name="settings_wake_hint">當呼叫需要螢幕時，FSB 會喚醒手機，等待你在 20 秒內解鎖，並在代理完成後、60 秒內沒有呼叫時或你觸碰螢幕時重新鎖定。關閉時，對已鎖定手機的呼叫會停止代理並移除其配對。</string>
+    <string name="settings_cover">隱私畫面</string>
+    <string name="settings_cover_note">代理工作時隱藏應用程式</string>
     <string name="settings_usage_reports">傳送匿名使用資料</string>
     <string name="settings_usage_reports_hint">已用 Token 數、MCP 用戶端名稱、使用中的代理數量。不含網址、提示詞或螢幕內容。</string>
     <string name="settings_failure_reports">分享失敗診斷資訊</string>

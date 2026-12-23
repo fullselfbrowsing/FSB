@@ -378,6 +378,8 @@
     <string name="settings_changes_hint">Mỗi thao tác cho tác nhân biết điều gì đã thay đổi, nên không phải đọc lại màn hình.</string>
     <string name="settings_wake">Cho phép tác nhân đánh thức điện thoại</string>
     <string name="settings_wake_hint">Khi một lệnh gọi cần màn hình, FSB đánh thức điện thoại, chờ 20 giây để bạn mở khoá, rồi khoá lại khi tác nhân xong việc, sau 60 giây không có lệnh gọi hoặc khi bạn chạm vào màn hình. Khi tắt, lệnh gọi lúc điện thoại đang khoá sẽ dừng tác nhân và xoá ghép nối.</string>
+    <string name="settings_cover">Màn hình riêng tư</string>
+    <string name="settings_cover_note">Ẩn ứng dụng trong khi tác nhân làm việc</string>
     <string name="settings_usage_reports">Gửi dữ liệu sử dụng ẩn danh</string>
     <string name="settings_usage_reports_hint">Số token đã dùng, tên ứng dụng khách MCP, số tác nhân đang hoạt động. Không có URL, câu lệnh hay nội dung màn hình.</string>
     <string name="settings_failure_reports">Chia sẻ thông tin chẩn đoán lỗi</string>

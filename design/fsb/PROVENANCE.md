@@ -98,14 +98,15 @@ The onboarding's icons, in `android/app/src/main/res/drawable/`, are drawn from 
 - `locked/html/LockScreen.html`, dark, and `LockScreenLight.html`: Android's own lock screen with FSB's existing notification. Nothing in the app draws it.
 - `locked/README.md` and `locked/screens.csv`: the design's own notes and its list of screens, which also names the pages left out here.
 
-As with `phone/`, the files are byte for byte from the zip and nothing in the app loads them. The zip's pictures, its film and its editable sources are not in git. Its Settings pages are left out too: all but the Agent and safety page are the Settings design's own. `html/assets/` carries the same fonts, licences and `page.css` as `phone/html/assets/`, byte for byte.
+As with `phone/`, the files are byte for byte from the zip and nothing in the app loads them. The zip's pictures, its film and its editable sources are not in git. Of its Settings pages, the ten that draw Agent and safety are in `settings/html/` (below); the others are the Settings design's own. `html/assets/` carries the same fonts, licences and `page.css` as `phone/html/assets/`, byte for byte.
 
 ## Settings design
 
 `settings/` holds the owner's design for the Settings tab, handed over on 2026-12-22 as `FSB for Android settings.zip` (SHA-256 `ed33c6ab2a0ff8b69aea779193bf81517dea5ec196f30e0abe5e6bef805e9af9`). It is the visual source for Settings and Help since Phase 13. Where it and `phone/` differ on those screens, it wins.
 
 - `settings/html/`: one page per screen, dark as `<Name>.html` and light as `<Name>Light.html` (Help's are `Help.html` and `HelpLight.html`), with every size, colour and word inline. 1 px is 1 dp on a screen 384 dp wide; pages taller than 832 dp scroll. Each page's script (`Component`) holds its state and its menus, and `Settings.html` holds the connection card's trace.
-- `settings/screens.csv`: the list of screens and the page each belongs to.
+- The ten pages that draw Agent and safety, `SettingsAgent`, `SettingsAgentLocked`, `SettingsAgentMuted`, `SettingsModel` and `SettingsTimeout` with their light twins, come from the later `FSB for Android changes.zip` (above), byte for byte. They add the Privacy screen switch, and `SettingsAgentLocked` is new. Everything else on them is as it was (quick task 261222-me6).
+- `settings/screens.csv`: the list of screens and the page each belongs to, without `SettingsAgentLocked`, which `locked/screens.csv` lists.
 - `settings/README.md`: the design's own notes and measures.
 
 As with `phone/` and `onboarding/`, the zip's PNG exports, its `index.html` and its editable sources are not in git, the files are byte for byte from the zip, and nothing in the app loads them. `html/assets/` carries the same fonts, licences and scripts as `onboarding/html/assets/`, byte for byte. The PNGs (`screens/dark/` and `screens/light/`) and `source/` are kept, for comparison only, in the bilbao checkout at `.context/settings-design/FSB for Android settings/`.

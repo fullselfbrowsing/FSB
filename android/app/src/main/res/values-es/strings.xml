@@ -390,6 +390,8 @@
     <string name="settings_changes_hint">Cada acción le dice al agente qué cambió, para que no tenga que volver a leer la pantalla.</string>
     <string name="settings_wake">Permitir al agente activar el teléfono</string>
     <string name="settings_wake_hint">Cuando una llamada necesita la pantalla, FSB activa el teléfono, espera 20 segundos a que lo desbloquees y lo bloquea de nuevo cuando el agente termina, tras 60 segundos sin llamadas o cuando tocas la pantalla. Si está desactivado, una llamada con el teléfono bloqueado detiene al agente y elimina su vinculación.</string>
+    <string name="settings_cover">Pantalla de privacidad</string>
+    <string name="settings_cover_note">Oculta la app mientras el agente trabaja</string>
     <string name="settings_usage_reports">Enviar datos de uso anónimos</string>
     <string name="settings_usage_reports_hint">Tokens usados, nombre del cliente MCP y número de agentes activos. Sin URL, instrucciones ni contenido de la pantalla.</string>
     <string name="settings_failure_reports">Compartir diagnósticos de errores</string>

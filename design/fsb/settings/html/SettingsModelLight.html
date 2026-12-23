@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Price as a model, light | FSB for Android settings</title>
+<title>Price as a model, light | FSB for Android changes</title>
 <link rel="stylesheet" href="assets/fonts.css">
 <style>
 body{margin:0}
@@ -33,10 +33,10 @@ a:focus-visible,button:focus-visible{outline:2px solid #af4016;outline-offset:-2
 <link rel="stylesheet" href="assets/page.css">
 </head>
 <body>
-<nav class="fsb-bar"><a href="../index.html#settings-dialogs">All screens</a><strong>Price as a model</strong><span>Settings: menus, dialogs and states</span><a href="SettingsModel.html">Dark version</a><a href="../screens/light/02%20Settings%20menus%20dialogs%20and%20states/13%20Price%20as%20a%20model.png">Picture</a></nav>
+<nav class="fsb-bar"><a href="../index.html#settings-dialogs">All screens</a><strong>Price as a model</strong><span>Settings: menus, dialogs and states</span><a href="SettingsModel.html">Dark version</a><a href="../screens/light/03%20Settings%20menus%20dialogs%20and%20states/13%20Price%20as%20a%20model.png">Picture</a></nav>
 <div id="screen"></div>
 <template id="template">
-<div style="position: relative; box-sizing: border-box; width: 384px; height: 1066px; overflow: hidden; display: flex; flex-direction: column; background: #fffdfb; color: #1f1a17; font-family: Roboto, sans-serif; font-size: 16px; line-height: 24px; letter-spacing: 0.5px">
+<div style="position: relative; box-sizing: border-box; width: 384px; height: 1128px; overflow: hidden; display: flex; flex-direction: column; background: #fffdfb; color: #1f1a17; font-family: Roboto, sans-serif; font-size: 16px; line-height: 24px; letter-spacing: 0.5px">
   <main aria-label="Settings" style="flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 24px">
     <div style="display: flex; flex-direction: column; gap: 10px">
       <header style="display: flex; align-items: center; justify-content: space-between; height: 34px">
@@ -118,6 +118,16 @@ a:focus-visible,button:focus-visible{outline:2px solid #af4016;outline-offset:-2
             <i></i>
           </span>
         </button>
+        <div style="height: 1px; margin: 0 16px 0 16px; background: rgba(41,29,20,0.09)"></div>
+        <button class="r" type="button" role="switch" aria-checked="{{ is.cover }}" onClick="{{ go.cover }}" disabled="{{ off.cover }}" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; opacity: {{ dim.cover }}; transition: opacity .2s">
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Privacy screen</span>
+            <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #675d57">Hides the app while the agent works</span>
+          </span>
+          <span class="sw">
+            <i></i>
+          </span>
+        </button>
       </div>
       <p style="margin: 8px 16px 0; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #675d57">When a call needs the screen, FSB wakes the phone, waits 20 seconds for you to unlock it, and locks it again when the agent finishes, after 60 seconds without a call, or when you touch the screen. Off, a call on a locked phone stops the agent and removes its pairing.</p>
     </section>
@@ -192,16 +202,18 @@ a:focus-visible,button:focus-visible{outline:2px solid #af4016;outline-offset:-2
 <script src="assets/run.js"></script>
 <script>
 class Component extends DCLogic {
-state = {"volume":true,"wake":false,"reports":true,"timeout":"20 s","menu":""};
+state = {"volume":true,"wake":false,"cover":false,"reports":true,"timeout":"20 s","menu":""};
 renderVals() {
 const s = this.state, is = {}, on = {}, go = {}, at = {}, open = {};
-for (const k of ["volume","wake","reports"]) { on[k] = s[k]; is[k] = String(s[k]); go[k] = () => this.setState({ [k]: !this.state[k] }); }
+for (const k of ["volume","wake","cover","reports"]) { on[k] = s[k]; is[k] = String(s[k]); go[k] = () => this.setState({ [k]: !this.state[k] }); }
+const off = {}, dim = {};
+for (const [k, n] of Object.entries({"cover":"wake"})) { off[k] = !s[n]; dim[k] = s[n] ? 1 : 0.45; is[k] = String(s[k] && s[n]); }
 for (const [k, all] of Object.entries({"timeout":["10 s","15 s","20 s"]})) {
 at[k] = all.indexOf(s[k]) * 100; open[k] = s.menu === k; go['open_' + k] = () => this.setState({ menu: k });
 all.forEach((v, i) => { is[k + i] = String(s[k] === v); go[k + i] = () => this.setState({ [k]: v, menu: '' }); });
 }
 go.close = () => this.setState({ menu: '' });
-return { is, on, go, at, open, ms: s.ms, ...s };
+return { is, on, go, at, open, off, dim, ms: s.ms, ...s };
 }
 }
 runScreen(Component);
