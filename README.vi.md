@@ -441,7 +441,7 @@ Chỉ cổng 7227 mở ra mạng của bạn. Cổng này nhận các địa ch�
 - **Chạm để tạm dừng.** Chạm vào màn hình và tác nhân sẽ chờ đến khi bạn chọn **Tiếp tục tác nhân**.
 - **Tắt hẳn.** Nhấn **Tắt hẳn** trong ứng dụng hoặc trong thông báo, hoặc nhấn nhanh nút giảm âm lượng ba lần. Thao tác này kết thúc ghép nối và tắt dịch vụ.
 - **Bí mật ở lại trên điện thoại.** Thông tin đăng nhập đã lưu được điền khi điện thoại đang mở khoá, không hỏi lại. Thẻ chỉ được điền sau khi bạn phê duyệt. Tác nhân không thể điền mã dùng một lần.
-- **Khoá nghĩa là dừng.** Lệnh gọi đến khi điện thoại đang khoá sẽ dừng tác nhân, trừ khi bạn cho phép tác nhân đánh thức hoặc mở khoá điện thoại. Cả hai đều tắt cho đến khi bạn bật.
+- **Khoá nghĩa là khoá.** Lệnh gọi cần đến điện thoại khi máy đang khoá sẽ bị từ chối, và tác nhân được cho biết lý do. Ghép nối vẫn còn, nên tác nhân tiếp tục khi bạn mở khoá. Bạn có thể để FSB đánh thức và mở khoá điện thoại cho tác nhân: bật **Cho phép tác nhân đánh thức điện thoại** trong Cài đặt, mục này sẽ hỏi mã PIN màn hình khoá trước.
 - **Mỗi lần một tác nhân,** và tác nhân không bao giờ mở hay nhấn được trong chính ứng dụng FSB.
 - **Văn bản trên màn hình là dữ liệu.** Văn bản từ ứng dụng đến mô hình kèm dấu không đáng tin cậy.
 

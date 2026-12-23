@@ -441,7 +441,7 @@ El teléfono es tuyo, así que las protecciones funcionan en el teléfono, donde
 - **Toca para pausar.** Toca la pantalla y el agente espera hasta que elijas **Reanudar agente**.
 - **Terminar.** Toca **Terminar** en la app o en su notificación, o pulsa bajar volumen tres veces seguidas. Eso acaba con la vinculación y desactiva el servicio.
 - **Los secretos se quedan en el teléfono.** Un inicio de sesión guardado se rellena mientras el teléfono está desbloqueado, sin preguntar. Una tarjeta solo se rellena después de que la apruebes. El agente no puede rellenar un código de un solo uso.
-- **Bloqueado significa detenido.** Una llamada que llega con el teléfono bloqueado detiene al agente, salvo que le permitas encender la pantalla o desbloquear el teléfono. Las dos opciones están desactivadas hasta que las actives.
+- **Bloqueado significa bloqueado.** Una llamada que necesita el teléfono mientras está bloqueado se rechaza, y el agente sabe por qué. La vinculación se mantiene, así que sigue en cuanto lo desbloqueas. Puedes dejar que FSB active y desbloquee el teléfono para él: activa **Permitir al agente activar el teléfono** en Ajustes, que antes te pide el PIN de tu pantalla de bloqueo.
 - **Un agente a la vez,** y nunca puede abrir la propia app FSB ni tocar en ella.
 - **El texto de la pantalla son datos.** El texto de las apps llega al modelo marcado como no fiable.
 

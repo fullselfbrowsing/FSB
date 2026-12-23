@@ -537,7 +537,7 @@ The checks to make by hand, after installing a debug APK built from this source:
 10. Kill Switch, Kill in the notification, or volume down x3 during a session: the agent stops, the pairing goes, FSB turns off in Accessibility, and the phone locks once.
 11. An approval during a session: a call that would ask for approval locks the phone before any approval sheet opens, and the agent reads `approval_required`.
 12. Pause-on-touch outside a session is unchanged (C8): on an awake, unlocked phone, a touch behaves as it did before this task.
-13. With Allow agent to wake phone off, a call on a locked phone still stops the agent, removes the pairing and turns FSB off in Accessibility.
+13. With Allow agent to wake phone off, a call on a locked phone still stops the agent, removes the pairing and turns FSB off in Accessibility. Superseded on 2026-12-23 by quick task 261223-30e: the call is refused as `locked`, and nothing else changes.
 14. A disconnect during a session: pull the cable or stop the server. The phone locks and keeps the interruption. Once it reconnects, every call from the agent reads `connection_lost`, not only the first, until the owner taps Resume agent on the phone (row 16). With the server restarted, the agent registers under a new id, so the alert comes from the phone's own refusal and not from the server's copy (review B-WR-02).
 15. The task finishes normally: `complete_task` relocks the phone, the lock is verified, and the result carries `protected_session` with `device_locked` true.
 16. The agent retries after an interruption: every call but ping and diagnostics gets the same interruption until the owner taps Resume agent on the phone.

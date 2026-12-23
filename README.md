@@ -441,7 +441,7 @@ The phone is yours, so the guardrails run on the phone, where a misled model can
 - **Touch to pause.** Touch the screen and the agent waits until you choose **Resume agent**.
 - **Kill.** Tap **Kill** in the app or its notification, or press volume down three times fast. It ends the pairing and turns the service off.
 - **Secrets stay on the phone.** A saved login fills while the phone is unlocked, with no prompt. A card fills only after you approve it. The agent cannot fill a one-time code.
-- **Locked means stopped.** A call that arrives while the phone is locked stops the agent, unless you let it wake or unlock the phone. Both are off until you turn them on.
+- **Locked means locked.** A call that needs the phone while it is locked is refused, and the agent is told why. Its pairing stays, so it goes on once you unlock. You can let FSB wake and unlock the phone for it: turn on **Allow agent to wake phone** in Settings, which asks for your lock screen PIN first.
 - **One agent at a time,** and it can never open or tap in the FSB app itself.
 - **Screen text is data.** Text from apps reaches the model marked as untrusted.
 

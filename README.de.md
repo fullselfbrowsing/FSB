@@ -441,7 +441,7 @@ Das Telefon gehört dir, deshalb laufen die Schutzmaßnahmen auf dem Telefon, wo
 - **Berühren pausiert.** Berühre den Bildschirm, und der Agent wartet, bis du **Agent fortsetzen** wählst.
 - **Beenden.** Tippe in der App oder ihrer Benachrichtigung auf **Beenden**, oder drück dreimal schnell die Leiser-Taste. Das löst die Kopplung und schaltet den Dienst aus.
 - **Geheimnisse bleiben auf dem Telefon.** Gespeicherte Zugangsdaten werden ohne Nachfrage ausgefüllt, solange das Telefon entsperrt ist. Eine Karte wird erst nach deiner Freigabe ausgefüllt. Einen Einmalcode kann der Agent nicht ausfüllen.
-- **Gesperrt heißt gestoppt.** Ein Aufruf bei gesperrtem Telefon stoppt den Agenten, außer du erlaubst ihm, das Telefon aufzuwecken oder zu entsperren. Beides ist aus, bis du es einschaltest.
+- **Gesperrt heißt gesperrt.** Ein Aufruf, der das Telefon braucht, während es gesperrt ist, wird abgelehnt, und der Agent erfährt, warum. Die Kopplung bleibt, also geht es nach dem Entsperren weiter. Du kannst FSB das Telefon für ihn aufwecken und entsperren lassen: Schalte in den Einstellungen **Agent darf Smartphone aufwecken** ein. Dafür wird zuerst der PIN deiner Displaysperre abgefragt.
 - **Immer nur ein Agent,** und er kann die FSB-App selbst nie öffnen oder darin tippen.
 - **Bildschirmtext ist Inhalt, keine Anweisung.** Text aus Apps erreicht das Modell als nicht vertrauenswürdig markiert.
 

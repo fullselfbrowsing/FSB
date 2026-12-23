@@ -441,7 +441,7 @@ Le téléphone est à vous : les garde-fous fonctionnent donc sur le téléphone
 - **Touchez pour mettre en pause.** Touchez l’écran et l’agent attend que vous choisissiez **Reprendre l’agent**.
 - **Couper.** Touchez **Couper** dans l’appli ou sa notification, ou appuyez trois fois rapidement sur volume bas. Cela met fin à l’association et désactive le service.
 - **Les secrets restent sur le téléphone.** Un identifiant enregistré se remplit sans demande tant que le téléphone est déverrouillé. Une carte ne se remplit qu’après votre approbation. L’agent ne peut pas remplir un code à usage unique.
-- **Verrouillé veut dire arrêté.** Un appel qui arrive quand le téléphone est verrouillé arrête l’agent, sauf si vous l’autorisez à réveiller ou à déverrouiller le téléphone. Les deux options sont désactivées tant que vous ne les activez pas.
+- **Verrouillé veut dire verrouillé.** Un appel qui a besoin du téléphone pendant qu’il est verrouillé est refusé, et l’agent sait pourquoi. L’association reste, il reprend donc dès que vous déverrouillez. Vous pouvez laisser FSB réveiller et déverrouiller le téléphone pour lui : activez **Autoriser l’agent à réveiller le téléphone** dans les Paramètres, qui demande d’abord le code PIN de votre écran de verrouillage.
 - **Un seul agent à la fois,** et il ne peut jamais ouvrir l’appli FSB elle-même ni y toucher.
 - **Le texte à l’écran est une donnée.** Le texte des applis arrive au modèle marqué comme non fiable.
 

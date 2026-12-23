@@ -441,7 +441,7 @@ O celular é seu, então as proteções rodam no celular, onde um modelo enganad
 - **Toque para pausar.** Toque na tela e o agente espera até você escolher **Retomar agente**.
 - **Encerrar.** Toque em **Encerrar** no app ou na notificação dele, ou aperte diminuir volume três vezes seguidas. Isso acaba com o pareamento e desativa o serviço.
 - **Os segredos ficam no celular.** Um login salvo é preenchido enquanto o celular está desbloqueado, sem perguntar. Um cartão só é preenchido depois que você aprova. O agente não consegue preencher um código de uso único.
-- **Bloqueado significa parado.** Uma chamada que chega com o celular bloqueado interrompe o agente, a menos que você permita que ele acorde ou desbloqueie o celular. As duas opções ficam desativadas até você ativá-las.
+- **Bloqueado significa bloqueado.** Uma chamada que precisa do celular enquanto ele está bloqueado é recusada, e o agente fica sabendo por quê. O pareamento continua, então ele segue assim que você desbloqueia. Você pode deixar o FSB ativar e desbloquear o celular para ele: ative **Permitir que o agente ative o celular** nas Configurações, que antes pede o PIN da sua tela de bloqueio.
 - **Um agente por vez,** e ele nunca pode abrir nem tocar no próprio app FSB.
 - **Texto da tela é dado.** O texto dos apps chega ao modelo marcado como não confiável.
 

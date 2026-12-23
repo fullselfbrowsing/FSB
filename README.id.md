@@ -441,7 +441,7 @@ Ponsel itu milik Anda, jadi pengamannya berjalan di ponsel, di tempat model yang
 - **Sentuh untuk menjeda.** Sentuh layar dan agen menunggu sampai Anda memilih **Lanjutkan agen**.
 - **Matikan.** Ketuk **Matikan** di aplikasi atau notifikasinya, atau tekan volume turun tiga kali dengan cepat. Penyambungan berakhir dan layanan dinonaktifkan.
 - **Rahasia tetap di ponsel.** Login tersimpan terisi selama ponsel tidak terkunci, tanpa bertanya. Kartu hanya terisi setelah Anda menyetujuinya. Agen tidak bisa mengisi kode sekali pakai.
-- **Terkunci berarti berhenti.** Panggilan yang datang saat ponsel terkunci menghentikan agen, kecuali Anda mengizinkannya membangunkan atau membuka kunci ponsel. Keduanya nonaktif sampai Anda mengaktifkannya.
+- **Terkunci berarti terkunci.** Panggilan yang memerlukan ponsel saat terkunci ditolak, dan agen diberi tahu alasannya. Penyambungan tetap ada, jadi agen lanjut setelah Anda membuka kunci. Anda bisa membiarkan FSB membangunkan dan membuka kunci ponsel untuknya: aktifkan **Izinkan agen membangunkan ponsel** di Setelan, yang lebih dulu meminta PIN layar kunci Anda.
 - **Satu agen dalam satu waktu,** dan agen tidak pernah bisa membuka atau mengetuk aplikasi FSB itu sendiri.
 - **Teks di layar adalah data.** Teks dari aplikasi sampai ke model dengan tanda tidak tepercaya.
 
