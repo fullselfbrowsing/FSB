@@ -109,7 +109,7 @@ internal object OpenSourceLicences {
             "Copyright 2020 The Poppins Project Authors. The wordmark only.", listOf("ofl-1.1-poppins.txt"), emptyList()))
         val vault = if (hasVaultGlyph) ", and the vault icon, from 6.6.0" else ""
         add(Licence("Font Awesome Free, icons", "", "CC BY 4.0",
-            "Icons by Fonticons, Inc.: the onboarding and Settings icons, from the owner's design$vault. " +
+            "Icons by Fonticons, Inc.: the onboarding and Settings icons$vault. " +
                 "https://fontawesome.com/license/free", emptyList(), emptyList()))
     }
 }

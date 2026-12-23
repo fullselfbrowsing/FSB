@@ -272,7 +272,12 @@ class LicencesTest {
             assertTrue(credit.textAssets.isEmpty())
             assertTrue(credit.artifacts.isEmpty())
         }
-        assertTrue(withVault.notice, withVault.notice.contains("Settings icons, from the owner's design, and the vault icon, from 6.6.0."))
+        assertEquals("Icons by Fonticons, Inc.: the onboarding and Settings icons, and the vault icon, from 6.6.0. " +
+            "https://fontawesome.com/license/free", withVault.notice)
+        assertEquals("Icons by Fonticons, Inc.: the onboarding and Settings icons. https://fontawesome.com/license/free",
+            without.notice)
+        // Review IN-05: the list a user reads carries no planning words.
+        for (credit in listOf(withVault, without)) assertFalse(credit.notice, credit.notice.contains("owner"))
         assertFalse(without.notice, without.notice.contains("vault icon"))
         // The glyph changes the credit's words and nothing else.
         val others = { list: List<Licence> -> list.filterNot { it.name.contains("Font Awesome") } }
