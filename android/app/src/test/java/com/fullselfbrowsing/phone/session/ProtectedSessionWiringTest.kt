@@ -219,9 +219,11 @@ class ProtectedSessionWiringTest {
         assertTrue(adapter.contains("touched = { interrupt(Reason.UNEXPECTED_TOUCH) },"))
         assertTrue(adapter.contains("lost = { interrupt(Reason.PROTECTION_UNAVAILABLE) },"))
         assertTrue(adapter.contains("ContextCompat.registerReceiver(service, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)"))
-        // Review A-WR-03: the controller decides, with the screen read again, never the broadcast alone.
+        // Review A-WR-03: the controller decides, with the screen read again, never the broadcast alone. So does the
+        // overlay, which leaves with the screen (quick task 261223-jov).
         val receiver = between(adapter, "override fun onReceive(context: Context?, intent: Intent?) {", "\n        }\n")
-        assertEquals("controller.screenOff()", receiver.trim())
+        val lines = receiver.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("//") }
+        assertEquals(listOf("controller.screenOff()", "if (power?.isInteractive == false) service.badge.rest()"), lines)
         assertFalse(adapter.contains("interrupt(Reason.SCREEN_OFF)"))
         assertTrue(adapter.contains("GLOBAL_ACTION_LOCK_SCREEN"))
     }
@@ -386,6 +388,18 @@ class ProtectedSessionWiringTest {
         assertTrue(badge.contains("val glow = if (face == null) view.glow else VisualSession.Glow.THINKING.takeUnless { face.covers }"))
         assertTrue(badge.contains("if (face?.covers == true) face.mark(target.bounds) else surface.showBox("))
         assertTrue(badge.contains("if (face?.covers == true) face.tap(x, y) else surface.ripple("))
+    }
+
+    @Test
+    fun theOverlayIsGoneFromTheMomentASessionEnds() {
+        // Quick task 261223-jov: an interruption locked the phone and only hid the pill and the glow, so an unlock within
+        // their minute brought both back over an agent that was paused. Every end takes the layer down, a lock that was
+        // not confirmed included, and the overlay rests before the pill gets its place back.
+        val down = between(adapter, "private fun takeDown() {", "\n    }\n")
+        assertTrue(down.indexOf("service.badge.rest()") in 0 until down.indexOf("service.badge.lock(null)"))
+        assertTrue(main("indicator/OverlayBadge.kt").contains("internal fun rest() = change { session.rest() }"))
+        // The session is told, not the pause latch: only Resume agent ends an interruption.
+        assertFalse(adapter.contains("setPaused("))
     }
 
     @Test

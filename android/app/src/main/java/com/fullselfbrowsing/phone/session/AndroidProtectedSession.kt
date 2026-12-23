@@ -175,10 +175,13 @@ internal class AndroidProtectedSession(
     /**
      * The power key or the screen timeout. The controller reads the screen again: during a session it locks the phone
      * as screen_off, during the unlock wait it ends the wait, and a late one from the session's own relock does nothing.
+     * The overlay leaves with the screen in every state, so that nothing of it is there when the owner opens the phone
+     * (quick task 261223-jov). A late one finds the screen on, and maybe the agent at work again.
      */
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             controller.screenOff()
+            if (power?.isInteractive == false) service.badge.rest()
         }
     }
     private val receiving = runCatching {
@@ -249,6 +252,9 @@ internal class AndroidProtectedSession(
         layer.hide()
         // The pill would otherwise be back over the lock screen until Android's next window event.
         if (keyguard?.isKeyguardLocked == true) service.badge.suppress(true)
+        // However the session ended, and also when the lock was not confirmed. Holding the pill back is not enough: that
+        // ends with the owner's unlock, and the pill and the glow came back over an agent that was paused.
+        service.badge.rest()
         service.badge.lock(null)
     }
 
