@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.session
 
 import com.fullselfbrowsing.phone.act.HeldStart
+import com.fullselfbrowsing.phone.act.ResultWords
 import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
 import com.fullselfbrowsing.phone.bridge.HandleResult
 
@@ -122,10 +123,11 @@ internal interface ProtectedSession {
  * FSB records that it owes a lock, wakes the phone, types the owner's PIN, and waits up to [AUTH_WAIT_MS] for the unlock.
  * It then clears the refs, puts the touch-to-lock layer up, finishes its wake screen, and runs the held call. An owner
  * who unlocks the phone themselves first has it: no session starts, and the held call runs as on any unlocked phone
- * ([handOver], quick task 261223-30e). Any
- * interruption, and any clean end, cancels what is running, locks the phone and checks that it locked, takes the layer
- * down, and answers. Only a confirmed lock clears what FSB owes. The layer goes up before anything of FSB's leaves the
- * screen and comes down after the lock, so the app under it is not seen in between (quick task 261222-me6).
+ * ([handOver], quick task 261223-30e). A PIN that does not open the phone ends the wake after [PIN_VERDICT_MS].
+ *
+ * Any interruption, and any clean end, cancels what is running, locks the phone and checks that it locked, takes the
+ * layer down, and answers. Only a confirmed lock clears what FSB owes. The layer goes up before anything of FSB's leaves
+ * the screen and comes down after the lock, so the app under it is not seen in between (quick task 261222-me6).
  *
  * Pure: no Android, no sleeping. Every wait is a [Scheduler] poll. All state sits under one lock, and no port is called
  * while it is held. [onState] is the only log, and it receives a state and a reason only.
@@ -199,6 +201,9 @@ internal class ProtectedSessionController(
      * (the phone actually unlocked) is the only exit that does not trip. All access is under [lock] for visibility.
      */
     private var pinAttemptedThisWake = false
+
+    /** When FSB had pressed what it presses of the PIN this wake, or null. The phone answers it within [PIN_VERDICT_MS]. */
+    private var pressedAt: Long? = null
 
     /**
      * The phone read locked, behind its PIN, pattern or password, at some point of this wake. An unlock then took a hand:
@@ -282,6 +287,7 @@ internal class ProtectedSessionController(
                 run = callerRun
                 submittedThisWake = false
                 pinAttemptedThisWake = false
+                pressedAt = null
                 lockedThisWake = behindLock
                 lastUnlockAt = null
                 ++epoch
@@ -576,7 +582,10 @@ internal class ProtectedSessionController(
             tryKeyguardUnlock(wake, now, call.arrivedAt + AUTH_WAIT_MS)
         }
         if (!unlocked) {
-            poll(wake, POLL_MS)
+            // The PIN did not open the phone, and FSB types it once: nobody is left to wait for. An owner's own unlock
+            // from here on would start a session on the phone in their hand (quick task 261223-30e).
+            val refused = synchronized(lock) { epoch == wake && pressedAt.let { it != null && now - it >= PIN_VERDICT_MS } }
+            if (refused) end(wake, Reason.AUTHENTICATION_TIMEOUT) else poll(wake, POLL_MS)
             return
         }
         // Any digit FSB pressed counts as its unlock: a session that locks again is the safe reading of a tie.
@@ -600,7 +609,7 @@ internal class ProtectedSessionController(
             // Until the ledger is settled below, a call that would wake the phone again waits: its own debt would go too.
             claiming = true
         }
-        ledger.settle()
+        runCatching { ledger.settle() }
         synchronized(lock) { claiming = false }
         platform.finishWake()
         onState(State.IDLE, null)
@@ -640,8 +649,10 @@ internal class ProtectedSessionController(
             }
             if (orphaned) keyguard.submissionFailed()
         }
-        if (outcome == KeyguardAttempt.SUBMITTED || outcome == KeyguardAttempt.UNAVAILABLE) {
-            synchronized(lock) { if (epoch == wake) submittedThisWake = true }
+        synchronized(lock) {
+            if (epoch != wake) return
+            if (outcome == KeyguardAttempt.SUBMITTED || outcome == KeyguardAttempt.UNAVAILABLE) submittedThisWake = true
+            if (pinAttemptedThisWake) pressedAt = clock()
         }
     }
 
@@ -763,7 +774,7 @@ internal class ProtectedSessionController(
         var agentOwing = 0
         var agentReached = 0
         for (owing in ending.owing) {
-            val result = owing.own?.let { nested(it, end) } ?: end.result()
+            val result = owing.own?.let { nested(it, end) } ?: pinRefused(ending, end) ?: end.result()
             val sent = outlet.answer(owing.call.id, owing.call.generation, result)
             if (owing.call.agent == ending.agent) {
                 agentOwing += 1
@@ -775,6 +786,14 @@ internal class ProtectedSessionController(
         // C10: only an interruption is sent as a frame, and only when the session's agent did not read it on a call.
         if (interrupted && (agentOwing == 0 || agentReached < agentOwing)) end.frameJson()?.let { outlet.sendFrame(it) }
     }
+
+    /**
+     * The answer to the held call when FSB's PIN did not open the phone: the words of every later refusal, since the
+     * breaker is on by now, instead of "nobody unlocked the phone". An unconfirmed lock is the more urgent news.
+     */
+    private fun pinRefused(ending: Ending, end: SessionEnd): HandleResult? =
+        if (!ending.failedSubmission || end.reason != Reason.AUTHENTICATION_TIMEOUT || !end.lockVerified) null
+        else HandleResult(false, LOCKED, ResultWords.fieldsOf(ResultWords.LOCKED_PIN_FAILED))
 
     /** A task end keeps its own result and nests the session's (C5). It is never a success on an unconfirmed lock. */
     private fun nested(own: HandleResult, end: SessionEnd): HandleResult {
@@ -844,8 +863,11 @@ internal class ProtectedSessionController(
     private fun asleep() = HandleResult(false, PHONE_ASLEEP)
 
     companion object {
-        /** How long the owner has to unlock, from the held call's arrival. */
+        /** How long the phone has to be unlocked, by FSB or its owner, from the held call's arrival. */
         const val AUTH_WAIT_MS = 20_000L
+
+        /** How long a phone that takes the PIN has to open. One still locked after it did not take it. */
+        const val PIN_VERDICT_MS = 5_000L
 
         /** A session with no agent call for this long ends cleanly. */
         const val IDLE_MS = 60_000L
@@ -861,6 +883,9 @@ internal class ProtectedSessionController(
         const val KEYGUARD_ATTEMPT_BUDGET_MS = 1_000L
         const val PHONE_ASLEEP = "phone_asleep"
         const val PHONE_WAKING = "phone_waking"
+
+        /** The refusal's code on a phone FSB cannot unlock, as `PhoneAccessibilityService.lockedOut` gives it. */
+        private const val LOCKED = "locked"
 
         private const val MAX_CLOSED = 64
         private val HOLD = HandleResult(false, null, hold = true)

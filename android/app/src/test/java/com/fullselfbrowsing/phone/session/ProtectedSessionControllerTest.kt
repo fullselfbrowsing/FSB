@@ -1224,13 +1224,53 @@ class ProtectedSessionControllerTest {
         val keyguard = FakeKeyguard(script = mutableListOf(KeyguardAttempt.SUBMITTED), unlocksOnSubmit = false)
         val session = securelyLocked(keyguard = keyguard)
         assertTrue(session.send(snapshot("s1"))!!.hold)
-        clock.advance(ProtectedSessionController.AUTH_WAIT_MS + ProtectedSessionController.POLL_MS * 2)
-        // One full attempt, it did not unlock, so the wake times out and trips the cross-wake breaker exactly once.
+        clock.advance(ProtectedSessionController.PIN_VERDICT_MS)
+        assertEquals("the phone may still be opening", State.AWAITING_AUTHENTICATION, session.state)
+        clock.advance(ProtectedSessionController.POLL_MS * 5)
+        // One full attempt, it did not unlock, so the wake ends and trips the cross-wake breaker exactly once. It does
+        // not wait for a hand: that unlock would start a session on the owner's own phone (quick task 261223-30e).
         assertEquals(1, keyguard.attemptTimes.size)
         assertEquals(1, keyguard.submissionFailures)
-        assertEquals("authentication_timeout", outlet.answers.single().third.errorCode)
+        val result = outlet.answers.single().third
+        assertEquals("locked", result.errorCode)
+        assertEquals(ResultWords.fieldsOf(ResultWords.LOCKED_PIN_FAILED), result.payload)
         assertTrue(outlet.replays.isEmpty())
         assertEquals(State.IDLE, session.state)
+        assertTrue("the phone is locked again", device.locked && device.keyguard)
+        assertNull("nothing is owed", ledger.owed())
+    }
+
+    /** Digits that landed but were never confirmed open nothing either, and are not typed again: the same end. */
+    @Test
+    fun aPinPressedInPartEndsTheWakeAsOneThatFailed() {
+        val keyguard = FakeKeyguard(script = mutableListOf(KeyguardAttempt.NOT_READY), pressesWhenNotReady = true)
+        val session = securelyLocked(keyguard = keyguard)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.PIN_VERDICT_MS + ProtectedSessionController.POLL_MS * 5)
+        assertEquals(1, keyguard.attemptTimes.size)
+        assertEquals(1, keyguard.submissionFailures)
+        assertEquals("locked", outlet.answers.single().third.errorCode)
+        assertEquals(State.IDLE, session.state)
+    }
+
+    /** A lock that could not be confirmed is told first, whatever came of the PIN. */
+    @Test
+    fun aFailedPinOnAPhoneThatWouldNotLockAgainStillSaysSo() {
+        val keyguard = FakeKeyguard(script = mutableListOf(KeyguardAttempt.SUBMITTED), unlocksOnSubmit = false)
+        val session = securelyLocked(keyguard = keyguard)
+        assertTrue(session.send(snapshot("s1"))!!.hold)
+        clock.advance(ProtectedSessionController.POLL_MS * 2)
+        platform.lockWorks = false
+        // The owner opens the phone as FSB locks it.
+        onStateHook = { state ->
+            if (state == State.RELOCKING) {
+                device.locked = false
+                device.keyguard = false
+            }
+        }
+        clock.advance(ProtectedSessionController.PIN_VERDICT_MS + ProtectedSessionController.VERIFY_MS + ProtectedSessionController.POLL_MS * 5)
+        assertEquals(SessionEnd.LOCK_NOT_CONFIRMED, outlet.answers.single().third.errorCode)
+        assertEquals(State.INTERRUPTED, session.state)
     }
 
     @Test
@@ -1569,6 +1609,8 @@ class ProtectedSessionControllerTest {
         override val enabled: Boolean = true,
         private val script: MutableList<KeyguardAttempt> = mutableListOf(),
         private val unlocksOnSubmit: Boolean = true,
+        /** A digit landed before the keypad went away: the latch fires, and nothing is submitted. */
+        private val pressesWhenNotReady: Boolean = false,
     ) : KeyguardUnlock {
         val attemptTimes = ArrayList<Long>()
         var submissionFailures = 0
@@ -1588,6 +1630,7 @@ class ProtectedSessionControllerTest {
                     device.keyguard = false
                 }
             }
+            if (pressesWhenNotReady && outcome == KeyguardAttempt.NOT_READY) onAttempt()
             return outcome
         }
 
