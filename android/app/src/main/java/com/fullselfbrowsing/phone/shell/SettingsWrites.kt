@@ -59,10 +59,13 @@ internal object SettingsWrites {
 
 /**
  * Runs one Settings write off the main thread, and lets it finish whatever happens to the page that asked for it.
- * The write starts before the tap's frame ends, and a page that leaves at once, as Price as does when it saves and
- * goes back, cannot cancel it (13-RESEARCH.md Pitfall 4). Pages call it as
- * `scope.settingsWrite { SettingsWrites.phone(context) { it.copy(...) } }`, with `context.applicationContext` and the
- * panel's scope, so nothing of the page is held while the write runs.
+ * The write starts before the tap's frame ends, and a page that leaves at once cannot cancel it (13-RESEARCH.md
+ * Pitfall 4). Price as, which goes back as it saves, runs the same launch inline around `UsageMeter.savePriceAs`
+ * rather than through this. Pages call it as
+ * `scope.settingsWrite { SettingsWrites.phone(app) { it.copy(...) } }`, with `app` the application's context and
+ * `scope` the page's own `rememberCoroutineScope()`. That scope is cancelled as soon as the page leaves; the write still
+ * finishes only because it starts undispatched and runs in [NonCancellable]. The block holds the application's
+ * context alone, so nothing of the page is held while it runs.
  */
 internal fun CoroutineScope.settingsWrite(block: () -> Unit): Job =
     launch(start = CoroutineStart.UNDISPATCHED) { withContext(NonCancellable + Dispatchers.IO) { block() } }
