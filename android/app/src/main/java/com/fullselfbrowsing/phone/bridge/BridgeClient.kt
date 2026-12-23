@@ -180,6 +180,12 @@ class BridgeClient(
      */
     @Volatile private var authedPingSocket: WebSocket? = null
     /**
+     * The current socket once its first frame, `device:auth` or `device:pair`, went out: [SocketEvents.onOpen] ran for
+     * it. No tick, at any rate, sends to another socket, since the hub closes one whose first frame is anything else
+     * (review WR-01). Cleared by [resetRoundTrip], beside [authedPingSocket].
+     */
+    @Volatile private var openedSocket: WebSocket? = null
+    /**
      * Guards [inFlight] and [sentAt], the one timed ping (D-15). The client's lock may be held when it is taken, never
      * the other way round, and it is never held together with [pingLock].
      */
@@ -477,7 +483,10 @@ class BridgeClient(
         val events = object : SocketEvents {
             override fun onOpen(webSocket: WebSocket) {
                 withSession(generation) {
-                    if (pairingPurpose == null && webSocket === socket) {
+                    if (webSocket !== socket) return@withSession
+                    // Its first frame is on the wire, so a ping may follow it now, and never before (review WR-01).
+                    openedSocket = webSocket
+                    if (pairingPurpose == null) {
                         failedReconnects = 0
                         authOpenGeneration = generation
                         authedPingSocket = webSocket
@@ -621,12 +630,14 @@ class BridgeClient(
     /**
      * One ping, on the fsb-phone thread (or a test's, through [pingNow]). It never takes the client's lock: the hub
      * drops a phone after 90 s without an `mcp:ping`, and that lock is held for the length of a phone tool call.
-     * A fast tick goes only to the authenticated socket, never one in its handshake or a pairing one (Pitfall 1), and
-     * sends nothing while the timed ping waits. A slow tick always sends, so the hub's liveness never changes; while a
-     * timed ping waits, it goes untimed. The ping is marked before the send, so a pong that arrives while the send
-     * returns still answers it.
+     * No tick, at any rate, goes to a socket still in its handshake: OkHttp would put the ping on the wire ahead of
+     * the first frame, and the hub closes the socket (review WR-01). A fast tick goes only to the authenticated socket,
+     * never a pairing one (Pitfall 1), and sends nothing while the timed ping waits. A slow tick always sends, so the
+     * hub's liveness never changes; while a timed ping waits, it goes untimed. The ping is marked before the send, so a
+     * pong that arrives while the send returns still answers it.
      */
     private fun tick(webSocket: WebSocket) {
+        if (webSocket !== openedSocket) return
         val fast = pingMs < PING_MS
         val authed = webSocket === authedPingSocket
         if (fast) {
@@ -687,22 +698,33 @@ class BridgeClient(
 
     /**
      * On the fsb-phone thread: restarts the authenticated socket's ping at the interval current when it runs, at once
-     * when fast. It takes no client lock. Reading the socket inside [pingLock] lets a [connect] that cleared it win.
+     * when fast. A socket still in its handshake, or a pairing one, is put on the current interval a full one away, so
+     * the fast task scheduled at its dial does not go on once the watch ends (review WR-01). It takes no client lock.
+     * Reading the sockets inside [pingLock] lets a [connect] that replaced them win: its own [startPing] cancels
+     * whatever this scheduled.
      */
     private fun restartPing() {
         synchronized(pingLock) {
-            val authed = authedPingSocket ?: return
+            val authed = authedPingSocket
+            if (authed != null) {
+                stopPing()
+                startPing(authed, if (pingMs < PING_MS) 0 else pingMs)
+                return
+            }
+            val current = socket ?: return
+            if (dropped || terminated) return
             stopPing()
-            startPing(authed, if (pingMs < PING_MS) 0 else pingMs)
+            startPing(current, pingMs)
         }
     }
 
     /**
-     * Forgets the ping in flight and the authenticated copy, and tells [onRoundTrip] null (D-15). Called wherever
-     * `authedSocket()` stops returning a socket: a new connection, a drop, an unbind and a stop.
+     * Forgets the ping in flight, the authenticated copy and the opened socket, and tells [onRoundTrip] null (D-15).
+     * Called wherever `authedSocket()` stops returning a socket: a new connection, a drop, an unbind and a stop.
      */
     private fun resetRoundTrip() {
         authedPingSocket = null
+        openedSocket = null
         synchronized(roundTripLock) { inFlight = false }
         runCatching { onRoundTrip(null) }
     }

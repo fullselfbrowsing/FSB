@@ -1348,6 +1348,53 @@ class BridgeClientTest {
         }
     }
 
+    @Test fun noPingGoesAheadOfTheFirstFrameWhenTheWatchEndsDuringTheHandshake() = pingTest("fsb-rt-before-open") {
+        // Watched at the dial, let go of before the open: the next tick is slow, and the hub would close a socket
+        // whose first frame is a ping (review WR-01).
+        client.pingEvery(BridgeClient.FAST_PING_MS)
+        client.openAuth("device-1", "stored-secret")!!
+        val auth = sockets.at(0)
+        client.pingEvery(BridgeClient.PING_MS)
+        pingAt(2_000L)
+        pingAt(4_000L)
+        assertEquals(0, auth.socket.pings())
+        // Once device:auth went out, the slow ping goes as before.
+        auth.events.onOpen(auth.socket)
+        pingAt(6_000L)
+        assertEquals(1, auth.socket.pings())
+    }
+
+    @Test fun aPairingSocketIsPingedOnlyAfterItsFirstFrame() = pingTest("fsb-rt-pair-before-open") {
+        client.openPair("pair-token")!!
+        val pairing = sockets.at(0)
+        pingAt(1_000L)
+        assertEquals(0, pairing.socket.pings())
+        // device:pair went out: the slow ping keeps the hub's liveness, as before.
+        pairing.events.onOpen(pairing.socket)
+        pingAt(2_000L)
+        assertEquals(1, pairing.socket.pings())
+    }
+
+    @Test fun aSocketInItsHandshakeGoesBackToTheSlowRateWhenTheWatchEnds() {
+        val sockets = PingSockets()
+        val client = BridgeClient(TokenStore(loopbackBinding("fsb-rt-handshake-restart")), SafetySupervisor(), sockets)
+        client.autoReconnect = { false }
+        try {
+            client.pingEvery(BridgeClient.FAST_PING_MS)
+            client.openAuth("device-1", "stored-secret")!!
+            assertEquals(BridgeClient.PingPlan(2_000L, 2_000L), client.pingPlan)
+            // The watch ends before the open: the dial's 2 s task does not go on at the slow rate (review WR-01).
+            client.pingEvery(BridgeClient.PING_MS)
+            val slow = BridgeClient.PingPlan(BridgeClient.PING_MS, BridgeClient.PING_MS)
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(1)
+            while (client.pingPlan != slow && System.nanoTime() < deadline) Thread.sleep(5)
+            assertEquals(slow, client.pingPlan)
+            assertEquals(0, sockets.at(0).socket.pings())
+        } finally {
+            client.shutDown()
+        }
+    }
+
     private data class Inbound(val id: String?, val type: String, val chars: Int, val client: String?)
 
     /** A bound client on a socket whose sends succeed only when [accepts], with its two meter hooks recorded. */
