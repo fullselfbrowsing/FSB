@@ -2,6 +2,7 @@ package com.fullselfbrowsing.phone.shell
 
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import com.fullselfbrowsing.phone.bridge.HandleResult
 import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import com.fullselfbrowsing.phone.telemetry.TelemetryGate
 import com.fullselfbrowsing.phone.telemetry.TelemetryStore
@@ -9,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -16,6 +18,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /** A Settings choice is written on tap: fresh, under one lock, off the main thread and uncancellable (D-28). */
 class SettingsWritesTest {
@@ -84,7 +89,7 @@ class SettingsWritesTest {
             assertTrue("$name saves under the lock", locked.single().let { source.indexOf(".save(context)") in it })
         }
         // One lock for both stores, and nothing else in the object takes another.
-        assertEquals(1, Regex("""private val lock = Any\(\)""").findAll(writes).count())
+        assertEquals(1, Regex("""internal val lock = Any\(\)""").findAll(writes).count())
         assertEquals(2, Regex("""synchronized\(""").findAll(writes).count())
     }
 
@@ -108,6 +113,51 @@ class SettingsWritesTest {
         runBlocking { job.join() }
         assertTrue("the write ran though its scope was gone", PhoneSettings.read(context).wakeForAgent)
         assertNotEquals("off the caller's thread", caller, ranOn)
+    }
+
+    /**
+     * Review IN-01: the agent's `settings` tool reads and saves under the pages' own lock. An owner's write that has read
+     * the store and not saved it yet holds the agent's write back, and both choices stay.
+     */
+    @Test fun anAgentWriteWaitsForAnOwnersWriteAndBothStay() {
+        // Every store made up front, so the two threads never add to the test's map at once.
+        PhoneSettings().save(context)
+        PhoneAppearance().save(context)
+        TelemetryGate.storeOf(context)
+        val agent = AgentSettings(context) { emptyMap() }
+        val read = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val owner = Thread {
+            SettingsWrites.phone(context) { fresh ->
+                read.countDown()
+                check(release.await(5, TimeUnit.SECONDS))
+                fresh.copy(usageReports = false)
+            }
+        }.apply { start() }
+        val answer = AtomicReference<HandleResult>()
+        val writer = Thread {
+            answer.set(agent.handle(AgentSettings.WRITE, JSONObject().put("key", "screenshotPx").put("value", "1080")))
+        }
+        try {
+            assertTrue(read.await(2, TimeUnit.SECONDS))
+            writer.start()
+            writer.join(300)
+            assertTrue("the agent's write waits for the owner's", writer.isAlive)
+        } finally {
+            release.countDown()
+            owner.join(2_000)
+            writer.join(2_000)
+        }
+        assertTrue(answer.get().success)
+        val phone = PhoneSettings.read(context)
+        assertFalse("the owner's choice stays", phone.usageReports)
+        assertEquals("the agent's choice stays", 1080, phone.screenshotPx)
+        // The read and the save are both inside the one lock.
+        val tool = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/AgentSettings.kt")
+        val locked = blocks(tool, "synchronized(SettingsWrites.lock) {")
+        assertEquals(1, locked.size)
+        assertTrue(tool.indexOf("val now = stored()", locked.single().first) in locked.single())
+        assertTrue(tool.indexOf("if (changed) save(now, value)") in locked.single())
     }
 
     private val writes = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/SettingsWrites.kt")

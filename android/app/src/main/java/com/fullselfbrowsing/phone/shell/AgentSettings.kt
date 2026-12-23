@@ -14,7 +14,8 @@ import org.json.JSONObject
  * The answers are built from [entries] alone, so the vault, its PIN, the phone's own PIN and the pairing secret, which
  * are no settings here, can never be in one. A write goes through [PhoneAppearance.save] and [PhoneSettings.save], the
  * same stores the Settings pages write as they are tapped and read back through their listeners, so an open page
- * follows an agent's change. A refused value is never repeated in the refusal.
+ * follows an agent's change. It reads and saves under [SettingsWrites.lock], as the pages' writes do. A refused value
+ * is never repeated in the refusal.
  */
 internal class AgentSettings(
     private val context: Context,
@@ -94,10 +95,15 @@ internal class AgentSettings(
         val value = parse(entry, raw) ?: return HandleResult(false, "SETTING_VALUE_INVALID", mapOf(
             "error" to "That value does not fit ${entry.key}. Allowed: ${allowed(entry)}.",
         ))
-        val now = stored()
-        val previous = entry.read(now)
-        val changed = value != previous
-        if (changed) save(now, value)
+        // Read and saved under the Settings pages' own lock: both save a whole store, so without it either could put
+        // back an older value of a setting the other had just changed (review IN-01).
+        val (previous, changed) = synchronized(SettingsWrites.lock) {
+            val now = stored()
+            val previous = entry.read(now)
+            val changed = value != previous
+            if (changed) save(now, value)
+            previous to changed
+        }
         return HandleResult(true, null, mapOf(
             "key" to entry.key, "value" to value, "previous" to previous,
             "changed" to if (changed) listOf(entry.key) else emptyList<String>(),

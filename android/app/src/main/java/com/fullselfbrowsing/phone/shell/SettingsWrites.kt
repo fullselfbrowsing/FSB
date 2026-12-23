@@ -17,16 +17,22 @@ import kotlinx.coroutines.withContext
  * [appearance], whose listeners fire for every write, an agent's through its `settings` tool included, so an open
  * page shows that write at once too.
  *
- * Each write reads its store fresh, changes it and saves it under one lock. A page never saves a copy it holds:
- * [AgentSettings] writes the whole object from the service thread, and a drag on the pill writes its position, so a
- * held copy could put an older value back (13-RESEARCH.md Pitfall 3).
+ * Each write reads its store fresh, changes it and saves it under [lock]. A page never saves a copy it holds: a drag on
+ * the pill writes its position, so a held copy could put an older value back (13-RESEARCH.md Pitfall 3). The agent's
+ * `settings` tool ([AgentSettings]) also saves a whole store, from the service thread, and it reads and saves under the
+ * same [lock], so neither side can put back an older value of a setting the other has just changed (review IN-01).
  *
  * The functions run on the caller's thread, so the JVM tests them with in-memory prefs. Pages call them off the main
  * thread through [settingsWrite]. Price as and Language are not here: Price as saves through `UsageMeter.savePriceAs`
  * (13-09), and Language calls `Languages.choose` on the main thread, last, since it makes the screen again (13-08).
  */
 internal object SettingsWrites {
-    private val lock = Any()
+    /**
+     * The one lock for a read-change-save of [PhoneSettings] or [PhoneAppearance]: these writes and [AgentSettings]'
+     * take it. It is held for the read, the save and, in [phone], the two followers. The agent's write takes it while
+     * the bridge's client lock may be held, so nothing done under it may wait for that lock.
+     */
+    internal val lock = Any()
 
     /**
      * The phone's own settings: read fresh, change, save, then the two followers in the order the Save bar's draft ran
