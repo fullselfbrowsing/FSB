@@ -5,15 +5,15 @@ milestone_name: Whole architecture
 current_phase: 13
 current_phase_name: Settings
 status: executing
-stopped_at: Completed 13-13-PLAN.md
-last_updated: "2026-12-22T23:10:32.428Z"
-last_activity: 2026-12-22 -- Plan 13-13 complete (the old Settings tab's files, copy members and 13 keys removed)
+stopped_at: Completed 13-14-PLAN.md
+last_updated: "2026-12-23T00:27:12.076Z"
+last_activity: 2026-12-22 -- Plan 13-14 complete (Settings checked on the emulator against the design, dark and light; Binding expires fixed)
 progress:
   total_phases: 13
   completed_phases: 11
   total_plans: 78
-  completed_plans: 71
-  percent: 91
+  completed_plans: 72
+  percent: 92
 ---
 
 # Project State
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 ## Current Position
 
 Phase: 13 (Settings) — EXECUTING
-Plan: 14 of 16
+Plan: 15 of 16
 Status: Ready to execute
-Last activity: 2026-12-22 -- Plan 13-13 complete (the old Settings tab's files, copy members and 13 keys removed)
-Progress: [█████████░] 91%
+Last activity: 2026-12-22 -- Plan 13-14 complete (Settings checked on the emulator against the design, dark and light; Binding expires fixed)
+Progress: [█████████░] 92%
 
 **Current Phase:** 13
 **Current Phase Name:** Settings
@@ -90,6 +90,7 @@ Progress: [█████████░] 91%
 | Phase 13 P11 | 5min | 2 tasks | 5 files |
 | Phase 13 P12 | 10min | 3 tasks | 10 files |
 | Phase 13 P13 | 6min | 3 tasks | 28 files |
+| Phase 13 P14 | 45min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -188,6 +189,9 @@ Progress: [█████████░] 91%
 - [Phase 13]: 13-13: LinkRow, LinkWords and GoesTo left ProductUi.kt with HelpScreen.kt and LicencesDialog.kt, their only callers; autoMirror stays for the onboarding
 - [Phase 13]: 13-13: PillPosition.alignment() is private in ConfirmationActivity.kt, its one caller, so the approval sheet keeps the pill's edge
 - [Phase 13]: 13-13: VOLUME_HINT, DELETE_FAILED, NOTHING_TO_DELETE, STANDARD, SHARPER, USB and WIFI stay, since in-file helpers main calls still read them; ic_file and ic_shield_half stay unread for the review
+- [Phase 13]: 13-14: Binding expires on Nearby terminal reads "14 Feb (55 d left)" as SettingsTerminalUsb.html line 78 draws it, not the Overview tile's until caption (fix 5d0ab80)
+- [Phase 13]: 13-14: border widths stay at the HTML's 1.5 dp although the design PNGs show 1 dp (Chrome floors CSS borders); the UI-SPEC's HTML number wins
+- [Phase 13]: 13-14: 02/12 Price as loading is not reachable on the emulator (UsageMeter installs at service start); left for a real phone in 13-15's DEVICE-GAP, not faked
 
 ### Roadmap Evolution
 
@@ -282,6 +286,6 @@ A re-vendor brings back upstream's runtime-integrity.json and bundle list withou
 
 ## Session Continuity
 
-Last session: 2026-12-22T23:10:32.419Z
-Stopped at: Completed 13-13-PLAN.md
-Resume file: .planning/phases/13-settings/13-14-PLAN.md
+Last session: 2026-12-23T00:27:12.068Z
+Stopped at: Completed 13-14-PLAN.md
+Resume file: .planning/phases/13-settings/13-15-PLAN.md
