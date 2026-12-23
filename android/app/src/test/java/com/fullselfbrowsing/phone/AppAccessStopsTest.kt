@@ -20,8 +20,10 @@ class AppAccessStopsTest {
             .substringBefore("\n        }\n")
         assertTrue(block, block.contains("badge.suppress(pkg == packageName"))
         // FSB's own screen holds the pill back by its flag as well, and asks again once it has closed. The onboarding,
-        // pairing included, is inside ConsentActivity (Phase 12, D-01), the one screen with this flag.
-        assertTrue(block, block.contains("ConsentActivity.showing || locked()"))
+        // pairing included, is inside ConsentActivity (Phase 12, D-01), the one screen with this flag. The lock screen is
+        // read once, for this and for sending the overlay away (quick task 261223-jov).
+        assertTrue(block, block.contains("val locked = locked()"))
+        assertTrue(block, block.contains("ConsentActivity.showing || locked)"))
         val stop = repoFile("$MAIN/shell/ConsentActivity.kt").substringAfter("override fun onStop() {").substringBefore("\n    }\n")
         assertTrue(stop, stop.contains("if (!isChangingConfigurations) PhoneAccessibilityService.active?.ownScreenClosed()"))
         // The stop counts only this instance out, so another one started in front still holds the pill back, and the
