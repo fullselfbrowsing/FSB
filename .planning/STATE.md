@@ -4,16 +4,16 @@ milestone: v1.0
 milestone_name: Whole architecture
 current_phase: 13
 current_phase_name: Settings
-status: executing
-stopped_at: Completed 13-15-PLAN.md
-last_updated: "2026-12-23T00:31:39.183Z"
-last_activity: 2026-12-22 -- Plan 13-15 complete (Phase 13 records: DEVICE-GAP section, PROVENANCE, ROADMAP and STATE)
+status: verifying
+stopped_at: "Completed 13-16-PLAN.md: Phase 12 merged into the Settings branch in the worktree; merging back into the bilbao branch waits for the owner"
+last_updated: "2026-12-23T01:44:37.156Z"
+last_activity: 2026-12-22 -- Plan 13-16 complete (Phase 12 merged into the Settings branch in the worktree; merging back into the bilbao branch waits for the owner)
 progress:
   total_phases: 13
-  completed_phases: 11
+  completed_phases: 9
   total_plans: 78
-  completed_plans: 77
-  percent: 99
+  completed_plans: 78
+  percent: 100
 ---
 
 # Project State
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 
 Phase: 13 (Settings) — EXECUTING
 Plan: 16 of 16
-Status: Ready to execute
-Last activity: 2026-12-22 -- Plan 13-15 complete (Phase 13 records: DEVICE-GAP section, PROVENANCE, ROADMAP and STATE)
-Progress: [█████████░] 94%
+Status: Phase complete — ready for verification
+Last activity: 2026-12-22 -- Plan 13-16 complete (Phase 12 and quick task 261222-me6 merged into the Settings branch in the worktree as ef93d63, every check green; merging back into the bilbao branch waits for the owner, and the verifier runs next)
+Progress: [██████████] 100%
 
 Phase 12 (Onboarding), merged into this branch by 13-16: 10 of 10 plans executed. The deep code review and its fixes are applied (12-REVIEW.md, 12-REVIEW-FIX.md), and verification is human_needed (12-VERIFICATION.md). The phase waits for the owner's 15 by-hand checks in 12-HUMAN-UAT.md and the phone checks in android/DEVICE-GAP.md, "Phase 12: the onboarding". Phase 11 (Redesign): all 12 plans executed, waits for the owner's phone checks. Phase 10 (One server) still waits for the owner's verification.
 
@@ -43,7 +43,7 @@ Phase 12 (Onboarding), merged into this branch by 13-16: 10 of 10 plans executed
 
 **Velocity:**
 
-- Total plans completed: 62
+- Total plans completed: 78
 - Average duration: —
 - Total execution time: 0 hours
 
@@ -64,6 +64,7 @@ Phase 12 (Onboarding), merged into this branch by 13-16: 10 of 10 plans executed
 | 10 | 7 | - | - |
 | 11 | 12 | - | - |
 | 12 | 10 | - | - |
+| 13 | 16 | - | - |
 
 **Recent Trend:**
 
@@ -96,6 +97,7 @@ Phase 12 (Onboarding), merged into this branch by 13-16: 10 of 10 plans executed
 | Phase 13 P13 | 6min | 3 tasks | 28 files |
 | Phase 13 P14 | 45min | 2 tasks | 2 files |
 | Phase 13 P15 | 5min | 2 tasks | 4 files |
+| Phase 13 P16 | 10min | 3 tasks | 16 files |
 
 ## Accumulated Context
 
@@ -200,6 +202,8 @@ Phase 12 (Onboarding), merged into this branch by 13-16: 10 of 10 plans executed
 - [Phase 13]: 13-14: border widths stay at the HTML's 1.5 dp although the design PNGs show 1 dp (Chrome floors CSS borders); the UI-SPEC's HTML number wins
 - [Phase 13]: 13-14: 02/12 Price as loading is not reachable on the emulator (UsageMeter installs at service start); left for a real phone in 13-15's DEVICE-GAP, not faked
 - [Phase 13]: 13-15: DEVICE-GAP's cable check names adb reverse tcp:7225 tcp:7228, the reverse install --phone sets up today, not the plan's older tcp:7225 tcp:7225
+- [Phase 13]: 13-16: Phase 12 (a95c891, with quick task 261222-me6) merged into the Settings branch in the worktree as ef93d63; the Unpair effect also sends the Settings stack home, and SettingsHost takes the panel's scan and guide, so Help's Guided setup and the card's Pair open the onboarding
+- [Phase 13]: 13-16: common_accessibility deleted in all 14 languages (2612767): 13-13 and 12-09 each removed the reader the other kept it for
 
 ### Roadmap Evolution
 
@@ -321,6 +325,6 @@ Phase 13's merge is done in the worktree only: 13-16 merged Phase 12's branch `L
 
 ## Session Continuity
 
-Last session: 2026-12-23T00:31:35.647Z
-Stopped at: Completed 13-15-PLAN.md
-Resume file: .planning/phases/13-settings/13-16-PLAN.md
+Last session: 2026-12-23T01:44:37.151Z
+Stopped at: Completed 13-16-PLAN.md: Phase 12 merged into the Settings branch in the worktree; merging back into the bilbao branch waits for the owner
+Resume file: None
