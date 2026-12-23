@@ -48,13 +48,15 @@ internal class OnboardingModel : ViewModel() {
     /**
      * Reads [raw], a decoded QR, at [now] through [PairingPayload.parse]: a known purpose, a token of the allowed letters,
      * an allowed dial, not expired, and a fingerprint for Wi-Fi (T-12-16). A code that passes is kept, the last Wi-Fi
-     * failure is forgotten, and the answer is true. Anything else leaves the kept code as it was and answers false.
+     * failure and the last refusal are forgotten, and the answer is true. Anything else leaves the kept code as it was
+     * and answers false.
      */
     fun read(raw: String, now: Long): Boolean {
         val qr = PairingPayload.parse(raw, now)
         if (!qr.ok) return false
         scanned = qr
         HandsetState.pairFailed.value = false
+        HandsetState.pairRefused.value = false
         return true
     }
 
@@ -77,21 +79,23 @@ internal class OnboardingModel : ViewModel() {
     fun takeCameraAnswer(): CameraAnswer? = cameraAnswer.also { cameraAnswer = null }
 
     /**
-     * Allow pairing at [now], in the order the pairing review kept (D-16), without opening any settings: Access already
-     * turned FSB on, so a service that is not running yet is one about to start (Pattern 10).
+     * Allow pairing at [now], in the order the pairing review kept (D-16), without opening any settings: the stage asks
+     * only while FSB is on (review WR-51), so a service that is not running yet is one about to start (Pattern 10).
      * - With no code, or a code that ran out, it is [PairState.Expired] and nothing is called.
      * - Otherwise the binding version is recorded first, so the binding the request leads to is the one [paired] sees.
      * - With no running service ([begin] is null), the code is kept for it through [savePending]: [PairState.Busy].
+     *   When it could not be kept, nothing was sent: [PairState.Idle], so Allow can be tapped again (review IN-57).
      * - Otherwise [begin] sends it: [PairState.Busy], or [PairState.Expired] when the service refused a token already
      *   used.
      */
-    fun allow(now: Long, begin: ((ParsedQr) -> Boolean)?, savePending: (ParsedQr) -> Unit): PairState {
+    fun allow(now: Long, begin: ((ParsedQr) -> Boolean)?, savePending: (ParsedQr) -> Boolean): PairState {
         val qr = scanned ?: return PairState.Expired
         if (now > qr.exp) return PairState.Expired
         sent = HandsetState.bindingVersion.value
         if (begin == null) {
-            savePending(qr)
-            return PairState.Busy
+            if (savePending(qr)) return PairState.Busy
+            sent = -1L
+            return PairState.Idle
         }
         return if (begin(qr)) PairState.Busy else PairState.Expired
     }
@@ -102,12 +106,26 @@ internal class OnboardingModel : ViewModel() {
      */
     fun paired(bound: Boolean, version: Long): Boolean = sent >= 0L && OnboardingFlow.paired(bound, version, sent)
 
-    /** Drops the code and its frame, and the pairing sent with it, as Don't pair and Scan a fresh code do. */
+    /**
+     * Drops the code and its frame, and the memory of the pairing sent with it, as leaving a paired Allow for Pair does.
+     * A pairing sent and not done is [withdraw]n instead.
+     */
     fun forget() {
         scanned = null
         frozen = null
         sent = -1L
         HandsetState.pairFailed.value = false
+        HandsetState.pairRefused.value = false
+    }
+
+    /**
+     * Don't pair, and every other way from Allow back to Pair while its pairing is not done: in flight, or its code
+     * expired, refused or lost (review CR-51 and X-01, D-24). [cancel] withdraws the pairing sent at its binding version,
+     * then the code is forgotten. With nothing sent, it only forgets.
+     */
+    fun withdraw(cancel: (sentVersion: Long) -> Unit) {
+        if (sent >= 0L) cancel(sent)
+        forget()
     }
 
     /** Everything the onboarding held: the code, the frame, the camera's answer and the state. */

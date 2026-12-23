@@ -28,28 +28,11 @@
     <string name="status_not_paired">Не сопряжено</string>
     <string name="status_fsb_off">FSB выключен</string>
     <string name="status_stopped">Остановлено</string>
-    <string name="status_review">Проверьте связь</string>
 
-    <string name="consent_what_will_run_text">Служба специальных возможностей, которой управляет агент для программирования.</string>
-    <string name="consent_task_text">Агент для программирования поблизости, через stdio.</string>
     <string name="consent_pair_failed">Не удалось связаться с компьютером в этой сети Wi-Fi. Отсканируйте новый код.</string>
-    <string name="consent_reconnecting">Телефон заново подключается к связанному терминалу.</string>
-    <string name="consent_allowed_packages_text">Приложения, для которых в разделе «Защита» выбрано «Авто»: это все, кроме приложений-аутентификаторов, пока вы это не измените. Больше ничего от агента не закрыто, пока вы не выберете для приложения или по умолчанию «Выкл.» или «Спрашивать».</string>
-    <string name="consent_duration_text">Связь действует 60 дней или до отзыва.</string>
-    <string name="consent_restricted_settings">Откройте «О приложении» и нажмите «Разрешить ограниченные настройки». Это нажатие по-прежнему нужно.</string>
-    <string name="consent_hero_pair">Дайте агенту настоящий *телефон.*</string>
-    <string name="consent_hero_review">Связать с *%1$s*</string>
-    <string name="consent_code_scanned">Код отсканирован</string>
-    <string name="consent_what_will_run">Что будет запущено</string>
-    <string name="consent_task">Задача</string>
-    <string name="consent_allowed_packages">Разрешённые пакеты</string>
-    <string name="consent_duration">Длительность</string>
     <string name="consent_scan">Сканировать QR-код</string>
     <string name="consent_scan_fresh">Сканировать новый код</string>
     <string name="consent_overview">Обзор</string>
-    <string name="consent_expired">Срок действия этого кода истёк.</string>
-    <string name="consent_expired_scan_fresh">Срок действия этого кода истёк. Отсканируйте новый.</string>
-    <string name="consent_enable_first">Включите Full Self Browsing в специальных возможностях, пока код действует.</string>
     <string name="consent_sent">Запрос на связывание отправлен.</string>
     <string name="consent_allow">Разрешить связывание</string>
     <string name="consent_stopped_title">Агент остановлен</string>
@@ -61,17 +44,9 @@
     <string name="consent_stops_instructions">на экране есть указания, адресованные агенту</string>
     <string name="consent_pair_again">Связать снова</string>
     <string name="consent_done">Готово</string>
-    <string name="consent_hero_scan">Сканируйте *QR-код*</string>
-    <string name="consent_scan_body">Камера считывает код связывания с вашего компьютера.</string>
     <string name="consent_camera_failed">Не удалось запустить камеру.</string>
-    <string name="consent_camera_unreadable">Сканер не смог получить изображение с камеры. Закройте этот экран и попробуйте снова.</string>
-    <string name="consent_code_invalid">Этот код недействителен или его срок истёк.</string>
     <string name="consent_allow_camera">Разрешить камеру</string>
     <string name="consent_camera_settings">Открыть разрешения камеры</string>
-    <string name="consent_in_terminal">В ВАШЕМ ТЕРМИНАЛЕ</string>
-    <string name="consent_or_ask">Или попросите агента связать телефон.</string>
-    <string name="consent_code_lasts">Код действует около 60 секунд.</string>
-    <string name="consent_task_wifi">Агент для программирования поблизости, по Wi-Fi, адрес %1$s.</string>
     <string name="consent_expires_in">Код действует ещё %1$d:%2$02d</string>
     <string name="consent_stop_locked">Телефон был заблокирован.</string>
     <string name="consent_stop_protection">Включена Дополнительная защита.</string>
@@ -883,6 +858,7 @@
     <string name="pill_paused">Пауза · Ждём вас</string>
     <string name="pill_reconnecting">Подключение к терминалу</string>
     <string name="pill_touch_to_lock">Агент работает · Коснитесь, чтобы заблокировать</string>
+    <string name="lock_agent_working">Агент работает</string>
 
     <string name="notice_channel_about">Показывается, пока агент поблизости может управлять другими приложениями</string>
     <string name="notice_waiting">Ожидание связывания</string>

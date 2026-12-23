@@ -64,7 +64,8 @@ class ProtectedSessionControllerTest {
         assertNotNull("owed before the wake", store.owed())
         clock.advance(ProtectedSessionController.POLL_MS * 3)
         assertEquals(
-            listOf("owe", "startWake", "finishWake", "clearRefs", "showLayer", "replay:s1"),
+            "the layer is up before the wake screen leaves",
+            listOf("owe", "startWake", "clearRefs", "showLayer", "finishWake", "replay:s1"),
             order("owe", "startWake", "finishWake", "clearRefs", "showLayer", "replay"),
         )
         assertEquals(State.ACTIVE, session.state)
@@ -140,7 +141,11 @@ class ProtectedSessionControllerTest {
         session.interrupt(Reason.UNEXPECTED_TOUCH)
         assertEquals(State.RELOCKING, session.state)
         clock.advance(ProtectedSessionController.POLL_MS)
-        assertEquals(listOf("cancelInFlight", "hideLayer", "requestLock"), order("cancelInFlight", "hideLayer", "requestLock"))
+        assertEquals(
+            "the layer comes down after the lock",
+            listOf("cancelInFlight", "requestLock", "hideLayer", "finishWake"),
+            order("cancelInFlight", "requestLock", "hideLayer", "finishWake"),
+        )
         val (id, _, result) = outlet.answers.single()
         assertEquals("s1", id)
         assertEquals("unexpected_touch", result.errorCode)
@@ -729,7 +734,43 @@ class ProtectedSessionControllerTest {
         assertTrue(outlet.replays.isEmpty())
         assertEquals("protection_unavailable", outlet.answers.single().third.errorCode)
         assertEquals(State.INTERRUPTED, session.state)
-        assertEquals(listOf("showLayer", "cancelInFlight", "hideLayer", "requestLock"), order("showLayer", "cancelInFlight", "hideLayer", "requestLock"))
+        // Nothing covers the app here, so the wake screen stays over it until the phone is locked.
+        assertEquals(
+            listOf("showLayer", "cancelInFlight", "requestLock", "hideLayer", "finishWake"),
+            order("showLayer", "cancelInFlight", "requestLock", "hideLayer", "finishWake"),
+        )
+    }
+
+    @Test
+    fun theLayerStaysUpUntilTheLockIsConfirmedAndNoLongerThanTheWaitForIt() {
+        // Quick task 261222-me6: the app under it must not show on the way to the lock.
+        platform.lockWorks = false
+        val session = active()
+        log.clear()
+        session.interrupt(Reason.UNEXPECTED_TOUCH)
+        clock.advance(ProtectedSessionController.VERIFY_MS - ProtectedSessionController.POLL_MS)
+        assertEquals(State.RELOCKING, session.state)
+        assertEquals(listOf("requestLock"), order("requestLock", "hideLayer", "finishWake"))
+        // A phone that never locks is the owner's again: the layer does not keep them out.
+        clock.advance(ProtectedSessionController.POLL_MS * 2)
+        assertEquals(State.INTERRUPTED, session.state)
+        assertEquals(listOf("requestLock", "hideLayer", "finishWake"), order("requestLock", "hideLayer", "finishWake"))
+        assertNotNull("the lock is still owed", store.owed())
+
+        // One that locks late: down as soon as it has.
+        reset()
+        platform.lockWorks = false
+        val late = active()
+        log.clear()
+        late.interrupt(Reason.UNEXPECTED_TOUCH)
+        clock.advance(2_000)
+        assertFalse(log.contains("hideLayer"))
+        device.interactive = false
+        device.keyguard = true
+        device.locked = device.secure
+        clock.advance(ProtectedSessionController.POLL_MS)
+        assertTrue(log.contains("hideLayer"))
+        assertEquals(State.INTERRUPTED, late.state)
     }
 
     @Test
@@ -773,7 +814,7 @@ class ProtectedSessionControllerTest {
             }
         }
         assertTrue(ended.send(snapshot("s2"))!!.hold)
-        assertEquals(listOf("finishWake", "startWake", "finishWake"), order("startWake", "finishWake"))
+        assertEquals(listOf("startWake", "finishWake"), order("startWake", "finishWake"))
         clock.advance(ProtectedSessionController.VERIFY_MS + ProtectedSessionController.POLL_MS * 2)
         assertTrue(outlet.replays.isEmpty())
         assertEquals("finishWake", order("startWake", "finishWake").last())
@@ -807,7 +848,7 @@ class ProtectedSessionControllerTest {
         val session = active()
         log.clear()
         session.stop()
-        assertEquals(listOf("hideLayer", "finishWake", "requestLock"), order("hideLayer", "finishWake", "requestLock", "cancelInFlight"))
+        assertEquals(listOf("requestLock", "hideLayer", "finishWake"), order("hideLayer", "finishWake", "requestLock", "cancelInFlight"))
         clock.advance(ProtectedSessionController.IDLE_MS + ProtectedSessionController.VERIFY_MS * 2)
         assertEquals(1, log.count { it == "requestLock" })
         assertNotNull("not verified, so still owed", store.owed())
@@ -901,7 +942,7 @@ class ProtectedSessionControllerTest {
         device.keyguard = false
         device.locked = false
         clock.advance(ProtectedSessionController.POLL_MS)
-        assertEquals(listOf("finishWake", "clearRefs", "showLayer", "replay:s1"), order("finishWake", "clearRefs", "showLayer", "replay"))
+        assertEquals(listOf("clearRefs", "showLayer", "finishWake", "replay:s1"), order("finishWake", "clearRefs", "showLayer", "replay"))
     }
 
     @Test

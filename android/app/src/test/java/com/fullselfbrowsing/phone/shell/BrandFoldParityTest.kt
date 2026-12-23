@@ -329,9 +329,13 @@ class BrandFoldParityTest {
             "clearAndSetSemantics { }.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()",
             "setOnExitAnimationListener { it.remove() }",
         )) assertTrue(expression, consent.contains(expression))
-        // The splash's own flag never touches the one PhoneAccessibilityService reads: only onStart and onStop set it.
-        assertEquals(listOf("true", "false"),
-            Regex("(?m)^\\s+showing = (true|false)$").findAll(consent).map { it.groupValues[1] }.toList())
+        // The splash's own flag never touches the one PhoneAccessibilityService reads, which nothing can set: it counts
+        // the started instances, and only onStart and onStop move the count (review WR-56).
+        assertTrue(consent.contains("internal val showing: Boolean get() = screens.any"))
+        assertEquals(listOf("started", "stopped"),
+            Regex("screens\\.(started|stopped)\\(\\)").findAll(consent).map { it.groupValues[1] }.toList())
+        assertTrue(consent.substringAfter("override fun onStart() {").substringBefore("\n    }\n").contains("screens.started()"))
+        assertTrue(consent.substringAfter("override fun onStop() {").substringBefore("\n    }\n").contains("screens.stopped()"))
     }
 
     /** SVG path data with commas read as spaces and runs of spaces as one. */

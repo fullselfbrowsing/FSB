@@ -354,6 +354,9 @@ class IndicatorTest {
         // Shown at once on Android 12 and later, behind the version check minSdk 30 needs.
         assertTrue(status.contains("if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) " +
             "builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)"))
+        // Quick task 261222-me6: whole on the lock screen too, Kill with it, when Android hides what is sensitive there. It
+        // names no app and no step.
+        assertTrue(status.contains(".setVisibility(Notification.VISIBILITY_PUBLIC)"))
         assertTrue(status.contains(".setContentTitle(state)"))
         assertTrue(status.contains(".setContentText(NoticeCopy.KILL_EXPLAINS)"))
         // Android stacks an app's notifications by itself, and a stack shows no buttons: the agent's and each request
@@ -368,10 +371,14 @@ class IndicatorTest {
         assertTrue(repost.contains("setAction(KillSwitch.REPOST)"))
         assertTrue(repost.contains("PendingIntent.FLAG_IMMUTABLE"))
         assertTrue(notifier.contains("private const val REPOST_REQUEST = 6"))
-        assertTrue(notifier.contains("PendingIntent.getActivity(service, 2,"))
+        // Open controls left 2 with review WR-56: a record an older build left keeps its flags under FLAG_UPDATE_CURRENT.
+        assertTrue(notifier.contains("PendingIntent.getActivity(service, CONTROLS_REQUEST,"))
+        assertTrue(notifier.contains("private const val CONTROLS_REQUEST = 7"))
+        assertFalse(notifier.contains("PendingIntent.getActivity(service, 2,"))
         val requests = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/indicator/RequestNotifier.kt").readText()
         for (code in listOf("GRANT_REQUEST = 3", "DENY_REQUEST = 4", "OPEN_REQUEST = 5")) assertTrue(code, requests.contains(code))
         assertFalse(requests.contains("_REQUEST = 6"))
+        assertFalse(requests.contains("_REQUEST = 7"))
         // The channel keeps its id and importance, so the owner's settings for it stay.
         assertTrue(notifier.contains("const val CHANNEL = \"fsb-agent\""))
         assertTrue(notifier.contains("NotificationChannel(CHANNEL, NoticeCopy.CHANNEL, NotificationManager.IMPORTANCE_DEFAULT)"))

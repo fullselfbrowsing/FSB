@@ -71,8 +71,25 @@ class BridgeClient(
      */
     var onRoundTrip: (Long?) -> Unit = {}
     var onPaired: () -> Unit = {}
-    /** A pairing attempt ended without device:paired: unreachable, wrong certificate, or a spent code. */
+    /**
+     * A pairing attempt ended without device:paired and without the computer's refusal: unreachable, or the wrong
+     * certificate. A code the computer turned away is [onPairRefused].
+     */
     var onPairFailed: () -> Unit = {}
+    /**
+     * The computer closed a pairing socket with [PAIR_REFUSED]: a code already spent, used by another phone, or sent
+     * to a way in it was not issued for (review IN-54). The computer answered, so this is never [onPairFailed] too.
+     */
+    var onPairRefused: () -> Unit = {}
+    /**
+     * The computer ended this phone's binding while the phone was connected (review VG-01). It closed the binding's own
+     * open socket with [BINDING_ENDED_CODE] and [BINDING_ENDED_REASON], as it does once `pair --phone --forget` has
+     * removed the binding or the binding has run out. The session has ended as at any close. Nothing is retried, and
+     * nothing is sent: the computer already ended the binding, and the socket is closed. Called once, under this
+     * client's lock on the socket's thread, as [onPairRefused] is. Every other close of that socket is a drop, and is
+     * retried.
+     */
+    var onBindingEnded: () -> Unit = {}
     /** The binding has dropped and [STALLED_AFTER] reconnects in a row have not opened a socket. */
     var onReconnectStalled: () -> Unit = {}
     /**
@@ -127,6 +144,11 @@ class BridgeClient(
     @Volatile var resultFilter: ((id: String, result: HandleResult) -> HandleResult)? = null
     /** The generation whose socket opened with the binding's auth. A pairing socket never sets it. */
     @Volatile private var authOpenGeneration = -1L
+    /**
+     * The generation of the pairing socket whose device:paired has not been read yet, or -1: the one socket
+     * [cancelPair] withdraws. Read and written under this client's lock.
+     */
+    private var pairingGeneration = -1L
     /** Set while [accept] handles a frame, under its lock: the refusals that wait for the frame's reply. */
     private var refusalsAfterReply: MutableList<String>? = null
     /** What kind of work a frame starts, for the pill's motion (`_noteIconActivity`). Never gates the frame. */
@@ -481,6 +503,7 @@ class BridgeClient(
         // A new socket forgets the ping the last one had in flight (D-15).
         resetRoundTrip()
         val generation = connectionGeneration
+        pairingGeneration = if (pairingPurpose != null) generation else -1L
         val previous = socket
         val events = object : SocketEvents {
             override fun onOpen(webSocket: WebSocket) {
@@ -504,12 +527,21 @@ class BridgeClient(
                 if (webSocket === socket && !terminated) accept(webSocket, text, url, pin, pairingPurpose, generation)
             }
 
-            override fun onClosed(webSocket: WebSocket) {
+            override fun onClosed(webSocket: WebSocket, code: Int?, reason: String?) {
                 synchronized(this@BridgeClient) {
                     if (webSocket !== socket || terminated || dropped) return
                     endSession()
-                    // A pairing socket that is still current never received device:paired.
-                    if (pairingPurpose != null) onPairFailed()
+                    // A pairing socket that is still current never received device:paired. The computer's own refusal
+                    // says the code will not pair; anything else is a computer that did not answer it (review IN-54).
+                    if (pairingPurpose != null) {
+                        if (code == PAIR_REFUSED) onPairRefused() else onPairFailed()
+                    } else if (authOpenGeneration == generation && code == BINDING_ENDED_CODE &&
+                        reason == BINDING_ENDED_REASON
+                    ) {
+                        // The computer ended this socket's binding: it is not dialled again (review VG-01).
+                        bindingEnded()
+                        return
+                    }
                     scheduleReconnect()
                 }
             }
@@ -539,6 +571,8 @@ class BridgeClient(
             val secret = EnvelopeCodec.field(text, "secret") ?: return
             val expires = EnvelopeCodec.field(text, "expiresAt")?.toLongOrNull() ?: return
             withSession(generation) {
+                // Read: the pairing is over, and there is nothing left for cancelPair to withdraw.
+                pairingGeneration = -1L
                 store.write(secret, deviceId, expires, dial, pairingPurpose, pin.orEmpty())
                 sessionPurpose = pairingPurpose
                 onPaired()
@@ -738,6 +772,20 @@ class BridgeClient(
         }
     }
 
+    /**
+     * The computer ended the binding whose open socket has just closed (review VG-01). Its session has ended, as at any
+     * close. Unlike [scheduleReconnect], nothing is retried, and the binding does not wait for the Reconnect button
+     * either. Nothing is sent, as the socket is closed. [onBindingEnded] then lets the service unpair.
+     */
+    private fun bindingEnded() {
+        stopPing()
+        reconnectTask?.cancel(false)
+        reconnectTask = null
+        backoffIndex = 0
+        failedReconnects = 0
+        onBindingEnded()
+    }
+
     private fun scheduleReconnect() {
         dropped = true
         resetRoundTrip()
@@ -815,6 +863,23 @@ class BridgeClient(
     }
 
     /**
+     * Withdraws the pairing still in flight, as Don't pair asks (review CR-51, D-24): only the socket [openPair] opened,
+     * before its device:paired was read. [unbind] moves the generation on, so a device:paired that lands later is not
+     * read and writes nothing (the A-IN-01 fence), and nothing is sent, as a pairing socket has no binding's auth. A
+     * binding stored before the pairing, whose socket the pairing ended, dials again through [reconnectNow]. False, and
+     * nothing is touched, when there is no such pairing: none was opened, it closed, its device:paired was read, or the
+     * client was stopped.
+     */
+    @Synchronized
+    fun cancelPair(): Boolean {
+        if (terminated || dropped || pairingGeneration != connectionGeneration) return false
+        pairingGeneration = -1L
+        unbind()
+        reconnectNow()
+        return true
+    }
+
+    /**
      * Ends the binding's socket and keeps the client usable for the next pairing. Unlike shutDown, nothing here is
      * terminal: the scheduler stays, and a later [openPair] or [openAuth] opens a new socket. A live session ends
      * once, through [onDisconnected], and the old socket's close schedules no retry. The server is told the pairing is
@@ -867,6 +932,21 @@ class BridgeClient(
         /** The ping interval while a screen watches the round trip (D-15). OkHttp's own pingInterval stays [PING_MS]. */
         const val FAST_PING_MS = 2_000L
         const val STALLED_AFTER = 5
+        /**
+         * The computer's close code for a pairing it refused, "Pairing token rejected", on the hub and on the Wi-Fi
+         * listener alike (vendor/fsb/mcp/src/bridge.ts `_closeDeviceUnauthenticated`, lan-listener.ts `_reject`).
+         */
+        const val PAIR_REFUSED = 1008
+        /**
+         * The computer's close of a phone whose binding it no longer holds: removed by `pair --phone --forget`, or run
+         * out, and found at its next send to the phone (vendor/fsb/mcp/src/bridge.ts `_closeUnpairedPhone`, from
+         * `_preparePhoneSend`). A secret the computer does not take is closed with the same code and "authentication
+         * failed", so only [BINDING_ENDED_REASON], on the binding's own open socket, says the binding has ended (review
+         * VG-01).
+         */
+        const val BINDING_ENDED_CODE = 1008
+        /** The reason that comes with [BINDING_ENDED_CODE] when the computer ended the binding, word for word. */
+        const val BINDING_ENDED_REASON = "Pairing ended"
         private const val MAX_ASKED = 256
         private const val MAX_AGENT_CLIENTS = 64
         private val ROUTED = setOf(
@@ -955,7 +1035,9 @@ class HandleResult(
 interface SocketEvents {
     fun onOpen(webSocket: WebSocket) {}
     fun onMessage(webSocket: WebSocket, text: String)
-    fun onClosed(webSocket: WebSocket)
+
+    /** The socket closed with the computer's [code] and [reason], or failed with neither, as when nothing answered. */
+    fun onClosed(webSocket: WebSocket, code: Int? = null, reason: String? = null)
 }
 
 interface DeviceSocket {
@@ -990,16 +1072,16 @@ class OkHttpDeviceSocket : DeviceSocket {
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                events.onClosed(webSocket)
+                events.onClosed(webSocket, code, reason)
                 webSocket.close(code, reason)
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                events.onClosed(webSocket)
+                events.onClosed(webSocket, code, reason)
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                events.onClosed(webSocket)
+                events.onClosed(webSocket, null, null)
             }
         })
     }

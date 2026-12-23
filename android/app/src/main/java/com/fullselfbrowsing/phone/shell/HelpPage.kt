@@ -41,8 +41,9 @@ private val NARROW_ICON = DpSize(15.8.dp, 18.dp)
  * 4. Blog, with no captions: the three posts, then All posts;
  * 5. Community: X, then Discord, drawn at .5, announced disabled and opening nothing.
  *
- * Guided setup calls [guide], the panel's own (Phase 12 makes it the onboarding), and has no external-link icon. Every
- * other link opens from this page alone, as Legal's two do from Legal (D-26).
+ * Guided setup calls [guide], the panel's own, which opens the onboarding at Welcome (Phase 12 D-01); Back there
+ * returns to this page, since the panel keeps its place under the onboarding. It has no external-link icon. Every other
+ * link opens from this page alone, as Legal's two do from Legal (D-26).
  */
 @Composable
 internal fun HelpPage(status: String, scroll: ScrollState, back: () -> Unit, guide: () -> Unit) {

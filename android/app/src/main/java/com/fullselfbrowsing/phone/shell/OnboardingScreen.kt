@@ -1,7 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
 import android.animation.ValueAnimator
-import android.graphics.BlurMaskFilter
+import android.content.Context
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Shader
@@ -15,8 +15,12 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.clipScrollableContainer
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -26,6 +30,7 @@ import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -49,6 +54,9 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.*
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
@@ -62,13 +70,16 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.R
+import com.fullselfbrowsing.phone.bridge.PendingPair
 import com.fullselfbrowsing.phone.indicator.ColorTransition
 import com.fullselfbrowsing.phone.indicator.CssMotion
 import com.fullselfbrowsing.phone.indicator.FloatTransition
 import com.fullselfbrowsing.phone.indicator.Transitioned
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import java.io.File
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -264,9 +275,11 @@ internal class OnboardingHost(start: Onboarding, reduced: Boolean) {
         val frame = frame?.takeIf { it.isAttached } ?: return
         if (!coordinates.isAttached) return
         val box = frame.localBoundingBoxOf(coordinates, clipBounds = false)
-        item.cx = (box.center.x - frame.size.width / 2f) / density
-        item.cy = (box.center.y - frame.size.height / 2f) / density
-        item.fit = if (coordinates.size.width > 0) box.width / coordinates.size.width else 1f
+        val cx = (box.center.x - frame.size.width / 2f) / density
+        val cy = (box.center.y - frame.size.height / 2f) / density
+        val fit = if (coordinates.size.width > 0) box.width / coordinates.size.width else 1f
+        // The layers first draw before this runs, so a plane resting away from focus would keep a centre of 0 (12-10).
+        if (item.restAt(cx, cy, fit)) tick.longValue++
     }
 
     /**
@@ -296,6 +309,93 @@ internal class OnboardingHost(start: Onboarding, reduced: Boolean) {
             if (shadow || effect != null) outsets = FLIGHT_OUTSETS
         }
     }
+}
+
+/**
+ * The onboarding: its five steps on one stage, from [entry], placed at rest there with no flight (UD-20). What lasts:
+ * - through a configuration change, the onboarding as it stood, kept in [model] with the code Pair read;
+ * - through process death, only the step and whether setup was skipped, so a saved Allow comes back as Pair with
+ *   nothing read (Pattern 10, UI-SPEC "What the screen may show").
+ *
+ * Whether FSB is on is read again whenever the service starts or stops and whenever the app comes back, so Access
+ * opens the moment it is (D-14). Done, paired or skipped, writes the onboarded flag (D-18). Leaving Allow for Pair, by
+ * Don't pair, Back, a swipe, a key, the rail or Scan a fresh code, drops the code and the last Wi-Fi failure, and
+ * withdraws a pairing that was sent and is not done ([leavingAllow], review CR-51 and X-01, D-24). Skip on a phone that
+ * already has a binding goes back to the panel through [actions] instead of the skipped Done (UD-25).
+ */
+@Composable
+internal fun OnboardingPages(entry: ObStep, model: OnboardingModel, actions: OnboardingActions, focusReady: Boolean, backLeaves: Boolean) {
+    val context = LocalContext.current
+    // The only saved values: the step and the skip flag. Never the code.
+    var savedStep by rememberSaveable { mutableStateOf(entry) }
+    var savedSkipped by rememberSaveable { mutableStateOf(false) }
+    val host = rememberOnboardingHost {
+        model.flow ?: if (savedStep == entry && !savedSkipped) OnboardingFlow.startAt(entry, fsbOn(context))
+            else OnboardingFlow.restored(savedStep, savedSkipped, fsbOn(context))
+    }
+    LaunchedEffect(host) {
+        snapshotFlow { host.flow }.collect {
+            model.flow = it
+            savedStep = it.step
+            savedSkipped = it.skipped
+        }
+    }
+    // Once per arrival at Done, however it was reached.
+    LaunchedEffect(host) {
+        snapshotFlow { host.flow.step == ObStep.Done }.collect { done -> if (done) HandsetState.onboarded(context) }
+    }
+    val on = rememberFsbOn()
+    LaunchedEffect(on) {
+        if (host.flow.on != on) host.update { it.copy(on = on) }
+    }
+    // Every way from Allow back to Pair comes here before the step changes, while Allow's pairing is still the flow's.
+    DisposableEffect(host, model) {
+        val leave = leavingAllow(host, model) { sent -> withdrawPairing(context, sent) }
+        host.leaving += leave
+        onDispose { host.leaving -= leave }
+    }
+    val stepActions = remember(host, actions) {
+        OnboardingActions(
+            skip = { if (HandsetState.bound.value) actions.skip() else host.update { it.skip() } },
+            explore = actions.explore,
+            leave = actions.leave,
+            askCamera = actions.askCamera,
+            cameraSettings = actions.cameraSettings,
+        )
+    }
+    OnboardingScreen(host, stepActions, focusReady, backLeaves) { step ->
+        when (step) {
+            ObStep.Welcome -> WelcomeStep(host, stepActions)
+            ObStep.Access -> AccessStep(host, stepActions)
+            ObStep.Pair -> PairStep(host, model, stepActions)
+            ObStep.Allow -> AllowStep(host, model, stepActions)
+            ObStep.Done -> DoneStep(host, stepActions)
+        }
+    }
+}
+
+/**
+ * The stage's one hook on the way from Allow back to Pair, which every route takes: Don't pair, Scan a fresh code, Back,
+ * a swipe, a key and the rail (review CR-51, D-24). Hooks run before the flow changes, so [host]'s pairing is still
+ * Allow's. A pairing that was sent and is not done is withdrawn through [withdraw]: in flight, but also a code that ran
+ * out while it was, one the computer refused, and a computer not found, since a slow answer, or a computer whose clock
+ * is behind the phone's, can still land its binding (review X-01). Only a paired Allow, a pairing the person completed,
+ * just forgets its code. With nothing sent, [OnboardingModel.withdraw] only forgets too.
+ */
+internal fun leavingAllow(host: OnboardingHost, model: OnboardingModel, withdraw: (sent: Long) -> Unit): (ObStep, ObStep) -> Unit =
+    { from, to ->
+        if (from == ObStep.Allow && to == ObStep.Pair) {
+            if (host.flow.pair == PairState.Done) model.forget() else model.withdraw(withdraw)
+        }
+    }
+
+/**
+ * Withdraws the pairing Allow sent at binding version [sent] (review CR-51, D-24). The running service withdraws it from
+ * the bridge and deletes the code it saved; with no service running, the saved code is all there is to withdraw.
+ */
+private fun withdrawPairing(context: Context, sent: Long) {
+    val service = PhoneAccessibilityService.active
+    if (service != null) service.cancelPair(sent) else File(context.filesDir, PendingPair.FILE).delete()
 }
 
 /**
@@ -432,28 +532,37 @@ internal fun OnboardingScreen(
                     val title = titles[i]
                     val named = title.value ?: OnboardingCopy.name(i)
                     val policy = remember(step, smallest, insets) { PlanePolicy(PlanePads.of(step), smallest, insets) }
-                    Layout(
-                        content = {
-                            CompositionLocalProvider(
-                                LocalObPlane provides i,
-                                LocalObActive provides live,
-                                LocalObPaneTitle provides title,
-                            ) { plane(step) }
-                        },
-                        modifier = Modifier
-                            // `sync()` (line 503): flown past 4, in focus 3, the next 2, the rest 1.
-                            .zIndex(host.camera.zOrder(i))
-                            .fillMaxSize()
-                            .then(if (live) Modifier.semantics { paneTitle = named } else Modifier.inert())
-                            // The light set's planes not in focus sit at .3 (line 224, Pitfall 12). Alpha on each
-                            // drawing, not offscreen, so a flight is not cut off at the plane's edge.
-                            .graphicsLayer {
-                                alpha = styles.plane[i].value(styles.clock.longValue)
-                                compositingStrategy = CompositingStrategy.ModulateAlpha
-                            }
-                            .then(if (live) Modifier.verticalScroll(scrolls[i]) else Modifier),
-                        measurePolicy = policy,
-                    )
+                    val inView = remember(step, insets, density) { PlaneInView(PlanePads.of(step), insets, density) }
+                    // A focused control is scrolled into the band the column is laid out in, clear of the bars, the
+                    // header and the cue, not only into the window (review SB-01).
+                    CompositionLocalProvider(LocalBringIntoViewSpec provides inView) {
+                        Layout(
+                            content = {
+                                CompositionLocalProvider(
+                                    LocalObPlane provides i,
+                                    LocalObActive provides live,
+                                    LocalObPaneTitle provides title,
+                                ) { plane(step) }
+                            },
+                            modifier = Modifier
+                                // `sync()` (line 503): flown past 4, in focus 3, the next 2, the rest 1.
+                                .zIndex(host.camera.zOrder(i))
+                                .fillMaxSize()
+                                .then(if (live) Modifier.semantics { paneTitle = named } else Modifier.inert())
+                                // The light set's planes not in focus sit at .3 (line 224, Pitfall 12). Alpha on each
+                                // drawing, not offscreen, so a flight is not cut off at the plane's edge.
+                                .graphicsLayer {
+                                    alpha = styles.plane[i].value(styles.clock.longValue)
+                                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                                }
+                                // Only the plane in focus scrolls. The others are held at the offset they were left at,
+                                // so nothing jumps when a flight starts or comes back (review WR-05), and with no input
+                                // of their own: the planes flown past sit above the one in focus, and a scroll kept
+                                // there, even disabled, would take every touch from it (review RG-01).
+                                .then(if (live) Modifier.verticalScroll(scrolls[i]) else Modifier.heldScroll(scrolls[i])),
+                            measurePolicy = policy,
+                        )
+                    }
                 }
                 // The frame: where positions are measured from, and the stage's focus ring, 4 inside it (line 227).
                 Spacer(
@@ -492,8 +601,8 @@ private fun Glow(styles: ObStyles, soft: Color, calm: Boolean, insets: WindowIns
         while (true) withFrameMillis { drift.longValue = it - start }
     }
     Spacer(
-        Modifier.fillMaxSize().windowInsetsPadding(insets).drawBehind {
-            val pose = ObMotion.glowDrift(drift.longValue, calm)
+        // The box and its gradient are made once for each size; a frame only moves them (review WR-04).
+        Modifier.fillMaxSize().windowInsetsPadding(insets).drawWithCache {
             val width = size.width * 1.2f
             val height = size.height * 1.28f
             val left = -.1f * size.width
@@ -502,16 +611,17 @@ private fun Glow(styles: ObStyles, soft: Color, calm: Boolean, insets: WindowIns
             val focus = Offset(left + .5f * width, top + .14f * height)
             val rx = .62f * width
             val ry = .41f * height
-            val shift = styles.glowShift.value(styles.clock.longValue) * width
-            withTransform({
-                translate(shift + pose.dx(width), pose.dy(height))
-                scale(pose.scale, pose.scale, middle)
-            }) {
-                clipRect(left, top, left + width, top + height) {
-                    // Compose's radial gradient is a circle: drawn squashed to the ellipse (UD-27 for the clear stop).
-                    scale(1f, ry / rx, focus) {
-                        val fill = Brush.radialGradient(0f to soft, .7f to soft.copy(alpha = 0f), center = focus, radius = rx)
-                        drawCircle(fill, rx, focus, alpha = pose.alpha)
+            // Compose's radial gradient is a circle: drawn squashed to the ellipse (UD-27 for the clear stop).
+            val fill = Brush.radialGradient(0f to soft, .7f to soft.copy(alpha = 0f), center = focus, radius = rx)
+            onDrawBehind {
+                val pose = ObMotion.glowDrift(drift.longValue, calm)
+                val shift = styles.glowShift.value(styles.clock.longValue) * width
+                withTransform({
+                    translate(shift + pose.dx(width), pose.dy(height))
+                    scale(pose.scale, pose.scale, middle)
+                }) {
+                    clipRect(left, top, left + width, top + height) {
+                        scale(1f, ry / rx, focus) { drawCircle(fill, rx, focus, alpha = pose.alpha) }
                     }
                 }
             }
@@ -528,15 +638,22 @@ private fun Bloom(host: OnboardingHost, palette: OnboardingPalette, insets: Wind
     val shine = palette.shine
     val faint = palette.faint
     Spacer(
-        Modifier.fillMaxSize().windowInsetsPadding(insets).drawBehind {
-            host.tick.longValue
-            if (host.calm) return@drawBehind
-            val v = host.camera.cue()
-            if (v <= 0f) return@drawBehind
-            val middle = Offset(size.width / 2f + host.camera.vx * density, size.height / 2f + host.camera.vy * density)
-            val radius = 430.dp.toPx() * (.3f + .9f * v)
-            val fill = Brush.radialGradient(0f to shine, .42f to faint, .72f to faint.copy(alpha = 0f), center = middle, radius = radius)
-            drawCircle(fill, radius, middle, alpha = v)
+        // One gradient at the full radius about the origin, made once for each size; a frame scales it and moves it to
+        // the vanishing point (review WR-04).
+        Modifier.fillMaxSize().windowInsetsPadding(insets).drawWithCache {
+            val full = 430.dp.toPx()
+            val fill = Brush.radialGradient(0f to shine, .42f to faint, .72f to faint.copy(alpha = 0f), center = Offset.Zero, radius = full)
+            onDrawBehind {
+                host.tick.longValue
+                if (host.calm) return@onDrawBehind
+                val v = host.camera.cue()
+                if (v <= 0f) return@onDrawBehind
+                val middle = Offset(size.width / 2f + host.camera.vx * density, size.height / 2f + host.camera.vy * density)
+                val grown = .3f + .9f * v
+                translate(middle.x, middle.y) {
+                    scale(grown, grown, Offset.Zero) { drawCircle(fill, full, Offset.Zero, alpha = v) }
+                }
+            }
         },
     )
 }
@@ -568,8 +685,9 @@ private fun Header(palette: OnboardingPalette, insets: WindowInsets) {
                 .weight(1f)
                 .wrapContentWidth(Alignment.End)
                 .layout { measurable, constraints ->
+                    // `margin-right:-.16em` takes CSS's spacing after the last letter; Android set only its lead there (12-10).
                     val text = measurable.measure(constraints)
-                    val trailing = (11f * .16f).sp.roundToPx()
+                    val trailing = (11f * .16f * ObSpacing.lead).sp.roundToPx()
                     layout((text.width - trailing).coerceAtLeast(0), text.height) { text.placeRelative(0, 0) }
                 },
             style = TextStyle(color = palette.muted, fontFamily = mono, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = .16.em,
@@ -606,10 +724,18 @@ internal fun ObMark(size: Dp, color: Color, described: Boolean) = LeftToRight {
         val text = measurables[0].measure(Constraints())
         val b = measurables[1].measure(Constraints())
         val em = size.toPx()
-        val baseline = text[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: text.height
-        layout((text.width + .5704f * em).roundToInt(), text.height) {
-            text.place(0, 0)
-            b.place((text.width - .1408f * em).roundToInt(), (baseline + .0718f * em).roundToInt() - b.height)
+        // `line-height:1`: Poppins stands 1.4em, and CSS lets it out of the 1em box evenly (12-10).
+        val first = text[FirstBaseline]
+        val box = CssLines.box(text.height, first, first, em)
+        val lift = box?.lift ?: 0
+        val baseline = (first.takeIf { it != AlignmentLine.Unspecified } ?: text.height) - lift
+        // CSS sets -.02em after each letter. Android sets its lead of it before the F and after the S, and the rest
+        // between them, so the S's CSS end is found from the lead, and the letters move back by it (12-10).
+        val spacing = -.02f * em
+        val end = text.width + (1f - 2f * ObSpacing.lead) * spacing
+        layout((end + .5704f * em).roundToInt(), box?.height ?: text.height) {
+            text.place((-ObSpacing.lead * spacing).roundToInt(), -lift)
+            b.place((end - .1408f * em).roundToInt(), (baseline + .0718f * em).roundToInt() - b.height)
         }
     }
 }
@@ -693,31 +819,18 @@ private fun BoxScope.RailLabel(name: String, palette: OnboardingPalette) {
         BasicText(
             name.uppercase(Words.locale),
             Modifier
-                .cssShadow(palette.lift, 8.dp)
+                .obShadow(palette.lift, 8.dp)
                 .background(palette.card, shape)
                 .border(1.dp, palette.edge, shape)
                 // 11 and 7 inside the 1 dp border.
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .cssSpacedBox(12.sp, .1f),
             style = TextStyle(color = palette.ink, fontFamily = mono, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = .1.em,
                 lineHeightStyle = CSS_LINE),
             softWrap = false,
             maxLines = 1,
         )
     }
-}
-
-/** A CSS `box-shadow` under a box with [corner] radii: its offset, and a blur of sigma half the CSS blur. */
-private fun Modifier.cssShadow(shadow: CssShadow, corner: Dp): Modifier = drawWithCache {
-    val radius = CssMotion.skiaRadius(CssMotion.shadowSigma(shadow.blur.toPx()))
-    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        color = shadow.color.toArgb()
-        // A radius of 0 is no blur, and BlurMaskFilter refuses it.
-        if (radius > 0f) maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL)
-    }
-    val x = shadow.x.toPx()
-    val y = shadow.y.toPx()
-    val r = corner.toPx()
-    onDrawBehind { drawIntoCanvas { it.nativeCanvas.drawRoundRect(x, y, size.width + x, size.height + y, r, r, paint) } }
 }
 
 /**
@@ -782,6 +895,7 @@ private fun Cue(host: OnboardingHost, styles: ObStyles, palette: OnboardingPalet
                         val text = measurable.measure(constraints.copy(minWidth = 0, maxWidth = most))
                         layout(text.width, text.height) { text.place(0, 0) }
                     }
+                    .cssSpacing(11.sp, .2f, .5f)
                     .graphicsLayer { translationY = -2.dp.toPx() * host.lift() },
                 style = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.W600, letterSpacing = .2.em,
                     textAlign = TextAlign.Center, lineHeightStyle = CSS_LINE),
@@ -850,8 +964,55 @@ private suspend fun PointerInputScope.swipe(host: OnboardingHost, scrolls: List<
 /** A plane not in focus (R-8, T-12-09): nothing reads it and focus cannot enter it, as under the splash (ConsentActivity). */
 private fun Modifier.inert(): Modifier = clearAndSetSemantics { }.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
 
+/**
+ * A plane not in focus, held where its scroll left it (review RG-01): laid out, placed and clipped as `verticalScroll`
+ * lays out, places and clips at [state]'s offset (foundation 1.13, `ScrollNode` and `clipScrollableContainer`), so the
+ * plane does not move when it leaves focus or comes back. It takes no touch, key or focus and has no semantics, so a
+ * plane flown past, drawn over the one in focus, lets every touch through. Its range is the scroll's to measure, once
+ * the plane is in focus again.
+ */
+private fun Modifier.heldScroll(state: ScrollState): Modifier = clipScrollableContainer(Orientation.Vertical).then(HeldScrollElement(state))
+
+private class HeldScrollElement(private val state: ScrollState) : ModifierNodeElement<HeldScrollNode>() {
+    override fun create(): HeldScrollNode = HeldScrollNode(state)
+
+    override fun update(node: HeldScrollNode) {
+        node.state = state
+    }
+
+    override fun equals(other: Any?): Boolean = other is HeldScrollElement && other.state === state
+
+    override fun hashCode(): Int = state.hashCode()
+}
+
+private class HeldScrollNode(var state: ScrollState) : Modifier.Node(), LayoutModifierNode {
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        // The content as tall as it needs, in the plane's width; the plane no taller than the stage.
+        val content = measurable.measure(constraints.copy(maxHeight = Constraints.Infinity))
+        val width = content.width.coerceAtMost(constraints.maxWidth)
+        val height = content.height.coerceAtMost(constraints.maxHeight)
+        val range = content.height - height
+        return layout(width, height) {
+            val offset = state.value.coerceIn(0, range)
+            withMotionFrameOfReferencePlacement { content.placeRelativeWithLayer(0, -offset) }
+        }
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int =
+        measurable.minIntrinsicWidth(Constraints.Infinity)
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int =
+        measurable.minIntrinsicHeight(width)
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int =
+        measurable.maxIntrinsicWidth(Constraints.Infinity)
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int =
+        measurable.maxIntrinsicHeight(width)
+}
+
 /** A step's `.layer` padding (lines 25-30): `.layer.mid` on Welcome, `.layer.end` on Done, `.layer` between. */
-private class PlanePads(val top: Dp, val end: Dp, val bottom: Dp, val start: Dp) {
+internal class PlanePads(val top: Dp, val end: Dp, val bottom: Dp, val start: Dp) {
     companion object {
         fun of(step: ObStep): PlanePads = when (step) {
             ObStep.Welcome -> PlanePads(68.dp, 36.dp, 74.dp, 36.dp)
@@ -861,13 +1022,28 @@ private class PlanePads(val top: Dp, val end: Dp, val bottom: Dp, val start: Dp)
     }
 }
 
+/** The frame the design draws on (`.ob{width:384px}`, Main.html line 13). */
+private val DESIGN_WIDTH = 384.dp
+
+/**
+ * The size to draw a step's column at, as the design's Small pages draw it (D-10): its height at the phone's own column
+ * [width], unscaled, as a share of [space], and never a larger share than [width] is of [designWidth], the column's
+ * width in the design. [least] is the column's least height when laid out that wide. Below [smallest], the Overview's
+ * fit, which is null when only a scroll helps.
+ */
+internal fun planeScale(space: Int, width: Int, designWidth: Int, smallest: Float, least: (width: Int) -> Int): Float? {
+    val byWidth = minOf(1f, width.toFloat() / designWidth)
+    val size = minOf(byWidth, space.toFloat() / least(width).coerceAtLeast(1))
+    return if (size >= smallest) size else fitSize(space, width, smallest, least)
+}
+
 /**
  * A plane: as large as the window, so a flight is cut off only at the window's edge (UD-1), with its column inside the
- * frame and its layer padding, whose 36 stays on the rail's side (R-5). The column shrinks to fit as `OneScreen`'s parts
- * do (D-10): laid out at the room over the scale and drawn at the scale from its top-left, in every language. When even
- * the smallest scale does not fit, it is laid out at full size and the plane scrolls.
+ * frame and its layer padding, whose 36 stays on the rail's side (R-5). The column is drawn at [planeScale]'s size, as
+ * the design's Small pages draw it (D-10): laid out at the room over the scale and drawn at the scale from its top-left,
+ * in every language. When even the smallest scale does not fit, it is laid out at full size and the plane scrolls.
  */
-private class PlanePolicy(private val pads: PlanePads, private val smallest: Float, private val insets: WindowInsets) : MeasurePolicy {
+internal class PlanePolicy(private val pads: PlanePads, private val smallest: Float, private val insets: WindowInsets) : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val rtl = layoutDirection == LayoutDirection.Rtl
         val frameLeft = insets.getLeft(this, layoutDirection)
@@ -883,10 +1059,16 @@ private class PlanePolicy(private val pads: PlanePads, private val smallest: Flo
         val view = constraints.minHeight
         val space = (view - top - bottom).coerceAtLeast(1)
         val column = measurables.firstOrNull()
-        val size = column?.let { body -> fitSize(space, width, smallest) { body.minIntrinsicHeight(it) } }
+        // The column's width in the design: 312 on Welcome and Done, 324 between.
+        val design = (DESIGN_WIDTH - pads.start - pads.end).roundToPx()
+        val size = column?.let { body -> planeScale(space, width, design, smallest) { body.minIntrinsicHeight(it) } }
         val body = column?.measure(
-            if (size == null) Constraints(minWidth = width, maxWidth = width, minHeight = space)
-            else Constraints.fixed((width / size).toInt(), (space / size).roundToInt()),
+            // A Column's weights share its least height when its most is unbounded, as it is inside the plane's scroll:
+            // the column is given the height its content needs, so a weighted body is not cut to what the view leaves.
+            if (size == null) Constraints(minWidth = width, maxWidth = width, minHeight = maxOf(space, column.minIntrinsicHeight(width)))
+            // Rounded, not cut: a width over its share of the design's can come out a hair under the design's own (Access
+            // on a 336 dp phone at density 3: 828 / (828f / 972) is 971.99994), a pixel narrower than the design.
+            else Constraints.fixed((width / size).roundToInt(), (space / size).roundToInt()),
         )
         val tall = if (size == null && body != null) maxOf(view, top + body.height + bottom) else view
         val frameWidth = (constraints.maxWidth - frameLeft - frameRight).coerceAtLeast(0)
@@ -903,6 +1085,23 @@ private class PlanePolicy(private val pads: PlanePads, private val smallest: Flo
             }
             for (part in own) part.place(frameLeft, frameTop)
         }
+    }
+}
+
+/**
+ * How far focus scrolls a plane that scrolls (review SB-01): until the focused control is inside the band [PlanePolicy]
+ * lays the column out in, [pads] in from the system bars, where the fitted layout draws its column too: under the
+ * header's room and over the cue's, 74 (116 on Done) over the gesture bar. Measured against the window alone, as the
+ * default is, a control focused at the foot stopped half under the gesture bar, under the cue. Inside that band, or
+ * taller than it and covering it, nothing moves. A window with no band left between the two is taken whole.
+ */
+internal class PlaneInView(private val pads: PlanePads, private val insets: WindowInsets, private val density: Density) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val top = insets.getTop(density) + with(density) { pads.top.roundToPx() }
+        val bottom = insets.getBottom(density) + with(density) { pads.bottom.roundToPx() }
+        val band = containerSize - top - bottom
+        return if (band <= 0f) super.calculateScrollDistance(offset, size, containerSize)
+        else super.calculateScrollDistance(offset - top, size, band)
     }
 }
 

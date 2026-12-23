@@ -45,17 +45,87 @@ class OnboardingWiringTest {
         // The planes not in focus: nothing reads them and focus cannot enter, as under the splash.
         assertTrue(code.contains("clearAndSetSemantics { }.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()"))
         assertTrue(code.contains("if (live) Modifier.semantics { paneTitle = named } else Modifier.inert()"))
-        assertTrue(code.contains("if (live) Modifier.verticalScroll(scrolls[i]) else Modifier"))
+        // Every plane keeps its scroll state and its offset (review WR-05): the plane in focus scrolls, and the others are
+        // held where they were left, with no input of their own (review RG-01, pinned in noPlaneOffFocusTakesATouch).
+        val scroll = code.indexOf(".then(if (live) Modifier.verticalScroll(scrolls[i]) else Modifier.heldScroll(scrolls[i]))")
+        assertTrue(scroll >= 0 && code.indexOf("else Modifier.inert()") in 0 until scroll)
+        assertTrue(code.contains("val scrolls = remember { List(PLANES) { ScrollState(0) } }"))
+        assertFalse(code.contains("enabled = live"))
+        assertFalse(code.contains("Modifier.verticalScroll(scrolls[i]) else Modifier)"))
         assertTrue(code.contains(".zIndex(host.camera.zOrder(i))"))
-        // Shrink to fit, drawn from the top-left in every language (D-10).
-        assertTrue(code.contains("fitSize(space, width, smallest)"))
+        // Shrink to fit as the Small pages do, at the phone's own width and no larger than its share of the design's,
+        // drawn from the top-left in every language (D-10, review CR-01).
+        assertTrue(code.contains("planeScale(space, width, design, smallest)"))
+        assertTrue(code.contains("val design = (DESIGN_WIDTH - pads.start - pads.end).roundToPx()"))
+        assertTrue(code.contains("Constraints.fixed((width / size).roundToInt(), (space / size).roundToInt())"))
         assertTrue(code.contains("val smallest = (.6f / density.fontScale).coerceIn(.5f, .6f)"))
         assertTrue(code.contains("transformOrigin = TransformOrigin(0f, 0f)"))
-        assertTrue(code.contains("body.placeWithLayer(left, top)"))
-        assertFalse(code.contains("placeRelativeWithLayer"))
+        // The column, not mirrored in a right-to-left language. A held plane places its content as the scroll does, at
+        // its left edge and as wide as the plane, where mirroring changes nothing.
+        val plane = code.substringAfter("internal class PlanePolicy(", "").substringBefore("\n}\n")
+        assertTrue(plane, plane.contains("body.placeWithLayer(left, top)"))
+        assertFalse(plane, plane.contains("placeRelative"))
+        // Focus scrolls a plane into the band its column is laid out in, not only into the window (review SB-01).
+        assertTrue(code.contains("val inView = remember(step, insets, density) { PlaneInView(PlanePads.of(step), insets, density) }"))
+        val loop = code.substringAfter("for (i in 0 until PLANES) {", "").substringBefore("measurePolicy = policy")
+        val provided = loop.indexOf("CompositionLocalProvider(LocalBringIntoViewSpec provides inView) {")
+        assertTrue(loop, provided >= 0 && provided < loop.indexOf("Layout("))
         // A control off the plane in focus is no control at all (T-12-08), and it has no ripple.
         assertTrue(code.contains("if (!LocalObActive.current) return this"))
         assertTrue(code.contains("indication = null"))
+    }
+
+    @Test fun noPlaneOffFocusTakesATouch() {
+        // Review RG-01: every plane fills the stage, and the planes flown past sit above the one in focus. Compose gives a
+        // touch to the topmost plane with any pointer input where it lands, so a plane off focus must carry none of its
+        // own: a scroll kept there, even disabled, keeps its drag and overscroll nodes and takes every touch from the
+        // plane in focus. Anything that takes a touch is in the plane's live branch only; the others are held.
+        val chain = code.substringAfter("for (i in 0 until PLANES) {", "").substringBefore("measurePolicy = policy")
+            .substringAfter("modifier = Modifier", "")
+        assertTrue(chain.isNotEmpty())
+        val touched = pointerInput.findAll(chain).toList()
+        assertEquals(chain, listOf("verticalScroll"), touched.map { it.value })
+        for (use in touched) assertTrue(chain, chain.substring(0, use.range.first).endsWith("if (live) Modifier."))
+        assertTrue(chain, chain.contains(".then(if (live) Modifier.verticalScroll(scrolls[i]) else Modifier.heldScroll(scrolls[i]))"))
+        // The held plane is a layout and a clip only, as the scroll lays out and clips at the same offset: no node of it
+        // takes a touch, a key or focus, or says anything to TalkBack.
+        val held = code.substringAfter("private fun Modifier.heldScroll(", "").substringBefore("\n}\n")
+        val node = code.substringAfter("private class HeldScrollNode(", "").substringBefore("\n}\n")
+        assertTrue(held, held.contains("clipScrollableContainer(Orientation.Vertical).then(HeldScrollElement(state))"))
+        assertTrue(node, node.startsWith("var state: ScrollState) : Modifier.Node(), LayoutModifierNode {"))
+        for (part in listOf(held, node)) {
+            assertFalse(part, pointerInput.containsMatchIn(part))
+            for (banned in listOf("PointerInput", "KeyInput", "Focus", "Semantics", "Draggable", "Scrollable("))
+                assertFalse(banned, part.contains(banned))
+        }
+        // Everything else in the stage's file that takes a touch: the stage itself, which holds the planes and so is on
+        // every touch's way to them; the rail and its ticks, beside the stage; obClick, which is no control off the plane
+        // in focus; and the plane in focus's scroll.
+        assertEquals(
+            listOf(
+                ".pointerInput(host) { swipe(host, scrolls) }",
+                ".then(if (live) Modifier.verticalScroll(scrolls[i]) else Modifier.heldScroll(scrolls[i])),",
+                ".pointerInput(host) { slide(host) },",
+                ".clickable(source, indication = null, enabled = !tick.shut, role = Role.Button) { host.go(tick.step) }",
+                ".clickable(source, indication = null, enabled = enabled, onClickLabel = onClickLabel, role = role, onClick = onClick)",
+            ),
+            touching(code),
+        )
+        val click = code.substringAfter("internal fun Modifier.obClick(", "").substringBefore("\n}\n")
+        assertTrue(click, click.indexOf("if (!LocalObActive.current) return this") in 0 until click.indexOf(".clickable("))
+        // The steps' own files: every control is an obClick, and the one view that takes touches, the camera's, is
+        // composed only on the plane in focus while the scan is live.
+        val steps = repoFile(shell).listFiles().orEmpty()
+            .filter { it.name.startsWith("Onboarding") && it.name.endsWith(".kt") && it.name != "OnboardingScreen.kt" }
+        assertTrue(steps.map { it.name }.toString(), steps.size >= 6 && steps.any { it.name == "OnboardingSteps.kt" })
+        for (file in steps) {
+            val found = touching(code(file))
+            if (file.name == "OnboardingScanner.kt") assertEquals(listOf("AndroidView({ view }, Modifier.fillMaxSize().clearAndSetSemantics { })"), found)
+            else assertEquals(file.name, emptyList<String>(), found)
+        }
+        val scanner = code(repoFile("$shell/OnboardingScanner.kt"))
+        for (pin in listOf("val active = LocalObActive.current", "val camera = active && live", "if (camera) ScannerView("))
+            assertTrue(pin, scanner.contains(pin))
     }
 
     @Test fun inputAndBackFollowTheDesign() {
@@ -100,19 +170,31 @@ class OnboardingWiringTest {
         assertTrue(code.contains("ObMark(24.dp, palette.ink, described = true)"))
         assertTrue(code.contains("internal fun ObMark(size: Dp, color: Color, described: Boolean) = LeftToRight {"))
         assertTrue(code.contains("OnboardingCopy.TAG"))
-        assertTrue(code.contains("(text.width - .1408f * em).roundToInt(), (baseline + .0718f * em).roundToInt() - b.height"))
+        // The B .0316em after the S's CSS end (`.mark{letter-spacing:-0.02em}` and `.mark .b{margin-left:0.01em}`, lines 19
+        // and 22), which Android's text width meets only once its spacing lead is counted (12-10).
+        assertTrue(code.contains("val end = text.width + (1f - 2f * ObSpacing.lead) * spacing"))
+        assertTrue(code.contains("(end - .1408f * em).roundToInt(), (baseline + .0718f * em).roundToInt() - b.height"))
         // The glow drifts and the bloom follows the lead element, and neither draws when calm.
         assertTrue(code.contains("ObMotion.glowDrift(drift.longValue, calm)"))
         assertTrue(code.contains("val v = host.camera.cue()"))
-        assertTrue(code.contains("if (host.calm) return@drawBehind"))
+        assertTrue(code.contains("if (host.calm) return@onDrawBehind"))
         assertTrue(code.contains("Brush.radialGradient(0f to soft, .7f to soft.copy(alpha = 0f)"))
         assertTrue(code.contains("Brush.radialGradient(0f to shine, .42f to faint, .72f to faint.copy(alpha = 0f)"))
+        // Each gradient is made once for each size, before a frame's drawing, which only moves it (review WR-04).
+        for (name in listOf("private fun Glow(", "private fun Bloom(")) {
+            val body = code.substringAfter(name, "").substringBefore("\n}\n")
+            val made = body.indexOf("Brush.radialGradient(")
+            assertTrue(name, body.contains(".drawWithCache {") && made >= 0 && made < body.indexOf("onDrawBehind {"))
+        }
         // The rail: its words, its group, its slide and the Back gesture kept off its middle.
         assertTrue(code.contains("val said = ObMotion.railSaid(flow)"))
         assertTrue(code.contains("val named = OnboardingCopy.RAIL"))
         assertTrue(code.contains("systemGestureExclusion"))
         assertTrue(code.contains("clickable(source, indication = null, enabled = !tick.shut, role = Role.Button) { host.go(tick.step) }"))
         assertTrue(code.contains("if (tick.now) selected = true"))
+        // The label's `lift` shadow is the parts' one shadow, not a copy of it (review IN-02).
+        assertTrue(code.contains(".obShadow(palette.lift, 8.dp)"))
+        assertFalse(code.contains("cssShadow"))
         assertTrue(code.contains("host.slide(ObStep.entries[floor(y / size.height * PLANES).toInt().coerceIn(0, PLANES - 1)])"))
         assertEquals(2, Regex("""val slop = 7\.dp\.toPx\(\)""").findAll(code).count())
         // The cue: its words, hidden but for a nudge, which is polite.
@@ -169,10 +251,23 @@ class OnboardingWiringTest {
             "host.update { it.open() }",
             "delay(OnboardingFlow.OPENED_MS)",
             "actions.explore()",
+            // The hold ends with Done, as every plane stays composed (review WR-01).
+            "ExploreHold(flow.opened && flow.step == ObStep.Done, actions)",
+            // Off focus, Done shows what it last showed as the step, the hold above aside (review DF-01).
+            "val current = flow.step == ObStep.Done",
+            "val look = held.look(current, now)",
+            "SideEffect { held.drawn(current, now) }",
+            "val skipped = look.skipped",
+            "if (skipped) LaterGroups(look.on) else SetupGroups(look.setup)",
+            "state = if (look.opened) GoState.Done else GoState.Ready,",
+            "VastMark(look.opened)",
             "ObMotion.vastLit(",
             // The large wordmark's fade, and the version's triangle.
             "BlendMode.DstIn",
             "R.drawable.ic_ob_version",
+            // The light-up is read in draw only: the mark keeps one colour and is tinted over it (review WR-03).
+            "ObMark(224.dp, palette.ink, described = false)",
+            "drawRect(Color(CssMotion.mix(dim, bright, lit.floatValue)), blendMode = BlendMode.SrcIn)",
         )) assertTrue(pin, steps.contains(pin))
         // Three planes named: Welcome, Access, and Done by its own heading, "Set up later." when skipped (UD-6).
         assertEquals(3, Regex("ObPaneTitle\\(").findAll(steps).count())
@@ -237,6 +332,155 @@ class OnboardingWiringTest {
         assertFalse(scanner.lines().any { it.contains("Log.") && (it.contains("raw") || it.contains("token")) })
         for (banned in listOf("FLAG_SECURE", "rememberSaveable", "putExtra")) assertFalse(banned, scanner.contains(banned))
     }
+
+    @Test fun aCameraThatNeverOpensReachesFail() {
+        // Review WR-55: CameraX reports a camera in use, disabled by policy or failed only in its state, after a bind that
+        // succeeded, and no frame ever comes to fail on. CameraX cannot run in a unit test, so this is pinned: the bound
+        // camera's state is watched, any error latches the failure once, as a bind that throws does, and the watch ends
+        // with the scanner.
+        val scanner = code(repoFile("$shell/OnboardingScanner.kt"))
+        val bind = scanner.indexOf("val camera = provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, group.build())")
+        val observe = scanner.indexOf("camera.cameraInfo.cameraState.observe(owner, watch)")
+        assertTrue(bind >= 0 && observe > bind)
+        assertTrue(scanner.contains("if (state.error != null && !gone.get() && latched.compareAndSet(false, true)) failed()"))
+        assertTrue(scanner.contains("stopWatching = { camera.cameraInfo.cameraState.removeObserver(watch) }"))
+        val dispose = scanner.substringAfter("onDispose {", "").substringBefore("\n        }")
+        assertTrue(dispose, dispose.indexOf("gone.set(true)") in 0 until dispose.indexOf("stopWatching?.invoke()"))
+        assertTrue(dispose, dispose.indexOf("stopWatching?.invoke()") < dispose.indexOf("release?.invoke()"))
+        // Fail shows no camera, so the scanner leaves; Try again goes live and composes a new one, which binds again.
+        assertTrue(scanner.contains("val camera = active && live"))
+        assertTrue(scanner.contains("if (camera) ScannerView("))
+        val pair = code(repoFile("$shell/OnboardingPair.kt"))
+        assertTrue(pair.contains("ScanState.Idle, ScanState.Bad, ScanState.Fail -> ::scanNow"))
+        assertTrue(pair.contains("if (cameraGranted(context)) host.update { it.scanned(ScanState.Live) } else actions.askCamera()"))
+    }
+
+    @Test fun pagesKeepOnlySafeValuesAndWriteTheFlagAtDone() {
+        // The one route 12-08 draws: the five steps on one stage, from the entry step (D-13 to D-19).
+        assertTrue(code.contains("internal fun OnboardingPages("))
+        for (pin in listOf("HandsetState.onboarded(context)", "model.forget()", "OnboardingFlow.restored(", "rememberFsbOn()",
+            "HandsetState.bound.value", "WelcomeStep(", "AccessStep(", "PairStep(", "AllowStep(", "DoneStep("))
+            assertTrue(pin, code.contains(pin))
+        // The code is dropped only on the way from Allow back to Pair, which every route takes through the one leave hook:
+        // Don't pair, Back, a swipe, a key and the rail. Its rule, a pairing sent and not done is withdrawn and a paired
+        // Allow only forgets, is OnboardingLeaveTest's (review CR-51 and X-01, D-24). Pinned here is what no test can run:
+        // the stage registers it with the service's withdraw, or the deletion of the code saved for it when no service
+        // runs.
+        val leave = code.substringAfter("DisposableEffect(host, model) {", "").substringBefore("onDispose { host.leaving -= leave }")
+        assertTrue(leave, leave.contains("val leave = leavingAllow(host, model) { sent -> withdrawPairing(context, sent) }"))
+        assertTrue(leave, leave.contains("host.leaving += leave"))
+        assertTrue(code.contains("if (service != null) service.cancelPair(sent) else File(context.filesDir, PendingPair.FILE).delete()"))
+        assertFalse(code.contains("if (from == ObStep.Allow && to == ObStep.Pair) model.forget()"))
+        assertFalse(code.contains("if (host.flow.pair == PairState.Busy) model.withdraw"))
+        assertTrue(code.contains("if (HandsetState.bound.value) actions.skip() else host.update { it.skip() }"))
+        // Only the step and the skip flag are saved with the activity, never the code (UI-SPEC "What the screen may show").
+        val saved = repoFile("$shell/OnboardingScreen.kt").readLines().filter { it.contains("rememberSaveable") }
+        for (line in saved) for (banned in listOf("scanned", "token", "ParsedQr", "frozen")) assertFalse(line, line.contains(banned))
+        assertEquals(
+            listOf("var savedStep by rememberSaveable { mutableStateOf(entry) }",
+                "var savedSkipped by rememberSaveable { mutableStateOf(false) }"),
+            saved.filter { it.contains("by rememberSaveable") }.map { it.trim() },
+        )
+        // beginPair says whether it sent, so a token already used shows Expired (D-16).
+        val service = code(repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt"))
+        val begin = service.substringAfter("fun beginPair(", "").substringBefore("\n    }\n")
+        assertTrue(begin, begin.contains("): Boolean") && begin.contains("return true"))
+        // The service's withdraw: the saved code is deleted at once, then the bridge withdraws its pairing on the
+        // observation thread, and a binding that landed before that is ended as Unpair ends one (review CR-51).
+        val cancel = service.substringAfter("internal fun cancelPair(sentVersion: Long) {", "").substringBefore("\n    }\n")
+        val deleted = cancel.indexOf("File(filesDir, PendingPair.FILE).delete()")
+        assertTrue(cancel, deleted >= 0 && deleted < cancel.indexOf("observationHandler.post(work)"))
+        assertTrue(cancel, cancel.contains(
+            "if (!bridge.cancelPair() && OnboardingFlow.paired(HandsetState.bound.value, HandsetState.bindingVersion.value, sentVersion)) unpair()"))
+        // Allow takes the pairing's answer through the flow, which reads a late binding after Expired too (review CR-51),
+        // and the computer's refusal apart from no answer at all (review IN-54).
+        val answer = code(repoFile("$shell/OnboardingAllow.kt"))
+        assertTrue(answer.contains("val refused by HandsetState.pairRefused.collectAsState()"))
+        assertTrue(answer.contains("host.update { it.answered(model.paired(bound, version), refused, failed) }"))
+        assertFalse(answer.contains("if (host.flow.pair != PairState.Busy) return@LaunchedEffect"))
+        // Allow names its plane once, by its state, and speaks the core through the format string (UD-6, UD-30).
+        val allowFile = repoFile("$shell/OnboardingAllow.kt")
+        assertEquals(1, Regex(Regex.escape("ObPaneTitle(")).findAll(allowFile.readText()).count())
+        val allow = code(allowFile)
+        for (pin in listOf("LOST_TITLE", "ALLOW_TITLE", "fsbNamed(")) assertTrue(pin, allow.contains(pin))
+        assertFalse(allow.contains("\"FSB, "))
+    }
+
+    @Test fun onlyTheReadAndThePairingArmTheAdvance() {
+        // Review WR-52: Pair and Allow move on by themselves only when the flow's advance flag says the read or the
+        // pairing just happened, before the 900 ms and after it, so Back from Done and the rail do not fly back there.
+        val pair = code(repoFile("$shell/OnboardingPair.kt"))
+        assertTrue(pair.contains("val advancing = current && scan == ScanState.Found && flow.advance"))
+        assertTrue(pair.contains("if (now.step == ObStep.Pair && now.scan == ScanState.Found && now.advance) host.next()"))
+        val allow = code(repoFile("$shell/OnboardingAllow.kt"))
+        assertTrue(allow.contains("val advancing = current && pair == PairState.Done && flow.advance"))
+        assertTrue(allow.contains("if (after.step == ObStep.Allow && after.pair == PairState.Done && after.advance) host.next()"))
+    }
+
+    @Test fun theOwnersPauseEndsOnlyOnceTheCodeGoesOut() {
+        // Review IN-56: the Allow tap clears nothing. beginPair ends the Pause once its pairing socket is open, after the
+        // dial and the used-token checks, for the tap and for a code saved for the service as it starts alike.
+        val tap = code(repoFile("$shell/OnboardingAllow.kt")).substringAfter("fun allow() {", "").substringBefore("\n    }\n")
+        assertTrue(tap, tap.contains("service.beginPair(code.token, code.dial, code.purpose, code.fingerprint)"))
+        assertFalse(tap, tap.contains("clearFromResumeControl"))
+        val service = code(repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt"))
+        val begin = service.substringAfter("fun beginPair(", "").substringBefore("\n    }\n")
+        val cleared = begin.indexOf("if (bridge.openPair(token) != null) pauseLatch.clearFromResumeControl()")
+        assertTrue(begin, cleared > begin.indexOf("PairingPayload.consume(token)"))
+        assertTrue(begin, begin.indexOf("PairingPayload.consume(token)") > begin.indexOf("PairingPayload.dialAllowed(purpose, dial)"))
+        assertEquals(1, Regex(Regex.escape("clearFromResumeControl()")).findAll(begin).count())
+        // The saved code goes through the same beginPair.
+        val started = service.substringAfter("val pending = PendingPair.take(filesDir)", "")
+        assertTrue(started.substringBefore("} else if").contains("beginPair(pending.token, pending.dial, pending.purpose, pending.fingerprint)"))
+    }
+
+    @Test fun theComputersRefusalReachesAllowApartFromNoAnswer() {
+        // Review IN-54: the service keeps the bridge's refusal for Allow, over the cable and Wi-Fi alike, apart from
+        // pairFailed, and a new attempt clears it.
+        val service = code(repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt"))
+        val refused = service.substringAfter("client.onPairRefused = {", "").substringBefore("\n            }\n")
+        assertTrue(refused, refused.contains("HandsetState.pairRefused.value = true"))
+        assertFalse(refused, refused.contains("PairingPayload.LAN") || refused.contains("pairFailed"))
+        val begin = service.substringAfter("fun beginPair(", "").substringBefore("\n    }\n")
+        assertTrue(begin, begin.contains("HandsetState.pairRefused.value = false"))
+    }
+
+    @Test fun aCodeThatCannotBeSavedEndsNoProcess() {
+        // Review IN-57: the write runs on the main thread of the process the accessibility service shares, so a failure
+        // is caught, answered as not kept, and logged by its class alone, never with the code.
+        val allow = code(repoFile("$shell/OnboardingAllow.kt"))
+        val tap = allow.substringAfter("fun allow() {", "").substringBefore("\n    }\n")
+        val save = tap.substringAfter("model.allow(", "")
+        assertTrue(save, save.contains("runCatching { PendingPair.save(context.filesDir, code.token, code.dial, code.purpose, code.exp, code.fingerprint) }"))
+        assertTrue(save, save.contains(".onFailure { error -> Log.w(TAG, \"Pairing code not saved: \${error.javaClass.simpleName}\") }"))
+        assertTrue(save, save.contains(".isSuccess"))
+        val logs = allow.lines().filter { it.contains("Log.") }
+        assertEquals(1, logs.size)
+        for (banned in listOf("token", "dial", "fingerprint", "error.message", "\$error\"", "\$code")) assertFalse(banned, logs.single().contains(banned))
+    }
+
+    @Test fun allowWithFsbOffGoesBackToAccessInsteadOfSavingACode() {
+        // Review WR-51: with no service running and FSB off, nothing would send a saved code. Allow pairing sends the
+        // person back to Access before the model is asked, so no code is saved and no Pairing is shown.
+        val tap = code(repoFile("$shell/OnboardingAllow.kt")).substringAfter("fun allow() {", "").substringBefore("\n    }\n")
+        val off = tap.indexOf("if (running == null && !fsbOn(context)) {")
+        val asked = tap.indexOf("model.allow(")
+        assertTrue(tap, off >= 0 && asked > off)
+        val turned = tap.substring(off, asked)
+        assertTrue(turned, turned.contains("host.update { it.fsbOff() }"))
+        assertTrue(turned, turned.indexOf("return") > turned.indexOf("host.update { it.fsbOff() }"))
+    }
+
+    /** Modifiers, and the one view, that take pointer input on the node they are applied to. */
+    private val pointerInput = Regex(
+        """\b(verticalScroll|horizontalScroll|scrollable|scrollableArea|scrollable2D|draggable|draggable2D|anchoredDraggable|""" +
+            """transformable|pointerInput|pointerInteropFilter|clickable|combinedClickable|selectable|toggleable|triStateToggleable|""" +
+            """nestedScroll|overscroll|hoverable|pointerHoverIcon|AndroidView)\b""",
+    )
+
+    /** The lines of [text], imports aside, that apply something that takes a touch, trimmed. */
+    private fun touching(text: String): List<String> =
+        text.lines().filterNot { it.trim().startsWith("import ") }.filter { pointerInput.containsMatchIn(it) }.map { it.trim() }
 
     /** [file]'s text without its comment lines. */
     private fun code(file: File): String = file.readLines().filterNot { line ->

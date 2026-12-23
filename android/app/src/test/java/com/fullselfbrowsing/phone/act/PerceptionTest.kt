@@ -95,6 +95,26 @@ class PerceptionTest {
     }
 
     @Test
+    fun aScreenshotTheCoverHidesIsRefusedWithItsOwnReason() {
+        // Quick task 261222-me6: before Android 14 only the cover can be pictured, so nothing is taken.
+        val perception = perception()
+        var grabbed = 0
+        perception.captureSink = { _, _ ->
+            grabbed += 1
+            Captured("jpeg")
+        }
+        perception.coverRefusal = { ResultWords.COVERED }
+        val refused = perception.handle(frame("mcp:capture-screenshot", "capture_screenshot", "{}"))
+        assertFalse(refused.success)
+        assertEquals("capture_refused", refused.errorCode)
+        assertEquals(mapOf("error" to ResultWords.COVERED), refused.detail)
+        assertEquals(0, grabbed)
+        // An app that is not Auto is still named first.
+        perception.windowsRefusal = { "app_off" }
+        assertEquals("app_off", perception.handle(frame("mcp:capture-screenshot", "capture_screenshot", "{}")).errorCode)
+    }
+
+    @Test
     fun theAgentsScreenshotHidesTheOverlayUnlessAskedToKeepIt() {
         // Review WR-15 of quick task 261216-0s3: the flag reaches the capture, as the extension reads it.
         val perception = perception()

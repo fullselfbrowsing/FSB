@@ -1,50 +1,36 @@
 package com.fullselfbrowsing.phone.shell
 
-/** The four screens the app's shell shows. The control panel is the home screen whenever the phone is bound. */
-internal enum class ShellScreen { Stopped, Review, Panel, Pairing }
+/**
+ * The three screens the app's shell shows (D-18): the stop screen, the onboarding, and the control panel, which is the
+ * home screen once the onboarding is behind the phone.
+ */
+internal enum class ShellScreen { Stopped, Onboarding, Panel }
 
 /**
- * Which screen the shell shows. A stop reason shows Stopped, unless a scanned QR is under review. A QR under review
- * shows Review. Otherwise a bound phone, or a request for the panel, shows the control panel, so its Safeguard tab opens
- * without a pairing. Anything else shows the pairing page.
+ * Which screen the shell shows (D-18, Pattern 9), in this order:
+ * - an onboarding that was [opened], from an entry point or held open on a first run, shows until it closes, over a
+ *   stop reason too, as a code under review once did;
+ * - a stop reason shows Stopped;
+ * - a phone that is [onboarded], which the shell passes as onboarded or bound, shows the control panel, and so does a
+ *   request for the panel, so its Safeguard tab opens without a pairing;
+ * - anything else, a first run until Done or Skip, shows the onboarding (D-02).
  */
-internal fun shellScreen(stopped: Boolean, qrUnderReview: Boolean, bound: Boolean, panelRequested: Boolean): ShellScreen = when {
-    stopped && !qrUnderReview -> ShellScreen.Stopped
-    qrUnderReview -> ShellScreen.Review
-    bound || panelRequested -> ShellScreen.Panel
-    else -> ShellScreen.Pairing
+internal fun shellScreen(stopped: Boolean, onboarded: Boolean, opened: Boolean, panelRequested: Boolean): ShellScreen = when {
+    opened -> ShellScreen.Onboarding
+    stopped -> ShellScreen.Stopped
+    onboarded || panelRequested -> ShellScreen.Panel
+    else -> ShellScreen.Onboarding
 }
 
 /**
- * Whether the shell holds the control panel open for an unbound phone ([panel], the `panelRequested` of
- * [shellScreen]), and the last count of Unpairs it has taken in ([unpairsSeen]). ConsentActivity's `Shell()` runs
- * its three effects through these, in the order it declares them: a Safeguard request, a change of binding, then a new
- * Unpair count (answer 12, amendment 16).
+ * Whether the control panel has an Unpair it has not taken in yet (D-02): [unpairs] is `HandsetState.unpairs`, and
+ * [seen] the last count the panel took in. A count above it is a new Unpair, from Settings or from the computer while
+ * the phone is connected (review VG-01), so the panel returns to Overview from any tab, and never opens the onboarding.
+ * A computer that forgets a phone that is not connected moves no count: that phone goes on failing to reconnect until
+ * it is unpaired on the phone. A count no higher, as when a new process starts the count again from zero, is taken in
+ * without moving the panel.
  */
-internal data class PanelHold(val panel: Boolean, val unpairsSeen: Long) {
-    /** A request to open the Safeguard tab opens the panel, bound or not. */
-    fun onRulesRequest(requests: Int): PanelHold = if (requests > 0) copy(panel = true) else this
-
-    /**
-     * A bound phone shows the panel anyway, so a panel opened before pairing is let go once the phone binds, and
-     * losing the binding then lands on the pairing page.
-     */
-    fun onBound(bound: Boolean): PanelHold = if (bound) copy(panel = false) else this
-
-    /**
-     * Each Unpair lets go of the panel, even after a Safeguard request opened it while bound, and with FSB off in
-     * Accessibility, where the phone was never bound. The count is taken in every time, so a count no higher than
-     * the last one seen, as when a new process starts it again from zero, is taken in without routing.
-     */
-    fun onUnpairs(unpairs: Long): PanelHold = PanelHold(panel && unpairs <= unpairsSeen, unpairs)
-}
-
-/**
- * Whether Back stays in the app: it cancels a QR under review, and it returns from the panel to the pairing page
- * only while the phone is not bound. With the phone bound, the panel is the home screen, and Back leaves the app.
- */
-internal fun backReturns(qrUnderReview: Boolean, panelRequested: Boolean, bound: Boolean): Boolean =
-    qrUnderReview || (panelRequested && !bound)
+internal fun unpairedSince(unpairs: Long, seen: Long): Boolean = unpairs > seen
 
 /**
  * The status in the control panel's header. A binding that is reconnecting is still bound. A stored binding with

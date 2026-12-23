@@ -599,7 +599,7 @@ internal class PillPainter(private val density: Float, var screen: Screen) {
         fill.color = if (tone == Tone.WAITING) 0x80ffffff.toInt() else 0xffffffff.toInt()
         markMatrix.setScale(px(PillGeometry.MARK_W) / 1591f, px(PillGeometry.MARK_H) / 1000f)
         markMatrix.postTranslate(px(PillGeometry.PAD_LEFT), px((row - PillGeometry.MARK_H) / 2f))
-        WORDMARK.transform(markMatrix, mark)
+        Wordmark.PATH.transform(markMatrix, mark)
         canvas.drawPath(mark, fill)
         val named = title.isNotEmpty()
         val nameWidth = agentWidth.value(now)
@@ -933,18 +933,20 @@ internal class PillPainter(private val density: Float, var screen: Screen) {
         const val BEAD = 0xffff7a00.toInt()
         const val SWEEP_FROM = 0xffff8c00.toInt()
         const val SWEEP_TO = 0xffff6600.toInt()
+    }
+}
 
-        /** The wordmark's outlines, as the extension's PILL_WORDMARK_SVG draws them, in a 1591 by 1000 box. */
-        val WORDMARK: Path by lazy {
-            Path().apply {
-                for (d in listOf(
-                    "M444 -702V-664H127V-371H404V-333H127V0H82V-702Z",
-                    "M489 -227H725Q730 -166 779 -166Q797 -166 809.5 -174.5Q822 -183 822 -201Q822 -226 795 -241.5Q768 -257 711 -277Q643 -301 598.5 -324Q554 -347 522 -391Q490 -435 491 -504Q491 -573 526.5 -621.5Q562 -670 623.5 -695Q685 -720 762 -720Q892 -720 968.5 -660Q1045 -600 1049 -491H810Q809 -521 795 -534Q781 -547 761 -547Q747 -547 738 -537.5Q729 -528 729 -511Q729 -487 755.5 -471.5Q782 -456 840 -434Q907 -409 950.5 -386Q994 -363 1026 -322Q1058 -281 1058 -219Q1058 -154 1026 -102.5Q994 -51 933 -22Q872 7 788 7Q661 7 578.5 -52.5Q496 -112 489 -227Z",
-                    "M1095.8 -660.2L1359.9 -660.2C1478.7 -660.2 1557.9 -594.2 1557.9 -488.5C1557.9 -409.3 1505.1 -356.5 1425.9 -336.7C1518.3 -323.5 1571.1 -264.1 1571.1 -171.7C1571.1 -66 1491.9 0 1359.9 0L1095.8 0Z",
-                )) addPath(PathParser.createPathFromPathData(d))
-                // The viewBox starts at y = -806.
-                offset(0f, 806f)
-            }
+/** The wordmark's outlines, as the extension's PILL_WORDMARK_SVG draws them, in a 1591 by 1000 box. */
+internal object Wordmark {
+    val PATH: Path by lazy {
+        Path().apply {
+            for (d in listOf(
+                "M444 -702V-664H127V-371H404V-333H127V0H82V-702Z",
+                "M489 -227H725Q730 -166 779 -166Q797 -166 809.5 -174.5Q822 -183 822 -201Q822 -226 795 -241.5Q768 -257 711 -277Q643 -301 598.5 -324Q554 -347 522 -391Q490 -435 491 -504Q491 -573 526.5 -621.5Q562 -670 623.5 -695Q685 -720 762 -720Q892 -720 968.5 -660Q1045 -600 1049 -491H810Q809 -521 795 -534Q781 -547 761 -547Q747 -547 738 -537.5Q729 -528 729 -511Q729 -487 755.5 -471.5Q782 -456 840 -434Q907 -409 950.5 -386Q994 -363 1026 -322Q1058 -281 1058 -219Q1058 -154 1026 -102.5Q994 -51 933 -22Q872 7 788 7Q661 7 578.5 -52.5Q496 -112 489 -227Z",
+                "M1095.8 -660.2L1359.9 -660.2C1478.7 -660.2 1557.9 -594.2 1557.9 -488.5C1557.9 -409.3 1505.1 -356.5 1425.9 -336.7C1518.3 -323.5 1571.1 -264.1 1571.1 -171.7C1571.1 -66 1491.9 0 1359.9 0L1095.8 0Z",
+            )) addPath(PathParser.createPathFromPathData(d))
+            // The viewBox starts at y = -806.
+            offset(0f, 806f)
         }
     }
 }

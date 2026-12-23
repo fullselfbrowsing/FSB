@@ -67,15 +67,24 @@ class OneScreenTest {
     }
 
     @Test
-    fun onboardingSmallPagesFitAsDrawn() {
-        // Phase 12 (D-10): the five steps on the design's 360 x 640 Small pages, at density 1. The space is the screen
-        // less the layer's padding, 68 over and 74 under (116 under on Done); the width is 360 less 36 and 24 (36 and 36
-        // on Welcome and Done). Each height is the step's own as the Small export lays it out.
-        assertEquals(.923f, fitSize(498, 288, .6f) { 539 }!!, .002f)
-        assertEquals(.731f, fitSize(498, 300, .6f) { 681 }!!, .002f)
-        assertEquals(.726f, fitSize(498, 300, .6f) { 686 }!!, .002f)
-        assertEquals(.741f, fitSize(498, 300, .6f) { 672 }!!, .002f)
-        assertEquals(.843f, fitSize(456, 288, .6f) { 541 }!!, .002f)
+    fun onboardingStepsScaleAsTheSmallPagesDraw() {
+        // Phase 12 (D-10, review CR-01): the five steps on the design's 360 x 640 Small pages, at density 1. The space is
+        // the screen less the layer's padding, 68 over and 74 under (116 under on Done): 498, and 456 on Done. The width
+        // is 360 less 36 and 24 (36 and 36 on Welcome and Done): 300, and 288. The design's own are 384 less the same:
+        // 324, and 312. Each column's height depends on the width it is laid out at: at 288 and 300 it is the picture's
+        // own (its space over its scale), and it drops where the words wrap less.
+        assertEquals(.923f, planeScale(498, 288, 312, .6f) { if (it >= 312) 460 else 522 }!!, .002f)
+        assertEquals(.731f, planeScale(498, 300, 324, .6f) { when { it >= 400 -> 639; it >= 314 -> 663; else -> 681 } }!!, .002f)
+        assertEquals(.726f, planeScale(498, 300, 324, .6f) { if (it >= 402) 668 else 686 }!!, .002f)
+        assertEquals(.741f, planeScale(498, 300, 324, .6f) { if (it >= 309) 638 else 672 }!!, .002f)
+        assertEquals(.843f, planeScale(456, 288, 312, .6f) { 541 }!!, .002f)
+        // Skipped, Done fits at 288 and is still drawn at the width's share, as Welcome is.
+        assertEquals(.923f, planeScale(456, 288, 312, .6f) { 423 }!!, .002f)
+        // The design's own 384 x 832, and a wider phone: full size.
+        assertEquals(1f, planeScale(690, 324, 324, .6f) { 663 }!!, 0f)
+        assertEquals(1f, planeScale(690, 351, 324, .6f) { 640 }!!, 0f)
+        // Too tall even at the smallest: null, and the plane scrolls.
+        assertNull(planeScale(300, 300, 324, .6f) { 1000 })
     }
 
     @Test

@@ -847,7 +847,7 @@ class VaultSafetyTest {
             .substringBefore("if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {")
         assertTrue(touch.contains("val localApproval = app == packageName &&\n" +
             "                (gateVisible || ConfirmationActivity.isShowing() || ReplyGrantActivity.isShowing() ||\n" +
-            "                    ConsentActivity.showing || PairScanActivity.showing)"))
+            "                    ConsentActivity.showing)"))
         assertTrue(touch.indexOf("val localApproval") < touch.indexOf("if (!tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent("))
         // Every prompt the tab opens, an operation's on a vault not yet updated, a move's and the update's, is
         // counted while it shows, and ends in its callback and when it fails to open.
@@ -869,8 +869,8 @@ class VaultSafetyTest {
         assertTrue(service.contains("client.privateSurfaceWords = { privateSurfaceWords() }"))
         val words = service.substringAfter("private fun privateSurfaceWords(): ResultWords.Words {").substringBefore("\n    }\n")
         assertTrue(words.contains("val fillAlone = vault.busy && !VaultSurface.visible && !capabilities.busy && approvedAction == null &&"))
-        for (screen in listOf("!ReplyGrantActivity.isShowing()", "!ConsentActivity.showing", "!PairScanActivity.showing",
-            "!PairScanActivity.awaitingCameraPermission", "!ConsentActivity.awaitingNotificationPermission")) {
+        for (screen in listOf("!ReplyGrantActivity.isShowing()", "!ConsentActivity.showing",
+            "!ConsentActivity.awaitingCameraPermission", "!ConsentActivity.awaitingNotificationPermission")) {
             assertTrue(screen, words.contains(screen))
         }
         assertTrue(words.contains("fillAlone -> ResultWords.VAULT_FILL"))
@@ -880,7 +880,7 @@ class VaultSafetyTest {
         assertTrue(own.contains("val vaultHolds = vault.busy || VaultSurface.prompting ||\n            (VaultSurface.visible && VaultLock.state.value != LockState.Locked)"))
         assertTrue(own.contains("val held = vaultHolds || "))
         for (screen in listOf("gateVisible", "ConfirmationActivity.isShowing()", "approvedAction != null", "capabilities.busy",
-            "ReplyGrantActivity.isShowing()", "PairScanActivity.showing", "PairScanActivity.awaitingCameraPermission",
+            "ReplyGrantActivity.isShowing()", "ConsentActivity.awaitingCameraPermission",
             "ConsentActivity.awaitingNotificationPermission", "protectedSession.ownScreenShowing")) {
             assertTrue(screen, own.contains(screen))
         }

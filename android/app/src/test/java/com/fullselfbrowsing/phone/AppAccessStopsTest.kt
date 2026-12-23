@@ -19,13 +19,15 @@ class AppAccessStopsTest {
         val block = service.substringAfter("if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {")
             .substringBefore("\n        }\n")
         assertTrue(block, block.contains("badge.suppress(pkg == packageName"))
-        // FSB's own screens hold the pill back by their flags as well, and each asks again once it has closed.
-        assertTrue(block, block.contains("ConsentActivity.showing || PairScanActivity.showing"))
-        for (screen in listOf("ConsentActivity", "PairScanActivity")) {
-            val stop = repoFile("$MAIN/shell/$screen.kt").substringAfter("override fun onStop() {").substringBefore("\n    }\n")
-            assertTrue(screen, stop.contains("if (!isChangingConfigurations) PhoneAccessibilityService.active?.ownScreenClosed()"))
-            assertTrue(screen, stop.indexOf("showing = false") in 0 until stop.indexOf("ownScreenClosed()"))
-        }
+        // FSB's own screen holds the pill back by its flag as well, and asks again once it has closed. The onboarding,
+        // pairing included, is inside ConsentActivity (Phase 12, D-01), the one screen with this flag.
+        assertTrue(block, block.contains("ConsentActivity.showing || locked()"))
+        val stop = repoFile("$MAIN/shell/ConsentActivity.kt").substringAfter("override fun onStop() {").substringBefore("\n    }\n")
+        assertTrue(stop, stop.contains("if (!isChangingConfigurations) PhoneAccessibilityService.active?.ownScreenClosed()"))
+        // The stop counts only this instance out, so another one started in front still holds the pill back, and the
+        // service asks again after it. The count itself is StartedScreensTest's (review WR-56 and IN-59).
+        assertTrue(stop, stop.indexOf("screens.stopped()") in 0 until stop.indexOf("ownScreenClosed()"))
+        assertFalse(stop, stop.contains("showing = false"))
         for (gone in listOf("stopAgent(", "selfDisabled", "AppAccess.", ".permissioncontroller")) {
             assertFalse("the window-state block still holds $gone", block.contains(gone))
         }
@@ -48,7 +50,7 @@ class AppAccessStopsTest {
         assertFalse(service.contains("AppAccess.NO_GO"))
         // FSB's own permission asks still count as a device screen, so the agent cannot act on the dialog (A-04).
         val visible = service.substringAfter("private fun deviceUiVisible(): Boolean =").substringBefore("\n\n")
-        assertTrue(visible, visible.contains("PairScanActivity.awaitingCameraPermission"))
+        assertTrue(visible, visible.contains("ConsentActivity.awaitingCameraPermission"))
         assertTrue(visible, visible.contains("ConsentActivity.awaitingNotificationPermission"))
     }
 

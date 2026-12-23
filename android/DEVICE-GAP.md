@@ -755,6 +755,150 @@ On 2026-12-21, quick task 261221-i94 made the Overview fit the screen without sc
 4. TalkBack goes through the page in order and its frame sits on the part it reads, while the page is drawn smaller.
 5. Save a session to the gallery and go to the Overview while it saves: the message is under the line below Kill, and nothing is covered.
 
+## Phase 12: the onboarding
+
+On 2026-12-22 the owner's onboarding of that day replaced the pairing page, the scanner and the Review page. It has five steps on one stage: Welcome, Access, Pair, Allow and Done. It was run on the Android 15 emulator only, at 384 x 832 and 360 x 640 dp, in dark and light, and each state was compared with the design's pictures. Nothing was installed on the owner's S24 Ultra or any other phone.
+
+Older checks above name things as they were then. The pairing page, the scanner (PairScanActivity) and the Review page are gone. A pairing is now the onboarding's Pair and Allow steps. They open from Overview's Pair, the Stopped screen's Pair again, and Help's Guided setup, which opens at Welcome.
+
+**Checked on the emulator:**
+
+- **The states,** each in dark and light against its picture:
+  - Welcome;
+  - Access with FSB off, swiped on too early, and with FSB on;
+  - Pair;
+  - Looking, Code read and a code it cannot use, read through the emulator's virtual camera;
+  - the camera not allowed, turned off for FSB, and failed (on an emulator started with no back camera);
+  - Allow over Wi-Fi and over the cable, Pairing, Code expired and Computer out of reach;
+  - Done after Skip.
+- **Type and spacing.** The headings now keep CSS's line box, and spaced letters sit where CSS puts them, within 1 px. So does the B of the wordmark.
+- **Android's pages.** Open settings opens Android's Accessibility list, App info opens, and the camera question is Android's own.
+- **A small phone.** At 360 x 640 dp, Welcome, Access, Pair, Allow and the skipped Done fit without scrolling. Since the code review (CR-01) they are drawn at the small pictures' own scales. Measured on the emulator:
+
+  | Step | Scale |
+  |------|-------|
+  | Welcome | .923, with its headline in two lines as in the picture |
+  | Access | .733 to .736 |
+  | Pair | .729 |
+  | Allow | .741 |
+  | The skipped Done | .923 |
+
+  The small Done picture shows a paired Done, which the emulator cannot reach.
+- **The flights.** Get started and Code read were compared frame by frame with the motion pictures, as were a half swipe, a swipe before FSB is on, and a thumb on the rail. With Remove animations, Get started fades.
+- **The ways in.**
+  - Skip, then Explore FSB, opens Overview, and the next launch opens there too.
+  - The unpaired Overview's Scan pairing QR opens at Pair with FSB on, and at Access with it off.
+  - Help > Guided setup opens at Welcome, and Back returns to Help.
+  - Settings > Unpair, with a made-up binding, lands on Overview, and so does the next launch.
+- **Right to left.** In Hebrew the rail moves to the left, and the cue's fill grows from the left, as the design's CSS has it.
+- **After the code review,** in two more runs on the same emulator. The final run used the build of `204dd25`.
+  - **Touch.** Every step was tapped through: Get started, Open settings, Continue, Scan code with Android's camera question, Allow pairing, Don't pair while Pairing shows, Skip and Explore FSB. Swipes move between the steps both ways. A swipe forward on Access with FSB off nudges and stays. The rail's ticks act.
+  - **Withdrawing.**
+    - Don't pair during Pairing returns to Pair with nothing left to send.
+    - Back from "Can't find the computer" withdraws too.
+    - Allow pairing with FSB turned off goes to Access.
+  - **Back right after Explore FSB** stays in the onboarding, and the Done that flies away keeps reading "Set up later.".
+  - **The agent notification,** tapped while the onboarding shows, keeps it at the same step.
+  - **The camera question.**
+    - Two quick taps on Scan code open one question.
+    - Dismissing it offers Allow camera.
+    - Two refusals lead to Open settings.
+  - **A window shorter than the design's smallest size** (348 x 312 dp). Welcome, Access, Pair and Allow scroll by touch, and each step's last control ends above the cue and the gesture bar. Pair's whole finder can be brought into view. A scrolled step keeps its offset through a flight there and back, and its taps act.
+  - **At rest,** the drawing matches the first run within .0002 RMSE at 360 x 640 and 384 x 832.
+
+**To check by hand on a phone,** after installing a build of this source:
+
+1. Pair with a real code from `pair_phone`, over the cable and over the same Wi-Fi. The cable mapping is `adb reverse tcp:7225 tcp:7228`, which `pair_phone` with `mode: "usb"` sets up; never map 7225 to 7225 by hand (see docs/android-distribution.md).
+   - The code is read inside Pair.
+   - Allow shows the computer and the link, and Paired plays its accept.
+   - The flight goes to Done, which shows Connection, Computer, Access and Paired until.
+   - Explore FSB lights the wordmark, then opens Overview.
+2. Leave a code to expire on Allow, and scan a used code again. Both show "This code expired", and Scan a fresh code goes back to Pair.
+3. Pair over Wi-Fi with the computer out of reach, on another network or behind a firewall that blocks node. Allow shows "Can't find the computer", with its three facts.
+4. On the S24 (One UI, Android 17):
+   - Samsung's system font is not Roboto. Check the 600 and 800 weights, the headline's fit and the step heights.
+   - Its restricted settings: the "Switch blocked?" line, and App info.
+   - The haptics on Code read and Paired.
+   - The camera's blur-in.
+   - The glow's cost. While animations are on, the glow drifts and redraws every frame, at rest too. On the emulator's software renderer, Welcome at rest drew about 270 to 300 frames in 5 s. Read `adb shell dumpsys gfxinfo com.fullselfbrowsing.phone` on Welcome at rest and during Get started.
+   - Android's own words. The breadcrumb and the switch follow stock Android's names, and One UI names some differently, for example German "Eingabehilfe". Check Access in each language.
+5. API 30, where the camera's blur-in is not drawn. No API 30 image is installed here.
+6. TalkBack through the five steps: the rail's words, the cue, and focus after each flight. In the finder only the camera message is read, and on Allow the countdown is not announced. Then the largest text size at 360 x 640.
+7. Deny the camera twice, then allow it in App info and come back to Pair. With an agent connected, its calls are refused while the camera question shows, and while any step shows.
+8. The states not run on the emulator:
+   - L4, Paired, with its accept;
+   - D1, Done after a pairing;
+   - D2, Explore FSB's glow after a pairing (only the skipped Done's glow was seen);
+   - L3 over Wi-Fi, which the emulator's refused dial ends at once;
+   - P2, P3 and P4 with a real camera, since the emulator's virtual camera shows a room and not the design's stand-in picture. P7 was run on an emulator with no back camera; check it once on a phone whose camera is held by another app.
+9. The other ways in:
+   - Pair again on the Stopped screen opens at Pair, or at Access with FSB off.
+   - An Unpair from each tab lands on Overview.
+   - An Unpair from the computer (`pair --phone --forget`) while the phone is connected lands on Overview (review VG-01). The computer closes the phone at its next send to it, such as the agent's next call, so that is when the phone lands. A phone that was offline at the time is not told.
+      - While it cannot reach the computer, the Overview shows the computer unreachable over Wi-Fi after five failed dials. Over the cable, the header reads Reconnecting.
+      - Once it reaches the computer again, the computer refuses its secret, and the phone dials again every 2 s. The header mostly reads Reconnecting, and no Unreachable card shows, because each socket opens before it is refused.
+      - It stays like this until it is unpaired on the phone. The computer's refusal is the same close a slow handshake gets, so telling the two apart needs a server change. That is the owner's decision (12-HUMAN-UAT.md item 1).
+   - A Safeguard request on a phone that has not finished the onboarding opens Safeguard.
+10. Rebuilds and the known limit:
+    - Switch dark mode while Allow shows: the code and the state stay.
+    - Kill the app's process on Allow: the onboarding comes back on Pair, with nothing read.
+    - Press "Don't pair" while Pairing shows, against a real computer. The pairing is withdrawn (D-24): Pair shows Scan code, and the computer does not list the phone. Back from "Can't find the computer", and Scan a fresh code after "This code expired", withdraw too (X-01). One window cannot be covered without a new frame: if the computer stored the binding just before the phone's close reached it, the computer lists that binding until it expires.
+11. After the code review, the fixes an emulator cannot reach:
+    - Back from a paired Done stays on Allow, and the rail's Pair tick from Done does not fly forward on its own (WR-52).
+    - A code the computer refuses shows "This code expired", not "Can't find the computer" (IN-54). For example, a code already used by another phone, or one spent before the computer restarted.
+    - With the agent paused, a re-pair whose code is not sent keeps the Pause. A code that goes out ends it (IN-56).
+    - Pair with the camera held by another app shows the camera failed, with Try again (WR-55).
+    - Leave FSB in App info, from Pair's Open settings, for more than 10 minutes. The camera question's guard then ends by itself, and agent calls are no longer refused for it (WR-54).
+    - Tap the agent notification while the camera question is open (WR-56).
+    - On Android 11 or 12, while a read code is frozen in the finder, the recent apps card is blank. During those seconds the owner's own screenshot is blocked too (IN-58). No such image is installed here.
+
+**Known and left as they are:**
+
+- The pages the design draws for the story are Android's own and are not built:
+  - the Accessibility list, FSB's switch and the full-control question;
+  - the Restricted setting dialog and App info;
+  - the camera and notification questions;
+  - the "Restricted settings allowed" toast, which Android never reports to an app.
+- The design's stand-in picture in the finder is the live camera.
+- In a window shorter than the design's smallest size, the fixed header, rail and cue draw over a step's scrolled content. A focused control is scrolled clear of them, but no single offset clears both the top and the bottom of Pair's 286 dp finder. The Overview's header scrolls with its page. Doing the same here would make the header jump at every step, because each step keeps its own offset.
+- No native speaker has checked the new translations.
+- Android rounds each letter's advance to a whole pixel, so a long spaced line, such as a 23-letter eyebrow, drifts up to about 5 px from CSS by its end.
+- The camera's frames, the frozen frame, the countdown's figures and the rolling agent name differ from the pictures by nature.
+- A half swipe warms and lifts the cue, as the design's script does. The still picture of it does not.
+- The emulator records with coarse timing, so the flights were matched to the motion pictures by their content, not by the times in their names.
+- The cue's fill grows from the left in right-to-left languages too, as the design's CSS has it. This is an owner's flag in STATE.md.
+- Where a step's content overlaps, the plane's fade showed no difference from the pictures in a light recording of Get started.
+
+## Quick task 261222-me6: the agent on a locked phone, and the privacy screen
+
+On 2026-12-22 this ran on a separate Android 15 emulator (384 x 832 dp, 450 dpi) with a scratch server on its own ports. The owner's S24 was not touched. The app has no switch for the privacy screen yet, so it was turned on in the app's settings file.
+
+**Seen on the emulator, by going through recordings frame by frame:**
+
+- The app does not show at a wake, during a task, in an app switch, with the keyboard up, when the phone is turned, at a touch, at the end, at Kill, or at an unlock with a PIN. The last build was measured with an all-green test app. Twelve wakes in a row let nothing through, and the cover itself lets through 3% at most, as the design's 95.5% does.
+- Two leaks were found that way in the review and closed: the app showed for about 0.2 s while the keyguard went, and for the whole of a turn.
+- Agent screenshots and recording stills show the app, its menus and its dialogs, and the cover does not blink for them.
+- The line, the tab and the pixels match the design's pictures. The loop took 3.36 s, and the design says 3.384 s.
+
+**To check on the S24, after asking the owner:**
+
+1. The phone's own blur behind the cover, and that battery saver makes the cover opaque.
+2. The line in the phone's real rounded corners, and the tab over its gesture bar.
+3. Samsung's lock animation: the app does not show between the touch and the dark screen, also with Always On Display on.
+4. The wake: lock screen, solid black, cover. Once with a PIN typed by hand, and once with Let the agent unlock this phone on.
+5. Kill, and three volume-down presses, during a session. Injected keys did not trigger the chord on the emulator.
+6. Agent screenshots under the cover, in one of Samsung's own apps and in one with a menu open.
+7. The battery and the warmth of the phone over a ten-minute task under the cover, which draws 60 frames a second.
+
+**Not run anywhere:** the refusal of a screenshot on Android 11 to 13 (its unit test passes), and the end after 60 seconds without a call with the cover up. A foldable or a tablet was not tried.
+
+**Known and left as they are:**
+
+- Under the privacy screen, a menu or dialog that was open before the session began is pictured on black, and so is the home screen. The dimming behind a dialog is not drawn.
+- Android's blur has no saturation, and the design asks for 1.4.
+- From before this task: the agent's first snapshot after a wake often describes System UI and not the open app, in 4 of 6 wakes on the build before it and 3 to 5 of 6 on this one. The next snapshot is right.
+- From before this task: without the privacy screen, the line and the tab clear for about 134 ms for each recorded step, as the pill did.
+
 ## Phase 13: Settings
 
 On 2026-12-22 the Settings tab was rebuilt to the owner's design: a home with a live connection card, one page per topic, menus and confirms, and no Save bar, every choice applied on tap. It was built in its own worktree beside Phase 12 and is merged after it (13-CONTEXT D-01). It was run on the Android 15 emulator only: AVD `Medium_Phone_API_35` as a `-read-only` instance on its own port, 5590, at 384 dp wide inside the system bars, in light and dark. The phone held a made-up cable binding, planted with `run-as`, and talked to a throwaway local terminal on 127.0.0.1:7391 that answered pings, reached through `adb reverse tcp:7225 tcp:7391`. Wi-Fi and mobile data were off, and the emulator's settings were put back afterwards. The owner's FSB, the Mac's hub on 7225, any MCP server, the owner's S24 Ultra and any other phone were not touched. The notes, the captures and their RMSE lines are in `.context/settings-check/`, outside git.
@@ -785,7 +929,7 @@ Logged rather than captured or fixed:
 2. The same over the cable, with the reverse that `install --phone` sets up (`adb reverse tcp:7225 tcp:7228`, the phone's 7225 to the computer's cable listener): the address line reads "127.0.0.1:7225 · USB cable", with the ms and the trace as over Wi-Fi.
 3. Pings about every 2 s only while the Settings home or Nearby terminal is on screen and the app is in front; 25 s on the other tabs, on the other Settings pages, with the screen off, and with the app in the background. Overview's calls, the usage figures and Sessions do not count the pings (D-15).
 4. Reconnecting and Disconnected on a real drop, such as the computer's FSB stopped or the Wi-Fi turned off: the card and the trace go grey, then red. Reconnect on the card brings the connection back.
-5. Unpair from Nearby terminal on a real binding: the confirm names the terminal's `pair --phone --forget` command, the toast shows, and the panel lands on Overview (Phase 12 D-02, after the merge).
+5. Unpair from Nearby terminal on a real binding: the confirm names the terminal's `pair --phone --forget` command, the toast shows, and the panel lands on Overview (Phase 12 D-02; see item 19).
 6. TalkBack on every page: page titles and group headings read as headings, Back as "Back", the card as one button naming the terminal and the round trip, menu rows as drop-down lists, menu items as radio buttons, switch rows as switches, and the confirms as panes that take the focus (D-30).
 7. A Samsung phone (One UI): menus open at their rows, a confirm sits over the tab bar, the switches look and move as on the emulator, and the system fonts draw the pages without clipping.
 8. The Notifications switch on Android 13 and later: the first tap asks for the permission; later taps open the app's notification settings; on return the switch shows the system's state.
@@ -797,5 +941,11 @@ Logged rather than captured or fixed:
 14. "This phone" on Nearby terminal, with a real device id: it shows the same `android-` name that `list_browsers` gives the phone on the computer.
 15. The Arabic and CJK names on Language in the phone's own system fonts.
 16. The owner's S24 Ultra on Android 17, only when the owner says so: the menus, the confirms, the language relaunch and the 2 s round trip.
+
+13-16 merged Phase 12's onboarding into this branch (D-01). No emulator run has seen these three flows together, since the Settings check above ran before the merge and Phase 12's ran before Settings changed:
+
+17. Help's Guided setup, from Settings' Help page, opens the onboarding at Welcome, and Back there returns to Settings' Help page.
+18. The not-paired card's Pair, on the Settings home, opens the onboarding at Pair, or at Access while FSB is off in Accessibility.
+19. Unpair from Nearby terminal lands on Overview, and Settings, opened again, shows its home, not Nearby terminal. The same holds for an Unpair from the computer (`pair --phone --forget`) while the phone is connected (Phase 12 VG-01), with Nearby terminal open at the time.
 
 D-04's deep code review and its fixes follow this section's checks and are recorded in `.planning/phases/13-settings/13-REVIEW.md`.

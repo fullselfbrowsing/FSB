@@ -220,6 +220,18 @@ internal class ObItem(val plane: Int, k: Float, val always: Boolean = false) {
 
     /** At depth 0, where the design clears every effect (line 498). */
     val resting: Boolean get() = abs(p) < Depth.REST
+
+    /**
+     * Takes the rest centre and fit the stage measured. True when they changed on an item away from focus: its layer was
+     * drawn with the old ones, as every layer first is before the stage has measured, and must be drawn again (12-10).
+     */
+    fun restAt(cx: Float, cy: Float, fit: Float): Boolean {
+        if (cx == this.cx && cy == this.cy && fit == this.fit) return false
+        this.cx = cx
+        this.cy = cy
+        this.fit = fit
+        return !resting
+    }
 }
 
 /** How a drag ends (`settle()`, lines 558-562). */

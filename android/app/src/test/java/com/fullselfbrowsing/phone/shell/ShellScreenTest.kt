@@ -2,13 +2,22 @@ package com.fullselfbrowsing.phone.shell
 
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import com.fullselfbrowsing.phone.bridge.BridgeClient
+import com.fullselfbrowsing.phone.bridge.DeviceSocket
+import com.fullselfbrowsing.phone.bridge.SocketEvents
+import com.fullselfbrowsing.phone.bridge.TokenStore
 import com.fullselfbrowsing.phone.safety.MemoryPrefs
+import com.fullselfbrowsing.phone.safety.SafetySupervisor
+import okhttp3.Request
+import okhttp3.WebSocket
+import okio.ByteString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.nio.file.Files
 
 /** Quick task 261216-9nc, D-01: the app opens on the control panel when bound, and the panel opens unpaired. */
 class ShellScreenTest {
@@ -16,52 +25,40 @@ class ShellScreenTest {
 
     @Test
     fun everyStateRoutesToItsScreen() {
-        // stopped, QR under review, bound, panel requested -> screen
+        // Phase 12, D-18: stopped, onboarded (or bound), onboarding opened, panel requested -> screen. An opened
+        // onboarding comes first, then Stopped, then the panel; anything else is a first run's onboarding.
         val rows = listOf(
-            listOf(false, false, false, false) to ShellScreen.Pairing,
+            listOf(false, false, false, false) to ShellScreen.Onboarding,
             listOf(false, false, false, true) to ShellScreen.Panel,
-            listOf(false, false, true, false) to ShellScreen.Panel,
-            listOf(false, false, true, true) to ShellScreen.Panel,
-            listOf(false, true, false, false) to ShellScreen.Review,
-            listOf(false, true, false, true) to ShellScreen.Review,
-            listOf(false, true, true, false) to ShellScreen.Review,
-            listOf(false, true, true, true) to ShellScreen.Review,
+            listOf(false, false, true, false) to ShellScreen.Onboarding,
+            listOf(false, false, true, true) to ShellScreen.Onboarding,
+            listOf(false, true, false, false) to ShellScreen.Panel,
+            listOf(false, true, false, true) to ShellScreen.Panel,
+            listOf(false, true, true, false) to ShellScreen.Onboarding,
+            listOf(false, true, true, true) to ShellScreen.Onboarding,
             listOf(true, false, false, false) to ShellScreen.Stopped,
             listOf(true, false, false, true) to ShellScreen.Stopped,
-            listOf(true, false, true, false) to ShellScreen.Stopped,
-            listOf(true, false, true, true) to ShellScreen.Stopped,
-            listOf(true, true, false, false) to ShellScreen.Review,
-            listOf(true, true, false, true) to ShellScreen.Review,
-            listOf(true, true, true, false) to ShellScreen.Review,
-            listOf(true, true, true, true) to ShellScreen.Review,
+            listOf(true, false, true, false) to ShellScreen.Onboarding,
+            listOf(true, false, true, true) to ShellScreen.Onboarding,
+            listOf(true, true, false, false) to ShellScreen.Stopped,
+            listOf(true, true, false, true) to ShellScreen.Stopped,
+            listOf(true, true, true, false) to ShellScreen.Onboarding,
+            listOf(true, true, true, true) to ShellScreen.Onboarding,
         )
         assertEquals(16, rows.map { it.first }.toSet().size)
         for ((state, screen) in rows) {
-            val (stopped, qr, bound, panel) = state
-            assertEquals(state.toString(), screen, shellScreen(stopped, qr, bound, panel))
+            val (stopped, onboarded, opened, panel) = state
+            assertEquals(state.toString(), screen, shellScreen(stopped, onboarded, opened, panel))
         }
+        assertEquals(setOf(ShellScreen.Stopped, ShellScreen.Onboarding, ShellScreen.Panel), ShellScreen.entries.toSet())
     }
 
     @Test
     fun theRulesTabIsReachableWithoutAPairing() {
-        // 600's deferred IN-01: a Safeguard request opens the panel even when the phone is not bound.
-        assertEquals(ShellScreen.Panel, shellScreen(stopped = false, qrUnderReview = false, bound = false, panelRequested = true))
-    }
-
-    @Test
-    fun backReturnsToPairingOnlyWhileUnbound() {
-        // QR under review, panel requested, bound -> Back stays in the app
-        val rows = listOf(
-            Triple(false, false, false) to false,
-            Triple(false, false, true) to false,
-            Triple(false, true, false) to true,
-            Triple(false, true, true) to false,
-            Triple(true, false, false) to true,
-            Triple(true, false, true) to true,
-            Triple(true, true, false) to true,
-            Triple(true, true, true) to true,
-        )
-        for ((state, stays) in rows) assertEquals(state.toString(), stays, backReturns(state.first, state.second, state.third))
+        // 600's deferred IN-01: a Safeguard request opens the panel even on a phone never paired nor onboarded.
+        assertEquals(ShellScreen.Panel, shellScreen(stopped = false, onboarded = false, opened = false, panelRequested = true))
+        // An onboarding an entry point opened still shows until it closes; the panel then opens on Safeguard.
+        assertEquals(ShellScreen.Onboarding, shellScreen(stopped = false, onboarded = false, opened = true, panelRequested = true))
     }
 
     @Test
@@ -98,18 +95,29 @@ class ShellScreenTest {
     fun theShellRoutesThroughShellScreenAndKeepsTheRulesRequest() {
         val consent = repoFile("$shell/ConsentActivity.kt")
         for (expression in listOf(
-            "when (shellScreen(stopped.isNotEmpty(), qr != null, bound, panel))",
-            "BackHandler(backReturns(qr != null, panel, bound))",
-            // A Rules request opens the panel through PanelHold (review B-WR-06), tested below.
-            "LaunchedEffect(rulesRequest) { hold { onRulesRequest(rulesRequest) } }",
-            // The pairing status goes to the panel too, which shows it while unpaired (review WR-03).
-            "ShellScreen.Panel -> ControlPanel(scan, stop, rulesRequest, pairingStatus)",
-            "ShellScreen.Review -> PairingPage(qr, pairFailed, scan) { panel = true }",
-            "ShellScreen.Pairing ->",
-            "Secondary(ConsentCopy.OVERVIEW, half, onClick = openPanel)",
+            // A bound phone never sees the onboarding, even before the onboarded flag's migration has run (D-02).
+            "val screen = shellScreen(stopped.isNotEmpty(), onboarded || bound, opened, panel)",
+            "when (screen) {",
+            // A Safeguard request opens the panel (review B-WR-06).
+            "LaunchedEffect(rulesRequest) { if (rulesRequest > 0) panel = true }",
+            // The onboarding is FSB's own screen and not the panel (D-20).
+            "SideEffect { panelShown = screen == ShellScreen.Panel }",
+            "OnboardingPages(entry, onboarding, actions, focusReady = !splashOn, backLeaves = fromPanel)",
+            // The panel keeps its place under the onboarding; Explore FSB starts it afresh, on Overview (D-03).
+            "panelState.SaveableStateProvider(\"panel\")",
+            "panelState.removeState(\"panel\")",
+            // The Unpair counter goes to the panel, which keeps the last count it took in (D-02).
+            "val unpairs by HandsetState.unpairs.collectAsState()",
+            "ControlPanel(scan, stop, rulesRequest, unpairs) { open(ObStep.Welcome, panelBehind = true) }",
+            "HandsetState.dismiss(this@ConsentActivity)",
             "val stop = { PhoneAccessibilityService.active?.stopAgent(); Unit }",
             "AppAccess.EXTRA_OPEN_RULES",
         )) assertTrue(expression, consent.contains(expression))
+        // Shell() keeps no parameters, and none of the shell's old Unpair bookkeeping. The old class's name is split, so
+        // no file under src names it.
+        assertTrue(consent.contains("private fun Shell() {"))
+        val shellBody = consent.substringAfter("private fun Shell() {").substringBefore("\n    }\n")
+        for (gone in listOf("unpairsSeen", "Panel" + "Hold")) assertFalse(gone, shellBody.contains(gone))
         assertFalse(consent.contains("\"Phone vault\""))
         assertFalse(consent.contains("StopButton"))
         // The Bound page is gone: nothing but the panel shows a bound phone.
@@ -143,10 +151,9 @@ class ShellScreenTest {
             "value = withContext(Dispatchers.IO) { RecordingStore(File(context.filesDir, RecordingStore.DIRECTORY)).totalBytes() }",
             "Text(if (pairedButOff) OverviewCopy.PAIRED_BUT_OFF else OverviewCopy.NOT_PAIRED)",
         )) assertTrue(expression, overview.contains(expression))
-        // A pairing started from the unpaired Overview reports back there (review WR-03).
-        val unpaired = overview.substringAfter("OverviewCopy.NOT_PAIRED)").substringBefore("\n            }\n")
-        assertTrue(unpaired.contains("ConsentCopy.pairingStatus(pairingStatus, pairFailed)"))
-        assertTrue(unpaired.contains("if (status.isNotBlank()) Text(status)"))
+        // Phase 12: a pairing started from the unpaired Overview reports on the onboarding's Allow step, not there.
+        assertFalse(overview.contains("pairingStatus"))
+        assertFalse(panel.contains("pairingStatus"))
         assertFalse(overview.contains("remember { UsageMeter.install("))
         // Not a snapshot that only a resume refreshes.
         assertFalse(panel.contains("{ serviceOn = "))
@@ -159,17 +166,24 @@ class ShellScreenTest {
         val context = object : ContextWrapper(null) {
             override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = prefs
         }
-        val before = HandsetState.bindingVersion.value
-        HandsetState.paired(context, ConsentCopy.agentLabel)
-        assertTrue(HandsetState.bound.value)
-        assertEquals(before + 1, HandsetState.bindingVersion.value)
-        HandsetState.paired(context, ConsentCopy.agentLabel)
-        assertTrue(HandsetState.bound.value)
-        assertEquals(before + 2, HandsetState.bindingVersion.value)
-        HandsetState.stop(context, "Test stop.")
-        HandsetState.dismiss(context)
-        assertFalse(HandsetState.bound.value)
-        assertEquals("", HandsetState.stopped.value)
+        // paired() also sets the process-wide onboarded flag (D-18), which the shell routes on. It is put back, so no
+        // test's outcome depends on the order the tests run in.
+        val onboarded = HandsetState.onboarded.value
+        try {
+            val before = HandsetState.bindingVersion.value
+            HandsetState.paired(context, ConsentCopy.agentLabel)
+            assertTrue(HandsetState.bound.value)
+            assertEquals(before + 1, HandsetState.bindingVersion.value)
+            HandsetState.paired(context, ConsentCopy.agentLabel)
+            assertTrue(HandsetState.bound.value)
+            assertEquals(before + 2, HandsetState.bindingVersion.value)
+            HandsetState.stop(context, "Test stop.")
+            HandsetState.dismiss(context)
+            assertFalse(HandsetState.bound.value)
+            assertEquals("", HandsetState.stopped.value)
+        } finally {
+            HandsetState.onboarded.value = onboarded
+        }
         val panel = repoFile("$shell/ControlPanel.kt")
         assertTrue(panel.contains("produceState<Pair<Long?, Boolean>?>(null, bound, bindingVersion)"))
     }
@@ -248,115 +262,171 @@ class ShellScreenTest {
         assertFalse(overview.contains("currentTimeMillis"))
     }
 
-    /** The shell's three effects on one composition, in the order Shell() declares them. */
-    private fun PanelHold.compose(rulesRequest: Int, bound: Boolean, unpairs: Long) =
-        onRulesRequest(rulesRequest).onBound(bound).onUnpairs(unpairs)
-
-    /** The screen the shell shows for [hold], with no stop reason and no QR under review. */
-    private fun screen(hold: PanelHold, bound: Boolean) = shellScreen(false, false, bound, hold.panel)
-
     @Test
-    fun anUnpairWhileBoundLandsOnThePairingPage() {
-        // Quick task 261216-hhy, answer 12. unpaired() drops bound and moves the counter on together, so the next
-        // composition runs the binding's effect and then the counter's.
-        var hold = PanelHold(panel = false, unpairsSeen = 0).compose(rulesRequest = 0, bound = true, unpairs = 0)
-        assertEquals(ShellScreen.Panel, screen(hold, bound = true))
-        hold = hold.onBound(false).onUnpairs(1)
-        assertEquals(PanelHold(panel = false, unpairsSeen = 1), hold)
-        assertEquals(ShellScreen.Pairing, screen(hold, bound = false))
+    fun anUnpairLandsOnOverviewFromAnyTab() {
+        // D-02: an Unpair from Settings, or from the computer while the phone is connected (review VG-01), moves the
+        // count, and the panel takes in a count above the last one it saw by returning to Overview. A new process starts
+        // the count again from zero, which moves nothing.
+        assertTrue(unpairedSince(1, 0))
+        assertTrue(unpairedSince(4, 3))
+        assertFalse(unpairedSince(3, 3))
+        assertFalse(unpairedSince(0, 5))
+        val panel = repoFile("$shell/ControlPanel.kt")
+        // Saved with the panel, from the count it was first drawn with, so an Unpair from before does not move it.
+        assertTrue(panel.contains("var unpairsSeen by rememberSaveable { mutableStateOf(unpairs) }"))
+        assertTrue(panel.contains("LaunchedEffect(unpairs)"))
+        assertTrue(panel.contains("unpairedSince(unpairs, unpairsSeen)"))
+        val unpaired = panel.substringAfter("unpairedSince(unpairs, unpairsSeen)").substringBefore("unpairsSeen = unpairs")
+        // The Settings pages go back to their home too, so a removed pairing's Nearby terminal page cannot come back.
+        for (step in listOf("watching = null", "settings = settingsPages.settle(settings, SettingsStack.home())", "tab = \"Overview\"")) {
+            assertTrue(step, unpaired.contains(step))
+        }
+        // It never opens the onboarding, and Help is a Settings page now, with no flag of its own.
+        assertFalse(unpaired.contains("guide"))
+        assertFalse(unpaired.contains("helping"))
+        // The stack it sends home is declared above both effects.
+        assertTrue(panel.indexOf("val settingsPages = rememberSaveableStateHolder()") in 0 until panel.indexOf("LaunchedEffect(rulesRequest)"))
+        // Every count is taken in, whether it moved the panel or not.
+        val effect = panel.substringAfter("LaunchedEffect(unpairs) {").substringBefore("\n    }\n")
+        assertTrue(effect.trimEnd().endsWith("unpairsSeen = unpairs"))
+        // Above the player's early return, so an Unpair while a recording plays lands on Overview too.
+        assertTrue(panel.indexOf("LaunchedEffect(unpairs)") in 0 until panel.indexOf("RecordingPlayer(open)"))
+        // Every Unpair ends in unpaired(), which moves the count in one atomic update (review IN-53).
+        val unpairedCall = repoFile("$shell/HandsetState.kt").substringAfter("fun unpaired() {").substringBefore("\n    }\n")
+        assertTrue(unpairedCall.contains("unpairs.update { it + 1 }"))
+        // Two places call it: the service's Unpair, and Settings' own while the service is off (review IN-52).
+        val root = File(System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set"), "android/app/src/main/java")
+        val callers = root.walk().filter { it.isFile && it.readText().contains("HandsetState.unpaired()") }.map { it.name }.toSet()
+        assertEquals(setOf("PhoneAccessibilityService.kt", "SettingsActions.kt"), callers)
+        val service = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt")
+        assertEquals(1, Regex("HandsetState\\.unpaired\\(\\)").findAll(service).count())
+        assertTrue(service.substringAfter("internal fun unpair() {").substringBefore("\n    }\n").contains("HandsetState.unpaired()"))
+        // The service's Unpair is run by Settings, by a pairing withdrawn as it landed (cancelPair), and by the
+        // computer ending the binding while the phone is connected (onBindingEnded, review VG-01). Nothing else does.
+        assertTrue(repoFile("$shell/SettingsActions.kt").contains("service.unpair()"))
+        val runs = service.lines().filter { Regex("""(?<![\w.])unpair\(\)""").containsMatchIn(it) && !it.contains("fun unpair()") }
+        assertEquals(runs.joinToString("\n"), 2, runs.size)
+        assertTrue(runs.joinToString("\n"), runs.any { it.contains("bridge.cancelPair()") })
+        assertTrue(service.substringAfter("client.onBindingEnded = {", "").substringBefore("\n            }\n").contains("unpair()"))
+    }
+
+    /**
+     * Review VG-01: the computer ending the binding while the phone is connected moves the count, so the panel lands on
+     * Overview from any tab. `pair --phone --forget`, or a binding that ran out, closes the binding's socket with 1008,
+     * "Pairing ended", at the computer's next send to the phone. The bridge reports that once, and the service runs its
+     * own Unpair, which ends in HandsetState.unpaired(). The service cannot be built in a JVM test, so those two links
+     * are pinned as text at the end. The rest runs here: the real bridge, the real count and the panel's rule.
+     */
+    @Test
+    fun theComputerEndingTheBindingMovesTheCount() {
+        // HandsetState is one object for the process, so what unpaired() changes is put back afterwards.
+        val flows = listOf(HandsetState.bound, HandsetState.reconnecting, HandsetState.unreachable, HandsetState.pairFailed,
+            HandsetState.pairRefused, HandsetState.waiting, HandsetState.onboarded)
+        val was = flows.map { it.value }
+        val version = HandsetState.bindingVersion.value
+        val unpairs = HandsetState.unpairs.value
+        val dir = Files.createTempDirectory("fsb-computer-unpair").toFile()
+        TokenStore(dir).write("stored-secret", "device-1", Long.MAX_VALUE)
+        val sockets = Sockets()
+        // Where the service's Unpair ends for the panel, as pinned below.
+        val client = BridgeClient(TokenStore(dir), SafetySupervisor(), sockets).apply { onBindingEnded = { HandsetState.unpaired() } }
+        try {
+            HandsetState.bound.value = true
+            HandsetState.onboarded.value = true
+            // A secret the computer does not take is closed with the same code and another reason: a drop, which is
+            // retried and moves nothing.
+            val refused = client.openAuth("device-1", "stored-secret")!!
+            sockets.events().onOpen(refused)
+            sockets.events().onClosed(refused, BridgeClient.BINDING_ENDED_CODE, "authentication failed")
+            assertEquals(unpairs, HandsetState.unpairs.value)
+            assertTrue(client.reconnectScheduled)
+            // Connected again, the computer ends the binding: one Unpair, and the panel returns to Overview.
+            assertTrue(client.reconnectNow())
+            val connected = sockets.last()
+            sockets.events().onOpen(connected)
+            sockets.events().onClosed(connected, BridgeClient.BINDING_ENDED_CODE, BridgeClient.BINDING_ENDED_REASON)
+            assertEquals(unpairs + 1, HandsetState.unpairs.value)
+            assertTrue(unpairedSince(HandsetState.unpairs.value, unpairs))
+            assertFalse(HandsetState.bound.value)
+            assertFalse(client.reconnectScheduled)
+            // It never opens the onboarding: the phone stays onboarded, and the app opens on the panel (D-02).
+            assertTrue(HandsetState.onboarded.value)
+            assertEquals(ShellScreen.Panel, shellScreen(stopped = false, onboarded = HandsetState.onboarded.value, opened = false,
+                panelRequested = false))
+        } finally {
+            client.shutDown()
+            flows.zip(was).forEach { (flow, value) -> flow.value = value }
+            HandsetState.bindingVersion.value = version
+            HandsetState.unpairs.value = unpairs
+            dir.deleteRecursively()
+        }
+        // The two links in the service: the bridge's report runs the service's Unpair, which moves the count.
+        val service = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt")
+        val ended = service.substringAfter("client.onBindingEnded = {", "").substringBefore("\n            }\n")
+        assertTrue(ended, ended.trimEnd().endsWith("unpair()"))
+        assertTrue(service.substringAfter("internal fun unpair() {").substringBefore("\n    }\n").contains("HandsetState.unpaired()"))
     }
 
     @Test
-    fun anUnpairAfterARulesRequestLandsOnThePairingPage() {
-        // Amendment 16: a Safeguard request while bound holds the panel open, and bound going false alone keeps it.
-        var hold = PanelHold(panel = false, unpairsSeen = 0).compose(rulesRequest = 0, bound = true, unpairs = 0)
-        hold = hold.onRulesRequest(1)
-        assertTrue(hold.panel)
-        assertTrue("without the counter, the panel would stay", hold.onBound(false).panel)
-        hold = hold.onBound(false).onUnpairs(1)
-        assertEquals(ShellScreen.Pairing, screen(hold, bound = false))
-    }
-
-    @Test
-    fun anUnpairWithFsbOffLandsOnThePairingPage() {
-        // Amendment 16: with FSB off in Accessibility the phone is never bound, so only the counter moves.
-        var hold = PanelHold(panel = false, unpairsSeen = 0).compose(rulesRequest = 0, bound = false, unpairs = 0)
-        assertEquals(ShellScreen.Pairing, screen(hold, bound = false))
-        // The pairing page opens the panel, as its Rules link does.
-        hold = hold.copy(panel = true)
-        assertEquals(ShellScreen.Panel, screen(hold, bound = false))
-        hold = hold.onUnpairs(1)
-        assertEquals(PanelHold(panel = false, unpairsSeen = 1), hold)
-        assertEquals(ShellScreen.Pairing, screen(hold, bound = false))
-        // A later Rules request still opens the panel.
-        assertTrue(hold.onRulesRequest(2).panel)
-    }
-
-    @Test
-    fun aCounterThatStartedAgainWithANewProcessIsTakenInWithoutRouting() {
-        // The last count seen is saved with the screen; the counter lives as long as the process. After process
-        // death the saved 5 meets a counter back at 0: nothing routes, and 0 becomes the count seen.
-        var hold = PanelHold(panel = true, unpairsSeen = 5).compose(rulesRequest = 0, bound = false, unpairs = 0)
-        assertEquals(PanelHold(panel = true, unpairsSeen = 0), hold)
-        assertEquals(ShellScreen.Panel, screen(hold, bound = false))
-        // So the next Unpair, the counter's first, routes.
-        hold = hold.onUnpairs(1)
-        assertEquals(ShellScreen.Pairing, screen(hold, bound = false))
-        // A configuration change brings back the same count, and nothing routes.
-        assertEquals(PanelHold(panel = true, unpairsSeen = 3), PanelHold(panel = true, unpairsSeen = 3).compose(0, false, 3))
-    }
-
-    @Test
-    fun aBindingLetsGoOfAPanelOpenedBeforePairing() {
-        // Bound and Rules-requested on the first composition: the request's effect runs first and the binding's
-        // lets go of it, and the panel shows because the phone is bound; ControlPanel opens its Safeguard tab itself.
-        val first = PanelHold(panel = false, unpairsSeen = 0).compose(rulesRequest = 1, bound = true, unpairs = 0)
-        assertEquals(PanelHold(panel = false, unpairsSeen = 0), first)
-        assertEquals(ShellScreen.Panel, screen(first, bound = true))
-        // So losing the binding, as a Kill or an expiry does, lands on the pairing page.
-        assertEquals(ShellScreen.Pairing, screen(first.onBound(false), bound = false))
-        // A panel opened on the pairing page before pairing is let go once the phone binds.
-        assertFalse(PanelHold(panel = true, unpairsSeen = 0).onBound(true).panel)
-        // An unbound phone keeps a panel the owner opened.
-        assertTrue(PanelHold(panel = true, unpairsSeen = 0).onBound(false).panel)
-    }
-
-    @Test
-    fun theShellRunsItsPanelDecisionsThroughPanelHold() {
-        // One pin that Shell() feeds its three effects, in this order, through PanelHold and keeps what it returns.
+    fun theShellOpensTheOnboardingFromEveryEntryAndHoldsAFirstRunOpen() {
         val consent = repoFile("$shell/ConsentActivity.kt")
         val shellBody = consent.substringAfter("private fun Shell() {").substringBefore("\n    }\n")
-        val effects = Regex("""LaunchedEffect\(rulesRequest\) \{ hold \{ onRulesRequest\(rulesRequest\) \} \}\s+""" +
-            """LaunchedEffect\(bound\) \{ hold \{ onBound\(bound\) \} \}\s+""" +
-            """LaunchedEffect\(unpairs\) \{ hold \{ onUnpairs\(unpairs\) \} \}""")
-        assertTrue(effects.containsMatchIn(shellBody))
-        assertTrue(shellBody.contains("var unpairsSeen by rememberSaveable { mutableStateOf(HandsetState.unpairs.value) }"))
-        assertTrue(Regex("""val next = PanelHold\(panel, unpairsSeen\)\.change\(\)\s+panel = next\.panel\s+unpairsSeen = next\.unpairsSeen""")
-            .containsMatchIn(shellBody))
-        assertTrue(shellBody.indexOf("LaunchedEffect(unpairs)") < shellBody.indexOf("when (shellScreen("))
-        // Shell() keeps no parameters.
-        assertTrue(consent.contains("private fun Shell() {"))
+        // D-01: Overview's Pair and the unpaired scan button open it over the panel at Pair, or at Access while FSB is
+        // off; the stop screen's Pair again does the same with no panel behind it; Guided setup opens it at Welcome.
+        assertTrue(shellBody.contains("val scan = { open(OnboardingFlow.entry(false, fsbOn(this@ConsentActivity)), panelBehind = true) }"))
+        assertTrue(shellBody.contains("open(OnboardingFlow.entry(false, fsbOn(this@ConsentActivity)), panelBehind = false)"))
+        // Opening and closing drop all the onboarding held, so the next opening starts at its own entry.
+        val open = shellBody.substringAfter("fun open(at: ObStep, panelBehind: Boolean) {").substringBefore("\n        }\n")
+        assertTrue(open.trimStart().startsWith("onboarding.reset()"))
+        for (step in listOf("entry = at", "fromPanel = panelBehind", "opened = true")) assertTrue(step, open.contains(step))
+        val close = shellBody.substringAfter("fun close() {").substringBefore("\n        }\n")
+        assertTrue(close.trimStart().startsWith("onboarding.reset()"))
+        assertTrue(close.contains("opened = false"))
+        // Skip with a binding returns to the panel (UD-25), Back from Welcome only when opened from it (D-19), and the
+        // camera's question and App info are the activity's (D-20).
+        for (action in listOf("skip = ::close", "leave = ::close", "explore = { panelState.removeState(\"panel\"); close() }",
+            "askCamera = ::requestCamera", "cameraSettings = ::openCameraSettings")) {
+            assertTrue(action, shellBody.contains(action))
+        }
+        // A first run is held open until Done, after the Safeguard request's effect, which opens the panel instead.
+        val hold = shellBody.substringAfter("LaunchedEffect(screen) {").substringBefore("\n        }\n")
+        assertTrue(hold.contains("if (screen == ShellScreen.Onboarding && !opened && !panel) {"))
+        for (step in listOf("entry = ObStep.Welcome", "fromPanel = false", "opened = true")) assertTrue(step, hold.contains(step))
+        assertTrue(shellBody.indexOf("LaunchedEffect(rulesRequest)") in 0 until shellBody.indexOf("LaunchedEffect(screen)"))
+        // What the shell routes on is saved with the screen. The code never is: it lives in the onboarding's model.
+        for (value in listOf("panel", "opened", "entry", "fromPanel")) {
+            assertTrue(value, Regex("var $value by rememberSaveable \\{").containsMatchIn(shellBody))
+        }
+        assertTrue(consent.contains("private val onboarding by viewModels<OnboardingModel>()"))
+        // The onboarding takes key focus only once the splash has gone, from the first frame (Pitfall 11).
+        assertTrue(consent.contains("SideEffect { splashOn = splashing }"))
+        assertTrue(consent.indexOf("        splashOn = splash\n") in 0 until consent.indexOf("setContent {"))
     }
 
     /**
      * D-29: the Settings pages are a stack the panel keeps beside its tab, with a holder for each page's place. Back
      * pops one page in the host; tapping Settings on a Settings page returns to the home; another tab keeps the page.
-     * A request for Safeguard leaves the player and the pairing page, and keeps the Settings page that was open.
+     * A request for Safeguard leaves the player and keeps the Settings page that was open. Help is a page of the stack,
+     * and its Guided setup, as the not-paired card's Pair, opens the onboarding through the panel's own callbacks
+     * (Phase 12 D-01): nothing is drawn over the panel, since the onboarding is not the panel (Phase 12 D-20).
      */
     @Test
     fun settingsPagesStackInThePanelAndTheTabReturnsHome() {
         val panel = repoFile("$shell/ControlPanel.kt")
         assertTrue(panel.contains("var settings by rememberSaveable(stateSaver = SettingsStack.Saver) { mutableStateOf(SettingsStack.home()) }"))
         assertTrue(panel.contains("val settingsPages = rememberSaveableStateHolder()"))
-        assertTrue(panel.contains("BackHandler(guided) { guided = false }"))
         assertTrue(panel.contains("if (name == \"Settings\" && tab == \"Settings\") settings = settingsPages.settle(settings, SettingsStack.home())"))
+        assertTrue(panel.contains("SettingsHost(settings, settingsPages, { settings = it }, status, binding, now, pairedButOff, scan, guide)"))
+        assertTrue(panel.contains("guide: () -> Unit = {}"))
+        assertFalse(panel.contains("guided"))
         // Each tab keeps its own place on its page.
         assertTrue(panel.contains("val places = TABS.filter { it != \"Settings\" }.associateWith { rememberScrollState() }"))
         // Review IN-07: Settings keeps no place in the panel, and nothing asks for one.
         assertFalse(panel.contains("places.getValue(\"Settings\")"))
         val asked = panel.substringAfter("handledRulesRequests[owner] = rulesRequest").substringBefore("tab = \"Safeguard\"")
-        for (step in listOf("watching = null", "guided = false")) assertTrue(step, asked.contains(step))
+        assertTrue(asked.contains("watching = null"))
         assertFalse(asked.contains("helping"))
+        assertFalse(asked.contains("settings ="))
         // Help is a page of the stack now, so the panel has no Help flag or place of its own (D-25).
         assertFalse(panel.contains("helping"))
         assertFalse(Regex("\\bHELP\\b").containsMatchIn(panel))
@@ -403,5 +473,26 @@ class ShellScreenTest {
     private fun repoFile(relative: String): String {
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
         return File(root, relative).readText()
+    }
+
+    /** The sockets a bridge opens, each kept with its events. Nothing leaves the test. */
+    private class Sockets : DeviceSocket {
+        private val opened = ArrayList<Pair<WebSocket, SocketEvents>>()
+
+        override fun open(url: String, origin: String?, firstFrame: String, events: SocketEvents, pin: String?): WebSocket =
+            Socket().also { opened += it to events }
+
+        fun last(): WebSocket = opened.last().first
+
+        fun events(): SocketEvents = opened.last().second
+    }
+
+    private class Socket : WebSocket {
+        override fun request(): Request = Request.Builder().url("ws://127.0.0.1:7225").build()
+        override fun queueSize(): Long = 0
+        override fun send(text: String): Boolean = true
+        override fun send(bytes: ByteString): Boolean = true
+        override fun close(code: Int, reason: String?): Boolean = true
+        override fun cancel() = Unit
     }
 }

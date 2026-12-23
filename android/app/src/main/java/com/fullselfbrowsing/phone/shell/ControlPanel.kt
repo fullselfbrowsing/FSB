@@ -38,16 +38,16 @@ import kotlinx.coroutines.withContext
 private val handledRulesRequests = WeakHashMap<Any, Int>()
 
 /**
- * The app's home screen while the phone is bound, and open without a pairing too. [rulesRequest] counts the times
- * the activity was asked to open Safeguard (a request notification, or a Grant the service turned away). Only a request
- * this panel has not handled switches to the Safeguard tab, so a later opening of the panel starts on Overview as usual.
- * [pairingStatus] is the last pairing attempt's outcome, which the unpaired Overview shows, since a scan started
- * there comes back to the panel and not to the pairing page (review WR-03). [guide] is the pairing page, which Help's
- * Guided setup shows over the panel: the header's status, then what its Overview button does.
+ * The app's home screen once the onboarding is behind the phone, and open without a pairing too. [rulesRequest] counts
+ * the times the activity was asked to open Safeguard (a request notification, or a Grant the service turned away). Only
+ * a request this panel has not handled switches to the Safeguard tab, so a later opening of the panel starts on Overview
+ * as usual. [unpairs] is `HandsetState.unpairs`: an Unpair this panel has not taken in yet, from Settings or from the
+ * computer while the phone is connected, returns it to Overview from any tab, where the card shows the phone unpaired,
+ * and never opens the onboarding (D-02). [scan] opens the onboarding at Pair, or at Access while FSB is off, and
+ * [guide], Help's Guided setup, opens it at Welcome (D-01).
  */
 @Composable
-internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int = 0, pairingStatus: String = "",
-    guide: @Composable (status: String, toOverview: () -> Unit) -> Unit = { _, _ -> }) {
+internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int = 0, unpairs: Long = 0L, guide: () -> Unit = {}) {
     var tab by rememberSaveable { mutableStateOf("Overview") }
     val context = LocalContext.current
     val bound by HandsetState.bound.collectAsState()
@@ -76,23 +76,36 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
     // A stored binding with time left while FSB is off in Accessibility is not "Not paired" (review IN-01).
     val pairedButOff = OverviewCopy.pairedButOff(bound, serviceOn, binding?.first, binding?.second == true, now)
     var watching by rememberSaveable { mutableStateOf<String?>(null) }
-    var guided by rememberSaveable { mutableStateOf(false) }
+    // The Settings pages (D-29), above the player and the Unpair effect below, which sends them home: leaving the tab,
+    // or the activity being made again, comes back on the page that was open, each page at its place. A choice there is
+    // saved as it is tapped.
+    var settings by rememberSaveable(stateSaver = SettingsStack.Saver) { mutableStateOf(SettingsStack.home()) }
+    val settingsPages = rememberSaveableStateHolder()
+    // The last Unpair this panel took in, saved with it, so an Unpair from before the panel was first drawn does not move it.
+    var unpairsSeen by rememberSaveable { mutableStateOf(unpairs) }
     val owner: Any = LocalActivity.current ?: context
     LaunchedEffect(rulesRequest) {
         if (rulesRequest > (handledRulesRequests[owner] ?: 0)) {
             handledRulesRequests[owner] = rulesRequest
             watching = null
-            guided = false
             tab = "Safeguard"
         }
+    }
+    // An Unpair, from Settings or from the computer while the phone is connected (review VG-01), lands on Overview from
+    // any tab, the player and every Settings page included, also when it came while the onboarding showed over the panel
+    // (D-02). The Settings pages go back to their home, so a removed pairing's Nearby terminal page cannot come back.
+    // Every count is taken in, a lower one after a new process too, which moves nothing.
+    LaunchedEffect(unpairs) {
+        if (unpairedSince(unpairs, unpairsSeen)) {
+            watching = null
+            settings = settingsPages.settle(settings, SettingsStack.home())
+            tab = "Overview"
+        }
+        unpairsSeen = unpairs
     }
     // Above the player, so returning from it keeps the list where it was. Each tab keeps its own place. Settings is
     // not among them: SettingsHost gives each of its pages a scroll of its own (D-29).
     val places = TABS.filter { it != "Settings" }.associateWith { rememberScrollState() }
-    // The Settings pages (D-29), above the player and the guided page too: leaving the tab, or the activity being made
-    // again, comes back on the page that was open, each page at its place. A choice there is saved as it is tapped.
-    var settings by rememberSaveable(stateSaver = SettingsStack.Saver) { mutableStateOf(SettingsStack.home()) }
-    val settingsPages = rememberSaveableStateHolder()
     // Above the player too: a session swiped away can come back while another is watched.
     val bin = remember { SessionBin() }
     UndoTime(bin)
@@ -104,15 +117,7 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
         return
     }
     val status = overviewStatus(bound, reconnecting, paused, pairedButOff, waiting)
-    // Back goes from the pairing page to the Help page that opened it. Back between the Settings pages is SettingsHost's.
-    BackHandler(guided) { guided = false }
-    if (guided) {
-        guide(status) {
-            guided = false
-            tab = "Overview"
-        }
-        return
-    }
+    // Back between the Settings pages, Help among them, is SettingsHost's.
     val cover = remember { PanelCover() }
     val over = cover.content
     // Under a cover the panel is out of reach, for TalkBack too.
@@ -129,12 +134,11 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
             Box(Modifier.weight(1f)) {
                 // The Overview is one screen: what shows how the phone is doing, and stops the agent, is never below the fold.
                 if (tab == "Overview") OneScreen(places.getValue(tab), { Header(status) }) {
-                    Overview(bound, paused, reconnecting, pairFailed, unreachable, agent, pairingStatus,
-                        binding, pairedButOff, now, scan, stop)
+                    Overview(bound, paused, reconnecting, pairFailed, unreachable, agent, binding, pairedButOff, now, scan, stop)
                 }
                 // Settings draws its own scrolling pages, each with its own header, so it is not nested in the column below.
-                else if (tab == "Settings") SettingsHost(settings, settingsPages, { settings = it }, status, binding, now,
-                    pairedButOff, scan) { guided = true }
+                // Help's Guided setup and the not-paired card's Pair open the onboarding (D-01).
+                else if (tab == "Settings") SettingsHost(settings, settingsPages, { settings = it }, status, binding, now, pairedButOff, scan, guide)
                 else Column(Modifier.fillMaxSize().verticalScroll(places.getValue(tab)).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Header(status)

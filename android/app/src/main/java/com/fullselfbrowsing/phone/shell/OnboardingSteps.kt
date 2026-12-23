@@ -29,6 +29,7 @@ import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -424,7 +425,32 @@ private fun NotificationsSwitch(item: ObItem, shows: Boolean, tap: () -> Unit) {
 }
 
 /** What Done shows of the binding (D-17): the computer's address over Wi-Fi, null over USB, and its last day. */
-private data class DoneSetup(val link: String?, val until: LocalDate?)
+internal data class DoneSetup(val link: String?, val until: LocalDate?)
+
+/** What Done shows: skipped or paired, whether FSB is on, whether Explore FSB was pressed, and the binding read for it. */
+internal data class DoneLook(val skipped: Boolean, val on: Boolean, val opened: Boolean, val setup: DoneSetup) {
+    companion object {
+        fun of(flow: Onboarding, setup: DoneSetup): DoneLook = DoneLook(flow.skipped, flow.on, flow.opened, setup)
+    }
+}
+
+/**
+ * Done off focus (review DF-01): while Done is the step it shows the flow as it is, and while it is not, what it last
+ * showed as the step, until it is the step again. So a Done left flies away as it was: Back from a skipped Done clears
+ * the skip at once, and the plane going away still says "Set up later.", not the paired Done's words. Before Done was
+ * ever the step, it shows the flow as it is.
+ */
+internal class DoneHeld {
+    private var last: DoneLook? = null
+
+    /** What Done shows, given [now], what the flow says, and whether Done is the step, [current]. */
+    fun look(current: Boolean, now: DoneLook): DoneLook = if (current) now else last ?: now
+
+    /** Once a frame with [now] is applied: kept as what Done last showed as the step. */
+    fun drawn(current: Boolean, now: DoneLook) {
+        if (current) last = now
+    }
+}
 
 /**
  * Done (`.layer.end`, lines 354-381; D-03, D-17, D1-D3): the badge, the heading and the lead, then the setup as two
@@ -436,8 +462,6 @@ private data class DoneSetup(val link: String?, val until: LocalDate?)
 @Composable
 internal fun DoneStep(host: OnboardingHost, actions: OnboardingActions) {
     val flow = host.flow
-    val skipped = flow.skipped
-    ObPaneTitle(if (skipped) OnboardingCopy.LATER_TITLE else OnboardingCopy.DONE_TITLE)
     val context = LocalContext.current
     // The binding's purpose, dial and expiry, read off the main thread on every pairing and every Unpair. Only these:
     // the token and the binding's secret are never read here (T-12-14).
@@ -450,7 +474,17 @@ internal fun DoneStep(host: OnboardingHost, actions: OnboardingActions) {
             DoneSetup(link, until)
         }
     }
-    ExploreHold(flow.opened, actions)
+    // Off focus, Done shows what it last showed as the step, so it flies away as it was (review DF-01).
+    val current = flow.step == ObStep.Done
+    val now = DoneLook.of(flow, setup)
+    val held = remember { DoneHeld() }
+    val look = held.look(current, now)
+    SideEffect { held.drawn(current, now) }
+    val skipped = look.skipped
+    ObPaneTitle(if (skipped) OnboardingCopy.LATER_TITLE else OnboardingCopy.DONE_TITLE)
+    // Every plane stays composed: the hold is cancelled the moment Done stops being the step (review WR-01). It goes by
+    // the flow, not by what Done shows.
+    ExploreHold(flow.opened && flow.step == ObStep.Done, actions)
     val badge = rememberFlight(0f)
     val title = rememberFlight(.1f)
     val lead = rememberFlight(.2f)
@@ -464,17 +498,17 @@ internal fun DoneStep(host: OnboardingHost, actions: OnboardingActions) {
         DoneBadge(badge, skipped)
         ObHeading(if (skipped) OnboardingCopy.LATER_TITLE else OnboardingCopy.DONE_TITLE, ObDisplay.End, Modifier.flies(title))
         ObLead(if (skipped) OnboardingCopy.LATER_LEAD else OnboardingCopy.DONE_LEAD, Modifier.flies(lead), centred = true)
-        if (skipped) LaterGroups(flow.on) else SetupGroups(setup)
+        if (skipped) LaterGroups(look.on) else SetupGroups(look.setup)
         ObGo(
-            if (flow.opened) OnboardingCopy.RUNNING else OnboardingCopy.EXPLORE,
+            if (look.opened) OnboardingCopy.RUNNING else OnboardingCopy.EXPLORE,
             cta,
             Modifier.padding(top = 34.dp),
-            state = if (flow.opened) GoState.Done else GoState.Ready,
-            leading = if (flow.opened) null else COMPASS,
+            state = if (look.opened) GoState.Done else GoState.Ready,
+            leading = if (look.opened) null else COMPASS,
         ) { host.update { it.open() } }
         if (!skipped) MoreLine()
     }
-    VastMark(flow.opened)
+    VastMark(look.opened)
     VersionMeta()
 }
 
@@ -488,7 +522,7 @@ private val VERSION_MARK = ObIcon(R.drawable.ic_ob_version, 8.dp)
 
 /**
  * Explore FSB's hold (D-03, R-4, UD-18): 1.4 s after it is pressed, calm or not, the host's Explore, the newest it was
- * given.
+ * given. It ends unopened if [opened] turns false first, as it does when the step leaves Done.
  */
 @Composable
 private fun ExploreHold(opened: Boolean, given: OnboardingActions) {
@@ -589,7 +623,7 @@ private fun RowScope.SetupGroup(label: String, item: ObItem, value: @Composable 
     ) {
         BasicText(
             label.uppercase(Words.locale),
-            Modifier.fillMaxWidth().clearAndSetSemantics { text = AnnotatedString(label) },
+            Modifier.fillMaxWidth().clearAndSetSemantics { text = AnnotatedString(label) }.cssSpacing(11.sp, .18f, .5f),
             style = obText(11.sp, 14.sp, FontWeight.W600, .18f, color = palette.muted, align = TextAlign.Center),
         )
         Spacer(Modifier.padding(top = 10.dp, bottom = 11.dp).size(24.dp, 1.5.dp).background(palette.primary, RoundedCornerShape(2.dp)))
@@ -672,7 +706,21 @@ private fun VastMark(opened: Boolean) {
                     }
                 },
             contentAlignment = Alignment.TopCenter,
-        ) { ObMark(224.dp, Color(CssMotion.mix(dim, bright, lit.floatValue)), described = false) }
+        ) {
+            // The mark is drawn in one colour and given its colour in draw, where SrcIn keeps only the letters' cover, so
+            // the light-up redraws it each frame without recomposing it (review WR-03). That one colour is `ink`, so the
+            // letters' edges are the ones the resting mark had. The layer is as wide as the box, so it cuts off no more.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(Color(CssMotion.mix(dim, bright, lit.floatValue)), blendMode = BlendMode.SrcIn)
+                    },
+                contentAlignment = Alignment.TopCenter,
+            ) { ObMark(224.dp, palette.ink, described = false) }
+        }
     }
 }
 

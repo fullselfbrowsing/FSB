@@ -212,8 +212,8 @@ internal fun TerminalPage(
         ConfirmPanel(SettingsCopy.UNPAIR_TITLE, SettingsCopy.unpairBody(SettingsCopy.terminalName(deviceId), serviceOn, bound),
             SettingsCopy.UNPAIR_CONFIRM, cancel = { asking = false }) {
             asking = false
-            // On the main thread, as before. The panel then follows HandsetState.unpairs; after the Phase 12 merge
-            // that lands on Overview (Phase 12 D-02).
+            // On the main thread, as before. The panel then returns to Overview through HandsetState.unpairs (Phase 12
+            // D-02).
             SettingsActions.unpair(context)
             Toast.makeText(app, SettingsCopy.UNPAIRED, Toast.LENGTH_SHORT).show()
             unpaired()

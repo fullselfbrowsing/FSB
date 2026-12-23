@@ -12,6 +12,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 
 class HandsetStateTest {
     private val prefs = MemoryPrefs()
@@ -26,6 +28,7 @@ class HandsetStateTest {
     private val bound = HandsetState.bound.value
     private val reconnecting = HandsetState.reconnecting.value
     private val pairFailed = HandsetState.pairFailed.value
+    private val pairRefused = HandsetState.pairRefused.value
     private val unreachable = HandsetState.unreachable.value
     private val paused = HandsetState.paused.value
     private val stopped = HandsetState.stopped.value
@@ -39,6 +42,7 @@ class HandsetStateTest {
         HandsetState.bound.value = bound
         HandsetState.reconnecting.value = reconnecting
         HandsetState.pairFailed.value = pairFailed
+        HandsetState.pairRefused.value = pairRefused
         HandsetState.unreachable.value = unreachable
         HandsetState.paused.value = paused
         HandsetState.stopped.value = stopped
@@ -65,6 +69,7 @@ class HandsetStateTest {
         HandsetState.reconnecting.value = true
         HandsetState.unreachable.value = true
         HandsetState.pairFailed.value = true
+        HandsetState.pairRefused.value = true
         HandsetState.waiting.value = true
         HandsetState.stopped.value = "Stopped from the notification."
         HandsetState.agent.value = "Codex"
@@ -77,12 +82,38 @@ class HandsetStateTest {
         assertFalse(HandsetState.reconnecting.value)
         assertFalse(HandsetState.unreachable.value)
         assertFalse(HandsetState.pairFailed.value)
+        assertFalse(HandsetState.pairRefused.value)
         assertFalse(HandsetState.waiting.value)
         assertEquals(version + 1, HandsetState.bindingVersion.value)
         assertEquals(count + 1, HandsetState.unpairs.value)
         // A stop's reason and the agent's name are not the pairing's to clear.
         assertEquals("Stopped from the notification.", HandsetState.stopped.value)
         assertEquals("Codex", HandsetState.agent.value)
+    }
+
+    @Test fun pairingsAndUnpairsOnSeveralThreadsLoseNoCount() {
+        // Review IN-53: paired() runs on OkHttp's reader thread and unpaired() on the observation thread or a worker, so
+        // each counter moves on in one atomic update and no bump is lost.
+        val version = HandsetState.bindingVersion.value
+        val count = HandsetState.unpairs.value
+        val rounds = 5_000
+        val start = CountDownLatch(1)
+        val threads = (0 until 8).map { i ->
+            // Each pairing thread writes its own preferences, so only the counters are shared.
+            val own = object : ContextWrapper(null) {
+                private val mine = MemoryPrefs()
+                override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = mine
+                override fun getFilesDir(): File = dir
+            }
+            thread {
+                start.await()
+                repeat(rounds) { if (i % 2 == 0) HandsetState.paired(own, ConsentCopy.agentLabel) else HandsetState.unpaired() }
+            }
+        }
+        start.countDown()
+        threads.forEach { it.join() }
+        assertEquals(version + 8L * rounds, HandsetState.bindingVersion.value)
+        assertEquals(count + 4L * rounds, HandsetState.unpairs.value)
     }
 
     @Test fun everyUnpairMovesTheCounterEvenWhenAlreadyUnbound() {
@@ -126,12 +157,26 @@ class HandsetStateTest {
         HandsetState.restore(context)
         assertTrue(prefs.getBoolean("onboarded", false))
         assertTrue(HandsetState.onboarded.value)
-        // An Unpair deletes the binding. The flag it was counted by stays, so the app goes on opening on Overview.
-        assertTrue(File(dir, KillSwitch.SESSION_FILE).delete())
+        // An Unpair, or Kill, strips the binding's secret and keeps the rest (review IN-51). The flag it was counted by
+        // stays, so the app goes on opening on Overview.
+        KillSwitch.revoke(dir)
+        assertEquals(null, TokenStore(dir).readSecret())
+        assertEquals("d", TokenStore(dir).readDeviceId())
         HandsetState.onboarded.value = false
         HandsetState.restore(context)
         assertTrue(prefs.getBoolean("onboarded", false))
         assertTrue(HandsetState.onboarded.value)
+    }
+
+    @Test fun aBindingUnpairedBeforeTheFlagExistedDoesNotCount() {
+        // D-18 counts a live binding only, one that still has its secret. A phone unpaired before the flag existed kept
+        // its device id and lost its secret, so it opens on the onboarding once (review IN-51).
+        TokenStore(dir).write("s", "d", 0L)
+        KillSwitch.revoke(dir)
+        HandsetState.onboarded.value = true
+        HandsetState.restore(context)
+        assertFalse(prefs.contains("onboarded"))
+        assertFalse(HandsetState.onboarded.value)
     }
 
     @Test fun restoreWithoutBindingStaysFalse() {

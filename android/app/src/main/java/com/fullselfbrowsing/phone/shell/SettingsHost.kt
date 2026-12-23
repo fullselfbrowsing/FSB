@@ -32,8 +32,8 @@ internal fun SaveableStateHolder.settle(stack: List<SettingsRoute>, next: List<S
 
 /**
  * The Settings tab (D-29): the page on top of [stack], drawn inside [pages] under its own key, so each page keeps its
- * scroll while it is on the stack. ControlPanel holds the stack and the holder beside its tab, above the player and the
- * guided page, so leaving the tab and coming back shows the page that was open, and a language change, which makes the
+ * scroll while it is on the stack. ControlPanel holds the stack and the holder beside its tab, above the player and its
+ * Unpair effect, so leaving the tab and coming back shows the page that was open, and a language change, which makes the
  * activity again, comes back on the same page. [move] stores the next stack.
  *
  * - **Back:** system Back and each page's own Back pop one page. On the home, system Back does what it did before:
@@ -43,10 +43,11 @@ internal fun SaveableStateHolder.settle(stack: List<SettingsRoute>, next: List<S
  * - **What the host reads:** the live connection state, the round trip and its beats, and from the stored binding only
  *   the dial and the device id, off the main thread, again on every pairing and every Unpair. No secret, fingerprint or
  *   expiry is read here: [binding] is the panel's own read, and [now] is the panel's one clock.
- * - **Unpair:** the stack returns to the home here. The panel then follows `HandsetState.unpairs`: today to the pairing
- *   page, and after the Phase 12 merge to Overview (Phase 12 D-02).
- * - [scan] is the panel's scan, which the not-paired card's Pair calls, as Overview's Pair does; [guide] is the panel's
- *   guided setup, which Help's Guided setup opens.
+ * - **Unpair:** the stack returns to the home here. The panel then returns to Overview through `HandsetState.unpairs`
+ *   and sends the stack home again, which also covers an Unpair from the computer (Phase 12 D-02).
+ * - [scan] is the panel's scan, which the not-paired card's Pair calls, as Overview's Pair does: it opens the
+ *   onboarding at Pair, or at Access while FSB is off. [guide], which Help's Guided setup calls, opens the onboarding
+ *   at Welcome (Phase 12 D-01).
  */
 @Composable
 internal fun SettingsHost(

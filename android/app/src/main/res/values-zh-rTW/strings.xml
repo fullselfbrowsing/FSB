@@ -28,28 +28,11 @@
     <string name="status_not_paired">未配對</string>
     <string name="status_fsb_off">FSB 已關閉</string>
     <string name="status_stopped">已停止</string>
-    <string name="status_review">檢查配對</string>
 
-    <string name="consent_what_will_run_text">由程式設計代理操作的無障礙服務。</string>
-    <string name="consent_task_text">透過 stdio 連線的附近程式設計代理。</string>
     <string name="consent_pair_failed">無法在此 Wi-Fi 上連線到電腦。請掃描新的代碼。</string>
-    <string name="consent_reconnecting">手機正在重新連線到已配對的終端機。</string>
-    <string name="consent_allowed_packages_text">在「防護」中設為「自動」的應用程式；在你變更之前，也就是驗證器以外的所有應用程式。除非你將某個應用程式或預設值設為「關閉」或「詢問」，否則不會對代理隱藏其他內容。</string>
-    <string name="consent_duration_text">配對有效期為 60 天，或直到你撤銷為止。</string>
-    <string name="consent_restricted_settings">開啟「應用程式資訊」，輕觸「允許受限制的設定」。這個步驟仍需由你操作。</string>
-    <string name="consent_hero_pair">給你的代理一支真正的*手機。*</string>
-    <string name="consent_hero_review">與 *%1$s* 配對</string>
-    <string name="consent_code_scanned">已掃描代碼</string>
-    <string name="consent_what_will_run">將要執行的內容</string>
-    <string name="consent_task">工作</string>
-    <string name="consent_allowed_packages">允許的套件</string>
-    <string name="consent_duration">時長</string>
     <string name="consent_scan">掃描配對 QR 碼</string>
     <string name="consent_scan_fresh">掃描新的代碼</string>
     <string name="consent_overview">概覽</string>
-    <string name="consent_expired">此配對代碼已過期。</string>
-    <string name="consent_expired_scan_fresh">此配對代碼已過期。請掃描新的代碼。</string>
-    <string name="consent_enable_first">請在代碼過期前，於無障礙設定中啟用 Full Self Browsing。</string>
     <string name="consent_sent">已傳送配對要求。</string>
     <string name="consent_allow">允許配對</string>
     <string name="consent_stopped_title">代理已停止</string>
@@ -61,17 +44,9 @@
     <string name="consent_stops_instructions">螢幕上有針對代理的指示</string>
     <string name="consent_pair_again">重新配對</string>
     <string name="consent_done">完成</string>
-    <string name="consent_hero_scan">掃描配對 *QR 碼*</string>
-    <string name="consent_scan_body">相機會從你的電腦讀取配對代碼。</string>
     <string name="consent_camera_failed">無法啟動相機。</string>
-    <string name="consent_camera_unreadable">掃描器無法讀取相機畫面。請關閉此畫面後再試一次。</string>
-    <string name="consent_code_invalid">此配對代碼無效或已過期。</string>
     <string name="consent_allow_camera">允許使用相機</string>
     <string name="consent_camera_settings">開啟相機權限設定</string>
-    <string name="consent_in_terminal">在你的終端機中</string>
-    <string name="consent_or_ask">或請你的代理配對手機。</string>
-    <string name="consent_code_lasts">代碼約 60 秒後過期。</string>
-    <string name="consent_task_wifi">透過 Wi-Fi 連線的附近程式設計代理，位址為 %1$s。</string>
     <string name="consent_expires_in">代碼將在 %1$d:%2$02d 後過期</string>
     <string name="consent_stop_locked">手機已鎖定。</string>
     <string name="consent_stop_protection">進階保護已啟用。</string>
@@ -841,6 +816,7 @@
     <string name="pill_paused">已暫停 · 等待你操作</string>
     <string name="pill_reconnecting">正在重新連線到終端機</string>
     <string name="pill_touch_to_lock">代理正在工作 · 觸碰即可鎖定</string>
+    <string name="lock_agent_working">代理正在工作</string>
 
     <string name="notice_channel_about">附近的代理可以操作其他應用程式時顯示</string>
     <string name="notice_waiting">等待配對</string>

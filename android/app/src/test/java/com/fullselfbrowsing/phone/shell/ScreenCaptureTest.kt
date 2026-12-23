@@ -10,7 +10,9 @@ import java.io.File
  * The phone's owner can take a screenshot of every screen in the app but the vault, the debug test lock screen and
  * Settings' test PIN while it is shown. The Lock screen PIN is typed and shown only in the Vault tab, under its block;
  * Settings shows only its status (quick task 261216-tr0, plan 2). The agent still cannot capture: its capture is
- * refused in the accessibility service, and the recent apps card is blank.
+ * refused in the accessibility service, and the recent apps card is blank. Before Android 13, which can blank that
+ * card only with FLAG_SECURE, the onboarding's finder is also secure while it holds a frozen pairing code (review
+ * IN-58).
  */
 class ScreenCaptureTest {
     private val shell = "android/app/src/main/java/com/fullselfbrowsing/phone/shell"
@@ -23,7 +25,7 @@ class ScreenCaptureTest {
         val screens = Regex("""<activity\s+android:name="com\.fullselfbrowsing\.phone\.shell\.(\w+)"""")
             .findAll(manifest).map { it.groupValues[1] }.toList()
         assertTrue(screens.containsAll(listOf(
-            "ConsentActivity", "PairScanActivity", "ConfirmationActivity", "ReplyGrantActivity",
+            "ConsentActivity", "ConfirmationActivity", "ReplyGrantActivity",
         )))
         for (screen in screens) {
             val source = repoFile("$shell/$screen.kt").readText()
@@ -35,8 +37,9 @@ class ScreenCaptureTest {
     @Test
     fun theVaultIsTheOnlyScreenTheOwnerCannotCapture() {
         val main = repoFile("android/app/src/main/java")
-        val secure = main.walk().filter { it.isFile && it.readText().contains(secureFlag) }.map { it.name }.toList()
-        assertEquals(listOf("VaultTab.kt"), secure)
+        val secure = main.walk().filter { it.isFile && it.readText().contains(secureFlag) }.map { it.name }.toSet()
+        // RecentsPreview.kt holds the flag only for a frozen pairing code before Android 13 (review IN-58), below.
+        assertEquals(setOf("VaultTab.kt", "RecentsPreview.kt"), secure)
         // Quick task 261216-tr0, plan 2 (P-10): the Lock screen PIN is typed and shown only inside the Vault tab, under
         // its block, dialogs included. Phase 11, step 8, moved its switch there too, so Settings names none of it.
         val shows = main.walk().filter { it.isFile && Regex("""(?<!fun )(UnlockSwitch|DevicePinRow|PinDialogs)\(""").containsMatchIn(it.readText()) }
@@ -47,7 +50,7 @@ class ScreenCaptureTest {
         val tab = repoFile("$shell/VaultTab.kt").readText()
         assertTrue(tab.contains("activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)"))
         assertTrue(tab.contains("onDispose { activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }"))
-        for (screen in listOf("ConsentActivity", "PairScanActivity", "ConfirmationActivity", "ReplyGrantActivity")) {
+        for (screen in listOf("ConsentActivity", "ConfirmationActivity", "ReplyGrantActivity")) {
             assertTrue(screen, repoFile("$shell/$screen.kt").readText().contains(recentsCall))
         }
     }
@@ -61,11 +64,39 @@ class ScreenCaptureTest {
     }
 
     @Test
+    fun beforeAndroid13AFrozenPairingCodeKeepsTheWindowSecure() {
+        // Review IN-58: the code the finder freezes at a read is a live token for up to 60 s, and before Android 13 only
+        // FLAG_SECURE keeps it off the recent apps card. Only there, and only while the frame is held.
+        for (sdk in 30..32) {
+            assertTrue("$sdk", RecentsCard.secure(sdk, held = true))
+            assertFalse("$sdk", RecentsCard.secure(sdk, held = false))
+        }
+        for (sdk in listOf(33, 34, 36, 37)) assertFalse("$sdk", RecentsCard.secure(sdk, held = true))
+        // Added and cleared by the same effect, keyed on whether it is on, so a frame let go, or a Pair step that
+        // leaves, clears it. The activity and the scanner hold no flag of their own.
+        val preview = repoFile("$shell/RecentsPreview.kt").readText()
+        val keep = preview.substringAfter("internal fun KeepCodeOffRecents(held: Boolean) {").substringBefore("\n}\n")
+        assertTrue(keep.contains("val secure = RecentsCard.secure(Build.VERSION.SDK_INT, held)"))
+        assertTrue(keep.contains("DisposableEffect(activity, secure) {\n" +
+            "        if (secure) activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)\n" +
+            "        onDispose { if (secure) activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }"))
+        assertEquals(1, Regex("addFlags\\(").findAll(preview).count())
+        // Held is the frozen frame itself: Found or Bad on Pair, and on its flight to Allow until it is let go.
+        val main = repoFile("android/app/src/main/java")
+        val callers = main.walk().filter { it.isFile && it.readText().contains("KeepCodeOffRecents(held") }.map { it.name }.toSet()
+        assertEquals(setOf("OnboardingPair.kt", "RecentsPreview.kt"), callers)
+        assertTrue(repoFile("$shell/OnboardingPair.kt").readText().contains("    KeepCodeOffRecents(held = model.frozen != null)\n"))
+        for (screen in listOf("ConsentActivity.kt", "OnboardingScanner.kt")) {
+            assertFalse(screen, repoFile("$shell/$screen").readText().contains("FLAG_SECURE"))
+        }
+    }
+
+    @Test
     fun theAgentsCaptureStillRefusesEveryScreen() {
         // Without the secure flag on these screens, these checks alone keep the agent's screenshot off them.
         val service = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/PhoneAccessibilityService.kt").readText()
         val visible = service.substringAfter("private fun deviceUiVisible(): Boolean =").substringBefore("\n\n")
-        for (screen in listOf("vaultSurfaceProtected()", "ReplyGrantActivity.isShowing()", "ConsentActivity.showing", "PairScanActivity.showing")) {
+        for (screen in listOf("vaultSurfaceProtected()", "ReplyGrantActivity.isShowing()", "ConsentActivity.showing")) {
             assertTrue(screen, visible.contains(screen))
         }
         // The confirmation sheet is gateVisible.

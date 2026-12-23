@@ -36,8 +36,13 @@ internal data class Onboarding(
     val pair: PairState = PairState.Idle,
     /** Done was reached by Skip setup for now. */
     val skipped: Boolean = false,
-    /** Explore FSB was tapped on Done (D-03). */
+    /** Explore FSB was tapped on Done (D-03). Every move clears it, so its hold ends when Done does. */
     val opened: Boolean = false,
+    /**
+     * A code was just read, or the pairing just done: Pair or Allow moves on by itself 900 ms later (lines 626 and 630).
+     * Every move clears it, so a step visited again waits for its button (review WR-52).
+     */
+    val advance: Boolean = false,
     /** The step whose nudge the cue shows, or null. */
     val nudge: ObStep? = null,
     /** The rail tick under a sliding finger, or null. */
@@ -67,7 +72,8 @@ internal data class Onboarding(
 
     /**
      * Moves to [target] (lines 600-606). Going to Pair resets a scan that was not read, and going from Allow back to Pair
-     * resets the scan and the pair (the stage resets the clock). Every move clears the nudge.
+     * resets the scan and the pair (the stage resets the clock). Every move clears the nudge, closes Explore FSB, so its
+     * hold does not open the panel over the step moved to (review WR-01), and clears [advance] (review WR-52).
      */
     fun go(target: ObStep): Onboarding = move(target, skipped)
 
@@ -80,7 +86,7 @@ internal data class Onboarding(
             nextScan = ScanState.Idle
             nextPair = PairState.Idle
         }
-        return copy(step = target, nudge = null, scan = nextScan, pair = nextPair, skipped = skipped)
+        return copy(step = target, nudge = null, scan = nextScan, pair = nextPair, skipped = skipped, opened = false, advance = false)
     }
 
     /**
@@ -140,13 +146,43 @@ internal data class Onboarding(
     /** The cue leaves on Done (line 642). The toast that also sent it away is not built (D-11). */
     val cueAway: Boolean get() = step == ObStep.Done
 
-    /** A code was read (line 626): the finder holds it, and the pairing starts over. */
-    fun found(): Onboarding = copy(scan = ScanState.Found, pair = PairState.Idle)
+    /** A code was read (line 626): the finder holds it, the pairing starts over, and Pair moves on by itself. */
+    fun found(): Onboarding = copy(scan = ScanState.Found, pair = PairState.Idle, advance = true)
 
     /** The finder in [state]. A read code goes through [found]. */
     fun scanned(state: ScanState): Onboarding = if (state == ScanState.Found) found() else copy(scan = state)
 
-    fun pairing(state: PairState): Onboarding = copy(pair = state)
+    /**
+     * Allow's pairing in [state]. Paired while Allow shows arms its move on (line 630); anything else disarms it, so a
+     * binding that lands on another step moves nothing by itself (review WR-52). Paired behind a skipped Done makes it
+     * the paired Done, so Done reads the binding that landed there (review CR-51).
+     */
+    fun pairing(state: PairState): Onboarding = copy(
+        pair = state,
+        skipped = skipped && state != PairState.Done,
+        advance = state == PairState.Done && step == ObStep.Allow,
+    )
+
+    /**
+     * Allow's pairing on its answer (line 630, D-16): Paired once a binding sent with it is stored, [paired]; Expired,
+     * as a used code is, when the computer refused the code, [refused] (review IN-54); and Lost when a Wi-Fi pairing
+     * could not reach the computer, [failed]. Only a pairing that was sent takes an answer: one in flight, and one whose
+     * code ran out while it was, which still takes a binding that lands late, so Allow never shows Expired over a live
+     * binding (review CR-51). On any step, as every plane stays composed.
+     */
+    fun answered(paired: Boolean, refused: Boolean, failed: Boolean): Onboarding = when {
+        pair != PairState.Busy && pair != PairState.Expired -> this
+        paired -> pairing(PairState.Done)
+        pair == PairState.Busy && refused -> expire()
+        pair == PairState.Busy && failed -> pairing(PairState.Lost)
+        else -> this
+    }
+
+    /**
+     * Allow pairing with FSB off and no service running, so nothing would send the code (review WR-51): Access asks for
+     * FSB again (D-14). Nothing is sent or saved, and the code read stays, so Pair shows it once FSB is on.
+     */
+    fun fsbOff(): Onboarding = copy(on = false).go(ObStep.Access)
 
     /** The code ran out on Allow (line 672): the pairing is expired and the scan starts over. */
     fun expire(): Onboarding = copy(pair = PairState.Expired, scan = ScanState.Idle)

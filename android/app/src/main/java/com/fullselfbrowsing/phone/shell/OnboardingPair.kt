@@ -87,8 +87,9 @@ private fun cameraGranted(context: Context): Boolean =
  *   info, and on return a camera granted meanwhile goes live.
  *
  * The frozen frame flies with the plane: it is taken when the step leaves Pair mid-scan, and let go once Pair is not
- * current and the stage rests, or when the scan shows no picture (T-12-18). Its pane title is "Just ask your agent"
- * (UD-6).
+ * current and the stage rests, or when the scan shows no picture (T-12-18). Before Android 13 the window is secure while
+ * it is held, so the recent apps card does not keep the code ([KeepCodeOffRecents], review IN-58). Its pane title is
+ * "Just ask your agent" (UD-6).
  */
 @Composable
 internal fun PairStep(host: OnboardingHost, model: OnboardingModel, actions: OnboardingActions) {
@@ -155,13 +156,14 @@ internal fun PairStep(host: OnboardingHost, model: OnboardingModel, actions: Onb
         host.update { it.scanned(ScanState.Fail) }
     }
 
-    // Code read moves on by itself 900 ms later, if Pair and its read still stand (line 626).
-    val advancing = current && scan == ScanState.Found
+    // Code read moves on by itself 900 ms later, if Pair and its read still stand (line 626). Only the read arms it, so
+    // Pair visited again, by Back or the rail, waits for Continue (review WR-52).
+    val advancing = current && scan == ScanState.Found && flow.advance
     LaunchedEffect(advancing) {
         if (!advancing) return@LaunchedEffect
         delay(OnboardingFlow.ADVANCE_MS)
         val now = host.flow
-        if (now.step == ObStep.Pair && now.scan == ScanState.Found) host.next()
+        if (now.step == ObStep.Pair && now.scan == ScanState.Found && now.advance) host.next()
     }
 
     // The picture flies with the plane: leaving Pair mid-scan freezes it while the camera still runs (Pattern 7).
@@ -182,6 +184,9 @@ internal fun PairStep(host: OnboardingHost, model: OnboardingModel, actions: Onb
     LaunchedEffect(current, scan) {
         if (current && scan != ScanState.Found && scan != ScanState.Bad) model.releaseFrame()
     }
+    // Before Android 13 the recent apps card would keep the code the frozen frame shows, so it is secure meanwhile
+    // (review IN-58).
+    KeepCodeOffRecents(held = model.frozen != null)
 
     val button = when (scan) {
         ScanState.Idle -> PairButton(OnboardingCopy.SCAN_CODE, GoState.Ready, leading = SCAN_QR)

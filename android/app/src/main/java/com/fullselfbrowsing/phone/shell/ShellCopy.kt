@@ -28,7 +28,6 @@ internal object ShellCopy {
         "Not paired" -> words(R.string.status_not_paired)
         "FSB off" -> words(R.string.status_fsb_off)
         "Stopped" -> words(R.string.status_stopped)
-        "Review pairing" -> words(R.string.status_review)
         else -> status
     }
 

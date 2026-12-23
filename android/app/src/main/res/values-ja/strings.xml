@@ -28,28 +28,11 @@
     <string name="status_not_paired">未ペア設定</string>
     <string name="status_fsb_off">FSB オフ</string>
     <string name="status_stopped">停止</string>
-    <string name="status_review">ペア設定の確認</string>
 
-    <string name="consent_what_will_run_text">コーディングエージェントが操作するユーザー補助サービスです。</string>
-    <string name="consent_task_text">stdio でつながる近くのコーディングエージェント。</string>
     <string name="consent_pair_failed">この Wi-Fi 上のパソコンに接続できませんでした。新しいコードをスキャンしてください。</string>
-    <string name="consent_reconnecting">スマートフォンがペア設定済みのターミナルに再接続しています。</string>
-    <string name="consent_allowed_packages_text">「保護」で「自動」に設定したアプリ。変更するまでは、認証アプリを除くすべてのアプリです。アプリまたは既定値を「オフ」か「確認」にするまで、ほかにエージェントが使えないものはありません。</string>
-    <string name="consent_duration_text">ペア設定は 60 日間、または取り消すまで有効です。</string>
-    <string name="consent_restricted_settings">「アプリ情報」を開き、「制限付き設定を許可」をタップしてください。この操作は引き続き必要です。</string>
-    <string name="consent_hero_pair">エージェントに本物の *スマートフォン* を。</string>
-    <string name="consent_hero_review">*%1$s* とペア設定</string>
-    <string name="consent_code_scanned">コードをスキャンしました</string>
-    <string name="consent_what_will_run">実行される内容</string>
-    <string name="consent_task">タスク</string>
-    <string name="consent_allowed_packages">許可されるパッケージ</string>
-    <string name="consent_duration">所要時間</string>
     <string name="consent_scan">ペア設定の QR をスキャン</string>
     <string name="consent_scan_fresh">新しいコードをスキャン</string>
     <string name="consent_overview">概要</string>
-    <string name="consent_expired">このペア設定コードは期限切れです。</string>
-    <string name="consent_expired_scan_fresh">このペア設定コードは期限切れです。新しいコードをスキャンしてください。</string>
-    <string name="consent_enable_first">コードの期限が切れる前に、ユーザー補助で Full Self Browsing を有効にしてください。</string>
     <string name="consent_sent">ペア設定のリクエストを送信しました。</string>
     <string name="consent_allow">ペア設定を許可</string>
     <string name="consent_stopped_title">エージェントを停止しました</string>
@@ -61,17 +44,9 @@
     <string name="consent_stops_instructions">画面にエージェントに向けた指示があるとき</string>
     <string name="consent_pair_again">もう一度ペア設定</string>
     <string name="consent_done">完了</string>
-    <string name="consent_hero_scan">ペア設定の *QR* をスキャン</string>
-    <string name="consent_scan_body">カメラがパソコンに表示されたペア設定コードを読み取ります。</string>
     <string name="consent_camera_failed">カメラを起動できませんでした。</string>
-    <string name="consent_camera_unreadable">スキャナーがカメラを読み取れませんでした。この画面を閉じて、もう一度お試しください。</string>
-    <string name="consent_code_invalid">このペア設定コードは無効か、期限切れです。</string>
     <string name="consent_allow_camera">カメラを許可</string>
     <string name="consent_camera_settings">カメラの権限設定を開く</string>
-    <string name="consent_in_terminal">ターミナルで</string>
-    <string name="consent_or_ask">または、エージェントにスマートフォンのペア設定を頼んでください。</string>
-    <string name="consent_code_lasts">コードは約 60 秒で期限切れになります。</string>
-    <string name="consent_task_wifi">%1$s の Wi-Fi でつながる近くのコーディングエージェント。</string>
     <string name="consent_expires_in">コードの期限まで %1$d:%2$02d</string>
     <string name="consent_stop_locked">スマートフォンがロックされました。</string>
     <string name="consent_stop_protection">高度な保護機能が有効です。</string>
@@ -841,6 +816,7 @@
     <string name="pill_paused">一時停止中 · あなたを待っています</string>
     <string name="pill_reconnecting">ターミナルに再接続中</string>
     <string name="pill_touch_to_lock">エージェントが作業中 · タッチでロック</string>
+    <string name="lock_agent_working">エージェントが作業中</string>
 
     <string name="notice_channel_about">近くのエージェントがほかのアプリを操作できる間、表示されます</string>
     <string name="notice_waiting">ペア設定を待っています</string>

@@ -15,7 +15,7 @@ import java.io.File
 /**
  * The Settings host (D-29, D-15): it drops the saved state of every page that leaves the stack, routes each route to its
  * page with no fallback, holds the fast ping for the home and Nearby terminal only, and reads no secret. ControlPanel
- * keeps the stack and the holder above the player and the guided page, with no Save bar and no draft (D-28).
+ * keeps the stack and the holder above the player and the Unpair effect, with no Save bar and no draft (D-28).
  */
 class SettingsHostTest {
     @Test fun settleDropsOnlyThePagesThatLeft() {
@@ -77,15 +77,16 @@ class SettingsHostTest {
     @Test fun thePanelHoldsTheStackAboveThePlayer() {
         val panel = repoFile("$shell/ControlPanel.kt")
         val player = panel.indexOf("RecordingPlayer(open)")
-        val guided = panel.indexOf("if (guided) {")
-        assertTrue(player > 0 && guided > 0)
+        // The Unpair effect sends the stack home, so the stack is declared before it (Phase 12 D-02).
+        val unpaired = panel.indexOf("LaunchedEffect(unpairs)")
+        assertTrue(player > 0 && unpaired > 0)
         for (held in listOf("rememberSaveable(stateSaver = SettingsStack.Saver)", "rememberSaveableStateHolder()")) {
             val at = panel.indexOf(held)
-            assertTrue(held, at in 0 until minOf(player, guided))
+            assertTrue(held, at in 0 until minOf(player, unpaired))
         }
         assertTrue(panel.contains("else if (tab == \"Settings\") SettingsHost("))
         assertTrue(panel.contains("if (name == \"Settings\" && tab == \"Settings\") settings = settingsPages.settle(settings, SettingsStack.home())"))
-        for (gone in listOf("savedSettings", "draft", "helping", "ShellCopy.UNSAVED", "ShellCopy.DISCARD", "ShellCopy.SAVED",
+        for (gone in listOf("savedSettings", "draft", "helping", "guided", "ShellCopy.UNSAVED", "ShellCopy.DISCARD", "ShellCopy.SAVED",
             "ShellCopy.SAVE", "HelpScreen(")) {
             assertFalse(gone, panel.contains(gone))
         }

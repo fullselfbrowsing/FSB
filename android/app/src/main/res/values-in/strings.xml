@@ -28,28 +28,11 @@
     <string name="status_not_paired">Belum tersambung</string>
     <string name="status_fsb_off">FSB nonaktif</string>
     <string name="status_stopped">Dihentikan</string>
-    <string name="status_review">Tinjau penyambungan</string>
 
-    <string name="consent_what_will_run_text">Layanan aksesibilitas yang dikendalikan agen pemrograman.</string>
-    <string name="consent_task_text">Agen pemrograman terdekat melalui stdio.</string>
     <string name="consent_pair_failed">Komputer di Wi-Fi ini tidak dapat dijangkau. Pindai kode baru.</string>
-    <string name="consent_reconnecting">Ponsel sedang menyambung ulang ke terminal yang tersambung.</string>
-    <string name="consent_allowed_packages_text">Aplikasi yang disetel ke Otomatis di Proteksi, yaitu semua aplikasi kecuali aplikasi autentikator sampai Anda mengubahnya. Selain itu, tidak ada yang ditutup dari agen sampai Anda menyetel aplikasi, atau default-nya, ke Nonaktif atau Tanya.</string>
-    <string name="consent_duration_text">Sambungan berlaku 60 hari atau sampai dicabut.</string>
-    <string name="consent_restricted_settings">Buka Info aplikasi, lalu ketuk Izinkan setelan terbatas. Ketukan itu tetap diperlukan.</string>
-    <string name="consent_hero_pair">Beri agen Anda *ponsel* sungguhan.</string>
-    <string name="consent_hero_review">Sambungkan dengan *%1$s*</string>
-    <string name="consent_code_scanned">Kode dipindai</string>
-    <string name="consent_what_will_run">Yang akan berjalan</string>
-    <string name="consent_task">Tugas</string>
-    <string name="consent_allowed_packages">Paket yang diizinkan</string>
-    <string name="consent_duration">Durasi</string>
     <string name="consent_scan">Pindai QR penyambungan</string>
     <string name="consent_scan_fresh">Pindai kode baru</string>
     <string name="consent_overview">Ringkasan</string>
-    <string name="consent_expired">Kode penyambungan ini sudah kedaluwarsa.</string>
-    <string name="consent_expired_scan_fresh">Kode penyambungan ini sudah kedaluwarsa. Pindai kode baru.</string>
-    <string name="consent_enable_first">Aktifkan Full Self Browsing di Aksesibilitas sebelum kode kedaluwarsa.</string>
     <string name="consent_sent">Permintaan penyambungan terkirim.</string>
     <string name="consent_allow">Izinkan penyambungan</string>
     <string name="consent_stopped_title">Agen dihentikan</string>
@@ -61,17 +44,9 @@
     <string name="consent_stops_instructions">layar berisi perintah yang ditujukan kepada agen</string>
     <string name="consent_pair_again">Sambungkan lagi</string>
     <string name="consent_done">Selesai</string>
-    <string name="consent_hero_scan">Pindai *QR* penyambungan</string>
-    <string name="consent_scan_body">Kamera membaca kode penyambungan dari komputer Anda.</string>
     <string name="consent_camera_failed">Kamera tidak dapat dimulai.</string>
-    <string name="consent_camera_unreadable">Pemindai tidak dapat membaca kamera. Tutup layar ini dan coba lagi.</string>
-    <string name="consent_code_invalid">Kode penyambungan ini tidak valid atau kedaluwarsa.</string>
     <string name="consent_allow_camera">Izinkan kamera</string>
     <string name="consent_camera_settings">Buka setelan izin kamera</string>
-    <string name="consent_in_terminal">DI TERMINAL ANDA</string>
-    <string name="consent_or_ask">Atau minta agen Anda menyambungkan ponsel.</string>
-    <string name="consent_code_lasts">Kode kedaluwarsa dalam sekitar 60 detik.</string>
-    <string name="consent_task_wifi">Agen pemrograman terdekat melalui Wi-Fi di %1$s.</string>
     <string name="consent_expires_in">Kode kedaluwarsa dalam %1$d:%2$02d</string>
     <string name="consent_stop_locked">Ponsel terkunci.</string>
     <string name="consent_stop_protection">Perlindungan Lanjutan aktif.</string>
@@ -841,6 +816,7 @@
     <string name="pill_paused">Dijeda · Menunggu Anda</string>
     <string name="pill_reconnecting">Menyambung ulang ke terminal</string>
     <string name="pill_touch_to_lock">Agen bekerja · Sentuh untuk mengunci</string>
+    <string name="lock_agent_working">Agen bekerja</string>
 
     <string name="notice_channel_about">Tampil selama agen terdekat dapat mengendalikan aplikasi lain</string>
     <string name="notice_waiting">Menunggu disambungkan</string>

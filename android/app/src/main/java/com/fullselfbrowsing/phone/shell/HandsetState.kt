@@ -3,12 +3,18 @@ package com.fullselfbrowsing.phone.shell
 import android.content.Context
 import com.fullselfbrowsing.phone.bridge.TokenStore
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 
 internal object HandsetState {
     val bound = MutableStateFlow(false)
     val reconnecting = MutableStateFlow(false)
-    /** The last Wi-Fi pairing attempt ended without a binding. */
+    /** The last Wi-Fi pairing attempt ended without a binding, and without an answer from the computer. */
     val pairFailed = MutableStateFlow(false)
+    /**
+     * The computer refused the last pairing's code, over the cable or Wi-Fi: Allow shows it as expired, not as a
+     * computer that was not found (review IN-54). Cleared where [pairFailed] is.
+     */
+    val pairRefused = MutableStateFlow(false)
     /** A Wi-Fi binding has dropped and keeps failing to reconnect. */
     val unreachable = MutableStateFlow(false)
     val paused = MutableStateFlow(false)
@@ -22,8 +28,8 @@ internal object HandsetState {
     /** The binding dropped while Reconnect automatically is off; no retry is scheduled. */
     val waiting = MutableStateFlow(false)
     /**
-     * Moves on by one at every Unpair, so the shell leaves the control panel for the pairing page even when [bound]
-     * was already false or a Safeguard request opened the panel (amendment 16).
+     * Moves on by one at every Unpair, so the control panel returns to Overview from any tab, even when [bound] was
+     * already false or a Safeguard request opened the panel (amendment 16, D-02). It never opens the onboarding.
      */
     val unpairs = MutableStateFlow(0L)
     /** A protected session was interrupted and the phone locked: the agent waits for Resume agent (quick task 261216-j18). */
@@ -42,8 +48,10 @@ internal object HandsetState {
         val prefs = state(c)
         stopped.value = prefs.getString("stopped", "").orEmpty()
         agent.value = prefs.getString("agent", ConsentCopy.agentLabel) ?: ConsentCopy.agentLabel
-        // Once, for a phone that paired before the flag existed: a stored binding counts as onboarded. It is written
-        // down because an Unpair deletes the binding. Only whether a secret is there is asked; it is never kept.
+        // Once, for a phone that paired before the flag existed: a live binding, one that still has its secret, counts as
+        // onboarded (D-18). It is written down because Unpair and Kill strip the secret, and only the secret: the device
+        // id and the rest stay, so a phone unpaired before this build opens on the onboarding once (review IN-51). Only
+        // whether a secret is there is asked; it is never kept.
         if (!prefs.contains(ONBOARDED) && TokenStore(c.filesDir).readSecret() != null) prefs.edit().putBoolean(ONBOARDED, true).apply()
         onboarded.value = prefs.getBoolean(ONBOARDED, false)
     }
@@ -61,33 +69,38 @@ internal object HandsetState {
         agent.value = label
         stopped.value = ""
         pairFailed.value = false
+        pairRefused.value = false
         unreachable.value = false
         waiting.value = false
         bound.value = true
-        bindingVersion.value = bindingVersion.value + 1
+        // OkHttp's reader thread pairs while another may unpair: one atomic bump each, so none is lost (review IN-53).
+        bindingVersion.update { it + 1 }
     }
 
     fun stop(c: Context, reason: String) {
         state(c).edit().putString("stopped", reason).apply()
         stopped.value = reason
         pairFailed.value = false
+        pairRefused.value = false
         unreachable.value = false
         waiting.value = false
         bound.value = false
     }
 
     /**
-     * The owner unpaired this phone. Only the in-memory state changes: nothing is written, and the reason a stop
-     * left in [stopped], the agent's name and [onboarded] stay as they are (D-02).
+     * This phone was unpaired: by its owner, or by the computer while the phone was connected (review VG-01). Only the
+     * in-memory state changes: nothing is written, and the reason a stop left in [stopped], the agent's name and
+     * [onboarded] stay as they are (D-02).
      */
     fun unpaired() {
         bound.value = false
         reconnecting.value = false
         unreachable.value = false
         pairFailed.value = false
+        pairRefused.value = false
         waiting.value = false
-        bindingVersion.value = bindingVersion.value + 1
-        unpairs.value = unpairs.value + 1
+        bindingVersion.update { it + 1 }
+        unpairs.update { it + 1 }
     }
 
     fun dismiss(c: Context) {

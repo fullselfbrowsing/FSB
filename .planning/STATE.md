@@ -12,8 +12,8 @@ progress:
   total_phases: 13
   completed_phases: 11
   total_plans: 78
-  completed_plans: 73
-  percent: 94
+  completed_plans: 77
+  percent: 99
 ---
 
 # Project State
@@ -33,15 +33,17 @@ Status: Ready to execute
 Last activity: 2026-12-22 -- Plan 13-15 complete (Phase 13 records: DEVICE-GAP section, PROVENANCE, ROADMAP and STATE)
 Progress: [█████████░] 94%
 
+Phase 12 (Onboarding), merged into this branch by 13-16: 10 of 10 plans executed. The deep code review and its fixes are applied (12-REVIEW.md, 12-REVIEW-FIX.md), and verification is human_needed (12-VERIFICATION.md). The phase waits for the owner's 15 by-hand checks in 12-HUMAN-UAT.md and the phone checks in android/DEVICE-GAP.md, "Phase 12: the onboarding". Phase 11 (Redesign): all 12 plans executed, waits for the owner's phone checks. Phase 10 (One server) still waits for the owner's verification.
+
 **Current Phase:** 13
 **Current Phase Name:** Settings
-**Total Phases:** 12
+**Total Phases:** 13
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 52
+- Total plans completed: 62
 - Average duration: —
 - Total execution time: 0 hours
 
@@ -61,6 +63,7 @@ Progress: [█████████░] 94%
 | 9 | 3 | - | - |
 | 10 | 7 | - | - |
 | 11 | 12 | - | - |
+| 12 | 10 | - | - |
 
 **Recent Trend:**
 
@@ -77,6 +80,7 @@ Progress: [█████████░] 94%
 | Phase 10 P05 | 65min | 3 tasks | 13 files |
 | Phase 10 P06 | 43min | 4 tasks | 16 files |
 | Phase 10 P07 | 66min | 4 tasks | 33 files |
+| Phase 12 P10 | 86min | 3 tasks | 12 files |
 | Phase 13 P01 | 7min | 2 tasks | 16 files |
 | Phase 13 P02 | 7min | 2 tasks | 5 files |
 | Phase 13 P03 | 12min | 2 tasks | 14 files |
@@ -153,6 +157,8 @@ Progress: [█████████░] 94%
 - [Phase 11]: The vault's groups are gone from the app and stay in the file. An agent is kept from the recycle bin and from the lock screen PIN alone, which is matched by its FSB_DevicePin marker.
 - [Phase 11]: Words live in res/values/strings.xml and are read through shell/Words.kt. The agent's answers, audit codes, recordings and logs stay in English. An app's name is read in the phone's own language in act/AppNames.kt alone.
 - [Phase 11]: Google ML Kit text recognition 16.0.1 (bundled) reads a card. It adds about 46 MB to an APK with every processor type.
+- [Phase 12]: The onboarding's text keeps CSS's line box and letter spacing. A tight heading reports its lines times the line height, and spaced text is moved by the share of the spacing Android puts before a line's first letter, measured once at run time; Android 15 puts none there (12-10).
+- [Phase 12]: Where the onboarding differs from the owner's pictures and the pictures do not settle how it should be (the sizes on a 360 x 640 dp phone, the cue's fill in right-to-left languages), it is left as it is and raised as an owner's flag (12-10).
 - [Phase 13]: Plan 13-01: the redesign's 26 new words are one block right after the settings_days plural in all 14 strings.xml files, pinned by SettingsWordsTest, so the merge with Phase 12's string deletions stays clean. No key is removed before 13-13.
 - [Phase 13]: Plan 13-01: SettingsCopy.linkOver(dial) is one line with the address wrapped in leftToRight(), not a pair of parts; a caller that sets the address in mono finds leftToRight(address(dial)) in it. settings_link_over is %1$s · %2$s in every language.
 - [Phase 13]: 13-02: the bridge times one mcp:ping at a time and takes the first mcp:pong after it as the answer (D-15); a ping unanswered after PING_MS is lost; no server change
@@ -206,6 +212,7 @@ Progress: [█████████░] 94%
 - Phase 9 and Phase 10 were built at the same time, Phase 9 in the bilbao workspace and Phase 10 in the st-johns workspace, both from the end of Phase 8. Quick task 261212-li5 merged Phase 10 into the Phase 9 branch on 2026-12-12. On the merged server, get_session_replay and replay_session are listed for browsers and refused on a phone with TOOL_NOT_ON_PHONE and a hint.
 - Phase 11 added (2026-12-21): Redesign. The owner redesigned the whole app and approved a 12-step plan for it. Decisions are in 11-CONTEXT.md: 14 languages last, no background agents, no "blocked services" row, Screenshot detail and Install ID kept, every saved login usable by the agent, wake and unlock in the release app and off by default.
 - Phase 12 added (2026-12-22): Onboarding. The owner redesigned the first screens as a five-step onboarding (Welcome, Access, Pair, Allow, Done) and approved a plan for it. Their answers: every later pairing goes through the onboarding, it shows until it is done or skipped, Explore FSB glows and then opens Overview, and the work runs as a phase.
+- Phase 12 outcome (2026-12-22): the owner's five-step onboarding is built and is the app's one pairing path: Welcome, Access, Pair with the camera inside the step, Allow and Done, with the extension's flights between them, in light and dark and in 14 languages. The old pairing page, the scanner and the Review page are deleted, with the 25 strings only they read. 12-10 compared every state it could reach with the pictures on the Android 15 emulator, fixed the headings' line box, the spaced letters and the resting planes where they differed, and found that nothing scrolls at 360 x 640 dp. Left for a phone: a pairing with a real computer (Paired, Done after a pairing and its glow), Wi-Fi with the computer out of reach, the S24's font, haptics, blur-in and the glow's cost, API 30, and TalkBack. They are in android/DEVICE-GAP.md, Phase 12.
 - Phase 13 added (2026-12-22): Settings. The owner redesigned the Settings tab as a home with a live connection card and one page per topic, with no Save bar. Their answers: build it now in its own worktree beside Phase 12 and merge after Phase 12; keep Screenshot detail and Install ID in the new style; leave out Background agents and Blocked services. Decisions are in 13-CONTEXT.md.
 - Phase 13 outcome (2026-12-22): the Settings tab is the owner's design, built 1:1 in the worktree branch `LakshmanTurlapati/settings-redesign`: a home with a live connection card, twelve pages, menus and confirms, no Save bar, and every choice applied on tap. The round trip is measured from the hub's existing pong, with no server change, and pings go every 2 s only while the Settings home or Nearby terminal shows (25 s otherwise). On a read-only Android 15 emulator with a made-up cable binding, the 33 reachable pictures per theme matched the design in dark and light after one fix (Binding expires), and the pings, the trace's colours, its stillness with Remove animations and a language relaunch behaved as decided. What waits for a phone is in `android/DEVICE-GAP.md`, "Phase 13: Settings".
 
@@ -233,9 +240,29 @@ Since quick task 261215-udk the vendored server is the head of an open upstream 
 
 A re-vendor brings back upstream's runtime-integrity.json and bundle list without qrcode, and the Chrome helper then refuses the build with invalid-source-package. test/phone-packaging.test.ts fails until qrcode is back in bundleDependencies (then npm install --package-lock-only) and FSB_WRITE_RUNTIME_INTEGRITY=1 regenerates the file (quick task 261215-uvm).
 
+Phase 12 waits for the owner's checks in 12-HUMAN-UAT.md and android/DEVICE-GAP.md, "Phase 12: the onboarding". The flags below are raised for the owner. Two were settled by the code review, and the last five came from it.
+
+- Phase 12 owner flag: Done after Skip says "Tap Pair on Overview", but the unpaired Overview's button reads "Scan pairing QR" (the 2026-12-21 design).
+- Phase 12 owner flag: The README's pairing-page captures, in all 14 languages, still show the old pairing page.
+- Phase 12 owner flag: German says "WLAN" outside the onboarding, while the onboarding keeps "Wi-Fi" (D-21).
+- Phase 12 owner flag: UD-25: Skip on a phone that already has a binding returns to the panel rather than showing "Set up later.". The design has no picture for that case.
+- Phase 12 owner flag: The Allow facts replace TS-CONSENT's "... or the default, to Off or Ask", and Pair no longer names `fsb-mcp-server pair --phone` (OS-PHONE). Both are noted in REQUIREMENTS.md.
+- Phase 12 owner flag: 12-08 removed the unpaired Overview's status line, so a failed Wi-Fi pairing no longer shows a line on Overview. It shows only on the Allow step's "Can’t find the computer".
+- Phase 12 owner flag: The eyebrows in title case read unusually in Spanish, French, Portuguese, Russian and Vietnamese (12-06).
+- Phase 12 owner flag: The new French and Korean strings use curly quotes where older strings use straight ones, and the Arabic pair phrase uses guillemets (12-06).
+- Phase 12, settled by the code review: "Don't pair", and every other way from Allow back to Pair, now withdraws a pairing in flight (D-24, CR-51, X-01). One window stays without a new frame: a computer that stored the binding just before the phone's close reached it lists that binding until it expires.
+- Phase 12 owner flag: Android's own words on Access follow stock Android, and Samsung names some differently, for example German "Eingabehilfe". The check is logged for the S24 in android/DEVICE-GAP.md, Phase 12 (12-06).
+- Phase 12, settled by the code review: at 360 x 640 dp the steps are drawn at the small pictures' own scales (CR-01, D-10 amended). Measured on the emulator: Welcome .923 with its headline in two lines, Access .733 to .736, Pair .729 and Allow .741.
+- Phase 12 owner flag: In right-to-left languages the rail moves to the left, but the cue's fill still grows from the left, as the design's CSS has it (`.cf{left:0}`). A reader of Hebrew or Arabic may expect it to grow from the right (12-10).
+- Phase 12 owner flag: An Unpair on the computer (`pair --phone --forget`) now unpairs a connected phone at the computer's next send to it, and a binding that runs out while connected does the same (VG-01). A phone forgotten while offline is not told: the computer refuses it with the same close a slow handshake gets, so it keeps reconnecting until it is unpaired on the phone. Telling them apart needs a server change, its own pull request to FSB main (12-HUMAN-UAT.md item 1).
+- Phase 12 owner flag: On Android 11 and 12 the onboarding's window is FLAG_SECURE while a read code is frozen in the finder, so for those seconds the owner's own screenshot is blocked too (IN-58). Android 13 and later are unchanged.
+- Phase 12 owner flag: A code the computer refuses now reads "This code expired" (IN-54), and so do the computer's other 1008 turn-aways of a pairing socket, such as a first frame that arrives too late. Closes with 1011 and 1013 still read "Can't find the computer"; better words for them would need new strings.
+- Phase 12 owner flag: A camera refused for good before this build, or blocked by device policy, offers Allow camera without the link to App info (IN-55).
+- Phase 12 owner flag: In a window shorter than the design's smallest size, such as a split screen, the fixed header, rail and cue draw over a step's scrolled content. SB-01 keeps a focused control clear of them.
+
 Phase 13's phone checks are in android/DEVICE-GAP.md, "Phase 13: Settings": first the round trip against a real computer over Wi-Fi and over the cable, then the pings' timing, real drops, Unpair, TalkBack, a Samsung, and the owner's S24 only when the owner says so. Settings was run on the emulator only, with a made-up binding and a throwaway terminal.
 
-Phase 13 still owes its merge and its review. 13-16 merges Phase 12's branch `LakshmanTurlapati/lakshmanturlapati/check-gsd-progress` into the Settings branch `LakshmanTurlapati/settings-redesign` once Phase 12 is complete, resolves the clashes and runs every check; merging back into the bilbao branch waits for the owner. D-04's deep code review with its fixes, and the verifier, run after the phase's plans through /gsd-execute-phase.
+Phase 13's merge is done in the worktree only: 13-16 merged Phase 12's branch `LakshmanTurlapati/lakshmanturlapati/check-gsd-progress` (at a95c891, which also carries quick task 261222-me6) into the Settings branch `LakshmanTurlapati/settings-redesign`, resolved the clashes so both phases hold, and ran every check on the merge. Merging back into the bilbao branch waits for the owner. D-04's deep code review and its fixes are done (13-REVIEW.md, 13-REVIEW-FIX.md); the verifier runs after the phase's plans through /gsd-execute-phase. Quick task 261222-me6's task 6, the Privacy screen switch on Agent and safety, is still to do once the merged branch is back on the bilbao branch: until then the privacy screen cannot be turned on from the app.
 
 ### Quick Tasks Completed
 
@@ -284,6 +311,7 @@ Phase 13 still owes its merge and its review. 13-16 merges Phase 12's branch `La
 | 261221-i8r | Tell the agent when the phone was unpaired or stopped: the app's last frame says why, the server ends that pairing and every call and list_browsers say to pair again; checked with the phone's own client on the desktop, not run on a phone; not upstream | 2026-12-21 | 9be2790, 37fa637 | [261221-i8r-tell-the-agent-when-the-phone-was-unpair](./quick/261221-i8r-tell-the-agent-when-the-phone-was-unpair/) |
 | 261221-i94 | Fit the Overview on one screen without scrolling: the graph and the spacing give way first, then the page is drawn smaller; it scrolls only in a split screen and on small phones with very large text; checked on the Android 15 emulator, not run on a phone | 2026-12-21 | dca1b67 | [261221-i94-fit-the-overview-on-one-screen-without-s](./quick/261221-i94-fit-the-overview-on-one-screen-without-s/) |
 | 261222-14t | A 15-second clip of the agent at work in the README, ending on the Overview, in light and dark and all 14 files, and the Overview captures retaken with the one-screen layout; recorded on the Android 15 emulator, not on a phone | 2026-12-22 | 971884e | [261222-14t-readme-clip-overview](./quick/261222-14t-readme-clip-overview/) |
+| 261222-me6 | The agent on a phone FSB woke, 1:1 to the owner's design of 22 December 2026: an orange line that rises into a tab in place of the pill, and the privacy screen, a cover of glowing pixels that hides the app, with screenshots taken from under it on Android 14 and later; the app stays hidden at the wake, a turn, the end and Kill; Kill whole on the lock screen. Checked on the Android 15 emulator, not on a phone. Still to do: the Privacy screen switch on Agent and safety, after Phase 13 merges | 2026-12-22 | 8efec05 | [261222-me6-agent-on-a-locked-phone-and-the-privacy-](./quick/261222-me6-agent-on-a-locked-phone-and-the-privacy-/) |
 
 ## Deferred Items
 

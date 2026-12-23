@@ -306,24 +306,28 @@ These are the onboarding's own radii. The product radii (8 / 12 / 18 / 24 / 999)
 ### Shrink to fit (no step scrolls; D-10)
 
 1. **Measure the space.** Each plane lays out inside the frame minus its layer padding. Call the column's width `Wc` and its height `Hc`.
-2. **Find the scale.** `s = fitSize(space = Hc, width = Wc, smallest = (.6f / fontScale).coerceIn(.5f, .6f)) { w -> column.minIntrinsicHeight(w) }`. The `smallest` rule is the one `OneScreen` uses (OneScreen.kt).
+2. **Find the scale.** `s = planeScale(space = Hc, width = Wc, designWidth = Wd, smallest) { w -> column.minIntrinsicHeight(w) }` (OnboardingScreen.kt), which is `s = min(1, Wc / Wd, Hc / column.minIntrinsicHeight(Wc))`. This is the rule the Small pages draw by (review CR-01):
+   - the column's height is measured at the phone's own column width `Wc`, unscaled;
+   - `Wd` is the column's width in the design, 384 less the layer padding: 312 on Welcome and Done, 324 on Access, Pair and Allow. The scale is never a larger share than `Wc` is of `Wd`, even for a step that fits at `Wc`, so every step is laid out at the design's own width on a narrower phone;
+   - `smallest = (.6f / fontScale).coerceIn(.5f, .6f)`, the rule `OneScreen` uses. Below it, `fitSize(space = Hc, width = Wc, smallest)` from OneScreen.kt decides: it lays the column out wider, and is null when even `smallest` does not fit.
 3. **Lay out and scale.** When `s` is not null:
-   - measure the column at width `Wc / s`, with a minimum height of `Hc / s` (and the same maximum);
+   - measure the column at width `Wc / s`, with a minimum height of `Hc / s` (and the same maximum), each rounded to the nearest pixel;
    - place it at the padding's top-left corner with `place` (not `placeRelative`) in every language;
    - draw it at scale `s` with `TransformOrigin(0f, 0f)`, as `OneScreenPolicy` does.
 4. **When nothing fits.** When `s` is null, the plane scrolls at full size, as the Overview does. The stage's swipe is then off on that plane (R-10).
 5. **What never scales.** The header, the rail, the cue, `.vast` and `.meta`.
-6. **Check values** (360 x 640 at font scale 1.0, from the Small pages):
+6. **Check values** (360 x 640 at font scale 1.0 and density 1, from the Small pages). `Hc` is 498, and 456 on Done. `Wc` is 288 on Welcome and Done and 300 between, against a `Wd` of 312 and 324. The column's height at `Wc` is the picture's own (`Hc / s`) where the height decides the scale. Welcome's picture and the skipped Done are decided by the width, so their heights are measured with the design's font; the skipped Done has no picture.
 
-| Step | Scale | Laid out at (width x height) |
-|------|-------|------------------------------|
-| Welcome | .923 | 312 x 539.5 |
-| Access | .731 | 410.4 x 681.3 |
-| Pair | .726 | 413.2 x 686 |
-| Allow | .741 | 404.9 x 672.1 |
-| Done | .843 | 341.6 x 540.9 |
+| Step | Column at `Wc` (width x height) | `Wc / Wd` | `Hc / height` | Scale | Laid out at (width x height) |
+|------|---------------------------------|-----------|---------------|-------|------------------------------|
+| Welcome | 288 x 522 | .923 | .954 | .923, by width | 312 x 539.5 |
+| Access | 300 x 681.3 | .926 | .731 | .731 | 410.4 x 681.3 |
+| Pair | 300 x 686 | .926 | .726 | .726 | 413.2 x 686 |
+| Allow | 300 x 672.1 | .926 | .741 | .741 | 404.9 x 672.1 |
+| Done, paired | 288 x 540.9 | .923 | .843 | .843 | 341.6 x 540.9 |
+| Done, skipped | 288 x 422.5 | .923 | 1.079 | .923, by width | 312 x 494 |
 
-   At 384 x 832 every step draws at scale 1.
+   On a phone the heights come from its own font, so a scale can differ from its picture's by a few thousandths. The design's font gives .736, .729, .742 and .846 for Access, Pair, Allow and the paired Done. At 384 x 832 every step draws at scale 1.
 
 7. **Step content must work with intrinsic measurement.** Use only plain `Column`, `Row`, `Box` and the fixed sizes above. Do not use `BoxWithConstraints`, lazy lists or `SubcomposeLayout` inside a column. The camera's `AndroidView` sits in the finder's fixed-height box.
 
@@ -975,7 +979,7 @@ No other fade, slide or crossfade is added.
 - **The pairing token** is never shown, logged, or put in `rememberSaveable`, an `Intent` extra or a saved-state Bundle. It lives in a ViewModel.
 - **The raw QR value** is never drawn. The scanner logs only exception class names.
 - **The computer's address** shown is `lanHost(dial)`, and only for Wi-Fi. Over USB the node and Done read "Computer".
-- **The frozen camera frame** is held in memory only. It is released when Pair stops being the current step. The recents preview stays blank (`blankRecentsPreview()`).
+- **The frozen camera frame** is held in memory only. It is released when Pair stops being the current step. The recents preview stays blank (`blankRecentsPreview()`). Before Android 13 there is no `setRecentsScreenshotEnabled`, so the window is `FLAG_SECURE` while the frame is held (review IN-58, `KeepCodeOffRecents`). During those seconds the owner's own screenshot is blocked too.
 - **Agent requests** are refused while the onboarding shows (`showing`; `panelShown` stays false; D-20). While the camera question shows, `ConsentActivity.awaitingCameraPermission` is set.
 
 ---
@@ -1235,7 +1239,7 @@ Not carried either: the `.sys`, `.dlg`, `.menu`, `.m3`, `.use`, `.pb`, `.db` and
 ### Reused, unchanged
 - **The wordmark parts.** `wordmark("F", "S")`, `wordmarkFonts()` and `R.drawable.ic_agent`. `Wordmark()` itself is not reused or changed.
 - **Fit, motion and drawing helpers:**
-  - `fitSize()`, with `OneScreen`'s `smallest` rule;
+  - `fitSize()`, with `OneScreen`'s `smallest` rule, as `planeScale()`'s fallback (Shrink to fit, step 2);
   - `BrandFold.reducedMotion()`;
   - `CssMotion`: `CubicBezier`, `Keyframes`, `EASE`, `EASE_IN_OUT`, `TEXT_IN`, `mix`, `lerp`, `skiaRadius`, `shadowSigma`;
   - `cssAngleBrush`;

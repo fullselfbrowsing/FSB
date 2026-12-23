@@ -86,11 +86,6 @@
             android:excludeFromRecents="true"
             android:screenOrientation="portrait" />
 
-        <activity
-            android:name="com.fullselfbrowsing.phone.shell.PairScanActivity"
-            android:exported="false"
-            android:screenOrientation="portrait" />
-
         <service
             android:name="com.fullselfbrowsing.phone.PhoneAccessibilityService"
             android:exported="true"

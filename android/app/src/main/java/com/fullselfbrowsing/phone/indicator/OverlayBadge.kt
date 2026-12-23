@@ -25,6 +25,25 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
+ * What stands in for the pill while the agent works on a phone FSB woke: the touch-to-lock layer, whose tab says the
+ * step. Called on the main thread.
+ */
+internal interface LockedFace {
+    /** The app is hidden, so nothing under the layer is drawn and the layer marks where the agent acts. */
+    val covers: Boolean
+
+    /** The agent's step and how long its task has run, both empty while no session runs. */
+    fun show(status: String, time: String)
+
+    /** An action starts on the element at [bounds] on screen, and has ended. */
+    fun mark(bounds: Rect)
+    fun unmark()
+
+    /** The agent taps at ([x], [y]) on screen. */
+    fun tap(x: Int, y: Int)
+}
+
+/**
  * The agent overlay: the status pill, the viewport glow and the action highlight, drawn the way the
  * Chrome extension draws them for an MCP visual session (design-system/surfaces/overlays.md), its
  * motion copied 1:1. Nothing is on screen, and no frame is drawn, unless a session or an action is
@@ -49,6 +68,8 @@ class OverlayBadge {
     @Volatile private var glow: FeedbackView? = null
     private var manager: WindowManager? = null
     @Volatile private var suppressed = false
+    /** Up while the agent works on a phone FSB woke: the pill and its drag window stand down for it. */
+    @Volatile private var locked: LockedFace? = null
     private var prefListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private val main by lazy { Handler(Looper.getMainLooper()) }
     private val wake = Runnable { render() }
@@ -87,7 +108,9 @@ class OverlayBadge {
         if (acting.compareAndSet(false, true)) inputs.incrementAndGet()
         change { session.actionStarted() }
         if (target != null) onMain { surface ->
-            if (!suppressed && PhoneAppearance.read(surface.context).highlights) surface.showBox(target, SystemClock.uptimeMillis())
+            if (suppressed || !PhoneAppearance.read(surface.context).highlights) return@onMain
+            val face = locked
+            if (face?.covers == true) face.mark(target.bounds) else surface.showBox(target, SystemClock.uptimeMillis())
         }
     }
 
@@ -95,7 +118,10 @@ class OverlayBadge {
     fun clearActing(final: Boolean = false) {
         if (acting.compareAndSet(true, false)) release()
         change { session.actionEnded(final) }
-        onMain { it.hideBox(SystemClock.uptimeMillis()) }
+        onMain {
+            it.hideBox(SystemClock.uptimeMillis())
+            locked?.unmark()
+        }
     }
 
     fun setPaused(value: Boolean) = change { session.setPaused(value) }
@@ -117,9 +143,20 @@ class OverlayBadge {
         refresh()
     }
 
+    /**
+     * The touch-to-lock layer is up as [face], or down again with null. While it is up it says the step in the pill's
+     * place, and the glow at the edges holds one strength, as its design draws it. Main thread.
+     */
+    internal fun lock(face: LockedFace?) {
+        locked = face
+        render()
+    }
+
     /** The phone's tap ripple at ([x], [y]) on screen, behind the Ripples switch. */
     internal fun ripple(x: Int, y: Int) = onMain { surface ->
-        if (!suppressed && PhoneAppearance.read(surface.context).ripples) surface.ripple(x, y, SystemClock.uptimeMillis())
+        if (suppressed || !PhoneAppearance.read(surface.context).ripples) return@onMain
+        val face = locked
+        if (face?.covers == true) face.tap(x, y) else surface.ripple(x, y, SystemClock.uptimeMillis())
     }
 
     /**
@@ -325,8 +362,10 @@ class OverlayBadge {
             session.view()
         }
         val appearance = PhoneAppearance.read(drawn.context)
+        val face = locked
+        face?.show(view.status, view.time)
         // The extension's pill motion follows its animations setting, which is the Highlights switch here.
-        drawn.apply(view, view.pill && !suppressed, PillPosition.of(appearance.pillPosition), appearance.highlights)
+        drawn.apply(view, view.pill && !suppressed && face == null, PillPosition.of(appearance.pillPosition), appearance.highlights)
         glow?.let { surface ->
             if (surface.settings != appearance) {
                 // A glow held still by reduced motion draws no frame of its own to pick this up.
@@ -334,7 +373,8 @@ class OverlayBadge {
                 surface.invalidate()
             }
             val now = SystemClock.uptimeMillis()
-            val state = view.glow.takeIf { !suppressed && (appearance.highlights || appearance.ripples) }
+            val glow = if (face == null) view.glow else VisualSession.Glow.THINKING.takeUnless { face.covers }
+            val state = glow.takeIf { !suppressed && (appearance.highlights || appearance.ripples) }
             if (state == null) surface.dismiss(now) else surface.show(state, now)
             // Held back (the app's own screen, a confirmation, the lock screen): the highlight goes too.
             if (suppressed) surface.hideBox(now)

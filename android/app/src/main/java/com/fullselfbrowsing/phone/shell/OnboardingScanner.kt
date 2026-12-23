@@ -6,6 +6,7 @@ import android.util.Size
 import android.view.View
 import androidx.annotation.OptIn
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -203,8 +204,8 @@ private const val BLUR_IN_MS = 1_250L
  * - **The beam,** while the scan is live, sweeping 200 down and back, at its top when calm.
  *
  * A bad code plays the recoil once. TalkBack hears only the camera message (UD-9): the result is the button's to say.
- * A decoded QR goes to [onCode] with the frame frozen at it; a camera that does not start, or 30 frames in a row that
- * cannot be read, to [onFailed].
+ * A decoded QR goes to [onCode] with the frame frozen at it; a camera that does not start or reports an error, or 30
+ * frames in a row that cannot be read, to [onFailed].
  */
 @Composable
 internal fun Finder(
@@ -414,13 +415,14 @@ private fun beamPaint(color: Color, blur: Float): android.graphics.Paint =
     }
 
 /**
- * The back camera inside the finder, as PairScanActivity ran it (D-15): a `PreviewView` in COMPATIBLE mode, a TextureView
+ * The back camera inside the finder, as the old scan screen ran it (D-15): a `PreviewView` in COMPATIBLE mode, a TextureView
  * that the flights and the blur-in can scale, fade and blur (A2, A13), filling the finder; and 1080p frames, the latest
  * only, read for QR codes alone on one thread.
  *
  * The camera is bound to the activity's lifecycle while this is composed, so it pauses on App info and comes back with
- * the activity, and it is let go when this leaves: unbound, the scanner closed, the thread shut down (T-12-19). The first
- * code read, good or bad, latches it, as the design stops on it; 30 frames in a row that fail latch it as a failure.
+ * the activity, and it is let go when this leaves: unbound, its state no longer watched, the scanner closed, the thread
+ * shut down (T-12-19). The first code read, good or bad, latches it, as the design stops on it; 30 frames in a row that
+ * fail latch it as a failure, and so does a camera whose state reports an error, which sends no frame (review WR-55).
  * Only an error's class name is ever written to the system log (T-12-18).
  */
 @OptIn(ExperimentalGetImage::class)
@@ -448,6 +450,7 @@ private fun ScannerView(handle: ScannerHandle, onCode: (raw: String, frame: Imag
         // The pairing code is the only symbol read. Made here, as CardCamera makes its reader, so it is always closed.
         val scanner = BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build())
         var release: (() -> Unit)? = null
+        var stopWatching: (() -> Unit)? = null
         val gone = AtomicBoolean(false)
         val latched = AtomicBoolean(false)
         /** Frames read in a row that failed. Touched only on the main thread, where the scanner's listeners run. */
@@ -506,7 +509,14 @@ private fun ScannerView(handle: ScannerHandle, onCode: (raw: String, frame: Imag
                     val group = UseCaseGroup.Builder().addUseCase(preview).addUseCase(analysis)
                     view.viewPort?.let(group::setViewPort)
                     release = { provider.unbind(preview, analysis) }
-                    provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, group.build())
+                    val camera = provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, group.build())
+                    // A camera that binds and then does not open, in use, disabled by policy or failed, says so only in
+                    // its state: no frame ever comes to fail on (review WR-55). Any error ends the scan as a failure.
+                    val watch = Observer<CameraState> { state ->
+                        if (state.error != null && !gone.get() && latched.compareAndSet(false, true)) failed()
+                    }
+                    camera.cameraInfo.cameraState.observe(owner, watch)
+                    stopWatching = { camera.cameraInfo.cameraState.removeObserver(watch) }
                 }.onFailure { if (!gone.get() && latched.compareAndSet(false, true)) failed() }
             }, main)
         }
@@ -514,6 +524,7 @@ private fun ScannerView(handle: ScannerHandle, onCode: (raw: String, frame: Imag
         onDispose {
             gone.set(true)
             view.previewStreamState.removeObserver(streaming)
+            stopWatching?.invoke()
             release?.invoke()
             scanner.close()
             executor.shutdown()
@@ -523,7 +534,7 @@ private fun ScannerView(handle: ScannerHandle, onCode: (raw: String, frame: Imag
 }
 
 /**
- * The pairing code's frames, as PairScanActivity and CardScanScreen's `FRAMES` ask: the Wi-Fi code is a version 10 QR,
+ * The pairing code's frames, as the old scan screen asked and CardScanScreen's `FRAMES` ask: the Wi-Fi code is a version 10 QR,
  * 57 modules wide, read off a computer screen, and CameraX's default 640 x 480 leaves too few pixels per module.
  */
 private val SCAN_FRAMES = ResolutionSelector.Builder()
