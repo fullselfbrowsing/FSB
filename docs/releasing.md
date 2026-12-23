@@ -36,7 +36,7 @@ To release from another repository, give it the same key: `bash scripts/setup-re
 ## When a run fails
 
 - **GitHub has no release key yet:** run the setup script, then choose **Re-run failed jobs** on the run. The tag can stay.
-- **The tag does not match, or is not on `main`:** delete the tag with `git push origin --delete android-v0.1.0`, fix the cause, and tag again.
+- **The tag does not match, or is not on `main`:** delete the tag with `git push origin --delete android-v0.1.0` and `git tag -d android-v0.1.0`, fix the cause, and tag again.
 - **The APK is not signed with the release certificate:** the key on GitHub is not the one the fingerprint belongs to. Nothing was published. Run the setup script again with the right key.
 
 ## Installing over a build of your own
