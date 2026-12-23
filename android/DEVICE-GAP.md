@@ -773,7 +773,17 @@ Older checks above name things as they were then. The pairing page, the scanner 
   - Done after Skip.
 - **Type and spacing.** The headings now keep CSS's line box, and spaced letters sit where CSS puts them, within 1 px. So does the B of the wordmark.
 - **Android's pages.** Open settings opens Android's Accessibility list, App info opens, and the camera question is Android's own.
-- **A small phone.** At 360 x 640 dp, Welcome, Access, Pair, Allow and the skipped Done fit without scrolling.
+- **A small phone.** At 360 x 640 dp, Welcome, Access, Pair, Allow and the skipped Done fit without scrolling. Since the code review (CR-01) they are drawn at the small pictures' own scales. Measured on the emulator:
+
+  | Step | Scale |
+  |------|-------|
+  | Welcome | .923, with its headline in two lines as in the picture |
+  | Access | .733 to .736 |
+  | Pair | .729 |
+  | Allow | .741 |
+  | The skipped Done | .923 |
+
+  The small Done picture shows a paired Done, which the emulator cannot reach.
 - **The flights.** Get started and Code read were compared frame by frame with the motion pictures, as were a half swipe, a swipe before FSB is on, and a thumb on the rail. With Remove animations, Get started fades.
 - **The ways in.**
   - Skip, then Explore FSB, opens Overview, and the next launch opens there too.
@@ -815,7 +825,15 @@ Older checks above name things as they were then. The pairing page, the scanner 
 10. Rebuilds and the known limit:
     - Switch dark mode while Allow shows: the code and the state stay.
     - Kill the app's process on Allow: the onboarding comes back on Pair, with nothing read.
-    - Press "Don't pair" while Pairing shows, against a real computer, and see what the owner's flag in STATE.md describes.
+    - Press "Don't pair" while Pairing shows, against a real computer. The pairing is withdrawn (D-24): Pair shows Scan code, and the computer does not list the phone. Back from "Can't find the computer", and Scan a fresh code after "This code expired", withdraw too (X-01). One window cannot be covered without a new frame: if the computer stored the binding just before the phone's close reached it, the computer lists that binding until it expires.
+11. After the code review, the fixes an emulator cannot reach:
+    - Back from a paired Done stays on Allow, and the rail's Pair tick from Done does not fly forward on its own (WR-52).
+    - A code the computer refuses shows "This code expired", not "Can't find the computer" (IN-54). For example, a code already used by another phone, or one spent before the computer restarted.
+    - With the agent paused, a re-pair whose code is not sent keeps the Pause. A code that goes out ends it (IN-56).
+    - Pair with the camera held by another app shows the camera failed, with Try again (WR-55).
+    - Leave FSB in App info, from Pair's Open settings, for more than 10 minutes. The camera question's guard then ends by itself, and agent calls are no longer refused for it (WR-54).
+    - Tap the agent notification while the camera question is open (WR-56).
+    - On Android 11 or 12, while a read code is frozen in the finder, the recent apps card is blank. During those seconds the owner's own screenshot is blocked too (IN-58). No such image is installed here.
 
 **Known and left as they are:**
 
@@ -826,17 +844,6 @@ Older checks above name things as they were then. The pairing page, the scanner 
   - the "Restricted settings allowed" toast, which Android never reports to an app.
 - The design's stand-in picture in the finder is the live camera.
 - No native speaker has checked the new translations.
-- At 360 x 640 dp each step is drawn at the largest size that fits. That is larger than the design's small pictures, whose rule for their sizes is not written down:
-
-  | Step | Drawn at | Picture |
-  |------|----------|---------|
-  | Welcome | about .96, so its headline takes three lines where the picture has two | .92 |
-  | Access | .77 | .73 |
-  | Pair | .74 | .73 |
-  | Allow | .78 | .74 |
-  | Done after Skip | full size | .84, and the picture shows a paired Done |
-
-  This is an owner's flag in STATE.md.
 - Android rounds each letter's advance to a whole pixel, so a long spaced line, such as a 23-letter eyebrow, drifts up to about 5 px from CSS by its end.
 - The camera's frames, the frozen frame, the countdown's figures and the rolling agent name differ from the pictures by nature.
 - A half swipe warms and lifts the cue, as the design's script does. The still picture of it does not.
