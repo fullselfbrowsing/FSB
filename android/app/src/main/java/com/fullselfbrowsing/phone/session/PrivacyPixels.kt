@@ -5,7 +5,8 @@ package com.fullselfbrowsing.phone.session
 
 /**
  * The privacy screen's pixels as the owner's design draws them on its 384 x 832 screen, 25 columns by 55 rows. A
- * pixel is written as its column, from a, and its row in two digits. [PrivacyPainter] draws them.
+ * pixel is written as its column, from a, and its row in two digits. [PixelsView] draws them. The design's unlit pixels are
+ * not here: they are as black as the ground.
  */
 internal object PrivacyPixels {
     const val COLUMNS = 25
@@ -26,9 +27,6 @@ internal object PrivacyPixels {
         val moves: List<Move>,
         val cells: String,
     )
-
-    /** Pixels that stay as they are. */
-    class Still(val fill: Int, val strength: Float, val cells: String)
 
     /** Every pixel of [cells], as its column and its row. */
     inline fun each(cells: String, use: (column: Int, row: Int) -> Unit) {
@@ -208,56 +206,6 @@ internal object PrivacyPixels {
             "84 0.5",
             "100 0.82",
         ),
-    )
-
-    /** The grid itself: every pixel, unlit, in one of 3 strengths. */
-    val off = listOf(
-        Still(0xffff9d4d.toInt(), 0.016f,
-            "a00b00c00f00i00k00l00n00o00p00q00v00x00y00b01d01e01l01m01n01p01q01s01u01v01w01x01y01a02d02f02g02h02" +
-                "i02j02k02l02m02n02o02p02r02s02x02y02a03d03e03g03h03k03l03m03n03o03q03r03s03v03w03y03a04b04d04e04f04" +
-                "g04i04j04k04o04p04q04r04t04w04y04a05c05d05h05i05j05k05l05o05p05q05r05w05y05b06c06e06g06h06j06k06m06" +
-                "o06p06r06u06v06x06y06c07e07f07g07h07k07l07m07o07p07q07r07s07t07u07w07y07b08c08d08f08h08i08j08k08l08" +
-                "m08o08p08q08r08s08t08w08x08y08c09d09g09h09i09j09k09m09o09q09r09t09u09b10d10i10j10l10n10p10s10t10u10" +
-                "v10w10x10y10a11e11g11h11i11j11k11l11m11n11o11p11q11r11t11u11y11b12c12d12g12h12m12n12o12r12t12u12v12" +
-                "y12a13b13e13f13g13i13j13l13r13u13w13x13y13e14g14j14l14m14o14p14q14t14u14w14x14y14a15b15d15e15f15h15" +
-                "l15n15o15p15q15r15s15t15u15y15b16c16d16f16j16k16l16m16n16o16p16q16r16s16t16v16w16x16b17c17e17f17i17" +
-                "o17q17r17u17v17w17x17a18g18h18j18k18l18m18p18s18u18v18w18x18y18a19d19e19f19g19h19i19j19l19m19n19o19" +
-                "t19a20b20c20d20e20g20j20l20m20p20r20s20t20u20w20x20a21e21f21h21i21j21k21l21o21p21q21r21t21v21w21x21" +
-                "y21a22b22c22e22f22g22h22i22j22k22l22p22q22s22t22v22x22y22b23f23g23h23m23o23p23q23r23s23v23a24b24e24" +
-                "g24h24i24j24k24l24m24n24o24p24q24r24s24t24u24v24w24y24a25e25f25g25k25l25m25n25o25s25t25u25w25x25y25" +
-                "a26c26f26g26h26j26k26l26m26n26p26q26r26s26t26u26v26w26x26b27d27e27f27g27h27j27k27n27o27q27s27v27y27" +
-                "a28b28c28d28j28l28n28q28t28u28x28b29c29e29f29h29i29l29m29n29p29q29r29s29t29w29a30c30d30e30f30g30j30" +
-                "k30l30p30q30s30t30u30b31c31e31f31j31o31p31q31t31u31w31x31a32c32d32e32f32g32j32k32l32m32n32o32q32s32" +
-                "u32v32x32y32a33d33f33h33k33n33p33r33t33u33v33w33y33a34d34h34i34j34k34l34n34o34q34r34s34t34w34y34d35" +
-                "e35f35g35i35j35m35n35o35r35t35u35v35w35x35a36b36c36d36h36i36j36m36o36p36q36s36t36v36w36x36a37b37c37" +
-                "g37h37i37j37k37l37m37n37o37p37q37s37u37v37w37x37y37c38d38f38i38j38n38t38y38b39c39d39e39j39k39l39n39" +
-                "o39q39s39u39w39x39a40c40d40f40g40h40j40l40m40n40p40q40r40u40v40w40x40y40a41b41c41d41h41i41j41k41m41" +
-                "n41o41p41t41v41w41x41y41b42c42d42e42h42k42l42m42n42p42r42s42t42u42v42x42y42a43b43d43e43f43h43i43j43" +
-                "l43m43n43q43r43u43v43w43x43b44d44e44g44i44j44k44l44m44n44o44q44r44s44t44w44x44y44a45b45c45d45e45f45" +
-                "g45j45k45l45m45n45o45p45q45s45t45v45w45y45c46f46g46i46m46o46p46q46t46w46x46y46a47d47e47f47g47i47j47" +
-                "m47o47q47s47u47x47e48f48i48j48n48o48r48s48v48w48x48b49f49g49h49l49m49n49o49q49r49u49v49w49y49a50b50" +
-                "c50e50g50h50i50j50n50o50p50s50t50v50e51f51h51i51j51m51o51p51q51r51t51x51y51a52b52c52f52g52h52j52k52" +
-                "m52p52q52r52w52x52g53n53p53s53t53u53w53x53a54b54c54e54j54k54l54m54s54v54x54y54"),
-        Still(0xffff9d4d.toInt(), 0.028f,
-            "e00g00h00r00s00t00u00w00a01c01f01g01h01i01j01k01o01r01t01b02c02e02q02t02u02v02b03c03f03i03j03p03t03" +
-                "u03x03c04l04m04s04v04x04b05e05f05g05m05n05s05t05u05v05x05a06d06f06i06q06s06t06w06a07b07d07i07j07n07" +
-                "v07x07e08g08v08a09b09e09f09l09n09p09s09v09x09y09a10c10e10h10k10m10q10r10b11c11d11f11v11a12f12i12j12" +
-                "k12l12p12q12s12w12c13d13h13m13p13q13s13t13v13b14d14f14i14n14r14s14v14c15g15i15j15w15x15a16e16g16h16" +
-                "i16u16a17d17g17j17k17l17m17n17p17y17b18c18d18e18f18i18n18o18q18r18t18b19k19p19r19s19u19v19w19x19y19" +
-                "h20i20k20n20o20q20y20b21c21d21g21m21n21s21u21d22m22n22o22u22w22a23c23d23e23i23j23k23n23t23u23w23x23" +
-                "y23c24d24f24x24b25d25h25i25j25p25q25r25v25b26d26e26i26o26y26a27c27i27l27m27p27r27t27u27w27x27e28f28" +
-                "g28h28i28o28p28r28s28v28w28a29d29g29j29k29o29u29v29x29y29b30h30i30m30n30o30r30w30x30y30a31d31g31h31" +
-                "i31k31l31m31n31r31s31v31y31b32h32i32p32t32w32b33c33i33j33l33m33o33q33s33x33b34c34f34g34m34p34u34x34" +
-                "a35b35c35k35l35p35y35e36f36g36k36l36n36r36u36d37e37f37r37t37a38e38g38k38l38m38o38p38q38r38s38u38v38" +
-                "w38x38a39g39h39i39m39p39r39t39v39e40k40o40s40t40e41f41s41u41a42f42g42i42j42q42w42c43g43k43o43s43t43" +
-                "y43a44c44f44h44u44v44h45i45r45u45x45a46b46d46e46h46k46l46r46s46u46v46b47c47k47n47p47r47t47v47w47y47" +
-                "c48d48g48h48k48l48m48p48q48t48u48c49d49e49j49p49t49x49d50f50k50m50q50r50w50x50y50b51c51d51g51k51n51" +
-                "s51u51v51w51d52e52i52l52o52s52t52u52v52a53b53c53d53e53h53i53j53k53l53m53o53q53r53y53d54f54g54h54i54" +
-                "n54o54p54q54r54t54u54w54"),
-        Still(0xffff9d4d.toInt(), 0.045f,
-            "d00j00m00w02h04n04u04l06n06a08n08u08w09f10g10o10s11w11x11e12x12k13n13o13a14c14h14k14k15m15v15y16h17" +
-                "s17t17c19q19f20v20r22l23c25k28m28y28v30r32e33g33e34v34h35q35s35y36b38h38f39y39b40i40g41l41q41r41o42" +
-                "p43p44j46n46h47l47a48b48y48a49i49k49s49l50u50a51l51n52y52f53v53"),
     )
 
     /** What moves over the grid, in the order it is painted: specks, the letters with their edges, sparks, and the tap. */

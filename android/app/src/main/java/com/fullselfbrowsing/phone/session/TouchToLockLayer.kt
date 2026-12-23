@@ -6,18 +6,18 @@ import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
-import com.fullselfbrowsing.phone.indicator.CssMotion
 import com.fullselfbrowsing.phone.indicator.LockedFace
 import com.fullselfbrowsing.phone.shell.NoticeCopy
-import java.util.function.Consumer
 
 /**
  * The protected session's touch-to-lock layer (quick task 261216-j18, D-04): one full-screen accessibility overlay that
@@ -26,9 +26,8 @@ import java.util.function.Consumer
  *
  * It has two faces, from the owner's design of 2026-12-22 (design/fsb/locked, quick task 261222-me6). Without the privacy
  * screen it is a line around the screen that rises into a tab, over the app the agent works in. With it, [covers] is true
- * and the app is hidden behind a cover of pixels, blurred by the phone under the little the cover lets through. The cover
- * is opaque until that blur is on, and stays opaque where the phone has none or has turned it off. The screen does not
- * turn under it.
+ * and the app is hidden behind a cover of pixels on black, which lets nothing through (quick task 261223-32z). The screen
+ * does not turn under it.
  *
  * The window is focusable by nothing, so the agent's typing still goes to the app below, and it keeps the screen on while
  * it is up. Snapshots never list it: they drop accessibility overlays and FSB's own windows. Screenshots clear the first
@@ -48,11 +47,6 @@ internal class TouchToLockLayer(
     private var tab: LockTabView? = null
     private var pixels: PixelsView? = null
 
-    /** What keeps the cover opaque, and the listener for the phone's blur. Both only with the cover up. */
-    private var solid: View? = null
-    private var blurs: Consumer<Boolean>? = null
-    private val open = Runnable { solid?.let(::letThrough) }
-
     /** True from a successful [show] until [hide]. */
     @Volatile
     var shown: Boolean = false
@@ -71,13 +65,9 @@ internal class TouchToLockLayer(
         }
         val wm = service.getSystemService(WindowManager::class.java) ?: return false
         val view = FrameLayout(service)
-        view.setBackgroundColor(Color.TRANSPARENT)
+        view.setBackgroundColor(if (cover) PixelsView.GROUND else Color.TRANSPARENT)
         view.contentDescription = NoticeCopy.TOUCH_TO_LOCK
-        if (cover) {
-            solid = add(view, View(service).apply { setBackgroundColor(CoverView.SOLID) })
-            add(view, CoverView(service))
-            pixels = add(view, PixelsView(service))
-        }
+        if (cover) pixels = add(view, PixelsView(service))
         val frame = add(view, LockFrameView(service, cover))
         tab = add(view, LockTabView(service, cover, frame))
         // Only the kind of touch is read: never its place on the screen.
@@ -100,7 +90,6 @@ internal class TouchToLockLayer(
             holds = 0
             covers = cover
             shown = true
-            if (cover) followBlur(wm)
             true
         } catch (_: RuntimeException) {
             forget()
@@ -121,15 +110,11 @@ internal class TouchToLockLayer(
         val wm = manager
         root = null
         holds = 0
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) blurs?.let { runCatching { wm?.removeCrossWindowBlurEnabledListener(it) } }
         forget()
         runCatching { wm?.removeView(view) }
     }
 
     private fun forget() {
-        main.removeCallbacks(open)
-        blurs = null
-        solid = null
         pixels = null
         tab = null
     }
@@ -148,30 +133,6 @@ internal class TouchToLockLayer(
 
     override fun tap(x: Int, y: Int) {
         pixels?.tap(x.toFloat(), y.toFloat())
-    }
-
-    /**
-     * The phone says when its blur goes on and off, as battery saver turns it, and once at the start. The base under the
-     * cover goes only after the blur has had time to come up, and is back at once when the blur goes.
-     */
-    private fun followBlur(wm: WindowManager) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val listener = Consumer<Boolean> { on ->
-            main.removeCallbacks(open)
-            val base = solid ?: return@Consumer
-            if (on) {
-                main.postDelayed(open, BLUR_SETTLE_MS)
-            } else {
-                base.animate().cancel()
-                base.alpha = 1f
-            }
-        }
-        // Without the listener the cover could not tell when the blur goes, so it stays opaque.
-        if (runCatching { wm.addCrossWindowBlurEnabledListener(service.mainExecutor, listener) }.isSuccess) blurs = listener
-    }
-
-    private fun letThrough(base: View) {
-        if (ValueAnimator.areAnimatorsEnabled()) base.animate().alpha(0f).setDuration(BLUR_FADE_MS).start() else base.alpha = 0f
     }
 
     /**
@@ -227,10 +188,9 @@ internal class TouchToLockLayer(
         // Android takes every overlay off the screen while it turns, and the app would show in the turn. The cover holds
         // the way the phone was when it came up, for an app that asks for the other way too.
         if (cover) screenOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
-        if (cover && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-            // The design's `blur(34px)` is a deviation; Android takes a radius.
-            blurBehindRadius = CssMotion.skiaRadius(BLUR_DP * service.resources.displayMetrics.density).toInt()
+        // Before Android 15 a view cannot ask for the pixels' rate, and the window does, unless they stand still.
+        if (cover && Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM && ValueAnimator.areAnimatorsEnabled()) {
+            preferredRefreshRate = FullRate.of(service.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY))
         }
     }
 
@@ -247,11 +207,5 @@ internal class TouchToLockLayer(
         private const val QUIET_SETTLE_MS = 34L
         private const val QUIET_FALLBACK_MS = 120L
         private const val QUIET_MAX_MS = 1500L
-
-        private const val BLUR_DP = 34f
-
-        /** Android fades a window's blur in over about 200 ms. The base stays for twice that. */
-        private const val BLUR_SETTLE_MS = 400L
-        private const val BLUR_FADE_MS = 250L
     }
 }

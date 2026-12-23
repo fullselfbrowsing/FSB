@@ -3,11 +3,7 @@ package com.fullselfbrowsing.phone.session
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.RadialGradient
-import android.graphics.Shader
-import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import com.fullselfbrowsing.phone.indicator.CssMotion
@@ -15,88 +11,24 @@ import com.fullselfbrowsing.phone.indicator.FeedbackPainter
 import com.fullselfbrowsing.phone.indicator.FloatTransition
 
 /**
- * The privacy screen's cover, from the owner's design (design/fsb/locked/html/PrivacyScreen.html): near black with two
- * warm lights at the edges and one behind the letter, and the unlit grid. It does not move, so it is one texture.
+ * The pixels of the privacy screen that light up, from the owner's design (design/fsb/locked/html/PrivacyScreen.html):
+ * the letters F, S and B with their edges and sparks, specks over the ground, and the patch of light where the agent
+ * acts. A pixel that is off is as black as the [GROUND] and is not drawn (owner, 2026-12-22). With the phone's animations
+ * off, the F and the patch hold still.
  *
- * It lets 4.5% of what is under it through, which the design blurs. [TouchToLockLayer] keeps [SOLID] under it until the
- * phone's own blur is on, and for good where there is none.
- */
-internal class CoverView(context: Context) : View(context) {
-    private val light = Paint(Paint.ANTI_ALIAS_FLAG).apply { isDither = true }
-    private val pixel = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var off = emptyList<Pair<Int, FloatArray>>()
-    private var lights = emptyList<Shader>()
-    private var side = 0f
-
-    init {
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        setLayerType(LAYER_TYPE_HARDWARE, null)
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        if (w <= 0 || h <= 0) return
-        val grid = PrivacyGrid(w.toFloat(), h.toFloat())
-        side = grid.side
-        off = PrivacyPixels.off.map { CssMotion.fade(it.fill, it.strength) to grid.spread(it.cells) }
-        // CSS paints the first gradient of the list on top, so they are drawn from the last.
-        lights = listOf(
-            ellipse(.1f * w, -.06f * h, .9f * w, .34f * h, 0f to 0x1aff8c00, .74f to 0),
-            ellipse(.5f * w, 1.06f * h, 1.2f * w, .4f * h, 0f to 0x33ff6814, .52f to 0x14be3e0a, .8f to 0),
-            // 384 wide and 504 high behind a letter 25 pixels high.
-            ellipse(grid.letterX, grid.letterY, 12.5f * grid.pitch, HALO_ROWS / 2 * grid.pitch, 0f to 0x12ff6b1a, 1f to 0),
-        )
-    }
-
-    /** `radial-gradient(rx ry at x y, ...)`: the last stop goes on to the edge. Android mixes the stops premultiplied, as CSS does. */
-    private fun ellipse(x: Float, y: Float, rx: Float, ry: Float, vararg stops: Pair<Float, Int>): Shader {
-        val shader = RadialGradient(0f, 0f, 1f, stops.map { it.second }.toIntArray(), stops.map { it.first }.toFloatArray(), Shader.TileMode.CLAMP)
-        shader.setLocalMatrix(Matrix().apply {
-            setScale(rx, ry)
-            postTranslate(x, y)
-        })
-        return shader
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        canvas.drawColor(COVER)
-        for (one in lights) {
-            light.shader = one
-            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), light)
-        }
-        for ((color, places) in off) {
-            pixel.color = color
-            pixels(canvas, places, side, pixel)
-        }
-    }
-
-    companion object {
-        /** `rgba(5, 3, 2, 0.955)`. */
-        const val COVER = 0xf4050302.toInt()
-
-        /** The same with nothing let through: the base under the cover, and FSB's wake screen while the cover is on. */
-        const val SOLID = 0xff050302.toInt()
-        private const val HALO_ROWS = 504f / 15.36f
-
-        fun pixels(canvas: Canvas, places: FloatArray, side: Float, paint: Paint) {
-            for (i in places.indices step 2) canvas.drawRect(places[i], places[i + 1], places[i] + side, places[i + 1] + side, paint)
-        }
-    }
-}
-
-/**
- * The pixels that move: the letters F, S and B with their edges and sparks, specks over the ground, and the patch of
- * light where the agent acts. With the phone's animations off, the F and the patch hold still.
+ * They are drawn as often as the display can show them. The loop runs on the clock, so its timing is the design's at any
+ * rate.
  */
 internal class PixelsView(context: Context) : View(context) {
     private class Placed(val look: PrivacyGroup, val places: FloatArray)
     private class Mark(val look: PrivacyGroup, val cells: String, var places: FloatArray)
 
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    /** A point drawn with a square end is a square of the stroke's width about it, so one call draws a whole group. */
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.SQUARE }
     private val origin = IntArray(2)
     private var grid: PrivacyGrid? = null
     private var placed = emptyList<Placed>()
     private var marks = emptyList<Mark>()
-    private var side = 0f
     private var startedAt = NONE
 
     /** Where the agent acts, as a point on the screen in pixels, and the patch's own fade. */
@@ -109,20 +41,23 @@ internal class PixelsView(context: Context) : View(context) {
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        // A pixel takes 50 ms to light up: 60 frames a second show it, on a screen that could do 120.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) requestedFrameRate = 60f
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        FullRate.ask(this)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         if (w <= 0 || h <= 0) return
         val next = PrivacyGrid(w.toFloat(), h.toFloat())
         grid = next
-        side = next.side
+        paint.strokeWidth = next.side
         val (tap, rest) = PrivacyPixels.groups.partition { it.fill == TAP }
         placed = rest.map { group ->
             // Specks belong to the ground; the letters and all that goes with them are drawn once.
             val ground = group.moves.any { it.frames.startsWith("fg") }
-            Placed(PrivacyGroup(group), if (ground) next.spread(group.cells) else next.place(group.cells, next.right, next.down))
+            Placed(PrivacyGroup(group), next.middles(if (ground) next.spread(group.cells) else next.place(group.cells, next.right, next.down)))
         }
         marks = tap.map { Mark(PrivacyGroup(it), it.cells, FloatArray(0)) }
         placeMark()
@@ -171,7 +106,7 @@ internal class PixelsView(context: Context) : View(context) {
         getLocationOnScreen(origin)
         val right = on.columnAt(markX - origin[0]) - TAP_COLUMN
         val down = on.rowAt(markY - origin[1]) - TAP_ROW
-        for (mark in marks) mark.places = on.place(mark.cells, right, down)
+        for (mark in marks) mark.places = on.middles(on.place(mark.cells, right, down))
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -188,12 +123,15 @@ internal class PixelsView(context: Context) : View(context) {
     private fun paint(canvas: Canvas, color: Int, places: FloatArray) {
         if (color ushr 24 == 0) return
         paint.color = color
-        CoverView.pixels(canvas, places, side, paint)
+        canvas.drawPoints(places, paint)
     }
 
     companion object {
         private const val NONE = -1L
         private const val TAP = 0xffffc37a.toInt()
+
+        /** Everything behind the lit pixels, and FSB's wake screen while the privacy screen is on: black, with nothing let through. */
+        const val GROUND = 0xff000000.toInt()
 
         /** The pixel the design's patch is centred on: the middle of the Start button its agent taps. */
         const val TAP_COLUMN = 12
