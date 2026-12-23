@@ -14,7 +14,8 @@ commits:
 
 # Quick Task 261223-jov: the overlay leaves after 18 quiet seconds, and at once when the phone locks
 
-The owner's plan, done and seen working on the emulator. Nothing was pushed, and nothing was installed on the owner's S24.
+The owner's plan, done and seen working on the emulator. Nothing was pushed. With the owner's yes, a release build of it
+together with 261223-32z's branch went on their S24 at 15:26 the same day.
 
 ## What changed
 
@@ -48,7 +49,8 @@ new words, no translations, no server change.
 
 ## Not checked
 
-- The owner's S24. `android/DEVICE-GAP.md` lists three things to look at there.
+- The owner's S24, beyond the app starting there with its pairing kept and connecting again. `android/DEVICE-GAP.md`
+  lists three things to look at.
 
 ## Left out
 

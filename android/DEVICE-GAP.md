@@ -956,6 +956,8 @@ On 2026-12-23 this ran on a separate Android 15 emulator (1080 x 2400) with a pl
 
 **Not run anywhere:** a touch by hand on the unlocked phone, since the emulator does not report one to FSB, and a phone that really sleeps, where the screen's clock stands still. Unit tests cover both.
 
+**On the S24:** at 15:26 on 2026-12-23, with the owner's yes, a release build of this merged with 261223-32z's branch (6ec6598), signed with the debug key, was installed over the one before. FSB stayed on in Accessibility, kept its pairing and connected again, without a crash and with no pill. No agent call was made there.
+
 **Still to check on the S24, after asking the owner:**
 
 1. A touch while the agent works on the locked phone, then an unlock within 10 seconds with the fingerprint and with the PIN: nothing on the screen, and "Agent paused" in the notification.
