@@ -205,6 +205,7 @@ Progress: [█████████░] 92%
 - Phase 11 added (2026-12-21): Redesign. The owner redesigned the whole app and approved a 12-step plan for it. Decisions are in 11-CONTEXT.md: 14 languages last, no background agents, no "blocked services" row, Screenshot detail and Install ID kept, every saved login usable by the agent, wake and unlock in the release app and off by default.
 - Phase 12 added (2026-12-22): Onboarding. The owner redesigned the first screens as a five-step onboarding (Welcome, Access, Pair, Allow, Done) and approved a plan for it. Their answers: every later pairing goes through the onboarding, it shows until it is done or skipped, Explore FSB glows and then opens Overview, and the work runs as a phase.
 - Phase 13 added (2026-12-22): Settings. The owner redesigned the Settings tab as a home with a live connection card and one page per topic, with no Save bar. Their answers: build it now in its own worktree beside Phase 12 and merge after Phase 12; keep Screenshot detail and Install ID in the new style; leave out Background agents and Blocked services. Decisions are in 13-CONTEXT.md.
+- Phase 13 outcome (2026-12-22): the Settings tab is the owner's design, built 1:1 in the worktree branch `LakshmanTurlapati/settings-redesign`: a home with a live connection card, twelve pages, menus and confirms, no Save bar, and every choice applied on tap. The round trip is measured from the hub's existing pong, with no server change, and pings go every 2 s only while the Settings home or Nearby terminal shows (25 s otherwise). On a read-only Android 15 emulator with a made-up cable binding, the 33 reachable pictures per theme matched the design in dark and light after one fix (Binding expires), and the pings, the trace's colours, its stillness with Remove animations and a language relaunch behaved as decided. What waits for a phone is in `android/DEVICE-GAP.md`, "Phase 13: Settings".
 
 ### Pending Todos
 
@@ -229,6 +230,10 @@ For the Phase 10 code review and verification, after plan 10-07: OS-BASE and OS-
 Since quick task 261215-udk the vendored server is the head of an open upstream pull request (PR 212, 1.0.0), not a main commit. If the pull request changes before it merges, the vendored copy is behind it. Once it merges, vendor again from main so the owner's later diff is against a published version.
 
 A re-vendor brings back upstream's runtime-integrity.json and bundle list without qrcode, and the Chrome helper then refuses the build with invalid-source-package. test/phone-packaging.test.ts fails until qrcode is back in bundleDependencies (then npm install --package-lock-only) and FSB_WRITE_RUNTIME_INTEGRITY=1 regenerates the file (quick task 261215-uvm).
+
+Phase 13's phone checks are in android/DEVICE-GAP.md, "Phase 13: Settings": first the round trip against a real computer over Wi-Fi and over the cable, then the pings' timing, real drops, Unpair, TalkBack, a Samsung, and the owner's S24 only when the owner says so. Settings was run on the emulator only, with a made-up binding and a throwaway terminal.
+
+Phase 13 still owes its merge and its review. 13-16 merges Phase 12's branch `LakshmanTurlapati/lakshmanturlapati/check-gsd-progress` into the Settings branch `LakshmanTurlapati/settings-redesign` once Phase 12 is complete, resolves the clashes and runs every check; merging back into the bilbao branch waits for the owner. D-04's deep code review with its fixes, and the verifier, run after the phase's plans through /gsd-execute-phase.
 
 ### Quick Tasks Completed
 
