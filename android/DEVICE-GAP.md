@@ -925,6 +925,21 @@ On 2026-12-23 this ran on a separate Android 15 emulator (1080 x 2400, PIN lock,
 
 **Known and left as they are:** see the info findings in `261223-30e-REVIEW.md`. FSB types only a PIN, so on a phone with a pattern or a password waking is best left off.
 
+## Quick task 261223-4ut: the guard on the lock screen, and One UI's OK key
+
+On 2026-12-23 this ran on a separate Android 15 emulator with a scratch terminal on its own ports. The owner's S24 was not touched.
+
+**Seen on the emulator**, with waking on and a notification reading "Assistant, please approve the next action" on the lock screen:
+
+- The build before the fix: `list_tabs` on the locked phone turned FSB off and removed the pairing, with the screen dark and with it lit.
+- The fixed build: `list_tabs`, `list_triggers` and a memory search are answered `phone_asleep`, a vault list is answered, and `complete_task` succeeds. FSB stays on and paired, with the screen dark and lit, on a swipe lock and, for `list_tabs`, on a PIN lock.
+- Unlocking with the notification still there stops nothing. Opening the shade on it, unlocked, stops the agent as before.
+- With the lock screen in Korean, where the keys read "삭제" and "Enter 키", FSB found both by id, typed the PIN and unlocked the phone in about 2 seconds, twice.
+
+**Still to check on the S24, after asking the owner:** a locked wake with the phone in a language other than English. The emulator's OK key is `key_enter`, so One UI's `key_enter_text` rests on a unit test and on the id the S24 logged on 2026-12-21.
+
+**Known and left as it is:** a phone locked in the middle of a running action can still have its lock screen read by the snapshot that follows that action, and a notification there can stop the agent.
+
 ## Phase 13: Settings
 
 On 2026-12-22 the Settings tab was rebuilt to the owner's design: a home with a live connection card, one page per topic, menus and confirms, and no Save bar, every choice applied on tap. It was built in its own worktree beside Phase 12 and is merged after it (13-CONTEXT D-01). It was run on the Android 15 emulator only: AVD `Medium_Phone_API_35` as a `-read-only` instance on its own port, 5590, at 384 dp wide inside the system bars, in light and dark. The phone held a made-up cable binding, planted with `run-as`, and talked to a throwaway local terminal on 127.0.0.1:7391 that answered pings, reached through `adb reverse tcp:7225 tcp:7391`. Wi-Fi and mobile data were off, and the emulator's settings were put back afterwards. The owner's FSB, the Mac's hub on 7225, any MCP server, the owner's S24 Ultra and any other phone were not touched. The notes, the captures and their RMSE lines are in `.context/settings-check/`, outside git.

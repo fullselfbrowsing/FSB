@@ -69,3 +69,10 @@ explainable. Auto-submit keypads still need no confirm (a still-null confirm pre
 Successful run 00:15:06-08: WAKING -> AWAITING_AUTHENTICATION -> ACTIVE in ~1.8s; first poll keypad not drawn
 (found=0), second found=10 confirm=false, re-scan found=10 confirm=true -> OK pressed -> isKeyguardShowing=false,
 deviceLocked=0, the touch-to-lock layer up, breaker not tripped, the agent read the home screen under the layer.
+
+## Update 2026-12-23 — both keys are known by id (quick task 261223-4ut)
+
+- The clear key's id, missing above, is in the S24's own dump of 2026-12-21 00:10:34: `android.widget.ImageButton
+  id=com.android.systemui:id/delete_button`. `isClear` accepts that id, so it never depended on the English label.
+- The OK key's id, `key_enter_text`, was in no list, so only the exact text "OK" found it. `isConfirm` now accepts the id.
+  Without it, on a phone whose language labels the key differently, the PIN would be typed and never submitted.
