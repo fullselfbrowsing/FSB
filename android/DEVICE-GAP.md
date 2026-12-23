@@ -940,6 +940,30 @@ On 2026-12-23 this ran on a separate Android 15 emulator with a scratch terminal
 
 **Known and left as it is:** a phone locked in the middle of a running action can still have its lock screen read by the snapshot that follows that action, and a notification there can stop the agent.
 
+## Quick task 261223-jov: the overlay leaves after 18 quiet seconds, and with the lock
+
+On 2026-12-23 this ran on a separate Android 15 emulator (1080 x 2400) with a planted cable binding and a scratch terminal on its own ports. The owner's S24 was not touched. Times were read from screenshots half a second apart.
+
+**Seen on the emulator:**
+
+- The build before: a touch interrupted the agent on the locked phone, and 4 seconds later, after the unlock, the pill and the glow were back with the timer running. The new build shows nothing there, on a swipe lock and on a PIN lock with the privacy screen, and the notification reads "Agent paused". A refused call shows nothing either. After Resume agent the next action brings the pill back, its timer carried on.
+- The power key while the agent works on the unlocked phone, then the unlock: nothing until its next action. With 0.4 to 0.7 seconds between switching off and on, the build before showed the old overlay 4 times out of 4, the new one never. Lockdown in the power menu, which locks with the screen on, leaves nothing either.
+- Without a call the pill and the glow left 18.1 to 18.8 seconds after the last action, and as long after the last of two reads. An action 30 seconds after the one before brought them back with the timer carried on. A read alone did not.
+- "Paused", from Overview's Pause, left after 18.2 to 18.7 seconds, and a call the agent tried meanwhile did not hold it up. "Reconnecting to terminal" left 18.2 to 18.8 seconds after the last call, with the terminal stopped.
+- `complete_task` 20 seconds after the last action: "Done" showed for its 3 seconds, and the recording still closes with its pill.
+- On the locked phone the tab dropped its step and time after 18 seconds, and the letters of the privacy screen stopped on the F: 298 frames drawn in 5 seconds while they move, none in 10 seconds after that. The next action started them again. The phone locked 60.3 seconds after the last call.
+- A capability approved 24 seconds after the last call ran with the pill and the glow back.
+
+**Not run anywhere:** a touch by hand on the unlocked phone, since the emulator does not report one to FSB, and a phone that really sleeps, where the screen's clock stands still. Unit tests cover both.
+
+**Still to check on the S24, after asking the owner:**
+
+1. A touch while the agent works on the locked phone, then an unlock within 10 seconds with the fingerprint and with the PIN: nothing on the screen, and "Agent paused" in the notification.
+2. The power key while the agent works on the unlocked phone, and the fingerprint right after it.
+3. The privacy screen's letters stopping on the F after 18 seconds, and the phone locking at 60.
+
+**Known and left as it is:** a touch after the overlay has left still pauses the agent, and only the notification says so, as with no task running.
+
 ## Phase 13: Settings
 
 On 2026-12-22 the Settings tab was rebuilt to the owner's design: a home with a live connection card, one page per topic, menus and confirms, and no Save bar, every choice applied on tap. It was built in its own worktree beside Phase 12 and is merged after it (13-CONTEXT D-01). It was run on the Android 15 emulator only: AVD `Medium_Phone_API_35` as a `-read-only` instance on its own port, 5590, at 384 dp wide inside the system bars, in light and dark. The phone held a made-up cable binding, planted with `run-as`, and talked to a throwaway local terminal on 127.0.0.1:7391 that answered pings, reached through `adb reverse tcp:7225 tcp:7391`. Wi-Fi and mobile data were off, and the emulator's settings were put back afterwards. The owner's FSB, the Mac's hub on 7225, any MCP server, the owner's S24 Ultra and any other phone were not touched. The notes, the captures and their RMSE lines are in `.context/settings-check/`, outside git.
