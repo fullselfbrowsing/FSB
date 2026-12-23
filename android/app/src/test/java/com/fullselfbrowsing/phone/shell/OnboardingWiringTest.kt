@@ -253,6 +253,14 @@ class OnboardingWiringTest {
             "actions.explore()",
             // The hold ends with Done, as every plane stays composed (review WR-01).
             "ExploreHold(flow.opened && flow.step == ObStep.Done, actions)",
+            // Off focus, Done shows what it last showed as the step, the hold above aside (review DF-01).
+            "val current = flow.step == ObStep.Done",
+            "val look = held.look(current, now)",
+            "SideEffect { held.drawn(current, now) }",
+            "val skipped = look.skipped",
+            "if (skipped) LaterGroups(look.on) else SetupGroups(look.setup)",
+            "state = if (look.opened) GoState.Done else GoState.Ready,",
+            "VastMark(look.opened)",
             "ObMotion.vastLit(",
             // The large wordmark's fade, and the version's triangle.
             "BlendMode.DstIn",

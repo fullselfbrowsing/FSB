@@ -372,6 +372,53 @@ class OnboardingFlowTest {
         assertTrue(paired.next().opened)
     }
 
+    @Test fun aDoneLeftKeepsWhatItShowedUntilItIsTheStepAgain() {
+        // Review DF-01: Back from a skipped Done clears the skip at once, and the plane flying away showed the paired
+        // Done's words. Done is drawn here as DoneStep draws it: the look for the flow, then the applied frame's effect.
+        val held = DoneHeld()
+        val none = DoneSetup(null, null)
+        val wifi = DoneSetup("192.168.1.20", LocalDate.of(2027, 2, 19))
+        fun drawn(flow: Onboarding, setup: DoneSetup = none): DoneLook {
+            val current = flow.step == ObStep.Done
+            val now = DoneLook.of(flow, setup)
+            return held.look(current, now).also { held.drawn(current, now) }
+        }
+        // Before Done is ever the step, it shows the flow as it is.
+        assertEquals(DoneLook(skipped = false, on = true, opened = false, setup = wifi), drawn(pairIdle, wifi))
+        // Skip setup, then Back to Welcome: the flow is no longer skipped, and Done still says "Set up later." as it goes.
+        val skipped = pairIdle.skip()
+        val later = DoneLook(skipped = true, on = true, opened = false, setup = none)
+        assertEquals(later, drawn(skipped))
+        val back = skipped.back()
+        assertFalse(back.skipped)
+        assertEquals(later, drawn(back))
+        // So it stays on every step until Done is the step again, whatever lands meanwhile: through Access, Pair and Allow,
+        // and the binding a pairing stores there.
+        val access = back.next()
+        assertEquals(ObStep.Access, access.step)
+        assertEquals(later, drawn(access))
+        val read = access.next().found()
+        assertEquals(later, drawn(read))
+        val paired = read.next().pairing(PairState.Busy).answered(paired = true, refused = false, failed = false)
+        assertEquals(ObStep.Allow, paired.step)
+        assertEquals(later, drawn(paired, wifi))
+        // Done again, paired: what the flow and the binding say now.
+        val done = paired.next()
+        assertEquals(ObStep.Done, done.step)
+        val set = DoneLook(skipped = false, on = true, opened = false, setup = wifi)
+        assertEquals(set, drawn(done, wifi))
+        // Explore FSB, then Back: Done goes as it was, running and with its binding, though the move closed Explore and an
+        // Unpair then cleared the binding.
+        val opened = done.open()
+        assertEquals(set.copy(opened = true), drawn(opened, wifi))
+        val left = opened.back()
+        assertFalse(left.opened)
+        assertEquals(set.copy(opened = true), drawn(left, wifi))
+        assertEquals(set.copy(opened = true), drawn(left, none))
+        // Done once more: Explore FSB is offered again, over the binding as it is now.
+        assertEquals(DoneLook(skipped = false, on = true, opened = false, setup = none), drawn(left.next()))
+    }
+
     @Test fun theAgentBarHasTheDesignsNineAgentsAndWraps() {
         assertEquals(9, OnboardingFlow.AGENTS.size)
         assertEquals("Claude Code" to "CC", OnboardingFlow.AGENTS[0])
