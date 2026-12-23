@@ -1,9 +1,7 @@
 ---
 quick_id: 261222-me6
-status: incomplete
+status: complete
 date: 2026-12-22
-branch: LakshmanTurlapati/locked-phone-privacy-screen
-remaining: task 6, the switch in Settings, waits for Phase 13 to merge
 commits:
   - 8875513
   - 5f69475
@@ -14,12 +12,15 @@ commits:
   - 1ec5a16
   - 6841a2c
   - 8efec05
+  - bcb1a48
+  - 7b1ae5d
+  - 393bb6c
 ---
 
 # Quick Task 261222-me6: the agent on a locked phone, and the privacy screen
 
-Tasks 1 to 5 are done on the branch. Task 6, the switch, is not started: the page it goes on is Phase 13's. Until then the
-privacy screen cannot be turned on from the app.
+All six tasks are done. Tasks 1 to 5 merged on 2026-12-22 as `7b1ae5d`, after Phase 12. Task 6, the switch, followed once
+Phase 13's Settings were in.
 
 ## What changed
 
@@ -34,11 +35,14 @@ privacy screen cannot be turned on from the app.
 - **Screenshots.** Under the cover they are put together from the app's windows on Android 14 and later, and refused with
   the reason on 11 to 13. The cover is never cleared.
 - **The setting.** `privacyScreen` is off by default, in effect only with `wakeForAgent`, and read-only to the agent.
+- **The switch.** Privacy screen, with its note, is under Allow agent to wake phone on Agent and safety, in 14 languages.
+  With waking off it is drawn off at 45% and cannot be pressed, and the stored choice is kept.
 - **The notification** shows whole on the lock screen, so Kill is in reach there.
 
 ## Checks
 
-- 1719 unit tests, no failure. Lint has six more warnings than before (206 for 200), none of a new kind. The forbidden scan, the repo boundary and
+- 1851 unit tests, no failure, with Phases 12 and 13 in. Before the merge, lint had six more warnings than the build before
+  this task, none of a new kind, and the switch adds none. The forbidden scan, the repo boundary and
   `build-privacy-pixels.mjs --check` pass.
 - An Android 15 emulator, with every path recorded and measured: see `android/DEVICE-GAP.md`.
 - The review is in `261222-me6-REVIEW.md`: two leaks and two capture faults, all fixed.
@@ -46,4 +50,4 @@ privacy screen cannot be turned on from the app.
 ## Not checked
 
 - Nothing ran on the owner's S24. `android/DEVICE-GAP.md` lists what to look at there.
-- No native speaker has read the 13 translations of "Agent is working".
+- No native speaker has read the 13 translations of "Agent is working", "Privacy screen" and its note.

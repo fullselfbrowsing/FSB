@@ -871,13 +871,14 @@ Older checks above name things as they were then. The pairing page, the scanner 
 
 ## Quick task 261222-me6: the agent on a locked phone, and the privacy screen
 
-On 2026-12-22 this ran on a separate Android 15 emulator (384 x 832 dp, 450 dpi) with a scratch server on its own ports. The owner's S24 was not touched. The app has no switch for the privacy screen yet, so it was turned on in the app's settings file.
+On 2026-12-22 this ran on a separate Android 15 emulator (384 x 832 dp, 450 dpi) with a scratch server on its own ports. The owner's S24 was not touched. The privacy screen was turned on in the app's settings file at first, and from its switch once Phase 13's Settings were in (last item below).
 
 **Seen on the emulator, by going through recordings frame by frame:**
 
 - The app does not show at a wake, during a task, in an app switch, with the keyboard up, when the phone is turned, at a touch, at the end, at Kill, or at an unlock with a PIN. The last build was measured with an all-green test app. Twelve wakes in a row let nothing through, and the cover itself lets through 3% at most, as the design's 95.5% does.
 - Two leaks were found that way in the review and closed: the app showed for about 0.2 s while the keyguard went, and for the whole of a turn.
 - Agent screenshots and recording stills show the app, its menus and its dialogs, and the cover does not blink for them.
+- The Privacy screen switch on Agent and safety matches the design's pictures in dark and light, on and waiting. It goes to 45% in 0.2 s when waking is turned off, cannot be pressed then, and comes back with the choice kept. A session with the cover turned on by that switch let nothing through. The row fits in all 14 languages, right to left included.
 - The line, the tab and the pixels match the design's pictures. The loop took 3.36 s, and the design says 3.384 s.
 
 **To check on the S24, after asking the owner:**
