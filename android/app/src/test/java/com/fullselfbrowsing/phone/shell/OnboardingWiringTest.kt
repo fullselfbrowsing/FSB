@@ -65,6 +65,11 @@ class OnboardingWiringTest {
         val plane = code.substringAfter("internal class PlanePolicy(", "").substringBefore("\n}\n")
         assertTrue(plane, plane.contains("body.placeWithLayer(left, top)"))
         assertFalse(plane, plane.contains("placeRelative"))
+        // Focus scrolls a plane into the band its column is laid out in, not only into the window (review SB-01).
+        assertTrue(code.contains("val inView = remember(step, insets, density) { PlaneInView(PlanePads.of(step), insets, density) }"))
+        val loop = code.substringAfter("for (i in 0 until PLANES) {", "").substringBefore("measurePolicy = policy")
+        val provided = loop.indexOf("CompositionLocalProvider(LocalBringIntoViewSpec provides inView) {")
+        assertTrue(loop, provided >= 0 && provided < loop.indexOf("Layout("))
         // A control off the plane in focus is no control at all (T-12-08), and it has no ripple.
         assertTrue(code.contains("if (!LocalObActive.current) return this"))
         assertTrue(code.contains("indication = null"))

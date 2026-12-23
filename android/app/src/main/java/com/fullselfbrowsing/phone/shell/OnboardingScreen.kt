@@ -18,6 +18,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.clipScrollableContainer
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -530,32 +532,37 @@ internal fun OnboardingScreen(
                     val title = titles[i]
                     val named = title.value ?: OnboardingCopy.name(i)
                     val policy = remember(step, smallest, insets) { PlanePolicy(PlanePads.of(step), smallest, insets) }
-                    Layout(
-                        content = {
-                            CompositionLocalProvider(
-                                LocalObPlane provides i,
-                                LocalObActive provides live,
-                                LocalObPaneTitle provides title,
-                            ) { plane(step) }
-                        },
-                        modifier = Modifier
-                            // `sync()` (line 503): flown past 4, in focus 3, the next 2, the rest 1.
-                            .zIndex(host.camera.zOrder(i))
-                            .fillMaxSize()
-                            .then(if (live) Modifier.semantics { paneTitle = named } else Modifier.inert())
-                            // The light set's planes not in focus sit at .3 (line 224, Pitfall 12). Alpha on each
-                            // drawing, not offscreen, so a flight is not cut off at the plane's edge.
-                            .graphicsLayer {
-                                alpha = styles.plane[i].value(styles.clock.longValue)
-                                compositingStrategy = CompositingStrategy.ModulateAlpha
-                            }
-                            // Only the plane in focus scrolls. The others are held at the offset they were left at, so
-                            // nothing jumps when a flight starts or comes back (review WR-05), and with no input of
-                            // their own: the planes flown past sit above the one in focus, and a scroll kept there, even
-                            // disabled, would take every touch from it (review RG-01).
-                            .then(if (live) Modifier.verticalScroll(scrolls[i]) else Modifier.heldScroll(scrolls[i])),
-                        measurePolicy = policy,
-                    )
+                    val inView = remember(step, insets, density) { PlaneInView(PlanePads.of(step), insets, density) }
+                    // A focused control is scrolled into the band the column is laid out in, clear of the bars, the
+                    // header and the cue, not only into the window (review SB-01).
+                    CompositionLocalProvider(LocalBringIntoViewSpec provides inView) {
+                        Layout(
+                            content = {
+                                CompositionLocalProvider(
+                                    LocalObPlane provides i,
+                                    LocalObActive provides live,
+                                    LocalObPaneTitle provides title,
+                                ) { plane(step) }
+                            },
+                            modifier = Modifier
+                                // `sync()` (line 503): flown past 4, in focus 3, the next 2, the rest 1.
+                                .zIndex(host.camera.zOrder(i))
+                                .fillMaxSize()
+                                .then(if (live) Modifier.semantics { paneTitle = named } else Modifier.inert())
+                                // The light set's planes not in focus sit at .3 (line 224, Pitfall 12). Alpha on each
+                                // drawing, not offscreen, so a flight is not cut off at the plane's edge.
+                                .graphicsLayer {
+                                    alpha = styles.plane[i].value(styles.clock.longValue)
+                                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                                }
+                                // Only the plane in focus scrolls. The others are held at the offset they were left at,
+                                // so nothing jumps when a flight starts or comes back (review WR-05), and with no input
+                                // of their own: the planes flown past sit above the one in focus, and a scroll kept
+                                // there, even disabled, would take every touch from it (review RG-01).
+                                .then(if (live) Modifier.verticalScroll(scrolls[i]) else Modifier.heldScroll(scrolls[i])),
+                            measurePolicy = policy,
+                        )
+                    }
                 }
                 // The frame: where positions are measured from, and the stage's focus ring, 4 inside it (line 227).
                 Spacer(
@@ -1078,6 +1085,23 @@ internal class PlanePolicy(private val pads: PlanePads, private val smallest: Fl
             }
             for (part in own) part.place(frameLeft, frameTop)
         }
+    }
+}
+
+/**
+ * How far focus scrolls a plane that scrolls (review SB-01): until the focused control is inside the band [PlanePolicy]
+ * lays the column out in, [pads] in from the system bars, where the fitted layout draws its column too: under the
+ * header's room and over the cue's, 74 (116 on Done) over the gesture bar. Measured against the window alone, as the
+ * default is, a control focused at the foot stopped half under the gesture bar, under the cue. Inside that band, or
+ * taller than it and covering it, nothing moves. A window with no band left between the two is taken whole.
+ */
+internal class PlaneInView(private val pads: PlanePads, private val insets: WindowInsets, private val density: Density) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val top = insets.getTop(density) + with(density) { pads.top.roundToPx() }
+        val bottom = insets.getBottom(density) + with(density) { pads.bottom.roundToPx() }
+        val band = containerSize - top - bottom
+        return if (band <= 0f) super.calculateScrollDistance(offset, size, containerSize)
+        else super.calculateScrollDistance(offset - top, size, band)
     }
 }
 
