@@ -2,6 +2,7 @@ package com.fullselfbrowsing.phone
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -755,7 +756,11 @@ class PhoneAccessibilityService : AccessibilityService() {
         return true
     }
 
-    /** The notification shade closed. Before Android 12 there is no such action, and an app may still ask for it itself. */
+    /**
+     * The notification shade closed. Android 11 has no such action, and lets any app send the broadcast: the permission
+     * lint asks for came with Android 12.
+     */
+    @SuppressLint("MissingPermission")
     private fun closeShade() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
         else @Suppress("DEPRECATION") runCatching { sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)) }
