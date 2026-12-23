@@ -754,3 +754,48 @@ On 2026-12-21, quick task 261221-i94 made the Overview fit the screen without sc
 3. In half of a split screen the page scrolls, and Kill can be reached.
 4. TalkBack goes through the page in order and its frame sits on the part it reads, while the page is drawn smaller.
 5. Save a session to the gallery and go to the Overview while it saves: the message is under the line below Kill, and nothing is covered.
+
+## Phase 13: Settings
+
+On 2026-12-22 the Settings tab was rebuilt to the owner's design: a home with a live connection card, one page per topic, menus and confirms, and no Save bar, every choice applied on tap. It was built in its own worktree beside Phase 12 and is merged after it (13-CONTEXT D-01). It was run on the Android 15 emulator only: AVD `Medium_Phone_API_35` as a `-read-only` instance on its own port, 5590, at 384 dp wide inside the system bars, in light and dark. The phone held a made-up cable binding, planted with `run-as`, and talked to a throwaway local terminal on 127.0.0.1:7391 that answered pings, reached through `adb reverse tcp:7225 tcp:7391`. Wi-Fi and mobile data were off, and the emulator's settings were put back afterwards. The owner's FSB, the Mac's hub on 7225, any MCP server, the owner's S24 Ultra and any other phone were not touched. The notes, the captures and their RMSE lines are in `.context/settings-check/`, outside git.
+
+**Checked on the emulator:**
+
+- Every Settings picture the emulator can reach, 33 per theme, and the FSB-off home, which has no picture of its own, were captured at 384 dp and compared side by side with the design's PNGs in dark and in light.
+- One real difference was found and fixed: Binding expires on Nearby terminal read "until 15 Feb (54 d left)" where the design draws "14 Feb (55 d left)" (commit `5d0ab80`, with `SettingsCopyTest` beside it). The light pass found no difference of its own.
+- The round trip, as the terminal received the pings: about 2 s while the Settings home or Nearby terminal is on screen (1999 to 2001 ms), and 25 s on the Overview tab and with the app in the background. Coming back to the home sends a ping at once. Opening another Settings page, Agent and safety or Language, goes back to 25 s.
+- The trace moves while bound, goes grey while reconnecting and red once disconnected, in both themes. With Remove animations (all three scales at 0) it stands still while the ms keeps updating, switches are final from the next frame, and the Approval timeout menu opens at full size with no scale-in.
+- Choosing Deutsch in Language relaunches the activity in German with the Language page still open and Deutsch checked; choosing Same as phone brings English back the same way. The connection stayed bound and its pings kept their schedule.
+- Menus close on Back, on a tap outside and on a choice, which is saved. The confirms close on Back and Cancel and leave the binding as it was. The FSB-off Unpair body shows while FSB is off.
+
+Logged rather than captured or fixed:
+
+- 02/12 Price as loading: not reachable on the emulator, because UsageMeter installs a price at service start and on Overview, so the skeleton never shows. It was not faked.
+- 01/11 Blocked services, Developer's Background agents and Legal's Blocked row: not built, by the owner's choice (D-03).
+- The Screenshot detail card on Agent and safety and the Install ID card on Privacy and data: deliberate additions to the pictures (D-02, D-39).
+- Borders of 1.5 dp, as the HTML gives them, where the PNGs show 1 dp because Chrome floors CSS borders.
+- The Arabic and CJK names on Language in the system's fallback fonts; nothing is bundled (D-07).
+- The wordmark about 1 dp larger, 1 dp text-width differences on the badges, and line wraps where the HTML has a hard break.
+- "This phone" showed `android-android3`, from the planted id's shape; a real id is 16 bytes of base64url (`mintDeviceId` in `vendor/fsb/mcp/src/phone/device-session.ts`).
+- The pictures show a Wi-Fi binding; the emulator ran only a cable binding.
+
+**To check by hand on a phone,** after installing a build of this source:
+
+1. The round trip against a real computer over Wi-Fi (`wss://<address>:7227`, the LAN listener): the home's ms and trace move, Nearby terminal's Round trip shows the same ms, and the Wi-Fi address line matches `01 Settings` and `02 Nearby terminal`.
+2. The same over the cable, with the reverse that `install --phone` sets up (`adb reverse tcp:7225 tcp:7228`, the phone's 7225 to the computer's cable listener): the address line reads "127.0.0.1:7225 · USB cable", with the ms and the trace as over Wi-Fi.
+3. Pings about every 2 s only while the Settings home or Nearby terminal is on screen and the app is in front; 25 s on the other tabs, on the other Settings pages, with the screen off, and with the app in the background. Overview's calls, the usage figures and Sessions do not count the pings (D-15).
+4. Reconnecting and Disconnected on a real drop, such as the computer's FSB stopped or the Wi-Fi turned off: the card and the trace go grey, then red. Reconnect on the card brings the connection back.
+5. Unpair from Nearby terminal on a real binding: the confirm names the terminal's `pair --phone --forget` command, the toast shows, and the panel lands on Overview (Phase 12 D-02, after the merge).
+6. TalkBack on every page: page titles and group headings read as headings, Back as "Back", the card as one button naming the terminal and the round trip, menu rows as drop-down lists, menu items as radio buttons, switch rows as switches, and the confirms as panes that take the focus (D-30).
+7. A Samsung phone (One UI): menus open at their rows, a confirm sits over the tab bar, the switches look and move as on the emulator, and the system fonts draw the pages without clipping.
+8. The Notifications switch on Android 13 and later: the first tap asks for the permission; later taps open the app's notification settings; on return the switch shows the system's state.
+9. Install ID: a tap copies it, with the app's toast below Android 13 and the system's own notice from Android 13.
+10. Debug mode on, then Export logs saves a file. Turning Debug mode off deletes the log (D-24, D-37).
+11. A language chosen in Language on Android 13 and later: the page stays open in the new language, and the connection stays up.
+12. Remove animations on the phone: the trace stands still, switches and checks change at once, and menus open with no scale-in (D-11).
+13. Price as while loading, on a fresh install before UsageMeter has a price: the skeleton shows, then the price.
+14. "This phone" on Nearby terminal, with a real device id: it shows the same `android-` name that `list_browsers` gives the phone on the computer.
+15. The Arabic and CJK names on Language in the phone's own system fonts.
+16. The owner's S24 Ultra on Android 17, only when the owner says so: the menus, the confirms, the language relaunch and the 2 s round trip.
+
+D-04's deep code review and its fixes follow this section's checks and are recorded in `.planning/phases/13-settings/13-REVIEW.md`.

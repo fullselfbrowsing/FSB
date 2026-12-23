@@ -97,7 +97,7 @@ The onboarding's icons, in `android/app/src/main/res/drawable/`, are drawn from 
 - `settings/screens.csv`: the list of screens and the page each belongs to.
 - `settings/README.md`: the design's own notes and measures.
 
-As with `phone/` and `onboarding/`, the zip's PNG exports, its `index.html` and its editable sources are not in git, the files are byte for byte from the zip, and nothing in the app loads them. `html/assets/` carries the same fonts, licences and scripts as `onboarding/html/assets/`, byte for byte.
+As with `phone/` and `onboarding/`, the zip's PNG exports, its `index.html` and its editable sources are not in git, the files are byte for byte from the zip, and nothing in the app loads them. `html/assets/` carries the same fonts, licences and scripts as `onboarding/html/assets/`, byte for byte. The PNGs (`screens/dark/` and `screens/light/`) and `source/` are kept, for comparison only, in the bilbao checkout at `.context/settings-design/FSB for Android settings/`.
 
 The design draws two things the app leaves out, by the owner's choice (13-CONTEXT D-03): Background agents, under Developer, and the Blocked services page, under Legal.
 
@@ -115,4 +115,4 @@ Icons drawn from the design, in `android/app/src/main/res/drawable/`, each from 
 - `ic_st_rotate`: Font Awesome rotate, the Reconnecting spinner.
 - `ic_st_newspaper`: Font Awesome newspaper, Help's All posts.
 
-The Font Awesome icons are Font Awesome Free, by Fonticons, Inc., CC BY 4.0 (`icons/fontawesome-LICENSE.txt`), and each file says so in its first comment; `ic_st_pulse` credits the owner's design. Settings reuses `ic_ob_bell` (Notifications) and `ic_ob_check` (the checks), whose paths are the design's own, rather than copying them. It does not reuse `ic_back`, `ic_chevron` or `ic_shield_half`: their paths differ from the design's (13-CONTEXT D-40).
+The Font Awesome icons are Font Awesome Free, by Fonticons, Inc., CC BY 4.0 (`icons/fontawesome-LICENSE.txt`), and each file says so in its first comment; `ic_st_pulse` credits the owner's design. Settings reuses `ic_ob_bell` (Notifications) and `ic_ob_check` (the checks), whose paths are the design's own, rather than copying them. It does not reuse `ic_back`, `ic_chevron` or `ic_shield_half`: their paths differ from the design's (13-CONTEXT D-40). It also reuses, unchanged and already recorded above, `ic_help` (the Help row) and `ic_scale` (the Legal row), Font Awesome Free, CC BY 4.0; `ic_external` (the rows that open a page outside the app), Font Awesome Free, CC BY 4.0; and `ic_version`, the owner's own mark, on the version line.
