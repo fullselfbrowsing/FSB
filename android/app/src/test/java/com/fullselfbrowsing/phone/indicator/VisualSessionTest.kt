@@ -470,6 +470,16 @@ class VisualSessionTest {
     }
 
     @Test
+    fun aTouchAfterTheSleepDoesNotBringTheTaskBeforeBackAsPaused() {
+        act("Typing the reply")
+        // The sleep went unnoticed, and the first thing to reach the session is the touch that pauses the agent.
+        slept = 3_600_000L
+        session.setPaused(true)
+        assertOffTheScreen(session.view())
+        assertOffTheScreen(at(clock))
+    }
+
+    @Test
     fun aResultIsNotStillThereAfterTheSleep() {
         act("Sending the reply")
         // The phone was locked already when the agent ended its task, and slept before the three seconds were over.

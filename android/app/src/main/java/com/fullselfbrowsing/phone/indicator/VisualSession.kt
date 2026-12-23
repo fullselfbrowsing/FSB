@@ -197,6 +197,7 @@ internal class VisualSession(private val now: () -> Long, private val real: () -
     fun setPaused(value: Boolean) {
         if (paused == value) return
         paused = value
+        expire()
         if (!up || away) return
         seenAt = real()
         restate(now())
