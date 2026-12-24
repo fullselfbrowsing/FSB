@@ -610,6 +610,7 @@ const target = { frameId: 12, label: 'f12', params: { selector: 'e2' } };
 const actingFrame = (answer, extra = {}) => ({ frameId: 12, parentFrameId: 0, url: 'https://pay.example/card?session=abc', index: 0, scripts: true, answer, ...extra });
 
 test('an action runs in the frame and its answer names the frame', async () => {
+  dispatcher._setFastWaitsForTest(false);
   setTab([TOP, actingFrame(() => ({ success: true, clicked: '#pay', hadEffect: true }))]);
   const result = await dispatcher.fsbRunFrameAction(7, target, 'click');
   assert.deepEqual(result, { success: true, clicked: '#pay', hadEffect: true, frame: 'f12' });

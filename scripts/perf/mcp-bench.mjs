@@ -33,7 +33,9 @@
 //   --headed           show the browser window (default: headless)
 //   --stages           print the stages of every scenario, not only the summary
 //   --fast             switch adaptive waits on in the rig's extension (the
-//                      stored flag fsbMcpFastWaits, off by default)
+//                      stored flag fsbMcpFastWaits, on by default since #223;
+//                      for a tree from before that)
+//   --no-fast          switch them off, for the fixed waits
 //   --frames           switch frames on in the rig's extension (the stored
 //                      flag fsbMcpFrames, off by default), and run the flow
 //                      that works inside a frame
@@ -78,6 +80,7 @@ function parseArgs(argv) {
     else if (arg === '--headed') options.headed = true;
     else if (arg === '--stages') options.stages = true;
     else if (arg === '--fast') options.fast = true;
+    else if (arg === '--no-fast') options.fast = false;
     else if (arg === '--frames') options.frames = true;
     else if (arg === '--page') options.page = true;
     else throw new Error(`Unknown argument: ${arg}`);
@@ -643,8 +646,8 @@ async function bench(options) {
     if (rig) {
       const { launchRigChrome } = await import('./rig.mjs');
       chrome = await launchRigChrome({ dir: rig.dir, extensionDir: rig.extensionDir, headed: options.headed === true });
-      // Adaptive waits are off unless this stored flag is set (ws/mcp-tool-dispatcher.js).
-      if (options.fast) await chrome.worker('chrome.storage.local.set({ fsbMcpFastWaits: true }).then(() => true)');
+      // Adaptive waits are as the tree has them unless one of the two is asked for (ws/mcp-tool-dispatcher.js).
+      if (typeof options.fast === 'boolean') await chrome.worker(`chrome.storage.local.set({ fsbMcpFastWaits: ${options.fast} }).then(() => true)`);
       // Frames are read only with this one set.
       if (options.frames) await chrome.worker('chrome.storage.local.set({ fsbMcpFrames: true }).then(() => true)');
       // A result says what its page shows only with this one set.

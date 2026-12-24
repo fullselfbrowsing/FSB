@@ -398,11 +398,13 @@ const STARTED = { ok: true, beforeState: { url: PAGE_URL, title: 'A', inputValue
 const STOPPED = { ok: true, mutations: [], afterState: { url: PAGE_URL, title: 'A', inputValues: {} }, settle_ms: 5, mutation_count: 0 };
 const plainPage = (name) => (name === '_fsbHarvestStartInPage' ? STARTED : STOPPED);
 
-// One click through wrapWithChangeReport. page(name, args) answers each
-// injection; the click answers `answer`; urls are the tab's URL at each read.
+// One click through wrapWithChangeReport with the fixed window, as it is
+// with adaptive waits off. page(name, args) answers each injection; the click
+// answers `answer`; urls are the tab's URL at each read.
 async function wrapClick({ answer, page = plainPage, urls = [PAGE_URL] }) {
   const dispatcher = loadDispatcher();
   dispatcher._setChangeReportsEnabledForTest(true);
+  dispatcher._setFastWaitsForTest(false);
   const calls = [];
   let reads = 0;
   global.chrome.tabs.get = async (id) => ({ id, url: urls[Math.min(reads++, urls.length - 1)] });
@@ -736,7 +738,7 @@ test('type_text answers on its text only in a plain field that opens nothing', (
 
 // ---- adaptive waits (chrome.storage.local.fsbMcpFastWaits) --------------------------
 //
-// Off by default. With them, and with a watch on the tab's requests
+// On by default. With them, and with a watch on the tab's requests
 // (utils/net-quiet.js), an action answers once its effect shows and the page
 // has been quiet for 120 ms. An action that sees no effect keeps looking for
 // the window it waits without them (450 ms), so it reports "no effect" no
@@ -1036,15 +1038,42 @@ async function wrapFast({ answer, watch = null, netQuiet = true, page = plainPag
   }
 }
 
-test('adaptive waits are off unless the stored flag says so', async () => {
-  const dispatcher = loadDispatcher();
-  assert.equal(dispatcher._getFastWaits(), false);
+test('adaptive waits are on unless the stored flag is false', async () => {
+  assert.equal(loadDispatcher()._getFastWaits(), true);
+  // What is stored when the worker starts, and what is stored later.
+  const listeners = [];
+  const start = (stored) => {
+    listeners.length = 0;
+    global.chrome = {
+      storage: {
+        local: { get: (key, callback) => { if (stored) callback(key === 'fsbMcpFastWaits' ? stored : {}); } },
+        onChanged: { addListener: (listener) => listeners.push(listener) }
+      }
+    };
+    const modulePath = require.resolve('../extension/ws/mcp-tool-dispatcher.js');
+    delete require.cache[modulePath];
+    return require(modulePath);
+  };
+  assert.equal(start(null)._getFastWaits(), true, 'the storage has not answered yet');
+  assert.equal(start({})._getFastWaits(), true, 'nothing stored');
+  assert.equal(start({ fsbMcpFastWaits: true })._getFastWaits(), true);
+  const stored = start({ fsbMcpFastWaits: false });
+  assert.equal(stored._getFastWaits(), false);
+  const change = (changes, area = 'local') => { for (const listener of listeners) listener(changes, area); };
+  change({ fsbMcpFastWaits: { oldValue: false } });
+  assert.equal(stored._getFastWaits(), true, 'the flag taken away again');
+  change({ fsbMcpFastWaits: { newValue: false } }, 'sync');
+  change({ somethingElse: { newValue: false } });
+  assert.equal(stored._getFastWaits(), true);
+  change({ fsbMcpFastWaits: { newValue: false } });
+  assert.equal(stored._getFastWaits(), false);
+});
+
+test('with adaptive waits off an action gets the fixed window', async () => {
   const { watch } = { watch: fakeWatch() };
   const off = await wrapFast({ answer: { success: true, _fsbSettled: true }, watch: watch.handle, fast: false });
   assert.deepEqual(off.windowAtAction, { minMs: 450 });
   assert.deepEqual(off.watched, [], 'no watch is opened');
-  assert.match(DISPATCHER, /chrome\.storage\.local\.get\('fsbMcpFastWaits'/);
-  assert.match(DISPATCHER, /fsbMcpFastWaits = changes\.fsbMcpFastWaits\.newValue === true/);
 });
 
 test('with the flag on but no watch on the requests, the fixed window stays', async () => {

@@ -38,30 +38,30 @@ try {
 function _getChangeReportsEnabled() { return fsbChangeReportsEnabled; }
 function _setChangeReportsEnabledForTest(v) { fsbChangeReportsEnabled = !!v; }
 
-// Adaptive waits (#223), off unless chrome.storage.local.fsbMcpFastWaits is
-// true. An action then answers once the page has been quiet for a moment and
-// the requests it started have ended, where it otherwise waits a fixed
-// window (wrapWithChangeReport). Off by default: it changes what a result
-// holds, and that is switched on for everyone only with numbers from real
-// agents.
-let fsbMcpFastWaits = false;
+// Adaptive waits (#223), on unless chrome.storage.local.fsbMcpFastWaits is
+// false. An action answers once the page has been quiet for a moment and the
+// requests it started have ended, where it otherwise waits a fixed window
+// (wrapWithChangeReport), and a navigation waits for its page to load. On by
+// default since agents did 14 of 14 navigating tasks with it (2026-12-24);
+// the stored false is the way back, with no UI.
+let fsbMcpFastWaits = true;
 try {
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local
       && typeof chrome.storage.local.get === 'function') {
     chrome.storage.local.get('fsbMcpFastWaits', (data) => {
-      try { fsbMcpFastWaits = !!(data && data.fsbMcpFastWaits === true); } catch (_e) { /* best-effort */ }
+      try { fsbMcpFastWaits = !(data && data.fsbMcpFastWaits === false); } catch (_e) { /* best-effort */ }
     });
     if (chrome.storage.onChanged && typeof chrome.storage.onChanged.addListener === 'function') {
       chrome.storage.onChanged.addListener((changes, area) => {
         try {
           if (area === 'local' && changes && Object.prototype.hasOwnProperty.call(changes, 'fsbMcpFastWaits')) {
-            fsbMcpFastWaits = changes.fsbMcpFastWaits.newValue === true;
+            fsbMcpFastWaits = changes.fsbMcpFastWaits.newValue !== false;
           }
         } catch (_e) { /* listener best-effort */ }
       });
     }
   }
-} catch (_e) { /* chrome.storage unavailable in test harness; default stays off */ }
+} catch (_e) { /* chrome.storage unavailable in test harness; default stays on */ }
 
 function _getFastWaits() { return fsbMcpFastWaits; }
 function _setFastWaitsForTest(v) { fsbMcpFastWaits = v === true; }
@@ -69,8 +69,9 @@ function _setFastWaitsForTest(v) { fsbMcpFastWaits = v === true; }
 // Frames (#223), off unless chrome.storage.local.fsbMcpFrames is true. The
 // page outline and read_page then read the frames of a page too, and an
 // action can name an element inside one by its ref (f12e7). FSB's content
-// scripts are put into a frame the first time it is read. Off by default for
-// the reason above, and because it runs FSB's scripts in documents that have
+// scripts are put into a frame the first time it is read. Off by default: it
+// changes what a result holds, which is switched on for everyone only with
+// numbers from real agents, and it runs FSB's scripts in documents that have
 // not had them before.
 let fsbMcpFrames = false;
 try {
@@ -98,7 +99,7 @@ function _setFramesForTest(v) { fsbMcpFrames = v === true; }
 // chrome.storage.local.fsbMcpPageInResults is true. A call that changes the
 // page then answers with the page's outline, or with the lines of it that
 // changed, in `page` (fsbPageForResult), and a navigation waits for its page
-// to load. Off by default for the reason above: it adds to every result, and
+// to load. Off by default for the same reason: it adds to every result, and
 // whether it saves more reads than it costs is for real agents to show.
 let fsbMcpPageInResults = false;
 try {
@@ -6359,12 +6360,13 @@ function watchTabCommits(tabId, options) {
 //   settle  after that, until its requests and its DOM have been quiet for
 //           120 ms, 1 s at most.
 //
-// The default is commit. With adaptive waits (fsbMcpFastWaits), or with the
-// page in results (fsbMcpPageInResults), it is load, and an action whose
-// click or Enter opened a new page waits for that page the same way. A page whose load event has not come 2 s after its DOM was
-// parsed, or 10 s after the wait began, is answered as it is, with
-// pending: true: it can be read, and something on it is still loading. The
-// wait follows the browser's own events; nothing is polled.
+// The default is load, and an action whose click or Enter opened a new page
+// waits for that page the same way. With adaptive waits (fsbMcpFastWaits)
+// and the page in results (fsbMcpPageInResults) both off, it is commit. A
+// page whose load event has not come 2 s after its DOM was parsed, or 10 s
+// after the wait began, is answered as it is, with pending: true: it can be
+// read, and something on it is still loading. The wait follows the browser's
+// own events; nothing is polled.
 
 const _PAGE_WAITS = Object.freeze(['commit', 'load', 'settle']);
 const _PAGE_LOAD = Object.freeze({ capMs: 10000, afterDomMs: 2000 });

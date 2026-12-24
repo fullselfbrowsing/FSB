@@ -3,13 +3,15 @@
 // When a navigation tool answers (wait_until in
 // extension/ws/mcp-tool-dispatcher.js), against a fake chrome:
 //
-//   - commit, the default, answers as before and waits for nothing;
+//   - commit answers when the page starts to arrive and waits for nothing;
 //   - load waits for the page's load event, and settle after that for its
 //     requests and its DOM to be quiet;
 //   - a page whose load event has not come 2 s after its DOM was parsed, or
 //     10 s after the wait began, is answered with pending: true;
-//   - with adaptive waits (fsbMcpFastWaits) the default is load, and an
-//     action whose navigation is its answer waits for the page it opened.
+//   - with adaptive waits (fsbMcpFastWaits, on unless stored as false) the
+//     default is load, and an action whose navigation is its answer waits for
+//     the page it opened. Without them the default is commit; the tests here
+//     start without them.
 //
 // Node 20 compatible; binds no port.
 

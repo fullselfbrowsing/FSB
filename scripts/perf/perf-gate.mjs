@@ -25,6 +25,7 @@
 //                      (default .context/tmp/perf-gate)
 //   --fast, --frames, --page
 //                      switch that stored flag on in both builds
+//   --no-fast          switch adaptive waits off in both builds
 //   --no-build         do not rebuild this tree's MCP server first
 //   --keep             leave the base checkout in place afterwards
 //
@@ -184,7 +185,7 @@ function parseArgs(argv) {
     else if (arg === '--ms') options.ms = Number(next());
     else if (arg === '--only') options.only.push(next());
     else if (arg === '--dir') options.dir = path.resolve(next());
-    else if (arg === '--fast' || arg === '--frames' || arg === '--page' || arg === '--headed') options.pass.push(arg);
+    else if (arg === '--fast' || arg === '--no-fast' || arg === '--frames' || arg === '--page' || arg === '--headed') options.pass.push(arg);
     else if (arg === '--no-build') options.build = false;
     else if (arg === '--keep') options.keep = true;
     else throw new GateError(`Unknown argument: ${arg}`);
