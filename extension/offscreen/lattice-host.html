@@ -7,7 +7,8 @@
 <body>
   <!--
     What the classic service worker cannot do itself: play recordings, make the
-    autopilot's model calls, and sign session replays with Lattice (ESM).
+    autopilot's model calls, listen to the microphone, and sign session replays
+    with Lattice (ESM).
     background.js opens this document (ensureLatticeOffscreen).
   -->
   <script src="../utils/page-recording-store.js"></script>
@@ -15,6 +16,10 @@
   <script src="recording-poster.js"></script>
   <!-- The provider calls of the autopilot's pi engine (offscreen/pi-host.js, bundled). -->
   <script src="../dist/offscreen/pi-host.js"></script>
+  <!-- The microphone of voice input, and speech to words (offscreen/voice-host.js). -->
+  <script src="../utils/fsb-transcription.js"></script>
+  <script src="../utils/voice-transcribe.js"></script>
+  <script src="voice-host.js"></script>
   <script type="module" src="../dist/offscreen/lattice-host.js"></script>
 </body>
 </html>

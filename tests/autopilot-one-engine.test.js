@@ -38,7 +38,8 @@ test('the worker loads each script once, and every one exists', () => {
 test('one offscreen document hosts the model calls and the replay services', () => {
   assert.equal(count(background, /chrome\.offscreen\.createDocument/g), 1);
   assert.equal(count(background, /url:\s*'offscreen\/lattice-host\.html'/g), 1);
-  assert.equal(count(background, /reasons:\s*\['WORKERS', 'BLOBS'\]/g), 1);
+  // USER_MEDIA is for the microphone of voice input (offscreen/voice-host.js).
+  assert.equal(count(background, /reasons:\s*\['WORKERS', 'BLOBS', 'USER_MEDIA'\]/g), 1);
   const open = cutFunction(background, 'ensureLatticeOffscreen');
   assert.ok(open.indexOf('chrome.offscreen.hasDocument') >= 0 && open.indexOf('chrome.offscreen.hasDocument') < open.indexOf('createDocument('), 'it looks for an open one first');
   const page = read('offscreen/lattice-host.html');

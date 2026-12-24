@@ -14642,8 +14642,8 @@ async function ensureLatticeOffscreen() {
     if (has) return;
     await chrome.offscreen.createDocument({
       url: 'offscreen/lattice-host.html',
-      reasons: ['WORKERS', 'BLOBS'],
-      justification: 'Makes the autopilot\'s model calls, signs session replays, and creates local poster image blobs from saved recording frames.'
+      reasons: ['WORKERS', 'BLOBS', 'USER_MEDIA'],
+      justification: 'Makes the autopilot\'s model calls, signs session replays, creates local poster image blobs from saved recording frames, and listens to the microphone while the user has voice input on.'
     });
   })().catch(err => {
     console.error('[FSB Lattice] offscreen createDocument failed:', err.message);
