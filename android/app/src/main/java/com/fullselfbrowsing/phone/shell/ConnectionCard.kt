@@ -52,7 +52,8 @@ import com.fullselfbrowsing.phone.R
 
 /**
  * The card's six forms (D-13, D-38). Paused is [Bound]: the trace stays orange and the header alone says Paused.
- * [FsbOff] is a stored binding while FSB is off in Accessibility, drawn from the design's "Unpair, FSB off" page.
+ * [FsbOff] is a stored binding while FSB is off in Accessibility, drawn from the design's "Unpair, FSB off" page but for
+ * its trace ([trace]).
  */
 internal enum class CardState { Bound, Reconnecting, Disconnected, NotPaired, FsbOff }
 
@@ -76,7 +77,7 @@ internal fun connectionCard(bound: Boolean, reconnecting: Boolean, waiting: Bool
 /**
  * What the trace draws: beats while connected, a red flat line whenever a pairing is stored and the phone is not
  * connected, and the grid alone with no pairing. The flat line while reconnecting and with FSB off is the owner's choice
- * of 2026-12-23 (quick task 261223-ryv), where the design has grey blips and no trace.
+ * of 2026-12-23 (quick task 261223-ryv): the design has grey blips for the first and no picture of the card for the other.
  */
 internal fun CardState.trace(): TraceState = when (this) {
     CardState.Bound -> TraceState.Bound
