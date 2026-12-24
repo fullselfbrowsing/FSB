@@ -33,6 +33,9 @@
 //   --stages           print the stages of every scenario, not only the summary
 //   --fast             switch adaptive waits on in the rig's extension (the
 //                      stored flag fsbMcpFastWaits, off by default)
+//   --frames           switch frames on in the rig's extension (the stored
+//                      flag fsbMcpFrames, off by default), and run the flow
+//                      that works inside a frame
 //
 // Results: results.json (every sample), and the text get_page_snapshot and
 // read_page returned for each page, which --compare diffs between two runs.
@@ -70,6 +73,7 @@ function parseArgs(argv) {
     else if (arg === '--headed') options.headed = true;
     else if (arg === '--stages') options.stages = true;
     else if (arg === '--fast') options.fast = true;
+    else if (arg === '--frames') options.frames = true;
     else throw new Error(`Unknown argument: ${arg}`);
   }
   if (!Number.isInteger(options.iterations) || options.iterations < 1) throw new Error('--iterations must be a positive whole number');
@@ -206,6 +210,10 @@ function scenarios(iterations) {
     { name: 'outline, 5,000 elements', page: 'large.html?n=5000', tool: 'get_page_snapshot', read: true, args: () => ({ format: 'outline' }), iterations: few },
     { name: 'outline, what changed, 1,000 elements', page: 'large.html?n=1000', tool: 'get_page_snapshot', read: true, args: () => ({ diff: true }), iterations: few },
     { name: 'outline, find in 5,000 elements', page: 'large.html?n=5000', tool: 'get_page_snapshot', read: true, args: () => ({ find: 'open item 4998' }), iterations: few },
+    // A page with a frame from another origin and a frame inside that one.
+    // With --frames both are read; without it the page says it skipped them.
+    { name: 'outline, a page with two frames', page: 'frame-host.html?depth=2', tool: 'get_page_snapshot', read: true, args: () => ({ format: 'outline' }) },
+    { name: 'read_page full, a page with two frames', page: 'frame-host.html?depth=2', tool: 'read_page', read: true, args: () => ({ full: true }) },
     { name: 'read_page, 1,000 elements', page: 'large.html?n=1000', tool: 'read_page', read: true, args: () => ({}), iterations: few },
     { name: 'read_page, 5,000 elements', page: 'large.html?n=5000', tool: 'read_page', read: true, args: () => ({}), iterations: few },
     // The single calls of the 2026-12-23 comparison with OpenCode Browse.
@@ -243,8 +251,32 @@ async function untilLoaded(step, tab, answer) {
   return false;
 }
 
+// The ref an outline gives the line that holds this text.
+const outlineRef = (outline, text) => ((outline || '').split('\n').find((line) => line.includes(text)) || '').match(/\[([a-z0-9]+)\]/)?.[1];
+
 function flows() {
   return [
+    {
+      // The frame page of the 2026-12-23 comparison: read the text inside a
+      // frame from another origin, type and click there, with no execute_js.
+      // The outline lists the frame's elements only with frames on.
+      name: 'in a frame: read, type, tick, click, read the result',
+      needs: 'frames',
+      run: async ({ step, base, tab, i }) => {
+        const moved = await step('navigate', 'navigate', { ...VISUAL, tab_id: tab, url: base + 'frame-host.html' });
+        if (!(await untilLoaded(step, tab, moved))) return false;
+        const read = await step('read_page', 'read_page', { tab_id: tab, full: true });
+        const outline = await step('get_page_snapshot', 'get_page_snapshot', { tab_id: tab, format: 'outline' });
+        const listed = outline.json?.snapshot || '';
+        const field = outlineRef(listed, 'textbox "Code"');
+        if (!/^f\d+e\d+$/.test(field || '')) return false;
+        await step('type_text', 'type_text', { ...VISUAL, tab_id: tab, selector: field, text: `40${i}` });
+        await step('check_box', 'check_box', { ...VISUAL, tab_id: tab, selector: outlineRef(listed, 'checkbox "Save this card"') });
+        await step('click', 'click', { ...VISUAL, tab_id: tab, selector: outlineRef(listed, 'button "Send code"') });
+        const heard = await step('get_text', 'get_text', { tab_id: tab, selector: '#heard' });
+        return /FRAME-SECRET-42/.test(read.text) && new RegExp(`Frame sent: 40${i}`).test(heard.text);
+      },
+    },
     {
       name: 'open a page until loaded',
       run: async ({ step, base, where }) => {
@@ -541,6 +573,8 @@ async function bench(options) {
       chrome = await launchRigChrome({ dir: rig.dir, extensionDir: rig.extensionDir, headed: options.headed === true });
       // Adaptive waits are off unless this stored flag is set (ws/mcp-tool-dispatcher.js).
       if (options.fast) await chrome.worker('chrome.storage.local.set({ fsbMcpFastWaits: true }).then(() => true)');
+      // Frames are read only with this one set.
+      if (options.frames) await chrome.worker('chrome.storage.local.set({ fsbMcpFrames: true }).then(() => true)');
     }
     let entries = [];
     for (const deadline = Date.now() + (rig ? 30000 : 0); ;) {
@@ -597,7 +631,7 @@ async function bench(options) {
 
     // Whole scenarios of several calls.
     const flowIterations = Math.max(3, Math.ceil(options.iterations / 3));
-    for (const flow of flows().filter(wanted)) {
+    for (const flow of flows().filter(wanted).filter((item) => !item.needs || options[item.needs] === true)) {
       process.stdout.write(`${flow.name} ... `);
       const row = await runFlow(call, flow, { base, tab, where, afterWarmup: clearStages }, flowIterations);
       row.stages = await readStages();
