@@ -1212,7 +1212,11 @@ scenario('ten long pages: every price reaches the last request', { piContextWind
   // A summariser that writes down every price in what it is given, the previous summary included.
   const summariser = (body) => say('## Facts Found\n' + marks(JSON.stringify(body)).map((mark) => '- ' + mark).join('\n'));
   collect();
-  world.model.pushSummary(summariser, summariser, summariser, summariser);
+  // One summariser per trim of the first run, so that none is left for the
+  // second. Three since open_tab and switch_tab lost `active` for this loop's
+  // model: the tool list is 191 tokens shorter, which moves the trim line by
+  // 95 tokens and the fourth trim past the end of the run. It was four.
+  world.model.pushSummary(summariser, summariser, summariser);
   world.go({ task: 'Collect ten prices' });
   await world.run();
   t.eq(marks(sent(world, world.model.requests.length - 1)).length, 10, 'ten of ten, over ' + world.model.summaries.length + ' trims');
@@ -1877,6 +1881,96 @@ scenario('a tab that cannot be reserved is closed again and the run stays put', 
   t.eq([world.actions(tab.id), only(t, world, id).tabId], [['click'], tab.id], 'the run carries on in its own tab');
 });
 
+// ---- which tab the user is shown ----------------------------------------------------------
+// The tab a run works in is the one in front, until the user goes to another
+// (utils/run-attention.js). background.js gives the module the two tab events.
+const WATCH_FILES = SPAWN_FILES.concat(['utils/run-attention.js']);
+function watched(world) {
+  const attention = world.get('FsbRunAttention').create({ chrome: world.chrome, now: () => world.clock.now() });
+  world.setGlobal('fsbRunAttention', attention);
+  world.chrome.tabs.onActivated.addListener(attention.onActivated);
+  world.chrome.tabs.onRemoved.addListener(attention.onRemoved);
+  return attention;
+}
+const front = (world) => Array.from(world.tabs.values()).filter((tab) => tab.active).map((tab) => tab.id);
+const tabAt = (world, url) => Array.from(world.tabs.values()).find((tab) => tab.url === url);
+
+scenario('the tab a run opens comes forward, whatever the model asks', { files: WATCH_FILES }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/' });
+  world.addTab({ url: 'https://mail.test/', active: false });
+  barTabs(world, tab.id);
+  watched(world);
+  world.model.push(turn('', [call('open_tab', { url: 'https://docs.test/', active: true })]), turn('', [click('#here')]), done());
+  const id = world.go({ agentId: 'legacy:headsup', allowedTabs: [tab.id] });
+  await world.run();
+  const docs = tabAt(world, 'https://docs.test/');
+  t.eq(world.opened, [{ url: 'https://docs.test/', active: false, windowId: 1, index: 1 }], 'it opens behind, in the run\'s window and beside its tab: an `active` the model sends does nothing');
+  t.eq([front(world), only(t, world, id).tabId, world.actions(docs.id)], [[docs.id], docs.id, ['click']], 'and is in front once the run works in it');
+});
+
+scenario('switch_tab shows the tab the run goes to', { files: WATCH_FILES }, async (t, world) => {
+  const one = world.addTab({ url: 'https://one.test/' });
+  const two = world.addTab({ url: 'https://two.test/', active: false });
+  barTabs(world, one.id, two.id);
+  watched(world);
+  world.model.push(turn('', [call('switch_tab', { tabId: two.id })]), turn('', [click('#go')]), done());
+  world.go({ agentId: 'legacy:headsup', allowedTabs: [one.id, two.id] });
+  await world.run();
+  t.eq([front(world), world.actions(two.id)], [[two.id], ['click']], 'the tab it works in is the one in front');
+});
+
+scenario('a run the user left works in the background until they come back', { files: WATCH_FILES }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/' });
+  const mail = world.addTab({ url: 'https://mail.test/', active: false });
+  barTabs(world, tab.id);
+  const attention = watched(world);
+  const seen = [];
+  world.model.push(after(2000, turn('', [call('open_tab', { url: 'https://docs.test/', active: true })])), after(4000, turn('', [call('switch_tab', { tabId: tab.id })])), done());
+  const id = world.go({ agentId: 'legacy:headsup', allowedTabs: [tab.id] });
+  world.clock.setTimeout(() => world.activate(mail.id), 1000);   // the user goes to their mail
+  world.clock.setTimeout(() => {   // and later looks at the tab the run works in
+    seen.push(front(world), attention.away(id));
+    world.activate(tabAt(world, 'https://docs.test/').id);
+    seen.push(attention.away(id));
+  }, 4000);
+  await world.run();
+  t.eq(seen, [[mail.id], true, false], 'the tab it opened stays behind the one the user went to, whatever the model asks');
+  t.eq(front(world), [tab.id], 'once the user is back on the run\'s tab, its next move is shown again');
+});
+
+scenario('a tab the browser brings forward after the run\'s click is not the user leaving', { files: WATCH_FILES }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/' });
+  const tabs = barTabs(world, tab.id);
+  const attention = watched(world);
+  const seen = [];
+  // Chrome puts a link's new tab in front of the one it was clicked in.
+  tab.page.on.click = (params) => {
+    if (params.selector === '#open') world.activate(tabs.open(tab.id, { id: 555, url: 'https://shop.test/popup', active: false }).id);
+    else seen.push(front(world));
+    return { success: true, hadEffect: true };
+  };
+  world.model.push(turn('', [click('#open')]), turn('', [click('#stay')]), done());
+  const id = world.go({ agentId: 'legacy:headsup', allowedTabs: [tab.id] });
+  await world.run();
+  t.eq([seen, attention.away(id)], [[[tab.id]], false], 'the run\'s tab is back in front for its next call there');
+});
+
+scenario('a run an MCP client started has its tabs as before: behind, unless its model asks', { files: WATCH_FILES }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/' });
+  barTabs(world, tab.id);
+  watched(world);
+  const shown = [];
+  world.chrome.tabs.onActivated.addListener((info) => shown.push(info.tabId));
+  world.model.push(turn('', [call('open_tab', { url: 'https://docs.test/' })]), turn('', [click('#here')]), turn('', [call('open_tab', { url: 'https://news.test/', active: true })]), done());
+  world.go({ agentId: 'legacy:headsup', allowedTabs: [tab.id], source: 'mcp' });
+  await world.run();
+  const docs = tabAt(world, 'https://docs.test/');
+  t.eq([world.actions(docs.id), world.opened], [['click'], [{ url: 'https://docs.test/', active: false }, { url: 'https://news.test/', active: true }]], 'its tabs open where the browser puts them, as its model says');
+  t.eq(shown, [tabAt(world, 'https://news.test/').id], 'the tab it works in is not brought forward; the one its model asked for is');
+  const sentTools = world.model.requests[0].body.messages[0].toolsAdded;
+  t.eq(sentTools.filter((tool) => 'active' in ((tool.parameters || tool.inputSchema || {}).properties || {})).map((tool) => tool.name), ['open_tab', 'switch_tab'], 'and its model is still offered the choice');
+});
+
 // ---- screenshots ------------------------------------------------------------------------
 scenario('a screenshot is sent once; Anthropic keeps it in history', { cdp: SHOT }, async (t, world) => {
   world.addTab();
@@ -2242,6 +2336,16 @@ scenario('52 tools are declared, visual_reason on each action, without the other
   t.eq([projected.filter(carries).map((tool) => tool.name).sort(), occurrences(tools, '"visual_reason":{')], [shared.filter((tool) => carries(tool) && tool.name !== 'close_tab').map((tool) => tool.name).sort(), 36], 'the 36 actions take visual_reason and the reads do not, as over MCP');
   t.eq(projected.filter((tool) => carries(tool) && (!tool.inputSchema.required.includes('visual_reason') || tool.inputSchema.properties.visual_reason.description !== shared[0].inputSchema.properties.visual_reason.description)).map((tool) => tool.name), [], 'it is required, with the registry\'s own description');
   t.eq(projected.filter((tool) => ['client', 'is_final', 'session_token', 'tab_id'].some((field) => field in (tool.inputSchema.properties || {}) || (tool.inputSchema.required || []).includes(field))).map((tool) => tool.name), [], 'the other four stay with the harness');
+  // Which of the run's tabs is in front is the harness's choice in a run the
+  // user watches (utils/run-attention.js). A run an MCP client started has
+  // the two tools as they were.
+  const takesActive = (tool) => 'active' in (tool.inputSchema.properties || {});
+  const unwatched = world.get('FsbLoopTools').project({ watched: false });
+  const text = (list, name) => list.find((tool) => tool.name === name).description;
+  t.eq([unwatched.filter(takesActive).map((tool) => tool.name), unwatched.map((tool) => tool.name), text(unwatched, 'switch_tab') === text(projected, 'switch_tab'), /foreground/.test(text(unwatched, 'switch_tab'))],
+    [['open_tab', 'switch_tab'], names, false, true], 'a run_task run keeps `active` and the shared text; the list is otherwise the same');
+  t.eq([projected.filter(takesActive).map((tool) => tool.name), shared.filter(takesActive).map((tool) => tool.name), /foreground|steal focus|active:true/.test(tools)], [[], ['open_tab', 'switch_tab'], false], 'open_tab and switch_tab take no `active` here and no text speaks of the foreground; MCP callers keep both');
+  t.eq([names.indexOf('switch_tab') - names.indexOf('open_tab'), names.indexOf('switch_tab') < names.indexOf('execute_js')], [1, true], 'the two stay in their place in the list');
   t.eq(world.get('TOOL_REGISTRY').length, 57, 'the shared registry is untouched');
   t.eq(world.get('TOOL_REGISTRY').some((tool) => /capabilit/.test(tool.name)), false, 'and still has no capability tool');
   // Found live: a model that quoted the page's refusal still closed with complete_task.

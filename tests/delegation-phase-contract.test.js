@@ -149,6 +149,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/heads-up-bar.test.js',
   'node tests/heads-up-frame.test.js',
   'node tests/heads-up-stores.test.js',
+  'node tests/run-attention.test.js',
   'node tests/mcp-session-recorder.test.js',
   'node tests/automation-logger-mcp-retention.test.js',
   'node tests/mcp-session-settings-ui.test.js',

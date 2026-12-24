@@ -124,13 +124,14 @@ test('the toolbar opens one Control Panel tab across clicks, section links and w
     // No storage: a click that reached it would throw.
   };
   chrome.tabs.onRemoved = { addListener() {} };
+  chrome.tabs.onActivated = { addListener() {} };
   // The worker's own wiring of the bar, with the ask box off.
   function start() {
     const names = ['fsbHeadsUpDispatch', 'fsbHeadsUpDeliver', 'fsbHeadsUpForeignOwner', 'isRestrictedURL', 'fsbStopOutsideAgent', 'fsbReplayActionLabel', 'fsbSearchHome'];
     const ctx = context(chrome, 'chrome', Object.fromEntries(names.map(name => [name, () => { throw new Error('not here: ' + name); }])));
     ctx.armMcpBridge = () => {};
     ctx.fsbAutomationLifecycleBus = new EventTarget();
-    for (const file of ['utils/conversation-log.js', 'utils/tab-conversations.js', 'utils/heads-up-controller.js']) evaluate(ctx, file);
+    for (const file of ['utils/conversation-log.js', 'utils/tab-conversations.js', 'utils/heads-up-controller.js', 'utils/run-attention.js']) evaluate(ctx, file);
     vm.runInContext(cut(background, 'async function fsbHeadsUpOpenPanel(tab, section) {'), ctx);
     const begin = background.indexOf('const fsbHeadsUp = FsbHeadsUp.createHeadsUp({');
     const click = background.indexOf('chrome.action.onClicked.addListener(');

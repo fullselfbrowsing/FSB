@@ -84,6 +84,19 @@
     }
   };
 
+  // A run the user watches (one started from the bar): which of its tabs is in
+  // front of them is the harness's to decide, not the model's
+  // (utils/run-attention.js). So open_tab and switch_tab lose `active` there,
+  // and the shared switch_tab text, which is about that choice, gives way.
+  // A run an MCP client started keeps both tools as they are.
+  const WATCHED_TEXT = {
+    open_tab: { drop: ['active'] },
+    switch_tab: {
+      drop: ['active'],
+      description: 'Move this task to another of its tabs, by tab ID. Your next calls act in that tab. When to use: to work in a tab one of your actions opened, or to go back to an earlier one. Related: list_tabs (get the tab IDs first), open_tab (open a new tab).'
+    }
+  };
+
   // Tool text as this loop's model should read it: no multi-agent tail, no
   // sentence about a field or tool the loop does not offer.
   const plainText = (text) => String(text || '')
@@ -103,12 +116,13 @@
     const shared = registry();
     const fallbacks = shared.filter((t) => LOOP_TEXT[t.name]);
     const ordered = shared.filter((t) => !LOOP_TEXT[t.name]).concat(fallbacks, vaultTools());
+    const watched = !(options && options.watched === false);
     const tools = ordered.filter((t) => NOT_DECLARED.indexOf(t.name) < 0).map((t) => {
-      const own = LOOP_TEXT[t.name] || {};
+      const own = LOOP_TEXT[t.name] || (watched && WATCHED_TEXT[t.name]) || {};
       const schema = t.inputSchema || { type: 'object', properties: {} };
       const properties = {};
       for (const key of Object.keys(schema.properties || {})) {
-        if (HIDDEN_FIELDS.indexOf(key) >= 0) continue;
+        if (HIDDEN_FIELDS.indexOf(key) >= 0 || (own.drop || []).indexOf(key) >= 0) continue;
         const field = schema.properties[key];
         const text = own.fields && own.fields[key] ? own.fields[key] : (field && typeof field.description === 'string' ? plainText(field.description) : null);
         properties[key] = text === null ? field : Object.assign({}, field, { description: text });
@@ -508,7 +522,15 @@
     const typed = String(args.text || '');
     const given = [session.task].concat(run.given || []).some((text) => String(text || '').includes(typed));
     const types = call.name === 'type_text' || call.name === 'insert_text';
-    const marked = types && !given ? Object.assign({}, args, { refuseSecret: true }) : args;
+    let marked = types && !given ? Object.assign({}, args, { refuseSecret: true }) : args;
+    // Which tab is in front is not the model's choice in a run the user watches.
+    // A new tab opens behind, in the run's window and beside its tab, and comes
+    // forward once it is the run's (followTab). An `active` the model sends
+    // anyway does nothing.
+    if ((call.name === 'open_tab' || call.name === 'switch_tab') && !waitedFor(run)) {
+      const here = call.name === 'open_tab' ? await tabInfo(tabId) : null;
+      marked = Object.assign({}, marked, { active: false }, here && Number.isInteger(here.index) ? { windowId: here.windowId, index: here.index + 1 } : {});
+    }
     const cdp = run.options.executeCDPToolDirect;
     const raw = await executor.executeTool(call.name, marked, tabId, {
       animateActionIcon: session.animatedActionHighlights,
@@ -545,8 +567,17 @@
     }
     if (Array.isArray(session.allowedTabs) && session.allowedTabs.indexOf(target) < 0) session.allowedTabs.push(target);
     run.knownTabs.add(target);
+    const left = await tabInfo(session.tabId);
     session.previousTabId = session.tabId;
     session.tabId = target;   // settle() then makes sure the page script is there
+    // The user is shown the tab the run works in now, unless they went
+    // elsewhere (utils/run-attention.js). A run an MCP client started was
+    // never begun there, and for it each call does nothing. The bar goes to
+    // the new tab with the run, as the page loads and not one status later.
+    const attention = root.fsbRunAttention || null;
+    if (attention) await attention.moved(run.sessionId, left ? left.windowId : null);
+    const bar = root.fsbHeadsUp;
+    if (bar && typeof bar.follow === 'function') { try { bar.follow(target, run.sessionId); } catch (_error) { /* the next status moves it */ } }
   }
 
   // Takes the image out of a capture result and keeps it in the run, off the
@@ -595,11 +626,16 @@
     if (reason) run.reason = scrub(tabId, reason);
     const acts = !isRead(call.name);
     const before = await tabInfo(tabId);
+    // The run's tab is behind another one without the user having left, behind
+    // a tab its last click opened for example: it comes forward for this call.
+    // open_tab and switch_tab take the run elsewhere, so they are left out.
+    const attention = root.fsbRunAttention || null;
+    if (attention && call.name !== 'open_tab' && call.name !== 'switch_tab') await attention.acting(run.sessionId, before);
     if (acts) run.setInFlight({ phase: 'tool', tool: call.name, label: Context.toolLabel(call.name, call.args) });
     signalActivity(run, call);
     const provenance = root.FsbAgentTabSpawnProvenance;
     const maySpawn = acts && session.agentId && def && (def._route === 'content' || def._route === 'cdp' || call.name === 'execute_js');
-    const token = maySpawn && provenance && typeof provenance.begin === 'function' ? provenance.begin({ agentId: session.agentId, openerTabId: tabId, opened: (id) => run.spawned.add(id) }) : null;
+    const token = maySpawn && provenance && typeof provenance.begin === 'function' ? provenance.begin({ agentId: session.agentId, openerTabId: tabId, opened: (id) => { run.spawned.add(id); if (attention) attention.spawned(run.sessionId, id); } }) : null;
     const recording = await recordStart(run, call, tabId);
     let waiting = true;   // false once the loop stops waiting on this call
     const open = new AbortController();   // ends a vault prompt then

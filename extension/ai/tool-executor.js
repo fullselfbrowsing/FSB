@@ -731,7 +731,12 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler) {
       case 'open_tab': {
         const url = params?.url || 'about:blank';
         const active = params?.active === true;
-        const newTab = await chrome.tabs.create({ url, active });
+        // The autopilot's loop says where: beside the tab its run works in,
+        // and behind it until the run has it (ai/loop-tools.js dispatch).
+        const place = {};
+        if (Number.isInteger(params?.windowId)) place.windowId = params.windowId;
+        if (Number.isInteger(params?.index)) place.index = params.index;
+        const newTab = await chrome.tabs.create({ url, active, ...place });
         return makeResult({
           success: true,
           hadEffect: true,

@@ -126,6 +126,10 @@ try { importScripts('utils/action-icon.js'); } catch (e) { console.error('[FSB] 
 // and the conversations it shows (self.FsbHeadsUp; wired up as fsbHeadsUp).
 importScripts('utils/conversation-log.js', 'utils/tab-conversations.js', 'utils/heads-up-controller.js');
 
+// Which tab of an autopilot run the user is shown: the one it works in, until
+// the user goes elsewhere (self.FsbRunAttention; wired up as fsbRunAttention).
+importScripts('utils/run-attention.js');
+
 // MCP bridge client for local MCP server connection
 try { importScripts('ws/mcp-bridge-client.js'); } catch (e) { console.error('[FSB] Failed to load mcp-bridge-client.js:', e.message); }
 
@@ -14452,6 +14456,18 @@ globalThis.fsbAutomationLifecycleBus.addEventListener('replayDecisionRequired', 
   fsbHeadsUp.onReplayDecision(event.detail).catch(() => {});
 });
 chrome.tabs.onRemoved.addListener((tabId) => { fsbHeadsUp.onTabRemoved(tabId).catch(() => {}); });
+
+// The tab an autopilot run works in comes forward, until the user goes to
+// another tab (utils/run-attention.js). ai/loop-tools.js tells it of the run's
+// moves; these two tell it what the user and the browser do.
+const fsbRunAttention = FsbRunAttention.create({ chrome });
+globalThis.fsbRunAttention = fsbRunAttention;
+chrome.tabs.onActivated.addListener((activeInfo) => {
+  try { fsbRunAttention.onActivated(activeInfo); } catch (_error) { /* never block other onActivated listeners */ }
+});
+chrome.tabs.onRemoved.addListener((tabId) => {
+  try { fsbRunAttention.onRemoved(tabId); } catch (_error) { /* never block other onRemoved listeners */ }
+});
 
 // The toolbar icon opens the bar on the page. Where nothing can be drawn, it
 // opens the search engine's homepage with the bar on it, or the Control Panel

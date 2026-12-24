@@ -381,12 +381,23 @@ function createWorld(options) {
   // ---- fake page and tabs ----------------------------------------------
   function addTab(spec) {
     const s = spec || {};
-    const tab = { id: s.id || world.nextTabId++, url: s.url || 'https://example.test/', title: s.title || 'Example', windowId: 1, active: s.active !== false, status: 'complete' };
+    const windowId = s.windowId || 1;
+    const index = Number.isInteger(s.index) ? s.index : Array.from(world.tabs.values()).filter((t) => t.windowId === windowId).length;
+    const tab = { id: s.id || world.nextTabId++, url: s.url || 'https://example.test/', title: s.title || 'Example', windowId, index, active: s.active !== false, status: 'complete' };
     tab.page = Object.assign({ receiver: true, text: 'Example page text', snapshot: '# Example\n- [e1] button "Go"', on: {}, log: [], messages: [] }, s.page || {});
     world.tabs.set(tab.id, tab);
     return tab;
   }
   world.addTab = addTab;
+  // A tab comes forward in its window, as chrome.tabs.update({ active: true })
+  // or a click on the tab does: the others go behind, and onActivated fires.
+  function activate(tab) {
+    for (const other of world.tabs.values()) if (other.windowId === tab.windowId) other.active = other === tab;
+    chrome.tabs.onActivated.fire({ tabId: tab.id, windowId: tab.windowId });
+  }
+  world.activate = (tabId) => activate(world.tabs.get(tabId));
+  world.opened = [];          // what chrome.tabs.create was asked for
+  world.focusedWindow = 1;
   world.page = (tabId) => world.tabs.get(tabId).page;
   const DEFAULT_ACTIONS = {
     click: (p) => ({ success: true, clicked: p.selector || p.text || null, hadEffect: true, verification: { verified: true, changes: { textContentChanged: true } } }),
@@ -439,8 +450,8 @@ function createWorld(options) {
       }
     },
     tabs: {
-      onUpdated: listeners(), onRemoved: listeners(),
-      async get(tabId) { const t = getTab(tabId); return { id: t.id, url: t.url, title: t.title, windowId: t.windowId, active: t.active, status: t.status }; },
+      onUpdated: listeners(), onRemoved: listeners(), onActivated: listeners(),
+      async get(tabId) { const t = getTab(tabId); return { id: t.id, url: t.url, title: t.title, windowId: t.windowId, index: t.index, active: t.active, status: t.status }; },
       async query() { return Array.from(world.tabs.values()).map((t) => ({ id: t.id, url: t.url, title: t.title, windowId: t.windowId, active: t.active })); },
       async update(tabId, props) {
         const t = getTab(tabId);
@@ -449,10 +460,16 @@ function createWorld(options) {
           if (typeof t.page.onNavigate === 'function') t.page.onNavigate(t);
           if (t.page.loadMs > 0) { t.status = 'loading'; clock.setTimeout(() => { t.status = 'complete'; }, t.page.loadMs); }
         }
-        if (props && props.active) t.active = true;
+        if (props && props.active) activate(t);
+        return { id: t.id, url: t.url, windowId: t.windowId };
+      },
+      async create(props) {
+        const p = props || {};
+        world.opened.push(clone(p));
+        const t = addTab({ url: p.url || 'about:blank', active: false, windowId: p.windowId, index: p.index });
+        if (p.active) activate(t);
         return { id: t.id, url: t.url };
       },
-      async create(props) { const t = addTab({ url: (props && props.url) || 'about:blank', active: !!(props && props.active) }); return { id: t.id, url: t.url }; },
       async remove(tabId) { world.tabs.delete(tabId); },
       async goBack(tabId) { getTab(tabId); },
       async goForward(tabId) { getTab(tabId); },
@@ -468,7 +485,10 @@ function createWorld(options) {
       }
     },
     storage: { local, session, onChanged: storageChanged },
-    windows: { async update() {} }
+    windows: {
+      async update(windowId, props) { if (props && props.focused) world.focusedWindow = windowId; },
+      async get(windowId) { return { id: windowId, focused: world.focusedWindow === windowId }; }
+    }
   };
 
   // ---- background.js stand-ins the loop calls --------------------------

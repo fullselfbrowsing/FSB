@@ -180,7 +180,8 @@
     const { session } = run;
     const now = Math.min(Date.now(), session.startTime || Date.now());   // the limit runs from when the session was created
     const reserve = Math.min(settings.providerKey === 'lmstudio' ? LIMITS.wrapUpLocalMs : LIMITS.wrapUpMs, Math.floor(settings.timeLimitMs * LIMITS.wrapUpShare));
-    const tools = Tools.project({ capabilities: settings.capabilityTools });
+    // `watched`: a run started from the bar, whose tabs the harness brings forward (loop-tools.js WATCHED_TEXT).
+    const tools = Tools.project({ capabilities: settings.capabilityTools, watched: !(run.options && run.options.source === 'mcp') });
     const system = Context.systemPrompt({ capabilities: settings.capabilityTools });
     const budget = Context.budget(settings.windowTokens, Context.estimateTokens(system) + Context.estimateTokens(tools), settings.outputCap);
     Object.assign(run, {
@@ -876,6 +877,11 @@
       }
     }
     live.set(sessionId, state);
+    // The user watches a run started from the bar, so its tab is kept in front
+    // of them until they go elsewhere (utils/run-attention.js). An MCP client's
+    // run is not begun there, and its tabs open as its model asks.
+    const attention = options.source === 'mcp' || busy ? null : root.fsbRunAttention;
+    if (attention) attention.begin(sessionId, () => session.tabId);
     for (const message of takeEarly(sessionId)) take(state, message);
     try {
       // A session that ended while the run was still starting starts nothing.
@@ -894,6 +900,7 @@
       await finalize(state, { outcome: 'error', reason: 'error', error: 'The run stopped on an internal error: ' + ((error && error.message) || error) });
     } finally {
       live.delete(sessionId);
+      if (attention) attention.end(sessionId);
       if (state.agent) state.agent.abort();
       await keep(state);   // a run that ended without finalize (a stop, a closed tab) still leaves its history
       state.shots.length = 0;
