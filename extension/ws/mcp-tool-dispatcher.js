@@ -65,6 +65,34 @@ try {
 
 function _getFastWaits() { return fsbMcpFastWaits; }
 function _setFastWaitsForTest(v) { fsbMcpFastWaits = v === true; }
+
+// Frames (#223), off unless chrome.storage.local.fsbMcpFrames is true. The
+// page outline and read_page then read the frames of a page too, and an
+// action can name an element inside one by its ref (f12e7). FSB's content
+// scripts are put into a frame the first time it is read. Off by default for
+// the reason above, and because it runs FSB's scripts in documents that have
+// not had them before.
+let fsbMcpFrames = false;
+try {
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local
+      && typeof chrome.storage.local.get === 'function') {
+    chrome.storage.local.get('fsbMcpFrames', (data) => {
+      try { fsbMcpFrames = !!(data && data.fsbMcpFrames === true); } catch (_e) { /* best-effort */ }
+    });
+    if (chrome.storage.onChanged && typeof chrome.storage.onChanged.addListener === 'function') {
+      chrome.storage.onChanged.addListener((changes, area) => {
+        try {
+          if (area === 'local' && changes && Object.prototype.hasOwnProperty.call(changes, 'fsbMcpFrames')) {
+            fsbMcpFrames = changes.fsbMcpFrames.newValue === true;
+          }
+        } catch (_e) { /* listener best-effort */ }
+      });
+    }
+  }
+} catch (_e) { /* chrome.storage unavailable in test harness; default stays off */ }
+
+function _getFrames() { return fsbMcpFrames; }
+function _setFramesForTest(v) { fsbMcpFrames = v === true; }
 var _mcp_visual_defs = (typeof MCPVisualSessionUtils !== 'undefined')
   ? MCPVisualSessionUtils
   : (typeof require !== 'undefined' ? require('../utils/mcp-visual-session.js') : {});
@@ -3513,7 +3541,15 @@ async function handleGetPageSnapshotRoute({ payload, client }) {
 
   try {
     if (outlineOptions) {
-      const outline = await sendToContentScript(resolved.tabId, { action: 'getOutline', options: outlineOptions });
+      const readFrames = fsbMcpFrames === true;
+      let outline = await sendToContentScript(resolved.tabId, {
+        action: 'getOutline',
+        options: readFrames ? { ...outlineOptions, frames: true } : outlineOptions
+      });
+      // With frames read, each frame's own outline goes under its line.
+      if (readFrames && outline && outline.success && typeof outline.outline === 'string') {
+        outline = await fsbOutlineWithFrames(resolved.tabId, outline, outlineOptions);
+      }
       if (outline && outline.success && typeof outline.outline === 'string') {
         return {
           success: true,
@@ -3523,6 +3559,7 @@ async function handleGetPageSnapshotRoute({ payload, client }) {
           elementCount: outline.elementCount || 0,
           ...(typeof outline.truncated === 'boolean' ? { truncated: outline.truncated } : {}),
           ...(typeof outline.totalElements === 'number' ? { totalElements: outline.totalElements } : {}),
+          ...(outline.framesRead > 0 ? { framesRead: outline.framesRead } : {}),
           ...(outline.framesSkipped ? { framesSkipped: outline.framesSkipped } : {}),
           ...(typeof outline.note === 'string' && outline.note ? { note: outline.note } : {}),
           url: tab.url || '',
@@ -3601,6 +3638,375 @@ function _fsbOutlineOptions(payload) {
     ...(p.diff === true ? { diff: true } : {}),
     ...(p.links === true ? { links: true } : {})
   };
+}
+
+// ---------------------------------------------------------------------------
+// Frames (#223, behind fsbMcpFrames)
+// ---------------------------------------------------------------------------
+//
+// A frame is a document of its own, often from another site, with its own
+// copy of FSB's content scripts. The background finds the tab's frames
+// (webNavigation.getAllFrames), puts the scripts into one the first time it
+// is read, and talks to it by its frame id. That id is in every ref of the
+// frame, f12e7 for element e7 of frame 12, so an action finds its frame
+// without anything remembered here: a worker that was stopped and started
+// again routes the ref the same way.
+
+const FSB_FRAME_LIMIT = 8;        // frames one answer reads
+const FSB_FRAME_DEPTH = 3;        // frames inside frames
+const FSB_FRAME_ITEMS = 40;       // elements listed for one frame
+const FSB_FRAME_TEXT = 8000;      // characters read_page takes from one frame
+const FSB_FRAME_MIN_SIDE = 20;    // smaller is a tracking pixel or a helper
+const FSB_FRAME_READ_MS = 3000;
+const FSB_FRAME_ACTION_MS = 12000;
+
+// "f12e7" is element e7 of the tab's frame 12; "f12" is the frame.
+function fsbParseFrameRef(value) {
+  const match = typeof value === 'string' ? /^f(\d+)(e\d+)?$/i.exec(value.trim()) : null;
+  return match ? { frameId: Number(match[1]), ref: match[2] ? match[2].toLowerCase() : null } : null;
+}
+
+const FSB_FRAME_NEW_OUTLINE_HINT = 'Take a new outline (get_page_snapshot with format: "outline") and use the refs it lists.';
+
+function _fsbFrameFailure(errorCode, error, extra) {
+  return { success: false, errorCode, error, recoveryHint: FSB_FRAME_NEW_OUTLINE_HINT, ...(extra || {}) };
+}
+
+function _fsbFrameGone(error) {
+  const reason = String((error && error.message) || error || '');
+  return _fsbFrameFailure('FRAME_GONE', /no frame with id|no tab with id/i.test(reason)
+    ? 'This frame is no longer on the page.'
+    : `The frame left before it answered (${reason}).`);
+}
+
+// One message to the content script of one frame. Never throws.
+//
+// A read (inject, the default) puts FSB's content scripts into a frame that
+// has none and asks again. An action (inject: false) is sent once, and only
+// to a frame that has them: its ref came from an outline of the frame's
+// document, so a frame without the scripts has loaded another document since
+// and the ref names nothing there.
+//
+// A failure with mayHaveRun: true may have reached the frame; one without it
+// did not.
+async function fsbSendToFrame(tabId, frameId, message, options) {
+  const waitMs = options && Number.isFinite(options.waitMs) ? options.waitMs : FSB_FRAME_READ_MS;
+  const inject = !(options && options.inject === false);
+  const reasonOf = (error) => String((error && error.message) || error || '');
+  // Resolves { answer }, { absent } (no script in the frame took it),
+  // { empty } (taken, or not, and nothing said) or { failure }.
+  const send = () => new Promise((resolve) => {
+    const timer = setTimeout(() => resolve({
+      failure: _fsbFrameFailure('FRAME_UNRESPONSIVE', 'The frame did not answer in time.', { mayHaveRun: true })
+    }), waitMs);
+    Promise.resolve()
+      .then(() => chrome.tabs.sendMessage(tabId, { ...message, _fsbFrame: true }, { frameId }))
+      .then((answer) => {
+        clearTimeout(timer);
+        resolve(answer && typeof answer === 'object' ? { answer } : { empty: true });
+      }, (error) => {
+        clearTimeout(timer);
+        const reason = reasonOf(error);
+        if (/receiving end does not exist|could not establish connection/i.test(reason)) resolve({ absent: true });
+        else if (/no frame with id|no tab with id/i.test(reason)) resolve({ failure: _fsbFrameGone(error) });
+        // The channel closed under a script that had the message.
+        else resolve({ failure: { ..._fsbFrameGone(error), mayHaveRun: true } });
+      });
+  });
+  const first = await send();
+  if (first.answer) return first.answer;
+  if (first.failure) return first.failure;
+  if (!inject) {
+    return first.absent
+      ? _fsbFrameFailure('FRAME_GONE', 'The frame has loaded another document since the outline, or has left the page.')
+      : _fsbFrameFailure('FRAME_UNRESPONSIVE', 'The frame answered with nothing.', { mayHaveRun: true });
+  }
+  // A frame without the scripts (in some browsers it answers with nothing
+  // where others say there is no receiver) gets them, and is asked again.
+  const files = typeof CONTENT_SCRIPT_FILES !== 'undefined' && Array.isArray(CONTENT_SCRIPT_FILES) ? CONTENT_SCRIPT_FILES : null;
+  if (!files || !chrome.scripting || typeof chrome.scripting.executeScript !== 'function') {
+    return _fsbFrameFailure('FRAME_UNREACHABLE', 'FSB cannot run in this frame.');
+  }
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId, frameIds: [frameId] }, files, world: 'ISOLATED', injectImmediately: true
+    });
+  } catch (error) {
+    if (/no frame with id|no tab with id/i.test(reasonOf(error))) return _fsbFrameGone(error);
+    return _fsbFrameFailure('FRAME_UNREACHABLE', `FSB cannot run in this frame: ${reasonOf(error)}`);
+  }
+  const second = await send();
+  if (second.answer) return second.answer;
+  if (second.failure) return second.failure;
+  return second.absent
+    ? _fsbFrameFailure('FRAME_UNREACHABLE', 'FSB did not start in this frame.')
+    : _fsbFrameFailure('FRAME_UNRESPONSIVE', 'The frame answered with nothing.');
+}
+
+// The frames directly inside one frame of a tab: [{ frameId, url, index,
+// width, height }]. index is the frame's place among its parent's frames,
+// which the frame works out itself (parent[i] === window, a comparison a
+// page from another site may make). That place is how a frame line of an
+// outline, which names it too, is matched to a frame id. -1 when unknown.
+async function fsbChildFrames(tabId, parentFrameId) {
+  if (!chrome.webNavigation || typeof chrome.webNavigation.getAllFrames !== 'function') return [];
+  let all;
+  try { all = await chrome.webNavigation.getAllFrames({ tabId }); } catch (_error) { return []; }
+  const children = (all || []).filter((frame) => frame && frame.parentFrameId === parentFrameId && frame.errorOccurred !== true);
+  if (children.length === 0 || !chrome.scripting || typeof chrome.scripting.executeScript !== 'function') return [];
+  const probe = () => {
+    let index = -1;
+    try {
+      for (let i = 0; i < parent.length; i++) {
+        if (parent[i] === window) { index = i; break; }
+      }
+    } catch (_error) { index = -1; }
+    return { index, width: window.innerWidth, height: window.innerHeight };
+  };
+  const ask = (frameIds) => chrome.scripting.executeScript({
+    target: { tabId, frameIds }, world: 'ISOLATED', injectImmediately: true, func: probe
+  });
+  let answers = [];
+  try {
+    answers = await ask(children.map((frame) => frame.frameId));
+  } catch (_error) {
+    // One frame no script may enter fails the whole call: ask each alone.
+    const each = await Promise.all(children.map((frame) => ask([frame.frameId]).catch(() => [])));
+    answers = each.flat();
+  }
+  const byFrame = new Map();
+  for (const answer of answers || []) {
+    if (answer && Number.isFinite(answer.frameId) && answer.result) byFrame.set(answer.frameId, answer.result);
+  }
+  return children.map((frame) => {
+    const found = byFrame.get(frame.frameId) || {};
+    return {
+      frameId: frame.frameId,
+      url: typeof frame.url === 'string' ? frame.url : '',
+      index: Number.isInteger(found.index) ? found.index : -1,
+      width: Number(found.width) || 0,
+      height: Number(found.height) || 0,
+      reachable: byFrame.has(frame.frameId)
+    };
+  });
+}
+
+// The page's outline with each frame's own outline under the frame's line:
+//
+//   - frame "Card details" [f12]
+//     - textbox "Card number" [f12e1]
+//     - frame "Receipt" [f14]
+//       - button "Print" [f14e1]
+//
+// answer is the top document's (content/dom-analysis.js buildOutline with
+// frames: true): its frame lines end in [frame:N], N the frame's place among
+// the document's frames, and answer.frames lists them. Returns the answer
+// with the text put together and the counts summed. A frame that cannot be
+// read keeps its line, marked "(not read)".
+async function fsbOutlineWithFrames(tabId, answer, options) {
+  const state = { read: 0, notRead: 0 };
+  try {
+    const nested = await _fsbNestFrames(tabId, 0, answer, options || {}, state, 1);
+    // find and diff end in a sentence when the page's own document has
+    // nothing to list ("> Nothing on the page matches ..."). With a match or
+    // a change inside a frame that sentence is no longer true of the page.
+    const own = Number(answer.elementCount) || 0;
+    if ((answer.mode === 'find' || answer.mode === 'diff') && own === 0 && nested.elementCount > 0) {
+      const said = nested.lines.findIndex((line) => /^> (No element changed since the last outline\.|Nothing (on the page|inside that element) matches )/.test(line));
+      if (said >= 0) nested.lines.splice(said, 1);
+    }
+    return {
+      ...answer,
+      outline: nested.lines.join('\n'),
+      elementCount: nested.elementCount,
+      totalElements: nested.totalElements,
+      truncated: nested.elementCount < nested.totalElements,
+      framesRead: state.read,
+      ...(state.notRead > 0 ? { framesSkipped: { count: state.notRead } } : {})
+    };
+  } catch (_error) {
+    // The page's own outline is still good without its frames.
+    return {
+      ...answer,
+      outline: String(answer.outline).replace(/ \[frame:-?\d+\]$/gm, ' (not read)'),
+      framesRead: 0
+    };
+  }
+}
+
+async function _fsbNestFrames(tabId, parentFrameId, answer, options, state, depth) {
+  const lines = String(answer.outline || '').split('\n');
+  let elementCount = Number(answer.elementCount) || 0;
+  let totalElements = Number(answer.totalElements) || 0;
+  const named = Array.isArray(answer.frames) ? answer.frames : [];
+  const done = () => ({ lines, elementCount, totalElements });
+  // A frame the document could not place among its window's frames (one
+  // inside a shadow root) is already marked by the document itself.
+  state.notRead += lines.filter((line) => /^- frame\b.* \(not read\)$/.test(line)).length;
+  if (named.length === 0) return done();
+  const children = depth <= FSB_FRAME_DEPTH ? await fsbChildFrames(tabId, parentFrameId) : [];
+  const listsAll = !(options.find || options.diff === true);
+  for (const frame of named) {
+    const label = `frame${frame.name ? ` "${frame.name}"` : ''}`;
+    const placeholder = `- ${label} [frame:${frame.index}]`;
+    const at = frame.placed ? lines.indexOf(placeholder) : -1;
+    const notRead = () => {
+      state.notRead++;
+      if (at >= 0) lines[at] = `- ${label} (not read)`;
+    };
+    const child = children.find((candidate) => candidate.index === frame.index);
+    if (!child || state.read >= FSB_FRAME_LIMIT) { notRead(); continue; }
+    const asked = Number(options.maxItems);
+    const inner = await fsbSendToFrame(tabId, child.frameId, {
+      action: 'getOutline',
+      options: {
+        asFrame: true,
+        refPrefix: `f${child.frameId}`,
+        frames: true,
+        maxItems: Number.isFinite(asked) && asked >= 1 ? Math.min(asked, FSB_FRAME_ITEMS) : FSB_FRAME_ITEMS,
+        ...(options.find ? { find: options.find } : {}),
+        ...(options.diff === true ? { diff: true } : {}),
+        ...(options.links === true ? { links: true } : {})
+      }
+    });
+    if (!inner || inner.success !== true || typeof inner.outline !== 'string') { notRead(); continue; }
+    state.read++;
+    const nested = await _fsbNestFrames(tabId, child.frameId, inner, options, state, depth + 1);
+    // find and diff head their lists with a sentence of their own, which the
+    // page's answer has already said for the page.
+    const body = nested.lines.filter((line) => (listsAll ? line.trim() !== '' : /^\s*[-+~] /.test(line)));
+    const block = [`- ${label} [f${child.frameId}]`, ...body.map((line) => `  ${line}`)];
+    if (at >= 0) lines.splice(at, 1, ...block);
+    else if (body.length > 0) lines.push(...block);
+    elementCount += nested.elementCount;
+    totalElements += nested.totalElements;
+  }
+  return done();
+}
+
+// What read_page adds for the frames of a page: the text of each, under a
+// heading that names the frame. Returns { text, framesRead, framesSkipped }.
+async function fsbReadFrames(tabId, params) {
+  const state = { read: 0, skipped: 0, parts: [] };
+  const walk = async (parentFrameId, depth) => {
+    if (depth > FSB_FRAME_DEPTH) return;
+    for (const child of await fsbChildFrames(tabId, parentFrameId)) {
+      if (child.reachable && (child.width < FSB_FRAME_MIN_SIDE || child.height < FSB_FRAME_MIN_SIDE)) continue;
+      if (!child.reachable || state.read >= FSB_FRAME_LIMIT) { state.skipped++; continue; }
+      const answer = await fsbSendToFrame(tabId, child.frameId, {
+        action: 'readPage',
+        params: { full: params && params.full === true, scope: 'all', frames: true }
+      });
+      if (!answer || answer.success !== true || typeof answer.text !== 'string') { state.skipped++; continue; }
+      state.read++;
+      const text = answer.text.trim();
+      if (text) {
+        const cut = text.length > FSB_FRAME_TEXT ? `${text.slice(0, FSB_FRAME_TEXT)}\n[The frame's text goes on: ${text.length - FSB_FRAME_TEXT} more characters.]` : text;
+        state.parts.push(`--- Frame f${child.frameId} (${_fsbFrameAddress(child.url)}) ---\n${cut}`);
+      }
+      await walk(child.frameId, depth + 1);
+    }
+  };
+  try { await walk(0, 1); } catch (_error) { /* what was read stands */ }
+  return { text: state.parts.join('\n\n'), framesRead: state.read, framesSkipped: state.skipped };
+}
+
+function _fsbFrameAddress(url) {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.host}${parsed.pathname}`.slice(0, 80);
+  } catch (_error) {
+    return String(url || 'no address').slice(0, 80);
+  }
+}
+
+// An action whose selector is a frame ref: where it goes, or why it cannot.
+// null when the call names no frame (or frames are off): the page's own
+// content script takes it as before.
+function fsbFrameTarget(toolDef, params) {
+  if (fsbMcpFrames !== true || !params || typeof params !== 'object') return null;
+  const target = fsbParseFrameRef(params.selector);
+  if (!target) return null;
+  const tool = (toolDef && toolDef.name) || 'this tool';
+  if (!target.ref) {
+    return { refusal: _fsbFrameFailure('FRAME_REF_NOT_AN_ELEMENT',
+      `${params.selector} names a frame, not an element.`,
+      { tool, recoveryHint: `Pass the ref of an element inside the frame, such as ${params.selector}e1, from the outline.` }) };
+  }
+  if (!toolDef || (toolDef._route && toolDef._route !== 'content')) {
+    return { refusal: _fsbFrameFailure('FRAME_TOOL_UNAVAILABLE',
+      `${tool} cannot act inside a frame.`,
+      { tool, recoveryHint: 'The element tools can: click, type_text, select_option, check_box, clear_input, press_enter, hover, focus, get_text and get_attribute.' }) };
+  }
+  return { frameId: target.frameId, label: `f${target.frameId}`, params: { ...params, selector: target.ref } };
+}
+
+// The document a frame shows: { id, url }, null when the tab has no such
+// frame, undefined when the browser cannot say.
+async function _fsbFrameDocument(tabId, frameId) {
+  if (!chrome.webNavigation || typeof chrome.webNavigation.getFrame !== 'function') return undefined;
+  try {
+    const frame = await chrome.webNavigation.getFrame({ tabId, frameId });
+    return frame ? { id: typeof frame.documentId === 'string' ? frame.documentId : null, url: typeof frame.url === 'string' ? frame.url : '' } : null;
+  } catch (_error) {
+    return undefined;
+  }
+}
+
+function _fsbSameFrameDocument(a, b) {
+  return a.id && b.id ? a.id === b.id : a.url === b.url;
+}
+
+// Runs a content-script action inside a frame. The frame's script checks
+// what the action did in its own document; the page's change report does not
+// look into frames, so the answer carries none.
+//
+// An action that makes its frame load another document, or closes the frame
+// (the Accept button of a consent frame), ends the script before it can
+// answer. As with a click that navigates the tab, what became of the frame
+// is then the answer; a frame that still shows the same document leaves the
+// outcome unknown.
+async function fsbRunFrameAction(tabId, target, tool) {
+  const frame = target.label;
+  const before = await _fsbFrameDocument(tabId, target.frameId);
+  if (before === null) {
+    return _fsbFrameFailure('FRAME_GONE', 'This frame is no longer on the page.', { tool, frame });
+  }
+  const answer = await fsbSendToFrame(tabId, target.frameId, {
+    action: 'executeAction',
+    tool,
+    params: target.params,
+    source: 'mcp-manual',
+    // With adaptive waits the action's last wait is the short one a page
+    // action gets from its change report (wrapWithChangeReport).
+    ...(fsbMcpFastWaits === true
+      ? { settleWindow: { minMs: _FAST_SETTLE.minMs, quietMs: _FAST_SETTLE.quietMs, fullMs: _CHANGE_REPORT_SETTLE_WINDOW_MS } }
+      : {})
+  }, { waitMs: FSB_FRAME_ACTION_MS, inject: false });
+  const { mayHaveRun, _fsbSettled, _fsbSettledMs, ...result } = answer;
+  if (mayHaveRun !== true) return { ...result, frame };
+
+  let after = before;
+  if (before) {
+    // The script's connection closes as the new document takes the frame.
+    const until = Date.now() + 300;
+    for (;;) {
+      after = await _fsbFrameDocument(tabId, target.frameId);
+      if (!after || !_fsbSameFrameDocument(before, after) || Date.now() >= until) break;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+  const answeredByFrame = !!_actionAnsweredByNavigation(tool);
+  if (answeredByFrame && before && after === null) {
+    return { success: true, frame, hadEffect: true, frameClosed: true, note: 'The frame left the page after the action.' };
+  }
+  if (answeredByFrame && before && after && !_fsbSameFrameDocument(before, after)) {
+    return {
+      success: true, frame, hadEffect: true, frameNavigated: true, frameUrl: _fsbFrameAddress(after.url),
+      note: 'The frame loaded another document after the action. Its refs are new: take a new outline.'
+    };
+  }
+  return { ...result, tool, frame, outcome: 'unknown', mayHaveExecuted: true };
 }
 
 async function handleGetSiteGuidesRoute() {
@@ -6091,6 +6497,15 @@ const _mcp_dispatcher_exports = {
   _setChangeReportsEnabledForTest,
   _getFastWaits,
   _setFastWaitsForTest,
+  _getFrames,
+  _setFramesForTest,
+  fsbParseFrameRef,
+  fsbSendToFrame,
+  fsbChildFrames,
+  fsbOutlineWithFrames,
+  fsbReadFrames,
+  fsbFrameTarget,
+  fsbRunFrameAction,
   // Telemetry client-label extraction (regression guard against the
   // bridge-object-as-client leak that recorded every event as 'unknown').
   extractMcpClientLabel,
@@ -6137,6 +6552,12 @@ if (typeof globalThis !== 'undefined') {
   // The bridge hands content-script actions to this, so an action whose
   // navigation closed the connection reports the page it opened.
   globalThis.runActionAcrossNavigation = runActionAcrossNavigation;
+  // Frames (#223): the bridge routes an action whose selector is a frame ref,
+  // and adds the frames' text to read_page.
+  globalThis.fsbFrameTarget = fsbFrameTarget;
+  globalThis.fsbRunFrameAction = fsbRunFrameAction;
+  globalThis.fsbReadFrames = fsbReadFrames;
+  globalThis.fsbFramesOn = _getFrames;
   // The bridge asks close_tab's active-tab check before it answers a
   // "Leave site?" dialog for the close.
   globalThis.closeTabRefusal = closeTabRefusal;

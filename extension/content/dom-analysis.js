@@ -3230,7 +3230,11 @@
   //     outlines can be compared (diff) and an earlier ref never comes to name
   //     another element. A markdown snapshot starts the refs over, as it
   //     always has, and the comparison with them;
-  //   - no selector is built for an element until an action uses its ref.
+  //   - no selector is built for an element until an action uses its ref;
+  //   - asked to (frames: true), a frame is a line of its own,
+  //     `- frame "Card details" [frame:0]`, with its place among the window's
+  //     frames. The frame's own content script outlines it (asFrame), and the
+  //     background puts the two together (ws/mcp-tool-dispatcher.js).
 
   const OUTLINE_CONTROL_SELECTOR =
     'button, a, input:not([type="hidden"]), select, textarea, summary, ' +
@@ -3254,6 +3258,10 @@
   const OUTLINE_MAX_ITEMS = 200;
   // Past this many elements a page's further ones get no ref and no line.
   const OUTLINE_REF_LIMIT = 3000;
+  // Frames one document's outline lists; a frame smaller than this is a
+  // tracking pixel or a helper, not part of the page.
+  const OUTLINE_MAX_FRAMES = 8;
+  const OUTLINE_MIN_FRAME_SIDE = 20;
   const OUTLINE_REGION_NAMES = { nav: 'navigation', header: 'header links', footer: 'footer', aside: 'sidebar' };
 
   function outlineClean(text, max) {
@@ -3415,21 +3423,31 @@
    * body, as the page draws them (open shadow roots and slots included), in
    * document order. A control is { el, rect, region, inModal, inWithin,
    * generic, under } (under: the heading it sits inside, if any); a heading
-   * { heading: true, level, text, full, ... }.
+   * { heading: true, level, text, full, ... }; with wantFrames a frame is
+   * { frame: true, el, rect, ... } and is not walked into.
    */
-  function collectOutlineNodes(modal, within) {
+  function collectOutlineNodes(modal, within, wantFrames) {
     const found = [];
     const visit = (parent, region, inModal, inWithin, heading, inControl) => {
       const children = parent.localName === 'slot' ? slotContent(parent) : renderedChildNodes(parent);
       for (const el of children) {
         if (el.nodeType !== Node.ELEMENT_NODE) continue;
         const tag = el.localName;
-        if (tag === 'script' || tag === 'style' || tag === 'template' || tag === 'noscript' || tag === 'iframe'
-            || tag === 'frame' || tag === 'head') continue;
+        if (tag === 'script' || tag === 'style' || tag === 'template' || tag === 'noscript' || tag === 'head') continue;
         if (isFsbElement(el) || (el.id && el.id.startsWith('__fsb')) || el.hasAttribute('data-fsb')) continue;
         // Hidden from everyone, or from assistive technology and so from the
         // user of a page that says so; an inert part takes no input.
         if (el.hidden === true || el.getAttribute('aria-hidden') === 'true' || el.hasAttribute('inert')) continue;
+        if (tag === 'iframe' || tag === 'frame') {
+          // Another document: its own content script reads it.
+          if (wantFrames) {
+            const rect = outlineShownRect(el);
+            if (rect && rect.width >= OUTLINE_MIN_FRAME_SIDE && rect.height >= OUTLINE_MIN_FRAME_SIDE) {
+              found.push({ frame: true, el, rect, tag, region, inModal: inModal || el === modal, inWithin: inWithin || el === within });
+            }
+          }
+          continue;
+        }
         let childRegion = region;
         if (tag !== 'slot') {
           if (el.matches(DIALOG_SELECTOR)) childRegion = 'dialog';
@@ -3538,7 +3556,13 @@
     const maxItems = Number.isFinite(asked) && asked >= 1 ? Math.min(Math.floor(asked), OUTLINE_MAX_ITEMS) : OUTLINE_DEFAULT_ITEMS;
     const wantLinks = options.links === true;
     const find = typeof options.find === 'string' ? options.find.trim() : '';
-    const wantAll = options.scope === 'all';
+    // asFrame: this document is a frame of the page being outlined. Its lines
+    // go under the frame's line, so it has no title of its own, lists all of
+    // itself, and writes its refs with the frame's name in front (f5e3).
+    const asFrame = options.asFrame === true;
+    const wantFrames = options.frames === true;
+    const refPrefix = asFrame && typeof options.refPrefix === 'string' && /^f\d+$/.test(options.refPrefix) ? options.refPrefix : '';
+    const wantAll = options.scope === 'all' || asFrame;
 
     let within = null;
     if (typeof options.within === 'string' && options.within.trim()) {
@@ -3551,7 +3575,7 @@
       }
     }
     const modal = outlineOpenModal();
-    const nodes = collectOutlineNodes(modal, within);
+    const nodes = collectOutlineNodes(modal, within, wantFrames);
 
     // A plain element that got in by its onclick or tabindex and holds a real
     // control is the control's wrapper, not a second thing to act on.
@@ -3565,10 +3589,12 @@
     const shownControls = new Set(nodes.filter((node) => !node.heading).map((node) => node.el));
     const controls = [];
     const headings = [];
+    const frames = [];
     let order = 0;
     for (const node of nodes) {
       node.order = order++;
       if (node.heading) { headings.push(node); continue; }
+      if (node.frame) { frames.push(node); continue; }
       if (node.generic && wraps.has(node.el)) continue;
       if (node.tag === 'label') {
         const control = node.el.control || null;
@@ -3604,7 +3630,7 @@
       node.name = name;
       node.field = el.localName !== 'a' && (OUTLINE_FIELD_ROLES.has(role) || el.isContentEditable);
       node.inView = node.rect.bottom > 0 && node.rect.top < viewportHeight && node.rect.right > 0 && node.rect.left < viewportWidth;
-      node.line = `${role}${name ? ` "${name}"` : ''} [${ref}]${tokens.length ? ' ' + tokens.join(' ') : ''}`;
+      node.line = `${role}${name ? ` "${name}"` : ''} [${refPrefix}${ref}]${tokens.length ? ' ' + tokens.join(' ') : ''}`;
       // What find matches: the line without its ref, whose digits would
       // answer a search for a price or a quantity.
       node.words = `${role} ${name} ${tokens.join(' ')}`;
@@ -3632,6 +3658,22 @@
     }
     const listed = controls.filter((node) => node.ref);
 
+    // A frame's line carries its place among this window's frames, which is
+    // how the background tells which of the tab's frames it is: the frame
+    // finds the same number from its side (parent[i] === window).
+    for (const node of frames) {
+      let index = -1;
+      try {
+        const inner = node.el.contentWindow;
+        for (let i = 0; inner && i < window.length; i++) {
+          if (window[i] === inner) { index = i; break; }
+        }
+      } catch (_) { index = -1; }
+      node.frameIndex = index;
+      node.name = outlineClean(node.el.getAttribute('title') || node.el.getAttribute('aria-label') || node.el.getAttribute('name') || '', 60);
+      node.shown = `frame${node.name ? ` "${node.name}"` : ''} ${index >= 0 ? `[frame:${index}]` : '(not read)'}`;
+    }
+
     const previous = FSB._outlineState && FSB._outlineState.generationId === refMap.generationId ? FSB._outlineState : null;
     FSB._outlineState = { generationId: refMap.generationId, lines };
 
@@ -3642,14 +3684,24 @@
     const active = document.activeElement;
     const focusRef = active && active !== document.body ? refMap.refFor(active) : null;
     if (focusRef) meta.push(`Focus: ${focusRef}`);
-    const out = [`# ${title}`, `> ${meta.join(' | ')}`];
+    const out = asFrame ? [] : [`# ${title}`, `> ${meta.join(' | ')}`];
     const result = { success: true, refGeneration: refMap.generationId };
     const finish = (mode, shown, total) => Object.assign(result, {
       outline: out.join('\n'), mode, elementCount: shown, totalElements: total, truncated: shown < total
     });
     if (unlisted > 0) out.push(`> The page has ${unlisted} more elements than an outline can name; they are not listed.`);
+    // The frames this answer names, for the background to read. placed: the
+    // frame has a line in the outline; if not (find, diff), the background
+    // adds a line for a frame that has something to say.
+    const nameFrames = (list, placed) => {
+      if (wantFrames) {
+        result.frames = list.slice(0, OUTLINE_MAX_FRAMES).filter((node) => node.frameIndex >= 0)
+          .map((node) => ({ index: node.frameIndex, name: node.name, placed }));
+      }
+    };
 
     if (options.diff === true && previous) {
+      nameFrames(frames, false);
       const added = [];
       const changed = [];
       for (const node of listed) {
@@ -3673,6 +3725,7 @@
     if (options.diff === true) out.push('> No earlier outline of this page to compare with; this is the page as it is.');
 
     if (find) {
+      nameFrames(frames.filter((node) => !within || node.inWithin), false);
       const words = find.toLowerCase().split(/\s+/).filter(Boolean);
       let matches = listed.filter((node) => {
         if (within && !node.inWithin) return false;
@@ -3698,17 +3751,19 @@
     // What this outline lists.
     const leftOut = {};
     let behindModal = 0;
-    const inScope = (node) => {
+    const reaches = (node) => {
       if (within) return node.inWithin;
       if (wantAll) return true;
-      if (modal) {
-        if (node.inModal) return true;
-        if (!node.heading) behindModal++;
-        return false;
-      }
+      if (modal) return node.inModal;
       if (node.region === 'main' || node.region === 'dialog') return true;
-      if (node.region === 'header' && !node.heading && node.el.localName !== 'a' && node.role !== 'link') return true;
-      if (!node.heading) leftOut[node.region] = (leftOut[node.region] || 0) + 1;
+      return node.region === 'header' && !node.heading && node.el.localName !== 'a' && node.role !== 'link';
+    };
+    const inScope = (node) => {
+      if (reaches(node)) return true;
+      if (!within) {
+        if (modal) behindModal++;
+        else leftOut[node.region] = (leftOut[node.region] || 0) + 1;
+      }
       return false;
     };
     const inScopeNodes = new Set(listed.filter(inScope));
@@ -3735,8 +3790,14 @@
 
     // A heading is kept when an element listed below it belongs to its
     // section: none of the headings between them is of its level or above.
-    const keptOrders = kept.map((node) => node.order);
-    const scopedHeadings = headings.filter((node) => (within ? node.inWithin : (wantAll || (modal ? node.inModal : (node.region === 'main' || node.region === 'dialog')))));
+    const scopedFrames = frames.filter(reaches);
+    const shownFrames = scopedFrames.slice(0, OUTLINE_MAX_FRAMES);
+    if (scopedFrames.length > shownFrames.length) {
+      out.push(`> ${scopedFrames.length - shownFrames.length} more frames are not listed.`);
+    }
+    nameFrames(scopedFrames, true);
+    const keptOrders = [...kept, ...shownFrames].map((node) => node.order);
+    const scopedHeadings = headings.filter(reaches);
     const headingLines = [];
     for (let i = 0; i < scopedHeadings.length; i++) {
       const heading = scopedHeadings[i];
@@ -3754,7 +3815,7 @@
       while (link && link.twin && inScopeNodes.has(link.twin)) link = link.twin;
       return keptNodes.has(link);
     };
-    const body = [...kept, ...headingLines.filter((heading) => !saidByLink(heading))].sort((a, b) => a.order - b.order);
+    const body = [...kept, ...shownFrames, ...headingLines.filter((heading) => !saidByLink(heading))].sort((a, b) => a.order - b.order);
     let lastHeading = '';
     for (const node of body) {
       if (node.heading) {
@@ -3765,7 +3826,7 @@
         out.push(`- ${node.shown}`);
       }
     }
-    if (kept.length === 0) out.push('> No element to act on is listed here.');
+    if (kept.length === 0 && shownFrames.length === 0) out.push('> No element to act on is listed here.');
     return finish(within ? 'within' : 'outline', kept.length, scoped.length);
   }
 

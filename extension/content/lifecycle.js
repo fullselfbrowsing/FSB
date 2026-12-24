@@ -112,6 +112,12 @@
     return { success: true, filledUsername, filledPassword };
   }
 
+  // In a frame (the page outline reads frames when asked to), the signals of
+  // the page stay with the top document: the background keeps one port and
+  // one ready state for a tab, and takes a DOM-change notice as the tab's.
+  let inFrame = false;
+  try { inFrame = window !== window.top; } catch (_) { inFrame = true; }
+
   // ============================================================================
   // DOM MUTATION OBSERVER
   // ============================================================================
@@ -190,7 +196,7 @@
 
   // Start observing - with null check for fast-loading pages
   if (document.body) {
-    observer.observe(document.body, {
+    if (!inFrame) observer.observe(document.body, {
       childList: true,
       subtree: true,
       attributes: true
@@ -203,7 +209,7 @@
     logger.logInit('mutation_observer', 'waiting', { reason: 'document.body not ready' });
     const startObserver = () => {
       if (document.body) {
-        observer.observe(document.body, {
+        if (!inFrame) observer.observe(document.body, {
           childList: true,
           subtree: true,
           attributes: true
@@ -227,7 +233,7 @@
   // ============================================================================
 
   // Google-specific SPA navigation detection
-  if (window.location.hostname.includes('google.com')) {
+  if (!inFrame && window.location.hostname.includes('google.com')) {
     const originalPushState = history.pushState;
     history.pushState = function(...args) {
       originalPushState.apply(this, args);
@@ -304,6 +310,7 @@
   const MAX_RECONNECT_ATTEMPTS = 5;
 
   function establishBackgroundConnection() {
+    if (inFrame) return;
     logger.debug('[FSB Content] establishBackgroundConnection called');
 
     // Check if extension context is still valid
@@ -430,6 +437,7 @@
   // Signal to background script that content script is fully initialized and ready
   logger.debug('[FSB Content] About to start sendReadySignal IIFE');
   (async function sendReadySignal() {
+    if (inFrame) return;
     logger.debug('[FSB Content] sendReadySignal started');
 
     // Strategy 1: Port-based connection

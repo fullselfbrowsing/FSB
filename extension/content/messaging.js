@@ -260,8 +260,9 @@
     return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
   }
 
-  function withFramesNote(fields, notes) {
-    const skipped = skippedFrames();
+  // framesRead: the caller reads the frames itself and says what it could not.
+  function withFramesNote(fields, notes, framesRead) {
+    const skipped = framesRead === true ? null : skippedFrames();
     if (skipped) {
       fields.framesSkipped = skipped;
       notes.push(skippedFramesNote(skipped));
@@ -1099,7 +1100,10 @@
           logger.logTiming(FSB.sessionId, 'DOM', 'buildOutline', Date.now() - outlineStart, {
             elements: outline.elementCount || 0
           });
-          sendResponse(outline.success === false ? outline : { ...outline, ...withFramesNote({}, []) });
+          // An outline that lists the page's frames (frames: true) is put
+          // together with theirs by the background; one that skips them says so.
+          const listsFrames = !!(request.options && request.options.frames === true);
+          sendResponse(outline.success === false || listsFrames ? outline : { ...outline, ...withFramesNote({}, []) });
           break;
         }
 
@@ -1183,7 +1187,9 @@
           // Sparse threshold: <200 chars (per D-02: Airbnb=0, Booking=173, Kayak=233)
           // Guard: only retry if page has non-trivial DOM (>5 child elements)
           // to avoid waiting on genuinely empty pages like about:blank
-          if (rpText.length < 200 && document.body.childElementCount > 5) {
+          // A frame is often this short (a card form, a consent box), and
+          // each is read after the page's own wait, so none waits again.
+          if (rpText.length < 200 && document.body.childElementCount > 5 && !isInIframe) {
             try {
               const stabilityResult = await FSB.waitForPageStability({
                 maxWait: 3000,     // per D-03: 3 second max wait
@@ -1235,7 +1241,7 @@
             text: rpText || '[No readable text content on page]',
             charCount: rpText ? rpText.length : 0,
             stabilityWaited: rpStabilityWaited,
-            ...withFramesNote(rpFields, rpNotes)
+            ...withFramesNote(rpFields, rpNotes, !!(request.params && request.params.frames === true))
           });
           break;
 
@@ -1511,6 +1517,10 @@
 
   // Named message handler function - allows Chrome to dedupe on re-injection
   function handleBackgroundMessage(request, sender, sendResponse) {
+    // Inside a frame this script is here to answer what the background sends
+    // to this frame by name (_fsbFrame). A message sent to the tab at large is
+    // the top document's to answer.
+    if (isInIframe && !(request && request._fsbFrame === true)) return false;
     sendResponse = fsbClaimDelivery(request, sendResponse);
     if (!sendResponse) return false;
 

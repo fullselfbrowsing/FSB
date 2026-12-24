@@ -114,12 +114,14 @@ after(async () => {
   await browser?.close();
 });
 
-async function openPage(url) {
+// prepare: an expression run in the page before the content scripts load.
+async function openPage(url, prepare) {
   await browser.send('Page.navigate', { url });
   for (let i = 0; i < 100; i++) {
     if (await evaluate(`document.readyState === 'complete' && !!window.fsbSend`).catch(() => false)) break;
     await sleep(100);
   }
+  if (prepare) await evaluate(prepare);
   for (const source of contentScripts) await evaluate(`${source}\n;0`);
   assert.equal(await evaluate(`window.__fsbListeners.length > 0 && !!window.FSB?.tools`), true,
     'content scripts loaded');
@@ -919,4 +921,266 @@ test('#223 refs of elements that left the page are given up before the outline r
   const stale = await fsbSend({ action: 'executeAction', tool: 'click', params: { selector: gone } });
   assert.equal(stale.success, false);
   assert.equal(stale.refStale, true, JSON.stringify(stale));
+});
+
+// ---- frames (#223, behind the stored flag fsbMcpFrames) --------------------
+//
+// Asked to (frames: true), the outline lists a frame as a line of its own and
+// says which of the window's frames it is. The frame's own content script
+// outlines the frame (asFrame); the background puts the two together
+// (tests/mcp-frames.test.js).
+
+// Adds frames to the page. Each: [where, place, attributes, css], where is a
+// selector and place one of before, after, append.
+const addFrames = frames => evaluate(`(() => {
+  for (const [where, place, attrs, css] of ${JSON.stringify(frames)}) {
+    const frame = document.createElement('iframe');
+    for (const [name, value] of Object.entries(attrs)) frame.setAttribute(name, value);
+    frame.srcdoc = '<button>Inside</button>';
+    frame.style.cssText = css || 'width:300px;height:90px';
+    const anchor = document.querySelector(where);
+    if (place === 'append') anchor.append(frame); else anchor[place](frame);
+  }
+})()`);
+const frameLines = text => text.split('\n').filter(line => /^- frame\b/.test(line));
+
+test('#223 asked to, the outline lists a frame at its place on the page', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  const before = await outline();
+  await addFrames([
+    // A pixel and a hidden frame take a place among the window's frames and
+    // no line of the outline.
+    ['#ship', 'after', {}, 'width:1px;height:1px;border:0'],
+    ['#card', 'before', { title: 'Card details' }],
+    ['#card', 'before', { name: 'map' }, 'width:300px;height:90px;display:none'],
+    ['#card', 'after', { 'aria-label': 'Reviews' }],
+    ['#far', 'after', {}],
+    ['footer', 'append', { title: 'Newsletter' }],
+  ]);
+
+  // Not asked: the outline is the one it was, and says frames were skipped.
+  const without = await outline();
+  assert.equal(without.outline, before.outline);
+  assert.equal(without.frames, undefined);
+  assert.equal(without.framesSkipped?.count, 4, JSON.stringify(without.framesSkipped));
+  assert.match(without.note, /4 frames that FSB does not read/);
+
+  const result = await outline({ frames: true });
+  const lines = plainLines(result.outline);
+  assert.deepEqual(frameLines(result.outline), [
+    '- frame "Card details" [frame:1]',
+    '- frame "Reviews" [frame:3]',
+    '- frame [frame:4]',
+  ], result.outline);
+  const at = lines.indexOf('- frame "Card details" [frame:1]');
+  assert.deepEqual(lines.slice(at - 1, at + 3), [
+    '### Your basket',
+    '- frame "Card details" [frame:1]',
+    '- link "Blue mug" [e]',
+    '- frame "Reviews" [frame:3]',
+  ], 'in the order the page shows them');
+  assert.deepEqual(lines.slice(-2), ['- button "Back to top" [e]', '- frame [frame:4]']);
+  assert.deepEqual(result.frames, [
+    { index: 1, name: 'Card details', placed: true },
+    { index: 3, name: 'Reviews', placed: true },
+    { index: 4, name: '', placed: true },
+  ]);
+  // A frame is not an element: the counts are the page's own.
+  assert.equal(result.elementCount, before.elementCount);
+  assert.equal(result.totalElements, before.totalElements);
+  // The background says what it could not read; the page does not.
+  assert.equal(result.framesSkipped, undefined);
+  assert.equal(result.note, undefined);
+  // Every line but the frames' is the line it was.
+  assert.deepEqual(lines.filter(line => !line.startsWith('- frame')), plainLines(before.outline));
+
+  // read_page is told the same way that its frames are read.
+  assert.equal((await readPage({ full: true })).framesSkipped?.count, 4);
+  const read = await readPage({ full: true, frames: true });
+  assert.equal(read.framesSkipped, undefined);
+  assert.doesNotMatch(String(read.note || ''), /frame/);
+
+  // The footer's frame is listed with the footer.
+  const all = await outline({ frames: true, scope: 'all' });
+  assert.deepEqual(frameLines(all.outline).slice(-1), ['- frame "Newsletter" [frame:5]']);
+  assert.equal(all.frames.length, 4);
+
+  // Inside one element, the frames inside it. A frame's place is the order
+  // the window took its frames in, not where it sits on the page: this one
+  // is the first on the page and the seventh of the window.
+  await addFrames([['#name', 'after', { title: 'Address finder' }]]);
+  const inForm = await outline({ frames: true, within: '#ship' });
+  assert.deepEqual(frameLines(inForm.outline), ['- frame "Address finder" [frame:6]']);
+  assert.deepEqual(inForm.frames, [{ index: 6, name: 'Address finder', placed: true }]);
+  assert.equal(await evaluate(`window[6] === document.querySelector('iframe[title="Address finder"]').contentWindow`), true);
+});
+
+test('#223 a page of nothing but a frame is not called empty', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  await evaluate(`document.querySelector('main').innerHTML = '<h1>Pay</h1>'`);
+  assert.match((await outline({ frames: true, within: 'main' })).outline, /^> No element to act on is listed here\.$/m);
+  await addFrames([['main', 'append', { title: 'Card details' }]]);
+  const result = await outline({ frames: true, within: 'main' });
+  assert.doesNotMatch(result.outline, /No element to act on/);
+  assert.deepEqual(frameLines(result.outline), ['- frame "Card details" [frame:0]']);
+});
+
+test('#223 the outline lists eight frames and counts the rest', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  await addFrames(Array.from({ length: 10 }, (_, i) => ['#far', 'before', { title: 'Widget ' + i }]));
+  const result = await outline({ frames: true });
+  assert.deepEqual(frameLines(result.outline), Array.from({ length: 8 }, (_, i) => `- frame "Widget ${i}" [frame:${i}]`));
+  assert.match(result.outline, /^> 2 more frames are not listed\.$/m);
+  assert.deepEqual(result.frames.map(frame => frame.index), [0, 1, 2, 3, 4, 5, 6, 7]);
+});
+
+test('#223 with a modal dialog open the frames listed are the dialog\'s', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  await addFrames([['#card', 'before', { title: 'Reviews' }], ['#yes', 'before', { title: 'Are you human?' }]]);
+  await evaluate(`document.getElementById('confirm').showModal()`);
+  const result = await outline({ frames: true });
+  assert.deepEqual(frameLines(result.outline), ['- frame "Are you human?" [frame:1]']);
+  assert.deepEqual(result.frames, [{ index: 1, name: 'Are you human?', placed: true }]);
+});
+
+test('#223 find and diff name the frames and leave their lines to the background', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  await addFrames([['#card', 'before', { title: 'Card details' }], ['footer', 'append', { title: 'Newsletter' }]]);
+  const both = [{ index: 0, name: 'Card details', placed: false }, { index: 1, name: 'Newsletter', placed: false }];
+  // find searches the whole page, so every frame may hold a match.
+  const found = await outline({ frames: true, find: 'place order' });
+  assert.deepEqual(frameLines(found.outline), []);
+  assert.deepEqual(found.frames, both);
+  const none = await outline({ frames: true, find: 'zebra' });
+  assert.match(none.outline, /^> Nothing on the page matches "zebra"\. /m);
+  assert.deepEqual(none.frames, both);
+  // Inside one element, only the frames inside it.
+  const inForm = await outline({ frames: true, find: 'name', within: '#ship' });
+  assert.deepEqual(inForm.frames, []);
+  const changed = await outline({ frames: true, diff: true });
+  assert.match(changed.outline, /^> No element changed since the last outline\.$/m);
+  assert.deepEqual(frameLines(changed.outline), []);
+  assert.deepEqual(changed.frames, both);
+  // Without the option neither names a frame.
+  assert.equal((await outline({ find: 'place order' })).frames, undefined);
+  assert.equal((await outline({ diff: true })).frames, undefined);
+});
+
+test('#223 a frame outlines itself without a title, all of it, with its name in every ref', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  const own = await outline({ scope: 'all' });
+  const asFrame = await outline({ asFrame: true, refPrefix: 'f12' });
+  assert.equal(asFrame.success, true, JSON.stringify(asFrame));
+  assert.deepEqual(asFrame.outline.split('\n'),
+    own.outline.split('\n').slice(2).map(line => line.replace(/\[(e\d+)\]/g, '[f12$1]')),
+    'the page as scope "all" lists it, less the title and URL lines');
+  const refs = asFrame.outline.match(/\[[a-z]*\d*e\d+\]/g);
+  assert.ok(refs.length > 20 && refs.every(ref => /^\[f12e\d+\]$/.test(ref)), asFrame.outline);
+  assert.equal(asFrame.elementCount, own.elementCount);
+
+  // The element's own ref, which the background sends on, acts on it.
+  const ref = asFrame.outline.match(/textbox "Full name" \[f12(e\d+)\]/)[1];
+  const typed = await fsbSend({ action: 'executeAction', tool: 'type', params: { selector: ref, text: 'Ada' } });
+  assert.equal(typed.success, true, JSON.stringify(typed));
+  assert.equal(await evaluate(`document.querySelector('#name').value`), 'Ada');
+  // diff inside a frame writes the same refs.
+  const diff = await outline({ asFrame: true, refPrefix: 'f12', diff: true });
+  assert.equal(diff.outline, `> Since the last outline: 0 added (+), 1 changed (~), 0 gone (-).\n~ textbox "Full name" [f12${ref}] = "Ada" required`);
+
+  // Only a frame's own name goes in front of a ref, and only for a frame.
+  for (const options of [{ asFrame: true, refPrefix: 'x1' }, { asFrame: true, refPrefix: 'f12e' }, { asFrame: true, refPrefix: 'f1 ' }, { asFrame: true }]) {
+    const plain = await outline(options);
+    assert.match(plain.outline, /^- searchbox "Search the shop" \[e\d+\]$/m, JSON.stringify(options));
+    assert.doesNotMatch(plain.outline, /^# /m);
+  }
+  const page = await outline({ refPrefix: 'f12' });
+  assert.match(page.outline, /^# Outline shop\n/);
+  assert.match(page.outline, /^- searchbox "Search the shop" \[e\d+\]$/m);
+});
+
+// The content scripts inside a frame, loaded there as the background loads
+// them (chrome.scripting.executeScript with the frame's id). The frame gets
+// the fixture's stand-ins for the extension APIs, which keep what was sent.
+const STAND_INS = `
+  window.__fsbListeners = [];
+  window.__sent = [];
+  window.__ports = 0;
+  window.chrome = Object.assign(window.chrome || {}, {
+    runtime: {
+      id: 'fixture', lastError: null,
+      onMessage: { addListener: fn => window.__fsbListeners.push(fn), removeListener() {} },
+      sendMessage: message => { window.__sent.push(message && message.action); return Promise.resolve(); },
+      connect: () => {
+        window.__ports++;
+        return { name: 'content-script', onMessage: { addListener() {} }, onDisconnect: { addListener() {} }, postMessage() {}, disconnect() {} };
+      },
+      getURL: p => p, getManifest: () => ({ version: '0' })
+    },
+    storage: { local: { get: async () => ({}), set: async () => {} }, onChanged: { addListener() {} } }
+  });
+  window.__FSB_COOKIE_DISMISSED__ = true;
+  // Resolves with the answer, or with 'silent' when no listener gave one.
+  window.fsbAsk = request => new Promise(resolve => {
+    for (const listener of window.__fsbListeners) listener(request, { id: 'fixture' }, resolve);
+    setTimeout(() => resolve('silent'), 400);
+  });
+`;
+
+test('#223 inside a frame the content scripts answer only what is sent to the frame by name', { skip: !chrome }, async () => {
+  // The top document, with the same stand-ins: it opens a port and says it is ready.
+  await openPage(outlinePage, STAND_INS);
+  await sleep(300);
+  assert.equal(await evaluate('window.__ports'), 1, 'the page opens its port');
+  assert.equal(await evaluate(`window.__sent.includes('contentScriptReady')`), true, 'the page says it is ready');
+
+  await evaluate(`new Promise(resolve => {
+    const frame = document.createElement('iframe');
+    frame.id = 'pay';
+    frame.title = 'Card details';
+    frame.style.cssText = 'width:300px;height:120px';
+    // A short document with a consent banner of its own, as a payment or
+    // consent frame is.
+    frame.srcdoc = '<h2>Card details</h2><button id="pay" onclick="this.textContent = &quot;Paid, thank you very much&quot;">Pay now</button>'
+      + '<p>1</p><p>2</p><p>3</p><p>4</p>'
+      + '<div id="onetrust-banner-sdk" style="position:fixed;bottom:0;left:0">We use cookies. <button id="onetrust-reject-all-handler" onclick="window.rejected = true">Reject all</button></div>';
+    frame.addEventListener('load', resolve);
+    document.querySelector('#card').before(frame);
+  })`);
+  await evaluate(`window.frames[0].eval(${JSON.stringify(STAND_INS)}); window.frames[0].__FSB_COOKIE_DISMISSED__ = false; 0`);
+  for (const source of contentScripts) await evaluate(`window.frames[0].eval(${JSON.stringify(source + '\n;0')}); 0`);
+  assert.equal(await evaluate('window.frames[0].__fsbListeners.length > 0 && !!window.frames[0].FSB?.tools'), true, 'content scripts loaded in the frame');
+  const ask = request => evaluate(`window.frames[0].fsbAsk(${JSON.stringify(request)})`);
+
+  // A message sent to the tab at large is the top document's to answer.
+  assert.equal(await ask({ action: 'getOutline', options: {} }), 'silent');
+  assert.equal(await ask({ action: 'readPage', params: { full: true } }), 'silent');
+  assert.equal(await ask({ action: 'executeAction', tool: 'click', params: { selector: '#pay' } }), 'silent');
+  assert.equal(await evaluate(`window.frames[0].document.querySelector('#pay').textContent`), 'Pay now', 'and nothing was clicked');
+
+  // Sent to the frame by name, it answers as a frame.
+  const inner = await ask({ action: 'getOutline', options: { asFrame: true, refPrefix: 'f5', frames: true }, _fsbFrame: true });
+  assert.equal(inner.success, true, JSON.stringify(inner));
+  assert.equal(inner.outline, '### Card details\n- button "Pay now" [f5e1]\n- button "Reject all" [f5e2]');
+  assert.deepEqual(inner.frames, []);
+  const read = await ask({ action: 'readPage', params: { full: true, scope: 'all', frames: true }, _fsbFrame: true });
+  assert.match(read.text, /Card details/);
+  assert.equal(read.framesSkipped, undefined);
+  // A frame is short by nature: its read does not wait for more to come.
+  assert.equal(read.stabilityWaited, false);
+  const clicked = await ask({ action: 'executeAction', tool: 'click', params: { selector: 'e1' }, source: 'mcp-manual', _fsbFrame: true });
+  assert.equal(clicked.success, true, JSON.stringify(clicked));
+  assert.equal(await evaluate(`window.frames[0].document.querySelector('#pay').textContent`), 'Paid, thank you very much');
+  // Neither the read nor the click answered the frame's cookie banner: in a
+  // frame FSB does what it is asked and nothing of its own.
+  assert.equal(await evaluate('window.frames[0].rejected'), undefined);
+
+  // The tab's port, ready signal and change notices stay the top document's.
+  await evaluate(`(() => { for (let i = 0; i < 30; i++) window.frames[0].document.body.append(document.createElement('p')); })()`);
+  await sleep(700);
+  assert.equal(await evaluate('window.frames[0].__ports'), 0, 'no port from the frame');
+  assert.deepEqual(await evaluate('window.frames[0].__sent'), [], 'nothing sent to the background from the frame');
+
+  // The page's outline names the frame the same script answers for.
+  const page = await fsbSend({ action: 'getOutline', options: { frames: true } });
+  assert.deepEqual(page.frames, [{ index: 0, name: 'Card details', placed: true }]);
 });

@@ -678,7 +678,9 @@ function directMessaging() {
   const head = slice('  function handleBackgroundMessage(request, sender, sendResponse) {', '\n\n    // Store sessionId');
   const direct = slice('  globalThis.__fsbDirectMessage = ', '\n  // ============================================================================\n  // EXPORT TO NAMESPACE');
   const runs = [];
-  const context = { runs };
+  // The handler's first line asks whether this document is a frame (#223: a
+  // frame answers only what is sent to it by name). This one is the page.
+  const context = { runs, isInIframe: false };
   context.globalThis = context;
   // The real first lines of handleBackgroundMessage, then a stand-in body:
   // an action answers on a later turn, 'quiet' never answers.

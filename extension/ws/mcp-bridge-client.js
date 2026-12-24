@@ -2202,12 +2202,41 @@ class MCPBridgeClient {
     }
     const dialogRefusal = globalThis.FsbDialogWatch?.refusal?.(resolved.tabId, 'read_page');
     if (dialogRefusal) return dialogRefusal;
+    // With frames read (#223, fsbMcpFrames) the page's own script leaves its
+    // "frames are not read" note out, and their text follows the page's.
+    const readFrames = typeof globalThis !== 'undefined' && typeof globalThis.fsbFramesOn === 'function'
+      && globalThis.fsbFramesOn() === true && typeof globalThis.fsbReadFrames === 'function';
     // The content script reads its flags from params.
     const response = await this._sendToContentScript(resolved.tabId, {
       action: 'readPage',
-      params: { full: params.full === true, ...(params.scope === 'all' ? { scope: 'all' } : {}) },
+      params: {
+        full: params.full === true,
+        ...(params.scope === 'all' ? { scope: 'all' } : {}),
+        ...(readFrames ? { frames: true } : {}),
+      },
     });
-    return response;
+    if (!readFrames || !response || response.success !== true || typeof response.text !== 'string') return response;
+    const frames = await globalThis.fsbReadFrames(resolved.tabId, params);
+    if (!frames || (frames.framesRead === 0 && frames.framesSkipped === 0)) return response;
+    const notes = [response.note];
+    if (frames.framesSkipped > 0) {
+      notes.push(frames.framesSkipped === 1
+        ? '1 frame of this page could not be read.'
+        : `${frames.framesSkipped} frames of this page could not be read.`);
+    }
+    const note = notes.filter(Boolean).join(' ');
+    // A page with no text of its own answers with a sentence that says so,
+    // which the frames' text replaces.
+    const text = frames.text
+      ? (response.charCount > 0 ? `${response.text}\n\n${frames.text}` : frames.text)
+      : null;
+    return {
+      ...response,
+      ...(text ? { text, charCount: text.length } : {}),
+      framesRead: frames.framesRead,
+      ...(frames.framesSkipped > 0 ? { framesSkipped: { count: frames.framesSkipped } } : {}),
+      ...(note ? { note } : {}),
+    };
   }
 
   async _handleStartVisualSession(payload = {}) {
@@ -2762,7 +2791,15 @@ class MCPBridgeClient {
     // content-script action carries it: the action's own last wait then
     // stands for the report's (content/messaging.js).
     const settle = { window: null };
+    // A selector that names an element inside a frame (f12e7, from an outline
+    // that read the frame) sends the action to that frame's content script,
+    // or is refused by a tool that cannot act there. null for every other call.
+    const frameTarget = typeof globalThis !== 'undefined' && typeof globalThis.fsbFrameTarget === 'function'
+      ? globalThis.fsbFrameTarget(toolDef, params) : null;
     const routeAction = async () => {
+      if (frameTarget) {
+        return frameTarget.refusal || globalThis.fsbRunFrameAction(tabId, frameTarget, payload.tool);
+      }
       if (toolDef && toolDef._route === 'background') {
         return this._handleExecuteBackground(tab, payload, toolDef, routeParams);
       }
@@ -2854,7 +2891,9 @@ class MCPBridgeClient {
     lapStage('recordTarget');
 
     let actionResult;
-    if (typeof wrapWithChangeReport === 'function' && !usesDispatcherSyntheticChangeReport && !answersDialog) {
+    // The change report watches the page's own document. An action inside a
+    // frame is checked by the frame's script, so no report is taken for it.
+    if (typeof wrapWithChangeReport === 'function' && !usesDispatcherSyntheticChangeReport && !answersDialog && !frameTarget) {
       actionResult = await wrapWithChangeReport({
         toolName: payload.tool,
         tabId,
