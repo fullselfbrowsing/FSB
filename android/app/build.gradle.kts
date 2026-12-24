@@ -63,7 +63,15 @@ dependencies {
 }
 
 tasks.withType<Test>().configureEach {
-    systemProperty("fsb.repo.root", rootProject.projectDir.parentFile.absolutePath)
+    val repo = rootProject.projectDir.parentFile
+    systemProperty("fsb.repo.root", repo.absolutePath)
+    // The tests read these as files, so that a change to one, the server's included, runs them again.
+    inputs.files(
+        listOf(
+            "mcp/src", "mcp/test", "mcp/ai", "mcp/data", "extension/ai/tool-definitions.js",
+            "android/app/src/main", "android/app/build.gradle.kts", "android/design", "android/spike", "android/README.md",
+        ).map(repo::resolve),
+    ).withPropertyName("repoFiles").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 val checkForbidden = tasks.register<Exec>("checkForbidden") {
