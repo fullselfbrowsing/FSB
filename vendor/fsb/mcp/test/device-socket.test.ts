@@ -1,11 +1,11 @@
 import './bridge-test-home.js';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import WebSocket from 'ws';
-import { getBridgeAuthPath, rememberLocalDevice, rotateBridgeSessionSecret } from '../src/bridge-auth.js';
+import { rotateBridgeSessionSecret } from '../src/bridge-auth.js';
 import { WebSocketBridge } from '../src/bridge.js';
+import { seedPhoneState } from './phone-state.js';
 
 const CHROME_ORIGIN = 'chrome-extension://abcdefghijklmnopabcdefghijklmnop';
 
@@ -40,12 +40,7 @@ function boundPort(bridge: WebSocketBridge): number {
 
 function writeDevices(devices: StoredDevice[]): void {
   const state = rotateBridgeSessionSecret();
-  const path = getBridgeAuthPath();
-  const parsed = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
-  parsed.devices = devices;
-  writeFileSync(path, `${JSON.stringify(parsed)}\n`, 'utf8');
-  chmodSync(path, 0o600);
-  for (const device of devices) rememberLocalDevice(device);
+  seedPhoneState(devices);
   assert.equal(typeof state.sessionSecret, 'string');
 }
 
@@ -113,7 +108,9 @@ async function opened(ws: WebSocket): Promise<boolean> {
 async function withBridge(
   fn: (bridge: WebSocketBridge, url: string) => Promise<void>,
 ): Promise<void> {
-  const bridge = new WebSocketBridge({ port: 0, handshakeTimeoutMs: 4_000 });
+  // 0.95.0 holds an extension socket until its first state frame or the
+  // identify timer. The sockets here send no state frame, so the wait is off.
+  const bridge = new WebSocketBridge({ port: 0, handshakeTimeoutMs: 4_000, extensionIdentifyTimeoutMs: 0 });
   await bridge.connect();
   try {
     const port = boundPort(bridge);
@@ -240,7 +237,7 @@ describe('device socket', { concurrency: false }, () => {
     });
   });
 
-  test('authenticated device receives a server-stamped register and a snapshot', async () => {
+  test('authenticated device holds an android slot and receives a server-stamped snapshot', async () => {
     const deviceId = mintId();
     const otherId = mintId();
     const secret = mintSecret();
@@ -258,6 +255,8 @@ describe('device socket', { concurrency: false }, () => {
         await delay(80);
         assert.equal(frames.some((frame) => frame.includes('mcp:') || frame.includes('relay:state')), false);
         assert.equal(frames.some((frame) => frame.includes(otherId)), false);
+        // An open socket that has not authenticated is not a browser.
+        assert.deepEqual(bridge.browserRoster, []);
 
         ws.send(JSON.stringify({
           type: 'device:auth',
@@ -267,30 +266,34 @@ describe('device socket', { concurrency: false }, () => {
 
         const deadline = Date.now() + 1500;
         while (Date.now() < deadline) {
-          const types = frames.map(parsedFrame).map((frame) => frame?.type);
-          if (types.includes('agent:register') && types.includes('relay:state')) break;
+          if ((bridge.browserRoster ?? []).some((entry) => entry.kind === 'android')) break;
           await delay(20);
         }
-        const register = frames.map(parsedFrame).find((frame) => frame?.type === 'agent:register');
-        const state = frames.map(parsedFrame).find((frame) => frame?.type === 'relay:state');
-        assert.ok(register);
-        assert.equal(register.device, deviceId);
-        assert.notEqual(register.device, 'client-supplied-device');
-        assert.notEqual(register.device, 'payload-supplied-device');
-        assert.equal(bridge.topology.extensionConnected, false);
-        assert.ok(state);
-        assert.deepEqual(state.deviceCapabilities, ['screenshot', 'ime', 'notifications']);
-        const capabilities = Array.isArray(state.capabilities) ? state.capabilities : [];
-        assert.equal(capabilities.includes('screenshot'), false);
-        assert.equal(capabilities.includes('ime'), false);
-        assert.equal(capabilities.includes('notifications'), false);
-        assert.equal(frames.some((frame) => frame.includes(otherId)), false);
+        // The phone is one of the browsers: a slot of kind android under its own key.
+        const roster = bridge.browserRoster ?? [];
+        assert.equal(roster.length, 1);
+        const [entry] = roster;
+        assert.equal(entry.kind, 'android');
+        assert.equal(entry.installInstanceId, deviceId);
+        assert.match(entry.key, /^android-[a-z0-9]{8,}$/);
+        assert.equal(entry.authorized, true);
+        assert.equal(entry.extensionId, null);
+        assert.equal(bridge.isConnectedTo(entry.key), true);
+        assert.equal(bridge.isConnected, true);
+        // It is no extension, so the single-extension view has no attachment to show.
+        assert.equal(bridge.topology.extensionAttachment, null);
+        assert.equal(bridge.topology.lastExtensionHeartbeatAt, null);
+        // Attaching sends the phone nothing: no registration, no relay state,
+        // and no list of what a device can do.
+        await delay(80);
+        assert.deepEqual(frames, []);
 
         const pending = bridge.sendAndWait(
           {
             type: 'mcp:get-page-snapshot',
             payload: { device: 'payload-supplied-device' },
             device: 'client-supplied-device',
+            browser: entry.key,
           },
           { timeout: 1500 },
         );
@@ -301,8 +304,12 @@ describe('device socket', { concurrency: false }, () => {
         }
         const snapshot = frames.map(parsedFrame).find((frame) => frame?.type === 'mcp:get-page-snapshot');
         assert.ok(snapshot);
+        // The stamp is the server's: the id the socket authenticated as, never one a caller wrote.
         assert.equal(snapshot.device, deviceId);
+        assert.notEqual(snapshot.device, 'client-supplied-device');
+        assert.notEqual(snapshot.device, 'payload-supplied-device');
         assert.equal((snapshot.payload as Record<string, unknown>).device, undefined);
+        assert.equal(Object.prototype.hasOwnProperty.call(snapshot, 'browser'), false);
         assert.equal(snapshot.type.startsWith('mcp:'), true);
         ws.send(JSON.stringify({
           id: snapshot.id,
@@ -311,6 +318,9 @@ describe('device socket', { concurrency: false }, () => {
         }));
         const result = await pending;
         assert.equal(result.success, true);
+        // The snapshot is the only frame the phone was sent.
+        assert.equal(frames.length, 1);
+        assert.equal(frames.some((frame) => frame.includes(otherId)), false);
       } finally {
         ws.terminate();
       }
@@ -354,26 +364,19 @@ describe('device socket', { concurrency: false }, () => {
     const { sessionSecret } = seedChrome();
     const deviceId = mintId();
     const secret = mintSecret();
-    const path = getBridgeAuthPath();
-    const parsed = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
     const deviceRecord = {
       deviceId,
       secret,
       expiresAt: Date.now() + 60 * 24 * 60 * 60 * 1000,
     };
-    parsed.devices = [deviceRecord];
-    writeFileSync(path, `${JSON.stringify(parsed)}\n`, 'utf8');
-    chmodSync(path, 0o600);
-    rememberLocalDevice(deviceRecord);
+    seedPhoneState([deviceRecord]);
 
     await withBridge(async (bridge, url) => {
-      bridge.requirePhoneDevice();
       const chrome = chromeSocket(url, sessionSecret);
       const device = new WebSocket(url, { origin: `fsb-device://${deviceId}` });
       try {
         assert.equal(await opened(chrome), true);
-        assert.equal(bridge.isConnected, false);
-        await assert.rejects(bridge.sendAndWait({ type: 'mcp:get-page-snapshot', payload: {} }));
+        assert.equal(bridge.isConnected, true);
         assert.equal(await opened(device), true, 'device origin accepted');
         assert.equal(chrome.readyState, WebSocket.OPEN);
         assert.equal(bridge.topology.extensionConnected, true);
@@ -384,11 +387,35 @@ describe('device socket', { concurrency: false }, () => {
         device.send(JSON.stringify({ type: 'device:auth', payload: { secret } }));
         await delay(150);
         assert.equal(bridge.isConnected, true);
-        const pending = bridge.sendAndWait({ type: 'mcp:get-page-snapshot', payload: {} }, { timeout: 1500 });
+        // Two browsers now: the extension where it was, and the phone in a slot of its own.
+        const roster = bridge.browserRoster ?? [];
+        assert.deepEqual(roster.map((entry) => entry.kind).sort(), ['android', 'chrome']);
+        const phone = roster.find((entry) => entry.kind === 'android');
+        assert.ok(phone);
+        assert.equal(phone.installInstanceId, deviceId);
+
+        // A call that names no browser is still the extension's.
+        const unnamed = bridge.sendAndWait({ type: 'mcp:get-page-snapshot', payload: {} }, { timeout: 1500 });
+        await delay(100);
+        const chromeFrame = chromeFrames.map(parsedFrame).find((entry) => entry?.type === 'mcp:get-page-snapshot');
+        assert.ok(chromeFrame);
+        assert.equal(phoneFrames.map(parsedFrame).some((entry) => entry?.type === 'mcp:get-page-snapshot'), false);
+        chrome.send(JSON.stringify({ id: chromeFrame.id, type: 'mcp:result', payload: { success: true } }));
+        assert.equal((await unnamed).success, true);
+
+        // A call that names the phone goes to the phone and not to the extension.
+        const pending = bridge.sendAndWait(
+          { type: 'mcp:get-page-snapshot', payload: {}, browser: phone.key },
+          { timeout: 1500 },
+        );
         await delay(100);
         const frame = phoneFrames.map(parsedFrame).find((entry) => entry?.type === 'mcp:get-page-snapshot');
         assert.ok(frame);
-        assert.equal(chromeFrames.map(parsedFrame).some((entry) => entry?.type === 'mcp:get-page-snapshot'), false);
+        assert.equal(frame.device, deviceId);
+        assert.equal(
+          chromeFrames.map(parsedFrame).filter((entry) => entry?.type === 'mcp:get-page-snapshot').length,
+          1,
+        );
         device.send(JSON.stringify({ id: frame.id, type: 'mcp:result', payload: { success: true } }));
         assert.equal((await pending).success, true);
         assert.equal(chrome.readyState, WebSocket.OPEN);

@@ -1,13 +1,16 @@
-import {
-  type BridgeAuthState,
-  readBridgeAuthState,
-  rotateBridgeSessionSecret,
-  saveBridgeAuthState,
-} from '../bridge-auth.js';
+import { readAgentCap, writeAgentCap } from './phone-auth.js';
 
 const DEFAULT_CAP = 8;
 const MIN_CAP = 1;
 const MAX_CAP = 64;
+/**
+ * How long an agent may send a phone nothing before its place under the cap
+ * may be given to a newcomer the cap would otherwise refuse. It is longer
+ * than the longest call a phone serves, so an agent with a call in flight is
+ * never counted as gone. An agent that lost its place this way is told so on
+ * its next call and registers again.
+ */
+export const AGENT_IDLE_RELEASE_MS = 10 * 60_000;
 const claimed = new Set<string>();
 
 export type ClaimResult =
@@ -19,20 +22,16 @@ function clampCap(value: number): number {
   return Math.min(MAX_CAP, Math.max(MIN_CAP, Math.trunc(value)));
 }
 
-function currentState(): BridgeAuthState {
-  return readBridgeAuthState() ?? rotateBridgeSessionSecret();
-}
-
+/** The cap the phone pairing file holds, or the default when it holds none. Reading creates nothing. */
 function readCap(): number {
-  const raw = currentState().fsbAgentCap;
-  if (typeof raw !== 'number') return DEFAULT_CAP;
+  const raw = readAgentCap();
+  if (raw === null) return DEFAULT_CAP;
   return clampCap(raw);
 }
 
 export function setAgentCap(cap: number): number {
   const clamped = clampCap(cap);
-  const state = currentState();
-  saveBridgeAuthState({ ...state, fsbAgentCap: clamped });
+  writeAgentCap(clamped);
   return clamped;
 }
 

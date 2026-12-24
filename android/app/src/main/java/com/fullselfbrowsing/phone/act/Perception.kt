@@ -1,15 +1,16 @@
 package com.fullselfbrowsing.phone.act
 
+import android.view.accessibility.AccessibilityWindowInfo
 import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
+import com.fullselfbrowsing.phone.project.Bounds
 import com.fullselfbrowsing.phone.project.DomProjector
 import com.fullselfbrowsing.phone.project.Fixture
 import com.fullselfbrowsing.phone.project.Projector
 import com.fullselfbrowsing.phone.project.RefTable
-import com.fullselfbrowsing.phone.project.UiNode
 import com.fullselfbrowsing.phone.project.WindowFilter
 import com.fullselfbrowsing.phone.safety.DataMark
 import com.fullselfbrowsing.phone.record.SessionRecorder
-import com.fullselfbrowsing.phone.safety.NoGoList
+import com.fullselfbrowsing.phone.safety.AppAccess
 import com.fullselfbrowsing.phone.safety.PasswordMask
 import com.fullselfbrowsing.phone.safety.PhoneAction
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
@@ -29,10 +30,26 @@ class Perception(
     var intervalError: Boolean = false
     var passwordVisible: Boolean = false
     var packageName: String = fixture.packageName
-    var captureSink: (() -> String?)? = null
+    /**
+     * Takes the agent's screenshot. The first argument is true when the agent asked to keep FSB's overlay in it, the
+     * second is the part of the screen to keep, or null for all of it (quick task 261221-6gm).
+     */
+    var captureSink: ((overlays: Boolean, part: Bounds?) -> Captured?)? = null
+    /** The screen in real pixels, or null when it cannot be read. */
+    var screenBounds: () -> Bounds? = { null }
+    /** Where the node a ref names is on screen, or null when it is gone. */
+    var boundsOf: (String) -> Bounds? = { null }
     var beforeCapture: () -> Unit = {}
     var sheetVisible: () -> Boolean = { false }
     var screenGuard: (Fixture) -> String? = { null }
+    /**
+     * Why the windows on screen besides the one in front refuse a screenshot, as an access code or capture_refused,
+     * or null when the capture may go ahead with those windows painted black (review CR-01 of quick task 261216-600).
+     */
+    var windowsRefusal: () -> String? = { null }
+
+    /** Why nothing can be pictured under FSB's privacy screen on this phone, or null when it can or there is none. */
+    var coverRefusal: () -> String? = { null }
 
     fun handle(raw: String): PerceptionResult {
         val type = EnvelopeCodec.field(raw, "type") ?: ""
@@ -40,7 +57,7 @@ class Perception(
         if (type == "mcp:start-visual-session" || type == "mcp:end-visual-session") {
             return PerceptionResult(success = false, errorCode = "TOOL_REMOVED", text = "")
         }
-        if (tool == "get_task_status" || tool in SafetySupervisor.ABSENT_TOOLS) {
+        if (tool in SafetySupervisor.ABSENT_TOOLS) {
             return PerceptionResult(success = false, errorCode = "TOOL_ABSENT", text = "")
         }
         if (type == "mcp:task-status") {
@@ -50,6 +67,7 @@ class Perception(
                 errorCode = null,
                 status = closed.status,
                 text = closed.status,
+                tool = closed.tool,
             )
         }
         val current = live?.invoke() ?: fixture
@@ -57,8 +75,8 @@ class Perception(
         if (tool == "getText" || tool == "getAttribute") return readNode(current, raw, tool)
         if (type == "mcp:get-dom") {
             val cap = DomProjector.cap(raw)
-            val text = DomProjector.project(current.nodes, cap, secrets)
-            return PerceptionResult(success = true, text = text, elementCount = minOf(current.nodes.size, cap), cap = cap)
+            val elements = projector.collect(current, cap).elements
+            return PerceptionResult(success = true, text = DomProjector.render(elements), elementCount = elements.size, cap = cap)
         }
         if (type == "mcp:capture-screenshot" || tool == "capture_screenshot") {
             return capture(raw)
@@ -69,33 +87,31 @@ class Perception(
 
     private fun readNode(fixture: Fixture, raw: String, tool: String): PerceptionResult {
         val reference = EnvelopeCodec.field(raw, "ref")
-        val table = refs
-        val key = reference?.let { table?.keyFor(it) }
-        if (key == null || table == null) return PerceptionResult(false, "", errorCode = "refStale")
-        fun visible(nodes: List<UiNode>): Sequence<UiNode> = sequence {
-            for (node in nodes) {
-                if (WindowFilter.keep(node) && node.visible && node.packageName == fixture.packageName &&
-                    node.windowId == fixture.windowId
-                ) {
-                    yield(node)
-                    yieldAll(visible(node.children))
-                }
-            }
+        if (reference.isNullOrBlank()) {
+            val selector = EnvelopeCodec.field(raw, "selector")
+            return PerceptionResult(false, "", errorCode = if (selector.isNullOrBlank()) "invalid_arguments" else "selector_not_ref")
         }
-        val node = visible(fixture.nodes).filter { table.primaryKey(it) == key }.take(2).toList().singleOrNull()
-            ?: return PerceptionResult(false, "", errorCode = "refStale")
+        val table = refs
+        val key = table?.keyFor(reference)
+        if (key == null || table == null) return PerceptionResult(false, "", errorCode = "refStale")
+        val node = table.locate(fixture.nodes, key)?.takeIf { found ->
+            WindowFilter.keep(found) && found.visible &&
+                (found.windowType == AccessibilityWindowInfo.TYPE_APPLICATION || found.windowId == fixture.windowId)
+        } ?: return PerceptionResult(false, "", errorCode = "refStale")
         val masked = PasswordMask.maskNode(node, secrets, otpContext = true)
-        val value = if (tool == "getText") masked.text.ifBlank { masked.contentDescription } else {
+        // A row merged with its switch or radio shows that control's state, so its state is read from there.
+        val control = Projector.controlOf(node)
+        val value = if (tool == "getText") projector.readableText(node) else {
             when (EnvelopeCodec.field(raw, "attribute")) {
                 "text", "value" -> masked.text
                 "contentDescription", "aria-label" -> masked.contentDescription
                 "hint" -> masked.hint
                 "id", "resourceId" -> secrets.redactVault(node.resourceId)
                 "class", "className" -> secrets.redactVault(node.className)
-                "checked" -> node.checked.toString()
-                "disabled" -> (!node.enabled).toString()
-                "enabled" -> node.enabled.toString()
-                "selected" -> node.selected.toString()
+                "checked" -> control.checked.toString()
+                "disabled" -> (!node.enabled || !control.enabled).toString()
+                "enabled" -> (node.enabled && control.enabled).toString()
+                "selected" -> (node.selected || control.selected).toString()
                 "clickable" -> node.clickable.toString()
                 else -> return PerceptionResult(false, "", errorCode = "attribute_unavailable")
             }
@@ -112,29 +128,63 @@ class Perception(
         if (!decision.success) {
             return PerceptionResult(success = false, errorCode = decision.code, text = "")
         }
-        if (secure || passwordVisible || NoGoList.refuses(packageName)) {
+        if (secure || passwordVisible || AppAccess.answer(packageName) != null) {
             return PerceptionResult(success = false, errorCode = "capture_refused", text = "")
         }
+        windowsRefusal()?.let { return PerceptionResult(success = false, errorCode = it, text = "") }
+        coverRefusal()?.let { return shotRefused("capture_refused", it) }
         val explicit = raw.contains("mcp:capture-screenshot") || raw.contains("capture_screenshot")
         if (!ScreenshotPolicy.shouldCapture(interactive = 0, expectedAbsent = false, unchanged = false, explicit = explicit)) {
             return PerceptionResult(success = false, errorCode = "capture_refused", text = "")
         }
-        val image = captureSink?.invoke()
-        if (captureSink != null && image == null) {
+        val ask = ScreenshotAsk.of(raw)
+        ask.refusal?.let { (code, reason) -> return shotRefused(code, reason) }
+        val screen = screenBounds()
+        val part = when (ask.mode) {
+            ScreenshotAsk.REGION -> ask.region?.takeIf { screen == null || it.right <= screen.right && it.bottom <= screen.bottom }
+                ?: return shotRefused(
+                    ScreenshotAsk.OUTSIDE,
+                    "The region reaches past the phone's screen, which is ${screen?.right} by ${screen?.bottom} pixels.",
+                )
+            ScreenshotAsk.ELEMENT -> {
+                val bounds = ask.ref?.takeIf { refs?.keyFor(it) != null }?.let(boundsOf) ?: return shotRefused("refStale", null)
+                if (screen == null) bounds else ScreenshotPolicy.inside(bounds, screen) ?: return shotRefused(ScreenshotAsk.TARGET_GONE, null)
+            }
+            else -> null
+        }
+        val overlays = EnvelopeCodec.flag(raw, "include_fsb_overlays")
+        val shot = captureSink?.invoke(overlays, part)
+        if (captureSink != null && shot == null) {
             return PerceptionResult(success = false, errorCode = "capture_refused", text = "")
         }
         captures += 1
         if (intervalError) {
             intervalError = false
             captures += 1
-            captureSink?.invoke()
+            captureSink?.invoke(overlays, part)
         }
         return PerceptionResult(
             success = true,
             text = "",
-            image = image ?: "jpeg",
+            image = shot?.image ?: "jpeg",
             mimeType = "image/jpeg",
+            detail = mapOf("metadata" to metadata(ask, part ?: screen, shot)),
         )
+    }
+
+    private fun shotRefused(code: String, reason: String?) =
+        PerceptionResult(false, "", errorCode = code, detail = if (reason == null) emptyMap() else mapOf("error" to reason))
+
+    /** What the picture is of, under the names the extension uses: the part of the screen, its size, and warnings. */
+    private fun metadata(ask: ScreenshotAsk, part: Bounds?, shot: Captured?): Map<String, Any?> = buildMap {
+        put("mode", ask.mode)
+        part?.let { put("css_rect", mapOf("x" to it.left, "y" to it.top, "width" to it.right - it.left, "height" to it.bottom - it.top)) }
+        shot?.takeIf { it.width > 0 }?.let {
+            put("output_width", it.width)
+            put("output_height", it.height)
+        }
+        put("mime_type", "image/jpeg")
+        put("warnings", ask.warnings)
     }
 }
 
@@ -147,4 +197,8 @@ data class PerceptionResult(
     val mimeType: String? = null,
     val elementCount: Int = 0,
     val cap: Int = 0,
+    /** Named on a task's close only (complete_task, partial_task, fail_task). */
+    val tool: String? = null,
+    /** A screenshot's metadata, or the reason of a refusal that has one of its own. */
+    val detail: Map<String, Any?> = emptyMap(),
 )

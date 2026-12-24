@@ -22,7 +22,13 @@ const DEFAULT_LOCALES = [
   ['en', 'en'],
   ['es', 'es'],
   ['de', 'de'],
+  ['fr', 'fr'],
+  ['pt-BR', 'pt_BR'],
+  ['id', 'id'],
+  ['vi', 'vi'],
   ['ru', 'ru'],
+  ['he', 'he'],
+  ['ar', 'ar'],
   ['ja', 'ja'],
   ['ko', 'ko'],
   ['zh-CN', 'zh_CN'],
@@ -31,7 +37,9 @@ const DEFAULT_LOCALES = [
 const PROTECTED = [
   'FSB', 'Full Self-Browsing', 'Chrome', 'Chrome Web Store',
   // Provider and product names stay in English in every locale.
-  'Grok Build', 'LM Studio', 'Claude Code', 'Claude Routines', 'OpenClaw', 'OpenRouter', 'OpenAI', 'Google AI Studio'
+  'Grok Build', 'LM Studio', 'Claude Code', 'Claude Routines', 'OpenClaw', 'OpenRouter', 'OpenAI', 'Google AI Studio',
+  // The vault's file format and the apps that read it.
+  'KeePassXC', 'KeePass', 'KDBX', '.kdbx', '.keyx'
 ];
 
 function arg(name, fallback) {

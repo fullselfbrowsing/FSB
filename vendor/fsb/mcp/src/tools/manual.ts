@@ -8,12 +8,13 @@ import { screenshotStore, type ManagedScreenshotAttestor } from '../screenshot-s
 import {
   TOOL_REGISTRY,
   jsonSchemaToZod,
+  BROWSER_ARGUMENT_TOOLS,
+  splitBrowserArgument,
+  withBrowserArgument,
   PARAM_TRANSFORMS,
   type ToolDefinition,
 } from './schema-bridge.js';
 import { isAllowedMcpVisualClientLabel, getAllowedMcpVisualClientLabels, normalizeMcpVisualClientLabel } from './visual-session.js';
-import { normalizeRefSelector } from '../phone/ref-selector.js';
-import { isPhoneAdvertised } from '../phone/tool-surface.js';
 
 type ToolCallResult = { content: Array<{ type: 'text'; text: string }>; isError?: boolean };
 
@@ -55,45 +56,35 @@ const TRIGGER_MANUAL_EXCLUSIONS = new Set(['trigger']); function isManualTool(t:
  * Source-of-truth for field names and error codes: .planning/v0.9.62-
  * CONTRACT.md (Field Bundle + Typed Errors sections).
  */
-export function visualSessionRejection(
-  toolName: string,
-  params: Record<string, unknown>,
-): { success: false; errorCode: 'VISUAL_FIELDS_REQUIRED' | 'BADGE_NOT_ALLOWED' } | null {
-  const visualReason = params.visual_reason;
-  const client = params.client;
-  const visualReasonOk = typeof visualReason === 'string' && visualReason.trim().length > 0;
-  const clientOk = typeof client === 'string' && client.trim().length > 0;
-  if (!visualReasonOk || !clientOk) {
-    return { success: false, errorCode: 'VISUAL_FIELDS_REQUIRED' };
-  }
-  if (!isAllowedMcpVisualClientLabel(client)) {
-    return { success: false, errorCode: 'BADGE_NOT_ALLOWED' };
-  }
-  return null;
-}
-
 function validateVisualSessionFields(
   toolName: string,
   params: Record<string, unknown>,
 ): ToolCallResult | null {
-  const rejection = visualSessionRejection(toolName, params);
-  if (!rejection) return null;
-  return mapFSBError({
-    ...rejection,
-    tool: toolName,
-    clientLabel: params.client,
-    allowedClients: getAllowedMcpVisualClientLabels(),
-  });
-}
+  const visualReason = params.visual_reason;
+  const client = params.client;
 
-export async function dispatchManualAction(input: {
-  tool: string;
-  params: Record<string, unknown>;
-  send: (params: Record<string, unknown>) => Promise<Record<string, unknown>>;
-}): Promise<Record<string, unknown>> {
-  const rejection = visualSessionRejection(input.tool, input.params);
-  if (rejection) return rejection;
-  return input.send(normalizeRefSelector(input.params));
+  const visualReasonOk = typeof visualReason === 'string' && visualReason.trim().length > 0;
+  const clientOk = typeof client === 'string' && client.trim().length > 0;
+
+  if (!visualReasonOk || !clientOk) {
+    return mapFSBError({
+      success: false,
+      errorCode: 'VISUAL_FIELDS_REQUIRED',
+      tool: toolName,
+    });
+  }
+
+  if (!isAllowedMcpVisualClientLabel(client)) {
+    return mapFSBError({
+      success: false,
+      errorCode: 'BADGE_NOT_ALLOWED',
+      tool: toolName,
+      clientLabel: client,
+      allowedClients: getAllowedMcpVisualClientLabels(),
+    });
+  }
+
+  return null;
 }
 
 /**
@@ -150,7 +141,6 @@ type VisualSessionSidecar = {
 
 type ManualToolOptions = {
   screenshotAttestor?: ManagedScreenshotAttestor;
-  phone?: boolean;
 };
 
 function buildVisualSessionSidecar(params: Record<string, unknown>): VisualSessionSidecar {
@@ -181,12 +171,14 @@ async function execAction(
   params: Record<string, unknown>,
   visualSession: VisualSessionSidecar | null,
   screenshotAttestor: ManagedScreenshotAttestor,
+  browser?: unknown,
 ): Promise<ToolCallResult> {
   if (!bridge.isConnected) {
     console.error(`[FSB Manual] ${toolName}: bridge not connected`);
     return mapFSBError({ success: false, error: 'extension_not_connected' });
   }
-  console.error(`[FSB Manual] ${toolName}: sending verb=${fsbVerb}`);
+  // Log parameter names only: values can hold typed text, URLs and page scripts.
+  console.error(`[FSB Manual] ${toolName}: sending verb=${fsbVerb} paramKeys=${Object.keys(params).join(',')}`);
   // fill_sheet types cell-by-cell into Google Sheets and can take minutes for large datasets.
   // Leave room for delivery, the content script's 120s execution budget, and the reply.
   const LONG_TIMEOUT_TOOLS = new Set(['fill_sheet', 'read_sheet']);
@@ -194,7 +186,7 @@ async function execAction(
 
   return queue.enqueue(toolName, async () => {
     try {
-      let outboundParams = normalizeRefSelector(params);
+      let outboundParams = params;
       let managedScreenshotAttested = false;
       if (toolName === 'upload_file' && typeof params.file_path === 'string') {
         let canonicalPath: string | null = null;
@@ -204,7 +196,7 @@ async function execAction(
           // The extension's default /.fsb/ deny rule remains authoritative.
         }
         if (canonicalPath) {
-          outboundParams = { ...outboundParams, file_path: canonicalPath };
+          outboundParams = { ...params, file_path: canonicalPath };
           managedScreenshotAttested = true;
         }
       }
@@ -229,7 +221,7 @@ async function execAction(
         agentScope,
         'mcp:execute-action',
         basePayload,
-        { timeout, targetTabId: targetTabIdFromParams(params) },
+        { timeout, targetTabId: targetTabIdFromParams(params), browser },
       );
       if (!result?.success) {
         console.error(`[FSB Manual] ${toolName}: FAILED - ${result?.error || 'unknown error'}`);
@@ -257,7 +249,6 @@ export function registerManualTools(
   options?: ManualToolOptions,
 ): void {
   const screenshotAttestor = options?.screenshotAttestor ?? screenshotStore;
-  const phoneSurface = options?.phone === true;
   // Filter to non-read-only tools from canonical registry
   const manualTools = TOOL_REGISTRY.filter(isManualTool);
 
@@ -276,15 +267,19 @@ export function registerManualTools(
     server.tool(
       tool.name,
       description,
-      zodShape,
-      async (params: Record<string, unknown>) => {
+      withBrowserArgument(tool.name, zodShape),
+      async (rawParams: Record<string, unknown>) => {
+        // The browser argument is this server's routing. It is taken out here,
+        // before anything below reads or forwards the params.
+        const { browser, params } = BROWSER_ARGUMENT_TOOLS.has(tool.name)
+          ? splitBrowserArgument(rawParams)
+          : { browser: undefined, params: rawParams };
+
         // Phase 255 Plan 03: visual-session field-bundle gate runs
         // BEFORE the param transform + execAction. Rejections do not
         // proceed to queue.enqueue or sendAgentScopedBridgeMessage, so
         // no DOM mutation, no change_report, no overlay change.
-        const rejection = phoneSurface && isPhoneAdvertised(tool.name)
-          ? null
-          : validateVisualSessionFields(tool.name, params);
+        const rejection = validateVisualSessionFields(tool.name, params);
         if (rejection) return rejection;
 
         // Phase 256 Plan 02: capture the validated field bundle as a
@@ -294,7 +289,7 @@ export function registerManualTools(
         // connectionId in agent-bridge.ts buildAgentPayload), so the
         // extension-side lifecycle code (Phase 256 Plan 03) can record
         // a tick after the v0.9.60 ownership gate fires.
-        const visualSession = phoneSurface ? null : buildVisualSessionSidecar(params);
+        const visualSession = buildVisualSessionSidecar(params);
 
         const cleanedParams = stripVisualSessionFields(params);
         const finalParams = transform ? transform(cleanedParams) : cleanedParams;
@@ -307,6 +302,7 @@ export function registerManualTools(
           finalParams,
           visualSession,
           screenshotAttestor,
+          browser,
         );
       },
     );

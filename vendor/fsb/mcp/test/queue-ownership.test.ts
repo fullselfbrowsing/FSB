@@ -1,13 +1,17 @@
 import './bridge-test-home.js';
 import assert from 'node:assert/strict';
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import WebSocket from 'ws';
 import { AgentScope } from '../src/agent-scope.js';
-import { getBridgeAuthPath, rememberLocalDevice, rotateBridgeSessionSecret } from '../src/bridge-auth.js';
+import { rotateBridgeSessionSecret } from '../src/bridge-auth.js';
 import { WebSocketBridge } from '../src/bridge.js';
+import { browserKeyCandidates } from '../src/browser-routing.js';
+import { mapFSBError } from '../src/errors.js';
 import { TaskQueue } from '../src/queue.js';
-import { dispatchManualAction } from '../src/tools/manual.js';
+import { createRuntime } from '../src/runtime.js';
+import { getAllowedMcpVisualClientLabels } from '../src/tools/visual-session.js';
 import {
   claimAgent,
   claimedAgentIds,
@@ -15,6 +19,7 @@ import {
   resetAgentClaims,
   setAgentCap,
 } from '../src/phone/ownership-cap.js';
+import { seedPhoneState } from './phone-state.js';
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -68,39 +73,68 @@ describe('queue and ownership', { concurrency: false }, () => {
   });
 
   test('a missing visual_reason or a bad client does not send', async () => {
-    let sent = 0;
-    const missing = await dispatchManualAction({
-      tool: 'click',
-      params: { client: 'Claude' },
-      send: async () => {
-        sent += 1;
-        return { success: true };
-      },
-    });
-    assert.equal(sent, 0);
-    assert.equal(missing.errorCode, 'VISUAL_FIELDS_REQUIRED');
+    // The click tool as the server registers it, called the way a client calls
+    // it. The bridge is stood in for, so every frame a call would send is counted.
+    const bridge = new WebSocketBridge({ port: 0 });
+    const sent: Array<{ type?: unknown; payload?: unknown }> = [];
+    Object.defineProperty(bridge, 'isConnected', { value: true });
+    bridge.sendAndWait = async (message) => {
+      sent.push(message);
+      return message.type === 'agent:register' ? { success: true, agentId: 'agent-visual-1' } : { success: true };
+    };
+    const { server } = createRuntime({ bridge, agentScope: new AgentScope({ environment: {} }) });
+    const client = new Client({ name: 'queue-ownership-test', version: '1' });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverTransport);
+    await client.connect(clientTransport);
+    const click = async (args: Record<string, unknown>): Promise<{ isError: boolean; text: string }> => {
+      const result = await client.callTool({ name: 'click', arguments: args });
+      const parts = result.content as Array<{ text?: string }>;
+      return { isError: result.isError === true, text: parts.map((part) => part.text ?? '').join('\n') };
+    };
+    // What upstream's validator answers, in the words the tool result carries.
+    const refusal = (fields: Record<string, unknown>): string =>
+      mapFSBError({ success: false, tool: 'click', ...fields }).content[0].text;
+    try {
+      // The schema itself requires the field, so a call without it never reaches the handler.
+      const missing = await click({ client: 'Claude' });
+      assert.equal(missing.isError, true);
+      assert.match(missing.text, /visual_reason/);
+      assert.equal(sent.length, 0);
 
-    const bad = await dispatchManualAction({
-      tool: 'click',
-      params: { visual_reason: 'show the click', client: 'Not A Client' },
-      send: async () => {
-        sent += 1;
-        return { success: true };
-      },
-    });
-    assert.equal(sent, 0);
-    assert.equal(bad.errorCode, 'BADGE_NOT_ALLOWED');
+      // A blank one passes the schema and is turned away by upstream's own check.
+      const blank = await click({ visual_reason: '   ', client: 'Claude' });
+      assert.equal(blank.isError, true);
+      assert.equal(blank.text, refusal({ errorCode: 'VISUAL_FIELDS_REQUIRED' }));
+      assert.equal(sent.length, 0);
 
-    const allowed = await dispatchManualAction({
-      tool: 'click',
-      params: { visual_reason: 'show the click', client: 'Claude' },
-      send: async () => {
-        sent += 1;
-        return { success: true };
-      },
-    });
-    assert.equal(sent, 1);
-    assert.equal(allowed.success, true);
+      const noClient = await click({ visual_reason: 'show the click', client: '' });
+      assert.equal(noClient.isError, true);
+      assert.equal(noClient.text, refusal({ errorCode: 'VISUAL_FIELDS_REQUIRED' }));
+      assert.equal(sent.length, 0);
+
+      const bad = await click({ visual_reason: 'show the click', client: 'Not A Client' });
+      assert.equal(bad.isError, true);
+      assert.equal(bad.text, refusal({
+        errorCode: 'BADGE_NOT_ALLOWED',
+        clientLabel: 'Not A Client',
+        allowedClients: getAllowedMcpVisualClientLabels(),
+      }));
+      assert.notEqual(bad.text, blank.text);
+      assert.equal(sent.length, 0);
+
+      const allowed = await click({ visual_reason: 'show the click', client: 'Claude' });
+      assert.equal(allowed.isError, false);
+      assert.deepEqual(JSON.parse(allowed.text), { success: true });
+      // The session's registration, then the action with the badge fields beside it.
+      assert.deepEqual(sent.map((message) => message.type), ['agent:register', 'mcp:execute-action']);
+      const action = sent[1].payload as Record<string, unknown>;
+      assert.equal(action.tool, 'click');
+      assert.deepEqual(action.visualSession, { visualReason: 'show the click', client: 'Claude', isFinal: false });
+    } finally {
+      await client.close();
+      await server.close();
+    }
   });
 
   test('the ninth claim is AGENT_CAP_REACHED and a lowered cap does not evict', () => {
@@ -138,17 +172,12 @@ describe('queue and ownership', { concurrency: false }, () => {
     resetAgentClaims();
     setAgentCap(8);
     rotateBridgeSessionSecret();
-    const path = getBridgeAuthPath();
-    const parsed = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
     const device = {
       deviceId: 'DeviceCap1',
       secret: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
       expiresAt: Date.now() + 60 * 24 * 60 * 60 * 1000,
     };
-    parsed.devices = [device];
-    rememberLocalDevice(device);
-    writeFileSync(path, `${JSON.stringify(parsed)}\n`, 'utf8');
-    chmodSync(path, 0o600);
+    seedPhoneState([device]);
 
     const bridge = new WebSocketBridge({ port: 0, handshakeTimeoutMs: 4_000 });
     await bridge.connect();
@@ -160,6 +189,9 @@ describe('queue and ownership', { concurrency: false }, () => {
       const raw = typeof data === 'string' ? data : data.toString();
       const message = JSON.parse(raw) as { id?: string; type?: string };
       frames.push(message);
+      // The server answers a phone's registrations itself. Were one written
+      // here all the same, it is answered, so the count below fails and
+      // nothing waits out a timeout.
       if (message.type === 'agent:register' && message.id) {
         ws.send(JSON.stringify({
           id: message.id,
@@ -168,25 +200,52 @@ describe('queue and ownership', { concurrency: false }, () => {
         }));
       }
     });
+    /** One round trip on the transport: everything the hub wrote to this socket before it has arrived. */
+    const settled = (): Promise<void> => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('the hub did not answer a ping')), 1500);
+      ws.once('pong', () => {
+        clearTimeout(timer);
+        resolve();
+      });
+      ws.ping();
+    });
     try {
       assert.equal(await onceOpen(ws), true);
       ws.send(JSON.stringify({
         type: 'device:auth',
         payload: { secret: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' },
       }));
-      const authDeadline = Date.now() + 1500;
-      while (Date.now() < authDeadline && !frames.some((frame) => frame.type === 'agent:register')) {
-        await delay(20);
-      }
-      const baseline = frames.filter((frame) => frame.type === 'agent:register').length;
+      await settled();
+      // The phone is a browser under its own key, and a registration names that key.
+      const key = browserKeyCandidates('android', null, 'DeviceCap1')[0];
+      assert.equal(key, 'android-deviceca');
+      assert.deepEqual((bridge.browserRoster ?? []).map((entry) => entry.key), [key]);
+
+      const granted = new Set<string>();
       for (let index = 0; index < 8; index += 1) {
-        await new AgentScope().ensure(bridge);
+        granted.add(await new AgentScope().forBrowser(key).ensure(bridge));
       }
-      const afterEight = frames.filter((frame) => frame.type === 'agent:register').length;
-      assert.equal(afterEight, baseline + 8);
-      await assert.rejects(() => new AgentScope().ensure(bridge));
-      const afterNinth = frames.filter((frame) => frame.type === 'agent:register').length;
-      assert.equal(afterNinth, afterEight);
+      assert.equal(granted.size, 8);
+      assert.deepEqual(claimedAgentIds().sort(), [...granted].sort());
+
+      // The ninth session is refused by the server, with the cap and the count.
+      await assert.rejects(
+        () => new AgentScope().forBrowser(key).ensure(bridge),
+        (error: unknown) => {
+          const refused = error as Error & { errorCode?: string; cap?: number; active?: number };
+          assert.equal(refused.message, 'AGENT_CAP_REACHED');
+          assert.equal(refused.errorCode, 'AGENT_CAP_REACHED');
+          assert.equal(refused.cap, 8);
+          assert.equal(refused.active, 8);
+          return true;
+        },
+      );
+      assert.equal(claimedAgentIds().length, 8);
+
+      // No registration, granted or refused, was written to the phone's socket.
+      await settled();
+      assert.equal(frames.filter((frame) => frame.type === 'agent:register').length, 0);
+      assert.deepEqual(frames, []);
     } finally {
       ws.terminate();
       bridge.disconnect();

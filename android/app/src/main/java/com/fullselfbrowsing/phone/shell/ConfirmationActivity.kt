@@ -1,113 +1,143 @@
 package com.fullselfbrowsing.phone.shell
 
+import android.content.Context
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.fullselfbrowsing.phone.indicator.PillPosition
+import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.safety.ConfirmationGate
 import java.lang.ref.WeakReference
+import kotlinx.coroutines.delay
 
 class ConfirmationActivity : ComponentActivity() {
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Languages.context(base))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        blankRecentsPreview()
+        val id = intent.getStringExtra(PROMPT_ID)
+        val generation = intent.getLongExtra(GENERATION, -1L)
+        val service = PhoneAccessibilityService.active
+        if (id == null || service == null || ConfirmationGate.process.promptId != id ||
+            service.bridge.connectionGeneration != generation
+        ) {
+            finish()
+            return
+        }
+        val armAt = SystemClock.elapsedRealtime() + 700
+        fun answer(confirm: Boolean) {
+            if (confirm && SystemClock.elapsedRealtime() < armAt) return
+            service.bridge.withSession(generation) { ConfirmationGate.process.resolvePrompt(id, confirm) }
+            finish()
+        }
         shown = WeakReference(this)
         enableEdgeToEdge()
+        // This old translucent theme leaves the system bars to Android, which paints them black over the app behind.
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                ConfirmationGate.process.back()
-                finish()
+                answer(false)
             }
         })
+        val gate = ConfirmationGate.process
+        window.decorView.postDelayed({
+            if (!isDestroyed && gate.promptId == id) gate.refresh()
+        }, gate.remainingMs())
         setContent {
             FsbProductTheme {
                 ConfirmationSheet(
                     packageName = ConfirmationGate.process.pendingPackage,
                     payment = ConfirmationGate.process.pendingTool == "use_payment_method",
-                    replay = ConfirmationGate.process.pendingTool == "replay_session",
                     details = ConfirmationGate.process.pendingDetails,
-                    onConfirm = {
-                        ConfirmationGate.process.resolve(true)
-                        finish()
-                    },
-                    onDismiss = {
-                        ConfirmationGate.process.resolve(false)
-                        finish()
-                    },
+                    onConfirm = { answer(true) },
+                    onDismiss = { answer(false) },
                 )
             }
         }
     }
 
     override fun onDestroy() {
-        if (shown?.get() === this) shown = null
+        if (shown?.get() === this) {
+            shown = null
+            PhoneAccessibilityService.active?.ownScreenClosed()
+        }
         super.onDestroy()
     }
 
     companion object {
-        private var shown: WeakReference<ConfirmationActivity>? = null
+        internal const val PROMPT_ID = "confirmation-prompt"
+        internal const val GENERATION = "connection-generation"
+        @Volatile private var shown: WeakReference<ConfirmationActivity>? = null
 
         fun finishIfShowing() {
-            shown?.get()?.finish()
+            val activity = shown?.get() ?: return
+            activity.runOnUiThread { activity.finish() }
         }
 
         fun isShowing(): Boolean = shown?.get() != null
     }
 }
 
+/** The edge the sheet sits at: the pill's own, so the question shows where the agent's pill does. */
+private fun PillPosition.alignment(): Alignment = if (top) Alignment.TopCenter else Alignment.BottomCenter
+
 @Composable
 private fun ConfirmationSheet(
     packageName: String?,
     payment: Boolean,
-    replay: Boolean,
     details: String?,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.systemBars)
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-    ) {
-        val title = when {
-            payment -> "Fill a saved card"
-            replay -> "Replay recorded actions"
-            else -> "Confirm this action"
-        }
-        Text(text = title, color = FsbTokens.color(FsbTokens.productAccent))
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(text = details ?: if (payment) "The agent wants to fill a card number in $packageName." else
-            "The agent is waiting. This button is not a tool the agent can call.")
-        Spacer(modifier = Modifier.height(24.dp))
-        Button(
-            onClick = onConfirm,
-            colors = ButtonDefaults.buttonColors(containerColor = FsbTokens.color(FsbTokens.productAccent)),
-        ) {
-            Text(text = if (replay) "Replay" else "Allow")
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Button(onClick = onDismiss) {
-            Text(text = if (replay) "Cancel" else "Dismiss")
+    var armed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(700); armed = true }
+    val title = ApprovalCopy.title(payment, details)
+    Box(Modifier.fillMaxSize().background(Color(0x2E14120E)).safeDrawingPadding().padding(12.dp),
+        // The sheet sits at the pill's edge.
+        contentAlignment = PillPosition.of(appearance().pillPosition).alignment()) {
+        Surface(Modifier.widthIn(max = 300.dp).fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+            color = Color.Black, contentColor = Color.White, border = BorderStroke(1.dp, Color(0x99FF8C00))) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(androidx.compose.ui.res.painterResource(com.fullselfbrowsing.phone.R.drawable.fsb_overlay_mark),
+                        contentDescription = "FSB", tint = Color.White)
+                    Text(ShellCopy.agent(HandsetState.agent.collectAsState().value).uppercase(), Modifier.weight(1f).padding(start = 10.dp),
+                        fontFamily = mono, fontSize = 10.sp, color = Color(0xFF94A3B8))
+                }
+                Text(title, fontSize = 18.sp)
+                packageName?.let { Text(it, fontFamily = mono, color = Color(0xFF94A3B8)) }
+                details?.let(ApprovalCopy::details)?.takeUnless { it == title }?.let { Text(it) }
+                if (payment) Text(ApprovalCopy.CARD_BODY)
+                if (!payment && details == null) Text(ApprovalCopy.WAITING)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onDismiss, Modifier.weight(1f).heightIn(min = 44.dp), shape = shape,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF242424), contentColor = Color.White)) {
+                        Text(ApprovalCopy.DECLINE)
+                    }
+                    Button(onConfirm, Modifier.weight(1f).heightIn(min = 44.dp), enabled = armed, shape = shape,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF7A1A), contentColor = Color(0xFF0B0B0D),
+                            disabledContainerColor = Color(0xFF503018), disabledContentColor = Color.LightGray)) { Text(ApprovalCopy.confirm(payment, details)) }
+                }
+            }
         }
     }
 }

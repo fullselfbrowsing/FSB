@@ -20,66 +20,17 @@ export function registerPrompts(server: McpServer): void {
           role: 'user' as const,
           content: {
             type: 'text' as const,
-            text: `# FSB Browser Automation Guide
+            text: `# Work in the browser with FSB
 
-## Important: Manual Tools First
+Chrome runs MCP-only. Carry out the user's whole task from this client with the direct browser tools below. On builds with built-in Autopilot, use run_task only when the user specifically asks the extension to run the task.
 
-Always use manual tools (navigate, read_page, click, type_text, etc.) to accomplish browser tasks step by step. Do NOT use run_task (autopilot) unless the user explicitly asks for it with words like "autopilot", "run task", or "let FSB handle it". Manual tools give you full visibility and control over every action.
+1. Open a task tab with open_tab. Supply the URL, a short visual_reason, and your client's supported label. Use the tab ID returned by the tool in subsequent calls.
+2. Read get_page_snapshot for an overview or get_dom_snapshot for elements and selectors. Use get_text for a heading and get_attribute for a link's href.
+3. Choose an action from tools/list and follow its input schema. After a click or form edit, inspect its change report or read the affected element. For a changing page value, use trigger with a selector and a condition.
+4. Return the observed value to the user, along with the source URL when relevant.
 
-## Core Pattern: Read, Then Act
-
-Always follow this workflow:
-
-1. **Navigate** to the target page using \`navigate\`
-2. **Read** the page using \`read_page\` (quick text overview) or \`get_dom_snapshot\` (structured elements with selectors)
-3. **Find** the target element in the snapshot (look for element refs like "e5" or CSS selectors)
-4. **Act** using the right tool: \`click\`, \`type_text\`, \`hover\`, \`select_option\`, etc.
-5. **Verify** the result by calling \`read_page\` again
-
-## Tool Selection Guide
-
-**Reading the page:**
-- \`read_page\` -- quick text content, auto-waits for JS-heavy sites, ~8K chars max
-- \`get_dom_snapshot\` -- structured elements with refs (e1, e2...), selectors, positions
-- \`get_text\` / \`get_attribute\` -- read a specific element's content
-
-**Interacting with elements:**
-- \`click\` -- buttons, links, controls (use selector or ref from get_dom_snapshot)
-- \`type_text\` -- input fields, search boxes, text areas
-- \`press_enter\` -- submit forms (auto-clicks submit button if Enter fails)
-- \`select_option\` -- dropdowns
-- \`check_box\` -- checkboxes
-- \`hover\` -- reveal menus/tooltips before clicking
-
-**When DOM tools fail (canvas, overlays, SVG):**
-- \`click_at\` -- click at viewport coordinates
-- \`drag\` -- drag between coordinates (canvas drawing, sliders)
-- \`scroll_at\` -- zoom at coordinates (maps)
-- \`click_and_hold\` -- long press
-
-**Navigation:**
-- \`navigate\` -- go to URL
-- \`search\` -- search on current site (auto-detects site search bar) or Google
-- \`go_back\` / \`go_forward\` -- browser history
-- \`scroll\` / \`scroll_to_top\` / \`scroll_to_bottom\` -- page scrolling
-- \`open_tab\` / \`switch_tab\` / \`list_tabs\` -- multi-tab
-
-**Waiting:**
-- \`wait_for_element\` -- wait for element to appear after async load
-- \`wait_for_stable\` -- wait for all DOM mutations to settle
-
-## Common Patterns
-
-**Search a site:** \`navigate\` -> \`search\` -> \`read_page\` -> \`click\` result
-**Fill a form:** \`navigate\` -> \`get_dom_snapshot\` -> \`type_text\` fields -> \`press_enter\`
-**Extract data:** \`navigate\` -> \`read_page\` -> parse content
-**Multi-page:** \`navigate\` -> \`read_page\` -> \`click\` next -> \`read_page\` -> repeat
-
-## Error Recovery
-
-If \`click\` fails: try \`get_dom_snapshot\` to refresh selectors, then retry. If still failing, use \`click_at\` with coordinates.
-If \`type_text\` fails: try \`clear_input\` first, then \`type_text\`. Check selector with \`get_dom_snapshot\`.
-If page is blank: call \`wait_for_stable\` then \`read_page\` again.`,
+Try this task: Open FSB’s About page in a new tab. Find the demo trailer and give me its title and YouTube link.
+The source is https://full-selfbrowsing.com/about. Read the trailer heading with get_text and its watch link with get_attribute.`,
           },
         },
       ],
@@ -91,7 +42,7 @@ If page is blank: call \`wait_for_stable\` then \`read_page\` again.`,
     'tool-reference',
     {
       title: 'FSB Tool Reference',
-      description: 'Complete reference of all 49 FSB browser automation tools organized by category with usage examples.',
+      description: 'Find the tool for a browser task and inspect the schemas exposed by this server.',
     },
     () => ({
       messages: [
@@ -99,111 +50,23 @@ If page is blank: call \`wait_for_stable\` then \`read_page\` again.`,
           role: 'user' as const,
           content: {
             type: 'text' as const,
-            text: `# FSB Tool Reference (49 tools)
+            text: `# FSB Tool Reference
 
-> **Default to manual tools for all browser tasks.** Only use run_task (autopilot) if the user explicitly requests it.
+Use MCP tools/list for the names and input schemas available on this server. Copy the tab ID returned by open_tab into each page read.
 
-## Navigation (5 tools)
-| Tool | Use For | Example |
-|------|---------|---------|
-| navigate | Go to a URL | navigate("https://amazon.com") |
-| search | Search current site or Google | search("wireless mouse") |
-| go_back | Browser back button | go_back() |
-| go_forward | Browser forward button | go_forward() |
-| refresh | Reload page | refresh() |
+| Task | Tools |
+| --- | --- |
+| Open a page and read its contents | open_tab, get_page_snapshot, get_text, get_attribute |
+| Locate and use a control | get_dom_snapshot, click, type_text, select_option |
+| Find a site-specific operation | search_capabilities, invoke_capability |
+| Watch a value in a task tab | trigger, get_trigger_status, stop_trigger |
+| Fill a saved login | list_credentials, fill_credential |
+| Capture the result | capture_screenshot |
+| Inspect or replay a session | list_sessions, get_session_detail, get_session_replay, replay_session |
+| Complete a delegated task step by step in MCP-only Chrome | open_tab, get_dom_snapshot, click, get_text |
+| Use built-in Autopilot on a build that supports it, at the user's request | run_task, get_task_status, stop_task |
 
-## Reading (5 tools)
-| Tool | Use For | Example |
-|------|---------|---------|
-| read_page | Read page text content | read_page() or read_page(full=true) |
-| get_dom_snapshot | Get elements with selectors/refs | get_dom_snapshot() |
-| get_text | Read specific element text | get_text(selector="#price") |
-| get_attribute | Read element attribute | get_attribute(selector="a.link", attribute="href") |
-| list_tabs | See all open tabs | list_tabs() |
-
-## Interaction (14 tools)
-| Tool | Use For | Example |
-|------|---------|---------|
-| click | Click buttons/links | click(selector="#submit") or click(selector="e5") |
-| type_text | Type into inputs | type_text(selector="#email", text="user@test.com") |
-| press_enter | Submit forms | press_enter(selector="#search-input") |
-| press_key | Keyboard shortcuts | press_key(key="Escape") or press_key(key="a", ctrl=true) |
-| select_option | Choose from dropdown | select_option(selector="#country", value="US") |
-| check_box | Toggle checkbox | check_box(selector="#agree-terms") |
-| hover | Trigger hover menus | hover(selector=".dropdown-trigger") |
-| right_click | Context menu | right_click(selector="#file-item") |
-| double_click | Double-click actions | double_click(selector=".editable-cell") |
-| focus | Set keyboard focus | focus(selector="#input-field") |
-| clear_input | Clear input field | clear_input(selector="#search") |
-| select_text_range | Select text substring | select_text_range(selector="p", startOffset=0, endOffset=50) |
-| drag_drop | Drag DOM element to another | drag_drop(sourceSelector="e5", targetSelector="e12") |
-| drop_file | Drop file on dropzone | drop_file(selector=".dropzone", fileName="test.pdf") |
-
-## Scrolling (3 tools)
-| Tool | Use For | Example |
-|------|---------|---------|
-| scroll | Scroll up/down | scroll(direction="down", amount=500) |
-| scroll_to_top | Jump to page top | scroll_to_top() |
-| scroll_to_bottom | Jump to page bottom | scroll_to_bottom() |
-
-## CDP Coordinate Tools (6 tools) -- for canvas/overlays
-| Tool | Use For | Example |
-|------|---------|---------|
-| click_at | Click at coordinates | click_at(x=400, y=300) |
-| click_and_hold | Long press | click_and_hold(x=400, y=300, holdMs=3000) |
-| drag | Draw/slide at coordinates | drag(startX=100, startY=200, endX=400, endY=200) |
-| drag_variable_speed | Human-like drag (CAPTCHAs) | drag_variable_speed(startX=100, startY=300, endX=400, endY=300) |
-| scroll_at | Zoom at coordinates (maps) | scroll_at(x=500, y=400, deltaY=-120) |
-| wait_for_element | Wait for element to appear | wait_for_element(selector=".results") |
-
-## Tabs (2 tools)
-| Tool | Use For | Example |
-|------|---------|---------|
-| open_tab | Open new tab | open_tab(url="https://google.com") |
-| switch_tab | Switch to tab | switch_tab(tabId=123) |
-
-## Spreadsheets (2 tools)
-| Tool | Use For | Example |
-|------|---------|---------|
-| fill_sheet | Write CSV data to cells | fill_sheet(startCell="A1", csvData="Name,Age\\nAlice,30") |
-| read_sheet | Read cell range | read_sheet(range="A1:C5") |
-
-## Waiting (1 tool)
-| Tool | Use For | Example |
-|------|---------|---------|
-| wait_for_stable | Wait for DOM to settle | wait_for_stable() |
-
-## Developer / UAT (1 tool)
-| Tool | Use For | Example |
-|------|---------|---------|
-| capture_screenshot | Capture the live viewport, full page, region, or element as PNG | capture_screenshot(mode="element", selector="e5") |
-
-## Observability (7 tools)
-| Tool | Use For | Example |
-|------|---------|---------|
-| list_sessions | List past automation sessions | list_sessions(limit=10) |
-| get_session_detail | Inspect session logs/actions | get_session_detail(sessionId="abc123") |
-| get_session_replay | Inspect a verified replay manifest | get_session_replay(sessionId="abc123") |
-| replay_session | Request side-panel approval to replay | replay_session(sessionId="abc123") |
-| get_logs | Get recent logs | get_logs(count=50) |
-| search_memory | Search learned patterns | search_memory(query="amazon checkout", domain="amazon.com") |
-| get_memory_stats | Memory system stats | get_memory_stats() |
-
-## Key Relationships
-- **get_dom_snapshot** returns element refs (e1, e2...) usable by click, type_text, hover, etc.
-- **read_page** is for text content; **get_dom_snapshot** is for finding interactive elements
-- **click** is for DOM elements; **click_at** is the fallback for canvas/overlays
-- **drag_drop** is for DOM-to-DOM drag; **drag** is for coordinate-based canvas drawing
-- **search** auto-uses site search bars; only falls back to Google when none exists
-
-## Autopilot (3 tools) -- only when user explicitly requests
-> Do NOT use run_task unless the user explicitly asks for autopilot mode. Use the manual tools above for all standard browser tasks.
-
-| Tool | Use For | Example |
-|------|---------|---------|
-| run_task | Full autopilot (only if user requests) | run_task("Search Amazon for wireless mouse and add cheapest to cart") |
-| stop_task | Cancel a running autopilot task | stop_task() |
-| get_task_status | Check autopilot progress | get_task_status() |`,
+For example, to return a link, use get_dom_snapshot to find its selector. Call get_attribute with that selector, the owned tab_id, and attribute set to href. Return the value to the user.`,
           },
         },
       ],
@@ -229,7 +92,7 @@ If page is blank: call \`wait_for_stable\` then \`read_page\` again.`,
           role: 'user' as const,
           content: {
             type: 'text' as const,
-            text: `Use FSB's browser automation to:\n1. Navigate to ${site}\n2. Search for: ${query}\n3. Extract these fields: ${fields}\n\nUse the navigate tool to go to the site, then read_page or get_dom_snapshot to find search functionality, then interact with it using click/type_text tools. Extract the requested data and return it as structured JSON.`,
+            text: `Open ${site} in a task tab with open_tab and keep its tab ID. Find the search control with get_dom_snapshot and search for “${query}”. Read the results in that tab and return the fields ${fields} as structured JSON. Include the source URL.`,
           },
         },
       ],
@@ -254,7 +117,11 @@ If page is blank: call \`wait_for_stable\` then \`read_page\` again.`,
           role: 'user' as const,
           content: {
             type: 'text' as const,
-            text: `Use FSB's browser automation to:\n1. Navigate to ${url}\n2. Read the page to identify form fields using get_dom_snapshot\n3. Fill in each field using type_text:\n${formData}\n4. Submit the form using press_enter or clicking the submit button\n\nVerify each field is filled correctly before submitting.`,
+            text: `Open ${url} in a task tab and use get_dom_snapshot to identify its fields. Fill them with the appropriate browser tools using these values:
+
+${formData}
+
+Check the visible field values. If the user requested submission, submit the form and read the resulting confirmation.`,
           },
         },
       ],
@@ -280,7 +147,7 @@ If page is blank: call \`wait_for_stable\` then \`read_page\` again.`,
           role: 'user' as const,
           content: {
             type: 'text' as const,
-            text: `Use FSB's browser automation to monitor a page:\n1. Navigate to ${url}\n2. Read the current page content using read_page\n3. Watch for: ${watchFor}\n4. Check the page periodically (every ${interval || '30s'}) using refresh followed by read_page\n5. When the watched condition is detected, report what changed\n\nUse get_dom_snapshot for structured content analysis if needed.`,
+            text: `Open ${url} in a task tab. Find the element that shows “${watchFor}” and read its current value. Use trigger with that tab ID, the selector, and a matching condition. Use live-observe for a value that updates in place. For a value that updates on reload, use refresh-poll with a polling interval of ${interval || '30s'} expressed in milliseconds. Report the observed change and its source URL.`,
           },
         },
       ],
@@ -305,7 +172,7 @@ If page is blank: call \`wait_for_stable\` then \`read_page\` again.`,
           role: 'user' as const,
           content: {
             type: 'text' as const,
-            text: `Use FSB's browser automation to:\n1. Navigate to ${url}\n2. Read the page content using read_page\n3. Extract: ${extract}\n4. If the information spans multiple pages, use scroll or click to navigate\n5. Return the extracted information as structured data\n\nUse get_dom_snapshot for detailed element analysis if read_page doesn't capture enough.`,
+            text: `Open ${url} in a task tab with open_tab. Use the returned tab ID to inspect the page with get_page_snapshot. Find ${extract} and read it with get_text or get_attribute. Return the information with its source link.`,
           },
         },
       ],

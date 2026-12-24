@@ -1,81 +1,40 @@
 package com.fullselfbrowsing.phone.vault
 
 import android.content.Context
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 import android.util.Base64
-import com.fullselfbrowsing.phone.safety.NoGoList
 import org.json.JSONObject
-import java.security.KeyStore
-import java.util.UUID
 import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 internal enum class VaultKind { Login, Card }
 
+/** An entry of the phone's earlier vault: one ciphertext per entry, keyed by its UUID. */
 internal data class VaultEntry(
     val id: String,
     val app: String,
     val kind: VaultKind,
     val masked: String,
 ) {
-    fun metadata(): Map<String, String> = mapOf(
-        "id" to id,
-        "package" to app,
-        (if (kind == VaultKind.Login) "maskedUsername" else "maskedCard") to masked,
-    )
-
     fun aad(): ByteArray = "$id\n$app\n${kind.name}\n$masked".encodeToByteArray()
 }
 
+/**
+ * The reader of the phone's earlier vault, kept only to move its entries into the vault file. Nothing new is
+ * written here; VaultStore owns the file, its key and its index in the same prefs.
+ */
 internal class PhoneVault(context: Context) {
-    private val store = context.getSharedPreferences("fsb-phone-vault", Context.MODE_PRIVATE)
+    private val store = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /** The legacy entries: dashed-UUID keys that read as records. The vault file's reserved keys never count. */
     fun entries(app: String? = null, kind: VaultKind? = null): List<VaultEntry> =
-        store.all.keys.mapNotNull { saved(it)?.entry }
+        VaultMigration.legacyKeys(store.all.keys).mapNotNull { saved(it)?.entry }
             .filter { (app == null || it.app == app) && (kind == null || it.kind == kind) }
             .sortedWith(compareBy({ it.app }, { it.kind.name }, { it.id }))
-
-    fun newEntry(app: String, kind: VaultKind, username: String, value: String): VaultEntry? {
-        if (!packageName.matches(app) || NoGoList.refuses(app) ||
-            app == com.fullselfbrowsing.phone.project.WindowFilter.OWN_PACKAGE
-        ) return null
-        if (kind == VaultKind.Login && (username.isBlank() || username.length > 320 || value.isEmpty() ||
-                value.length > 512 || value.any(Char::isISOControl))
-        ) return null
-        if (kind == VaultKind.Card && !cardNumber.matches(value)) return null
-        val masked = if (kind == VaultKind.Card) "•••• ${value.takeLast(4)}" else "••••"
-        return VaultEntry(UUID.randomUUID().toString(), app, kind, masked)
-    }
-
-    fun encryptOperation(): Cipher =
-        Cipher.getInstance(TRANSFORMATION).apply {
-            init(Cipher.ENCRYPT_MODE, key(create = true))
-        }
-
-    fun store(entry: VaultEntry, cipher: Cipher, username: String, value: String): Boolean {
-        if (store.all.size >= MAX_ENTRIES) return false
-        val plain = JSONObject().put("username", username).put("value", value).toString().encodeToByteArray()
-        return try {
-            cipher.updateAAD(entry.aad())
-            val record = JSONObject()
-                .put("app", entry.app)
-                .put("kind", entry.kind.name)
-                .put("masked", entry.masked)
-                .put("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
-                .put("data", Base64.encodeToString(cipher.doFinal(plain), Base64.NO_WRAP))
-            store.edit().putString(entry.id, record.toString()).commit()
-        } finally {
-            plain.fill(0)
-        }
-    }
 
     fun decryptOperation(entry: VaultEntry): Cipher {
         val record = saved(entry.id)?.takeIf { it.entry == entry } ?: error("Entry removed")
         return Cipher.getInstance(TRANSFORMATION).apply {
-            init(Cipher.DECRYPT_MODE, key(create = false), GCMParameterSpec(128, record.iv))
+            init(Cipher.DECRYPT_MODE, VaultKeyWrap.biometricKey(), GCMParameterSpec(128, record.iv))
         }
     }
 
@@ -91,25 +50,9 @@ internal class PhoneVault(context: Context) {
         }
     }
 
-    fun remove(id: String): Boolean = store.edit().remove(id).commit()
-
-    private fun key(create: Boolean): SecretKey {
-        val keystore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (keystore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
-        check(create)
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
-            init(
-                KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                    .setKeySize(256)
-                    .setUserAuthenticationRequired(true)
-                    .setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)
-                    .build(),
-            )
-            generateKey()
-        }
-    }
+    /** Deletes one legacy entry. A reserved key is never touched. */
+    fun remove(id: String): Boolean =
+        VaultMigration.legacyKeys(listOf(id)).isNotEmpty() && store.edit().remove(id).commit()
 
     private fun saved(id: String): EncryptedEntry? = runCatching {
         val raw = store.getString(id, null) ?: return null
@@ -124,10 +67,11 @@ internal class PhoneVault(context: Context) {
     private data class EncryptedEntry(val entry: VaultEntry, val iv: ByteArray, val data: ByteArray)
 
     companion object {
-        private const val KEY_ALIAS = "fsb.phone.vault.aes"
+        /**
+         * The vault's preferences file: the legacy entries, and the vault file's wrapped key, index and switches.
+         * Kept out of backup and phone-to-phone transfer: the key never leaves this phone.
+         */
+        internal const val PREFS = "fsb-phone-vault"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
-        private const val MAX_ENTRIES = 100
-        private val packageName = Regex("[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*){1,15}")
-        private val cardNumber = Regex("[0-9]{12,19}")
     }
 }

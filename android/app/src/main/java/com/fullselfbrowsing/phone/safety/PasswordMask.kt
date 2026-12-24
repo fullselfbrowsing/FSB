@@ -17,14 +17,33 @@ object PasswordMask {
     )
     private val digits = Regex("^\\d{4,8}$")
 
+    /** Four digits or more, spaced or dashed as codes often are. */
+    private val number = Regex("\\d(?:[\\s-]?\\d){3,}")
+
+    /**
+     * Text in quote marks, English or not. One left open, as in a line cut at its length limit, runs to the end. An
+     * apostrophe is not a quote mark: in or after a word ("Rory's", "the Browns'") it opens nothing, and before a
+     * letter it closes nothing.
+     */
+    private val quoted = Regex(
+        "\"[^\"]*(?:\"|$)|[“”„][^“”]*(?:[“”]|$)|[«»][^«»]*(?:[«»]|$)|[‘‚](?:.+[’‘](?![\\p{L}\\p{N}])|.*$)|" +
+            "(?<![\\p{L}\\p{N}\"“”’])'(?:.+'(?![\\p{L}\\p{N}])|\\S.*$)",
+    )
+
     fun looksLikeCode(text: String): Boolean = digits.matches(text.trim())
 
     fun matchesOtp(node: MaskNode): Boolean {
         return listOf(node.text, node.hint, node.contentDescription).any { otp.containsMatchIn(it) }
     }
 
+    /**
+     * A field whose text is a secret: a password field, or one whose text, hint or description names a one-time code.
+     * Only what the agent types into one of these is remembered and masked elsewhere (quick task 261221-5q5).
+     */
+    fun secretField(node: MaskNode): Boolean = node.password || matchesOtp(node)
+
     fun maskBeforeAppend(node: MaskNode): MaskNode {
-        if (!node.password && !matchesOtp(node)) return node.copy(kept = true)
+        if (!secretField(node)) return node.copy(kept = true)
         return node.copy(
             text = mask(node.text),
             hint = mask(node.hint),
@@ -54,6 +73,20 @@ object PasswordMask {
             if (secret.length >= 4 && out.contains(secret)) out = out.replace(secret, "••••")
         }
         return out
+    }
+
+    /**
+     * The agent's own status line as a recording keeps it. Secrets the phone knows are masked, quoted text is blanked as
+     * the extension's recorder blanks it (`blankQuoted` in `page-recorder.js`) since it may be what was typed, and a line
+     * that names a code loses its longer numbers. The words stay, where [redactForLog] would turn all of
+     * "Opening Authenticator" into dots.
+     */
+    fun redactStatus(line: String, secrets: TypedSecrets): String {
+        var out = secrets.redactVault(line)
+        // The longest first, so a secret that holds another one leaves nothing of itself behind.
+        for (secret in secrets.snapshot().sortedByDescending { it.length }) out = out.replace(secret, "••••")
+        out = quoted.replace(out, "“…”")
+        return if (matchesOtp(MaskNode(text = line))) number.replace(out, "••••") else out
     }
 
     private fun mask(value: String): String = if (value.isEmpty()) value else "••••"

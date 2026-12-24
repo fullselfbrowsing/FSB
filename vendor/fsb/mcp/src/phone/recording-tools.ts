@@ -26,21 +26,6 @@ export const RECORDING_TOOLS: readonly PhoneTool[] = [
     },
   },
   {
-    name: 'get_session_replay',
-    type: 'mcp:get-session-replay',
-    description: 'Read the signed replay manifest and find steps that need manual input.',
-    readOnly: true,
-    inputSchema: { type: 'object', properties: { sessionId }, required: ['sessionId'] },
-  },
-  {
-    name: 'replay_session',
-    type: 'mcp:replay-session',
-    description: 'Request on-phone approval of a signed Android replay. Execution stops when a step needs human input.',
-    readOnly: false,
-    inputSchema: { type: 'object', properties: { sessionId }, required: ['sessionId'] },
-    timeoutMs: 44_000,
-  },
-  {
     name: 'get_logs',
     type: 'mcp:get-logs',
     description: 'Read redacted action logs across Android sessions or from one session.',

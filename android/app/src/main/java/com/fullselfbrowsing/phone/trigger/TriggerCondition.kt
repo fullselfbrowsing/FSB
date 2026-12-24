@@ -23,9 +23,10 @@ internal fun interface TriggerCondition {
                 return TriggerCondition { baseline, value ->
                     val results = conditions.map { it.evaluate(baseline, value) }
                     when {
+                        combinator == "AND" && false in results -> false
+                        combinator == "OR" && true in results -> true
                         null in results -> null
-                        combinator == "AND" -> results.all { it == true }
-                        else -> results.any { it == true }
+                        else -> combinator == "AND"
                     }
                 }
             }

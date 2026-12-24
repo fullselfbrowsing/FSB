@@ -1,0 +1,40 @@
+{
+  "events": [
+    {
+      "event_id": "00000000-0000-4000-8000-000000000001",
+      "install_uuid": "3f2a9c1d-0b7e-4c5a-9d1e-6a7b8c9d0e1f",
+      "ts_minute": 1797854400000,
+      "mcp_client": "unknown",
+      "model": "unknown",
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "active_agent_count": 1,
+      "event_type": "install_announce",
+      "active_count_version": 2
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000000002",
+      "install_uuid": "3f2a9c1d-0b7e-4c5a-9d1e-6a7b8c9d0e1f",
+      "ts_minute": 1797854400000,
+      "mcp_client": "Claude",
+      "model": "claude-opus-5-5",
+      "tokens_in": 3412,
+      "tokens_out": 128,
+      "active_agent_count": 1,
+      "event_type": "periodic",
+      "active_count_version": 2
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000000003",
+      "install_uuid": "3f2a9c1d-0b7e-4c5a-9d1e-6a7b8c9d0e1f",
+      "ts_minute": 1797854400000,
+      "mcp_client": "Codex",
+      "model": "gpt-5.5",
+      "tokens_in": 640,
+      "tokens_out": 32,
+      "active_agent_count": 1,
+      "event_type": "periodic",
+      "active_count_version": 2
+    }
+  ]
+}

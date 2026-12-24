@@ -2,18 +2,22 @@ package com.fullselfbrowsing.phone.shell
 
 import android.app.PendingIntent
 import android.app.RemoteInput
+import android.content.Context
 import android.os.Bundle
 import android.os.Parcelable
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -23,9 +27,11 @@ import com.fullselfbrowsing.phone.capability.ReplyGrant
 class ReplyGrantActivity : ComponentActivity() {
     private var registered = false
 
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Languages.context(base))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        blankRecentsPreview()
         val service = PhoneAccessibilityService.active
         if (service == null || intent.action != ACTION_SHARE_REPLY) {
             finish()
@@ -48,20 +54,24 @@ class ReplyGrantActivity : ComponentActivity() {
         }
         registered = true
         opened += 1
+        enableEdgeToEdge()
         setContent {
             FsbProductTheme {
-                Column(
-                    Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).padding(24.dp),
-                ) {
-                    Text("Share a reply action", color = FsbTokens.color(FsbTokens.productAccent))
-                    Text("App: ${reply.packageName}")
-                    Text("Conversation selected in the app: ${reply.destination}")
-                    Text("Sharing resumes the paired agent. You will review the message before it sends.")
-                    Button(onClick = {
-                        if (hasWindowFocus() && service.acceptReplyGrant(reply)) setResult(RESULT_OK)
-                        finish()
-                    }) { Text("Share and resume agent") }
-                    Button(onClick = { finish() }) { Text("Cancel") }
+                // The app's own background and ink: without them the words were black on Android's dark grey window.
+                Surface(Modifier.fillMaxSize(), color = colors.background, contentColor = colors.onBackground) {
+                    Column(
+                        Modifier.windowInsetsPadding(WindowInsets.systemBars).verticalScroll(rememberScrollState()).padding(24.dp),
+                    ) {
+                        Text(ApprovalCopy.REPLY_TITLE, color = colors.primary)
+                        Text(ApprovalCopy.replyApp(reply.packageName))
+                        Text(ApprovalCopy.replyConversation(reply.destination))
+                        Text(ApprovalCopy.REPLY_BODY)
+                        Button(onClick = {
+                            if (hasWindowFocus() && service.acceptReplyGrant(reply)) setResult(RESULT_OK)
+                            finish()
+                        }) { Text(ApprovalCopy.REPLY_SHARE) }
+                        Button(onClick = { finish() }) { Text(SettingsCopy.CANCEL) }
+                    }
                 }
             }
         }

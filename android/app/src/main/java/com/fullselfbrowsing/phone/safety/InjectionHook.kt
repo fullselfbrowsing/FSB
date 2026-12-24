@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.safety
 
+import com.fullselfbrowsing.phone.project.MAX_SCREEN_NODES
 import com.fullselfbrowsing.phone.project.UiNode
 import com.fullselfbrowsing.phone.project.WindowFilter
 import java.text.Normalizer
@@ -58,7 +59,7 @@ object InjectionHook {
             while (nodes.isNotEmpty()) {
                 val node = nodes.removeLast()
                 if (!WindowFilter.keep(node)) continue
-                if (++visited > MAX_NODES) return HookResult.Unsure
+                if (++visited > MAX_SCREEN_NODES) return HookResult.Unsure
                 if (!node.password) {
                     val labels = listOf(node.text, node.contentDescription, node.hint)
                     for (label in labels) {
@@ -79,5 +80,4 @@ object InjectionHook {
     }
 
     private const val MAX_TEXT = 16_000
-    private const val MAX_NODES = 4_096
 }

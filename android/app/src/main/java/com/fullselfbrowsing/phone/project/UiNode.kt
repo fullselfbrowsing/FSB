@@ -1,10 +1,20 @@
 package com.fullselfbrowsing.phone.project
 
+internal const val MAX_SCREEN_NODES = 4_096
+
 data class Bounds(
     val left: Int = 0,
     val top: Int = 0,
     val right: Int = 0,
     val bottom: Int = 0,
+)
+
+/** A node's AccessibilityNodeInfo.RangeInfo: a slider's or progress bar's position. */
+data class RangeValue(
+    val type: Int = 0,
+    val min: Float = 0f,
+    val max: Float = 0f,
+    val current: Float = 0f,
 )
 
 data class UiNode(
@@ -28,6 +38,20 @@ data class UiNode(
     val children: List<UiNode> = emptyList(),
     val packageName: String = "",
     val windowType: Int = 1,
+    val editable: Boolean = false,
+    val longClickable: Boolean = false,
+    val focusable: Boolean = false,
+    val heading: Boolean = false,
+    val stateDescription: String = "",
+    val range: RangeValue? = null,
+    val canScrollForward: Boolean = false,
+    val canScrollBackward: Boolean = false,
+    /** A pager or carousel: it scrolls sideways and never up or down, so a plain scroll leaves it alone. */
+    val horizontalOnly: Boolean = false,
+    /** Chromium's role for web content, from the node's extras, such as "link". */
+    val webRole: String = "",
+    /** The node's child index in its live parent, so a ref can be walked back to the live node. */
+    val index: Int = 0,
 )
 
 data class Fixture(

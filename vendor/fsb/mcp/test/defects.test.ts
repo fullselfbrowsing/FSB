@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { adaptForPhone } from '../src/phone/adapt.js';
 import { buildGetDomPayload, normalizeRefSelector } from '../src/phone/ref-selector.js';
 
 function productionFiles(dir: string, out: string[] = []): string[] {
@@ -32,6 +33,20 @@ describe('selector and element cap', () => {
     const explicit = buildGetDomPayload({ maxElements: 12 });
     assert.equal(explicit.maxElements, 12);
     assert.equal((explicit.options as { maxElements: number }).maxElements, 12);
+
+    // The default reaches a phone through the adapter, on the frame the
+    // get_dom_snapshot tool builds when the caller gives no cap. The tool
+    // itself is upstream's and sets none.
+    const sent = adaptForPhone({ type: 'mcp:get-dom', payload: { maxElements: undefined } });
+    assert.equal(sent.send, true);
+    if (!sent.send) return;
+    assert.equal(sent.payload.maxElements, 2000);
+    assert.equal((sent.payload.options as { maxElements: number }).maxElements, 2000);
+    const capped = adaptForPhone({ type: 'mcp:get-dom', payload: { maxElements: 12 } });
+    assert.equal(capped.send, true);
+    if (!capped.send) return;
+    assert.equal(capped.payload.maxElements, 12);
+    assert.equal((capped.payload.options as { maxElements: number }).maxElements, 12);
   });
 
   test('two snapshot forwards carry no seen-set and production files do not name isFsbElement', () => {

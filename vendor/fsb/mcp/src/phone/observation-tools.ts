@@ -31,7 +31,7 @@ export const OBSERVATION_TOOLS: readonly PhoneTool[] = [
     name: 'stop_trigger',
     type: 'mcp:stop-trigger',
     description: 'Stop a live-observe trigger.',
-    readOnly: true,
+    readOnly: false,
     inputSchema: { type: 'object', properties: { trigger_id: triggerId }, required: ['trigger_id'] },
   },
   {

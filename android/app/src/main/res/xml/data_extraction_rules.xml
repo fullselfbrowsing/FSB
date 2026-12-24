@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    allowBackup="false" stops cloud backup, but on Android 12 and later some manufacturers still copy app
+    files during a phone-to-phone transfer. These stay on this phone and are excluded from both:
+    - recordings: pictures of the person's screen.
+    - fsb-device-session: the pairing binding. A binding names one phone; a new phone pairs again.
+    - fsb-pending-pair: a one-time pairing code that lives at most 60 seconds.
+    - fsb-phone-vault.xml: the wrapped vault key, the vault index and the earlier vault's entries. Their Keystore key
+      never leaves this phone, so a copy could never be filled.
+    - the fsb-phone-vault-lock prefs: the Vault tab's PIN verifier and its throttle. A copy would let anyone try every PIN
+      offline, and the PIN belongs to this phone.
+    - fsb-phone-vault.kdbx and its .tmp: the vault file. Its key is wrapped by a Keystore key that never leaves
+      this phone, so a copy could never be opened.
+    - phone-audit.json and its .new: the record of which apps the agent was refused or allowed. It stays on this phone.
+    - debug-log: Debug mode's log of tool names, results and connection events, which is about this phone.
+    - phone-settings.xml: this phone's own choices, which another phone should not inherit.
+    - protected-session.xml: whether FSB still owes this phone a confirmed lock, and the agent's latest interruption.
+      Both describe this phone only.
+    - phone-telemetry.xml: the random install id of the anonymous usage reports, and counts not sent yet. The id belongs
+      to this phone, and a new phone is a new install.
+    backup_rules.xml holds the same list for Android 11.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="recordings" />
+        <exclude domain="file" path="fsb-device-session" />
+        <exclude domain="file" path="fsb-pending-pair" />
+        <exclude domain="sharedpref" path="fsb-phone-vault.xml" />
+        <exclude domain="sharedpref" path="fsb-phone-vault-lock.xml" />
+        <exclude domain="file" path="fsb-phone-vault.kdbx" />
+        <exclude domain="file" path="fsb-phone-vault.kdbx.tmp" />
+        <exclude domain="file" path="phone-audit.json" />
+        <exclude domain="file" path="phone-audit.json.new" />
+        <exclude domain="file" path="debug-log" />
+        <exclude domain="sharedpref" path="phone-settings.xml" />
+        <exclude domain="sharedpref" path="protected-session.xml" />
+        <exclude domain="sharedpref" path="phone-telemetry.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="recordings" />
+        <exclude domain="file" path="fsb-device-session" />
+        <exclude domain="file" path="fsb-pending-pair" />
+        <exclude domain="sharedpref" path="fsb-phone-vault.xml" />
+        <exclude domain="sharedpref" path="fsb-phone-vault-lock.xml" />
+        <exclude domain="file" path="fsb-phone-vault.kdbx" />
+        <exclude domain="file" path="fsb-phone-vault.kdbx.tmp" />
+        <exclude domain="file" path="phone-audit.json" />
+        <exclude domain="file" path="phone-audit.json.new" />
+        <exclude domain="file" path="debug-log" />
+        <exclude domain="sharedpref" path="phone-settings.xml" />
+        <exclude domain="sharedpref" path="protected-session.xml" />
+        <exclude domain="sharedpref" path="phone-telemetry.xml" />
+    </device-transfer>
+</data-extraction-rules>

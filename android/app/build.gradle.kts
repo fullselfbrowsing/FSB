@@ -3,6 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// The one number to change for a release. Its tag on main is android-v<appVersion> (docs/releasing.md).
+val appVersion = "0.1.0"
+
 android {
     namespace = "com.fullselfbrowsing.phone"
     // Compose BOM 2026.11.01 and core-ktx 1.19.1 require API 37.1+.
@@ -14,8 +17,10 @@ android {
         applicationId = "com.fullselfbrowsing.phone"
         minSdk = 30
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // Android refuses an update whose code is lower, so the code follows the version: 0.1.0 is 1000, 1.2.3 is 1002003.
+        versionCode = appVersion.split(".").map(String::toInt)
+            .let { (major, minor, patch) -> major * 1_000_000 + minor * 1_000 + patch }
+        versionName = appVersion
     }
 
     compileOptions {
@@ -25,6 +30,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {
@@ -49,7 +55,9 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.7.0")
     implementation("androidx.camera:camera-view:1.7.0")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.re2j:re2j:1.9")
+    implementation("app.keemobile:kotpass:0.13.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

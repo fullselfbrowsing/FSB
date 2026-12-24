@@ -10,36 +10,10 @@ import android.view.accessibility.AccessibilityWindowInfo
 import com.fullselfbrowsing.phone.safety.MaskNode
 import com.fullselfbrowsing.phone.safety.PasswordMask
 
-internal enum class VaultField { Password, Username, CardNumber }
-
 class LiveTree(
     private val service: AccessibilityService,
     private val refs: RefTable,
 ) {
-    internal fun replayClick(
-        app: String,
-        window: Int,
-        resourceId: String,
-        allow: (MaskNode) -> Boolean,
-    ): Boolean = withRoots { root, windowId, windowType ->
-        if (windowId != window || windowType != AccessibilityWindowInfo.TYPE_APPLICATION) return@withRoots false
-        val matches = root.findAccessibilityNodeInfosByViewId(resourceId)
-        try {
-            val node = matches.singleOrNull() ?: return@withRoots false
-            if (node.packageName?.toString() != app || !node.isVisibleToUser || !node.isEnabled ||
-                !node.isClickable || node.isPassword || (Build.VERSION.SDK_INT >= 34 && node.isAccessibilityDataSensitive)
-            ) return@withRoots false
-            val label = MaskNode(
-                text = node.text?.toString().orEmpty(),
-                hint = node.hintText?.toString().orEmpty(),
-                contentDescription = node.contentDescription?.toString().orEmpty(),
-            )
-            allow(label) && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        } finally {
-            matches.forEach { if (it !== root) it.recycle() }
-        }
-    }
-
     internal fun vaultField(ref: String, app: String, window: Int, field: VaultField, value: String? = null): Boolean {
         val key = refs.keyFor(ref) ?: return false
         return withRoots { root, windowId, windowType ->
@@ -57,14 +31,9 @@ class LiveTree(
                     if (node.isShowingHintText) node.text else null,
                 )
                     .filterNotNull().joinToString(" ")
-                if (PasswordMask.matchesOtp(MaskNode(label))) return@withRoots false
-                val validField = when (field) {
-                    VaultField.Password -> node.isPassword &&
-                        (node.inputType and InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_NUMBER
-                    VaultField.Username -> !node.isPassword && loginLabel.containsMatchIn(label)
-                    VaultField.CardNumber -> !node.isPassword && cardLabel.containsMatchIn(label)
-                }
-                if (!validField) return@withRoots false
+                // The whole label decision, one-time codes included, is VaultFieldRules' and tested there.
+                val numberClass = (node.inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_NUMBER
+                if (!vaultFieldAccepts(field, label, node.isPassword, numberClass)) return@withRoots false
                 if (value == null) return@withRoots true
                 val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
                 node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
@@ -92,6 +61,104 @@ class LiveTree(
                 }
             }
         }
+    }
+
+    /**
+     * What a scroll moves. With a ref, the nearest list around it (Scrollers.around). Without one, or when
+     * nothing around the ref scrolls, the list the person is looking at in the window in front: the active
+     * window, which is the dialog or the open notification shade when one shows, as the snapshot does. Only
+     * when that window has no list at all are the other app windows tried.
+     */
+    fun scrollTarget(ref: String?, forward: Boolean): ScrollChoice {
+        if (!ref.isNullOrBlank()) {
+            val key = refs.keyFor(ref) ?: return ScrollChoice.Missing
+            var seen = false
+            var around: ScrollChoice? = null
+            withRoots { root, windowId, windowType ->
+                if (!key.startsWith("uid:") && !key.startsWith("$windowId|")) return@withRoots false
+                val tree = capture(root, windowId, windowType) ?: return@withRoots false
+                val path = refs.pathTo(tree, key) ?: return@withRoots false
+                seen = true
+                around = Scrollers.around(tree, path, forward, windowId)
+                true
+            }
+            if (!seen) return ScrollChoice.Missing
+            around?.let { return it }
+        }
+        return frontScroller(forward)
+    }
+
+    /**
+     * Runs [action] on a scroll target, after checking that the node at its path is still the same list,
+     * so a list that rebinds between the choice and the action is not mistaken for another. A list that is at another
+     * path by now, as after a header left the screen, is looked for once (Scrollers.follow).
+     */
+    fun scrollWith(target: ScrollChoice.Target, action: (AccessibilityNodeInfo) -> Boolean): Boolean {
+        return withRoots { root, windowId, windowType ->
+            if (windowId != target.windowId) return@withRoots false
+            onList(root, windowId, windowType, target.path, target.node, action)
+                ?: capture(root, windowId, windowType)?.let { Scrollers.follow(it, target) }?.takeIf { it != target.path }
+                    ?.let { onList(root, windowId, windowType, it, target.node, action) }
+                ?: false
+        }
+    }
+
+    /** What [action] answered on the list at [path], or null when the node there is not [list]. */
+    private fun onList(
+        root: AccessibilityNodeInfo,
+        windowId: Int,
+        windowType: Int,
+        path: List<Int>,
+        list: UiNode,
+        action: (AccessibilityNodeInfo) -> Boolean,
+    ): Boolean? {
+        val node = descend(root, path) ?: return null
+        return try {
+            if (node.isScrollable && same(node, windowId, windowType, list)) action(node) else null
+        } finally {
+            if (node !== root) node.recycle()
+        }
+    }
+
+    /** The lists around [base] as they are now (Scrollers.chain), or null when it is gone. */
+    fun scrollChain(base: ScrollChoice.Target, forward: Boolean): List<Scrollers.ListState>? {
+        var lists: List<Scrollers.ListState>? = null
+        withRoots { root, windowId, windowType ->
+            if (windowId != base.windowId) return@withRoots false
+            lists = capture(root, windowId, windowType)?.let { Scrollers.chain(it, base, forward, windowId) }
+            true
+        }
+        return lists
+    }
+
+    private fun frontScroller(forward: Boolean): ScrollChoice {
+        val windows = service.getWindows() ?: return ScrollChoice.NoScroller
+        try {
+            val front = windows.firstOrNull {
+                it.isActive && it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
+                    it.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD
+            }
+            val order = listOfNotNull(front) +
+                windows.filter { it !== front && it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            for (window in order) {
+                val root = window.root ?: continue
+                val choice = try {
+                    capture(root, window.id, window.type)?.let { Scrollers.largest(it, forward, window.id) }
+                } finally {
+                    root.recycle()
+                }
+                if (choice != null && choice != ScrollChoice.NoScroller) return choice
+            }
+            return ScrollChoice.NoScroller
+        } finally {
+            windows.forEach { window -> window.recycle() }
+        }
+    }
+
+    private fun capture(root: AccessibilityNodeInfo, windowId: Int, windowType: Int): UiNode? = try {
+        WindowMapper.tree(root, windowId, windowType)
+    } catch (_: WindowMapper.CaptureLimit) {
+        null
     }
 
     fun focusedMask(): MaskNode? = copyMask { root, _, _ -> focusedEditable(root) }
@@ -137,6 +204,24 @@ class LiveTree(
             }
         }
         return rect
+    }
+
+    /** Where [ref] is on screen and whether it takes text: what the action highlight frames. */
+    fun highlight(ref: String): Pair<Rect, Boolean>? {
+        val key = refs.keyFor(ref) ?: return null
+        var found: Pair<Rect, Boolean>? = null
+        withRoots { root, windowId, windowType ->
+            val node = find(root, windowId, windowType, key) ?: return@withRoots false
+            try {
+                val rect = Rect()
+                node.getBoundsInScreen(rect)
+                found = rect to node.isEditable
+                true
+            } finally {
+                if (node !== root) node.recycle()
+            }
+        }
+        return found
     }
 
     fun packageOf(ref: String?): String? {
@@ -253,23 +338,59 @@ class LiveTree(
         return found
     }
 
+    /**
+     * The live node a ref names. The quick way walks the child indexes where the last snapshot saw the
+     * node and checks that the same node is still there. Otherwise the window is read once into a tree,
+     * the ref table finds the node in that tree the same way the snapshot named it, and the live tree is
+     * walked down to it. A node that no longer matches is not returned.
+     */
     private fun find(
-        node: AccessibilityNodeInfo,
+        root: AccessibilityNodeInfo,
         windowId: Int,
         windowType: Int,
         key: String,
     ): AccessibilityNodeInfo? {
-        if (refs.primaryKey(WindowMapper.identity(node, windowId, windowType)) == key) return node
-        for (index in 0 until node.childCount) {
-            val child = node.getChild(index) ?: continue
-            val found = find(child, windowId, windowType, key)
-            if (found != null) {
-                if (found !== child) child.recycle()
-                return found
+        if (!key.startsWith("uid:") && !key.startsWith("$windowId|")) return null
+        refs.placeOf(key)?.takeIf { it.windowId == windowId }?.let { place ->
+            val quick = descend(root, place.path)
+            if (quick != null) {
+                if (same(quick, windowId, windowType, place.node)) return quick
+                if (quick !== root) quick.recycle()
             }
-            child.recycle()
         }
-        return null
+        val tree = try {
+            WindowMapper.tree(root, windowId, windowType)
+        } catch (_: WindowMapper.CaptureLimit) {
+            return null
+        }
+        val path = refs.pathTo(tree, key) ?: return null
+        var expected = tree
+        for (index in path) expected = expected.children.firstOrNull { it.index == index } ?: return null
+        val current = descend(root, path) ?: return null
+        if (!same(current, windowId, windowType, expected)) {
+            if (current !== root) current.recycle()
+            return null
+        }
+        return current
+    }
+
+    /** Walks [path] down from [root]. Every node passed on the way is recycled; the root never is. */
+    private fun descend(root: AccessibilityNodeInfo, path: List<Int>): AccessibilityNodeInfo? {
+        var current = root
+        for (index in path) {
+            val child = if (index in 0 until current.childCount) current.getChild(index) else null
+            if (current !== root) current.recycle()
+            current = child ?: return null
+        }
+        return current
+    }
+
+    /** Whether the live node is the one captured as [expected]: same class, id, text, description and place. */
+    private fun same(node: AccessibilityNodeInfo, windowId: Int, windowType: Int, expected: UiNode): Boolean {
+        val live = WindowMapper.identity(node, windowId, windowType)
+        return live.className == expected.className && live.resourceId == expected.resourceId &&
+            live.text == expected.text && live.contentDescription == expected.contentDescription &&
+            live.uniqueId == expected.uniqueId
     }
 
     private fun withRoots(visit: (AccessibilityNodeInfo, Int, Int) -> Boolean): Boolean {
@@ -278,6 +399,11 @@ class LiveTree(
             for (window in windows) {
                 val root = window.root ?: continue
                 try {
+                    // The overlay's own windows, the pill's drag target among them, are never the
+                    // agent's to act on, hit-test or read for secrets.
+                    if (window.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
+                        root.packageName?.toString() == WindowFilter.OWN_PACKAGE
+                    ) continue
                     if (visit(root, window.id, window.type)) return true
                 } finally {
                     root.recycle()
@@ -305,10 +431,5 @@ class LiveTree(
         } finally {
             windows.forEach { window -> window.recycle() }
         }
-    }
-
-    private companion object {
-        val cardLabel = Regex("card[\\s_-]*(?:number|no\\b)|\\bcc[\\s_-]*number", RegexOption.IGNORE_CASE)
-        val loginLabel = Regex("user[\\s_-]*(?:name|id)|e[\\s_-]*mail|account|login", RegexOption.IGNORE_CASE)
     }
 }

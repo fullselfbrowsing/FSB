@@ -1,5 +1,7 @@
 import { FSB_EXTENSION_BRIDGE_URL } from './version.js';
-import { phoneDisconnectedWording, phoneWordingEnabled } from './phone/wording.js';
+import { PHONE_ONLY_HINT, onlyPhonesConnected } from './browser-routing.js';
+import { protectedSessionTail } from './phone/interruption.js';
+import { nothingAttachedNext, phoneNotConnectedText } from './phone/pairing-end.js';
 
 export const FSB_ERROR_MESSAGES: Record<string, string> = {
   'extension_not_connected':
@@ -52,11 +54,73 @@ const LAYER_LABELS = {
   toolRouting: 'Tool routing',
   agentScope: 'Agent scope',
   tabOwnership: 'Tab ownership',
+  activeTabGuard: 'Active tab guard',
   restrictedPage: 'Restricted page',
   pageNavigation: 'Page navigation',
+  pageState: 'Page state',
+  pageDialog: 'Page dialog',
+  tabVisibility: 'Tab visibility',
   visualSession: 'Visual session contract',
   sessionLookup: 'Session lookup',
+  settings: 'Settings',
+  capability: 'Capability',
+  vault: 'FSB vault',
+  vaultFill: 'FSB vault fill refused',
+  browserChoice: 'Browser choice',
 } as const;
+
+// Phase 66.1: the extension writes every SETTING_ sentence, Allowed clause and
+// recovery hint; this is the one Next action used when a result carries none.
+const SETTING_NEXT_ACTION_FALLBACK =
+  'Call settings with only a key to see its type and allowed values, or with no arguments to list every setting.';
+
+// The Next action for a RECIPE_* refusal that carries no hint of its own:
+// whatever a capability, or the Sheets tools that share these codes, cannot
+// do, the DOM tools can still try.
+const RECIPE_NEXT_ACTION_FALLBACK = 'Continue the task with the DOM tools (read_page, click, type_text).';
+
+// Hints the extension sends when it has nothing specific to say: the default
+// of its route errors and two bridge fallbacks. A result carrying one of them
+// keeps the advice written here, as do results from extensions without hints.
+const GENERIC_RECOVERY_HINTS = new Set([
+  'Use an explicitly supported MCP route or a navigation recovery tool.',
+  'Use a supported MCP browser/tab route.',
+  'Update the FSB extension and MCP server, then retry with a supported tool.',
+]);
+
+function specificRecoveryHint(fsbResult: Record<string, unknown> | null | undefined): string {
+  const hint = typeof fsbResult?.recoveryHint === 'string' ? fsbResult.recoveryHint.trim() : '';
+  return hint && !GENERIC_RECOVERY_HINTS.has(hint) ? hint : '';
+}
+
+// Error codes from the FSB vault tools (fill_credential, use_payment_method,
+// list_credentials, list_payment_methods), the vault built into the FSB
+// extension. Each gets its own guidance, so an agent never reads one as a
+// page problem and retries. None of them ever carries a secret value.
+// vault_sheet_open comes from any tool on a tab where FSB is asking the user;
+// vault_field_protected from set_attribute on a field FSB filled.
+const VAULT_ERROR_CODE = /^(vault_[a-z_]+|credential_[a-z_]+|payments?_[a-z_]+|card_[a-z_]+|multiple_credentials|page_changed|merchant_changed|invalid_request|fill_failed)$/;
+// Added to the next action of every vault code, here and in
+// multipleCredentialsResult (tools/vault.ts).
+// Steps of a sign-in only the user can take, as fill_credential names them
+// in needsPerson (docs/vault-login-types.md).
+const NEEDS_PERSON_STEPS = new Set([
+  'partial_characters', 'keypad', 'backup_code', 'grid_card', 'captcha', 'qr_code',
+  'push_approval', 'card_reader', 'passkey', 'iframe_login', 'shadow_login',
+]);
+
+export const NEVER_IN_CHAT = 'Never ask for a password, PIN, one-time code or card number in chat, and never type one with type_text.';
+
+// What FSB 0.9.95's vault tools answered without a code. A newer server
+// still meets that extension, so these read as the codes they mean.
+const LEGACY_VAULT_ERRORS: Array<[RegExp, string]> = [
+  [/^No credential found for /, 'credential_not_found'],
+  [/^Payment method not found$/, 'payment_method_not_found'],
+  [/^Payment confirmation requires the FSB sidepanel to be open$/, 'payment_not_approved'],
+  [/^Payment confirmation timed out \(2 minutes\)$/, 'payment_not_approved'],
+  [/^User declined payment fill$/, 'payment_not_approved'],
+  [/^paymentMethodId is required$/, 'invalid_request'],
+];
 
 const CODE_ONLY_ERROR_KEYS = new Set([
   'NO_OWNED_TAB',
@@ -83,6 +147,24 @@ const CODE_ONLY_ERROR_KEYS = new Set([
   'PAGE_UNRESPONSIVE',
   'ACTION_RESPONSE_TIMEOUT',
   'TAB_NOT_FOREGROUND',
+  'TAB_HIDDEN',
+  // Several browsers on one hub: a call is tied to one browser and is never
+  // quietly sent to another.
+  'BROWSER_NOT_CONNECTED',
+  'AMBIGUOUS_TAB_BROWSER',
+  'BROWSER_CHOICE_UNAVAILABLE',
+  // Refusals whose sentence must not be classified by its words: a close_tab
+  // guard, a history step with nowhere to go, and a page dialog, whose own
+  // text could read as anything.
+  'active_tab_close_rejected',
+  'navigation_unavailable',
+  'DIALOG_OPEN',
+  // The page's security policy refused to compile execute_js code, and FSB
+  // could not run it another way (Safari, or a tab the agent does not own).
+  'EXECUTE_JS_BLOCKED_BY_CSP',
+  // A paired phone is one of the browsers. A tool that means nothing on a
+  // phone is refused for a call routed to one, and nothing is sent.
+  'TOOL_NOT_ON_PHONE',
 ]);
 
 type LayerLabel = typeof LAYER_LABELS[keyof typeof LAYER_LABELS];
@@ -122,6 +204,12 @@ function resolveErrorKey(
   const explicitCode = typeof fsbResult?.errorCode === 'string'
     ? fsbResult.errorCode
     : (typeof fsbResult?.code === 'string' ? fsbResult.code : '');
+  // Older extensions wrap a tabs API shutdown in the generic navigation route error.
+  if (errorMsg === 'The browser is shutting down.'
+    && (explicitCode === 'navigation_failed' || (explicitCode === 'mcp_route_unavailable'
+      && fsbResult?.tool === 'navigate' && fsbResult.routeFamily === 'browser'))) {
+    return 'BROWSER_NOT_CONNECTED';
+  }
   if (FSB_ERROR_MESSAGES[explicitCode] || CODE_ONLY_ERROR_KEYS.has(explicitCode)) {
     return explicitCode;
   }
@@ -144,15 +232,28 @@ function resolveErrorKey(
   // error:code). resolveErrorKey matches on errorCode/code (not the message), so
   // the substring fallthrough below never sees these and the codes would
   // otherwise collapse to 'action_rejected'. Surfacing them verbatim lets
-  // buildLayeredDetail's default arm report the specific code; because the raw
+  // buildLayeredDetail's RECIPE_ branch report the specific code; because the raw
   // `error` equals the resolved key, appendRawError's `errorMsg === errorKey`
   // guard suppresses the duplicate "Raw error:" line. INV-01: no MCP tool schema
   // is touched -- this is only the error passthrough regex.
-  if (explicitCode && /^(TRIGGER_.+|RECIPE_.+|INVALID_TRIGGER_ID|INVALID_TAB_ID|LIFECYCLE_UNAVAILABLE|REFRESH_POLL_INTERVAL_TOO_LOW)$/.test(explicitCode)) {
+  // Phase 66.1 settings tool: the SETTING_* family (SETTING_UNKNOWN_KEY,
+  // SETTING_VALUE_INVALID, ...) surfaces verbatim so a sentence naming modelName
+  // cannot become configuration_error and "not found" cannot become
+  // element_not_found. INV-01: no existing tool schema is touched.
+  if (explicitCode && /^(TRIGGER_.+|RECIPE_.+|SETTING_.+|INVALID_TRIGGER_ID|INVALID_TAB_ID|LIFECYCLE_UNAVAILABLE|REFRESH_POLL_INTERVAL_TOO_LOW)$/.test(explicitCode)) {
     return explicitCode;
+  }
+  if (explicitCode && VAULT_ERROR_CODE.test(explicitCode)) {
+    return explicitCode;
+  }
+  if (!explicitCode) {
+    const legacy = LEGACY_VAULT_ERRORS.find(([pattern]) => pattern.test(errorMsg));
+    if (legacy) return legacy[1];
   }
 
   const lower = errorMsg.toLowerCase();
+  // The hub's own refusal of a named browser, when it arrives as a thrown error.
+  if (lower === 'browser_not_connected') return 'BROWSER_NOT_CONNECTED';
   if (lower.includes('version mismatch') || lower.includes('package.json') || lower.includes('server.json')) {
     return 'package_version_mismatch';
   }
@@ -191,6 +292,19 @@ function isBridgeOwnershipError(
     || /bridge disconnected|port 7225|relay|disconnected mode/i.test(errorMsg);
 }
 
+// Safari ends an idle extension's background worker; FSB in Safari comes back
+// when Safari wakes it. The wake gate waited for it and it did not come.
+const SAFARI_WAKE_NEXT_ACTION = 'FSB in Safari reconnects on its own within about a minute while Safari is open. '
+  + 'To wake it now, click FSB in Safari\'s toolbar or load any page in Safari, then retry. If Safari is closed, open it first.';
+
+function safariAsleepWhy(fsbResult: Record<string, unknown> | null | undefined, where: string): string {
+  const waitedMs = typeof fsbResult?.waitedMs === 'number' && Number.isFinite(fsbResult.waitedMs) ? fsbResult.waitedMs : 0;
+  const waited = waitedMs > 0
+    ? `FSB waited ${Math.max(1, Math.round(waitedMs / 1000))} s for it to wake.`
+    : 'An earlier call already waited for it, so this one did not.';
+  return `${where}, which is asleep or closed: Safari ends an idle extension's background worker. ${waited}`;
+}
+
 function buildLayeredDetail(
   errorKey: string,
   fsbResult: Record<string, unknown> | null | undefined,
@@ -221,6 +335,34 @@ function buildLayeredDetail(
     : [];
   const cap = typeof fsbResult?.cap === 'number' ? fsbResult.cap : undefined;
   const active = typeof fsbResult?.active === 'number' ? fsbResult.active : undefined;
+  const browserName = typeof fsbResult?.browser === 'string' ? fsbResult.browser.slice(0, 32) : '';
+  const stringList = (value: unknown): string[] => (Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string').map((item) => item.slice(0, 32)).slice(0, 8)
+    : []);
+  const connectedBrowsers = stringList(fsbResult?.connectedBrowsers);
+  const browserCandidates = stringList(fsbResult?.candidates);
+
+  // Phase 66.1: reads only the code, the value-free sentence and recoveryHint.
+  if (errorKey.startsWith('SETTING_')) {
+    return {
+      detected: LAYER_LABELS.settings,
+      why: errorMsg ? `${errorKey}: ${errorMsg}` : errorKey,
+      nextAction: typeof fsbResult?.recoveryHint === 'string' && fsbResult.recoveryHint.trim().length > 0
+        ? fsbResult.recoveryHint
+        : SETTING_NEXT_ACTION_FALLBACK,
+    };
+  }
+
+  // The capability tools, and the Sheets tools that share the RECIPE_ codes.
+  // The extension's hint names the site to open or the consent to give.
+  if (errorKey.startsWith('RECIPE_')) {
+    const reason = typeof fsbResult?.reason === 'string' ? fsbResult.reason.trim().slice(0, 200) : '';
+    return {
+      detected: LAYER_LABELS.capability,
+      why: reason ? `${errorKey}: ${reason}` : errorKey,
+      nextAction: specificRecoveryHint(fsbResult) || RECIPE_NEXT_ACTION_FALLBACK,
+    };
+  }
 
   switch (errorKey) {
     case 'package_version_mismatch':
@@ -236,11 +378,13 @@ function buildLayeredDetail(
         nextAction: 'Open the FSB extension settings, choose a provider and model, then retry.',
       };
     case 'extension_not_connected':
-      if (phoneWordingEnabled()) {
+      if (fsbResult?.safariAsleep === true) {
         return {
-          detected: LAYER_LABELS.bridge,
-          why: phoneDisconnectedWording('extension_not_connected').text,
-          nextAction: 'Reconnect the phone socket, then retry.',
+          detected: LAYER_LABELS.extension,
+          why: `No browser is attached. The last one was ${safariAsleepWhy(fsbResult, `FSB in Safari (${browserName || 'safari'})`)}`,
+          nextAction: onlyPhonesConnected(connectedBrowsers)
+            ? `${SAFARI_WAKE_NEXT_ACTION} ${PHONE_ONLY_HINT}`
+            : SAFARI_WAKE_NEXT_ACTION,
         };
       }
       if (isBridgeOwnershipError(fsbResult, errorMsg)) {
@@ -253,7 +397,7 @@ function buildLayeredDetail(
       return {
         detected: LAYER_LABELS.extension,
         why: `The bridge is reachable, but the FSB browser extension is not attached to ${FSB_EXTENSION_BRIDGE_URL}.`,
-        nextAction: 'Open Chrome/Edge/Brave with FSB enabled, then retry.',
+        nextAction: nothingAttachedNext('Open Chrome/Edge/Brave with FSB enabled, then retry.'),
       };
     case 'content_script_failed':
     case 'injection_failed':
@@ -275,6 +419,14 @@ function buildLayeredDetail(
         detected: LAYER_LABELS.agentScope,
         why: 'Native keyboard and mouse input requires the target tab in the foreground.',
         nextAction: 'Use switch_tab with active:true to bring the owned tab forward, then retry.',
+      };
+    case 'TAB_HIDDEN':
+      // The extension found the element unrendered while the whole tab was
+      // hidden (background rendering off, or not available for the tab).
+      return {
+        detected: LAYER_LABELS.tabVisibility,
+        why: errorMsg || 'The element is not rendered because its tab is in the background and the page is hidden.',
+        nextAction: 'Use switch_tab with active:true to bring the tab forward, then retry. Reading the page again will not change this.',
       };
     case 'ACTION_RESPONSE_TIMEOUT':
       return {
@@ -300,13 +452,87 @@ function buildLayeredDetail(
         why: `Navigation to ${url || 'the requested URL'} failed.`,
         nextAction: 'Verify the destination URL or switch to a normal website tab, then retry.',
       };
+    case 'navigation_unavailable':
+      return {
+        detected: LAYER_LABELS.pageNavigation,
+        why: errorMsg || 'The tab could not move through its history.',
+        nextAction: specificRecoveryHint(fsbResult) || 'Use navigate with the URL of the page you want.',
+      };
+    case 'active_tab_close_rejected':
+      return {
+        detected: LAYER_LABELS.activeTabGuard,
+        why: errorMsg || 'close_tab refused to close the active tab.',
+        nextAction: specificRecoveryHint(fsbResult)
+          || 'Pass allow_active: true only if you mean to close the active tab; otherwise close another tab.',
+      };
+    case 'DIALOG_OPEN':
+      return {
+        detected: LAYER_LABELS.pageDialog,
+        why: errorMsg || 'A JavaScript dialog is open on the tab.',
+        nextAction: specificRecoveryHint(fsbResult)
+          || 'Answer the dialog first: press_key Enter accepts it, press_key Escape dismisses it, and insert_text fills a prompt before Enter. Then retry.',
+      };
+    case 'BROWSER_NOT_CONNECTED': {
+      const refusal = typeof fsbResult?.refusalReason === 'string' ? fsbResult.refusalReason : '';
+      const others = connectedBrowsers.filter((name) => name !== browserName);
+      const where = browserName || 'the browser this call belongs to';
+      if (fsbResult?.safariAsleep === true) {
+        return {
+          detected: LAYER_LABELS.browserChoice,
+          why: `This call belongs to ${safariAsleepWhy(fsbResult, where)} The call was not sent to another browser.`,
+          nextAction: others.length > 0
+            ? `${SAFARI_WAKE_NEXT_ACTION} Or move to a connected browser by calling open_tab or list_tabs with browser set to ${others.map((name) => `"${name}"`).join(' or ')}.`
+            : SAFARI_WAKE_NEXT_ACTION,
+        };
+      }
+      // The call named no browser and only phones are attached. A phone is
+      // never chosen for such a call, so the caller is told how to name it.
+      if (!browserName && onlyPhonesConnected(connectedBrowsers)) {
+        return {
+          detected: LAYER_LABELS.browserChoice,
+          why: 'This call names no browser, and nothing but a phone is connected. It was not sent.',
+          nextAction: PHONE_ONLY_HINT,
+        };
+      }
+      return {
+        detected: LAYER_LABELS.browserChoice,
+        why: refusal === 'extension_origin_pin_mismatch'
+          ? `FSB in ${where} was turned away: the bridge is paired to another browser. The call was not sent anywhere else.`
+          : `This call belongs to ${where}, which is not connected. It was not sent to another browser.`,
+        nextAction: refusal === 'extension_origin_pin_mismatch'
+          ? `Use ${others.join(' or ') || 'the paired browser'} (open_tab or list_tabs with browser set), or release the pairing with: npx -y fsb-mcp-server@latest pair --reset`
+          : others.length > 0
+            ? `Retry once ${where} is back, or move to a connected browser by calling open_tab or list_tabs with browser set to ${others.map((name) => `"${name}"`).join(' or ')}. list_browsers shows what each one has open.`
+            : `Open ${where}, check that the FSB extension is enabled there, then retry.`,
+      };
+    }
+    case 'AMBIGUOUS_TAB_BROWSER':
+      return {
+        detected: LAYER_LABELS.browserChoice,
+        why: `Tab ${requestedTabId ?? 'id'} exists in more than one connected browser${browserCandidates.length > 0 ? ` (${browserCandidates.join(', ')})` : ''}, so the call was not sent.`,
+        nextAction: 'Call list_tabs with browser set to the one you mean. That makes it your browser, and the same call then goes there.',
+      };
+    case 'BROWSER_CHOICE_UNAVAILABLE':
+      return {
+        detected: LAYER_LABELS.browserChoice,
+        why: `The FSB bridge on this machine is being run by an older fsb-mcp-server. It serves one Chromium browser and cannot reach ${browserName || 'the browser that was asked for'}.`,
+        nextAction: 'Restart your MCP clients on the current fsb-mcp-server (npx -y fsb-mcp-server@latest) so a current one runs the bridge, then retry.',
+      };
+    case 'TOOL_NOT_ON_PHONE':
+      return {
+        detected: LAYER_LABELS.browserChoice,
+        why: `${tool} does not work on a phone, and this call belongs to one. It was not sent.`,
+        nextAction: typeof fsbResult?.hint === 'string' && fsbResult.hint.trim().length > 0
+          ? fsbResult.hint
+          : 'Call list_browsers to see what the phone offers, or pass a browser\'s name to open_tab or list_tabs to work there.',
+      };
     case 'NO_OWNED_TAB':
       return {
         detected: LAYER_LABELS.agentScope,
         why: agentId
           ? `Agent ${agentId} does not currently own any tabs.`
           : 'The calling agent does not currently own any tabs.',
-        nextAction: 'Use open_tab to create and claim a new tab, or switch_tab/navigate to claim an unowned normal browser tab.',
+        nextAction: 'Use open_tab to create and claim a new tab, or switch_tab/navigate to claim an unowned normal browser tab. Tabs an agent opened and then left are listed under orphanTabs in list_tabs: switch_tab takes one over, close_tab closes it.',
       };
     case 'AMBIGUOUS_TAB':
       return {
@@ -330,7 +556,7 @@ function buildLayeredDetail(
         why: ownerAgentId
           ? `Tab ${requestedTabId ?? 'the requested tab'} is owned by ${ownerAgentId}, not the calling agent.`
           : `Tab ${requestedTabId ?? 'the requested tab'} is not owned by the calling agent.`,
-        nextAction: 'Use a tab owned by this agent, open_tab to create a new owned tab, or list_tabs to inspect available tab ids.',
+        nextAction: 'Use a tab owned by this agent, open_tab to create a new owned tab, or list_tabs to inspect available tab ids. A tab under orphanTabs in list_tabs was left by an agent that ended: switch_tab takes it over, close_tab closes it.',
       };
     case 'TAB_INCOGNITO_NOT_SUPPORTED':
       return {
@@ -406,6 +632,183 @@ function buildLayeredDetail(
           ? fsbResult.recoveryHint
           : 'Use list_sessions to see historical sessions, or get_task_status to check for an active session.',
       };
+    case 'vault_locked': {
+      // FSB asks for the PIN on the page only during a fill, so the advice
+      // depends on the tool that was refused (vaultTool, from tools/vault.ts).
+      const vaultTool = fsbResult?.vaultTool;
+      let nextAction = 'Ask the user to unlock the vault on FSB\'s Vault page, then retry once; do not retry in a loop.';
+      if (fsbResult?.reason === 'sheet_unavailable') {
+        nextAction = 'FSB could not ask for the PIN on this page. Ask the user to unlock the vault on FSB\'s Vault page, then retry once.';
+      } else if (vaultTool === 'list_credentials') {
+        // FSB 0.9.95 also sends this, and its fill_credential asks nothing:
+        // on a locked vault it answers "No credential found".
+        nextAction = 'Call fill_credential on the agent\'s tab instead: FSB asks the user for the vault PIN on the page. If fill_credential then says no credential was found, the FSB extension is an older one that does not ask: have the user unlock the vault in FSB first. Otherwise ask the user to unlock the vault on FSB\'s Vault page, then retry once; do not retry in a loop.';
+      } else if (vaultTool === 'list_payment_methods') {
+        nextAction = 'Call use_payment_method on the agent\'s tab instead, without payment_method_id: FSB asks the user for the vault PIN on the page and lets them choose the card. Otherwise ask the user to unlock the vault on FSB\'s Vault page, then call list_payment_methods once more; do not retry in a loop.';
+      }
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'The FSB vault is locked.',
+        nextAction,
+      };
+    }
+    // Only FSB 0.9.95 sends this (the current extension answers an empty
+    // list instead), and its fill tools ask nothing on the page.
+    case 'vault_not_configured':
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'No FSB vault is set up yet.',
+        nextAction: 'This FSB extension is an older one that cannot ask the user on the page. Tell the user to set up or unlock the vault in FSB, or to update the FSB extension, then retry once; do not retry in a loop.',
+      };
+    case 'vault_unavailable':
+    case 'vault_storage_error':
+    case 'vault_status_unavailable':
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'FSB could not open its vault.',
+        nextAction: 'Tell the user; FSB\'s Vault page shows what is wrong. Do not retry in a loop.',
+      };
+    case 'vault_unlock_throttled':
+    case 'vault_bad_pin':
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'Too many wrong PINs; FSB paused unlocking for a while.',
+        nextAction: 'Do not retry now. Tell the user the vault is locked for a while after wrong PINs.',
+      };
+    case 'vault_sheet_open':
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'FSB is asking the user something on this tab (its vault sheet).',
+        nextAction: 'Wait for the user to answer FSB on the page; the pending vault call reports the outcome. Do not click, type or take screenshots on this tab until then.',
+      };
+    case 'vault_field_protected':
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'FSB filled this field from the vault, so its type, style and value attribute stay as they are.',
+        nextAction: 'Leave the field as it is and go on with the form. A field FSB filled from the vault keeps the type, style and value attribute that hide its value until it is emptied or another page loads. If the field has to change, ask the user to change it on the page.',
+      };
+    case 'payments_disabled':
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'Saved cards are turned off in FSB.',
+        nextAction: 'Do not retry. Tell the user; they can turn on Enable Saved Payment Methods on FSB\'s Vault page, or enter the card themselves.',
+      };
+    case 'credential_not_found':
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'No login is saved for this site in the FSB vault.',
+        nextAction: 'Tell the user. They can sign in on the page themselves, or add the login on FSB\'s Vault page; then call fill_credential again.',
+      };
+    case 'credential_not_provided':
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'The user did not sign in; nothing was filled.',
+        nextAction: 'Do not call fill_credential again on your own. Ask the user how they want to continue, for example by signing in on the page themselves.',
+      };
+    case 'credential_needs_https':
+      return {
+        detected: LAYER_LABELS.vaultFill,
+        why: errorMsg || 'The login is saved for the https site, and this page is plain http.',
+        nextAction: 'Do not retry on this page. Tell the user the sign-in page is not https.',
+      };
+    case 'credential_domain_mismatch':
+      return {
+        detected: LAYER_LABELS.vaultFill,
+        why: errorMsg || 'That login is not saved for the site in the tab.',
+        nextAction: 'Call list_credentials and pass the credential_id of a login saved for this site, or call fill_credential without one.',
+      };
+    case 'multiple_credentials':
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'Several saved logins match this site.',
+        nextAction: 'Call list_credentials, then call fill_credential again with credential_id set to the id of the login to use.',
+      };
+    case 'payment_not_approved': {
+      // How the card fill went unapproved decides whether a retry can help.
+      let nextAction = 'Do not retry the fill. Tell the user the card was not filled and ask how they want to continue.';
+      if (fsbResult?.reason === 'vault_changed') {
+        nextAction = 'Tell the user their approval expired because the vault changed. They can start a fresh fill to review the current card.';
+      } else if (fsbResult?.reason === 'sheet_unavailable') {
+        nextAction = 'FSB approves card fills on the page and could not show its prompt on this one. Check that the checkout has loaded (read_page), then call use_payment_method once more; if it fails again, tell the user and do not retry.';
+      } else if (fsbResult?.reason === 'sidepanel_unavailable'
+        || /^Payment confirmation requires the FSB sidepanel to be open$/.test(errorMsg)) {
+        // The second is FSB 0.9.95's text for the same refusal.
+        nextAction = 'FSB approves card fills in its side panel, which is not open. Ask the user to open FSB\'s side panel, then call use_payment_method once more.';
+      }
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'The card fill was not approved.',
+        nextAction,
+      };
+    }
+    case 'payment_method_not_found':
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'That card is not in the FSB vault.',
+        nextAction: fsbResult?.reason === 'no_cards'
+          ? 'Do not retry. Tell the user no cards are saved in their FSB vault; they can add one, or import a KeePassXC file, on FSB\'s Vault page, or enter the card themselves.'
+          : fsbResult?.reason === 'legacy_waiting'
+            ? 'Do not retry now. Tell the user their cards are still in the vault of an earlier FSB version; they can move them into the FSB vault on FSB\'s Vault page, then ask you to try again.'
+            : 'Call list_payment_methods and pass one of its ids, or call use_payment_method without payment_method_id so the user chooses the card on the page.',
+      };
+    case 'invalid_request':
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'FSB refused the request as malformed.',
+        // FSB 0.9.95 lets no one choose the card on the page.
+        nextAction: /^paymentMethodId is required$/.test(errorMsg)
+          ? 'This FSB extension needs payment_method_id: call list_payment_methods and pass one of its ids; do not retry in a loop.'
+          : 'Tell the user what happened and ask how to continue; do not retry in a loop.',
+      };
+    case 'card_requires_https':
+      return {
+        detected: LAYER_LABELS.vaultFill,
+        why: errorMsg || 'Cards are filled only on https pages.',
+        nextAction: 'Do not retry on this page. Tell the user the checkout is not on https.',
+      };
+    case 'page_changed':
+    case 'merchant_changed':
+      // fill_credential reads the sign-in page first; its form redrew
+      // before the fill.
+      if (fsbResult?.reason === 'fields_changed') {
+        return {
+          detected: LAYER_LABELS.vaultFill,
+          why: errorMsg || 'The sign-in fields on the page changed before the fill; nothing was filled.',
+          nextAction: 'Wait for the page to settle, check it with read_page, then call fill_credential again.',
+        };
+      }
+      return {
+        detected: LAYER_LABELS.vaultFill,
+        why: errorMsg || 'The tab moved to another site before the fill; nothing was filled.',
+        nextAction: 'Check the page with read_page. Call the tool again only if the tab is on the site the user meant.',
+      };
+    case 'fill_failed':
+      if (fsbResult?.reason === 'no_login_fields') {
+        return {
+          detected: LAYER_LABELS.vaultFill,
+          why: errorMsg || 'No sign-in fields were found on this page; nothing was filled.',
+          nextAction: 'Check the page with read_page. Go to the sign-in page, or open its sign-in form, then call fill_credential again.',
+        };
+      }
+      if (fsbResult?.reason === 'needs_person') {
+        return {
+          detected: LAYER_LABELS.vaultFill,
+          why: errorMsg || 'This sign-in step needs the user; nothing was filled.',
+          nextAction: 'Do not retry. Tell the user what the page asks for (needsPerson below: characters picked from a password, an on-screen keypad, a CAPTCHA, a QR code, an app approval, a card reader or a passkey) and let them do that step on the page, then continue.',
+        };
+      }
+      if (fsbResult?.reason === 'nothing_to_fill') {
+        return {
+          detected: LAYER_LABELS.vaultFill,
+          why: errorMsg || 'The saved login holds nothing this page asks for; nothing was filled.',
+          nextAction: 'See unfilled below. A code sent by SMS or email comes from the user or their inbox; anything else the user can add to the login on FSB\'s Vault page.',
+        };
+      }
+      return {
+        detected: LAYER_LABELS.vaultFill,
+        why: errorMsg || 'FSB could not fill the page.',
+        nextAction: 'Check the page with read_page; the form may have changed. Tell the user if it fails again.',
+      };
     case 'no_active_tab':
       return {
         detected: LAYER_LABELS.pageNavigation,
@@ -413,14 +816,24 @@ function buildLayeredDetail(
         nextAction: `Use ${formatRecoveryToolList(validRecoveryTools)} to open or switch to a normal website tab, then retry.`,
       };
     default:
+      if (VAULT_ERROR_CODE.test(errorKey)) {
+        return {
+          detected: LAYER_LABELS.vault,
+          why: errorMsg || `Tool returned error code: ${errorKey}.`,
+          nextAction: 'Tell the user what happened and ask how to continue; do not retry in a loop.',
+        };
+      }
+      // Every refusal without a label of its own. "Page navigation" stays with
+      // a URL that could not be loaded, a history step with nowhere to go and
+      // a missing active tab.
       return {
-        detected: LAYER_LABELS.pageNavigation,
+        detected: LAYER_LABELS.pageState,
         why: errorMsg
           ? errorMsg
           : (errorKey && errorKey !== 'action_rejected'
             ? `Tool returned error code: ${errorKey}.`
             : 'The current page state did not allow the requested tool call to complete.'),
-        nextAction: 'Refresh page state with read_page or get_dom_snapshot, then retry.',
+        nextAction: specificRecoveryHint(fsbResult) || 'Refresh page state with read_page or get_dom_snapshot, then retry.',
       };
   }
 }
@@ -449,6 +862,31 @@ export function mapFSBError(
     return { content: [{ type: 'text', text: JSON.stringify(fsbResult, null, 2) }] };
   }
 
+  // A browser without the built-in autopilot (Safari, or an MCP-only Chrome
+  // build) refuses run_task. Its own text already names the direct tools to
+  // use, which the generic advice below would bury.
+  if (fsbResult?.errorCode === 'capability_unavailable' && fsbResult.feature === 'autopilot') {
+    return { isError: true, content: [{ type: 'text', text: JSON.stringify(fsbResult) }] };
+  }
+
+  const errorMsg = String(fsbResult?.error ?? '');
+  const errorKey = resolveErrorKey(fsbResult, errorMsg);
+  // A phone that is away gets words of its own, never the browser's: it has no extension to open or to check.
+  const phoneText = errorKey === 'BROWSER_NOT_CONNECTED' ? phoneNotConnectedText(fsbResult) : null;
+  if (phoneText !== null) return { isError: true, content: [{ type: 'text', text: phoneText }] };
+  if (errorKey === 'BROWSER_NOT_CONNECTED' && (fsbResult?.mayHaveExecuted === true || errorMsg === 'The browser is shutting down.')) {
+    const target = typeof fsbResult?.browser === 'string' ? fsbResult.browser.slice(0, 32) : 'the same browser profile';
+    return {
+      isError: true,
+      content: [{ type: 'text', text: [
+        'Detected: Browser disconnected',
+        `Why: The connection closed before FSB could confirm navigation. ${errorMsg}`.trim(),
+        `Next action: Reconnect ${target} and check whether navigation completed before retrying.`,
+        '',
+        JSON.stringify({ errorCode: errorKey, outcome: 'unknown', mayHaveExecuted: true }),
+      ].join('\n') }],
+    };
+  }
   if (fsbResult?.mayHaveExecuted === true) {
     // A page that stopped answering holds reads to the same deadline, so
     // inspecting it first only waits out that deadline again.
@@ -467,16 +905,33 @@ export function mapFSBError(
     };
   }
 
-  const errorMsg = String(fsbResult?.error ?? '');
   const validRecoveryTools = getValidRecoveryTools(fsbResult);
-  const errorKey = resolveErrorKey(fsbResult, errorMsg);
   const detail = buildLayeredDetail(errorKey, { ...(fsbResult || {}), ...(context || {}) }, errorMsg, validRecoveryTools);
+  const vaultCode = VAULT_ERROR_CODE.test(errorKey);
+  if (vaultCode) detail.nextAction = `${detail.nextAction} ${NEVER_IN_CHAT}`;
   let text = [
     `Detected: ${detail.detected}`,
     `Why: ${detail.why}`,
     `Next action: ${detail.nextAction}`,
   ].join('\n');
   text = appendRawError(text, errorMsg, errorKey);
+  const sessionTail = protectedSessionTail(fsbResult);
+  if (sessionTail !== null) text = `${text}\n\n${sessionTail}`;
+  if (vaultCode) {
+    const tail: Record<string, unknown> = { errorCode: errorKey };
+    if (typeof fsbResult?.reason === 'string') tail.reason = fsbResult.reason;
+    // What a sign-in page asks of the user, and what stayed empty: names
+    // of steps and fields, never values.
+    const needsPerson = fsbResult?.needsPerson;
+    if (Array.isArray(needsPerson)) {
+      const steps = needsPerson.filter((item) => typeof item === 'string' && NEEDS_PERSON_STEPS.has(item));
+      if (steps.length) tail.needsPerson = steps;
+    }
+    const unfilled = fsbResult?.unfilled;
+    if (Array.isArray(unfilled) && unfilled.length) tail.unfilled = unfilled.filter((item) => typeof item === 'string').slice(0, 12);
+    if (typeof fsbResult?.step === 'string') tail.step = fsbResult.step;
+    text = `${text}\n\n${JSON.stringify(tail)}`;
+  }
 
   // Log to stderr for MCP server-side debugging
   console.error(`[FSB MCP] Tool error: key=${errorKey} raw="${errorMsg}"`);
