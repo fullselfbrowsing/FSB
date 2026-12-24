@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sessions, light | FSB for Android</title>
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+</style>
+<link rel="stylesheet" href="assets/page.css">
+</head>
+<body>
+<nav class="fsb-bar"><a href="../index.html#sessions">All screens</a><strong>Sessions</strong><span>Sessions and playback</span><a href="Sessions.html">Dark version</a><a href="../screens/light/06%20Sessions%20and%20playback/01%20Sessions.png">Picture</a></nav>
+<div id="screen"></div>
+<template id="template">
+<div style="position: relative; box-sizing: border-box; width: 384px; height: 832px; overflow: hidden; display: flex; flex-direction: column; background: #fffdfb; color: #1f1a17; font-family: Roboto, sans-serif; font-size: 16px; line-height: 24px; letter-spacing: 0.5px">
+  <main aria-label="Sessions" style="flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 24px">
+    <header style="display: flex; align-items: center; justify-content: space-between">
+      <div aria-label="FSB" style="display: flex; align-items: center; height: 34px; font-family: Poppins, sans-serif; font-size: 24px; line-height: 34px; letter-spacing: -0.48px">
+        <span style="display: block"><span style="font-weight: 100">F</span><span style="font-weight: 900">S</span></span>
+        <svg aria-hidden="true" width="21" height="21" viewBox="0 0 120 120" fill="#1f1a17" style="flex: none; position: relative; top: -0.1px; margin-left: -1px"><path d="M24 10h40c18 0 30 10 30 26c0 12-8 20-20 23c14 2 22 11 22 25c0 16-12 26-32 26H24z"/></svg>
+      </div>
+      <div style="display: flex; align-items: center; gap: 7px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e"></span><span style="font-size: 13px; color: #675d57">Bound</span></div>
+    </header>
+    <p style="margin: 0; font-size: 13px; line-height: 20px; letter-spacing: 0.2px; color: #675d57">Recorded on this phone. Playback is look-only.</p>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div onPointerDown="{{ a.down }}" onPointerMove="{{ a.move }}" onPointerUp="{{ a.up }}" onPointerCancel="{{ a.up }}" style="display: {{ a.show }}; position: relative; touch-action: pan-y; user-select: none">
+        <div aria-hidden="true" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-right: 24px; border-radius: 12px; background: #dc2626; color: #ffffff; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; opacity: {{ a.red }}">
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none; display: block"><path d="M5 7h14M10 7V5.2A1.2 1.2 0 0 1 11.2 4h1.6A1.2 1.2 0 0 1 14 5.2V7M6.8 7l.8 11.1a1.6 1.6 0 0 0 1.6 1.4h5.6a1.6 1.6 0 0 0 1.6-1.4L17.2 7M10.4 11v5M13.6 11v5"/></svg>
+          Delete
+        </div>
+        <a href="PlaybackStartLight.html" draggable="false" aria-label="Dec 21, 1:02 AM, Clock, 1.4 MB, 3 actions. Watch, or press Delete to remove." onKeyDown="{{ a.key }}" style="position: relative; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 88px; padding: 11px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #ffffff; transform: translateX({{ a.dx }}px); transition: {{ a.ease }}">
+          <span style="position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 64px; border-radius: 8px; overflow: hidden; background: #f5f0eb">
+            <img src="assets/session-still.webp" alt="" draggable="false" style="position: absolute; inset: 0; width: 48px; height: 64px; object-fit: cover; object-position: 50% 28%">
+            <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" style="position: relative"><circle cx="13" cy="13" r="13" fill="rgba(20,17,16,0.66)"/><path d="M10.4 8.3v9.4l7.3-4.7z" fill="#ffffff" stroke="#ffffff" stroke-width="1" stroke-linejoin="round"/></svg>
+          </span>
+          <span style="flex: 1; min-width: 0">
+            <span style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; letter-spacing: 0.2px">Dec 21, 1:02 AM · Clock</span>
+            <span style="display: block; font-size: 14px; line-height: 20px; letter-spacing: 0.2px; color: #675d57">1.4 MB · 3 actions</span>
+          </span>
+        </a>
+      </div>
+      <div onPointerDown="{{ b.down }}" onPointerMove="{{ b.move }}" onPointerUp="{{ b.up }}" onPointerCancel="{{ b.up }}" style="display: {{ b.show }}; position: relative; touch-action: pan-y; user-select: none">
+        <div aria-hidden="true" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-right: 24px; border-radius: 12px; background: #dc2626; color: #ffffff; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; opacity: {{ b.red }}">
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none; display: block"><path d="M5 7h14M10 7V5.2A1.2 1.2 0 0 1 11.2 4h1.6A1.2 1.2 0 0 1 14 5.2V7M6.8 7l.8 11.1a1.6 1.6 0 0 0 1.6 1.4h5.6a1.6 1.6 0 0 0 1.6-1.4L17.2 7M10.4 11v5M13.6 11v5"/></svg>
+          Delete
+        </div>
+        <div draggable="false" tabindex="0" aria-label="Dec 20, 10:58 PM, Notes, No recording, 1 action. Press Delete to remove." role="group" onKeyDown="{{ b.key }}" style="position: relative; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 88px; padding: 11px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #ffffff; transform: translateX({{ b.dx }}px); transition: {{ b.ease }}">
+          <span style="position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 64px; border-radius: 8px; overflow: hidden; background: #f5f0eb">
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#675d57" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none; display: block"><path d="M4 4l16 16M8.5 5H17a2 2 0 0 1 2 2v8.5M5 7.5V17a2 2 0 0 0 2 2h9.5M5 15.5l3.5-3 3 2.5"/></svg>
+          </span>
+          <span style="flex: 1; min-width: 0">
+            <span style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; letter-spacing: 0.2px">Dec 20, 10:58 PM · Notes</span>
+            <span style="display: block; font-size: 14px; line-height: 20px; letter-spacing: 0.2px; color: #675d57">No recording · 1 action</span>
+          </span>
+        </div>
+      </div>
+    </div>
+    <sc-if value="{{ none }}" hint-placeholder-val="{{ false }}"><section style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 15px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #ffffff">
+  <p style="margin: 0">No recorded sessions yet.</p>
+</section></sc-if>
+    <sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}"><div role="status" style="position: absolute; left: 16px; right: 16px; bottom: 92px; z-index: 3; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; min-height: 48px; padding: 4px 4px 4px 16px; border: 1px solid transparent; border-radius: 12px; background: #1f1a17; color: #f8fafc; font-size: 14px; line-height: 20px; letter-spacing: 0.2px; box-shadow: 0 6px 20px rgba(0,0,0,0.35)">
+  <span style="flex: 1">Session deleted</span>
+  <button type="button" onClick="{{ undo }}" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; align-self: auto; min-width: 58px; height: 40px; margin: 4px 0; padding: 0 12px; border: 0; border-radius: 24px; background: transparent; color: #ff8c42; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Undo</button>
+</div></sc-if>
+  </main>
+  <nav style="flex: none; display: flex; gap: 8px; height: 80px; background: #ffffff">
+    <a href="OverviewBoundLight.html" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#675d57" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM14 4h6v4h-6zM4 20h6v-4H4z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #675d57">Overview</span>
+    </a>
+    <a href="SessionsLight.html" aria-current="page" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px; background: #ffe6d9; position: relative; left: -0.6px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#873811" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #625b71">Sessions</span>
+    </a>
+    <a href="RulesLight.html" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px; position: relative; left: -0.4px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#675d57" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #675d57">Safeguard</span>
+    </a>
+    <a href="VaultLockedLight.html" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 50px; height: 24px; border-radius: 12px">
+        <svg aria-hidden="true" width="18" height="16" viewBox="0 0 576 512" fill="#675d57"><path d="M64 0C28.7 0 0 28.7 0 64L0 416c0 35.3 28.7 64 64 64l16 0 16 32 64 0 16-32 224 0 16 32 64 0 16-32 16 0c35.3 0 64-28.7 64-64l0-352c0-35.3-28.7-64-64-64L64 0zM224 320a80 80 0 1 0 0-160 80 80 0 1 0 0 160zm0-240a160 160 0 1 1 0 320 160 160 0 1 1 0-320zM480 221.3L480 336c0 8.8-7.2 16-16 16s-16-7.2-16-16l0-114.7c-18.6-6.6-32-24.4-32-45.3c0-26.5 21.5-48 48-48s48 21.5 48 48c0 20.9-13.4 38.7-32 45.3z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #675d57">Vault</span>
+    </a>
+    <a href="SettingsLight.html" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#675d57" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #675d57">Settings</span>
+    </a>
+  </nav>
+</div>
+</template>
+<script src="assets/run.js"></script>
+<script>
+class Component extends DCLogic {
+state = {"id":null,"dx":0,"drag":false,"off":{},"last":null,"toast":false};
+renderVals() {
+const s = this.state, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const remove = id => {
+clearTimeout(this.wait); this.setState({ id, dx: -400, drag: false });
+this.wait = setTimeout(() => { this.setState({ off: { ...this.state.off, [id]: true }, last: id, id: null, dx: 0, toast: true }); this.wait = setTimeout(() => this.setState({ toast: false }), 6000); }, calm ? 0 : 180);
+};
+const row = id => {
+const mine = s.id === id, dx = mine ? s.dx : 0;
+return {
+show: s.off[id] ? 'none' : 'block', dx, red: dx < 0 ? 1 : 0, ease: (mine && s.drag) || calm ? 'none' : 'transform 0.18s ease-out',
+down: e => { if (e.button > 0) return; this.held = id; this.from = e.clientX; this.scale = e.currentTarget.getBoundingClientRect().width / 336 || 1; },
+move: e => {
+if (this.held !== id) return;
+const x = (e.clientX - this.from) / this.scale, on = this.state.drag && this.state.id === id;
+if (!on && x > -6) return;
+if (!on) e.currentTarget.setPointerCapture(e.pointerId);
+this.setState({ id, drag: true, dx: Math.min(0, x) });
+},
+up: () => { if (this.held !== id) return; this.held = null; if (!this.state.drag) return; if (this.state.dx < -112) remove(id); else this.setState({ dx: 0, drag: false }); },
+key: e => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(id); } },
+};
+};
+return { a: row('a'), b: row('b'), toast: s.toast, none: !!s.off.a && !!s.off.b, undo: () => { clearTimeout(this.wait); this.setState({ off: { ...s.off, [s.last]: false }, toast: false }); } };
+}
+componentWillUnmount() { clearTimeout(this.wait); }
+}
+runScreen(Component);
+</script>
+</body>
+</html>

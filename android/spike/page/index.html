@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Throwaway snapshot</title>
+  <style>
+    body {
+      background: #ffffff;
+      color: #111111;
+      font-family: sans-serif;
+      margin: 16px;
+    }
+    #stage {
+      position: relative;
+      width: 360px;
+      min-height: 800px;
+      border: 1px solid #111111;
+    }
+    .node {
+      position: absolute;
+      border: 1px solid #111111;
+      box-sizing: border-box;
+      overflow: hidden;
+      font-size: 12px;
+      background: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <!-- This page is throwaway and not a design surface. -->
+  <div id="stage" role="document"></div>
+  <script>
+    function roleFor(node) {
+      const suffix = String(node.className || '').split('.').pop();
+      if (suffix === 'ImageButton' || suffix === 'Button') return 'button';
+      if (suffix === 'EditText') return 'textbox';
+      if (suffix === 'CheckBox') return 'checkbox';
+      if (suffix === 'Switch') return 'switch';
+      if (suffix === 'RadioButton') return 'radio';
+      if (suffix === 'Spinner') return 'combobox';
+      if (suffix === 'SeekBar') return 'slider';
+      if (suffix === 'WebView') return 'generic';
+      if (suffix === 'RecyclerView' || suffix === 'ScrollView') return 'list';
+      if (node.isClickable) return 'button';
+      return 'text';
+    }
+
+    function walk(nodes, visit) {
+      for (const node of nodes || []) {
+        visit(node);
+        walk(node.children, visit);
+      }
+    }
+
+    function displayName(node) {
+      if (node.isPassword) return 'password';
+      const text = String(node.text || '').trim();
+      if (text) return text;
+      return String(node.contentDescription || '').trim() || node.eN;
+    }
+
+    fetch('/snapshot.json').then((response) => response.json()).then((doc) => {
+      const stage = document.getElementById('stage');
+      const width = (doc.viewport && doc.viewport.width) || 1080;
+      const scale = 360 / width;
+      walk(doc.nodes, (node) => {
+        const bounds = node.boundsInScreen || { left: 0, top: 0, right: 0, bottom: 0 };
+        const el = document.createElement('div');
+        el.className = 'node';
+        el.setAttribute('role', roleFor(node));
+        el.style.left = `${bounds.left * scale}px`;
+        el.style.top = `${bounds.top * scale}px`;
+        el.style.width = `${Math.max(1, (bounds.right - bounds.left) * scale)}px`;
+        el.style.height = `${Math.max(1, (bounds.bottom - bounds.top) * scale)}px`;
+        el.textContent = displayName(node);
+        el.addEventListener('click', () => {
+          fetch('/tap', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              ref: node.eN,
+              hash: node.primaryHash,
+              fixtureId: doc.fixtureId,
+              kind: 'recorded-fixture-tap'
+            })
+          });
+        });
+        stage.appendChild(el);
+      });
+    });
+  </script>
+</body>
+</html>

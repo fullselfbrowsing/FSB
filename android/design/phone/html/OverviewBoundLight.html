@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bound, light | FSB for Android</title>
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+</style>
+<link rel="stylesheet" href="assets/page.css">
+</head>
+<body>
+<nav class="fsb-bar"><a href="../index.html#overview">All screens</a><strong>Bound</strong><span>Overview</span><a href="Main.html">Dark version</a><a href="../screens/light/04%20Overview/01%20Bound.png">Picture</a></nav>
+<div id="screen"></div>
+<template id="template">
+<div style="position: relative; box-sizing: border-box; width: 384px; height: 832px; overflow: hidden; display: flex; flex-direction: column; background: #fffdfb; color: #1f1a17; font-family: Roboto, sans-serif; font-size: 16px; line-height: 24px; letter-spacing: 0.5px">
+  <main aria-label="Overview" style="flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 24px">
+    <header style="display: flex; align-items: center; justify-content: space-between">
+      <div aria-label="FSB" style="display: flex; align-items: center; height: 34px; font-family: Poppins, sans-serif; font-size: 24px; line-height: 34px; letter-spacing: -0.48px">
+        <span style="display: block"><span style="font-weight: 100">F</span><span style="font-weight: 900">S</span></span>
+        <svg aria-hidden="true" width="21" height="21" viewBox="0 0 120 120" fill="#1f1a17" style="flex: none; position: relative; top: -0.1px; margin-left: -1px"><path d="M24 10h40c18 0 30 10 30 26c0 12-8 20-20 23c14 2 22 11 22 25c0 16-12 26-32 26H24z"/></svg>
+      </div>
+      <div style="display: flex; align-items: center; gap: 7px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e"></span><span style="font-size: 13px; color: #675d57">Bound</span></div>
+    </header>
+    <div style="display: flex; align-items: center; gap: 6px; margin: 8px 0">
+      <a href="OverviewTodayLight.html" aria-pressed="false" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 32px; padding: 0 15px; border: 1px solid rgba(0,0,0,0.12); border-radius: 8px; background: transparent; color: #675d57; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Today</a>
+      <a href="OverviewWeekLight.html" aria-pressed="false" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 32px; padding: 0 15px; border: 1px solid rgba(0,0,0,0.12); border-radius: 8px; background: transparent; color: #675d57; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; white-space: nowrap">7 days</a>
+      <button type="button" aria-pressed="true" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 32px; padding: 0 16px; border: 0; border-radius: 8px; background: #ffe6d9; color: #873811; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; white-space: nowrap">30 days</button>
+    </div>
+    <section style="display: grid; grid-template-columns: auto auto auto; justify-content: space-between; row-gap: 16px; padding: 20px; border-radius: 18px; background: linear-gradient(135deg, #ff6b35, #ff8c42); color: #ffffff">
+      <div style="grid-column: span 2">
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <div style="font-size: 12px; opacity: 0.9">TOKENS (30 DAYS)</div>
+          <div style="font-size: 24px; line-height: 28.5px; font-weight: 700">462,622</div>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <div style="font-size: 12px; opacity: 0.9">COST (30 DAYS)</div>
+        <div style="font-size: 24px; line-height: 28.5px; font-weight: 700">$2.7512</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <div style="font-size: 12px; opacity: 0.9; white-space: nowrap">SUCCESS RATE</div>
+        <div style="font-size: 24px; line-height: 28.5px; font-weight: 700">98.3%</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <div style="font-size: 12px; opacity: 0.9">BINDING</div>
+        <div style="font-size: 24px; line-height: 28.5px; font-weight: 700">55 d</div>
+        <div style="font-size: 12px; opacity: 0.9; white-space: nowrap">until 14 Feb</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <div style="font-size: 12px; opacity: 0.9">SESSION REPLAY</div>
+        <div style="font-size: 24px; line-height: 28.5px; font-weight: 700">1.4 MB</div>
+        <div style="font-size: 12px; opacity: 0.9">of 256 MB</div>
+      </div>
+    </section>
+    <section style="box-sizing: border-box; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #ffffff; overflow: hidden">
+      <div style="display: flex; border-bottom: 1px solid rgba(0,0,0,0.12)">
+        <button type="button" aria-pressed="{{ g.tokens }}" onClick="{{ g.toTokens }}" style="flex: 1 1 0; height: 48px; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: inset 0 -2px 0 {{ g.underTokens }}; color: {{ g.inkTokens }}; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Tokens</button>
+        <button type="button" aria-pressed="{{ g.cost }}" onClick="{{ g.toCost }}" style="flex: 1 1 0; height: 48px; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: inset 0 -2px 0 {{ g.underCost }}; color: {{ g.inkCost }}; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Cost</button>
+        <button type="button" aria-pressed="{{ g.success }}" onClick="{{ g.toSuccess }}" style="flex: 1 1 0; height: 48px; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: inset 0 -2px 0 {{ g.underSuccess }}; color: {{ g.inkSuccess }}; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Success rate</button>
+      </div>
+      <div style="padding: 12px 15px 11px">
+        <div style="display: flex; justify-content: space-between; height: 20px; font-size: 13px; line-height: 20px; letter-spacing: 0.2px"><span style="color: #675d57">{{ g.left }}</span><span style="font-weight: 500">{{ g.right }}</span></div>
+        <div style="position: relative; height: 156px; margin-top: 6px">
+          <sc-if value="{{ g.tokens }}" hint-placeholder-val="{{ true }}"><svg role="img" aria-label="Tokens per day, last 30 days. Most: 38,862 tokens, Wed, 9 Dec." width="304" height="156" viewBox="0 0 304 156" style="position: absolute; inset: 0"><path d="M36 134H298" stroke="rgba(31,26,23,0.1)"/><text x="28" y="138" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">0</text><path d="M36 76H298" stroke="rgba(31,26,23,0.1)"/><text x="28" y="80" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">20K</text><path d="M36 18H298" stroke="rgba(31,26,23,0.1)"/><text x="28" y="22" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">40K</text><text x="36" y="152" text-anchor="start" font-size="11" letter-spacing="0" fill="#675d57">22 Nov</text><text x="117.3" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">1 Dec</text><text x="207.7" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">11 Dec</text><text x="298" y="152" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">Today</text><defs><linearGradient id="fade52" gradientUnits="userSpaceOnUse" x1="0" y1="18" x2="0" y2="134"><stop offset="0" stop-color="#ff6b35" stop-opacity="0.38"/><stop offset="1" stop-color="#ff6b35" stop-opacity="0.03"/></linearGradient></defs><path d="M36 134C39 121.9 42 105.7 45 97.7C48 89.7 51.1 79.9 54.1 79.9C57.1 79.9 60.1 97.6 63.1 105C66.1 112.4 69.1 120.7 72.1 124.9C75.1 129.1 78.2 134 81.2 134C84.2 134 87.2 116.3 90.2 116.3C93.2 116.3 96.2 120.8 99.2 120.8C102.3 120.8 105.3 100.5 108.3 91.8C111.3 83.2 114.3 68.3 117.3 68.3C120.3 68.3 123.3 83.1 126.3 83.1C129.4 83.1 132.4 53.6 135.4 53.6C138.4 53.6 141.4 67.4 144.4 77.3C147.4 87.3 150.4 112.5 153.4 117.3C156.5 122.1 159.5 126.1 162.5 126.1C165.5 126.1 168.5 97.9 171.5 87.6C174.5 77.4 177.5 72.4 180.6 61.9C183.6 51.4 186.6 21.3 189.6 21.3C192.6 21.3 195.6 38.1 198.6 49.6C201.6 61.1 204.6 85.6 207.7 93.9C210.7 102.2 213.7 106.4 216.7 111.3C219.7 116.2 222.7 123.9 225.7 123.9C228.7 123.9 231.7 92 234.8 81.6C237.8 71.2 240.8 63 243.8 57C246.8 51 249.8 42.8 252.8 42.8C255.8 42.8 258.9 71.3 261.9 71.3C264.9 71.3 267.9 62.1 270.9 62.1C273.9 62.1 276.9 107 279.9 107C282.9 107 286 104.7 289 101.9C292 99 295 84 298 75.1L298 134L36 134Z" fill="url(#fade52)"/><path d="M36 134C39 121.9 42 105.7 45 97.7C48 89.7 51.1 79.9 54.1 79.9C57.1 79.9 60.1 97.6 63.1 105C66.1 112.4 69.1 120.7 72.1 124.9C75.1 129.1 78.2 134 81.2 134C84.2 134 87.2 116.3 90.2 116.3C93.2 116.3 96.2 120.8 99.2 120.8C102.3 120.8 105.3 100.5 108.3 91.8C111.3 83.2 114.3 68.3 117.3 68.3C120.3 68.3 123.3 83.1 126.3 83.1C129.4 83.1 132.4 53.6 135.4 53.6C138.4 53.6 141.4 67.4 144.4 77.3C147.4 87.3 150.4 112.5 153.4 117.3C156.5 122.1 159.5 126.1 162.5 126.1C165.5 126.1 168.5 97.9 171.5 87.6C174.5 77.4 177.5 72.4 180.6 61.9C183.6 51.4 186.6 21.3 189.6 21.3C192.6 21.3 195.6 38.1 198.6 49.6C201.6 61.1 204.6 85.6 207.7 93.9C210.7 102.2 213.7 106.4 216.7 111.3C219.7 116.2 222.7 123.9 225.7 123.9C228.7 123.9 231.7 92 234.8 81.6C237.8 71.2 240.8 63 243.8 57C246.8 51 249.8 42.8 252.8 42.8C255.8 42.8 258.9 71.3 261.9 71.3C264.9 71.3 267.9 62.1 270.9 62.1C273.9 62.1 276.9 107 279.9 107C282.9 107 286 104.7 289 101.9C292 99 295 84 298 75.1" fill="none" stroke="#ff6b35" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="298" cy="75.1" r="6" fill="#ffffff"/><circle cx="298" cy="75.1" r="4" fill="#ff6b35"/><g style="opacity: {{ g.rest }}"><text x="189.6" y="13.3" text-anchor="middle" font-size="12" font-weight="600" letter-spacing="0" fill="#1f1a17">39K</text></g></svg></sc-if>
+          <sc-if value="{{ g.cost }}" hint-placeholder-val="{{ false }}"><svg role="img" aria-label="Cost per day, last 30 days. Most: $0.2291, Wed, 9 Dec." width="304" height="156" viewBox="0 0 304 156" style="position: absolute; inset: 0"><path d="M36 134H298" stroke="rgba(31,26,23,0.1)"/><text x="28" y="138" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">$0</text><path d="M36 84.6H298" stroke="rgba(31,26,23,0.1)"/><text x="28" y="88.6" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">$0.10</text><path d="M36 35.3H298" stroke="rgba(31,26,23,0.1)"/><text x="28" y="39.3" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">$0.20</text><text x="36" y="152" text-anchor="start" font-size="11" letter-spacing="0" fill="#675d57">22 Nov</text><text x="119" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">1 Dec</text><text x="206.3" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">11 Dec</text><text x="298" y="152" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">Today</text><path d="M46.1 134V99.8q0 -3 3 -3h0q3 0 3 3V134ZM54.9 134V82.8q0 -3 3 -3h0q3 0 3 3V134ZM63.6 134V106.8q0 -3 3 -3h0q3 0 3 3V134ZM72.3 134V127.9q0 -3 3 -3h0q3 0 3 3V134ZM89.8 134V118.7q0 -3 3 -3h0q3 0 3 3V134ZM98.5 134V123.9q0 -3 3 -3h0q3 0 3 3V134ZM107.3 134V94.1q0 -3 3 -3h0q3 0 3 3V134ZM116 134V70.8q0 -3 3 -3h0q3 0 3 3V134ZM124.7 134V84.7q0 -3 3 -3h0q3 0 3 3V134ZM133.5 134V56.8q0 -3 3 -3h0q3 0 3 3V134ZM142.2 134V79.1q0 -3 3 -3h0q3 0 3 3V134ZM150.9 134V120q0 -3 3 -3h0q3 0 3 3V134ZM159.7 134V128.8q0 -3 3 -3h0q3 0 3 3V134ZM168.4 134V90.6q0 -3 3 -3h0q3 0 3 3V134ZM177.2 134V64.1q0 -3 3 -3h0q3 0 3 3V134ZM185.9 134V23.9q0 -3 3 -3h0q3 0 3 3V134ZM194.6 134V50.6q0 -3 3 -3h0q3 0 3 3V134ZM203.3 134V97.1q0 -3 3 -3h0q3 0 3 3V134ZM212.1 134V113.5q0 -3 3 -3h0q3 0 3 3V134ZM220.8 134V126.7q0 -3 3 -3h0q3 0 3 3V134ZM229.5 134V84.2q0 -3 3 -3h0q3 0 3 3V134ZM238.3 134V58.4q0 -3 3 -3h0q3 0 3 3V134ZM247 134V44.5q0 -3 3 -3h0q3 0 3 3V134ZM255.8 134V74.5q0 -3 3 -3h0q3 0 3 3V134ZM264.5 134V63.1q0 -3 3 -3h0q3 0 3 3V134ZM273.2 134V109.7q0 -3 3 -3h0q3 0 3 3V134ZM281.9 134V104.1q0 -3 3 -3h0q3 0 3 3V134ZM290.7 134V77.6q0 -3 3 -3h0q3 0 3 3V134Z" fill="#ff6b35" style="opacity: {{ g.dim }}"/><g style="opacity: {{ g.rest }}"><text x="188.8" y="12.9" text-anchor="middle" font-size="12" font-weight="600" letter-spacing="0" fill="#1f1a17">$0.23</text></g></svg></sc-if>
+          <sc-if value="{{ g.success }}" hint-placeholder-val="{{ false }}"><svg role="img" aria-label="Success rate per day, last 30 days. Lowest: 92.0%, Thu, 3 Dec." width="304" height="156" viewBox="0 0 304 156" style="position: absolute; inset: 0"><path d="M36 134H298" stroke="rgba(31,26,23,0.1)"/><text x="28" y="138" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">90%</text><path d="M36 76H298" stroke="rgba(31,26,23,0.1)"/><text x="28" y="80" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">95%</text><path d="M36 18H298" stroke="rgba(31,26,23,0.1)"/><text x="28" y="22" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">100%</text><text x="36" y="152" text-anchor="start" font-size="11" letter-spacing="0" fill="#675d57">22 Nov</text><text x="117.3" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">1 Dec</text><text x="207.7" y="152" text-anchor="middle" font-size="11" letter-spacing="0" fill="#675d57">11 Dec</text><text x="298" y="152" text-anchor="end" font-size="11" letter-spacing="0" fill="#675d57">Today</text><defs><linearGradient id="fade54" gradientUnits="userSpaceOnUse" x1="0" y1="18" x2="0" y2="134"><stop offset="0" stop-color="#ff6b35" stop-opacity="0.12"/><stop offset="1" stop-color="#ff6b35" stop-opacity="0.42"/></linearGradient></defs><path d="M45 18C48 40.7 51.1 86.2 54.1 86.2C57.1 86.2 60.1 18 63.1 18C66.1 18 69.1 18 72.1 18L72.1 18L45 18Z" fill="url(#fade54)"/><path d="M45 18C48 40.7 51.1 86.2 54.1 86.2C57.1 86.2 60.1 18 63.1 18C66.1 18 69.1 18 72.1 18" fill="none" stroke="#ff6b35" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M90.2 18C93.2 18 96.2 18 99.2 18C102.3 18 105.3 18 108.3 18C111.3 18 114.3 18 117.3 18C120.3 18 123.3 18 126.3 18C129.4 18 132.4 110.8 135.4 110.8C138.4 110.8 141.4 18 144.4 18C147.4 18 150.4 18 153.4 18C156.5 18 159.5 18 162.5 18C165.5 18 168.5 18 171.5 18C174.5 18 177.5 18 180.6 18C183.6 18 186.6 18 189.6 18C192.6 18 195.6 62.6 198.6 62.6C201.6 62.6 204.6 18 207.7 18C210.7 18 213.7 18 216.7 18C219.7 18 222.7 18 225.7 18C228.7 18 231.7 18 234.8 18C237.8 18 240.8 18 243.8 18C246.8 18 249.8 100.9 252.8 100.9C255.8 100.9 258.9 18 261.9 18C264.9 18 267.9 70.7 270.9 70.7C273.9 70.7 276.9 18 279.9 18C282.9 18 286 18 289 18C292 18 295 18 298 18L298 18L90.2 18Z" fill="url(#fade54)"/><path d="M90.2 18C93.2 18 96.2 18 99.2 18C102.3 18 105.3 18 108.3 18C111.3 18 114.3 18 117.3 18C120.3 18 123.3 18 126.3 18C129.4 18 132.4 110.8 135.4 110.8C138.4 110.8 141.4 18 144.4 18C147.4 18 150.4 18 153.4 18C156.5 18 159.5 18 162.5 18C165.5 18 168.5 18 171.5 18C174.5 18 177.5 18 180.6 18C183.6 18 186.6 18 189.6 18C192.6 18 195.6 62.6 198.6 62.6C201.6 62.6 204.6 18 207.7 18C210.7 18 213.7 18 216.7 18C219.7 18 222.7 18 225.7 18C228.7 18 231.7 18 234.8 18C237.8 18 240.8 18 243.8 18C246.8 18 249.8 100.9 252.8 100.9C255.8 100.9 258.9 18 261.9 18C264.9 18 267.9 70.7 270.9 70.7C273.9 70.7 276.9 18 279.9 18C282.9 18 286 18 289 18C292 18 295 18 298 18" fill="none" stroke="#ff6b35" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="298" cy="18" r="6" fill="#ffffff"/><circle cx="298" cy="18" r="4" fill="#ff6b35"/><g style="opacity: {{ g.rest }}"><text x="135.4" y="127.8" text-anchor="middle" font-size="12" font-weight="600" letter-spacing="0" fill="#1f1a17">92%</text></g></svg></sc-if>
+          <sc-if value="{{ g.line }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="304" height="156" viewBox="0 0 304 156" style="position: absolute; inset: 0"><path d="M0 18V134" stroke="#675d57" style="transform: translateX({{ g.x }}px)"/></svg></sc-if>
+          <sc-if value="{{ g.dot }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="304" height="156" viewBox="0 0 304 156" style="position: absolute; inset: 0"><g style="transform: translate({{ g.x }}px, {{ g.y }}px)"><circle r="7" fill="#ffffff"/><circle r="5" fill="#ff6b35"/></g></svg></sc-if>
+          <sc-if value="{{ g.bar }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="304" height="156" viewBox="0 0 304 156" style="position: absolute; inset: 0; clip-path: inset(0 {{ g.to }}px 0 {{ g.from }}px)"><path d="M46.1 134V99.8q0 -3 3 -3h0q3 0 3 3V134ZM54.9 134V82.8q0 -3 3 -3h0q3 0 3 3V134ZM63.6 134V106.8q0 -3 3 -3h0q3 0 3 3V134ZM72.3 134V127.9q0 -3 3 -3h0q3 0 3 3V134ZM89.8 134V118.7q0 -3 3 -3h0q3 0 3 3V134ZM98.5 134V123.9q0 -3 3 -3h0q3 0 3 3V134ZM107.3 134V94.1q0 -3 3 -3h0q3 0 3 3V134ZM116 134V70.8q0 -3 3 -3h0q3 0 3 3V134ZM124.7 134V84.7q0 -3 3 -3h0q3 0 3 3V134ZM133.5 134V56.8q0 -3 3 -3h0q3 0 3 3V134ZM142.2 134V79.1q0 -3 3 -3h0q3 0 3 3V134ZM150.9 134V120q0 -3 3 -3h0q3 0 3 3V134ZM159.7 134V128.8q0 -3 3 -3h0q3 0 3 3V134ZM168.4 134V90.6q0 -3 3 -3h0q3 0 3 3V134ZM177.2 134V64.1q0 -3 3 -3h0q3 0 3 3V134ZM185.9 134V23.9q0 -3 3 -3h0q3 0 3 3V134ZM194.6 134V50.6q0 -3 3 -3h0q3 0 3 3V134ZM203.3 134V97.1q0 -3 3 -3h0q3 0 3 3V134ZM212.1 134V113.5q0 -3 3 -3h0q3 0 3 3V134ZM220.8 134V126.7q0 -3 3 -3h0q3 0 3 3V134ZM229.5 134V84.2q0 -3 3 -3h0q3 0 3 3V134ZM238.3 134V58.4q0 -3 3 -3h0q3 0 3 3V134ZM247 134V44.5q0 -3 3 -3h0q3 0 3 3V134ZM255.8 134V74.5q0 -3 3 -3h0q3 0 3 3V134ZM264.5 134V63.1q0 -3 3 -3h0q3 0 3 3V134ZM273.2 134V109.7q0 -3 3 -3h0q3 0 3 3V134ZM281.9 134V104.1q0 -3 3 -3h0q3 0 3 3V134ZM290.7 134V77.6q0 -3 3 -3h0q3 0 3 3V134Z" fill="#ff6b35"/></svg></sc-if>
+          <input type="range" min="0" max="29" step="1" value="{{ g.at }}" onChange="{{ g.slide }}" onFocus="{{ g.focus }}" aria-label="Day" aria-valuetext="{{ g.spoken }}" style="position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none">
+          <div onPointerMove="{{ g.move }}" onPointerDown="{{ g.move }}" onPointerLeave="{{ g.leave }}" style="position: absolute; inset: 0; touch-action: pan-y"></div>
+        </div>
+      </div>
+    </section>
+    <p style="margin: 0; font-size: 12px; line-height: 16px; color: #675d57">Tokens and pricing are approximate.</p>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <a href="ScanLiveLight.html" aria-label="Pair a new terminal" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 48px; margin: 0; padding: 0 10px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #f5f0eb; color: #1f1a17; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1f1a17" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none; margin-right: 8px"><path d="M4.5 3.5h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM14.5 3.5h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM4.5 13.5h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM7 7h.01M17 7h.01M7 17h.01M13.5 13.5h3.5v3.5M20.5 13.5v3M13.5 17.5v3M17 20.5h3.5v-.5"/></svg>
+          Pair
+        </a>
+        <a href="OverviewPausedLight.html" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 48px; margin: 0; padding: 0 10px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; background: #f5f0eb; color: #1f1a17; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Pause</a>
+        <a href="StoppedLight.html" style="display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 12px; background: #dc2626; color: #ffffff; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">Kill</a>
+      </div>
+      <p style="margin: 0; font-size: 12px; line-height: 16px; color: #675d57">Kill stops the agent, ends the pairing and turns FSB off in Accessibility.</p>
+    </div>
+  </main>
+  <nav style="flex: none; display: flex; gap: 8px; height: 80px; background: #ffffff">
+    <a href="OverviewBoundLight.html" aria-current="page" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px; background: #ffe6d9">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#873811" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM14 4h6v4h-6zM4 20h6v-4H4z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #625b71">Overview</span>
+    </a>
+    <a href="SessionsLight.html" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px; position: relative; left: -0.6px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#675d57" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #675d57">Sessions</span>
+    </a>
+    <a href="RulesLight.html" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px; position: relative; left: -0.4px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#675d57" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #675d57">Safeguard</span>
+    </a>
+    <a href="VaultLockedLight.html" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 50px; height: 24px; border-radius: 12px">
+        <svg aria-hidden="true" width="18" height="16" viewBox="0 0 576 512" fill="#675d57"><path d="M64 0C28.7 0 0 28.7 0 64L0 416c0 35.3 28.7 64 64 64l16 0 16 32 64 0 16-32 224 0 16 32 64 0 16-32 16 0c35.3 0 64-28.7 64-64l0-352c0-35.3-28.7-64-64-64L64 0zM224 320a80 80 0 1 0 0-160 80 80 0 1 0 0 160zm0-240a160 160 0 1 1 0 320 160 160 0 1 1 0-320zM480 221.3L480 336c0 8.8-7.2 16-16 16s-16-7.2-16-16l0-114.7c-18.6-6.6-32-24.4-32-45.3c0-26.5 21.5-48 48-48s48 21.5 48 48c0 20.9-13.4 38.7-32 45.3z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #675d57">Vault</span>
+    </a>
+    <a href="SettingsLight.html" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#675d57" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #675d57">Settings</span>
+    </a>
+  </nav>
+</div>
+</template>
+<script src="assets/run.js"></script>
+<script>
+const GRAPH = {"when":["Sun, 22 Nov","Mon, 23 Nov","Tue, 24 Nov","Wed, 25 Nov","Thu, 26 Nov","Fri, 27 Nov","Sat, 28 Nov","Sun, 29 Nov","Mon, 30 Nov","Tue, 1 Dec","Wed, 2 Dec","Thu, 3 Dec","Fri, 4 Dec","Sat, 5 Dec","Sun, 6 Dec","Mon, 7 Dec","Tue, 8 Dec","Wed, 9 Dec","Thu, 10 Dec","Fri, 11 Dec","Sat, 12 Dec","Sun, 13 Dec","Mon, 14 Dec","Tue, 15 Dec","Wed, 16 Dec","Thu, 17 Dec","Fri, 18 Dec","Sat, 19 Dec","Sun, 20 Dec","Mon, 21 Dec"],"tokens":{"name":"Tokens per day","all":"Average 15,421","x":[36,45,54.1,63.1,72.1,81.2,90.2,99.2,108.3,117.3,126.3,135.4,144.4,153.4,162.5,171.5,180.6,189.6,198.6,207.7,216.7,225.7,234.8,243.8,252.8,261.9,270.9,279.9,289,298],"y":[134,97.7,79.9,105,124.9,134,116.3,120.8,91.8,68.3,83.1,53.6,77.3,117.3,126.1,87.6,61.9,21.3,49.6,93.9,111.3,123.9,81.6,57,42.8,71.3,62.1,107,101.9,75.1],"say":["0 tokens","12,523 tokens","18,667 tokens","10,007 tokens","3,141 tokens","0 tokens","6,105 tokens","4,559 tokens","14,538 tokens","22,665 tokens","17,556 tokens","27,725 tokens","19,536 tokens","5,762 tokens","2,719 tokens","15,985 tokens","24,875 tokens","38,862 tokens","29,099 tokens","13,833 tokens","7,837 tokens","3,467 tokens","18,060 tokens","26,556 tokens","31,437 tokens","21,618 tokens","24,796 tokens","9,301 tokens","11,082 tokens","20,311 tokens"]},"cost":{"name":"Cost per day","all":"Average $0.0917","x":[40.4,49.1,57.8,66.6,75.3,84,92.8,101.5,110.2,119,127.7,136.4,145.2,153.9,162.6,171.4,180.1,188.8,197.6,206.3,215,223.8,232.5,241.2,250,258.7,267.4,276.2,284.9,293.6],"y":[134,96.8,79.9,103.8,125,134,115.8,121,91.1,67.8,81.7,53.9,76.2,117.1,125.8,87.6,61.1,20.9,47.6,94.2,110.5,123.8,81.3,55.4,41.6,71.5,60.1,106.7,101.1,74.7],"say":["$0.0000","$0.0753","$0.1097","$0.0612","$0.0183","$0.0000","$0.0370","$0.0264","$0.0869","$0.1341","$0.1059","$0.1623","$0.1171","$0.0343","$0.0166","$0.0939","$0.1476","$0.2291","$0.1750","$0.0807","$0.0476","$0.0207","$0.1068","$0.1592","$0.1872","$0.1266","$0.1496","$0.0552","$0.0667","$0.1201"],"bar":1},"success":{"name":"Success rate per day","all":"7 calls failed","x":[36,45,54.1,63.1,72.1,81.2,90.2,99.2,108.3,117.3,126.3,135.4,144.4,153.4,162.5,171.5,180.6,189.6,198.6,207.7,216.7,225.7,234.8,243.8,252.8,261.9,270.9,279.9,289,298],"y":[null,18,86.2,18,18,null,18,18,18,18,18,110.8,18,18,18,18,18,18,62.6,18,18,18,18,18,100.9,18,70.7,18,18,18],"say":["No calls","100.0%","94.1%","100.0%","100.0%","No calls","100.0%","100.0%","100.0%","100.0%","100.0%","92.0%","100.0%","100.0%","100.0%","100.0%","100.0%","100.0%","96.2%","100.0%","100.0%","100.0%","100.0%","100.0%","92.9%","100.0%","95.5%","100.0%","100.0%","100.0%"]}};
+class Component extends DCLogic {
+state = { m: 'tokens', i: -1 };
+renderVals() {
+const { m, i } = this.state, d = GRAPH[m], on = i >= 0, last = 29;
+const open = k => () => this.setState({ m: k, i: -1 });
+const pick = k => { const j = Math.max(0, Math.min(last, k)); if (j !== this.state.i) this.setState({ i: j }); };
+const ink = k => k === m ? '#1f1a17' : '#675d57', under = k => k === m ? '#af4016' : 'transparent';
+return { g: {
+tokens: m === 'tokens', toTokens: open('tokens'), inkTokens: ink('tokens'), underTokens: under('tokens'),
+cost: m === 'cost', toCost: open('cost'), inkCost: ink('cost'), underCost: under('cost'),
+success: m === 'success', toSuccess: open('success'), inkSuccess: ink('success'), underSuccess: under('success'),
+left: on ? GRAPH.when[i] : d.name, right: on ? d.say[i] : d.all,
+line: on && !d.bar, dot: on && !d.bar && d.y[i] !== null, bar: on && !!d.bar, from: d.x[Math.max(i, 0)] - 4.4, to: 304 - d.x[Math.max(i, 0)] - 4.4, x: d.x[Math.max(i, 0)], y: d.y[Math.max(i, 0)],
+dim: on ? 0.35 : 1, rest: on ? 0 : 1, at: on ? i : last, spoken: on ? GRAPH.when[i] + ': ' + d.say[i] : d.name,
+slide: e => pick(Number(e.target.value)),
+focus: () => { if (i < 0) pick(last); },
+move: e => { const b = e.currentTarget.getBoundingClientRect(), px = (e.clientX - b.left) / b.width * 304; pick(Math.round((px - d.x[0]) / (d.x[last] - d.x[0]) * last)); },
+leave: e => { if (e.pointerType === 'mouse') this.setState({ i: -1 }); },
+} };
+}
+}
+runScreen(Component);
+</script>
+</body>
+</html>
