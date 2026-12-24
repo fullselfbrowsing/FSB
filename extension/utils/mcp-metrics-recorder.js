@@ -230,6 +230,70 @@ function _withRecordLock(fn) {
   return next;
 }
 
+// Rows waiting for the next write, and that write's promise. The stored list
+// is read and rewritten whole, which costs more the longer it is: about
+// 100 ms at 1,500 rows, during which Chrome answers the extension's other
+// calls late (open_tab took 250 ms instead of 90). So rows that arrive while
+// a write is in flight leave together in the one after it, and a burst of
+// calls leaves the storage alone between writes for ten times as long as the
+// last write took, two seconds at most: the list costs a tenth of the time
+// whatever its length. A row that arrives after a quiet spell is written at
+// once, as before.
+var _pendingRows = [];
+var _pendingWrite = null;
+var _lastWriteMs = 0;
+var _lastWriteEndedAt = 0;
+// A test seam as well (module.exports._writeRest).
+var _writeRest = { factor: 10, capMs: 2000 };
+
+function _clock() {
+  return (typeof performance !== 'undefined' && performance && typeof performance.now === 'function')
+    ? performance.now() : Date.now();
+}
+
+function _appendRow(storage, row) {
+  _pendingRows.push(row);
+  if (!_pendingWrite) {
+    _pendingWrite = _withRecordLock(async function () {
+      var rest = Math.min(_writeRest.capMs, _lastWriteMs * _writeRest.factor) - (_clock() - _lastWriteEndedAt);
+      if (rest > 0) await new Promise(function (resolve) { setTimeout(resolve, rest); });
+      // Taken after the rest, so the rows that arrived during it leave now.
+      var rows = _pendingRows;
+      _pendingRows = [];
+      _pendingWrite = null;
+      var startedAt = _clock();
+      try {
+        var existing = await storage.get([FSB_USAGE_DATA_KEY]);
+        var arr = (existing && Array.isArray(existing[FSB_USAGE_DATA_KEY])) ? existing[FSB_USAGE_DATA_KEY] : [];
+        for (var i = 0; i < rows.length; i++) arr.push(rows[i]);
+        var write = {};
+        write[FSB_USAGE_DATA_KEY] = arr;
+        await storage.set(write);
+      } finally {
+        _lastWriteEndedAt = _clock();
+        _lastWriteMs = _lastWriteEndedAt - startedAt;
+      }
+
+      // Fire-and-forget broadcast, one per row, so the Control Panel hero
+      // refresh listener re-renders (extension/ui/options.js).
+      for (var j = 0; j < rows.length; j++) {
+        try {
+          if (typeof chrome !== 'undefined' && chrome && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+            var sendResult = chrome.runtime.sendMessage({ type: 'ANALYTICS_UPDATE' });
+            if (sendResult && typeof sendResult.catch === 'function') {
+              sendResult.catch(function () { /* no listeners is fine */ });
+            }
+          }
+        } catch (_broadcastErr) {
+          // Sending without listeners throws synchronously in some chrome
+          // versions; swallow silently per fire-and-forget contract.
+        }
+      }
+    });
+  }
+  return _pendingWrite;
+}
+
 /**
  * Record a single MCP tool dispatch.
  *
@@ -361,31 +425,10 @@ async function recordDispatch(input) {
     // Serialised via `_withRecordLock` so two concurrent recordDispatch()
     // calls cannot interleave their get->push->set cycles (which would
     // silently lose the second writer's row). The broadcast stays INSIDE
-    // the locked region, AFTER the set, so the Control Panel hero
-    // re-render order matches storage-write order per row (a row reaches
-    // storage immediately before its matching ANALYTICS_UPDATE fires).
-    await _withRecordLock(async function () {
-      var existing = await storage.get([FSB_USAGE_DATA_KEY]);
-      var arr = (existing && Array.isArray(existing[FSB_USAGE_DATA_KEY])) ? existing[FSB_USAGE_DATA_KEY] : [];
-      arr.push(row);
-      var write = {};
-      write[FSB_USAGE_DATA_KEY] = arr;
-      await storage.set(write);
-
-      // Fire-and-forget broadcast so the Control Panel hero refresh listener
-      // re-renders (existing handler at extension/ui/options.js:567-585).
-      try {
-        if (typeof chrome !== 'undefined' && chrome && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-          var sendResult = chrome.runtime.sendMessage({ type: 'ANALYTICS_UPDATE' });
-          if (sendResult && typeof sendResult.catch === 'function') {
-            sendResult.catch(function () { /* no listeners is fine */ });
-          }
-        }
-      } catch (_broadcastErr) {
-        // Sending without listeners throws synchronously in some chrome
-        // versions; swallow silently per fire-and-forget contract.
-      }
-    });
+    // the locked region, AFTER the set, so a row reaches storage before its
+    // matching ANALYTICS_UPDATE fires. Rows that meet a write in flight
+    // share the next one (_appendRow).
+    await _appendRow(storage, row);
   } catch (outerErr) {
     // Whole-body safety net -- never throw out of the recorder. Best-effort
     // diagnostic at console.debug only so we never spam the SW console on
@@ -412,13 +455,14 @@ globalThis.fsbMcpMetricsRecorder = {
 };
 
 // Node CommonJS surface for the test harness at tests/mcp-metrics-recorder.test.js.
-// Same surface plus the _setStorageShim test seam.
+// Same surface plus the _setStorageShim and _writeRest test seams.
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     recordDispatch: recordDispatch,
     MCP_TOOL_TOKEN_HEURISTICS: MCP_TOOL_TOKEN_HEURISTICS,
     _estimateTokensForTool: _estimateTokensForTool,
     _setStorageShim: _setStorageShim,
+    _writeRest: _writeRest,
     FSB_USAGE_DATA_KEY: FSB_USAGE_DATA_KEY
   };
 }
