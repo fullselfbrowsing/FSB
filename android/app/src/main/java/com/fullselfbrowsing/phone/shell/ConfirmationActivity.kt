@@ -37,7 +37,7 @@ class ConfirmationActivity : ComponentActivity() {
         val generation = intent.getLongExtra(GENERATION, -1L)
         val service = PhoneAccessibilityService.active
         if (id == null || service == null || ConfirmationGate.process.promptId != id ||
-            service.bridge.connectionGeneration != generation
+            service.bridge.driver != generation
         ) {
             finish()
             return

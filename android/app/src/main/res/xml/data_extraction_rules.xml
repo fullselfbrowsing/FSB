@@ -19,6 +19,8 @@
     - phone-telemetry.xml: the random install id of the anonymous usage reports, and counts not sent yet. The id belongs
       to this phone, and a new phone is a new install.
     - phone-update.xml: which version of FSB this phone brought, tried and was told of. The download is in no_backup.
+    - openrouter.xml: the owner's OpenRouter key, sealed by a Keystore key that never leaves this phone, and the models they
+      chose. A copy could never be opened.
     backup_rules.xml holds the same list for Android 11.
 -->
 <data-extraction-rules>
@@ -37,6 +39,7 @@
         <exclude domain="sharedpref" path="protected-session.xml" />
         <exclude domain="sharedpref" path="phone-telemetry.xml" />
         <exclude domain="sharedpref" path="phone-update.xml" />
+        <exclude domain="sharedpref" path="openrouter.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="recordings" />
@@ -53,5 +56,6 @@
         <exclude domain="sharedpref" path="protected-session.xml" />
         <exclude domain="sharedpref" path="phone-telemetry.xml" />
         <exclude domain="sharedpref" path="phone-update.xml" />
+        <exclude domain="sharedpref" path="openrouter.xml" />
     </device-transfer>
 </data-extraction-rules>

@@ -1,0 +1,329 @@
+package com.fullselfbrowsing.phone.autopilot
+
+import android.content.Context
+import android.media.AudioManager
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.SystemClock
+import com.fullselfbrowsing.phone.bridge.BridgeClient
+import com.fullselfbrowsing.phone.shell.HandsetState
+import com.fullselfbrowsing.phone.voice.Asker
+import com.fullselfbrowsing.phone.voice.Heard
+import com.fullselfbrowsing.phone.voice.Later
+import com.fullselfbrowsing.phone.voice.Microphone
+import com.fullselfbrowsing.phone.voice.Pending
+import com.fullselfbrowsing.phone.voice.Transcription
+import com.fullselfbrowsing.phone.voice.VoiceHost
+import com.fullselfbrowsing.phone.voice.VoiceService
+import com.fullselfbrowsing.phone.voice.VoiceSession
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/** The accessibility service, as the voice autopilot needs it. Each may be called from any thread. */
+internal interface VoicePhone {
+    val context: Context
+    val bridge: BridgeClient
+    /** The app in front, as its name and package, or nothing when the owner's rules do not let it be named. */
+    fun front(): String
+    /** Whether [ref], or without one the focused field, takes a secret of the user's. */
+    fun secretAt(ref: String?): Boolean
+    /** Whether the user's touch has paused FSB, and the end of that. */
+    fun paused(): Boolean
+    fun goOn()
+    /** A task of the autopilot begins, with a recording of its own, and ends, with nothing left waiting for it. */
+    fun taskBegins()
+    fun taskEnds()
+    /** Ends a gesture under way and an approval that is open. */
+    fun letGo()
+    /** The voice went on or off, or what the pill shows changed. */
+    fun changed()
+    fun show(face: VoiceFace?)
+    /** A line for the debug log. It never has a word that was spoken. */
+    fun log(line: String)
+}
+
+/**
+ * The voice autopilot (Phase 14): from a tap on the waveform until one Stop it listens, and works on this phone for whom
+ * it hears, with the owner's own model and with no terminal. It joins the microphone, the words ([VoiceHost],
+ * [VoiceSession]), the tasks ([SpokenTasks]) and the pill ([VoiceFaces]).
+ *
+ * While it is on it holds the phone, so a terminal's agent waits; it does not start while one of them works. Locking the
+ * phone ends it, and it never wakes or unlocks one.
+ */
+internal class VoiceAutopilot(private val phone: VoicePhone) {
+    /** Made with the first tap on the waveform. Before that nothing here has anything to do. */
+    private val lazyThread = lazy { HandlerThread("fsb-voice").apply { start() } }
+    private val handler by lazy { Handler(lazyThread.value.looper) }
+    /** Of the voice's thread. */
+    private var talk: Talk? = null
+    @Volatile private var closed = false
+
+    /** The waveform was tapped, and the microphone's service is in the foreground. */
+    fun start() = post(first = true) {
+        if (closed || talk?.on == true) return@post
+        talk?.leave()
+        val account = OpenRouterAccount.of(phone.context)
+        val state = account.state()
+        val key = if (state.voice) account.key() else null
+        val made = Talk(state, key.orEmpty())
+        talk = made
+        made.begin(
+            when {
+                key == null -> Ending.KEY
+                !phone.bridge.holdLocal(AGENT) -> Ending.PHONE
+                else -> null
+            },
+        )
+    }
+
+    /** The one Stop: it ends the task and the voice. */
+    fun stop() = post { talk?.stop() }
+
+    /** The phone locked: as [stop], and nothing is shown of it. */
+    fun cut() = post { talk?.run { stop(); leave() } }
+
+    /** The microphone's service is gone, and with it the microphone. A task at work goes on. */
+    fun unheld() = post { talk?.lost() }
+
+    /** The user's touch paused FSB, or that is over. */
+    fun paused(on: Boolean) = post { talk?.paused(on) }
+
+    /** The user is done with the answer on the pill. */
+    fun read() = post { talk?.read() }
+
+    /** What the microphone hears. */
+    fun hear(frame: FloatArray) = post { talk?.hear(frame) }
+
+    /** Kill, and the end of the service: as [cut], for good. */
+    fun close() {
+        if (closed) return
+        cut()
+        closed = true
+        if (lazyThread.isInitialized()) lazyThread.value.quitSafely()
+    }
+
+    private fun post(first: Boolean = false, work: () -> Unit) {
+        if (!closed && (first || lazyThread.isInitialized())) handler.post(work)
+    }
+
+    /** From one tap on the waveform to its Stop. */
+    private inner class Talk(state: OpenRouterAccount.State, key: String) : TaskPhone {
+        /** It listens, or a task works. */
+        var on = false
+            private set
+        private var listening = false
+        private val faces = VoiceFaces(SystemClock::uptimeMillis)
+        private val redraw = Runnable { draw() }
+
+        private val chat = OpenRouterChat(OpenRouterApi.client, key, state.model.id)
+        private val sorter = OpenRouterChat(OpenRouterApi.client, key, state.model.id, retries = 0)
+        private val table by lazy { AutopilotTools(phone.context.assets.open(AutopilotTools.ASSET).bufferedReader().use { it.readText() }) }
+        private val limits = RunLimits(windowTokens = state.model.window.takeIf { it > 0 } ?: RunLimits().windowTokens, images = state.model.images)
+
+        /** The tasks, one after another, and their calls to the phone, the same. */
+        private val work = Executors.newSingleThreadExecutor { Thread(it, "fsb-autopilot") }
+        private val calls = Executors.newSingleThreadExecutor { Thread(it, "fsb-autopilot-phone") }
+        private val asks = Executors.newCachedThreadPool { Thread(it, "fsb-voice-ask") }
+        private var sent = 0
+
+        private val tasks = SpokenTasks(
+            phone = this,
+            show = Drawn(faces),
+            loop = { task, speaking, earlier, hands, show ->
+                AutopilotLoop(chat, hands, table, limits, task, speaking, earlier, show, log = phone::log, agent = AGENT)
+            },
+            aside = { work.execute(it) },
+            post = { again(it) },
+            rested = { if (!listening) over() },
+            clock = SystemClock::uptimeMillis,
+        )
+
+        private val session = VoiceSession(
+            work = tasks,
+            asker = Asker { system, text, done ->
+                val halt = Halt()
+                asks.execute {
+                    val request = ChatRequest(system, listOf(Message.User(text)), maxTokens = VoiceSession.SORT_TOKENS, reasons = false)
+                    val line = (sorter.ask(request, VoiceSession.SORT_MS, halt) as? ChatReply.Said)?.message?.text
+                    again { if (!halt.halted) done(line) }
+                }
+                Pending { halt.halt() }
+            },
+            later = Later { ms, then ->
+                val due = Runnable { then() }
+                handler.postDelayed(due, ms)
+                Pending { handler.removeCallbacks(due) }
+            },
+            playing = { phone.context.getSystemService(AudioManager::class.java)?.isMusicActive == true },
+            log = phone::log,
+            hearing = { faces.hearing(it); draw() },
+            ended = { why, reason -> deaf(reason ?: why.takeUnless { it == VoiceSession.BYE || it == VoiceSession.IDLE }) },
+        )
+
+        private val host = VoiceHost(
+            languages = phone.context.resources.configuration.locales.let { all -> (0 until all.size()).map { all[it].language } },
+            transcriber = Transcription(OpenRouterApi.client, key, state.voiceModel.id, post = { again(it) }),
+            tell = session::heard,
+        )
+
+        private val microphone = Microphone(
+            onFrame = ::hears,
+            onSilenced = { away -> again { faces.silenced(away); draw() } },
+            onLost = { again { lost() } },
+        )
+
+        private fun hears(frame: FloatArray) = this@VoiceAutopilot.hear(frame)
+
+        /** [post] on the voice's thread, for as long as this talk is the one there is. */
+        private fun again(then: () -> Unit) = post { if (talk === this) then() }
+
+        /** Begins to listen, or says [problem] and ends. */
+        fun begin(problem: String?) {
+            on = true
+            listening = true
+            HandsetState.voiceOn.value = true
+            phone.goOn()
+            when {
+                problem != null -> deaf(problem)
+                !microphone.open() -> deaf(NO_MICROPHONE)
+                else -> phone.log("voice on")
+            }
+            phone.changed()
+            draw()
+        }
+
+        fun hear(frame: FloatArray) {
+            if (listening) host.frame(frame)
+        }
+
+        fun lost() {
+            if (listening) session.heard(Heard.Closed(NO_MICROPHONE, null))
+        }
+
+        fun paused(now: Boolean) {
+            faces.paused(now)
+            draw()
+        }
+
+        fun read() {
+            faces.read()
+            draw()
+        }
+
+        fun stop() {
+            if (!on) return
+            session.stop()
+            deaf(null)
+            if (tasks.busy) tasks.stop() else faces.stopped()
+            over()
+            draw()
+        }
+
+        /** The microphone closes, and a task at work goes on. [why] is for the pill, or null when nothing needs saying. */
+        private fun deaf(why: String?) {
+            if (!listening) return
+            listening = false
+            microphone.close()
+            host.close()
+            faces.closed(why)
+            phone.log("voice off")
+            VoiceService.end(phone.context)
+            if (!tasks.busy) over()
+            draw()
+        }
+
+        /** Nothing listens and nothing works: the phone is free, and the pill leaves once it has been read. */
+        private fun over() {
+            if (!on) return
+            on = false
+            // After the task that may still be letting go, and not under a talk that has begun since.
+            work.execute {
+                post {
+                    if (talk?.on == true) return@post
+                    phone.bridge.releaseLocal()
+                    phone.changed()
+                }
+            }
+            work.shutdown()
+            calls.shutdown()
+            HandsetState.voiceOn.value = false
+            phone.changed()
+        }
+
+        /** The pill goes at once. */
+        fun leave() {
+            if (on || talk !== this) return
+            talk = null
+            handler.removeCallbacks(redraw)
+            phone.show(null)
+            asks.shutdownNow()
+        }
+
+        private fun draw() {
+            if (talk !== this) return
+            handler.removeCallbacks(redraw)
+            val (face, until) = faces.view()
+            if (face == null && !on) return leave()
+            phone.show(face)
+            if (until != null) handler.postAtTime(redraw, until)
+        }
+
+        // ---- the phone, for its tasks ----
+        override fun take(): PhoneHands? {
+            val mine = BridgeHands(
+                aside = { calls.execute(it) }, handle = phone.bridge::runLocal, frontApp = phone::front, secretAt = phone::secretAt,
+                paused = phone::paused, clock = SystemClock::elapsedRealtime,
+            )
+            if (!phone.bridge.openLocal(mine::answered)) return null
+            phone.taskBegins()
+            return mine
+        }
+
+        /** After the call that may still be under way, so that the next task finds the phone free. */
+        override fun leave(ending: Ending?) {
+            val done = calls.submit {
+                try {
+                    if (ending != null) phone.bridge.runLocal(told(ending))
+                } finally {
+                    phone.taskEnds()
+                    phone.bridge.closeLocal()
+                }
+            }
+            runCatching { done.get(LEAVE_MS, TimeUnit.MILLISECONDS) }
+        }
+
+        private fun told(ending: Ending): String {
+            val name = when (ending.outcome) {
+                Ending.Outcome.SUCCESS -> "complete_task"
+                Ending.Outcome.PARTIAL, Ending.Outcome.STOPPED -> "partial_task"
+                Ending.Outcome.FAILED -> "fail_task"
+            }
+            sent += 1
+            return table.frame("$AGENT-end-$sent", ToolCall("", name, org.json.JSONObject()), AGENT, AutopilotLoop.CLIENT)
+        }
+
+        override fun letGo() = phone.letGo()
+        override fun goOn() = phone.goOn()
+
+        /** What the tasks show, drawn at once. */
+        private inner class Drawn(private val faces: VoiceFaces) : TaskShow {
+            private fun shown(change: () -> Unit) { change(); draw() }
+            override fun said(text: String) = shown { faces.said(text) }
+            override fun began(at: Long) = shown { faces.began(at) }
+            override fun step(step: Step) = shown { faces.step(step) }
+            override fun took(note: String) = shown { faces.took(note) }
+            override fun queued() = shown { faces.queued() }
+            override fun ended(ending: Ending) = shown { faces.ended(ending) }
+            override fun dropped() = shown { faces.dropped() }
+            override fun stopped() = shown { faces.stopped() }
+        }
+    }
+
+    companion object {
+        /** The agent's id in the frames of the autopilot, which no server gives out. */
+        const val AGENT = "fsb-voice"
+        /** The microphone cannot be had: the permission is gone, or Android took it away. */
+        const val NO_MICROPHONE = "microphone"
+        private const val LEAVE_MS = 30_000L
+    }
+}

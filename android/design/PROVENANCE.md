@@ -146,4 +146,10 @@ The Font Awesome icons are Font Awesome Free, by Fonticons, Inc., CC BY 4.0 (`ic
 - `voice/app/`: the 26 app screens it adds or changes, dark as `<Name>.dc.html` and light as `<Name>Light.dc.html`: Agent and safety with its API and Voice mode cards, the OpenRouter page, the two model lists, and the notification.
 - `voice/README.md`: the design's own notes on behaviour.
 
+Its icons are drawables of their own, each with the design's path:
+
+- `ic_openrouter`: OpenRouter's mark, on the API card and the sign-in. It is OpenRouter's own, shown to name the service.
+- `ic_refresh`: the owner's refresh, beside "All models".
+- `ic_waveform` and `ic_voice_stop`: the notification's voice button, over `notification_voice`, the brand gradient.
+
 The files are byte for byte from the zip and nothing in the app loads them. Every size, colour and word is inline, at 1 px for 1 dp on a 384 x 832 dp screen. Left out: the pictures, the zip's `index.html`, the two `canvas.json`, the fonts, which `settings/html/assets/` already has, and `support.js`, the design tool's own runtime, whose licence the zip does not state. Without it a page shows its source, not the screen. To see the screens, open the zip's `index.html`.

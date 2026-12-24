@@ -169,8 +169,9 @@ internal class AutopilotTools(table: String) {
      * pair a phone, so advice that needs one of those becomes "end the task and say so".
      */
     internal fun hint(code: String, advice: String): String {
-        val own = HINTS[code]
         val general = ResultWords.wordsFor(code).next
+        // A code can come with advice for one case of it, as `confirmation_pending` does under FSB's own screen. That stands.
+        val own = HINTS[code]?.takeIf { advice.isEmpty() || advice.startsWith(general) }
         // What the phone found for this one call, such as the options of a list, stands after the general advice.
         val found = if (advice.startsWith(general)) advice.removePrefix(general).trim() else ""
         val parts = if (own != null) listOf(own, found) else {

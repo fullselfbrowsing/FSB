@@ -7,6 +7,7 @@ import android.content.SharedPreferences
 import android.graphics.Canvas
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -14,6 +15,9 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import com.fullselfbrowsing.phone.autopilot.VoiceFace
 import com.fullselfbrowsing.phone.record.RecordedPill
 import com.fullselfbrowsing.phone.shell.FsbTokens
 import com.fullselfbrowsing.phone.shell.HandsetState
@@ -70,6 +74,14 @@ class OverlayBadge {
     @Volatile private var suppressed = false
     /** Up while the agent works on a phone FSB woke: the pill and its drag window stand down for it. */
     @Volatile private var locked: LockedFace? = null
+    /** Up while the voice autopilot is on, in the pill's place (main thread). */
+    private var voicePill: VoicePill? = null
+    /** Where the voice pill takes a touch at rest, in screen pixels (main thread). */
+    private var voiceTarget: Rect? = null
+    /** Who hears of a touch on the voice pill. */
+    internal var voiceTouches: VoiceTouches? = null
+    @Volatile private var voiceAside = false
+    @Volatile private var shadeOpen = false
     private var prefListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private val main by lazy { Handler(Looper.getMainLooper()) }
     private val wake = Runnable { render() }
@@ -144,9 +156,63 @@ class OverlayBadge {
     /** The phone locked: the overlay leaves for good, not only while the lock screen is up. The next action brings it back. */
     internal fun rest() = change { session.rest() }
 
-    fun suppress(value: Boolean) {
+    /**
+     * Holds the overlay back, as over FSB's own screens. The voice pill has the only Stop there, so it leaves only for
+     * what [voice] names: the approval sheet and the lock screen.
+     */
+    fun suppress(value: Boolean, voice: Boolean = value) {
         suppressed = value
+        voiceAside = voice
         refresh()
+        main.post { voicePill?.standAside(voiceAside) }
+    }
+
+    /**
+     * What the voice autopilot shows, or null once it is over. Its pill stands in for the status pill, which an agent's
+     * calls would bring up, and the glow stays with those calls.
+     */
+    internal fun voice(face: VoiceFace?) {
+        main.post {
+            val pill = voicePill ?: (if (face == null) null else raiseVoice()) ?: return@post
+            pill.show(face)
+        }
+    }
+
+    /** The voice pill is up, so whoever opens the notifications gets a look at them ([shade]). */
+    internal val voiceUp: Boolean get() = voicePill != null
+
+    /** The notifications are open, or closed again. */
+    internal fun shade(open: Boolean) {
+        shadeOpen = open
+        main.post { voicePill?.shade(shadeOpen) }
+    }
+
+    private fun raiseVoice(): VoicePill? {
+        val wm = manager ?: return null
+        val touches = voiceTouches ?: return null
+        val made = VoicePill(pill?.context ?: return null, touches)
+        made.standAside(voiceAside)
+        made.shade(shadeOpen)
+        made.onTarget = { rect ->
+            voiceTarget = rect
+            updateHandle()
+        }
+        made.onGone = { if (voicePill === made) lowerVoice() }
+        wm.addView(made, overlay(-1, -1, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON))
+        voicePill = made
+        render()
+        return made
+    }
+
+    private fun lowerVoice() {
+        val gone = voicePill ?: return
+        voicePill = null
+        voiceTarget = null
+        gone.onTarget = null
+        gone.onGone = null
+        manager?.removeView(gone)
+        render()
+        updateHandle()
     }
 
     /**
@@ -202,9 +268,9 @@ class OverlayBadge {
      */
     internal fun quietly(capture: (resume: () -> Unit) -> Unit) {
         val surface = glow?.takeIf { it.isShown }
-        // PillView draws its own fades inside, so its view alpha is free to clear the whole pill for one frame.
-        val drawn = pill?.takeIf { it.isShown }
-        if (surface == null && drawn == null) {
+        // Both pills draw their own fades inside, so the view alpha is free to clear a whole pill for one frame.
+        val drawn = listOfNotNull(pill, voicePill).filter { it.isShown }
+        if (surface == null && drawn.isEmpty()) {
             capture {}
             return
         }
@@ -218,7 +284,7 @@ class OverlayBadge {
                     it.quiet = false
                     it.invalidate()
                 }
-                drawn?.let {
+                drawn.forEach {
                     it.alpha = 1f
                     it.invalidate()
                 }
@@ -233,7 +299,7 @@ class OverlayBadge {
         }
         // The cleared frames have to reach the display before the screenshot is asked for. The glow and
         // the pill are separate windows, so the request waits for both.
-        val cleared = listOfNotNull(surface, drawn)
+        val cleared = listOfNotNull(surface) + drawn
         var waiting = cleared.size
         for (view in cleared) {
             view.viewTreeObserver.registerFrameCommitCallback {
@@ -245,7 +311,7 @@ class OverlayBadge {
             it.quiet = true
             it.invalidate()
         }
-        drawn?.let {
+        drawn.forEach {
             it.alpha = 0f
             it.invalidate()
         }
@@ -283,7 +349,7 @@ class OverlayBadge {
         val drawn = PillView(context)
         pill = drawn
         wm.addView(drawn, overlay(-1, -1, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE))
-        val target = HandleView(context, drawn)
+        val target = HandleView(context, drawn) { voicePill }
         handle = target
         wm.addView(target, overlay(1, 1, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE))
         drawn.onTarget = { rect ->
@@ -291,7 +357,10 @@ class OverlayBadge {
             updateHandle()
         }
         drawn.onDrop = { position -> PhoneAppearance.savePillPosition(context, position) }
-        prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refresh() }.also {
+        prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            refresh()
+            main.post { voicePill?.refresh() }
+        }.also {
             PhoneAppearance.prefs(context).registerOnSharedPreferenceChangeListener(it)
         }
         refresh()
@@ -315,6 +384,7 @@ class OverlayBadge {
             renderHeld = false
             heldWork.clear()
             drawn.destroy()
+            lowerVoice()
             val wm = manager
             handle?.let { wm?.removeView(it) }
             wm?.removeView(drawn)
@@ -371,7 +441,7 @@ class OverlayBadge {
         val face = locked
         face?.show(view.status, view.time)
         // The extension's pill motion follows its animations setting, which is the Highlights switch here.
-        drawn.apply(view, view.pill && !suppressed && face == null, PillPosition.of(appearance.pillPosition), appearance.highlights)
+        drawn.apply(view, view.pill && !suppressed && face == null && voicePill == null, PillPosition.of(appearance.pillPosition), appearance.highlights)
         glow?.let { surface ->
             if (surface.settings != appearance) {
                 // A glow held still by reduced motion draws no frame of its own to pick this up.
@@ -398,7 +468,10 @@ class OverlayBadge {
         val view = handle ?: return
         val wm = manager ?: return
         val params = view.layoutParams as? WindowManager.LayoutParams ?: return
-        val rect = touchTarget?.takeIf { inputs.get() == 0 && !suppressed }
+        val spoken = voicePill
+        val rect = (if (spoken != null) voiceTarget else touchTarget?.takeIf { !suppressed })?.takeIf { inputs.get() == 0 }
+        view.importantForAccessibility =
+            if (spoken != null && rect != null) View.IMPORTANT_FOR_ACCESSIBILITY_YES else View.IMPORTANT_FOR_ACCESSIBILITY_NO
         val aside = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0
         if (rect == null) {
             // Already aside: its clear is pending or done, and a repeat must not put it off.
@@ -422,7 +495,9 @@ class OverlayBadge {
         // moves can take touches where it was until the move is on screen, so that place stays covered.
         val was = cover.takeIf { !aside && moved }
         cover = Rect(rect).apply { was?.let { union(it) } }
-        params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        // A touch anywhere else folds the voice pill's Stop away.
+        val watch = WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+        params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv() and watch.inv() or (if (spoken != null) watch else 0)
         params.x = rect.left
         params.y = rect.top
         params.width = rect.width()
@@ -474,12 +549,22 @@ private const val HELD = Long.MAX_VALUE
  */
 // Built in code only, never inflated; a drag surface, not a click target.
 @SuppressLint("ClickableViewAccessibility", "ViewConstructor")
-private class HandleView(context: Context, private val pill: PillView) : View(context) {
+private class HandleView(context: Context, private val pill: PillView, private val spoken: () -> VoicePill?) : View(context) {
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    override fun onTouchEvent(event: MotionEvent): Boolean = pill.touch(event)
+    override fun onTouchEvent(event: MotionEvent): Boolean = spoken()?.touch(event) ?: pill.touch(event)
+
+    // The status pill has nothing to press. The voice pill's Stop has to be in reach of a screen reader.
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        spoken()?.describe(info)
+    }
+
+    override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean =
+        (spoken()?.perform(action, arguments) == true).also { if (it) sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) } ||
+            super.performAccessibilityAction(action, arguments)
 }
 
 /**

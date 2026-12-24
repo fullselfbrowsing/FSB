@@ -44,6 +44,10 @@ import com.fullselfbrowsing.phone.act.HeldStart
 import com.fullselfbrowsing.phone.act.WindowPart
 import com.fullselfbrowsing.phone.act.WindowParts
 import com.fullselfbrowsing.phone.act.WindowTrail
+import com.fullselfbrowsing.phone.autopilot.OpenRouterAccount
+import com.fullselfbrowsing.phone.autopilot.VoiceAutopilot
+import com.fullselfbrowsing.phone.autopilot.VoiceFace
+import com.fullselfbrowsing.phone.autopilot.VoicePhone
 import com.fullselfbrowsing.phone.bridge.BridgeClient
 import com.fullselfbrowsing.phone.bridge.ClickTarget
 import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
@@ -60,6 +64,7 @@ import com.fullselfbrowsing.phone.indicator.OverlayBadge
 import com.fullselfbrowsing.phone.indicator.RequestNotifier
 import com.fullselfbrowsing.phone.indicator.ResumeAsk
 import com.fullselfbrowsing.phone.indicator.VisualSession
+import com.fullselfbrowsing.phone.indicator.VoiceTouches
 import com.fullselfbrowsing.phone.indicator.VolumeChord
 import com.fullselfbrowsing.phone.indicator.Attached
 import com.fullselfbrowsing.phone.project.Bounds
@@ -124,6 +129,7 @@ import com.fullselfbrowsing.phone.vault.VaultController
 import com.fullselfbrowsing.phone.vault.VaultForeground
 import com.fullselfbrowsing.phone.vault.VaultLock
 import com.fullselfbrowsing.phone.vault.VaultStore
+import com.fullselfbrowsing.phone.voice.VoiceService
 import com.fullselfbrowsing.phone.shell.HandsetState
 import com.fullselfbrowsing.phone.shell.PhoneAppearance
 import com.fullselfbrowsing.phone.shell.PhoneSettings
@@ -141,6 +147,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     val pauseLatch = PauseLatch {
         HandsetState.paused.value = it
         badge.setPaused(it)
+        voiceLazy.value.paused(it)
         refreshNotification()
     }
     val supervisor = SafetySupervisor(gate = ConfirmationGate.process, latch = pauseLatch)
@@ -226,7 +233,8 @@ class PhoneAccessibilityService : AccessibilityService() {
         cancel = { task -> if (::observationHandler.isInitialized) observationHandler.removeCallbacks(task) },
         expire = {
             bridge.serializeRequest {
-                if (bridge.dropped) {
+                // Not under a task of the voice autopilot's: the session is its own, and ends with it.
+                if (bridge.dropped && !bridge.localOpen) {
                     closeSession()
                     recentApps.clear()
                 }
@@ -265,6 +273,14 @@ class PhoneAccessibilityService : AccessibilityService() {
     private val protectedSessionLazy = lazy { AndroidProtectedSession(this) }
     internal val protectedSession by protectedSessionLazy
     private lateinit var notifier: AgentNotifier
+    /** The voice autopilot (Phase 14): it listens, works on this phone with the owner's own model, and has no terminal. */
+    private val voiceLazy = lazy { VoiceAutopilot(ForVoice()) }
+    internal val voice by voiceLazy
+    /** When the voice pill was last touched, and when a touch last paused the agent. Main thread. */
+    private var pillTouchedAt = 0L
+    private var touchPausedAt = 0L
+    /** Held here, as [settingsListener] is. */
+    private val accountListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> voiceReady() }
 
     /** The language the notification is in. */
     private var spoken: Locale? = null
@@ -272,7 +288,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     private val volumeKill = Attached({ VolumeChord { stopAgent() }.attach(this) }, MediaSession::release)
     /** Anonymous usage and failure counts (quick task 261221-8yq). It sends on a thread of its own, never on a caller's. */
     private val telemetryLazy = lazy {
-        Telemetry(applicationContext) { if (bridge.lease.held(SystemClock.elapsedRealtime())) 1 else 0 }
+        Telemetry(applicationContext) { if (bridge.lease.heldByTerminal(SystemClock.elapsedRealtime()) > 0) 1 else 0 }
     }
     private val telemetry by telemetryLazy
     /** Held here: SharedPreferences keeps its listeners weakly, and a listener in a local would stop firing. */
@@ -370,15 +386,14 @@ class PhoneAccessibilityService : AccessibilityService() {
                 HandsetState.reconnecting.value = HandsetState.bound.value
                 badge.refresh()
                 refreshNotification()
-                approvedAction = null
-                supervisor.gate.clearApproval()
-                // The socket closed the prompt, not the owner: its audit row says cancelled (review IN-04).
-                if (supervisor.gate.promptId != null) supervisor.gate.cancel()
-                vault.disconnect()
-                capabilities.disconnect()
-                // A dropped socket usually comes back, and the session goes on when it does. A stop or an
-                // unpair ends it now. A failed reconnect reports the drop again without restarting the minute.
-                if (client.isShutDown || !::observationHandler.isInitialized) closeSession() else grace.dropped()
+                // While the voice autopilot works, what waits here is its own: no terminal's agent could have asked for it.
+                // A phone whose computer is off reports a drop at every retry, twice a minute.
+                if (!client.localOpen || client.isShutDown) {
+                    dropWaiting()
+                    // A dropped socket usually comes back, and the session goes on when it does. A stop or an
+                    // unpair ends it now. A failed reconnect reports the drop again without restarting the minute.
+                    if (client.isShutDown || !::observationHandler.isInitialized) closeSession() else grace.dropped()
+                }
                 changedPackages.clear()
                 triggers.clear()
                 telemetry.disconnected()
@@ -387,7 +402,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             client.onConfirmation = { raw ->
                 if (pendingAction == null) {
                     pendingAction = PendingAction(
-                        raw, client.connectionGeneration, supervisor.gate.pendingPackage, supervisor.gate.pendingEffect,
+                        raw, client.driver, supervisor.gate.pendingPackage, supervisor.gate.pendingEffect,
                         client.requestArrivedAt,
                     )
                 }
@@ -431,7 +446,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 val info = settledForeground()
                 ActionEnvironment(
                     locked = lockedOut() != null,
-                    pairingLost = bridge.dropped,
+                    pairingLost = bridge.linkLost,
                     packageName = info.packageName.takeUnless { info.rootless },
                     unreadable = info.rootless,
                 )
@@ -594,8 +609,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                         val deadline = SystemClock.elapsedRealtime() + HeldStart.FOREGROUND_WAIT_MS
                         while (!late && approvedAction === pending && foregroundInfo().packageName == packageName &&
                             SystemClock.elapsedRealtime() < deadline) Thread.sleep(30)
-                        val ready = !late && approvedAction === pending && !locked() && !bridge.dropped &&
-                            bridge.connectionGeneration == pending.generation && foregroundInfo().packageName == pending.targetPackage
+                        val ready = !late && approvedAction === pending && !locked() &&
+                            bridge.linkUp(pending.generation) && foregroundInfo().packageName == pending.targetPackage
                         val result = when {
                             late -> HandleResult(false, "approval_expired")
                             ready -> dispatchAction(pending.raw, pending.generation)
@@ -612,7 +627,19 @@ class PhoneAccessibilityService : AccessibilityService() {
                 }
             }
         }
-        notifier = AgentNotifier(this, badge)
+        badge.voiceTouches = object : VoiceTouches {
+            override fun touched() = pillTouched()
+            override fun stop() = voice.stop()
+            override fun read() = voice.read()
+        }
+        notifier = AgentNotifier(this, badge) { bridge.lease.heldByTerminal(SystemClock.elapsedRealtime()) > 0 }
+        bridge.lease.onHolder = {
+            refreshNotification()
+            observationHandler.removeCallbacks(leaseEnds)
+            observationHandler.post(leaseEnds)
+        }
+        OpenRouterAccount.prefs(this).registerOnSharedPreferenceChangeListener(accountListener)
+        voiceReady()
         spoken = Words.locale
         notifier.startBound()
         supervisor.onInjectionBlocked = { result ->
@@ -732,15 +759,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     private fun resumeAgent() {
         if (locked()) {
             resumeAsk.asked()
-            runCatching {
-                startActivity(
-                    Intent(this, ConsentActivity::class.java)
-                        .putExtra(ConsentActivity.EXTRA_UNLOCK, true)
-                        .addFlags(
-                            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
-                        ),
-                )
-            }
+            askUnlock()
             return
         }
         protectedSession.resume()
@@ -748,13 +767,123 @@ class PhoneAccessibilityService : AccessibilityService() {
         closeShade()
     }
 
+    private fun askUnlock() {
+        runCatching {
+            startActivity(
+                Intent(this, ConsentActivity::class.java)
+                    .putExtra(ConsentActivity.EXTRA_UNLOCK, true)
+                    .addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                    ),
+            )
+        }
+    }
+
     private val resumeAsk = ResumeAsk(SystemClock::elapsedRealtime)
 
-    /** The owner unlocked the phone for a Resume agent tapped over its lock screen. False when none was, or it is locked. */
+    /** The waveform, tapped over the lock screen, waits for the unlock as Resume agent does. */
+    private val voiceAsk = ResumeAsk(SystemClock::elapsedRealtime)
+
+    /** Whether the waveform may open the microphone now. On a locked phone it asks for the unlock first. */
+    internal fun voiceMayStart(): Boolean = !locked()
+
+    internal fun askUnlockForVoice() {
+        voiceAsk.asked()
+        askUnlock()
+    }
+
+    /**
+     * Whether the notification offers the waveform: the switch is on, OpenRouter is connected and the microphone allowed.
+     * Asked again when any of them can have changed. Off the main thread: it asks the Keystore.
+     */
+    internal fun voiceReady() {
+        if (!::observationHandler.isInitialized) return
+        observationHandler.post {
+            val wanted = OpenRouterAccount.of(this).state().voice
+            // Turned off, or disconnected, under a voice that is on: that is a stop.
+            if (!wanted) voice.stop()
+            val ready = wanted &&
+                checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            if (HandsetState.voiceReady.value == ready) return@post
+            HandsetState.voiceReady.value = ready
+            refreshNotification()
+        }
+    }
+
+    /** A terminal's agent that went quiet lets go of the phone without a word, and the waveform comes back then. */
+    private val leaseEnds = object : Runnable {
+        override fun run() {
+            val left = bridge.lease.heldByTerminal(SystemClock.elapsedRealtime())
+            if (left > 0) observationHandler.postDelayed(this, left) else refreshNotification()
+        }
+    }
+
+    /** The voice pill was touched: that is a word to FSB, and no hand on the phone. The touch itself may be told first. */
+    internal fun pillTouched() {
+        val now = SystemClock.uptimeMillis()
+        pillTouchedAt = now
+        if (pauseLatch.paused && now - touchPausedAt < PILL_TOUCH_MS) pauseLatch.clearFromResumeControl()
+    }
+
+    /** The screen went dark: the overlay leaves it, and the voice autopilot stops (D-07). */
+    internal fun screenWentOff() {
+        badge.rest()
+        voice.cut()
+    }
+
+    /** What the voice autopilot asks of this service. */
+    private inner class ForVoice : VoicePhone {
+        override val context: Context get() = this@PhoneAccessibilityService
+        override val bridge: BridgeClient get() = this@PhoneAccessibilityService.bridge
+
+        override fun front(): String {
+            val info = foregroundInfo()
+            if (info.rootless || AppAccess.answer(info.packageName) != null) return ""
+            return if (info.label == info.packageName) info.label else "${info.label} (${info.packageName})"
+        }
+
+        override fun secretAt(ref: String?): Boolean = bridge.serializeRequest {
+            val field = if (ref != null) liveTree.mask(ref) ?: return@serializeRequest false else liveTree.focusedMask() ?: return@serializeRequest false
+            PasswordMask.secretField(field)
+        }
+
+        override fun paused(): Boolean = pauseLatch.paused
+        override fun goOn() {
+            if (pauseLatch.paused) pauseLatch.clearFromResumeControl()
+        }
+
+        override fun taskBegins() = bridge.serializeRequest { closeSession() }
+
+        override fun taskEnds() = bridge.serializeRequest {
+            dropWaiting()
+            closeSession()
+        }
+
+        override fun letGo() = mainExecutor.execute {
+            gestureSink.cancelInFlight()
+            if (supervisor.gate.promptId != null) supervisor.gate.cancel()
+        }
+
+        override fun changed() = refreshNotification()
+        override fun show(face: VoiceFace?) = badge.voice(face)
+        override fun log(line: String) = debugLog.event("voice", line)
+    }
+
+    /** The agent notification, for the voice service to stand in the foreground with. */
+    internal fun agentNotification() = notifier.current()
+
+    /**
+     * The owner unlocked the phone for a Resume agent, or a waveform, tapped over its lock screen. False when none was, or
+     * it is locked.
+     */
     internal fun resumeUnlocked(): Boolean {
-        if (locked() || !resumeAsk.take()) return false
-        resumeAgent()
-        return true
+        if (locked()) return false
+        val speaks = voiceAsk.take()
+        val resumes = resumeAsk.take()
+        // From the app's own screen, which is still in front: Android gives the microphone to nobody else here.
+        if (speaks) runCatching { startService(VoiceService.intent(this, VoiceService.START)) }
+        if (resumes) resumeAgent()
+        return speaks || resumes
     }
 
     /**
@@ -762,7 +891,7 @@ class PhoneAccessibilityService : AccessibilityService() {
      * lint asks for came with Android 12.
      */
     @SuppressLint("MissingPermission")
-    private fun closeShade() {
+    internal fun closeShade() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
         else @Suppress("DEPRECATION") runCatching { sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)) }
     }
@@ -802,17 +931,18 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     /** Checks [active] first, so an instance started only for a Grant never builds the bridge. */
     private fun agentSessionLive(): Boolean =
-        active === this && bridge.connectionGeneration > 0L && !bridge.dropped && !bridge.isShutDown &&
-            !supervisor.selfDisabled
+        active === this && !bridge.isShutDown && !supervisor.selfDisabled &&
+            (bridge.localOpen || (bridge.connectionGeneration > 0L && !bridge.dropped))
 
     /**
      * Whether an agent is at work, so that an update, which restarts FSB, waits for it (quick task 261223-uld): it called
      * in the last two minutes, a read included, and has not said its task is over, or FSB is waking the phone for it, or
-     * it works on one FSB woke, waits for the owner's approval, or watches a screen. An open recording is not asked: one
+     * it works on one FSB woke, waits for the owner's approval, or watches a screen, or the voice autopilot is on. An open recording is not asked: one
      * stays open for as long as the terminal does when an agent never says that its task is over.
      */
     internal fun agentAtWork(): Boolean = active === this && (bridge.lease.inUse(SystemClock.elapsedRealtime()) ||
-        (protectedSessionLazy.isInitialized() && protectedSession.state.live) || supervisor.gate.isPending || triggers.watching())
+        (protectedSessionLazy.isInitialized() && protectedSession.state.live) || supervisor.gate.isPending || triggers.watching() ||
+        HandsetState.voiceOn.value)
 
     private fun openRules() {
         runCatching {
@@ -847,7 +977,11 @@ class PhoneAccessibilityService : AccessibilityService() {
             val localApproval = app == packageName &&
                 (gateVisible || ConfirmationActivity.isShowing() || ReplyGrantActivity.isShowing() ||
                     ConsentActivity.showing)
-            if (!tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent(type, gestureSink, pauseLatch)
+            val onPill = SystemClock.uptimeMillis() - pillTouchedAt < PILL_TOUCH_MS
+            if (!tabPrompt && !localApproval && !onPill) {
+                touchPausedAt = SystemClock.uptimeMillis()
+                PhoneEventWiring.onAccessibilityEvent(type, gestureSink, pauseLatch)
+            }
         }
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = foregroundInfo().packageName
@@ -855,10 +989,13 @@ class PhoneAccessibilityService : AccessibilityService() {
             // By FSB's own screens too, not only by the window in front: while Android draws one again for a new theme,
             // no window of FSB's can be read, and the pill came back over it. Each asks again as it closes.
             badge.suppress(pkg == packageName || gateVisible || ConfirmationActivity.isShowing() ||
-                ConsentActivity.showing || locked)
+                ConsentActivity.showing || locked, voice = approvalShowing() || locked)
             // What the lock screen hid does not come back with the unlock, only with the agent's next action. The
             // screen-off receiver misses a phone switched off and on again at once (quick task 261223-jov).
-            if (locked) badge.rest()
+            if (locked) screenWentOff()
+        }
+        if ((type == AccessibilityEvent.TYPE_WINDOWS_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) && badge.voiceUp) {
+            badge.shade(shadeOpen())
         }
         if ((type == AccessibilityEvent.TYPE_WINDOWS_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) &&
             ::observationHandler.isInitialized && protectedSessionLazy.isInitialized() && protectedSession.covering
@@ -917,6 +1054,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         // Halting first makes the last recording write at once, so it is done before the thread stops.
         // Before the socket closes: shutting down a live session closes the recording through onDisconnected.
         if (stillThread.isAlive) stills.halt()
+        voice.close()
         bridge.shutDown()
         if (protectedSessionLazy.isInitialized()) protectedSession.close()
         vault.disconnect()
@@ -926,6 +1064,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         capabilities.disconnect()
         volumeKill.apply(false)
         PhoneSettings.prefs(this).unregisterOnSharedPreferenceChangeListener(settingsListener)
+        OpenRouterAccount.prefs(this).unregisterOnSharedPreferenceChangeListener(accountListener)
         debugLog.event("service off")
         if (telemetryLazy.isInitialized()) {
             // Only its own: the next instance of the service may have put its own there.
@@ -1032,7 +1171,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         val text = EnvelopeCodec.field(raw, "text")
         val named = listOf("ref", "selector").any { !EnvelopeCodec.field(raw, it).isNullOrBlank() }
         if (EnvelopeCodec.field(raw, "tool") != "click" || named || text.isNullOrBlank()) return ClickTarget(raw)
-        if (supervisor.selfDisabled || lockedOut() != null || bridge.dropped || pauseLatch.paused || supervisor.gate.isPending) return ClickTarget(raw)
+        if (supervisor.selfDisabled || lockedOut() != null || bridge.linkLost || pauseLatch.paused || supervisor.gate.isPending) return ClickTarget(raw)
         val info = settledForeground()
         if (info.rootless || AppAccess.answer(info.packageName) != null) return ClickTarget(raw)
         return TextTarget.resolve(raw, text, shownElements())
@@ -1146,6 +1285,16 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (list === fedCatalog) return
         AppAccess.install(this).setLaunchable(AppAccess.launchableFrom(this, list))
         fedCatalog = list
+    }
+
+    /** What an agent waits for ends with its link: an approved action, an open approval, a fill and a capability. */
+    private fun dropWaiting() {
+        approvedAction = null
+        supervisor.gate.clearApproval()
+        // The link closed the prompt, not the owner: its audit row says cancelled (review IN-04).
+        if (supervisor.gate.promptId != null) supervisor.gate.cancel()
+        vault.disconnect()
+        capabilities.disconnect()
     }
 
     /**
@@ -1336,7 +1485,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         foregroundPackage: String = foregroundInfo().packageName,
         ownUi: Boolean = deviceUiVisible(),
     ): Boolean =
-        supervisor.selfDisabled || locked() || bridge.dropped || ownUi || AppAccess.hidden(foregroundPackage)
+        supervisor.selfDisabled || locked() || bridge.linkLost || ownUi || AppAccess.hidden(foregroundPackage)
 
     private fun dispatchPerception(raw: String): HandleResult {
         val type = EnvelopeCodec.field(raw, "type")
@@ -1566,7 +1715,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         val answer = AppAccess.answer(pkg)
         if (locked() && protectedSession.enabled) return HandleResult(false, ProtectedSessionController.PHONE_ASLEEP)
         lockedOut()?.let { return HandleResult(false, "locked", ResultWords.fieldsOf(it)) }
-        if (bridge.dropped) {
+        if (bridge.linkLost) {
             mainExecutor.execute { stopAgent(KillSwitch.LOST) }
             return HandleResult(false, "observation_unavailable")
         }
@@ -1619,7 +1768,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             nodeLabel = node?.text?.ifBlank { node.contentDescription },
             node = node,
             locked = lockedOut() != null,
-            pairingLost = bridge.dropped,
+            pairingLost = bridge.linkLost,
             foreground = front,
         )
     }
@@ -1632,7 +1781,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         badge.suppress(true)
         val intent = Intent(this, ConfirmationActivity::class.java)
             .putExtra(ConfirmationActivity.PROMPT_ID, supervisor.gate.promptId)
-            .putExtra(ConfirmationActivity.GENERATION, bridge.connectionGeneration)
+            .putExtra(ConfirmationActivity.GENERATION, bridge.driver)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         startActivity(intent)
     }
@@ -1640,7 +1789,21 @@ class PhoneAccessibilityService : AccessibilityService() {
     /** One of FSB's own screens closed: the pill may come back, if the app behind it is another. */
     internal fun ownScreenClosed() {
         mainExecutor.execute {
-            badge.suppress(gateVisible || deviceUiVisible() || foregroundInfo().packageName == packageName || locked())
+            badge.suppress(gateVisible || deviceUiVisible() || foregroundInfo().packageName == packageName || locked(),
+                voice = approvalShowing() || locked())
+        }
+    }
+
+    /** The owner is asked something that the voice pill must not lie over. */
+    private fun approvalShowing(): Boolean = gateVisible || ConfirmationActivity.isShowing() || ReplyGrantActivity.isShowing()
+
+    /** Whether the notifications are open: a window of the system over more than half the screen. */
+    private fun shadeOpen(): Boolean {
+        val windows = getWindows() ?: return false
+        val bounds = android.graphics.Rect()
+        val half = resources.displayMetrics.heightPixels / 2
+        return windows.any { window ->
+            window.type == AccessibilityWindowInfo.TYPE_SYSTEM && run { window.getBoundsInScreen(bounds); bounds.height() > half }
         }
     }
 
@@ -1721,6 +1884,8 @@ class PhoneAccessibilityService : AccessibilityService() {
         synchronized(notificationLock) { supervisor.selfDisabled = true }
         recentApps.clear()
         gestureSink.cancelInFlight()
+        // Before the bridge closes: the microphone, the task and what it was told are gone at once.
+        voice.close()
         // One lock request when a protected session is live (C9). What FSB owes stays for the next start.
         if (protectedSessionLazy.isInitialized()) protectedSession.stop()
         // Before the socket closes, so the session it ends is written without waiting for another picture.
@@ -1776,7 +1941,9 @@ class PhoneAccessibilityService : AccessibilityService() {
             ConsentActivity.awaitingCameraPermission || ConsentActivity.awaitingNotificationPermission ||
             protectedSession.ownScreenShowing
         // The onboarding is FSB's own screen and not the panel, so while it shows the agent's calls are refused (D-20).
-        return OwnScreen.of(ConsentActivity.showing && ConsentActivity.panelShown, held, ConsentActivity.quietMs)
+        // Who asked the voice autopilot for a task has left the panel by asking: it need not be left alone first.
+        val quietMs = if (bridge.localOpen) Long.MAX_VALUE else ConsentActivity.quietMs
+        return OwnScreen.of(ConsentActivity.showing && ConsentActivity.panelShown, held, quietMs)
     }
 
     /** An FSB screen is up that the agent may not leave now. */
@@ -1803,6 +1970,9 @@ class PhoneAccessibilityService : AccessibilityService() {
             "mcp:trigger", "mcp:stop-trigger", "mcp:get-trigger-status", "mcp:list-triggers",
             "mcp:search-memory", "mcp:get-memory", "mcp:get-site-guides", AgentSettings.READ, AgentSettings.WRITE,
         )
+
+        /** Android tells of a touch on the voice pill twice, in no fixed order: to the pill and as an event. */
+        private const val PILL_TOUCH_MS = 400L
 
         /** What the owner does in a dialog or on the keyboard, as events of FSB's own package. */
         private val OWNER_INPUT = setOf(

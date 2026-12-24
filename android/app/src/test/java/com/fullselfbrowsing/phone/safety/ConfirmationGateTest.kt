@@ -153,7 +153,10 @@ class ConfirmationGateTest {
     fun theServiceAndTheControllersWriteTheGatesWord() {
         val service = source("PhoneAccessibilityService.kt")
         val disconnected = service.substringAfter("client.onDisconnected = {").substringBefore("client.onConfirmation")
-        assertTrue(disconnected.contains("supervisor.gate.cancel()"))
+        assertTrue(disconnected.contains("dropWaiting()"))
+        val dropped = service.substringAfter("private fun dropWaiting() {").substringBefore("\n    }\n")
+        assertTrue(dropped.contains("supervisor.gate.cancel()"))
+        assertFalse(dropped.contains("gate.resolve(false)"))
         assertFalse(disconnected.contains("gate.resolve(false)"))
         val resolved = service.substringAfter("supervisor.gate.onResolved = resolved@{").substringBefore("notifier =")
         assertTrue(resolved.contains("auditHeld(pending, supervisor.gate.closedAs, \"confirmation_denied\")"))

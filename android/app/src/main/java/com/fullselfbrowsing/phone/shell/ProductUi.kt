@@ -223,13 +223,15 @@ internal fun Facts(vararg rows: Pair<String, String>) {
     }
 }
 
+/** [faded]: the caller dims it while it is off, and it keeps its colour, as the OpenRouter page's design has it. */
 @Composable
-internal fun Primary(label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    val background = if (enabled) Brush.linearGradient(listOf(orange, Color(0xFFFF8C42)))
+internal fun Primary(label: String, enabled: Boolean = true, faded: Boolean = false, onClick: () -> Unit) {
+    val background = if (enabled || faded) Brush.linearGradient(listOf(orange, Color(0xFFFF8C42)))
         else SolidColor(colors.surfaceVariant)
     Button(onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape).background(background),
         enabled = enabled, shape = shape, colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent,
-            contentColor = Color(0xFF141110), disabledContainerColor = Color.Transparent)) {
+            contentColor = Color(0xFF141110), disabledContainerColor = Color.Transparent,
+            disabledContentColor = if (faded) Color(0xFF141110) else colors.onSurface.copy(alpha = .38f))) {
         Text(label, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
     }
 }

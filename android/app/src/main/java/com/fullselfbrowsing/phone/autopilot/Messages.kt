@@ -114,5 +114,10 @@ internal data class Ending(
         const val BUSY = "rate_limited"
         const val PROVIDER = "provider"
         const val INTERNAL = "internal"
+        /** Another agent has the phone. */
+        const val PHONE = "phone_in_use"
+
+        /** The model could not be asked, so another task would end the same way. */
+        val PROVIDERS = setOf(KEY, CREDIT, MODEL, BUSY, PROVIDER)
     }
 }

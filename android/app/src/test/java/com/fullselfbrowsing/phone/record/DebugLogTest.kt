@@ -126,11 +126,24 @@ class DebugLogTest {
             "asked" -> assertEquals("type, tool", arguments)
             "answered" -> assertEquals("type, tool, result.success, result.errorCode, tookMs", arguments)
             "follow" -> assertEquals("PhoneSettings.read(this).debugMode", arguments)
+            // The voice autopilot's lines: numbers and fixed words (the next test).
+            "event" if arguments == "\"voice\", line" -> Unit
             else -> assertTrue(arguments, Regex("\"[A-Za-z :]+\"(, (reason|if \\(.*\\) \"over Wi-Fi\" else \"over USB\"))?").matches(arguments))
         }
         // Every reason the agent is stopped for is one of the app's own sentences.
         for (call in Regex("""stopAgent\(([^)]*)""").findAll(service).map { it.groupValues[1] }) {
             assertTrue(call, call.isEmpty() || call.startsWith("KillSwitch.") || call in setOf("explanation", "reason", "if (code == \"advanced_protection\"") || call.contains("reason: String"))
+        }
+    }
+
+    @Test
+    fun theVoiceAutopilotLogsNoWordThatWasSpokenOrShown() {
+        val root = File(System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set"), "android/app/src/main/java/com/fullselfbrowsing/phone")
+        val lines = listOf("autopilot", "voice").flatMap { File(root, it).walk().filter { file -> file.extension == "kt" } }
+            .flatMap { it.readLines() }.filter { Regex("""\blog\("""").containsMatchIn(it) || it.trim().startsWith("\"language=") }
+        assertTrue("${lines.size}", lines.size >= 7)
+        for (line in lines) for (word in listOf(".text", "words", "said", "task", "history", ".summary}", "\$note", "\$key")) {
+            assertFalse(line, line.contains(word))
         }
     }
 }

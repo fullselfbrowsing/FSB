@@ -837,7 +837,7 @@ class VaultSafetyTest {
         assertTrue(service.contains("VaultSurface.visible && app == \"com.android.systemui\""))
         // The tab's own prompts too, and only systemui while one is open over a visible vault screen.
         assertTrue(service.contains("val tabPrompt = VaultSurface.prompting && VaultSurface.visible && app == \"com.android.systemui\""))
-        assertTrue(service.contains("if (!tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent("))
+        assertTrue(service.contains("if (!tabPrompt && !localApproval && !onPill) {"))
         // A fill opens no prompt, so a touch in FSB's own app during a fill counts as the owner taking over.
         assertFalse(service.contains("vaultApproval"))
         // Review WR-01: except on the approval sheet, from when it opens until its window is gone, so a tap on Fill card
@@ -847,7 +847,7 @@ class VaultSafetyTest {
         assertTrue(touch.contains("val localApproval = app == packageName &&\n" +
             "                (gateVisible || ConfirmationActivity.isShowing() || ReplyGrantActivity.isShowing() ||\n" +
             "                    ConsentActivity.showing)"))
-        assertTrue(touch.indexOf("val localApproval") < touch.indexOf("if (!tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent("))
+        assertTrue(touch.indexOf("val localApproval") < touch.indexOf("PhoneEventWiring.onAccessibilityEvent("))
         // Every prompt the tab opens, an operation's on a vault not yet updated, a move's and the update's, is
         // counted while it shows, and ends in its callback and when it fails to open.
         val ops = mainSource("shell/VaultScreenOps.kt")
@@ -883,7 +883,9 @@ class VaultSafetyTest {
             "ConsentActivity.awaitingNotificationPermission", "protectedSession.ownScreenShowing")) {
             assertTrue(screen, own.contains(screen))
         }
-        assertTrue(own.contains("OwnScreen.of(ConsentActivity.showing && ConsentActivity.panelShown, held, ConsentActivity.quietMs)"))
+        // Whoever asks the voice autopilot for a task over the panel has left it by asking. Only the wait falls away.
+        assertTrue(own.contains("val quietMs = if (bridge.localOpen) Long.MAX_VALUE else ConsentActivity.quietMs"))
+        assertTrue(own.contains("OwnScreen.of(ConsentActivity.showing && ConsentActivity.panelShown, held, quietMs)"))
         val surface = mainSource("shell/VaultSurface.kt")
         assertTrue(surface.contains("val visible: Boolean get() = count.get() > 0 || pickerOpen(clock())"))
         assertTrue(surface.contains("internal var pickerOpen: (Long) -> Boolean = VaultLock::pickerOpen"))

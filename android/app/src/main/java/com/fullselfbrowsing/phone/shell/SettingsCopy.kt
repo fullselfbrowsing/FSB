@@ -181,6 +181,51 @@ internal object SettingsCopy {
         null -> VOLUME_HINT
     }
 
+    // API and Voice mode, and the pages behind them (Phase 14).
+    val API: String get() = words(R.string.settings_api)
+    /** The provider's name, the same in every language. */
+    const val OPENROUTER = "OpenRouter"
+    val CONNECT: String get() = words(R.string.settings_connect)
+    val CONNECTED: String get() = words(R.string.settings_connected)
+    val MODEL: String get() = words(R.string.settings_model)
+    val VOICE_MODEL: String get() = words(R.string.settings_voice_model)
+    val SPEECH_TO_TEXT: String get() = words(R.string.settings_speech_to_text)
+    val VOICE_MODE: String get() = words(R.string.settings_voice_mode)
+    val VOICE_ENABLE: String get() = words(R.string.settings_voice_enable)
+    val VOICE_NO_MICROPHONE: String get() = words(R.string.settings_voice_no_microphone)
+    val SIGN_IN: String get() = words(R.string.settings_sign_in)
+    val SIGN_IN_WAITS: String get() = words(R.string.settings_sign_in_waits)
+    val SIGN_IN_FAILED: String get() = words(R.string.settings_sign_in_failed)
+    /** What the browser says once OpenRouter has sent it back to the phone. */
+    val SIGN_IN_PAGE: String get() = words(R.string.settings_sign_in_page)
+    val SIGN_IN_PAGE_NOT: String get() = words(R.string.settings_sign_in_page_not)
+    val OR_KEY: String get() = words(R.string.settings_or_key)
+    val API_KEY: String get() = words(R.string.settings_api_key)
+    val SHOW_KEY: String get() = words(R.string.settings_show_key)
+    val HIDE_KEY: String get() = words(R.string.settings_hide_key)
+    val KEY_REFUSED: String get() = words(R.string.settings_key_refused)
+    val KEY_NO_ANSWER: String get() = words(R.string.voice_why_provider)
+    val KEY_NOT_KEPT: String get() = words(R.string.voice_why_other)
+    val CHECKING: String get() = words(R.string.vault_checking)
+    val CONNECTED_WITH: String get() = words(R.string.settings_connected_with)
+    val BY_SIGN_IN: String get() = words(R.string.settings_by_sign_in)
+    val KEY: String get() = words(R.string.settings_key)
+    val DISCONNECT: String get() = words(R.string.settings_disconnect)
+    val DISCONNECT_TITLE: String get() = words(R.string.settings_disconnect_title)
+    val DISCONNECT_BODY: String get() = words(R.string.settings_disconnect_body)
+    val SEARCH_VOICE_MODELS: String get() = words(R.string.settings_search_voice_models)
+    val RECOMMENDED: String get() = words(R.string.settings_recommended)
+    val ALL_MODELS: String get() = words(R.string.settings_all_models)
+    val DISCOVERING: String get() = words(R.string.settings_discovering)
+    val REFRESH_MODELS: String get() = words(R.string.settings_refresh_models)
+    val MODELS_FAILED: String get() = words(R.string.settings_models_failed)
+    val TRY_AGAIN: String get() = words(R.string.onboarding_try_again)
+
+    fun keyWhere(page: String): String = words(R.string.settings_key_where, page)
+    /** The key's end, which is all the phone shows of it. */
+    fun keyTail(tail: String): String = "sk-or-v1-…$tail"
+    fun found(count: Int): String = words(R.string.settings_found, Figures.grouped(count.toLong()))
+
     val APPROVAL: String get() = words(R.string.settings_approval)
 
     /** No single wait is claimed: card payments and capabilities keep their own deadlines (amendment 17). */

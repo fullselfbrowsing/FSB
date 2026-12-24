@@ -298,7 +298,7 @@ private fun PlainField(
  * the line cannot be selected or copied. TalkBack hears the label, not the value.
  *
  * badge is a short word at the field's end, before the eye. shown is what the line draws, when it is not the value as
- * it was typed.
+ * it was typed. error draws the field as refused: whoever uses it says why.
  */
 @Composable
 internal fun SecretField(
@@ -313,6 +313,7 @@ internal fun SecretField(
     placeholder: String? = null,
     badge: String? = null,
     shown: String = value,
+    error: Boolean = false,
     change: (String) -> Unit,
 ) {
     var visible by remember { mutableStateOf(false) }
@@ -322,6 +323,7 @@ internal fun SecretField(
             placeholder = placeholder?.let { { Text(it, style = valueStyle()) } },
             textStyle = valueStyle(),
             supportingText = kept?.let { { Text(it) } },
+            isError = error,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false),
             trailingIcon = {

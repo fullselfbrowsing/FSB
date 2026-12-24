@@ -181,7 +181,7 @@ internal class AndroidProtectedSession(
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             controller.screenOff()
-            if (power?.isInteractive == false) service.badge.rest()
+            if (power?.isInteractive == false) service.screenWentOff()
         }
     }
     private val receiving = runCatching {

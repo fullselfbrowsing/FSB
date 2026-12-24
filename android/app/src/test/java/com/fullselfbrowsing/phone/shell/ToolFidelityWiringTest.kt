@@ -58,7 +58,7 @@ class ToolFidelityWiringTest {
         assertInOrder(
             click,
             "!= \"click\" || named || text.isNullOrBlank()) return ClickTarget(raw)",
-            "if (supervisor.selfDisabled || lockedOut() != null || bridge.dropped || pauseLatch.paused || supervisor.gate.isPending) return ClickTarget(raw)",
+            "if (supervisor.selfDisabled || lockedOut() != null || bridge.linkLost || pauseLatch.paused || supervisor.gate.isPending) return ClickTarget(raw)",
             "AppAccess.answer(info.packageName) != null) return ClickTarget(raw)",
             "TextTarget.resolve(raw, text, shownElements())",
         )
