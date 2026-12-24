@@ -91,6 +91,7 @@
   const TYPING_PAUSE_MAX_MS = 5000;
   const POLL_MS = 150;
   const SAID_CHARS = 120;      // of the user's spoken words, for the pill
+  const END_CHARS = 300;       // of an answer, for what sorts the next spoken sentence
 
   // Whether the icon opens the search engine's homepage where the bar cannot be
   // drawn (Advanced Settings, on by default). Off, it opens the Control Panel.
@@ -125,7 +126,7 @@
       returned: null,      // 'unread' or 'queued': the draft holds text a run did not take
       run: null,           // { kind, sessionId, task, startedAt, steerable, conversationId, spoken, open, before }
       starting: null,      // { id, task, agent } between Send and the run's first answer; agent: it takes no messages
-      result: null,        // { tone, text, task, steps, ms, sessionId, ... }
+      result: null,        // { tone, text, task, steps, ms, sessionId, ... }; quiet: it has no card
       card: null,          // { view, ... }
       locked: null,        // { agentId, label } while an outside agent holds the tab
       home: '',            // the search homepage the icon opened here, until a click elsewhere
@@ -149,6 +150,13 @@
     return text;
   }
 
+  // "Done" and nothing else: the answer of a spoken task that asked nothing.
+  const bareDone = (text) => /^[\s*_"']*done[\s*_"'.!]*$/i.test(text);
+  const endsInQuestion = (text) => /[?？؟][\s"'”’»)\]*_]*$/.test(text);
+
+  // The card of the answer that stands in the tab. A quiet one has none: the pill says it all.
+  const resultCard = (st) => (st.result && !st.result.quiet ? { view: 'result' } : null);
+
   function addToQueue(st, words, spoken) {
     st.spokenQueue = !!spoken && (!st.queue || st.spokenQueue);
     st.queue = joinText(st.queue, words);
@@ -162,6 +170,8 @@
     const sleep = deps.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
     const canAsk = deps.canAsk !== false;
     const voice = () => (canAsk && deps.voice ? deps.voice() || null : null);
+    // Whether voice mode listens in the tab.
+    const talking = (tabId) => ['listening', 'hearing'].includes(voice() ? voice().live(tabId) : null);
 
     const tabs = new Map();      // tabId -> state
     const ports = new Map();     // tabId -> { field, card }
@@ -333,6 +343,11 @@
     // the page has none, which only a click by the user asks for.
     async function push(tabId, options) {
       const st = at(tabId);
+      // An answer without a card has no close button: it goes when voice mode does.
+      if (st.result && st.result.quiet && !st.open && !talking(tabId)) {
+        st.result = null;
+        setConversation(tabId, null);
+      }
       save();
       if (!st.open && voice()) voice().closed(tabId);   // dictation goes with the box
       post(tabId, 'field', fieldState(tabId));
@@ -647,7 +662,7 @@
       st.open = null;
       st.locked = null;
       typing.delete(tabId);
-      if (st.card && (st.card.view === 'list' || st.card.view === 'locked')) st.card = st.result ? { view: 'result' } : null;
+      if (st.card && (st.card.view === 'list' || st.card.view === 'locked')) st.card = resultCard(st);
       return push(tabId);
     }
 
@@ -855,12 +870,17 @@
 
     // ---- a task the user speaks ------------------------------------------------------
 
-    /** What works in the tab: { running, task, last }; last: the task whose answer shows, or showed before this one. */
+    /**
+     * What works in the tab: { running, task, last, end, asked }. last: the task
+     * whose answer shows, or showed before this one; end: how that answer ended;
+     * asked: with a question.
+     */
     function work(tabId) {
       const st = at(tabId);
       const own = st.run || st.starting;
-      const answer = st.result || (own && own.before && own.before.result);
-      return { running: !!own || !!deps.liveSession(tabId), task: own ? own.task : '', last: (answer && answer.task) || '' };
+      const answer = st.result || (own && own.before && own.before.result) || {};
+      const text = String(answer.text || '').trim();
+      return { running: !!own || !!deps.liveSession(tabId), task: own ? own.task : '', last: answer.task || '', end: text.slice(-END_CHARS), asked: endsInQuestion(text) };
     }
 
     /**
@@ -1308,7 +1328,7 @@
       st.result = result;
       typing.delete(tabId);
       if (runQueued(tabId)) return;
-      st.card = { view: 'result' };
+      st.card = resultCard(st);
       st.open = openAfter(st);
       push(tabId);
     }
@@ -1364,13 +1384,17 @@
       if (run.conversationId && text) {
         await append(run.conversationId, 'assistant', text, { sessionId: detail.sessionId, terminal: true });
       }
+      const tone = failed ? 'failed' : partial ? 'partial' : 'done';
+      // The card would say no more than the pill. Text that came back needs its line in the card.
+      const quiet = run.spoken === true && tone === 'done' && bareDone(text) && talking(tabId) && !at(tabId).returned;
       finish(tabId, {
-        tone: failed ? 'failed' : partial ? 'partial' : 'done',
+        tone,
         text, task: run.task, sessionId: detail.sessionId, id: detail.sessionId,
         steps: Number.isFinite(info.steps) ? info.steps : null,
         ms: now() - (run.startedAt || now()),
         spoken: run.spoken === true,
-        settings: failed && detail.reason === 'error'   // the provider's failure, not the task's
+        settings: failed && detail.reason === 'error',   // the provider's failure, not the task's
+        ...(quiet ? { quiet } : {})
       });
     }
 
@@ -1440,7 +1464,7 @@
           await closeCard(tabId);
           return { ok: true };
         case 'history':
-          st.card = st.card && st.card.view === 'list' ? (st.result ? { view: 'result' } : null) : { view: 'list' };
+          st.card = st.card && st.card.view === 'list' ? resultCard(st) : { view: 'list' };
           await push(tabId);
           return { ok: true };
         case 'panel':
@@ -1484,7 +1508,7 @@
         }
       } else if (message.type === 'escape') {
         if (st.card && st.card.view === 'list') {
-          st.card = st.result ? { view: 'result' } : null;
+          st.card = resultCard(st);
           await push(tabId);
         } else await closeBar(tabId);
       }
@@ -1511,11 +1535,11 @@
           if (card && card.view === 'replay') return cancelReplay(tabId);
           if (card && card.view === 'replay-decision') return undefined;   // the replay waits for an answer
           if (card && card.view === 'voice') {   // it stood in front of the answer, not for it
-            st.card = st.result ? { view: 'result' } : null;
+            st.card = resultCard(st);
             return push(tabId);
           }
           if (card && (card.view === 'list' || card.view === 'conversation') && st.result) {
-            st.card = { view: 'result' };
+            st.card = resultCard(st);
             return push(tabId);
           }
           return closeCard(tabId);
@@ -1555,7 +1579,7 @@
         }
         case 'voice-go':
           if (!card || card.view !== 'voice' || card.why !== 'first' || !voice()) return undefined;
-          st.card = st.result ? { view: 'result' } : null;
+          st.card = resultCard(st);
           await push(tabId);
           return voice().accept(tabId, card.engine);
         case 'settings':

@@ -1378,14 +1378,15 @@ test('a task on words not meant for FSB gives back the answer that stood there, 
   w.live.clear();
   await w.hu.start(TAB, 'so I told', { open: true });
   assert.strictEqual(w.shown().result, null);
-  assert.deepStrictEqual(w.hu.work(TAB), { running: true, task: 'so I told', last: 'find the price' });
+  const answered = { last: 'find the price', end: 'It costs 12 euros.', asked: false };
+  assert.deepStrictEqual(w.hu.work(TAB), { running: true, task: 'so I told', ...answered });
   w.replies.stopAutomation = (r) => { assert.strictEqual(r.quiet, true); return { success: true }; };
   await w.hu.drop(TAB);
   await w.end({ outcome: 'stopped', stopped: true, reason: 'user_stopped', quiet: true, result: 'Automation stopped by user' });
   await w.hu.idle();
   assert.deepStrictEqual([w.hu.at(TAB).result, w.hu.at(TAB).card, w.hu.at(TAB).run, w.hu.at(TAB).open, w.hu.at(TAB).draft], [before.result, { view: 'result' }, null, null, '']);
   assert.deepStrictEqual(w.messages(w.conversation()), said);
-  assert.deepStrictEqual(w.hu.work(TAB), { running: false, task: '', last: 'find the price' });
+  assert.deepStrictEqual(w.hu.work(TAB), { running: false, task: '', ...answered });
   await w.hu.drop(TAB);
   assert.strictEqual(w.calls.filter((c) => c.action === 'stopAutomation').length, 1, 'only an open one can be dropped');
 });
@@ -1514,6 +1515,110 @@ test('voice mode shows on the pill, survives a new page, and hears of Stop and o
   assert.deepStrictEqual(voice.calls.filter((c) => c[0] === 'stopped'), [['stopped', TAB]]);
   w.hu.follow(9, 'session_1');
   assert.deepStrictEqual(voice.calls.filter((c) => c[0] === 'moved'), [['moved', TAB, 9]]);
+});
+
+// A tab in voice mode where a task has just ended.
+async function talked(result, { spoken = { open: false }, detail, task = 'Open YouTube.' } = {}) {
+  const voice = fakeVoice();
+  voice.live_ = 'listening';
+  const w = harness({ deps: { voice: () => voice } });
+  await w.hu.start(TAB, task, spoken);
+  await w.end(Object.assign({ result }, detail));
+  await w.hu.idle();
+  return Object.assign(w, { voice });
+}
+
+test('a spoken task that only did something ends with Done on the pill and no card', async () => {
+  for (const text of ['Done', 'Done.', ' **Done** ', 'done!']) {
+    const w = await talked(text);
+    assert.deepStrictEqual([w.shown().result.tone, w.shown().card, w.hu.at(TAB).card, w.shown().glow], ['done', false, null, 'answer'], text);
+    assert.deepStrictEqual(w.messages(w.conversation()), ['user: Open YouTube.', 'assistant: ' + text], 'the conversation has it');
+  }
+});
+
+test('every other end shows its card, in voice mode too', async () => {
+  const shows = async (...args) => { const w = await talked(...args); assert.deepStrictEqual([w.hu.at(TAB).card, w.shown().card], [{ view: 'result' }, true], JSON.stringify(args)); return w; };
+  await shows('It costs 12 euros.');
+  await shows('Done. It costs 12 euros.');
+  await shows('Done\n\nIt costs 12 euros.');
+  await shows('Done', { spoken: null });
+  await shows('Done', { detail: { outcome: 'partial', partial: true } });
+  await shows('', { detail: { action: 'automationError', outcome: 'error', error: 'Done' } });
+  const voice = fakeVoice();
+  const off = harness({ deps: { voice: () => voice } });
+  await off.hu.start(TAB, 'Open YouTube.', { open: false });
+  await off.end({ result: 'Done' });
+  assert.deepStrictEqual(off.hu.at(TAB).card, { view: 'result' }, 'the mic is off: a card is the only thing that can be closed');
+  voice.live_ = 'listening';
+  const unread = harness({ deps: { voice: () => voice } });
+  await unread.hu.start(TAB, 'Open YouTube.', { open: false });
+  await unread.end({ result: 'Done', unread: ['in full screen'] });
+  assert.deepStrictEqual([unread.hu.at(TAB).card, unread.hu.at(TAB).draft], [{ view: 'result' }, 'in full screen'], 'the card says why there is text in the box');
+});
+
+test('nothing brings the card of a quiet Done back', async () => {
+  const w = await talked('Done');
+  const card = await w.frame('card');
+  const field = await w.frame('field');
+  const none = (why) => assert.deepStrictEqual([w.hu.at(TAB).card, w.shown().card, !!w.hu.at(TAB).result], [null, false, true], why);
+  await w.hu.openBar(TAB);
+  none('the box opened');
+  assert.strictEqual(field.last('state').hint, 'follow');
+  const history = () => w.hu.onPage({ action: 'headsUp', do: 'history' }, pageSender());
+  await history();
+  assert.strictEqual(w.hu.at(TAB).card.view, 'list');
+  await history();
+  none('the history opened and closed');
+  await history();
+  await field.say({ type: 'escape' });
+  none('it closed with Escape');
+  await history();
+  await card.say({ type: 'close' });
+  none('it closed with its button');
+  await w.hu.voiceCard(TAB, { why: 'mic_lost' }, { always: true });
+  await card.say({ type: 'close' });
+  none('a card of voice input stood there');
+  await w.hu.voiceCard(TAB, { why: 'first', engine: 'continuous' });
+  await card.say({ type: 'voice-go' });
+  none('and its button was pressed');
+  await history();
+  await w.hu.closeBar(TAB);
+  none('the bar closed under the history');
+});
+
+test('a quiet Done goes with voice mode, and ends its conversation', async () => {
+  const w = await talked('Done');
+  const conversation = w.conversation();
+  await w.hu.push(TAB);
+  assert.ok(w.shown().result, 'it stays while the mic listens');
+  w.voice.live_ = 'hearing';
+  await w.hu.push(TAB);
+  assert.ok(w.shown().result);
+  await w.hu.openBar(TAB);
+  w.voice.live_ = null;
+  await w.hu.push(TAB);
+  assert.ok(w.shown().result, 'an open box can still ask a follow-up');
+  await w.hu.closeBar(TAB);
+  await w.hu.idle();
+  await tick();
+  assert.deepStrictEqual([w.shown().result, w.shown().card, w.conversation() === conversation], [null, false, false]);
+  const answer = await talked('It costs 12 euros.');
+  answer.voice.live_ = null;
+  await answer.hu.push(TAB);
+  assert.ok(answer.shown().result && answer.shown().card, 'an answer with a card stays until it is closed');
+  const quiet = await talked('Done');
+  quiet.voice.live_ = 'closed';
+  await quiet.hu.push(TAB);
+  assert.strictEqual(quiet.shown().result, null, 'the pill says that the mic is off');
+});
+
+test('voice mode knows whether the last answer asked something', async () => {
+  const last = async (text) => { const w = await talked(text); const { asked, end } = w.hu.work(TAB); return [asked, end]; };
+  assert.deepStrictEqual(await last('There are two. Do you want the red one?'), [true, 'There are two. Do you want the red one?']);
+  for (const text of ['Which one?**', '¿Cuál?', 'どちらにしますか？', 'أي واحد؟', '"Which one?"']) assert.strictEqual((await last(text))[0], true, text);
+  for (const text of ['Is it red? It is.', 'It is red.', '']) assert.strictEqual((await last(text))[0], false, text);
+  assert.strictEqual((await last('x'.repeat(1000) + ' the end?'))[1].length, 300);
+  assert.deepStrictEqual(harness().hu.work(TAB), { running: false, task: '', last: '', end: '', asked: false });
 });
 
 test('a card of voice mode also shows with the box closed', async () => {

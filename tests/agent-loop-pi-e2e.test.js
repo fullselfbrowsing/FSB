@@ -2967,6 +2967,7 @@ scenario('a spoken task starts on its first words: it may look around, and a cha
   t.eq(taken, [true, true], 'both were taken');
   t.ok(said(world, 0).startsWith('Task: go to the shop and\n\nCurrent page: ') && said(world, 0).includes(STILL), 'the first request says that the sentence is not over');
   t.ok(/Spoken tasks/.test(world.model.normalized()[0].system), 'the prompt says how spoken tasks work');
+  t.ok(/the summary of complete_task is the one word "Done", in English/.test(world.model.normalized()[0].system), 'and that doing something needs no answer');
   const all = world.model.requests.map((_r, i) => said(world, i)).join('\n');
   t.ok(all.includes('The user has finished speaking. The whole request: Go to the shop and add the blue, no, the red mug.'), 'the whole sentence follows');
   t.ok(answers(world, 2)[1].startsWith('not run: the user sent you a message while this call waited.'), 'the click written before the end was not run (' + answers(world, 2)[1] + ')');
@@ -3072,6 +3073,7 @@ scenario('a spoken task runs on the engine of voice mode, whatever the bar uses'
   world.go({ task: 'say hi', sessionId: 'session_typed' });
   await world.run();
   t.eq([world.modelAsks[1].provider, world.modelAsks[1].id], [world.provider, world.modelName], 'a typed task keeps the bar\'s');
+  t.ok(!/Spoken tasks|the one word "Done"/.test(world.model.normalized()[1].system), 'and its rules say nothing about speech');
 });
 
 scenario('a run that began on words not meant for FSB leaves nothing in the conversation', { wires: ['xai'], checks: { system: false } }, async (t, world) => {

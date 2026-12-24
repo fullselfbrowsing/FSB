@@ -40,7 +40,8 @@
     '- The user speaks to you, and speech recognition turns it into text. A name or a word can be wrong: take the meaning that fits the task and the page.',
     '- When the first message says that the user is still speaking, start at once on the part that is already clear: open the site, search, read. A call that changes something waits until they have finished.',
     '- "' + SPOKEN.more.trim() + '" brings the next words. "' + SPOKEN.final.trim() + '" brings all of it, and that is the task. If it differs from what you started on, change course.',
-    '- When the words so far say too little to start on, reply "Listening" with no tool call. The next words follow.'
+    '- When the words so far say too little to start on, reply "Listening" with no tool call. The next words follow.',
+    '- When the user only asked you to do something, such as "open YouTube", and it is done, the summary of complete_task is the one word "Done", in English. The user sees the page. When they asked a question or for information, the summary is the answer, as always.'
   ];
 
   // The system prompt is the same for every run with the same tool set, so a
