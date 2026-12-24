@@ -3934,20 +3934,12 @@
           <context context-type="linenumber">31</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="blog.chrome.permissions.sidePanel" datatype="html">
-        <source>Render the FSB side panel.</source>
-        <target state="translated">顯示 FSB 側邊面板。</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">32</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="blog.chrome.permissions.debugger" datatype="html">
         <source>Use the Chrome DevTools Protocol for coordinate input, screenshots, uploads, and recovery from hung pages.</source>
         <target state="translated">透過 Chrome DevTools Protocol 進行座標輸入、擷取螢幕畫面、上傳檔案，以及復原無回應的網頁。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">33</context>
+          <context context-type="linenumber">32</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.webNavigation" datatype="html">
@@ -3955,7 +3947,7 @@
         <target state="translated">監看導覽開始和結束的時間，讓自動化在適當的時機繼續。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">34</context>
+          <context context-type="linenumber">33</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.alarms" datatype="html">
@@ -3963,7 +3955,7 @@
         <target state="translated">排程背景維護工作。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">35</context>
+          <context context-type="linenumber">34</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.clipboardWrite" datatype="html">
@@ -3971,7 +3963,7 @@
         <target state="translated">將自動化作業中要複製的結果寫入剪貼簿。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">36</context>
+          <context context-type="linenumber">35</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.offscreen" datatype="html">
@@ -3979,7 +3971,7 @@
         <target state="translated">由於 Service Worker 無法直接錄音，語音轉文字的錄音元件會在隱藏的文件中運作。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">37</context>
+          <context context-type="linenumber">36</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.nativeMessaging" datatype="html">
@@ -3987,7 +3979,7 @@
         <target state="translated">透過 Chrome 的原生訊息傳遞主機啟動選用的本機代理服務。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">38</context>
+          <context context-type="linenumber">37</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.system.memory" datatype="html">
@@ -3995,7 +3987,7 @@
         <target state="translated">讀取已安裝的 RAM 總量，據此建議代理程式同時執行的上限。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">39</context>
+          <context context-type="linenumber">38</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.hostAccess" datatype="html">
@@ -4003,7 +3995,7 @@
         <target state="translated">在使用者造訪的網站上執行網頁自動化。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">40</context>
+          <context context-type="linenumber">39</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.signins" datatype="html">
@@ -4011,7 +4003,7 @@
         <target state="translated">登入狀態</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">45</context>
+          <context context-type="linenumber">44</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.setup" datatype="html">
@@ -4019,7 +4011,7 @@
         <target state="translated">設定方式</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">46</context>
+          <context context-type="linenumber">45</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.visibility" datatype="html">
@@ -4027,7 +4019,7 @@
         <target state="translated">可觀察資訊</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">47</context>
+          <context context-type="linenumber">46</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.isolation" datatype="html">
@@ -4035,7 +4027,7 @@
         <target state="translated">代理程式隔離</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">48</context>
+          <context context-type="linenumber">47</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.sandbox" datatype="html">
@@ -4043,7 +4035,7 @@
         <target state="translated">沙箱或無介面瀏覽器</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">52</context>
+          <context context-type="linenumber">51</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.sandboxSignins" datatype="html">
@@ -4051,7 +4043,7 @@
         <target state="translated">預設是新的工作階段</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">53</context>
+          <context context-type="linenumber">52</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.sandboxSetup" datatype="html">
@@ -4059,7 +4051,7 @@
         <target state="translated">啟動瀏覽器或建立隔離環境</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">54</context>
+          <context context-type="linenumber">53</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.sandboxVisibility" datatype="html">
@@ -4067,7 +4059,7 @@
         <target state="translated">螢幕擷取畫面、追蹤紀錄或有介面的視窗</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">55</context>
+          <context context-type="linenumber">54</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.sandboxIsolation" datatype="html">
@@ -4075,7 +4067,7 @@
         <target state="translated">各自使用隔離的瀏覽器環境</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">56</context>
+          <context context-type="linenumber">55</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.cdp" datatype="html">
@@ -4083,7 +4075,7 @@
         <target state="translated">透過 CDP 附加連線</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">59</context>
+          <context context-type="linenumber">58</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.cdpSignins" datatype="html">
@@ -4091,7 +4083,7 @@
         <target state="translated">使用偵錯設定檔的工作階段</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">60</context>
+          <context context-type="linenumber">59</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.cdpSetup" datatype="html">
@@ -4099,7 +4091,7 @@
         <target state="translated">以啟用遠端偵錯的方式啟動 Chrome</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">61</context>
+          <context context-type="linenumber">60</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.cdpVisibility" datatype="html">
@@ -4107,7 +4099,7 @@
         <target state="translated">偵錯用瀏覽器視窗或用戶端紀錄</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">62</context>
+          <context context-type="linenumber">61</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.cdpIsolation" datatype="html">
@@ -4115,7 +4107,7 @@
         <target state="translated">由用戶端管理瀏覽器環境或分頁</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">63</context>
+          <context context-type="linenumber">62</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.extension" datatype="html">
@@ -4123,7 +4115,7 @@
         <target state="translated">FSB 擴充套件</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">66</context>
+          <context context-type="linenumber">65</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.extensionSignins" datatype="html">
@@ -4131,7 +4123,7 @@
         <target state="translated">沿用 Chrome 的登入狀態</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">67</context>
+          <context context-type="linenumber">66</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.extensionSetup" datatype="html">
@@ -4139,7 +4131,7 @@
         <target state="translated">將擴充套件新增至設定檔</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">68</context>
+          <context context-type="linenumber">67</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.extensionVisibility" datatype="html">
@@ -4147,7 +4139,7 @@
         <target state="translated">網頁上顯示用戶端標示</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">69</context>
+          <context context-type="linenumber">68</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.routes.extensionIsolation" datatype="html">
@@ -4155,7 +4147,7 @@
         <target state="translated">各代理程式各自使用分頁</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">70</context>
+          <context context-type="linenumber">69</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.extension.client" datatype="html">
@@ -4163,7 +4155,7 @@
         <target state="translated">MCP 用戶端</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">86</context>
+          <context context-type="linenumber">85</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.extension.extension" datatype="html">
@@ -4171,7 +4163,7 @@
         <target state="translated">FSB 擴充套件</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">88</context>
+          <context context-type="linenumber">87</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.extension.page" datatype="html">
@@ -4179,7 +4171,7 @@
         <target state="translated">使用中的網頁</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">89</context>
+          <context context-type="linenumber">88</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.card.kicker" datatype="html">

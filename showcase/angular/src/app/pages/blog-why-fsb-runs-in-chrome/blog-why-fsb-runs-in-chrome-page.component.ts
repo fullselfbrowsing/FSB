@@ -29,7 +29,6 @@ export class BlogWhyFsbRunsInChromePageComponent {
     'unlimitedStorage': $localize`:@@blog.chrome.permissions.unlimitedStorage:Lift the default local storage quota for memory, session logs, and the vault.`,
     'tabs': $localize`:@@blog.chrome.permissions.tabs:List, open, switch, and manage browser tabs.`,
     'windows': $localize`:@@blog.chrome.permissions.windows:Identify and manage browser windows used by automation.`,
-    'sidePanel': $localize`:@@blog.chrome.permissions.sidePanel:Render the FSB side panel.`,
     'debugger': $localize`:@@blog.chrome.permissions.debugger:Use the Chrome DevTools Protocol for coordinate input, screenshots, uploads, and recovery from hung pages.`,
     'webNavigation': $localize`:@@blog.chrome.permissions.webNavigation:Observe when navigation starts and finishes so automation waits for the right moment.`,
     'alarms': $localize`:@@blog.chrome.permissions.alarms:Schedule background housekeeping.`,
