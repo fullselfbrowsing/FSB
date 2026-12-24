@@ -78,17 +78,21 @@ internal object SpeechText {
         "great", "nice", "cool", "perfect", "awesome", "wow",
         "oh", "ah", "uh", "um", "uhm", "hm", "hmm", "mm", "mhm", "mm hmm", "uh huh", "huh", "so", "well", "i", "you",
         "the", "and",
-        "thanks", "thank you", "thank you very much", "thank you so much", "thanks a lot",
+        "thanks", "thank you", "thank you very much", "thank you so much", "thanks a lot", "thank you for that",
+        "thanks for that", "thank you for your help", "thanks for your help",
+        "very well", "very good", "very nice", "excellent", "sounds good", "looks good", "that's good", "that's great",
+        "that's nice", "that's perfect", "that's fine", "no problem",
         // Spanish, Portuguese, French
-        "vale", "sí", "bueno", "bien", "muy bien", "claro", "gracias", "muchas gracias", "eh",
+        "vale", "sí", "bueno", "bien", "muy bien", "claro", "gracias", "muchas gracias", "perfecto", "excelente", "eh",
         "sim", "tá", "tá bom", "tudo bem", "certo", "beleza", "obrigado", "obrigada", "muito obrigado", "muito obrigada",
-        "é",
-        "oui", "ouais", "d'accord", "très bien", "bon", "merci", "merci beaucoup", "euh",
+        "perfeito", "é",
+        "oui", "ouais", "d'accord", "très bien", "bon", "merci", "merci beaucoup", "parfait", "euh",
         // German
         "ja", "genau", "gut", "sehr gut", "alles klar", "klar", "danke", "danke schön", "dankeschön", "vielen dank",
-        "ähm", "äh", "aha",
+        "perfekt", "ähm", "äh", "aha",
         // Russian
         "да", "хорошо", "ладно", "ага", "угу", "ну", "понятно", "ясно", "спасибо", "большое спасибо", "спасибо большое",
+        "отлично",
         // Indonesian, Vietnamese
         "ya", "iya", "oke", "baik", "baiklah", "terima kasih", "makasih",
         "vâng", "dạ", "ừ", "được rồi", "cảm ơn", "cám ơn", "cảm ơn bạn",
