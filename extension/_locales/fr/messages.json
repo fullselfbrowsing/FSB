@@ -687,6 +687,18 @@
   "panel_003cd9bd6c": {
     "message": "Chrome cesse d'afficher un onglet que vous ne regardez pas : sa page peut alors omettre du contenu et manquer des clics et des frappes au clavier. Avec cette option activée, FSB demande à Chrome de continuer à afficher les onglets dans lesquels un agent travaille, sans les mettre au premier plan. Un onglet se remet en veille quelques minutes après la dernière action de l'agent. Activé par défaut."
   },
+  "panel_cc99866761": {
+    "message": "Icône de la barre d'outils"
+  },
+  "panel_be08e98ef4": {
+    "message": "Ce qu'ouvre un clic sur FSB"
+  },
+  "panel_9f6a6a037a": {
+    "message": "Ouvrir votre moteur de recherche là où la barre du Pilote automatique ne peut pas s'afficher (recommandé)"
+  },
+  "panel_a07491a49a": {
+    "message": "Un clic sur FSB ouvre la barre du Pilote automatique sur la page. Un nouvel onglet, les pages propres à Chrome et quelques autres ne peuvent pas l'afficher : FSB ouvre alors la page d'accueil de votre moteur de recherche par défaut, avec la barre prête. Si cette option est désactivée, FSB ouvre le Panneau de contrôle sur ces pages. Activé par défaut."
+  },
   "panel_bb0522a484": {
     "message": "30 par défaut. Plage : 1 à 365 jours. Ce paramètre supprime automatiquement les sessions de relecture MCP expirées uniquement ; il ne purge jamais l'historique du Pilote automatique."
   },

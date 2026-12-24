@@ -109,7 +109,10 @@ const defaultSettings = {
   fsbPageRecordingEnabled: true,
   // Agent tabs keep rendering while hidden (utils/visibility-lease.js). Its
   // switch saves as it changes, outside Save.
-  fsbBackgroundRenderingEnabled: true
+  fsbBackgroundRenderingEnabled: true,
+  // The toolbar icon opens the search engine's homepage where the bar cannot be
+  // drawn (utils/heads-up-controller.js). Its switch saves as it changes too.
+  fsbIconOpensSearch: true
 };
 
 let fsbRecommendedAgentCap = defaultSettings.fsbAgentCap;
@@ -473,6 +476,7 @@ function cacheElements() {
   elements.fsbMcpSessionRetentionDays = document.getElementById('fsbMcpSessionRetentionDays');
   elements.fsbPageRecordingEnabled = document.getElementById('fsbPageRecordingEnabled');
   elements.fsbBackgroundRenderingEnabled = document.getElementById('fsbBackgroundRenderingEnabled');
+  elements.fsbIconOpensSearch = document.getElementById('fsbIconOpensSearch');
   elements.animatedActionHighlights = document.getElementById('animatedActionHighlights');
 
   // Vault switches
@@ -1184,6 +1188,13 @@ function setupEventListeners() {
   if (elements.fsbBackgroundRenderingEnabled) {
     elements.fsbBackgroundRenderingEnabled.addEventListener('change', () => {
       chrome.storage.local.set({ fsbBackgroundRenderingEnabled: elements.fsbBackgroundRenderingEnabled.checked });
+    });
+  }
+
+  // So does the toolbar icon's switch.
+  if (elements.fsbIconOpensSearch) {
+    elements.fsbIconOpensSearch.addEventListener('change', () => {
+      chrome.storage.local.set({ fsbIconOpensSearch: elements.fsbIconOpensSearch.checked });
     });
   }
 
@@ -2379,6 +2390,9 @@ function loadSettings() {
     }
     if (elements.fsbBackgroundRenderingEnabled) {
       elements.fsbBackgroundRenderingEnabled.checked = settings.fsbBackgroundRenderingEnabled !== false;
+    }
+    if (elements.fsbIconOpensSearch) {
+      elements.fsbIconOpensSearch.checked = settings.fsbIconOpensSearch !== false;
     }
     if (elements.fsbMcpSessionRetentionDays) {
       const retentionDays = clampMcpSessionRetentionDays(settings.fsbMcpSessionRetentionDays);
@@ -6781,7 +6795,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // control keeps following writes made outside the panel. The Vault page's
   // two switches are saved by ui/vault-page.js as they change.
   const IMMEDIATE_WRITE_IDS = Object.freeze([
-    'fsbTelemetryOptOut', 'fsbFailureDiagnosticsOptOut', 'enableLogin', 'enableSavedPayments', 'fsbBackgroundRenderingEnabled'
+    'fsbTelemetryOptOut', 'fsbFailureDiagnosticsOptOut', 'enableLogin', 'enableSavedPayments', 'fsbBackgroundRenderingEnabled',
+    'fsbIconOpensSearch'
   ]);
 
   // Buttons that change a value on click without an input or change event.
@@ -7121,6 +7136,7 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     fsbPageRecordingEnabled: (value, deps) => setControlChecked(deps, 'fsbPageRecordingEnabled', value !== false),
     fsbBackgroundRenderingEnabled: (value, deps) => setControlChecked(deps, 'fsbBackgroundRenderingEnabled', value !== false),
+    fsbIconOpensSearch: (value, deps) => setControlChecked(deps, 'fsbIconOpensSearch', value !== false),
     fsbFailureDiagnosticsOptOut: (value, deps) => {
       const off = globalThis.FsbEnterpriseMode?.current?.values.fsbFailureDiagnosticsOptOut ?? value;
       setControlChecked(deps, 'fsbFailureDiagnosticsOptOut', off !== true);

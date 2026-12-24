@@ -253,7 +253,7 @@ FSB has no component library. The design tool's prototyping kit lives in `design
 
 - [showcase](design-system/surfaces/showcase.md)
 - [Heads up](design-system/surfaces/heads-up.md), the autopilot's bar on the page, which the toolbar icon opens in Chrome ([decision 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md))
-- [control panel](design-system/surfaces/control-panel.md), which the toolbar icon opens instead wherever FSB runs MCP-only (Safari), and on pages Chrome keeps extensions off
+- [control panel](design-system/surfaces/control-panel.md), which the toolbar icon opens instead wherever FSB runs MCP-only (Safari). On pages Chrome keeps extensions off, the icon opens the search engine's homepage with the bar on it, or the control panel by a setting ([decision 0055](design-system/decisions/0055-icon-opens-the-search-homepage.md))
 - [onboarding](design-system/surfaces/onboarding.md)
 - [overlays](design-system/surfaces/overlays.md)
 - [vault](design-system/surfaces/vault.md); its sheet asks for the fields a sign-in page shows, and only those a saved login lacks ([decision 0031](design-system/decisions/0031-login-fields-beyond-the-password.md))

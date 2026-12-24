@@ -152,7 +152,7 @@ function buildRegistry() {
     'enableLogin', 'enableSavedPayments',
     'voiceInputEnabled', 'fsbChangeReportsEnabled',
     'fsbMcpSessionRecordingEnabled', 'fsbPageRecordingEnabled', 'fsbTelemetryOptOut', 'fsbFailureDiagnosticsOptOut',
-    'fsbBackgroundRenderingEnabled'
+    'fsbBackgroundRenderingEnabled', 'fsbIconOpensSearch'
   ]) {
     const el = reg(makeEl('input', id));
     el.type = 'checkbox';
@@ -1020,6 +1020,14 @@ fireStorage({ fsbBackgroundRenderingEnabled: { oldValue: true, newValue: false }
 check(sync.inspect().touched.indexOf('fsbBackgroundRenderingEnabled') === -1, 'a change on the background rendering switch marks nothing touched');
 fireStorage({ fsbBackgroundRenderingEnabled: { oldValue: false, newValue: true } });
 check(registry.get('fsbBackgroundRenderingEnabled').checked === true, 'after a click the background rendering switch still follows an outside write');
+// The toolbar icon's switch does the same.
+sync.reset({ fsbIconOpensSearch: true });
+registry.get('fsbIconOpensSearch').checked = false;
+fireDocument('change', registry.get('fsbIconOpensSearch'));
+fireStorage({ fsbIconOpensSearch: { oldValue: true, newValue: false } });
+check(sync.inspect().touched.indexOf('fsbIconOpensSearch') === -1, 'a change on the toolbar icon switch marks nothing touched');
+fireStorage({ fsbIconOpensSearch: { oldValue: false, newValue: true } });
+check(registry.get('fsbIconOpensSearch').checked === true, 'after a click the toolbar icon switch still follows an outside write');
 // The Vault page's two switches save on change as well (ui/vault-page.js
 // writes them at once, never through Save). After the person turns one on,
 // an MCP settings write that turns it off, the only direction the oneway

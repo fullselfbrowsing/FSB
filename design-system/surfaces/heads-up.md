@@ -15,7 +15,8 @@ The name is for the code and the docs. It stays English in every locale and appe
 | The state | [`utils/heads-up-controller.js`](../../extension/utils/heads-up-controller.js), in the service worker | one entry per tab: draft, queue, run, answer, card |
 | Conversations | [`utils/conversation-log.js`](../../extension/utils/conversation-log.js), [`utils/tab-conversations.js`](../../extension/utils/tab-conversations.js) | the saved messages, and which conversation a tab is in |
 
-- **How it opens.** The toolbar icon (`onIcon`): it opens the bar, and closes it when it is open. A press on the pill does the same (`tap`). On a page Chrome keeps extensions off, the icon opens the [control panel](control-panel.md).
+- **How it opens.** The toolbar icon (`onIcon`): it opens the bar, and closes it when it is open. A press on the pill does the same (`tap`).
+- **Where the bar cannot open.** Chrome keeps extensions off a new tab, its own pages and the Web Store. An XML document, and a page whose sandbox stops the frame's script (`blocked`), cannot hold the bar either. There the icon opens the homepage of the browser's default search engine with the bar on it (`elsewhere`): in place of an empty tab, and in a new tab beside any other page. With **Toolbar Icon** off in Advanced Settings, or when there is no homepage to open, it opens the [control panel](control-panel.md) ([decision 0055](../decisions/0055-icon-opens-the-search-homepage.md)).
 - **The page never gets the text.** Keys typed in a page's own document reach its listeners, shadow roots included ([0009](../decisions/0009-secret-input-in-extension-frame.md)). So the box and the card are extension frames. A frame shows nothing until the worker accepts its token, which the content script gets for the frame it made and hands over on a private message port. A page that embeds the file gets an empty frame.
 - **The page cannot press anything.** The shadow root is closed, a click the page makes up is ignored (`isTrusted`), and buttons that approve something wait until the card has been in plain sight for 400ms (`ARM_MS`).
 - **State outlives the page.** A navigation ends the frames, so the worker keeps the draft, the answer and the conversation and sends them to the next page as soon as it begins to load (`restore`). When a run moves to another tab, the bar goes with it, and its pill leaves the old tab.
@@ -129,7 +130,7 @@ The overshoot is the recorded exception in [0054](../decisions/0054-heads-up-rep
 
 ## Tests that pin it
 
-- [`heads-up-controller.test.js`](../../tests/heads-up-controller.test.js): the state per tab, starting, steering, queueing, stopping, answers, the typing hold, hand-offs, replays, and who may talk to the worker.
+- [`heads-up-controller.test.js`](../../tests/heads-up-controller.test.js): the state per tab, starting, steering, queueing, stopping, answers, the typing hold, hand-offs, replays, what the icon does where the bar cannot open, and who may talk to the worker.
 - [`heads-up-frame.test.js`](../../tests/heads-up-frame.test.js): the frame's handshake, the text box, every card, and that approve buttons wait.
 - [`heads-up-bar.test.js`](../../tests/heads-up-bar.test.js): the bar on the real pill: buttons per state and position, real clicks only, closing, answers that stay, giving way to another agent.
 - [`heads-up-stores.test.js`](../../tests/heads-up-stores.test.js): saved conversations and which tab is in which.
@@ -140,7 +141,7 @@ The overshoot is the recorded exception in [0054](../decisions/0054-heads-up-rep
 
 ## Known issues
 
-1. **No start from a new tab.** Chrome keeps extensions off its own pages, so the icon opens the control panel there. It does the same on two kinds of page that cannot hold the bar: an XML document, and a page whose sandbox stops the frame's script (`blocked`).
+1. **The bar is never on the new tab itself.** Chrome keeps extensions off its own pages, so a task that starts there starts on the search engine's homepage.
 2. **No microphone.** Voice input left with the side panel and is meant to come back here.
 3. **Clear all is only in the control panel.** The card deletes one conversation at a time.
 4. **A replay's own lines are English.** "Next: …" and "Replay needs a decision" come from the worker as sentences and have no catalog entry.
@@ -150,4 +151,4 @@ The overshoot is the recorded exception in [0054](../decisions/0054-heads-up-rep
 - The code named above, `fsbHeadsUp` and `fsbOnActionClicked` in [`background.js`](../../extension/background.js), and [`pill-placement.js`](../../extension/content/pill-placement.js).
 - The "Autopilot redesign" canvas, 9 boards beside the prototype: StateCompose, StateTyped, StateRun, StateSteer, StateDone, StateHistory, StateMini, MotionCompose and MotionSteer. The boards draw no failed run, opened conversation, permission, replay or locked tab; those follow the same card.
 - Differences from the boards: a click outside closes the bar without a scrim, the box grows for a long task, and an answer stays up while a follow-up is written.
-- Decisions: [0008](../decisions/0008-status-pill-replaces-progress-card.md), [0009](../decisions/0009-secret-input-in-extension-frame.md), [0030](../decisions/0030-pill-placement.md), [0052](../decisions/0052-composer-stays-live-during-a-pi-run.md), [0054](../decisions/0054-heads-up-replaces-the-side-panel.md).
+- Decisions: [0008](../decisions/0008-status-pill-replaces-progress-card.md), [0009](../decisions/0009-secret-input-in-extension-frame.md), [0030](../decisions/0030-pill-placement.md), [0052](../decisions/0052-composer-stays-live-during-a-pi-run.md), [0054](../decisions/0054-heads-up-replaces-the-side-panel.md), [0055](../decisions/0055-icon-opens-the-search-homepage.md).

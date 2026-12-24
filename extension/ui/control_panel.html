@@ -585,6 +585,33 @@
             </div><!-- /.adv-group -->
             <div class="adv-sub"><i class="fas fa-wand-magic-sparkles"></i><span id="advSubBehavior" data-i18n="panel_4f6e909317">Automation Behavior</span><span class="adv-sub-rule"></span></div>
             <div class="adv-group" role="group" aria-labelledby="advSubBehavior">
+            <!-- Where the bar cannot be drawn (utils/heads-up-controller.js). Saved as it changes. -->
+            <div class="settings-card" data-builtin-ai>
+              <div class="settings-card-header">
+                <div class="settings-card-icon">
+                  <i class="fas fa-magnifying-glass"></i>
+                </div>
+                <div class="settings-card-title">
+                  <h3 data-i18n="panel_cc99866761">Toolbar Icon</h3>
+                  <p data-i18n="panel_be08e98ef4">What clicking FSB opens</p>
+                </div>
+              </div>
+              <div class="settings-card-content">
+                <div class="setting-item">
+                  <label class="modern-toggle">
+                    <input type="checkbox" id="fsbIconOpensSearch" checked>
+                    <span class="toggle-track">
+                      <span class="toggle-thumb"></span>
+                    </span>
+                    <div class="toggle-content">
+                      <span class="toggle-label" data-i18n="panel_9f6a6a037a">Open your search engine where the autopilot's bar can't show (recommended)</span>
+                      <span class="toggle-desc" data-i18n="panel_a07491a49a">Clicking FSB opens the autopilot's bar on the page. A new tab, Chrome's own pages and a few others can't show it, so FSB opens your default search engine's homepage with the bar ready. When this is off, FSB opens the Control Panel on those pages. Default on.</span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+            </div>
+
             <!-- Phase 245 D-07: Action Change Reports global toggle (default ON) -->
             <div class="settings-card">
               <div class="settings-card-header">

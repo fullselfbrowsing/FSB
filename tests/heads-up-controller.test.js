@@ -9,12 +9,14 @@
  */
 
 const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
 const { webcrypto } = require('crypto');
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 
 const Log = require('../extension/utils/conversation-log.js');
 const TabStore = require('../extension/utils/tab-conversations.js');
-const { createHeadsUp, PORT, PAGE, KEY, TYPING_IDLE_MS } = require('../extension/utils/heads-up-controller.js');
+const { createHeadsUp, PORT, PAGE, KEY, SEARCH_KEY, TYPING_IDLE_MS } = require('../extension/utils/heads-up-controller.js');
 
 const ID = 'extensionid';
 const PAGE_URL = 'chrome-extension://' + ID + '/' + PAGE;
@@ -56,6 +58,7 @@ function harness(options = {}) {
   const local = area(options.local);
   const w = {
     clock: 1000, session, local, calls: [], pushes: [], statuses: [], panels: [], opened: [],
+    made: [], closed: [], grouped: [], asked: [], home: 'https://search.example/', nextTab: 50,
     live: new Map(), owner: null, delegations: {}, canDeliver: true, replies: Object.assign({
       FSB_DELEGATION_PREFLIGHT: () => ({ ok: true, kind: 'api' }),
       ensureLegacyAgent: () => ({ success: true, agentId: 'legacy:headsup', ownershipToken: null }),
@@ -69,7 +72,12 @@ function harness(options = {}) {
     chrome: {
       runtime: { id: ID, getURL: (path) => 'chrome-extension://' + ID + '/' + path },
       storage: { session, local },
-      tabs: { get: async (id) => ({ id }) }
+      tabs: {
+        get: async (id) => ({ id }),
+        create: async (options) => { const tab = Object.assign({ id: w.nextTab++ }, options); w.made.push(tab); return tab; },
+        remove: async (id) => { w.closed.push(id); },
+        group: async (options) => { w.grouped.push(options); }
+      }
     },
     log: Log, tabStore: TabStore,
     dispatch: async (request) => {
@@ -84,6 +92,7 @@ function harness(options = {}) {
     sheetOpen: (tabId) => w.sheetOn === tabId,
     openPanel: (tab, section) => { w.panels.push(section || true); return true; },
     openTab: (url) => w.opened.push(url),
+    searchHome: async (tabId) => { w.asked.push(tabId); if (w.home instanceof Error) throw w.home; return w.home; },
     restored: () => Promise.resolve(),
     liveSession: (tabId) => {
       for (const [sessionId, s] of w.live) if (s.tabId === tabId && !s.over) return { sessionId };
@@ -137,17 +146,125 @@ test('the icon opens the bar, and closes it on the next click', async () => {
   assert.strictEqual(w.shown().open, null);
 });
 
-test('the icon opens the Control Panel where no bar can be drawn', async () => {
-  const w = harness();
-  await w.hu.onIcon({ id: TAB, url: 'chrome://extensions/' });
-  assert.deepStrictEqual([w.panels.length, w.pushes.length], [1, 0]);
+// A tab as the browser hands it to the icon's listener.
+const tabAt = (url, over) => Object.assign({ id: TAB, url, windowId: 3, index: 4, groupId: -1 }, over);
+
+test('with its setting off, the icon opens the Control Panel where no bar can be drawn', async () => {
+  const w = harness({ local: { [SEARCH_KEY]: false } });
+  await w.hu.onIcon(tabAt('chrome://newtab/'));
+  await w.hu.onIcon(tabAt('chrome://extensions/'));
+  assert.deepStrictEqual([w.panels.length, w.pushes.length], [2, 0]);
   w.canDeliver = false;   // the Web Store: an https page no script reaches
-  await w.hu.onIcon({ id: TAB, url: 'https://chromewebstore.google.com/' });
-  assert.strictEqual(w.panels.length, 2);
+  await w.hu.onIcon(tabAt('https://chromewebstore.google.com/'));
+  assert.strictEqual(w.panels.length, 3);
   assert.strictEqual(w.state().open, null);
+  assert.deepStrictEqual([w.made, w.closed, w.asked], [[], [], []], 'no tab is touched');
+  w.canDeliver = true;
+  await w.hu.onIcon(tabAt('https://shop.example/'));
+  assert.deepStrictEqual([w.shown().open, w.panels.length], ['ask', 3], 'a website still gets the bar');
   const mcpOnly = harness({ deps: { canAsk: false } });
-  await mcpOnly.hu.onIcon({ id: TAB, url: 'https://shop.example/' });
-  assert.deepStrictEqual([mcpOnly.panels.length, mcpOnly.pushes.length], [1, 0]);
+  await mcpOnly.hu.onIcon(tabAt('https://shop.example/'));
+  await mcpOnly.hu.onIcon(tabAt('chrome://newtab/'));
+  assert.deepStrictEqual([mcpOnly.panels.length, mcpOnly.pushes.length, mcpOnly.made.length], [2, 0, 0], 'without the autopilot it always does');
+});
+
+test('the icon opens the search homepage in place of an empty tab, with the bar on it', async () => {
+  for (const url of ['chrome://newtab/', 'chrome://new-tab-page/', 'edge://newtab/', 'about:blank', '']) {
+    const w = harness();
+    await w.hu.onIcon(tabAt(url, { groupId: 9 }));
+    assert.deepStrictEqual(w.asked, [TAB], url + ': the empty tab is what the engine is asked through');
+    assert.deepStrictEqual(w.made, [{ id: 50, url: 'https://search.example/', active: true, windowId: 3, index: 4, openerTabId: TAB }]);
+    assert.deepStrictEqual([w.closed, w.grouped, w.panels.length], [[TAB], [{ tabIds: [50], groupId: 9 }], 0]);
+    await w.hu.restore(50, { inject: true });   // the new page has begun
+    assert.deepStrictEqual([w.pushes[0].tabId, w.pushes[0].opts.inject, w.shown().open, w.shown().field], [50, true, 'ask', true]);
+  }
+});
+
+test('any other page without the bar stays, and the homepage opens beside it', async () => {
+  const w = harness();
+  await w.hu.onIcon(tabAt('chrome://settings/'));
+  assert.deepStrictEqual(w.made.map((t) => [t.url, t.active, t.index]), [['about:blank', false, 5], ['https://search.example/', true, 5]]);
+  assert.deepStrictEqual([w.asked, w.closed, w.panels.length], [[50], [50], 0], 'only the tab made to ask is closed');
+  assert.strictEqual(w.state(51).open, 'ask');
+
+  const store = harness();
+  store.canDeliver = false;   // the Web Store: an https page no script reaches
+  await store.hu.onIcon(tabAt('https://chromewebstore.google.com/'));
+  assert.deepStrictEqual([store.closed, store.state().open, store.state(51).open, store.panels.length], [[50], null, 'ask', 0]);
+
+  const sandboxed = harness();   // a page that keeps the text box from running
+  await sandboxed.hu.openBar(TAB);
+  await sandboxed.hu.onPage({ do: 'blocked' }, pageSender({ tab: tabAt('https://shop.example/feed.xml') }));
+  await tick(); await tick(); await tick();
+  assert.deepStrictEqual([sandboxed.closed, sandboxed.state().open, sandboxed.state(51).open, sandboxed.panels.length], [[50], null, 'ask', 0]);
+});
+
+test('a double click opens one homepage', async () => {
+  for (const [url, made] of [['chrome://newtab/', 1], ['chrome://settings/', 2]]) {
+    const w = harness();
+    await Promise.all([w.hu.onIcon(tabAt(url)), w.hu.onIcon(tabAt(url))]);
+    assert.deepStrictEqual([w.made.length, w.closed.length, w.panels.length], [made, 1, 0], url);
+  }
+});
+
+test('an empty tab an agent works in is left to it', async () => {
+  for (const busy of [(w) => { w.owner = { agentId: 'agent_1', label: 'Claude Code' }; }, (w) => { w.live.set('session_1', { tabId: TAB, steps: 0 }); }]) {
+    const w = harness();
+    busy(w);
+    await w.hu.onIcon(tabAt('about:blank'));
+    assert.deepStrictEqual([w.asked, w.closed, w.state(51).open], [[50], [50], 'ask']);
+  }
+});
+
+test('without a search homepage the icon opens the Control Panel and leaves no tab behind', async () => {
+  for (const home of ['', new Error('Missing default search provider.')]) {
+    for (const [url, closed] of [['chrome://newtab/', []], ['chrome://settings/', [50]]]) {
+      const w = harness();
+      w.home = home;
+      await w.hu.onIcon(tabAt(url));
+      assert.deepStrictEqual([w.panels.length, w.closed, w.made.filter((t) => t.active).length], [1, closed, 0], url);
+    }
+  }
+});
+
+test('a homepage that cannot hold the bar either leads to the Control Panel, not to more tabs', async () => {
+  const w = harness();
+  await w.hu.onIcon(tabAt('chrome://newtab/'));
+  const tab = tabAt('https://search.example/', { id: 50 });
+  await w.hu.onPage({ do: 'blocked' }, pageSender({ tab }));   // comes by itself, with no click
+  await tick(); await tick(); await tick();
+  assert.deepStrictEqual([w.made.length, w.panels.length], [1, 1]);
+  w.canDeliver = false;   // offline: the page is the browser's error page
+  await w.hu.onIcon(tab);
+  assert.deepStrictEqual([w.made.length, w.panels.length], [1, 2]);
+  await w.hu.onIcon(tabAt('chrome://settings/', { id: 50 }));
+  assert.strictEqual(w.made.length, 3, 'once the user has gone on from there, the icon opens it again');
+});
+
+test("the search homepage is the address of the browser's own engine", async () => {
+  const source = fs.readFileSync(path.join(__dirname, '../extension/background.js'), 'utf8');
+  const at = source.indexOf('function fsbSearchHome(tabId) {');
+  const body = source.slice(at, source.indexOf('\n}\n', at) + 2);
+  const ask = async (query) => {
+    const seen = event();
+    const searches = [];
+    const chrome = {
+      search: query && { query: async (options) => { searches.push(options); return query((details) => seen.fire(details)); } },
+      webNavigation: { onBeforeNavigate: { addListener: seen.addListener, removeListener: () => { chrome.removed = true; } } }
+    };
+    const home = await new Function('chrome', 'setTimeout', body + '\nreturn fsbSearchHome(7);')(chrome, (fn, ms, value) => setTimeout(fn, ms / 100, value));
+    return { home, searches, removed: chrome.removed };
+  };
+  const found = await ask((go) => {
+    go({ tabId: 8, frameId: 0, url: 'https://other.example/' });
+    go({ tabId: 7, frameId: 2, url: 'https://frame.example/' });
+    go({ tabId: 7, frameId: 0, url: 'about:blank' });
+    go({ tabId: 7, frameId: 0, url: 'https://duckduckgo.com/?q=+&t=x' });
+  });
+  assert.deepStrictEqual(found, { home: 'https://duckduckgo.com/', searches: [{ text: ' ', tabId: 7 }], removed: true });
+  assert.strictEqual((await ask(() => { throw new Error('Missing default search provider.'); })).home, '');
+  assert.strictEqual((await ask(() => {})).home, '', 'a navigation that never comes');
+  assert.strictEqual((await ask(null)).home, '', 'a browser without the search API');
 });
 
 test('the icon leaves a vault question alone', async () => {
@@ -292,11 +409,12 @@ test('only a failure of the provider points at the settings', async () => {
   }
 });
 
-test('a page that keeps the text box from running gets the Control Panel instead', async () => {
-  const w = harness();
+test('a page that keeps the text box from running gets the Control Panel instead, with the setting off', async () => {
+  const w = harness({ local: { [SEARCH_KEY]: false } });
   assert.deepStrictEqual(await w.hu.onPage({ action: 'headsUp', do: 'blocked' }, pageSender()), { ok: false });
   await w.hu.openBar(TAB);
   assert.deepStrictEqual(await w.hu.onPage({ action: 'headsUp', do: 'blocked' }, pageSender()), { ok: true });
+  await tick();
   assert.deepStrictEqual([w.state().open, w.panels], [null, [true]]);
 });
 

@@ -359,10 +359,11 @@ async function partA() {
     const response = await getSettings({ agentId: 'agent_ok' });
     check(response && response.success === true, 'read-all succeeds');
     const settings = (response && response.settings) || {};
-    // 31 keys: failure diagnostics and Enterprise mode's background rendering joined,
+    // 32 keys: failure diagnostics and Enterprise mode's background rendering joined,
     // the side panel's step progress left with the side panel, and the four
-    // settings nothing reads any more left on 2026-12-21.
-    check(Object.keys(settings).length === 31, 'read-all returns the 31 schema keys (got ' + Object.keys(settings).length + ')');
+    // settings nothing reads any more left on 2026-12-21. What the toolbar icon
+    // opens where the bar cannot be drawn joined on 2026-12-24.
+    check(Object.keys(settings).length === 32, 'read-all returns the 32 schema keys (got ' + Object.keys(settings).length + ')');
     check(Array.isArray(response.readOnly) && response.readOnly.length === 8, 'read-all lists the 8 read-only keys');
     checkDeep(response.readOnly, PRODUCTION_SCHEMA.readOnlyKeys(), 'readOnly is the schema read-only list');
     for (const key of SECRET_KEYS.filter((k) => k !== 'openrouterApiKey')) {

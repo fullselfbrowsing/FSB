@@ -45,11 +45,12 @@ const prePhase61ExtensionPermissions = [
   'sidePanel', 'debugger', 'webNavigation', 'alarms', 'clipboardWrite',
   'offscreen', 'system.memory',
 ];
-// Without 'sidePanel' since the bar on the page took the side panel's place.
+// Without 'sidePanel' since the bar on the page took the side panel's place, and
+// with 'search' since the toolbar icon opens the default engine's homepage.
 const phase63ExtensionPermissions = [
   'activeTab', 'scripting', 'storage', 'unlimitedStorage', 'tabs', 'windows',
   'debugger', 'webNavigation', 'alarms', 'clipboardWrite',
-  'offscreen', 'nativeMessaging', 'system.memory',
+  'offscreen', 'nativeMessaging', 'search', 'system.memory',
 ];
 const phase63ExactProductionDependencies = Object.freeze({
   '@modelcontextprotocol/sdk': '1.32.2',

@@ -687,6 +687,18 @@
   "panel_003cd9bd6c": {
     "message": "Chrome berhenti menggambar tab yang tidak sedang Anda lihat, sehingga halamannya bisa melewatkan konten serta klik dan ketikan. Jika opsi ini aktif, FSB meminta Chrome untuk terus menggambar tab tempat agen bekerja, tanpa membawanya ke depan. Tab kembali beristirahat beberapa menit setelah tindakan terakhir agen. Aktif secara bawaan."
   },
+  "panel_cc99866761": {
+    "message": "Ikon toolbar"
+  },
+  "panel_be08e98ef4": {
+    "message": "Yang terbuka saat FSB diklik"
+  },
+  "panel_9f6a6a037a": {
+    "message": "Buka mesin telusur Anda jika bilah Pilot otomatis tidak dapat ditampilkan (disarankan)"
+  },
+  "panel_a07491a49a": {
+    "message": "Mengklik FSB membuka bilah Pilot otomatis di halaman. Tab baru, halaman milik Chrome, dan beberapa halaman lain tidak dapat menampilkannya, jadi FSB membuka beranda mesin telusur default Anda dengan bilah yang siap dipakai. Jika opsi ini nonaktif, FSB membuka Panel kontrol di halaman tersebut. Aktif secara bawaan."
+  },
   "panel_bb0522a484": {
     "message": "Bawaan 30. Rentang 1 hingga 365 hari. Setelan ini otomatis menghapus sesi putar ulang MCP yang kedaluwarsa saja. Riwayat Pilot otomatis selalu dipertahankan oleh setelan ini."
   },

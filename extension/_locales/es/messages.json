@@ -687,6 +687,18 @@
   "panel_003cd9bd6c": {
     "message": "Chrome deja de dibujar una pestaña que no estás mirando, así que su página puede omitir contenido y perder clics y pulsaciones de teclas. Con esta opción activada, FSB pide a Chrome que siga dibujando las pestañas en las que trabaja un agente, sin traerlas al frente. La pestaña vuelve a reposar unos minutos después de la última acción del agente. Activado de forma predeterminada."
   },
+  "panel_cc99866761": {
+    "message": "Icono de la barra de herramientas"
+  },
+  "panel_be08e98ef4": {
+    "message": "Qué se abre al hacer clic en FSB"
+  },
+  "panel_9f6a6a037a": {
+    "message": "Abrir tu buscador donde no se pueda mostrar la barra del piloto automático (recomendado)"
+  },
+  "panel_a07491a49a": {
+    "message": "Al hacer clic en FSB se abre la barra del piloto automático en la página. Una pestaña nueva, las páginas propias de Chrome y algunas otras no pueden mostrarla, así que FSB abre la página de inicio de tu buscador predeterminado con la barra lista. Si desactivas esta opción, FSB abre el panel de control en esas páginas. Activado de forma predeterminada."
+  },
   "panel_bb0522a484": {
     "message": "Predeterminado 30. Rango de 1 a 365 días. Solo elimina automáticamente las sesiones de repetición MCP caducadas; el historial del piloto automático no se recorta con este ajuste."
   },

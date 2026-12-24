@@ -687,6 +687,18 @@
   "panel_003cd9bd6c": {
     "message": "Chrome ngừng hiển thị thẻ mà bạn không xem, vì vậy trang trong thẻ đó có thể bỏ sót nội dung và bỏ lỡ các lượt nhấp và lần nhấn phím. Khi bật tuỳ chọn này, FSB sẽ yêu cầu Chrome tiếp tục hiển thị các thẻ mà tác nhân đang làm việc, mà không đưa chúng lên phía trước. Thẻ sẽ trở lại trạng thái nghỉ vài phút sau thao tác cuối cùng của tác nhân. Mặc định: bật."
   },
+  "panel_cc99866761": {
+    "message": "Biểu tượng trên thanh công cụ"
+  },
+  "panel_be08e98ef4": {
+    "message": "Nội dung mở ra khi nhấp vào FSB"
+  },
+  "panel_9f6a6a037a": {
+    "message": "Mở công cụ tìm kiếm của bạn ở nơi thanh Lái tự động không thể hiển thị (nên dùng)"
+  },
+  "panel_a07491a49a": {
+    "message": "Nhấp vào FSB sẽ mở thanh Lái tự động trên trang. Thẻ mới, các trang của chính Chrome và một vài trang khác không thể hiển thị thanh này, nên FSB mở trang chủ của công cụ tìm kiếm mặc định với thanh đã sẵn sàng. Khi tắt tùy chọn này, FSB mở Bảng điều khiển trên những trang đó. Mặc định: bật."
+  },
   "panel_bb0522a484": {
     "message": "Mặc định 30. Phạm vi từ 1 đến 365 ngày. Tuỳ chọn này chỉ tự động xoá các phiên chạy lại MCP đã hết hạn; cài đặt này không bao giờ xoá bớt lịch sử Lái tự động."
   },

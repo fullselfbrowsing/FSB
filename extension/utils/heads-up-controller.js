@@ -51,6 +51,8 @@
  *   status(tabId, data)                  the status pill's line;
  *   missingKey()             the AI provider that still needs a key, or '';
  *   restricted(url), openPanel(tab, section), openTab(url);
+ *   searchHome(tabId)        the homepage of the browser's search engine, asked
+ *                            for through that tab, or '';
  *   liveSession(tabId)       the FSB session working in a tab, or null;
  *   sessionInfo(sessionId)   { steps } while the run is known, else null;
  *   delegation(id)           a delegated run's snapshot, or null;
@@ -81,6 +83,12 @@
   const TYPING_PAUSE_MAX_MS = 5000;
   const POLL_MS = 150;
 
+  // Whether the icon opens the search engine's homepage where the bar cannot be
+  // drawn (Advanced Settings, on by default). Off, it opens the Control Panel.
+  const SEARCH_KEY = 'fsbIconOpensSearch';
+  // A tab with nothing on it to lose.
+  const EMPTY_TAB = /^(?:about:(?:blank|newtab)|(?:chrome|edge|brave):\/\/(?:newtab|new-tab-page(?:-third-party)?)\/?)?$/;
+
   const REFUSED = 'refused';
 
   // What the pill says when it took a message.
@@ -110,6 +118,7 @@
       result: null,        // { tone, text, task, steps, ms, sessionId, ... }
       card: null,          // { view, ... }
       locked: null,        // { agentId, label } while an outside agent holds the tab
+      home: '',            // the search homepage the icon opened here, until a click elsewhere
       seen: [],            // conversations used in this tab, newest first
       tokens: {},          // role -> token
       docs: {}             // role -> the document that presented it
@@ -575,13 +584,59 @@
       return push(tabId);
     }
 
+    const addressOf = (tab) => tab.pendingUrl || tab.url || '';
+
+    async function opensSearch() {
+      try { return (await chromeApi.storage.local.get(SEARCH_KEY))[SEARCH_KEY] !== false; } catch (_error) { return true; }
+    }
+
+    const leaving = new Set();   // tabs whose homepage is on its way
+
+    // The bar cannot be drawn on this tab. It opens on the homepage of the
+    // browser's search engine instead: in place of this tab when it is empty,
+    // beside it otherwise. The Control Panel opens when the user chose that, and
+    // when there is no homepage or it cannot hold the bar either.
+    async function elsewhere(tab) {
+      if (leaving.has(tab.id)) return true;   // a double click opens one
+      leaving.add(tab.id);
+      try { return await openElsewhere(tab); } finally { leaving.delete(tab.id); }
+    }
+
+    async function openElsewhere(tab) {
+      const st = at(tab.id);
+      if (st.home || !await opensSearch()) return deps.openPanel(tab);
+      const empty = EMPTY_TAB.test(addressOf(tab)) && !st.run && !st.starting && !deps.liveSession(tab.id) && !await deps.foreignOwner(tab.id);
+      const beside = { windowId: tab.windowId, index: tab.index + (empty ? 0 : 1), openerTabId: tab.id };
+      let probe = empty ? tab : null;   // the tab the homepage is asked for through; it closes
+      let shown = null;
+      try {
+        probe = probe || await chromeApi.tabs.create(Object.assign({ url: 'about:blank', active: false }, beside));
+        const home = await deps.searchHome(probe.id);
+        if (home) {
+          // Always a new tab. One that was a new tab page, or blank, keeps the
+          // keyboard in the address bar, and what the user types would go there.
+          shown = await chromeApi.tabs.create(Object.assign({ url: home, active: true }, beside));
+          Object.assign(at(shown.id), { open: 'ask', home });   // the page draws the bar as it begins (restore)
+          save();
+          if (tab.groupId > -1) await chromeApi.tabs.group({ tabIds: [shown.id], groupId: tab.groupId }).catch(() => { /* outside the group */ });
+        }
+      } catch (error) {
+        if (deps.warn) deps.warn('The search homepage did not open', error);
+      }
+      if (probe && (shown || !empty)) await chromeApi.tabs.remove(probe.id).catch(() => { /* already closed */ });
+      return shown ? true : deps.openPanel(tab);
+    }
+
     // A click on the toolbar icon.
     async function onIcon(tab) {
-      if (!canAsk || !tab || typeof tab.id !== 'number' || deps.restricted(tab.pendingUrl || tab.url)) return deps.openPanel(tab);
-      // The vault sheet stands where the bar would, and its question comes first.
-      if (deps.sheetOpen(tab.id)) return null;
+      if (!canAsk || !tab || typeof tab.id !== 'number') return deps.openPanel(tab);
       await ready();
       const st = at(tab.id);
+      // The user has gone on from the homepage the icon opened here.
+      if (st.home && !addressOf(tab).startsWith(st.home)) st.home = '';
+      if (deps.restricted(addressOf(tab))) return elsewhere(tab);
+      // The vault sheet stands where the bar would, and its question comes first.
+      if (deps.sheetOpen(tab.id)) return null;
       if (st.open) {
         const closed = await closeBar(tab.id);
         if (closed) return closed;
@@ -592,7 +647,7 @@
       // A page FSB cannot draw on, such as the Web Store.
       st.open = null;
       save();
-      return deps.openPanel(tab);
+      return elsewhere(tab);
     }
 
     // ---- runs --------------------------------------------------------------------
@@ -1215,7 +1270,7 @@
         case 'blocked':   // the page keeps the text box from running
           if (st.open !== 'ask') return { ok: false };
           await closeBar(tabId);
-          deps.openPanel(sender.tab);
+          elsewhere(sender.tab);
           return { ok: true };
         case 'stop':
           return { ok: await stop(tabId) };
@@ -1476,7 +1531,7 @@
     return api;
   }
 
-  const exported = { createHeadsUp, PORT, PAGE, KEY, TYPING_IDLE_MS, TYPING_PAUSE_MS, TYPING_PAUSE_MAX_MS };
+  const exported = { createHeadsUp, PORT, PAGE, KEY, SEARCH_KEY, TYPING_IDLE_MS, TYPING_PAUSE_MS, TYPING_PAUSE_MAX_MS };
   root.FsbHeadsUp = exported;
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

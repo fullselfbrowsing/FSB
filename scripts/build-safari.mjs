@@ -38,6 +38,7 @@ const PERMISSIONS_KEEP = [
 const PERMISSIONS_DROP = [
   'debugger',       // No CDP in Safari at all; the adapter installs a rejecting shim.
   'offscreen',      // The Safari worker has no built-in AI host.
+  'search',         // No chrome.search in Safari, and no bar on the page to open.
   'system.memory'   // Chrome-proprietary.
 ];
 

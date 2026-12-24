@@ -5,7 +5,7 @@
  * extension/config/config.js): the single source of truth for MCP settings
  * reads and writes (D-08).
  *
- * Covers the 31-key contract (D-09), secret masking (D-10), origin-only
+ * Covers the 32-key contract (D-09), secret masking (D-10), origin-only
  * endpoint reads (D-11), the oneway safety switches, the unset value of an
  * enum (fsbUiLocale 'auto'), effective defaults and read purity (D-12), strict
  * value-free parsing (D-04, D-14), the test-only fixture factory (D-17) and
@@ -63,8 +63,8 @@ function throwsTypeError(fn) {
 
 // ---------------------------------------------------------------------------
 // The SETTINGS CONTRACT (D-09 order: the saveSettings object order, then the
-// other control-panel writers: fsbTelemetryOptOut, background rendering, the pill
-// position and the interface language). domOptimization, maxDOMElements,
+// other control-panel writers: fsbTelemetryOptOut, background rendering, the toolbar
+// icon, the pill position and the interface language). domOptimization, maxDOMElements,
 // prioritizeViewport and autoAnalyzeMemories left with the last code that read
 // them; the Control Panel shows them greyed out.
 // ---------------------------------------------------------------------------
@@ -99,6 +99,7 @@ const EXPECTED_ENTRIES = [
   { key: 'fsbTelemetryOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
   { key: 'fsbFailureDiagnosticsOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
   { key: 'fsbBackgroundRenderingEnabled', type: 'boolean', cls: 'writable', default: true },
+  { key: 'fsbIconOpensSearch', type: 'boolean', cls: 'writable', default: true },
   { key: 'fsbPillPosition', type: 'enum', cls: 'writable', default: 'bottom-center',
     values: ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'] },
   { key: 'fsbUiLocale', type: 'enum', cls: 'writable', default: 'auto',
@@ -184,16 +185,17 @@ for (const name of ['create', 'originOnly', 'safeKeyLabel']) {
 }
 
 // Failure diagnostics adds a separate switch that an MCP caller may only turn
-// off, and showSidepanelProgress went with the side panel.
-console.log('\n--- the 31-key contract (D-09) ---');
-checkDeep(schema.keys(), EXPECTED_KEYS, 'keys() lists the 31 contract keys in order');
-check(schema.keys().length === 31, 'there are exactly 31 keys');
+// off, and showSidepanelProgress went with the side panel. What the toolbar icon
+// opens where the bar cannot be drawn makes 32.
+console.log('\n--- the 32-key contract (D-09) ---');
+checkDeep(schema.keys(), EXPECTED_KEYS, 'keys() lists the 32 contract keys in order');
+check(schema.keys().length === 32, 'there are exactly 32 keys');
 checkDeep(schema.readOnlyKeys(), EXPECTED_READ_ONLY, 'readOnlyKeys() lists the 6 secrets and 2 endpoints in entry order');
 check(schema.readOnlyKeys().length === 8, 'there are exactly 8 read-only keys');
-check(schema.keys().filter((key) => schema.isWritable(key)).length === 23, '23 keys are writable (7 of them oneway)');
+check(schema.keys().filter((key) => schema.isWritable(key)).length === 24, '24 keys are writable (7 of them oneway)');
 checkDeep(schema.entries.filter((entry) => entry.cls === 'oneway').map((entry) => entry.key), ONEWAY_KEYS,
   'the oneway class holds exactly the seven safety switches, in entry order');
-check(schema.entries.length === 31, 'entries holds 31 entries');
+check(schema.entries.length === 32, 'entries holds 32 entries');
 EXPECTED_ENTRIES.forEach((expected, index) => {
   const entry = schema.entries[index];
   checkDeep({ ...entry }, expected, `entry ${index + 1} ${expected.key} matches the contract`);
@@ -252,10 +254,10 @@ check(throwsTypeError(() => { schema.entries.push({ key: 'x' }); }), 'pushing in
 check(throwsTypeError(() => { schema.entries[0].key = 'hijacked'; }), 'renaming a production entry throws in strict mode');
 check(throwsTypeError(() => { schema.get('sttProvider').values.push('other'); }), 'extending an enum throws in strict mode');
 check(throwsTypeError(() => { schema.CODES.UNKNOWN_KEY = 'x'; }), 'CODES cannot be rewritten');
-check(schema.keys().length === 31 && schema.entries[0].key === 'providerKind', 'the production schema is intact after tamper attempts');
+check(schema.keys().length === 32 && schema.entries[0].key === 'providerKind', 'the production schema is intact after tamper attempts');
 const keysCopy = schema.keys();
 keysCopy.push('extra');
-check(schema.keys().length === 31, 'keys() returns a fresh array each call');
+check(schema.keys().length === 32, 'keys() returns a fresh array each call');
 
 console.log('\n--- get / isWritable / safeKeyLabel ---');
 check(schema.get('apiKey') === schema.entries[4], 'get(apiKey) returns its entry');
@@ -552,9 +554,9 @@ const fixture = schema.create([
 check(fixture !== schema, 'create returns a new instance');
 check(Object.isFrozen(fixture) && Object.isFrozen(fixture.entries), 'the fixture instance and its entries are frozen');
 check(fixture.keys().includes(FIXTURE_KEY), 'the fixture schema lists the fixture key');
-check(fixture.keys().length === 32, 'the fixture schema has 32 keys');
+check(fixture.keys().length === 33, 'the fixture schema has 33 keys');
 check(!schema.keys().includes(FIXTURE_KEY) && schema.get(FIXTURE_KEY) === null, 'the production schema does not see the fixture key');
-check(schema.keys().length === 31, 'the production schema still has 31 keys');
+check(schema.keys().length === 32, 'the production schema still has 32 keys');
 check(fixture.isWritable(FIXTURE_KEY) === true, 'the fixture key is writable');
 check(fixture.projectAll({}, {}).settings[FIXTURE_KEY] === false, 'the fixture key reads its default');
 check(fixture.projectAll({ [FIXTURE_KEY]: true }, {}).settings[FIXTURE_KEY] === true, 'the fixture key reads a stored value');
@@ -598,7 +600,7 @@ const BAD_ENTRIES = [
 for (const [label, entries] of BAD_ENTRIES) {
   check(throwsTypeError(() => schema.create(entries)), `create rejects ${label}`);
 }
-check(schema.keys().length === 31, 'rejected create calls leave the production schema untouched');
+check(schema.keys().length === 32, 'rejected create calls leave the production schema untouched');
 
 console.log('\n--- config.js scope safety ---');
 const topLevel = CONFIG_SOURCE.split('\n').filter((line) => /^(const|let|class|function|var) /.test(line));
@@ -644,7 +646,7 @@ try {
   swError = err;
 }
 check(swError === null, `config.js loads in an SW-like scope${swError ? ` (${swError.message})` : ''}`);
-check(vm.runInContext('self.FsbSettingsSchema.keys().length', swContext) === 31, 'the SW scope exposes self.FsbSettingsSchema');
+check(vm.runInContext('self.FsbSettingsSchema.keys().length', swContext) === 32, 'the SW scope exposes self.FsbSettingsSchema');
 check(vm.runInContext('typeof FsbAgentCapRecommendation === "undefined" && typeof FsbDelegationProviders === "undefined"', swContext),
   'config.js does not need the SW-only globals at load');
 check(chromeCalls === 1, 'loading config.js makes only the Config cache listener chrome call');
@@ -1707,9 +1709,10 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   // The background rendering and Enterprise mode switches each save as they change.
   // Sign in with OpenRouter added two writes in options.js (sign in, sign out).
   // FSB transcription added one: picking it again lifts a cool-down. The
-  // Auto-Analyze switch, greyed out now, no longer saves.
-  check(scan.sites.length === 36 && writerFiles.size === 13,
-    `the panel's scripts hold 36 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
+  // Auto-Analyze switch, greyed out now, no longer saves. The toolbar icon's
+  // switch saves as it changes (37).
+  check(scan.sites.length === 37 && writerFiles.size === 13,
+    `the panel's scripts hold 37 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
   check(report.unresolved.length === 0, `every write has resolvable keys (unresolved: ${report.unresolved.join(' | ') || 'none'})`);
   check(scan.strays.length === 0, `every other .storage token is a read, listener, guard or alias (strays: ${scan.strays.join(' | ') || 'none'})`);
   check(report.unclassified.length === 0, `every written key is a schema key or an exclusion (unclassified: ${report.unclassified.join(', ') || 'none'})`);

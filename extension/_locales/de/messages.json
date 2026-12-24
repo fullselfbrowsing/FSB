@@ -687,6 +687,18 @@
   "panel_003cd9bd6c": {
     "message": "Chrome zeichnet einen Tab, den du gerade nicht ansiehst, nicht mehr. Die Seite kann dann Inhalte weglassen und Klicks und Tastatureingaben verpassen. Ist diese Option an, bittet FSB Chrome, die Tabs, in denen ein Agent arbeitet, weiter zu zeichnen, ohne sie nach vorne zu holen. Einige Minuten nach der letzten Aktion des Agenten ruht der Tab wieder. Standardmäßig an."
   },
+  "panel_cc99866761": {
+    "message": "Symbol in der Symbolleiste"
+  },
+  "panel_be08e98ef4": {
+    "message": "Was ein Klick auf FSB öffnet"
+  },
+  "panel_9f6a6a037a": {
+    "message": "Suchmaschine öffnen, wo die Leiste der Automatik nicht angezeigt werden kann (empfohlen)"
+  },
+  "panel_a07491a49a": {
+    "message": "Ein Klick auf FSB öffnet die Leiste der Automatik auf der Seite. Ein neuer Tab, die eigenen Seiten von Chrome und einige andere können sie nicht anzeigen. Dort öffnet FSB die Startseite deiner Standardsuchmaschine, und die Leiste ist bereit. Ist dies ausgeschaltet, öffnet FSB auf diesen Seiten das Kontrollzentrum. Standardmäßig an."
+  },
   "panel_bb0522a484": {
     "message": "Standard 30. Bereich 1 bis 365 Tage. Es werden nur abgelaufene MCP-Wiedergabesitzungen automatisch gelöscht; der Automatikverlauf wird durch diese Einstellung nie gekürzt."
   },

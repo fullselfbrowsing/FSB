@@ -14389,6 +14389,28 @@ async function fsbHeadsUpOpenPanel(tab, section) {
   return panel;
 }
 
+// The homepage of the browser's default search engine, or ''. No API names the
+// engine, but chrome.search always uses it, so a search started in the tab tells
+// its address: from the navigation's own event, because the tab does not report
+// it while its first page still loads. The text is one space (the API refuses
+// none), so a request that gets out says nothing about the user.
+function fsbSearchHome(tabId) {
+  if (!chrome.search?.query) return Promise.resolve('');
+  return new Promise((resolve) => {
+    const done = (home) => {
+      clearTimeout(timer);
+      chrome.webNavigation.onBeforeNavigate.removeListener(onNavigate);
+      resolve(home);
+    };
+    const onNavigate = (details) => {
+      if (details.tabId === tabId && details.frameId === 0 && /^https?:/.test(details.url)) done(new URL(details.url).origin + '/');
+    };
+    const timer = setTimeout(done, 2000, '');
+    chrome.webNavigation.onBeforeNavigate.addListener(onNavigate);
+    chrome.search.query({ text: ' ', tabId }).catch(() => done(''));   // no engine is set
+  });
+}
+
 const fsbHeadsUp = FsbHeadsUp.createHeadsUp({
   chrome,
   log: FsbConversationLog,
@@ -14402,6 +14424,7 @@ const fsbHeadsUp = FsbHeadsUp.createHeadsUp({
   sheetOpen: (tabId) => globalThis.fsbVaultFill?.sheetOpenOn(tabId) === true,
   openPanel: fsbHeadsUpOpenPanel,
   openTab: (url) => chrome.tabs.create({ url }),
+  searchHome: fsbSearchHome,
   restored: () => globalThis.fsbSessionsReady,
   liveSession: (tabId) => liveSessionIn(tabId),
   sessionInfo(sessionId) {
@@ -14430,8 +14453,10 @@ globalThis.fsbAutomationLifecycleBus.addEventListener('replayDecisionRequired', 
 });
 chrome.tabs.onRemoved.addListener((tabId) => { fsbHeadsUp.onTabRemoved(tabId).catch(() => {}); });
 
-// The toolbar icon opens the bar on the page. Where nothing can be drawn, and
-// on builds without the built-in autopilot, it opens the Control Panel.
+// The toolbar icon opens the bar on the page. Where nothing can be drawn, it
+// opens the search engine's homepage with the bar on it, or the Control Panel
+// when the user chose that (fsbIconOpensSearch). Builds without the built-in
+// autopilot always open the Control Panel.
 chrome.action.onClicked.addListener((tab) => {
   armMcpBridge('action.onClicked');
   return fsbHeadsUp.onIcon(tab);

@@ -30,7 +30,7 @@ function passAssertEqual(a, b, msg) { passAssert(a === b, msg + ' (got ' + JSON.
 
   console.log('\n=== 1. blocked permissions are stripped ===');
   const out = transformManifest(SRC);
-  for (const p of ['debugger', 'offscreen', 'system.memory']) {
+  for (const p of ['debugger', 'offscreen', 'search', 'system.memory']) {
     passAssert(!out.permissions.includes(p), `permission stripped: ${p}`);
   }
 

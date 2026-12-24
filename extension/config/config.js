@@ -351,8 +351,8 @@ if (typeof module !== 'undefined' && module.exports) {
   var SAFE_RAISE = 'raise';
 
   // D-09 inventory: saveSettings' object order (options.js), then the other
-  // control-panel writers (fsbTelemetryOptOut, background rendering, the pill
-  // position and the interface language). Defaults are the
+  // control-panel writers (fsbTelemetryOptOut, background rendering, the toolbar
+  // icon, the pill position and the interface language). Defaults are the
   // effective ones the consuming code uses (D-12); Config.defaults above stays
   // unchanged.
   var PRODUCTION_ENTRIES = [
@@ -400,6 +400,10 @@ if (typeof module !== 'undefined' && module.exports) {
     // Keeps the tabs an agent works in rendering while hidden
     // (utils/visibility-lease.js). Saved the moment its switch changes.
     { key: 'fsbBackgroundRenderingEnabled', type: 'boolean', cls: 'writable', default: true },
+    // Where the bar cannot be drawn, the toolbar icon opens the search engine's
+    // homepage with the bar on it (utils/heads-up-controller.js); off, the
+    // Control Panel. Saved the moment its switch changes.
+    { key: 'fsbIconOpensSearch', type: 'boolean', cls: 'writable', default: true },
     // Bottom center since 1.0.0; background.js applyPillPositionReset moves a
     // saved position there once per install.
     { key: 'fsbPillPosition', type: 'enum', cls: 'writable', default: 'bottom-center',

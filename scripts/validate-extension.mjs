@@ -33,7 +33,7 @@ const IS_SAFARI = PROFILE === 'safari';
 
 // Permissions that must NOT survive into a Safari build: Safari implements
 // none of them, and leaving them in the manifest is how a silent no-op ships.
-const SAFARI_BLOCKED_PERMISSIONS = ['sidePanel', 'debugger', 'offscreen', 'system.memory'];
+const SAFARI_BLOCKED_PERMISSIONS = ['sidePanel', 'debugger', 'offscreen', 'search', 'system.memory'];
 
 const errors = [];
 const fail = (msg) => errors.push(msg);

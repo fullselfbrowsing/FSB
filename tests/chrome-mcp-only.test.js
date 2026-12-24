@@ -126,7 +126,7 @@ test('the toolbar opens one Control Panel tab across clicks, section links and w
   chrome.tabs.onRemoved = { addListener() {} };
   // The worker's own wiring of the bar, with the ask box off.
   function start() {
-    const names = ['fsbHeadsUpDispatch', 'fsbHeadsUpDeliver', 'fsbHeadsUpForeignOwner', 'isRestrictedURL', 'fsbStopOutsideAgent', 'fsbReplayActionLabel'];
+    const names = ['fsbHeadsUpDispatch', 'fsbHeadsUpDeliver', 'fsbHeadsUpForeignOwner', 'isRestrictedURL', 'fsbStopOutsideAgent', 'fsbReplayActionLabel', 'fsbSearchHome'];
     const ctx = context(chrome, 'chrome', Object.fromEntries(names.map(name => [name, () => { throw new Error('not here: ' + name); }])));
     ctx.armMcpBridge = () => {};
     ctx.fsbAutomationLifecycleBus = new EventTarget();
