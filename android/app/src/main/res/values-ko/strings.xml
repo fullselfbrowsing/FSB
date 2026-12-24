@@ -895,4 +895,29 @@
     <string name="reply_conversation">앱에서 선택된 대화: %1$s</string>
     <string name="reply_body">공유하면 페어링된 에이전트가 계속됩니다. 메시지는 보내기 전에 확인합니다.</string>
     <string name="reply_share">공유하고 에이전트 계속하기</string>
+
+    <string name="updates_title">업데이트</string>
+    <string name="updates_auto">자동으로 업데이트</string>
+    <string name="updates_auto_hint">하루에 한 번 Wi-Fi에서 FSB가 GitHub에 새 버전이 있는지 확인합니다. 휴대전화를 사용하지 않고 작업 중인 에이전트가 없을 때 설치합니다.</string>
+    <string name="updates_version">버전 %1$s</string>
+    <string name="updates_not_checked">아직 확인하지 않음</string>
+    <string name="updates_latest">최신 버전입니다</string>
+    <string name="updates_checking">새 버전 확인 중</string>
+    <string name="updates_available">%1$s 버전이 있습니다</string>
+    <string name="updates_available_size">%1$s 버전이 있습니다, %2$s</string>
+    <string name="updates_downloading">%1$s 다운로드 중: %2$d%%</string>
+    <string name="updates_ready">%1$s 버전을 설치할 수 있습니다</string>
+    <string name="updates_installing">%1$s 설치 중입니다. FSB가 잠시 닫힙니다.</string>
+    <string name="updates_offline">GitHub에 연결할 수 없습니다. 나중에 다시 시도하세요.</string>
+    <string name="updates_no_room">업데이트에 필요한 저장공간이 부족합니다.</string>
+    <string name="updates_wrong">다운로드한 파일이 올바르지 않아 FSB가 삭제했습니다.</string>
+    <string name="updates_agent">에이전트가 작업 중입니다. 끝난 뒤 다시 시도하세요.</string>
+    <string name="updates_failed">이 휴대전화에 %1$s 버전을 설치할 수 없습니다. 다시 시도하세요.</string>
+    <string name="updates_check">지금 확인</string>
+    <string name="updates_install">%1$s 설치</string>
+    <string name="updates_permission">먼저 Android가 FSB의 앱 설치를 허용할지 묻습니다. 한 번만 묻습니다.</string>
+    <string name="notice_updates_about">FSB의 새 버전이 준비되었거나 설치됨</string>
+    <string name="notice_update_ready">FSB %1$s 준비됨</string>
+    <string name="notice_update_tap">탭하여 설치하세요.</string>
+    <string name="notice_updated">이제 FSB %1$s 버전입니다</string>
 </resources>

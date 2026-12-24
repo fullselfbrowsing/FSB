@@ -45,7 +45,7 @@ class SettingsSourceTest {
 
     /** Every file the Settings tab is drawn from: the home, the host, the pages and their parts. */
     private val settingsFiles = listOf("SettingsTab.kt", "SettingsHost.kt", "SettingsPages.kt", "AgentPages.kt", "PriceAsPage.kt",
-        "PrivacyPages.kt", "HelpPage.kt", "LicencePages.kt", "ConnectionCard.kt", "ConnectionTrace.kt", "SettingsParts.kt",
+        "PrivacyPages.kt", "UpdatesPage.kt", "HelpPage.kt", "LicencePages.kt", "ConnectionCard.kt", "ConnectionTrace.kt", "SettingsParts.kt",
         "SettingsMenu.kt", "SettingsWrites.kt", "SettingsStack.kt", "SettingsPalette.kt")
 
     private val sources: Map<String, String> by lazy {

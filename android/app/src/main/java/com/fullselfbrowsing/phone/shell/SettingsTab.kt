@@ -14,6 +14,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,7 @@ import com.fullselfbrowsing.phone.PhoneAccessibilityService
 import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.indicator.AgentNotifier
 import com.fullselfbrowsing.phone.record.UsageMeter
+import com.fullselfbrowsing.phone.update.Updates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -86,7 +88,8 @@ private fun storedPriceAs(prefs: SharedPreferences): String? =
  * - **Card one:** Appearance, Language, Agent and safety, Session replay, then Notifications. The switch is on only
  *   while the agent notification can show; a tap asks for the permission or opens the system page, and the switch
  *   then shows what the system has. It does not flip on its own.
- * - **Card two:** Privacy and data, Help, Legal, Developer, which reads "On" while debug mode is on.
+ * - **Card two:** Privacy and data, Updates in a copy that updates itself, with a newer version's number, Help, Legal,
+ *   Developer, which reads "On" while debug mode is on.
  *
  * Each row calls [open] with its page; the host pushes it. Nothing here is saved: the home only opens pages.
  */
@@ -98,6 +101,9 @@ internal fun SettingsTab(status: String, scroll: ScrollState, card: CardState, d
     // Whether the agent notification, and its Kill, can show. The Notifications switch follows it.
     val shows = agentNotificationShows()
     val debug = phoneSettings().debugMode
+    // Only a copy signed with the release key can take a release (quick task 261223-uld).
+    val updates by Updates.offered.collectAsState()
+    val update by Updates.status.collectAsState()
     val iconStart = SettingsSizes.DIVIDER_ICON_START
 
     SettingsPage(status, null, null, scroll) {
@@ -122,6 +128,15 @@ internal fun SettingsTab(status: String, scroll: ScrollState, card: CardState, d
                 SettingsRow(SettingsCopy.PRIVACY_DATA, icon = R.drawable.ic_st_user_shield, iconSize = DpSize(22.5.dp, 18.dp),
                     onClick = { open(SettingsRoute.Privacy) })
                 CardDivider(iconStart)
+                if (updates) {
+                    // A newer version shows its number, as Developer shows "On".
+                    val newer = update.release?.version
+                    SettingsRow(UpdatesCopy.TITLE, icon = R.drawable.ic_download, iconSize = DpSize(22.dp, 22.dp),
+                        stateText = newer?.let(UpdatesCopy::available), onClick = { open(SettingsRoute.Updates) }) {
+                        if (newer != null) RowBadge(newer)
+                    }
+                    CardDivider(iconStart)
+                }
                 SettingsRow(HelpCopy.TITLE, icon = R.drawable.ic_help, onClick = { open(SettingsRoute.Help) })
                 CardDivider(iconStart)
                 SettingsRow(SettingsCopy.LEGAL_TITLE, icon = R.drawable.ic_scale, iconSize = DpSize(22.5.dp, 18.dp),

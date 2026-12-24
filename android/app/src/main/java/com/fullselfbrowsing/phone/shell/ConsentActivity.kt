@@ -41,6 +41,9 @@ class ConsentActivity : ComponentActivity() {
     /** Counts the requests to open the Safeguard tab: a request notification, or a Grant the service turned away. */
     private var rulesRequest by mutableIntStateOf(0)
 
+    /** Counts the requests to open the Updates page: a tap on the updater's notification. */
+    private var updatesRequest by mutableIntStateOf(0)
+
     /**
      * The one-time notification permission ask. Whatever the answer, it is not asked again. Granted, denied or
      * dismissed, the ask is over once this screen has focus again (review WR-02).
@@ -96,6 +99,7 @@ class ConsentActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
             openRulesFrom(intent)
+            openUpdatesFrom(intent)
             askUnlockFrom(intent)
         }
         // An ask still open when the process went away stays open for the screen that gets its answer.
@@ -206,6 +210,7 @@ class ConsentActivity : ComponentActivity() {
         // A bound phone never sees the onboarding, even before the onboarded flag's migration has run (D-02).
         val screen = shellScreen(stopped.isNotEmpty(), onboarded || bound, opened, panel)
         LaunchedEffect(rulesRequest) { if (rulesRequest > 0) panel = true }
+        LaunchedEffect(updatesRequest) { if (updatesRequest > 0) panel = true }
         // A first run holds the onboarding open until Done: reaching Done, or a pairing on the way, writes the onboarded
         // flag, which would otherwise swap it for the panel at once. It runs after the Safeguard request's effect, and
         // a request taken in the same frame opens the panel instead.
@@ -239,7 +244,7 @@ class ConsentActivity : ComponentActivity() {
                 Secondary(ConsentCopy.DONE) { HandsetState.dismiss(this@ConsentActivity); finish() }
             }
             ShellScreen.Panel -> panelState.SaveableStateProvider("panel") {
-                ControlPanel(scan, stop, rulesRequest, unpairs) { open(ObStep.Welcome, panelBehind = true) }
+                ControlPanel(scan, stop, rulesRequest, unpairs, updatesRequest) { open(ObStep.Welcome, panelBehind = true) }
             }
             ShellScreen.Onboarding -> OnboardingPages(entry, onboarding, actions, focusReady = !splashOn, backLeaves = fromPanel)
         }
@@ -323,6 +328,7 @@ class ConsentActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         openRulesFrom(intent)
+        openUpdatesFrom(intent)
         askUnlockFrom(intent)
     }
 
@@ -350,6 +356,10 @@ class ConsentActivity : ComponentActivity() {
 
     private fun openRulesFrom(intent: Intent?) {
         if (intent?.getBooleanExtra(AppAccess.EXTRA_OPEN_RULES, false) == true) rulesRequest += 1
+    }
+
+    private fun openUpdatesFrom(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_UPDATES, false) == true) updatesRequest += 1
     }
 
     override fun onStart() {
@@ -400,6 +410,9 @@ class ConsentActivity : ComponentActivity() {
     companion object {
         /** Sent with the screen's own intent when Resume agent was tapped over the lock screen (quick task 261223-30e). */
         internal const val EXTRA_UNLOCK = "unlock"
+
+        /** Sent by the updater's notification, to open the Updates page (quick task 261223-uld). */
+        internal const val EXTRA_OPEN_UPDATES = "com.fullselfbrowsing.phone.OPEN_UPDATES"
 
         /** This screen's started instances (review WR-56). Only onStart and onStop move it. */
         private val screens = StartedScreens()

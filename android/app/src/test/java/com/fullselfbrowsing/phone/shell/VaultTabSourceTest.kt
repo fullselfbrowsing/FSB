@@ -84,7 +84,7 @@ class VaultTabSourceTest {
         assertTrue(stop.indexOf("VaultLock.leave(") < stop.indexOf("super.onStop()"))
         val start = consent.substringAfter("override fun onStart() {").substringBefore("\n    }\n")
         assertTrue(start.contains("VaultLock.cameBack(SystemClock.elapsedRealtime())"))
-        assertTrue(consent.contains("ControlPanel(scan, stop, rulesRequest, unpairs) { open(ObStep.Welcome, panelBehind = true) }"))
+        assertTrue(consent.contains("ControlPanel(scan, stop, rulesRequest, unpairs, updatesRequest) { open(ObStep.Welcome, panelBehind = true) }"))
     }
 
     @Test fun thePinLockNeverTouchesAKeyAndTheVaultNeverTouchesTheLock() {

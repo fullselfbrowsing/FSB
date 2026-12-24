@@ -895,4 +895,29 @@
     <string name="reply_conversation">Cuộc trò chuyện được chọn trong ứng dụng: %1$s</string>
     <string name="reply_body">Khi chia sẻ, tác nhân đã ghép nối sẽ tiếp tục. Bạn sẽ xem lại tin nhắn trước khi gửi.</string>
     <string name="reply_share">Chia sẻ và tiếp tục tác nhân</string>
+
+    <string name="updates_title">Cập nhật</string>
+    <string name="updates_auto">Tự động cập nhật</string>
+    <string name="updates_auto_hint">Mỗi ngày một lần, qua Wi-Fi, FSB hỏi GitHub xem có phiên bản mới không. FSB cài đặt khi bạn không dùng điện thoại và không có tác nhân nào đang làm việc.</string>
+    <string name="updates_version">Phiên bản %1$s</string>
+    <string name="updates_not_checked">Chưa kiểm tra</string>
+    <string name="updates_latest">Đây là phiên bản mới nhất</string>
+    <string name="updates_checking">Đang tìm phiên bản mới</string>
+    <string name="updates_available">Đã có %1$s</string>
+    <string name="updates_available_size">Đã có %1$s, %2$s</string>
+    <string name="updates_downloading">Đang tải %1$s: %2$d%%</string>
+    <string name="updates_ready">%1$s đã sẵn sàng để cài đặt</string>
+    <string name="updates_installing">Đang cài đặt %1$s. FSB sẽ đóng trong giây lát.</string>
+    <string name="updates_offline">Không kết nối được với GitHub. Hãy thử lại sau.</string>
+    <string name="updates_no_room">Không đủ bộ nhớ trống cho bản cập nhật.</string>
+    <string name="updates_wrong">Tệp tải về không đúng nên FSB đã xoá.</string>
+    <string name="updates_agent">Một tác nhân đang làm việc. Hãy thử lại khi xong.</string>
+    <string name="updates_failed">Điện thoại này không cài đặt được %1$s. Hãy thử lại.</string>
+    <string name="updates_check">Kiểm tra ngay</string>
+    <string name="updates_install">Cài đặt %1$s</string>
+    <string name="updates_permission">Trước tiên, Android yêu cầu bạn cho phép FSB cài đặt ứng dụng. Chỉ hỏi một lần.</string>
+    <string name="notice_updates_about">Phiên bản FSB mới đã sẵn sàng hoặc đã được cài đặt</string>
+    <string name="notice_update_ready">FSB %1$s đã sẵn sàng</string>
+    <string name="notice_update_tap">Chạm để cài đặt.</string>
+    <string name="notice_updated">FSB hiện là phiên bản %1$s</string>
 </resources>

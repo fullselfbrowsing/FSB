@@ -3,6 +3,7 @@ package com.fullselfbrowsing.phone.shell
 import android.content.Context
 import com.fullselfbrowsing.phone.record.DebugLog
 import com.fullselfbrowsing.phone.telemetry.TelemetryGate
+import com.fullselfbrowsing.phone.update.Updates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -29,13 +30,13 @@ import kotlinx.coroutines.withContext
 internal object SettingsWrites {
     /**
      * The one lock for a read-change-save of [PhoneSettings] or [PhoneAppearance]: these writes and [AgentSettings]'
-     * take it. It is held for the read, the save and, in [phone], the two followers. The agent's write takes it while
+     * take it. It is held for the read, the save and, in [phone], the three followers. The agent's write takes it while
      * the bridge's client lock may be held, so nothing done under it may wait for that lock.
      */
     internal val lock = Any()
 
     /**
-     * The phone's own settings: read fresh, change, save, then the two followers in the order the Save bar's draft ran
+     * The phone's own settings: read fresh, change, save, then the three followers, the first two in the order the Save bar's draft ran
      * them. A flipped reporting switch clears what was counted before it, and Debug mode turned off deletes its log
      * (D-24, D-37), here as well as in the service's listener, because the service may be off in Accessibility. A
      * follower that fails leaves the saved choice as it is.
@@ -46,6 +47,7 @@ internal object SettingsWrites {
             next.save(context)
             runCatching { TelemetryGate.of(context).check() }
             runCatching { DebugLog.of(context).follow(next.debugMode) }
+            runCatching { Updates.follow(context) }
         }
     }
 

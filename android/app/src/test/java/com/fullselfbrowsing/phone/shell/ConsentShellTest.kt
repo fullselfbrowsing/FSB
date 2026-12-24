@@ -236,7 +236,7 @@ class ConsentShellTest {
                 file.name to statement.substringAfter(".addFlags(", "").substringBefore(")").replace(Regex("\\s+"), " ").trim()
             }
         }.toList()
-        assertEquals(setOf("AgentNotifier.kt", "PhoneAccessibilityService.kt", "RequestNotifier.kt"),
+        assertEquals(setOf("AgentNotifier.kt", "PhoneAccessibilityService.kt", "RequestNotifier.kt", "UpdateNotifier.kt"),
             senders.map { it.first }.toSet())
         for ((file, flags) in senders) {
             assertEquals(file, "Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP",
@@ -247,14 +247,17 @@ class ConsentShellTest {
         assertTrue(notifier.contains("PendingIntent.getActivity(service, CONTROLS_REQUEST,"))
         assertTrue(notifier.contains("private const val CONTROLS_REQUEST = 7\n"))
         assertFalse(notifier.contains("getActivity(service, 2,"))
-        // An open screen given an intent that is not a Safeguard request only takes it as its intent: an open
+        // An open screen given an intent that is neither a Safeguard nor an Updates request only takes it as its intent: an open
         // onboarding stays on its step.
         val consent = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/ConsentActivity.kt").readText()
         val newIntent = consent.substringAfter("override fun onNewIntent(intent: Intent) {").substringBefore("\n    }\n")
-        assertEquals(listOf("super.onNewIntent(intent)", "setIntent(intent)", "openRulesFrom(intent)", "askUnlockFrom(intent)"),
+        assertEquals(listOf("super.onNewIntent(intent)", "setIntent(intent)", "openRulesFrom(intent)", "openUpdatesFrom(intent)",
+            "askUnlockFrom(intent)"),
             newIntent.lines().map { it.trim() }.filter { it.isNotEmpty() })
         assertEquals("if (intent?.getBooleanExtra(AppAccess.EXTRA_OPEN_RULES, false) == true) rulesRequest += 1",
             consent.substringAfter("private fun openRulesFrom(intent: Intent?) {").substringBefore("\n    }\n").trim())
+        assertEquals("if (intent?.getBooleanExtra(EXTRA_OPEN_UPDATES, false) == true) updatesRequest += 1",
+            consent.substringAfter("private fun openUpdatesFrom(intent: Intent?) {").substringBefore("\n    }\n").trim())
     }
 
     @Test

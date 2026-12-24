@@ -923,4 +923,29 @@
     <string name="reply_conversation">Conversa selecionada no app: %1$s</string>
     <string name="reply_body">Compartilhar retoma o agente pareado. Você vai conferir a mensagem antes do envio.</string>
     <string name="reply_share">Compartilhar e retomar agente</string>
+
+    <string name="updates_title">Atualizações</string>
+    <string name="updates_auto">Atualizar automaticamente</string>
+    <string name="updates_auto_hint">Uma vez por dia, no Wi-Fi, o FSB pergunta ao GitHub se há uma versão nova. Ele a instala quando o celular não está em uso e nenhum agente está trabalhando.</string>
+    <string name="updates_version">Versão %1$s</string>
+    <string name="updates_not_checked">Ainda não verificado</string>
+    <string name="updates_latest">Esta é a versão mais recente</string>
+    <string name="updates_checking">Procurando uma versão nova</string>
+    <string name="updates_available">%1$s está disponível</string>
+    <string name="updates_available_size">%1$s está disponível, %2$s</string>
+    <string name="updates_downloading">Baixando %1$s: %2$d%%</string>
+    <string name="updates_ready">%1$s está pronta para instalar</string>
+    <string name="updates_installing">Instalando %1$s. O FSB fecha por um momento.</string>
+    <string name="updates_offline">Não foi possível acessar o GitHub. Tente mais tarde.</string>
+    <string name="updates_no_room">Não há espaço livre suficiente para a atualização.</string>
+    <string name="updates_wrong">O download não era o arquivo certo, e o FSB o excluiu.</string>
+    <string name="updates_agent">Um agente está trabalhando. Tente quando ele terminar.</string>
+    <string name="updates_failed">Este celular não conseguiu instalar a versão %1$s. Tente de novo.</string>
+    <string name="updates_check">Verificar agora</string>
+    <string name="updates_install">Instalar %1$s</string>
+    <string name="updates_permission">Primeiro o Android pede que você permita que o FSB instale apps. Ele só pede uma vez.</string>
+    <string name="notice_updates_about">Uma versão nova do FSB está pronta ou foi instalada</string>
+    <string name="notice_update_ready">FSB %1$s está pronto</string>
+    <string name="notice_update_tap">Toque para instalar.</string>
+    <string name="notice_updated">O FSB agora está na versão %1$s</string>
 </resources>

@@ -965,4 +965,29 @@
     <string name="reply_conversation">المحادثة المحددة في التطبيق: %1$s</string>
     <string name="reply_body">تؤدي المشاركة إلى استئناف الوكيل المقترن. ستراجع الرسالة قبل إرسالها.</string>
     <string name="reply_share">المشاركة واستئناف الوكيل</string>
+
+    <string name="updates_title">التحديثات</string>
+    <string name="updates_auto">التحديث تلقائيًا</string>
+    <string name="updates_auto_hint">مرة في اليوم، عبر Wi-Fi، يسأل FSB موقع GitHub عن إصدار جديد. ويثبّته عندما لا يكون الهاتف قيد الاستخدام ولا يعمل أي وكيل.</string>
+    <string name="updates_version">الإصدار %1$s</string>
+    <string name="updates_not_checked">لم يُتحقق بعد</string>
+    <string name="updates_latest">هذا أحدث إصدار</string>
+    <string name="updates_checking">جارٍ البحث عن إصدار جديد</string>
+    <string name="updates_available">الإصدار %1$s متاح</string>
+    <string name="updates_available_size">الإصدار %1$s متاح، %2$s</string>
+    <string name="updates_downloading">جارٍ تنزيل %1$s: %2$d%%</string>
+    <string name="updates_ready">الإصدار %1$s جاهز للتثبيت</string>
+    <string name="updates_installing">جارٍ تثبيت %1$s. سيُغلق FSB للحظة.</string>
+    <string name="updates_offline">تعذّر الوصول إلى GitHub. حاول مجددًا لاحقًا.</string>
+    <string name="updates_no_room">لا توجد مساحة خالية كافية للتحديث.</string>
+    <string name="updates_wrong">لم يكن التنزيل الملف الصحيح، فحذفه FSB.</string>
+    <string name="updates_agent">يعمل وكيل الآن. حاول مجددًا عندما ينتهي.</string>
+    <string name="updates_failed">تعذّر على هذا الهاتف تثبيت %1$s. حاول مجددًا.</string>
+    <string name="updates_check">التحقق الآن</string>
+    <string name="updates_install">تثبيت %1$s</string>
+    <string name="updates_permission">يطلب منك Android أولًا السماح لـ FSB بتثبيت التطبيقات. يطلب ذلك مرة واحدة فقط.</string>
+    <string name="notice_updates_about">إصدار جديد من FSB جاهز أو تم تثبيته</string>
+    <string name="notice_update_ready">FSB %1$s جاهز</string>
+    <string name="notice_update_tap">انقر لتثبيته.</string>
+    <string name="notice_updated">إصدار FSB الآن هو %1$s</string>
 </resources>

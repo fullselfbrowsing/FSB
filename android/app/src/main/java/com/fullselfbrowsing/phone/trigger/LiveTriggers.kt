@@ -93,6 +93,13 @@ internal class LiveTriggers(
         }
     }
 
+    /** Whether any watch is still waiting for its change. */
+    @Synchronized
+    fun watching(): Boolean {
+        expire()
+        return watches.values.any { it.active }
+    }
+
     @Synchronized
     fun hasActive(pkg: String): Boolean {
         expire()

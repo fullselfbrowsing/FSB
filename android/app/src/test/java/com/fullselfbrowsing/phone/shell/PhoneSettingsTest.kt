@@ -34,6 +34,8 @@ class PhoneSettingsTest {
         assertEquals(720, defaults.replayPx)
         assertTrue(defaults.changeReports)
         assertFalse(defaults.debugMode)
+        // Quick task 261223-uld: FSB updates itself until the owner turns it off.
+        assertTrue(defaults.autoUpdate)
         assertEquals("usageReports", PhoneSettings.USAGE_REPORTS)
         assertEquals("failureReports", PhoneSettings.FAILURE_REPORTS)
     }
@@ -58,7 +60,7 @@ class PhoneSettingsTest {
             volumeKill = false, approvalSeconds = 10, screenshotPx = 1080,
             wakeForAgent = true, privacyScreen = true,
             usageReports = false, failureReports = false,
-            replayPx = 1080, changeReports = false, debugMode = true,
+            replayPx = 1080, changeReports = false, debugMode = true, autoUpdate = false,
         )
         chosen.save(context)
         assertEquals(chosen, PhoneSettings.read(context))
@@ -68,7 +70,7 @@ class PhoneSettingsTest {
                 PhoneSettings.RECONNECT, PhoneSettings.RETENTION_DAYS, PhoneSettings.STORAGE_MB,
                 PhoneSettings.VOLUME_KILL, PhoneSettings.APPROVAL_SECONDS, PhoneSettings.SCREENSHOT_PX,
                 PhoneSettings.WAKE_FOR_AGENT, PhoneSettings.PRIVACY_SCREEN, PhoneSettings.USAGE_REPORTS, PhoneSettings.FAILURE_REPORTS,
-                PhoneSettings.REPLAY_PX, PhoneSettings.CHANGE_REPORTS, PhoneSettings.DEBUG_MODE,
+                PhoneSettings.REPLAY_PX, PhoneSettings.CHANGE_REPORTS, PhoneSettings.DEBUG_MODE, PhoneSettings.AUTO_UPDATE,
             ),
             prefs.all.keys,
         )
@@ -159,9 +161,9 @@ class PhoneSettingsTest {
         assertFalse(PhoneSettings.autoUnlock(strictContext))
     }
 
-    @Test fun aReportingSwitchOfAnotherTypeReadsAsOff() {
+    @Test fun aReportingOrUpdateSwitchOfAnotherTypeReadsAsOff() {
         // Quick task 261221-8yq: as upstream reads a malformed opt-out. Every other choice falls back to its default,
-        // and for these two that would send on a guess.
+        // and for these two that would send on a guess, and for the updater install on one.
         val strict = StrictPrefs()
         val strictContext = object : ContextWrapper(null) {
             override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = strict
@@ -170,6 +172,8 @@ class PhoneSettingsTest {
         assertEquals(PhoneSettings(usageReports = false), PhoneSettings.read(strictContext))
         strict.edit().remove(PhoneSettings.USAGE_REPORTS).putInt(PhoneSettings.FAILURE_REPORTS, 1).apply()
         assertEquals(PhoneSettings(failureReports = false), PhoneSettings.read(strictContext))
+        strict.edit().remove(PhoneSettings.FAILURE_REPORTS).putInt(PhoneSettings.AUTO_UPDATE, 1).apply()
+        assertEquals(PhoneSettings(autoUpdate = false), PhoneSettings.read(strictContext))
     }
 
     @Test fun bothProtectedSessionSwitchesAreOffByDefault() {

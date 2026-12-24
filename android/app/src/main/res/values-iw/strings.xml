@@ -923,4 +923,29 @@
     <string name="reply_conversation">השיחה שנבחרה באפליקציה: %1$s</string>
     <string name="reply_body">השיתוף ממשיך את הסוכן המותאם. תבדקו את ההודעה לפני שהיא נשלחת.</string>
     <string name="reply_share">שיתוף והמשך הסוכן</string>
+
+    <string name="updates_title">עדכונים</string>
+    <string name="updates_auto">עדכון אוטומטי</string>
+    <string name="updates_auto_hint">פעם ביום, ב-Wi-Fi, FSB שואל את GitHub אם יש גרסה חדשה. הוא מתקין אותה כשהטלפון לא בשימוש ואף סוכן לא עובד.</string>
+    <string name="updates_version">גרסה %1$s</string>
+    <string name="updates_not_checked">עדיין לא נבדק</string>
+    <string name="updates_latest">זו הגרסה האחרונה</string>
+    <string name="updates_checking">מחפש גרסה חדשה</string>
+    <string name="updates_available">גרסה %1$s זמינה</string>
+    <string name="updates_available_size">גרסה %1$s זמינה, %2$s</string>
+    <string name="updates_downloading">מוריד את %1$s: %2$d%%</string>
+    <string name="updates_ready">גרסה %1$s מוכנה להתקנה</string>
+    <string name="updates_installing">מתקין את %1$s. FSB ייסגר לרגע.</string>
+    <string name="updates_offline">לא ניתן להגיע ל-GitHub. נסו שוב מאוחר יותר.</string>
+    <string name="updates_no_room">אין מספיק מקום פנוי לעדכון.</string>
+    <string name="updates_wrong">ההורדה לא הייתה הקובץ הנכון, ו-FSB מחק אותה.</string>
+    <string name="updates_agent">סוכן עובד עכשיו. נסו שוב כשיסיים.</string>
+    <string name="updates_failed">הטלפון הזה לא הצליח להתקין את %1$s. נסו שוב.</string>
+    <string name="updates_check">בדיקה עכשיו</string>
+    <string name="updates_install">התקנת %1$s</string>
+    <string name="updates_permission">Android יבקש קודם לאפשר ל-FSB להתקין אפליקציות. הוא מבקש רק פעם אחת.</string>
+    <string name="notice_updates_about">גרסה חדשה של FSB מוכנה או הותקנה</string>
+    <string name="notice_update_ready">FSB %1$s מוכן</string>
+    <string name="notice_update_tap">הקישו כדי להתקין.</string>
+    <string name="notice_updated">FSB עכשיו בגרסה %1$s</string>
 </resources>

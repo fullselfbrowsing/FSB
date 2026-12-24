@@ -20,17 +20,18 @@ class HelpPageTest {
     fun eachLinkOpensFromOnePlace() {
         val links = HelpLinks::class.java.declaredFields.filter { Modifier.isStatic(it.modifiers) && it.type == String::class.java }
             .map { it.name }
-        assertEquals(18, links.size)
+        assertEquals(19, links.size)
         val privacy = repoFile("$shell/PrivacyPages.kt")
         val legal = blocks(privacy, "internal fun LegalPage(status: String, scroll: ScrollState, back: () -> Unit, licences: () -> Unit) {")
             .single().let { privacy.substring(it.first, it.last + 1) }
-        val pages = help + legal
+        val pages = help + legal + repoFile("$shell/UpdatesPage.kt")
         for (name in links) {
             assertEquals(name, 1, Regex("HelpLinks\\.$name\\b").findAll(pages).count())
         }
-        // The two policies are on Legal now; Help has the sixteen others, each in a row of its own.
+        // The two policies are on Legal now and the release notes on Updates; Help has the sixteen others, each in a row of its own.
         assertFalse(help.contains("HelpLinks.PRIVACY"))
         assertFalse(help.contains("HelpLinks.LEGAL"))
+        assertFalse(help.contains("HelpLinks.UPDATES"))
         assertEquals(16, help.lines().count { it.contains("HelpLinks.") })
         // Each is opened only through the guarded openLink, never started here.
         assertEquals(16, Regex("""openLink\(context, HelpLinks\.[A-Z_]+\)""").findAll(help).count())

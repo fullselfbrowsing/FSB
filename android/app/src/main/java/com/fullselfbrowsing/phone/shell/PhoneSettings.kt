@@ -12,7 +12,8 @@ import androidx.compose.ui.platform.LocalContext
  * phone-to-phone transfer: a new phone starts from the defaults.
  *
  * A stored value outside the offered choices, a value of another type, or a missing key, reads as the default. The two
- * reporting switches differ in one way: a value of another type reads as off, so nothing is sent on a guess.
+ * reporting switches and [autoUpdate] differ in one way: a value of another type reads as off, so nothing is sent, and
+ * nothing installed, on a guess.
  */
 internal data class PhoneSettings(
     /** After a drop, dial the binding again with backoff. The first connect when the service starts always happens. */
@@ -48,6 +49,8 @@ internal data class PhoneSettings(
     val changeReports: Boolean = true,
     /** Debug mode: the phone keeps [com.fullselfbrowsing.phone.record.DebugLog]. */
     val debugMode: Boolean = false,
+    /** FSB brings and installs its own new versions (quick task 261223-uld). A build that takes no release ignores it. */
+    val autoUpdate: Boolean = true,
 ) {
     /** [retentionDays] in milliseconds. */
     val retentionMs: Long get() = retentionDays * DAY_MS
@@ -76,6 +79,7 @@ internal data class PhoneSettings(
             .putInt(REPLAY_PX, replayPx)
             .putBoolean(CHANGE_REPORTS, changeReports)
             .putBoolean(DEBUG_MODE, debugMode)
+            .putBoolean(AUTO_UPDATE, autoUpdate)
             .apply()
     }
 
@@ -95,6 +99,7 @@ internal data class PhoneSettings(
         const val REPLAY_PX = "replayPx"
         const val CHANGE_REPORTS = "changeReports"
         const val DEBUG_MODE = "debugMode"
+        const val AUTO_UPDATE = "autoUpdate"
 
         val RETENTION_CHOICES = listOf(7, 30, 90)
         val STORAGE_CHOICES = listOf(128, 256, 512)
@@ -132,6 +137,7 @@ internal data class PhoneSettings(
                     .takeIf { it in REPLAY_CHOICES } ?: d.replayPx,
                 changeReports = orDefault(d.changeReports) { getBoolean(CHANGE_REPORTS, d.changeReports) },
                 debugMode = orDefault(d.debugMode) { getBoolean(DEBUG_MODE, d.debugMode) },
+                autoUpdate = orDefault(false) { getBoolean(AUTO_UPDATE, d.autoUpdate) },
             )
         }
 
