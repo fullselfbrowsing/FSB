@@ -3228,6 +3228,60 @@ scenario('a closing call waits for the end of the sentence, then for the model t
   t.eq(only(t, world, id).result, 'Opened it and read the title', 'the second ends it');
 });
 
+// Found live: a card held a summary and, below it, the same four offers again as a list.
+scenario('a spoken task ends with its closing call alone: longer text beside it is asked about once', { checks: { system: false } }, async (t, world) => {
+  world.addTab();
+  const close = (summary, text, name, more) => turn(text || '', [call(name || 'complete_task', Object.assign({ summary }, more))]);
+  const offers = 'Here is what I found on your wishlist:\n1. Kettle, $30, was $40\n2. Lamp, $12, was $20';
+  const short = 'Two are on sale: the kettle for $30 and the lamp for $12.';
+  const ASKED = 'not accepted yet: the user sees only this call, and you wrote more text beside it.';
+  const runs = [
+    ['a "Done" beside a description', [close('Done', 'YouTube is open now, with the home page and its videos.'), close('Done')], 'Done', 1],
+    ['an answer beside the call', [close('Checked the wishlist.', offers), close(short)], short, 1],
+    ['an answer in the reply before it', [say(offers), close('Done'), close(short)], short, 1],
+    ['more text the second time', [close('Done', offers), close('Done', offers)], 'Done', 1],
+    ['a shorter line beside the call', [close(short, 'I am finished.')], short, 0],
+    ['no text beside the call', [close('Done')], 'Done', 0],
+    ['no summary at all', [close('', offers), close('', offers)], offers, 1]
+  ];
+  for (const [i, [label, replies, want, asked]] of runs.entries()) {
+    const from = world.model.requests.length;
+    world.model.push(...replies);
+    const id = world.go({ sessionId: 'session_beside_' + i, task: 'say it (' + i + ')', extra: { voice: { open: false, at: world.clock.now() } } });
+    await world.run();
+    const requests = world.model.requests.length - from;
+    t.eq([requests, only(t, world, id).result], [replies.length, want], label);
+    t.eq(occurrences(world.model.requests.map((_r, n) => (n >= from ? answers(world, n).join('\n') : '')).pop(), ASKED), asked, label + ': asked ' + asked + ' times');
+  }
+  world.model.push(close('Filled in the form and the address and the card, and then went on to the last step.', 'It wants a code. ' + offers, 'partial_task', { blocker: 'It asks for a code' }),
+    close('The form is filled in.', '', 'partial_task', { blocker: 'The site asks for a code.', next_step: 'Type the code.' }));
+  const partly = world.go({ sessionId: 'session_beside_partial', task: 'order it', extra: { voice: { open: false, at: world.clock.now() } } });
+  await world.run();
+  t.ok(answers(world, world.model.requests.length - 1).pop().includes('Call partial_task again with no text beside it. Put what they need to know in its fields'), 'a partial end is asked for its fields');
+  t.eq(only(t, world, partly).result, 'The form is filled in.\n\nBlocker: The site asks for a code.\n\nNext step: Type the code.', 'and shows those alone');
+  const before = world.model.requests.length;
+  world.model.push(close('Checked the wishlist.', offers));
+  const typed = world.go({ sessionId: 'session_beside_typed', task: 'say it' });
+  await world.run();
+  t.eq([world.model.requests.length - before, only(t, world, typed).result], [1, 'Checked the wishlist.\n\n' + offers], 'a typed task keeps both texts and is asked nothing');
+});
+
+scenario('the closing tools of a spoken task ask for less text', { checks: { system: false } }, async (t, world) => {
+  world.addTab();
+  world.model.push(done('Done'), done('Done'));
+  world.go({ sessionId: 'session_said', task: 'open it', extra: { voice: { open: false, at: world.clock.now() } } });
+  await world.run();
+  world.go({ sessionId: 'session_typed', task: 'open it' });
+  await world.run();
+  const [spoken, typed] = world.model.requests.map((request) => JSON.stringify(request.body));
+  const shorter = ['The user sees the summary and nothing else', 'one short line for each thing they asked for', 'What stopped you, in one short sentence', 'Why it cannot be done, in one short sentence'];
+  t.eq(shorter.map((words) => [spoken.includes(words), typed.includes(words)]), shorter.map(() => [true, false]), 'in the tools');
+  const rules = ['write no text beside it', 'such as thanks, do nothing and close with', 'in one or two short sentences, the answer first', 'and what the user said or wanted', 'one short sentence in each field, and nothing twice'];
+  t.eq(rules.map((words) => [spoken.includes(words), typed.includes(words)]), rules.map(() => [true, false]), 'and in the rules');
+  t.eq([spoken.includes('Include a summary of what was accomplished'), typed.includes('Include a summary of what was accomplished')], [false, true], 'a spoken task is not asked to sum up its work');
+  t.ok(spoken.includes('Not when the page refused any part of the task'), 'a refusal is still not done');
+});
+
 scenario('a sentence whose end never comes counts as over after 30 seconds', {}, async (t, world) => {
   const tab = world.addTab();
   world.model.push(turn('', [click('#go')]), done('Went'));

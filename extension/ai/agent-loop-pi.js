@@ -191,7 +191,7 @@
     const now = Math.min(Date.now(), session.startTime || Date.now());   // the limit runs from when the session was created
     const reserve = Math.min(settings.providerKey === 'lmstudio' ? LIMITS.wrapUpLocalMs : LIMITS.wrapUpMs, Math.floor(settings.timeLimitMs * LIMITS.wrapUpShare));
     // `watched`: a run started from the bar, whose tabs the harness brings forward (loop-tools.js WATCHED_TEXT).
-    const tools = Tools.project({ capabilities: settings.capabilityTools, logins: settings.loginTools, watched: !(run.options && run.options.source === 'mcp') });
+    const tools = Tools.project({ capabilities: settings.capabilityTools, logins: settings.loginTools, watched: !(run.options && run.options.source === 'mcp'), spoken: !!session.voice });
     const system = Context.systemPrompt({ capabilities: settings.capabilityTools, logins: settings.loginTools, voice: !!session.voice });
     const budget = Context.budget(settings.windowTokens, Context.estimateTokens(system) + Context.estimateTokens(tools), settings.outputCap);
     Object.assign(run, {
@@ -654,9 +654,13 @@
       // reading its queue, so an accepted call here would lose it.
       if (run.unread.size) { batch.halted = notes.skipped; return { block: true, reason: UNREAD_HOLD }; }
       // A completion claim written before the model saw the page, or one whose summary reports a refusal, is asked for again.
-      const held = call.name !== 'complete_task' ? null : (run.debt ? notes.claimHeld(run.debt) : (batch.owed && batch.paid ? notes.claimAfterRead : Context.refusalHold(run, call)));
+      // So is the closing call of a spoken task with more text beside it than in it.
+      const spoken = !!run.session.voice;
+      const beside = textOf(hook.assistantMessage);   // this turn's text is not kept until it ends
+      const held = (call.name !== 'complete_task' ? null : (run.debt ? notes.claimHeld(run.debt) : (batch.owed && batch.paid ? notes.claimAfterRead : Context.refusalHold(run, call))))
+        || (spoken ? Context.besideHold(run, call, beside) : null);
       if (held) { batch.halted = notes.skipped; return { block: true, reason: held }; }
-      run.ending = Context.endingFor(call, textOf(hook.assistantMessage), run.kept);   // this turn's text is not kept until it ends
+      run.ending = Context.endingFor(call, beside, run.kept, spoken);
       return undefined;
     }
     if (run.stopped()) { batch.halted = notes.skipped; return { block: true, reason: notes.skipped }; }

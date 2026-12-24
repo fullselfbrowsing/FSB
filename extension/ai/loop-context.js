@@ -45,7 +45,11 @@
     '- When the first message says that the user is still speaking, start at once on the part that is already clear: open the site, search, read. A call that changes something waits until they have finished.',
     '- "' + SPOKEN.more.trim() + '" brings the next words. "' + SPOKEN.final.trim() + '" brings all of it, and that is the task. If it differs from what you started on, change course.',
     '- When the words so far say too little to start on, reply "Listening" with no tool call. The next words follow.',
-    '- When the user only asked you to do something, such as "open YouTube", and it is done, the summary of complete_task is the one word "Done", in English. The user sees the page. When they asked a question or for information, the summary is the answer, as always.'
+    '- The user sees only your closing call, on a small card. Keep it short, and write no text beside it.',
+    '- When the user only asked you to do something, such as "open YouTube", and it is done, the summary of complete_task is the one word "Done", in English. The user sees the page. When their words ask for nothing, such as thanks, do nothing and close with "Done" too.',
+    '- When they asked a question or for information, the summary is the answer in one or two short sentences, the answer first. When they asked for several things, it is one short line for each, with only what they asked about.',
+    '- Leave out how you found it, what else is on the page, and what the user said or wanted. Speak to them as "you".',
+    '- In partial_task and fail_task, write one short sentence in each field, and nothing twice.'
   ];
 
   // The system prompt is the same for every run with the same tool set, so a
@@ -175,6 +179,9 @@
     claimHeld: (why) => 'not accepted yet: ' + why + ' Read the page (read_page or get_page_snapshot). If it shows the task is done, call complete_task again; otherwise continue.',
     claimAfterRead: 'not accepted yet: this claim was written before you saw the result of the read in the same reply. Look at that result. If it shows the task is done, call complete_task again; otherwise continue.',
     claimRefused: (words) => 'not accepted yet: your summary says "' + words + '". If the page refused any part of the task, the task is not done: end with partial_task or fail_task and keep your summary. If everything the task asked for was done, call complete_task again.',
+    claimBeside: (name) => 'not accepted yet: the user sees only this call, and you wrote more text beside it. Call ' + name + ' again with no text beside it. ' + (name === 'complete_task'
+      ? 'If they asked for something, put the answer in the summary, in one or two short sentences or one short line for each thing. If they only asked you to do something, the summary is "Done".'
+      : 'Put what they need to know in its fields, one short sentence in each.'),
     skipped: 'skipped: an earlier call in this reply did not succeed, so this one was not run.',
     outOfTime: 'skipped: the time limit for this run was reached before this call could run.',
     cutOffCall: 'skipped: this reply was cut off at the output limit, so none of its calls were run. Send a shorter reply: fewer calls, shorter text arguments.',
@@ -609,18 +616,22 @@
     return 'The browser restarted the extension while "' + (inFlight.label || inFlight.tool || 'an action') + '" was in progress, so this run could not continue. That action may or may not have finished. Check the page before running the task again.';
   }
 
+  const text = (value) => (value === null || value === undefined ? '' : String(value).trim());
+  const besideText = (said, kept) => (text(kept).length > text(said).length ? text(kept) : text(said));
+
   // What a terminal call asks for, as the ending the loop records.
   // `said` is the text the model wrote beside the call, `kept` the text of a
   // reply with no call just before it (keepAnswer); the longer one counts.
   // Found in stage 3: the answer, eleven books as a table, sat there, and the
   // summary only said "Listed all 11 books". Text longer than the summary
   // follows it; a shorter line only announces the call and is left out.
-  function endingFor(call, said, kept) {
+  // `spoken`: the user of a spoken task gets the summary and no text beside it
+  // (besideHold has asked for the answer by then).
+  function endingFor(call, said, kept, spoken) {
     const args = call.args || {};
-    const text = (value) => (value === null || value === undefined ? '' : String(value).trim());
     const beside = (summary) => {
-      const extra = text(kept).length > text(said).length ? text(kept) : text(said);
-      if (extra.length <= summary.length) return summary;
+      const extra = besideText(said, kept);
+      if ((spoken && summary) || extra.length <= summary.length) return summary;
       return !summary || extra.includes(summary) ? extra : summary + '\n\n' + extra;
     };
     if (call.name === 'complete_task') return { outcome: 'success', reason: 'complete_task', summary: beside(text(args.summary)) };
@@ -659,12 +670,23 @@
     return NOTES.claimRefused(said[0]);
   }
 
+  // A closing call of a spoken task with longer text beside it. Found live: a
+  // card held the summary and, below it, the same four offers as a list. The
+  // text may be the answer, so the model is asked once to put that in the
+  // summary, and the next closing call counts as it is.
+  function besideHold(run, call, said) {
+    if (run.besideAsked || !call || call.name === 'fail_task') return null;
+    if (besideText(said, run.kept).length <= text(call.args && call.args.summary).length) return null;
+    run.besideAsked = true;
+    return NOTES.claimBeside(call.name);
+  }
+
   // Used when the wrap-up turn gives no usable text.
   function fallbackReport(limit, steps, lastAction) {
     return 'Stopped at the ' + limit + ' limit after ' + steps + ' step' + (steps === 1 ? '' : 's') + '.' + (lastAction ? ' The last action was: ' + lastAction + '.' : '') + ' Check the page to see what was finished.';
   }
 
-  const api = { LIMITS, NOTES, SPOKEN, systemPrompt, firstMessage, tasksIn, earlierBlock, clip, estimateTokens, budget, withoutReasoning, sameResult, trim, isSummary, lastSummary, summaryNote, withoutSummary, summaryRequest, readSummary, blankReply, keepAnswer, bare, reasonOf, toolLabel, overlayLine, restartText, endingFor, resultText, reportFromCalls, refusalHold, fallbackReport };
+  const api = { LIMITS, NOTES, SPOKEN, systemPrompt, firstMessage, tasksIn, earlierBlock, clip, estimateTokens, budget, withoutReasoning, sameResult, trim, isSummary, lastSummary, summaryNote, withoutSummary, summaryRequest, readSummary, blankReply, keepAnswer, bare, reasonOf, toolLabel, overlayLine, restartText, endingFor, resultText, reportFromCalls, refusalHold, besideHold, fallbackReport };
   root.FsbLoopContext = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

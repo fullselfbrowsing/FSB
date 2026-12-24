@@ -142,6 +142,25 @@
     }
   };
 
+  // A task the user speaks: its closing call is a few words on a small card
+  // (loop-context.js VOICE_RULES). The shared text asks for a summary of what
+  // was accomplished, and found live that is what came: 58 words on a page
+  // the user had asked to open and was looking at.
+  const SPOKEN_TEXT = {
+    complete_task: {
+      description: 'Signal that the task is fully complete. ONLY call this when the user\'s requested task has been fully achieved. The user sees the summary and nothing else, so it holds the answer to what they asked, or "Done". Never include passwords, tokens, API keys, or sensitive form values.',
+      fields: { summary: 'What the user asked to know, in one or two short sentences, or one short line for each thing they asked for. "Done" when they only asked you to do something.' }
+    },
+    partial_task: {
+      fields: {
+        summary: 'What is done, in one short sentence.',
+        blocker: 'What stopped you, in one short sentence (e.g. "The site asks you to sign in").',
+        next_step: 'What the user should do now, in one short sentence.'
+      }
+    },
+    fail_task: { fields: { reason: 'Why it cannot be done, in one short sentence (e.g. "The shop does not sell this mug").' } }
+  };
+
   // Tool text as this loop's model should read it: no multi-agent tail, no
   // sentence about a field or tool the loop does not offer.
   const plainText = (text) => String(text || '')
@@ -155,7 +174,8 @@
    * The tools declared to the model: the registry minus NOT_DECLARED, without
    * the MCP-only fields, with execute_js moved after the other registry tools,
    * then settings, then the vault tools (two for cards, and two for logins with
-   * options.logins), then the two capability tools unless switched off.
+   * options.logins), then the two capability tools unless switched off. With
+   * options.spoken the closing tools ask for less text.
    * 57 - 8 + 1 + 2 + 2 = 54, and 56 with the logins.
    */
   function project(options) {
@@ -164,7 +184,7 @@
     const reasonField = (shared.find((t) => t.name === FALLBACK).inputSchema.properties || {}).visual_reason;
     const ordered = shared.filter((t) => t.name !== FALLBACK).concat(shared.filter((t) => t.name === FALLBACK), settingsTool(watched, reasonField), vaultTools().filter((t) => t._setting !== 'enableLogin' || !!(options && options.logins)));
     const tools = ordered.filter((t) => NOT_DECLARED.indexOf(t.name) < 0).map((t) => {
-      const own = Object.assign({}, LOOP_TEXT[t.name], watched ? WATCHED_TEXT[t.name] : null);
+      const own = Object.assign({}, LOOP_TEXT[t.name], watched ? WATCHED_TEXT[t.name] : null, options && options.spoken ? SPOKEN_TEXT[t.name] : null);
       const shape = t.inputSchema || { type: 'object', properties: {} };
       const reason = (shape.properties || {}).visual_reason;
       const schema = own.properties
