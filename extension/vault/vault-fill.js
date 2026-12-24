@@ -947,6 +947,16 @@
       return plan.failure;
     }
 
+    /**
+     * The roles of the fields a tab's sign-in page asks for (SCAN_ROLES), or
+     * null when it cannot say. The vault is not opened, and nobody is asked.
+     */
+    async function loginRolesInTab(tabId, send) {
+      const site = await tabSite(tabId);
+      const scan = site.error ? null : await scanPage(tabId, site, send);
+      return scan ? scan.fields.map((field) => field.role) : null;
+    }
+
     // What the sign-in page asks for (scanOf), or null when it cannot say.
     async function scanPage(tabId, site, send) {
       let reply;
@@ -2094,6 +2104,7 @@
       listLogins,
       listCards,
       fillLoginInTab,
+      loginRolesInTab,
       fillCardInTab,
       requestPaymentConfirmation,
       serveSheetPort,

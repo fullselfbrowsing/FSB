@@ -145,6 +145,7 @@ ${namedFunction(EXECUTOR, 'sendVaultFillMessage')}
 ${namedFunction(EXECUTOR, 'autopilotVaultHooks')}
 ${constLine(BACKGROUND, 'FSB_SIGN_IN_PASSES')}
 ${constLine(BACKGROUND, 'FSB_SIGN_INS_PER_PAGE')}
+${constLine(BACKGROUND, 'FSB_SIGN_IN_SECRETS')}
 ${namedFunction(BACKGROUND, 'fsbLoginPageProbe')}
 ${namedFunction(BACKGROUND, 'fsbAutopilotSignIns')}
 ${namedFunction(BACKGROUND, 'fsbAutopilotSignIn')}
@@ -666,6 +667,8 @@ async function withTools(options, site) {
     shown = page(step, ...roles);
     worker.passwordBox = worker.password = roles.includes('password');
   };
+  worker.shown = () => shown;
+  worker.unreadable = () => { shown = null; };
   worker.tool = async (name, params) => {
     const result = plain(await signIn.tool(name, params || {}, worker.h.TAB, { signIns: signIn.record(worker.session) }));
     worker.results.push(result);
@@ -762,6 +765,29 @@ async function loginLimits() {
   check((await worker.tool('fill_credential')).result.errorCode !== 'sign_in_limit', 'a code page at the same address is not held back by it');
   worker.show('https://example.com/other', 'combined', 'username', 'password');
   check((await worker.tool('fill_credential')).success, 'nor is another page');
+
+  // A PIN, memorable word or answer is often asked for in a plain box, and a
+  // wrong one locks an account too.
+  const QUESTION = 'What was your first pet?';
+  const extras = [{ role: 'pin', value: '4321' }, { role: 'memorable', value: 'harbour' }, { role: 'answer', name: QUESTION, value: 'Rex' }];
+  for (const { role, value } of extras) {
+    const plainBox = await withTools({ fillReply: typedAll, tabUrl: 'https://bank.example/login' }, 'https://bank.example');
+    const bank = await plainBox.h.saveLogin('https://bank.example', { title: 'Bank', username: 'ann', password: TYPED_SECRET, fields: extras });
+    plainBox.show('https://bank.example/step', 'secret', role);
+    plainBox.shown().fields[0].question = QUESTION;
+    const tries = [];
+    for (let i = 0; i < 4; i += 1) tries.push(await plainBox.tool('fill_credential', { credentialId: bank.id }));
+    check(plainBox.password === false && plainBox.typed().length === 2 && plainBox.typed().every((typed) => typed[role] === value)
+        && tries.slice(2).every((result) => result.result.errorCode === 'sign_in_limit' && /does not lock the account/.test(result.error)),
+      'two tries at the ' + role + ' in a plain box, and no third: ' + JSON.stringify(tries.map((result) => result.result && (result.result.filled || result.result.errorCode))));
+    plainBox.show('https://bank.example/step', 'code', 'code');
+    check((await plainBox.tool('fill_credential', { credentialId: bank.id })).result.errorCode !== 'sign_in_limit', 'a code page at that address is still not held back');
+    plainBox.show('https://bank.example/step', 'secret', 'password');
+    plainBox.password = false;   // "show password" made it a text box
+    check((await plainBox.tool('fill_credential', { credentialId: bank.id })).result.errorCode === 'sign_in_limit', 'a password box that shows its text is');
+    plainBox.unreadable();
+    check((await plainBox.tool('fill_credential', { credentialId: bank.id })).result.errorCode === 'sign_in_limit' && plainBox.typed().length === 2, 'and so is a page that does not say what it asks for');
+  }
 
   const emails = await withTools();
   emails.show('https://example.com/login', 'identifier', 'username');

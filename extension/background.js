@@ -11864,6 +11864,9 @@ const FSB_SIGN_IN_PASSES = 3;
 // a wrong saved password would otherwise be typed again and again, until the
 // site locked the account.
 const FSB_SIGN_INS_PER_PAGE = 2;
+// The fields that count: a wrong PIN or security answer locks an account as a
+// wrong password does. A one-time code does not.
+const FSB_SIGN_IN_SECRETS = ['password', 'pin', 'memorable', 'answer'];
 
 // The tab's top-frame URL and whether it shows an empty password box, or null
 // when the page cannot be read (a browser page, a tab that went away). Cheap
@@ -11889,8 +11892,9 @@ async function fsbLoginPageProbe(tabId) {
 /**
  * What a run's sign-ins on each page came to. fsbAutopilotSignIn, before a
  * model turn, and the model's own fill_credential (ai/tool-executor.js) share
- * it, so together they type a password on a page FSB_SIGN_INS_PER_PAGE times at
- * most, and neither asks the user again on a page where they declined.
+ * it, so together they type a password, or another of FSB_SIGN_IN_SECRETS, on a
+ * page FSB_SIGN_INS_PER_PAGE times at most, and neither asks the user again on
+ * a page where they declined.
  * loginFor(url, passwordPage) is the login this run already used on that
  * origin: the next step of a sign-in takes the account the first one did. A
  * page that asks for the password a second time gets none, so with several
@@ -11905,10 +11909,16 @@ function fsbAutopilotSignIns(session) {
   const typed = (url) => session._loginSignInsForUrl[url] || 0;
   const spent = (url) => typed(url) >= FSB_SIGN_INS_PER_PAGE;
   const loginFor = (url, passwordPage) => (passwordPage && typed(url) ? undefined : session._loginForOrigin[originOf(url)]);
-  function note(url, fill, passwordTyped) {
+  // Whether the page asks for any of those. A PIN or an answer often has a plain
+  // box, so the page's fields say it, not their type. One that cannot say counts.
+  async function asksForSecret() {
+    const roles = await globalThis.fsbVaultFill.loginRolesInTab(session.tabId, sendVaultFillMessage);
+    return !roles || roles.some((role) => FSB_SIGN_IN_SECRETS.includes(role));
+  }
+  function note(url, fill, secretTyped) {
     if (!url) return;
     if (fill && fill.success === true) {
-      if (passwordTyped) session._loginSignInsForUrl[url] = typed(url) + 1;
+      if (secretTyped) session._loginSignInsForUrl[url] = typed(url) + 1;
       if (fill.credentialId) session._loginForOrigin[originOf(url)] = fill.credentialId;
     } else if (fill && fill.errorCode === 'credential_not_provided') {
       session._loginDeclinedForUrl.push(url);
@@ -11923,15 +11933,14 @@ function fsbAutopilotSignIns(session) {
     let refusal = null;
     if (session._loginDeclinedForUrl.includes(url)) {
       refusal = { errorCode: 'credential_not_provided', error: 'FSB already asked the user on this page, and they did not sign in' };
-    } else if (spent(url) && passwordPage) {
-      refusal = { errorCode: 'sign_in_limit', error: 'FSB already filled the password on this page ' + FSB_SIGN_INS_PER_PAGE + ' times, and stops there so that the site does not lock the account' };
+    } else if (spent(url) && (passwordPage || await asksForSecret())) {
+      refusal = { errorCode: 'sign_in_limit', error: 'FSB already filled a password, PIN or security answer on this page ' + FSB_SIGN_INS_PER_PAGE + ' times, and stops there so that the site does not lock the account' };
     }
     return {
       refusal,
       credentialId: loginFor(url, passwordPage),
       note: (fill) => {
-        // A wrong PIN or security answer locks an account as a wrong password does.
-        note(url, fill, !!fill && Array.isArray(fill.filled) && fill.filled.some((field) => ['password', 'pin', 'memorable', 'answer'].includes(field)));
+        note(url, fill, !!fill && Array.isArray(fill.filled) && fill.filled.some((field) => FSB_SIGN_IN_SECRETS.includes(field)));
         // Declined here: the step before the next turn does not ask either.
         if (fill && fill.errorCode === 'credential_not_provided') session._loginHandledForUrl.push(url);
       }
