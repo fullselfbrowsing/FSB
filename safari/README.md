@@ -449,10 +449,8 @@ as upside, not a dependency.
   apart.
 - **MCP pairing and delegated agent runs** — unavailable; see "MCP on the same
   port".
-- **Pre-existing, not Safari-specific:** `ui/speech-to-text.js` sends
-  `stt-start` / `stt-stop`, but no `background.js` handler relays them to
-  `content/stt-recognition.js`. The content-script STT path is dead on Chrome
-  today; the Safari port neither fixes nor worsens it.
+- **Voice input** — part of the autopilot, which Safari does not have. The mic,
+  its settings card and the offscreen document that listens are Chrome only.
 
 ## File uploads
 

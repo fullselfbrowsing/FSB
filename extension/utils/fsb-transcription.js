@@ -9,7 +9,7 @@
  * used up or the server says no, the mic falls back to the browser's own
  * speech recognition. This module decides which, from a small stored state.
  *
- * Pure: no chrome.* calls, no storage writes, no logging. speech-to-text.js
+ * Pure: no chrome.* calls, no storage writes, no logging. voice-session.js
  * stores the voice ID (fsbVoiceId) and the state (fsbVoiceState).
  *
  * MIRROR: CONTRACT is a hand-mirrored copy of showcase/server/src/stt/contract.js.
@@ -128,7 +128,7 @@
     networkLimit: 'network_limit',
     unavailable: 'unavailable',
   });
-  // Short errors on the mic itself; speech-to-text.js holds the words.
+  // Short errors of one clip; ui/heads-up.js holds the words.
   const ERRORS = deepFreeze({ busy: 'busy', rateLimited: 'rate_limited', failed: 'failed', unreadable: 'unreadable' });
 
   const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

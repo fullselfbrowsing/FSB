@@ -1,6 +1,6 @@
 # 0053. Voice input uses FSB's hosted transcription by default
 
-- Status: Accepted
+- Status: Accepted. [0057](0057-the-mic-comes-back-inside-heads-up.md) made Automatic the default and moved the mic to Heads up; the hosted service works as written here
 - Date: 2026-12-16
 
 ## Context and problem statement
@@ -31,4 +31,4 @@ Chosen option: 1. It gives everyone Whisper-quality dictation without a key, and
 
 ## Evidence
 
-[Heads up surface](../surfaces/heads-up.md) · [Control panel surface](../surfaces/control-panel.md) · [`fsb-transcription.js`](../../extension/utils/fsb-transcription.js) `route`, `apply`, `clearCooldown` · [`speech-to-text.js`](../../extension/ui/speech-to-text.js) `_chooseEngine`, `_showFirstUseNotice`, `_startRecorder`, `_transcribeWithFsb` · `sidepanel.js` `showVoiceNotice` · [`options.js`](../../extension/ui/options.js) `renderSttQuota`, `clearFsbVoiceCooldown` · [`background.js`](../../extension/background.js) `applyFsbTranscriptionDefault` · [`routes/stt.js`](../../showcase/server/src/routes/stt.js) · [speech-to-text.test.js](../../tests/speech-to-text.test.js) · [stt-gateway-router.test.js](../../tests/stt-gateway-router.test.js)
+[Heads up surface](../surfaces/heads-up.md) · [Control panel surface](../surfaces/control-panel.md) · [`fsb-transcription.js`](../../extension/utils/fsb-transcription.js) `route`, `apply`, `clearCooldown` · [`voice-session.js`](../../extension/utils/voice-session.js) `press`, `accept` · [`options.js`](../../extension/ui/options.js) `renderSttQuota`, `clearFsbVoiceCooldown` · [`background.js`](../../extension/background.js) `applyFsbTranscriptionDefault` · [`routes/stt.js`](../../showcase/server/src/routes/stt.js) · [voice-session.test.js](../../tests/voice-session.test.js) · [stt-gateway-router.test.js](../../tests/stt-gateway-router.test.js)
