@@ -1324,15 +1324,27 @@ async function waitForPageStability(options = {}) {
   // control whose new state already holds, needs only 100 ms of quiet.
   // Neither waits on the network clock: this script's world never sees the
   // page's own requests, so that clock only adds a fixed floor.
+  // With adaptive waits (the window carries quietMs and fullMs) 'action' is
+  // short, and 'late' is the rest of the window for an action whose effect
+  // has not shown yet (fsbAwaitLateEffect): it ends early once the page has
+  // changed and gone quiet again.
   let minWait = 0;
+  let endOnChange = false;
   const settleWindow = options.settle && typeof FSB !== 'undefined' && FSB ? FSB._mcpSettleWindow : null;
   if (settleWindow && typeof settleWindow === 'object') {
     settleWindow.consumed = true;
+    if (!Number.isFinite(settleWindow.startedAt)) settleWindow.startedAt = Date.now();
     networkQuietTime = 0;
     if (options.settle === 'confirmed') {
       stableTime = Math.min(stableTime, 100);
+    } else if (options.settle === 'late') {
+      minWait = Math.min(Math.max(0, Number(options.minWait) || 0), maxWait);
+      endOnChange = true;
     } else {
       minWait = Math.min(Math.max(0, Number(settleWindow.minMs) || 0), maxWait);
+      // With adaptive waits the service worker watches the page's requests
+      // itself and asks only for a short quiet time here.
+      if (Number.isFinite(settleWindow.quietMs)) stableTime = Math.min(stableTime, settleWindow.quietMs);
     }
   }
 
@@ -1400,7 +1412,7 @@ async function waitForPageStability(options = {}) {
     // Check if both DOM and network are stable
     const isDOMStable = domStableFor >= stableTime;
     const isNetworkQuiet = networkQuietFor >= networkQuietTime && pendingRequestCount === 0;
-    const windowOpen = totalTime < minWait;
+    const windowOpen = totalTime < minWait && !(endOnChange && domChangeCount > 0);
     const isStable = isDOMStable && isNetworkQuiet && !windowOpen;
     const hasTimedOut = atDeadline || totalTime >= maxWait;
 
@@ -1461,7 +1473,8 @@ async function waitForPageStability(options = {}) {
   // A request in flight arms nothing; its end arms the check again.
   const armWake = () => {
     if (finished || pendingRequestCount > 0) return;
-    const at = Math.max(startTime + minWait, lastDOMChange + stableTime, lastNetworkActivity + networkQuietTime);
+    const windowEndsAt = endOnChange && domChangeCount > 0 ? startTime : startTime + minWait;
+    const at = Math.max(windowEndsAt, lastDOMChange + stableTime, lastNetworkActivity + networkQuietTime);
     if (wakeTimer !== null) {
       if (at === wakeAt) return;
       clearTimeout(wakeTimer);
@@ -1600,6 +1613,40 @@ function fsbNextTask() {
     };
     channel.port2.postMessage(0);
   });
+}
+
+/**
+ * For an action that has waited out its last wait and does not see its effect.
+ * With adaptive waits that wait is short, so the effect may still be on its
+ * way (a request's answer, a timer). This waits for the page to change and go
+ * quiet again, or for the end of the window an action waits without adaptive
+ * waits (fullMs, counted from the first wait), and resolves true: judge again.
+ * It resolves false at once when there is nothing left to wait for (no
+ * adaptive window, or the window has passed), so a caller loops on it:
+ *
+ *   while (!seen && await fsbAwaitLateEffect()) seen = judge();
+ *
+ * An action whose effect shows answers early; one that reports no effect has
+ * looked for as long as it did before.
+ */
+async function fsbAwaitLateEffect() {
+  const settleWindow = typeof FSB !== 'undefined' && FSB ? FSB._mcpSettleWindow : null;
+  if (!settleWindow || typeof settleWindow !== 'object') return false;
+  const fullMs = Number(settleWindow.fullMs);
+  const startedAt = Number(settleWindow.startedAt);
+  if (!Number.isFinite(fullMs) || !Number.isFinite(startedAt)) return false;
+  const left = startedAt + fullMs - Date.now();
+  if (left <= 0) return false;
+  const quietMs = Number.isFinite(settleWindow.quietMs) ? settleWindow.quietMs : 200;
+  await waitForPageStability({
+    // A page that keeps changing ends the wait a second after the action,
+    // as it ends an action's wait without adaptive waits.
+    maxWait: Math.max(left, startedAt + 1000 - Date.now()),
+    stableTime: quietMs,
+    minWait: left,
+    settle: 'late'
+  });
+  return true;
 }
 
 // =============================================================================
@@ -2819,8 +2866,14 @@ const tools = {
       await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: 'action' });
 
       // VERIFY-04: Capture post-state and verify using SHARED utilities
-      const postState = captureActionState(element, 'click');
-      const verification = verifyActionEffect(preState, postState, 'click');
+      let postState;
+      let verification;
+      let hadEffect;
+      // Judged again while the effect may still be on its way (adaptive
+      // waits, fsbAwaitLateEffect); once, as before, without them.
+      do {
+      postState = captureActionState(element, 'click');
+      verification = verifyActionEffect(preState, postState, 'click');
 
       // Check for loading indicators (not captured by standard verification)
       const loadingDetected = !!document.querySelector('.loading, .spinner, [class*="load"], [aria-busy="true"]');
@@ -2849,7 +2902,7 @@ const tools = {
         element.classList.contains('mat-mdc-select') ||
         element.classList.contains('mat-mdc-autocomplete-trigger') ||
         (element.getAttribute('role') === 'combobox' && element.tagName.startsWith('MAT-'));
-      const hadEffect = isCanvasTarget
+      hadEffect = isCanvasTarget
         ? true
         : isAngularCombobox
           ? (verification.changes?.ariaExpandedChanged || verification.changes?.classChanged ||
@@ -2861,6 +2914,7 @@ const tools = {
                  verification.changes?.elementCountChanged || verification.changes?.ariaExpandedChanged ||
                  verification.changes?.relatedVisibilityChanged || loadingDetected || toggledState || false)
               : (verification.verified || loadingDetected);
+      } while (!hadEffect && await fsbAwaitLateEffect());
 
       // CRITICAL FIX: Return success=false when click has no effect
       // This prevents AI from continuing after failed clicks
@@ -4022,15 +4076,22 @@ const tools = {
         if (enter.unknown) return enter.unknown;
         const warning = enter.warning ? { warning: enter.warning } : {};
 
-        const postState = captureActionState(element, 'pressEnter');
-        const verification = verifyActionEffect(preState, postState, 'pressEnter');
-        lastVerification = verification;
+        let postState;
+        let verification;
+        let submitted;
+        // Judged again while a form's sign of the Enter may still be on its
+        // way (adaptive waits, fsbAwaitLateEffect); once, as before, without.
+        do {
+          postState = captureActionState(element, 'pressEnter');
+          verification = verifyActionEffect(preState, postState, 'pressEnter');
+          lastVerification = verification;
 
-        // Inside a form only the form's own signs confirm the Enter: a submit
-        // event, a new URL, the field gone from the page, or its value
-        // cleared. Focus moving, or the page changing somewhere else, does not.
-        const submitted = submitSeen || window.location.href !== preUrl || !element.isConnected
-          || (preValue !== '' && element.value === '');
+          // Inside a form only the form's own signs confirm the Enter: a submit
+          // event, a new URL, the field gone from the page, or its value
+          // cleared. Focus moving, or the page changing somewhere else, does not.
+          submitted = submitSeen || window.location.href !== preUrl || !element.isConnected
+            || (preValue !== '' && element.value === '');
+        } while (isInsideForm && !submitted && await fsbAwaitLateEffect());
         if (isInsideForm && !submitted) {
           return {
             success: false,

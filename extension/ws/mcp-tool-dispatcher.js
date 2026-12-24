@@ -37,6 +37,34 @@ try {
 
 function _getChangeReportsEnabled() { return fsbChangeReportsEnabled; }
 function _setChangeReportsEnabledForTest(v) { fsbChangeReportsEnabled = !!v; }
+
+// Adaptive waits (#223), off unless chrome.storage.local.fsbMcpFastWaits is
+// true. An action then answers once the page has been quiet for a moment and
+// the requests it started have ended, where it otherwise waits a fixed
+// window (wrapWithChangeReport). Off by default: it changes what a result
+// holds, and that is switched on for everyone only with numbers from real
+// agents.
+let fsbMcpFastWaits = false;
+try {
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local
+      && typeof chrome.storage.local.get === 'function') {
+    chrome.storage.local.get('fsbMcpFastWaits', (data) => {
+      try { fsbMcpFastWaits = !!(data && data.fsbMcpFastWaits === true); } catch (_e) { /* best-effort */ }
+    });
+    if (chrome.storage.onChanged && typeof chrome.storage.onChanged.addListener === 'function') {
+      chrome.storage.onChanged.addListener((changes, area) => {
+        try {
+          if (area === 'local' && changes && Object.prototype.hasOwnProperty.call(changes, 'fsbMcpFastWaits')) {
+            fsbMcpFastWaits = changes.fsbMcpFastWaits.newValue === true;
+          }
+        } catch (_e) { /* listener best-effort */ }
+      });
+    }
+  }
+} catch (_e) { /* chrome.storage unavailable in test harness; default stays off */ }
+
+function _getFastWaits() { return fsbMcpFastWaits; }
+function _setFastWaitsForTest(v) { fsbMcpFastWaits = v === true; }
 var _mcp_visual_defs = (typeof MCPVisualSessionUtils !== 'undefined')
   ? MCPVisualSessionUtils
   : (typeof require !== 'undefined' ? require('../utils/mcp-visual-session.js') : {});
@@ -5131,6 +5159,33 @@ function _fsbHarvestStopInPage(token, settle) {
 // settle window. The service worker's 500 ms safety net bounds it as well.
 const _CHANGE_REPORT_SETTLE = Object.freeze({ quietMs: 300, capMs: 450 });
 
+// With adaptive waits (fsbMcpFastWaits) and a watch on the tab's requests
+// (utils/net-quiet.js): the page has to be quiet this long, and an action
+// waits at least this long after it acts, so a handler that starts a request
+// or changes the page a moment later is caught. A request the action started
+// is waited for, and its answer given the same quiet time to reach the page.
+// The whole wait stays within the fixed window's 450 ms.
+const _FAST_SETTLE = Object.freeze({ quietMs: 120, minMs: 120 });
+
+// The watch, or null when there is none to be had: the fixed wait then stays.
+async function _fsbWatchRequests(tabId) {
+  try {
+    const netQuiet = typeof globalThis !== 'undefined' ? globalThis.FsbNetQuiet : null;
+    if (!netQuiet || typeof netQuiet.watch !== 'function') return null;
+    const sessions = globalThis.FsbDebuggerSessions;
+    // The action itself would take the session a moment later (background.js
+    // sendMessageWithRetry); the watch has to be open before the action runs.
+    if (sessions && typeof sessions.isReady === 'function' && !sessions.isReady(tabId)
+        && typeof sessions.retain === 'function'
+        && globalThis.fsbAgentRegistryInstance?.getOwner?.(tabId)) {
+      try { await sessions.retain(tabId); } catch (_error) { /* no session: no watch */ }
+    }
+    return await netQuiet.watch(tabId);
+  } catch (_error) {
+    return null;
+  }
+}
+
 // Resolve the buildChangeReport / applyChangeReportSizeCap exports. In SW
 // context they live on globalThis (importScripts'd). In Node tests they
 // live on require().
@@ -5254,6 +5309,10 @@ async function wrapWithChangeReport(ctx) {
       ['navigate', 'close_tab', 'refresh', 'go_back', 'go_forward', 'open_tab', 'switch_tab'].includes(toolName)) {
     return execute();
   }
+  const fast = fsbMcpFastWaits === true;
+  // A script is mostly run to read a value. With adaptive waits it answers
+  // when it has run; report:true asks for the change report as before.
+  if (fast && toolDef.name === 'execute_js' && params.report !== true) return execute();
   // A JavaScript dialog blocks the page, so nothing can be injected there
   // until it is answered (utils/dialog-watch.js).
   const dialogWatch = typeof globalThis !== 'undefined' ? globalThis.FsbDialogWatch : null;
@@ -5276,9 +5335,15 @@ async function wrapWithChangeReport(ctx) {
   // A start that timed out can still run once the page is idle. Queue its
   // stop behind it so that observer is torn down as soon as it exists.
   if (!startedHarvest) _injectFn(tabId, _fsbHarvestStopInPage, [harvestToken]);
+  // Adaptive waits need the tab's requests; without them the fixed wait stays.
+  const net = (fast && startedHarvest) ? await _fsbWatchRequests(tabId) : null;
   // A content-script action carries this window (ws/mcp-bridge-client.js).
   const settleRef = ctx && ctx.settle && typeof ctx.settle === 'object' ? ctx.settle : null;
-  if (startedHarvest && settleRef) settleRef.window = { minMs: _CHANGE_REPORT_SETTLE_WINDOW_MS };
+  if (startedHarvest && settleRef) {
+    settleRef.window = net
+      ? { minMs: _FAST_SETTLE.minMs, quietMs: _FAST_SETTLE.quietMs, fullMs: _CHANGE_REPORT_SETTLE_WINDOW_MS }
+      : { minMs: _CHANGE_REPORT_SETTLE_WINDOW_MS };
+  }
   clock.lap('harvestStart');
 
   let response;
@@ -5292,12 +5357,16 @@ async function wrapWithChangeReport(ctx) {
   // The action's own last wait stood for the settle below. The mark is
   // internal and never leaves this wrapper.
   const settled = !!(response && typeof response === 'object' && response._fsbSettled === true);
+  // With adaptive waits, how much of the window the action's own waits used.
+  const settledMs = settled && Number.isFinite(response._fsbSettledMs) ? response._fsbSettledMs : null;
   if (settled) delete response._fsbSettled;
+  if (response && typeof response === 'object') delete response._fsbSettledMs;
 
   // The action opened a dialog: report it and leave the page alone. A started
   // harvest stops once the dialog is answered.
   const dialog = openDialog();
   if (dialog) {
+    if (net) net.end();
     if (startedHarvest) _injectFn(tabId, _fsbHarvestStopInPage, [harvestToken]);
     if (response && typeof response === 'object') response.change_report = _dialogChangeReport(beforeUrl, dialog);
     finishTiming({ dialog: true });
@@ -5315,10 +5384,28 @@ async function wrapWithChangeReport(ctx) {
   // was too slow to settle and stop within it.
   let partial = false;
   let reportCrossOrigin = false;
+  let requestsPending = false;
   try {
     const settleFrom = Date.now();
     let stop = null;
-    if (!settled) {
+    if (net) {
+      // The action's own waits, when they stood for this one, have used part
+      // of the window already: all of it when the action saw no effect and
+      // kept looking (content/actions.js fsbAwaitLateEffect).
+      const usedMs = settled ? (settledMs === null ? _FAST_SETTLE.minMs : settledMs) : 0;
+      const windowEndsAt = settleFrom + Math.max(0, _CHANGE_REPORT_SETTLE.capMs - usedMs);
+      if (net.busy()) requestsPending = !(await net.idle(windowEndsAt));
+      // An answer that has just arrived still has to reach the page.
+      const answered = net.seen() > 0 && Date.now() - net.lastActivityAt() < _FAST_SETTLE.quietMs;
+      net.end();
+      clock.lap('requests');
+      if (!settled || answered) {
+        const capMs = Math.max(_FAST_SETTLE.quietMs, windowEndsAt - Date.now());
+        stop = await _injectFn(tabId, _fsbHarvestStopInPage,
+          [harvestToken, { quietMs: _FAST_SETTLE.quietMs, capMs, deadline: settleFrom + _CHANGE_REPORT_SAFETY_NET_MS }],
+          _CHANGE_REPORT_SAFETY_NET_MS + _PAGE_INJECTION_TIMEOUT_MS);
+      }
+    } else if (!settled) {
       stop = await _injectFn(tabId, _fsbHarvestStopInPage,
         [harvestToken, { ..._CHANGE_REPORT_SETTLE, deadline: settleFrom + _CHANGE_REPORT_SAFETY_NET_MS }],
         _CHANGE_REPORT_SAFETY_NET_MS + _PAGE_INJECTION_TIMEOUT_MS);
@@ -5369,6 +5456,17 @@ async function wrapWithChangeReport(ctx) {
       { crossOrigin, settleMs, mutationCount }
     );
     if (partial) raw.partial = true;
+    // Requests the action started were still in flight when the window closed.
+    if (requestsPending) {
+      raw.requests_pending = true;
+      // An action that could not confirm its effect answers without a report
+      // (the MCP server words it as "outcome unknown"), so its reason says it.
+      if (response && typeof response === 'object' && response.outcome === 'unknown'
+          && typeof response.error === 'string' && response.error) {
+        response.error += ' A request the action started had not been answered yet.';
+        response.requests_pending = true;
+      }
+    }
     const capped = builders.applyChangeReportSizeCap(raw);
     const report = capped && capped.report ? capped.report : raw;
     const truncated = !!(capped && capped.truncated);
@@ -5387,7 +5485,7 @@ async function wrapWithChangeReport(ctx) {
     } catch (_) { /* logging never throws */ }
   }
 
-  finishTiming({ partial, crossOrigin: reportCrossOrigin, settled });
+  finishTiming({ partial, crossOrigin: reportCrossOrigin, settled, ...(net ? { adaptive: true } : {}) });
   return response;
 }
 
@@ -5611,6 +5709,8 @@ const _mcp_dispatcher_exports = {
   ACTION_NAVIGATION_WAIT_MS,
   _getChangeReportsEnabled,
   _setChangeReportsEnabledForTest,
+  _getFastWaits,
+  _setFastWaitsForTest,
   // Telemetry client-label extraction (regression guard against the
   // bridge-object-as-client leak that recorded every event as 'unknown').
   extractMcpClientLabel,

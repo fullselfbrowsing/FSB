@@ -171,11 +171,12 @@ const REQUIRED_REASON_APIS = {
     console.log('\n=== 6. Chrome pins are unaffected by the transform ===');
     // Mirrors the Chrome pin in tests/lattice-provider-bridge-smoke.test.js.
     // 236 and 233 since PR #212 merged in: it removed the site guides, whose
-    // worker imports went with them.
-    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 236,
-      'extension/background.js still has exactly 236 script-import mentions');
-    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 233,
-      'extension/background.js still has exactly 233 script-import call sites');
+    // worker imports went with them. 237 and 234 with the request watch
+    // (utils/net-quiet.js, #223).
+    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 237,
+      'extension/background.js still has exactly 237 script-import mentions');
+    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 234,
+      'extension/background.js still has exactly 234 script-import call sites');
 
     console.log('\n=== 7. adapter + native transport are INLINED, not script-imported ===');
     const adapter = fs.readFileSync(path.join(EXT, 'utils', 'platform-adapter.js'), 'utf8');

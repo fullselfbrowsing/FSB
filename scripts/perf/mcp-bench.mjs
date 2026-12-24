@@ -31,6 +31,8 @@
 //   --rig-dir <dir>    where the rig is built (default .context/tmp/perf-rig)
 //   --headed           show the browser window (default: headless)
 //   --stages           print the stages of every scenario, not only the summary
+//   --fast             switch adaptive waits on in the rig's extension (the
+//                      stored flag fsbMcpFastWaits, off by default)
 //
 // Results: results.json (every sample), and the text get_page_snapshot and
 // read_page returned for each page, which --compare diffs between two runs.
@@ -67,6 +69,7 @@ function parseArgs(argv) {
     else if (arg === '--tree') options.tree = path.resolve(next());
     else if (arg === '--headed') options.headed = true;
     else if (arg === '--stages') options.stages = true;
+    else if (arg === '--fast') options.fast = true;
     else throw new Error(`Unknown argument: ${arg}`);
   }
   if (!Number.isInteger(options.iterations) || options.iterations < 1) throw new Error('--iterations must be a positive whole number');
@@ -95,6 +98,15 @@ function serveFixtures(port) {
   const types = { '.html': 'text/html; charset=utf-8' };
   const server = http.createServer((request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1');
+    // An answer that takes a set time, for pages that change when it comes (fetch.html).
+    if (url.pathname === '/slow') {
+      const wait = Math.min(5000, Math.max(0, Number(url.searchParams.get('ms')) || 0));
+      setTimeout(() => {
+        response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        response.end(JSON.stringify({ ms: wait }));
+      }, wait);
+      return;
+    }
     const file = path.resolve(fixtureRoot, `.${decodeURIComponent(url.pathname)}`);
     if (!file.startsWith(fixtureRoot + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
       response.writeHead(404, { 'content-type': 'text/plain' });
@@ -167,6 +179,9 @@ function scenarios(iterations) {
     { name: 'click, change at 400 ms', page: 'delayed.html', tool: 'click', args: () => ({ selector: '#at400' }), expect: true, gap: 1000 },
     { name: 'click, change at 800 ms', page: 'delayed.html', tool: 'click', args: () => ({ selector: '#at800' }), expect: true, gap: 1200 },
     { name: 'click, page never settles', page: 'noisy.html', tool: 'click', args: () => ({ selector: '#act' }), expect: true },
+    { name: 'click, fetch answered at 150 ms', page: 'fetch.html', tool: 'click', args: () => ({ selector: '#fetch150' }), expect: true, gap: 600 },
+    { name: 'click, fetch answered at 350 ms', page: 'fetch.html', tool: 'click', args: () => ({ selector: '#fetch350' }), expect: true, gap: 800 },
+    { name: 'click, fetch answered at 900 ms', page: 'fetch.html', tool: 'click', args: () => ({ selector: '#fetch900' }), expect: true, gap: 1400 },
     { name: 'type_text, plain field', page: 'form.html', tool: 'type_text', args: (i) => ({ selector: '#name', text: `Ada ${i}`, clear_first: true }) },
     { name: 'check_box', page: 'form.html', tool: 'check_box', args: () => ({ selector: '#agree' }) },
     { name: 'select_option', page: 'form.html', tool: 'select_option', args: (i) => ({ selector: '#size', value: SIZES[(i + SIZES.length * 2) % SIZES.length] }) },
@@ -514,6 +529,8 @@ async function bench(options) {
     if (rig) {
       const { launchRigChrome } = await import('./rig.mjs');
       chrome = await launchRigChrome({ dir: rig.dir, extensionDir: rig.extensionDir, headed: options.headed === true });
+      // Adaptive waits are off unless this stored flag is set (ws/mcp-tool-dispatcher.js).
+      if (options.fast) await chrome.worker('chrome.storage.local.set({ fsbMcpFastWaits: true }).then(() => true)');
     }
     let entries = [];
     for (const deadline = Date.now() + (rig ? 30000 : 0); ;) {
@@ -528,7 +545,13 @@ async function bench(options) {
     console.log(`Browser: ${entry.browser} (${entry.browserName || chrome?.version || '?'} / ${entry.profileName || (rig ? 'rig profile' : '?')}, FSB ${entry.extensionVersion || '?'}, extension ${entry.extensionId || '?'})`);
     const where = { browser: options.browser };
 
-    const tabResult = await call('open_tab', { ...VISUAL, ...where, url: base + 'form.html', active: true });
+    // A worker that has only just started may not take calls yet.
+    let tabResult = null;
+    for (const deadline = Date.now() + 10000; ;) {
+      tabResult = await call('open_tab', { ...VISUAL, ...where, url: base + 'form.html', active: true });
+      if (Number.isInteger(tabResult.json?.tabId) || !/not_ready/.test(tabResult.text) || Date.now() > deadline) break;
+      await sleep(250);
+    }
     const tab = tabResult.json?.tabId;
     if (!Number.isInteger(tab)) throw new Error(`open_tab gave no tab: ${tabResult.text.slice(0, 300)}`);
     opened.push(tab);

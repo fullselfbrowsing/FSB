@@ -1,0 +1,160 @@
+/**
+ * Which requests a page starts while an agent's action runs, and when the
+ * last of them ends.
+ *
+ * A click that fetches something changes the page only when the answer
+ * arrives. The content script cannot see the page's own requests (it runs in
+ * another world), so an action used to wait a fixed 450 ms in case one was on
+ * its way. FSB already holds a debugger session on an agent's tab
+ * (utils/debugger-sessions.js), and that session can report the tab's
+ * requests: the action then waits for the requests it started and for no
+ * others (ws/mcp-tool-dispatcher.js wrapWithChangeReport).
+ *
+ * The Network domain is on only while a watch is open, so a page's requests
+ * do not wake the service worker between actions. A tab with no ready session
+ * (Safari, a tab the agent does not hold, DevTools in the way) gets no watch,
+ * and the caller keeps its fixed wait.
+ */
+(function initNetQuiet(root) {
+  'use strict';
+
+  // The kinds of request whose answer usually changes what the page shows.
+  // Images, fonts, media, pings, sockets and event streams are left out: they
+  // either change nothing an agent reads, or never end.
+  const COUNTED_TYPES = new Set(['XHR', 'Fetch', 'Document', 'Script']);
+  const ENABLE_TIMEOUT_MS = 300;
+
+  // tabId -> Set of open watches
+  const watches = new Map();
+
+  function command(tabId, method, timeoutMs) {
+    let timer = null;
+    return Promise.race([
+      root.chrome.debugger.sendCommand({ tabId }, method, {}),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${method} timed out`)), timeoutMs); })
+    ]).finally(() => clearTimeout(timer));
+  }
+
+  function createWatch(tabId) {
+    const inFlight = new Set();
+    let seen = 0;
+    let lastActivityAt = 0;
+    let lost = false;
+    let waiters = [];
+    const settle = () => {
+      if (inFlight.size > 0 && !lost) return;
+      const pending = waiters;
+      waiters = [];
+      for (const waiter of pending) waiter(true);
+    };
+    return {
+      tabId,
+      started(requestId) {
+        // A redirect reports the same request again.
+        if (!inFlight.has(requestId)) seen += 1;
+        inFlight.add(requestId);
+        lastActivityAt = Date.now();
+      },
+      ended(requestId) {
+        if (!inFlight.delete(requestId)) return;
+        lastActivityAt = Date.now();
+        settle();
+      },
+      // The session went away: nothing more can be learned, so nobody waits.
+      drop() {
+        lost = true;
+        inFlight.clear();
+        settle();
+      },
+      handle: {
+        /** How many counted requests began since the watch opened. */
+        seen: () => seen,
+        /** True while one of them has not ended. */
+        busy: () => !lost && inFlight.size > 0,
+        /** When a counted request last began or ended (Date.now()), 0 for never. */
+        lastActivityAt: () => lastActivityAt,
+        /** Resolves true once none is in flight, false at `deadlineAt` (Date.now()). */
+        idle(deadlineAt) {
+          if (lost || inFlight.size === 0) return Promise.resolve(true);
+          const left = deadlineAt - Date.now();
+          if (!(left > 0)) return Promise.resolve(false);
+          return new Promise((resolve) => {
+            let timer = null;
+            const waiter = (value) => { clearTimeout(timer); resolve(value); };
+            timer = setTimeout(() => {
+              waiters = waiters.filter((entry) => entry !== waiter);
+              resolve(false);
+            }, left);
+            waiters.push(waiter);
+          });
+        },
+        end: null
+      }
+    };
+  }
+
+  /**
+   * Opens a watch on the tab's requests. Resolves null when the tab has no
+   * ready debugger session or the Network domain cannot be switched on.
+   */
+  async function watch(tabId) {
+    const sessions = root.FsbDebuggerSessions;
+    if (!Number.isFinite(tabId) || !sessions || typeof sessions.isReady !== 'function') return null;
+    if (!root.chrome || !root.chrome.debugger || typeof root.chrome.debugger.sendCommand !== 'function') return null;
+    if (!sessions.isReady(tabId)) return null;
+    const entry = createWatch(tabId);
+    let set = watches.get(tabId);
+    const first = !set;
+    if (!set) {
+      set = new Set();
+      watches.set(tabId, set);
+    }
+    // Registered before the command, so no request slips in between.
+    set.add(entry);
+    let ended = false;
+    entry.handle.end = () => {
+      if (ended) return;
+      ended = true;
+      const current = watches.get(tabId);
+      if (!current) return;
+      current.delete(entry);
+      if (current.size > 0) return;
+      watches.delete(tabId);
+      if (sessions.isReady(tabId)) command(tabId, 'Network.disable', ENABLE_TIMEOUT_MS).catch(() => {});
+    };
+    if (first) {
+      try {
+        await command(tabId, 'Network.enable', ENABLE_TIMEOUT_MS);
+      } catch (_error) {
+        entry.handle.end();
+        return null;
+      }
+    }
+    return entry.handle;
+  }
+
+  function handleEvent(source, method, params) {
+    const set = source && watches.get(source.tabId);
+    if (!set || !params) return;
+    if (method === 'Network.requestWillBeSent') {
+      if (!COUNTED_TYPES.has(params.type)) return;
+      for (const entry of set) entry.started(params.requestId);
+    } else if (method === 'Network.loadingFinished' || method === 'Network.loadingFailed') {
+      for (const entry of set) entry.ended(params.requestId);
+    }
+  }
+
+  function handleDetach(source) {
+    const set = source && watches.get(source.tabId);
+    if (!set) return;
+    watches.delete(source.tabId);
+    for (const entry of set) entry.drop();
+  }
+
+  root.chrome?.debugger?.onEvent?.addListener(handleEvent);
+  root.chrome?.debugger?.onDetach?.addListener(handleDetach);
+
+  const api = { watch, _handleEvent: handleEvent, _handleDetach: handleDetach, COUNTED_TYPES };
+  root.FsbNetQuiet = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : self);

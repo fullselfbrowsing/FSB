@@ -1239,7 +1239,16 @@
           // action that arrives while another holds one runs without.
           const settleWindow = isManualMCP && request.settleWindow && !FSB._mcpSettleWindow
             && Number.isFinite(request.settleWindow.minMs)
-            ? { minMs: Math.min(Math.max(0, request.settleWindow.minMs), 2000), consumed: false }
+            ? {
+                minMs: Math.min(Math.max(0, request.settleWindow.minMs), 2000),
+                // Adaptive waits: how long the page has to be quiet, and how
+                // long an action that sees no effect keeps looking (actions.js).
+                ...(Number.isFinite(request.settleWindow.quietMs)
+                  ? { quietMs: Math.min(Math.max(50, request.settleWindow.quietMs), 2000) } : {}),
+                ...(Number.isFinite(request.settleWindow.fullMs)
+                  ? { fullMs: Math.min(Math.max(0, request.settleWindow.fullMs), 2000) } : {}),
+                consumed: false
+              }
             : null;
           const SENSITIVE_TOOLS = new Set([
             'fillCredentialFields',
@@ -1402,6 +1411,11 @@
                   ...hiddenTabCode(result),
                   ...frameNotFoundNote(result),
                   ...(settleWindow && settleWindow.consumed ? { _fsbSettled: true } : {}),
+                  // Adaptive waits: how much of the window the action's own
+                  // waits have used (ws/mcp-tool-dispatcher.js).
+                  ...(settleWindow && settleWindow.consumed && Number.isFinite(settleWindow.fullMs)
+                    && Number.isFinite(settleWindow.startedAt)
+                    ? { _fsbSettledMs: Math.max(0, Date.now() - settleWindow.startedAt) } : {}),
                   tool: tool,
                   executionTime: Date.now() - startTime
                 });

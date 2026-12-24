@@ -679,6 +679,407 @@ test('type_text answers on its text only in a plain field that opens nothing', (
   assert.match(typeTool, /typedTextHolds\(element, params, finalCheck, expectedValue\)/);
 });
 
+// ---- adaptive waits (chrome.storage.local.fsbMcpFastWaits) --------------------------
+//
+// Off by default. With them, and with a watch on the tab's requests
+// (utils/net-quiet.js), an action answers once its effect shows and the page
+// has been quiet for 120 ms. An action that sees no effect keeps looking for
+// the window it waits without them (450 ms), so it reports "no effect" no
+// sooner than before; a request it started is waited for by the service
+// worker, within the same window.
+
+const ADAPTIVE = { minMs: 120, quietMs: 120, fullMs: 450 };
+
+test('in an adaptive window an action waits 120 ms of quiet, and marks when its wait began', async () => {
+  const still = await contentWait({ ...CLICK_WAIT, settle: 'action' }, { settleWindow: ADAPTIVE });
+  assert.equal(still.endedAt, 120);
+  assert.equal(still.consumed, true);
+  const changed = await contentWait({ ...CLICK_WAIT, settle: 'action' }, { settleWindow: ADAPTIVE, changes: [60] });
+  assert.equal(changed.endedAt, 180);
+  const enter = await contentWait({ maxWait: 2000, stableTime: 300, settle: 'action' }, { settleWindow: ADAPTIVE });
+  assert.equal(enter.endedAt, 120, "the window's quiet time, not the action's longer one");
+  const confirmed = await contentWait({ ...CLICK_WAIT, settle: 'confirmed' }, { settleWindow: ADAPTIVE });
+  assert.equal(confirmed.endedAt, 100);
+});
+
+// The click tool's last wait and its judgement, as content/actions.js has
+// them. The page changes at `effectAt` (null for never), which the click then
+// sees as its effect; `noise` are changes it does not count as one.
+const CLICK_JUDGEMENT = between(ACTIONS, '      // VERIFY-04: Wait for page stability',
+  '      // CRITICAL FIX: Return success=false when click has no effect');
+
+async function clickJudgement(effectAt, settleWindow, { noise = [] } = {}) {
+  const clock = fakeClock();
+  const page = makePage(clock);
+  const from = clock.now;
+  let changed = false;
+  let judged = 0;
+  Object.assign(page.context, {
+    element: { tagName: 'BUTTON', type: 'button', closest: () => null, getAttribute: () => null, classList: { contains: () => false } },
+    preState: {},
+    captureActionState: () => ({ changed }),
+    verifyActionEffect: (_pre, post) => { judged++; return { verified: post.changed, changes: {} }; }
+  });
+  page.context.FSB.isCanvasBasedEditor = () => false;
+  if (settleWindow) page.context.FSB._mcpSettleWindow = { ...settleWindow, consumed: false };
+  if (effectAt !== null) clock.setTimeout(() => { changed = true; page.mutate(); }, effectAt);
+  for (const at of noise) clock.setTimeout(() => page.mutate(), at);
+  const hadEffect = await runUntil(clock, page.run(`(async () => {\n${CLICK_JUDGEMENT}\nreturn !!hadEffect; })()`));
+  return { answeredAt: clock.now - from, hadEffect, judged };
+}
+
+test('with adaptive waits a click whose effect shows at once answers after 120 ms of quiet', async () => {
+  const click = await clickJudgement(10, ADAPTIVE);
+  assert.deepEqual(click, { answeredAt: 130, hadEffect: true, judged: 1 });
+});
+
+test('with adaptive waits a click whose effect comes later is judged again once the page changed', async () => {
+  const click = await clickJudgement(300, ADAPTIVE);
+  assert.deepEqual(click, { answeredAt: 420, hadEffect: true, judged: 2 });
+});
+
+test('with adaptive waits a click with no effect says so only after the whole window, as before', async () => {
+  const still = await clickJudgement(null, ADAPTIVE);
+  assert.deepEqual(still, { answeredAt: 450, hadEffect: false, judged: 2 });
+  const late = await clickJudgement(600, ADAPTIVE);
+  assert.deepEqual(late, { answeredAt: 450, hadEffect: false, judged: 2 });
+  assert.deepEqual(await clickJudgement(null, { minMs: 450 }), { answeredAt: 450, hadEffect: false, judged: 1 },
+    'the fixed window: the same moment, judged once');
+});
+
+test('with adaptive waits a change that is not the effect leads to another look, not to an answer', async () => {
+  // Something else on the page moves at 200 ms; the click's effect lands at 380 ms.
+  const click = await clickJudgement(380, ADAPTIVE, { noise: [200] });
+  assert.deepEqual(click, { answeredAt: 500, hadEffect: true, judged: 3 });
+  const never = await clickJudgement(null, ADAPTIVE, { noise: [200] });
+  assert.deepEqual(never, { answeredAt: 450, hadEffect: false, judged: 3 });
+});
+
+test('with adaptive waits a page that never goes quiet ends the click a second after it, as before', async () => {
+  const noise = Array.from({ length: 30 }, (_, i) => 100 * (i + 1));
+  const adaptive = await clickJudgement(null, ADAPTIVE, { noise });
+  assert.equal(adaptive.answeredAt, 1000);
+  assert.equal(adaptive.hadEffect, false);
+  assert.equal((await clickJudgement(null, { minMs: 450 }, { noise })).answeredAt, 1000);
+});
+
+test('without adaptive waits a click is judged once, when it was', async () => {
+  assert.deepEqual(await clickJudgement(300, { minMs: 450 }), { answeredAt: 500, hadEffect: true, judged: 1 });
+  assert.deepEqual(await clickJudgement(null, null), { answeredAt: 300, hadEffect: false, judged: 1 },
+    'no window at all (the autopilot): no second look');
+});
+
+test('the content script keeps the adaptive fields of a window within bounds', async () => {
+  let seen;
+  const { FSB, send } = contentHandler(async () => { seen = { ...FSB._mcpSettleWindow }; return { success: true }; });
+  await send(clickMessage({ source: 'mcp-manual', settleWindow: ADAPTIVE }));
+  assert.deepEqual(seen, { minMs: 120, quietMs: 120, fullMs: 450, consumed: false });
+  await send(clickMessage({ source: 'mcp-manual', settleWindow: { minMs: 120, quietMs: 1, fullMs: 60000 } }));
+  assert.deepEqual(seen, { minMs: 120, quietMs: 50, fullMs: 2000, consumed: false });
+  await send(clickMessage({ source: 'mcp-manual', settleWindow: { minMs: 450, quietMs: 'soon', fullMs: null } }));
+  assert.deepEqual(seen, { minMs: 450, consumed: false }, 'a fixed window stays as it was');
+});
+
+test('the answer says how much of an adaptive window the action used, and nothing for a fixed one', async () => {
+  const { FSB, send } = contentHandler(async () => {
+    FSB._mcpSettleWindow.consumed = true;
+    FSB._mcpSettleWindow.startedAt = Date.now() - 200;
+    return { success: true };
+  });
+  const adaptive = await send(clickMessage({ source: 'mcp-manual', settleWindow: ADAPTIVE }));
+  assert.equal(adaptive._fsbSettled, true);
+  assert.ok(adaptive._fsbSettledMs >= 200 && adaptive._fsbSettledMs < 400, String(adaptive._fsbSettledMs));
+  const fixed = await send(clickMessage({ source: 'mcp-manual', settleWindow: { minMs: 450 } }));
+  assert.equal(fixed._fsbSettled, true);
+  assert.equal('_fsbSettledMs' in fixed, false);
+});
+
+// A watch as utils/net-quiet.js hands one out. `idle` answers the wait for
+// the requests in flight: true when they ended, false at the deadline.
+function fakeWatch({ busy = false, seen = 0, lastActivityAgo = null, idle = true } = {}) {
+  const log = { ended: 0, idleWaits: [] };
+  const handle = {
+    seen: () => seen,
+    busy: () => busy,
+    lastActivityAt: () => (lastActivityAgo === null ? 0 : Date.now() - lastActivityAgo),
+    idle: async (deadlineAt) => { log.idleWaits.push(deadlineAt - Date.now()); busy = false; return idle; },
+    end: () => { log.ended++; }
+  };
+  return { handle, log };
+}
+
+// One action through wrapWithChangeReport with adaptive waits on. `watch` is
+// what FsbNetQuiet.watch resolves (null: no watch to be had); with
+// `netQuiet: false` the module is not loaded at all.
+async function wrapFast({ answer, watch = null, netQuiet = true, page = plainPage, toolName = 'click', params = { selector: '#go' }, fast = true }) {
+  const dispatcher = loadDispatcher();
+  dispatcher._setChangeReportsEnabledForTest(true);
+  dispatcher._setFastWaitsForTest(fast);
+  const calls = [];
+  global.chrome.scripting.executeScript = async (options) => {
+    calls.push({ name: options.func.name, args: options.args });
+    return [{ result: await page(options.func.name, options.args) }];
+  };
+  const watched = [];
+  if (netQuiet) globalThis.FsbNetQuiet = { watch: async (tabId) => { watched.push(tabId); return watch; } };
+  const settle = { window: null };
+  let windowAtAction;
+  try {
+    const response = await dispatcher.wrapWithChangeReport({
+      toolName, tabId: 4, params, settle,
+      execute: async () => { windowAtAction = settle.window; return typeof answer === 'function' ? answer() : answer; }
+    });
+    return { response, calls, windowAtAction, watched };
+  } finally {
+    delete globalThis.FsbNetQuiet;
+  }
+}
+
+test('adaptive waits are off unless the stored flag says so', async () => {
+  const dispatcher = loadDispatcher();
+  assert.equal(dispatcher._getFastWaits(), false);
+  const { watch } = { watch: fakeWatch() };
+  const off = await wrapFast({ answer: { success: true, _fsbSettled: true }, watch: watch.handle, fast: false });
+  assert.deepEqual(off.windowAtAction, { minMs: 450 });
+  assert.deepEqual(off.watched, [], 'no watch is opened');
+  assert.match(DISPATCHER, /chrome\.storage\.local\.get\('fsbMcpFastWaits'/);
+  assert.match(DISPATCHER, /fsbMcpFastWaits = changes\.fsbMcpFastWaits\.newValue === true/);
+});
+
+test('with the flag on but no watch on the requests, the fixed window stays', async () => {
+  for (const options of [{ netQuiet: false }, { watch: null }]) {
+    const { response, calls, windowAtAction } = await wrapFast({ answer: { success: true, _fsbSettled: true }, ...options });
+    assert.deepEqual(windowAtAction, { minMs: 450 }, JSON.stringify(options));
+    assert.deepEqual(calls.map((call) => call.args.length), [3, 1]);
+    assert.ok(response.change_report);
+    const unsettled = await wrapFast({ answer: { success: true }, ...options });
+    assert.equal(unsettled.calls[1].args[1].quietMs, 300);
+    assert.equal(unsettled.calls[1].args[1].capMs, 450);
+  }
+});
+
+test('with a watch, a content action gets the adaptive window and its report is taken as it answers', async () => {
+  const watch = fakeWatch();
+  const { response, calls, windowAtAction, watched } = await wrapFast({
+    answer: { success: true, _fsbSettled: true, _fsbSettledMs: 124 }, watch: watch.handle
+  });
+  assert.deepEqual(watched, [4]);
+  assert.deepEqual(windowAtAction, { minMs: 120, quietMs: 120, fullMs: 450 });
+  assert.deepEqual(calls.map((call) => call.name), ['_fsbHarvestStartInPage', '_fsbHarvestStopInPage']);
+  assert.equal(calls[1].args.length, 1, 'a plain stop: nothing in flight, nothing just answered');
+  assert.equal('_fsbSettled' in response, false);
+  assert.equal('_fsbSettledMs' in response, false);
+  assert.equal(response.change_report.requests_pending, undefined);
+  assert.equal(watch.log.ended, 1, 'the watch is closed');
+  assert.deepEqual(watch.log.idleWaits, []);
+  assert.equal(globalThis.fsbMcpStageTimings.recent(1)[0].adaptive, true);
+});
+
+test('with a watch, a request the action started is waited for, then the page gets its quiet time', async () => {
+  const watch = fakeWatch({ busy: true, seen: 1, lastActivityAgo: 0 });
+  const { response, calls } = await wrapFast({
+    answer: { success: true, _fsbSettled: true, _fsbSettledMs: 124 }, watch: watch.handle
+  });
+  assert.equal(watch.log.idleWaits.length, 1);
+  assert.ok(watch.log.idleWaits[0] > 300 && watch.log.idleWaits[0] <= 326, `the rest of the window: ${watch.log.idleWaits[0]}`);
+  const settle = calls[1].args[1];
+  assert.equal(settle.quietMs, 120);
+  assert.ok(settle.capMs >= 120 && settle.capMs <= 326, String(settle.capMs));
+  assert.equal(response.change_report.requests_pending, undefined);
+  assert.equal(watch.log.ended, 1);
+});
+
+test('with a watch, a request still in flight when the window ends is said, not waited out', async () => {
+  const watch = fakeWatch({ busy: true, seen: 1, lastActivityAgo: 400, idle: false });
+  const { response, calls } = await wrapFast({
+    answer: { success: true, hadEffect: true, _fsbSettled: true, _fsbSettledMs: 124 }, watch: watch.handle
+  });
+  assert.equal(response.change_report.requests_pending, true);
+  assert.equal(calls[1].args.length, 1, 'no quiet time for an answer that has not come');
+  assert.equal(response.success, true);
+  assert.equal('requests_pending' in response, false);
+});
+
+test('an action that saw no effect has used the whole window, and its reason names the request', async () => {
+  const error = 'Click was dispatched but its effect could not be confirmed. Inspect the page before retrying.';
+  const watch = fakeWatch({ busy: true, seen: 1, lastActivityAgo: 455, idle: false });
+  const { response } = await wrapFast({
+    answer: { success: false, outcome: 'unknown', mayHaveExecuted: true, hadEffect: false, error, _fsbSettled: true, _fsbSettledMs: 455 },
+    watch: watch.handle
+  });
+  assert.ok(watch.log.idleWaits[0] <= 0, `no time left to wait for it: ${watch.log.idleWaits[0]}`);
+  assert.equal(response.success, false);
+  assert.equal(response.outcome, 'unknown');
+  assert.equal(response.error, `${error} A request the action started had not been answered yet.`);
+  assert.equal(response.requests_pending, true);
+  // Without a request in flight the reason stays as the action gave it.
+  const quiet = await wrapFast({
+    answer: { success: false, outcome: 'unknown', mayHaveExecuted: true, hadEffect: false, error, _fsbSettled: true, _fsbSettledMs: 455 },
+    watch: fakeWatch().handle
+  });
+  assert.equal(quiet.response.error, error);
+  assert.equal('requests_pending' in quiet.response, false);
+});
+
+test('with a watch, an action with no wait of its own settles in its stop: 120 ms of quiet, 450 ms at most', async () => {
+  const before = Date.now();
+  const watch = fakeWatch();
+  const { response, calls } = await wrapFast({ answer: { success: true }, watch: watch.handle, toolName: 'press_key', params: { key: 'a' } });
+  const settle = calls[1].args[1];
+  assert.equal(settle.quietMs, 120);
+  assert.ok(settle.capMs > 400 && settle.capMs <= 450, String(settle.capMs));
+  assert.ok(settle.deadline >= before + 500 && settle.deadline <= Date.now() + 500);
+  assert.ok(response.change_report);
+  assert.equal(watch.log.ended, 1);
+});
+
+test('with adaptive waits execute_js answers when the script has run, unless it asks for the report', async () => {
+  const params = { code: 'return document.title' };
+  const read = await wrapFast({ answer: { success: true, result: 'A' }, watch: fakeWatch().handle, toolName: 'execute_js', params });
+  assert.deepEqual(read.calls, [], 'nothing is injected');
+  assert.deepEqual(read.response, { success: true, result: 'A' });
+  assert.deepEqual(read.watched, []);
+  const asked = await wrapFast({
+    answer: { success: true, result: 'A' }, watch: fakeWatch().handle, toolName: 'execute_js', params: { ...params, report: true }
+  });
+  assert.equal(asked.calls.length, 2);
+  assert.ok(asked.response.change_report);
+  const off = await wrapFast({ answer: { success: true, result: 'A' }, toolName: 'execute_js', params, fast: false });
+  assert.equal(off.calls.length, 2, 'without adaptive waits every script gets its report, as before');
+  assert.equal(off.calls[1].args[1].quietMs, 300);
+});
+
+test('with a watch, a dialog the action opened closes the watch', async () => {
+  const watch = fakeWatch({ busy: true, seen: 1, lastActivityAgo: 0 });
+  let open = null;
+  globalThis.FsbDialogWatch = { current: () => open };
+  try {
+    const { response } = await wrapFast({
+      answer: () => { open = { type: 'confirm', message: 'Delete?' }; return { success: true }; }, watch: watch.handle
+    });
+    assert.equal(watch.log.ended, 1);
+    assert.deepEqual(watch.log.idleWaits, [], 'nothing is waited for behind a dialog');
+    assert.ok(response.change_report);
+  } finally {
+    delete globalThis.FsbDialogWatch;
+  }
+});
+
+// ---- the watch on a tab's requests (utils/net-quiet.js) -----------------------------
+
+// The module with a debugger that records its commands; `ready` are the tabs
+// with a debugger session.
+function loadNetQuiet({ ready = [4], enable = async () => ({}) } = {}) {
+  const commands = [];
+  const sessions = new Set(ready);
+  const listeners = { event: [], detach: [] };
+  global.chrome = {
+    debugger: {
+      sendCommand: async (target, method) => { commands.push(`${target.tabId}:${method}`); return method === 'Network.enable' ? enable() : {}; },
+      onEvent: { addListener: (fn) => listeners.event.push(fn) },
+      onDetach: { addListener: (fn) => listeners.detach.push(fn) }
+    }
+  };
+  globalThis.FsbDebuggerSessions = { isReady: (tabId) => sessions.has(tabId) };
+  const modulePath = require.resolve('../extension/utils/net-quiet.js');
+  delete require.cache[modulePath];
+  const netQuiet = require(modulePath);
+  const emit = (tabId, method, params) => { for (const fn of listeners.event) fn({ tabId }, method, params); };
+  return {
+    netQuiet, commands, sessions,
+    start: (tabId, requestId, type = 'Fetch') => emit(tabId, 'Network.requestWillBeSent', { requestId, type }),
+    finish: (tabId, requestId) => emit(tabId, 'Network.loadingFinished', { requestId }),
+    fail: (tabId, requestId) => emit(tabId, 'Network.loadingFailed', { requestId }),
+    detach: (tabId) => { sessions.delete(tabId); for (const fn of listeners.detach) fn({ tabId }); },
+    unload() { delete globalThis.FsbDebuggerSessions; delete globalThis.FsbNetQuiet; }
+  };
+}
+
+test('a watch needs a ready debugger session, and switches the Network domain on only while open', async () => {
+  const rig = loadNetQuiet();
+  try {
+    assert.equal(await rig.netQuiet.watch(9), null, 'a tab FSB holds no session on');
+    assert.equal(await rig.netQuiet.watch(undefined), null);
+    assert.deepEqual(rig.commands, []);
+    const first = await rig.netQuiet.watch(4);
+    const second = await rig.netQuiet.watch(4);
+    assert.deepEqual(rig.commands, ['4:Network.enable'], 'once for both');
+    first.end();
+    first.end();
+    assert.deepEqual(rig.commands, ['4:Network.enable'], 'still on for the other');
+    second.end();
+    assert.deepEqual(rig.commands, ['4:Network.enable', '4:Network.disable']);
+  } finally { rig.unload(); }
+});
+
+test('a watch that cannot switch the domain on is no watch', async () => {
+  const rig = loadNetQuiet({ enable: async () => { throw new Error('Debugger is not attached'); } });
+  try {
+    assert.equal(await rig.netQuiet.watch(4), null);
+    // The next action tries again.
+    assert.equal(await rig.netQuiet.watch(4), null);
+    assert.deepEqual(rig.commands.filter((c) => c === '4:Network.enable').length, 2);
+  } finally { rig.unload(); }
+});
+
+test('a watch counts the requests whose answer changes a page, and is idle when the last ends', async () => {
+  const rig = loadNetQuiet();
+  try {
+    const watch = await rig.netQuiet.watch(4);
+    assert.equal(watch.busy(), false);
+    assert.equal(watch.seen(), 0);
+    assert.equal(watch.lastActivityAt(), 0);
+    assert.equal(await watch.idle(Date.now() + 1000), true, 'nothing in flight');
+    for (const type of ['Image', 'Font', 'Media', 'Ping', 'WebSocket', 'EventSource', 'Stylesheet']) rig.start(4, `x-${type}`, type);
+    assert.equal(watch.seen(), 0, 'requests that change nothing an agent reads, or never end');
+    rig.start(4, 'a', 'Fetch');
+    rig.start(4, 'b', 'XHR');
+    rig.start(4, 'a', 'Fetch');
+    rig.start(5, 'c', 'Fetch');
+    assert.equal(watch.seen(), 2, 'a redirect is the same request; another tab is another watch');
+    assert.equal(watch.busy(), true);
+    assert.ok(watch.lastActivityAt() > 0);
+    const idle = watch.idle(Date.now() + 5000);
+    rig.finish(4, 'a');
+    assert.equal(watch.busy(), true);
+    rig.fail(4, 'b');
+    assert.equal(await idle, true);
+    assert.equal(watch.busy(), false);
+    watch.end();
+  } finally { rig.unload(); }
+});
+
+test('a wait for idle gives up at its deadline, and a lost session ends it at once', async () => {
+  const rig = loadNetQuiet();
+  try {
+    const watch = await rig.netQuiet.watch(4);
+    rig.start(4, 'slow', 'Fetch');
+    assert.equal(await watch.idle(Date.now() - 1), false, 'a deadline already past');
+    const began = Date.now();
+    assert.equal(await watch.idle(began + 40), false);
+    assert.ok(Date.now() - began >= 35, 'it waited for the deadline');
+    assert.equal(watch.busy(), true);
+    const idle = watch.idle(Date.now() + 5000);
+    rig.detach(4);
+    assert.equal(await idle, true, 'nothing more can be learned');
+    assert.equal(watch.busy(), false);
+    watch.end();
+    assert.equal(rig.commands.includes('4:Network.disable'), false, 'no command to a session that is gone');
+  } finally { rig.unload(); }
+});
+
+test('a watch opened after a request began does not wait for it', async () => {
+  const rig = loadNetQuiet();
+  try {
+    rig.start(4, 'earlier', 'Fetch');
+    const watch = await rig.netQuiet.watch(4);
+    rig.finish(4, 'earlier');
+    assert.equal(watch.seen(), 0);
+    assert.equal(watch.busy(), false);
+    watch.end();
+  } finally { rig.unload(); }
+});
+
 // ---- stage timer --------------------------------------------------------------------
 
 test('the stage timer keeps names and milliseconds only, for the last 200 entries', () => {
