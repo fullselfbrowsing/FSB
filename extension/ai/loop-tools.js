@@ -580,6 +580,19 @@
     if (bar && typeof bar.follow === 'function') { try { bar.follow(target, run.sessionId); } catch (_error) { /* the next status moves it */ } }
   }
 
+  // Some errors of the page tools tell the model to bring the tab forward with
+  // switch_tab's `active`. In a run the user watches that flag does nothing
+  // (dispatch), and the tab is behind because the user went elsewhere.
+  const FRONT_ADVICE = /(?:Use|Bring the tab forward with) switch_tab (?:with )?active:true, then retry\.?/g;
+  const LEFT_ADVICE = 'The user is elsewhere and stays there, so switch_tab does not bring this tab forward. Try another way, or end with partial_task and say what is left.';
+  function watchedAdvice(raw) {
+    for (const part of [raw, raw && raw.result]) {
+      if (!part || typeof part !== 'object') continue;
+      for (const key of ['error', 'warning']) if (typeof part[key] === 'string') part[key] = part[key].replace(FRONT_ADVICE, LEFT_ADVICE);
+    }
+    return raw;
+  }
+
   // Takes the image out of a capture result and keeps it in the run, off the
   // session and off the history.
   function keepScreenshot(run, call, raw) {
@@ -653,6 +666,7 @@
       return done(OUTCOME.unknown, 'The run was stopped.', true);
     }
     let raw = left.error ? local(false, null, left.error.message || String(left.error)) : (left.value || null);
+    if (!waitedFor(run)) raw = watchedAdvice(raw);
     if (call.name === 'capture_screenshot') raw = keepScreenshot(run, call, raw);
     await bounded(run, () => followTab(run, call, raw), LIMITS.followMs);
     raw = scrub(tabId, raw);   // for the tab the call started on

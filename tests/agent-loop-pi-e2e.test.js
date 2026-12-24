@@ -1971,6 +1971,27 @@ scenario('a run an MCP client started has its tabs as before: behind, unless its
   t.eq(sentTools.filter((tool) => 'active' in ((tool.parameters || tool.inputSchema || {}).properties || {})).map((tool) => tool.name), ['open_tab', 'switch_tab'], 'and its model is still offered the choice');
 });
 
+// Found in review: these errors tell the model to use a flag that does nothing in
+// a run started from the bar, so it tried again and failed the same way.
+const BEHIND = 'Native keyboard and mouse input requires the tab in the foreground. Use switch_tab with active:true, then retry.';
+const UNDRAWN = 'Element not ready: Element has zero dimensions. The tab is in the background (document.visibilityState is "hidden"), and pages often render or size content only while visible. Bring the tab forward with switch_tab active:true, then retry';
+for (const source of [undefined, 'mcp']) {
+  const behind = () => ({ success: false, code: 'TAB_NOT_FOREGROUND', retryable: true, outcome: 'failed', mayHaveExecuted: false, error: BEHIND });
+  scenario('what to do about a tab that is behind' + (source ? ', in a run an MCP client started' : ''), { files: WATCH_FILES, cdp: behind }, async (t, world) => {
+    const tab = world.addTab({ url: 'https://shop.test/' });
+    barTabs(world, tab.id);
+    watched(world);
+    tab.page.on.click = () => ({ success: false, error: UNDRAWN });
+    world.model.push(turn('', [call('click_at', { x: 10, y: 10 })]), turn('', [click('#buy')]), done());
+    world.go(Object.assign({ agentId: 'legacy:headsup', allowedTabs: [tab.id] }, source ? { source } : {}));
+    await world.run();
+    const results = world.model.requests[world.model.requests.length - 1].body.messages.filter((message) => message.role === 'toolResult').map((message) => message.content[0].text);
+    t.eq(results.map((text) => [/active:true/.test(text), text.includes('The user is elsewhere and stays there, so switch_tab does not bring this tab forward.')]),
+      source ? [[true, false], [true, false]] : [[false, true], [false, true]], source ? 'its model may bring the tab forward' : 'the model is told why, and what is left to do');
+    t.ok(/requires the tab in the foreground/.test(results[0]) && /zero dimensions/.test(results[1]), 'the error itself is there');
+  });
+}
+
 // ---- screenshots ------------------------------------------------------------------------
 scenario('a screenshot is sent once; Anthropic keeps it in history', { cdp: SHOT }, async (t, world) => {
   world.addTab();

@@ -240,6 +240,8 @@ const FAULTS = [
   { id: 'run-task-flag-dropped', file: TOOLS, find: "if ((call.name === 'open_tab' || call.name === 'switch_tab') && !waitedFor(run)) {", replace: "if (call.name === 'open_tab' || call.name === 'switch_tab') {" },
   { id: 'new-tab-in-the-focused-window', file: TOOLS, find: '? { windowId: here.windowId, index: here.index + 1 } : {});', replace: '? {} : {});' },
   { id: 'tab-not-brought-forward', file: TOOLS, find: 'if (attention) await attention.moved(run.sessionId, left ? left.windowId : null);', replace: 'void 0;' },
+  { id: 'dead-flag-advised', file: TOOLS, find: 'if (!waitedFor(run)) raw = watchedAdvice(raw);', replace: 'void 0;' },
+  { id: 'run-task-advice-changed', file: TOOLS, find: 'if (!waitedFor(run)) raw = watchedAdvice(raw);', replace: 'raw = watchedAdvice(raw);' },
   { id: 'run-tab-not-brought-back', file: TOOLS, find: "if (attention && call.name !== 'open_tab' && call.name !== 'switch_tab') await attention.acting(run.sessionId, before);", replace: 'void 0;' },
   { id: 'spawned-tab-counts-as-leaving', file: TOOLS, find: ' if (attention) attention.spawned(run.sessionId, id); }', replace: ' }' },
   { id: 'run-task-run-watched', file: CORE, find: "const attention = options.source === 'mcp' || busy ? null : root.fsbRunAttention;", replace: 'const attention = busy ? null : root.fsbRunAttention;' },
