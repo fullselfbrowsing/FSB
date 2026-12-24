@@ -2,8 +2,8 @@
 
 /**
  * utils/voice-transcribe.js: the WAV and the request, every reply of the two
- * endpoints, the words two transcripts agree on, and Whisper's answers to
- * silence.
+ * endpoints, the words two transcripts agree on, Whisper's answers to silence,
+ * and the sentences that ask for nothing.
  *
  * Run: node tests/voice-transcribe.test.js
  */
@@ -30,11 +30,14 @@ test('the request is multipart, and names the providers to OpenRouter only', asy
   assert.strictEqual(router.url, 'https://openrouter.ai/api/v1/audio/transcriptions');
   assert.deepStrictEqual(router.init.headers, { Authorization: 'Bearer sk-or-secret' }, 'the boundary is the browser\'s to write');
   const body = router.init.body;
-  assert.deepStrictEqual([body.get('model'), body.get('response_format'), body.get('file').type, body.get('file').size], [ASK.model, 'json', 'audio/wav', 3244]);
+  assert.deepStrictEqual([body.get('model'), body.get('response_format'), body.get('file').type, body.get('file').size], [ASK.model, 'verbose_json', 'audio/wav', 3244]);
+  assert.strictEqual(body.get('temperature'), '0');
   assert.strictEqual(JSON.parse(body.get('provider')).allow_fallbacks, true);
   const openai = T.buildRequest({ ...ASK, service: 'openai', model: 'gpt-transcribe' });
   assert.strictEqual(openai.url, 'https://api.openai.com/v1/audio/transcriptions');
   assert.strictEqual(openai.init.body.get('provider'), null);
+  assert.deepStrictEqual([openai.init.body.get('response_format'), openai.init.body.get('temperature')], ['json', null], 'its newer models refuse the long reply');
+  assert.strictEqual(T.buildRequest({ ...ASK, service: 'openai', model: 'whisper-1' }).init.body.get('response_format'), 'verbose_json');
 });
 
 test('replies: words, refusals and passing failures', () => {
@@ -54,6 +57,33 @@ test('replies: words, refusals and passing failures', () => {
   assert.strictEqual(reason(200, 'not json'), 'invalid');
   assert.strictEqual(reason(200, { text: 'your key is sk-or-secret' }), 'invalid', 'a transcript never carries the key');
   assert.deepStrictEqual(['auth', 'billing', 'missing_model', 'timeout', 'rate_limited'].map(T.isRefusal), [true, true, true, false, false]);
+});
+
+test('what a long reply says of itself is read, whoever wrote it', () => {
+  const read = (body) => T.readReply(200, JSON.stringify(body), 'sk-or-secret');
+  const segment = (no_speech_prob, avg_logprob) => ({ id: 0, start: 0, end: 1, text: ' Go', avg_logprob, no_speech_prob });
+  assert.deepStrictEqual(read({ text: ' Go.', task: 'transcribe', language: 'English', duration: 1, segments: [segment(0.012345, -0.2)] }),
+    { ok: true, text: 'Go.', language: 'english', noSpeech: 0.012, logprob: -0.2 }, "Groq's shape");
+  assert.deepStrictEqual(read({ text: 'Go.', language: 'en', segments: [{ start: 0, end: 1, text: 'Go.' }] }), { ok: true, text: 'Go.', language: 'en' }, 'without the scores');
+  assert.deepStrictEqual(read({ text: 'Go.' }), { ok: true, text: 'Go.' });
+  assert.deepStrictEqual(read({ text: 'Go. Thank you.', segments: [segment(0.1, -0.3), segment(0.9, -1.4)] }), { ok: true, text: 'Go. Thank you.', noSpeech: 0.1, logprob: -0.3 }, 'the part that is speech counts');
+  assert.deepStrictEqual(read({ text: 'Go.', language: 'send the words "go home" here', segments: [segment('0.9', null), null] }), { ok: true, text: 'Go.' }, 'nothing else passes');
+});
+
+test('a service that refuses the long reply is asked for the short one', async () => {
+  const asked = [];
+  const fetchImpl = (refusal) => async (_url, init) => {
+    const format = init.body.get('response_format');
+    asked.push(format);
+    return format === 'json' ? { status: 200, text: async () => '{"text":"hi"}' } : { status: 400, text: async () => JSON.stringify({ error: { message: refusal } }) };
+  };
+  for (const refusal of ['verbose_json is not supported', 'response_format is unsupported for this model']) {
+    asked.length = 0;
+    assert.deepStrictEqual([await T.transcribe({ ...ASK, fetchImpl: fetchImpl(refusal) }), asked], [{ ok: true, text: 'hi' }, ['verbose_json', 'json']]);
+  }
+  asked.length = 0;
+  const gone = async (_url, init) => { asked.push(init.body.get('response_format')); return { status: 401, text: async () => '{}' }; };
+  assert.deepStrictEqual([(await T.transcribe({ ...ASK, fetchImpl: gone })).reason, asked], ['auth', ['verbose_json']], 'a refused key is not asked twice');
 });
 
 test('a call never rejects, and tells a deadline from a stop and a lost network', async () => {
@@ -101,13 +131,54 @@ test('words are found in languages without spaces, and joined as they are writte
 
 test("Whisper's answers to silence are dropped, and real words are kept", () => {
   const quiet = { seconds: 0.5, quiet: true };
-  for (const text of ['', '.', '[BLANK_AUDIO]', '(music playing)', '♪♪', 'Thanks for watching!', 'Subtitles by the Amara.org community']) {
-    assert.strictEqual(T.isSilenceAnswer(text, { seconds: 4, quiet: false }), true, text);
+  for (const text of ['', '.', '[BLANK_AUDIO]', '(music playing)', '♪♪']) assert.strictEqual(T.silenceReason(text, { seconds: 4, quiet: false }), 'empty', text);
+  for (const text of ['Thanks for watching!', 'Subtitles by the Amara.org community']) assert.strictEqual(T.silenceReason(text, { seconds: 4, quiet: false }), 'subtitle', text);
+  assert.strictEqual(T.silenceReason('Thank you.', quiet), 'stock');
+  assert.strictEqual(T.silenceReason('Okay, thank you.', quiet), 'stock');
+  assert.strictEqual(T.silenceReason('Bye.', quiet), 'stock');
+  assert.strictEqual(T.silenceReason('Bye.', { seconds: 0.5, quiet: false }), '', 'a goodbye that was said');
+  assert.strictEqual(T.silenceReason('Thank you.', { seconds: 1.5, quiet: true }), '');
+  assert.strictEqual(T.silenceReason('Thank you.'), '');
+  assert.strictEqual(T.silenceReason('Open the kettle page', quiet), '');
+});
+
+test('the lines of the first live test were never said', () => {
+  const heard = ['Okay.', 'Thank you.', "I'm going to go.", 'Wow.', 'I', 'Obrigado.', 'はい'];
+  for (const text of heard) {
+    assert.strictEqual(T.silenceReason(text, { seconds: 0.4, quiet: true }), 'stock', text);
+    assert.strictEqual(T.silenceReason(text, { seconds: 0.4, quiet: false, noSpeech: 0.31 }), 'stock', text);
+    assert.strictEqual(T.silenceReason(text, { seconds: 0.4, quiet: false, noSpeech: 0.3 }), '', text + ', said aloud');
   }
-  assert.strictEqual(T.isSilenceAnswer('Thank you.', quiet), true);
-  assert.strictEqual(T.isSilenceAnswer('Bye.', quiet), true);
-  assert.strictEqual(T.isSilenceAnswer('Bye.', { seconds: 0.5, quiet: false }), false, 'a goodbye that was said');
-  assert.strictEqual(T.isSilenceAnswer('Thank you.', { seconds: 3, quiet: true }), false);
-  assert.strictEqual(T.isSilenceAnswer('Thank you.'), false);
-  assert.strictEqual(T.isSilenceAnswer('Open the kettle page', quiet), false);
+});
+
+test('Whisper is believed when it says that it heard no speech', () => {
+  const clip = { seconds: 3, quiet: false };
+  assert.strictEqual(T.silenceReason('Open the news.', { ...clip, noSpeech: 0.61, logprob: -1.01 }), 'no_speech');
+  assert.strictEqual(T.silenceReason('Open the news.', { ...clip, noSpeech: 0.6, logprob: -1.01 }), '');
+  assert.strictEqual(T.silenceReason('Open the news.', { ...clip, noSpeech: 0.61, logprob: -1 }), '', 'it is sure of the words');
+  assert.strictEqual(T.silenceReason('Open the news.', { ...clip, noSpeech: 0.9 }), '', 'one number alone says little');
+});
+
+test('a short, quiet word in a language nobody speaks here is dropped', () => {
+  const clip = { seconds: 0.5, quiet: true, languages: ['de', 'en-US'] };
+  for (const language of ['portuguese', 'pt', 'Welsh']) assert.strictEqual(T.silenceReason('Abre isto', { ...clip, language }), 'language', language);
+  for (const language of ['English', 'en', 'german', 'de-DE']) assert.strictEqual(T.silenceReason('Abre isto', { ...clip, language }), '', language);
+  assert.strictEqual(T.silenceReason('Abre isto', { ...clip, language: 'pt', quiet: false }), '', 'not when it is loud and clear');
+  assert.strictEqual(T.silenceReason('Abre isto', { ...clip, language: 'pt', seconds: 1.5 }), '', 'nor when it is long');
+  assert.strictEqual(T.silenceReason('Abre isto', { ...clip, language: undefined }), '');
+  assert.strictEqual(T.silenceReason('Abre isto', { ...clip, language: 'pt', languages: [] }), '', 'nor when the languages are not known');
+  for (const [language, mine] of [['norwegian', 'nb-NO'], ['hebrew', 'iw'], ['indonesian', 'in'], ['tagalog', 'fil-PH'], ['cantonese', 'zh-HK'], ['chinese', 'zh_CN'], ['Haitian Creole', 'ht']]) {
+    assert.strictEqual(T.silenceReason('Abre isto', { ...clip, language, languages: [mine] }), '', language);
+  }
+});
+
+test('a sentence that asks for nothing is told from one that does', () => {
+  for (const text of ['Okay.', 'Okay, thank you.', 'Thank you very much!', 'Wow.', 'Yes.', 'Yeah, yeah.', 'Hmm...', 'Mm-hmm.', 'I', 'Gracias.', "D'accord, merci.", 'Muito obrigado.', 'Alles klar, danke schön.',
+    'Спасибо большое!', 'Terima kasih.', 'Cảm ơn bạn.', 'شكرًا جزيلًا.', 'תודה רבה.', 'はい、ありがとうございます。', '네, 감사합니다.', '好的，谢谢。', '謝謝']) assert.strictEqual(T.isFiller(text), true, text);
+  for (const text of ['', '...', 'No.', 'Stop.', 'Goodbye.', 'Bye.', 'Okay, stop.', 'Thank you, goodbye.', 'Right, open it.', 'Yes, the red one.', 'YouTube.', "I'm going to go.", 'もういい', '不要']) assert.strictEqual(T.isFiller(text), false, text);
+});
+
+test('words that may still become a line of nothing wait for the next one', () => {
+  for (const text of ['Thank you very much', 'thank you for', "I'm going to", 'Okay thank you', 'we’ll be right']) assert.strictEqual(T.mayBeSilence(text), true, text);
+  for (const text of ["I'm going to need", 'thank you for the', 'open the news', 'okay open the', 'please sub']) assert.strictEqual(T.mayBeSilence(text), false, text);
 });

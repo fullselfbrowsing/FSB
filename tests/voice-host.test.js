@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * offscreen/voice-host.js with a microphone made of numbers: where speech
- * begins and ends, what is sent and when, the three engines, the ends of a
- * session, and the port that either side may open.
+ * offscreen/voice-host.js with a microphone made of numbers: what is a voice
+ * and what a noise, where speech begins and ends, what is sent and when, the
+ * three engines, the ends of a session, and the port that either side may open.
  *
  * Run: node tests/voice-host.test.js
  */
@@ -17,9 +17,47 @@ const H = require('../extension/offscreen/voice-host.js');
 
 const { LIMITS, FRAME_MS } = H;
 const flush = async () => { for (let i = 0; i < 6; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
-const tone = (level) => Float32Array.from({ length: 320 }, (_, i) => Math.sin(i) * level);
-const VOICE = tone(0.2);
-const ROOM = tone(0.002);
+const RATE = 16000;
+// One frame of a voice: the harmonics of 150 Hz, which begins again in each frame.
+const voice = (level) => Float32Array.from({ length: 320 }, (_, i) => level * [1, 2, 3, 4, 5].reduce((sum, h) => sum + Math.sin(2 * Math.PI * 150 * h * i / RATE) / h, 0));
+const VOICE = voice(0.2);
+const ROOM = voice(0.0005);
+
+// Noises have no frame that repeats, so they are made as they play. The same ones in every run.
+function noise(level, { low = 0, high = 0, rings = [], shape = () => 1 } = {}) {
+  let seed = 7;
+  let t = 0;
+  let a = 0;
+  let b = 0;
+  const ringing = rings.map((hertz) => ({ turn: 2 * 0.971 * Math.cos(2 * Math.PI * hertz / RATE), last: 0, before: 0 }));
+  const random = () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 2147483648 - 1;
+  };
+  const pass = (hertz) => 1 - Math.exp(-2 * Math.PI * hertz / RATE);
+  return () => Float32Array.from({ length: 320 }, () => {
+    let x = random();
+    if (high) { a += pass(high) * (x - a); x = a; }
+    if (low) { b += pass(low) * (x - b); x -= b; }
+    if (rings.length) {
+      x = ringing.reduce((sum, one) => {
+        const next = 0.05 * x + one.turn * one.last - 0.971 * 0.971 * one.before;
+        one.before = one.last;
+        one.last = next;
+        return sum + next;
+      }, 0);
+    }
+    t += 1 / RATE;
+    return x * level * shape(t);
+  });
+}
+const puffs = (on, off) => (t) => (t % (on + off) < on ? Math.sin(Math.PI * (t % (on + off)) / on) : 0);
+const breath = (level) => noise(level, { low: 300, high: 1500, shape: puffs(1.2, 1.3) });
+const sigh = (level) => noise(level, { rings: [600, 1100], shape: puffs(1.8, 1.5) });
+const hiss = (level) => noise(level);
+const keys = (level) => noise(level, { low: 1000, shape: (t) => Math.exp(-(t % 0.21) * 180) });
 
 const OWN = { engine: 'openrouter', model: 'openai/whisper-large-v3-turbo', key: 'sk-or-1' };
 const HOSTED = { engine: 'fsb', voiceId: 'v1', maxSeconds: 60 };
@@ -52,7 +90,7 @@ function rig(over) {
     ...over
   });
   w.start = async (engine, mode) => { w.host.handle({ type: 'start', id: 's1', mode: mode || 'dictate', engine }); await flush(); };
-  w.play = async (frame, ms) => { for (let at = 0; at < ms; at += FRAME_MS) w.frame(frame); await flush(); };
+  w.play = async (frame, ms) => { for (let at = 0; at < ms; at += FRAME_MS) w.frame(typeof frame === 'function' ? frame() : frame); await flush(); };
   // Speech has small gaps; a tone without any becomes part of the room.
   w.talk = async (ms) => { for (let at = 0; at < ms; at += 500) { await w.play(VOICE, 400); await w.play(ROOM, 100); } };
   w.ofType = (type) => w.sent.filter((m) => m.type === type);
@@ -60,6 +98,8 @@ function rig(over) {
   w.answer = async (reply, at) => { w.calls[at === undefined ? w.calls.length - 1 : at].resolve(typeof reply === 'string' ? { ok: true, text: reply } : reply); await flush(); };
   return w;
 }
+
+const spoken = (messages) => messages.map(({ sound, ...rest }) => rest);   // without the numbers for the log
 
 test('nothing is sent while nobody speaks', async () => {
   const w = rig();
@@ -75,7 +115,7 @@ test('a sentence: agreed words while it is spoken, the whole of it at the end', 
   await w.play(VOICE, 800);
   assert.deepStrictEqual(w.ofType('speech').map((m) => m.on), [true]);
   assert.strictEqual(w.calls.length, 1, 'the sentence so far');
-  assert.ok(w.calls[0].seconds >= 0.95 && w.calls[0].seconds < 1.1, 'with a little of what came before: ' + w.calls[0].seconds);
+  assert.ok(w.calls[0].seconds >= 1.05 && w.calls[0].seconds < 1.2, 'with a little of what came before: ' + w.calls[0].seconds);
   assert.deepStrictEqual([w.calls[0].key, w.calls[0].model, w.calls[0].service], ['sk-or-1', OWN.model, 'openrouter']);
   await w.play(VOICE, 800);
   assert.strictEqual(w.calls.length, 1, 'one call at a time');
@@ -90,7 +130,7 @@ test('a sentence: agreed words while it is spoken, the whole of it at the end', 
   await w.play(ROOM, 40);
   assert.deepStrictEqual(w.ofType('speech').map((m) => m.on), [true, false]);
   await w.answer('Find a kettle under fifty euros.');
-  assert.deepStrictEqual(w.ofType('final'), [{ type: 'final', id: 's1', n: 1, text: 'Find a kettle under fifty euros.' }]);
+  assert.deepStrictEqual(spoken(w.ofType('final')), [{ type: 'final', id: 's1', n: 1, text: 'Find a kettle under fifty euros.' }]);
 });
 
 test('a whole sentence ends after a shorter pause', async () => {
@@ -120,7 +160,7 @@ test('a long sentence is heard in pieces and stays one sentence', async () => {
   await w.start(OWN, 'continuous');
   await w.talk(LIMITS.cutMs + 3000);
   await w.play(ROOM, 800);
-  assert.deepStrictEqual(w.ofType('final'), [{ type: 'final', id: 's1', n: 1, text: 'the long beginning and the end' }]);
+  assert.deepStrictEqual(spoken(w.ofType('final')), [{ type: 'final', id: 's1', n: 1, text: 'the long beginning and the end' }]);
   const texts = w.ofType('words').map((m) => m.text);
   assert.ok(texts.every((text, i) => i === 0 || text.length >= texts[i - 1].length), 'the words never get fewer: ' + texts);
 });
@@ -134,7 +174,7 @@ test('dictation ends when it is pressed again, with the words that are left', as
   assert.strictEqual(w.closed, 1, 'the microphone is off at once');
   assert.ok(!w.types().includes('closed'), 'the words come first');
   await w.answer('Go home');
-  assert.deepStrictEqual(w.sent.slice(-2), [{ type: 'final', id: 's1', n: 1, text: 'Go home' }, { type: 'closed', id: 's1', why: 'done' }]);
+  assert.deepStrictEqual(spoken(w.sent.slice(-2)), [{ type: 'final', id: 's1', n: 1, text: 'Go home' }, { type: 'closed', id: 's1', why: 'done' }]);
   assert.strictEqual(w.host.busy(), false);
 });
 
@@ -255,15 +295,172 @@ test('cancel is silent, a lost microphone is not, and a new session ends the old
   assert.deepStrictEqual(w.sent.slice(-1), [{ type: 'closed', id: 's2', why: 'mic_lost' }]);
 });
 
-test('a steady noise becomes the room after a while', () => {
+test('a voice has a pitch, from low to high and in some noise; a noise has none', () => {
+  const heard = (sound, frames = 100) => {
+    const detector = H.createDetector();
+    for (let i = 0; i < 50; i += 1) detector.push(ROOM);
+    const all = Array.from({ length: frames }, () => detector.push(sound()));
+    return all.filter((one) => one.pitched).length / all.length;
+  };
+  for (const hertz of [80, 100, 150, 220, 390]) {
+    let t = 0;
+    const hum = noise(0.03);
+    const speaking = () => hum().map((x) => { t += 1 / RATE; return x + 0.2 * [1, 2, 3, 4, 5].reduce((sum, h) => sum + Math.sin(2 * Math.PI * hertz * h * t) / h, 0); });
+    assert.ok(heard(speaking) > 0.95, hertz + ' Hz: ' + heard(speaking));
+  }
+  for (const [name, sound] of Object.entries({ breath: breath(0.5), sigh: sigh(0.5), hiss: hiss(0.1), keys: keys(0.8) })) {
+    assert.ok(heard(sound, 1500) < 0.02, name + ': ' + heard(sound, 1500));
+  }
+});
+
+test('a minute of breathing, typing or hiss starts nothing, and a voice after it is heard', async () => {
+  for (const [name, sound] of Object.entries({ 'quiet breath': breath(0.05), 'loud breath': breath(0.6), keys: keys(0.8), hiss: hiss(0.1) })) {
+    const w = rig();
+    await w.start(OWN, 'continuous');
+    await w.play(ROOM, 1000);
+    await w.play(sound, 60000);
+    assert.deepStrictEqual([w.types(), w.calls.length], [['open'], 0], name);
+    await w.play(VOICE, 400);
+    await w.play(ROOM, 800);
+    assert.deepStrictEqual([w.ofType('speech').map((m) => m.on), w.calls.length > 0], [[true, false], true], name + ', then a word');
+  }
+});
+
+test('a sigh can ring like a voice for a moment, and is not sent', async () => {
+  const w = rig();
+  await w.start(OWN, 'continuous');
+  await w.play(ROOM, 1000);
+  await w.play(sigh(0.5), 120000);
+  const told = w.ofType('final');
+  assert.ok(told.length > 0 && told.length < 6, 'a few of 36 begin a sentence: ' + told.length);
+  assert.deepStrictEqual([w.calls.length, new Set(told.map((m) => m.sound.dropped))], [0, new Set(['no_voice'])]);
+  assert.ok(told.some((m) => m.sound.pitchedMs >= LIMITS.minVoiceMs), 'also one with enough of a pitch, which is a small part of it');
+});
+
+test('what is loud beside a vowel is part of the word; a breath after the last one is not', async () => {
+  const w = rig();
+  await w.start(OWN, 'continuous');
+  await w.play(ROOM, 500);
+  const s = hiss(0.1);
+  await w.play(VOICE, 200);
+  await w.play(s, 200);       // "yes, six"
+  await w.play(VOICE, 200);
+  await w.play(s, 160);
+  await w.play(breath(0.3), 640);
+  assert.deepStrictEqual(w.ofType('speech').map((m) => m.on), [true], 'the pause is not long enough yet');
+  await w.play(breath(0.3), 160);
+  assert.deepStrictEqual(w.ofType('speech').map((m) => m.on), [true, false], 'the breath does not hold the sentence open');
+  assert.ok(w.calls[0].seconds < 1.7, 'nor go along with it: ' + w.calls[0].seconds);
+  for (const call of w.calls) call.resolve({ ok: true, text: 'Yes, six.' });
+  await flush();
+  const { sound } = w.ofType('final')[0];
+  assert.ok(sound.pitchedMs >= 320 && sound.pitchedMs <= 460 && sound.loudMs > sound.pitchedMs + 200, JSON.stringify(sound));
+});
+
+test('a short word with a breath right after it is sent', async () => {
+  const w = rig();
+  await w.start(OWN, 'continuous');
+  await w.play(ROOM, 1000);
+  await w.play(VOICE, 120);
+  await w.play(noise(0.3, { low: 300, high: 1500 }), 1000);
+  for (const call of w.calls) call.resolve({ ok: true, text: 'Stop.' });
+  await flush();
+  assert.deepStrictEqual(w.ofType('final').map((m) => m.text), ['Stop.']);
+});
+
+test('a word can be short, and its first sound goes with it', async () => {
+  const w = rig();
+  await w.start(OWN, 'continuous');
+  await w.play(ROOM, 1000);
+  await w.play(hiss(0.1), 200);   // "st"
+  await w.play(VOICE, 120);       // "o"
+  await w.play(ROOM, 720);
+  const { samples } = w.calls[w.calls.length - 1];
+  const loudAt = samples.findIndex((x) => Math.abs(x) > 0.05) / RATE;
+  const vowelAt = samples.findIndex((x) => Math.abs(x) > 0.15) / RATE;
+  assert.ok(vowelAt - loudAt > 0.19 && vowelAt - loudAt < 0.21, 'the 200 ms before the vowel are in the clip: ' + [loudAt, vowelAt]);
+  const { length } = w.calls;
+  await w.play(VOICE, 60);
+  await w.play(ROOM, 800);
+  assert.strictEqual(w.ofType('speech').length, 4, 'it began');
+  for (const call of w.calls) call.resolve({ ok: true, text: 'Stop.' });
+  await flush();
+  assert.deepStrictEqual([w.calls.length, w.ofType('final').map((m) => m.sound.dropped)], [length, [undefined, 'no_voice']], 'half of that is no word');
+});
+
+test('what Whisper makes of a noise is not shown while it goes on', async () => {
+  const w = rig();
+  await w.start(OWN, 'continuous');
+  await w.play(ROOM, 1000);
+  await w.play(VOICE, 800);
+  await w.answer({ ok: true, text: 'Thank you.', noSpeech: 0.5 });
+  await w.play(VOICE, 800);
+  await w.answer({ ok: true, text: 'Thank you.', noSpeech: 0.5 });
+  assert.deepStrictEqual([w.calls.length, w.ofType('words').length], [2, 0]);
+});
+
+test('a noise that stays becomes the room within seconds, and a voice does not', () => {
   const detector = H.createDetector();
   for (let i = 0; i < 50; i += 1) detector.push(ROOM);
-  assert.strictEqual(detector.push(VOICE).voiced, true);
-  const fan = tone(0.01);
-  let voiced = true;
-  for (let i = 0; i < 60000 / FRAME_MS; i += 1) ({ voiced } = detector.push(fan));
-  assert.strictEqual(voiced, false);
-  assert.strictEqual(detector.push(VOICE).voiced, true);
+  const fan = hiss(0.03);
+  assert.strictEqual(detector.push(fan()).loud, true);
+  let loud = 0;
+  for (let i = 0; i < 9000 / FRAME_MS; i += 1) loud += detector.push(fan()).loud ? 1 : 0;
+  assert.ok(loud * FRAME_MS < 8000 && !detector.push(fan()).loud, 'after ' + loud * FRAME_MS + ' ms');
+  assert.strictEqual(detector.push(VOICE).loud, true);
+  const other = H.createDetector();
+  for (let i = 0; i < 50; i += 1) other.push(ROOM);
+  for (let i = 0; i < 20000 / FRAME_MS; i += 1) other.push(VOICE);
+  assert.strictEqual(other.push(VOICE).pitched, true, '20 s without a pause are still speech');
+});
+
+test('a sentence brings its numbers, and noises are told with the next thing there is to say', async () => {
+  const w = rig();
+  await w.start({ ...OWN }, 'continuous');
+  await w.play(ROOM, 1000);
+  await w.play(breath(0.3), 5000);
+  assert.deepStrictEqual(w.types(), ['open'], 'a noise wakes nobody');
+  await w.play(VOICE, 400);
+  await w.play(ROOM, 720);
+  await w.answer({ ok: true, text: 'Go home.', language: 'english', noSpeech: 0.01, logprob: -0.2 });
+  assert.deepStrictEqual(w.types(), ['open', 'noise', 'speech', 'speech', 'final']);
+  const [told] = w.ofType('noise');
+  assert.deepStrictEqual([told.count, told.ms > 1000 && told.ms < 4000, told.peak > 9, told.rough > 0.45, told.room < -50], [2, true, true, true, true], JSON.stringify(told));
+  const { sound } = w.ofType('final')[0];
+  assert.deepStrictEqual([sound.language, sound.noSpeech, sound.logprob, 'dropped' in sound], ['english', 0.01, -0.2, false]);
+  assert.ok(sound.pitchedMs >= 340 && sound.pitchedMs <= sound.loudMs && sound.loudMs <= 420 && sound.ms > 1000 && sound.peak > 15 && sound.room < -50, JSON.stringify(sound));
+  await w.play(keys(0.8), 3000);
+  await w.play(ROOM, 300);
+  w.host.handle({ type: 'finish', id: 's1' });
+  await flush();
+  assert.deepStrictEqual(w.types().slice(-2), ['noise', 'closed'], 'at the latest when it ends');
+  assert.strictEqual(w.ofType('noise')[1].count, 1, 'keys without a pause are one noise, and what was told is not told again');
+  await w.start(OWN, 'continuous');
+  await w.play(breath(0.3), 5000);
+  await w.play(ROOM, LIMITS.idleMs - 5000);
+  assert.deepStrictEqual(w.types().slice(-2), ['noise', 'idle']);
+});
+
+test("a short sound with one of Whisper's lines is dropped; a longer sentence shows which languages are spoken", async () => {
+  const w = rig();
+  w.host.handle({ type: 'start', id: 's1', mode: 'continuous', engine: OWN, languages: ['en-US'] });
+  await flush();
+  await w.play(ROOM, 1000);
+  const word = async (reply, ms = 200) => {
+    await w.play(VOICE, ms);
+    for (const call of w.calls) call.resolve({ ok: true, ...reply });
+    await w.play(ROOM, 800);
+    for (const call of w.calls) call.resolve({ ok: true, ...reply });
+    await flush();
+    const { text, sound } = w.ofType('final').slice(-1)[0];
+    return sound.dropped || text;
+  };
+  assert.strictEqual(await word({ text: 'Okay.', noSpeech: 0.5 }), 'stock');
+  assert.strictEqual(await word({ text: 'Okay.', noSpeech: 0.1 }), 'Okay.');
+  assert.strictEqual(await word({ text: 'Abre isto.', noSpeech: 0.1, language: 'portuguese' }), 'Abre isto.');
+  assert.strictEqual(await word({ text: 'Abre isto.', noSpeech: 0.5, language: 'portuguese' }), 'language', 'one short word shows nothing');
+  assert.strictEqual(await word({ text: 'Abre as notícias de hoje.', noSpeech: 0.05, language: 'portuguese' }, 1800), 'Abre as notícias de hoje.');
+  assert.strictEqual(await word({ text: 'Abre isto.', noSpeech: 0.5, language: 'portuguese' }), 'Abre isto.');
 });
 
 test('the port: the worker\'s is taken, a page\'s is not, and a new one is opened when it has gone', async () => {
