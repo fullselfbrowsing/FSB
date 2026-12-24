@@ -115,6 +115,24 @@ class UpdaterTest {
     }
 
     @Test
+    fun aTapOnInstallAsksGithubAgainFirst() {
+        updater().look()
+        dir.mkdirs()
+        val here = File(dir, "3000.apk").apply { writeBytes(bytes) }
+        assertEquals(here, updater().bringNewest())
+        answer = null
+        assertEquals("GitHub is away, and the file is here", here, updater().bringNewest())
+        here.delete()
+        assertNull("GitHub is away, and nothing is here", updater().bringNewest())
+        assertEquals(Problem.Offline, now.problem)
+        // Taken back since: an older page can no longer install it, even when its file is here.
+        here.writeBytes(bytes)
+        answer = list("0.2.0")
+        assertNull(updater().bringNewest())
+        assertEquals(UpdateStatus(checked = true), now)
+    }
+
+    @Test
     fun aFileThatIsNoFsbIsDeletedAndNotTriedAgainByItself() {
         updater().look()
         for (other in listOf(null, installed.copy(code = 3000L, signers = setOf("ab")), installed.copy(name = "com.example", code = 3000L), installed)) {

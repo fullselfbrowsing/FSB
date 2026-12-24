@@ -74,7 +74,7 @@ internal object Updates {
     fun install(app: Context) = run(app) { updater ->
         if (agentAtWork()) return@run refuse(UpdateStatus.Problem.AgentAtWork)
         UpdateStore.of(app).failed = 0L
-        val apk = updater.bring() ?: return@run
+        val apk = updater.bringNewest() ?: return@run
         // The download may have taken minutes.
         if (!hand(app, updater, apk, byOwner = true) { !agentAtWork() }) refuse(UpdateStatus.Problem.AgentAtWork)
     }

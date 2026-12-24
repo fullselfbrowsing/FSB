@@ -1,6 +1,6 @@
 # Android capabilities
 
-[Reply actions](#sharing-a-reply-action) · [Playback](#session-playback) · [Agent settings](#the-fsb-app-and-its-settings) · [Tools](#how-the-browsers-tools-act-on-a-phone) · [One agent](#one-agent-at-a-time) · [Protected sessions](#protected-sessions) · [Rules](#your-rules-for-each-app) · [Pausing and stopping](#pausing-stopping-and-locking) · [Vault](#the-vault) · [Settings](#settings-in-the-app) · [Telemetry](#telemetry)
+[Reply actions](#sharing-a-reply-action) · [Playback](#session-playback) · [Agent settings](#the-fsb-app-and-its-settings) · [Tools](#how-the-browsers-tools-act-on-a-phone) · [One agent](#one-agent-at-a-time) · [Protected sessions](#protected-sessions) · [Rules](#your-rules-for-each-app) · [Pausing and stopping](#pausing-stopping-and-locking) · [Vault](#the-vault) · [Settings](#settings-in-the-app) · [Updates](#updates) · [Telemetry](#telemetry)
 
 Use `search_capabilities` to find a capability for an installed Android package. The phone supports opening Wi-Fi and display settings and searching for a place in Google Maps when the named app resolves the intent. With Android shortcut-host access, it can also offer app shortcuts visible to that host. Each invocation asks for approval on the phone.
 
@@ -54,6 +54,7 @@ The agent cannot open the FSB app: `open_tab`, `navigate` and `switch_tab` on it
 | `replayPx` | `720`, `1080` | No |
 | `changeReports` | `true`, `false`; while `false`, no result carries a `change_report` | No |
 | `debugMode` | `true`, `false` | No |
+| `autoUpdate` | `true`, `false`; a copy FSB cannot update ignores it | No |
 | `wakeForAgent` | `true` while FSB wakes the phone for a call: the switch is on and FSB can unlock the phone | No |
 | `autoUnlock` | `true`, `false`; `false` whenever Allow agent to wake phone is off | No |
 | `privacyScreen` | `true`, `false`; in effect only while `wakeForAgent` is `true` | No |
@@ -201,6 +202,7 @@ Logins and cards are kept in one KeePass (.kdbx) file in FSB’s format, managed
 - **Session replay.** Record sessions, stills 720 or 1080 px wide, keep recordings for 7, 30 or 90 days, a 128, 256 or 512 MB limit, and Delete all recordings.
 - **Agent and safety.** Volume down ×3 kills the agent, an approval timeout of 10, 15 or 20 seconds (card payments and capabilities keep their own limits), Allow agent to wake phone, Privacy screen, Action change reports, Standard or Sharper agent screenshots, up to 720 or 1080 px on the short edge, and Price as, the model that usage is priced at.
 - **Privacy and developer.** Send anonymous usage data and Share failure diagnostics, both on until you turn them off, your install ID, and Debug mode, off until you turn it on. [What is sent](#telemetry)
+- **Updates.** Update automatically, on until you turn it off, this version and where an update stands, Check now or Install, and the release notes. Only a copy from the Releases page has it. [How updates work](#updates)
 - **App and data.** Notifications, Accessibility settings, Reset usage metrics and Clear app memory.
 - **Help and legal.** Guides, the project’s pages, FSB’s privacy policy, open-source licences and the version.
 
@@ -212,6 +214,19 @@ Choices wait for Save, except the Notifications switch, which asks for the permi
 
 The app reads in English and 13 more languages, chosen in Settings. What the agent receives, the audit log’s codes and the debug log stay in English. The app’s own screens are portrait only and stay upright when you turn the phone. The approval sheet shown over another app leaves that app’s orientation alone.
 
+## Updates
+
+FSB updates itself from this repository's [Releases page](https://github.com/fullselfbrowsing/FSB-for-Android/releases). Version 0.2.0 is the first that can. On 0.1.0, install a newer APK by hand once: it goes over the old one and keeps everything.
+
+Once a day, on Wi-Fi, FSB asks GitHub which version is the newest. It downloads a newer one, checks that it is FSB signed with the same key, and installs it while the phone isn't in use, none of FSB's screens is open and no agent is working. FSB stays on in Accessibility, and the pairing, the vault and your settings stay. A quiet notification says which version FSB is now.
+
+Android has to let FSB install apps first. The **Updates** page in Settings takes you there the first time you tap **Install**, and Android asks only once. Until then, and always on Android 11, FSB can't install by itself: one notification for each version says it is ready, and a tap opens the page. Nothing else opens by itself.
+
+- **Mobile data.** FSB doesn't look or download by itself on a metered network. **Install** on the Updates page works on any network and shows the size first.
+- **Turning it off.** With **Update automatically** off, FSB asks GitHub nothing until you tap **Check now**. An agent can read the switch and not change it.
+- **What GitHub sees.** An ordinary web request with no account and no ID: your network address, as for any page you open there.
+- **Your own build.** A copy built with `./gradlew` is signed with another key, so a release can't install over it. It has no Updates page and asks GitHub nothing.
+
 ## Telemetry
 
 The app sends the same anonymous reports to `full-selfbrowsing.com` as FSB’s browser extension. Both are on by default.
@@ -219,7 +234,7 @@ The app sends the same anonymous reports to `full-selfbrowsing.com` as FSB’s b
 - **Usage:** token totals by agent (Claude or Codex, for example) and model, whether an agent is using the phone, the time to the minute, and a random ID made for this install. Token counts are estimates. A client FSB does not know is sent as `unknown`.
 - **Failure diagnostics:** counts of failed calls in fixed labels, such as `click` and `target_not_found`, with the app’s version and no ID.
 
-Neither holds screen content, app names, prompts, typed text, or anything from the vault. The reports go out about every five minutes while a terminal is connected. Without one the phone sends nothing, except a single report that the app was installed.
+Neither holds screen content, app names, prompts, typed text, or anything from the vault. The reports go out about every five minutes while a terminal is connected. Without one the phone sends no report, except a single one that the app was installed.
 
 To stop them, open **Settings** in the app, turn off **Send anonymous usage data** under **Privacy and developer**, and tap **Save**. That stops both reports and discards whatever was not sent yet. **Share failure diagnostics** turns off the second one alone. An agent can read both switches and change neither. **Install ID**, in the same place, shows the random ID, and a tap copies it: FSB needs it to delete an install’s reports. The ID is left out of backups and phone transfers, and goes when you uninstall the app or clear its data.
 

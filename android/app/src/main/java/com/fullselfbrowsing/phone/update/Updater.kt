@@ -58,6 +58,12 @@ internal class Updater(
         return newest != null
     }
 
+    /**
+     * For the owner's tap on Install. What was known may be days old, or taken back since, so GitHub is asked again first.
+     * With no answer, a version that is on the phone already is still good.
+     */
+    fun bringNewest(): File? = if (look() || ready() != null) bring() else null
+
     /** Brings the known release, or null with the reason on the page. */
     fun bring(stopped: () -> Boolean = { false }): File? {
         val release = known() ?: return null

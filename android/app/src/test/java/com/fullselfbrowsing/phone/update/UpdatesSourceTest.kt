@@ -62,7 +62,7 @@ class UpdatesSourceTest {
             .filter { it.readText().contains(Regex("UpdateInstaller\\.(write|commit)\\(")) }.map { it.name }.toList()
         assertEquals(listOf("Updates.kt"), callers)
         assertEquals("its declaration, the tap's and the idle job's", 3, Regex("\\bhand\\(").findAll(updates).count())
-        assertTrue(updates.contains("val apk = updater.bring() ?: return@run"))
+        assertTrue(updates.contains("val apk = updater.bringNewest() ?: return@run"))
         assertTrue(updates.contains("val apk = updater.bring() ?: return false"))
     }
 
@@ -75,7 +75,7 @@ class UpdatesSourceTest {
         assertTrue(body(updates, "private fun quietly(app: Context, updater: Updater, run: Run): Boolean {")
             .contains("byOwner = false) { !run.over && next(app, updater) == Next.Install }"))
         val tap = body(updates, "fun install(app: Context) = run(app) { updater ->")
-        inOrder(tap, "if (agentAtWork()) return@run refuse(UpdateStatus.Problem.AgentAtWork)", "updater.bring()",
+        inOrder(tap, "if (agentAtWork()) return@run refuse(UpdateStatus.Problem.AgentAtWork)", "updater.bringNewest()",
             "byOwner = true) { !agentAtWork() }) refuse(UpdateStatus.Problem.AgentAtWork)")
     }
 
