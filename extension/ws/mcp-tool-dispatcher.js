@@ -310,6 +310,19 @@ function watchTabDialogs(tabId) {
   return { opened, dispose: () => watch.onOpened.removeListener(listener) };
 }
 
+function hasOpenDialog(tabId) {
+  const watch = typeof globalThis !== 'undefined' ? globalThis.FsbDialogWatch : null;
+  return !!watch && typeof watch.current === 'function' && !!watch.current(tabId);
+}
+
+// What `work` resolves to, or null as soon as a dialog opens on the tab: its
+// page then answers nothing until the dialog is answered.
+function unlessDialogOpens(tabId, work) {
+  const dialogs = watchTabDialogs(tabId);
+  if (!dialogs) return work;
+  return Promise.race([work, dialogs.opened.then(() => null)]).finally(dialogs.dispose);
+}
+
 // What a route returns leaves out every secret value FSB filled into a tab
 // (vault/secret-registry.js), before it is recorded or sent. A route's
 // result is not tied to one tab here, so every live value counts.
@@ -1518,7 +1531,7 @@ function attachOpenTabChangeReport(response, params) {
   response.change_report = {
     url: { before: null, after: afterUrl, changed: true },
     title_changed: false,
-    dialogs_opened: [],
+    dialogs_opened: response.dialog ? [{ type: response.dialog.type, text: response.dialog.message }] : [],
     nodes_added: [],
     nodes_removed: [],
     attrs_changed: [],
@@ -1730,7 +1743,7 @@ async function handleNavigateRoute({ params, client, tab }) {
         : {};
       if (createdTab && Number.isFinite(createdTab.id)) {
         await activateSidePanelAgentTab(agentId, createdTab.id);
-        const pageWait = await _fsbAwaitPageLoad(createdTab.id, params, createdWatch, { awaitCommit: true });
+        const pageWait = await _fsbAwaitPageLoad(createdTab.id, params, createdWatch, { tool: 'navigate', awaitCommit: true });
         if (pageWait) {
           return sanitizeSingleTab('navigate', (await _safeGetTab(createdTab.id)) || createdTab, { ...extra, ...pageWait });
         }
@@ -1802,7 +1815,7 @@ async function handleNavigateRoute({ params, client, tab }) {
       ? { ownershipToken: bindResult.ownershipToken }
       : {};
     if (navigation.recovered) extra.recovered = true;
-    const pageWait = await _fsbAwaitPageLoad(targetTabId, params, loadWatch);
+    const pageWait = await _fsbAwaitPageLoad(targetTabId, params, loadWatch, { tool: 'navigate' });
     if (pageWait) {
       // The page as it is now: its title, and its URL after any redirect.
       updatedTab = (await _safeGetTab(targetTabId)) || updatedTab;
@@ -1995,7 +2008,7 @@ async function handleNavigationHistoryRoute({ tool, params, client }) {
       }
     }
     // A step the tab did not report moved to no page there is to wait for.
-    const pageWait = note ? null : await _fsbAwaitPageLoad(targetTabId, params, null);
+    const pageWait = note ? null : await _fsbAwaitPageLoad(targetTabId, params, null, { tool });
     // The page the tab shows now, as navigate reports it.
     const tab = await _safeGetTab(targetTabId);
     return sanitizeSingleTab(tool, tab || { id: targetTabId }, {
@@ -2456,7 +2469,7 @@ async function handleOpenTabRoute({ params }) {
     }
     if (Number.isFinite(tab?.id)) await activateSidePanelAgentTab(agentId, tab.id);
     const pageWait = Number.isFinite(tab?.id) && params.url && params.url !== 'about:blank'
-      ? await _fsbAwaitPageLoad(tab.id, params, loadWatch, { awaitCommit: true })
+      ? await _fsbAwaitPageLoad(tab.id, params, loadWatch, { tool: 'open_tab', awaitCommit: true })
       : null;
     const current = await _safeGetTab(tab?.id);
     const extra = (bindResult && bindResult.ownershipToken)
@@ -2464,6 +2477,8 @@ async function handleOpenTabRoute({ params }) {
       : {};
     if (pageWait) Object.assign(extra, pageWait);
     const visibility = await describeTabVisibility(current || { id: tab?.id });
+    // Both notes hold for a page that opened a dialog in a background tab.
+    if (extra.note && visibility.note) extra.note = `${extra.note} ${visibility.note}`;
     return attachOpenTabChangeReport(sanitizeSingleTab('open_tab', current || tab, { ...visibility, ...extra }), params);
   } catch (error) {
     return createMcpRouteError('open_tab', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error) });
@@ -6482,6 +6497,11 @@ function watchTabLoad(tabId) {
     gone = true;
     changed();
   });
+  // A page that opens a dialog while it loads is held there until the dialog
+  // is answered, so its load event cannot come.
+  listen(globalThis.FsbDialogWatch?.onOpened, (openedTabId) => {
+    if (openedTabId === tabId) changed();
+  });
   const pause = (ms) => new Promise((resolve) => {
     const timer = setTimeout(done, Math.max(0, ms));
     function done() { clearTimeout(timer); if (wake === done) wake = null; resolve(); }
@@ -6490,8 +6510,9 @@ function watchTabLoad(tabId) {
   return {
     /**
      * Resolves { state } once the document has loaded ('complete'), failed
-     * ('failed', with error), its tab closed ('gone'), or a limit passed:
-     * 'interactive' when its DOM is parsed, 'loading' when not even that.
+     * ('failed', with error), its tab closed ('gone'), a JavaScript dialog
+     * stopped it ('dialog'), or a limit passed: 'interactive' when its DOM is
+     * parsed, 'loading' when not even that.
      * awaitCommit: the caller asked for a navigation it has not seen commit.
      */
     async until({ capMs = _PAGE_LOAD.capMs, afterDomMs = _PAGE_LOAD.afterDomMs, awaitCommit = false } = {}) {
@@ -6505,9 +6526,9 @@ function watchTabLoad(tabId) {
       if (waitingForCommit && awaitCommit && failed) return { state: 'failed', error: failed };
       if (!waitingForCommit && !loaded && !failed) {
         if (tab.status === 'complete') loaded = true;
-        else if (!domAt) {
+        else if (!domAt && !hasOpenDialog(tabId)) {
           const seenCommits = commits;
-          const readyState = await _injectFn(tabId, _fsbReadyStateInPage, []);
+          const readyState = await unlessDialogOpens(tabId, _injectFn(tabId, _fsbReadyStateInPage, []));
           if (seenCommits === commits && !domAt) {
             if (readyState === 'complete') loaded = true;
             if (readyState === 'complete' || readyState === 'interactive') domAt = Date.now();
@@ -6519,6 +6540,7 @@ function watchTabLoad(tabId) {
         if (waitingForCommit && commits > 0) waitingForCommit = false;
         if (failed && (!waitingForCommit || awaitCommit)) return { state: 'failed', error: failed };
         if (!waitingForCommit && loaded) return { state: 'complete' };
+        if (hasOpenDialog(tabId)) return { state: 'dialog' };
         const now = Date.now();
         const limit = Math.min(capAt, !waitingForCommit && domAt ? domAt + afterDomMs : Infinity);
         if (disposed || now >= limit) {
@@ -6562,15 +6584,16 @@ function _fsbWatchPageRequests(watch, params) {
 }
 
 // True once the tab's requests and its DOM were quiet together for quietMs,
-// false when they were not by the deadline. `net` is a watch on its requests,
-// or null: the DOM alone then decides.
+// false when they were not by the deadline or a dialog stopped the page. `net`
+// is a watch on its requests, or null: the DOM alone then decides.
 async function _fsbAwaitPageQuiet(tabId, net, deadlineAt, quietMs = _PAGE_SETTLE.quietMs) {
   for (;;) {
-    if (net && net.busy() && !(await net.idle(deadlineAt))) return false;
+    if (hasOpenDialog(tabId)) return false;
+    if (net && net.busy() && !(await unlessDialogOpens(tabId, net.idle(deadlineAt)))) return false;
     const left = deadlineAt - Date.now();
     if (left <= 0) return false;
-    const dom = await _injectFn(tabId, _fsbDomQuietInPage,
-      [quietMs, Math.max(quietMs, left)], left + quietMs + _PAGE_INJECTION_TIMEOUT_MS);
+    const dom = await unlessDialogOpens(tabId, _injectFn(tabId, _fsbDomQuietInPage,
+      [quietMs, Math.max(quietMs, left)], left + quietMs + _PAGE_INJECTION_TIMEOUT_MS));
     if (!dom) return false;
     const requestsQuiet = !net || (!net.busy() && Date.now() - net.lastActivityAt() >= quietMs);
     if (dom.quiet === true && requestsQuiet) return true;
@@ -6583,9 +6606,12 @@ async function _fsbAwaitPageQuiet(tabId, net, deadlineAt, quietMs = _PAGE_SETTLE
  * tab, and resolves what its result gains: null for commit (nothing more is
  * known than before), else { loaded: true }, or { pending: true, status:
  * 'loading' } for a page still loading at the limit, or { loaded: false,
- * loadError } for one that failed; with settle, also { settled }.
+ * loadError } for one that failed; with settle, also { settled }. A page that
+ * shows a JavaScript dialog is answered at once, with { dialog, note }: it
+ * loads no further, and nothing runs there, until the dialog is answered.
  * `watch` is a watchTabLoad opened before the navigation was asked for, when
- * the caller could open one; it is disposed here.
+ * the caller could open one; it is disposed here. `options.tool` names the
+ * tool that waits.
  */
 async function _fsbAwaitPageLoad(tabId, params, watch, options) {
   const mode = (options && options.mode) || _fsbPageWaitFor(params);
@@ -6612,7 +6638,8 @@ async function _fsbAwaitPageLoad(tabId, params, watch, options) {
       gained.settled = await _fsbAwaitPageQuiet(tabId, net || lateNet, Date.now() + _PAGE_SETTLE.capMs,
         net ? _PAGE_SETTLE.quietMs : _PAGE_SETTLE.unwatchedQuietMs);
     }
-    return gained;
+    const held = globalThis.FsbDialogWatch?.duringTool?.(tabId, (options && options.tool) || 'the page load');
+    return held ? { ...gained, ...held } : gained;
   } catch (_error) {
     return null;
   } finally {
@@ -6763,7 +6790,7 @@ async function runActionAcrossNavigation(ctx) {
       // (wait_until: load).
       const pageWait = (fsbMcpFastWaits === true || fsbMcpPageInResults === true)
         ? await _fsbAwaitPageLoad(tabId, null, null, {
-          mode: 'load', ...(leaving ? { capMs: Math.max(0, deadline - Date.now()) } : {})
+          tool: toolName, mode: 'load', ...(leaving ? { capMs: Math.max(0, deadline - Date.now()) } : {})
         }) : null;
       const shown = pageWait ? ((await _safeGetTab(tabId)) || tab) : tab;
       // What the page said of the action itself and nobody else can: the

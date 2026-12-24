@@ -10,6 +10,9 @@
 //     is waited for;
 //   - a page whose load event has not come 2 s after its DOM was parsed, or
 //     10 s after the wait began, is answered with pending: true;
+//   - a page that opens a JavaScript dialog while it loads is answered at
+//     once, with the dialog (utils/dialog-watch.js): it cannot load until the
+//     dialog is answered;
 //   - with adaptive waits (fsbMcpFastWaits, on unless stored as false) the
 //     default is load, and an action whose navigation is its answer waits for
 //     the page it opened. Without them the default is commit; the tests here
@@ -675,6 +678,143 @@ test('settle on a page that never loaded has nothing to settle', async () => {
   b.fail('net::ERR_ABORTED');
   assert.deepEqual(await dispatcher._fsbAwaitPageLoad(7, { wait_until: 'settle' }, watch), { loaded: false, loadError: 'net::ERR_ABORTED' });
   assert.equal(b.calls.scripts.some((call) => call.name === '_fsbDomQuietInPage'), false);
+});
+
+// ---- a page that opens a dialog as it loads ------------------------------------------
+
+const dialogWatch = require(path.join(__dirname, '..', 'extension', 'utils', 'dialog-watch.js'));
+delete globalThis.FsbDialogWatch;
+
+const ALERT = { type: 'alert', message: 'Session expired' };
+const alertNote = (tool) => `A JavaScript alert ("Session expired") opened during ${tool}, and the page waits for the answer before anything else runs there. press_key Enter or press_key Escape closes it.`;
+
+// The browser with the real dialog watch. While a dialog is open nothing the
+// extension injects in the page answers, as in Chrome.
+async function withDialogs(options, fn) {
+  const b = use(options);
+  globalThis.FsbDialogWatch = dialogWatch;
+  const held = new Set();
+  const run = b.chrome.scripting.executeScript;
+  b.chrome.scripting.executeScript = async (injection) => {
+    const answer = await run(injection);
+    return held.has(injection.target.tabId) ? new Promise(() => {}) : answer;
+  };
+  const open = (id = 7, dialog = ALERT) => {
+    held.add(id);
+    dialogWatch.handleEvent({ tabId: id }, 'Page.javascriptDialogOpening', dialog);
+  };
+  const close = (id = 7) => {
+    held.delete(id);
+    dialogWatch.handleEvent({ tabId: id }, 'Page.javascriptDialogClosed', { result: true });
+  };
+  try {
+    return await fn({ b, open, close });
+  } finally {
+    for (const id of b.tabs.keys()) dialogWatch.forget(id);
+    delete globalThis.FsbDialogWatch;
+  }
+}
+
+test('the wait ends when a dialog opens, and does not start while one is open', async () => {
+  await withDialogs({}, async ({ b, open, close }) => {
+    const watch = dispatcher.watchTabLoad(7);
+    b.commit(CART);
+    after(20, () => open());
+    const began = Date.now();
+    assert.deepEqual(await watch.until({ capMs: 2000, afterDomMs: 1000 }), { state: 'dialog' });
+    // Open already: the page, which could not answer, is not asked.
+    const asked = b.calls.scripts.length;
+    assert.deepEqual(await watch.until({ capMs: 2000, afterDomMs: 1000 }), { state: 'dialog' });
+    assert.equal(b.calls.scripts.length, asked);
+    assert.ok(Date.now() - began < 500, 'at the dialog, not at the limit');
+
+    // Answered, the page goes on, and the wait with it.
+    close();
+    after(20, () => b.complete());
+    assert.deepEqual(await watch.until({ capMs: 2000, afterDomMs: 1000 }), { state: 'complete' });
+    watch.dispose();
+    assert.equal(b.listenerCount(), 0);
+  });
+});
+
+test("another tab's dialog holds nothing up", async () => {
+  await withDialogs({}, async ({ b, open }) => {
+    const watch = dispatcher.watchTabLoad(7);
+    b.commit(CART);
+    after(5, () => open(8));
+    after(30, () => b.complete());
+    assert.deepEqual(await dispatcher._fsbAwaitPageLoad(7, { wait_until: 'load' }, watch), { loaded: true });
+    dialogWatch.forget(8);
+  });
+});
+
+test('navigate, refresh and open_tab name the dialog a loading page opened', async () => {
+  for (const tool of ['navigate', 'refresh', 'open_tab']) {
+    await withDialogs({}, async ({ b, open }) => {
+      b.onNavigate = (id, to) => { b.commit(to, id); after(10, () => open(id)); };
+      const began = Date.now();
+      const params = { agentId: 'agent_a', wait_until: 'load', ...(tool === 'open_tab' ? { url: CART } : { tabId: 7, url: CART }) };
+      const result = tool === 'open_tab'
+        ? await dispatcher.dispatchMcpToolRoute({ tool, params, payload: {} })
+        : await routes[tool].handler({ tool, params, client: null });
+      assert.ok(Date.now() - began < 1500, `${tool} waited ${Date.now() - began} ms`);
+      assert.equal(result.success, true, JSON.stringify(result));
+      assert.equal(result.pending, true, tool);
+      assert.equal(result.status, 'loading', tool);
+      assert.deepEqual(result.dialog, ALERT, tool);
+      assert.equal('loaded' in result, false, tool);
+      if (tool === 'open_tab') {
+        assert.ok(result.note.startsWith(`${alertNote(tool)} This tab is in the background`), result.note);
+        assert.deepEqual(result.change_report?.dialogs_opened ?? [{ type: 'alert', text: ALERT.message }],
+          [{ type: 'alert', text: ALERT.message }]);
+      } else {
+        assert.equal(result.note, alertNote(tool));
+      }
+      assert.equal(b.listenerCount(), 0);
+    });
+  }
+});
+
+test('a dialog on a page that has loaded is named beside loaded: true, and settle stops at it', async () => {
+  await withDialogs({}, async ({ b, open }) => {
+    const watch = dispatcher.watchTabLoad(7);
+    b.commit(CART);
+    b.complete();
+    open();
+    assert.deepEqual(await dispatcher._fsbAwaitPageLoad(7, { wait_until: 'settle' }, watch, { tool: 'navigate' }),
+      { loaded: true, settled: false, dialog: ALERT, note: alertNote('navigate') });
+    assert.equal(b.calls.scripts.some((call) => call.name === '_fsbDomQuietInPage'), false, 'the page is not asked');
+  });
+
+  // It opens while the page's quiet is waited for: that answer never comes.
+  await withDialogs({}, async ({ b, open }) => {
+    const run = b.chrome.scripting.executeScript;
+    b.chrome.scripting.executeScript = (injection) => {
+      if (injection.func.name !== '_fsbDomQuietInPage') return run(injection);
+      after(20, () => open());
+      return new Promise(() => {});
+    };
+    const began = Date.now();
+    const result = await dispatcher._fsbAwaitPageLoad(7, { wait_until: 'settle' }, null, { tool: 'navigate' });
+    assert.deepEqual(result, { loaded: true, settled: false, dialog: ALERT, note: alertNote('navigate') });
+    assert.ok(Date.now() - began < 500, `${Date.now() - began} ms`);
+  });
+});
+
+test('a dialog that opens while the page is asked how far it is ends that too', async () => {
+  await withDialogs({ status: 'loading' }, async ({ b, open }) => {
+    const run = b.chrome.scripting.executeScript;
+    b.chrome.scripting.executeScript = (injection) => {
+      if (injection.func.name !== '_fsbReadyStateInPage') return run(injection);
+      after(20, () => open());
+      return new Promise(() => {});
+    };
+    const began = Date.now();
+    assert.deepEqual(await dispatcher._fsbAwaitPageLoad(7, { wait_until: 'load' }, null, { tool: 'go_back' }),
+      { pending: true, status: 'loading', dialog: ALERT, note: alertNote('go_back') });
+    assert.ok(Date.now() - began < 500, `${Date.now() - began} ms`);
+    assert.equal(b.listenerCount(), 0);
+  });
 });
 
 // ---- the tools ----------------------------------------------------------------------

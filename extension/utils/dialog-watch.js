@@ -386,6 +386,20 @@
     return result;
   }
 
+  // What the result of a tool gains when a dialog opened while it ran.
+  function openedDuring(tool, dialog) {
+    return {
+      dialog: describe(dialog),
+      note: `${named(dialog)} opened during ${tool}, and the page waits for the answer before anything else runs there. ${howToAnswer(dialog)}`
+    };
+  }
+
+  // The same for the dialog open on a tab now, or null when there is none.
+  function duringTool(tabId, tool) {
+    const dialog = told(tabId);
+    return dialog ? openedDuring(tool, dialog) : null;
+  }
+
   // Runs an action, and ends it when a dialog opens on its tab: the action
   // cannot finish until the dialog is answered, and the call that answers it
   // would wait behind this one. The action's own answer, which comes after
@@ -406,14 +420,7 @@
       ]);
       if (!winner.dialog) return winner.result;
       running.catch(() => { /* answered after the dialog closed; nobody waits for it */ });
-      const dialog = told(tabId) || winner.dialog;
-      return {
-        success: true,
-        tool,
-        tabId,
-        dialog: describe(dialog),
-        note: `${named(dialog)} opened during ${tool}, and the page waits for the answer before anything else runs there. ${howToAnswer(dialog)}`
-      };
+      return { success: true, tool, tabId, ...openedDuring(tool, told(tabId) || winner.dialog) };
     } finally {
       openListeners.delete(listener);
     }
@@ -483,6 +490,7 @@
     answer,
     carryOut,
     race,
+    duringTool,
     closing,
     blockedNavigation,
     onOpened,
