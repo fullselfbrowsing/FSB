@@ -36,7 +36,7 @@ Option 2 stops at every navigation and on every page whose policy forbids the mi
 - **What each service lists is stored** (`fsbVoiceModels`), without the key. It is read when a key changes, when the Voice Input card opens with voice input on, and once a day.
 - **A card says where the audio goes** before an engine's first use, whichever engine it is, and its button wakes after 400ms in plain sight, like every approval.
 - **A refusal moves on to the next engine**, and the card says so. When the recorded words were lost it also says to press the mic again.
-- **Nothing leaves the browser while the user is silent** with a key: a voice detector in the offscreen document decides what is speech.
+- **Nothing leaves the browser while the user is silent** with a key: a voice detector in the offscreen document decides what is speech. It goes by pitch, not by loudness alone: in the first live test breaths and small noises became words such as "Okay." and "Thank you.", which Whisper makes of a clip with no speech in it. A whisper has no pitch either, so it is not heard. What still gets through is dropped when Whisper itself doubts it, or when a short, faint clip holds one of its usual lines or a language the user does not speak.
 - **The key stays inside the extension.** The worker hands it to the offscreen document for one session. The page and the bar's frames never get it.
 - **Chrome gives the microphone to the extension, not to a site.** The first press opens `ui/microphone-permission.html` in a tab, once.
 - **The side panel's speech files are gone**: `ui/speech-to-text.js` and `content/stt-recognition.js`.
