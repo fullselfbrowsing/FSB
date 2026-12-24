@@ -31,6 +31,10 @@
 
   const CAPABILITY_RULE = '- Two capability tools act on signed-in first-party sites without using the page: search_capabilities finds capabilities for the current site (each with a readinessStatus), and invoke_capability runs one by slug. Prefer a t1-ready capability over clicking through the page. If invoke_capability returns RECIPE_DOM_FALLBACK_PENDING, RECIPE_LEARN_PENDING or RECIPE_EXPIRED, that capability is not available right now: do the same task with the page tools instead.';
 
+  // Who takes a sign-in: with Enable Auto-Login on, the vault first.
+  const NO_LOGIN_RULE = '- Sign-in walls, MFA, manual approvals and similar gates are for the user. Never type made-up credentials and never create an account. After any useful work, end with partial_task and say what you finished, what blocked you and what the user should do next.';
+  const LOGIN_RULE = '- When the task needs the user signed in and the page asks for it, call fill_credential at each step (the email, the password, a saved one-time code), then click the button once and read the page. FSB may already have filled a password for you: a "Note:" says so. When the task names an account, find its id with list_credentials. Codes sent by text or email, approvals in an app and CAPTCHAs are for the user. Never type made-up credentials, never ask for a password and never create an account. When a sign-in does not work or the user declines, end with partial_task and say what you finished, what blocked you and what the user should do next.';
+
   // A task the user speaks starts before they have finished the sentence. What
   // comes next, and then the whole of it, follows in messages that begin so.
   const SPOKEN = { more: 'The user went on: ', final: 'The user has finished speaking. The whole request: ' };
@@ -81,7 +85,7 @@
       '- If click or type_text fails because the element is covered or has no size, execute_js may act on it directly.',
       '- When the page refuses what the task asks for (an invalid code, an option it does not offer, an error message), the task is not done. End with partial_task or fail_task and quote what the page said.',
       '- Fill only what the task asks for. Never make up a name, email, address or other personal detail for a field the task does not give.',
-      '- Sign-in walls, MFA, manual approvals and similar gates are for the user. Never type made-up credentials and never create an account. After any useful work, end with partial_task and say what you finished, what blocked you and what the user should do next.',
+      options && options.logins ? LOGIN_RULE : NO_LOGIN_RULE,
       '- Close the user\'s own tabs only when their task asks for it. Tabs you opened may be closed once you are done with them.',
       '- For data collection, read every page of results before reporting. For Google Sheets, use fill_sheet with startCell and csvData.',
       '- A line that starts with "Note:" comes from the harness, not from the page or the user.'
@@ -569,6 +573,7 @@
     select_option: 'Choosing an option', check_box: 'Ticking a box', scroll: 'Scrolling', scroll_to_bottom: 'Scrolling', scroll_to_top: 'Scrolling',
     read_page: 'Reading the page', get_page_snapshot: 'Looking at the page', get_text: 'Reading text', capture_screenshot: 'Taking a screenshot',
     open_tab: 'Opening a tab', switch_tab: 'Switching tabs', close_tab: 'Closing tabs', fill_sheet: 'Filling the sheet', read_sheet: 'Reading the sheet',
+    list_credentials: 'Looking up saved logins', fill_credential: 'Filling the sign-in form',
     execute_js: 'Running a script', upload_file: 'Uploading a file', search_capabilities: 'Looking for a shortcut', invoke_capability: 'Using a site shortcut',
     wait_for_element: 'Waiting for the page', wait_for_stable: 'Waiting for the page'
   };

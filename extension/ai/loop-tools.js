@@ -15,9 +15,10 @@
   const Context = cjs ? cjs('./loop-context.js') : root.FsbLoopContext;
   const Provider = cjs ? cjs('./loop-provider.js') : root.FsbLoopProvider;
   const registry = () => (typeof TOOL_REGISTRY !== 'undefined' ? TOOL_REGISTRY : (defs ? defs.TOOL_REGISTRY : []));
-  // Autopilot's saved-card tools (list_payment_methods, fill_payment_method).
+  // Autopilot's vault tools: list_credentials and fill_credential, offered while
+  // Enable Auto-Login is on, and list_payment_methods and fill_payment_method.
   // They stay out of the shared registry so the MCP server never offers them;
-  // the executor routes both names to the vault.
+  // the executor routes the names to the vault.
   const vaultTools = () => (typeof AUTOPILOT_VAULT_TOOLS !== 'undefined' ? AUTOPILOT_VAULT_TOOLS : ((defs && defs.AUTOPILOT_VAULT_TOOLS) || []));
   const screenshots = () => root.FsbScreenshotAttachments || (cjs ? cjs('./screenshot-attachments.js') : null);
 
@@ -136,12 +137,13 @@
   /**
    * The tools declared to the model: the registry minus NOT_DECLARED, without
    * the MCP-only fields, with execute_js moved after the other registry tools,
-   * then the two vault card tools, then the two capability tools unless
-   * switched off. 57 - 8 + 2 + 2 = 53.
+   * then the vault tools (two for cards, and two for logins with
+   * options.logins), then the two capability tools unless switched off.
+   * 57 - 8 + 2 + 2 = 53, and 55 with the logins.
    */
   function project(options) {
     const shared = registry();
-    const ordered = shared.filter((t) => t.name !== FALLBACK).concat(shared.filter((t) => t.name === FALLBACK), vaultTools());
+    const ordered = shared.filter((t) => t.name !== FALLBACK).concat(shared.filter((t) => t.name === FALLBACK), vaultTools().filter((t) => t._setting !== 'enableLogin' || !!(options && options.logins)));
     const watched = !(options && options.watched === false);
     const tools = ordered.filter((t) => NOT_DECLARED.indexOf(t.name) < 0).map((t) => {
       const own = Object.assign({}, LOOP_TEXT[t.name], watched ? WATCHED_TEXT[t.name] : null);
@@ -576,7 +578,8 @@
       // A card fill the user approves after the loop has moved on does nothing.
       stillRunning: () => !run.stopped() && (!wanted || wanted()),
       signal,
-      asking: (open) => asking(run, open)
+      asking: (open) => asking(run, open),
+      signIns: typeof run.options.signIns === 'function' ? run.options.signIns(session) : null
     });
     if (call.name === 'list_tabs' && raw && raw.result && Array.isArray(raw.result.tabs)) {
       const allowed = scope(run);

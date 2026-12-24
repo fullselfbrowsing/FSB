@@ -1706,6 +1706,38 @@ scenario('the saved-card tools reach the vault, tied to the run', { wires: ['xai
   t.eq(only(t, world, id).outcome, 'success', 'the run goes on to finish');
 });
 
+scenario('the login tools come with Auto-Login, and share the run\'s record of sign-ins', { wires: ['xai'], checks: { system: false } }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/login' });
+  await world.chrome.storage.local.set({ enableLogin: true });
+  const seen = [];
+  world.setGlobal('fsbVaultFill', {
+    listLogins: async (input) => { seen.push(['list', input]); return { success: true, credentials: [{ id: 'login_1', title: 'Work', username: 'ann@work.test', group: 'FSB', hasOneTimeCode: true, domain: 'shop.test', domains: ['shop.test', 'other.test'] }] }; },
+    fillLoginInTab: async (tabId, input, send, hooks) => { seen.push(['fill', tabId, input.itemId, input.askUser, input.chooseSaved, input.requireUnique, input.vaultProtocol, hooks.stillWanted()]); return { success: true, credentialId: 'login_1', title: 'Work', site: 'shop.test', filled: ['username'], step: 'identifier', fieldsFound: {} }; }
+  });
+  const sessions = [];
+  const signIns = (session) => { sessions.push(session.sessionId || session.tabId); return { visit: async () => ({ refusal: sessions.length > 3 ? { errorCode: 'sign_in_limit', error: 'Twice is enough' } : null, credentialId: 'login_1', note: (fill) => seen.push(['noted', fill.success]) }) }; };
+  world.model.push(turn('', [call('list_credentials', {})]), turn('', [call('fill_credential', {})]), turn('', [call('fill_credential', { credentialId: 'login_2' })]), turn('', [call('fill_credential', {})]), done());
+  world.go({ options: { signIns } });
+  await world.run();
+  const fill = (id) => ['fill', tab.id, id, true, true, true, 2, true];
+  t.eq(seen, [['list', { tabId: tab.id }], fill('login_1'), ['noted', true], fill('login_2'), ['noted', true]], 'the list is for the run\'s tab; a fill asks on the page and takes the account the sign-in began with, unless the model names one');
+  t.eq(answers(world, 1)[0], 'ok\n{"credentials":[{"id":"login_1","title":"Work","username":"ann@work.test","group":"FSB","hasOneTimeCode":true}]}', 'the model gets what names a login, and not the other sites it is for');
+  t.ok(/^ok · not checked\n/.test(answers(world, 2)[0]) && /"filled":\["username"\]/.test(answers(world, 2)[0]) && /click it once/.test(answers(world, 2)[0]), 'a fill says what went in and that the button is the model\'s to press');
+  t.ok(/^error: Twice is enough\. Do not retry\./.test(answers(world, 4)[0]), 'the record\'s refusal reaches the model, and nothing is filled');
+  const on = { names: world.model.normalized()[0].toolNames, system: world.model.normalized()[0].system };
+  t.eq([on.names.length, on.names.slice(-6)], [55, ['list_credentials', 'fill_credential', 'list_payment_methods', 'fill_payment_method', 'search_capabilities', 'invoke_capability']], '55 tools with Auto-Login on, the two login tools before the card tools');
+  t.eq([/call fill_credential at each step/.test(on.system), /Sign-in walls, MFA/.test(on.system)], [true, false], 'the prompt sends a sign-in to the vault first');
+  t.eq(['list_credentials', 'fill_credential'].map((name) => world.get('FsbLoopTools').isEarly(name)), [true, false], 'nothing is filled while a task is still being said');
+  await world.chrome.storage.local.set({ enableLogin: false });
+  const before = world.model.requests.length;
+  world.model.push(turn('', [call('fill_credential', {})]), done());
+  world.go({ sessionId: 'session_off', task: 'Second', options: { signIns } });
+  await world.run();
+  const off = world.model.normalized()[before];
+  t.eq([off.toolNames.length, off.toolNames.includes('fill_credential'), /Sign-in walls, MFA/.test(off.system), /fill_credential/.test(off.system)], [53, false, true, false], 'with it off there is no login tool, and a sign-in is for the user');
+  t.eq([seen.length, answers(world, before + 1)[0]], [5, 'Tool fill_credential not found'], 'and a call for one anyway fills nothing');
+});
+
 scenario('a card approval that comes after the loop stopped waiting fills nothing', { wires: ['xai'] }, async (t, world) => {
   const tab = world.addTab({ url: 'https://shop.test/checkout' });
   let held = null;
@@ -3004,7 +3036,7 @@ scenario('background.js starts nothing for a task stopped while its page was not
       cleanupSession: async (id) => { seen.cleaned.push(id); },
       FsbPiLoop: { takeUnread: () => [], run: async (id, options) => { seen.ran = options; } },
       chrome: { tabs: { sendMessage: async () => ({}) } }, globalThis: { fsbHeadsUp: bar },
-      persistSession() {}, startKeepAlive() {}, executeCDPToolDirect() {}, fsbAutopilotSignIn() {}, clearSessionVisualTicks: async () => {}
+      persistSession() {}, startKeepAlive() {}, executeCDPToolDirect() {}, fsbAutopilotSignIn() {}, fsbAutopilotSignIns() {}, clearSessionVisualTicks: async () => {}
     };
     const body = ['isSessionTerminating', 'liveSessionIn', 'overlayTakenFrom', 'endSessionOverlays'].map((name) => H.cutFunction(source, name)).join('\n') + '\nreturn (async () => {\n' + source.slice(from, to) + '\n})();';
     await new Function(...Object.keys(scope), body)(...Object.values(scope));

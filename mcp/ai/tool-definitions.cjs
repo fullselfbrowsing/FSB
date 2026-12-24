@@ -1450,20 +1450,65 @@ const TOOL_REGISTRY = [
 ];
 
 // =========================================================================
-// AUTOPILOT VAULT TOOLS (2 tools)
+// AUTOPILOT VAULT TOOLS (4 tools)
 //
-// Autopilot's saved-card tools. They stay out of TOOL_REGISTRY on purpose:
-// the MCP server registers every registry tool (mcp/src/tools/manual.ts),
-// and MCP clients reach the FSB vault only through mcp/src/tools/vault.ts.
-// loop-tools.js project() appends these for the autopilot model, and
-// tool-executor.js routes them to the FSB vault (vault/vault-fill.js). A card
-// fill asks the user on the page: for the vault PIN when the vault is locked,
-// for the card when the model named none, and to approve the fill before the
-// card is read. Results carry card metadata only, never a card number or
+// Autopilot's vault tools: saved logins and saved cards. They stay out of
+// TOOL_REGISTRY on purpose: the MCP server registers every registry tool
+// (mcp/src/tools/manual.ts), and MCP clients reach the FSB vault only through
+// mcp/src/tools/vault.ts. loop-tools.js project() appends these for the
+// autopilot model, and tool-executor.js routes them to the FSB vault
+// (vault/vault-fill.js).
+//
+// The two login tools need Enable Auto-Login (_setting): with it off, the
+// model is not offered them and the executor refuses them. The list holds the
+// logins for the current site only. A login fill asks the user on the page for
+// the vault PIN, for one of several logins, or for one that is not saved. A
+// card fill asks there for the vault PIN, for the card when the model named
+// none, and to approve the fill before the card is read. Results carry
+// metadata only, never a password, a one-time code, a card number or a
 // security code.
 // =========================================================================
 
 const AUTOPILOT_VAULT_TOOLS = [
+  {
+    name: 'list_credentials',
+    description: 'List the logins saved in the user\'s FSB vault for the site on the current tab. Returns id, title, username, group and whether a one-time code is saved for each -- passwords and codes are never included. When to use: the task names an account ("my work account") and you need its id. fill_credential works without this list: with several logins, FSB asks the user which one. An empty list means nothing is saved for this site. Fails with vault_locked while the vault is locked: call fill_credential then, and FSB asks the user on the page to unlock it. Related: fill_credential (sign in with one of these logins).',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      required: []
+    },
+    _route: 'background',
+    _readOnly: true,
+    _contentVerb: null,
+    _cdpVerb: null,
+    _forceForeground: false,
+    _emitChangeReport: false,
+    _setting: 'enableLogin'
+  },
+
+  {
+    name: 'fill_credential',
+    description: 'Fill the sign-in step on the current tab with a login from the user\'s FSB vault: a username or email, a password, a saved one-time code, or another field the login holds. FSB types the values into the page; you never see them. It asks the user on the page when the vault is locked, when several logins match and you gave no credentialId, and when nothing is saved for the site; each step waits up to 2 minutes. It fills what the current page asks for and does not press the button: click it once, then read the page. If the next page asks for the password or a code, call this again there. Fails with credential_not_provided when the user declines: do not ask again on that page. needsPerson in a result names a step only the user can take, such as a CAPTCHA or an approval in an app. When to use: the task needs the user signed in and the page asks for it. Related: list_credentials (login ids for this site).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        credentialId: {
+          type: 'string',
+          description: 'Optional. ID of the login to fill, from list_credentials. Without it FSB uses the one saved for the site, or asks the user which.'
+        }
+      },
+      required: []
+    },
+    _route: 'background',
+    _readOnly: false,
+    _contentVerb: null,
+    _cdpVerb: null,
+    _forceForeground: false,
+    _emitChangeReport: false,
+    _setting: 'enableLogin'
+  },
+
   {
     name: 'list_payment_methods',
     description: 'List the payment cards saved in the user\'s FSB vault, the password vault built into FSB. Returns id, title, card brand, last 4 digits, cardholder name and expiry month/year for each card -- full card numbers and security codes are never included. Saved cards reach you only through this tool and fill_payment_method: never ask the user for a card number or security code, and never type a saved card\'s details yourself. Fails with vault_locked while the vault is locked: call fill_payment_method without paymentMethodId then, and FSB asks the user on the page to unlock the vault and choose a card. Fails with payments_disabled when the user has turned saved cards off. An empty list means no card is saved. Related: fill_payment_method (fill a checkout form with one of these cards).',

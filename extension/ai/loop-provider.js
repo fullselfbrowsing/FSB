@@ -39,7 +39,7 @@
     'provider', 'modelProvider', 'modelName', 'model',
     'apiKey', 'openaiApiKey', 'anthropicApiKey', 'geminiApiKey', 'openrouterApiKey', 'customApiKey',
     'customEndpoint', 'lmstudioBaseUrl',
-    'timeLimit', 'fsbDiscoveryCache', 'fsbConversationMessages', 'fsbLoopCapabilityTools'
+    'timeLimit', 'fsbDiscoveryCache', 'fsbConversationMessages', 'fsbLoopCapabilityTools', 'enableLogin'
   ];
 
   function contextWindow(providerKey, model, discoveryCache) {
@@ -81,6 +81,7 @@
       outputCap: LIMITS.outputCap,
       maxSteps: Math.max(1, parseInt(session.maxIterations, 10) || 100),
       capabilityTools: stored.fsbLoopCapabilityTools !== false,
+      loginTools: stored.enableLogin === true,
       // Where the model call finds its key and endpoints.
       instance: { model, config: { keyField: keyField || null }, settings: stored }
     };

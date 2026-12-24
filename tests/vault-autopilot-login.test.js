@@ -26,8 +26,12 @@
  *      client waits for.
  *   7. No PIN, password or typed value is in a pill state, a log line, the
  *      note or a sheet message.
- *   8. The executor's fill_credential case uses the FSB vault (fsbVaultFill).
- *      Autopilot's card tools have their own suite,
+ *   8. The model's own login tools, list_credentials and fill_credential
+ *      (tool-executor.js executeVaultToolForAutopilot): offered and answered
+ *      only while Auto-Login is on, for the logins of the current site only.
+ *      They sign in step by step with one account, and share the step's
+ *      limits: two passwords a page, and no second question where the user
+ *      said no. The card tools have their own suite,
  *      tests/vault-autopilot-cards.test.js.
  *   9. The content script's fills, where every vault fill ends: values for
  *      another origin are refused before the page is read, and passwords and
@@ -131,15 +135,31 @@ function between(source, from, to) {
 // The sign-in step and what it uses, as the worker has them. The sheet's
 // messenger comes from tool-executor.js, which background.js loads first.
 vm.runInContext(read('extension/config/config.js'), swContext, { filename: 'extension/config/config.js' });
-const signInStep = vm.runInContext(`(function () {
+const signIn = vm.runInContext(`(function () {
 ${constLine(EXECUTOR, 'AUTOPILOT_VAULT_PROTOCOL')}
+${namedFunction(EXECUTOR, 'makeResult')}
+${between(EXECUTOR, 'const VAULT_NEVER_IN_CHAT', '/**')}
+${namedFunction(EXECUTOR, 'autopilotVaultSettingOn')}
+${namedFunction(EXECUTOR, 'executeVaultToolForAutopilot')}
 ${namedFunction(EXECUTOR, 'sendVaultFillMessage')}
 ${namedFunction(EXECUTOR, 'autopilotVaultHooks')}
 ${constLine(BACKGROUND, 'FSB_SIGN_IN_PASSES')}
 ${constLine(BACKGROUND, 'FSB_SIGN_INS_PER_PAGE')}
 ${namedFunction(BACKGROUND, 'fsbLoginPageProbe')}
+${namedFunction(BACKGROUND, 'fsbAutopilotSignIns')}
 ${namedFunction(BACKGROUND, 'fsbAutopilotSignIn')}
-return fsbAutopilotSignIn;
+const tools = ${JSON.stringify(require('../extension/ai/tool-definitions.js').AUTOPILOT_VAULT_TOOLS)};
+const tool = (name, params, tabId, options) => executeVaultToolForAutopilot(tools.find((entry) => entry.name === name), params, tabId, options);
+return {
+  step: fsbAutopilotSignIn,
+  record: fsbAutopilotSignIns,
+  tool,
+  withoutVault: async (name) => {
+    const vault = globalThis.fsbVaultFill;
+    globalThis.fsbVaultFill = null;
+    try { return await tool(name, {}, 1, {}); } finally { globalThis.fsbVaultFill = vault; }
+  },
+};
 })()`, swContext, { filename: 'extension/background.js (sign-in)' });
 
 // A fresh install's settings: what init-config.js stores on install.
@@ -176,7 +196,7 @@ const SESSION = 'session-1';
 function startWorker(options) {
   const h = makeHarness(options);
   const chrome = h.chrome;
-  const worker = { h, logs: [], keys: [], probes: 0, passwordBox: true };
+  const worker = { h, logs: [], keys: [], probes: 0, passwordBox: true, password: undefined };
 
   // chrome.storage.onChanged, as Chrome fires it for chrome.storage.local.
   const changeListeners = [];
@@ -196,7 +216,7 @@ function startWorker(options) {
     async executeScript(details) {
       worker.probes += 1;
       worker.probe = details;
-      return [{ result: { url: h.tab.url, passwordBox: worker.passwordBox } }];
+      return [{ result: { url: h.tab.url, passwordBox: worker.passwordBox, password: worker.password } }];
     },
   };
   // The page: its pill (which opens the sheet) and its fields.
@@ -226,7 +246,7 @@ function startWorker(options) {
   freshSettings();
   changeListeners.push((_changes, area) => { if (area === 'local') freshSettings(); });
 
-  worker.signIn = (given) => signInStep(SESSION, worker.session, given || {});
+  worker.signIn = (given) => signIn.step(SESSION, worker.session, given || {});
   // A step that asks: { note (a promise), sheet }, once the sheet is up.
   worker.asks = async (given) => {
     const before = h.phases().filter((phase) => phase === 'ask').length;
@@ -420,7 +440,7 @@ function loopRun(worker, source) {
     deadline: Date.now() + 600000, hardDeadline: Date.now() + 900000,
     stopped: () => controller.signal.aborted || worker.session.status !== 'running',
     stop: () => { worker.session.status = 'stopped'; controller.abort(); },
-    options: { source, signInOnLoginPage: (sessionId, session, given) => signInStep(sessionId, session, given) },
+    options: { source, signInOnLoginPage: (sessionId, session, given) => signIn.step(sessionId, session, given) },
   };
   return run;
 }
@@ -622,50 +642,184 @@ async function contentFill() {
   }
 }
 
-async function executorCases() {
-  console.log('\n--- the executor\'s fill_credential case uses the FSB vault ---');
-  const makeResultSrc = EXECUTOR.slice(EXECUTOR.indexOf('function makeResult('), EXECUTOR.indexOf('function buildAutopilotTriggerParams('));
-  const senderStart = EXECUTOR.indexOf('function sendVaultFillMessage(');
-  const senderSrc = EXECUTOR.slice(senderStart, EXECUTOR.indexOf('\n}\n', senderStart) + 3);
-  const credStart = EXECUTOR.indexOf("      case 'fill_credential': {");
-  const credEnd = EXECUTOR.indexOf('      default: {', credStart);
-  check(credStart > 0 && credEnd > credStart, 'the case is found in tool-executor.js');
-  const run = (cases, vaultFill) => {
-    const context = {
-      chrome: { tabs: { sendMessage: async () => ({}) } },
-      fsbVaultFill: vaultFill,
-    };
-    context.globalThis = context;
-    const fn = vm.runInNewContext(
-      `${makeResultSrc}\n${senderSrc}\n(async function (tool, params, tabId, dataHandler) { switch (tool.name) {\n${cases}\n} })`, context);
-    return { call: (name, params) => fn({ name }, params, 5, null) };
+// ---- the model's own login tools (extension/ai/tool-executor.js) -------------
+
+const CREDENTIAL = (id, title, username, more) => Object.assign({ id, title, username, group: 'FSB', hasOneTimeCode: false }, more || {});
+
+// What the page shows, for the page reader: fields by role, and the step.
+const page = (step, ...roles) => ({
+  success: true, layout: 'L1', step, needsPerson: [],
+  fields: roles.map((role) => ({ slot: role + '#0', role, secret: role !== 'username' })),
+});
+// The page's answer to such a fill: every field it was given.
+const typedAll = (params) => (params.fields
+  ? { success: true, filled: params.fields.map((field) => field.report) }
+  : { success: true, filled: ['username', 'password', 'oneTimeCode'].filter((key) => params[key]).map((key) => (key === 'oneTimeCode' ? 'one-time-code' : key)) });
+
+/** withLogin, with the model's tools: worker.tool(name, params), and worker.show(url, step, ...roles) for the page. */
+async function withTools(options, site) {
+  let shown = page('combined', 'username', 'password');
+  const worker = await withLogin(Object.assign({ scanReply: () => shown, fillReply: typedAll }, options || {}), site);
+  worker.results = [];
+  worker.show = (url, step, ...roles) => {
+    worker.h.tab.url = url;
+    shown = page(step, ...roles);
+    worker.passwordBox = worker.password = roles.includes('password');
   };
-  const credCase = EXECUTOR.slice(credStart, credEnd);
-  const calls = [];
-  const candidates = [{ id: 'a'.repeat(32), title: 'Personal', username: 'me', group: 'FSB' }, { id: 'b'.repeat(32), title: 'Work', username: 'me@work', group: 'Work' }];
-  const cred = run(credCase, {
-    async fillLoginInTab(tabId, options, send) {
-      calls.push({ tabId, options: JSON.parse(JSON.stringify(options)), sender: send && send.name });
-      return options.itemId ? { success: true, credentialId: options.itemId, site: 'example.com', filled: ['password'] }
-        : { success: false, errorCode: 'multiple_credentials', error: 'pick one', candidates };
-    },
-  });
-  const ambiguous = await cred.call('fill_credential', {});
-  check(calls[0].tabId === 5 && calls[0].options.requireUnique === true && !('askUser' in calls[0].options)
-      && ambiguous.success === false && ambiguous.result.errorCode === 'multiple_credentials'
-      && JSON.stringify(ambiguous.result.candidates) === JSON.stringify(candidates),
-    'fill_credential asks the vault for a unique login, asks nothing on the page, and returns candidates');
-  check(senderStart > 0 && calls[0].sender === 'sendVaultFillMessage',
-    'its fill reaches the page through sendVaultFillMessage, which injects FSB\'s content script first');
-  const picked = await cred.call('fill_credential', { credential_id: 'b'.repeat(32) });
-  check(calls[1].options.itemId === 'b'.repeat(32) && picked.success === true && picked.result.candidates === undefined,
-    'credential_id picks one');
-  const missing = await run(credCase, null).call('fill_credential', {});
-  check(missing.success === false && /FSB vault/.test(missing.error), 'without the vault, it says the vault is not available');
+  worker.tool = async (name, params) => {
+    const result = plain(await signIn.tool(name, params || {}, worker.h.TAB, { signIns: signIn.record(worker.session) }));
+    worker.results.push(result);
+    return result;
+  };
+  worker.toolAsks = async (name, params) => {
+    const before = worker.h.phases().filter((phase) => phase === 'ask').length;
+    const result = worker.tool(name, params);
+    await until(() => worker.h.phases().filter((phase) => phase === 'ask').length > before, 'the sheet');
+    const sheet = worker.h.openSheet();
+    await sheet.ready();
+    worker.sheets = (worker.sheets || []).concat(sheet);
+    return { result, sheet };
+  };
+  worker.asked = () => worker.h.phases().filter((phase) => phase === 'ask').length;
+  // The values the page got, by field.
+  worker.typed = () => worker.filled().map((params) => (params.fields || []).reduce((out, field) => Object.assign(out, { [field.report]: field.value }), {}));
+  return worker;
 }
 
+async function loginList() {
+  console.log('\n--- list_credentials: the logins of this site, and no others ---');
+  const worker = await withTools();
+  await worker.h.saveLogin('https://bank.example', { title: 'Bank', username: 'ann@bank.example', password: TYPED_SECRET });
+  const listed = await worker.tool('list_credentials');
+  check(listed.success && JSON.stringify(listed.result) === JSON.stringify({ credentials: [CREDENTIAL(worker.id, 'Example', 'ann@example.com')] }),
+    'the login for this site, by id, title, user name and group; the bank\'s is not mentioned: ' + JSON.stringify(listed.result));
+  const all = plain(await worker.h.fill.listLogins());
+  check(all.success && all.credentials.length === 2, 'an MCP client still gets the whole list');
+  worker.h.tab.url = 'https://nothing.example/';
+  check(JSON.stringify((await worker.tool('list_credentials')).result) === '{"credentials":[]}', 'a site with nothing saved gives an empty list');
+  worker.h.tab.url = 'chrome://settings/';
+  check((await worker.tool('list_credentials')).success === false, 'a browser page gives no list');
+  worker.h.tab.url = 'https://example.com/login';
+  await worker.h.service.lock();
+  const locked = await worker.tool('list_credentials');
+  check(!locked.success && locked.result.errorCode === 'vault_locked' && /Call fill_credential on the sign-in page/.test(locked.error) && worker.asked() === 0,
+    'a locked vault lists nothing, asks nothing, and says which tool asks');
+  check(worker.h.fills.length === 0 && holdsNone(worker.results), 'nothing is filled by a list, and it holds no secret');
+}
+
+async function loginSteps() {
+  console.log('\n--- fill_credential: the email, then the password, then the code ---');
+  const worker = await withTools();
+  const work = await worker.h.saveLogin('https://example.com', { title: 'Work', username: 'ann@work.example', password: TYPED_SECRET, otp: 'JBSWY3DPEHPK3PXP' });
+  worker.show('https://example.com/login', 'identifier', 'username');
+  check(await worker.signIn() === '' && worker.asked() === 0, 'the step before a turn leaves an email page alone');
+  const { result, sheet } = await worker.toolAsks('fill_credential');
+  check(sheet.last().mode === 'choose' && sheet.last().logins.length === 2, 'with two logins, the user picks one on the page');
+  await worker.h.advance(700);
+  await sheet.post({ type: 'choose', itemId: work.id });
+  const first = await result;
+  check(first.success && first.result.credentialId === work.id && first.result.site === 'example.com' && first.result.step === 'identifier'
+      && JSON.stringify(first.result.filled) === '["username"]' && /FSB did not press the sign-in button: click it once/.test(first.result.next),
+    'the email is filled, and the model is told what went in and to press the button: ' + JSON.stringify(first.result));
+  worker.show('https://example.com/login/password', 'secret', 'password');
+  const note = await worker.signIn();
+  check(/FSB filled the sign-in form/.test(note) && worker.asked() === 1 && worker.typed()[1].password === TYPED_SECRET,
+    'on the password page the step before the turn takes the same account, and asks nothing');
+  worker.show('https://example.com/login/code', 'code', 'code');
+  const code = await worker.tool('fill_credential');
+  check(code.success && worker.asked() === 1 && /^\d{6}$/.test(worker.typed()[2]['one-time-code']) && !JSON.stringify(code).includes(worker.typed()[2]['one-time-code']),
+    'and the code page gets that account\'s code, which the model never sees: ' + JSON.stringify(code.error || code.result));
+  check(holdsNone(worker.results) && holdsNone(worker.said()), 'no result, pill state, log line or sheet message holds a secret');
+
+  const named = await withTools();
+  const other = await named.h.saveLogin('https://example.com', { title: 'Work', username: 'ann@work.example', password: TYPED_SECRET });
+  check((await named.tool('fill_credential', { credentialId: other.id })).success && named.typed()[0].username === 'ann@work.example' && named.asked() === 0,
+    'a login the model names is filled without asking');
+  const bank = await named.h.saveLogin('https://bank.example', { title: 'Bank', username: 'ann@bank.example', password: TYPED_SECRET });
+  named.show('https://example.com/other', 'combined', 'username', 'password');
+  const elsewhere = await named.tool('fill_credential', { credentialId: bank.id });
+  check(!elsewhere.success && named.h.fills.length === 1, 'another site\'s login is not: ' + elsewhere.error);
+  check((await named.tool('fill_credential', { credentialId: 'x'.repeat(141) })).result.errorCode === 'invalid_request' && named.h.fills.length === 1, 'nor is something that is no id');
+
+  const locked = await withTools();
+  await locked.h.service.lock();
+  const asks = await locked.toolAsks('fill_credential');
+  check(asks.sheet.last().mode === 'unlock', 'a locked vault asks for its PIN on the page');
+  await asks.sheet.post({ type: 'unlock', pin: PIN });
+  check((await asks.result).success && locked.typed()[0].password === SECRET && holdsNone(locked.results), 'and then fills');
+}
+
+async function loginLimits() {
+  console.log('\n--- the limits the tool and the step before a turn share ---');
+  const worker = await withTools();
+  check(/FSB filled/.test(await worker.signIn()) && (await worker.tool('fill_credential')).success && worker.h.fills.length === 2,
+    'one fill by the step and one by the model: two on this page');
+  const third = await worker.tool('fill_credential');
+  check(!third.success && third.result.errorCode === 'sign_in_limit' && /does not lock the account/.test(third.error) && worker.h.fills.length === 2,
+    'a third password is refused: ' + third.error);
+  check(await worker.signIn() === '' && worker.h.fills.length === 2, 'and the step does not type one either');
+  worker.show('https://example.com/login', 'code', 'code');
+  check((await worker.tool('fill_credential')).result.errorCode !== 'sign_in_limit', 'a code page at the same address is not held back by it');
+  worker.show('https://example.com/other', 'combined', 'username', 'password');
+  check((await worker.tool('fill_credential')).success, 'nor is another page');
+
+  const emails = await withTools();
+  emails.show('https://example.com/login', 'identifier', 'username');
+  for (let i = 0; i < 3; i += 1) await emails.tool('fill_credential');
+  check(emails.h.fills.length === 3 && emails.results.every((result) => result.success), 'an email can be typed again');
+  emails.show('https://example.com/login', 'secret', 'password');
+  check((await emails.tool('fill_credential')).success, 'and was no try at a password: the password at the same address still goes in');
+
+  const wrong = await withTools();
+  await wrong.h.saveLogin('https://example.com', { title: 'Work', username: 'ann@work.example', password: TYPED_SECRET });
+  await wrong.tool('fill_credential', { credentialId: wrong.id });
+  const again = await wrong.toolAsks('fill_credential');
+  check(again.sheet.last().mode === 'choose', 'a page that asks for the password again lets the user pick another login');
+  await again.sheet.post({ type: 'cancel' });
+  const cancelled = await again.result;
+  check(!cancelled.success && cancelled.result.errorCode === 'credential_not_provided' && /Do not ask again on this page/.test(cancelled.error), 'Cancel fails the call: ' + cancelled.error);
+  const asked = wrong.asked();
+  check((await wrong.tool('fill_credential')).result.errorCode === 'credential_not_provided' && await wrong.signIn() === '' && wrong.asked() === asked,
+    'and neither the tool nor the step asks again there');
+
+  const before = await withTools({ tabUrl: 'https://other.example/login' });
+  before.show('https://other.example/login', 'combined', 'username', 'password');
+  const step = await before.asks();
+  await step.sheet.post({ type: 'cancel' });
+  check(await step.note === '' && (await before.tool('fill_credential')).result.errorCode === 'credential_not_provided' && before.asked() === 1,
+    'nor does the tool when the user said no to the step');
+
+  const off = await withTools();
+  await off.h.chrome.storage.local.set({ enableLogin: false });
+  const calls = off.h.vaultCalls.length;
+  const refused = [await off.tool('list_credentials'), await off.tool('fill_credential')];
+  check(refused.every((result) => !result.success && result.result.errorCode === 'logins_disabled' && /Enable Auto-Login/.test(result.error))
+      && off.h.vaultCalls.length === calls && off.h.fills.length === 0, 'with Auto-Login switched off, even during a run, both are refused and the vault is not asked');
+  const gone = plain(await signIn.withoutVault('fill_credential'));
+  check(gone.success === false && /FSB vault is not available/.test(gone.error), 'without the vault, it says so');
+}
+
+function loginOffer() {
+  console.log('\n--- the model is offered them only while Auto-Login is on ---');
+  const names = (options) => Tools.project(options).map((tool) => tool.name);
+  const [off, on] = [names({}), names({ logins: true })];
+  check(!off.includes('fill_credential') && !off.includes('list_credentials') && off.includes('fill_payment_method'), 'off: the card tools alone');
+  check(on.filter((name) => !off.includes(name)).join() === 'list_credentials,fill_credential' && off.every((name) => on.includes(name)), 'on: both, and nothing else changes');
+  check((BACKGROUND.match(/signIns: fsbAutopilotSignIns,/g) || []).length === 1, 'background.js passes the record of sign-ins to every autopilot run');
+  check(!/case 'fill_credential'/.test(EXECUTOR), 'the executor has one way to fill a login, not two');
+}
+
+// A sheet nobody answers leaves Node with nothing to do, and it would end this
+// run with code 0, the checks after it never made.
+let finished = false;
+process.on('exit', () => {
+  if (finished) return;
+  console.error('  FAIL: the run ended before its last check: something still waits for an answer');
+  process.exitCode = 1;
+});
+
 (async () => {
-  const sections = [freshInstall, savedLogin, lockedVault, typedLogin, severalLogins, movedAndHttp, agentLoop, contentFill, executorCases];
+  const sections = [freshInstall, savedLogin, lockedVault, typedLogin, severalLogins, movedAndHttp, agentLoop, contentFill, loginOffer, loginList, loginSteps, loginLimits];
   for (const section of sections) {
     try {
       await section();
@@ -675,5 +829,6 @@ async function executorCases() {
     }
   }
   console.log(`\nvault-autopilot-login: ${passed} passed, ${failed} failed`);
+  finished = true;
   process.exit(failed > 0 ? 1 : 0);
 })();

@@ -1762,15 +1762,20 @@
      * Logins agents may use, as { id, title, domain, domains, username,
      * hasOneTimeCode, group }. With forVaultPage, entries hidden from
      * agents too, each with hiddenFromAgents (BrowserHideEntry, or a group
-     * turned off), exactOnly and modified; for the Vault page only. No
-     * vault: an empty list.
+     * turned off), exactOnly and modified; for the Vault page only. With
+     * forUrl, only those that fill that page, best match first. No vault:
+     * an empty list.
      */
     async function listLogins(options) {
       const open = await openOrNone();
       if (!open) return ok({ logins: [], state: STATE.NONE });
       const forPage = !!(options && options.forVaultPage);
       const denied = await deniedGroups();
-      const logins = viewsOfKind(open.db, model().KIND.LOGIN, forPage, denied)
+      let views = viewsOfKind(open.db, model().KIND.LOGIN, forPage, denied);
+      if (options && typeof options.forUrl === 'string') {
+        views = siteMatch().rankLogins(views, options.forUrl).matches.map((match) => match.entry);
+      }
+      const logins = views
         .map((view) => (forPage ? pageLogin(view, denied) : model().loginMetadata(view)));
       await noteActivity();
       return ok({ logins });

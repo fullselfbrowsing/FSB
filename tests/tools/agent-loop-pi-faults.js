@@ -279,6 +279,11 @@ const FAULTS = [
   { id: 'store-empty-save-kept', file: STORE, suite: STORE_SUITE, find: 'if (!kept || kept.length === 0) { await dropNow([conversationId]); return false; }', replace: 'if (!kept) return false;' },
   { id: 'store-log-other-area', file: STORE, suite: STORE_SUITE, find: "if (area !== 'local' || !changes || !changes[LOG_KEY]) return;", replace: 'if (!changes || !changes[LOG_KEY]) return;' },
   { id: 'store-load-skips-queue', file: STORE, suite: STORE_SUITE, find: '    await queue;\n', replace: '' },
+  // ---- saved logins ---------------------------------------------------------------
+  { id: 'logins-always-offered', file: TOOLS, find: "vaultTools().filter((t) => t._setting !== 'enableLogin' || !!(options && options.logins))", replace: 'vaultTools()' },
+  { id: 'logins-never-offered', file: 'ai/loop-provider.js', find: 'loginTools: stored.enableLogin === true,', replace: 'loginTools: false,' },
+  { id: 'logins-no-record', file: TOOLS, find: "signIns: typeof run.options.signIns === 'function' ? run.options.signIns(session) : null", replace: 'signIns: null' },
+  { id: 'logins-prompt-as-before', file: CONTEXT, find: 'options && options.logins ? LOGIN_RULE : NO_LOGIN_RULE,', replace: 'NO_LOGIN_RULE,' },
   // ---- typing in the bar while it works ------------------------------------------
   { id: 'typing-never-holds', file: CORE, find: 'const bar = Tools.isRead(call.name) ? null : root.fsbHeadsUp;', replace: 'const bar = null;' },
   { id: 'reads-wait-too', file: CORE, find: 'const bar = Tools.isRead(call.name) ? null : root.fsbHeadsUp;', replace: 'const bar = root.fsbHeadsUp;' },

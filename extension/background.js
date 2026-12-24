@@ -11662,6 +11662,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
       executeCDPToolDirect: executeCDPToolDirect,
       handleDataTool: null,
       signInOnLoginPage: fsbAutopilotSignIn,
+      signIns: fsbAutopilotSignIns,
       source: source || null
     };
     Promise.resolve(FsbPiLoop.run(sessionId, loopOptions)).catch((loopError) => {
@@ -11867,21 +11868,76 @@ const FSB_SIGN_INS_PER_PAGE = 2;
 // The tab's top-frame URL and whether it shows an empty password box, or null
 // when the page cannot be read (a browser page, a tab that went away). Cheap
 // enough to run before every model turn; the full read waits for the box.
+// `password` says whether it shows any, a filled one too.
 async function fsbLoginPageProbe(tabId) {
   try {
     const results = await chrome.scripting.executeScript({
       target: { tabId, frameIds: [0] },
-      func: () => ({
-        url: location.href,
-        passwordBox: Array.from(document.querySelectorAll('input[type="password" i], input[id*="password" i]'))
-          .some((box) => !box.value && box.getClientRects().length > 0)
-      })
+      func: () => {
+        const boxes = Array.from(document.querySelectorAll('input[type="password" i], input[id*="password" i]'))
+          .filter((box) => box.getClientRects().length > 0);
+        return { url: location.href, passwordBox: boxes.some((box) => !box.value), password: boxes.length > 0 };
+      }
     });
     const page = results && results[0] && results[0].result;
     return page && typeof page.url === 'string' ? page : null;
   } catch (_error) {
     return null;
   }
+}
+
+/**
+ * What a run's sign-ins on each page came to. fsbAutopilotSignIn, before a
+ * model turn, and the model's own fill_credential (ai/tool-executor.js) share
+ * it, so together they type a password on a page FSB_SIGN_INS_PER_PAGE times at
+ * most, and neither asks the user again on a page where they declined.
+ * loginFor(url, passwordPage) is the login this run already used on that
+ * origin: the next step of a sign-in takes the account the first one did. A
+ * page that asks for the password a second time gets none, so with several
+ * logins the user can pick another.
+ */
+function fsbAutopilotSignIns(session) {
+  if (!session._loginHandledForUrl) session._loginHandledForUrl = [];
+  if (!session._loginSignInsForUrl) session._loginSignInsForUrl = {};
+  if (!session._loginDeclinedForUrl) session._loginDeclinedForUrl = [];
+  if (!session._loginForOrigin) session._loginForOrigin = {};
+  const originOf = (url) => { try { return new URL(url).origin; } catch (_error) { return ''; } };
+  const typed = (url) => session._loginSignInsForUrl[url] || 0;
+  const spent = (url) => typed(url) >= FSB_SIGN_INS_PER_PAGE;
+  const loginFor = (url, passwordPage) => (passwordPage && typed(url) ? undefined : session._loginForOrigin[originOf(url)]);
+  function note(url, fill, passwordTyped) {
+    if (!url) return;
+    if (fill && fill.success === true) {
+      if (passwordTyped) session._loginSignInsForUrl[url] = typed(url) + 1;
+      if (fill.credentialId) session._loginForOrigin[originOf(url)] = fill.credentialId;
+    } else if (fill && fill.errorCode === 'credential_not_provided') {
+      session._loginDeclinedForUrl.push(url);
+    }
+  }
+  // fill_credential's look at the page before it fills: why it may not, or the
+  // login to go on with, and note() for what came of it.
+  async function visit() {
+    const page = await fsbLoginPageProbe(session.tabId);
+    const url = page ? page.url : '';
+    const passwordPage = !page || page.password !== false;
+    let refusal = null;
+    if (session._loginDeclinedForUrl.includes(url)) {
+      refusal = { errorCode: 'credential_not_provided', error: 'FSB already asked the user on this page, and they did not sign in' };
+    } else if (spent(url) && passwordPage) {
+      refusal = { errorCode: 'sign_in_limit', error: 'FSB already filled the password on this page ' + FSB_SIGN_INS_PER_PAGE + ' times, and stops there so that the site does not lock the account' };
+    }
+    return {
+      refusal,
+      credentialId: loginFor(url, passwordPage),
+      note: (fill) => {
+        // A wrong PIN or security answer locks an account as a wrong password does.
+        note(url, fill, !!fill && Array.isArray(fill.filled) && fill.filled.some((field) => ['password', 'pin', 'memorable', 'answer'].includes(field)));
+        // Declined here: the step before the next turn does not ask either.
+        if (fill && fill.errorCode === 'credential_not_provided') session._loginHandledForUrl.push(url);
+      }
+    };
+  }
+  return { spent, loginFor, note, visit };
 }
 
 /**
@@ -11906,22 +11962,20 @@ async function fsbAutopilotSignIn(sessionId, session, options) {
   const vaultFill = globalThis.fsbVaultFill;
   if (!settings || settings.enableLogin !== true || !vaultFill) return '';
   const live = () => activeSessions.get(sessionId) === session && !isSessionTerminating(sessionId);
-  if (!session._loginHandledForUrl) session._loginHandledForUrl = [];
-  if (!session._loginSignInsForUrl) session._loginSignInsForUrl = {};
+  const signIns = fsbAutopilotSignIns(session);
   for (let pass = 0; pass < FSB_SIGN_IN_PASSES && live(); pass += 1) {
     const page = await fsbLoginPageProbe(session.tabId);
-    if (!page || !page.passwordBox || session._loginHandledForUrl.includes(page.url)
-        || (session._loginSignInsForUrl[page.url] || 0) >= FSB_SIGN_INS_PER_PAGE) {
+    if (!page || !page.passwordBox || session._loginHandledForUrl.includes(page.url) || signIns.spent(page.url)) {
       return '';
     }
     const fill = await vaultFill.fillLoginInTab(
       session.tabId,
-      { askUser: true, requireUnique: true, chooseSaved: true, vaultProtocol: AUTOPILOT_VAULT_PROTOCOL },
+      { itemId: signIns.loginFor(page.url, true), askUser: true, requireUnique: true, chooseSaved: true, vaultProtocol: AUTOPILOT_VAULT_PROTOCOL },
       sendVaultFillMessage,
       autopilotVaultHooks(session.tabId, Object.assign({}, options, { stillRunning: live }))
     );
+    signIns.note(page.url, fill, true);   // the page showed a password box
     if (fill && fill.success === true) {
-      session._loginSignInsForUrl[page.url] = (session._loginSignInsForUrl[page.url] || 0) + 1;
       if (!live()) return '';
       return 'FSB filled the sign-in form on ' + (fill.site || 'this site') + ' with a login from the user\'s vault, or one the user typed for FSB; '
         + 'the password is never shown to you. FSB did not press the sign-in button: click it once, then read the page again. '

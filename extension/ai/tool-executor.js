@@ -25,7 +25,7 @@ var _te_defs = (typeof TOOL_REGISTRY !== 'undefined')
   ? { TOOL_REGISTRY, getToolByName }
   : require('./tool-definitions.js');
 var _te_getToolByName = _te_defs.getToolByName;
-// Autopilot's saved-card tools, defined outside TOOL_REGISTRY (see
+// Autopilot's login and card tools, defined outside TOOL_REGISTRY (see
 // tool-definitions.js AUTOPILOT_VAULT_TOOLS).
 var _te_autopilotVaultTools = (typeof AUTOPILOT_VAULT_TOOLS !== 'undefined')
   ? AUTOPILOT_VAULT_TOOLS
@@ -872,46 +872,6 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler) {
         });
       }
 
-      case 'fill_credential': {
-        // A login from the FSB vault (vault/vault-fill.js). The login is
-        // chosen from the tab's real URL (any `domain` the model passes is
-        // ignored) and an optional credential_id. Username, password, and
-        // one-time code go background -> content only and never appear in
-        // tool_use params or this result. Nothing is asked on the page: a
-        // locked vault answers vault_locked. The autopilot model is not
-        // offered this tool (it is in neither TOOL_REGISTRY nor
-        // AUTOPILOT_VAULT_TOOLS): autopilot signs in through the login
-        // hook in background.js (fsbAutopilotSignIn), which the agent loop
-        // runs before each model turn.
-        const vaultFill = (typeof globalThis !== 'undefined' && globalThis.fsbVaultFill) || null;
-        if (!vaultFill) {
-          return makeResult({ success: false, error: 'The FSB vault is not available' });
-        }
-        const itemId = typeof params?.credential_id === 'string' ? params.credential_id
-          : (typeof params?.credentialId === 'string' ? params.credentialId : undefined);
-        // Same contract as the MCP tool: several matching logins (personal and
-        // work, say) fail with candidates instead of typing the newest one.
-        const fill = await vaultFill.fillLoginInTab(
-          tabId,
-          { itemId, requireUnique: true },
-          sendVaultFillMessage
-        );
-        return makeResult({
-          success: fill.success === true,
-          hadEffect: fill.success === true,
-          error: fill.success ? null : (fill.error || 'Fill failed'),
-          result: {
-            site: fill.site || null,
-            credentialId: fill.credentialId || null,
-            filled: fill.filled || [],
-            fieldsFound: fill.fieldsFound || {},
-            errorCode: fill.success ? undefined : fill.errorCode,
-            // id, title, username only: pass one id back as credential_id.
-            candidates: !fill.success && Array.isArray(fill.candidates) ? fill.candidates : undefined
-          }
-        });
-      }
-
       default: {
         // Data tools or other background tools -- delegate to dataHandler callback
         if (typeof dataHandler === 'function') {
@@ -1117,13 +1077,14 @@ async function executeCapabilityToolForAutopilot(name, params, tabId, options = 
 }
 
 // ---------------------------------------------------------------------------
-// Autopilot vault tools (list_payment_methods, fill_payment_method)
+// Autopilot vault tools (list_credentials, fill_credential,
+// list_payment_methods, fill_payment_method)
 // ---------------------------------------------------------------------------
 
 // Like the capability tools, these are out of TOOL_REGISTRY, so executeTool()
 // routes them here before _te_getToolByName. They run against the FSB vault
-// (vault/vault-fill.js, self.fsbVaultFill): the model sends a card id at
-// most, and gets card metadata back, never a card number or security code.
+// (vault/vault-fill.js, self.fsbVaultFill): the model sends a login or card id
+// at most, and gets metadata back, never a password, a code or a card number.
 
 /** The autopilot vault tool named name, or null. */
 function autopilotVaultTool(name) {
@@ -1140,14 +1101,20 @@ const VAULT_NEVER_IN_CHAT = 'Never ask for a password, PIN, one-time code or car
 // What the model should do next, for the refusals where that is not plain
 // from the text itself.
 const VAULT_NEXT_STEP = {
+  logins_disabled: 'Do not retry. Tell the user they can turn on Enable Auto-Login on FSB\'s Vault page, or sign in themselves.',
+  credential_not_provided: 'Do not ask again on this page. Go on without signing in if the task allows it, or end with partial_task.',
+  sign_in_limit: 'Do not retry. Read the page, and tell the user that the sign-in did not work.',
   payments_disabled: 'Do not retry. Tell the user they can turn on Enable Saved Payment Methods on FSB\'s Vault page, or enter the card themselves.'
 };
+const LOGINS_WHILE_LOCKED = 'Call fill_credential on the sign-in page: FSB asks the user there to unlock the vault.';
+const AFTER_SIGN_IN_FILL = 'FSB did not press the sign-in button: click it once, then read the page again.';
 const LIST_WHILE_LOCKED = 'Call fill_payment_method without paymentMethodId on the checkout page: FSB asks the user there to unlock the vault and choose a card.';
 
 function vaultToolFailure(fill, fallback, next) {
   const extra = { errorCode: (fill && typeof fill.errorCode === 'string' && fill.errorCode) || 'vault_unavailable' };
   if (fill && typeof fill.reason === 'string') extra.reason = fill.reason;
   if (fill && fill.declined === true) extra.declined = true;
+  if (fill && Array.isArray(fill.needsPerson) && fill.needsPerson.length) extra.needsPerson = fill.needsPerson;
   // The vault layer's texts have no closing stop; each part gets one.
   const sentence = (text) => (/[.!?]$/.test(text) ? text : text + '.');
   const parts = [sentence(String((fill && typeof fill.error === 'string' && fill.error) || fallback).trim())];
@@ -1200,8 +1167,26 @@ function autopilotVaultHooks(tabId, options) {
   return hooks;
 }
 
+/** Whether a vault switch in the settings is on. One that cannot be read counts as off. */
+async function autopilotVaultSettingOn(key) {
+  try {
+    const stored = await chrome.storage.local.get(key);
+    return !!(stored && stored[key] === true);
+  } catch (_error) {
+    return false;
+  }
+}
+
 /**
  * Runs an autopilot vault tool.
+ *
+ * list_credentials lists the logins saved for the tab's site as metadata.
+ * fill_credential fills the sign-in step the page shows, as background.js
+ * fsbAutopilotSignIn does before a model turn; FSB's sheet on the page asks
+ * for the vault PIN, for one of several logins, or for one to type. Both only
+ * while Enable Auto-Login is on. options.signIns, when given, is the run's
+ * record of its sign-ins (background.js fsbAutopilotSignIns): a page where the
+ * user declined, or where a password went in twice, is not filled again.
  *
  * list_payment_methods lists the saved cards as metadata. fill_payment_method
  * fills one into the tab's checkout: https pages only, while Enable Saved
@@ -1213,7 +1198,7 @@ function autopilotVaultHooks(tabId, options) {
  * @param {Object} tool - Definition from AUTOPILOT_VAULT_TOOLS
  * @param {Object} params - Tool parameters
  * @param {number} tabId - Chrome tab ID the autopilot is acting against
- * @param {Object} [options={}] - stillRunning, signal and asking from the agent loop
+ * @param {Object} [options={}] - stillRunning, signal, asking and signIns from the agent loop
  * @returns {Promise<Object>} makeResult-shaped result
  */
 async function executeVaultToolForAutopilot(tool, params, tabId, options = {}) {
@@ -1221,7 +1206,61 @@ async function executeVaultToolForAutopilot(tool, params, tabId, options = {}) {
   if (!vaultFill) {
     return vaultToolFailure({ errorCode: 'vault_unavailable' }, 'The FSB vault is not available.');
   }
+  if (tool._setting && !await autopilotVaultSettingOn(tool._setting)) {
+    return vaultToolFailure({ errorCode: 'logins_disabled' }, 'Auto-Login is off in FSB, so the autopilot does not use saved logins.');
+  }
   try {
+    if (tool.name === 'list_credentials') {
+      const listed = await vaultFill.listLogins({ tabId });
+      if (!listed || listed.success !== true) {
+        return vaultToolFailure(listed, 'The FSB vault could not list its logins.',
+          listed && listed.errorCode === 'vault_locked' ? LOGINS_WHILE_LOCKED : '');
+      }
+      return makeResult({
+        success: true,
+        hadEffect: false,
+        result: {
+          credentials: (Array.isArray(listed.credentials) ? listed.credentials : []).map((login) => ({
+            id: login.id, title: login.title, username: login.username, group: login.group, hasOneTimeCode: login.hasOneTimeCode === true
+          }))
+        }
+      });
+    }
+
+    if (tool.name === 'fill_credential') {
+      const rawLogin = params && typeof params.credentialId === 'string' ? params.credentialId
+        : (params && typeof params.credential_id === 'string' ? params.credential_id : '');
+      const credentialId = rawLogin.trim();
+      if (credentialId.length > 140) {
+        return vaultToolFailure({ errorCode: 'invalid_request' },
+          'credentialId is not a login id. Use one from list_credentials, or leave it out.');
+      }
+      const visit = options.signIns ? await options.signIns.visit() : null;
+      if (visit && visit.refusal) return vaultToolFailure(visit.refusal, 'The sign-in form was not filled.');
+      const itemId = credentialId || (visit && visit.credentialId) || undefined;
+      const signIn = await vaultFill.fillLoginInTab(
+        tabId,
+        { itemId, askUser: true, requireUnique: true, chooseSaved: true, vaultProtocol: AUTOPILOT_VAULT_PROTOCOL },
+        sendVaultFillMessage,
+        autopilotVaultHooks(tabId, options)
+      );
+      if (visit) visit.note(signIn);
+      if (!signIn || signIn.success !== true) {
+        return vaultToolFailure(signIn, 'The sign-in form was not filled.');
+      }
+      const filled = {
+        site: signIn.site || null,
+        filled: Array.isArray(signIn.filled) ? signIn.filled : [],
+        next: AFTER_SIGN_IN_FILL
+      };
+      if (signIn.credentialId) filled.credentialId = signIn.credentialId;
+      if (signIn.by === 'you') filled.typedByUser = true;
+      if (typeof signIn.step === 'string') filled.step = signIn.step;
+      if (Array.isArray(signIn.unfilled)) filled.unfilled = signIn.unfilled;
+      if (Array.isArray(signIn.needsPerson)) filled.needsPerson = signIn.needsPerson;
+      return makeResult({ success: true, hadEffect: true, result: filled });
+    }
+
     if (tool.name === 'list_payment_methods') {
       const listed = await vaultFill.listCards();
       if (!listed || listed.success !== true) {

@@ -211,8 +211,10 @@ check(
 // Rolled when the side panel went: list_payment_methods and fill_payment_method
 // now ask in FSB's own bar on the page.
 // Rolled when click's text match went from the last match on the page to the first in view.
+// Rolled when AUTOPILOT_VAULT_TOOLS gained list_credentials and
+// fill_credential for the built-in autopilot; the registry hash did not move.
 check(
-  sha256('extension/ai/tool-definitions.js') === '78a95e193bf11a23c08685792054bef149db0620bad934e57af4df816691be86',
+  sha256('extension/ai/tool-definitions.js') === '5f830c85670d2b1d117d5be6fbbf9001ef321065e14ea0fd1767cb7910f0f838',
   'extension/ai/tool-definitions.js is byte-stable'
 );
 

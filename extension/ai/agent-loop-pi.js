@@ -86,7 +86,7 @@
   const PAGE_READS = { read_page: 1, get_page_snapshot: 1, get_text: 1, get_attribute: 1, read_sheet: 1 };
   // The provider's own reasons for a refusal, as pi-ai records them (rawStopReason).
   const REFUSALS = /^(refusal|content_filter|SAFETY|RECITATION|PROHIBITED_CONTENT|BLOCKLIST|SPII|sensitive)$/;
-  const NO_SETTINGS = { providerKey: '', model: '', timeLimitMs: 600000, windowTokens: 128000, outputCap: 4096, maxSteps: 1, capabilityTools: false, earlier: '' };
+  const NO_SETTINGS = { providerKey: '', model: '', timeLimitMs: 600000, windowTokens: 128000, outputCap: 4096, maxSteps: 1, capabilityTools: false, loginTools: false, earlier: '' };
   const END = { action: 'end' };
   const live = new Map();    // sessionId -> run, for steer()
   const early = new Map();   // sessionId -> messages for a run that is not live yet
@@ -191,8 +191,8 @@
     const now = Math.min(Date.now(), session.startTime || Date.now());   // the limit runs from when the session was created
     const reserve = Math.min(settings.providerKey === 'lmstudio' ? LIMITS.wrapUpLocalMs : LIMITS.wrapUpMs, Math.floor(settings.timeLimitMs * LIMITS.wrapUpShare));
     // `watched`: a run started from the bar, whose tabs the harness brings forward (loop-tools.js WATCHED_TEXT).
-    const tools = Tools.project({ capabilities: settings.capabilityTools, watched: !(run.options && run.options.source === 'mcp') });
-    const system = Context.systemPrompt({ capabilities: settings.capabilityTools, voice: !!session.voice });
+    const tools = Tools.project({ capabilities: settings.capabilityTools, logins: settings.loginTools, watched: !(run.options && run.options.source === 'mcp') });
+    const system = Context.systemPrompt({ capabilities: settings.capabilityTools, logins: settings.loginTools, voice: !!session.voice });
     const budget = Context.budget(settings.windowTokens, Context.estimateTokens(system) + Context.estimateTokens(tools), settings.outputCap);
     Object.assign(run, {
       settings, tools, system, budget,

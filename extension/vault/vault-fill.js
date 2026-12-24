@@ -3,7 +3,7 @@
  *
  * MCP's fill_credential and use_payment_method (extension/ws/
  * mcp-bridge-client.js) come here, and so do autopilot's sign-in
- * (background.js fsbAutopilotSignIn) and its card tools
+ * (background.js fsbAutopilotSignIn) and its login and card tools
  * (extension/ai/tool-executor.js).
  * Secrets go one way only: from self.fsbVault (vault-service.js) to the
  * content script that types them into the page (`send`). No result, pill
@@ -26,7 +26,7 @@
  *           the PIN unlocks the vault (and brings the old one over), then
  *           the fill goes on in the same sheet;
  *   choose  several saved logins match, and the caller asked for the user
- *           to pick one here (options.chooseSaved, autopilot's sign-in). An
+ *           to pick one here (options.chooseSaved, autopilot's sign-ins). An
  *           MCP caller gets multiple_credentials with their ids instead, and
  *           asks in its own chat;
  *   type    nothing is saved for the site: the user types a login, FSB
@@ -772,9 +772,20 @@
 
     // ---- Lists -------------------------------------------------------------
 
-    /** list_credentials: { success, credentials } with metadata only. */
-    async function listLogins() {
-      const result = await vaultCall('listLogins');
+    /**
+     * list_credentials: { success, credentials } with metadata only. With
+     * options.tabId, only the logins that fill the page on that tab: what
+     * the autopilot's model may see, so that signing in on one site does
+     * not send the user names of all the others to its provider.
+     */
+    async function listLogins(options) {
+      let asked = null;
+      if (options && options.tabId !== undefined) {
+        const site = await tabSite(options.tabId);
+        if (site.error) return toFillFailure(site.error, 'Tab unavailable');
+        asked = { forUrl: site.url };
+      }
+      const result = await (asked ? vaultCall('listLogins', asked) : vaultCall('listLogins'));
       if (!result.ok) return toFillFailure(result, 'The FSB vault could not list its logins');
       const credentials = (Array.isArray(result.logins) ? result.logins : []).map((login) => ({
         id: textOf(login && login.id),

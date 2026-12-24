@@ -78,6 +78,8 @@ const CARD = {
   country: 'US',
 };
 const VAULT_TOOL_NAMES = ['list_payment_methods', 'fill_payment_method'];
+// The login tools before them, tested in tests/vault-autopilot-login.test.js.
+const LOGIN_TOOL_NAMES = ['list_credentials', 'fill_credential'];
 const NEVER_IN_CHAT = 'Never ask for a password, PIN, one-time code or card number in chat, and never type one with type_text.';
 // The non-trigger TOOL_REGISTRY hash pinned by tool-definitions-parity,
 // capability-autopilot-parity, capability-mcp-surface and recipe-schema-lock.
@@ -230,11 +232,11 @@ async function registryBoundary() {
   console.log('\n--- autopilot sees the card tools; MCP never does ---');
   const ext = require(path.join(ROOT, 'extension/ai/tool-definitions.js'));
   const mcp = require(path.join(ROOT, 'mcp/ai/tool-definitions.cjs'));
-  check(JSON.stringify(ext.AUTOPILOT_VAULT_TOOLS.map((tool) => tool.name)) === JSON.stringify(VAULT_TOOL_NAMES),
-    'AUTOPILOT_VAULT_TOOLS holds exactly list_payment_methods and fill_payment_method');
-  check(VAULT_TOOL_NAMES.every((name) => !ext.TOOL_REGISTRY.some((tool) => tool.name === name)
+  check(JSON.stringify(ext.AUTOPILOT_VAULT_TOOLS.map((tool) => tool.name)) === JSON.stringify(LOGIN_TOOL_NAMES.concat(VAULT_TOOL_NAMES)),
+    'AUTOPILOT_VAULT_TOOLS holds exactly the two login tools, list_payment_methods and fill_payment_method');
+  check(LOGIN_TOOL_NAMES.concat(VAULT_TOOL_NAMES).every((name) => !ext.TOOL_REGISTRY.some((tool) => tool.name === name)
       && !mcp.TOOL_REGISTRY.some((tool) => tool.name === name) && ext.getToolByName(name) === null),
-    'neither is in TOOL_REGISTRY, in the extension or the server copy');
+    'none is in TOOL_REGISTRY, in the extension or the server copy');
   check(sha256('extension/ai/tool-definitions.js') === sha256('mcp/ai/tool-definitions.cjs'),
     'the server copy of tool-definitions is byte-identical');
   const nonTrigger = mcp.TOOL_REGISTRY.filter((tool) => TRIGGER_TOOL_NAMES.indexOf(tool.name) < 0);
@@ -268,7 +270,7 @@ async function registryBoundary() {
       && JSON.stringify(tail.map((tool) => tool.name)) === JSON.stringify(VAULT_TOOL_NAMES)
       && tail.every((tool) => JSON.stringify(Object.keys(tool)) === '["name","description","inputSchema"]'),
     'the autopilot declares them after the registry tools, without routing fields');
-  const [list, fill] = ext.AUTOPILOT_VAULT_TOOLS;
+  const [list, fill] = ext.AUTOPILOT_VAULT_TOOLS.slice(-2);
   check(JSON.stringify(list.inputSchema) === '{"type":"object","properties":{},"required":[]}' && list._readOnly === true,
     'list_payment_methods takes no arguments and only reads');
   check(JSON.stringify(Object.keys(fill.inputSchema.properties)) === '["paymentMethodId"]'
