@@ -14465,6 +14465,7 @@ const fsbRunAttention = FsbRunAttention.create({ chrome });
 globalThis.fsbRunAttention = fsbRunAttention;
 chrome.tabs.onActivated.addListener((activeInfo) => {
   try { fsbRunAttention.onActivated(activeInfo); } catch (_error) { /* never block other onActivated listeners */ }
+  fsbHeadsUp.onActivated().catch(() => {});   // the tabs that glow, which cannot tell by themselves
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
   try { fsbRunAttention.onRemoved(tabId); } catch (_error) { /* never block other onRemoved listeners */ }

@@ -143,7 +143,9 @@ async function behind(path) {
     icon: () => browser.icon(targetId),
     front: () => browser.send('Target.activateTarget', { targetId }),
     links: () => run(`Array.from(document.querySelectorAll('link')).map((el) => el.getAttribute('rel') + ' ' + el.getAttribute('href').slice(0, 14))`),
-    glow: async (kind, id = '') => { await run(`FSB.tabGlow.set(${JSON.stringify(kind)}, ${JSON.stringify(id)})`); if (kind) await until('the ring shows', () => run('FSB.tabGlow.shown()')); },
+    // What the visibility lease does to a tab an agent works in (utils/visibility-lease.js).
+    lease: (enabled) => send('Emulation.setFocusEmulationEnabled', { enabled }),
+    glow: async (kind, id = '', away = false) => { await run(`FSB.tabGlow.set(${JSON.stringify(kind)}, ${JSON.stringify(id)}, ${away})`); if (kind) await until('the ring shows', () => run('FSB.tabGlow.shown()')); },
     // The colours of a frame: the ring's top edge, its corner, the middle and the gap between ring and icon.
     look: (which = 'bright') => run(`(async () => {
       const image = new Image(); image.src = FSB.tabGlow.frames()[${JSON.stringify(which)}]; await image.decode();
@@ -197,6 +199,33 @@ test('a page that swaps its icon links behind the user\'s back shows its new ico
   await tab.glow(null);   // before the script has seen that one
   await until('the page\'s last icon shows', async () => /fsb\.png$/.test(await tab.icon()));
   assert.deepEqual(await tab.links(), ['icon /fsb.png']);
+});
+
+test('a tab the agent keeps rendering shows the ring behind another tab', { skip }, async () => {
+  const tab = await behind('/sized');
+  await tab.lease(true);
+  await until('Chrome tells the page that it is visible', () => tab.run(`document.visibilityState === 'visible'`));
+  await tab.run(`FSB.tabGlow.set('working', '')`);
+  assert.equal(await tab.run('FSB.tabGlow.shown()'), false, 'so the page alone cannot tell');
+  await tab.glow('working', '', true);
+  await until('Chrome shows our picture', async () => (await tab.icon()).startsWith('data:image/png'));
+  await tab.glow('answer', 'one', true);
+  await tab.lease(false);
+  await until('the page is let go', () => tab.run(`document.visibilityState === 'hidden'`));
+  assert.equal(await tab.run('FSB.tabGlow.shown()'), true, 'the answer is still marked');
+  await tab.front();
+  await until('the page is before the user', () => tab.run(`document.visibilityState === 'visible'`));
+  await tab.run(`FSB.tabGlow.set('answer', 'one', false)`);
+  await until('the site\'s icon is back', async () => /blue\.svg$/.test(await tab.icon()));
+});
+
+test('an icon the page writes to our link is the one Chrome shows after', { skip }, async () => {
+  const tab = await behind('/open');
+  await tab.glow('working');
+  await until('Chrome shows our picture', async () => (await tab.icon()).startsWith('data:image/png'));
+  await tab.page(`document.querySelector("link[rel~='icon']").href = '/fsb.png'`);
+  await tab.glow(null);
+  await until('the page\'s new icon shows', async () => /fsb\.png$/.test(await tab.icon()));
 });
 
 test('a page that names no icon goes back to the site\'s favicon.ico', { skip }, async () => {

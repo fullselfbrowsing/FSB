@@ -83,7 +83,7 @@ function makePage(head, options = {}) {
     glow, context,
     links: () => Array.from(document.querySelectorAll('link')).map((el) => [el.getAttribute('rel'), el.getAttribute('href')]),
     ours: () => document.querySelectorAll('link').filter((el) => el.getAttribute('data-fsb-overlay') === 'tab-glow' && el.getAttribute('rel') === 'icon')[0] || null,
-    async set(kind, id) { glow.set(kind, id); await flush(); },
+    async set(kind, id, behind) { glow.set(kind, id, behind); await flush(); },
     async show(visible) {
       document.visibilityState = visible ? 'visible' : 'hidden';
       document.dispatchEvent({ type: 'visibilitychange', target: document });
@@ -160,6 +160,23 @@ test('an answer is marked, steady, until the user has had the page before them',
   assert.ok(p.ours(), 'the next one is');
 });
 
+// Found in review: while an agent works in a tab, Chrome tells its page that it
+// is visible (utils/visibility-lease.js), wherever the tab is. Only the worker knows.
+test('a page that is told it is visible goes by what the worker says', async () => {
+  const p = makePage(SHOP, { hidden: false });
+  await p.set('working', '', true);
+  assert.ok(p.ours(), 'the user is on another tab');
+  await p.set('answer', 'session_1', true);
+  assert.ok(p.ours(), 'the answer is not taken for seen');
+  await p.show(false);   // the page is let go, and knows that it is hidden
+  assert.ok(p.ours());
+  await p.show(true);
+  await p.set('answer', 'session_1', false);
+  assert.strictEqual(p.ours(), null, 'the user has come');
+  await p.set('answer', 'session_1', true);
+  assert.strictEqual(p.ours(), null, 'and has seen it');
+});
+
 test('with reduced motion the ring is steady', async () => {
   const p = makePage(SHOP, { reduced: true });
   await p.set('working');
@@ -220,6 +237,46 @@ test('an icon the page adds or changes meanwhile is set aside and drawn', async 
   added.setAttribute('rel', 'icon alternate');
   await p.set(null);
   assert.deepStrictEqual(p.links().map(([rel]) => rel), ['stylesheet', 'icon', 'shortcut icon', 'icon alternate']);
+});
+
+// Found in review: with its own links set aside, a page that looks for its icon
+// link finds ours, and what it wrote there was drawn over and lost.
+test('an icon the page writes to our link becomes its own', async () => {
+  const find = (p) => p.document.querySelectorAll('link').find((el) => (el.getAttribute('rel') || '').split(/\s+/).includes('icon'));
+  const p = makePage(SHOP);
+  await p.set('working');
+  Object.entries({ href: '/unread-3.png', sizes: '32x32', type: 'image/png' }).forEach(([name, value]) => find(p).setAttribute(name, value));
+  p.tick();
+  await flush();
+  assert.deepStrictEqual(p.links().slice(0, 3), [['stylesheet', '/a.css'], ['icon-aside', '/unread-3.png'], ['icon-aside', 'https://cdn.test/i32.png']], 'its first icon link has it');
+  assert.ok(/ring@/.test(p.ours().getAttribute('href')) && !p.ours().hasAttribute('sizes') && !p.ours().hasAttribute('type'), 'and ours the ring');
+  find(p).setAttribute('href', '/unread-4.png');
+  await p.show(true);   // before the next beat
+  assert.deepStrictEqual(p.links().slice(1), [['icon', '/unread-4.png'], ['shortcut icon', 'https://cdn.test/i32.png']]);
+  const [icon] = p.document.querySelectorAll('link').slice(1);
+  assert.deepStrictEqual([icon.getAttribute('sizes'), icon.getAttribute('type')], ['32x32', 'image/png']);
+
+  // A page that named no icon: the link it found is its own from then on.
+  const q = makePage('');
+  await q.set('working');
+  const kept = find(q);
+  kept.setAttribute('href', '/unread-1.png');
+  q.tick();
+  await flush();
+  assert.strictEqual(q.asked.at(-1).url, 'https://shop.test/unread-1.png', 'the ring is drawn round it');
+  assert.deepStrictEqual([q.links().map(([rel]) => rel), kept.hasAttribute('data-fsb-overlay')], [['icon-aside', 'icon'], false]);
+  await q.set(null);
+  assert.deepStrictEqual(q.links(), [['icon', '/unread-1.png']]);
+  await q.set('working');
+  find(q).setAttribute('href', '/unread-2.png');
+  await q.set(null);
+  assert.deepStrictEqual(q.links(), [['icon', '/unread-2.png']]);
+
+  const r = makePage('');
+  await r.set('working');
+  find(r).setAttribute('href', '/unread-1.png');
+  await r.set(null);   // before the next beat
+  assert.deepStrictEqual(r.links(), [['icon', '/unread-1.png']]);
 });
 
 test('a page whose CSP takes no data: pictures gets FSB\'s own icon, steady', async () => {

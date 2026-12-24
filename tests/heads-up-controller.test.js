@@ -59,6 +59,7 @@ function harness(options = {}) {
   const w = {
     clock: 1000, session, local, calls: [], pushes: [], statuses: [], panels: [], opened: [],
     made: [], closed: [], grouped: [], asked: [], home: 'https://search.example/', nextTab: 50,
+    elsewhere: new Set(),   // tabs behind another one in their window
     live: new Map(), owner: null, delegations: {}, canDeliver: true, replies: Object.assign({
       FSB_DELEGATION_PREFLIGHT: () => ({ ok: true, kind: 'api' }),
       ensureLegacyAgent: () => ({ success: true, agentId: 'legacy:headsup', ownershipToken: null }),
@@ -73,7 +74,7 @@ function harness(options = {}) {
       runtime: { id: ID, getURL: (path) => 'chrome-extension://' + ID + '/' + path },
       storage: { session, local },
       tabs: {
-        get: async (id) => ({ id }),
+        get: async (id) => ({ id, active: !w.elsewhere.has(id) }),
         create: async (options) => { const tab = Object.assign({ id: w.nextTab++ }, options); w.made.push(tab); return tab; },
         remove: async (id) => { w.closed.push(id); },
         group: async (options) => { w.grouped.push(options); }
@@ -662,6 +663,53 @@ test('the tab of an autopilot run is to glow, and then its answer; a stop and a 
   assert.strictEqual(agent.state().glow, null);
   await agent.hu.onDelegation(snapshotOf('completed', { terminal: { answer: 'All tidy.' } }));
   assert.deepStrictEqual([agent.state().result.tone, agent.state().glow], ['done', null]);
+});
+
+// Found in review: the page of a tab an agent works in is told it is visible
+// (utils/visibility-lease.js), so the worker has to say when the user is elsewhere.
+test('the page is told when the user is on another tab than the one that glows', async () => {
+  const w = harness();
+  await w.hu.start(TAB, 'find the price');
+  await tick();
+  assert.deepStrictEqual([w.shown().glow, w.shown().behind], ['working', false]);
+  const sent = w.pushes.length;
+  await w.hu.onActivated();
+  assert.strictEqual(w.pushes.length, sent, 'nothing is sent while nothing has changed');
+  w.elsewhere.add(TAB);   // the user goes to another tab
+  await w.hu.onActivated();
+  assert.deepStrictEqual([w.pushes.length, w.shown().glow, w.shown().behind, w.pushes.at(-1).opts.inject], [sent + 1, 'working', true, false]);
+  await w.end();
+  assert.deepStrictEqual([w.shown().glow, w.shown().behind], ['answer', true], 'the answer comes with it');
+  w.elsewhere.clear();
+  await w.hu.onActivated();
+  assert.deepStrictEqual([w.shown().glow, w.shown().behind], ['answer', false], 'and they come back');
+
+  // The run moves to a tab it opened behind the one the user went to.
+  const moved = harness();
+  await moved.hu.start(TAB, 'find the price');
+  moved.elsewhere.add(9);
+  moved.hu.follow(9, 'session_1');
+  await tick(); await tick();
+  assert.deepStrictEqual([moved.pushes.at(-1).tabId, moved.shown().glow, moved.shown().behind], [9, 'working', true]);
+
+  // A worker that was restarted still knows it, and a page that loads again hears it.
+  await moved.hu.idle();
+  moved.hu = moved.build();
+  await moved.hu.restore(9);
+  assert.deepStrictEqual([moved.shown().glow, moved.shown().behind], ['working', true]);
+});
+
+test('a tab with nothing to mark is sent nothing when the user changes tabs', async () => {
+  const w = harness();
+  w.replies.stopAutomation = () => { w.live.clear(); return w.end({ outcome: 'stopped', reason: 'user_stopped', stopped: true, result: undefined }).then(() => ({ success: true })); };
+  await w.hu.start(TAB, 'find the price');
+  await w.hu.onPage({ do: 'stop' }, pageSender());
+  assert.strictEqual(w.shown().result.tone, 'stopped');
+  const sent = w.pushes.length;
+  w.elsewhere.add(TAB);
+  await w.hu.onActivated();
+  await tick();
+  assert.strictEqual(w.pushes.length, sent, 'another state would take "Task stopped" away at once');
 });
 
 test('the typing hold: keys wait for the box to close, clicks for a pause', async () => {

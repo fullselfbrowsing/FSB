@@ -119,6 +119,7 @@
       card: null,          // { view, ... }
       locked: null,        // { agentId, label } while an outside agent holds the tab
       home: '',            // the search homepage the icon opened here, until a click elsewhere
+      behind: false,       // the user is on another tab of its window (look), while this one glows
       seen: [],            // conversations used in this tab, newest first
       tokens: {},          // role -> token
       docs: {}             // role -> the document that presented it
@@ -243,6 +244,7 @@
       return {
         canAsk,
         glow: autopilot ? 'working' : answered ? 'answer' : null,
+        behind: st.behind === true,
         open: st.open,
         field: st.open === 'ask' || (st.open === 'steer' && takesText),
         locked: !!(st.locked && st.open === 'ask'),
@@ -319,9 +321,32 @@
         }).catch(() => {});
       }
       const inject = !!(options && options.inject);
-      return deps.deliver(tabId, { action: 'headsUp', state: pageState(tabId) }, { inject });
+      const state = pageState(tabId);
+      if (state.glow) look(tabId).catch(() => { /* the next push looks again */ });
+      return deps.deliver(tabId, { action: 'headsUp', state }, { inject });
     }
     let cardSequence = 0;
+
+    // Whether the user is on another tab than one that glows. The page cannot
+    // tell: while an agent works in a tab, Chrome has it act as a visible one
+    // (utils/visibility-lease.js). A tab with nothing to mark is sent nothing,
+    // so the moment "Task stopped" shows for is not cut short.
+    async function look(tabId) {
+      const tab = await tabOf(tabId);
+      const st = tabs.get(tabId);
+      if (!tab || !st || !pageState(tabId).glow) return;
+      const behind = tab.active === false;
+      if (st.behind === behind) return;
+      st.behind = behind;
+      save();
+      await deps.deliver(tabId, { action: 'headsUp', state: pageState(tabId) }, { inject: false });
+    }
+
+    /** chrome.tabs.onActivated: the user, or FSB, went to another tab. */
+    async function onActivated() {
+      await ready();
+      await Promise.all(Array.from(tabs.keys()).filter((tabId) => pageState(tabId).glow).map(look));
+    }
 
     function setDraft(tabId, text) {
       at(tabId).draft = plainText(text);
@@ -1528,7 +1553,7 @@
     }
 
     const api = {
-      onIcon, onPage, servePort, onLifecycle, onDelegation, onAgentWake, onTabRemoved, restore, hold, holds, settled,
+      onIcon, onPage, servePort, onLifecycle, onDelegation, onAgentWake, onActivated, onTabRemoved, restore, hold, holds, settled,
       offerReplay, onReplayDecision,
       // For tests.
       ready, at, push, start, stop, steer, follow, openBar, closeBar, closeCard, setRun, pageState, fieldState, cardState, tabOfSession,

@@ -8,14 +8,19 @@
 //
 // When. The bar's state says what this tab holds (`glow` in pageState,
 // utils/heads-up-controller.js): 'working' for an autopilot run, 'answer' for
-// its result. The ring shows while the page is hidden. It breathes for a run
-// and is steady for an answer, which it marks until the user has had the page
-// before them once.
+// its result. The ring shows while the user is on another tab. It breathes for a
+// run and is steady for an answer, which it marks until the user has had the page
+// before them once. The worker says when that is (`behind`): while an agent works
+// in a tab, Chrome tells the page it is visible wherever the tab is
+// (utils/visibility-lease.js). A page that knows it is hidden shows it too, as in
+// a window that is covered.
 //
 // How. One <link rel="icon"> of ours, last in the head, holds a 32px picture:
 // the site's own icon inside the ring. A browser may still prefer an icon of
 // the page that names its sizes, so the page's icon links are set aside while
-// ours shows (their rel is changed) and put back after.
+// ours shows (their rel is changed) and put back after. A page that looks for its
+// icon link then finds ours, so an address it writes there is moved to its own
+// (adopt).
 //
 // The page can read that picture: the link is in its document. So the icon is
 // loaded here, by the page's own rules, and only one the page may read itself
@@ -43,10 +48,12 @@
 
   let kind = null;       // 'working', 'answer' or null
   let answer = '';       // which answer that is
+  let behind = false;    // the user is on another tab, as the worker sees it
   let seen = '';         // the answer the user has had before them
   let frames = null;     // { from, bright, dim }: the two pictures and the icon they were drawn from
   let drawing = null;    // the pictures are being drawn
   let link = null;       // our <link>
+  let wrote = '';        // the address we gave it
   let timer = null;
   let lit = true;
   let refused = false;   // the page's CSP takes no data: pictures
@@ -132,9 +139,31 @@
   // FSB's own icon, where the page's CSP takes no data: pictures. One picture, so steady.
   const plain = () => ({ from: frames ? frames.from : '', bright: chrome.runtime.getURL('assets/icon48.png'), dim: '' });
 
+  // An address the page wrote to our link is its new icon. It goes to the link
+  // the page would have found if ours were not here, its first one. A page that
+  // names no icon keeps our link as its own, and the ring gets another.
+  function adopt() {
+    const href = link ? link.getAttribute('href') : null;
+    if (href === null || href === wrote) return;
+    const first = pageIcons()[0];
+    if (!first) {
+      link.removeAttribute('data-fsb-overlay');
+      link = null;
+      return;
+    }
+    first.setAttribute('href', href);
+    for (const name of ['type', 'sizes']) {
+      if (!link.hasAttribute(name)) continue;
+      first.setAttribute(name, link.getAttribute(name));
+      link.removeAttribute(name);
+    }
+    wrote = href;
+  }
+
   function put(href) {
     const head = document.head || document.documentElement;
     if (!href || !head) return;
+    adopt();
     for (const el of pageIcons()) {
       if (!isIcon(el)) continue;                 // set aside already
       aside.set(el, el.getAttribute('rel'));     // its rel now, also when the page has set it again
@@ -146,6 +175,7 @@
       link.setAttribute('data-fsb-overlay', OWN);
     }
     if (link.getAttribute('href') !== href) link.setAttribute('href', href);
+    wrote = href;
     if (link.parentNode !== head || head.children[head.children.length - 1] !== link) head.appendChild(link);   // the last one
   }
 
@@ -153,6 +183,7 @@
     clearInterval(timer);
     timer = null;
     lit = true;
+    adopt();
     if (!link && aside.size === 0) return;
     const icons = pageIcons();
     if (link && (icons.length > 0 || !/^https?:$/.test(location.protocol))) {
@@ -191,6 +222,7 @@
   function tick() {
     if (!alive()) { off(); return; }
     if (!frames) return;   // being drawn again
+    adopt();
     if (!refused && source() !== frames.from) {
       frames = null;
       refresh();
@@ -202,7 +234,7 @@
 
   function refresh() {
     if (!alive()) { off(); return; }
-    const hidden = document.visibilityState === 'hidden';
+    const hidden = behind || document.visibilityState === 'hidden';
     if (!hidden && kind === 'answer') seen = answer;
     const on = hidden && (kind === 'working' || (kind === 'answer' && answer !== seen));
     if (!on) { off(); return; }
@@ -231,9 +263,10 @@
   });
 
   FSB.tabGlow = {
-    /** What the bar holds in this tab: 'working', 'answer' or null, and which answer. */
-    set(next, id) {
+    /** What the bar holds in this tab: 'working', 'answer' or null, which answer, and whether the user is on another tab. */
+    set(next, id, isBehind) {
       kind = next === 'working' || next === 'answer' ? next : null;
+      behind = isBehind === true;
       answer = kind === 'answer' ? String(id || '') : '';
       refresh();
     },
