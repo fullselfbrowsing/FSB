@@ -1432,6 +1432,51 @@ test('a spoken sentence reaches the task that works, and leaves the box alone', 
   assert.deepStrictEqual(w.calls.find((c) => c.action === 'startAutomation').voice, { open: false }, 'it runs as a spoken task');
 });
 
+test('a spoken task that starts while the user writes leaves the box to them', async () => {
+  const writing = async (over) => {
+    const w = harness(over);
+    const field = await w.frame('field');
+    await w.hu.openBar(TAB);
+    await field.say({ type: 'draft', text: 'Dear Ann, about the inv' });
+    return Object.assign(w, { field, box: () => [w.shown().open, w.shown().field, w.hu.at(TAB).draft] });
+  };
+  const w = await writing();
+  await w.hu.start(TAB, 'so I told', { open: true });
+  assert.deepStrictEqual([w.shown().running, ...w.box()], [true, 'steer', true, 'Dear Ann, about the inv'], 'the next keys would go to the page');
+  assert.ok(w.pushes.every(({ message }) => !message.state || message.state.open), 'and it never closed in between');
+  await w.field.say({ type: 'key' });
+  assert.ok(await w.hu.hold({ tabId: TAB, keyboard: false, stopped: () => false }) >= 600, 'the run waits for their keys');
+  await w.hu.drop(TAB);
+  await w.end({ outcome: 'stopped', stopped: true, reason: 'user_stopped', quiet: true });
+  assert.deepStrictEqual([w.shown().running, ...w.box()], [false, 'ask', true, 'Dear Ann, about the inv'], 'the words were not for FSB: all is as it was');
+
+  const emptied = await writing();
+  await emptied.hu.start(TAB, 'so I told', { open: true });
+  await emptied.field.say({ type: 'draft', text: '' });
+  await emptied.end({ outcome: 'stopped', stopped: true, reason: 'user_stopped', quiet: true });
+  assert.deepStrictEqual(emptied.box(), ['ask', true, ''], 'also when they have just emptied it');
+  const shut = await writing();
+  await shut.hu.start(TAB, 'so I told', { open: true });
+  await shut.hu.closeBar(TAB);
+  await shut.end({ outcome: 'stopped', stopped: true, reason: 'user_stopped', quiet: true });
+  assert.deepStrictEqual([shut.hu.at(TAB).open, shut.hu.at(TAB).draft], [null, 'Dear Ann, about the inv'], 'one they closed meanwhile stays closed');
+
+  const refused = await writing({ replies: { startAutomation: () => ({ success: false, error: 'This page cannot be used.' }) } });
+  assert.strictEqual(await refused.hu.start(TAB, 'open the', { open: true }), false);
+  assert.deepStrictEqual([refused.hu.at(TAB).card, ...refused.box()], [null, 'ask', true, 'Dear Ann, about the inv']);
+
+  const whole = await writing();
+  await whole.hu.say(TAB, 'Open the news.');
+  assert.deepStrictEqual(whole.box(), ['steer', true, 'Dear Ann, about the inv']);
+  await whole.end();
+  assert.deepStrictEqual([whole.hu.at(TAB).card, ...whole.box()], [{ view: 'result' }, 'ask', true, 'Dear Ann, about the inv'], 'the answer comes above it');
+
+  const empty = harness();
+  await empty.hu.openBar(TAB);
+  await empty.hu.start(TAB, 'open the', { open: true });
+  assert.strictEqual(empty.shown().open, null, 'an empty box makes room for the pill');
+});
+
 test('a follow-up that is partly typed runs as a typed one', async () => {
   const w = harness();
   await w.hu.start(TAB, 'find a kettle');

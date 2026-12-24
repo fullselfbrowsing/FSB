@@ -442,6 +442,21 @@ test('after a click by the run, the steer box gets its focus back', async () => 
   assert.strictEqual(focused(), 2);
 });
 
+test('a box that goes on as a task starts over it counts as the steer box the user is in', async () => {
+  const w = makePage();
+  await w.apply(ASK);
+  const field = await w.load('field');
+  field.say({ type: 'focus', on: true });
+  await w.apply(STEER);   // no new focus event: the keyboard never left the box
+  assert.strictEqual(w.frames.filter((one) => one.el.title === 'Task for the autopilot').length, 1, 'the same frame goes on');
+  field.say({ type: 'focus', on: false });   // a click by the run took it
+  const focused = () => field.port.sent.filter((m) => m.type === 'focus').length;
+  const before = focused();
+  w.FSB.headsUp.refocus();
+  w.after(400);
+  assert.strictEqual(focused(), before + 1);
+});
+
 test("another agent's run takes the place of an old answer", async () => {
   const w = makePage();
   await w.apply(done('done'));

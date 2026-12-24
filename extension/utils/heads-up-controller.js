@@ -762,7 +762,7 @@
         setDraft(tabId, joinText(text, st.draft));
         st.returned = 'unread';
       }
-      st.open = openAfter(st);
+      st.open = st.returned || st.open ? 'ask' : null;   // the user may still be in an open box
       typing.delete(tabId);
       deps.status(tabId, { phase: 'ended', reason: 'not_started' });
       return push(tabId).then(() => false);
@@ -804,7 +804,11 @@
       const intent = 'intent_' + randomId();
       const before = { result: st.result, card: st.card };
       st.starting = Object.assign({ id: intent, task: text }, spoken ? { spoken: true, open, before } : {});
-      st.open = null;
+      // Speech may start a task while the user writes: the box stays, or the
+      // next keys would go to the page. The run waits for them (hold).
+      const writing = !!spoken && !!st.open && !!st.draft.trim();
+      st.open = writing ? 'steer' : null;
+      if (writing) typing.set(tabId, { openedAt: now(), keyAt: 0 });
       st.card = null;
       st.result = null;
       st.returned = null;

@@ -359,7 +359,7 @@
       drawCard();
       drawOrbs();
       if (state.open !== was.open) {
-        steered = false;
+        steered = fieldFocused && state.open === 'steer';   // a task can start over a box the user is in
         wantsFocus = !!(state.open && state.field);
         if (wantsFocus) focusField();
       }
