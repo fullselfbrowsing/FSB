@@ -245,10 +245,26 @@ var _lastWriteMs = 0;
 var _lastWriteEndedAt = 0;
 // A test seam as well (module.exports._writeRest).
 var _writeRest = { factor: 10, capMs: 2000 };
+// analytics.js shows the last 30 days and drops older rows when it saves, but
+// it saves only after a call to an AI provider. Without one (MCP use alone)
+// nothing dropped a row, and every call rewrote a longer list.
+var USAGE_ROW_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 function _clock() {
   return (typeof performance !== 'undefined' && performance && typeof performance.now === 'function')
     ? performance.now() : Date.now();
+}
+
+function _withoutExpiredRows(rows, nowMs) {
+  var oldest = nowMs - USAGE_ROW_MAX_AGE_MS;
+  var kept = [];
+  for (var i = 0; i < rows.length; i++) {
+    var row = rows[i];
+    // A row with no usable time is left for analytics.js to judge.
+    var expired = row && typeof row.timestamp === 'number' && isFinite(row.timestamp) && row.timestamp <= oldest;
+    if (!expired) kept.push(row);
+  }
+  return kept;
 }
 
 function _appendRow(storage, row) {
@@ -265,6 +281,7 @@ function _appendRow(storage, row) {
       try {
         var existing = await storage.get([FSB_USAGE_DATA_KEY]);
         var arr = (existing && Array.isArray(existing[FSB_USAGE_DATA_KEY])) ? existing[FSB_USAGE_DATA_KEY] : [];
+        arr = _withoutExpiredRows(arr, Date.now());
         for (var i = 0; i < rows.length; i++) arr.push(rows[i]);
         var write = {};
         write[FSB_USAGE_DATA_KEY] = arr;

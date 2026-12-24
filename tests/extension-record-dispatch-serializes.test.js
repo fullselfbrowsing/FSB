@@ -283,6 +283,28 @@ function installChromeStub(shim) {
     passAssert(Date.now() - capped < 150, 'the rest never exceeds its cap (' + (Date.now() - capped) + ' ms)');
   }
 
+  // --- Section 4: rows past 30 days leave with the next write --------------
+  console.log('\n--- Section 4: rows older than 30 days are dropped on a write ---');
+  {
+    const m = freshRequire();
+    const shim = makeRacyShim();
+    installChromeStub(shim);
+    m._setStorageShim(shim);
+    const day = 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    shim._store.fsbUsageData = [
+      { source: 'mcp', tool: 'old-mcp', ts: now - 31 * day, timestamp: now - 31 * day },
+      { source: 'ai-provider', model: 'old-model', inputTokens: 5, timestamp: now - 45 * day },
+      { source: 'mcp', tool: 'recent-mcp', ts: now - 29 * day, timestamp: now - 29 * day },
+      { source: 'ai-provider', model: 'recent-model', inputTokens: 5, timestamp: now - day },
+      { source: 'automation', note: 'no time on this row' }
+    ];
+    await m.recordDispatch({ client: 'Claude', tool: 'new', success: true, dispatcher_route: 'tool' });
+    const kept = shim._store.fsbUsageData.map(function (row) { return row.tool || row.model || row.note; });
+    passAssertEqual(kept.join(','), 'recent-mcp,recent-model,no time on this row,new',
+      'rows past 30 days are gone, recent rows and rows with no time stay, the new row is last');
+  }
+
   // --- Summary ------------------------------------------------------------
   console.log('\n--- Summary ---');
   console.log('Total: ' + passed + ' passed, ' + failed + ' failed');
