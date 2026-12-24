@@ -2297,6 +2297,27 @@ class MCPBridgeClient {
     } catch (_e) { /* the icon is presentation-only */ }
   }
 
+  /**
+   * The visual-session tick of a call that ticks after its action ran:
+   * open_tab, switch_tab and a navigate that opens the agent's first tab,
+   * which learn their tab only from the action's result. Nothing more happens
+   * on the tab in such a call, so its answer does not wait for the tick or for
+   * the page recording the tick starts (25 to 35 ms on a new tab). The next
+   * action on the tab waits for both before its own tick, and ticks left
+   * running on one tab run one after another, so their order is what it was.
+   * Resolves once the tick, and the clear of a final call, are done.
+   */
+  _startTabAfterAction(tabId, agentId, payload) {
+    const starts = this._tabStarts || (this._tabStarts = new Map());
+    const run = () => this._recordVisualSessionTickIfPresent(tabId, agentId, payload)
+      .then(() => this._clearVisualSessionIfFinal(tabId, agentId, payload));
+    const started = (starts.get(tabId) || Promise.resolve()).then(run)
+      .catch(() => { /* the lifecycle never fails an action */ })
+      .finally(() => { if (starts.get(tabId) === started) starts.delete(tabId); });
+    starts.set(tabId, started);
+    return started;
+  }
+
   async _recordVisualSessionTickIfPresent(tabId, agentId, payload) {
     if (typeof MCPVisualSessionLifecycleUtils === 'undefined') return;
     if (typeof MCPVisualSessionLifecycleUtils.recordVisualSessionTick !== 'function') return;
@@ -2620,12 +2641,13 @@ class MCPBridgeClient {
         if (resolvedTabId !== null) {
           const recordTarget = await this._resolveMcpSessionRecordTarget(resolvedTabId, dispatched.url);
           this._recordMcpSessionAction(payload, dispatched, resolvedTabId, recordTarget);
-          await this._recordVisualSessionTickIfPresent(resolvedTabId, agentId, payload);
           // Phase 257 -- explicit completion. When the caller marks this
-          // bootstrap call as the final action of the task, clear the visual
-          // session immediately rather than waiting for the 60s sliding-window
-          // timer. Gated by sidecar.isFinal === true inside the helper.
-          await this._clearVisualSessionIfFinal(resolvedTabId, agentId, payload);
+          // bootstrap call as the final action of the task, the visual
+          // session is cleared after its tick rather than by the 60s
+          // sliding-window timer (gated by sidecar.isFinal === true inside
+          // the helper), and the answer waits for that as it always did.
+          const starting = this._startTabAfterAction(resolvedTabId, agentId, payload);
+          if (payload && payload.visualSession && payload.visualSession.isFinal === true) await starting;
         }
       }
       return dispatched;
@@ -2657,8 +2679,8 @@ class MCPBridgeClient {
           if (resolvedTabId !== null) {
             const recordTarget = await this._resolveMcpSessionRecordTarget(resolvedTabId, dispatched.url);
             this._recordMcpSessionAction(payload, dispatched, resolvedTabId, recordTarget);
-            await this._recordVisualSessionTickIfPresent(resolvedTabId, agentId, payload);
-            await this._clearVisualSessionIfFinal(resolvedTabId, agentId, payload);
+            const starting = this._startTabAfterAction(resolvedTabId, agentId, payload);
+            if (payload && payload.visualSession && payload.visualSession.isFinal === true) await starting;
           }
         }
         return dispatched;
@@ -2716,6 +2738,11 @@ class MCPBridgeClient {
     // TIMEOUT-05 ownership-gating-wins: this line is unreachable when
     // resolved.success === false above.
     lapStage('guards');
+    // A tick an earlier open_tab or switch_tab left running on this tab
+    // (_startTabAfterAction) is waited for first, so the tab's ticks and its
+    // recording start keep their order.
+    const tabStarting = this._tabStarts ? this._tabStarts.get(tabId) : null;
+    if (tabStarting) await tabStarting;
     await this._recordVisualSessionTickIfPresent(tabId, agentId, payload);
 
     const routeParams = {
