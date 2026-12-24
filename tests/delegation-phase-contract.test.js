@@ -201,6 +201,8 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/stt-gateway-router.test.js',
   'node tests/server-stt-gateway-boot.test.js',
   'node tests/fsb-transcription.test.js',
+  'node --test tests/voice-models.test.js',
+  'node --test tests/voice-transcribe.test.js',
   'node tests/pi-bundles.test.mjs',
   'node tests/loop-session-store.test.js',
   'node tests/openrouter-sign-in.test.js',
