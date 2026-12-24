@@ -35,7 +35,7 @@ function rig(settings, over) {
     local: area({ ...KEYED, ...settings }), session: area({}), clock: NOW, timers: new Map(), opened: 0, ports: [], tabs: [], fetches: [],
     drafts: { [TAB]: '' }, cards: [], pushes: [],
     // Continuous mode: what the bar was asked, what works in the tab, the model's next answers, the tabs with sound.
-    bar: [], said: [], working: null, last: '', starts: true, takes: true, asks: [], answers: [], loud: []
+    bar: [], said: [], working: null, last: '', reply: '', logs: [], starts: true, takes: true, asks: [], answers: [], loud: []
   };
   let timer = 0;
   const event = () => { const fns = []; return { fns, addListener: (fn) => fns.push(fn), emit: (...args) => fns.forEach((fn) => fn(...args)) }; };
@@ -62,7 +62,7 @@ function rig(settings, over) {
         setDraft: (tabId, text) => { w.drafts[tabId] = text; },
         voiceCard: (tabId, card, options) => { w.cards.push({ tabId, ...card }); w.always = !!(options && options.always); },
         said: (tabId, text) => w.said.push(text),
-        work: () => ({ running: !!w.working, task: w.working || '', last: w.last }),
+        work: () => ({ running: !!w.working, task: w.working || '', last: w.last, end: w.reply, asked: w.reply.endsWith('?') }),
         start: async (tabId, text, spoken) => { w.bar.push(['start', text, spoken.open]); if (w.hold) await w.hold; if (w.starts) w.working = text; return w.starts; },
         heard: async (tabId, words) => { w.bar.push(['heard', words]); return w.takes; },
         drop: async () => { w.bar.push(['drop']); w.working = null; },
@@ -72,6 +72,8 @@ function rig(settings, over) {
       ask: async (want) => { w.asks.push(want); const answer = await w.answers.shift(); return answer === undefined ? new Promise(() => {}) : { ok: answer !== null, text: answer || '' }; },
       models: M, speech: S, hosted: H, openHost: async () => { w.opened += 1; },
       fetchImpl: async (url) => { w.fetches.push(url); throw new TypeError('offline'); },
+      languages: () => ['de', 'en-US'],
+      log: (message, data) => w.logs.push([message, structuredClone(data)]),
       warn: (message, error) => { throw error || new Error(message); },
       now: () => w.clock,
       setTimer: (fn, ms) => { timer += 1; w.timers.set(timer, { fn, ms }); return timer; },
@@ -475,9 +477,95 @@ test('a task that began on words not meant for FSB ends without a trace', async 
   }
   const w = rig(TALK);
   await w.on();
-  await w.begin(1, 'thank you for watching');
+  await w.begin(1, 'open the news');
   await w.end(1, '');
   assert.deepStrictEqual([w.bar.slice(1), w.asks.length], [[['drop']], 0], 'a transcript that was no speech needs no question');
+});
+
+test('"okay" and "thank you" start nothing, steer nothing and are asked about nowhere', async () => {
+  const w = rig(TALK);
+  w.last = 'Find a kettle';
+  w.reply = 'It costs 12 euros.';
+  await w.on();
+  let n = 0;
+  for (const text of ['Okay.', 'Thank you very much.', 'はい', 'Wow.']) {
+    n += 1;
+    await w.begin(n, text);
+    await w.host('speech', { on: false });
+    await w.host('final', { n, text });
+  }
+  w.working = 'Find a kettle';
+  await w.begin(9);
+  await w.host('final', { n: 9, text: 'Yes, okay.' });
+  assert.deepStrictEqual([w.bar, w.asks.length, w.mic()], [[], 0, 'on']);
+});
+
+test('an answer that asks something can be answered with "yes"', async () => {
+  const w = rig(TALK);
+  w.last = 'Book a table';
+  w.reply = 'There is one at 7 and one at 9. Do you want the one at 7?';
+  await w.on();
+  await w.begin(1);
+  await w.end(1, 'Yes.', 'task');
+  assert.deepStrictEqual(w.bar, [['say', 'Yes.', { later: false, note: '' }]]);
+  assert.ok(w.asks[0].text.startsWith('The last task, now ended: Book a table\nHow the answer of FSB to it ended: There is one at 7') && w.asks[0].text.endsWith('\n\nHeard: Yes.'), w.asks[0].text);
+  w.working = 'Yes.';
+  await w.begin(2);
+  await w.end(2, 'Yes.');
+  assert.deepStrictEqual([w.asks.length, w.bar.length], [1, 1], 'a task at work asks nothing');
+});
+
+test("no task starts early on what may be one of Whisper's lines", async () => {
+  const w = rig(TALK);
+  await w.on();
+  await w.begin(1, 'thank you very much');
+  await w.begin(2, "I'm going to");
+  assert.deepStrictEqual(w.bar, []);
+  await w.words(2, "I'm going to need a");
+  assert.deepStrictEqual(w.bar, [['start', "I'm going to need a", true]], 'the next word shows that it is none');
+});
+
+test('the log says what became of each sentence, and holds no word of it', async () => {
+  const w = rig(TALK);
+  await w.on();
+  const sound = { ms: 900, loudMs: 400, pitchedMs: 300, peak: 30, room: -60, noSpeech: 0.01, logprob: -0.2, language: 'english', text: 'kettle' };
+  await w.host('noise', { count: 3, ms: 2000, peak: 12, rough: 0.7, room: -60, heard: 'kettle' });
+  await w.begin(1);
+  await w.end(1, 'Find a kettle.', 'task: kettle', { sound });
+  await w.begin(2);
+  await w.end(2, 'Only the red kettle.', 'steer: red kettle', { sound });
+  await w.begin(3);
+  await w.end(3, 'Okay.', undefined, { sound });
+  await w.begin(4);
+  await w.end(4, '', undefined, { sound: { ...sound, dropped: 'stock' } });
+  await w.begin(5);
+  await w.end(5, 'Kettles.', null, { sound });
+  await w.begin(6);
+  w.voice.stopped(TAB);
+  await w.end(6, 'The blue kettle.', undefined, { sound });
+  await w.begin(7);
+  await w.end(7, '', undefined, { sound, failed: 'timeout' });
+  assert.deepStrictEqual(w.logs[0], ['Voice noise', { session: w.voice.current().id, mode: 'continuous', count: 3, ms: 2000, peak: 12, rough: 0.7, room: -60 }]);
+  assert.deepStrictEqual(w.logs.slice(1).map(([what, data]) => [what, data.n, data.became, data.by]), [
+    ['Voice sentence', 1, 'task', 'model'], ['Voice sentence', 2, 'steer', 'model'], ['Voice sentence', 3, 'ignore', 'rule'], ['Voice sentence', 4, 'ignore', 'rule'],
+    ['Voice sentence', 5, 'steer', 'default'], ['Voice sentence', 6, 'cut', 'rule'], ['Voice sentence', 7, 'ignore', 'rule']
+  ]);
+  const { text, ...numbers } = sound;
+  assert.deepStrictEqual(w.logs[1][1], { session: w.voice.current().id, mode: 'continuous', n: 1, ...numbers, became: 'task', by: 'model' });
+  assert.deepStrictEqual([w.logs[4][1].dropped, w.logs[7][1].failed], ['stock', 'timeout']);
+  assert.ok(!/kettle|okay|red/i.test(JSON.stringify(w.logs)), JSON.stringify(w.logs));
+  const typed = rig();
+  await typed.on();
+  await typed.host('final', { n: 1, text: 'Find a kettle.', sound });
+  await typed.host('final', { n: 2, text: '', sound });
+  assert.deepStrictEqual(typed.logs.map(([, data]) => [data.mode, data.became]), [['dictate', 'text'], ['dictate', 'ignore']]);
+  assert.ok(!/kettle/.test(JSON.stringify(typed.logs)));
+});
+
+test('the microphone is told which languages to expect', async () => {
+  const w = rig(TALK);
+  await w.press();
+  assert.deepStrictEqual(w.sent('start')[0].languages, ['de', 'en-US']);
 });
 
 test('"stop" with nothing at work does nothing', async () => {
@@ -546,7 +634,7 @@ test('sentences are sorted in order, and the next one waits with its early start
   let say = null;
   await noise.on();
   await noise.begin(1);
-  await noise.end(1, 'Hm.', new Promise((resolve) => { say = resolve; }));
+  await noise.end(1, 'So I told her.', new Promise((resolve) => { say = resolve; }));
   await noise.begin(2, 'open the news');
   assert.deepStrictEqual(noise.bar, []);
   say('ignore');
@@ -573,6 +661,7 @@ test('Stop in the bar takes what is being said with it', async () => {
   sorted.voice.stopped(TAB);
   await sorted.ring(2500);
   assert.deepStrictEqual(sorted.bar, [], 'nor does one that was being sorted');
+  assert.deepStrictEqual(sorted.logs.map(([, data]) => [data.became, data.by]), [['cut', 'rule']]);
 });
 
 test('the red square ends it after the last sentence, and five quiet minutes with nothing at work', async () => {

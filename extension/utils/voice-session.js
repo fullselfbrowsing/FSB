@@ -17,7 +17,11 @@
  * the rest is there (ai/agent-loop-pi.js heard). A finished sentence is sorted
  * by one short call to the locked model: a task or a steer, the next task, stop,
  * goodbye, or not meant for FSB. Without an answer it counts as a task or a
- * steer, so nothing said to FSB is lost.
+ * steer, so nothing said to FSB is lost. A sentence of nothing but "okay" or
+ * "thank you" is not even sorted, unless FSB has just asked something.
+ *
+ * What the microphone took for speech, and what became of it, is in the log as
+ * numbers and verdicts. The words never are.
  *
  * One session at a time, tied to its tab. It lives in memory and in
  * chrome.storage.session, because the worker sleeps while nobody speaks and
@@ -33,6 +37,8 @@
  *   openHost()    opens the offscreen document;
  *   ask(want)     one short question to a model (FsbPiLoop.ask);
  *   canAsk        false on builds without the built-in autopilot;
+ *   languages()   what the user may speak: FSB's language and the browser's;
+ *   log(message, data)        an entry in the log;
  *   warn(message, error), now, setTimer, clearTimer.
  *
  * One global: FsbVoice (also module.exports for tests).
@@ -63,15 +69,19 @@
       'next: something else to do once the task at work has ended',
       'stop: the task at work must stop now',
       'bye: the user ends the talk with FSB, such as "goodbye" or "that is all"; the task at work goes on',
-      'ignore: not meant for FSB, or no more than a noise or a filler'
+      'ignore: not meant for FSB, or no more than a noise, a filler, thanks or an "okay"'
     ],
     idle: [
       'task: something FSB should do, find or answer, also when it follows up on the last task',
       'stop: the user takes back what they began to say, such as "never mind"',
       'bye: the user ends the talk with FSB, such as "goodbye" or "that is all"',
-      'ignore: not meant for FSB, or no more than a noise or a filler'
+      'ignore: not meant for FSB, or no more than a noise, a filler, thanks or an "okay" that answers nothing FSB asked'
     ]
   };
+
+  // What the log may hold of a sound: numbers and names, never a word of it.
+  const LOGGED = ['count', 'ms', 'loudMs', 'pitchedMs', 'peak', 'rough', 'room', 'noSpeech', 'logprob', 'language', 'dropped'];
+  const numbers = (sound) => Object.fromEntries(LOGGED.filter((key) => sound && sound[key] !== undefined).map((key) => [key, sound[key]]));
 
   const sortRules = (working) => [
     'FSB is an assistant that works in the web browser of the user, who talks to it through a microphone. You are given one sentence the microphone heard. Speech recognition wrote it down, so a word can be wrong. The user may also be talking to somebody else, or a video may be playing.',
@@ -115,6 +125,12 @@
     let closedIn = null;       // the tab whose pill says that the microphone was closed
 
     const warn = (message, error) => { if (deps.warn) deps.warn(message, error); };
+
+    // What became of a sentence, and who said so: a rule here or in the
+    // offscreen document, the model, or nobody in time (default).
+    function record(s, { n, sound, failed }, became, by) {
+      if (deps.log) deps.log('Voice sentence', { session: s.id, mode: s.mode, n, ...numbers(sound), ...(failed ? { failed } : {}), became, by });
+    }
 
     // Presses and the host's messages take their turn.
     function inTurn(work) {
@@ -346,7 +362,7 @@
       await deps.openHost();
       if (session !== s) return;
       wait(OPEN_MS, () => { if (session === s && s.phase === 'opening') { cancel(); bar.voiceCard(s.tabId, { why: 'mic_failed' }); } });
-      tell({ type: 'start', id: s.id, mode: s.mode, engine });
+      tell({ type: 'start', id: s.id, mode: s.mode, engine, languages: deps.languages ? deps.languages() : [] });
     }
 
     // The words that are left still come; then the host says closed.
@@ -471,7 +487,7 @@
     // With nothing at work, the first words of a sentence start its task.
     function beginEarly(s) {
       const first = speaking;
-      if (!first || first.count < EARLY_WORDS || early || unsorted || busy(s)) return;
+      if (!first || first.count < EARLY_WORDS || speech.mayBeSilence(first.text) || early || unsorted || busy(s)) return;
       const mine = early = { n: first.n, given: first.count, on: false, tail: null };
       mine.tail = (async () => {
         if (await playing(s.tabId)) return;
@@ -502,17 +518,18 @@
     }
 
     // A sentence is over. They are sorted one at a time, in order.
-    function onFinal(s, { n, text, failed }) {
+    function onFinal(s, message) {
+      const { n, text, failed } = message;
       const last = speaking && speaking.n === n ? speaking.text : '';
       if (last) speaking = null;
-      if (n <= s.cut) return;
+      if (n <= s.cut) { record(s, message, 'cut', 'rule'); return; }
       const mine = early && early.n === n ? early : null;
       if (mine) early = null;
       const words = String(text || (failed ? last : '')).trim();
       bar.said(s.tabId, words);
-      if (!words && !mine) return;         // a noise
+      if (!words && !mine) { record(s, message, 'ignore', 'rule'); return; }   // a noise
       unsorted += 1;
-      sorting = sorting.then(() => settle(s, n, words, mine))
+      sorting = sorting.then(() => settle(s, message, words, mine))
         .catch((error) => warn('A spoken sentence was not sorted', error))
         .then(() => {
           unsorted -= 1;
@@ -522,12 +539,14 @@
         });
     }
 
-    async function settle(s, n, words, mine) {
+    async function settle(s, message, words, mine) {
       if (mine) await mine.tail;
       const on = !!mine && mine.on;        // the task began on the first words
       const working = !on && busy(s);
-      const { what, note } = words ? await sort(s, words, working) : { what: 'ignore', note: '' };
-      if (n <= s.cut) return;              // the user pressed Stop meanwhile
+      const { what, note, by } = await sort(s, words, working);
+      const cut = message.n <= s.cut;      // the user pressed Stop meanwhile
+      record(s, message, cut ? 'cut' : what, cut ? 'rule' : by);
+      if (cut) return;
       const mode = session === s;          // it may have ended while this was sorted
       if (what === 'ignore' || what === 'stop' || what === 'bye') {
         if (on) await bar.drop(s.tabId);
@@ -542,18 +561,23 @@
       await bar.say(s.tabId, words, { later: what === 'next', note });
     }
 
+    // What a finished sentence is, and who decided: { what, note, by }.
     async function sort(s, words, working) {
       const work = bar.work(s.tabId);
-      const about = working ? 'The task at work: ' + work.task : work.last ? 'The last task, now ended: ' + work.last : 'No task yet.';
+      if (!words || (speech.isFiller(words) && (working || !work.asked))) return { what: 'ignore', note: '', by: 'rule' };
+      const about = working ? 'The task at work: ' + work.task.slice(0, 500)
+        : !work.last ? 'No task yet.'
+          : 'The last task, now ended: ' + work.last.slice(0, 300) + (work.end ? '\nHow the answer of FSB to it ended: ' + work.end : '');
       let id = null;
       const late = new Promise((resolve) => { id = setTimer(() => resolve(null), SORT_MS); });
       const answer = await Promise.race([late, Promise.resolve(deps.ask({
         providerKey: models.LOOP_PROVIDER, model: models.LOOP_MODEL, apiKey: keys()[models.LOOP_PROVIDER], reasoning: 'off',
-        system: sortRules(working), text: about.slice(0, 600) + '\n\nHeard: ' + words,
+        system: sortRules(working), text: about + '\n\nHeard: ' + words,
         maxTokens: SORT_TOKENS, ms: SORT_MS
       })).catch(() => null)]);
       clearTimer(id);
-      return (answer && answer.ok && readSort(answer.text, working)) || { what: working ? 'steer' : 'task', note: '' };
+      const sorted = answer && answer.ok ? readSort(answer.text, working) : null;
+      return sorted ? Object.assign(sorted, { by: 'model' }) : { what: working ? 'steer' : 'task', note: '', by: 'default' };
     }
 
     /** The user pressed Stop: what they are saying, and what is not sorted yet, was for that task. */
@@ -630,7 +654,11 @@
         case 'idle':
           if (s.mode === 'continuous') onIdle(s);
           return;
+        case 'noise':
+          if (deps.log) deps.log('Voice noise', { session: s.id, mode: s.mode, ...numbers(message) });
+          return;
         case 'final':
+          if (s.mode !== 'continuous') record(s, message, message.text ? 'text' : 'ignore', 'rule');
           if (s.mode === 'continuous') onFinal(s, message);
           else if (message.text) hear(message.n, String(message.text));
           else if (message.failed) s.problem = { why: 'clip_failed' };
