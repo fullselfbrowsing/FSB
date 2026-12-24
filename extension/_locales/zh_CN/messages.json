@@ -1579,6 +1579,9 @@
   "entry_mcp_3": {
     "message": "让你的代理去浏览。它会为你驱动 FSB 的 DOM 引擎。"
   },
+  "entry_watch_setup": {
+    "message": "观看设置教程"
+  },
   "entry_agents_card_name": {
     "message": "在运行常驻代理？"
   },

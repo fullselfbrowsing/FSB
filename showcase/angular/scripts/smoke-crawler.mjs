@@ -50,6 +50,8 @@ const MARKETING_ASSERTIONS = [
     licensedSoftware: (node) => node['@type'] === 'SoftwareApplication' && node.name === 'FSB' },
   { path: '/android',        titleSubstr: 'Android',            canonical: `${PROD_HOST}/android` },
   { path: '/about',          titleSubstr: 'About',              canonical: `${PROD_HOST}/about` },
+  { path: '/videos/nine-agents', titleSubstr: 'Nine agents', canonical: `${PROD_HOST}/videos/nine-agents` },
+  { path: '/videos/onboarding', titleSubstr: 'Connect Cursor', canonical: `${PROD_HOST}/videos/onboarding` },
   { path: '/support',        titleSubstr: 'Support',            canonical: `${PROD_HOST}/support` },
   { path: '/privacy',        titleSubstr: 'Privacy',            canonical: `${PROD_HOST}/privacy` },
   { path: '/release-notes',  titleSubstr: 'Release notes',      canonical: `${PROD_HOST}/release-notes` },

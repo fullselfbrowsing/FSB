@@ -1579,6 +1579,9 @@
   "entry_mcp_3": {
     "message": "에이전트에게 브라우징을 시키면 FSB의 DOM 엔진을 운전합니다."
   },
+  "entry_watch_setup": {
+    "message": "설정 방법 보기"
+  },
   "entry_agents_card_name": {
     "message": "상시 실행 에이전트를 쓰고 있나요?"
   },

@@ -59,6 +59,13 @@
   </picture>
 </a>
 
+<!-- featured-video:start -->
+<a href="https://full-selfbrowsing.com/ja/videos/nine-agents">
+  <img src="showcase/assets/og/nine-agents.jpg" alt="FSB の 9 つのタブの配置図と、Brave でテンプレートを探すエージェント" width="480"><br>
+  <strong>FSB で 9 つのタブを使う 9 つのエージェント</strong> (1:30)
+</a>
+<!-- featured-video:end -->
+
 [Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB とは](#what-is-fsb) · [エージェントを接続](#connect-your-agent) · [FSB を選ぶ理由](#why-fsb) · [最初のタスク](#try-it-in-your-agent) · [アーキテクチャ](#architecture) · [ベンチマーク](#benchmark) · [ブログ](#from-the-blog)
 
 </div>
@@ -111,6 +118,8 @@ Claude Code、Codex、Cursor などの AI エージェントは、ファイル�
     <img src="docs/assets/install-picker-compact-light.svg" alt="インストールコマンドが Claude Code、Claude Desktop、Cursor、VS Code、Antigravity、Codex、OpenCode、Cline の順に切り替わります。">
   </picture>
 </summary>
+
+[36 秒の設定動画を見る](https://full-selfbrowsing.com/ja/videos/onboarding)
 
 <details>
 <summary><strong>Claude Code</strong></summary>
@@ -236,7 +245,7 @@ Grok Bot は同じタスクで FSB と自身のスクリーンショット方式
 
 ```text
 Open FSB’s About page in a new tab.
-Find the demo trailer and give me
+Find the featured demo and give me
 its title and YouTube link.
 ```
 
@@ -248,14 +257,14 @@ its title and YouTube link.
 エージェントが [FSB の About ページ](https://full-selfbrowsing.com/about)を開きます。ブラウザは、両方の読み取りに使うタブ ID を返します。この例では Codex を使います。Claude Code では `Claude`、Cursor では `Cursor` を指定してください。
 
 ```json
-{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the FSB trailer"}
+{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the featured FSB demo"}
 ```
 
 </details>
 <details>
-<summary><strong>トレーラーのタイトルを読む</strong> · <code>get_text</code></summary>
+<summary><strong>デモ動画のタイトルを読む</strong> · <code>get_text</code></summary>
 
-`get_dom_snapshot` でページ上のトレーラーの記事を見つけ、その見出しを読み取ります。両方の例の `42` は、`open_tab` で得たタブ ID に置き換えてください。見出しは **FSB Demo: AI Browser Automation in Chrome** です。
+`get_dom_snapshot` でページ上のデモ動画の記事を見つけ、その見出しを読み取ります。両方の例の `42` は、`open_tab` で得たタブ ID に置き換えてください。見出しは **Nine agents in nine tabs with FSB** です。
 
 ```json
 {"tab_id":42,"selector":".video-demo-copy h3"}
@@ -265,10 +274,10 @@ its title and YouTube link.
 <details>
 <summary><strong>視聴リンクを取り出す</strong> · <code>get_attribute</code></summary>
 
-ページ上のリンクのラベルは **Watch on YouTube** です。その `href` を読み取ると、Chrome でリンクをたどったときと同じリンク先が返ります。[トレーラーを見る](https://www.youtube.com/watch?v=osNHSquClo0)
+ページ上のリンクのラベルは **Watch on YouTube** です。その `href` を読み取ると、Chrome でリンクをたどったときと同じリンク先が返ります。[デモ動画を見る](https://www.youtube.com/watch?v=1rHZUAl3YYM)
 
 ```json
-{"tab_id":42,"selector":".video-demo-copy a","attribute":"href"}
+{"tab_id":42,"selector":".video-demo-copy .video-watch","attribute":"href"}
 ```
 
 </details>

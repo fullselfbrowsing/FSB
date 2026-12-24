@@ -59,6 +59,13 @@
   </picture>
 </a>
 
+<!-- featured-video:start -->
+<a href="https://full-selfbrowsing.com/ko/videos/nine-agents">
+  <img src="showcase/assets/og/nine-agents.jpg" alt="FSB의 탭 9개 배치도와 Brave에서 템플릿을 살펴보는 에이전트" width="480"><br>
+  <strong>FSB로 탭 9개에서 작업하는 에이전트 9개</strong> (1:30)
+</a>
+<!-- featured-video:end -->
+
 [Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB란?](#what-is-fsb) · [에이전트 연결하기](#connect-your-agent) · [FSB를 쓰는 이유](#why-fsb) · [첫 작업](#try-it-in-your-agent) · [아키텍처](#architecture) · [벤치마크](#benchmark) · [블로그](#from-the-blog)
 
 </div>
@@ -111,6 +118,8 @@ Claude Code, Codex, Cursor 같은 AI 에이전트는 파일과 코드, 그리고
     <img src="docs/assets/install-picker-compact-light.svg" alt="설치 명령이 Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode 및 Cline 순서로 바뀝니다.">
   </picture>
 </summary>
+
+[36초 설정 영상 보기](https://full-selfbrowsing.com/ko/videos/onboarding)
 
 <details>
 <summary><strong>Claude Code</strong></summary>
@@ -236,7 +245,7 @@ Grok Bot이 같은 작업에서 FSB와 자체 스크린샷 브라우저를 비�
 
 ```text
 Open FSB’s About page in a new tab.
-Find the demo trailer and give me
+Find the featured demo and give me
 its title and YouTube link.
 ```
 
@@ -248,14 +257,14 @@ its title and YouTube link.
 에이전트가 [FSB 소개 페이지](https://full-selfbrowsing.com/about)를 엽니다. 브라우저는 이후 두 번의 읽기에 쓸 탭 ID를 반환합니다. 이 예시는 Codex를 사용합니다. Claude Code에서는 `Claude`, Cursor에서는 `Cursor`를 사용하세요.
 
 ```json
-{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the FSB trailer"}
+{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the featured FSB demo"}
 ```
 
 </details>
 <details>
-<summary><strong>예고편 제목 읽기</strong> · <code>get_text</code></summary>
+<summary><strong>데모 영상 제목 읽기</strong> · <code>get_text</code></summary>
 
-`get_dom_snapshot`으로 페이지에서 예고편 항목을 찾은 다음 그 제목을 읽으세요. 두 예시의 `42`를 `open_tab`이 반환한 탭 ID로 바꾸세요. 제목은 **FSB Demo: AI Browser Automation in Chrome**입니다.
+`get_dom_snapshot`으로 페이지에서 데모 영상 항목을 찾은 다음 그 제목을 읽으세요. 두 예시의 `42`를 `open_tab`이 반환한 탭 ID로 바꾸세요. 제목은 **Nine agents in nine tabs with FSB**입니다.
 
 ```json
 {"tab_id":42,"selector":".video-demo-copy h3"}
@@ -265,10 +274,10 @@ its title and YouTube link.
 <details>
 <summary><strong>시청 링크 확인하기</strong> · <code>get_attribute</code></summary>
 
-페이지에 표시된 이 링크의 이름은 **Watch on YouTube**입니다. 링크의 `href`를 읽으면 Chrome에서 링크를 따라갈 때와 같은 대상이 반환됩니다. [예고편 보기](https://www.youtube.com/watch?v=osNHSquClo0)
+페이지에 표시된 이 링크의 이름은 **Watch on YouTube**입니다. 링크의 `href`를 읽으면 Chrome에서 링크를 따라갈 때와 같은 대상이 반환됩니다. [데모 영상 보기](https://www.youtube.com/watch?v=1rHZUAl3YYM)
 
 ```json
-{"tab_id":42,"selector":".video-demo-copy a","attribute":"href"}
+{"tab_id":42,"selector":".video-demo-copy .video-watch","attribute":"href"}
 ```
 
 </details>

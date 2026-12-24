@@ -1579,6 +1579,9 @@
   "entry_mcp_3": {
     "message": "Demandez à votre agent de naviguer. Il pilote le moteur DOM de FSB pour vous."
   },
+  "entry_watch_setup": {
+    "message": "Voir la configuration"
+  },
   "entry_agents_card_name": {
     "message": "Vous utilisez un agent toujours actif ?"
   },

@@ -59,6 +59,13 @@
   </picture>
 </a>
 
+<!-- featured-video:start -->
+<a href="https://full-selfbrowsing.com/vi/videos/nine-agents">
+  <img src="showcase/assets/og/nine-agents.jpg" alt="Sơ đồ chín thẻ của FSB bên cạnh một tác nhân đang duyệt mẫu trong Brave" width="480"><br>
+  <strong>Chín tác nhân trong chín thẻ với FSB</strong> (1:30)
+</a>
+<!-- featured-video:end -->
+
 [Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB là gì?](#what-is-fsb) · [Kết nối tác nhân](#connect-your-agent) · [Vì sao chọn FSB?](#why-fsb) · [Tác vụ đầu tiên](#try-it-in-your-agent) · [Kiến trúc](#architecture) · [Đánh giá hiệu năng](#benchmark) · [Blog](#from-the-blog)
 
 </div>
@@ -111,6 +118,8 @@ Cài [FSB từ Chrome Web Store](https://chromewebstore.google.com/detail/fsb/ba
     <img src="docs/assets/install-picker-compact-light.svg" alt="Hình minh họa lần lượt hiển thị lệnh cài đặt cho Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode và Cline.">
   </picture>
 </summary>
+
+[Xem cách thiết lập trong 36 giây](https://full-selfbrowsing.com/vi/videos/onboarding)
 
 <details>
 <summary><strong>Claude Code</strong></summary>
@@ -236,7 +245,7 @@ Grok Bot đã cho FSB và trình duyệt dựa trên ảnh chụp màn hình c�
 
 ```text
 Open FSB’s About page in a new tab.
-Find the demo trailer and give me
+Find the featured demo and give me
 its title and YouTube link.
 ```
 
@@ -248,14 +257,14 @@ Tác nhân cần đọc hai thông tin trên trang, gồm một tiêu đề và 
 Tác nhân mở [trang giới thiệu FSB](https://full-selfbrowsing.com/vi/about). Trình duyệt trả về mã thẻ để dùng cho cả hai lần đọc. Ví dụ này dùng Codex. Hãy dùng `Claude` cho Claude Code hoặc `Cursor` cho Cursor.
 
 ```json
-{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the FSB trailer"}
+{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the featured FSB demo"}
 ```
 
 </details>
 <details>
 <summary><strong>Đọc tiêu đề video giới thiệu</strong> · <code>get_text</code></summary>
 
-Dùng `get_dom_snapshot` để tìm bài chứa video giới thiệu rồi đọc tiêu đề. Trong cả hai ví dụ, thay `42` bằng mã thẻ do `open_tab` trả về. Tiêu đề là **FSB Demo: AI Browser Automation in Chrome**.
+Dùng `get_dom_snapshot` để tìm bài chứa video giới thiệu rồi đọc tiêu đề. Trong cả hai ví dụ, thay `42` bằng mã thẻ do `open_tab` trả về. Tiêu đề là **Nine agents in nine tabs with FSB**.
 
 ```json
 {"tab_id":42,"selector":".video-demo-copy h3"}
@@ -265,10 +274,10 @@ Dùng `get_dom_snapshot` để tìm bài chứa video giới thiệu rồi đọ
 <details>
 <summary><strong>Lấy liên kết xem video</strong> · <code>get_attribute</code></summary>
 
-Liên kết trên trang có nhãn **Watch on YouTube**. Thuộc tính `href` trả về đúng địa chỉ mà Chrome sẽ mở khi bạn nhấp vào liên kết. [Xem video giới thiệu](https://www.youtube.com/watch?v=osNHSquClo0)
+Liên kết trên trang có nhãn **Watch on YouTube**. Thuộc tính `href` trả về đúng địa chỉ mà Chrome sẽ mở khi bạn nhấp vào liên kết. [Xem video giới thiệu](https://www.youtube.com/watch?v=1rHZUAl3YYM)
 
 ```json
-{"tab_id":42,"selector":".video-demo-copy a","attribute":"href"}
+{"tab_id":42,"selector":".video-demo-copy .video-watch","attribute":"href"}
 ```
 
 </details>

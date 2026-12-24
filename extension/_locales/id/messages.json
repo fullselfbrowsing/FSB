@@ -1579,6 +1579,9 @@
   "entry_mcp_3": {
     "message": "Minta agen Anda menjelajahi web. Agen akan mengendalikan mesin DOM FSB untuk Anda."
   },
+  "entry_watch_setup": {
+    "message": "Lihat cara penyiapan"
+  },
   "entry_agents_card_name": {
     "message": "Menjalankan agen yang selalu aktif?"
   },

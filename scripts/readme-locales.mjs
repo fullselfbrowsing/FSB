@@ -85,6 +85,25 @@ const posts = order.map(name => {
 
 const localSite = locale => `${SITE}${SUBPATHS[locale] ? `/${SUBPATHS[locale]}` : ''}`;
 
+const videos = JSON.parse(read('showcase/angular/src/app/core/seo/videos.json'));
+
+export function videoLinks(locale, copy) {
+  const demo = videos.nineAgents;
+  const title = message(locale, 'nineAgents.meta.title');
+  const alt = message(locale, 'nineAgents.og.imageAlt');
+  const duration = Math.floor(demo.durationSeconds / 60) + ':' + String(demo.durationSeconds % 60).padStart(2, '0');
+  const thumbnail = 'showcase' + new URL(demo.thumbnailUrl).pathname;
+  return {
+    demo: [
+      `<a href="${localSite(locale)}${demo.path}">`,
+      `  <img src="${thumbnail}" alt="${alt}" width="480"><br>`,
+      `  <strong>${title}</strong> (${duration})`,
+      '</a>',
+    ].join('\n'),
+    setup: `[${copy.watchSetup.replace('{seconds}', videos.onboarding.durationSeconds)}](${localSite(locale)}${videos.onboarding.path})`,
+  };
+}
+
 export function blogCards(locale) {
   return posts.map(post => `- **[${message(locale, post.title)}](${localSite(locale)}${post.path})**<br>${message(locale, post.dek)}`).join('\n');
 }
@@ -101,6 +120,7 @@ export function researchCallout(locale) {
 const ENGLISH = {
   languageSummary: 'The extension, website, and README are available in {count} languages.',
   installLabel: 'One command. Pick your agent.',
+  watchSetup: 'Watch the {seconds}-second setup',
   pickerAlt: 'The install command cycles through {clients}.',
   claudeCode: 'Restart Claude Code, open `/mcp`, and look for `fsb`. Or install the [Full Self Browsing plugin](https://github.com/fullselfbrowsing/fsb-claude-plugin), which adds the FSB skill with a pinned server: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. Use one or the other.',
   codex: 'Start a fresh Codex session. In the CLI, open `/mcp` and find `fsb`.',

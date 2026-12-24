@@ -61,6 +61,13 @@
   </picture>
 </a>
 
+<!-- featured-video:start -->
+<a href="https://full-selfbrowsing.com/ar/videos/nine-agents">
+  <img src="showcase/assets/og/nine-agents.jpg" alt="خريطة علامات التبويب التسع في FSB بجانب وكيل يتصفّح القوالب في Brave" width="480"><br>
+  <strong>تسعة وكلاء في تسع علامات تبويب مع FSB</strong> (1:30)
+</a>
+<!-- featured-video:end -->
+
 [سوق Chrome الإلكتروني](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [ما هو FSB؟](#what-is-fsb) · [ربط الوكيل](#connect-your-agent) · [لماذا FSB؟](#why-fsb) · [المهمة الأولى](#try-it-in-your-agent) · [البنية](#architecture) · [اختبار الأداء](#benchmark) · [المدونة](#from-the-blog)
 
 </div>
@@ -113,6 +120,8 @@
     <img src="docs/assets/install-picker-compact-light.svg" alt="يعرض الرسم بالتتابع أوامر التثبيت لكل من Claude Code وClaude Desktop وCursor وVS Code وAntigravity وCodex وOpenCode وCline.">
   </picture>
 </summary>
+
+[شاهد خطوات الإعداد في 36 ثانية](https://full-selfbrowsing.com/ar/videos/onboarding)
 
 <details>
 <summary><strong>Claude Code</strong></summary>
@@ -238,7 +247,7 @@ npx -y fsb-mcp-server@latest install --all
 
 ```text
 Open FSB’s About page in a new tab.
-Find the demo trailer and give me
+Find the featured demo and give me
 its title and YouTube link.
 ```
 
@@ -250,14 +259,14 @@ its title and YouTube link.
 يفتح الوكيل [صفحة التعريف بـ FSB](https://full-selfbrowsing.com/ar/about). يعيد المتصفح معرّف علامة تبويب يُستخدم في عمليتي القراءة. يستخدم المثال Codex. اكتب `Claude` عند استخدام Claude Code أو `Cursor` عند استخدام Cursor.
 
 ```json
-{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the FSB trailer"}
+{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the featured FSB demo"}
 ```
 
 </details>
 <details>
-<summary><strong>قراءة عنوان الفيديو التعريفي</strong> · <code>get_text</code></summary>
+<summary><strong>قراءة عنوان العرض التوضيحي</strong> · <code>get_text</code></summary>
 
-استخدم `get_dom_snapshot` لتحديد موضع المقال الذي يتضمن الفيديو، ثم اقرأ عنوانه. استبدل `42` في المثالين بالمعرّف الذي أعاده `open_tab`. عنوان الفيديو هو **FSB Demo: AI Browser Automation in Chrome**.
+استخدم `get_dom_snapshot` لتحديد موضع المقال الذي يتضمن الفيديو، ثم اقرأ عنوانه. استبدل `42` في المثالين بالمعرّف الذي أعاده `open_tab`. عنوان الفيديو هو **Nine agents in nine tabs with FSB**.
 
 ```json
 {"tab_id":42,"selector":".video-demo-copy h3"}
@@ -267,10 +276,10 @@ its title and YouTube link.
 <details>
 <summary><strong>إظهار رابط المشاهدة</strong> · <code>get_attribute</code></summary>
 
-يظهر الرابط على الصفحة باسم **Watch on YouTube**. تعيد قراءة السمة `href` الوجهة نفسها التي تنفتح عند النقر على الرابط في Chrome. [شاهد الفيديو](https://www.youtube.com/watch?v=osNHSquClo0)
+يظهر الرابط على الصفحة باسم **Watch on YouTube**. تعيد قراءة السمة `href` الوجهة نفسها التي تنفتح عند النقر على الرابط في Chrome. [شاهد الفيديو](https://www.youtube.com/watch?v=1rHZUAl3YYM)
 
 ```json
-{"tab_id":42,"selector":".video-demo-copy a","attribute":"href"}
+{"tab_id":42,"selector":".video-demo-copy .video-watch","attribute":"href"}
 ```
 
 </details>

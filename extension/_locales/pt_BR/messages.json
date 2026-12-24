@@ -1579,6 +1579,9 @@
   "entry_mcp_3": {
     "message": "Peça que seu agente navegue. Ele controla o mecanismo DOM do FSB para você."
   },
+  "entry_watch_setup": {
+    "message": "Ver configuração"
+  },
   "entry_agents_card_name": {
     "message": "Usa um agente que fica sempre ativo?"
   },

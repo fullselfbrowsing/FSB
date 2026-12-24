@@ -58,6 +58,8 @@ const ROUTE_TABLE = [
   { path: '', componentDir: 'pages/home', shellless: false, outOfScope: null },
   { path: 'android', componentDir: 'pages/android', shellless: false, outOfScope: null },
   { path: 'about', componentDir: 'pages/about', shellless: false, outOfScope: null },
+  { path: 'videos/nine-agents', componentDir: 'pages/video', shellless: false, outOfScope: null },
+  { path: 'videos/onboarding', componentDir: 'pages/video', shellless: false, outOfScope: null },
   { path: 'privacy', componentDir: 'pages/privacy', shellless: false, outOfScope: null },
   { path: 'release-notes', componentDir: 'pages/release-notes', shellless: false, outOfScope: null },
   { path: 'support', componentDir: 'pages/support', shellless: false, outOfScope: null },

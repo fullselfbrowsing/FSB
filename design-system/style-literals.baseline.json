@@ -181,8 +181,14 @@
       "fontFamily": 0,
       "tokenForks": 0
     },
+    "showcase/angular/src/app/pages/stats/chart-explorer.component.scss": {
+      "colors": 0,
+      "zIndex": 0,
+      "fontFamily": 0,
+      "tokenForks": 0
+    },
     "showcase/angular/src/app/pages/stats/stats-page.component.scss": {
-      "colors": 3,
+      "colors": 2,
       "zIndex": 0,
       "fontFamily": 0,
       "tokenForks": 0
@@ -193,10 +199,22 @@
       "fontFamily": 0,
       "tokenForks": 0
     },
+    "showcase/angular/src/app/pages/video/video-page.component.scss": {
+      "colors": 0,
+      "zIndex": 0,
+      "fontFamily": 0,
+      "tokenForks": 0
+    },
     "showcase/angular/src/styles.scss": {
       "colors": 2,
       "zIndex": 0,
       "fontFamily": 6,
+      "tokenForks": 0
+    },
+    "showcase/angular/src/styles/_nav-cue.scss": {
+      "colors": 0,
+      "zIndex": 0,
+      "fontFamily": 0,
       "tokenForks": 0
     },
     "showcase/angular/src/styles/assistant.scss": {

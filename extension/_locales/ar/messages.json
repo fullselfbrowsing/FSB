@@ -1579,6 +1579,9 @@
   "entry_mcp_3": {
     "message": "اطلب من وكيلك التصفّح. سيتولّى تشغيل محرك DOM في FSB نيابةً عنك."
   },
+  "entry_watch_setup": {
+    "message": "شاهد خطوات الإعداد"
+  },
   "entry_agents_card_name": {
     "message": "هل تشغّل وكيلًا يعمل باستمرار؟"
   },

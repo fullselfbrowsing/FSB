@@ -4,7 +4,7 @@ Status: current. The wordmark moved to one shared sheet with inline Poppins face
 
 The marketing, docs and research site: an Angular app under `showcase/angular`, dark first, one orange accent, four depth pages whose sections are planes along the z axis, and a privacy page with the same chrome that scrolls flat. An assistant answers questions on the English pages.
 
-Home lists [supported agents](https://full-selfbrowsing.com/#works-with) and their install commands. The [first-task walkthrough](../../mcp/README.md#try-your-first-task) reads the trailer heading and watch URL from the About page.
+Home lists [supported agents](https://full-selfbrowsing.com/#works-with) and their install commands. The [first-task walkthrough](../../mcp/README.md#try-your-first-task) reads the featured video heading and watch URL from the About page. The homepage demo button and the installation FAQ lead to dedicated watch pages. Both use the standard site shell and a single privacy-enhanced YouTube player.
 
 The About page and the extension Memory tab use the **FSB Verified** heading and checkmark for the same tested sites, categories and task examples. Expanded nodes use public service names. Hover or search to see the recorded hostname. [Site labels](../decisions/0040-tested-site-names.md) · [Tested sites](../decisions/0039-tested-sites.md)
 
@@ -18,7 +18,7 @@ The About page and the extension Memory tab use the **FSB Verified** heading and
 | Family | Routes | Chrome |
 |---|---|---|
 | Depth (`data: { depth }`) | `/`, `/android`, `/about`, `/privacy`, `/support` | Shell nav without links, the nav cue at the bottom edge, the plane rail, and a closing site-index plane instead of the footer. `/privacy` scrolls flat inside that chrome |
-| Flat | `/release-notes`, `/sitemaps`, `/legal` | Shell nav with wordmark, links and a menu button at 768px and below, and the shell footer |
+| Flat | `/videos/nine-agents`, `/videos/onboarding`, `/release-notes`, `/sitemaps`, `/legal` | Shell nav with wordmark, links and a menu button at 768px and below, and the shell footer |
 | Shellless (`data: { shellless: true }`) | `/stats`, `/lattice`, `/concierge`, `/phantom-stream`, `/prometheus` | Their own chrome; the shell draws no nav and no footer |
 
 ## Palette and tokens
@@ -135,6 +135,8 @@ A bar at the bottom of the page answers questions from this website and the guid
 
 - **Flat pages** keep the classic shell: wordmark, links, menu button and footer. [`release-notes-page.component.html`](../../showcase/angular/src/app/pages/release-notes/release-notes-page.component.html) ports a design handoff and styles nearly everything inline; its aliases follow the theme.
 - **`/stats`** ([`stats-page.component.html`](../../showcase/angular/src/app/pages/stats/stats-page.component.html)) draws a round back link (`.stats-back-btn`), a fixed glow (`.stats-glow-bg`) and `footer.stats-footer`, which `styles.scss` keeps out of the shared footer layout (`.footer:not(.stats-footer)`).
+- The [Stats view picker](../decisions/0073-stats-view-picker.md) uses the [depth page cue](../../showcase/angular/src/styles/_nav-cue.scss) centered below the chart. Hover, keyboard focus or a tap reveals the other four views above the underlined name. Only the chart dims while the list is open.
+- Stars, Commits and Tokens keep the [range controls and timeline](../decisions/0074-stats-chart-controls.md) visible inside the chart card whenever there is a date range to explore. Only the crosshair and point details appear on hover, keyboard focus or touch. The card, live counters and view picker stay in place. Dates run from left to right in all languages. The globe and Popular chart keep their own interactions.
 - **Research pages.** Lattice and Concierge draw their own `footer.footer`; PhantomStream its own `nav.nav` and footer; Prometheus a `.pr-nav` with a `.pr-back` link and no footer.
 
 ## States

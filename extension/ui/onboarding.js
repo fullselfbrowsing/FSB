@@ -591,6 +591,7 @@
             <div class="ob-mcp-step" data-di="0.57"><span class="n">2</span><span>${escapeHtml(ob('entry_mcp_2a', "FSB writes itself into your agent's MCP config."))}${mcpOnly ? '' : ` <b>${escapeHtml(ob('entry_mcp_2b', '72 tools'))}</b>${escapeHtml(ob('entry_mcp_2c', ', zero manual JSON.'))}`}</span></div>
             <div class="ob-mcp-step" data-di="0.64"><span class="n">3</span><span>${escapeHtml(ob('entry_mcp_3', "Ask your agent to browse. It drives FSB's DOM engine for you."))}</span></div>
           </div>
+          <a class="ob-link ob-setup-video" href="https://youtu.be/a39uVFqV0UI?t=18" target="_blank" rel="noopener" data-di="0.68">${escapeHtml(ob('entry_watch_setup', 'Watch setup'))}</a>
           <a class="ob-claw" href="${AGENTS_PAGE_URL}" target="_blank" rel="noopener" data-di="0.72">
             <span class="ob3-agents-marks" aria-hidden="true">${AGENT_MARKS.map((logo) => `<span class="ob3-agents-mark"><span class="install-glyph ob-lg-${logo}"></span></span>`).join('')}</span>
             <span class="ob-claw-body"><span class="ob-claw-name">${escapeHtml(ob('entry_agents_card_name', 'Running an always-on agent?'))}</span><span class="ob-claw-desc">${escapeHtml(ob('entry_agents_card_desc', 'Grok Bot, Muse, Dots, OpenClaw and Hermes drive FSB over MCP too. See how on the Agents page.'))}</span></span>

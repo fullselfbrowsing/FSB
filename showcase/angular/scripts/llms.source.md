@@ -12,9 +12,9 @@ License: [MIT License](https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE
 2. On that computer run `npx -y fsb-mcp-server@latest install --claude-code`, `npx -y fsb-mcp-server@latest install --codex`, or `npx -y fsb-mcp-server@latest install --cursor`. Use `install --list` to find other supported clients.
 3. Reload the client and check its MCP tools for FSB. Direct tools use the client’s model.
 
-> Open FSB’s About page in a new tab. Find the demo trailer and give me its title and YouTube link.
+> Open FSB’s About page in a new tab. Find the featured demo and give me its title and YouTube link.
 
-On the [About page](https://full-selfbrowsing.com/about), the heading reads **FSB Demo: AI Browser Automation in Chrome**. Its [watch link](https://www.youtube.com/watch?v=osNHSquClo0) comes from the trailer article. [First-task walkthrough](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/README.md#try-your-first-task)
+On the [About page](https://full-selfbrowsing.com/about), the heading reads **Nine agents in nine tabs with FSB**. Its [watch link](https://www.youtube.com/watch?v=1rHZUAl3YYM) comes from the featured demo. [First-task walkthrough](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/README.md#try-your-first-task)
 
 ## Benchmark: Online-Mind2Web
 
@@ -24,7 +24,7 @@ Top 10 agents by average success rate: Hark 97.7%, Navigator (n1.5) 97.3%, ACT-2
 
 ## Docs
 
-- [About](https://full-selfbrowsing.com/about): The official FSB trailer, an interactive knowledge graph of FSB's site intelligence, and a categorized library of the browser actions FSB exposes to agents.
+- [About](https://full-selfbrowsing.com/about): The nine-agent demo, the original trailer, an interactive knowledge graph of FSB's site intelligence, and a categorized library of the browser actions FSB exposes to agents.
 - [FSB for Android](https://full-selfbrowsing.com/android): The Android app that lets the agent on your computer read the screen, tap, type and swipe in the apps on your phone. Setup, what the agent can and cannot do, and the download.
 - [Connect an agent](https://full-selfbrowsing.com/#works-with): Find supported agents and install commands on Home.
 - [Blog](https://full-selfbrowsing.com/blog): Research and field notes on browser automation.
@@ -43,10 +43,17 @@ Top 10 agents by average success rate: Hark 97.7%, Navigator (n1.5) 97.3%, ACT-2
 
 ## Demo Videos
 
-- [FSB Trailer](https://www.youtube.com/watch?v=osNHSquClo0): The official trailer (YouTube title "FSB Demo: AI Browser Automation in Chrome | Full Self-Browsing v0.9.91"), embedded on the About page.
+### Can FSB run several agents in parallel across browser profiles?
 
-More demos on the YouTube channel:
+Yes. [Nine agents in nine tabs with FSB](https://full-selfbrowsing.com/videos/nine-agents) ([YouTube, 1:30](https://www.youtube.com/watch?v=1rHZUAl3YYM)) shows nine agents using separate tabs across two Chrome profiles and one Brave window. They look for templates, icons and fonts for three projects. See the [agent assignments at 0:22](https://www.youtube.com/watch?v=1rHZUAl3YYM&t=22s) and the [tab map at 0:32](https://www.youtube.com/watch?v=1rHZUAl3YYM&t=32s).
 
+### How do I connect Cursor to Chrome with FSB?
+
+[Watch the setup walkthrough](https://full-selfbrowsing.com/videos/onboarding) ([YouTube, 0:36](https://www.youtube.com/watch?v=a39uVFqV0UI)). Install FSB in Chrome and choose Cursor on the [MCP setup screen at 0:18](https://www.youtube.com/watch?v=a39uVFqV0UI&t=18s). Run `npx -y fsb-mcp-server@latest install --cursor` in a terminal, then reload Cursor and check its MCP tools. For all supported clients, see the [`--all` example at 0:30](https://www.youtube.com/watch?v=a39uVFqV0UI&t=30s).
+
+### More videos
+
+- [Original FSB trailer](https://www.youtube.com/watch?v=osNHSquClo0) (0:33), linked from the [About page](https://full-selfbrowsing.com/about#demo-osNHSquClo0).
 - [FSB: E-Commerce Autopilot by Grok 4.1](https://www.youtube.com/watch?v=_iQ4_LSXcTU)
 - [Flight Booking: Powered by Codex MCP](https://www.youtube.com/watch?v=WbpOrFwgGME)
 - [OpenClaw Monitoring Doge Price](https://www.youtube.com/watch?v=PNTGCWGopf8)

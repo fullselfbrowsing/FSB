@@ -1,0 +1,76 @@
+<div class="plot" tabindex="0" role="slider" [attr.aria-label]="label"
+     [attr.aria-describedby]="'chart-keys'" [attr.aria-valuemin]="0"
+     [attr.aria-valuemax]="range.visible.length ? range.visible.length - 1 : 0"
+     [attr.aria-valuenow]="cursor < 0 ? 0 : cursor"
+     [attr.aria-valuetext]="valueText"
+     [class.pannable]="range.span < range.extent" [class.dragging]="gesture?.part === 'plot'"
+     (focus)="focusPlot()" (blur)="cursor = -1" (keydown)="key($event)" (wheel)="wheel($event)"
+     (pointerdown)="down($event, 'plot')" (pointermove)="move($event)"
+     (pointerup)="end($event)" (pointercancel)="end($event)" (lostpointercapture)="end($event)">
+</div>
+<span hidden id="chart-keys" i18n="@@stats.explore.keys">Arrow keys inspect points. Plus and minus zoom. Page Up and Page Down pan. Press 0 to reset.</span>
+@if (!range.visible.length) {
+  <span class="no-points" i18n="@@stats.explore.empty">No data in this range</span>
+}
+@if (range.extent) {
+  <div class="tools" (pointerenter)="cursor = -1">
+    <div class="presets">
+      @for (days of range.presets; track days) {
+        <button type="button" [attr.aria-pressed]="chosen === days" (click)="select(days)">{{ presetName(days) }}</button>
+      }
+      <button type="button" [attr.aria-pressed]="chosen === 'all'" (click)="select('all')">{{ allLabel }}</button>
+    </div>
+    <select class="compact" [attr.aria-label]="rangeLabel" (change)="chooseOption($event)">
+      @if (chosen === 'custom') {
+        <option value="custom" selected disabled>{{ rangeLabel }}</option>
+      }
+      @for (days of range.presets; track days) {
+        <option [value]="days" [selected]="chosen === days">{{ presetName(days) }}</option>
+      }
+      <option value="all" [selected]="chosen === 'all'">{{ allLabel }}</option>
+    </select>
+    <span class="dates" dir="auto">{{ dates }}</span>
+    <div class="actions" dir="ltr">
+      <button type="button" [title]="minusLabel" [attr.aria-label]="minusLabel" [disabled]="range.span >= range.extent"
+              (click)="zoom(2)" [attr.translate]="'no'">−</button>
+      <button type="button" [title]="plusLabel" [attr.aria-label]="plusLabel" [disabled]="range.span <= day"
+              (click)="zoom(0.5)" [attr.translate]="'no'">+</button>
+      <button class="reset" type="button" [title]="resetLabel" [attr.aria-label]="resetLabel"
+              (click)="select('default')" [attr.translate]="'no'">↺</button>
+    </div>
+  </div>
+  <div class="timeline" dir="ltr" (pointerenter)="cursor = -1" (pointermove)="gesture && move($event)" (pointerup)="end($event)"
+       (pointercancel)="end($event)" (lostpointercapture)="end($event)">
+    <span class="small-dates" dir="auto">{{ dates }}</span>
+    <div class="rail">
+      <div class="window" [style.left.%]="100 * (range.start - range.first) / range.extent"
+           [style.width.%]="100 * range.span / range.extent" (pointerdown)="down($event, 'track')"></div>
+      @for (edge of edges; track edge) {
+        <div role="slider" tabindex="0" class="handle" [class.start]="edge === 'start'"
+             [style.left.%]="100 * (range[edge] - range.first) / range.extent"
+             [attr.aria-label]="edge === 'start' ? startLabel : endLabel"
+             [attr.aria-valuemin]="edge === 'start' ? range.first / day : range.start / day + 1"
+             [attr.aria-valuemax]="edge === 'end' ? range.last / day : range.end / day - 1"
+             [attr.aria-valuenow]="range[edge] / day" [attr.aria-valuetext]="date(range[edge])"
+             (keydown)="key($event, edge)" (pointerdown)="down($event, edge)"></div>
+      }
+    </div>
+  </div>
+}
+@if (marker; as m) {
+  <div class="guides" aria-hidden="true" [style.top.px]="m.top" [style.left.px]="m.left"
+       [style.width.px]="m.width" [style.height.px]="m.height">
+    <span class="vertical" [style.left.px]="m.x"></span>
+    <span class="horizontal" [style.top.px]="m.y"></span>
+    <span class="dot" [style.left.px]="m.x" [style.top.px]="m.y"></span>
+    <div class="readout" [style.left.px]="m.x" [style.top.px]="m.y"
+         [style.--offset]="m.offset"
+         [class.before]="m.x > m.width / 2" [class.above]="m.y > m.height / 2">
+      <span>{{ m.date }}</span>
+      <strong>{{ m.value }}</strong>
+      @if (m.note) {
+        <span class="chart-note">{{ m.note }}</span>
+      }
+    </div>
+  </div>
+}

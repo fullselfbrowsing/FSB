@@ -217,7 +217,8 @@ function commitPunchcardLocal(commits) {
   try { html = fs.readFileSync(COMPONENT_HTML_PATH, 'utf8'); } catch { /* swallow */ }
   try { scss = fs.readFileSync(COMPONENT_SCSS_PATH, 'utf8'); } catch { /* swallow */ }
   const setViewStart = src.indexOf('  setView(');
-  const setViewEnd = src.indexOf('  onTabsEnter', setViewStart);
+  // The new view cue has no hover timers. End this block at the selection handler.
+  const setViewEnd = src.indexOf('  selectView(', setViewStart);
   const setViewBlock = setViewStart >= 0 && setViewEnd > setViewStart
     ? src.slice(setViewStart, setViewEnd)
     : '';
@@ -296,11 +297,10 @@ function commitPunchcardLocal(commits) {
       redrawBlock.indexOf("selectedView === 'fsb-active-now'") < redrawBlock.indexOf('this.stopGlobe?.();'),
     'redrawChart() stops the globe before checking whether the globe view is active');
 
-  // tabPulse=false / frozenView=null also appear in the pulseTimer callback,
-  // so this check must anchor on the early-return block specifically.
-  check('stats tabs: reselecting the active view clears pulse/frozen state',
-    /if\s*\(this\.selectedView\s*===\s*id\)\s*\{[^}]*this\.tabPulse\s*=\s*false;[^}]*this\.frozenView\s*=\s*null;[^}]*\}/.test(src),
-    'setView() early-return leaves tabPulse/frozenView sticky');
+  // Closing the cue replaces the former pulse timer and frozen neighbours.
+  check('stats tabs: reselecting the active view closes the view list',
+    /this\.pickerOpen = false;\s*if \(this\.selectedView === id\) return;/.test(setViewBlock),
+    'setView() early-return leaves the picker open');
 
   check('stats charts: constructor failures become a view-scoped Unavailable state',
     /chartRenderErrorView\s*===\s*this\.selectedView/.test(src) &&
@@ -361,21 +361,32 @@ function commitPunchcardLocal(commits) {
       src.includes('reportingUsers > 0') &&
       src.includes('avg/reporting user'),
     'Stats metrics do not use reporting-user denominators');
-  // The headline and chart now share the whole-task series.
-  check('stats token headline and chart use session accounting',
-    src.includes('data.cumulative.tokens') && src.includes('p.session_tokens') &&
-      html.includes('Tokens in FSB-assisted tasks') && !src.includes('tokens_total_lifetime'),
-    'headline or chart still uses browser-call estimates');
+  // Browser-call history belongs only to the chart before the accounting change.
+  const history = fs.readFileSync(path.join(path.dirname(COMPONENT_PATH), '../../core/stats/chart-range.ts'), 'utf8');
+  check('stats token pills stay on whole tasks while the chart preserves pre-change history',
+    src.includes('this.sessionSummary.cumulative.tokens') && src.includes('this.sessionSummary.last_24h.tokens') &&
+      src.includes('tokenChartPoints(this.sessionSummary, this.latestFsbSeries, note)') &&
+      history.includes("TOKEN_CHANGEOVER = '2026-12-14'") && history.includes('day >= TOKEN_CHANGEOVER') &&
+      history.includes('tokenHistory(summary, series?.session_series)') && history.includes('day.session_tokens') &&
+      src.includes('chartNotePlugin(range, tokens.primary)') && src.includes('data: range.visible') &&
+      !/tokens_total_lifetime|tokens_24h/.test(src),
+    'the archive must end at the marked changeover and stay out of the live totals');
+  check('stats Tokens keeps compact pills and the picker directly below the chart',
+    html.includes('>tokens (24h)</span>') &&
+      src.includes('stats.metric.tokensLifetime:tokens`') && src.includes('stats.metric.tokens24h:tokens (24h)`') &&
+      !html.includes('<table') && !scss.includes('.session-token-table'),
+    'the long token headline or breakdown table displaced the compact layout');
   check('stats FSB metrics: agent-days use only the active-v2 history',
     src.includes('agent_days_since_active_v2') &&
       !/formattedFsbAgentDays[\s\S]{0,300}(?:agent_days_lifetime|total_agents_lifetime)/.test(src) &&
       html.includes('>Agent-days</span>'),
     'headline still renders a corrupt lifetime active-agent aggregate');
 
-  check('stats tabs: fan selection restores focus to the disclosure button',
-    /\(click\)="selectFanView\(opt\.id\)"/.test(html) &&
-      /selectFanView\([^)]*\)[\s\S]{0,220}activeViewButton\?\.nativeElement\.focus\(\)/.test(src),
-    'fan option activation can leave focus on a hidden button');
+  // The depth navigation pattern replaces the old two-sided pill picker.
+  check('stats tabs: selection restores focus to the disclosure button',
+    /\(click\)="selectView\(opt\.id\)"/.test(html) &&
+      /selectView\([^)]*\)[^{]*\{[^}]*activeViewButton\?\.nativeElement\.focus\(/.test(src),
+    'view selection can leave focus on a hidden button');
 
   check('stats globe: region values have an accessible fallback list',
     html.includes("[attr.aria-describedby]=\"accessibleGlobeData.length ? 'stats-globe-data' : null\"") &&
@@ -383,18 +394,20 @@ function commitPunchcardLocal(commits) {
       /get\s+accessibleGlobeData\(\)[\s\S]*globeRegionList/.test(src),
     'globe canvas lacks a described region/count list');
 
-  check('stats tabs: grid fallback covers narrow-tablet widths before clipping',
-    /@media\s*\(max-width:\s*8(?:0|1|2)0px\)\s*\{[\s\S]*\.stats-tab-fan-left[\s\S]*grid-template-columns/.test(scss),
-    'fan grid fallback still starts at a phone-only breakpoint');
-  check('stats tabs: both mobile fan rows use a 2/2 grid',
-    /\.stats-tab-fan-left\s+\.stats-tab-fan-track\s*\{\s*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/.test(scss) &&
-      /\.stats-tab-fan-right\s+\.stats-tab-fan-track\s*\{\s*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/.test(scss),
-    'mobile fan rows are not both configured as two equal columns');
-  check('stats tabs: mobile fan labels wrap in flow without truncation',
-    /\.stats-tab-option-layer\s*\{[\s\S]*?display:\s*grid;[\s\S]*?max-height:\s*0;/.test(scss) &&
-      /\.stats-tab-fan-left,\s*\n\s*\.stats-tab-fan-right\s*\{[\s\S]*?position:\s*static;/.test(scss) &&
-      /\.stats-tab-fan-item\s*\{[\s\S]*?overflow:\s*visible;[\s\S]*?overflow-wrap:\s*anywhere;[\s\S]*?text-overflow:\s*clip;[\s\S]*?white-space:\s*normal;/.test(scss),
-    'mobile fan labels can still be clipped at narrow widths or high text zoom');
+  check('stats tabs: current name and underline use the shared showcase cue',
+    scss.includes("@use '../../../styles/nav-cue'") && scss.includes('@include nav-cue.open') &&
+      html.includes('class="fsb-navcue-text">{{ activeViewLabel }}') &&
+      html.includes('class="fsb-navcue-line"') && !scss.includes('.stats-tab-fan'),
+    'the picker lost its shared depth navigation styling');
+  check('stats tabs: only alternate views appear and the closed list is inert',
+    html.includes('@for (opt of otherViews; track opt.id)') &&
+      src.includes('this.views.filter(view => view.id !== this.selectedView)') &&
+      html.includes('[attr.inert]="pickerOpen ? null') && html.includes('[attr.aria-expanded]="pickerOpen"'),
+    'hidden or duplicate options can be reached');
+  check('stats tabs: the list fits narrow screens with wrapping labels and touch targets',
+    scss.includes('max-width: calc(100vw - 3rem)') &&
+      /\.fsb-navcue-list\s*\{[\s\S]*?button\s*\{[^}]*min-height: 44px;[^}]*overflow-wrap: anywhere;/.test(scss),
+    'narrow screens can clip translated view names or shrink touch targets');
   check('stats headline: wrappers are transparent and pills own the chrome',
     /\.stats-tab-metrics,\s*\n\.stats-headline\s*\{[\s\S]*?padding:\s*0;[\s\S]*?border:\s*0;[\s\S]*?background:\s*transparent;/.test(scss) &&
       /\.headline-cell\s*\{[\s\S]*?min-height:\s*2\.25rem;[\s\S]*?padding:\s*0\.35rem\s+0\.7rem;[\s\S]*?border-radius:\s*999px;/.test(scss),

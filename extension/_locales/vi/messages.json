@@ -1579,6 +1579,9 @@
   "entry_mcp_3": {
     "message": "Hãy yêu cầu tác nhân duyệt web. Tác nhân sẽ điều khiển bộ máy DOM của FSB thay bạn."
   },
+  "entry_watch_setup": {
+    "message": "Xem cách thiết lập"
+  },
   "entry_agents_card_name": {
     "message": "Bạn đang chạy một tác nhân hoạt động liên tục?"
   },
