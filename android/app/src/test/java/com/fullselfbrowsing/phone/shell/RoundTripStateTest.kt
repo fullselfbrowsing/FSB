@@ -26,7 +26,8 @@ class RoundTripStateTest {
         HandsetState.answered(null, 0L)
         for (i in 1..10) HandsetState.answered(10L * i, 1_000L * i)
         assertEquals(100L, HandsetState.roundTrip.value)
-        assertEquals((3..10).map { 1_000L * it }, HandsetState.answers.value)
+        // Each beat of the trace is drawn from its own ping, so the time and the ms stay together.
+        assertEquals((3..10).map { Answer(at = 1_000L * it, ms = 10L * it) }, HandsetState.answers.value)
     }
 
     @Test fun aResetClearsBoth() {

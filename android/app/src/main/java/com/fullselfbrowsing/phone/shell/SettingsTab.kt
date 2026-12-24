@@ -92,7 +92,7 @@ private fun storedPriceAs(prefs: SharedPreferences): String? =
  */
 @Composable
 internal fun SettingsTab(status: String, scroll: ScrollState, card: CardState, dial: String?, dialRead: Boolean,
-    roundTrip: Long?, answers: List<Long>, open: (SettingsRoute) -> Unit, scan: () -> Unit) {
+    roundTrip: Long?, answers: List<Answer>, open: (SettingsRoute) -> Unit, scan: () -> Unit) {
     val context = LocalContext.current
     val activity = LocalActivity.current as? ConsentActivity
     // Whether the agent notification, and its Kill, can show. The Notifications switch follows it.

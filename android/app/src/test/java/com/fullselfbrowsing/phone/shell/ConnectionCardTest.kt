@@ -100,12 +100,13 @@ class ConnectionCardTest {
         for (state in CardState.entries - CardState.NotPaired) assertTrue(state.toString(), state.pressable())
     }
 
+    /** The owner's rule (quick task 261223-ryv): paired and not connected, for any reason, is the flat line. */
     @Test fun theTraceFollowsTheState() {
         assertEquals(TraceState.Bound, CardState.Bound.trace())
-        assertEquals(TraceState.Reconnecting, CardState.Reconnecting.trace())
-        assertEquals(TraceState.Disconnected, CardState.Disconnected.trace())
+        for (state in listOf(CardState.Reconnecting, CardState.Disconnected, CardState.FsbOff)) {
+            assertEquals("$state", TraceState.Lost, state.trace())
+        }
         assertEquals(TraceState.Still, CardState.NotPaired.trace())
-        assertEquals(TraceState.Still, CardState.FsbOff.trace())
     }
 
     /** D-15: the 2 s ping is held only while the activity is started, never by a plain DisposableEffect. */

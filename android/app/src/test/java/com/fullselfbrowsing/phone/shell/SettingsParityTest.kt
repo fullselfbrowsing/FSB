@@ -217,10 +217,12 @@ class SettingsParityTest {
         "statusBound" to ("Settings.html" to listOf("border-radius: 50%; background: {}\"></span>")),
     )
 
-    /** The trace's three states: the page each is drawn on, and its base and head names. */
+    /**
+     * The trace's two inks: the page each is drawn on, and its base and head names. `SettingsReconnecting.html`'s grey is
+     * not drawn: the owner's line is red and flat there too (quick task 261223-ryv).
+     */
     private val traces = listOf(
         Triple("Settings.html", "traceBoundBase", "traceBoundHead"),
-        Triple("SettingsReconnecting.html", "traceWaitingBase", "traceWaitingHead"),
         Triple("SettingsDisconnected.html", "traceLostBase", "traceLostHead"),
     )
 

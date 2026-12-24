@@ -9,12 +9,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.math.BigDecimal
+import kotlin.random.Random
 
 /**
  * Holds the connection card's trace to the owner's design (D-16, D-11, D-38): every dot of the static frame against the
- * `M x y h0` dot paths of `Settings.html`, `SettingsReconnecting.html` and `SettingsDisconnected.html` and their Light
- * twins, the masks' values against the check values 13-RESEARCH.md read off the PNG, and the live rule that turns
- * answers into beats at the design's speed.
+ * `M x y h0` dot paths of `Settings.html` and `SettingsDisconnected.html` and their Light twins, the masks' values against
+ * the check values 13-RESEARCH.md read off the PNG, and the live rule that turns answers into beats at the design's speed.
+ * And to their choice of 2026-12-23 (quick task 261223-ryv): the design's beat is what a ping of about 125 ms draws, a
+ * quicker one is lower, wider and smoother, a slower one taller and more frequent, and with no connection the line is flat.
  */
 class ConnectionTraceTest {
     private val html = "design/fsb/settings/html"
@@ -39,6 +41,15 @@ class ConnectionTraceTest {
         Layer(m.groupValues[2], m.groupValues[3].toFloat(), m.groupValues[4].toFloat(), dots)
     }.toList()
 
+    /** The ping that draws the design's own beat. */
+    private val designPing = 125L
+
+    private fun oneAnswer(ms: Long, at: Long = 0L) = listOf(Answer(at, ms))
+
+    /** How many rows above the baseline a beat's main dots reach. */
+    private fun height(beat: List<TraceColumn>): Int =
+        ((TraceModel.BASELINE - beat.minOf { it.main.min() }) / TraceModel.PITCH).toInt()
+
     /** The model's static frame over the design's 92 columns, as (x, y) sets keyed by the layer's stroke width. */
     private fun model(state: TraceState): Map<Float, Set<Pair<Float, Float>>> {
         val main = mutableSetOf<Pair<Float, Float>>()
@@ -46,8 +57,9 @@ class ConnectionTraceTest {
         val faint = mutableSetOf<Pair<Float, Float>>()
         val n = TraceModel.columns(TraceModel.DESIGN_WIDTH)
         assertEquals(92, n)
+        val beats = TraceModel.stillBeats(oneAnswer(designPing))
         for (c in 0 until n) {
-            val column = TraceModel.still(c, state) ?: continue
+            val column = TraceModel.column(c.toLong(), state, beats) ?: continue
             val x = TraceModel.x(c)
             column.main.forEach { main += x to it }
             column.mid.forEach { mid += x to it }
@@ -91,17 +103,19 @@ class ConnectionTraceTest {
         assertEquals(616, dot.findAll(page("Settings.html")).count())
     }
 
-    @Test fun theReconnectingFrameIsTheDesigns() {
-        sameFrame("SettingsReconnecting.html", TraceState.Reconnecting, main = 96, mid = 6, faint = 168)
-    }
-
-    @Test fun theDisconnectedFrameIsTheBaseline() {
-        sameFrame("SettingsDisconnected.html", TraceState.Disconnected, main = 92, mid = 0, faint = 184)
-        for (c in 0 until 92) assertSame(TraceModel.BASELINE_COLUMN, TraceModel.still(c, TraceState.Disconnected))
+    /** Paired and not connected: the design's Disconnected line, flat whatever answers and pings came before it. */
+    @Test fun theLostLineIsFlat() {
+        sameFrame("SettingsDisconnected.html", TraceState.Lost, main = 92, mid = 0, faint = 184)
+        val answers = (0..7).map { Answer(2_000L * it, 100L * it) }
+        val now = TraceModel.beatStart(answers.last().at) + 20
+        for (c in 0 until 92) {
+            assertSame(TraceModel.BASELINE_COLUMN, TraceModel.column(TraceModel.written(c, now, 92), TraceState.Lost, TraceModel.beats(answers)))
+            assertSame(TraceModel.BASELINE_COLUMN, TraceModel.column(c.toLong(), TraceState.Lost, TraceModel.stillBeats(answers)))
+        }
     }
 
     @Test fun theLightPagesUseTheSameDots() {
-        for (name in listOf("Settings", "SettingsReconnecting", "SettingsDisconnected", "SettingsUsb")) {
+        for (name in listOf("Settings", "SettingsDisconnected", "SettingsUsb")) {
             val dark = dotsByLayer("$name.html")
             val light = dotsByLayer("${name}Light.html")
             assertTrue("$name.html has a trace", dark.isNotEmpty())
@@ -172,43 +186,116 @@ class ConnectionTraceTest {
         val start = TraceModel.beatStart(answeredAt)
         assertEquals(1001L, start)
         val now = start + 15
+        val beat = TraceModel.beat(TraceModel.DESIGN_LEVEL)
+        assertEquals(16, beat.size)
+        val beats = TraceModel.beats(oneAnswer(designPing, answeredAt))
+        assertEquals(listOf(start), beats.map { it.start })
         fun columnWrittenAt(step: Long) = Math.floorMod(step, n.toLong()).toInt()
+        fun live(c: Int, step: Long, of: List<TraceBeat> = beats) = TraceModel.column(TraceModel.written(c, step, n), TraceState.Bound, of)
         for (k in 0..15) {
             val c = columnWrittenAt(start + k)
             assertEquals(start + k, TraceModel.written(c, now, n))
-            assertSame("offset $k", TraceModel.BOUND_BEAT[k], TraceModel.live(c, now, n, TraceState.Bound, listOf(start)))
+            assertSame("offset $k", beat[k], live(c, now))
         }
-        assertSame(TraceModel.BASELINE_COLUMN, TraceModel.live(columnWrittenAt(start - 1), now, n, TraceState.Bound, listOf(start)))
+        assertSame(TraceModel.BASELINE_COLUMN, live(columnWrittenAt(start - 1), now))
         // One step on, the pen writes the column after the beat: the baseline.
         val after = columnWrittenAt(start + 16)
         assertEquals(start + 16, TraceModel.written(after, start + 16, n))
-        assertSame(TraceModel.BASELINE_COLUMN, TraceModel.live(after, start + 16, n, TraceState.Bound, listOf(start)))
+        assertSame(TraceModel.BASELINE_COLUMN, live(after, start + 16))
         // The answer's own step still shows nothing: the beat is not drawn before it.
-        assertSame(TraceModel.BASELINE_COLUMN, TraceModel.live(columnWrittenAt(start), start - 1, n, TraceState.Bound, listOf(start)))
+        assertSame(TraceModel.BASELINE_COLUMN, live(columnWrittenAt(start), start - 1))
         // A newer beat over an older one's tail wins.
         val newer = start + 8
-        assertSame(TraceModel.BOUND_BEAT[1], TraceModel.live(columnWrittenAt(newer + 1), now, n, TraceState.Bound, listOf(start, newer)))
+        assertSame(beat[1], live(columnWrittenAt(newer + 1), now, listOf(TraceBeat(start, beat), TraceBeat(newer, beat))))
         // A sweep later the pen has written over the beat.
-        assertSame(TraceModel.BASELINE_COLUMN, TraceModel.live(columnWrittenAt(start + 3), start + 3 + n, n, TraceState.Bound, listOf(start)))
+        assertSame(TraceModel.BASELINE_COLUMN, live(columnWrittenAt(start + 3), start + 3 + n))
     }
 
-    @Test fun reconnectingBeatsWeaklyEveryTwoSecondsWithoutAnAnswer() {
-        val n = 92
-        val beat = 46L * 300 + TraceModel.STATIC_BEATS[0]
-        val now = beat + 4
-        fun at(step: Long) = Math.floorMod(step, n.toLong()).toInt()
-        for (k in 0..4) assertSame(TraceModel.WEAK_BEAT[k], TraceModel.live(at(beat + k), now, n, TraceState.Reconnecting, emptyList()))
-        assertSame(TraceModel.BASELINE_COLUMN, TraceModel.live(at(beat - 1), now, n, TraceState.Reconnecting, emptyList()))
-        assertSame(TraceModel.WEAK_BEAT[0], TraceModel.live(at(beat - TraceModel.GAP), now, n, TraceState.Reconnecting, emptyList()))
-        for (c in 0 until n) assertSame(TraceModel.BASELINE_COLUMN, TraceModel.live(c, now, n, TraceState.Disconnected, listOf(beat)))
+    /** The owner's scale: from calm at 40 ms, through the design's beat, to racing at 400, one step at a time. */
+    @Test fun aSlowerPingBeatsHigherAndMoreOften() {
+        assertEquals(listOf(0, 0, 0, 0, 12, 24, 24, 24), listOf(-5L, 0L, 24L, 40L, 125L, 400L, 3_000L, Long.MAX_VALUE).map(TraceModel::level))
+        for (ms in 1L..1_000L) assertTrue("$ms ms", TraceModel.level(ms) in TraceModel.level(ms - 1)..TraceModel.level(ms - 1) + 1)
+        assertEquals(listOf(1, 1, 2, 2, 3, 3), listOf(40L, 125L, 140L, 250L, 270L, 400L).map { TraceModel.count(TraceModel.level(it)) })
+        assertEquals(listOf(4, 10, 14), listOf(0, 12, 24).map { height(TraceModel.beat(it)) })
+        assertEquals(listOf(30, 16, 14), listOf(0, 12, 24).map { TraceModel.beat(it).size })
+        for (level in 0..TraceModel.LEVELS) {
+            val beat = TraceModel.beat(level)
+            // It leaves the baseline and comes back to it, inside the box and before the answer's next beat.
+            assertNotEquals("level $level", TraceModel.BASELINE_COLUMN, beat.first())
+            assertNotEquals("level $level", TraceModel.BASELINE_COLUMN, beat.last())
+            assertTrue("level $level fits its spacing", beat.size <= TraceModel.GAP / TraceModel.count(level))
+            for (column in beat) {
+                assertTrue("level $level has a gap in its line", column.main.isNotEmpty())
+                for (y in column.main + column.mid + column.faint) assertTrue("level $level: $y", y in TraceModel.y(0)..TraceModel.y(TraceModel.ROWS - 1))
+            }
+            if (level == 0) continue
+            val calmer = TraceModel.beat(level - 1)
+            assertTrue("level $level is no lower", height(beat) >= height(calmer))
+            assertTrue("level $level is no wider", beat.size <= calmer.size)
+            assertTrue("level $level beats no less often", TraceModel.count(level) >= TraceModel.count(level - 1))
+        }
+    }
+
+    /** Up to 40 ms the line rises and falls a row at a time and never dips; the design's beat climbs six rows in one column. */
+    @Test fun aQuickPingIsSmooth() {
+        val calm = TraceModel.beat(TraceModel.level(40))
+        assertSame(calm, TraceModel.beat(TraceModel.level(5)))
+        assertTrue("nothing under the baseline", calm.all { column -> (column.main + column.mid).all { it <= TraceModel.BASELINE } })
+        fun steepest(beat: List<TraceColumn>) = (listOf(TraceModel.BASELINE_COLUMN) + beat + TraceModel.BASELINE_COLUMN)
+            .zipWithNext { a, b -> Math.abs(a.main.min() - b.main.min()) / TraceModel.PITCH }.max()
+        assertEquals(1f, steepest(calm), 0f)
+        assertEquals(6f, steepest(TraceModel.beat(TraceModel.DESIGN_LEVEL)), 0f)
+    }
+
+    /** An answer's beats are spread evenly up to the next answer, and end when no more answers come. */
+    @Test fun anAnswersBeatsFillTheTimeToTheNextAndThenStop() {
+        val start = TraceModel.beatStart(10_000)
+        fun starts(vararg answers: Answer) = TraceModel.beats(answers.toList()).map { it.start - start }
+        assertEquals(listOf(0L), starts(Answer(10_000, 20)))
+        assertEquals(listOf(0L, 23L), starts(Answer(10_000, 200)))
+        assertEquals(listOf(0L, 15L, 30L), starts(Answer(10_000, 500)))
+        // The next answer, two seconds on, starts its own; one that comes early drops the beats that have not started.
+        assertEquals(listOf(0L, 15L, 30L, 46L), starts(Answer(10_000, 500), Answer(12_000, 20)))
+        assertEquals(listOf(0L, 15L, 23L), starts(Answer(10_000, 500), Answer(11_000, 20)))
+        // With no more answers the line is flat before the next would have come.
+        for (ms in listOf(5L, 125L, 200L, 500L)) {
+            val beats = TraceModel.beats(oneAnswer(ms, 10_000))
+            for (at in start + TraceModel.GAP..start + 500) {
+                assertSame("$ms ms, $at", TraceModel.BASELINE_COLUMN, TraceModel.column(at, TraceState.Bound, beats))
+            }
+        }
+        assertTrue(TraceModel.beats(emptyList()).isEmpty())
+        assertTrue(TraceModel.stillBeats(emptyList()).isEmpty())
+        // The picture that stands still has the latest answer's beats where the design has its two.
+        assertEquals(listOf(11L, 57L), TraceModel.stillBeats(listOf(Answer(0, 500), Answer(2_000, 20))).map { it.start })
+        assertEquals(listOf(11L, 26L, 41L, 57L, 72L, 87L), TraceModel.stillBeats(oneAnswer(500)).map { it.start })
+    }
+
+    /** What the pen has drawn stays as it is when the next answer comes, whatever its ping and however early or late. */
+    @Test fun anAnswerNeverRedrawsWhatThePenDrew() {
+        val random = Random(261223)
+        var at = 100_000L
+        var known = emptyList<Answer>()
+        repeat(2_000) {
+            // As HandsetState keeps them: the last eight.
+            val next = (known + Answer(at, random.nextLong(1, 900))).takeLast(8)
+            val drawn = TraceModel.step(at)
+            val before = TraceModel.beats(known)
+            val after = TraceModel.beats(next)
+            for (step in drawn - 110..drawn) {
+                assertSame("step $step", TraceModel.column(step, TraceState.Bound, before), TraceModel.column(step, TraceState.Bound, after))
+            }
+            known = next
+            at += random.nextLong(1_100, 2_900)
+        }
     }
 
     @Test fun stillDrawsNothing() {
-        val beats = listOf(1001L, 1047L)
+        val beats = TraceModel.beats(listOf(Answer(40_000, 24), Answer(42_000, 500)))
         for (n in listOf(92, 95)) for (s in listOf(0L, 1016L, 99_999L)) for (c in 0 until n) {
-            assertNull(TraceModel.live(c, s, n, TraceState.Still, beats))
+            assertNull(TraceModel.column(TraceModel.written(c, s, n), TraceState.Still, beats))
         }
-        for (c in 0 until 92) assertNull(TraceModel.still(c, TraceState.Still))
+        for (c in 0L until 92L) assertNull(TraceModel.column(c, TraceState.Still, TraceModel.stillBeats(oneAnswer(24))))
     }
 
     @Test fun thePenIsTheDesignsSpeed() {
@@ -260,8 +347,7 @@ class ConnectionTraceTest {
     @Test fun theColoursFollowTheState() {
         for (palette in listOf(SettingsPalette.Dark, SettingsPalette.Light)) {
             assertEquals(palette.traceBoundBase to palette.traceBoundHead, traceInk(TraceState.Bound, palette))
-            assertEquals(palette.traceWaitingBase to palette.traceWaitingHead, traceInk(TraceState.Reconnecting, palette))
-            assertEquals(palette.traceLostBase to palette.traceLostHead, traceInk(TraceState.Disconnected, palette))
+            assertEquals(palette.traceLostBase to palette.traceLostHead, traceInk(TraceState.Lost, palette))
             assertNull(traceInk(TraceState.Still, palette))
         }
     }

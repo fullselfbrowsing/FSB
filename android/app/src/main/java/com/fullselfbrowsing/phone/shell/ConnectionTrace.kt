@@ -28,24 +28,30 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
+import kotlin.math.exp
 import kotlin.math.floor
+import kotlin.math.ln
+import kotlin.math.roundToInt
 
 /**
- * What the connection card's trace draws (D-16, D-38):
- * - [Bound]: a 16-column beat for each answered ping, on the baseline;
- * - [Reconnecting]: weak 5-column beats every 2 s, since no pong arrives;
- * - [Disconnected]: the baseline only;
- * - [Still]: not paired, or FSB off with a stored binding. The grid only, and it never ticks.
+ * What the connection card's trace draws (D-16, and the owner's choice of 2026-12-23, quick task 261223-ryv):
+ * - [Bound]: connected. Each answered ping's beats on the baseline, calm for a quick answer and racing for a slow one;
+ * - [Lost]: paired and not connected, whatever the reason. The baseline only, in red: a flat line;
+ * - [Still]: not paired. The grid only, and it never ticks (D-38).
  */
-internal enum class TraceState { Bound, Reconnecting, Disconnected, Still }
+internal enum class TraceState { Bound, Lost, Still }
 
 /** The y of each dot in one column of the trace, by layer, in the design's 322 x 96 box (dp from the box's top). */
 internal data class TraceColumn(val main: List<Float>, val mid: List<Float>, val faint: List<Float>)
 
+/** One beat on the trace: the step at which the pen starts it, and its columns from there. */
+internal class TraceBeat(val start: Long, val columns: List<TraceColumn>)
+
 /**
  * The trace as a pure function of the step, the answers and the state, so the JVM can hold every dot to the design.
- * All numbers are the design's (`design/fsb/settings/html/Settings.html` lines 51-58, and its Reconnecting and
- * Disconnected twins), in dp inside the trace box. 13-RESEARCH.md "The trace" has the tables.
+ * The numbers are the design's (`design/fsb/settings/html/Settings.html` lines 51-58, and its Disconnected twin), in dp
+ * inside the trace box. 13-RESEARCH.md "The trace" has the tables. How a beat follows its ping is the owner's choice of
+ * 2026-12-23: the design draws one beat, and that one is the middle of the scale here, dot for dot ([beat]).
  *
  * - The grid and the dots stand on columns `x = 1.75 + 3.5 c` and rows `y = 6 + 3.5 k`.
  * - Each dot of the design is `M x y h0` with a round cap: a circle whose diameter is the stroke width.
@@ -88,34 +94,46 @@ internal object TraceModel {
     /** A column with no beat: the main dot on the baseline, a faint dot above and below it. */
     val BASELINE_COLUMN = TraceColumn(main = listOf(BASELINE), mid = emptyList(), faint = listOf(55f, 62f))
 
-    /** One answered ping (`Settings.html`): 16 columns, by offset from the beat's first column. */
-    val BOUND_BEAT: List<TraceColumn> = listOf(
-        TraceColumn(main = listOf(55f, 58.5f), mid = emptyList(), faint = emptyList()),
-        TraceColumn(main = listOf(55f), mid = listOf(51.5f), faint = listOf(58.5f)),
-        TraceColumn(main = listOf(51.5f), mid = listOf(55f), faint = emptyList()),
-        TraceColumn(main = listOf(55f, 58.5f), mid = listOf(51.5f), faint = emptyList()),
-        TraceColumn(main = listOf(44.5f, 48f, 51.5f, 55f, 58.5f), mid = listOf(62f), faint = emptyList()),
-        TraceColumn(main = listOf(27f, 30.5f, 34f, 37.5f, 41f, 44.5f), mid = emptyList(), faint = listOf(23.5f, 48f)),
-        TraceColumn(main = listOf(23.5f, 27f, 30.5f, 34f, 37.5f, 41f, 44.5f), mid = emptyList(), faint = listOf(48f)),
-        TraceColumn(main = listOf(44.5f, 48f, 51.5f, 55f, 58.5f, 62f, 65.5f), mid = emptyList(), faint = listOf(69f)),
-        TraceColumn(main = listOf(58.5f, 62f), mid = emptyList(), faint = listOf(55f, 65.5f)),
-        TraceColumn(main = listOf(55f, 58.5f), mid = emptyList(), faint = listOf(51.5f)),
-        TraceColumn(main = listOf(51.5f, 55f), mid = emptyList(), faint = listOf(48f, 58.5f)),
-        TraceColumn(main = listOf(48f, 51.5f), mid = emptyList(), faint = listOf(55f)),
-        TraceColumn(main = listOf(48f), mid = listOf(51.5f), faint = emptyList()),
-        TraceColumn(main = listOf(51.5f), mid = listOf(48f), faint = listOf(55f)),
-        TraceColumn(main = listOf(51.5f, 55f), mid = emptyList(), faint = listOf(58.5f)),
-        TraceColumn(main = listOf(55f, 58.5f), mid = emptyList(), faint = emptyList()),
-    )
+    /** A ping of up to this many ms draws the calmest beat. */
+    const val CALM_MS = 40.0
+    /** A ping of this many ms or more draws the tallest beat. */
+    const val RACING_MS = 400.0
+    /** The steps from the calmest beat to the tallest, so that a small change of the ping changes the beat a little. */
+    const val LEVELS = 24
+    /** The level of the design's own beat, halfway: a ping of about 125 ms. */
+    const val DESIGN_LEVEL = LEVELS / 2
+    /** The last level at which an answer starts two beats, up to about 260 ms. The design's is the last with one. */
+    const val TWO_BEATS_TO = 19
 
-    /** The weak beat while reconnecting (`SettingsReconnecting.html`): 5 columns, by offset. */
-    val WEAK_BEAT: List<TraceColumn> = listOf(
-        TraceColumn(main = listOf(55f, 58.5f), mid = emptyList(), faint = emptyList()),
-        TraceColumn(main = listOf(55f), mid = listOf(51.5f), faint = listOf(58.5f)),
-        TraceColumn(main = listOf(51.5f), mid = listOf(55f), faint = emptyList()),
-        TraceColumn(main = listOf(55f), mid = listOf(51.5f), faint = listOf(58.5f)),
-        TraceColumn(main = listOf(55f, 58.5f), mid = emptyList(), faint = emptyList()),
-    )
+    /**
+     * The design's beat (`Settings.html`) as one curve: x in columns from the beat's first, v in rows above the baseline.
+     * As [columnOf] draws it, it gives the design's 16 columns, every dot in its own layer.
+     */
+    private val CURVE_X = floatArrayOf(-.7f, .5f, 1.5f, 2f, 2.5f, 3.5f, 4f, 4.5f, 5.5f, 5.75f, 6.5f,
+        7.1f, 7.5f, 8.5f, 9.5f, 10.5f, 11.5f, 12f, 12.5f, 13.5f, 14.5f, 15.7f)
+    private val CURVE_V = floatArrayOf(0f, .8f, 1.5f, 1.75f, 1.5f, .25f, -.4f, 3.85f, 9.2f, 9.85f, 3.83f,
+        -2.2f, -1.2f, .2f, 1f, 2f, 2.6f, 2.8f, 2.5f, 1.85f, .85f, 0f)
+
+    /** The calmest beat, against the design's: this much wider, this much of its height, smoothed over this many columns. */
+    private const val CALM_WIDTH = 1.7f
+    private const val CALM_HEIGHT = .95f
+    private const val CALM_SMOOTHING = 2.2f
+    /** The tallest beat, against the design's: this much of its width, which fits three into [GAP], and this much taller. */
+    private const val RACING_WIDTH = .86f
+    private const val RACING_HEIGHT = 1.45f
+
+    /** The smoothing is a Gaussian: how far it reaches, in sigmas, and the points it takes on each side. */
+    private const val REACH = 2.2f
+    private const val REACH_POINTS = 8
+
+    /** The points at which [columnOf] reads the curve across one column. */
+    private const val SAMPLES = 16
+    /** How far a dot may be, in rows, from the rows the curve runs through in its column, for each layer. */
+    private const val MAIN_WITHIN = .5f
+    private const val MID_WITHIN = .7f
+    private const val FAINT_WITHIN = 1.1f
+    /** The baseline's row, counted from the top: [BASELINE] is `y(15)`. */
+    private const val BASELINE_ROW = 15
 
     /** The columns where the design's static frame starts its two beats: 11 and 57, [GAP] apart. */
     val STATIC_BEATS: List<Int> = listOf(11, 57)
@@ -168,56 +186,106 @@ internal object TraceModel {
     /** The step at which the pen last wrote column [c], as of [step]. */
     fun written(c: Int, step: Long, n: Int): Long = step - Math.floorMod(step - c, n.toLong())
 
+    /** Where a ping of [ms] stands from calm, 0, to racing, [LEVELS]. By ratio: 40 to 80 ms is as far as 200 to 400. */
+    fun level(ms: Long): Int =
+        (LEVELS * ln(ms.coerceAtLeast(1) / CALM_MS) / ln(RACING_MS / CALM_MS)).roundToInt().coerceIn(0, LEVELS)
+
+    /** How many beats an answer at [level] starts within [GAP]: the design's one, then two, then three. */
+    fun count(level: Int): Int = if (level <= DESIGN_LEVEL) 1 else if (level <= TWO_BEATS_TO) 2 else 3
+
+    /** The beats built so far, by level. Only the main thread asks for them. */
+    private val built = arrayOfNulls<List<TraceColumn>>(LEVELS + 1)
+
     /**
-     * Column [c]'s dots at [step] in a box of [n] columns, or null when the trace draws no dots ([TraceState.Still]).
-     * The column shows what the pen wrote into it at [written]:
-     * - [TraceState.Bound]: offset k of [BOUND_BEAT] when that step is k after one of [beatStarts], the newest beat
-     *   winning, otherwise the baseline;
-     * - [TraceState.Reconnecting]: offset k of [WEAK_BEAT] when that step minus k falls on the design's first beat
-     *   column within every [GAP] steps, so a weak beat every 2 s with no answer needed;
-     * - [TraceState.Disconnected]: the baseline.
+     * The columns of one beat at [level]: the design's own at [DESIGN_LEVEL], wider, lower and smoother below it, taller
+     * and quicker above it. Each is built once and kept.
      */
-    fun live(c: Int, step: Long, n: Int, state: TraceState, beatStarts: List<Long>): TraceColumn? {
-        if (n <= 0) return null
-        val at = written(c, step, n)
-        return when (state) {
-            TraceState.Bound -> {
-                var shape = BASELINE_COLUMN
-                var newest = Long.MIN_VALUE
-                for (start in beatStarts) {
-                    val k = at - start
-                    if (k >= 0 && k < BOUND_BEAT.size && start > newest) {
-                        newest = start
-                        shape = BOUND_BEAT[k.toInt()]
-                    }
-                }
-                shape
-            }
-            TraceState.Reconnecting -> {
-                for (k in WEAK_BEAT.indices) {
-                    if (Math.floorMod(at - k, GAP.toLong()) == STATIC_BEATS[0].toLong()) return WEAK_BEAT[k]
-                }
-                BASELINE_COLUMN
-            }
-            TraceState.Disconnected -> BASELINE_COLUMN
-            TraceState.Still -> null
+    fun beat(level: Int): List<TraceColumn> = built[level] ?: build(level).also { built[level] = it }
+
+    private fun build(level: Int): List<TraceColumn> {
+        val calm = (DESIGN_LEVEL - level).coerceAtLeast(0) / DESIGN_LEVEL.toFloat()
+        val racing = (level - DESIGN_LEVEL).coerceAtLeast(0) / (LEVELS - DESIGN_LEVEL).toFloat()
+        val width = 1f + (CALM_WIDTH - 1f) * calm + (RACING_WIDTH - 1f) * racing
+        val height = 1f + (CALM_HEIGHT - 1f) * calm + (RACING_HEIGHT - 1f) * racing
+        val smoothing = CALM_SMOOTHING * calm
+        // The smoothing spreads the beat to both sides, so there is that much more of it to look at.
+        val spread = ceil(REACH * smoothing).toInt()
+        return (-spread..ceil(CURVE_X.last() * width).toInt() + spread)
+            .map { c -> columnOf { x -> height * smoothed(c + x, width, smoothing) } }
+            .dropWhile { it == BASELINE_COLUMN }.dropLastWhile { it == BASELINE_COLUMN }
+    }
+
+    /** [curve] at [x], drawn [width] times as wide and averaged over [smoothing] columns around it, or not when that is 0. */
+    private fun smoothed(x: Float, width: Float, smoothing: Float): Float {
+        if (smoothing == 0f) return curve(x / width)
+        var sum = 0f
+        var weights = 0f
+        for (i in -REACH_POINTS..REACH_POINTS) {
+            val sigmas = REACH * i / REACH_POINTS
+            val weight = exp(-sigmas * sigmas / 2f)
+            sum += weight * curve((x - sigmas * smoothing) / width)
+            weights += weight
         }
+        return sum / weights
+    }
+
+    /** The design's beat at column [x], in rows above the baseline; 0 before and after it. */
+    private fun curve(x: Float): Float {
+        if (x <= CURVE_X.first() || x >= CURVE_X.last()) return 0f
+        var i = 1
+        while (x > CURVE_X[i]) i++
+        return ramp(x, CURVE_X[i - 1], CURVE_V[i - 1], CURVE_X[i], CURVE_V[i])
     }
 
     /**
-     * Column [c]'s dots in the design's static frame (D-11): beats starting at [STATIC_BEATS], bound or weak by [state],
-     * the baseline elsewhere, and null for [TraceState.Still].
+     * One column's dots for a curve given by [rows] above the baseline, from -.5 to .5 across the column: the rows it runs
+     * through in the main layer, and the ones just beside them in the mid and faint layers.
      */
-    fun still(c: Int, state: TraceState): TraceColumn? {
-        val beat = when (state) {
-            TraceState.Bound -> BOUND_BEAT
-            TraceState.Reconnecting -> WEAK_BEAT
-            TraceState.Disconnected -> return BASELINE_COLUMN
-            TraceState.Still -> return null
-        }
-        for (start in STATIC_BEATS) {
-            val k = c - start
-            if (k >= 0 && k < beat.size) return beat[k]
+    private fun columnOf(rows: (Float) -> Float): TraceColumn {
+        val heights = List(SAMPLES) { rows((it + .5f) / SAMPLES - .5f) }
+        val low = heights.min()
+        val high = heights.max()
+        // How far row k is from the ones between low and high.
+        fun off(k: Int) = maxOf(low - (BASELINE_ROW - k), (BASELINE_ROW - k) - high, 0f)
+        fun layer(over: Float, within: Float) = (0 until ROWS).filter { off(it) > over && off(it) <= within }.map(::y)
+        return TraceColumn(layer(-1f, MAIN_WITHIN), layer(MAIN_WITHIN, MID_WITHIN), layer(MID_WITHIN, FAINT_WITHIN))
+    }
+
+    /**
+     * The beats the pen draws for [answers], oldest first. Each answer starts [count] beats in the shape of its own ping,
+     * the first at [beatStart] and the others spread evenly over the [GAP] to the next answer. The next answer drops the
+     * ones that have not started, so what the pen has drawn never changes, and with no more answers the line goes flat.
+     */
+    fun beats(answers: List<Answer>): List<TraceBeat> = answers.flatMapIndexed { i, answer ->
+        val next = if (i < answers.lastIndex) beatStart(answers[i + 1].at) else Long.MAX_VALUE
+        beatsFrom(beatStart(answer.at), answer.ms).filter { it.start < next }
+    }
+
+    /**
+     * The beats of the picture that stands still (D-11): the latest of [answers], where the design's frame has its two
+     * beats, with the column in place of the step.
+     */
+    fun stillBeats(answers: List<Answer>): List<TraceBeat> =
+        answers.takeLast(1).flatMap { answer -> STATIC_BEATS.flatMap { beatsFrom(it.toLong(), answer.ms) } }
+
+    private fun beatsFrom(start: Long, ms: Long): List<TraceBeat> {
+        val level = level(ms)
+        val count = count(level)
+        return List(count) { TraceBeat(start + it * GAP / count, beat(level)) }
+    }
+
+    /**
+     * The dots of the column the pen wrote at step [at], or null when the trace draws none ([TraceState.Still]). While
+     * [TraceState.Bound] it is the newest of [beats], which are oldest first, that has a column there, and otherwise the
+     * baseline. [TraceState.Lost] is the baseline whatever [beats] still holds.
+     */
+    fun column(at: Long, state: TraceState, beats: List<TraceBeat>): TraceColumn? {
+        if (state == TraceState.Still) return null
+        if (state == TraceState.Bound) {
+            for (i in beats.indices.reversed()) {
+                val k = at - beats[i].start
+                if (k >= 0 && k < beats[i].columns.size) return beats[i].columns[k.toInt()]
+            }
         }
         return BASELINE_COLUMN
     }
@@ -282,29 +350,29 @@ private val TRACE_RING = 1.dp
 /** The trace's two colours in [state], base then head, from [palette]; null for [TraceState.Still], which has no dots. */
 internal fun traceInk(state: TraceState, palette: SettingsPalette): Pair<Color, Color>? = when (state) {
     TraceState.Bound -> palette.traceBoundBase to palette.traceBoundHead
-    TraceState.Reconnecting -> palette.traceWaitingBase to palette.traceWaitingHead
-    TraceState.Disconnected -> palette.traceLostBase to palette.traceLostHead
+    TraceState.Lost -> palette.traceLostBase to palette.traceLostHead
     TraceState.Still -> null
 }
 
 /**
  * The connection card's trace (D-16): the design's dot-matrix sweep, full width and 96 high, drawn from [answers], the
- * last answer times on `SystemClock.elapsedRealtime()` (`HandsetState.answers`), one beat for each.
+ * last answered pings (`HandsetState.answers`), each with its own beats ([TraceModel.beats]).
  * - The box: radius 7, `traceBox`, a 1 dp inset ring `traceRing`, everything clipped to it.
  * - The grid: drawn once per size and palette into an [ImageBitmap], then drawn as an image each frame.
- * - The dots: [TraceModel.live] for each column, each layer drawn twice, the base colour under the trail and side masks
+ * - The dots: [TraceModel.column] for each column, each layer drawn twice, the base colour under the trail and side masks
  *   and the head colour under the head and side masks.
  * - The pen: a step held in a `mutableLongStateOf`, written by a frame loop only when it changes (about 23 times a
  *   second) and read only while drawing, so a step redraws the box and recomposes nothing (Pitfall 9).
- * - [calm] (reduced motion, D-11): the design's static frame for [state] ([TraceModel.still], masks at
- *   [TraceModel.STATIC_MASK]), and no loop. [TraceState.Still] (not paired, FSB off; D-38): the grid only, and no loop.
+ * - [calm] (reduced motion, D-11): the design's static frame for [state], with the latest answer's beats
+ *   ([TraceModel.stillBeats]) and the masks at [TraceModel.STATIC_MASK], and no loop. [TraceState.Still] (not paired,
+ *   D-38): the grid only, and no loop.
  * - Left to right in every language (UD-19): x is never mirrored.
  * - Hidden from TalkBack: the card's name carries the facts (D-30).
  */
 @Composable
-internal fun ConnectionTrace(state: TraceState, answers: List<Long>, calm: Boolean, modifier: Modifier = Modifier) {
+internal fun ConnectionTrace(state: TraceState, answers: List<Answer>, calm: Boolean, modifier: Modifier = Modifier) {
     val palette = settingsPalette()
-    val beats = remember(answers) { answers.map(TraceModel::beatStart) }
+    val beats = remember(answers, calm) { if (calm) TraceModel.stillBeats(answers) else TraceModel.beats(answers) }
     val step = remember { mutableLongStateOf(TraceModel.step(SystemClock.elapsedRealtime())) }
     LaunchedEffect(state, calm) {
         if (calm || state == TraceState.Still) return@LaunchedEffect
@@ -367,7 +435,7 @@ private fun CacheDrawScope.gridImage(color: Color): ImageBitmap? {
  * The dots: live at [step], or the static frame when [step] is null. Each column is drawn in [base] under the trail and
  * side masks, then in [head] under the head and side masks, as the design's two masked copies (lines 54 and 57).
  */
-private fun DrawScope.drawTrace(state: TraceState, step: Long?, beats: List<Long>, base: Color, head: Color) {
+private fun DrawScope.drawTrace(state: TraceState, step: Long?, beats: List<TraceBeat>, base: Color, head: Color) {
     val unit = density
     val width = size.width / unit
     val n = TraceModel.columns(width)
@@ -378,7 +446,8 @@ private fun DrawScope.drawTrace(state: TraceState, step: Long?, beats: List<Long
         val x = TraceModel.x(c)
         val side = TraceModel.side(x, width)
         if (side <= 0f) continue
-        val column = (if (step == null) TraceModel.still(c, state) else TraceModel.live(c, step, n, state, beats)) ?: continue
+        val at = if (step == null) c.toLong() else TraceModel.written(c, step, n)
+        val column = TraceModel.column(at, state, beats) ?: continue
         val o = TraceModel.offset(x, pen, span)
         val trail = TraceModel.trail(o, span) * side
         val glow = TraceModel.head(o, span) * side

@@ -69,13 +69,9 @@ internal class SettingsPalette private constructor(val css: Map<String, String>)
     val traceBoundBase: Color = color("traceBoundBase")
     /** The trace while bound: the head layer (`Settings.html` line 55). */
     val traceBoundHead: Color = color("traceBoundHead")
-    /** The trace while reconnecting: the base layer (`SettingsReconnecting.html` line 55). */
-    val traceWaitingBase: Color = color("traceWaitingBase")
-    /** The trace while reconnecting: the head layer (`SettingsReconnecting.html` line 55). */
-    val traceWaitingHead: Color = color("traceWaitingHead")
-    /** The trace while disconnected: the base layer (`SettingsDisconnected.html` line 55). */
+    /** The trace while paired and not connected: the base layer (`SettingsDisconnected.html` line 55). */
     val traceLostBase: Color = color("traceLostBase")
-    /** The trace while disconnected: the head layer (`SettingsDisconnected.html` line 55). */
+    /** The trace while paired and not connected: the head layer (`SettingsDisconnected.html` line 55). */
     val traceLostHead: Color = color("traceLostHead")
     /** The status dot while bound (`Settings.html` line 47). `Header()` keeps its own literal of the same green. */
     val statusBound: Color = color("statusBound")
@@ -87,8 +83,7 @@ internal class SettingsPalette private constructor(val css: Map<String, String>)
         val NAMES: List<String> = listOf("divider", "pressed", "menuSurface", "menuBorder", "dialogSurface", "scrim",
             "switchOffBorder", "switchOffThumb", "switchOnThumb", "segmentThumbBorder", "pictureBorder", "pictureFill",
             "pictureSelected", "pictureMarks", "pillFill", "pillBarLight", "pillBarDark", "traceBox", "traceRing",
-            "traceGrid", "traceBoundBase", "traceBoundHead", "traceWaitingBase", "traceWaitingHead", "traceLostBase",
-            "traceLostHead", "statusBound")
+            "traceGrid", "traceBoundBase", "traceBoundHead", "traceLostBase", "traceLostHead", "statusBound")
 
         /** The menu's `box-shadow`, as `SettingsTimeout.html` line 79 writes it in both themes. */
         const val MENU_SHADOW_CSS = "0 10px 30px rgba(0,0,0,0.35)"
@@ -124,8 +119,6 @@ internal class SettingsPalette private constructor(val css: Map<String, String>)
             "traceGrid" to "rgba(255,255,255,0.085)",
             "traceBoundBase" to "#ff6b35",
             "traceBoundHead" to "#ffd9c7",
-            "traceWaitingBase" to "#94a3b8",
-            "traceWaitingHead" to "#f1f5f9",
             "traceLostBase" to "#ef4444",
             "traceLostHead" to "#ffa3a3",
             "statusBound" to "#22c55e",
@@ -155,8 +148,6 @@ internal class SettingsPalette private constructor(val css: Map<String, String>)
             "traceGrid" to "rgba(41,29,20,0.1)",
             "traceBoundBase" to "#af4016",
             "traceBoundHead" to "#702508",
-            "traceWaitingBase" to "#675d57",
-            "traceWaitingHead" to "#1f1a17",
             "traceLostBase" to "#dc2626",
             "traceLostHead" to "#991b1b",
             "statusBound" to "#22c55e",
