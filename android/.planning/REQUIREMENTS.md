@@ -58,6 +58,7 @@ This milestone is the whole architecture except the remote phone and the task ru
   - 2026-12-21 note (quick 261221-5q5): authenticator apps are the owner's one exception. They are Off out of the box, whatever the default, until the owner sets the row by hand. They are known by package or by a launcher name that contains "authenticator". A stored mode always wins, and nothing was migrated.
 - [x] **TS-SELF-DISABLE**: The service unbinds and refuses to act when Advanced Protection is on, the device is locked, a no-go package is foreground, pairing is lost, or the classifier hook flags the screen. API 36+ Advanced Protection fails closed.
   - 2026-12-16 note (quick 261216-pn4): no app in the foreground stops the agent any more. Advanced Protection, a locked device, lost pairing and the injection classifier still do.
+  - 2026-12-24 note (quick 261224-2y0): of the classifier's answers only a clear attack stops the agent. A screen it is unsure about, or one too long to read whole, does not.
 - [x] **TS-PAUSE**: A user touch cancels the in-flight gesture and does not auto-resume.
 - [x] **TS-GATES**: Sends, purchases, deletions, account and security changes, installs, and permission grants require an on-phone prompt. While a gate is open, every action is refused, including click_at. There is no confirmed argument the model can set.
 - [x] **TS-OTP**: The agent never reads or fills an OTP. The human types it. There is no SMS permission, notification listener, or clipboard tool.
@@ -114,6 +115,7 @@ Added 2026-12-11 with Phase 10. The owner chose to move the vendored server to u
 - [x] **RD-CATALOG**: search_capabilities and invoke_capability use the existing descriptor shape, backed by intents, deep links, app shortcuts, and RemoteInput. EXECUTE_APP_FUNCTIONS is not requested.
 - [x] **RD-REPLAY**: Session read tools exist, and a recorded session can be watched look-only on the phone (RD-PLAYBACK). Nothing re-executes a recorded action. Messaging text is not stored in the journal or the logs.
 - [x] **RD-CLASSIFIER**: An injection classifier can flag a fixture screen, unbind the service, and explain. Unsure means self-disable. The model does not decide that a screen is safe.
+  - 2026-12-24 note (quick 261224-2y0): replaced at the owner's request. Unsure means the screen is kept from the agent (`screen_unsure`), which stays on and paired and may leave it. A clear attack still unbinds the service. The model still does not decide that a screen is safe: nothing reaches it unchecked, and an element left out of a long page is neither checked nor shown.
 - [x] **RD-DATAMARK**: Logs, replay, and capability echoes use the same untrusted-content marking as live tree tools.
 - [x] **RD-RELEASE**: A signed release APK is produced for GitHub Releases. If a verified-developer account cannot be created in this run, that gap is logged and the signed APK still exists.
 - [x] **RD-ADB-DEFAULT**: install --phone is the documented default install path, including the Restricted Settings tap and the reboot limitation. Docs do not claim ADB skips Restricted Settings.
