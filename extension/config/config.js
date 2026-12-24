@@ -376,9 +376,10 @@ if (typeof module !== 'undefined' && module.exports) {
     // these are on; turning them on is the user's call.
     { key: 'enableLogin', type: 'boolean', cls: 'oneway', default: false, safe: false },
     { key: 'enableSavedPayments', type: 'boolean', cls: 'oneway', default: false, safe: false },
-    // 'fsb' (FSB's hosted transcription) since 2026-12-16; background.js
-    // applyFsbTranscriptionDefault switches a saved 'browser' once per install.
-    { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'fsb', values: ['fsb', 'browser', 'whisper'] },
+    // 'auto' since 2026-12-24: the user's own OpenRouter or OpenAI key, else FSB's
+    // hosted transcription, else the browser (utils/voice-models.js). background.js
+    // applyVoiceAutoDefault switches a saved 'fsb' once per install.
+    { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'auto', values: ['auto', 'fsb', 'browser', 'whisper'] },
     // Off by default since 2026-12-04; background.js applyVoiceInputDefaultOff
     // resets the old saved default once per install.
     { key: 'voiceInputEnabled', type: 'boolean', cls: 'writable', default: false },

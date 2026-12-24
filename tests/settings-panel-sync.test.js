@@ -161,7 +161,7 @@ function buildRegistry() {
   wrap.style.display = 'none';
   reg(makeSelect('elementCacheSizePreset', ['100', '200', '500', 'custom']));
   // The voice transcription mode is a select since FSB's hosted transcription.
-  reg(makeSelect('sttProvider', ['fsb', 'browser', 'whisper']));
+  reg(makeSelect('sttProvider', ['auto', 'fsb', 'browser', 'whisper']));
   reg(makeSelect('modelProvider', [
     'xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom', 'claude-code', 'grok-build'
   ]));

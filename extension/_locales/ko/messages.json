@@ -110,14 +110,17 @@
   "panel_b1c455a0a0": {
     "message": "브라우저 음성 인식"
   },
+  "panel_voice_auto": {
+    "message": "자동(권장)"
+  },
   "panel_1a5481a21d": {
-    "message": "OpenAI Whisper (내 키)"
+    "message": "내 키(OpenRouter 또는 OpenAI)"
   },
   "panel_b21eacb292": {
-    "message": "FSB 음성 변환에는 매달 무료 사용 시간이 포함되며, 이후에는 마이크가 브라우저의 음성 인식으로 전환됩니다. FSB는 오디오와 텍스트를 모두 보관하지 않습니다. OpenAI Whisper에는 OpenAI API 키가 필요합니다."
+    "message": "자동은 OpenRouter 키로 Whisper large v3 turbo를 쓰거나, OpenAI 키로 OpenAI의 음성 모델을 씁니다. 키가 없으면 FSB 음성 변환을 쓰는데, 매달 무료 사용 시간이 포함되고 오디오와 텍스트를 모두 보관하지 않습니다. 그다음에는 브라우저의 음성 인식을 씁니다."
   },
   "panel_86eb887bc1": {
-    "message": "작업을 받아쓸 수 있도록 FSB 바에 마이크를 표시합니다. 기본값은 꺼짐입니다."
+    "message": "작업을 받아쓸 수 있도록 Heads up에 마이크를 표시합니다. 기본값은 꺼짐입니다."
   },
   "panel_0e2db2337a": {
     "message": "이번 달 무료 $TOTAL$분 중 $LEFT$분 남았습니다.",
@@ -601,7 +604,7 @@
     "message": "음성 입력"
   },
   "panel_936f490e8e": {
-    "message": "FSB 바의 마이크 입력을 제어합니다"
+    "message": "Heads up에서 작업을 입력하는 대신 말하세요"
   },
   "panel_92f7b96921": {
     "message": "마이크 음성 입력 사용"
@@ -1657,7 +1660,7 @@
     "message": "마이크 사용"
   },
   "entry_mic_intro": {
-    "message": "Chrome은 첫 마이크 승인을 일반 확장 프로그램 탭에서 요구합니다. 그 뒤에는 모든 사이트에서 FSB 바의 음성 입력이 동작합니다."
+    "message": "Chrome은 첫 마이크 승인을 일반 확장 프로그램 탭에서 요구합니다. 그 뒤에는 모든 사이트에서 Heads up의 음성 입력이 동작합니다."
   },
   "entry_mic_instruction_lead": {
     "message": "Chrome 안내에서"

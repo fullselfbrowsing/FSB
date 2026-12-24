@@ -430,7 +430,7 @@ test('the Control Panel loads the adapter, hides API Configuration and greys out
   const options = source('ui/options.js');
   const adapterAt = html.indexOf('<script src="../utils/platform-adapter.js"></script>');
   assert.ok(adapterAt > 0 && adapterAt < html.indexOf('<script src="options.js"></script>'));
-  assert.ok(html.includes('<div class="settings-card" id="voiceInputSettings" data-builtin-ai hidden>'));
+  assert.ok(html.includes('<div class="settings-card" id="voiceInputSettings" data-builtin-ai>'));
   assert.ok(/<!-- Automation Limits Card -->\s*<div class="settings-card" data-builtin-ai>/.test(html));
   assert.ok(/<dialog id="cardApprovalDialog"[^>]*>[\s\S]*data-i18n="copy_58723d2bab"[\s\S]*data-card-decline[\s\S]*data-card-approve disabled[\s\S]*<\/dialog>/.test(html));
   assert.ok(options.includes("    configureMcpOnlySettings();\n    initializeCardApproval();"));

@@ -110,14 +110,17 @@
   "panel_b1c455a0a0": {
     "message": "Reconnaissance vocale du navigateur"
   },
+  "panel_voice_auto": {
+    "message": "Automatique (recommandé)"
+  },
   "panel_1a5481a21d": {
-    "message": "OpenAI Whisper (votre clé)"
+    "message": "Votre propre clé (OpenRouter ou OpenAI)"
   },
   "panel_b21eacb292": {
-    "message": "La transcription FSB comprend des minutes gratuites chaque mois, puis le micro passe à la reconnaissance vocale de votre navigateur. FSB ne conserve ni l'audio ni le texte. OpenAI Whisper nécessite votre clé API OpenAI."
+    "message": "Le mode automatique utilise Whisper large v3 turbo avec votre clé OpenRouter, ou le modèle vocal d'OpenAI avec votre clé OpenAI. Sans clé, il utilise la transcription FSB, qui comprend des minutes gratuites chaque mois et ne conserve ni l'audio ni le texte, puis la reconnaissance vocale de votre navigateur."
   },
   "panel_86eb887bc1": {
-    "message": "Afficher le micro dans la barre de FSB pour dicter des tâches. Désactivé par défaut."
+    "message": "Afficher le micro dans Heads up pour dicter des tâches. Désactivé par défaut."
   },
   "panel_0e2db2337a": {
     "message": "Il reste $LEFT$ minutes gratuites sur $TOTAL$ ce mois-ci.",
@@ -601,7 +604,7 @@
     "message": "Saisie vocale"
   },
   "panel_936f490e8e": {
-    "message": "Contrôlez la saisie par micro dans la barre de FSB"
+    "message": "Dictez vos tâches dans Heads up au lieu de les écrire"
   },
   "panel_92f7b96921": {
     "message": "Activer la saisie vocale par micro"
@@ -1657,7 +1660,7 @@
     "message": "Activez votre micro"
   },
   "entry_mic_intro": {
-    "message": "Chrome exige que la première autorisation du micro soit accordée dans un onglet d'extension standard. Ensuite, la saisie vocale fonctionne dans la barre de FSB sur tous les sites web."
+    "message": "Chrome exige que la première autorisation du micro soit accordée dans un onglet d'extension standard. Ensuite, la saisie vocale fonctionne dans Heads up sur tous les sites web."
   },
   "entry_mic_instruction_lead": {
     "message": "Dans la demande d'autorisation de Chrome, choisissez"

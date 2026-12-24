@@ -834,15 +834,14 @@
             </div><!-- /.adv-group -->
             <div class="adv-sub"><i class="fas fa-user-shield"></i><span id="advSubPrivacy" data-i18n="panel_915c0ef81c">Privacy &amp; Developer</span><span class="adv-sub-rule"></span></div>
             <div class="adv-group" role="group" aria-labelledby="advSubPrivacy">
-            <!-- Hidden until the bar on the page takes a spoken task: nothing uses the microphone today. -->
-            <div class="settings-card" id="voiceInputSettings" data-builtin-ai hidden>
+            <div class="settings-card" id="voiceInputSettings" data-builtin-ai>
               <div class="settings-card-header">
                 <div class="settings-card-icon">
                   <i class="fas fa-microphone"></i>
                 </div>
                 <div class="settings-card-title">
                   <h3 data-i18n="panel_02d7d5cfae">Voice Input</h3>
-                  <p data-i18n="panel_936f490e8e">Control microphone input in FSB's bar</p>
+                  <p data-i18n="panel_936f490e8e">Say your tasks in Heads up instead of typing them</p>
                 </div>
               </div>
               <div class="settings-card-content">
@@ -854,7 +853,7 @@
                     </span>
                     <div class="toggle-content">
                       <span class="toggle-label" data-i18n="panel_92f7b96921">Enable microphone voice input</span>
-                      <span class="toggle-desc" data-i18n="panel_86eb887bc1">Show the microphone in FSB's bar for dictating tasks. Default off.</span>
+                      <span class="toggle-desc" data-i18n="panel_86eb887bc1">Show the microphone in Heads up for dictating tasks. Default off.</span>
                     </div>
                   </label>
                 </div>
@@ -862,12 +861,13 @@
                   <div class="setting-label">
                     <label for="sttProvider" data-i18n="panel_30bf7b9b95">Transcription</label>
                     <select id="sttProvider" class="form-select" aria-describedby="sttStatusDesc sttQuotaLine">
+                      <option value="auto" data-i18n="panel_voice_auto">Automatic (recommended)</option>
                       <option value="fsb" data-i18n="panel_bd72e2e7c1">FSB transcription</option>
                       <option value="browser" data-i18n="panel_b1c455a0a0">Browser speech recognition</option>
-                      <option value="whisper" data-i18n="panel_1a5481a21d">OpenAI Whisper (your key)</option>
+                      <option value="whisper" data-i18n="panel_1a5481a21d">Your own key (OpenRouter or OpenAI)</option>
                     </select>
                   </div>
-                  <div class="setting-hint" id="sttStatusDesc" data-i18n="panel_b21eacb292">FSB transcription includes free minutes each month, then the mic switches to your browser's speech recognition. FSB keeps neither the audio nor the text. OpenAI Whisper needs your OpenAI API key.</div>
+                  <div class="setting-hint" id="sttStatusDesc" data-i18n="panel_b21eacb292">Automatic uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key. Without a key it uses FSB transcription, which includes free minutes each month and keeps neither the audio nor the text, and then your browser's speech recognition.</div>
                   <div class="setting-hint" id="sttQuotaLine" hidden></div>
                 </div>
                 <div class="voice-permission-panel">
@@ -2288,6 +2288,7 @@
   <script src="../utils/panel-exact.js"></script>
   <script src="../utils/copy-exact.js"></script>
   <script src="../utils/fsb-transcription.js"></script>
+  <script src="../utils/voice-models.js"></script>
   <script src="../config/config.js"></script>
   <script src="../utils/automation-logger.js"></script>
   <script src="../ai/universal-provider.js"></script>

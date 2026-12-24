@@ -110,14 +110,17 @@
   "panel_b1c455a0a0": {
     "message": "浏览器语音识别"
   },
+  "panel_voice_auto": {
+    "message": "自动（推荐）"
+  },
   "panel_1a5481a21d": {
-    "message": "OpenAI Whisper（你的密钥）"
+    "message": "你自己的密钥（OpenRouter 或 OpenAI）"
   },
   "panel_b21eacb292": {
-    "message": "FSB 转写每月包含免费时长，用完后麦克风会改用浏览器自带的语音识别。FSB 不保留音频或文本。OpenAI Whisper 需要你的 OpenAI API 密钥。"
+    "message": "自动模式会用你的 OpenRouter 密钥调用 Whisper large v3 turbo，或用你的 OpenAI 密钥调用 OpenAI 的语音模型。没有密钥时使用 FSB 转写，它每月包含免费时长，不保留音频或文本；之后再使用浏览器自带的语音识别。"
   },
   "panel_86eb887bc1": {
-    "message": "在 FSB 输入栏显示麦克风，用于口述任务。默认关闭。"
+    "message": "在 Heads up 中显示麦克风，用于口述任务。默认关闭。"
   },
   "panel_0e2db2337a": {
     "message": "本月免费时长剩余 $LEFT$ 分钟，共 $TOTAL$ 分钟。",
@@ -601,7 +604,7 @@
     "message": "语音输入"
   },
   "panel_936f490e8e": {
-    "message": "控制 FSB 输入栏中的麦克风输入"
+    "message": "在 Heads up 中说出任务，不必打字"
   },
   "panel_92f7b96921": {
     "message": "启用麦克风语音输入"
@@ -1657,7 +1660,7 @@
     "message": "启用你的麦克风"
   },
   "entry_mic_intro": {
-    "message": "Chrome 要求第一次麦克风批准发生在普通的扩展程序标签页。之后，每个网站上的 FSB 输入栏都可以使用语音输入。"
+    "message": "Chrome 要求第一次麦克风批准发生在普通的扩展程序标签页。之后，每个网站上的 Heads up 都可以使用语音输入。"
   },
   "entry_mic_instruction_lead": {
     "message": "在 Chrome 的提示中选择"

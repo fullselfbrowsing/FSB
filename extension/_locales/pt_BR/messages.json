@@ -110,14 +110,17 @@
   "panel_b1c455a0a0": {
     "message": "Reconhecimento de fala do navegador"
   },
+  "panel_voice_auto": {
+    "message": "Automática (recomendado)"
+  },
   "panel_1a5481a21d": {
-    "message": "OpenAI Whisper (sua chave)"
+    "message": "Sua própria chave (OpenRouter ou OpenAI)"
   },
   "panel_b21eacb292": {
-    "message": "A transcrição do FSB inclui minutos gratuitos todo mês; depois, o microfone passa a usar o reconhecimento de fala do seu navegador. O FSB não guarda o áudio nem o texto. O OpenAI Whisper precisa da sua chave de API da OpenAI."
+    "message": "A opção automática usa o Whisper large v3 turbo com sua chave da OpenRouter, ou o modelo de fala da OpenAI com sua chave da OpenAI. Sem chave, usa a transcrição do FSB, que inclui minutos gratuitos todo mês e não guarda o áudio nem o texto, e depois o reconhecimento de fala do seu navegador."
   },
   "panel_86eb887bc1": {
-    "message": "Mostre o microfone na barra do FSB para ditar tarefas. Desativado por padrão."
+    "message": "Mostre o microfone no Heads up para ditar tarefas. Desativado por padrão."
   },
   "panel_0e2db2337a": {
     "message": "Restam $LEFT$ de $TOTAL$ minutos gratuitos este mês.",
@@ -601,7 +604,7 @@
     "message": "Entrada por voz"
   },
   "panel_936f490e8e": {
-    "message": "Controle a entrada do microfone na barra do FSB"
+    "message": "Fale suas tarefas no Heads up em vez de digitá-las"
   },
   "panel_92f7b96921": {
     "message": "Ativar entrada por voz pelo microfone"
@@ -1657,7 +1660,7 @@
     "message": "Ative seu microfone"
   },
   "entry_mic_intro": {
-    "message": "O Chrome exige que você autorize o microfone pela primeira vez em uma guia comum da extensão. Depois disso, a entrada por voz funciona na barra do FSB em qualquer site."
+    "message": "O Chrome exige que você autorize o microfone pela primeira vez em uma guia comum da extensão. Depois disso, a entrada por voz funciona no Heads up em qualquer site."
   },
   "entry_mic_instruction_lead": {
     "message": "Na solicitação do Chrome, escolha"

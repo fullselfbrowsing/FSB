@@ -110,14 +110,17 @@
   "panel_b1c455a0a0": {
     "message": "Tính năng nhận dạng giọng nói của trình duyệt"
   },
+  "panel_voice_auto": {
+    "message": "Tự động (nên dùng)"
+  },
   "panel_1a5481a21d": {
-    "message": "OpenAI Whisper (khoá của bạn)"
+    "message": "Khoá của bạn (OpenRouter hoặc OpenAI)"
   },
   "panel_b21eacb292": {
-    "message": "Tính năng chép lời của FSB có một số phút miễn phí mỗi tháng, sau đó micrô chuyển sang tính năng nhận dạng giọng nói của trình duyệt. FSB không giữ lại âm thanh lẫn văn bản. OpenAI Whisper cần khoá API OpenAI của bạn."
+    "message": "Chế độ tự động dùng Whisper large v3 turbo với khoá OpenRouter của bạn, hoặc mô hình giọng nói của OpenAI với khoá OpenAI của bạn. Nếu không có khoá, FSB dùng tính năng chép lời của FSB, có một số phút miễn phí mỗi tháng và không giữ lại âm thanh lẫn văn bản, rồi đến tính năng nhận dạng giọng nói của trình duyệt."
   },
   "panel_86eb887bc1": {
-    "message": "Hiển thị micrô trên thanh của FSB để đọc tác vụ. Mặc định: tắt."
+    "message": "Hiển thị micrô trong Heads up để đọc tác vụ. Mặc định: tắt."
   },
   "panel_0e2db2337a": {
     "message": "Còn $LEFT$ trong tổng số $TOTAL$ phút miễn phí của tháng này.",
@@ -601,7 +604,7 @@
     "message": "Nhập bằng giọng nói"
   },
   "panel_936f490e8e": {
-    "message": "Kiểm soát việc nhập bằng micrô trên thanh của FSB"
+    "message": "Nói tác vụ trong Heads up thay vì gõ"
   },
   "panel_92f7b96921": {
     "message": "Bật tính năng nhập bằng giọng nói qua micrô"
@@ -1657,7 +1660,7 @@
     "message": "Bật micrô của bạn"
   },
   "entry_mic_intro": {
-    "message": "Chrome yêu cầu lần cấp quyền micrô đầu tiên phải diễn ra trong một thẻ tiện ích thông thường. Sau đó, tính năng nhập bằng giọng nói sẽ hoạt động trên thanh của FSB trên mọi trang web."
+    "message": "Chrome yêu cầu lần cấp quyền micrô đầu tiên phải diễn ra trong một thẻ tiện ích thông thường. Sau đó, tính năng nhập bằng giọng nói sẽ hoạt động trong Heads up trên mọi trang web."
   },
   "entry_mic_instruction_lead": {
     "message": "Trong lời nhắc của Chrome, hãy chọn"

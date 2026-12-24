@@ -110,14 +110,17 @@
   "panel_b1c455a0a0": {
     "message": "ブラウザの音声認識"
   },
+  "panel_voice_auto": {
+    "message": "自動（推奨）"
+  },
   "panel_1a5481a21d": {
-    "message": "OpenAI Whisper（自分のキー）"
+    "message": "自分のキー（OpenRouter または OpenAI）"
   },
   "panel_b21eacb292": {
-    "message": "FSB の文字起こしには毎月の無料時間があり、使い切るとマイクはブラウザの音声認識に切り替わります。FSB は音声もテキストも保存しません。OpenAI Whisper には OpenAI の API キーが必要です。"
+    "message": "自動では、OpenRouter のキーがあれば Whisper large v3 turbo を、OpenAI のキーがあれば OpenAI の音声モデルを使います。キーがない場合は FSB の文字起こしを使います。毎月の無料時間があり、音声もテキストも保存しません。使い切るとブラウザの音声認識に切り替わります。"
   },
   "panel_86eb887bc1": {
-    "message": "タスクを音声で入力できるよう、FSB のバーにマイクを表示します。既定でオフです。"
+    "message": "タスクを音声で入力できるよう、Heads up にマイクを表示します。既定でオフです。"
   },
   "panel_0e2db2337a": {
     "message": "今月の無料時間は残り $LEFT$ 分です（全 $TOTAL$ 分）。",
@@ -601,7 +604,7 @@
     "message": "音声入力"
   },
   "panel_936f490e8e": {
-    "message": "FSB のバーのマイク入力を制御します"
+    "message": "Heads up のタスクを入力の代わりに声で伝えます"
   },
   "panel_92f7b96921": {
     "message": "マイクによる音声入力を有効にする"
@@ -1657,7 +1660,7 @@
     "message": "マイクを有効にする"
   },
   "entry_mic_intro": {
-    "message": "Chrome は最初のマイク許可を通常の拡張機能タブで求めます。その後は、どのサイトでも FSB のバーで音声入力できます。"
+    "message": "Chrome は最初のマイク許可を通常の拡張機能タブで求めます。その後は、どのサイトでも Heads up で音声入力できます。"
   },
   "entry_mic_instruction_lead": {
     "message": "Chrome の確認で"

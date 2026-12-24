@@ -110,14 +110,17 @@
   "panel_b1c455a0a0": {
     "message": "Spracherkennung des Browsers"
   },
+  "panel_voice_auto": {
+    "message": "Automatisch (empfohlen)"
+  },
   "panel_1a5481a21d": {
-    "message": "OpenAI Whisper (dein Schlüssel)"
+    "message": "Dein eigener Schlüssel (OpenRouter oder OpenAI)"
   },
   "panel_b21eacb292": {
-    "message": "Die FSB-Transkription enthält jeden Monat kostenlose Minuten, danach wechselt das Mikrofon zur Spracherkennung deines Browsers. FSB speichert weder die Audiodaten noch den Text. OpenAI Whisper braucht deinen OpenAI-API-Schlüssel."
+    "message": "Automatisch nutzt Whisper large v3 turbo über deinen OpenRouter-Schlüssel oder das Sprachmodell von OpenAI über deinen OpenAI-Schlüssel. Ohne Schlüssel nutzt es die FSB-Transkription, die jeden Monat kostenlose Minuten enthält und weder Audiodaten noch Text speichert, und danach die Spracherkennung deines Browsers."
   },
   "panel_86eb887bc1": {
-    "message": "Zeigt das Mikrofon in der FSB-Leiste, um Aufgaben zu diktieren. Standardmäßig aus."
+    "message": "Zeigt das Mikrofon in Heads up, um Aufgaben zu diktieren. Standardmäßig aus."
   },
   "panel_0e2db2337a": {
     "message": "Noch $LEFT$ von $TOTAL$ kostenlosen Minuten in diesem Monat.",
@@ -601,7 +604,7 @@
     "message": "Spracheingabe"
   },
   "panel_936f490e8e": {
-    "message": "Steuert die Mikrofoneingabe in der FSB-Leiste"
+    "message": "Sprich deine Aufgaben in Heads up, statt sie zu tippen"
   },
   "panel_92f7b96921": {
     "message": "Mikrofoneingabe aktivieren"
@@ -1657,7 +1660,7 @@
     "message": "Mikrofon aktivieren"
   },
   "entry_mic_intro": {
-    "message": "Chrome verlangt die erste Mikrofonfreigabe in einem normalen Erweiterungs-Tab. Danach funktioniert die Spracheingabe in der FSB-Leiste auf jeder Website."
+    "message": "Chrome verlangt die erste Mikrofonfreigabe in einem normalen Erweiterungs-Tab. Danach funktioniert die Spracheingabe in Heads up auf jeder Website."
   },
   "entry_mic_instruction_lead": {
     "message": "Wähle im Chrome-Hinweis"

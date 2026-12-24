@@ -93,7 +93,7 @@
       for (const key of SETTINGS) if (changes[key]) data[key] = changes[key].newValue;
       // A key that was refused, or an engine chosen again, gets another try.
       if (changes.sttProvider) await store({ [models.STORAGE_KEY]: models.clearRefusals(data[models.STORAGE_KEY]) });
-      if (changes.openrouterApiKey || changes.openaiApiKey) checkModels().catch(() => {});
+      if (changes.openrouterApiKey || changes.openaiApiKey || (!before && allowed())) checkModels().catch(() => {});
       if (session && !allowed()) cancel();
       return before !== allowed();
     }

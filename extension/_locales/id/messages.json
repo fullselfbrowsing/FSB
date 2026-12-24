@@ -110,14 +110,17 @@
   "panel_b1c455a0a0": {
     "message": "Pengenalan ucapan browser"
   },
+  "panel_voice_auto": {
+    "message": "Otomatis (disarankan)"
+  },
   "panel_1a5481a21d": {
-    "message": "OpenAI Whisper (kunci Anda)"
+    "message": "Kunci Anda sendiri (OpenRouter atau OpenAI)"
   },
   "panel_b21eacb292": {
-    "message": "Transkripsi FSB mencakup menit gratis setiap bulan, lalu mikrofon beralih ke pengenalan ucapan browser Anda. FSB tidak menyimpan audio maupun teksnya. OpenAI Whisper memerlukan kunci API OpenAI Anda."
+    "message": "Otomatis memakai Whisper large v3 turbo dengan kunci OpenRouter Anda, atau model ucapan OpenAI dengan kunci OpenAI Anda. Tanpa kunci, yang dipakai adalah transkripsi FSB, yang mencakup menit gratis setiap bulan dan tidak menyimpan audio maupun teksnya, lalu pengenalan ucapan browser Anda."
   },
   "panel_86eb887bc1": {
-    "message": "Tampilkan mikrofon di bilah FSB untuk mendikte tugas. Nonaktif secara bawaan."
+    "message": "Tampilkan mikrofon di Heads up untuk mendikte tugas. Nonaktif secara bawaan."
   },
   "panel_0e2db2337a": {
     "message": "Tersisa $LEFT$ dari $TOTAL$ menit gratis bulan ini.",
@@ -601,7 +604,7 @@
     "message": "Input suara"
   },
   "panel_936f490e8e": {
-    "message": "Atur input mikrofon di bilah FSB"
+    "message": "Ucapkan tugas Anda di Heads up, tidak perlu mengetik"
   },
   "panel_92f7b96921": {
     "message": "Aktifkan input suara dari mikrofon"
@@ -1657,7 +1660,7 @@
     "message": "Aktifkan mikrofon Anda"
   },
   "entry_mic_intro": {
-    "message": "Chrome memerlukan persetujuan mikrofon pertama di tab ekstensi biasa. Setelah itu, input suara dapat digunakan di bilah FSB di semua situs."
+    "message": "Chrome memerlukan persetujuan mikrofon pertama di tab ekstensi biasa. Setelah itu, input suara dapat digunakan di Heads up di semua situs."
   },
   "entry_mic_instruction_lead": {
     "message": "Pada dialog Chrome, pilih"

@@ -31,8 +31,8 @@ const defaultConfig = {
   enableLogin: false,
   enableSavedPayments: false,
 
-  // Speech-to-Text provider ('browser' | 'whisper'); read by ui/speech-to-text.js
-  sttProvider: 'fsb'
+  // Who turns speech into words; read by utils/voice-session.js
+  sttProvider: 'auto'
 };
 
 // Function to initialize with test/development keys

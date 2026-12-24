@@ -110,14 +110,17 @@
   "panel_b1c455a0a0": {
     "message": "Browser speech recognition"
   },
+  "panel_voice_auto": {
+    "message": "Automatic (recommended)"
+  },
   "panel_1a5481a21d": {
-    "message": "OpenAI Whisper (your key)"
+    "message": "Your own key (OpenRouter or OpenAI)"
   },
   "panel_b21eacb292": {
-    "message": "FSB transcription includes free minutes each month, then the mic switches to your browser's speech recognition. FSB keeps neither the audio nor the text. OpenAI Whisper needs your OpenAI API key."
+    "message": "Automatic uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key. Without a key it uses FSB transcription, which includes free minutes each month and keeps neither the audio nor the text, and then your browser's speech recognition."
   },
   "panel_86eb887bc1": {
-    "message": "Show the microphone in FSB's bar for dictating tasks. Default off."
+    "message": "Show the microphone in Heads up for dictating tasks. Default off."
   },
   "panel_0e2db2337a": {
     "message": "$LEFT$ of $TOTAL$ free minutes left this month.",
@@ -601,7 +604,7 @@
     "message": "Voice Input"
   },
   "panel_936f490e8e": {
-    "message": "Control microphone input in FSB's bar"
+    "message": "Say your tasks in Heads up instead of typing them"
   },
   "panel_92f7b96921": {
     "message": "Enable microphone voice input"
@@ -1657,7 +1660,7 @@
     "message": "Enable your microphone"
   },
   "entry_mic_intro": {
-    "message": "Chrome requires the first microphone approval in a regular extension tab. After that, voice input works in FSB's bar on every website."
+    "message": "Chrome requires the first microphone approval in a regular extension tab. After that, voice input works in Heads up on every website."
   },
   "entry_mic_instruction_lead": {
     "message": "In Chrome’s prompt, choose"

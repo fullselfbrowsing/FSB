@@ -88,7 +88,7 @@ const EXPECTED_ENTRIES = [
   { key: 'animatedActionHighlights', type: 'boolean', cls: 'writable', default: true },
   { key: 'enableLogin', type: 'boolean', cls: 'oneway', default: false, safe: false },
   { key: 'enableSavedPayments', type: 'boolean', cls: 'oneway', default: false, safe: false },
-  { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'fsb', values: ['fsb', 'browser', 'whisper'] },
+  { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'auto', values: ['auto', 'fsb', 'browser', 'whisper'] },
   { key: 'voiceInputEnabled', type: 'boolean', cls: 'writable', default: false },
   { key: 'fsbAgentCap', type: 'integer', cls: 'writable', default: { from: 'agentCapRecommendation' }, min: 1, max: 64 },
   { key: 'fsbTriggerCap', type: 'integer', cls: 'writable', default: 8, min: 1, max: 64 },
@@ -413,7 +413,7 @@ checkDeep(describedMax, { key: 'maxIterations', value: 100, type: 'integer', wri
   'describe(maxIterations) shows value, type, writable and range');
 check(JSON.stringify(describedMax) === '{"key":"maxIterations","value":100,"type":"integer","writable":true,"range":{"min":50,"max":500}}',
   'describe(maxIterations) keeps the wire field order');
-checkDeep(schema.describe('sttProvider', {}, {}), { key: 'sttProvider', value: 'fsb', type: 'enum', writable: true, values: ['fsb', 'browser', 'whisper'] },
+checkDeep(schema.describe('sttProvider', {}, {}), { key: 'sttProvider', value: 'auto', type: 'enum', writable: true, values: ['auto', 'fsb', 'browser', 'whisper'] },
   'describe(sttProvider) lists its values');
 checkDeep(schema.describe('apiKey', { apiKey: 'x' }, {}), { key: 'apiKey', value: '[set]', type: 'string', writable: false },
   'describe(apiKey) masks and reports read-only');
@@ -487,9 +487,10 @@ expectOk('fsbAgentCap', '64', 64);
 expectOk('sttProvider', 'whisper', 'whisper');
 expectOk('sttProvider', 'browser', 'browser');
 expectOk('sttProvider', 'fsb', 'fsb');
-const enumFailure = expectFail('sttProvider', 'Whisper', C.VALUE_INVALID, { values: ['fsb', 'browser', 'whisper'] });
+expectOk('sttProvider', 'auto', 'auto');
+const enumFailure = expectFail('sttProvider', 'Whisper', C.VALUE_INVALID, { values: ['auto', 'fsb', 'browser', 'whisper'] });
 check(enumFailure.error.includes('fsb, browser, whisper'), 'the enum error lists the allowed values');
-expectFail('sttProvider', ' whisper', C.VALUE_INVALID, { values: ['fsb', 'browser', 'whisper'] });
+expectFail('sttProvider', ' whisper', C.VALUE_INVALID, { values: ['auto', 'fsb', 'browser', 'whisper'] });
 expectOk('modelProvider', 'lmstudio', 'lmstudio');
 expectFail('modelProvider', 'XAI', C.VALUE_INVALID, { values: PROVIDER_IDS });
 expectOk('providerKind', 'agent', 'agent');
@@ -911,8 +912,8 @@ runSection('planWrite: strict parsing and the Allowed clause', () => {
   check(endsWith(range.error, 'Allowed: 50 to 500.'), `the integer failure ends with "Allowed: 50 to 500." (got ${JSON.stringify(range.error)})`);
   check(range.error === 'maxIterations must be a whole number from 50 to 500. Allowed: 50 to 500.', 'the integer sentence keeps the parse sentence and adds the clause');
   const enumFail = expectPlanFail(plan('sttProvider', 'Whisper', {}), 'SETTING_VALUE_INVALID', 'planWrite(sttProvider, "Whisper")');
-  checkDeep(enumFail.values, ['fsb', 'browser', 'whisper'], 'the enum failure keeps its values field');
-  check(endsWith(enumFail.error, 'Allowed: fsb, browser, whisper.'), `the enum failure ends with "Allowed: fsb, browser, whisper." (got ${JSON.stringify(enumFail.error)})`);
+  checkDeep(enumFail.values, ['auto', 'fsb', 'browser', 'whisper'], 'the enum failure keeps its values field');
+  check(endsWith(enumFail.error, 'Allowed: auto, fsb, browser, whisper.'), `the enum failure ends with "Allowed: auto, fsb, browser, whisper." (got ${JSON.stringify(enumFail.error)})`);
   const providerEnum = expectPlanFail(plan('modelProvider', 'XAI', {}), 'SETTING_VALUE_INVALID', 'planWrite(modelProvider, "XAI")');
   check(endsWith(providerEnum.error, `Allowed: ${PROVIDER_IDS.join(', ')}.`), 'the modelProvider failure lists the seven providers');
   check((providerEnum.error.match(/Allowed:/g) || []).length === 1, 'the clause is appended once');
@@ -961,7 +962,7 @@ runSection('planWrite: no-op and absent-key semantics (D-13, Pitfall 10)', () =>
     { key: 'fsbAgentCap', value: 12, previous: 12, patch: { fsbAgentCap: 12 }, changed: ['fsbAgentCap'] },
     'fsbAgentCap previous uses the recommendation, and the absent key is written');
   expectPlanOk(plan('sttProvider', 'whisper', null, null),
-    { key: 'sttProvider', value: 'whisper', previous: 'fsb', patch: { sttProvider: 'whisper' }, changed: ['sttProvider'] },
+    { key: 'sttProvider', value: 'whisper', previous: 'auto', patch: { sttProvider: 'whisper' }, changed: ['sttProvider'] },
     'a null store and ctx are treated as empty');
 
   const frozenStored = Object.freeze({ debugMode: false, modelProvider: 'xai', geminiApiKey: 'g' });

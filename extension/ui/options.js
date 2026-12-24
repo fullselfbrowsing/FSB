@@ -17,11 +17,11 @@ function fsbUiSet(node, english, subs) {
   else node.textContent = subs ? fsbUiLine(english, subs) : english;
 }
 
-// Voice transcription modes. FSB's hosted transcription is the default, and a
-// missing or unknown value reads as it.
-const STT_PROVIDERS = ['fsb', 'browser', 'whisper'];
+// Voice transcription modes (utils/voice-models.js has the order each one means).
+// Automatic is the default, and a missing or unknown value reads as it.
+const STT_PROVIDERS = ['auto', 'fsb', 'browser', 'whisper'];
 function normalizeSttProvider(value) {
-  return STT_PROVIDERS.includes(value) ? value : 'fsb';
+  return STT_PROVIDERS.includes(value) ? value : 'auto';
 }
 
 // Escapes quotes as well as markup, so the result is safe in text and attributes.
@@ -88,8 +88,8 @@ const defaultSettings = {
   enableLogin: false,
   // Vault (Beta): fill saved cards; the first saved card turns it on
   enableSavedPayments: false,
-  // Speech-to-Text provider ('browser' | 'whisper'); read by ui/speech-to-text.js
-  sttProvider: 'fsb',
+  // Who turns speech into words; read by utils/voice-session.js
+  sttProvider: 'auto',
   // Extension-wide microphone feature switch, off until the user
   // turns it on. Chrome stores the actual origin permission separately.
   voiceInputEnabled: false,
@@ -1055,6 +1055,7 @@ function setupEventListeners() {
       void renderSttQuota();
     });
   }
+  elements.voiceInputEnabled?.addEventListener('change', askForVoiceModels);
 
   // Element Cache Size preset dropdown
   if (elements.elementCacheSizePreset) {
@@ -2408,7 +2409,7 @@ function loadSettings() {
       elements.enableSavedPayments.checked = settings.enableSavedPayments ?? false;
     }
 
-    // Voice transcription mode: 'fsb' (default), 'browser' or 'whisper'.
+    // Voice transcription mode: 'auto' (default), 'fsb', 'browser' or 'whisper'.
     if (elements.sttProvider) {
       elements.sttProvider.value = normalizeSttProvider(settings.sttProvider);
     }
@@ -2671,7 +2672,7 @@ function normalizeLmStudioSettingsBaseUrl(rawBaseUrl) {
 
 let sttProviderPicked = false;
 
-// Picking FSB transcription again lifts a cool-down after failures or an
+// Picking Automatic or FSB transcription again lifts a cool-down after failures or an
 // unavailable service, never a month or day block (FsbTranscription.clearCooldown).
 async function clearFsbVoiceCooldown() {
   if (!globalThis.FsbTranscription) return;
@@ -2684,15 +2685,33 @@ async function clearFsbVoiceCooldown() {
   }
 }
 
+// The worker asks OpenRouter and OpenAI which models they list for the saved
+// keys. The Voice Input card asks for it when it opens with voice input on.
+function askForVoiceModels() {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false || !elements.voiceInputEnabled?.checked) return;
+  chrome.runtime.sendMessage({ action: 'checkVoiceModels' }).catch(() => {});
+}
+
+// Whether the next press of the mic would go to FSB's own transcription: it is
+// picked, or Automatic finds no key of the user's that can do it.
+async function usesHostedVoice() {
+  const provider = normalizeSttProvider(elements.sttProvider?.value);
+  if (provider !== 'auto' || !globalThis.FsbVoiceModels) return provider === 'fsb';
+  const { STORAGE_KEY, KEY_FIELDS, SERVICES, route } = FsbVoiceModels;
+  const stored = await chrome.storage.local.get([STORAGE_KEY, ...Object.values(KEY_FIELDS)]);
+  const keys = Object.fromEntries(SERVICES.map((service) => [service, stored[KEY_FIELDS[service]]]));
+  return route({ provider, keys, state: stored[STORAGE_KEY], now: Date.now(), hosted: { engine: 'fsb' } })[0].engine === 'fsb';
+}
+
 // The free minutes left this month, from the last reply
-// stored. Shown only while FSB transcription is picked and only for the
+// stored. Shown only while FSB transcription does the work and only for the
 // current month; both numbers come from FSB's server.
 async function renderSttQuota() {
   const line = document.getElementById('sttQuotaLine');
   if (!line) return;
   let state = null;
   try {
-    if (globalThis.FsbTranscription && elements.sttProvider?.value === 'fsb') {
+    if (globalThis.FsbTranscription && await usesHostedVoice()) {
       const stored = await chrome.storage.local.get('fsbVoiceState');
       state = FsbTranscription.normalizeState(stored && stored.fsbVoiceState);
     }
@@ -2796,7 +2815,7 @@ function saveSettings() {
   chrome.storage.local.set(settings, () => {
     const wroteVoiceInput = Object.prototype.hasOwnProperty.call(settings, 'voiceInputEnabled');
     if (wroteVoiceInput) persistedVoiceInputEnabled = settings.voiceInputEnabled;
-    if (sttProviderPicked && settings.sttProvider === 'fsb') void clearFsbVoiceCooldown();
+    if (sttProviderPicked && ['auto', 'fsb'].includes(settings.sttProvider)) void clearFsbVoiceCooldown();
     sttProviderPicked = false;
     const previousProviderSelection = persistedProviderSelection;
     const wrote = (key) => Object.prototype.hasOwnProperty.call(settings, key);
@@ -5184,6 +5203,7 @@ function initializeSectionRefresh() {
       if (section === 'vault') vaultPage.open();
       else vaultPage.leave();
     }
+    if (section === 'advanced') askForVoiceModels();
     // Refresh memory tab when switching to it (picks up changes made while off-screen)
     if (section === 'memory') {
       loadMemoryDashboard();

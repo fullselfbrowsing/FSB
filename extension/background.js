@@ -10842,6 +10842,11 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
       globalThis.fsbHeadsUp.onPage(request, sender).then(sendResponse, () => sendResponse({ ok: false }));
       return true;
 
+    // The Voice Input card of the control panel, as it opens.
+    case 'checkVoiceModels':
+      globalThis.fsbVoice.checkModels({ force: true }).then(() => sendResponse({ ok: true }), () => sendResponse({ ok: false }));
+      return true;
+
     case 'stopAutomation':
       handleStopAutomation(request, sender, sendResponse);
       return true; // Will respond asynchronously
@@ -14848,6 +14853,26 @@ async function applyFsbTranscriptionDefault() {
   }
 }
 
+// Automatic became the default when Heads up got its mic: a saved OpenRouter or
+// OpenAI key does the work, and FSB's transcription does it without one. Every
+// Control Panel save wrote the old default, so a saved 'fsb' does not show that
+// anyone chose it. Each install switches it once; a 'browser' or 'whisper' was
+// chosen, and a later 'fsb' is too. A card says where the audio goes before an
+// engine's first use, whichever it is.
+const VOICE_AUTO_DEFAULT_MARKER = 'voiceAutoDefaultApplied';
+
+async function applyVoiceAutoDefault() {
+  try {
+    const stored = await chrome.storage.local.get([VOICE_AUTO_DEFAULT_MARKER, 'sttProvider']);
+    if (stored && stored[VOICE_AUTO_DEFAULT_MARKER] === true) return;
+    const update = { [VOICE_AUTO_DEFAULT_MARKER]: true };
+    if (!['browser', 'whisper'].includes(stored && stored.sttProvider)) update.sttProvider = 'auto';
+    await chrome.storage.local.set(update);
+  } catch (error) {
+    console.warn('[FSB BG] Automatic transcription default failed:', error && error.message);
+  }
+}
+
 async function seedUsageTelemetryIdentity() {
   await globalThis.FsbEnterpriseMode.ready;
   if (globalThis.FsbEnterpriseMode.current?.values.fsbTelemetryOptOut !== false) return;
@@ -14892,6 +14917,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   await clearRetiredSiteMapData();
   await applyVoiceInputDefaultOff();
   await applyFsbTranscriptionDefault();
+  await applyVoiceAutoDefault();
   await clearRetiredCaptchaSettings();
   await clearRetiredLoopSettings();
   await applyPillPositionReset();
