@@ -1033,6 +1033,15 @@ The updater's own code also read GitHub's real list and brought the real 0.1.0 i
 
 **Known and left as it is:** Android waits longer before each new try when an install had to wait, up to five hours. The daily look starts that over.
 
+## Quick task 261224-4zi: a phone listed by its own name
+
+Checked on the computer with the app's own client, not on a phone. With app 0.2.0 and server 1.1.0:
+
+1. Connect the phone and call `list_browsers`: `deviceName` is the name under Settings, About phone, and `model` is the model code.
+2. Lock the phone and call it again: `deviceName` is still the name.
+3. Turn Wi-Fi off on the phone: the phone is under `otherDevices` with its name.
+4. Rename the phone in Android's settings and let it connect again: `deviceName` is the new name.
+
 ## Phase 13: Settings
 
 On 2026-12-22 the Settings tab was rebuilt to the owner's design: a home with a live connection card, one page per topic, menus and confirms, and no Save bar, every choice applied on tap. It was built in its own worktree beside Phase 12 and is merged after it (13-CONTEXT D-01). It was run on the Android 15 emulator only: AVD `Medium_Phone_API_35` as a `-read-only` instance on its own port, 5590, at 384 dp wide inside the system bars, in light and dark. The phone held a made-up cable binding, planted with `run-as`, and talked to a throwaway local terminal on 127.0.0.1:7391 that answered pings, reached through `adb reverse tcp:7225 tcp:7391`. Wi-Fi and mobile data were off, and the emulator's settings were put back afterwards. The owner's FSB, the Mac's hub on 7225, any MCP server, the owner's S24 Ultra and any other phone were not touched. The notes, the captures and their RMSE lines are in `.context/settings-check/`, outside git.
@@ -1072,7 +1081,7 @@ Logged rather than captured or fixed:
 11. A language chosen in Language on Android 13 and later: the page stays open in the new language, and the connection stays up.
 12. Remove animations on the phone: the trace stands still, switches and checks change at once, and menus open with no scale-in (D-11).
 13. Price as while loading, on a fresh install before UsageMeter has a price: the skeleton shows, then the price.
-14. "This phone" on Nearby terminal, with a real device id: it shows the same `android-` name that `list_browsers` gives the phone on the computer.
+14. "This phone" on Nearby terminal, with a real device id: it shows the same `android-` id that `list_browsers` gives the phone on the computer.
 15. The Arabic and CJK names on Language in the phone's own system fonts.
 16. The owner's S24 Ultra on Android 17, only when the owner says so: the menus, the confirms, the language relaunch and the 2 s round trip.
 
