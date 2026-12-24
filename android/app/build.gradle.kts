@@ -23,6 +23,14 @@ android {
         versionName = appVersion
     }
 
+    buildTypes {
+        release {
+            // Phones on Android 11 and later use ARM, and the two Intel kinds of ML Kit's libraries are 35 MB.
+            // A debug build keeps them, for an emulator on an Intel computer.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

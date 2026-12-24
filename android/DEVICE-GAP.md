@@ -729,7 +729,7 @@ Older checks above name things as they were then. Rules is now Safeguard, Kill S
 - Google Clock's opened alarm shows "Google Assistant Routine" beside "Delete". The check for text aimed at an agent takes that for orders and stops the agent.
 - Android shows Kill twice when the notification is opened out: the red one, and its own as a backup.
 - Hours of calls made before this build are not in Today's graph. The totals are right.
-- The release APK grew from about 60 to 106 MB with every processor type in it.
+- The release APK grew from about 60 to 106 MB with every processor type in it. Since [261224-891](#quick-task-261224-891-the-release-apk-without-the-intel-libraries) it has the ARM ones only.
 
 ### Unpair and Kill reach the agent
 
@@ -1073,6 +1073,14 @@ In that log a clearing is `Creating frameCommitCallback` in the window of the pi
 - While the overlay is up, the home screen is pictured on black, without its wallpaper, and the dimming behind a dialog is missing.
 - When the windows give no picture, the agent's own screenshot still clears the overlay once. A replay's never does.
 - A second cause was fixed from reading the code and not seen happen: an app whose window could not be read yet counted as FSB's own, which sent the pill away until the next window came.
+
+## Quick task 261224-891: the release APK without the Intel libraries
+
+The release APK has its native libraries, almost all of them the QR and card scanners', for 64-bit and 32-bit ARM only. It is 73 MB, where it was 108. A debug build still has the two Intel kinds.
+
+It was not installed anywhere. Built from the same commit with and without the change, the two APKs differ in the 10 files under `lib/x86` and `lib/x86_64` and in nothing else, so a phone runs the same app as before.
+
+**Not tried, as there is none here:** a Chromebook with an Intel processor. It has to translate the ARM libraries, which [Google says](https://developer.android.com/develop/devices/chromeos/learn/device-support) works, more slowly.
 
 ## Phase 13: Settings
 

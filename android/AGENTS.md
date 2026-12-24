@@ -56,6 +56,7 @@ The pins are deliberate. Change one only as its own change, with a reason.
 | JDK | 17 | |
 | compileSdk / targetSdk | 36 | Not 37 while its SDK is a preview |
 | minSdk | 30 | `AccessibilityService.takeScreenshot` starts there |
+| Processor types | `arm64-v8a`, `armeabi-v7a` | The release build only: phones on Android 11 and later use ARM. A debug build has the two Intel ones too, for an emulator on an Intel computer |
 | Compose BOM | 2026.11.01 | Do not pin single Compose artifacts |
 | OkHttp | 5.5.1 | The phone's one socket. It speaks FSB's `{id, type, payload}` envelope, not MCP |
 | CameraX | 1.7.0 | All four artifacts on one version |

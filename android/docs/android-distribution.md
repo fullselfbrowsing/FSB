@@ -2,6 +2,8 @@
 
 The signed APK is on the [Releases page](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android), and from 0.2.0 on it [updates itself](phone-capabilities.md#updates). You can also build it from this repository. How one gets published is in [Releasing](releasing.md). Install it by [opening it on the phone](#install-without-usb-debugging), with no debugging, or [over ADB](#install-over-adb).
 
+The signed APK is for ARM processors, 64-bit and 32-bit, which phones on Android 11 and later use. An emulator on an Intel computer needs a debug build, which has the Intel libraries too.
+
 There is one server. `fsb-mcp-server` serves browsers and phones from the same process, and it takes no phone flag. A paired phone is one of the browsers `list_browsers` shows.
 
 The published package has carried phone support since 1.0.0, so `npx -y fsb-mcp-server@latest` works wherever this guide says `node mcp/build/index.js`, the server built from this repository. `install --phone` needs `--apk` with the path of the APK.
