@@ -15,15 +15,15 @@
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-for_Android-000000?style=for-the-badge" alt="FSB for Android"></a>
-  <a href="android/app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Android 11 o posterior"></a>
+  <a href="app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Android 11 o posterior"></a>
   <a href="#usb-debugging"><img src="https://img.shields.io/badge/Pair_over-Wi--Fi_or_USB-0078D4?style=for-the-badge" alt="Vincula por Wi-Fi o USB"></a>
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/badge/MCP-fsb--mcp--server-ff6b35?style=for-the-badge" alt="El paquete fsb-mcp-server"></a>
 </p>
 <p align="center">
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/npm/dm/fsb-mcp-server?style=flat-square&amp;logo=npm&amp;label=npm%20downloads" alt="Descargas mensuales de fsb-mcp-server en npm"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Stars" alt="Estrellas en GitHub"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Forks" alt="Bifurcaciones"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Issues" alt="Incidencias"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Stars" alt="Estrellas en GitHub"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Forks" alt="Bifurcaciones"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Issues" alt="Incidencias"></a>
 </p>
 
 <!-- readme-languages:start -->
@@ -102,15 +102,15 @@ Necesitas Node.js 18.20 o posterior en el ordenador donde se ejecuta tu agente. 
 <details open>
 <summary><strong>Un comando. Elige tu agente.</strong><br>
   <picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-dark.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg#still">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-dark.svg#still">
-    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-light.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-dark.svg">
-    <source media="(max-width: 560px)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="vendor/fsb/mcp/docs/assets/install-picker-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="vendor/fsb/mcp/docs/assets/install-picker-light.svg">
-    <img src="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg" alt="El comando de instalación alterna entre Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode y Cline.">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-compact-dark.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-compact-light.svg#still">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-dark.svg#still">
+    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-light.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="../mcp/docs/assets/install-picker-compact-dark.svg">
+    <source media="(max-width: 560px)" srcset="../mcp/docs/assets/install-picker-compact-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="../mcp/docs/assets/install-picker-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="../mcp/docs/assets/install-picker-light.svg">
+    <img src="../mcp/docs/assets/install-picker-compact-light.svg" alt="El comando de instalación alterna entre Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode y Cline.">
   </picture>
 </summary>
 
@@ -194,19 +194,19 @@ npx -y fsb-mcp-server@latest install --all
 </details>
 </details>
 
-Cuando el cliente se recargue, busca `fsb` y `pair_phone` entre sus herramientas MCP. [Todas las configuraciones de clientes](vendor/fsb/mcp/docs/clients.md)
+Cuando el cliente se recargue, busca `fsb` y `pair_phone` entre sus herramientas MCP. [Todas las configuraciones de clientes](../mcp/docs/clients.md)
 
 <details>
 <summary><strong>Ejecutar el servidor desde este repositorio</strong></summary>
 
-Este repositorio incluye una copia del servidor en `vendor/fsb/mcp`, para trabajar en él. Usa Node.js 24. Desde la raíz del repositorio:
+El servidor está en `mcp`. Usa Node.js 24. Desde la raíz del repositorio:
 
 ```sh
-npm ci --prefix vendor/fsb/mcp
-npm run build --prefix vendor/fsb/mcp
+npm ci --prefix mcp
+npm run build --prefix mcp
 ```
 
-Después apunta tu cliente a `node /absolute/path/to/FSB-for-Android/vendor/fsb/mcp/build/index.js` por stdio, en lugar del comando `npx`.
+Después apunta tu cliente a `node /absolute/path/to/FSB/mcp/build/index.js` por stdio, en lugar del comando `npx`.
 
 </details>
 
@@ -462,18 +462,18 @@ FSB for Android está en la versión 0.1.0 y aún no se ha publicado.
 - **El servidor** es compatible con teléfonos desde `fsb-mcp-server` 1.0.0.
 - **En un teléfono:** la vinculación por Wi-Fi, las herramientas del agente y los indicadores en pantalla se han usado en un teléfono Samsung con Android 17.
 - **En un emulador:** el rediseño de diciembre de 2026 se ha comprobado ahí, en claro y en oscuro, y todavía no en un teléfono. Las capturas de arriba salen de él, con datos inventados.
-- **Por comprobar:** el resto tiene pruebas automáticas, y todas las comprobaciones en dispositivo que faltan están en [`android/DEVICE-GAP.md`](android/DEVICE-GAP.md).
+- **Por comprobar:** el resto tiene pruebas automáticas, y todas las comprobaciones en dispositivo que faltan están en [`android/DEVICE-GAP.md`](DEVICE-GAP.md).
 
 <details>
 <summary><strong>Compilar y probar desde el código fuente</strong></summary>
 
 ```sh
 (cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug)
-node --import tsx --test vendor/fsb/mcp/test/*.test.ts
-node scripts/check-readme.mjs
+node --import tsx --test mcp/test/*.test.ts
+node android/scripts/check-readme.mjs
 ```
 
-Las pruebas del servidor necesitan antes `npm ci --prefix vendor/fsb/mcp`. La compilación de Android también ejecuta `android/check-forbidden.mjs`, que falla ante cualquier permiso o API que esta app no deba usar.
+Las pruebas del servidor necesitan antes `npm ci --prefix mcp`. La compilación de Android también ejecuta `android/check-forbidden.mjs`, que falla ante cualquier permiso o API que esta app no deba usar.
 
 </details>
 
@@ -482,7 +482,7 @@ Las pruebas del servidor necesitan antes `npm ci --prefix vendor/fsb/mcp`. La co
 ## Guías
 
 - **Úsalo.** [Instalar, vincular y resolver problemas](docs/android-distribution.md) · [Bóveda, ajustes, reproducción y reglas](docs/phone-capabilities.md) · [Límites conocidos](docs/android-distribution.md#known-limits) · [Capturas a tamaño completo](docs/assets/screenshots)
-- **Desarrolla con él.** [Comprobaciones en dispositivo](android/DEVICE-GAP.md) · [Copia del servidor](vendor/fsb/UPSTREAM.md) · [Fuente del diseño](design/fsb/DESIGN.md) · [Prototipo de página espejo](spike/README.md) · [Full Self Browsing](https://github.com/fullselfbrowsing/FSB)
+- **Desarrolla con él.** [Comprobaciones en dispositivo](DEVICE-GAP.md) · [Servidor](../mcp/README.md) · [Fuente del diseño](design/DESIGN.md) · [Prototipo de página espejo](spike/README.md) · [Full Self Browsing](https://github.com/fullselfbrowsing/FSB)
 
 ---
 

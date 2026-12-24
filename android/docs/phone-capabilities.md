@@ -152,7 +152,7 @@ With Let the agent unlock this phone on, FSB enters your phone's own PIN on Andr
 - If the PIN it entered does not unlock the phone, a circuit breaker turns auto-unlock off, and waking with it: Settings says the saved PIN didn't unlock the phone, and the agent reads `locked` with that reason. Saving a different PIN in the Vault tab turns it back on. Saving the same PIN again asks you to check it against the lock screen first, and only Use it anyway turns it back on.
 - If you change your phone's PIN, change it in the Vault tab too. Until you do, the next unlock fails once and auto-unlock turns off; unlock with your PIN rather than your fingerprint after that.
 
-The first run on a real phone is meant to be watched. The checks, and what was not tested, are in the tr0 section of [DEVICE-GAP.md](../android/DEVICE-GAP.md).
+The first run on a real phone is meant to be watched. The checks, and what was not tested, are in the tr0 section of [DEVICE-GAP.md](../DEVICE-GAP.md).
 
 No still is kept while the phone wakes, waits for the unlock or locks again. No touch position, lock-screen content or PIN digit reaches the agent, a log line, a recording, the audit log, Debug mode's log or the usage meter. FSB's log names the session's state and reason only.
 
@@ -216,7 +216,7 @@ The app reads in English and 13 more languages, chosen in Settings. What the age
 
 ## Updates
 
-FSB updates itself from this repository's [Releases page](https://github.com/fullselfbrowsing/FSB-for-Android/releases). Version 0.2.0 is the first that can. On 0.1.0, install a newer APK by hand once: it goes over the old one and keeps everything.
+FSB updates itself from this repository's [releases](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android). Version 0.2.0 is the first that can. On 0.1.0, install a newer APK by hand once: it goes over the old one and keeps everything.
 
 Once a day, on Wi-Fi, FSB asks GitHub which version is the newest. It downloads a newer one, checks that it is FSB signed with the same key, and installs it while the phone isn't in use, none of FSB's screens is open and no agent is working. An agent counts as working until it ends its task, or for two minutes after its last call. FSB stays on in Accessibility, and the pairing, the vault and your settings stay. A quiet notification says which version FSB is now.
 

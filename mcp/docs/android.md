@@ -2,7 +2,7 @@
 
 The same server that drives your browsers can drive a nearby Android phone. The phone runs the FSB for Android app and connects to this computer over the USB cable or the same Wi-Fi. An agent finds it in `list_browsers` and uses the tools it already knows.
 
-The app is a separate project, [FSB for Android](https://github.com/fullselfbrowsing/FSB-for-Android). This package does not carry it. Without a paired phone nothing here is active: the server opens no phone listener, and calls that name no browser go where they always did.
+The app, [FSB for Android](https://github.com/fullselfbrowsing/FSB/tree/main/android), is in the same repository. This package does not carry it. Without a paired phone nothing here is active: the server opens no phone listener, and calls that name no browser go where they always did.
 
 [Install the app](#install-the-app) · [Pair](#pair-a-phone) · [Use it](#use-the-phone) · [Tools on a phone](#tools-on-a-phone) · [Ports and files](#ports-and-files) · [Limits](#limits)
 

@@ -1,6 +1,6 @@
 # Releasing
 
-A tag `android-v<version>` on `main` publishes a release, and phones that have FSB install it by themselves. GitHub Actions runs the unit tests, builds the APK, signs it with the release key and puts it on the [Releases page](https://github.com/fullselfbrowsing/FSB-for-Android/releases) as `fsb-for-android-v<version>.apk`. The workflow is [`android-app.yml`](../.github/workflows/android-app.yml).
+A tag `android-v<version>` on `main` publishes a release, and phones that have FSB install it by themselves. GitHub Actions runs the unit tests, builds the APK, signs it with the release key and puts it on the [Releases page](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android) as `fsb-for-android-v<version>.apk`. The workflow is [`android-app.yml`](../../.github/workflows/android-app.yml).
 
 ## Make a release
 
@@ -13,7 +13,7 @@ A tag `android-v<version>` on `main` publishes a release, and phones that have F
    git push origin android-v0.2.0
    ```
 
-3. Approve it. The run tests and builds the APK, then waits. Open the run under [Actions](https://github.com/fullselfbrowsing/FSB-for-Android/actions/workflows/android-app.yml), choose **Review deployments**, tick `android-release`, then **Approve and deploy**. Only then is the APK signed and published. **Reject** publishes nothing, and so does leaving it for 30 days.
+3. Approve it. The run tests and builds the APK, then waits. Open the run under [Actions](https://github.com/fullselfbrowsing/FSB/actions/workflows/android-app.yml), choose **Review deployments**, tick `android-release`, then **Approve and deploy**. Only then is the APK signed and published. **Reject** publishes nothing, and so does leaving it for 30 days.
 
 Creating the release on GitHub's page with the same tag works too. The APK is attached to it once you have approved the run.
 
@@ -28,7 +28,7 @@ The run stops before it builds anything if the tag and `appVersion` differ, or i
 Run this in your own terminal and choose a password. It needs `gh`, signed in as an admin of the repository, and a JDK.
 
 ```sh
-bash scripts/setup-release-signing.sh
+bash android/scripts/setup-release-signing.sh
 ```
 
 It makes the release key at `~/keys/fsb-release.p12` and stores a copy, its password and its certificate's fingerprint in the repository's `android-release` environment. Only a run for an `android-v*` tag may use that environment. The script does not add a required reviewer. Add one on GitHub under **Settings**, **Environments**, `android-release`; running the script again keeps it.
@@ -37,7 +37,7 @@ It makes the release key at `~/keys/fsb-release.p12` and stores a copy, its pass
 
 The script prints the certificate's SHA-256. Google's Android Developer Console asks for it when you register `com.fullselfbrowsing.phone`. The console does not have to be done before a release.
 
-To release from another repository, give it the same key: `bash scripts/setup-release-signing.sh --repo OWNER/NAME`.
+To release from another repository, give it the same key: `bash android/scripts/setup-release-signing.sh --repo OWNER/NAME`.
 
 ## When a run fails
 

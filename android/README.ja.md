@@ -15,15 +15,15 @@
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-for_Android-000000?style=for-the-badge" alt="FSB for Android"></a>
-  <a href="android/app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Android 11 以降"></a>
+  <a href="app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Android 11 以降"></a>
   <a href="#usb-debugging"><img src="https://img.shields.io/badge/Pair_over-Wi--Fi_or_USB-0078D4?style=for-the-badge" alt="Wi-Fi または USB でペア設定"></a>
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/badge/MCP-fsb--mcp--server-ff6b35?style=for-the-badge" alt="fsb-mcp-server パッケージ"></a>
 </p>
 <p align="center">
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/npm/dm/fsb-mcp-server?style=flat-square&amp;logo=npm&amp;label=npm%20downloads" alt="fsb-mcp-server の npm 月間ダウンロード数"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Stars" alt="GitHub のスター数"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Forks" alt="フォーク"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Issues" alt="Issue"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Stars" alt="GitHub のスター数"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Forks" alt="フォーク"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Issues" alt="Issue"></a>
 </p>
 
 <!-- readme-languages:start -->
@@ -102,15 +102,15 @@ Claude Code、Codex、Cursor のような AI エージェントは、ファイ�
 <details open>
 <summary><strong>コマンドは 1 つ。エージェントを選ぶだけです。</strong><br>
   <picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-dark.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg#still">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-dark.svg#still">
-    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-light.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-dark.svg">
-    <source media="(max-width: 560px)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="vendor/fsb/mcp/docs/assets/install-picker-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="vendor/fsb/mcp/docs/assets/install-picker-light.svg">
-    <img src="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg" alt="インストールコマンドが Claude Code、Claude Desktop、Cursor、VS Code、Antigravity、Codex、OpenCode、Cline の順に切り替わります。">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-compact-dark.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-compact-light.svg#still">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-dark.svg#still">
+    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-light.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="../mcp/docs/assets/install-picker-compact-dark.svg">
+    <source media="(max-width: 560px)" srcset="../mcp/docs/assets/install-picker-compact-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="../mcp/docs/assets/install-picker-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="../mcp/docs/assets/install-picker-light.svg">
+    <img src="../mcp/docs/assets/install-picker-compact-light.svg" alt="インストールコマンドが Claude Code、Claude Desktop、Cursor、VS Code、Antigravity、Codex、OpenCode、Cline の順に切り替わります。">
   </picture>
 </summary>
 
@@ -194,19 +194,19 @@ npx -y fsb-mcp-server@latest install --all
 </details>
 </details>
 
-クライアントを再読み込みしたら、MCP ツールの一覧で `fsb` と `pair_phone` を探します。[すべてのクライアント設定](vendor/fsb/mcp/docs/clients.md)
+クライアントを再読み込みしたら、MCP ツールの一覧で `fsb` と `pair_phone` を探します。[すべてのクライアント設定](../mcp/docs/clients.md)
 
 <details>
 <summary><strong>このリポジトリのサーバーを使う場合</strong></summary>
 
-このリポジトリには、開発用にサーバーのコピーが `vendor/fsb/mcp` に入っています。Node.js 24 を使います。リポジトリのルートで実行します。
+サーバーは `mcp` にあります。Node.js 24 を使います。リポジトリのルートで実行します。
 
 ```sh
-npm ci --prefix vendor/fsb/mcp
-npm run build --prefix vendor/fsb/mcp
+npm ci --prefix mcp
+npm run build --prefix mcp
 ```
 
-次に、`npx` コマンドの代わりに、クライアントから stdio で `node /absolute/path/to/FSB-for-Android/vendor/fsb/mcp/build/index.js` を呼び出すように設定します。
+次に、`npx` コマンドの代わりに、クライアントから stdio で `node /absolute/path/to/FSB/mcp/build/index.js` を呼び出すように設定します。
 
 </details>
 
@@ -462,18 +462,18 @@ FSB for Android はバージョン 0.1.0 で、まだリリースされていま
 - **サーバー** は `fsb-mcp-server` 1.0.0 からスマートフォンに対応しています。
 - **実機:** Wi-Fi でのペア設定、エージェントのツール、オーバーレイを、Android 17 の Samsung 製スマートフォン 1 台で使いました。
 - **エミュレーター:** 2026 年 12 月の新しいデザインは、ライトとダークの両方をエミュレーターで確認しました。実機ではまだ確認していません。上のスクリーンショットはそこで撮ったもので、データは架空のものです。
-- **これから確認すること:** 残りには自動テストがあり、まだ行っていない実機での確認はすべて [`android/DEVICE-GAP.md`](android/DEVICE-GAP.md) にあります。
+- **これから確認すること:** 残りには自動テストがあり、まだ行っていない実機での確認はすべて [`android/DEVICE-GAP.md`](DEVICE-GAP.md) にあります。
 
 <details>
 <summary><strong>ソースからビルドしてテストする</strong></summary>
 
 ```sh
 (cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug)
-node --import tsx --test vendor/fsb/mcp/test/*.test.ts
-node scripts/check-readme.mjs
+node --import tsx --test mcp/test/*.test.ts
+node android/scripts/check-readme.mjs
 ```
 
-サーバーのテストには、先に `npm ci --prefix vendor/fsb/mcp` が必要です。Android のビルドでは `android/check-forbidden.mjs` も実行され、このアプリが使ってはならない権限や API があると失敗します。
+サーバーのテストには、先に `npm ci --prefix mcp` が必要です。Android のビルドでは `android/check-forbidden.mjs` も実行され、このアプリが使ってはならない権限や API があると失敗します。
 
 </details>
 
@@ -482,7 +482,7 @@ node scripts/check-readme.mjs
 ## ガイド
 
 - **使う。** [インストール、ペア設定、トラブルシューティング](docs/android-distribution.md) · [保管庫、設定、再生、ルール](docs/phone-capabilities.md) · [既知の制限](docs/android-distribution.md#known-limits) · [原寸のスクリーンショット](docs/assets/screenshots)
-- **開発する。** [実機での確認](android/DEVICE-GAP.md) · [サーバーのコピー](vendor/fsb/UPSTREAM.md) · [デザインの元資料](design/fsb/DESIGN.md) · [ミラーページの試作](spike/README.md) · [Full Self Browsing](https://github.com/fullselfbrowsing/FSB)
+- **開発する。** [実機での確認](DEVICE-GAP.md) · [サーバー](../mcp/README.md) · [デザインの元資料](design/DESIGN.md) · [ミラーページの試作](spike/README.md) · [Full Self Browsing](https://github.com/fullselfbrowsing/FSB)
 
 ---
 

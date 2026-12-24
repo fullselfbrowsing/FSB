@@ -15,15 +15,15 @@
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-for_Android-000000?style=for-the-badge" alt="FSB for Android"></a>
-  <a href="android/app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Android 11 이상"></a>
+  <a href="app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Android 11 이상"></a>
   <a href="#usb-debugging"><img src="https://img.shields.io/badge/Pair_over-Wi--Fi_or_USB-0078D4?style=for-the-badge" alt="Wi-Fi 또는 USB로 페어링"></a>
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/badge/MCP-fsb--mcp--server-ff6b35?style=for-the-badge" alt="fsb-mcp-server 패키지"></a>
 </p>
 <p align="center">
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/npm/dm/fsb-mcp-server?style=flat-square&amp;logo=npm&amp;label=npm%20downloads" alt="fsb-mcp-server의 npm 월간 다운로드 수"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Stars" alt="GitHub 스타 수"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Forks" alt="포크"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Issues" alt="이슈"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Stars" alt="GitHub 스타 수"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Forks" alt="포크"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Issues" alt="이슈"></a>
 </p>
 
 <!-- readme-languages:start -->
@@ -102,15 +102,15 @@ Claude Code, Codex, Cursor 같은 AI 에이전트는 파일과 코드를 다룰 
 <details open>
 <summary><strong>명령 하나면 됩니다. 에이전트를 선택하세요.</strong><br>
   <picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-dark.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg#still">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-dark.svg#still">
-    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-light.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-dark.svg">
-    <source media="(max-width: 560px)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="vendor/fsb/mcp/docs/assets/install-picker-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="vendor/fsb/mcp/docs/assets/install-picker-light.svg">
-    <img src="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg" alt="설치 명령이 Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode 및 Cline 순서로 바뀝니다.">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-compact-dark.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-compact-light.svg#still">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-dark.svg#still">
+    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-light.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="../mcp/docs/assets/install-picker-compact-dark.svg">
+    <source media="(max-width: 560px)" srcset="../mcp/docs/assets/install-picker-compact-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="../mcp/docs/assets/install-picker-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="../mcp/docs/assets/install-picker-light.svg">
+    <img src="../mcp/docs/assets/install-picker-compact-light.svg" alt="설치 명령이 Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode 및 Cline 순서로 바뀝니다.">
   </picture>
 </summary>
 
@@ -194,19 +194,19 @@ npx -y fsb-mcp-server@latest install --all
 </details>
 </details>
 
-클라이언트를 다시 불러온 뒤 MCP 도구 목록에서 `fsb`와 `pair_phone`을 찾으세요. [모든 클라이언트 구성](vendor/fsb/mcp/docs/clients.md)
+클라이언트를 다시 불러온 뒤 MCP 도구 목록에서 `fsb`와 `pair_phone`을 찾으세요. [모든 클라이언트 구성](../mcp/docs/clients.md)
 
 <details>
 <summary><strong>이 저장소에서 서버 실행하기</strong></summary>
 
-이 저장소에는 개발용으로 서버 사본이 `vendor/fsb/mcp`에 들어 있습니다. Node.js 24를 사용하세요. 저장소 루트에서 실행합니다.
+서버는 `mcp`에 있습니다. Node.js 24를 사용하세요. 저장소 루트에서 실행합니다.
 
 ```sh
-npm ci --prefix vendor/fsb/mcp
-npm run build --prefix vendor/fsb/mcp
+npm ci --prefix mcp
+npm run build --prefix mcp
 ```
 
-그런 다음 `npx` 명령 대신 클라이언트가 stdio로 `node /absolute/path/to/FSB-for-Android/vendor/fsb/mcp/build/index.js`를 실행하도록 설정하세요.
+그런 다음 `npx` 명령 대신 클라이언트가 stdio로 `node /absolute/path/to/FSB/mcp/build/index.js`를 실행하도록 설정하세요.
 
 </details>
 
@@ -462,18 +462,18 @@ FSB for Android는 버전 0.1.0이며 아직 출시되지 않았습니다.
 - **서버**는 `fsb-mcp-server` 1.0.0부터 휴대전화를 지원합니다.
 - **휴대전화:** Wi-Fi 페어링, 에이전트 도구, 오버레이를 Android 17 기반 삼성 휴대전화 한 대에서 사용해 보았습니다.
 - **에뮬레이터:** 2026년 12월의 새 디자인은 밝은 테마와 어두운 테마 모두 에뮬레이터에서 확인했고, 휴대전화에서는 아직 확인하지 않았습니다. 위의 스크린샷은 거기서 찍은 것으로, 지어낸 데이터를 담고 있습니다.
-- **확인할 일:** 나머지에는 자동 테스트가 있고, 아직 하지 않은 기기 확인은 모두 [`android/DEVICE-GAP.md`](android/DEVICE-GAP.md)에 있습니다.
+- **확인할 일:** 나머지에는 자동 테스트가 있고, 아직 하지 않은 기기 확인은 모두 [`android/DEVICE-GAP.md`](DEVICE-GAP.md)에 있습니다.
 
 <details>
 <summary><strong>소스에서 빌드하고 테스트하기</strong></summary>
 
 ```sh
 (cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug)
-node --import tsx --test vendor/fsb/mcp/test/*.test.ts
-node scripts/check-readme.mjs
+node --import tsx --test mcp/test/*.test.ts
+node android/scripts/check-readme.mjs
 ```
 
-서버 테스트에는 먼저 `npm ci --prefix vendor/fsb/mcp`가 필요합니다. Android 빌드는 `android/check-forbidden.mjs`도 실행하며, 이 앱이 쓰면 안 되는 권한이나 API가 있으면 실패합니다.
+서버 테스트에는 먼저 `npm ci --prefix mcp`가 필요합니다. Android 빌드는 `android/check-forbidden.mjs`도 실행하며, 이 앱이 쓰면 안 되는 권한이나 API가 있으면 실패합니다.
 
 </details>
 
@@ -482,7 +482,7 @@ node scripts/check-readme.mjs
 ## 가이드
 
 - **사용하기.** [설치, 페어링, 문제 해결](docs/android-distribution.md) · [보관함, 설정, 재생, 규칙](docs/phone-capabilities.md) · [알려진 제한](docs/android-distribution.md#known-limits) · [원본 크기 스크린샷](docs/assets/screenshots)
-- **개발하기.** [기기 확인](android/DEVICE-GAP.md) · [서버 사본](vendor/fsb/UPSTREAM.md) · [디자인 원본](design/fsb/DESIGN.md) · [미러 페이지 시제품](spike/README.md) · [Full Self Browsing](https://github.com/fullselfbrowsing/FSB)
+- **개발하기.** [기기 확인](DEVICE-GAP.md) · [서버](../mcp/README.md) · [디자인 원본](design/DESIGN.md) · [미러 페이지 시제품](spike/README.md) · [Full Self Browsing](https://github.com/fullselfbrowsing/FSB)
 
 ---
 

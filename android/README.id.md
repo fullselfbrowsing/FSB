@@ -15,15 +15,15 @@
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-for_Android-000000?style=for-the-badge" alt="FSB for Android"></a>
-  <a href="android/app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Android 11 atau lebih baru"></a>
+  <a href="app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Android 11 atau lebih baru"></a>
   <a href="#usb-debugging"><img src="https://img.shields.io/badge/Pair_over-Wi--Fi_or_USB-0078D4?style=for-the-badge" alt="Sambungkan lewat Wi-Fi atau USB"></a>
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/badge/MCP-fsb--mcp--server-ff6b35?style=for-the-badge" alt="Paket fsb-mcp-server"></a>
 </p>
 <p align="center">
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/npm/dm/fsb-mcp-server?style=flat-square&amp;logo=npm&amp;label=npm%20downloads" alt="Unduhan npm bulanan fsb-mcp-server"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Stars" alt="Bintang di GitHub"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Forks" alt="Fork"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Issues" alt="Issue"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Stars" alt="Bintang di GitHub"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Forks" alt="Fork"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Issues" alt="Issue"></a>
 </p>
 
 <!-- readme-languages:start -->
@@ -102,15 +102,15 @@ Anda memerlukan Node.js 18.20 atau lebih baru di komputer tempat agen berjalan. 
 <details open>
 <summary><strong>Satu perintah. Pilih agen Anda.</strong><br>
   <picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-dark.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg#still">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-dark.svg#still">
-    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-light.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-dark.svg">
-    <source media="(max-width: 560px)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="vendor/fsb/mcp/docs/assets/install-picker-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="vendor/fsb/mcp/docs/assets/install-picker-light.svg">
-    <img src="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg" alt="Perintah pemasangan berganti antara Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode, dan Cline.">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-compact-dark.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-compact-light.svg#still">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-dark.svg#still">
+    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-light.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="../mcp/docs/assets/install-picker-compact-dark.svg">
+    <source media="(max-width: 560px)" srcset="../mcp/docs/assets/install-picker-compact-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="../mcp/docs/assets/install-picker-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="../mcp/docs/assets/install-picker-light.svg">
+    <img src="../mcp/docs/assets/install-picker-compact-light.svg" alt="Perintah pemasangan berganti antara Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode, dan Cline.">
   </picture>
 </summary>
 
@@ -194,19 +194,19 @@ npx -y fsb-mcp-server@latest install --all
 </details>
 </details>
 
-Setelah klien dimuat ulang, cari `fsb` dan `pair_phone` di daftar alat MCP-nya. [Semua konfigurasi klien](vendor/fsb/mcp/docs/clients.md)
+Setelah klien dimuat ulang, cari `fsb` dan `pair_phone` di daftar alat MCP-nya. [Semua konfigurasi klien](../mcp/docs/clients.md)
 
 <details>
 <summary><strong>Menjalankan server dari repositori ini</strong></summary>
 
-Repositori ini membawa salinan server di `vendor/fsb/mcp`, untuk mengerjakannya. Gunakan Node.js 24. Dari root repositori:
+Server berada di `mcp`. Gunakan Node.js 24. Dari root repositori:
 
 ```sh
-npm ci --prefix vendor/fsb/mcp
-npm run build --prefix vendor/fsb/mcp
+npm ci --prefix mcp
+npm run build --prefix mcp
 ```
 
-Lalu arahkan klien Anda ke `node /absolute/path/to/FSB-for-Android/vendor/fsb/mcp/build/index.js` melalui stdio, sebagai ganti perintah `npx`.
+Lalu arahkan klien Anda ke `node /absolute/path/to/FSB/mcp/build/index.js` melalui stdio, sebagai ganti perintah `npx`.
 
 </details>
 
@@ -462,18 +462,18 @@ FSB for Android berada di versi 0.1.0 dan belum dirilis.
 - **Server** mendukung ponsel sejak `fsb-mcp-server` 1.0.0.
 - **Di ponsel:** penyambungan Wi-Fi, alat agen, dan overlay sudah dipakai di satu ponsel Samsung dengan Android 17.
 - **Di emulator:** desain baru Desember 2026 sudah diperiksa di sana, dalam tema terang dan gelap, dan belum di ponsel. Tangkapan layar di atas berasal dari sana, dengan data rekaan.
-- **Masih perlu diperiksa:** sisanya punya pengujian otomatis, dan setiap pemeriksaan perangkat yang belum dijalankan tercatat di [`android/DEVICE-GAP.md`](android/DEVICE-GAP.md).
+- **Masih perlu diperiksa:** sisanya punya pengujian otomatis, dan setiap pemeriksaan perangkat yang belum dijalankan tercatat di [`android/DEVICE-GAP.md`](DEVICE-GAP.md).
 
 <details>
 <summary><strong>Membangun dan menguji dari kode sumber</strong></summary>
 
 ```sh
 (cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug)
-node --import tsx --test vendor/fsb/mcp/test/*.test.ts
-node scripts/check-readme.mjs
+node --import tsx --test mcp/test/*.test.ts
+node android/scripts/check-readme.mjs
 ```
 
-Pengujian server memerlukan `npm ci --prefix vendor/fsb/mcp` terlebih dahulu. Build Android juga menjalankan `android/check-forbidden.mjs`, yang gagal jika ada izin atau API yang tidak boleh dipakai aplikasi ini.
+Pengujian server memerlukan `npm ci --prefix mcp` terlebih dahulu. Build Android juga menjalankan `android/check-forbidden.mjs`, yang gagal jika ada izin atau API yang tidak boleh dipakai aplikasi ini.
 
 </details>
 
@@ -482,7 +482,7 @@ Pengujian server memerlukan `npm ci --prefix vendor/fsb/mcp` terlebih dahulu. Bu
 ## Panduan
 
 - **Memakainya.** [Instal, sambungkan, dan atasi masalah](docs/android-distribution.md) · [Brankas, setelan, pemutaran, dan aturan](docs/phone-capabilities.md) · [Batasan yang diketahui](docs/android-distribution.md#known-limits) · [Tangkapan layar ukuran penuh](docs/assets/screenshots)
-- **Mengembangkannya.** [Pemeriksaan perangkat](android/DEVICE-GAP.md) · [Salinan server](vendor/fsb/UPSTREAM.md) · [Sumber desain](design/fsb/DESIGN.md) · [Purwarupa halaman cermin](spike/README.md) · [Full Self Browsing](https://github.com/fullselfbrowsing/FSB)
+- **Mengembangkannya.** [Pemeriksaan perangkat](DEVICE-GAP.md) · [Server](../mcp/README.md) · [Sumber desain](design/DESIGN.md) · [Purwarupa halaman cermin](spike/README.md) · [Full Self Browsing](https://github.com/fullselfbrowsing/FSB)
 
 ---
 

@@ -17,15 +17,15 @@
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-for_Android-000000?style=for-the-badge" alt="FSB for Android"></a>
-  <a href="android/app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Android 11 ומעלה"></a>
+  <a href="app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Android 11 ומעלה"></a>
   <a href="#usb-debugging"><img src="https://img.shields.io/badge/Pair_over-Wi--Fi_or_USB-0078D4?style=for-the-badge" alt="התאמה דרך Wi-Fi או USB"></a>
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/badge/MCP-fsb--mcp--server-ff6b35?style=for-the-badge" alt="החבילה fsb-mcp-server"></a>
 </p>
 <p align="center">
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/npm/dm/fsb-mcp-server?style=flat-square&amp;logo=npm&amp;label=npm%20downloads" alt="הורדות חודשיות של fsb-mcp-server מ־npm"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Stars" alt="כוכבים ב־GitHub"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Forks" alt="פיצולים"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Issues" alt="סוגיות"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Stars" alt="כוכבים ב־GitHub"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Forks" alt="פיצולים"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Issues" alt="סוגיות"></a>
 </p>
 
 <!-- readme-languages:start -->
@@ -104,15 +104,15 @@
 <details open>
 <summary><strong>פקודה אחת לחיבור הסוכן שלך</strong><br>
   <picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-dark.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg#still">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-dark.svg#still">
-    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-light.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-dark.svg">
-    <source media="(max-width: 560px)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="vendor/fsb/mcp/docs/assets/install-picker-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="vendor/fsb/mcp/docs/assets/install-picker-light.svg">
-    <img src="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg" alt="ההנפשה מציגה בזו אחר זו את פקודות ההתקנה עבור Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode ו-Cline.">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-compact-dark.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-compact-light.svg#still">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-dark.svg#still">
+    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-light.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="../mcp/docs/assets/install-picker-compact-dark.svg">
+    <source media="(max-width: 560px)" srcset="../mcp/docs/assets/install-picker-compact-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="../mcp/docs/assets/install-picker-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="../mcp/docs/assets/install-picker-light.svg">
+    <img src="../mcp/docs/assets/install-picker-compact-light.svg" alt="ההנפשה מציגה בזו אחר זו את פקודות ההתקנה עבור Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode ו-Cline.">
   </picture>
 </summary>
 
@@ -196,19 +196,19 @@ npx -y fsb-mcp-server@latest install --all
 </details>
 </details>
 
-אחרי שהלקוח נטען מחדש, חפשו את `fsb` ואת `pair_phone` בין כלי ה־MCP שלו. [הגדרות לכל הלקוחות](vendor/fsb/mcp/docs/clients.md)
+אחרי שהלקוח נטען מחדש, חפשו את `fsb` ואת `pair_phone` בין כלי ה־MCP שלו. [הגדרות לכל הלקוחות](../mcp/docs/clients.md)
 
 <details>
 <summary><strong>הרצת השרת מהמאגר הזה</strong></summary>
 
-המאגר הזה כולל עותק של השרת ב־`vendor/fsb/mcp`, לצורכי פיתוח. השתמשו ב־Node.js 24. מתיקיית השורש של המאגר:
+השרת נמצא ב־`mcp`. השתמשו ב־Node.js 24. מתיקיית השורש של המאגר:
 
 ```sh
-npm ci --prefix vendor/fsb/mcp
-npm run build --prefix vendor/fsb/mcp
+npm ci --prefix mcp
+npm run build --prefix mcp
 ```
 
-אחר כך הפנו את הלקוח אל `node /absolute/path/to/FSB-for-Android/vendor/fsb/mcp/build/index.js` דרך stdio, במקום הפקודה `npx`.
+אחר כך הפנו את הלקוח אל `node /absolute/path/to/FSB/mcp/build/index.js` דרך stdio, במקום הפקודה `npx`.
 
 </details>
 
@@ -464,18 +464,18 @@ flowchart TB
 - **השרת** תומך בטלפונים מאז `fsb-mcp-server` 1.0.0.
 - **בטלפון:** ההתאמה דרך Wi-Fi, הכלים של הסוכן ושכבת התצוגה היו בשימוש בטלפון Samsung אחד עם Android 17.
 - **באמולטור:** העיצוב החדש מדצמבר 2026 נבדק שם, בבהיר ובכהה, ועדיין לא בטלפון. צילומי המסך למעלה נלקחו ממנו, עם נתונים בדויים.
-- **מה עוד צריך לבדוק:** לשאר יש בדיקות אוטומטיות, וכל בדיקה במכשיר שעדיין לא נעשתה רשומה ב־[`android/DEVICE-GAP.md`](android/DEVICE-GAP.md).
+- **מה עוד צריך לבדוק:** לשאר יש בדיקות אוטומטיות, וכל בדיקה במכשיר שעדיין לא נעשתה רשומה ב־[`android/DEVICE-GAP.md`](DEVICE-GAP.md).
 
 <details>
 <summary><strong>בנייה ובדיקה מקוד המקור</strong></summary>
 
 ```sh
 (cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug)
-node --import tsx --test vendor/fsb/mcp/test/*.test.ts
-node scripts/check-readme.mjs
+node --import tsx --test mcp/test/*.test.ts
+node android/scripts/check-readme.mjs
 ```
 
-בדיקות השרת דורשות קודם `npm ci --prefix vendor/fsb/mcp`. הבנייה ל־Android מריצה גם את `android/check-forbidden.mjs`, שנכשל על כל הרשאה או API שאסור לאפליקציה הזו להשתמש בהם.
+בדיקות השרת דורשות קודם `npm ci --prefix mcp`. הבנייה ל־Android מריצה גם את `android/check-forbidden.mjs`, שנכשל על כל הרשאה או API שאסור לאפליקציה הזו להשתמש בהם.
 
 </details>
 
@@ -484,7 +484,7 @@ node scripts/check-readme.mjs
 ## מדריכים
 
 - **שימוש.** [התקנה, התאמה ופתרון בעיות](docs/android-distribution.md) · [כספת, הגדרות, ניגון וכללים](docs/phone-capabilities.md) · [מגבלות ידועות](docs/android-distribution.md#known-limits) · [צילומי מסך בגודל מלא](docs/assets/screenshots)
-- **פיתוח.** [בדיקות במכשיר](android/DEVICE-GAP.md) · [עותק השרת](vendor/fsb/UPSTREAM.md) · [מקור העיצוב](design/fsb/DESIGN.md) · [אב־טיפוס של דף המראה](spike/README.md) · [Full Self Browsing](https://github.com/fullselfbrowsing/FSB)
+- **פיתוח.** [בדיקות במכשיר](DEVICE-GAP.md) · [השרת](../mcp/README.md) · [מקור העיצוב](design/DESIGN.md) · [אב־טיפוס של דף המראה](spike/README.md) · [Full Self Browsing](https://github.com/fullselfbrowsing/FSB)
 
 ---
 

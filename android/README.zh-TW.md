@@ -15,15 +15,15 @@
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-for_Android-000000?style=for-the-badge" alt="FSB for Android"></a>
-  <a href="android/app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Android 11 以上版本"></a>
+  <a href="app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Android 11 以上版本"></a>
   <a href="#usb-debugging"><img src="https://img.shields.io/badge/Pair_over-Wi--Fi_or_USB-0078D4?style=for-the-badge" alt="透過 Wi-Fi 或 USB 配對"></a>
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/badge/MCP-fsb--mcp--server-ff6b35?style=for-the-badge" alt="fsb-mcp-server 套件"></a>
 </p>
 <p align="center">
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/npm/dm/fsb-mcp-server?style=flat-square&amp;logo=npm&amp;label=npm%20downloads" alt="fsb-mcp-server 的 npm 每月下載次數"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Stars" alt="GitHub 星號數"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Forks" alt="分支"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Issues" alt="議題"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Stars" alt="GitHub 星號數"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Forks" alt="分支"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Issues" alt="議題"></a>
 </p>
 
 <!-- readme-languages:start -->
@@ -102,15 +102,15 @@ Claude Code、Codex 和 Cursor 等 AI 代理程式可以處理你的檔案和程
 <details open>
 <summary><strong>一行指令，選擇你的代理程式。</strong><br>
   <picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-dark.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg#still">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-dark.svg#still">
-    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-light.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-dark.svg">
-    <source media="(max-width: 560px)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="vendor/fsb/mcp/docs/assets/install-picker-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="vendor/fsb/mcp/docs/assets/install-picker-light.svg">
-    <img src="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg" alt="安裝指令會依序切換 Claude Code、Claude Desktop、Cursor、VS Code、Antigravity、Codex、OpenCode和Cline。">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-compact-dark.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-compact-light.svg#still">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-dark.svg#still">
+    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-light.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="../mcp/docs/assets/install-picker-compact-dark.svg">
+    <source media="(max-width: 560px)" srcset="../mcp/docs/assets/install-picker-compact-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="../mcp/docs/assets/install-picker-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="../mcp/docs/assets/install-picker-light.svg">
+    <img src="../mcp/docs/assets/install-picker-compact-light.svg" alt="安裝指令會依序切換 Claude Code、Claude Desktop、Cursor、VS Code、Antigravity、Codex、OpenCode和Cline。">
   </picture>
 </summary>
 
@@ -194,19 +194,19 @@ npx -y fsb-mcp-server@latest install --all
 </details>
 </details>
 
-用戶端重新載入後，在它的 MCP 工具中尋找 `fsb` 和 `pair_phone`。[所有用戶端設定](vendor/fsb/mcp/docs/clients.md)
+用戶端重新載入後，在它的 MCP 工具中尋找 `fsb` 和 `pair_phone`。[所有用戶端設定](../mcp/docs/clients.md)
 
 <details>
 <summary><strong>改從這個儲存庫執行伺服器</strong></summary>
 
-這個儲存庫在 `vendor/fsb/mcp` 中附有一份伺服器副本，供開發使用。請使用 Node.js 24。在儲存庫根目錄執行：
+伺服器位於 `mcp`。請使用 Node.js 24。在儲存庫根目錄執行：
 
 ```sh
-npm ci --prefix vendor/fsb/mcp
-npm run build --prefix vendor/fsb/mcp
+npm ci --prefix mcp
+npm run build --prefix mcp
 ```
 
-接著讓你的用戶端透過 stdio 執行 `node /absolute/path/to/FSB-for-Android/vendor/fsb/mcp/build/index.js`，取代 `npx` 指令。
+接著讓你的用戶端透過 stdio 執行 `node /absolute/path/to/FSB/mcp/build/index.js`，取代 `npx` 指令。
 
 </details>
 
@@ -462,18 +462,18 @@ FSB for Android 目前是 0.1.0 版，尚未發布。
 - **伺服器** 從 `fsb-mcp-server` 1.0.0 開始支援手機。
 - **在手機上：** Wi-Fi 配對、代理程式的工具和疊加層已在一支執行 Android 17 的三星手機上使用過。
 - **在模擬器上：** 2026 年 12 月的新設計已在模擬器上檢查過，包括淺色和深色，但還沒有在手機上檢查。上面的螢幕截圖來自模擬器，其中的資料是虛構的。
-- **尚待檢查：** 其餘部分有自動化測試，所有還沒做的裝置檢查都列在 [`android/DEVICE-GAP.md`](android/DEVICE-GAP.md) 中。
+- **尚待檢查：** 其餘部分有自動化測試，所有還沒做的裝置檢查都列在 [`android/DEVICE-GAP.md`](DEVICE-GAP.md) 中。
 
 <details>
 <summary><strong>從原始碼建置和測試</strong></summary>
 
 ```sh
 (cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug)
-node --import tsx --test vendor/fsb/mcp/test/*.test.ts
-node scripts/check-readme.mjs
+node --import tsx --test mcp/test/*.test.ts
+node android/scripts/check-readme.mjs
 ```
 
-伺服器測試需要先執行 `npm ci --prefix vendor/fsb/mcp`。Android 建置還會執行 `android/check-forbidden.mjs`，一旦發現這個應用程式不得使用的權限或 API 就會失敗。
+伺服器測試需要先執行 `npm ci --prefix mcp`。Android 建置還會執行 `android/check-forbidden.mjs`，一旦發現這個應用程式不得使用的權限或 API 就會失敗。
 
 </details>
 
@@ -482,7 +482,7 @@ node scripts/check-readme.mjs
 ## 指南
 
 - **使用。** [安裝、配對和疑難排解](docs/android-distribution.md) · [保險庫、設定、重播和規則](docs/phone-capabilities.md) · [已知限制](docs/android-distribution.md#known-limits) · [原尺寸螢幕截圖](docs/assets/screenshots)
-- **開發。** [裝置檢查](android/DEVICE-GAP.md) · [伺服器副本](vendor/fsb/UPSTREAM.md) · [設計來源](design/fsb/DESIGN.md) · [鏡像頁面原型](spike/README.md) · [Full Self Browsing](https://github.com/fullselfbrowsing/FSB)
+- **開發。** [裝置檢查](DEVICE-GAP.md) · [伺服器](../mcp/README.md) · [設計來源](design/DESIGN.md) · [鏡像頁面原型](spike/README.md) · [Full Self Browsing](https://github.com/fullselfbrowsing/FSB)
 
 ---
 

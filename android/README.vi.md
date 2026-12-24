@@ -15,15 +15,15 @@
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-for_Android-000000?style=for-the-badge" alt="FSB for Android"></a>
-  <a href="android/app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Android 11 trở lên"></a>
+  <a href="app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Android 11 trở lên"></a>
   <a href="#usb-debugging"><img src="https://img.shields.io/badge/Pair_over-Wi--Fi_or_USB-0078D4?style=for-the-badge" alt="Ghép nối qua Wi-Fi hoặc USB"></a>
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/badge/MCP-fsb--mcp--server-ff6b35?style=for-the-badge" alt="Gói fsb-mcp-server"></a>
 </p>
 <p align="center">
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/npm/dm/fsb-mcp-server?style=flat-square&amp;logo=npm&amp;label=npm%20downloads" alt="Lượt tải fsb-mcp-server hằng tháng trên npm"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Stars" alt="Số sao trên GitHub"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Forks" alt="Bản fork"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB-for-Android/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB-for-Android?style=flat-square&amp;logo=github&amp;label=Issues" alt="Vấn đề"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Stars" alt="Số sao trên GitHub"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Forks" alt="Bản fork"></a>
+  <a href="https://github.com/fullselfbrowsing/FSB/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Issues" alt="Vấn đề"></a>
 </p>
 
 <!-- readme-languages:start -->
@@ -102,15 +102,15 @@ Bạn cần Node.js 18.20 trở lên trên máy tính chạy tác nhân. Nếu t
 <details open>
 <summary><strong>Kết nối tác nhân bằng một lệnh</strong><br>
   <picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-dark.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg#still">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-dark.svg#still">
-    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="vendor/fsb/mcp/docs/assets/install-picker-light.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-dark.svg">
-    <source media="(max-width: 560px)" srcset="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="vendor/fsb/mcp/docs/assets/install-picker-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="vendor/fsb/mcp/docs/assets/install-picker-light.svg">
-    <img src="vendor/fsb/mcp/docs/assets/install-picker-compact-light.svg" alt="Hình minh họa lần lượt hiển thị lệnh cài đặt cho Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode và Cline.">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-compact-dark.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-compact-light.svg#still">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-dark.svg#still">
+    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="../mcp/docs/assets/install-picker-light.svg#still">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="../mcp/docs/assets/install-picker-compact-dark.svg">
+    <source media="(max-width: 560px)" srcset="../mcp/docs/assets/install-picker-compact-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="../mcp/docs/assets/install-picker-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="../mcp/docs/assets/install-picker-light.svg">
+    <img src="../mcp/docs/assets/install-picker-compact-light.svg" alt="Hình minh họa lần lượt hiển thị lệnh cài đặt cho Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode và Cline.">
   </picture>
 </summary>
 
@@ -194,19 +194,19 @@ npx -y fsb-mcp-server@latest install --all
 </details>
 </details>
 
-Sau khi ứng dụng tải lại, tìm `fsb` và `pair_phone` trong danh sách công cụ MCP. [Cấu hình cho từng ứng dụng](vendor/fsb/mcp/docs/clients.md)
+Sau khi ứng dụng tải lại, tìm `fsb` và `pair_phone` trong danh sách công cụ MCP. [Cấu hình cho từng ứng dụng](../mcp/docs/clients.md)
 
 <details>
 <summary><strong>Chạy máy chủ từ kho mã này</strong></summary>
 
-Kho mã này có một bản sao của máy chủ trong `vendor/fsb/mcp`, dành cho việc phát triển. Dùng Node.js 24. Từ thư mục gốc của kho mã:
+Máy chủ nằm trong `mcp`. Dùng Node.js 24. Từ thư mục gốc của kho mã:
 
 ```sh
-npm ci --prefix vendor/fsb/mcp
-npm run build --prefix vendor/fsb/mcp
+npm ci --prefix mcp
+npm run build --prefix mcp
 ```
 
-Sau đó trỏ ứng dụng của bạn đến `node /absolute/path/to/FSB-for-Android/vendor/fsb/mcp/build/index.js` qua stdio, thay cho lệnh `npx`.
+Sau đó trỏ ứng dụng của bạn đến `node /absolute/path/to/FSB/mcp/build/index.js` qua stdio, thay cho lệnh `npx`.
 
 </details>
 
@@ -462,18 +462,18 @@ FSB for Android đang ở phiên bản 0.1.0 và chưa phát hành.
 - **Máy chủ** hỗ trợ điện thoại từ `fsb-mcp-server` 1.0.0.
 - **Trên điện thoại:** ghép nối qua Wi-Fi, các công cụ của tác nhân và lớp phủ đã được dùng trên một điện thoại Samsung chạy Android 17.
 - **Trên trình giả lập:** thiết kế mới tháng 12 năm 2026 đã được kiểm tra ở đó, cả nền sáng và nền tối, và chưa được kiểm tra trên điện thoại. Các ảnh chụp màn hình ở trên lấy từ đó, với dữ liệu tự tạo.
-- **Còn phải kiểm tra:** phần còn lại đã có kiểm thử tự động, và mọi mục kiểm tra trên thiết bị chưa làm đều nằm trong [`android/DEVICE-GAP.md`](android/DEVICE-GAP.md).
+- **Còn phải kiểm tra:** phần còn lại đã có kiểm thử tự động, và mọi mục kiểm tra trên thiết bị chưa làm đều nằm trong [`android/DEVICE-GAP.md`](DEVICE-GAP.md).
 
 <details>
 <summary><strong>Dựng và kiểm thử từ mã nguồn</strong></summary>
 
 ```sh
 (cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug)
-node --import tsx --test vendor/fsb/mcp/test/*.test.ts
-node scripts/check-readme.mjs
+node --import tsx --test mcp/test/*.test.ts
+node android/scripts/check-readme.mjs
 ```
 
-Kiểm thử máy chủ cần chạy `npm ci --prefix vendor/fsb/mcp` trước. Bản dựng Android cũng chạy `android/check-forbidden.mjs`, lệnh này báo lỗi khi gặp quyền hoặc API mà ứng dụng không được dùng.
+Kiểm thử máy chủ cần chạy `npm ci --prefix mcp` trước. Bản dựng Android cũng chạy `android/check-forbidden.mjs`, lệnh này báo lỗi khi gặp quyền hoặc API mà ứng dụng không được dùng.
 
 </details>
 
@@ -482,7 +482,7 @@ Kiểm thử máy chủ cần chạy `npm ci --prefix vendor/fsb/mcp` trước. 
 ## Hướng dẫn
 
 - **Sử dụng.** [Cài đặt, ghép nối và khắc phục sự cố](docs/android-distribution.md) · [Kho, cài đặt, phát lại và quy tắc](docs/phone-capabilities.md) · [Giới hạn đã biết](docs/android-distribution.md#known-limits) · [Ảnh chụp màn hình cỡ đầy đủ](docs/assets/screenshots)
-- **Phát triển.** [Kiểm tra trên thiết bị](android/DEVICE-GAP.md) · [Bản sao máy chủ](vendor/fsb/UPSTREAM.md) · [Nguồn thiết kế](design/fsb/DESIGN.md) · [Thử nghiệm trang phản chiếu](spike/README.md) · [Full Self Browsing](https://github.com/fullselfbrowsing/FSB)
+- **Phát triển.** [Kiểm tra trên thiết bị](DEVICE-GAP.md) · [Máy chủ](../mcp/README.md) · [Nguồn thiết kế](design/DESIGN.md) · [Thử nghiệm trang phản chiếu](spike/README.md) · [Full Self Browsing](https://github.com/fullselfbrowsing/FSB)
 
 ---
 
