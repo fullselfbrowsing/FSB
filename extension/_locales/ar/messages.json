@@ -5346,6 +5346,42 @@
   "headsup_voice_stop": {
     "message": "إيقاف الاستماع"
   },
+  "headsup_voice_on": {
+    "message": "جارٍ الاستماع"
+  },
+  "headsup_voice_quiet": {
+    "message": "توقّف الميكروفون بعد 5 دقائق من الصمت"
+  },
+  "headsup_status_took": {
+    "message": "مفهوم. $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "«$WORDS$»",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "إيقاف الاستماع وإنهاء الوضع الصوتي"
+  },
+  "headsup_voice_mode": {
+    "message": "الوضع الصوتي"
+  },
+  "headsup_voice_first_mode": {
+    "message": "يبقى الميكروفون مفتوحًا إلى أن تنهيه، حتى أثناء عمل مهمة. يُرسَل ما تقوله إلى $NAME$ لتحويله إلى نص وتشغيل مهامك، وتُحتسب التكلفة على مفتاحك. لا يُرسَل شيء أثناء صمتك. لإنهائه، قل وداعًا أو اضغط على المربع الأحمر.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_voice_listening": {
     "message": "جارٍ الاستماع..."
   },

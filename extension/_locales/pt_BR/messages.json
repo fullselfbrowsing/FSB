@@ -5346,6 +5346,42 @@
   "headsup_voice_stop": {
     "message": "Parar de ouvir"
   },
+  "headsup_voice_on": {
+    "message": "Ouvindo"
+  },
+  "headsup_voice_quiet": {
+    "message": "Microfone desligado após 5 minutos de silêncio"
+  },
+  "headsup_status_took": {
+    "message": "Entendi. $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "“$WORDS$”",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "Parar de ouvir e sair do modo de voz"
+  },
+  "headsup_voice_mode": {
+    "message": "Modo de voz"
+  },
+  "headsup_voice_first_mode": {
+    "message": "O microfone fica ligado até você encerrar, também enquanto uma tarefa está em andamento. O que você diz vai para $NAME$, que transforma em texto e executa suas tarefas, com cobrança na sua própria chave. Nada é enviado enquanto você está em silêncio. Para encerrar, diga tchau ou pressione o quadrado vermelho.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_voice_listening": {
     "message": "Ouvindo..."
   },

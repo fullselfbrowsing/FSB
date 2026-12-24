@@ -5346,6 +5346,42 @@
   "headsup_voice_stop": {
     "message": "Arrêter l'écoute"
   },
+  "headsup_voice_on": {
+    "message": "À l'écoute"
+  },
+  "headsup_voice_quiet": {
+    "message": "Micro coupé après 5 minutes de silence"
+  },
+  "headsup_status_took": {
+    "message": "Compris. $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "« $WORDS$ »",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "Arrêter l'écoute et quitter le mode vocal"
+  },
+  "headsup_voice_mode": {
+    "message": "Mode vocal"
+  },
+  "headsup_voice_first_mode": {
+    "message": "Le micro reste activé jusqu'à ce que vous l'arrêtiez, même pendant qu'une tâche s'exécute. Ce que vous dites est envoyé à $NAME$, qui le convertit en texte et exécute vos tâches, le tout facturé sur votre propre clé. Rien n'est envoyé pendant que vous vous taisez. Pour terminer, dites au revoir ou appuyez sur le carré rouge.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_voice_listening": {
     "message": "À l'écoute..."
   },

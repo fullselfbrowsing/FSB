@@ -5346,6 +5346,42 @@
   "headsup_voice_stop": {
     "message": "聞き取りを停止"
   },
+  "headsup_voice_on": {
+    "message": "聞き取り中"
+  },
+  "headsup_voice_quiet": {
+    "message": "5 分間無音のためマイクをオフにしました"
+  },
+  "headsup_status_took": {
+    "message": "了解しました。$WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "「$WORDS$」",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "聞き取りを停止して音声モードを終了"
+  },
+  "headsup_voice_mode": {
+    "message": "音声モード"
+  },
+  "headsup_voice_first_mode": {
+    "message": "マイクは、終了するまで、タスクの実行中もオンのままです。話した内容は $NAME$ へ送信され、テキストへの変換とタスクの実行に使われます。料金はご自身のキーに請求されます。話していない間は何も送信されません。終了するには「さようなら」と言うか、赤い四角を押してください。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_voice_listening": {
     "message": "聞き取り中..."
   },

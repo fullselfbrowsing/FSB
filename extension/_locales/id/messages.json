@@ -5346,6 +5346,42 @@
   "headsup_voice_stop": {
     "message": "Berhenti mendengarkan"
   },
+  "headsup_voice_on": {
+    "message": "Mendengarkan"
+  },
+  "headsup_voice_quiet": {
+    "message": "Mikrofon mati setelah 5 menit hening"
+  },
+  "headsup_status_took": {
+    "message": "Baik. $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "“$WORDS$”",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "Berhenti mendengarkan dan akhiri mode suara"
+  },
+  "headsup_voice_mode": {
+    "message": "Mode suara"
+  },
+  "headsup_voice_first_mode": {
+    "message": "Mikrofon tetap menyala sampai Anda mengakhirinya, juga saat tugas sedang berjalan. Ucapan Anda dikirim ke $NAME$, yang mengubahnya menjadi teks dan menjalankan tugas Anda, dengan biaya pada kunci Anda sendiri. Tidak ada yang dikirim saat Anda diam. Untuk mengakhirinya, ucapkan selamat tinggal atau tekan kotak merah.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_voice_listening": {
     "message": "Mendengarkan..."
   },

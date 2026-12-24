@@ -5346,6 +5346,42 @@
   "headsup_voice_stop": {
     "message": "Stop listening"
   },
+  "headsup_voice_on": {
+    "message": "Listening"
+  },
+  "headsup_voice_quiet": {
+    "message": "The mic is off after 5 minutes of quiet"
+  },
+  "headsup_status_took": {
+    "message": "Got it. $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "“$WORDS$”",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "Stop listening and end voice mode"
+  },
+  "headsup_voice_mode": {
+    "message": "Voice mode"
+  },
+  "headsup_voice_first_mode": {
+    "message": "The mic stays on until you end it, also while a task works. What you say goes to $NAME$, which turns it into text and runs your tasks, billed to your own key. Nothing is sent while you are silent. To end it, say goodbye or press the red square.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_voice_listening": {
     "message": "Listening..."
   },

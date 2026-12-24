@@ -5346,6 +5346,42 @@
   "headsup_voice_stop": {
     "message": "듣기 중지"
   },
+  "headsup_voice_on": {
+    "message": "듣는 중"
+  },
+  "headsup_voice_quiet": {
+    "message": "5분 동안 조용해서 마이크를 껐습니다"
+  },
+  "headsup_status_took": {
+    "message": "알겠습니다. $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "“$WORDS$”",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "듣기를 중지하고 음성 모드 끝내기"
+  },
+  "headsup_voice_mode": {
+    "message": "음성 모드"
+  },
+  "headsup_voice_first_mode": {
+    "message": "마이크는 끝낼 때까지, 작업이 진행되는 동안에도 켜져 있습니다. 말한 내용은 $NAME$(으)로 전송되어 텍스트로 바뀌고 작업을 실행하며, 요금은 내 키로 청구됩니다. 말하지 않는 동안에는 아무것도 전송되지 않습니다. 끝내려면 안녕이라고 말하거나 빨간 사각형을 누르세요.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_voice_listening": {
     "message": "듣는 중..."
   },

@@ -5346,6 +5346,42 @@
   "headsup_voice_stop": {
     "message": "להפסיק להקשיב"
   },
+  "headsup_voice_on": {
+    "message": "מקשיב"
+  },
+  "headsup_voice_quiet": {
+    "message": "המיקרופון כבוי אחרי 5 דקות של שקט"
+  },
+  "headsup_status_took": {
+    "message": "הבנתי. $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "”$WORDS$“",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "להפסיק להקשיב ולצאת ממצב הקול"
+  },
+  "headsup_voice_mode": {
+    "message": "מצב קול"
+  },
+  "headsup_voice_first_mode": {
+    "message": "המיקרופון נשאר פועל עד שתסיימו, גם בזמן שמשימה עובדת. מה שאתם אומרים נשלח אל $NAME$, שהופך אותו לטקסט ומריץ את המשימות שלכם, בחיוב המפתח שלכם. דבר לא נשלח בזמן שאתם שותקים. כדי לסיים, אמרו להתראות או לחצו על הריבוע האדום.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_voice_listening": {
     "message": "מקשיב..."
   },

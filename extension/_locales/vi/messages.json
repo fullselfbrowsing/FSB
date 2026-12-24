@@ -5346,6 +5346,42 @@
   "headsup_voice_stop": {
     "message": "Ngừng nghe"
   },
+  "headsup_voice_on": {
+    "message": "Đang nghe"
+  },
+  "headsup_voice_quiet": {
+    "message": "Micrô đã tắt sau 5 phút im lặng"
+  },
+  "headsup_status_took": {
+    "message": "Đã hiểu. $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "“$WORDS$”",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "Ngừng nghe và thoát chế độ giọng nói"
+  },
+  "headsup_voice_mode": {
+    "message": "Chế độ giọng nói"
+  },
+  "headsup_voice_first_mode": {
+    "message": "Micrô bật cho đến khi bạn kết thúc, kể cả khi một tác vụ đang chạy. Lời bạn nói được gửi tới $NAME$ để chuyển thành văn bản và chạy tác vụ, tính phí vào khoá của bạn. Không có gì được gửi khi bạn im lặng. Để kết thúc, hãy nói tạm biệt hoặc nhấn ô vuông màu đỏ.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_voice_listening": {
     "message": "Đang nghe..."
   },

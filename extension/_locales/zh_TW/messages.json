@@ -5346,6 +5346,42 @@
   "headsup_voice_stop": {
     "message": "停止聆聽"
   },
+  "headsup_voice_on": {
+    "message": "正在聆聽"
+  },
+  "headsup_voice_quiet": {
+    "message": "安靜 5 分鐘後，麥克風已關閉"
+  },
+  "headsup_status_took": {
+    "message": "了解。$WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "「$WORDS$」",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "停止聆聽並結束語音模式"
+  },
+  "headsup_voice_mode": {
+    "message": "語音模式"
+  },
+  "headsup_voice_first_mode": {
+    "message": "麥克風會一直開啟，直到你結束，任務執行時也是如此。你說的話會傳送給 $NAME$，由它轉成文字並執行你的任務，費用計入你自己的金鑰。你不說話時不會傳送任何內容。要結束，請說再見或按紅色方塊。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_voice_listening": {
     "message": "正在聆聽..."
   },

@@ -227,7 +227,8 @@
   const SQUARE = [['rect', { x: 6.5, y: 6.5, width: 11, height: 11, rx: 2.5 }]];
   let drawnMic = null;
 
-  // bar.mic: null without one, else { state: 'idle', 'starting', 'on' or 'ending', hearing }.
+  // bar.mic: null without one, else { state: 'idle', 'starting', 'on' or 'ending', hearing, talk }.
+  // `talk`: voice mode, which goes on when the box closes. The square is what ends it.
   function drawMic() {
     const state = bar.mic ? bar.mic.state : null;
     const on = state === 'on';
@@ -236,8 +237,8 @@
     level.className = on && bar.mic.hearing ? 'heard' : '';
     if (!state) return;
     mic.className = on ? 'on' : state === 'idle' ? '' : 'wait';
-    mic.setAttribute('aria-label', state === 'on' || state === 'starting'
-      ? say('headsup_voice_stop', 'Stop listening') : say('headsup_voice_mic', 'Speak instead of typing'));
+    mic.setAttribute('aria-label', state !== 'on' && state !== 'starting' ? say('headsup_voice_mic', 'Speak instead of typing')
+      : bar.mic.talk ? say('headsup_voice_end', 'Stop listening and end voice mode') : say('headsup_voice_stop', 'Stop listening'));
     const shape = on ? SQUARE : MIC;
     if (drawnMic === shape) return;
     drawnMic = shape;
@@ -637,15 +638,18 @@
 
   const SERVICES = { openrouter: 'OpenRouter', openai: 'OpenAI' };
 
-  // Shown before an engine hears anything for the first time.
+  // Shown before an engine hears anything for the first time, and before voice mode does.
   function drawVoiceFirst() {
-    const where = SERVICES[view.engine]
-      ? say('headsup_voice_first_key', 'While the mic is on, what you say goes to $NAME$ to be turned into text, billed to your own key. Nothing is sent while you are silent.', { name: SERVICES[view.engine] })
-      : view.engine === 'fsb'
-        ? say('shell_voice_first_use', 'Voice input sends each recording to the FSB server, which has OpenRouter transcribe it. FSB keeps neither the audio nor the text.')
-        : say('headsup_voice_first_browser', "Your browser's speech recognition turns what you say into text. Chrome sends the audio to Google for that.");
+    const talk = view.engine === 'continuous';
+    const where = talk
+      ? say('headsup_voice_first_mode', 'The mic stays on until you end it, also while a task works. What you say goes to $NAME$, which turns it into text and runs your tasks, billed to your own key. Nothing is sent while you are silent. To end it, say goodbye or press the red square.', { name: SERVICES.openrouter })
+      : SERVICES[view.engine]
+        ? say('headsup_voice_first_key', 'While the mic is on, what you say goes to $NAME$ to be turned into text, billed to your own key. Nothing is sent while you are silent.', { name: SERVICES[view.engine] })
+        : view.engine === 'fsb'
+          ? say('shell_voice_first_use', 'Voice input sends each recording to the FSB server, which has OpenRouter transcribe it. FSB keeps neither the audio nor the text.')
+          : say('headsup_voice_first_browser', "Your browser's speech recognition turns what you say into text. Chrome sends the audio to Google for that.");
     return [
-      cap(say('shell_voice', 'Voice input'), ''), el('p', 'say', where), coveredNote(),
+      cap(talk ? say('headsup_voice_mode', 'Voice mode') : say('shell_voice', 'Voice input'), ''), el('p', 'say', where), coveredNote(),
       actions(
         button(say('headsup_voice_start', 'Start listening'), () => send({ type: 'voice-go' }), { go: true, guard: true }),
         button(line('Cancel'), () => send({ type: 'close' }))

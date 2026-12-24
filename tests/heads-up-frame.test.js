@@ -547,6 +547,16 @@ test('before its first use an engine says where the audio goes, and waits for a 
   }
 });
 
+test('voice mode: the square says it ends the whole of it, and its first card says what stays on', () => {
+  const f = field({ open: 'steer', hint: 'listening', mic: { state: 'on', hearing: false, talk: true } });
+  assert.strictEqual(micOf(f).getAttribute('aria-label'), 'Stop listening and end voice mode');
+  f.worker({ type: 'state', open: 'ask', hint: 'ask', mic: { state: 'idle', hearing: false, talk: true } });
+  assert.strictEqual(micOf(f).getAttribute('aria-label'), 'Speak instead of typing');
+  const first = card({ view: 'voice', why: 'first', engine: 'continuous' }).says();
+  assert.match(first, /^Voice mode/);
+  assert.match(first, /The mic stays on until you end it, also while a task works\. What you say goes to OpenRouter,.*Nothing is sent while you are silent\. To end it, say goodbye or press the red square\./);
+});
+
 test('every end of voice input has its words', () => {
   const says = (view) => card(Object.assign({ view: 'voice' }, view)).says();
   for (const why of ['used_up', 'paused', 'network_limit', 'unavailable', 'clip_busy', 'clip_rate_limited', 'clip_unreadable', 'clip_failed', 'failing', 'blocked',

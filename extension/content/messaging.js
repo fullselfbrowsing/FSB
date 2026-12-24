@@ -1224,6 +1224,9 @@
         if (request.focus === true) {
           FSB.headsUp.refocus();
           sendResponse({ ok: true });
+        } else if (typeof request.said === 'string') {
+          FSB.progressOverlay.setSaid(request.said);   // the user's words, only ever on the pill
+          sendResponse({ ok: true });
         } else {
           sendResponse({ ok: FSB.headsUp.apply(request.state) });
         }

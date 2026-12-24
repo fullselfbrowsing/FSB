@@ -5346,6 +5346,42 @@
   "headsup_voice_stop": {
     "message": "Dejar de escuchar"
   },
+  "headsup_voice_on": {
+    "message": "Escuchando"
+  },
+  "headsup_voice_quiet": {
+    "message": "Micrófono apagado tras 5 minutos de silencio"
+  },
+  "headsup_status_took": {
+    "message": "Entendido. $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "«$WORDS$»",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "Dejar de escuchar y salir del modo de voz"
+  },
+  "headsup_voice_mode": {
+    "message": "Modo de voz"
+  },
+  "headsup_voice_first_mode": {
+    "message": "El micrófono sigue activo hasta que lo apagues, también mientras una tarea está en marcha. Lo que dices se envía a $NAME$, que lo convierte en texto y ejecuta tus tareas, con cargo a tu propia clave. No se envía nada mientras estás en silencio. Para terminar, di adiós o pulsa el cuadrado rojo.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_voice_listening": {
     "message": "Escuchando..."
   },

@@ -29,6 +29,7 @@
   }
 
   const REFOCUS_AFTER_MS = 320; // after a click by the run, once the page has answered it
+  const STOPPED_MS = 3000;
   const MAX_HELLOS = 10;
   const FRAME_LATE_MS = 3000;   // a frame that says nothing for this long cannot run here
   const CARD_WIDTH = 320;
@@ -95,10 +96,12 @@
     }
   `;
 
-  const EMPTY = { open: null, field: false, locked: false, running: false, own: false, steerable: false, card: false, list: false, waits: false, result: null, glow: null, behind: false, canAsk: true };
+  const EMPTY = { open: null, field: false, locked: false, running: false, own: false, steerable: false, card: false, list: false, waits: false, result: null, glow: null, behind: false, voice: null, canAsk: true };
   let state = EMPTY;
   let parts = null;          // what is drawn on the current pill
   let shownEnd = '';         // the result the pill already shows
+  let shownIdle = '';        // or 'listening' or 'closed', the lines of voice mode with nothing at work
+  let stopTimer = null;      // "Task stopped" makes room for them
   let hasText = false;
   let cardReady = false;     // the card's frame has drawn what it holds
   let fieldFocused = false;
@@ -236,6 +239,7 @@
     parts?.card?.port?.close();
     parts = null;
     shownEnd = '';
+    shownIdle = '';
     hasText = false;
     cardReady = false;
     fieldFocused = false;
@@ -321,17 +325,28 @@
     const stopped = state.result?.tone === 'stopped';
     // Nothing left to say: the pill goes, unless a run of another agent holds it.
     const live = FSB.overlayState && FSB.overlayState.lifecycle === 'running';
-    const leaves = !state.open && !state.card && !end && !state.running && !live;
-    pill.pin(!!state.open || !!state.card || (!!end && !stopped));
-    if (state.open || state.card || end) {
+    const leaves = !state.open && !state.card && !end && !state.running && !live && !state.voice;
+    // What voice mode says itself: that it listens, with nothing else to say, or that it has ended.
+    const idle = !state.voice || state.running || live ? ''
+      : state.voice === 'closed' ? 'closed' : end || state.waits ? '' : 'listening';
+    pill.pin(!!state.open || !!state.card || (!!end && !stopped) || !!state.voice);
+    if (state.open || state.card || end || state.voice) {
       if (!pill.host) pill.create(!!state.open || !!state.card);
       else pill.stay();
     }
+    pill.setVoice(state.voice === 'closed' ? null : state.voice);
     build();
     if (parts) {
       // The next run opens on the pill that shows how the last one ended.
       if (state.running && !was.running) { shownEnd = ''; pill.reset(); }
-      if (end && end !== shownEnd) {
+      if (idle && idle !== shownIdle) {
+        shownEnd = '';
+        pill.showEnd(idle);
+      }
+      shownIdle = idle;
+      clearTimeout(stopTimer);
+      if (stopped && state.voice) stopTimer = setTimeout(() => apply(state), STOPPED_MS);
+      if (end && !idle && end !== shownEnd) {
         shownEnd = end;
         pill.showEnd(state.result.tone === 'failed' ? 'error' : state.result.tone, state.result.ms);
       }
@@ -397,8 +412,9 @@
     /** Another agent starts work in this tab: its pill takes the place of an old answer. */
     yield(overlayState) {
       if (state.running || overlayState?.lifecycle !== 'running') return;
-      if (state.waits) {   // the question stays; the line on the pill is the agent's now
+      if (state.waits || shownIdle) {   // the question stays; the line on the pill is the agent's now
         state = Object.assign({}, state, { waits: false });
+        shownIdle = '';
         FSB.progressOverlay.reset();
       }
       if (!state.result) return;
@@ -417,6 +433,6 @@
       focusTimer = setTimeout(focusField, REFOCUS_AFTER_MS);
     },
     /** Whether the bar or an answer keeps the pill up while the worker sleeps. */
-    up() { return alive() && (!!state.open || !!state.card || !!state.result); }
+    up() { return alive() && (!!state.open || !!state.card || !!state.result || !!state.voice); }
   };
 })();

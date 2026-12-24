@@ -42,12 +42,17 @@
     'Dispatching tool': 'entry_detail_dispatching', 'Scheduling next step': 'entry_detail_scheduling',
     'Reading the page': 'headsup_status_reading', 'Got it. Adjusting the plan': 'headsup_status_adjusting',
     'Queued for when this task ends': 'headsup_status_queued', 'Waiting while you type': 'headsup_status_typing',
+    'Listening': 'headsup_voice_on', 'The mic is off after 5 minutes of quiet': 'headsup_voice_quiet',
     'Starting agent': 'shell_starting_agent', 'Checking local agent service': 'shell_checking_local',
     'Stopping automation': 'shell_stopping_plain', 'Stop is not confirmed. Press Stop again.': 'headsup_stop_unsure'
   };
+  // What FSB took from a spoken sentence, in the model's words (utils/heads-up-controller.js say).
+  var TOOK = /^Got it\. (.+)$/;
   // Active phases arrive as "Acting…"; translate the label and keep the ellipsis.
   function overlayLabel(english) {
     if (typeof english !== 'string' || !english) return english;
+    var took = OVERLAY_LABELS[english] ? null : TOOK.exec(english);
+    if (took) return ov('headsup_status_took', 'Got it. $WHAT$', { what: took[1] });
     var ellipsis = english.slice(-1) === '…';
     var base = ellipsis ? english.slice(0, -1) : english;
     if (!Object.prototype.hasOwnProperty.call(OVERLAY_LABELS, base)) return english;
@@ -285,7 +290,13 @@
   const PILL_FINAL_HOLD_MS = 3000;
   const PILL_TONES = Object.freeze(['thinking', 'acting', 'watching', 'calling', 'guarded', 'waiting', 'done', 'error', 'partial', 'stopped']);
   const PILL_ENDED = Object.freeze({ done: true, error: true, partial: true, stopped: true });
-  const PILL_END_LINES = Object.freeze({ done: 'Done', error: 'Task ended with an error', partial: 'Task partially completed', stopped: 'Task stopped', waiting: 'Waiting' });
+  const PILL_END_LINES = Object.freeze({
+    done: 'Done', error: 'Task ended with an error', partial: 'Task partially completed', stopped: 'Task stopped', waiting: 'Waiting',
+    // Voice mode with nothing at work, and the moment after it ended by itself.
+    listening: 'Listening', closed: 'The mic is off after 5 minutes of quiet'
+  });
+  const PILL_UNTIMED = Object.freeze({ waiting: true, listening: true, closed: true });
+  const PILL_LEVEL_W = 26;      // five bars and the gap before the time
   const PILL_QUICK_EXIT_MS = 300;
   const PILL_ACTING_PHASES = Object.freeze({ acting: true, writing: true, switching_tab: true });
   const PILL_STATUS_FONT = "500 12.5px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
@@ -312,6 +323,7 @@
       @keyframes plInA { from { opacity: 0; transform: scale(1.1); filter: blur(4px); } }
       @keyframes plInB { from { opacity: 0; transform: scale(1.1); filter: blur(4px); } }
       @keyframes plOutA { from { opacity: 1; transform: none; filter: none; } to { opacity: 0; transform: scale(0.9); filter: blur(4px); } }
+      @keyframes plLevel { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
       @keyframes plOutB { from { opacity: 1; transform: none; filter: none; } to { opacity: 0; transform: scale(0.9); filter: blur(4px); } }
 
       /* Shape changes are one morph: slow in, quick through the middle, a small
@@ -337,7 +349,7 @@
       .pl-host.guarded, .pl-host.partial { --c1: #f5a524; --ring: rgba(245, 165, 36, 0.65); }
       .pl-host.done { --c1: #34d399; --ring: rgba(52, 211, 153, 0.55); }
       .pl-host.error { --c1: #f87171; --ring: rgba(248, 113, 113, 0.55); }
-      .pl-host.waiting, .pl-host.stopped { --c1: #94a3b8; --ring: rgba(255, 255, 255, 0.22); }
+      .pl-host.waiting, .pl-host.closed, .pl-host.stopped { --c1: #94a3b8; --ring: rgba(255, 255, 255, 0.22); }
       .pl-host.gone { opacity: 0; transform: translateY(var(--pill-enter-y)) scale(0.3); filter: blur(6px); }
       .pl-host.ask { --ring: rgba(255, 140, 0, 0.6); /* design-literal-ok: --fsb-ov-bar-ring */ }
 
@@ -373,18 +385,32 @@
       .pl-gap { flex: 1 1 10px; min-width: 10px; }
       .pl-ok { display: none; flex: none; width: 12px; height: 12px; margin-right: 8px; fill: none; stroke: #34d399; stroke-width: 1.8px; stroke-linecap: round; stroke-linejoin: round; }
       .pl-host.done .pl-ok { display: block; }
+      /* The microphone is open. The bars are the text box's (ui/heads-up.css), which has its own while it is open. */
+      .pl-lvl { display: none; flex: none; align-items: center; gap: 2px; height: 14px; margin-right: 8px; transition: opacity 0.3s ease 0.14s; }
+      .pl-host.voice:not(.ask):not(.steer) .pl-lvl { display: flex; }
+      .pl-host.seed .pl-lvl { opacity: 0; }
+      .pl-lvl i { display: block; width: 2px; height: 14px; border-radius: 1px; background: #ff8c00; animation: plLevel 0.9s ease-in-out infinite; /* design-literal-ok: --fsb-ov-accent */ }
+      .pl-lvl i:nth-child(2) { animation-delay: -0.45s; }
+      .pl-lvl i:nth-child(3) { animation-delay: -0.2s; }
+      .pl-lvl i:nth-child(4) { animation-delay: -0.65s; }
+      .pl-lvl i:nth-child(5) { animation-delay: -0.1s; }
+      .pl-host.hears .pl-lvl i { animation-duration: 0.42s; }
       .pl-time { flex: none; font: 400 10.5px/1 ${PILL_MONO}; letter-spacing: 0.04em; color: #94a3b8; white-space: nowrap; }
 
       /* The status takes a line of its own under the name, and wraps once before
          the pill gets any wider. */
       .pl-text { position: relative; flex: none; display: block; margin-top: -5px; padding: 0 14px 10px 12px; transition: opacity 0.3s ease 0.14s, transform 0.5s var(--morph) 0.08s; }
-      .pl-in, .pl-out { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 17px; overflow-wrap: anywhere; transform-origin: left top; }
+      .pl-in, .pl-out, .pl-said { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 17px; overflow-wrap: anywhere; transform-origin: left top; }
       .pl-out { position: absolute; left: 12px; top: 0; right: 14px; opacity: 0; }
       .pl-in.a { animation: plInA 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
       .pl-in.b { animation: plInB 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
       .pl-out.a { animation: plOutA 0.3s ease; }
       .pl-out.b { animation: plOutB 0.3s ease; }
       .pl-host.waiting .pl-in, .pl-host.waiting .pl-out { color: #94a3b8; }
+      /* While the user speaks to FSB their words have the line. The status goes on under them. */
+      .pl-said { color: #ffb45c; /* design-literal-ok: --fsb-ov-pill-said */ }
+      .pl-host:not(.said) .pl-said, .pl-host.said .pl-in, .pl-host.said .pl-out { display: none; }
+      .pl-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
       .pl-count { display: none; flex: none; font: 400 10.5px/17px ${PILL_MONO}; letter-spacing: 0.04em; color: #ffb45c; white-space: nowrap; }
       .pl-text.split { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
       .pl-text.split .pl-in { display: block; flex: 1 1 auto; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
@@ -415,7 +441,7 @@
       .pl-field.box { left: 8px; width: calc(var(--pill-bar, ${PILL_BAR_W}px) - 16px); bottom: 8px; top: auto; height: var(--pill-field, ${PILL_FIELD_HEIGHT}px); border-radius: 12px; overflow: hidden; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
       .pl-host:not(.steer) .pl-field.box { transform: translateY(6px); }
       .pl-host.typing .pl-field.box { box-shadow: inset 0 0 0 1px rgba(255, 140, 0, 0.6); }
-      .pl-host.steer .pl-in, .pl-host.steer .pl-out { -webkit-line-clamp: 1; }
+      .pl-host.steer .pl-in, .pl-host.steer .pl-out, .pl-host.steer .pl-said { -webkit-line-clamp: 1; }
       /* A click on the pill opens the bar; this is the same for the keyboard. */
       .pl-open { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 18px; background: none; pointer-events: none; }
       .pl-open:focus-visible { outline: 2px solid #ffb45c; outline-offset: 2px; }
@@ -441,7 +467,8 @@
          still change, and the motions hold still. */
       @media (prefers-reduced-motion: reduce) {
         .pl-host, .pl-host.shrink { animation: none; transition: none; }
-        .pl-body, .pl-row, .pl-div, .pl-agent, .pl-time, .pl-ok, .pl-text, .pl-more, .pl-host.more .pl-more, .pl-track, .pl-host.det .pl-fill, .pl-bead, .pl-field { transition: none; }
+        .pl-lvl i { animation: none; transform: scaleY(0.6); }
+        .pl-body, .pl-row, .pl-div, .pl-agent, .pl-time, .pl-lvl, .pl-ok, .pl-text, .pl-more, .pl-host.more .pl-more, .pl-track, .pl-host.det .pl-fill, .pl-bead, .pl-field { transition: none; }
         .pl-in.a, .pl-in.b, .pl-out.a, .pl-out.b, .pl-name.a, .pl-name.b { animation: none; }
       }
     `;
@@ -455,9 +482,11 @@
           '<span class="pl-agent" translate="no"><span class="pl-name b"></span></span>' +
           '<span class="pl-gap"></span>' +
           '<svg class="pl-ok" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 L5 8.8 L9.6 3.6"></path></svg>' +
+          '<span class="pl-lvl" role="img"><i></i><i></i><i></i><i></i><i></i></span>' +
           '<span class="pl-time">0:00</span>' +
         '</div>' +
-        '<div class="pl-text"><span class="pl-out" aria-hidden="true"></span><span class="pl-in"></span><span class="pl-count"></span></div>' +
+        '<div class="pl-text"><span class="pl-out" aria-hidden="true"></span><span class="pl-in"></span><span class="pl-said" dir="auto" aria-hidden="true"></span><span class="pl-count"></span></div>' +
+        '<span class="pl-live" role="status"></span>' +
         '<div class="pl-more">' +
           '<div class="pl-meta"><span class="pl-tick"></span><span class="pl-who" translate="no"></span><span class="pl-slug" translate="no"></span><span class="pl-tag"></span></div>' +
           '<div class="pl-note" dir="auto"></div>' +
@@ -593,6 +622,8 @@
       this._bar = null;                  // the open bar: 'ask', 'steer', or null
       this._fieldH = PILL_FIELD_HEIGHT;  // the text box's height, as its frame reports it
       this._pinned = false;              // the bar or an answer keeps the pill up
+      this._voice = null;                // voice mode: 'listening', 'hearing', or null
+      this._said = '';                   // the user's own words while they speak
       this._view = this._freshView();
     }
 
@@ -663,6 +694,8 @@
         }
         writeLabel(inEl, english);
         this._shownEnglish = english;
+        // The user is not looking at the pill while they talk: what FSB took is read out.
+        if (this._voice && /^Got it\./.test(english)) this._setText('.pl-live', inEl ? inEl.textContent : '');
         this._flip = 1 - this._flip;
         var side = this._flip ? 'a' : 'b';
         [inEl, outEl].forEach(function (el) {
@@ -728,7 +761,7 @@
         if (time !== this._view.time) this._setTime(time);
       }
       // A language change redraws the status in place, so measure it again.
-      var inEl = this.container.querySelector('.pl-in');
+      var inEl = this.container.querySelector(this._said ? '.pl-said' : '.pl-in');
       if (inEl && inEl.textContent !== this._view.measuredText) this._render();
       this._paintMotion(Date.now());
     }
@@ -751,7 +784,7 @@
       if (!q.mark || !q.fill || !q.bead || !q.cap || !q.ping) return;
       var v = this._view;
       var ended = !!PILL_ENDED[v.tone];
-      var still = ended || v.tone === 'waiting';
+      var still = ended || !!PILL_UNTIMED[v.tone];
       var form = !still && this._motion && PILL_FORMS[this._motion.form] ? this._motion.form : null;
       // Reduced motion holds every form at its first frame, the orbit's bead included.
       var p = 0;
@@ -814,7 +847,9 @@
       var kind = leaving || bar ? null : (v.kind || (peek ? 'who' : null));
       if (kind) v.lastKind = kind;
 
-      var inEl = c.querySelector('.pl-in');
+      var said = !!this._said;
+      var voice = !!this._voice;
+      var inEl = c.querySelector(said ? '.pl-said' : '.pl-in');
       var statusText = inEl ? inEl.textContent : '';
       if (statusText !== v.measuredText) {
         v.measuredText = statusText;
@@ -822,11 +857,12 @@
       }
       var nameW = pillMonoWidth(v.name, 7.3);
       var timeW = pillMonoWidth(v.time, 6.75) + 1;
-      var headW = 12 + 32 + (v.name ? 21 + nameW : 0) + 10 + (v.tone === 'done' ? 20 : 0) + timeW + 14;
+      var headW = 12 + 32 + (v.name ? 21 + nameW : 0) + 10 + (v.tone === 'done' ? 20 : 0) + (voice ? PILL_LEVEL_W : 0) + timeW + 14;
       var lines = 1;
       var lineW;
-      if (v.count) {
-        var countW = pillMonoWidth(v.count, 6.75) + 1;
+      var count = said ? '' : v.count;
+      if (count) {
+        var countW = pillMonoWidth(count, 6.75) + 1;
         lineW = Math.min(PILL_MAX_W, Math.max(headW, v.statusW + 10 + countW + 26));
       } else {
         lines = v.statusW > PILL_MAX_W - 30 ? 2 : 1;
@@ -837,7 +873,7 @@
       var fullH = PILL_ROW_HEIGHT + 5 + lines * 17 + (kind === 'guard' ? 38 : kind ? 20 : 0);
       // Three shapes to morph between: the seed (wordmark only), the top line, and the full pill.
       // The open bar is a fourth: the text box, alone or under one line of status.
-      var head = !seed && !bar && (this._stage === 1 || this._leaving === 1 || ((this._folded || !statusText) && !kind));
+      var head = !seed && !bar && (this._stage === 1 || this._leaving === 1 || (((this._folded && !said) || !statusText) && !kind));
       var w = seed ? 56 : head ? headW : fullW;
       var h = seed || head ? PILL_ROW_HEIGHT : fullH;
       if (bar) {
@@ -867,12 +903,16 @@
       c.classList.toggle('shrink', shrinking);
       c.classList.toggle('gone', this._leaving >= 3);
       c.classList.toggle('anon', !v.name);
+      c.classList.toggle('closed', v.tone === 'closed');
+      c.classList.toggle('voice', voice);
+      c.classList.toggle('hears', this._voice === 'hearing');
+      c.classList.toggle('said', said);
       c.classList.toggle('ask', bar === 'ask');
       c.classList.toggle('steer', bar === 'steer');
       c.classList.toggle('det', v.percent !== null && !ended);
       ['who', 'cap', 'guard'].forEach(function (k) { c.classList.toggle('k-' + k, v.lastKind === k); });
       var textEl = c.querySelector('.pl-text');
-      if (textEl) textEl.classList.toggle('split', !!v.count);
+      if (textEl) textEl.classList.toggle('split', !!count);
       var agentEl = c.querySelector('.pl-agent');
       if (agentEl) agentEl.style.width = nameW + 'px';
       c.style.width = w + 'px';
@@ -900,7 +940,42 @@
       // The box keeps its shape while it fades out.
       if (field && bar) field.classList.toggle('box', bar === 'steer');
       this._peek = false;
+      this._writeSaid();
       this._render();
+    }
+
+    /** Voice mode in this tab: 'listening', 'hearing' while the user speaks, or null. */
+    setVoice(voice) {
+      if (this._voice === voice) return;
+      this._voice = voice;
+      if (!voice) this._said = '';
+      if (!this.container) return;
+      this._writeSaid();
+      this._render();
+    }
+
+    /**
+     * The user's own words while they speak. They take the status line until ''
+     * gives it back. Kept from screen readers, which would talk over the user.
+     */
+    setSaid(text) {
+      this._said = this._voice ? String(text || '') : '';
+      if (!this.container) return;
+      this._writeSaid();
+      this._render();
+    }
+
+    // The last words are the ones to see, so the line drops the first.
+    _writeSaid() {
+      var el = this.container.querySelector('.pl-said');
+      if (!el) return;
+      var words = this._said;
+      var room = this._bar ? this._barWidth() - 40 : 1.8 * (PILL_MAX_W - 30);
+      while (words && pillTextWidth(words) > room) {
+        var next = words.replace(/^…?\S+\s+/, '…');
+        words = next === words ? '…' + words.slice(words[0] === '…' ? 9 : 8) : next;
+      }
+      el.textContent = words ? ov('headsup_voice_said', '“$WORDS$”', { words: words }) : '';
     }
 
     /** The text box's height, as its frame reports it. */
@@ -932,8 +1007,9 @@
     }
 
     /**
-     * Shows how a run ended, as the worker reports it. The pill stays while it
-     * is pinned; otherwise it leaves after the hold.
+     * Shows how a run ended, as the worker reports it, or that nothing works
+     * while voice mode listens. The pill stays while it is pinned; otherwise it
+     * leaves after the hold.
      */
     showEnd(tone, elapsedMs) {
       if (!this.container) return;
@@ -946,7 +1022,7 @@
       v.agentId = '';
       this._frozen = true;
       this._stopTimerLoop();
-      this._setTime(tone === 'waiting' ? '' : this._formatElapsed(Math.max(0, Number(elapsedMs) || 0)));
+      this._setTime(PILL_UNTIMED[tone] ? '' : this._formatElapsed(Math.max(0, Number(elapsedMs) || 0)));
       this._lastDetail = PILL_END_LINES[v.tone];
       this._scheduleTextWrite({ detail: this._lastDetail, count: '' }, true);
       if (!this._pinned) {
@@ -1104,6 +1180,7 @@
         writeKeyed(openBtn, 'headsup_open', 'Steer or stop the autopilot', null, 'aria-label');
         openBtn.addEventListener('click', (event) => { if (event.isTrusted) tap(); });
       }
+      writeKeyed(this.container.querySelector('.pl-lvl'), 'headsup_voice_on', 'Listening', null, 'aria-label');
 
       this.placement = new FSB.PillPlacement(this.shadow, this.container, tap);
       watchChrome(this.container);
@@ -1490,6 +1567,8 @@
       this._folded = false;
       this._bar = null;
       this._pinned = false;
+      this._voice = null;
+      this._said = '';
       this._fieldH = PILL_FIELD_HEIGHT;
       this._peek = false;
       this._actionInFlight = false;

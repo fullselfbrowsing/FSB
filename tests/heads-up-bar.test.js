@@ -107,7 +107,7 @@ function makePage(options = {}) {
   };
   const FSB = context.FSB;
   return Object.assign(w, {
-    window: context, FSB, pill: FSB.progressOverlay,
+    window: context, locale, FSB, pill: FSB.progressOverlay,
     async apply(state) { FSB.headsUp.apply(structuredClone(state)); await flush(); },
     after(ms) {
       const end = w.clock + ms;
@@ -547,6 +547,222 @@ test('reduced motion: the bar goes at once', async () => {
   await w.apply(ASK);
   await w.apply({ canAsk: true });
   assert.strictEqual(w.pill.host, null);
+});
+
+// ---- voice mode on the pill --------------------------------------------------------------
+const TALK = { canAsk: true, voice: 'listening' };
+const said = (w) => w.pill.container.querySelector('.pl-said').textContent;
+const widthOf = (w) => parseFloat(w.pill.container.style.width);
+
+test('voice mode with nothing at work: the pill stays, says Listening, and has no time', async () => {
+  const w = makePage();
+  await w.apply(TALK);
+  assert.ok(w.pill.host && w.has('voice') && !w.has('hears'));
+  assert.deepStrictEqual([w.line(), w.pill.container.querySelector('.pl-time').textContent], ['Listening', '']);
+  const level = w.pill.container.querySelector('.pl-lvl');
+  assert.deepStrictEqual([level.getAttribute('role'), level.getAttribute('aria-label'), level.querySelectorAll('i').length], ['img', 'Listening', 5]);
+  w.after(120000);
+  assert.ok(w.pill.host && w.FSB.headsUp.up(), 'for as long as it listens');
+  await w.apply({ canAsk: true });
+  w.after(4000);
+  assert.strictEqual(w.pill.host, null);
+});
+
+test('the level: 26px of the pill, quicker while the user speaks, and the box has its own', async () => {
+  const w = makePage();
+  await w.apply(RUNNING);
+  w.pill.create();
+  w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Reading' } });
+  w.after(3000);
+  const plain = widthOf(w);
+  await w.apply(Object.assign({ voice: 'listening' }, RUNNING));
+  assert.strictEqual(widthOf(w), plain + 26);
+  assert.strictEqual(w.line(), 'Reading', 'the run keeps the line');
+  await w.apply(Object.assign({ voice: 'hearing' }, RUNNING));
+  assert.ok(w.has('hears'));
+  await w.apply(RUNNING);
+  assert.ok(!w.has('voice') && !w.has('hears') && widthOf(w) === plain);
+  const css = w.root.querySelectorAll('style').map((one) => one.textContent).join('');
+  assert.match(css, /\.pl-host\.voice:not\(\.ask\):not\(\.steer\) \.pl-lvl \{ display: flex; \}/);
+  assert.match(css, /\.pl-host\.hears \.pl-lvl i \{ animation-duration: 0\.42s; \}/);
+  assert.match(css.slice(css.indexOf('prefers-reduced-motion')), /\.pl-lvl i \{ animation: none;/);
+});
+
+test('the words the user says take the line, and give it back', async () => {
+  const w = makePage();
+  await w.apply(Object.assign({ voice: 'hearing' }, RUNNING));
+  w.pill.create();
+  w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Reading' } });
+  w.after(3000);
+  w.pill.setSaid('only stovetop kettles');
+  assert.ok(w.has('said'));
+  assert.strictEqual(said(w), '“only stovetop kettles”');
+  const line = w.pill.container.querySelector('.pl-said');
+  assert.deepStrictEqual([line.getAttribute('aria-hidden'), line.getAttribute('dir')], ['true', 'auto']);
+  w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Clicking' } });
+  w.after(3000);
+  assert.ok(w.has('said') && w.line() === 'Clicking', 'the status goes on under them');
+  w.pill.setSaid('');
+  assert.ok(!w.has('said') && said(w) === '');
+});
+
+test('of a long sentence the last words are seen, on two lines and on one beside the box', async () => {
+  const w = makePage();
+  await w.apply(Object.assign({ voice: 'hearing' }, RUNNING));
+  const words = Array.from({ length: 30 }, (_, i) => 'word' + i).join(' ');
+  w.pill.setSaid(words);
+  const closed = said(w);
+  assert.ok(closed.startsWith('“…word') && closed.endsWith('word29”'), closed);
+  await w.apply(Object.assign({ voice: 'hearing' }, STEER));
+  assert.ok(said(w).length < closed.length && said(w).endsWith('word29”'), said(w));
+  w.pill.setSaid('x'.repeat(400));   // a language that writes no spaces
+  assert.ok(said(w).startsWith('“…xx') && said(w).length < 100, said(w));
+});
+
+test('without voice mode no spoken word is drawn, and its end takes the words along', async () => {
+  const w = makePage();
+  await w.apply(RUNNING);
+  w.pill.create();
+  w.pill.setSaid('a late sentence');
+  assert.ok(!w.has('said') && said(w) === '');
+  await w.apply(Object.assign({ voice: 'hearing' }, RUNNING));
+  w.pill.setSaid('find me');
+  await w.apply(RUNNING);
+  assert.ok(!w.has('said') && said(w) === '');
+});
+
+test('what FSB took from a sentence is read out, and only in voice mode', async () => {
+  const w = makePage();
+  await w.apply(Object.assign({ voice: 'listening' }, RUNNING));
+  w.pill.create();
+  const live = () => w.pill.container.querySelector('.pl-live');
+  assert.strictEqual(live().getAttribute('role'), 'status');
+  w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Got it. Only stovetop kettles' } });
+  w.after(3000);
+  assert.deepStrictEqual([w.line(), live().textContent], ['Got it. Only stovetop kettles', 'Got it. Only stovetop kettles']);
+  w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Reading' } });
+  w.after(3000);
+  assert.strictEqual(live().textContent, 'Got it. Only stovetop kettles', 'no other line is');
+  const typed = makePage();
+  await typed.apply(RUNNING);
+  typed.pill.create();
+  typed.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Got it. Adjusting the plan' } });
+  typed.after(3000);
+  assert.deepStrictEqual([typed.line(), typed.pill.container.querySelector('.pl-live').textContent], ['Got it. Adjusting the plan', '']);
+});
+
+test('voice mode after a run: Done stays, Task stopped makes room for Listening', async () => {
+  const w = makePage();
+  await w.apply(Object.assign({ voice: 'listening' }, RUNNING));
+  await w.apply(done('done', { voice: 'listening' }));
+  assert.ok(w.has('done') && w.has('voice') && w.line() === 'Done');
+  w.after(60000);
+  assert.strictEqual(w.line(), 'Done', 'an answer is there to be read');
+  await w.apply(Object.assign({ voice: 'listening' }, RUNNING));
+  await w.apply({ canAsk: true, voice: 'listening', result: { id: 'r2', tone: 'stopped', ms: 4000 } });
+  w.after(2000);
+  assert.strictEqual(w.line(), 'Task stopped');
+  w.after(4000);
+  assert.ok(w.pill.host && w.line() === 'Listening' && !w.has('stopped'));
+});
+
+test('a mic that went off by itself says so', async () => {
+  const w = makePage();
+  await w.apply(TALK);
+  await w.apply({ canAsk: true, voice: 'closed' });
+  w.after(1000);
+  assert.ok(w.has('closed') && !w.has('voice') && w.line() === 'The mic is off after 5 minutes of quiet', w.line());
+  await w.apply({ canAsk: true });
+  w.after(4000);
+  assert.strictEqual(w.pill.host, null);
+});
+
+test('the run of another agent takes the line from Listening, and the level stays', async () => {
+  const w = makePage();
+  await w.apply(TALK);
+  const state = { lifecycle: 'running', phase: 'acting', display: { detail: 'Reading' } };
+  w.FSB.overlayState = state;
+  w.FSB.headsUp.yield(state);
+  w.pill.update(state);
+  w.after(3000);
+  assert.ok(w.line() === 'Reading' && w.has('voice'), w.line());
+  w.FSB.overlayState = null;
+  await w.apply(TALK);
+  w.after(3000);
+  assert.strictEqual(w.line(), 'Listening');
+});
+
+test('a state from the worker leaves the line of another agent alone', async () => {
+  const w = makePage();
+  w.FSB.overlayState = { lifecycle: 'running', phase: 'acting', display: { detail: 'Reading' } };
+  w.pill.create();
+  w.pill.update(w.FSB.overlayState);
+  await w.apply(TALK);
+  w.after(3000);
+  assert.ok(w.line() === 'Reading' && w.has('voice'), w.line());
+});
+
+test('closing the box in voice mode leaves the pill as it was without one', async () => {
+  const w = makePage();
+  await w.apply(Object.assign({}, ASK, { voice: 'listening' }));
+  assert.ok(w.has('ask'));
+  await w.apply(TALK);
+  assert.ok(!w.has('ask') && w.line() === 'Listening', w.line());
+});
+
+test('a question on the card says Waiting, and Listening comes back after it', async () => {
+  const w = makePage();
+  await w.apply(TALK);
+  await w.apply({ canAsk: true, card: true, waits: true, voice: 'listening' });
+  w.after(1000);
+  assert.strictEqual(w.line(), 'Waiting');
+  await w.apply(TALK);
+  w.after(1000);
+  assert.strictEqual(w.line(), 'Listening');
+});
+
+test('the line that the mic is off gives an answer its line back', async () => {
+  const w = makePage();
+  await w.apply(done('done', { voice: 'listening' }));
+  await w.apply(done('done', { voice: 'closed' }));
+  w.after(1000);
+  assert.strictEqual(w.line(), 'The mic is off after 5 minutes of quiet');
+  await w.apply(done('done'));
+  w.after(1000);
+  assert.ok(w.line() === 'Done' && w.has('done'), w.line());
+});
+
+test('spoken words open a folded status line, and hide the count beside it', async () => {
+  const w = makePage();
+  await w.apply(Object.assign({ voice: 'listening' }, RUNNING));
+  w.pill.create();
+  w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Reading' }, progress: { mode: 'determinate', percent: 40, label: '2/5' } });
+  w.after(20000);
+  const height = () => parseFloat(w.pill.container.style.height);
+  const folded = height();
+  assert.ok(w.has('head'), 'read long ago');
+  w.pill.setSaid('only stovetop kettles');
+  assert.ok(!w.has('head') && height() > folded);
+  w.pill._view.count = '2/5';
+  w.pill._render();
+  const text = w.pill.container.querySelector('.pl-text');
+  assert.ok(!text.classList.contains('split'));
+  w.pill.setSaid('');
+  assert.ok(text.classList.contains('split'));
+});
+
+test('what FSB took is said in the language of the page, around the words as they are', async () => {
+  const w = makePage();
+  const de = JSON.parse(read('extension/_locales/de/messages.json'));
+  w.locale.setCatalog('de', Object.fromEntries(Object.entries(de).map(([key, value]) => [key, value.message])));
+  w.locale.setOverride('de');
+  await w.apply(Object.assign({ voice: 'listening' }, RUNNING));
+  w.pill.create();
+  w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Got it. Only stovetop kettles' } });
+  w.after(3000);
+  assert.strictEqual(w.line(), 'Verstanden. Only stovetop kettles');
+  w.pill.setSaid('nur Wasserkocher');
+  assert.strictEqual(said(w), '„nur Wasserkocher“');
 });
 
 test('a frame inside the page has no bar', async () => {

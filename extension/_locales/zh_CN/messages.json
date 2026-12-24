@@ -5346,6 +5346,42 @@
   "headsup_voice_stop": {
     "message": "停止聆听"
   },
+  "headsup_voice_on": {
+    "message": "正在聆听"
+  },
+  "headsup_voice_quiet": {
+    "message": "安静 5 分钟后，麦克风已关闭"
+  },
+  "headsup_status_took": {
+    "message": "明白。$WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "“$WORDS$”",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "停止聆听并退出语音模式"
+  },
+  "headsup_voice_mode": {
+    "message": "语音模式"
+  },
+  "headsup_voice_first_mode": {
+    "message": "麦克风会一直开启，直到你结束，任务运行时也是如此。你说的话会发送给 $NAME$，由它转成文字并运行你的任务，费用计入你自己的密钥。你不说话时不会发送任何内容。要结束，请说再见或按红色方块。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_voice_listening": {
     "message": "正在聆听..."
   },

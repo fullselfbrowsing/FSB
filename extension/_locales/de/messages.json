@@ -5346,6 +5346,42 @@
   "headsup_voice_stop": {
     "message": "Zuhören beenden"
   },
+  "headsup_voice_on": {
+    "message": "Hört zu"
+  },
+  "headsup_voice_quiet": {
+    "message": "Mikrofon aus nach 5 Minuten Stille"
+  },
+  "headsup_status_took": {
+    "message": "Verstanden. $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "„$WORDS$“",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "Zuhören beenden und Sprachmodus verlassen"
+  },
+  "headsup_voice_mode": {
+    "message": "Sprachmodus"
+  },
+  "headsup_voice_first_mode": {
+    "message": "Das Mikrofon bleibt an, bis du es beendest, auch während eine Aufgabe läuft. Was du sagst, geht an $NAME$, wird dort in Text umgewandelt und als Aufgabe ausgeführt, abgerechnet über deinen eigenen Schlüssel. Während du schweigst, wird nichts gesendet. Zum Beenden sag Tschüss oder drück das rote Quadrat.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_voice_listening": {
     "message": "Hört zu..."
   },

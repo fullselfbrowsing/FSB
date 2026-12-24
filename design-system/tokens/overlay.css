@@ -26,6 +26,7 @@
   --fsb-ov-pill-surface: #000000; /* .pl-body background */
   --fsb-ov-pill-text: #f1f5f9; /* .pl-body color */
   --fsb-ov-pill-muted: #94a3b8; /* .pl-agent color */
+  --fsb-ov-pill-said: #ffb45c; /* .pl-said color */
   --fsb-ov-pill-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--ring); /* .pl-body box-shadow */
   --fsb-ov-accent: #ff8c00; /* .pl-host --c1 */
   --fsb-ov-progress-fill: linear-gradient(90deg, #ff8c00, #ff6600); /* .pl-fill background */

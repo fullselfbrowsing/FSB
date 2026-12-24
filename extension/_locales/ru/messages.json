@@ -5346,6 +5346,42 @@
   "headsup_voice_stop": {
     "message": "Перестать слушать"
   },
+  "headsup_voice_on": {
+    "message": "Слушаю"
+  },
+  "headsup_voice_quiet": {
+    "message": "Микрофон выключен после 5 минут тишины"
+  },
+  "headsup_status_took": {
+    "message": "Понятно. $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "«$WORDS$»",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "Перестать слушать и выйти из голосового режима"
+  },
+  "headsup_voice_mode": {
+    "message": "Голосовой режим"
+  },
+  "headsup_voice_first_mode": {
+    "message": "Микрофон остаётся включённым, пока вы его не остановите, в том числе во время работы задачи. Ваша речь отправляется в $NAME$: там её переводят в текст и выполняют ваши задачи, оплата идёт с вашего ключа. Пока вы молчите, ничего не отправляется. Чтобы закончить, попрощайтесь или нажмите красный квадрат.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "headsup_voice_listening": {
     "message": "Слушаю..."
   },
