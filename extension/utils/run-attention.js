@@ -6,7 +6,8 @@
  * The harness sees to that, not the model: in such a run open_tab and
  * switch_tab take no `active` (WATCHED_TEXT in ai/loop-tools.js). When the user goes to
  * another tab, the run is left to work in the background and nothing pulls the
- * user back. It is followed again once the user returns to its tab.
+ * user back. It is followed again once the user returns to its tab, or it comes
+ * to the one they went to.
  *
  * Whose choice an activation was. chrome.tabs.onActivated does not say who
  * brought a tab forward. Three are not the user's:
@@ -20,6 +21,11 @@
  * a tab in another window while the window it leaves has the focus. The user
  * was looking at that one, so the view goes along. With another application in
  * front no window has the focus, and none is raised.
+ *
+ * Every window has an active tab, so a run that goes into a popup is in the
+ * active tab of a window the user may not be in, and Chrome gives a new popup
+ * the focus by itself. Neither says that the user came along: one who has left
+ * is where they left to, in that window (`leftIn`).
  *
  * Scope. ai/agent-loop-pi.js calls begin() for a run started from the bar.
  * An MCP client's run_task run never begins here, so every other call is a
@@ -42,10 +48,15 @@
   function create(deps) {
     const chromeApi = deps.chrome;
     const now = deps.now || Date.now;
-    const runs = new Map();   // sessionId -> { tab(), away, windowId, spawned, closedAt, changes, ready }
+    const runs = new Map();   // sessionId -> { tab(), leftIn, windowId, spawned, closedAt, changes, ready }
 
     async function tabInfo(tabId) {
       try { return await chromeApi.tabs.get(tabId); } catch (_error) { return null; }
+    }
+
+    // The run is in the tab the user went to: they are with it again.
+    function meet(run, info) {
+      if (info.active === true && info.windowId === run.leftIn) run.leftIn = null;
     }
 
     async function front(tabId) {
@@ -62,14 +73,15 @@
      * in a tab the user is not on, such as a queued follow-up, starts as left.
      */
     function begin(sessionId, tab) {
-      const run = { tab, away: false, windowId: null, spawned: new Map(), closedAt: 0, changes: 0, ready: null };
+      // leftIn: the window in which the user went to another tab, or null.
+      const run = { tab, leftIn: null, windowId: null, spawned: new Map(), closedAt: 0, changes: 0, ready: null };
       runs.set(sessionId, run);
       const seen = run.changes;
       run.ready = tabInfo(tab()).then((info) => {
         if (!info || runs.get(sessionId) !== run) return;
         if (run.windowId === null) run.windowId = info.windowId;
         // An activation that came meanwhile knows better than this read.
-        if (run.changes === seen && info.active === false) run.away = true;
+        if (run.changes === seen && info.active === false) run.leftIn = info.windowId;
       });
       return run.ready;
     }
@@ -96,9 +108,8 @@
       const info = await tabInfo(run.tab());
       if (!info || runs.get(sessionId) !== run) return false;
       run.windowId = info.windowId;
-      // It went into the tab the user is on: they are with the run again.
-      if (info.active === true) run.away = false;
-      if (run.away) return false;
+      meet(run, info);
+      if (run.leftIn !== null) return false;
       if (info.active === false && !await front(info.id)) return false;
       if (Number.isInteger(fromWindowId) && fromWindowId !== info.windowId) {
         try {
@@ -120,8 +131,8 @@
       await run.ready;
       if (runs.get(sessionId) !== run || info.id !== run.tab()) return false;
       run.windowId = info.windowId;
-      if (info.active === true) run.away = false;
-      if (run.away || info.active !== false) return false;
+      meet(run, info);
+      if (run.leftIn !== null || info.active !== false) return false;
       return front(info.id);
     }
 
@@ -132,7 +143,7 @@
       for (const [sessionId, run] of runs) {
         const mine = run.tab();
         if (tabId === mine) {
-          run.away = false;
+          run.leftIn = null;
           run.windowId = windowId;
           run.changes += 1;
           continue;
@@ -142,7 +153,7 @@
         if (opened !== undefined && now() - opened < SPAWN_MS) continue;
         if (now() - run.closedAt < CLOSE_MS) continue;
         if (run.windowId === windowId) {
-          run.away = true;
+          run.leftIn = windowId;
           run.changes += 1;
           continue;
         }
@@ -150,7 +161,7 @@
         const seen = run.changes;
         tabInfo(mine).then((info) => {
           if (!info || runs.get(sessionId) !== run || run.changes !== seen || run.tab() !== mine) return;
-          if (info.windowId === windowId && info.active === false) run.away = true;
+          if (info.windowId === windowId && info.active === false) run.leftIn = windowId;
         });
       }
     }
@@ -165,7 +176,7 @@
     /** Whether the user has left the run, for tests and logs. */
     function away(sessionId) {
       const run = runs.get(sessionId);
-      return !!run && run.away;
+      return !!run && run.leftIn !== null;
     }
 
     return { begin, end, spawned, moved, acting, onActivated, onRemoved, away };

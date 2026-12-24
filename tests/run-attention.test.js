@@ -179,6 +179,39 @@ test('the window goes along only when the one the run left had the focus', async
   assert.deepStrictEqual([b.front(1), b.focused, b.calls], [[1], null, []], 'its tab was in front of its window already');
 });
 
+// Found in review: every window has an active tab, so a run that went into a
+// popup was taken for one the user is with again.
+test('a popup the run goes into does not bring back a user who has left', async () => {
+  const b = browser([{ id: 1, active: true }, { id: 3 }, { id: 9, windowId: 2, active: true }]);
+  const session = await run(b, 1);
+  b.go(3);
+  session.tabId = 9;
+  assert.strictEqual(await b.attention.moved('s1', 1), false);
+  assert.deepStrictEqual([b.focused, b.calls], [1, []], 'its window is not raised over them');
+  b.focused = 2;   // Chrome gives a new popup the focus by itself
+  assert.strictEqual(await b.attention.acting('s1', await b.tabs.get(9)), false);
+  assert.strictEqual(b.attention.away('s1'), true);
+  session.tabId = 1;
+  assert.strictEqual(await b.attention.moved('s1', 2), false);
+  assert.deepStrictEqual([b.front(), b.calls], [[3], []], 'and the run\'s own tab does not take the place of theirs');
+  b.go(1);
+  assert.strictEqual(b.attention.away('s1'), false, 'until they come to it');
+});
+
+test('a run that comes back from a popup into the tab the user went to is followed again', async () => {
+  const b = browser([{ id: 1, active: true }, { id: 3 }, { id: 4 }, { id: 9, windowId: 2, active: true }]);
+  const session = await run(b, 1);
+  b.go(3);
+  session.tabId = 9;
+  await b.attention.moved('s1', 1);
+  session.tabId = 3;
+  assert.strictEqual(await b.attention.moved('s1', 2), true);
+  assert.deepStrictEqual([b.attention.away('s1'), b.calls], [false, []]);
+  session.tabId = 4;
+  await b.attention.moved('s1', 1);
+  assert.deepStrictEqual(b.front(), [4]);
+});
+
 test('a run that never began here, such as an MCP client\'s, moves nothing', async () => {
   const b = browser([{ id: 1, active: true }, { id: 2 }]);
   assert.strictEqual(await b.attention.moved('s9', 1), false);
