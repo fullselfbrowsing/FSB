@@ -11,8 +11,11 @@ import org.junit.Test
 
 /** Which of GitHub's releases is the app's newest, and how the list is asked for (quick task 261223-uld). */
 class ReleaseFeedTest {
-    /** GitHub's own answer on 2026-12-23, when 0.1.0 was the only release. */
+    /** GitHub's own answer for 0.1.0 on 2026-12-23, under the address the app has been released at since. */
     private val published = checkNotNull(javaClass.getResource("/update/releases.json")).readText()
+
+    /** The newest of FSB's other releases on 2026-12-24, as GitHub lists them, without their texts and authors. */
+    private val others = checkNotNull(javaClass.getResource("/update/fsb-releases.json")).readText()
 
     /** One release as GitHub lists it, changed by [edit]. */
     private fun entry(version: String, edit: JSONObject.() -> Unit = {}): JSONObject =
@@ -26,7 +29,7 @@ class ReleaseFeedTest {
         assertEquals(
             Release(
                 "0.1.0", 1000L,
-                "https://github.com/fullselfbrowsing/FSB-for-Android/releases/download/android-v0.1.0/fsb-for-android-v0.1.0.apk",
+                "https://github.com/fullselfbrowsing/FSB/releases/download/android-v0.1.0/fsb-for-android-v0.1.0.apk",
                 108_234_624L, "b6287a764a57044038d9d0c8a40b5cafc60d302c6f460b9d74c6997ac56729a6",
             ),
             ReleaseFeed.newest(published),
@@ -70,6 +73,17 @@ class ReleaseFeedTest {
             assertNull(why, ReleaseFeed.newest(list(one)))
         }
         assertEquals("9.0.0", ReleaseFeed.newest(list(entry("9.0.0"), old))?.version)
+    }
+
+    @Test
+    fun theExtensionsAndTheServersReleasesAreNeverTheApps() {
+        val list = JSONArray(others)
+        val products = (0 until list.length()).map { list.getJSONObject(it).getString("tag_name").substringBefore("-v") }.toSet()
+        assertEquals(setOf("extension", "mcp"), products)
+        assertNull(ReleaseFeed.newest(others))
+        // The app's own is found behind them, wherever it stands.
+        list.put(entry("0.2.0"))
+        assertEquals("0.2.0", ReleaseFeed.newest(list.toString())?.version)
     }
 
     @Test
@@ -131,7 +145,7 @@ class ReleaseFeedTest {
 
     @Test
     fun itAsksGithubForThisAppAndStaysOnTls() {
-        assertEquals("https://api.github.com/repos/fullselfbrowsing/FSB-for-Android/releases?per_page=30", ReleaseFeed.URL)
+        assertEquals("https://api.github.com/repos/fullselfbrowsing/FSB/releases?per_page=100", ReleaseFeed.URL)
         val client = ReleaseFeed.client()
         assertFalse("a download is never sent from https to http", client.followSslRedirects)
         assertNull(client.cache)

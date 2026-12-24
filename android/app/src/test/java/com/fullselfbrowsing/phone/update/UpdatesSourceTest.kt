@@ -154,7 +154,7 @@ class UpdatesSourceTest {
             assertTrue(file.name, text.codePoints().allMatch { it < 0x2190 })
             assertFalse("${file.name} logs", Regex("\\bLog\\.[deiwv]\\(|println\\(").containsMatchIn(text))
             for (url in Regex("https?://[^\"\\s)]+").findAll(code(file.name)).map { it.value }) {
-                assertTrue("${file.name} $url", url.startsWith("https://api.github.com/repos/fullselfbrowsing/FSB-for-Android/") || url == "https://github.com/")
+                assertTrue("${file.name} $url", url.startsWith("https://api.github.com/repos/fullselfbrowsing/FSB/") || url == "https://github.com/")
             }
         }
     }

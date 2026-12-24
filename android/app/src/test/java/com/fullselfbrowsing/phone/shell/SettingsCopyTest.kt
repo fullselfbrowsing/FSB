@@ -430,8 +430,11 @@ class SettingsCopyTest {
             .associate { it.isAccessible = true; it.name to it.get(null) as String }
         assertEquals(19, links.size)
         for ((name, url) in links) {
-            assertTrue("$name $url", Regex("https://(full-selfbrowsing\\.com|github\\.com/fullselfbrowsing/|x\\.com/fsb0804)[A-Za-z0-9/.-]*").matches(url))
+            // Updates alone carries a search: FSB's releases page also lists the extension's and the server's.
+            val address = if (name == "UPDATES") url.removeSuffix("?q=FSB+for+Android") else url
+            assertTrue("$name $url", Regex("https://(full-selfbrowsing\\.com|github\\.com/fullselfbrowsing/|x\\.com/fsb0804)[A-Za-z0-9/.-]*").matches(address))
         }
+        assertEquals("https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android", HelpLinks.UPDATES)
         // Each opens from one place: Help's tiles are gone, so the policy is Legal's alone (D-25, D-26).
         val help = repoFile("$shell/HelpPage.kt")
         val pages = help + repoFile("$shell/PrivacyPages.kt") + repoFile("$shell/UpdatesPage.kt")

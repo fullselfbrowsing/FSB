@@ -3,11 +3,11 @@
 # android-v* tag publishes a signed APK. Run it in your own terminal: it asks for the key's password and
 # never prints it. Running it again is safe. It uses the key that is already there.
 #
-#   bash scripts/setup-release-signing.sh                     this repository
-#   bash scripts/setup-release-signing.sh --repo OWNER/NAME   the same key for another one
+#   bash android/scripts/setup-release-signing.sh                     this repository
+#   bash android/scripts/setup-release-signing.sh --repo OWNER/NAME   the same key for another one
 set -euo pipefail
 
-repo=fullselfbrowsing/FSB-for-Android
+repo=fullselfbrowsing/FSB
 environment=android-release
 tags='android-v*'
 key="$HOME/keys/fsb-release.p12"
@@ -15,7 +15,7 @@ key="$HOME/keys/fsb-release.p12"
 die() { echo "$*" >&2; exit 1; }
 
 if [ "${1:-}" = --repo ] && [ -n "${2:-}" ]; then repo="$2"; shift 2; fi
-[ $# -eq 0 ] || die "Usage: bash scripts/setup-release-signing.sh [--repo OWNER/NAME]"
+[ $# -eq 0 ] || die "Usage: bash android/scripts/setup-release-signing.sh [--repo OWNER/NAME]"
 
 for tool in gh keytool openssl; do command -v "$tool" > /dev/null || die "$tool is not installed."; done
 gh auth status > /dev/null 2>&1 || die "Sign in to GitHub first: gh auth login"

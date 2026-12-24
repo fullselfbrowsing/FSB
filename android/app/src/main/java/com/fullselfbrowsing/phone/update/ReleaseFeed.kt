@@ -61,7 +61,8 @@ internal class ReleaseFeed(private val client: OkHttpClient = client(), private 
     }
 
     companion object {
-        const val URL = "https://api.github.com/repos/fullselfbrowsing/FSB-for-Android/releases?per_page=30"
+        /** FSB's own releases. The extension's and the server's are among them, so it asks for as many as GitHub gives at once. */
+        const val URL = "https://api.github.com/repos/fullselfbrowsing/FSB/releases?per_page=100"
         private const val MAX_LIST = 2L * 1024 * 1024
 
         /** Larger than the app will ever be: a size above it is not the app's. */
