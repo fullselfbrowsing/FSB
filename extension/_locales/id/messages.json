@@ -5337,6 +5337,92 @@
       }
     }
   },
+  "headsup_voice_mic": {
+    "message": "Bicara, tidak perlu mengetik"
+  },
+  "headsup_voice_stop": {
+    "message": "Berhenti mendengarkan"
+  },
+  "headsup_voice_listening": {
+    "message": "Mendengarkan..."
+  },
+  "headsup_voice_start": {
+    "message": "Mulai mendengarkan"
+  },
+  "headsup_voice_first_key": {
+    "message": "Selama mikrofon menyala, ucapan Anda dikirim ke $NAME$ untuk diubah menjadi teks, dengan biaya pada kunci Anda sendiri. Tidak ada yang dikirim saat Anda diam.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_first_browser": {
+    "message": "Pengenalan ucapan browser Anda mengubah ucapan menjadi teks. Untuk itu, Chrome mengirim audionya ke Google."
+  },
+  "headsup_voice_auth": {
+    "message": "$NAME$ tidak menerima kunci API Anda.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_billing": {
+    "message": "$NAME$ menolak permintaan: saldo akun habis atau kunci sudah mencapai batasnya.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_no_model": {
+    "message": "$NAME$ tidak menyediakan model suara FSB untuk kunci Anda.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_next_openai": {
+    "message": "Mikrofon kini memakai kunci OpenAI Anda."
+  },
+  "headsup_voice_next_fsb": {
+    "message": "Mikrofon kini memakai transkripsi FSB."
+  },
+  "headsup_voice_next_browser": {
+    "message": "Mikrofon kini memakai pengenalan ucapan browser Anda."
+  },
+  "headsup_voice_busy": {
+    "message": "Transkripsi FSB sedang sibuk. Coba lagi sebentar lagi."
+  },
+  "headsup_voice_rate": {
+    "message": "Terlalu banyak rekaman. Tunggu satu menit, lalu coba lagi."
+  },
+  "headsup_voice_unreadable": {
+    "message": "FSB tidak dapat membaca rekaman itu. Coba lagi."
+  },
+  "headsup_voice_failed": {
+    "message": "FSB tidak dapat mengubahnya menjadi teks. Coba lagi."
+  },
+  "headsup_voice_failing": {
+    "message": "FSB tiga kali berturut-turut gagal mengubah ucapan Anda menjadi teks, jadi mikrofon dimatikan. Periksa koneksi Anda, lalu coba lagi."
+  },
+  "headsup_voice_not_enabled": {
+    "message": "Mikrofon belum diaktifkan. Tekan mikrofon untuk mencoba lagi."
+  },
+  "headsup_voice_mic_lost": {
+    "message": "Mikrofon terputus, jadi FSB berhenti mendengarkan."
+  },
+  "headsup_voice_speech_network": {
+    "message": "Pengenalan ucapan tidak dapat menjangkau servernya. Periksa koneksi Anda, lalu coba lagi."
+  },
+  "headsup_voice_speech_language": {
+    "message": "Pengenalan ucapan browser Anda tidak mendukung bahasa ini."
+  },
+  "headsup_voice_speech_failed": {
+    "message": "Pengenalan ucapan gagal. Coba lagi."
+  },
   "enterprise_mode": {
     "message": "Mode perusahaan"
   },

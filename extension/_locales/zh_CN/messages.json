@@ -5337,6 +5337,92 @@
       }
     }
   },
+  "headsup_voice_mic": {
+    "message": "说话代替打字"
+  },
+  "headsup_voice_stop": {
+    "message": "停止聆听"
+  },
+  "headsup_voice_listening": {
+    "message": "正在聆听..."
+  },
+  "headsup_voice_start": {
+    "message": "开始聆听"
+  },
+  "headsup_voice_first_key": {
+    "message": "麦克风开启时，你说的话会发送给 $NAME$ 转成文字，费用计入你自己的密钥。你不说话时不会发送任何内容。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_first_browser": {
+    "message": "浏览器自带的语音识别会把你说的话转成文字。为此，Chrome 会将音频发送给 Google。"
+  },
+  "headsup_voice_auth": {
+    "message": "$NAME$ 未接受你的 API 密钥。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_billing": {
+    "message": "$NAME$ 拒绝了请求：账户余额不足，或密钥已达到限额。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_no_model": {
+    "message": "$NAME$ 未向你的密钥提供 FSB 使用的语音模型。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_next_openai": {
+    "message": "麦克风现在改用你的 OpenAI 密钥。"
+  },
+  "headsup_voice_next_fsb": {
+    "message": "麦克风现在改用 FSB 转写。"
+  },
+  "headsup_voice_next_browser": {
+    "message": "麦克风现在改用浏览器自带的语音识别。"
+  },
+  "headsup_voice_busy": {
+    "message": "FSB 转写正忙，请稍后重试。"
+  },
+  "headsup_voice_rate": {
+    "message": "录音次数过多，请等一分钟后重试。"
+  },
+  "headsup_voice_unreadable": {
+    "message": "FSB 无法读取该录音，请重试。"
+  },
+  "headsup_voice_failed": {
+    "message": "FSB 无法将其转成文字，请重试。"
+  },
+  "headsup_voice_failing": {
+    "message": "FSB 连续三次未能将语音转成文字，因此麦克风已关闭。请检查网络连接后重试。"
+  },
+  "headsup_voice_not_enabled": {
+    "message": "麦克风未启用。请按麦克风重试。"
+  },
+  "headsup_voice_mic_lost": {
+    "message": "麦克风已断开，因此已停止聆听。"
+  },
+  "headsup_voice_speech_network": {
+    "message": "语音识别无法连接其服务器。请检查网络连接后重试。"
+  },
+  "headsup_voice_speech_language": {
+    "message": "浏览器自带的语音识别不支持该语言。"
+  },
+  "headsup_voice_speech_failed": {
+    "message": "语音识别失败，请重试。"
+  },
   "enterprise_mode": {
     "message": "企业模式"
   },

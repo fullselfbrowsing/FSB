@@ -490,6 +490,81 @@ test('a live card keeps the focus and an opened list across a redraw', async () 
   assert.strictEqual(f.inner.querySelector('details').hasAttribute('open'), true);
 });
 
+// ---- voice input ----------------------------------------------------------------------
+
+const micOf = (f) => f.document.getElementById('mic');
+const levelOf = (f) => f.document.getElementById('level');
+
+test('the mic at the end of the box: none, idle, listening, on its way', () => {
+  const f = field();
+  assert.deepStrictEqual([micOf(f).hidden, levelOf(f).hidden], [true, true], 'voice input is off');
+  f.worker({ type: 'state', open: 'ask', hint: 'ask', mic: { state: 'idle', hearing: false } });
+  assert.deepStrictEqual([micOf(f).hidden, levelOf(f).hidden, micOf(f).getAttribute('aria-label')], [false, true, 'Speak instead of typing']);
+  assert.strictEqual(micOf(f).querySelectorAll('path').length, 1);
+  micOf(f).click();
+  assert.deepStrictEqual(f.last(), { type: 'mic' });
+  f.worker({ type: 'state', open: 'ask', hint: 'ask', mic: { state: 'starting', hearing: false } });
+  assert.deepStrictEqual([micOf(f).className, levelOf(f).hidden, micOf(f).getAttribute('aria-label')], ['wait', true, 'Stop listening']);
+  f.worker({ type: 'state', open: 'ask', hint: 'listening', mic: { state: 'on', hearing: false } });
+  assert.deepStrictEqual([micOf(f).className, levelOf(f).hidden, levelOf(f).className, f.box.placeholder], ['on', false, '', 'Listening...']);
+  assert.strictEqual(micOf(f).querySelectorAll('path').length, 0, 'a stop square');
+  f.worker({ type: 'state', open: 'ask', hint: 'listening', mic: { state: 'on', hearing: true } });
+  assert.strictEqual(levelOf(f).className, 'heard');
+  f.worker({ type: 'state', open: 'ask', hint: 'ask', mic: { state: 'ending', hearing: false } });
+  assert.deepStrictEqual([micOf(f).className, levelOf(f).hidden], ['wait', true]);
+});
+
+test('a press of the mic leaves the keyboard in the box, and its Escape closes the bar', () => {
+  const f = field({ mic: { state: 'idle', hearing: false } });
+  const press = makeEvent('mousedown');
+  micOf(f).dispatchEvent(press);
+  assert.strictEqual(press.defaultPrevented, true);
+  micOf(f).dispatchEvent(makeEvent('keydown', { key: 'Escape' }));
+  assert.deepStrictEqual(f.last(), { type: 'escape' });
+});
+
+test('while it listens the steer box still steers', () => {
+  const f = field({ open: 'steer', hint: 'listening', mic: { state: 'on', hearing: false } });
+  assert.deepStrictEqual([f.box.className, f.box.getAttribute('aria-label')], ['steer', 'Steer the autopilot']);
+  f.type('only the blue one');
+  f.key('Enter', { altKey: true });
+  assert.deepStrictEqual(f.last(), { type: 'send', text: 'only the blue one', queue: true });
+});
+
+test('before its first use an engine says where the audio goes, and waits for a press in plain sight', () => {
+  for (const [engine, words] of [
+    ['openrouter', /goes to OpenRouter .*your own key/], ['openai', /goes to OpenAI /], ['fsb', /FSB server.*neither the audio nor the text/], ['browser', /to Google/]
+  ]) {
+    const f = card({ view: 'voice', why: 'first', engine });
+    assert.match(f.says(), words);
+    f.button('Start listening').click();
+    assert.strictEqual(f.sent('voice-go').length, 0, 'not before it has been in sight');
+    f.after(400);
+    f.button('Start listening').click();
+    assert.deepStrictEqual(f.last(), { type: 'voice-go' });
+    f.button('Cancel').click();
+    assert.deepStrictEqual(f.last(), { type: 'close' });
+  }
+});
+
+test('every end of voice input has its words', () => {
+  const says = (view) => card(Object.assign({ view: 'voice' }, view)).says();
+  for (const why of ['used_up', 'paused', 'network_limit', 'unavailable', 'clip_busy', 'clip_rate_limited', 'clip_unreadable', 'clip_failed', 'failing', 'blocked',
+    'not_enabled', 'no_mic', 'mic_busy', 'mic_refused', 'mic_failed', 'mic_lost', 'unsupported', 'speech_network', 'speech_language', 'speech_failed']) {
+    assert.ok(says({ why }).length > 30, why);
+  }
+  assert.strictEqual(says({ why: 'constructor' }), says({ why: 'mic_failed' }));
+  assert.match(says({ why: 'used_up', lost: true }), /speech recognition\. Press the mic to dictate again\.$/);
+  assert.ok(!/dictate again/.test(says({ why: 'used_up', lost: false })));
+  for (const [reason, words] of [['auth', /OpenRouter did not accept your API key/], ['billing', /OpenRouter refused the request/], ['missing_model', /OpenRouter does not offer/]]) {
+    assert.match(says({ why: 'refused', service: 'openrouter', reason, next: 'fsb' }), words);
+  }
+  const f = card({ view: 'voice', why: 'refused', service: 'openai', reason: 'auth', next: 'browser' });
+  assert.match(f.says(), /OpenAI did not accept your API key\. The mic now uses your browser's speech recognition\. Press the mic to dictate again\./);
+  f.button('Open settings').click();
+  assert.deepStrictEqual(f.last(), { type: 'settings', section: 'api-config' });
+});
+
 // ---- 4. Words and looks ----------------------------------------------------------------
 
 test('every line the frames can say is in every catalog', async () => {
@@ -517,7 +592,14 @@ test('controls are 44px tall, focus shows, and secrets have no field here', asyn
   assert.match(CSS, /\.icon::before \{[^}]*inset: -10px/);
   assert.match(CSS, /:focus-visible[^{]*\{ outline: 2px solid var\(--focus\)/);
   assert.match(CSS, /@media \(forced-colors: active\)/);
-  assert.ok(!/animation|transition/.test(CSS), 'nothing moves here, so there is no motion to reduce');
+  // Only the mic moves while it listens: its stop square breathes, the level beats.
+  const [moving, still] = CSS.split('@media (prefers-reduced-motion: reduce)');
+  assert.deepStrictEqual(Array.from(moving.matchAll(/([^\n{}]+)\{[^}]*animation: /g), (m) => m[1].trim()), ['#mic.on svg', '#level i']);
+  assert.match(still, /#mic\.on svg, #level i \{ animation: none; \}/);
+  assert.ok(!/transition/.test(CSS));
+  assert.match(CSS, /#mic \{[^}]*width: 36px; height: 36px/);
+  assert.match(CSS, /#mic::before \{[^}]*inset: -4px/, 'a press area of 44px');
+  assert.match(CSS, /#mic:focus-visible \{ outline: 2px solid var\(--focus\)/);
   assert.ok(!/type="password"/.test(HTML) && !/'password'/.test(SCRIPT), 'passwords and PINs belong to the vault sheet');
 });
 

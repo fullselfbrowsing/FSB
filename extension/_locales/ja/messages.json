@@ -5337,6 +5337,92 @@
       }
     }
   },
+  "headsup_voice_mic": {
+    "message": "入力の代わりに話す"
+  },
+  "headsup_voice_stop": {
+    "message": "聞き取りを停止"
+  },
+  "headsup_voice_listening": {
+    "message": "聞き取り中..."
+  },
+  "headsup_voice_start": {
+    "message": "聞き取りを開始"
+  },
+  "headsup_voice_first_key": {
+    "message": "マイクがオンの間、話した内容はテキストに変換するために $NAME$ へ送信され、料金はご自身のキーに請求されます。話していない間は何も送信されません。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_first_browser": {
+    "message": "ブラウザの音声認識が、話した内容をテキストに変換します。そのために Chrome は音声を Google に送信します。"
+  },
+  "headsup_voice_auth": {
+    "message": "$NAME$ が API キーを受け付けませんでした。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_billing": {
+    "message": "$NAME$ がリクエストを拒否しました。アカウントの残高がないか、キーが上限に達しています。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_no_model": {
+    "message": "お使いのキーでは、$NAME$ で FSB の音声モデルを利用できません。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_next_openai": {
+    "message": "今後マイクは OpenAI のキーを使います。"
+  },
+  "headsup_voice_next_fsb": {
+    "message": "今後マイクは FSB の文字起こしを使います。"
+  },
+  "headsup_voice_next_browser": {
+    "message": "今後マイクはブラウザの音声認識を使います。"
+  },
+  "headsup_voice_busy": {
+    "message": "FSB の文字起こしが混み合っています。少ししてからもう一度お試しください。"
+  },
+  "headsup_voice_rate": {
+    "message": "録音が多すぎます。1 分待ってからもう一度お試しください。"
+  },
+  "headsup_voice_unreadable": {
+    "message": "FSB はその録音を読み取れませんでした。もう一度お試しください。"
+  },
+  "headsup_voice_failed": {
+    "message": "FSB はそれをテキストに変換できませんでした。もう一度お試しください。"
+  },
+  "headsup_voice_failing": {
+    "message": "FSB が音声をテキストに変換できないことが 3 回続いたため、マイクをオフにしました。接続を確認してからもう一度お試しください。"
+  },
+  "headsup_voice_not_enabled": {
+    "message": "マイクが許可されませんでした。もう一度試すにはマイクを押してください。"
+  },
+  "headsup_voice_mic_lost": {
+    "message": "マイクの接続が切れたため、聞き取りを停止しました。"
+  },
+  "headsup_voice_speech_network": {
+    "message": "音声認識がサーバーに接続できませんでした。接続を確認してからもう一度お試しください。"
+  },
+  "headsup_voice_speech_language": {
+    "message": "ブラウザの音声認識はこの言語に対応していません。"
+  },
+  "headsup_voice_speech_failed": {
+    "message": "音声認識に失敗しました。もう一度お試しください。"
+  },
   "enterprise_mode": {
     "message": "エンタープライズモード"
   },

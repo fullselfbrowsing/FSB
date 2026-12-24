@@ -5337,6 +5337,92 @@
       }
     }
   },
+  "headsup_voice_mic": {
+    "message": "Parler au lieu d'écrire"
+  },
+  "headsup_voice_stop": {
+    "message": "Arrêter l'écoute"
+  },
+  "headsup_voice_listening": {
+    "message": "À l'écoute..."
+  },
+  "headsup_voice_start": {
+    "message": "Commencer l'écoute"
+  },
+  "headsup_voice_first_key": {
+    "message": "Tant que le micro est activé, ce que vous dites est envoyé à $NAME$ pour être converti en texte, facturé sur votre propre clé. Rien n'est envoyé pendant que vous vous taisez.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_first_browser": {
+    "message": "La reconnaissance vocale de votre navigateur convertit ce que vous dites en texte. Pour cela, Chrome envoie l'audio à Google."
+  },
+  "headsup_voice_auth": {
+    "message": "$NAME$ n'a pas accepté votre clé API.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_billing": {
+    "message": "$NAME$ a refusé la demande : le compte n'a plus de crédit ou la clé a atteint sa limite.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_no_model": {
+    "message": "$NAME$ ne propose pas le modèle vocal de FSB pour votre clé.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_next_openai": {
+    "message": "Le micro utilise maintenant votre clé OpenAI."
+  },
+  "headsup_voice_next_fsb": {
+    "message": "Le micro utilise maintenant la transcription FSB."
+  },
+  "headsup_voice_next_browser": {
+    "message": "Le micro utilise maintenant la reconnaissance vocale de votre navigateur."
+  },
+  "headsup_voice_busy": {
+    "message": "La transcription FSB est occupée. Réessayez dans un instant."
+  },
+  "headsup_voice_rate": {
+    "message": "Trop d'enregistrements. Patientez une minute, puis réessayez."
+  },
+  "headsup_voice_unreadable": {
+    "message": "FSB n'a pas pu lire cet enregistrement. Réessayez."
+  },
+  "headsup_voice_failed": {
+    "message": "FSB n'a pas pu convertir cela en texte. Réessayez."
+  },
+  "headsup_voice_failing": {
+    "message": "FSB n'a pas pu convertir votre voix en texte trois fois de suite ; le micro est donc coupé. Vérifiez votre connexion, puis réessayez."
+  },
+  "headsup_voice_not_enabled": {
+    "message": "Le micro n'a pas été autorisé. Appuyez sur le micro pour réessayer."
+  },
+  "headsup_voice_mic_lost": {
+    "message": "Le micro a été débranché ; FSB n'écoute donc plus."
+  },
+  "headsup_voice_speech_network": {
+    "message": "La reconnaissance vocale n'a pas pu joindre son serveur. Vérifiez votre connexion, puis réessayez."
+  },
+  "headsup_voice_speech_language": {
+    "message": "La reconnaissance vocale de votre navigateur ne prend pas en charge cette langue."
+  },
+  "headsup_voice_speech_failed": {
+    "message": "La reconnaissance vocale a échoué. Réessayez."
+  },
   "enterprise_mode": {
     "message": "Mode entreprise"
   },

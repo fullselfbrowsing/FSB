@@ -1410,7 +1410,8 @@ function runPhase63FinalContract() {
     ['D63-16', 'tests/native-host-background-wake.test.js', /native-host-bootstrap-retry/],
     ['D63-17', 'tests/heads-up-frame.test.js', /Agent offline/],
     ['D63-18', 'tests/heads-up-frame.test.js', /Automatic connection needs the native helper/],
-    ['D63-19', 'tests/heads-up-frame.test.js', /forced-colors[\s\S]*no motion to reduce/],
+    // The mic of voice input moves while it listens, so the frame has motion to reduce now.
+    ['D63-19', 'tests/heads-up-frame.test.js', /forced-colors[\s\S]*prefers-reduced-motion: reduce/],
     ['D63-20', 'tests/mcp-diagnostics-status.test.js', /nativeHost/],
     ['D63-21', 'tests/mcp-diagnostics-status.test.js', /doctor never calls any injected mutation/],
     ['D63-22', 'tests/mcp-version-parity.test.js', /browser-safe native projector/],

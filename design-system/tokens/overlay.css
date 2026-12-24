@@ -39,6 +39,7 @@
   --fsb-ov-bar-ring: rgba(255, 140, 0, 0.6); /* .pl-host.ask --ring */
   --fsb-ov-on-accent: #0b0b0d; /* .hu-orb.go color */
   --fsb-ov-focus: #ffb45c; /* :root --focus */
+  --fsb-ov-recording: #ef4444; /* :root --recording */
   --fsb-ov-fill: rgba(255, 255, 255, 0.08); /* :root --fill */
   --fsb-ov-fill-hover: rgba(255, 255, 255, 0.13); /* :root --fill-hover */
   --fsb-ov-line: rgba(255, 255, 255, 0.14); /* :root --line */

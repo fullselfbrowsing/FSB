@@ -5337,6 +5337,92 @@
       }
     }
   },
+  "headsup_voice_mic": {
+    "message": "Nói thay vì gõ"
+  },
+  "headsup_voice_stop": {
+    "message": "Ngừng nghe"
+  },
+  "headsup_voice_listening": {
+    "message": "Đang nghe..."
+  },
+  "headsup_voice_start": {
+    "message": "Bắt đầu nghe"
+  },
+  "headsup_voice_first_key": {
+    "message": "Khi micrô đang bật, lời bạn nói được gửi tới $NAME$ để chuyển thành văn bản, tính phí vào khoá của bạn. Không có gì được gửi khi bạn im lặng.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_first_browser": {
+    "message": "Tính năng nhận dạng giọng nói của trình duyệt chuyển lời bạn nói thành văn bản. Để làm việc đó, Chrome gửi âm thanh tới Google."
+  },
+  "headsup_voice_auth": {
+    "message": "$NAME$ không chấp nhận khoá API của bạn.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_billing": {
+    "message": "$NAME$ đã từ chối yêu cầu: tài khoản hết số dư hoặc khoá đã đạt giới hạn.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_no_model": {
+    "message": "$NAME$ không cung cấp mô hình giọng nói của FSB cho khoá của bạn.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_next_openai": {
+    "message": "Micrô giờ dùng khoá OpenAI của bạn."
+  },
+  "headsup_voice_next_fsb": {
+    "message": "Micrô giờ dùng tính năng chép lời của FSB."
+  },
+  "headsup_voice_next_browser": {
+    "message": "Micrô giờ dùng tính năng nhận dạng giọng nói của trình duyệt."
+  },
+  "headsup_voice_busy": {
+    "message": "Tính năng chép lời của FSB đang bận. Hãy thử lại sau giây lát."
+  },
+  "headsup_voice_rate": {
+    "message": "Quá nhiều bản ghi âm. Hãy đợi một phút rồi thử lại."
+  },
+  "headsup_voice_unreadable": {
+    "message": "FSB không đọc được bản ghi âm đó. Hãy thử lại."
+  },
+  "headsup_voice_failed": {
+    "message": "FSB không chuyển được thành văn bản. Hãy thử lại."
+  },
+  "headsup_voice_failing": {
+    "message": "FSB không chuyển được lời nói của bạn thành văn bản ba lần liên tiếp nên micrô đã tắt. Hãy kiểm tra kết nối rồi thử lại."
+  },
+  "headsup_voice_not_enabled": {
+    "message": "Micrô chưa được bật. Hãy nhấn vào micrô để thử lại."
+  },
+  "headsup_voice_mic_lost": {
+    "message": "Micrô đã bị ngắt kết nối nên FSB ngừng nghe."
+  },
+  "headsup_voice_speech_network": {
+    "message": "Tính năng nhận dạng giọng nói không kết nối được máy chủ. Hãy kiểm tra kết nối rồi thử lại."
+  },
+  "headsup_voice_speech_language": {
+    "message": "Tính năng nhận dạng giọng nói của trình duyệt không hỗ trợ ngôn ngữ này."
+  },
+  "headsup_voice_speech_failed": {
+    "message": "Nhận dạng giọng nói không thành công. Hãy thử lại."
+  },
   "enterprise_mode": {
     "message": "Chế độ doanh nghiệp"
   },

@@ -5337,6 +5337,92 @@
       }
     }
   },
+  "headsup_voice_mic": {
+    "message": "Говорить вместо набора"
+  },
+  "headsup_voice_stop": {
+    "message": "Перестать слушать"
+  },
+  "headsup_voice_listening": {
+    "message": "Слушаю..."
+  },
+  "headsup_voice_start": {
+    "message": "Начать слушать"
+  },
+  "headsup_voice_first_key": {
+    "message": "Пока микрофон включён, ваша речь отправляется в $NAME$ для перевода в текст, оплата идёт с вашего ключа. Пока вы молчите, ничего не отправляется.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_first_browser": {
+    "message": "Распознавание речи вашего браузера переводит сказанное в текст. Для этого Chrome отправляет звук в Google."
+  },
+  "headsup_voice_auth": {
+    "message": "$NAME$ не принял ваш API-ключ.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_billing": {
+    "message": "$NAME$ отклонил запрос: на счёте нет средств или ключ достиг лимита.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_no_model": {
+    "message": "$NAME$ не предоставляет речевую модель FSB для вашего ключа.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_next_openai": {
+    "message": "Теперь микрофон использует ваш ключ OpenAI."
+  },
+  "headsup_voice_next_fsb": {
+    "message": "Теперь микрофон использует расшифровку FSB."
+  },
+  "headsup_voice_next_browser": {
+    "message": "Теперь микрофон использует распознавание речи вашего браузера."
+  },
+  "headsup_voice_busy": {
+    "message": "Расшифровка FSB сейчас занята. Повторите попытку чуть позже."
+  },
+  "headsup_voice_rate": {
+    "message": "Слишком много записей. Подождите минуту и повторите попытку."
+  },
+  "headsup_voice_unreadable": {
+    "message": "FSB не удалось прочитать эту запись. Повторите попытку."
+  },
+  "headsup_voice_failed": {
+    "message": "FSB не удалось перевести это в текст. Повторите попытку."
+  },
+  "headsup_voice_failing": {
+    "message": "FSB три раза подряд не удалось перевести речь в текст, поэтому микрофон выключен. Проверьте соединение и повторите попытку."
+  },
+  "headsup_voice_not_enabled": {
+    "message": "Микрофон не был разрешён. Нажмите на микрофон, чтобы повторить попытку."
+  },
+  "headsup_voice_mic_lost": {
+    "message": "Микрофон отключился, поэтому FSB больше не слушает."
+  },
+  "headsup_voice_speech_network": {
+    "message": "Распознаванию речи не удалось связаться со своим сервером. Проверьте соединение и повторите попытку."
+  },
+  "headsup_voice_speech_language": {
+    "message": "Распознавание речи вашего браузера не поддерживает этот язык."
+  },
+  "headsup_voice_speech_failed": {
+    "message": "Не удалось распознать речь. Повторите попытку."
+  },
   "enterprise_mode": {
     "message": "Корпоративный режим"
   },

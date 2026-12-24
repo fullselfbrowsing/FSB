@@ -5337,6 +5337,92 @@
       }
     }
   },
+  "headsup_voice_mic": {
+    "message": "Sprechen statt tippen"
+  },
+  "headsup_voice_stop": {
+    "message": "Zuhören beenden"
+  },
+  "headsup_voice_listening": {
+    "message": "Hört zu..."
+  },
+  "headsup_voice_start": {
+    "message": "Zuhören starten"
+  },
+  "headsup_voice_first_key": {
+    "message": "Solange das Mikrofon an ist, geht das Gesprochene an $NAME$ und wird dort in Text umgewandelt, abgerechnet über deinen eigenen Schlüssel. Während du schweigst, wird nichts gesendet.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_first_browser": {
+    "message": "Die Spracherkennung deines Browsers wandelt das Gesprochene in Text um. Chrome sendet dafür die Aufnahme an Google."
+  },
+  "headsup_voice_auth": {
+    "message": "$NAME$ hat deinen API-Schlüssel nicht akzeptiert.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_billing": {
+    "message": "$NAME$ hat die Anfrage abgelehnt: Das Guthaben ist aufgebraucht oder der Schlüssel hat sein Limit erreicht.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_no_model": {
+    "message": "$NAME$ bietet das Sprachmodell von FSB für deinen Schlüssel nicht an.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_next_openai": {
+    "message": "Das Mikrofon nutzt jetzt deinen OpenAI-Schlüssel."
+  },
+  "headsup_voice_next_fsb": {
+    "message": "Das Mikrofon nutzt jetzt die FSB-Transkription."
+  },
+  "headsup_voice_next_browser": {
+    "message": "Das Mikrofon nutzt jetzt die Spracherkennung deines Browsers."
+  },
+  "headsup_voice_busy": {
+    "message": "Die FSB-Transkription ist ausgelastet. Versuch es gleich noch einmal."
+  },
+  "headsup_voice_rate": {
+    "message": "Zu viele Aufnahmen. Warte eine Minute und versuch es dann erneut."
+  },
+  "headsup_voice_unreadable": {
+    "message": "FSB konnte diese Aufnahme nicht lesen. Versuch es noch einmal."
+  },
+  "headsup_voice_failed": {
+    "message": "FSB konnte das nicht in Text umwandeln. Versuch es noch einmal."
+  },
+  "headsup_voice_failing": {
+    "message": "FSB konnte deine Sprache dreimal hintereinander nicht in Text umwandeln, deshalb ist das Mikrofon aus. Prüfe deine Verbindung und versuch es dann erneut."
+  },
+  "headsup_voice_not_enabled": {
+    "message": "Das Mikrofon wurde nicht freigegeben. Drück auf das Mikrofon, um es erneut zu versuchen."
+  },
+  "headsup_voice_mic_lost": {
+    "message": "Das Mikrofon wurde getrennt, deshalb hört FSB nicht mehr zu."
+  },
+  "headsup_voice_speech_network": {
+    "message": "Die Spracherkennung konnte ihren Server nicht erreichen. Prüfe deine Verbindung und versuch es dann erneut."
+  },
+  "headsup_voice_speech_language": {
+    "message": "Die Spracherkennung deines Browsers unterstützt diese Sprache nicht."
+  },
+  "headsup_voice_speech_failed": {
+    "message": "Die Spracherkennung ist fehlgeschlagen. Versuch es noch einmal."
+  },
   "enterprise_mode": {
     "message": "Unternehmensmodus"
   },

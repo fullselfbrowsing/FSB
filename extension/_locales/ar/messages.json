@@ -5337,6 +5337,92 @@
       }
     }
   },
+  "headsup_voice_mic": {
+    "message": "تحدّث بدلًا من الكتابة"
+  },
+  "headsup_voice_stop": {
+    "message": "إيقاف الاستماع"
+  },
+  "headsup_voice_listening": {
+    "message": "جارٍ الاستماع..."
+  },
+  "headsup_voice_start": {
+    "message": "بدء الاستماع"
+  },
+  "headsup_voice_first_key": {
+    "message": "أثناء تشغيل الميكروفون، يُرسَل ما تقوله إلى $NAME$ لتحويله إلى نص، وتُحتسب التكلفة على مفتاحك. لا يُرسَل شيء أثناء صمتك.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_first_browser": {
+    "message": "يحوّل التعرّف على الكلام في متصفّحك ما تقوله إلى نص. ولهذا يرسل Chrome الصوت إلى Google."
+  },
+  "headsup_voice_auth": {
+    "message": "لم يقبل $NAME$ مفتاح API الخاص بك.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_billing": {
+    "message": "رفض $NAME$ الطلب: نفد رصيد الحساب أو بلغ المفتاح حدّه.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_no_model": {
+    "message": "لا يتيح $NAME$ نموذج الكلام الخاص بـ FSB لمفتاحك.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_next_openai": {
+    "message": "يستخدم الميكروفون الآن مفتاح OpenAI الخاص بك."
+  },
+  "headsup_voice_next_fsb": {
+    "message": "يستخدم الميكروفون الآن تحويل الصوت إلى نص من FSB."
+  },
+  "headsup_voice_next_browser": {
+    "message": "يستخدم الميكروفون الآن التعرّف على الكلام في متصفّحك."
+  },
+  "headsup_voice_busy": {
+    "message": "تحويل الصوت إلى نص من FSB مشغول. حاول مرة أخرى بعد لحظات."
+  },
+  "headsup_voice_rate": {
+    "message": "تسجيلات كثيرة جدًا. انتظر دقيقة ثم حاول مرة أخرى."
+  },
+  "headsup_voice_unreadable": {
+    "message": "تعذّر على FSB قراءة هذا التسجيل. حاول مرة أخرى."
+  },
+  "headsup_voice_failed": {
+    "message": "تعذّر على FSB تحويل ذلك إلى نص. حاول مرة أخرى."
+  },
+  "headsup_voice_failing": {
+    "message": "تعذّر على FSB تحويل كلامك إلى نص ثلاث مرات متتالية، لذلك أُوقف الميكروفون. تحقّق من اتصالك ثم حاول مرة أخرى."
+  },
+  "headsup_voice_not_enabled": {
+    "message": "لم يُفعَّل الميكروفون. اضغط على الميكروفون للمحاولة مرة أخرى."
+  },
+  "headsup_voice_mic_lost": {
+    "message": "انقطع اتصال الميكروفون، لذلك توقّف الاستماع."
+  },
+  "headsup_voice_speech_network": {
+    "message": "تعذّر على التعرّف على الكلام الوصول إلى خادمه. تحقّق من اتصالك ثم حاول مرة أخرى."
+  },
+  "headsup_voice_speech_language": {
+    "message": "لا يدعم التعرّف على الكلام في متصفّحك هذه اللغة."
+  },
+  "headsup_voice_speech_failed": {
+    "message": "فشل التعرّف على الكلام. حاول مرة أخرى."
+  },
   "enterprise_mode": {
     "message": "وضع المؤسسة"
   },

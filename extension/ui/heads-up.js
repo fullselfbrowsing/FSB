@@ -1,7 +1,7 @@
 /**
  * The frame behind the autopilot's bar on the page (ui/heads-up.html). The bar
  * holds two of them, one per role:
- *   field   the text box in the status pill;
+ *   field   the text box in the status pill, with the mic at its end;
  *   card    the card above it: answers, conversations, questions.
  *
  * They are extension frames because a page hears every key typed in its own
@@ -36,6 +36,8 @@
   const ARM_MS = 400;
 
   const box = document.getElementById('box');
+  const mic = document.getElementById('mic');
+  const level = document.getElementById('level');
   const card = document.getElementById('card');
   const inner = document.getElementById('inner');
 
@@ -178,6 +180,7 @@
     ask: () => say('headsup_ask_hint', 'Ask FSB to do something on this tab'),
     steer: () => say('headsup_steer_hint', 'Steer: add or change an instruction'),
     follow: () => say('headsup_follow_hint', 'Ask a follow-up'),
+    listening: () => say('headsup_voice_listening', 'Listening...'),
     locked: () => (bar.agent
       ? say('headsup_locked', '$NAME$ is using this tab', { name: bar.agent })
       : say('headsup_locked_other', 'Another agent is using this tab'))
@@ -200,22 +203,50 @@
     } else if (message.type === 'state') {
       bar = message;
       box.hidden = false;
-      box.className = bar.hint === 'steer' ? 'steer' : '';
+      box.className = bar.open === 'steer' ? 'steer' : '';
       box.readOnly = bar.hint === 'locked';
       if (!bar.open) {
         wantsFocus = false;
         box.blur();
       } else if (wantsFocus) takeFocus();
       nameBox();
+      drawMic();
       fit();
     }
   }
 
   function nameBox() {
     box.placeholder = (HINTS[bar.hint] || HINTS.ask)();
-    box.setAttribute('aria-label', bar.hint === 'steer'
+    box.setAttribute('aria-label', bar.open === 'steer'
       ? say('headsup_steer', 'Steer the autopilot') : say('headsup_field', 'Task for the autopilot'));
   }
+
+  // ---- the mic at the end of the box -------------------------------------------
+
+  const MIC = [['rect', { x: 9, y: 3, width: 6, height: 11, rx: 3 }], ['path', { d: 'M5.5,11a6.5,6.5,0,0,0,13,0M12,17.5V21' }]];
+  const SQUARE = [['rect', { x: 6.5, y: 6.5, width: 11, height: 11, rx: 2.5 }]];
+  let drawnMic = null;
+
+  // bar.mic: null without one, else { state: 'idle', 'starting', 'on' or 'ending', hearing }.
+  function drawMic() {
+    const state = bar.mic ? bar.mic.state : null;
+    const on = state === 'on';
+    mic.hidden = !state;
+    level.hidden = !on;
+    level.className = on && bar.mic.hearing ? 'heard' : '';
+    if (!state) return;
+    mic.className = on ? 'on' : state === 'idle' ? '' : 'wait';
+    mic.setAttribute('aria-label', state === 'on' || state === 'starting'
+      ? say('headsup_voice_stop', 'Stop listening') : say('headsup_voice_mic', 'Speak instead of typing'));
+    const shape = on ? SQUARE : MIC;
+    if (drawnMic === shape) return;
+    drawnMic = shape;
+    mic.replaceChildren(drawing(shape));
+  }
+
+  // A press leaves the keyboard in the box; Tab can bring it here.
+  mic.addEventListener('mousedown', (event) => event.preventDefault());
+  mic.addEventListener('click', () => send({ type: 'mic' }));
 
   function fit() {
     box.style.height = BOX + 'px';
@@ -255,13 +286,18 @@
     if (event.isComposing || event.keyCode === 229) return;   // still picking a character
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
-      submit(event.altKey && bar.hint === 'steer');
+      submit(event.altKey && bar.open === 'steer');
     } else if (event.key === 'Escape') {
       event.preventDefault();
       send({ type: 'escape' });
-    } else if (bar.hint === 'steer') {
+    } else if (bar.open === 'steer') {
       send({ type: 'key' });
     }
+  });
+  mic.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    send({ type: 'escape' });
   });
   window.addEventListener('focus', () => {
     if (role !== 'field') return;
@@ -291,17 +327,24 @@
     return node;
   }
 
+  // A 24px line drawing: [[tag, attributes], ...].
+  function drawing(shapes) {
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const [tag, attributes] of shapes) {
+      const shape = document.createElementNS(SVG, tag);
+      for (const [name, value] of Object.entries(attributes)) shape.setAttribute(name, String(value));
+      svg.appendChild(shape);
+    }
+    return svg;
+  }
+
   function icon(name, label, message) {
     const button = el('button', 'icon');
     button.type = 'button';
     button.setAttribute('aria-label', label);
-    const svg = document.createElementNS(SVG, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('aria-hidden', 'true');
-    const line = document.createElementNS(SVG, 'path');
-    line.setAttribute('d', ICONS[name]);
-    svg.appendChild(line);
-    button.appendChild(svg);
+    button.appendChild(drawing([['path', { d: ICONS[name] }]]));
     button.dataset.does = name;
     button.addEventListener('click', () => send(message));
     return button;
@@ -590,6 +633,74 @@
     ];
   }
 
+  // ---- voice input -----------------------------------------------------------------
+
+  const SERVICES = { openrouter: 'OpenRouter', openai: 'OpenAI' };
+
+  // Shown before an engine hears anything for the first time.
+  function drawVoiceFirst() {
+    const where = SERVICES[view.engine]
+      ? say('headsup_voice_first_key', 'While the mic is on, what you say goes to $NAME$ to be turned into text, billed to your own key. Nothing is sent while you are silent.', { name: SERVICES[view.engine] })
+      : view.engine === 'fsb'
+        ? say('shell_voice_first_use', 'Voice input sends each recording to the FSB server, which has OpenRouter transcribe it. FSB keeps neither the audio nor the text.')
+        : say('headsup_voice_first_browser', "Your browser's speech recognition turns what you say into text. Chrome sends the audio to Google for that.");
+    return [
+      cap(say('shell_voice', 'Voice input'), ''), el('p', 'say', where), coveredNote(),
+      actions(
+        button(say('headsup_voice_start', 'Start listening'), () => send({ type: 'voice-go' }), { go: true, guard: true }),
+        button(line('Cancel'), () => send({ type: 'close' }))
+      )
+    ];
+  }
+
+  // Why the mic is off, or which engine it uses from now on.
+  const VOICE = {
+    used_up: () => say('shell_voice_used_up', "Your free FSB transcription for this month is used up. The mic now uses your browser's speech recognition."),
+    paused: () => say('shell_voice_paused', "FSB transcription is paused until next month. The mic now uses your browser's speech recognition."),
+    network_limit: () => say('shell_voice_network_limit', "FSB transcription can't add new users from this network today. The mic uses your browser's speech recognition until tomorrow."),
+    unavailable: () => say('shell_voice_unavailable', "FSB transcription is unavailable right now. The mic uses your browser's speech recognition for now."),
+    refused: () => [refusal(), NEXT[view.next] ? NEXT[view.next]() : ''].filter(Boolean).join(' '),
+    clip_busy: () => say('headsup_voice_busy', 'FSB transcription is busy. Try again in a moment.'),
+    clip_rate_limited: () => say('headsup_voice_rate', 'Too many recordings. Wait a minute, then try again.'),
+    clip_unreadable: () => say('headsup_voice_unreadable', 'FSB could not read that recording. Try again.'),
+    clip_failed: () => say('headsup_voice_failed', 'FSB could not turn that into text. Try again.'),
+    failing: () => say('headsup_voice_failing', 'FSB could not turn your speech into text three times in a row, so the mic is off. Check your connection, then try again.'),
+    blocked: () => say('entry_mic_blocked', 'Microphone access is blocked for FSB. Open Chrome microphone settings, remove the blocked FSB entry, then try again.'),
+    not_enabled: () => say('headsup_voice_not_enabled', 'The microphone was not enabled. Press the mic to try again.'),
+    no_mic: () => say('entry_mic_none', 'No microphone was found. Connect or enable an input device, then try again.'),
+    mic_busy: () => say('entry_mic_busy', 'The microphone is busy or unavailable. Close other recording apps, then try again.'),
+    mic_refused: () => say('entry_mic_macos', 'Chrome could not access the microphone. On macOS, enable Google Chrome in System Settings → Privacy & Security → Microphone, then try again.'),
+    mic_failed: () => say('entry_mic_generic', 'FSB could not access the microphone. Check Chrome and macOS microphone settings, then try again.'),
+    mic_lost: () => say('headsup_voice_mic_lost', 'The microphone was disconnected, so the mic is off.'),
+    unsupported: () => say('entry_mic_no_api', 'This Chrome build does not provide microphone access to extensions.'),
+    speech_network: () => say('headsup_voice_speech_network', 'Speech recognition could not reach its server. Check your connection, then try again.'),
+    speech_language: () => say('headsup_voice_speech_language', "Your browser's speech recognition does not support this language."),
+    speech_failed: () => say('headsup_voice_speech_failed', 'Speech recognition failed. Try again.')
+  };
+  const NEXT = {
+    openai: () => say('headsup_voice_next_openai', 'The mic now uses your OpenAI key.'),
+    fsb: () => say('headsup_voice_next_fsb', 'The mic now uses FSB transcription.'),
+    browser: () => say('headsup_voice_next_browser', "The mic now uses your browser's speech recognition.")
+  };
+  function refusal() {
+    const name = { name: SERVICES[view.service] || '' };
+    if (view.reason === 'auth') return say('headsup_voice_auth', '$NAME$ did not accept your API key.', name);
+    if (view.reason === 'billing') return say('headsup_voice_billing', '$NAME$ refused the request: the account is out of credit, or the key has reached its limit.', name);
+    return say('headsup_voice_no_model', "$NAME$ does not offer FSB's speech model to your key.", name);
+  }
+
+  function drawVoice() {
+    if (view.why === 'first') return drawVoiceFirst();
+    const known = Object.prototype.hasOwnProperty.call(VOICE, view.why) ? view.why : 'mic_failed';
+    const notice = VOICE[known]();
+    const lost = view.lost === true || known === 'refused';
+    return [
+      cap(say('shell_voice', 'Voice input'), '', { tone: 'partial' }),
+      el('p', 'say', lost ? say('shell_voice_dictate_again', '$NOTICE$ Press the mic to dictate again.', { notice }) : notice),
+      known === 'refused' && view.reason !== 'missing_model' ? actions(settings(say('headsup_settings', 'Open settings'))) : null
+    ];
+  }
+
   // ---- a task handed to a coding agent ---------------------------------------------
 
   function drawConsent() {
@@ -732,10 +843,10 @@
 
   const VIEWS = {
     list: drawList, conversation: drawConversation, result: drawResult, locked: drawLocked, error: drawError,
-    setup: drawSetup, consent: drawConsent, agent: drawAgent, replay: drawReplay, 'replay-decision': drawDecision
+    setup: drawSetup, consent: drawConsent, agent: drawAgent, replay: drawReplay, 'replay-decision': drawDecision, voice: drawVoice
   };
 
-  const sameCard = (a, b) => a.view === b.view && (a.id || '') === (b.id || '');
+  const sameCard = (a, b) => a.view === b.view && (a.id || '') === (b.id || '') && (a.why || '') === (b.why || '') && (a.engine || '') === (b.engine || '');
 
   function draw(message) {
     const before = view;
@@ -818,7 +929,7 @@
 
   if (locale) {
     const relabel = () => {
-      if (role === 'field') nameBox();
+      if (role === 'field') { nameBox(); drawMic(); }
       else if (role === 'card' && view.view) draw(view);
     };
     locale.boot().then(relabel).catch(() => {});

@@ -5337,6 +5337,92 @@
       }
     }
   },
+  "headsup_voice_mic": {
+    "message": "Speak instead of typing"
+  },
+  "headsup_voice_stop": {
+    "message": "Stop listening"
+  },
+  "headsup_voice_listening": {
+    "message": "Listening..."
+  },
+  "headsup_voice_start": {
+    "message": "Start listening"
+  },
+  "headsup_voice_first_key": {
+    "message": "While the mic is on, what you say goes to $NAME$ to be turned into text, billed to your own key. Nothing is sent while you are silent.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_first_browser": {
+    "message": "Your browser's speech recognition turns what you say into text. Chrome sends the audio to Google for that."
+  },
+  "headsup_voice_auth": {
+    "message": "$NAME$ did not accept your API key.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_billing": {
+    "message": "$NAME$ refused the request: the account is out of credit, or the key has reached its limit.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_no_model": {
+    "message": "$NAME$ does not offer FSB's speech model to your key.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_next_openai": {
+    "message": "The mic now uses your OpenAI key."
+  },
+  "headsup_voice_next_fsb": {
+    "message": "The mic now uses FSB transcription."
+  },
+  "headsup_voice_next_browser": {
+    "message": "The mic now uses your browser's speech recognition."
+  },
+  "headsup_voice_busy": {
+    "message": "FSB transcription is busy. Try again in a moment."
+  },
+  "headsup_voice_rate": {
+    "message": "Too many recordings. Wait a minute, then try again."
+  },
+  "headsup_voice_unreadable": {
+    "message": "FSB could not read that recording. Try again."
+  },
+  "headsup_voice_failed": {
+    "message": "FSB could not turn that into text. Try again."
+  },
+  "headsup_voice_failing": {
+    "message": "FSB could not turn your speech into text three times in a row, so the mic is off. Check your connection, then try again."
+  },
+  "headsup_voice_not_enabled": {
+    "message": "The microphone was not enabled. Press the mic to try again."
+  },
+  "headsup_voice_mic_lost": {
+    "message": "The microphone was disconnected, so the mic is off."
+  },
+  "headsup_voice_speech_network": {
+    "message": "Speech recognition could not reach its server. Check your connection, then try again."
+  },
+  "headsup_voice_speech_language": {
+    "message": "Your browser's speech recognition does not support this language."
+  },
+  "headsup_voice_speech_failed": {
+    "message": "Speech recognition failed. Try again."
+  },
   "enterprise_mode": {
     "message": "Enterprise mode"
   },

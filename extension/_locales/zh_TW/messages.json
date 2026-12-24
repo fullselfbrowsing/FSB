@@ -5337,6 +5337,92 @@
       }
     }
   },
+  "headsup_voice_mic": {
+    "message": "說話代替打字"
+  },
+  "headsup_voice_stop": {
+    "message": "停止聆聽"
+  },
+  "headsup_voice_listening": {
+    "message": "正在聆聽..."
+  },
+  "headsup_voice_start": {
+    "message": "開始聆聽"
+  },
+  "headsup_voice_first_key": {
+    "message": "麥克風開啟時，你說的話會傳送給 $NAME$ 轉成文字，費用計入你自己的金鑰。你不說話時不會傳送任何內容。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_first_browser": {
+    "message": "瀏覽器內建的語音辨識會把你說的話轉成文字。為此，Chrome 會將音訊傳送給 Google。"
+  },
+  "headsup_voice_auth": {
+    "message": "$NAME$ 未接受你的 API 金鑰。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_billing": {
+    "message": "$NAME$ 拒絕了要求：帳戶餘額不足，或金鑰已達到限額。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_no_model": {
+    "message": "$NAME$ 未向你的金鑰提供 FSB 使用的語音模型。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_next_openai": {
+    "message": "麥克風現在改用你的 OpenAI 金鑰。"
+  },
+  "headsup_voice_next_fsb": {
+    "message": "麥克風現在改用 FSB 轉寫。"
+  },
+  "headsup_voice_next_browser": {
+    "message": "麥克風現在改用瀏覽器內建的語音辨識。"
+  },
+  "headsup_voice_busy": {
+    "message": "FSB 轉寫正忙，請稍後再試。"
+  },
+  "headsup_voice_rate": {
+    "message": "錄音次數過多，請等一分鐘後再試。"
+  },
+  "headsup_voice_unreadable": {
+    "message": "FSB 無法讀取該錄音，請再試一次。"
+  },
+  "headsup_voice_failed": {
+    "message": "FSB 無法將其轉成文字，請再試一次。"
+  },
+  "headsup_voice_failing": {
+    "message": "FSB 連續三次未能將語音轉成文字，因此麥克風已關閉。請檢查網路連線後再試。"
+  },
+  "headsup_voice_not_enabled": {
+    "message": "麥克風未啟用。請按麥克風再試一次。"
+  },
+  "headsup_voice_mic_lost": {
+    "message": "麥克風已中斷連線，因此已停止聆聽。"
+  },
+  "headsup_voice_speech_network": {
+    "message": "語音辨識無法連線至其伺服器。請檢查網路連線後再試。"
+  },
+  "headsup_voice_speech_language": {
+    "message": "瀏覽器內建的語音辨識不支援此語言。"
+  },
+  "headsup_voice_speech_failed": {
+    "message": "語音辨識失敗，請再試一次。"
+  },
   "enterprise_mode": {
     "message": "企業模式"
   },
