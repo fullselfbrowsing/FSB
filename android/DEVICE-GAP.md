@@ -987,6 +987,17 @@ On 2026-12-23 this ran on a separate Android 15 emulator (1080 x 2340, display s
 
 Android holds a phone at 60 Hz while its camera is open, so the Pair step runs at that while it scans.
 
+## Quick task 261223-pzw: the camera prompt in card scan
+
+**Seen on the Android 15 emulator on 2026-12-23, with a debug build:** Back on card scan's camera prompt leaves "Allow camera", and a tap shows the prompt again, also after one refusal. After two refusals the button is "Open camera permission settings", and with the camera allowed there the scan was live on return. Refused twice in card scan, the onboarding's Pair step offers "Open settings", and so does card scan after FSB restarts.
+
+**To check by hand on a phone,** after installing a build of this source, with the camera permission reset:
+
+1. A tap outside card scan's camera prompt, where the phone closes it for that (the emulator does not): "Allow camera" stays and asks again.
+2. The same on One UI, with Back.
+
+**Known and left as it is:** after a refusal, a camera allowed in Android's settings and then set there to "Ask every time" still counts as refused, so a dismissed prompt offers settings instead of asking again. The onboarding's rule is the same.
+
 ## Phase 13: Settings
 
 On 2026-12-22 the Settings tab was rebuilt to the owner's design: a home with a live connection card, one page per topic, menus and confirms, and no Save bar, every choice applied on tap. It was built in its own worktree beside Phase 12 and is merged after it (13-CONTEXT D-01). It was run on the Android 15 emulator only: AVD `Medium_Phone_API_35` as a `-read-only` instance on its own port, 5590, at 384 dp wide inside the system bars, in light and dark. The phone held a made-up cable binding, planted with `run-as`, and talked to a throwaway local terminal on 127.0.0.1:7391 that answered pings, reached through `adb reverse tcp:7225 tcp:7391`. Wi-Fi and mobile data were off, and the emulator's settings were put back afterwards. The owner's FSB, the Mac's hub on 7225, any MCP server, the owner's S24 Ultra and any other phone were not touched. The notes, the captures and their RMSE lines are in `.context/settings-check/`, outside git.
