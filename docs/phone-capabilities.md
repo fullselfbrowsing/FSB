@@ -218,7 +218,7 @@ The app reads in English and 13 more languages, chosen in Settings. What the age
 
 FSB updates itself from this repository's [Releases page](https://github.com/fullselfbrowsing/FSB-for-Android/releases). Version 0.2.0 is the first that can. On 0.1.0, install a newer APK by hand once: it goes over the old one and keeps everything.
 
-Once a day, on Wi-Fi, FSB asks GitHub which version is the newest. It downloads a newer one, checks that it is FSB signed with the same key, and installs it while the phone isn't in use, none of FSB's screens is open and no agent is working. FSB stays on in Accessibility, and the pairing, the vault and your settings stay. A quiet notification says which version FSB is now.
+Once a day, on Wi-Fi, FSB asks GitHub which version is the newest. It downloads a newer one, checks that it is FSB signed with the same key, and installs it while the phone isn't in use, none of FSB's screens is open and no agent is working. An agent counts as working until it ends its task, or for two minutes after its last call. FSB stays on in Accessibility, and the pairing, the vault and your settings stay. A quiet notification says which version FSB is now.
 
 Android has to let FSB install apps first. The **Updates** page in Settings takes you there the first time you tap **Install**, and Android asks only once. Until then, and always on Android 11, FSB can't install by itself: one notification for each version says it is ready, and a tap opens the page. Nothing else opens by itself.
 

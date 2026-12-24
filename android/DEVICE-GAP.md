@@ -1012,6 +1012,27 @@ Android holds a phone at 60 Hz while its camera is open, so the Pair step runs a
 1. Which beat an ordinary Wi-Fi connection and the cable show, and whether it changes too often. Each answer has its own shape, and a ping that hovers around 130 ms goes back and forth between one beat and two.
 2. The computer gone without closing the connection, such as its lid closed: the line runs flat within a few seconds but stays orange, under "Bound", until the phone gives the connection up after 25 to 50 seconds. Then it is red. Those times are read from the code, not seen.
 
+## Quick task 261223-uld: FSB updates itself
+
+**Seen on emulators on 2026-12-23,** with builds of this source signed with a throwaway key, whose updater asked a server on the computer instead of GitHub:
+
+- **Android 15, with Google Play:** without the permission, one download and one quiet notification for a version. After "Install unknown apps" was allowed, Install went on by itself and asked nothing. From then on a version installed with no dialog, also with the phone asleep and through Play Protect's scan. FSB stayed on in Accessibility, a changed setting and the pairing stayed, and the downloaded file was gone.
+- It waited with FSB open, after an agent's action or read, and until that agent's task was over. An install was let go when the phone was picked up while Android's copy was being written. The page's Install said that an agent was working.
+- An APK signed with another key was deleted, not brought again the next day, and named on the page.
+- On mobile data only, nothing was looked for. Install showed the size and worked. A download cut at 63 MB went on from there.
+- **Android 11:** Android ends FSB when the permission is given, and the install still went on to Android's question on return. No, then yes, both did what they say. Left during the download, no question opened and the notification came back. No version installed or asked anything by itself.
+
+The updater's own code also read GitHub's real list and brought the real 0.1.0 in two parts, on the computer: the right hash, and the release key's certificate.
+
+**To check by hand on a phone,** which needs a release after 0.2.0 on GitHub:
+
+1. The first real update, from 0.2.0 to the next version, with nobody touching the phone: when it arrives, that FSB is still on in Accessibility, and that the terminal is connected again.
+2. A Samsung phone with Auto Blocker on, which refuses apps from outside the stores: what the first Install shows, and whether the page's words fit it.
+3. Play Protect with a warning or a block, which the emulator never showed. FSB should say once that the version is ready, and on the page that this phone couldn't install it.
+4. A phone left alone overnight: Android decides when a phone is out of use, often after half an hour to an hour with the screen off.
+
+**Known and left as it is:** Android waits longer before each new try when an install had to wait, up to five hours. The daily look starts that over.
+
 ## Phase 13: Settings
 
 On 2026-12-22 the Settings tab was rebuilt to the owner's design: a home with a live connection card, one page per topic, menus and confirms, and no Save bar, every choice applied on tap. It was built in its own worktree beside Phase 12 and is merged after it (13-CONTEXT D-01). It was run on the Android 15 emulator only: AVD `Medium_Phone_API_35` as a `-read-only` instance on its own port, 5590, at 384 dp wide inside the system bars, in light and dark. The phone held a made-up cable binding, planted with `run-as`, and talked to a throwaway local terminal on 127.0.0.1:7391 that answered pings, reached through `adb reverse tcp:7225 tcp:7391`. Wi-Fi and mobile data were off, and the emulator's settings were put back afterwards. The owner's FSB, the Mac's hub on 7225, any MCP server, the owner's S24 Ultra and any other phone were not touched. The notes, the captures and their RMSE lines are in `.context/settings-check/`, outside git.
