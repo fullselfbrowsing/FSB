@@ -1092,6 +1092,17 @@
           });
           break;
 
+        case 'getOutline': {
+          // The page as one line per element (content/dom-analysis.js buildOutline).
+          const outlineStart = Date.now();
+          const outline = FSB.buildOutline(request.options || {});
+          logger.logTiming(FSB.sessionId, 'DOM', 'buildOutline', Date.now() - outlineStart, {
+            elements: outline.elementCount || 0
+          });
+          sendResponse(outline.success === false ? outline : { ...outline, ...withFramesNote({}, []) });
+          break;
+        }
+
         case 'getCanvasPixelFallback':
           const fallbackExpr = FSB.getCanvasPixelFallback ? FSB.getCanvasPixelFallback() : null;
           if (fallbackExpr) {
@@ -1511,7 +1522,7 @@
     logger.logComm(FSB.sessionId, 'receive', request.action, true, { hasSessionId: !!request.sessionId });
 
     // Handle async operations properly
-    if (request.action === 'executeAction' || request.action === 'getDOM' || request.action === 'getMarkdownSnapshot' || request.action === 'readPage') {
+    if (request.action === 'executeAction' || request.action === 'getDOM' || request.action === 'getMarkdownSnapshot' || request.action === 'getOutline' || request.action === 'readPage') {
       handleAsyncMessage(request, sendResponse);
       return true; // Keep message channel open for async response
     }

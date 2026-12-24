@@ -64,7 +64,12 @@ const MESSAGE_TYPE_MAP: Record<
   }),
   get_page_snapshot: (p) => ({
     type: 'mcp:get-page-snapshot',
-    payload: { ...(p.tab_id !== undefined ? { tab_id: p.tab_id } : {}) },
+    payload: {
+      ...(p.tab_id !== undefined ? { tab_id: p.tab_id } : {}),
+      // The outline and what it can be asked (#223); absent, the markdown snapshot.
+      ...Object.fromEntries(['format', 'find', 'within', 'diff', 'max_items', 'links', 'scope']
+        .filter((key) => p[key] !== undefined).map((key) => [key, p[key]])),
+    },
   }),
   get_site_guide: (p) => ({
     type: 'mcp:get-site-guides',

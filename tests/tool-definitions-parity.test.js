@@ -58,7 +58,9 @@ const EXPECTED_NON_TRIGGER_TOOL_NAMES = [
 // ownership, tab_id, the visual-session fields) is a few words, with the rules in mcp/src/server.ts.
 // Rolled again for #223: navigate and open_tab take wait_until (when to answer), and execute_js takes
 // report (ask for the change report).
-const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '194bb8e155453aa4753ca04f854db1a2a075d44d63716e1407b2bdf4a818f881';
+// Rolled again for #223: get_page_snapshot takes format (the outline) and what the outline can be
+// asked: find, within, diff, max_items, links and scope.
+const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '454017f293c4935af1c16911dca6ffd0043b024dea2343ecff2b1feb47919b00';
 
 function stable(value) {
   if (Array.isArray(value)) return value.map(stable);

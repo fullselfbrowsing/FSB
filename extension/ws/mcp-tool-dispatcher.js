@@ -3490,6 +3490,9 @@ async function handleGetPageSnapshotRoute({ payload, client }) {
 
   const charBudget = boundedPositiveInt(payload?.charBudget, 12000, 32000);
   const maxElements = boundedPositiveInt(payload?.maxElements, 80, 250);
+  // format: "outline", or any of the parameters only the outline has, asks
+  // for the page as one line per element (content/dom-analysis.js buildOutline).
+  const outlineOptions = _fsbOutlineOptions(payload);
 
   const sendToContentScript = (typeof client?._sendToContentScript === 'function')
     ? (tabId, message) => client._sendToContentScript(tabId, message)
@@ -3509,6 +3512,39 @@ async function handleGetPageSnapshotRoute({ payload, client }) {
       });
 
   try {
+    if (outlineOptions) {
+      const outline = await sendToContentScript(resolved.tabId, { action: 'getOutline', options: outlineOptions });
+      if (outline && outline.success && typeof outline.outline === 'string') {
+        return {
+          success: true,
+          tool: 'get_page_snapshot',
+          format: 'outline',
+          snapshot: outline.outline,
+          elementCount: outline.elementCount || 0,
+          ...(typeof outline.truncated === 'boolean' ? { truncated: outline.truncated } : {}),
+          ...(typeof outline.totalElements === 'number' ? { totalElements: outline.totalElements } : {}),
+          ...(outline.framesSkipped ? { framesSkipped: outline.framesSkipped } : {}),
+          ...(typeof outline.note === 'string' && outline.note ? { note: outline.note } : {}),
+          url: tab.url || '',
+          tabId: resolved.tabId
+        };
+      }
+      if (outline && outline.refused === 'within' && typeof outline.error === 'string') {
+        // The caller named an element the page does not have: its own
+        // argument to correct, not a route that failed.
+        return {
+          success: false,
+          tool: 'get_page_snapshot',
+          errorCode: 'element_not_found',
+          selector: outlineOptions.within,
+          error: outline.error,
+          recoveryHint: 'Pass within a ref from an outline of this page, or a CSS selector the page has. An outline without within lists the page.'
+        };
+      }
+      return createMcpRouteError('get_page_snapshot', 'read-only', MCP_ROUTE_RECOVERY_HINT, {
+        error: (outline && outline.error) || 'Outline unavailable'
+      });
+    }
     const response = await sendToContentScript(resolved.tabId, {
       action: 'getMarkdownSnapshot',
       options: { charBudget, maxElements }
@@ -3544,6 +3580,27 @@ async function handleGetPageSnapshotRoute({ payload, client }) {
       error: error.message || String(error)
     });
   }
+}
+
+// What a get_page_snapshot call asks of the outline, or null for the markdown
+// snapshot: format "outline", or a parameter only the outline has.
+function _fsbOutlineOptions(payload) {
+  const p = payload && typeof payload === 'object' ? payload : {};
+  const find = typeof p.find === 'string' && p.find.trim() ? p.find.trim().slice(0, 200) : null;
+  const within = typeof p.within === 'string' && p.within.trim() ? p.within.trim().slice(0, 500) : null;
+  const maxItems = Number.isFinite(p.max_items) && p.max_items >= 1 ? Math.floor(p.max_items) : null;
+  const scope = p.scope === 'all' || p.scope === 'main' ? p.scope : null;
+  const asked = p.format === 'outline' || find || within || maxItems !== null || scope
+    || p.diff === true || p.links === true;
+  if (!asked || p.format === 'markdown') return null;
+  return {
+    ...(find ? { find } : {}),
+    ...(within ? { within } : {}),
+    ...(maxItems !== null ? { maxItems } : {}),
+    ...(scope ? { scope } : {}),
+    ...(p.diff === true ? { diff: true } : {}),
+    ...(p.links === true ? { links: true } : {})
+  };
 }
 
 async function handleGetSiteGuidesRoute() {

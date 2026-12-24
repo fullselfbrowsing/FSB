@@ -212,8 +212,10 @@ check(
 // few words (the rules moved to the MCP server's instructions).
 // Rolled again for #223: navigate and open_tab take wait_until, and
 // execute_js takes report.
+// Rolled again for #223: get_page_snapshot takes format (the outline) and
+// what the outline can be asked.
 check(
-  sha256('extension/ai/tool-definitions.js') === 'bf209d0b59c50726f9e06b4fc8c4f14d00ecb7706373ebe3d53c14625ecaa0fe',
+  sha256('extension/ai/tool-definitions.js') === '15b304ca50a4b3a11339169ca2b2a763a460916e1eb4fab9431949be57f30bc5',
   'extension/ai/tool-definitions.js is byte-stable'
 );
 

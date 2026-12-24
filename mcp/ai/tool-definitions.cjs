@@ -1088,11 +1088,18 @@ const TOOL_REGISTRY = [
 
   {
     name: 'get_page_snapshot',
-    description: 'Get a markdown snapshot of the current page DOM. Returns interactive elements with ref IDs for targeting. When to use: BEFORE any click/type/interaction to see current page state. Call this at the start of each new page or when you need to find elements. Related: read_page (plain text content), get_text (single element text).',
+    description: 'Get a markdown snapshot of the current page DOM. Returns interactive elements with ref IDs for targeting. When to use: BEFORE any click/type/interaction to see current page state. Call this at the start of each new page or when you need to find elements. format "outline" is a shorter list, one line per element, whose refs stay the same between calls. Related: read_page (plain text content), get_text (single element text).',
     inputSchema: {
       type: 'object',
       properties: {
-        tab_id: TAB_ID_FIELD
+        tab_id: TAB_ID_FIELD,
+        format: { type: 'string', enum: ['markdown', 'outline'], description: 'outline: one line per element that can be acted on, without page text, navigation or footer. Default markdown.' },
+        find: { type: 'string', description: 'Outline: only the elements whose role, name or value holds these words, anywhere on the page.' },
+        within: { type: 'string', description: 'Outline: only what is inside this selector or ref.' },
+        diff: { type: 'boolean', description: 'Outline: only what changed since the last outline.' },
+        max_items: { type: 'number', description: 'Outline: most elements listed. Default 80, at most 200.' },
+        links: { type: 'boolean', description: 'Outline: add where each link goes.' },
+        scope: { type: 'string', enum: ['main', 'all'], description: 'Outline: all adds navigation, footer and sidebars, and the page behind a dialog.' }
       },
       required: []
     },
