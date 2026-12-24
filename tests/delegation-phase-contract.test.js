@@ -242,6 +242,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/mcp-page-load-wait.test.js',
   'node tests/mcp-tab-start-order.test.js',
   'node tests/mcp-frames.test.js',
+  'node tests/perf-gate.test.mjs',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([

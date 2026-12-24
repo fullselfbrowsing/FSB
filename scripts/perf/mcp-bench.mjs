@@ -20,7 +20,8 @@
 // Options:
 //   --iterations <n>   timed calls per scenario (default 30; read tools on the
 //                      large pages run a third as many)
-//   --only <text>      run only the scenarios whose name contains the text
+//   --only <text>      run only the scenarios whose name contains the text;
+//                      give it more than once to run several
 //   --server <path>    the MCP server's build/index.js (default: FSB_BENCH_SERVER,
 //                      else this repo's mcp/build/index.js)
 //   --out <dir>        where results go (default .context/perf/<label>)
@@ -51,7 +52,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const fixtureRoot = path.join(repoRoot, 'tests', 'fixtures', 'perf');
 
 function parseArgs(argv) {
-  const options = { iterations: 30, only: null, compare: null };
+  const options = { iterations: 30, only: [], compare: null };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const next = () => {
@@ -62,7 +63,7 @@ function parseArgs(argv) {
     else if (arg === '--browser') options.browser = next();
     else if (arg === '--label') options.label = next();
     else if (arg === '--iterations') options.iterations = Number(next());
-    else if (arg === '--only') options.only = next();
+    else if (arg === '--only') options.only.push(next());
     else if (arg === '--server') options.server = next();
     else if (arg === '--out') options.out = next();
     else if (arg === '--port') options.port = Number(next());
@@ -600,7 +601,7 @@ async function bench(options) {
     if (!Number.isInteger(tab)) throw new Error(`open_tab gave no tab: ${tabResult.text.slice(0, 300)}`);
     opened.push(tab);
 
-    const wanted = (item) => !options.only || item.name.includes(options.only);
+    const wanted = (item) => options.only.length === 0 || options.only.some((text) => item.name.includes(text));
     const all = scenarios(options.iterations).filter(wanted);
     const rows = [];
     for (const scenario of all.filter((item) => !item.late)) {
@@ -655,7 +656,7 @@ async function bench(options) {
     }
 
     // The read tools' text on every page that does not change by itself.
-    if (!options.only) {
+    if (options.only.length === 0) {
       for (const page of STATIC_PAGES) {
         await call('navigate', { ...VISUAL, tab_id: tab, url: base + page });
         for (const tool of ['get_page_snapshot', 'read_page']) {
