@@ -68,7 +68,7 @@ const FAULTS = [
   // ---- holds and halts -------------------------------------------------------
   { id: 'claim-after-send-accepted', file: CORE, find: '(run.debt ? notes.claimHeld(run.debt) :', replace: '(false ? notes.claimHeld(run.debt) :' },
   { id: 'claim-beside-read-accepted', file: CORE, find: '(batch.owed && batch.paid ? notes.claimAfterRead :', replace: '(false ? notes.claimAfterRead :' },
-  { id: 'refusal-claim-not-held', file: CORE, find: ': Context.refusalHold(run, call)));', replace: ': null));' },
+  { id: 'refusal-claim-not-held', file: CORE, find: ': Context.refusalHold(run, call))))', replace: ': null)))' },
   { id: 'halt-ignored', file: CORE, find: 'if (batch.halted) return { block: true, reason: batch.halted };', replace: 'void 0;' },
   { id: 'failed-call-does-not-halt', file: CORE, find: 'if (kind !== \'ok\') batch.halted = Context.NOTES.skipped;', replace: 'void 0;' },
   { id: 'read-does-not-pay', file: CORE, find: 'if (kind === \'ok\' && PAGE_READS[call.name] && run.debt) { run.debt = null; batch.paid = true; }', replace: 'void 0;' },
@@ -233,9 +233,9 @@ const FAULTS = [
   { id: 'scope-takes-the-agents-tabs', file: TOOLS, find: 'if (run.spawned.has(id)) ids.add(id);', replace: 'ids.add(id);' },
   { id: 'spawned-tab-not-noted', file: TOOLS, find: 'opened: (id) => { run.spawned.add(id); if (attention) attention.spawned(run.sessionId, id); }', replace: 'opened: null' },
   // ---- which tab the user is shown (utils/run-attention.js) ------------------
-  { id: 'model-keeps-the-active-flag', file: TOOLS, find: 'const own = Object.assign({}, LOOP_TEXT[t.name], watched ? WATCHED_TEXT[t.name] : null);', replace: 'const own = Object.assign({}, LOOP_TEXT[t.name]);' },
+  { id: 'model-keeps-the-active-flag', file: TOOLS, find: 'LOOP_TEXT[t.name], watched ? WATCHED_TEXT[t.name] : null,', replace: 'LOOP_TEXT[t.name],' },
   { id: 'run-task-loses-the-active-flag', file: TOOLS, find: 'const watched = !(options && options.watched === false);', replace: 'const watched = true;' },
-  { id: 'run-task-list-is-the-bar-list', file: CORE, find: "watched: !(run.options && run.options.source === 'mcp') });", replace: 'watched: true });' },
+  { id: 'run-task-list-is-the-bar-list', file: CORE, find: "watched: !(run.options && run.options.source === 'mcp'),", replace: 'watched: true,' },
   { id: 'model-flag-reaches-the-browser', file: TOOLS, find: "marked = Object.assign({}, marked, { active: false }, here", replace: 'marked = Object.assign({}, marked, here' },
   { id: 'run-task-flag-dropped', file: TOOLS, find: "if ((call.name === 'open_tab' || call.name === 'switch_tab') && !waitedFor(run)) {", replace: "if (call.name === 'open_tab' || call.name === 'switch_tab') {" },
   { id: 'new-tab-in-the-focused-window', file: TOOLS, find: '? { windowId: here.windowId, index: here.index + 1 } : {});', replace: '? {} : {});' },
